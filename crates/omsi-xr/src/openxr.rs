@@ -100,9 +100,10 @@ impl UiAnchor {
         fov: xr::Fovf,
         distance: f32,
         desktop_size: (u32, u32),
+        scale: f32,
     ) -> Self {
         let mut anchor = Self::at(origin, camera, fov, distance);
-        anchor.half_height *= 0.60;
+        anchor.half_height *= 0.60 * scale;
         anchor.half_width =
             anchor.half_height * desktop_size.0.max(1) as f32 / desktop_size.1.max(1) as f32;
         anchor
@@ -512,6 +513,7 @@ impl Vr {
         desktop: &wgpu::TextureView,
         desktop_size: (u32, u32),
         panels: &[usize],
+        panels_scale: f32,
         menu_open: bool,
         panels_mouse: bool,
         cursor_overlay: Option<usize>,
@@ -690,7 +692,7 @@ impl Vr {
         renderer.set_env_heading(None);
         let panels_mouse = panels_mouse && !panels.is_empty();
         self.place_cursor(
-            !panels.is_empty(),
+            (!panels.is_empty()).then_some(panels_scale),
             panels_mouse,
             cursor_position,
             desktop_size,
@@ -793,7 +795,7 @@ impl Vr {
     #[allow(clippy::too_many_arguments)]
     fn place_cursor(
         &mut self,
-        panels_shown: bool,
+        panels_scale: Option<f32>,
         panels_mouse: bool,
         cursor_position: (f32, f32),
         desktop_size: (u32, u32),
@@ -803,7 +805,7 @@ impl Vr {
         ui_cameras: &[Camera; 2],
         fov: xr::Fovf,
     ) {
-        if panels_shown {
+        if let Some(scale) = panels_scale {
             let center = (ui_cameras[0].position + ui_cameras[1].position) * 0.5
                 + (ui_cameras[0].forward() * 2.0).as_dvec3();
             self.menu_anchor = Some(UiAnchor::menu(
@@ -812,6 +814,7 @@ impl Vr {
                 fov,
                 2.0,
                 desktop_size,
+                scale,
             ));
         } else {
             self.menu_anchor = None;

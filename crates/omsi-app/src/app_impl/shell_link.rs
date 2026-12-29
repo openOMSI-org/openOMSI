@@ -31,6 +31,15 @@ impl App {
             || self.trip_report_shown()
     }
 
+    /// Where the launcher toolkit's screens lie in the window.
+    pub(crate) fn shell_area(&self, size: (u32, u32)) -> [f32; 4] {
+        if self.vr_active() {
+            crate::settings::headset_viewport(size)
+        } else {
+            self.settings.shell_area(size)
+        }
+    }
+
     /// In a headset the mouse works a panel before the eyes, not the cab.
     pub(crate) fn vr_panels_mouse(&self) -> bool {
         self.menu_or_map_open()
@@ -106,7 +115,7 @@ impl App {
             return;
         }
         let window = s.config.width as f32;
-        let area = self.settings.shell_area((s.config.width, s.config.height));
+        let area = self.shell_area((s.config.width, s.config.height));
         let scale = self.shell_scale(area[2], area[3]);
         self.fix_pause_focus();
         if self.menus.chooser.is_some()

@@ -64,7 +64,7 @@ impl App {
         else {
             return false;
         };
-        let area = self.settings.shell_area((w, h));
+        let area = self.shell_area((w, h));
         let scale = self.shell_scale(area[2], area[3]);
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
         let vr_active = self.vr_active();

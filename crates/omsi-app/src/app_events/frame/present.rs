@@ -480,6 +480,12 @@ impl App {
                 )
             });
             let menu_open = !menu.is_empty();
+            // (the photo is as wide as the window: all of it is made to fit an eye's view)
+            let panels_scale = if self.photo.is_some() {
+                crate::settings::headset_viewport(size)[2] / size.0 as f32
+            } else {
+                1.0
+            };
             let panels = crate::ui::headset_panels(scene.overlays.len(), menu, own);
             let cursor_overlay = self
                 .ui
@@ -499,6 +505,7 @@ impl App {
                 &view,
                 size,
                 &panels,
+                panels_scale,
                 menu_open,
                 panels_mouse,
                 cursor_overlay,
