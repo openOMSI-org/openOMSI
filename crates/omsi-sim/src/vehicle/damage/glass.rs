@@ -32,7 +32,7 @@ struct Blow {
 }
 
 /// A mesh with glass in it that a blow reaches.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Reached {
     mesh: usize,
     /// Where the blow lands (the mesh's frame).
@@ -47,8 +47,16 @@ struct Reached {
 pub(super) struct GlassSearch {
     blow: Blow,
     found: std::thread::JoinHandle<Vec<Reached>>,
-    /// The frame of the blow is over.
-    next_frame: bool,
+    /// The view has drawn the frame of the blow.
+    pub drawn: bool,
+}
+
+fn look_for_panes(ty: &VehicleType, near: &mut [Reached], radius: f32) {
+    for r in near.iter_mut().filter(|r| !ty.mesh_dropped(r.mesh)) {
+        if let Some(data) = ty.mesh_data(r.mesh) {
+            r.panes = panes_near(&data, r.slots.as_deref(), r.local, radius);
+        }
+    }
 }
 
 /// A pane a blow reaches.
@@ -317,27 +325,31 @@ impl VehicleInstance {
         if near.iter().all(|r| self.ty.mesh_dropped(r.mesh)) {
             return self.break_panes(&blow, near);
         }
-        let ty = self.ty.clone();
-        let found = std::thread::spawn(move || {
-            for r in near.iter_mut().filter(|r| !ty.mesh_dropped(r.mesh)) {
-                if let Some(data) = ty.mesh_data(r.mesh) {
-                    r.panes = panes_near(&data, r.slots.as_deref(), r.local, radius);
-                }
+        let (ty, mut sought) = (self.ty.clone(), near.clone());
+        let search = std::thread::Builder::new()
+            .name("broken glass".into())
+            .spawn(move || {
+                look_for_panes(&ty, &mut sought, radius);
+                sought
+            });
+        match search {
+            Ok(found) => self.damage.searches.push(GlassSearch {
+                blow,
+                found,
+                drawn: false,
+            }),
+            Err(_) => {
+                look_for_panes(&self.ty, &mut near, radius);
+                self.break_panes(&blow, near);
             }
-            near
-        });
-        self.damage.searches.push(GlassSearch {
-            blow,
-            found,
-            next_frame: false,
-        });
+        }
     }
 
-    /// The panes found since the last frame break. Always one frame after the blow, so that a
-    /// drive plays back alike.
+    /// The panes found since the last frame break. Always in the frame after the blow's (one
+    /// may take several steps), so that a drive plays back alike.
     pub(super) fn break_found_panes(&mut self) {
-        for mut search in std::mem::take(&mut self.damage.searches) {
-            if std::mem::replace(&mut search.next_frame, true) {
+        for search in std::mem::take(&mut self.damage.searches) {
+            if search.drawn {
                 let near = search.found.join().unwrap_or_default();
                 self.break_panes(&search.blow, near);
             } else {
@@ -420,9 +432,8 @@ impl VehicleInstance {
 
     /// Take the glass panes broken by an accident for per-instance visual shattering.
     pub fn take_broken_glass(&mut self) -> Vec<BrokenGlass> {
-        while !self.damage.searches.is_empty() {
-            self.break_found_panes();
-        }
+        self.damage.frame_drawn();
+        self.break_found_panes();
         std::mem::take(&mut self.broken_glass).into()
     }
 }

@@ -315,9 +315,16 @@ impl VehicleInstance {
         self.trailers = parts;
     }
 
+    /// The frame is over: the glass its blows reached breaks at the next step.
+    pub fn frame_drawn(&mut self) {
+        self.damage.frame_drawn();
+        (self.trailers.iter_mut()).for_each(|t| t.damage.frame_drawn());
+    }
+
     /// The oldest broken pane the view has not drawn, taken off its list: the part it is on
     /// (0: the vehicle itself, then its coupled parts) and the pane.
     pub fn next_broken_glass(&mut self) -> Option<(usize, BrokenGlass)> {
+        self.frame_drawn();
         std::iter::once(&mut self.broken_glass)
             .chain(self.trailers.iter_mut().map(|t| &mut t.broken_glass))
             .enumerate()

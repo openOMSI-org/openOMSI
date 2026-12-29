@@ -307,10 +307,12 @@ fn glass_breaks_the_frame_after_the_blow_and_ahead_of_its_dents() {
         30_000.0,
         Vec3::ZERO,
     );
-    for _ in 0..2 {
-        assert!(v.next_broken_glass().is_none() && v.next_body_mark().is_none());
+    for _ in 0..3 {
         v.update_damage(1.0 / 60.0);
+        assert!(v.broken_glass.is_empty(), "a frame may take several steps");
     }
+    assert!(v.next_broken_glass().is_none() && v.next_body_mark().is_none());
+    v.update_damage(1.0 / 60.0);
     assert_eq!(v.next_broken_glass().map(|(_, g)| g.mesh), Some(0));
     assert!(v.next_body_mark().is_some());
 }

@@ -210,6 +210,10 @@ impl DamageState {
         !self.searches.is_empty()
     }
 
+    pub(super) fn frame_drawn(&mut self) {
+        self.searches.iter_mut().for_each(|s| s.drawn = true);
+    }
+
     /// The worst of the body's zones.
     pub fn body(&self) -> f32 {
         self.zones.iter().copied().fold(0.0, f32::max)
