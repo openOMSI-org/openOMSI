@@ -331,6 +331,7 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
             // (a player's game hosting a session takes no buses in and passes none on; a server
             // takes them as its server.cfg says)
             crate::mods::upload::passes_on(args.server);
+            crate::mods::upload::take_from_host(false);
             if let (Some(listener), Some(key)) = (lan.take_mods_listener(), lan.host_key()) {
                 return crate::mods::serve(listener, key, &mod_source(args));
             }

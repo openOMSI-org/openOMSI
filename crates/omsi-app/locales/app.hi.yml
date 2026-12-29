@@ -4219,6 +4219,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "आपकी बस आपसे मिलने वाले खिलाड़ियों को, और उनकी बस आपको, तभी जाती है जब लेखक मॉड के फ़ोल्डर की एक फ़ाइल से अनुमति दें। सशुल्क और सुरक्षित मॉड कभी नहीं जाते।"
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "मुफ़्त डाउनलोड का मतलब आगे देने की छूट नहीं है। इस कंप्यूटर से जो बाहर जाता है उसके लिए आप ज़िम्मेदार हैं: जो मॉड आपका नहीं है उसमें लेखक की फ़ाइल कभी न जोड़ें।"
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "आप जो खेल होस्ट करते हैं वह कोई मॉड आगे नहीं देता। यह केवल समर्पित सर्वर करते हैं, और वहाँ एडमिन पहले हर बस को मंज़ूरी देता है।"
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "आपकी बस रास्ते में एन्क्रिप्टेड रहती है और सर्वर पर सील रहती है, लेकिन कुंजी भी वहीं है: जो सर्वर चलाता है वह उसकी फ़ाइलें पढ़ सकता है।"
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "दूसरों से जो आता है उसकी जाँच होती है, वह आपके अपने मॉड से अलग रखा जाता है और उन्हें कभी नहीं बदलता।"
 "You can turn this off at any time. If these terms change, you are asked again.": "आप इसे कभी भी बंद कर सकते हैं। ये शर्तें बदलने पर आपसे फिर पूछा जाएगा।"
 "Turn on sharing": "साझा करना चालू करें"

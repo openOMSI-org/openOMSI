@@ -5388,6 +5388,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "只有作者在模组文件夹中用文件表示允许时，你的公交车才会发送给你遇到的玩家，他们的也才会发送给你。付费和受保护的模组绝不会发送。"
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "可免费下载不等于可自由转发。你要对离开这台电脑的内容负责：切勿把作者文件加到不属于你的模组中。"
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "你主持的游戏不会转发任何模组。只有专用服务器会这样做，而且那里的管理员会先批准每辆公交车。"
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "你的公交车在传输途中会加密，在服务器上会封存，但密钥也在那里：运营该服务器的人可以读取其文件。"
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "来自他人的内容会经过检查，与你自己的模组分开存放，绝不会替换它们。"
 "You can turn this off at any time. If these terms change, you are asked again.": "你可以随时关闭。如果这些条款有变，会再次询问你。"
 "Turn on sharing": "开启共享"

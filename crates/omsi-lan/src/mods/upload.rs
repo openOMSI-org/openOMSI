@@ -34,6 +34,7 @@
 //! OFFER <len>          + JSON VehicleManifest            → OK <len> + JSON [wanted indices] | ERR
 //! PUT <index> <len>    + the bytes                      → OK | ERR
 //! DONE                                                  → OK <files that came> | ERR
+//! STAYS <fp>                                            → OK
 //! MANIFEST <fp>                                         → OK <len> + JSON VehicleManifest | ERR
 //! BLOB <sha256>                                         → OK <len> + the bytes | ERR
 //! ```
@@ -50,6 +51,8 @@ use std::time::{Duration, Instant};
 
 #[cfg(test)]
 mod kept_back_tests;
+#[cfg(test)]
+pub(in crate::mods) use kept_back_tests::server as test_server;
 mod notices;
 mod own_bus;
 mod requests;
@@ -57,6 +60,7 @@ mod sending;
 mod server;
 #[cfg(test)]
 mod stay_tests;
+mod stays;
 #[cfg(test)]
 mod tests;
 

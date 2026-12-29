@@ -16,7 +16,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   From an OMSI 2 without Steam nothing goes, as its add-ons cannot be told apart.
 - **An admin approves each mod on a dedicated server**: a bus the server lacks goes to nobody
   before. In the server's launcher and web panel (**Mods**), or `mods`, `approve` and `refuse`.
-  A game a player hosts takes no mods in and passes none on.
+  A game a player hosts takes no mods in and passes none on. Whoever runs a server can read the
+  buses sent to it; the terms say so.
+- **No grey box for a bus that never comes**: when its player's game does not send a bus, or an admin
+  refused it, the others see another one at once. Before, they saw a box for up to three minutes.
+- **Depot files follow the same rules**: a server's `.hof` goes to its players only with sharing on
+  and its author's word, and stays in memory.
 - **The mods of a session, before you join**: its players' buses, the map, the map's objects and
   splines, and the AI traffic, what you lack of them and what happens with each. You choose there
   whether to download what authors allow.
@@ -617,7 +622,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
   forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
-- **Buses stay with their players in multiplayer**: no player's bus is sent to the others any more.
+- **Buses stay with their players in multiplayer** unless everybody agreed to share: a player's bus
+  goes to others only over a dedicated server with mod sharing on (see *You decide about mods
+  between players* in this list).
   If you have the same bus you see your own copy, whatever its version; if not, you see another
   bus in its place at once, and a message names the player and the bus the first time you meet.
   The setting *Share my bus with other players* is gone, and so are the server's `parked_buses`.

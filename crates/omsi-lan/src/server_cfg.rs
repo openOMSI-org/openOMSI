@@ -92,7 +92,8 @@ pub struct ServerCfg {
     pub share_positions: bool,
     /// `GET /buses` on the web port tells where the AI timetable buses are (for a web map).
     pub share_ai: bool,
-    /// Players may drive a bus the server lacks (`mods::upload::any_bus`); no bus is sent.
+    /// Players may drive a bus the server lacks (`mods::upload::any_bus`). It is sent to the
+    /// server only with `mod_sharing`.
     pub accept_uploads: bool,
     /// The version of the terms of sharing mods the owner agreed to (`mods::upload::TERMS`; 0:
     /// none, nothing is passed on).
@@ -325,6 +326,9 @@ require_hardware_id = 0
 # - with public_server = 1 the public list gets the name, icon, map, players and motd;
 #   with share_positions = 1 anyone who asks the web port sees names, buses and positions;
 #   voice is passed on, never recorded.
+# - with mod_sharing = 1: the buses the players send, in ~/.openomsi/lan-store. They are kept
+#   sealed, but the key is on this machine: you can read them. One nobody drives goes after
+#   uploads_keep_days (30 unless you set it, 1 to 3650).
 log_addresses = 0
 log_keep = 5
 log_max_mb = 20

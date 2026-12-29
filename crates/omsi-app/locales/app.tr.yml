@@ -4232,6 +4232,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "Otobüsün karşılaştığın oyunculara, onlarınki de sana, yalnızca yapımcısı mod klasöründeki bir dosyayla izin veriyorsa gider. Ücretli ve korumalı modlar asla gönderilmez."
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "Ücretsiz indirilebilmesi, serbestçe aktarılabileceği anlamına gelmez. Bu bilgisayardan çıkanlardan sen sorumlusun: yapımcının dosyasını senin olmayan bir moda asla ekleme."
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "Senin kurduğun oyun hiçbir modu aktarmaz. Bunu yalnızca adanmış sunucular yapar ve orada önce bir yönetici her otobüsü onaylar."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "Otobüsün yolda şifrelenir ve sunucuda mühürlü tutulur, ama anahtar da oradadır: o sunucuyu işleten kişi dosyalarını okuyabilir."
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "Başkalarından gelenler denetlenir, kendi modlarından ayrı tutulur ve asla onların yerini almaz."
 "You can turn this off at any time. If these terms change, you are asked again.": "Bunu istediğin zaman kapatabilirsin. Bu koşullar değişirse sana yeniden sorulur."
 "Turn on sharing": "Paylaşımı aç"

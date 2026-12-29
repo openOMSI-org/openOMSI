@@ -4220,6 +4220,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "A buszod azokhoz a játékosokhoz kerül, akikkel találkozol, és az övék hozzád, de csak ha a szerző ezt egy fájllal engedi a mod mappájában. Fizetős és védett modok soha nem mennek."
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "Az ingyen letölthető nem jelent szabadon továbbadhatót. Te felelsz azért, ami elhagyja ezt a gépet: soha ne tedd a szerző fájlját olyan modba, ami nem a tiéd."
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "Az általad futtatott játék nem ad tovább modokat. Ezt csak a dedikált szerverek teszik, és ott előbb egy admin minden buszt jóváhagy."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "A buszod útközben titkosított, a szerveren pedig lezárt, de a kulcs is ott van: aki a szervert üzemelteti, el tudja olvasni a fájljait."
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "Ami másoktól jön, azt ellenőrizzük, a saját modjaidtól külön tároljuk, és soha nem cseréli le őket."
 "You can turn this off at any time. If these terms change, you are asked again.": "Ezt bármikor kikapcsolhatod. Ha a feltételek változnak, újra megkérdezünk."
 "Turn on sharing": "Megosztás bekapcsolása"

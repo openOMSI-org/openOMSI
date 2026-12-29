@@ -102,7 +102,7 @@ fn is_mesh(rel: &str) -> bool {
 }
 
 /// The folder on the disk that holds the group of `rel`, from where `rel` is read (`source`).
-fn folder_on_disk(rel: &str, source: &Path) -> Option<PathBuf> {
+pub(crate) fn folder_on_disk(rel: &str, source: &Path) -> Option<PathBuf> {
     let depth = rel.split(['/', '\\']).filter(|p| !p.is_empty()).count();
     let group = group_of(rel).split('/').count();
     let mut dir = source.to_path_buf();

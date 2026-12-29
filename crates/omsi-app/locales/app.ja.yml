@@ -4272,6 +4272,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "作者がMODのフォルダー内のファイルで許可している場合に限り、あなたのバスは出会ったプレイヤーに、相手のバスはあなたに渡ります。有料MODと保護されたMODは決して送られません。"
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "無料でダウンロードできても、自由に再配布できるわけではありません。このコンピューターから出るものの責任はあなたにあります。自分のものでないMODに作者のファイルを決して追加しないでください。"
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "あなたがホストするゲームはMODを配布しません。配布するのは専用サーバーだけで、管理者が先に各バスを承認します。"
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "あなたのバスは送信中は暗号化され、サーバー上では封印されますが、鍵もそこにあります。そのサーバーの運営者はファイルを読むことができます。"
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "ほかの人から届いたものは検査され、自分のMODとは別に保管され、置き換えることは決してありません。"
 "You can turn this off at any time. If these terms change, you are asked again.": "いつでもオフにできます。この条件が変わった場合は、もう一度確認します。"
 "Turn on sharing": "共有をオンにする"

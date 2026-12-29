@@ -28,6 +28,8 @@ pub(crate) mod says {
     pub(crate) const STAYS: &str = "players' buses are not passed on";
     /// A bus that is protected payware or that its author keeps to themselves (`guard`).
     pub(crate) const KEPT_BACK: &str = "a protected bus is not passed on";
+    /// A bus its player's game does not send (no word of its author, sharing off).
+    pub(crate) const NOT_SENT: &str = "its player's game does not send this bus";
     /// A bus the server has, but no admin of it has approved yet.
     pub(crate) const WAITS: &str = "an admin of this server has to approve this bus first";
     /// A bus an admin of the server refused.
@@ -94,8 +96,16 @@ impl Failure {
     pub(crate) fn coming(&self) -> bool {
         matches!(self, Failure::NotDriven | Failure::NotHereYet)
             || self.host_says(says::NO_SUCH_BUS)
-            || self.host_says(says::WAITS)
+            || self.held_back()
             || self.unreached()
+    }
+
+    /// Not to be had for now, by somebody's word that may change: another bus stands in at
+    /// once, and it is asked for again now and then.
+    pub(crate) fn held_back(&self) -> bool {
+        [says::WAITS, says::REFUSED, says::NOT_SENT]
+            .iter()
+            .any(|w| self.host_says(w))
     }
 
     /// Settled for the session: never asked for again, and another bus stands in at once.
@@ -243,6 +253,12 @@ mod tests {
                 && !Failure::OwnBusesOnly.coming()
                 && !Failure::NoHost.settled()
         );
+        for word in [says::WAITS, says::REFUSED, says::NOT_SENT] {
+            let f = Failure::HostSays(word.into());
+            assert!(f.held_back() && f.coming() && !f.settled(), "{word}");
+            assert_eq!(f.retry_after(minute), minute);
+        }
+        assert!(!Failure::HostSays(says::NO_SUCH_BUS.into()).held_back());
         assert!(Failure::HostSays(says::WHAT.into()).older_host());
         assert_eq!(
             Failure::HostSays(says::NO_SUCH_BUS.into()).retry_after(minute),

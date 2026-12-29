@@ -4808,6 +4808,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "Din buss går till spelarna du möter, och deras kommer till dig, bara om upphovspersonen tillåter det med en fil i moddens mapp. Betalda och skyddade moddar skickas aldrig."
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "Gratis att ladda ner betyder inte fritt att föra vidare. Du ansvarar för det som lämnar den här datorn: lägg aldrig upphovspersonens fil i en modd som inte är din."
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "Ett spel du är värd för skickar inga moddar vidare. Det gör bara dedikerade servrar, och där godkänner en admin varje buss först."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "Din buss är krypterad på vägen och förseglad på servern, men nyckeln finns också där: den som driver servern kan läsa dess filer."
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "Det som kommer från andra kontrolleras, hålls åtskilt från dina egna moddar och ersätter dem aldrig."
 "You can turn this off at any time. If these terms change, you are asked again.": "Du kan stänga av det här när som helst. Om villkoren ändras får du frågan igen."
 "Turn on sharing": "Slå på delning"

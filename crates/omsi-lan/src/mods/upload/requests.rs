@@ -65,6 +65,8 @@ pub(in crate::mods) enum Request {
     Piece { sha: Sha256, piece: u64 },
     /// `DONE`: the offered bus is all here.
     Done,
+    /// `STAYS <fp>`: the bus this player drives is not sent (`stays`).
+    Stays(Fingerprint),
     /// `MANIFEST <fp>`: a kept bus's list.
     Manifest(Fingerprint),
     /// `BLOB <sha>`: a kept file, whole.
@@ -119,6 +121,9 @@ impl Request {
                 _ => Err(Answer(says::NO_SUCH_FILE)),
             },
             ["DONE"] => Ok(Request::Done),
+            ["STAYS", fp] => Fingerprint::parse(fp)
+                .map(Request::Stays)
+                .ok_or(Answer(says::NO_SUCH_BUS)),
             ["MANIFEST", fp] => Fingerprint::parse(fp)
                 .map(Request::Manifest)
                 .ok_or(Answer(says::NO_SUCH_BUS)),
@@ -165,6 +170,10 @@ impl BusRequests {
             }
             Request::Piece { sha, piece } => send_piece(out, &sha, piece, self.zstd),
             Request::Done => self.incoming.done(out),
+            Request::Stays(fp) => {
+                crate::mods::vehicles::stays_with_player(fp.as_str());
+                writeln!(out, "OK")
+            }
             Request::Manifest(fp) => send_manifest(out, &fp),
             Request::Blob(sha) => send_blob(out, &sha),
         }
@@ -214,6 +223,10 @@ mod tests {
         assert_eq!(
             parse(&format!("MANIFEST {fp}")),
             Some(Ok(Request::Manifest(Fingerprint::parse(&fp).unwrap())))
+        );
+        assert_eq!(
+            parse(&format!("STAYS {fp}")),
+            Some(Ok(Request::Stays(Fingerprint::parse(&fp).unwrap())))
         );
         assert_eq!(
             parse(&format!("BLOB {sha}")),

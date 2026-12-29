@@ -5359,6 +5359,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "თქვენი ავტობუსი გადადის შემხვედრ მოთამაშეებთან, მათი კი თქვენთან, მხოლოდ თუ ავტორი ამის ნებას რთავს ფაილით მოდის საქაღალდეში. ფასიანი და დაცული მოდები არასოდეს იგზავნება."
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "უფასოდ ჩამოტვირთვადი არ ნიშნავს თავისუფლად გადასაცემს. თქვენ აგებთ პასუხს იმაზე, რაც ამ კომპიუტერს ტოვებს: არასოდეს დაამატოთ ავტორის ფაილი მოდში, რომელიც თქვენი არ არის."
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "თამაში, რომელსაც თქვენ მასპინძლობთ, მოდებს არ გადასცემს. ამას მხოლოდ გამოყოფილი სერვერები აკეთებენ, სადაც ადმინი ჯერ თითოეულ ავტობუსს ამტკიცებს."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "თქვენი ავტობუსი გზაში დაშიფრულია და სერვერზე დალუქულია, მაგრამ გასაღებიც იქაა: ვინც სერვერს მართავს, მის ფაილებს წაიკითხავს."
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "სხვებისგან მიღებული მოწმდება, ინახება თქვენი მოდებისგან ცალკე და არასოდეს ანაცვლებს მათ."
 "You can turn this off at any time. If these terms change, you are asked again.": "ამის გამორთვა ნებისმიერ დროს შეგიძლიათ. თუ პირობები შეიცვლება, ხელახლა გკითხავთ."
 "Turn on sharing": "გაზიარების ჩართვა"

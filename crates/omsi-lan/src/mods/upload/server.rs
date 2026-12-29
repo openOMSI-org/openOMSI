@@ -441,6 +441,10 @@ pub(in crate::mods) fn send_manifest(
     if !crate::mods::vehicles::wait_for(fp, wait) {
         let why = if never {
             says::TAKES_NO_UPLOADS
+        } else if crate::mods::vehicles::word_on(fp) == Some(false) {
+            says::REFUSED
+        } else if crate::mods::vehicles::stays_away(fp) {
+            says::NOT_SENT
         } else {
             says::NO_SUCH_BUS
         };

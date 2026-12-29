@@ -73,7 +73,7 @@ pub(crate) fn passes_on(dedicated: bool) {
     }
 }
 
-pub(super) fn passing_on() -> bool {
+pub(crate) fn passing_on() -> bool {
     players_buses_travel() && PASSES_ON.load(Ordering::SeqCst)
 }
 
@@ -249,6 +249,7 @@ impl Sender {
                     Some((m, _, files)) => send_ours(&bus, &m, files, host, session, false),
                     None => Err(Failure::from("its files make no valid list")),
                 };
+                super::stays::tell_unless_sent(&r, &bus, &paint, host, session);
                 self.finish(&bus, r, false);
                 self.set_waiting(None);
             });
@@ -380,6 +381,11 @@ impl Sender {
         *self.host.lock().unwrap_or_else(|e| e.into_inner()) = Some((host, session));
     }
 
+    #[cfg(test)]
+    pub(in crate::mods) fn forget_host_for_test(&self, host: Option<(SocketAddr, u64)>) {
+        *self.host.lock().unwrap_or_else(|e| e.into_inner()) = host;
+    }
+
     pub(in crate::mods) fn session_host(&self, host: SocketAddr, session: u64) {
         let mut h = self.host.lock().unwrap_or_else(|e| e.into_inner());
         if h.is_none_or(|(_, s)| s != session) {
@@ -406,12 +412,16 @@ impl Sender {
         paint: &str,
         own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
     ) {
-        if bus.is_empty() || !sharing() {
+        if bus.is_empty() {
             return;
         }
         let Some((host, session)) = self.host() else {
             return;
         };
+        if !sharing() || self.kept_back(bus) {
+            super::stays::tell(bus, paint, host, session);
+            return;
+        }
         let key = format!("{bus}|{paint}");
         let mut guard = self.sending.lock().unwrap_or_else(|e| e.into_inner());
         let s = guard.get_or_insert_with(|| Sending {
@@ -420,11 +430,7 @@ impl Sender {
             last: None,
             busy: false,
         });
-        if self.refused.load(Ordering::Relaxed)
-            || self.kept_back(bus)
-            || s.busy
-            || self.waiting_since().is_some()
-        {
+        if self.refused.load(Ordering::Relaxed) || s.busy || self.waiting_since().is_some() {
             return;
         }
         if s.key != key {
@@ -450,6 +456,7 @@ impl Sender {
                     Some((m, _, files)) => send_ours(&bus, &m, files, host, session, true),
                     None => Err(Failure::from("its files make no valid list")),
                 };
+                super::stays::tell_unless_sent(&r, &bus, &paint, host, session);
                 self.finish(&bus, r, true);
                 if let Some(s) = self
                     .sending

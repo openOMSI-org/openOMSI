@@ -73,6 +73,8 @@ pub(in crate::mods) struct Buses {
     arrived: (Mutex<u64>, Condvar),
     /// The fingerprints the session's players announce now (`announce`); None before the first.
     announced: Mutex<Option<HashSet<String>>>,
+    /// Buses their players' games do not send (`staying`), and since when that is known.
+    staying: Mutex<HashMap<String, std::time::Instant>>,
     /// One offer at a time is compared with this machine's own files (`adopt_local`).
     adopting: Mutex<()>,
     /// Hashes of this machine's own files (`local_sha`).
@@ -104,6 +106,7 @@ impl Default for Buses {
             finishing: Mutex::default(),
             arrived: Default::default(),
             announced: Mutex::default(),
+            staying: Mutex::default(),
             adopting: Mutex::default(),
             local_shas: Mutex::default(),
             recompressing: Mutex::default(),
@@ -151,6 +154,7 @@ mod kept;
 mod local_files;
 mod recompress;
 mod room;
+mod staying;
 mod viewer;
 
 // (each part's items, as reachable as they were when this was one file)
@@ -162,6 +166,7 @@ pub(crate) use kept::*;
 pub(in crate::mods) use local_files::*;
 pub(in crate::mods) use recompress::*;
 pub use room::*;
+pub(in crate::mods) use staying::{stays_away, stays_with_player};
 pub use viewer::SharedFonts;
 pub(crate) use viewer::*;
 

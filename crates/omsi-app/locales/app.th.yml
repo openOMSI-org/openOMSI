@@ -3929,6 +3929,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "รถบัสของคุณจะไปถึงผู้เล่นที่คุณพบ และของพวกเขามาถึงคุณ เฉพาะเมื่อผู้สร้างอนุญาตด้วยไฟล์ในโฟลเดอร์ของม็อด ม็อดแบบเสียเงินและที่มีการป้องกันจะไม่ถูกส่งเด็ดขาด"
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "ดาวน์โหลดฟรีไม่ได้หมายความว่าส่งต่อได้อย่างอิสระ คุณรับผิดชอบสิ่งที่ออกจากคอมพิวเตอร์นี้ อย่าใส่ไฟล์ของผู้สร้างลงในม็อดที่ไม่ใช่ของคุณ"
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "เกมที่คุณโฮสต์จะไม่ส่งต่อม็อดใด ๆ มีเพียงเซิร์ฟเวอร์เฉพาะเท่านั้นที่ทำ และผู้ดูแลที่นั่นจะอนุมัติรถบัสแต่ละคันก่อน"
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "รถบัสของคุณถูกเข้ารหัสระหว่างส่งและปิดผนึกไว้บนเซิร์ฟเวอร์ แต่กุญแจก็อยู่ที่นั่นด้วย: ผู้ที่ดูแลเซิร์ฟเวอร์นั้นอ่านไฟล์ได้"
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "สิ่งที่มาจากผู้อื่นจะถูกตรวจสอบ เก็บแยกจากม็อดของคุณ และไม่มีวันแทนที่ม็อดเหล่านั้น"
 "You can turn this off at any time. If these terms change, you are asked again.": "คุณปิดได้ทุกเมื่อ หากเงื่อนไขเปลี่ยน เราจะถามคุณอีกครั้ง"
 "Turn on sharing": "เปิดการแชร์"

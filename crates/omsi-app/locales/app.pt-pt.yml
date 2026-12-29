@@ -5370,6 +5370,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "O seu autocarro vai para os jogadores que encontra, e os deles vêm para si, só quando o autor o permite com um ficheiro na pasta do mod. Os mods pagos e protegidos nunca vão."
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "Gratuito para transferir não quer dizer livre para passar a outros. Responde pelo que sai deste computador: nunca ponha o ficheiro do autor num mod que não é seu."
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "Um jogo que hospeda não passa nenhum mod. Só os servidores dedicados o fazem, e lá um administrador aprova antes cada autocarro."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "O seu autocarro vai encriptado e fica selado no servidor, mas a chave também lá está: quem gere esse servidor pode ler os ficheiros dele."
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "O que vem dos outros é verificado, fica separado dos seus mods e nunca os substitui."
 "You can turn this off at any time. If these terms change, you are asked again.": "Pode desligar isto a qualquer momento. Se estes termos mudarem, voltamos a perguntar."
 "Turn on sharing": "Ligar a partilha"

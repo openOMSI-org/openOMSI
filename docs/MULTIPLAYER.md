@@ -249,10 +249,9 @@ A server can suggest plugins of the openOMSI plugin catalog. When you select it 
 
 ### Other players' buses
 
-Buses stay with their players: openOMSI sends no player's bus to anybody.
-
 - If you have the same bus installed, you see your own copy, whatever its version.
 - If not, you see another bus in its place, as a rule the one you drive yourself. The first time that player comes near, a message names them and their bus, so that you can install it.
+- On a dedicated server that passes mods on, you get the bus itself for the session, when you, its player and its author allow it and an admin approved it ([Sharing and paid content](#sharing-and-paid-content)). Otherwise buses stay with their players.
 - A dedicated server can still offer the buses of its own list ([Buses from the server](#buses-from-the-server)).
 
 ### Collisions between players
@@ -286,11 +285,14 @@ For players and for the authors and publishers of add-ons.
 **What is shared.** Only mods whose author allows it, with the file described below. Being free to download is no permission. With sharing on, that is:
 
 - on a dedicated server, your bus to the players who lack it, and theirs to you, each once an admin of that server has approved it;
-- a dedicated server's own buses, and its map with `share_maps = 1`.
+- a dedicated server's own buses, and its map with `share_maps = 1`;
+- the depot files (`.hof`) a dedicated server's AI buses use, so that you see its destination signs. You keep them in memory only.
 
 **A game a player hosts shares nothing.** It takes no mod in and passes none on, and there is no option for it. Only dedicated servers do.
 
 What goes is encrypted on the way, sealed on the disk, and never written into anybody's `Vehicles` or `maps` folder.
+
+**Who can read the files.** The server's key is on the server machine and openOMSI is open source: whoever runs the server can read what its players send.
 
 **What is never shared,** whatever that file says. A folder is kept back as a whole when:
 
@@ -314,7 +316,8 @@ also   = Sounds/MyBus/
 - `share = yes` allows it. Without the file, or with anything else, the mod is not passed on.
 - `author` and `link` are optional. Players who lack the mod see them, also when `share` is `no`.
 - `also` names what the mod keeps outside its folder, a file or a folder ending in `/`. It cannot speak for another vehicle, map, object or spline: each needs its own author's file.
-- A signed publisher pack that allows sharing needs no such file.
+- A signed publisher pack that allows sharing needs no such file where the pack is installed. A server that takes your bus must have the pack too: without it, it cannot tell that the bus is from the pack, and refuses it. Put the file in as well to do without.
+- A depot file in the shared `HOFs` folder goes with `also = HOFs/MyTown.hof` of the bus that uses it.
 
 **For players and hosts.** You answer for what leaves your computer or server. Never add the file to a mod that is not yours.
 

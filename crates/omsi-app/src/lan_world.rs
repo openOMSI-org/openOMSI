@@ -1602,13 +1602,11 @@ fn mirror_hof(
     name: &str,
 ) -> Option<Arc<omsi_vehicle::Hof>> {
     let named = Some(name).filter(|n| !n.trim().is_empty());
-    let host = |p: &std::path::Path| {
-        omsi_vehicle::Hof::load(p)
-            .map(|h| Some(Arc::new(h)))
-            .map_err(|e| {
-                log::warn!("depot file {name} from the host: {e}; this game's own is used")
-            })
-            .ok()
+    let host = |bytes: &[u8]| {
+        // (in memory only: a path of no file here, for its name)
+        let path = std::path::Path::new("lan-depot-files").join(format!("{name}.hof"));
+        let file = omsi_cfg::CfgFile::from_bytes(path, bytes);
+        Some(Some(Arc::new(omsi_vehicle::Hof::parse(&file))))
     };
     omsi_lan::mods::hofs::cached(
         hofs,

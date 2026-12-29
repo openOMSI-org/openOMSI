@@ -641,6 +641,10 @@ impl Buses {
             if self.is_kept(fp) {
                 return true;
             }
+            // (its player's game said that it does not come)
+            if self.stays_away(fp) {
+                return false;
+            }
             // (a moment's grace: the server says its players' buses every second, and a game
             // may ask for one it heard of a moment before that)
             if !self.on_its_way(fp) && t0.elapsed() >= ANNOUNCE_GRACE {

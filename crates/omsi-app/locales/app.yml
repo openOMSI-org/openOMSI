@@ -10824,6 +10824,8 @@ _version: 2
   en: "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours."
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.":
   en: "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.":
+  en: "Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files."
 "What comes from others is checked, kept apart from your own mods and never replaces them.":
   en: "What comes from others is checked, kept apart from your own mods and never replaces them."
 "You can turn this off at any time. If these terms change, you are asked again.":

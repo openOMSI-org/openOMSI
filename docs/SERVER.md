@@ -210,6 +210,7 @@ The address is shown to whoever asks the server's status.
 | `vehicles` | empty | The buses players may drive, separated by `;` ([below](#allowed-buses)). Empty: every bus on the server (and with `accept_uploads = 1`, any bus a player has). |
 | `accept_uploads` | `1` (missing: `0`) | `1`: players may drive a bus the server does not have. The others see another bus, or get it with `mod_sharing = 1` ([Players' buses](#players-buses)). |
 | `mod_sharing` | `0` | `1`: mods are passed on to players, as far as their authors allow it. You accept the [terms](#passing-mods-on) with it. |
+| `uploads_keep_days` | `30` | Days a bus players sent is kept when nobody drives it, 1 to 3650. When the disk runs short, the least lately used go first. Not in the written file. |
 | `share_maps` | `0` | With `mod_sharing = 1`: a player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
 | `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
@@ -300,7 +301,7 @@ Old keys `voice_server_uid`, `voice_channel` and `voice_channel_password` are ig
 
 With `mod_sharing = 0`, buses stay with their players: the server takes no player's bus and passes none on. With `1`, it keeps the allowed buses its players send and passes on those you approve ([Passing mods on](#passing-mods-on)).
 
-- A player who meets a bus they do not have and cannot get sees another one in its place, and a message names the player and the bus.
+- A player who meets a bus they do not have and cannot get sees another one in its place, at once when its player's game does not send it, and a message names the player and the bus.
 - With `vehicles` empty and `accept_uploads = 1`, players may drive any bus they have. With `accept_uploads = 0`, the launcher offers the buses the server has.
 - With a `vehicles` list, and `mod_sharing = 1`, players who lack one of those buses can download it from the server ([Allowed buses](#allowed-buses)), if its author allows it.
 
@@ -308,15 +309,18 @@ With `mod_sharing = 0`, buses stay with their players: the server takes no playe
 
 `mod_sharing` is `0` on every server until its owner sets it, also after an update. With `mod_sharing = 1` you accept these terms:
 
-1. Only mods whose author allows it are passed on: `openomsi-share.txt` in the mod's folder, or a signed publisher pack that says so ([Sharing and paid content](MULTIPLAYER.md#sharing-and-paid-content)). Free to download does not mean free to pass on.
+1. Only mods whose author allows it are passed on: `openomsi-share.txt` in the mod's folder, or a signed publisher pack installed on the server that says so ([Sharing and paid content](MULTIPLAYER.md#sharing-and-paid-content)). Free to download does not mean free to pass on.
 2. You answer for what your server passes on, including the buses its players send. Never add the author's file to a mod that is not yours.
 3. Protected mods, paid add-ons from Steam that this computer has, and mods marked by their author never go, whatever is set.
+4. You can read what your players send (below). Tell them.
+
+**Who can read the files.** They travel encrypted and are kept sealed, but the key is on the server machine and openOMSI is open source: the operator can read what players send. The players are told so in the terms they accept.
 
 **You approve each bus first.** A bus the server does not have is checked and kept, and goes to nobody until an admin approves it. Until then the others see another bus, and its player is told. Once approved, the players there get it within about a minute, without joining again.
 
 - See and decide: the server's launcher (**Mods**), the web panel (**Players' mods**), or `mods`, `approve <number>` and `refuse <number>` in the console.
 - You see the bus, its size, who drives it, and the author and link its file names. That file is no proof of who wrote it: look before you approve.
-- A refused bus is deleted and not taken again. You can approve it later; its player's game then sends it anew.
+- A refused bus is deleted and not taken again. You can approve it later; its player's game then sends it anew the next time they join.
 - Your word is for that version of the bus: with one file changed it is another, and waits again. It holds after a restart (`vehicles/approvals.json` in the server's mod store). Buses kept by an earlier version wait too.
 - A bus the server has itself, file for file, needs no approval.
 
@@ -725,6 +729,7 @@ Tell your players what is kept, for example in the `motd`. `server.cfg` lists th
 | Who joined and left, names, **every chat message**, admin actions, errors | `server.log` beside the start script (`run-server`, `start.sh`; Docker: `docker compose logs`) | New file at every start and past `log_max_mb`. `log_keep` older files. |
 | Players' internet addresses | The same log | Public addresses cut to their network unless `log_addresses = 1`. Local network addresses are written whole. |
 | Logins, refused passwords, admin and moderator operations, with whole source addresses for web logins | `admin-audit.log` | About 3 MB in total. |
+| The players' buses (`mod_sharing = 1`), readable by the operator | The mod store, `~/.openomsi/lan-store` | `uploads_keep_days` after their last use. A refused one is deleted at once. |
 | Banned machines' identifiers | `bans.json`, the owner's list | Until the ban is lifted. |
 | Name, icon, map, players count, motd | The public list (`public_server = 1`) | Until three minutes after the server stops. |
 | Names, buses, lines, positions | Anyone asking `GET /players` (`share_positions = 1`) | Live only. |

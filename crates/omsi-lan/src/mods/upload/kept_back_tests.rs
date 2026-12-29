@@ -17,7 +17,7 @@ pub(super) fn temp(name: &str) -> PathBuf {
 }
 
 /// A mods server of this game's own code on a free port: its address and session.
-pub(super) fn server() -> (SocketAddr, u64) {
+pub(in crate::mods) fn server() -> (SocketAddr, u64) {
     let key = Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
     let session = key.session();
     let ready = crate::mods::listing::Listing::fixed((Manifest::default(), Vec::new()));

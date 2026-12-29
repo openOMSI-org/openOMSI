@@ -5359,6 +5359,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "Tvoj autobus ide igračima koje srećeš, a njihovi tebi, samo ako autor to dozvoli datotekom u fascikli moda. Plaćeni i zaštićeni modovi se nikad ne šalju."
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "Besplatno za preuzimanje ne znači slobodno za prosleđivanje. Ti odgovaraš za ono što napušta ovaj računar: nikad ne dodaj autorovu datoteku u mod koji nije tvoj."
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "Igra kojoj si domaćin ne prosleđuje modove. To rade samo namenski serveri, i tamo admin prvo odobrava svaki autobus."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "Tvoj autobus je usput šifrovan i na serveru zapečaćen, ali je i ključ tamo: ko vodi taj server može da pročita njegove datoteke."
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "Ono što dolazi od drugih se proverava, čuva odvojeno od tvojih modova i nikad ih ne zamenjuje."
 "You can turn this off at any time. If these terms change, you are asked again.": "Ovo možeš isključiti u svakom trenutku. Ako se uslovi promene, bićeš ponovo upitan."
 "Turn on sharing": "Uključi deljenje"

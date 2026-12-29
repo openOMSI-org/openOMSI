@@ -907,8 +907,9 @@ fn handle(
                     }
                 }
             }
-            // the depot file of the host's AI buses (`hofs`)
-            ["HOF", name_hex] => match server_fleet::unhex_text(name_hex) {
+            // the depot file of the host's AI buses (`hofs`); an earlier version's request, which
+            // writes it to that player's disk, is a word it does not know
+            ["DEPOT", name_hex] => match server_fleet::unhex_text(name_hex) {
                 Some(name) => hofs::answer(root, &name, &mut out)?,
                 None => writeln!(out, "ERR invalid depot name")?,
             },

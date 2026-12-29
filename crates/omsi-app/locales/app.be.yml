@@ -4218,6 +4218,7 @@
 "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.": "Ваш аўтобус перадаецца гульцам, якіх вы сустракаеце, а іхнія вам, толькі калі аўтар дазваляе гэта файлам у папцы мода. Платныя і абароненыя моды не перадаюцца ніколі."
 "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.": "Бясплатна спампаваць не значыць свабодна перадаваць. Вы адказваеце за тое, што пакідае гэты камп'ютар: ніколі не дадавайце файл аўтара ў чужы мод."
 "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.": "Гульня, якую вы хосціце, не перадае мадыфікацыі. Гэта робяць толькі выдзеленыя серверы, і адміністратар спачатку ўхваляе кожны аўтобус."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.": "Ваш аўтобус шыфруецца ў дарозе і захоўваецца на серверы запячатаным, але ключ таксама там: той, хто кіруе серверам, можа прачытаць яго файлы."
 "What comes from others is checked, kept apart from your own mods and never replaces them.": "Атрыманае ад іншых правяраецца, захоўваецца асобна ад вашых модаў і ніколі іх не замяняе."
 "You can turn this off at any time. If these terms change, you are asked again.": "Гэта можна выключыць у любы момант. Калі ўмовы зменяцца, вас спытаюць зноў."
 "Turn on sharing": "Уключыць абмен"

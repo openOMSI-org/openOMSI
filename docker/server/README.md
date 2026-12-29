@@ -73,8 +73,11 @@ folder: `openomsi.exe --root "<OMSI 2 folder>" --pack-map "<map name>" --pack-to
 
 ## Players' buses
 
-Buses stay with their players: none is sent to the server. A player who does not have another
-player's bus sees a different one in its place, and a message names the player and the bus.
+With `mod_sharing = 0`, as in the example `server.cfg`, buses stay with their players: none is
+sent to the server. A player who does not have another player's bus sees a different one in its
+place, and a message names the player and the bus. With `mod_sharing = 1` the server keeps the
+buses whose authors allow it and passes on those you approve; you can read them, so tell your
+players. See [Passing mods on](../../docs/SERVER.md#passing-mods-on).
 
 ## Automatic end-to-end test (Windows)
 

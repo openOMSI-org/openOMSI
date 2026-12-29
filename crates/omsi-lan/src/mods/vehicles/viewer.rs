@@ -204,7 +204,7 @@ impl Viewer {
         match self.wanted().get(fp) {
             Some((Wanted::Failed(why), _, fails)) => {
                 why.settled()
-                    || why.host_says(failure::says::WAITS)
+                    || why.held_back()
                     || (!why.coming() && *fails >= GIVE_UP)
                     || since.is_some_and(|s| s >= FALL_BACK_AFTER)
             }
@@ -412,10 +412,11 @@ impl Viewer {
             .name("bus-by-content".into())
             .spawn(move || {
                 let core = (!exact).then_some(core.as_str());
-                // (a host asks nobody: it takes what its players send it)
+                // (a server asks nobody: it takes what its players send it. A player's game that
+                // hosts takes nothing, so nothing is waited for there)
                 let hosting = crate::mods::upload::host().is_none();
-                let may = crate::mods::upload::taking()
-                    || hosting && crate::mods::upload::players_buses_travel();
+                let may =
+                    crate::mods::upload::taking() || hosting && crate::mods::upload::passing_on();
                 let w = if may {
                     self.make_sure(&root, &fp, core, &bus, &paint, allow_server_fleet)
                 } else {
