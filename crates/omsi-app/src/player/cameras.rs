@@ -43,20 +43,7 @@ impl Player {
         start.elapsed().as_secs_f64()
     }
 
-    /// Pose and place the driver at the wheel; `show` false hides the figure (the `driver`
-    /// setting off), `mirror_only` keeps it to the mirrors (the cab view).
-    pub(crate) fn sync_driver(
-        &mut self,
-        renderer: &Renderer,
-        scene: &mut Scene,
-        dt: f32,
-        show: bool,
-        mirror_only: bool,
-    ) {
-        self.sync_driver_hands(renderer, scene, dt, show, mirror_only, false, false);
-    }
-
-    /// As [`Player::sync_driver`], with the driver's hands shown in the cab view or not
+    /// Pose the driver at the wheel, with the hands shown in the cab view or not
     /// (Settings → "Driver's hands in the cab view").
     /// `like_omsi` sits him as OMSI 2 does, back on the seat with his hands off the wheel (Settings →
     /// "Driver sits as in OMSI 2").
@@ -70,12 +57,20 @@ impl Player {
         hands: bool,
         like_omsi: bool,
     ) {
+        let def = &self.vehicle.ty.def;
+        let slot = def.camera_std;
+        let usual = def
+            .cameras_driver
+            .get(slot)
+            .map(|c| self.own_views.view(ViewId::Driver(slot), c));
+        let eye = usual.map(|c| Vec3::from(c.pos) + self.seat + EYE_NUDGE);
         let Some(d) = self.driver.as_mut() else {
             return;
         };
         d.show_hands_in_cab = hands;
         d.set_original_pose(like_omsi && !(mirror_only && hands));
         let cab = self.vehicle.driving_cab();
+        d.eye = eye.filter(|_| cab.is_none());
         if cab != d.cab {
             let seated = match cab {
                 Some(k) => d.attach(&crate::driver::PartCar {

@@ -190,3 +190,23 @@ pub fn lower_thread_priority() {
         }
     }
 }
+
+/// [`lower_thread_priority`] for the whole program, called first thing on its first thread:
+/// the threads started later are lowered with it (on macOS each lowers itself).
+pub fn lower_process_priority() {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentProcess() -> isize;
+            fn SetPriorityClass(process: isize, class: u32) -> i32;
+        }
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x4000;
+        // SAFETY: the pseudo handle of this process and a valid class
+        unsafe {
+            SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
+        }
+    }
+    #[cfg(not(windows))]
+    lower_thread_priority();
+}

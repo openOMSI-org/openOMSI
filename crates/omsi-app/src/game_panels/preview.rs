@@ -192,6 +192,25 @@ fn preview() {
     );
 }
 
+#[test]
+#[ignore]
+fn overlay_offer_preview() {
+    omsi_ui::i18n::set_lookup(|lang, text| {
+        crate::_rust_i18n_try_translate(lang, text).map(|value| value.into_owned())
+    });
+    for lang in ["en", "fr", "de"] {
+        omsi_ui::i18n::set_language(lang);
+        picture(
+            &format!("game-panels-overlay-offer-{lang}.png"),
+            &[(
+                overlay_offer::panel(24.0, Palette::OPENOMSI),
+                Some("set_up"),
+            )],
+        );
+    }
+    omsi_ui::i18n::set_language("en");
+}
+
 /// The question of the AI driver's button, in English and with longer words.
 #[test]
 #[ignore]

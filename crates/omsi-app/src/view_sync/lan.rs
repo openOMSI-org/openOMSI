@@ -32,6 +32,8 @@ struct RemoteView {
     /// (Made once, it kept the figure guessed before their INFO named theirs - one of the
     /// map's drivers -, and on foot they were a passenger picked by their id.)
     driver_for: Option<String>,
+    /// Their driver waves (`Pose::waving`).
+    waving: bool,
 }
 
 /// The other players' vehicles as drawn and heard, by player id.
@@ -212,7 +214,11 @@ pub(crate) fn apply_lan(
             );
         }
         if !reduced {
+            let waved = std::mem::replace(&mut v.waving, rv.last.waving);
             if let Some(d) = v.driver.as_mut() {
+                if rv.last.waving && !waved {
+                    d.wave(0.0, 0, 0.0);
+                }
                 d.update(
                     r,
                     scene,
@@ -276,6 +282,7 @@ fn made(w: &World, r: &Renderer, scene: &mut Scene, rv: &RemoteVehicle) -> Remot
         driver: None,
         reduced: false,
         driver_for: None,
+        waving: false,
     };
     if !rv.stand_in && !rv.fallback {
         freetex::prepare(&mut view);

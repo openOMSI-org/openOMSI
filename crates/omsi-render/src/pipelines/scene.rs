@@ -279,7 +279,11 @@ impl SceneBase {
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
             light: options.light,
-            dry: None,
+            dry: options.studio.then_some(if options.classic_only {
+                super::dry::Look::Classic
+            } else {
+                super::dry::Look::Plain
+            }),
             rain: None,
             snow: None,
             trees: if details_trees(options) {

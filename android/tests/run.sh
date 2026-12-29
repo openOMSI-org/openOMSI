@@ -4,5 +4,6 @@ set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-javac -d "$out" java/org/openomsi/game/FolderIds.java tests/FolderIdsTest.java
+javac -d "$out" -encoding UTF-8 java/org/openomsi/game/FolderIds.java java/org/openomsi/game/PickedArchive.java tests/*.java
 java -cp "$out" org.openomsi.game.FolderIdsTest
+java -cp "$out" org.openomsi.game.PickedArchiveTest
