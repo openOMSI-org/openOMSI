@@ -10,7 +10,7 @@ The menu on the left groups the pages:
 
 | Group | Pages |
 | --- | --- |
-| **Play** | Drive, Depot, Companies, Servers, Running games |
+| **Play** | Drive, Depot, Companies, Servers, Friends, Running games |
 | **Content** | Mods, Plugins, Timetable, Add-ons |
 | **Options** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
@@ -135,6 +135,11 @@ putting a company to use in a multiplayer session are not part of it.
 
 Dedicated servers and friends' sessions: saved servers, public servers, joining by address or by
 session code. See [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
+
+## Friends
+
+Who of your friends is online and on which map, with a button to join their session; signing in goes
+through Steam. See [Friends list](MULTIPLAYER.md#friends-list).
 
 ## Running games
 

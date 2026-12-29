@@ -19,6 +19,7 @@ import { lineChoice, isChosen } from '../pages/tour-lists.js';
 import { Setvars } from '../pages/bus-list.js';
 import { MultiplayerPage } from '../pages/multiplayer.js';
 import { DriveMode } from '../pages/drive-mode.js';
+import { FriendsPage } from '../pages/friends.js';
 import { ProfilePage } from '../pages/profile.js';
 import { ModsPage } from '../pages/mods.js';
 import { TroubleshootPage, problems } from '../pages/troubleshoot.js';
@@ -43,7 +44,7 @@ const TABS = [
   ['more', 'More', 'help'],
 ];
 
-const MORE = ['games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot', 'depot', 'timetable'];
+const MORE = ['friends', 'games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot', 'depot', 'timetable'];
 // the timetable editor's three columns fit a tablet, not a phone
 const wide = () => innerWidth >= 1000;
 
@@ -51,7 +52,7 @@ export function MobileApp() {
   const s = useStore();
   // (the keys and the game controllers open from Settings, #2308: they fell back to Drive)
   const page = TABS.some((x) => x[0] === s.page) || s.page === 'controls' || MORE.includes(s.page) ? s.page : 'drive';
-  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage, depot: DepotPage, timetable: TimetablePage }[page];
+  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage, depot: DepotPage, friends: FriendsPage, timetable: TimetablePage }[page];
   const running = s.poll.instances?.length || 0;
   return html`<div class="m-shell">
     <nav class="m-rail">
@@ -72,6 +73,7 @@ function More() {
   return html`<div class="m-page">
     <h1 class="m-title">${t('More')}</h1>
     <div class="m-group">
+      ${item('friends', 'Friends', 'users', s.friends?.list?.asks.length ? String(s.friends.list.asks.length) : null)}
       ${item('depot', 'Depot', 'garage')}
       ${item('games', 'Running games', 'gamepad', running ? String(running) : null)}
       ${item('troubleshoot', 'Troubleshooting', 'alert', problems(s).length ? String(problems(s).length) : null)}

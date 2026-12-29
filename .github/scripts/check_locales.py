@@ -84,13 +84,13 @@ def load(folder: str) -> dict:
 
 
 def code_strings(root: Path) -> set[str]:
-    """Every string literal of the Rust code, the Swift launcher and the desktop launcher's page (its JS
-    quotes texts with ' as well), unescaped as far as texts need it."""
+    """Every string literal of the Rust code, the Swift launcher and the JS of the desktop launcher's
+    page and the friends service (JS quotes texts with ' as well), unescaped as far as texts need it."""
     out = set()
     for p in [*root.glob("crates/**/*.rs"), *root.glob("apple/**/*.swift")]:
         for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', p.read_text(encoding="utf-8", errors="replace")):
             out.add(lit.replace('\\"', '"').replace("\\n", "\n").replace("\\\\", "\\"))
-    for p in root.glob("launcher/ui/js/**/*.js"):
+    for p in [*root.glob("launcher/ui/js/**/*.js"), *root.glob("services/friends/*.js")]:
         text = p.read_text(encoding="utf-8", errors="replace")
         for q in ('"', "'"):
             for lit in re.findall(q + r"((?:[^" + q + r"\\\n]|\\.)*)" + q, text):

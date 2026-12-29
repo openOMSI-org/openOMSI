@@ -29,6 +29,7 @@ export const S = {
   situations: [],
   profiles: null,
   profile: null,
+  friends: null,
   poll: { stamp: '', jobs: [], instances: [] },
   toasts: [],
   changelog: false,

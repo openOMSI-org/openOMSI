@@ -33,6 +33,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   drivers in your place. A character of the new kind shows where the other player has those files too.
 - **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
   on the Irisbus Citelis, the hands were in the air inside it.
+- **A friends list in the launcher**: on the new *Friends* page, sign in through Steam, give your friend
+  code to your friends and see who is online and on which map. Turn on
+  *Friends can join the sessions I host* and they join you with one click, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
+  Steam's own page, you can block players, and you can delete your account at any time. It is
+  optional: session codes and servers work as before without signing in. It is not yet on iPhone, iPad and
+  the App Store version for Mac.
+- **See your friends in a session**: on a server or in a friend's game, the players from your friends
+  list have a green icon beside their name and are green instead of purple on the Minimap and the
+  city map, whatever name they play under. Both of you need the launcher open and to be signed in.
 - **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
   company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
