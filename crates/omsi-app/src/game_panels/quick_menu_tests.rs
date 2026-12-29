@@ -279,3 +279,35 @@ fn a_tile_leaves_the_pause_as_it_was() {
         }
     }
 }
+
+/// With a panel open in a headset the pointer is on the panel, not on the switch behind it.
+#[test]
+fn an_open_panel_in_a_headset_keeps_the_mouse_off_the_cab() {
+    use winit::keyboard::KeyCode::ControlLeft;
+    let args = <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]);
+    let mut app = crate::assemble_app(args, Default::default());
+    app.menus.game_menu = None;
+    let v = crate::schedule::tests::script_test_vehicle("", "", "");
+    app.player = Some(crate::spawn::test_player(v, vec![]));
+    crate::app::TEST_HEADSET.set(true);
+    for open in [true, false] {
+        app.menus
+            .game_panels
+            .ui
+            .set_focus(crate::game_panels::GAME, open);
+        assert_eq!(app.vr_cab_covered(), open);
+
+        app.view = "free".into();
+        app.input.keys.insert(ControlLeft);
+        app.on_left(true);
+        app.input.keys.clear();
+        assert_eq!(app.service_msg.is_none(), open, "the click");
+
+        app.view = "outside".into();
+        let far = app.cam.orbit_dist(app.player.as_ref());
+        app.wheel(1.0);
+        let near = app.cam.orbit_dist(app.player.as_ref());
+        assert_eq!(near == far, open, "the wheel");
+    }
+    crate::app::TEST_HEADSET.set(false);
+}

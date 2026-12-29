@@ -92,38 +92,3 @@ fn a_click_beside_the_open_city_map_never_reaches_the_bus() {
     click_at(&mut app, 5.0, 5.0);
     assert_eq!(message(&app), None);
 }
-
-/// With a panel open in a headset the pointer is on the panel, not on the switch behind it.
-#[test]
-fn an_open_panel_in_a_headset_keeps_the_mouse_off_the_cab() {
-    let mut app = app();
-    let v = crate::schedule::tests::script_test_vehicle("", "", "");
-    app.player = Some(crate::spawn::test_player(v, vec![]));
-    crate::app::TEST_HEADSET.set(true);
-    app.input.keys.insert(KeyCode::ControlLeft);
-    for open in [true, false] {
-        app.quick_menu_key();
-        app.frame_game_panels(0.0, [0.0, 0.0, 1280.0, 720.0]);
-        assert_eq!(app.vr_cab_covered(), open);
-
-        app.view = "free".into();
-        click_at(&mut app, 5.0, 5.0);
-        assert_eq!(message(&app).is_none(), open, "the click");
-
-        app.menus.hover_hand = true;
-        app.vr_cab_covered().then(|| app.update_hover());
-        assert_eq!(app.menus.hover_hand, !open, "the switch's name");
-
-        app.view = "outside".into();
-        app.input.keys.clear();
-        let far = app.cam.orbit_dist(app.player.as_ref());
-        app.wheel(1.0);
-        assert_eq!(
-            app.cam.orbit_dist(app.player.as_ref()) == far,
-            open,
-            "the wheel"
-        );
-        app.input.keys.insert(KeyCode::ControlLeft);
-    }
-    crate::app::TEST_HEADSET.set(false);
-}

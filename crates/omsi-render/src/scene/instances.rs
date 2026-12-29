@@ -136,6 +136,10 @@ impl Renderer {
         }
     }
 
+    pub fn drop_xr_ui(&self, scene: &mut Scene) {
+        scene.xr_ui_res.clear();
+    }
+
     /// A model begins: the meshes added from now on, one after another from one place, are
     /// one object, and a surface of it lying on an earlier one of it in the same plane is
     /// drawn over that one, as Omsi.exe draws a model mesh by mesh (`scene::overlay`). Call it

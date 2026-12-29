@@ -535,6 +535,7 @@ impl App {
         } else {
             let size = (s.config.width, s.config.height);
             self.shell.headset_panel(r, scene, size, false);
+            r.drop_xr_ui(scene);
         }
         // The separate glow belongs to the window's own picture only. The mirrors, the headset
         // and any pictures taken this frame were drawn with the frame's `main_view` flag off.
