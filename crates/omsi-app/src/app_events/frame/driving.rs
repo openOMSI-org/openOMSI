@@ -3,9 +3,6 @@
 
 use super::*;
 
-/// A still cursor over a still view is looked under this often.
-const HOVER_EVERY: std::time::Duration = std::time::Duration::from_millis(200);
-
 impl App {
     /// The cursor's aim into the cab.
     pub(super) fn frame_player_hover(&mut self) {
@@ -30,17 +27,11 @@ impl App {
                 (c.pitch * 4.0).round() as i32,
             )
         });
-        // (the cab sways with the suspension: a view that only turned waits a few frames)
-        let last = self.menus.hover_key.map(|(k, _)| k);
-        let cursor_moved = key.map(|k| (k.0, k.1)) != last.map(|k| (k.0, k.1));
-        if cursor_moved
-            || (key != last && self.perf.total_frames % 6 == 0)
-            || self
-                .menus
-                .hover_key
-                .is_none_or(|(_, at)| at.elapsed() >= HOVER_EVERY)
+        if self
+            .menus
+            .hover_look
+            .due(key, self.perf.total_frames, Instant::now())
         {
-            self.menus.hover_key = key.map(|k| (k, Instant::now()));
             self.update_hover();
         }
         self.perf.profile.add(
