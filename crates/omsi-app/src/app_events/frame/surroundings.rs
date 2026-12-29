@@ -776,7 +776,7 @@ fn play_cries(
     humans: &mut crate::humans::Humans,
     a: &omsi_audio::AudioEngine,
     playing: &mut Vec<(omsi_audio::VoiceId, u32)>,
-    gain: f32,
+    volume: f32,
     in_cab: bool,
 ) {
     playing.retain(|(voice, speaker)| {
@@ -791,7 +791,8 @@ fn play_cries(
         let clip = omsi_audio::cry::out(cry.high, cry.speaker);
         crate::view_sync::people::speak(cry.speaker, &clip);
         let params = omsi_audio::VoiceParams {
-            gain,
+            // (the clips are at -13 LUFS: at full gain a cry drowns the bus)
+            gain: 0.45 * volume,
             // (no two people sound alike)
             pitch: 0.96 + 0.02 * (cry.speaker % 5) as f32,
             position: Some(cry.position.as_vec3()),
