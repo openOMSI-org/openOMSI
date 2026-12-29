@@ -977,6 +977,12 @@ fn taa_runs_where_no_upscaler_does() {
     assert_eq!(temporal("post_aa=taa\nupscaler=dlss\n"), taa);
     assert_eq!(temporal("post_aa=taa\nupscaler=fsr1\n"), None);
     assert_eq!(temporal("post_aa=taa\ntriple_screen=1\n"), None);
+    if !cfg!(target_os = "macos") {
+        for api in ["gl", "angle"] {
+            let o = of(&format!("post_aa=taa\nmsaa=4\ngraphics_api={api}\n")).render_options();
+            assert_eq!((o.temporal, o.msaa), (None, 4), "{api}");
+        }
+    }
     // (the Vanilla modes take FXAA for it, whatever the settings say of the session's mode)
     for mode in ["vanilla", "vanilla_plus"] {
         let plain = Settings::from_text(&format!("graphics={mode}\npost_aa=taa\n"));

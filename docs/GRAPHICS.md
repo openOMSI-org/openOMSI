@@ -364,8 +364,9 @@ before it, or FXAA, and TAA is back with Enhanced. While DLSS, FSR 3 or 4 or Met
 only says that the upscaler does it.
 
 DLSS, FSR 1, 3 and 4 and MetalFX go before it when one is chosen. TAA is not used with a headset, a
-triple screen or on a phone, nor on OpenGL and DirectX 11 (ANGLE), which cannot run its motion shaders;
-`game.log` then says so, and the MSAA you had before it, or FXAA, is used. The *Low* preset turns it off, as its speed comes from the smaller render scale.
+triple screen or on a phone, nor on OpenGL and DirectX 11 (ANGLE), which cannot run its motion shaders:
+the row does not offer it there, and the MSAA stays the default. Should *Automatic* come to OpenGL,
+`game.log` says so and the MSAA is used. The *Low* preset turns it off, as its speed comes from the smaller render scale.
 
 A new setup starts on TAA as soon as its graphics are Enhanced, and the presets from *High* up choose it.
 A settings file from before TAA keeps the anti-aliasing it had. **Optimise for my PC** turns TAA off on a

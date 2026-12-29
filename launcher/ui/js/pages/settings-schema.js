@@ -58,7 +58,9 @@ const vrOn = (s, p) => windows(s, p) && !!s.vr;
 const TEMPORAL_LABELS = { dlss: 'NVIDIA DLSS (experimental)', fsr4: 'AMD FSR 4 (experimental)', fsr3: 'AMD FSR 3 (experimental)', metalfx: 'Apple MetalFX (experimental)' };
 const temporalOn = (s, p) => (s.temporal_upscalers || []).includes(s.upscaler) && !tripleOn(s) && !vrOn(s, p);
 // (`Settings::temporal`: our own TAA takes their place too, with Enhanced and where no upscaler runs)
-const taaOffered = (s, p) => enhanced(s) && !mobile(s, p) && !temporalOn(s, p) && s.upscaler !== 'fsr1' && !tripleOn(s) && !vrOn(s, p);
+// (OpenGL and ANGLE cannot do its shaders; a Mac draws with Metal whatever the setting says)
+const apiWithoutTaa = (s, p) => p !== 'macos' && ['gl', 'angle'].includes(s.graphics_api);
+const taaOffered = (s, p) => enhanced(s) && !apiWithoutTaa(s, p) && !mobile(s, p) && !temporalOn(s, p) && s.upscaler !== 'fsr1' && !tripleOn(s) && !vrOn(s, p);
 const taaOn = (s, p) => s.post_aa === 'taa' && taaOffered(s, p);
 const ownPictureSize = (s, p) => !temporalOn(s, p) && !taaOn(s, p);
 // The Anti-aliasing row: `msaa` and `post_aa` as one choice, as in the game (anti_aliasing.rs).

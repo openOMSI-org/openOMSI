@@ -68,6 +68,13 @@ test('the anti-aliasing is one row for the MSAA, FXAA and TAA', () => {
     assert.deepEqual(see({ post_aa: 'taa', ...other }), ['msaa render_scale', 'fxaa', plainOnes]);
     assert.deepEqual(see({ msaa: 4, post_aa: 'taa', ...other }), ['msaa render_scale', '4', plainOnes]);
   }
+  // (OpenGL and DirectX 11 cannot run TAA; a Mac draws with Metal whatever the setting says)
+  const windows = { ...mac, platform: 'windows' };
+  for (const graphics_api of ['gl', 'angle']) {
+    assert.deepEqual(see({ msaa: 2, post_aa: 'taa', graphics_api }, windows), ['msaa render_scale', '2', plainOnes]);
+    assert.deepEqual(see({ msaa: 2, post_aa: 'taa', graphics_api }), ['msaa', 'taa', all]);
+  }
+  for (const graphics_api of ['auto', 'dx12', 'vulkan']) assert.deepEqual(see({ msaa: 2, post_aa: 'taa', graphics_api }, windows), ['msaa', 'taa', all]);
   assert.deepEqual(see({ post_aa: 'taa' }, ios), ['msaa render_scale', 'fxaa', plainOnes]);
   assert.deepEqual(see({ msaa: 4, upscaler: 'metalfx', temporal_upscalers: ['metalfx'] }), ['msaa', 'upscaler', 'upscaler']);
   const row = page({ graphics: 'enhanced' }, mac, { keys: ['msaa'] }).rows[0];

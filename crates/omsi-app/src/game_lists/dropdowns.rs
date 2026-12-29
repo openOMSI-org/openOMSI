@@ -637,8 +637,13 @@ pub(super) fn select_state(
     let mut cur = value_text(file.get(key).unwrap_or(&serde_json::Value::Null));
     // (one row for `msaa` and `post_aa`, with TAA where it can run)
     if key == "msaa" {
-        cur = anti_aliasing::chosen(file);
-        if !anti_aliasing::taa_offered(file) {
+        let mut file = file.clone();
+        // ("Automatic" that came to OpenGL)
+        if file.get("graphics_api").is_none_or(|a| a == "auto") && omsi_render::gl_backend() {
+            file["graphics_api"] = "gl".into();
+        }
+        cur = anti_aliasing::chosen(&file);
+        if !anti_aliasing::taa_offered(&file) {
             options.retain(|o| o.0 != "taa");
         }
     }

@@ -123,6 +123,7 @@ fn taa_runs(s: &Value) -> bool {
         && text(s, "upscaler", "default") != "fsr1"
         && !on(s, "vr", false)
         && !on(s, "triple_screen", false)
+        && !crate::anti_aliasing::api_without_taa(text(s, "graphics_api", "auto"))
 }
 
 fn vendor_upscaler(s: &Value) -> bool {

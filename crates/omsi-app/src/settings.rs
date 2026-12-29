@@ -1579,7 +1579,7 @@ impl Settings {
     /// ... in a session of Enhanced graphics or of another mode: TAA belongs to Enhanced, the
     /// Vanilla modes take FXAA for it.
     pub fn temporal_in(&self, enhanced: bool) -> Option<omsi_render::Temporal> {
-        let taa = enhanced && self.post_aa == "taa" && self.upscaler != "fsr1" && !crate::platform::MOBILE && !self.vr_requested() && !self.triple.enabled;
+        let taa = enhanced && self.post_aa == "taa" && self.upscaler != "fsr1" && !crate::platform::MOBILE && !self.vr_requested() && !self.triple.enabled && !omsi_launcher_lib::anti_aliasing::api_without_taa(&self.graphics_api);
         self.temporal_upscaling().or(taa.then_some(omsi_render::Temporal::TAA))
     }
 

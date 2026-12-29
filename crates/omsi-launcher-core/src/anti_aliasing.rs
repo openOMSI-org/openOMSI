@@ -17,6 +17,19 @@ pub fn taa_offered(s: &Value) -> bool {
         && s.get("upscaler").and_then(Value::as_str) != Some("fsr1")
         && !set("vr")
         && !set("triple_screen")
+        && !s
+            .get("graphics_api")
+            .and_then(Value::as_str)
+            .is_some_and(api_without_taa)
+}
+
+/// The graphics APIs whose shaders cannot do TAA: OpenGL, and DirectX 11 through ANGLE. (A Mac
+/// draws with Metal whatever the setting says.)
+pub fn api_without_taa(api: &str) -> bool {
+    !cfg!(target_os = "macos")
+        && ["gl", "angle", "dx11", "d3d11"]
+            .iter()
+            .any(|a| api.trim().eq_ignore_ascii_case(a))
 }
 
 /// The choice these settings mean: `off`, `fxaa`, `taa` or the MSAA's samples.
@@ -91,10 +104,18 @@ mod tests {
             ("upscaler", json!("fsr1")),
             ("vr", json!(true)),
             ("triple_screen", json!(true)),
+            #[cfg(not(target_os = "macos"))]
+            ("graphics_api", json!("gl")),
+            #[cfg(not(target_os = "macos"))]
+            ("graphics_api", json!("angle")),
         ] {
             let mut other = s.clone();
             other[key] = value;
             assert_eq!(chosen(&other), "4", "{key}");
+        }
+        for api in ["auto", "dx12", "vulkan"] {
+            s["graphics_api"] = json!(api);
+            assert_eq!(chosen(&s), "taa", "{api}");
         }
     }
 }
