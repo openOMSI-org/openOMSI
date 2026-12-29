@@ -70,6 +70,7 @@ impl Offscreen<'_> {
         if let Some(t) = traffic.as_mut() {
             // the camera the snapshots are taken with is the player's eye for the traffic
             let view_cam = eye_camera(args, Some(&*t), player.as_ref(), camera);
+            follow_obstacles(player.as_mut(), world);
             traffic_inputs(
                 t,
                 Some(&view_cam),

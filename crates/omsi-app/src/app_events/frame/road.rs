@@ -68,6 +68,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             .as_ref()
             .map(|w| w.fog.0 as f64)
             .unwrap_or(50000.0);
+        follow_obstacles(cx.player.player.as_mut(), w);
         traffic_inputs(
             t,
             cx.view.camera.as_ref(),

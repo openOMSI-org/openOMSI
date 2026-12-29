@@ -1183,6 +1183,7 @@ impl TrafficSim {
                 real + 6.0,
                 extent,
                 &obstacles,
+                f64::MIN,
             );
             best_seen = best_seen.max(c);
             if debug {

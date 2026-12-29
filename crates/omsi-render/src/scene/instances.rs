@@ -88,6 +88,7 @@ impl Renderer {
             premultiplied: Default::default(),
             transposed: Default::default(),
             overlay_res: Vec::new(),
+            xr_ui_res: Vec::new(),
             dirty: true,
             changed: Vec::new(),
             mesh_pages: Vec::new(),
@@ -133,6 +134,10 @@ impl Renderer {
             pbr_maps: HashMap::new(),
             snow_textures: Default::default(),
         }
+    }
+
+    pub fn drop_xr_ui(&self, scene: &mut Scene) {
+        scene.xr_ui_res.clear();
     }
 
     /// A model begins: the meshes added from now on, one after another from one place, are
