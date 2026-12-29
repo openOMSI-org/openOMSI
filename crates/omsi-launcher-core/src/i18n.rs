@@ -13,6 +13,8 @@ pub static TABLES: &str = concat!(
     include_str!("../../omsi-app/locales/server_fleet.yml"),
     "\n",
     include_str!("../../omsi-app/locales/companies.yml"),
+    "\n",
+    include_str!("../../omsi-app/locales/career.yml"),
 );
 
 macro_rules! languages {

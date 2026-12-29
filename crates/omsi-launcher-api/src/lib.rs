@@ -7,6 +7,7 @@
 
 mod addons;
 mod auto_setup;
+mod career;
 mod companies;
 mod folders;
 mod friends;
@@ -995,7 +996,8 @@ fn layer(args: &Value) -> Result<String, String> {
 }
 
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
-    companies::dispatch(cmd, args)
+    career::dispatch(cmd, args)
+        .or_else(|| companies::dispatch(cmd, args))
         .unwrap_or_else(|| answer(cmd, args, p))
         .map_err(|e| core::i18n::tr(&e))
 }

@@ -134,6 +134,10 @@ impl App {
             };
             self.autosave_last_situation();
             self.save_career();
+            // (a crash later on does not lose the trips driven)
+            if self.session.career.trip_unsaved {
+                self.save_session();
+            }
         }
     }
 

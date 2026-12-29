@@ -33,6 +33,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   drivers in your place. A character of the new kind shows where the other player has those files too.
 - **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
   on the Irisbus Citelis, the hands were in the air inside it.
+- **Career**: a story of your own in the launcher (*Career*, under Play). Begin as a trainee on a map
+  you like, with a weekly roster cut out of its real timetable. Drive your shifts, answer what the
+  day brings, and win over the regulars of each line. Later you may found a company: buy used buses,
+  hire drivers, sign lines and bid for whole networks, or stay at the wheel to the end. It has six
+  chapters, three endings and three levels of difficulty, needs no connection and works on every map with
+  a timetable, on computers, phones and tablets. Authors of maps can add their own people and events.
+  Its company is one of the Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
 - **A friends list in the launcher**: on the new *Friends* page, sign in through Steam, give your friend
   code to your friends and see who is online and on which map. Turn on
   *Friends can join the sessions I host* and they join you with one click, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on

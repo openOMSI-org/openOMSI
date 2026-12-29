@@ -1080,6 +1080,16 @@ fn todays_year_is_kept_when_the_player_asks_for_it() {
         year(serde_json::json!({"use_real_date": true, "use_real_year": true})),
         format!("{y:04}")
     );
+    // a career's shift is of its own day
+    later.own_clock = true;
+    let on =
+        serde_json::json!({"use_real_date": true, "use_real_year": true, "use_real_time": true});
+    let a = duty_args_with_settings(&later, &dir, &on).unwrap();
+    let after = |k: &str| a[a.iter().position(|x| x == k).unwrap() + 1].clone();
+    assert_eq!(
+        (after("--date").as_str(), after("--time").as_str()),
+        ("2021-01-01", "09:00")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
