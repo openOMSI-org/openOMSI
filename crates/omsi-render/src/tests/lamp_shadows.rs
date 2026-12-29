@@ -1,5 +1,7 @@
 use super::*;
 
+mod shadow_sizes;
+
 pub(super) fn lamp_shadows_renderer() -> Renderer {
     renderer()
 }

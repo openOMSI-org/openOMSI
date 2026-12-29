@@ -83,8 +83,12 @@ fn shadow_tent_axis(t0: f32, p: f32, r: f32, d: f32) -> vec4<f32> {
     return vec4<f32>(w, b / max(w, vec2<f32>(1e-6)));
 }
 
+fn shadow_near_dims() -> vec2<f32> {
+    return vec2<f32>(1.0 + shadow_close_share(), 1.0) * shadow_map_size();
+}
+
 fn shadow_tent_near(uv: vec2<f32>, size: f32, origin: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {
-    let dims = vec2<f32>(1.0 + shadow_close_share(), 1.0) * shadow_map_size();
+    let dims = shadow_near_dims();
     let k = max(1.0, floor(widen + 0.5));
     let pl = shadow_tent_place(uv, size, widen);
     let x = shadow_tent_axis(pl.z, pl.x, SHADOW_TENT * k, 2.0 * k);
