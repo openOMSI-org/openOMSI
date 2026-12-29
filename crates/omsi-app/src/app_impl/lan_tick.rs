@@ -63,6 +63,7 @@ impl App {
             .as_ref()
             .map(|d| &d.trips[d.trip_index])
             .map(|t| (t.line.as_str(), t.terminus.as_str()));
+        let driver = self.player.as_ref().and_then(|p| p.driver.as_ref());
         let frame = lan::LanInput {
             listener: self.camera.as_ref().map(|c| c.position),
             muffled: self.cam.in_cab || self.net.inside_remote.is_some(),
@@ -82,15 +83,8 @@ impl App {
             inside_of: self.net.inside_remote,
             radio_keyed,
             collisions: self.settings.player_collisions && !self.paused,
-            waving: self
-                .player
-                .as_ref()
-                .and_then(|p| p.driver.as_ref())
-                .is_some_and(|d| d.waving()),
-            figure: self
-                .player
-                .as_ref()
-                .and_then(|p| p.driver.as_ref())
+            waving: driver.is_some_and(|d| d.waving()),
+            figure: driver
                 .map(|d| d.human_type())
                 .or_else(crate::driver::character::mine)
                 .map(|t| t.def.path.clone()),

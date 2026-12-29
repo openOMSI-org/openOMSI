@@ -441,12 +441,14 @@ fn put_tail(w: &mut BitWriter, pose: &Pose) {
         w.put(k.crouch as u64, 1);
         let lift = if k.lift.is_finite() { k.lift } else { 0.0 };
         w.put((lift.clamp(0.0, 2.55) * 100.0).round() as u64, 8);
-    } else {
-        // (an older game stops at this bit)
+    } else if pose.waving {
+        // (no walker; an older game stops here)
         w.put(0, 1);
     }
-    // later still: the driver waves
-    w.put(pose.waving as u64, 1);
+    // later still, and only then: the driver waves
+    if pose.waving {
+        w.put(1, 1);
+    }
 }
 
 /// A rear section from where the receiver will put the front (its rounded position).
@@ -841,18 +843,9 @@ mod tests {
             (p.walker, p.waving) = (walker, true);
             let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
             assert!(q.waving && q.walker.is_some() == walker.is_some());
-            // (the state of a game that knows no wave, its last byte filled with zeros)
+            // (without one the state is what an older game sends)
             p.waving = false;
-            let mut w = BitWriter::with_header(&[]);
-            put_tail(&mut w, &p);
-            let bits = w.buf.len() * 8 + w.n as usize - if walker.is_some() { 1 } else { 2 };
-            let (data, mut old) = (w.finish(), BitWriter::with_header(&[]));
-            let mut r = BitReader::new(&data);
-            for _ in 0..bits {
-                old.put(r.get(1).unwrap(), 1);
-            }
-            let mut q = p.clone();
-            get_tail(&mut BitReader::new(&old.finish()), &mut q);
+            let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
             assert!(!q.waving);
         }
     }
@@ -871,7 +864,7 @@ mod tests {
             p.collisions = collisions;
             let mut w = BitWriter::with_header(&[]);
             put_tail(&mut w, &p);
-            let before = w.buf.len() * 8 + w.n as usize - 13;
+            let before = w.buf.len() * 8 + w.n as usize - 12;
             let data = w.finish();
             let mut q = p.clone();
             (q.collisions, q.walker) = (!collisions, Some(Walker::default()));
