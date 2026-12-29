@@ -478,14 +478,21 @@ mod tests {
             assert_eq!(v.str_var("SetLineTo"), "7");
             let line = v.ty.program.str_var("Linie").unwrap() as usize;
             v.state.str_vars[line] = "7".into();
+            // tour_way measures the hop from the vehicle's world position.
+            traffic.cars[ci].body.apply(&mut v);
             traffic.cars[ci].vehicle = v;
             let (next, now) = if visible_hop {
                 (placing_back(2.0), DEPART - 300.0)
             } else {
                 (placing(SET_DOWN + 500.0), DEPART - 900.0)
             };
+            let way = tour_way(&traffic, ci, &next.section);
             assert!(matches!(
-                take_on(&mut sim, ci, next, &mut traffic, now, visible_hop),
+                (visible_hop, &way),
+                (true, TourWay::Hop(..)) | (false, TourWay::Drive(..))
+            ));
+            assert!(matches!(
+                sim.take_trip_on(1, ci, next, &mut traffic, now, way, visible_hop),
                 Placed::Early
             ));
             let car = &traffic.cars[ci];
