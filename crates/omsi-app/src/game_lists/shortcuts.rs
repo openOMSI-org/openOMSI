@@ -76,8 +76,10 @@ pub(super) fn capture(app: &mut App, scan: Option<i32>, chord: i32, index: usize
 pub(super) fn begin_capture(app: &mut App, index: usize) {
     app.menus.key_capture = Some((true, SHORTCUT_CAPTURE + index));
     app.service_msg = Some((
-        omsi_ui::i18n::tr("Press a key for this shortcut (Delete clears it, Esc cancels)")
-            .into_owned(),
+        omsi_ui::i18n::tr_fill(
+            "Press a key for this shortcut (Delete clears it, Esc cancels)",
+            &[],
+        ),
         5.0,
     ));
     app.refresh_list();
@@ -98,7 +100,7 @@ pub(super) fn reset_all(app: &mut App) {
     app.settings.shortcuts.clear_all();
     remember_setting("shortcuts", "");
     app.service_msg = Some((
-        omsi_ui::i18n::tr("App shortcuts back to their defaults").into_owned(),
+        omsi_ui::i18n::tr_fill("App shortcuts back to their defaults", &[]),
         3.0,
     ));
     app.refresh_list();

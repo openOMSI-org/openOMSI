@@ -3884,7 +3884,7 @@ Whether the game menu is open.
 
 `omsi.game.notify(text, [kind], [seconds])` → boolean
 
-A notification of the game's own (the cards the server's messages use): `kind` `"info"`, `"warning"` or `"alert"`.
+A notification of the game's own (the cards the server's messages use): `kind` `"info"`, `"warning"` or `"alert"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.
 
 Parameters: `text` string; `kind` string, optional; `seconds` number, optional.
 

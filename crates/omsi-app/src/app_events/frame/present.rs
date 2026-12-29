@@ -294,7 +294,7 @@ impl App {
                         crate::platform::to_gallery(&path);
                         if cfg!(target_os = "android") {
                             self.service_msg = Some((
-                                omsi_ui::tr("Screenshot saved to the gallery").into_owned(),
+                                omsi_ui::i18n::tr_fill("Screenshot saved to the gallery", &[]),
                                 4.0,
                             ));
                         }
