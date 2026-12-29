@@ -13,6 +13,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
   `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
   does not touch online play.
+- **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
+  validators, on-board computers and passenger displays from installed packs. Add one, click the old one
+  to take it out, and move the new one into place with the sliders. A bus can have several, and the game
+  keeps them for that bus. Offline only. Modders: a pack offers its equipment in `.device` files, see
+  [docs/MODDING.md](docs/MODDING.md).
 - **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the
   next stops, the information bar, the chat, plugin panels, the *Alt* menu and its forms, the city
   map, the trip report and the photo mode's panel now show in front of you. They were only on the
@@ -61,6 +66,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
   a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
   crowns thin out. It is part of *Detailed trees* and *Windy trees*.
+- **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
+  stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
+  on *Moving tree shadows* (off by default).
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).
