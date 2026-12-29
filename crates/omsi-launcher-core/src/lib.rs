@@ -2212,6 +2212,10 @@ pub struct TripInfo {
 
 #[derive(Serialize, Clone, Debug)]
 pub struct TourInfo {
+    /// Whether this same service can be loaded on the previous calendar date.
+    pub prep_previous: bool,
+    /// Trips beyond 24:00 normally belong to yesterday's tour.
+    pub from_yesterday: bool,
     /// Selection identity within a line; the displayed number may repeat on other days.
     pub id: String,
     pub number: String,
@@ -2361,6 +2365,13 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
     let chrono = omsi_map::active_chrono_dirs(map_dir, code);
     let off = omsi_map::chrono_deactivated_lines(&chrono);
     let data = omsi_timetable::TimetableData::load_with_chrono(map_dir, &chrono, &off);
+    // Only a Chrono boundary warrants reading a second timetable. Do this once per
+    // list, never on a frame or for each click. Keep the world's date independent.
+    let previous = omsi_map::active_chrono_dirs(map_dir, day_before(code));
+    let before = (previous != chrono).then(|| {
+        let off = omsi_map::chrono_deactivated_lines(&previous);
+        omsi_timetable::TimetableData::load_with_chrono(map_dir, &previous, &off)
+    });
     // which tours run that day: the tour's mask as the game reads it (bits 0-6 Monday to
     // Sunday, 7 a public holiday, 8 school days, 9 school holidays: the original, #1883)
     let calendar = omsi_map::Calendar::load(&map_dir.join("Holidays.txt")).unwrap_or_default();
@@ -2390,6 +2401,19 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
     for b in &data.bus_stops {
         stop_name.entry(b.object_id).or_insert(b.name.trim());
     }
+    let runs_on = |mask: i32, c: i32| {
+        let day = if calendar.is_holiday(c) {
+            1 << 7
+        } else {
+            1 << weekday(c)
+        };
+        let school = if calendar.in_holiday_range(c) {
+            1 << 9
+        } else {
+            1 << 8
+        };
+        mask & day != 0 && mask & school != 0
+    };
     let mut next_runs: HashMap<i32, Option<String>> = HashMap::new();
     let mut out = Vec::new();
     for l in &data.lines {
@@ -2400,29 +2424,16 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
         let mut tours = Vec::new();
         for (index, t) in l.tours.iter().enumerate() {
             let mask = t.extra.trim().parse::<i32>().unwrap_or(1023);
-            let runs_on = |c: i32| {
-                let day = if calendar.is_holiday(c) {
-                    1 << 7
-                } else {
-                    1 << weekday(c)
-                };
-                let school = if calendar.in_holiday_range(c) {
-                    1 << 9
-                } else {
-                    1 << 8
-                };
-                mask & day != 0 && mask & school != 0
-            };
             // (and yesterday's night tour: its trips past 24:00 run today, #1576)
             let night = t.trips.iter().any(|tt| tt.departure >= 24.0 * 60.0);
             let runs = (mask & day_bit != 0 && mask & school_bit != 0)
-                || (night && runs_on(day_before(code)));
+                || (night && runs_on(mask, day_before(code)));
             let next_run = next_runs
                 .entry(mask)
                 .or_insert_with(|| {
                     (0..400)
                         .map(|k| add_days(code, k))
-                        .find(|c| runs_on(*c))
+                        .find(|c| runs_on(mask, *c))
                         .map(|c| format!("{:04}-{:02}-{:02}", c / 10000, c / 100 % 100, c % 100))
                 })
                 .clone();
@@ -2520,7 +2531,42 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
             let first = trips.first().map(|t| t.departure).unwrap_or(0.0);
             let last = trips.last().map(|t| t.arrival).unwrap_or(0.0);
             let id = serde_json::to_string(&(index, &t.number, &t.ai_group, &t.extra))?;
+            // The game resolves a displayed number to the first available tour,
+            // falling back to the first of that number. A weekend variant with
+            // the same number must never take the place of the selected duty.
+            let prep_previous = if trips.iter().any(|x| x.departure.rem_euclid(86400.) < 1800.) {
+                let old = before
+                    .as_ref()
+                    .and_then(|d| d.lines.iter().find(|line| line.name == l.name));
+                let candidates = old
+                    .unwrap_or(l)
+                    .tours
+                    .iter()
+                    .filter(|x| x.number.eq_ignore_ascii_case(&t.number));
+                let yesterday = day_before(code);
+                let selected = candidates
+                    .clone()
+                    .find(|x| {
+                        let mask = x.extra.trim().parse::<i32>().unwrap_or(1023);
+                        runs_on(mask, yesterday)
+                            || (x.trips.iter().any(|tt| tt.departure >= 1440.)
+                                && runs_on(mask, day_before(yesterday)))
+                    })
+                    .or_else(|| candidates.into_iter().next());
+                selected == Some(t)
+                    && before.as_ref().is_none_or(|data| {
+                        old.is_some()
+                            && t.trips.iter().all(|tt| {
+                                data.trips.iter().find(|x| x.is_named(&tt.trip))
+                                    == trip_named.get(&key(&tt.trip)).copied()
+                            })
+                    })
+            } else {
+                true
+            };
             tours.push(TourInfo {
+                prep_previous,
+                from_yesterday: night && runs_on(mask, day_before(code)),
                 id,
                 number: t.number.clone(),
                 ai_group: t.ai_group.clone(),
@@ -2549,6 +2595,42 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
     }
     out.sort_by(|a, b| natural_key(&a.name).cmp(&natural_key(&b.name)));
     Ok(out)
+}
+
+/// Suggest a calendar start for the native launcher without shifting the trip itself.
+pub fn trip_start(
+    day: &str,
+    departure: f64,
+    prep: i32,
+    real_date: bool,
+    tour: Option<&TourInfo>,
+) -> (i32, String, bool) {
+    let departure = (departure / 60.0).floor() as i32;
+    let minute = departure.rem_euclid(1440);
+    let next =
+        prep > 0 && departure >= 1440 && tour.is_some_and(|t| !t.from_yesterday) && !real_date;
+    let Some(code) = omsi_map::date_code(day) else {
+        return (minute, day.to_string(), false);
+    };
+    let early = minute < prep;
+    if early && (real_date || (!next && tour.is_some_and(|t| !t.prep_previous))) {
+        return (0, day.to_string(), true);
+    }
+    let date = match (next, early) {
+        (true, false) => add_days(code, 1),
+        (false, true) => day_before(code),
+        _ => code,
+    };
+    (
+        (minute - prep).rem_euclid(1440),
+        format!(
+            "{:04}-{:02}-{:02}",
+            date / 10000,
+            date / 100 % 100,
+            date % 100
+        ),
+        false,
+    )
 }
 
 mod date_codes;
@@ -3355,6 +3437,8 @@ pub fn cli(cmd: &str, arg: &str) -> Result<Value> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod trip_preparation_tests;
 
 /// The machine's local date and time: (year, month, day, hour, minute).
 #[cfg(unix)]

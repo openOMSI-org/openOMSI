@@ -318,6 +318,7 @@ fn a_picked_trip_starts_the_rest_of_the_tour() {
         ..Default::default()
     };
     let a = duty_args_for_root(&d, Path::new("test-omsi")).unwrap();
+    assert!(a.iter().any(|x| x == "--keep-time"));
     let k = a.iter().position(|x| x == "--trip").unwrap();
     assert_eq!(
         (a[k + 1].as_str(), a[k + 2].as_str()),
