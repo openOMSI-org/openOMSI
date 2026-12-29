@@ -25,6 +25,8 @@ use crate::script_texture::{script_texture_subscription_table, script_texture_ta
 use crate::variable_schema;
 mod buses;
 mod car_sync;
+mod chat_filter;
+pub use chat_filter::filter_chat;
 pub mod points;
 mod sound_sync;
 use crate::animation_sync;
@@ -54,13 +56,6 @@ const CLOCK_JUMP: f64 = 2.0;
 const CHAT_LINES: usize = 6;
 /// Chat lines kept (the chat window scrolls back through them).
 pub const CHAT_KEEP: usize = 200;
-
-/// A chat line with its bad words starred out (rustrict: profanity, slurs and the usual
-/// ways of writing around a filter, without a word list to keep).
-pub fn filter_chat(text: &str) -> String {
-    use rustrict::CensorStr;
-    text.censor()
-}
 
 /// Another player of the session as the maps show them.
 #[derive(Debug, Clone, PartialEq)]
