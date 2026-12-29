@@ -11,6 +11,7 @@ mod folders;
 mod game_choices;
 pub mod i18n;
 mod lines;
+mod mod_sets;
 mod photos;
 mod plugin_catalog;
 mod profiles;
@@ -460,6 +461,11 @@ fn mod_install(path: String, mode: String) -> Answer {
         )
         .map_err(err)?,
     )
+}
+
+fn mods_clear_finished() -> Answer {
+    core::install::clear_finished();
+    Ok(json!(true))
 }
 
 // --- games -----------------------------------------------------------------------------
@@ -1214,16 +1220,15 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "add_hofs" => add_hofs(arg::<Vec<String>>(args, "files")?),
         "share_map_hofs" => share_map_hofs(arg::<String>(args, "map")?),
         "mod_set_enabled" => mod_set_enabled(arg::<String>(args, "id")?, arg::<bool>(args, "on")?),
+        "mod_sets_get" => mod_sets::get(),
+        "mod_sets_save" => mod_sets::save(arg(args, "sets")?),
         "mod_remove" => mod_remove(arg::<String>(args, "id")?),
         "mod_remove_preview" => mod_remove_preview(arg::<String>(args, "id")?),
         "map_owner" => map_owner(arg::<String>(args, "file")?),
         "mod_inspect" => mod_inspect(arg::<String>(args, "path")?),
         "mod_install" => mod_install(arg::<String>(args, "path")?, arg::<String>(args, "mode")?),
         "mod_cancel" => Ok(json!(core::install::cancel(arg::<u64>(args, "id")?))),
-        "mods_clear_finished" => {
-            core::install::clear_finished();
-            Ok(json!(true))
-        }
+        "mods_clear_finished" => mods_clear_finished(),
         "poll" => poll(),
         "stop_game" => stop_game(arg::<u32>(args, "pid")?),
         "game_log" => game_log(

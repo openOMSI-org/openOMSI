@@ -21,6 +21,7 @@ import { MultiplayerPage } from '../pages/multiplayer.js';
 import { DriveMode } from '../pages/drive-mode.js';
 import { ProfilePage } from '../pages/profile.js';
 import { ModsPage } from '../pages/mods.js';
+import { ModSetOffer } from '../pages/mod-sets.js';
 import { TroubleshootPage, problems } from '../pages/troubleshoot.js';
 import { SettingsPage } from '../pages/settings.js';
 import { ControlsPage } from '../pages/controls.js';
@@ -152,6 +153,7 @@ function MobileDrive() {
     <section class="m-list">
       <${AutoSetupOffer} />
       <${DriveMode} />
+      <${ModSetOffer} />
       ${joined && noServerBus() && html`<p class="muted small">${t('The server offers none of the vehicles installed here')}</p>`}
       <div class="m-group">
         ${row('map', 'map', 'Map', mapLabel, joined ? t('Set by {server}', { server: srv.name || c.lan_addr }) : null, joined)}
