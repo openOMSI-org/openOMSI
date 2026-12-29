@@ -40,7 +40,8 @@ signature, the date, the app and that it is the account of the sign-in. It comes
 * **Hashes of the sign-in tokens.** The token itself is only on the player's computer. One not used for
   180 days ends, so a sign-out without a connection ends then at the latest.
 * **In memory only, while the launcher is connected**: the map's folder name and the short code of a
-  session the player hosts, only if they turned that on. No address, bus or position.
+  session the player hosts, only if they turned that on. The service gets no address, bus or position, but whoever has an
+  ordinary session code gets to the host's address.
 * An account not used for two years is deleted, and at once when the player asks. What stays is that
   somebody else blocked it, under half of the SteamID's keyed hash: the same Steam account gets the same
   number again, and is still blocked. Cloudflare can restore a Durable Object's database for thirty
@@ -58,5 +59,6 @@ account. After an outage launchers try again after 5 seconds, then ever more rar
 ## Deploy
 
 `.github/workflows/services.yml` deploys it as the others; nothing to set by hand. `node --test` tries
-the rules (Node 22.13 or later). To try the launcher against a local copy: `npx wrangler dev`, and
-`OMSI_FRIENDS_URL=http://127.0.0.1:8787` for the launcher.
+the rules (Node 22.13 or later). To try the launcher against a local copy:
+`npx wrangler dev --local-upstream 127.0.0.1:8787` (without it Steam sends the browser to the real
+address), and `OMSI_FRIENDS_URL=http://127.0.0.1:8787` for the launcher.

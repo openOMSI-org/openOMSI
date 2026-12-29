@@ -577,7 +577,7 @@ fn hear(s: &mut State, text: &str) {
 }
 
 /// What friends see of the games that run: the map's folder, and the short code of a session
-/// this player hosts, which names no address.
+/// this player hosts, if they allow it: an ordinary one leads to their address.
 fn status(games: &[core::instances::Instance], join: bool) -> Value {
     let hosted = |g: &core::instances::Instance| {
         let lan = g.lan_status.as_ref()?;
