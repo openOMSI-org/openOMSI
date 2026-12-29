@@ -4809,3 +4809,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: kontrollera en gång åt vilket håll kraftåterkopplingen trycker. Åt fel håll drar ratten bort från mitten i stället för att gå tillbaka dit."
 "The direction is right": "Riktningen stämmer"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Slå på detta om ratten drar bort från mitten i stället för att gå tillbaka dit. Testet under Kontroller → Spelkontroller visar vilken riktning som är rätt."
+"Are you streaming? An overlay is ready for you": "Streamar du? Ett överlägg är redo för dig"

@@ -3985,3 +3985,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: 포스 피드백이 미는 방향을 한 번 확인하세요. 방향이 반대이면 휠이 중앙으로 돌아오지 않고 중앙에서 멀어집니다."
 "The direction is right": "방향이 맞음"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "휠이 중앙으로 돌아오지 않고 멀어지면 켜세요. 조작 설정 → 게임 컨트롤러의 테스트로 올바른 방향을 알 수 있습니다."
+"Are you streaming? An overlay is ready for you": "방송 중이신가요? 오버레이가 준비되어 있습니다"

@@ -4224,3 +4224,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: एक बार जाँच लें कि इसका फ़ोर्स फ़ीडबैक किस ओर धकेलता है। उल्टी दिशा में व्हील केंद्र पर लौटने के बजाय उससे दूर खिंचता है।"
 "The direction is right": "दिशा सही है"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "इसे चालू करें अगर व्हील केंद्र पर लौटने के बजाय उससे दूर खिंचता है। कंट्रोल → गेम कंट्रोलर में दिया गया परीक्षण बताता है कि सही दिशा कौन सी है।"
+"Are you streaming? An overlay is ready for you": "क्या आप स्ट्रीम कर रहे हैं? आपके लिए एक ओवरले तैयार है"

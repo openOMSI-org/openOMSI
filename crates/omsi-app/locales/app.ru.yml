@@ -5396,3 +5396,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: один раз проверьте, в какую сторону толкает обратная связь. При неверном направлении руль уходит от центра, а не возвращается к нему."
 "The direction is right": "Направление верное"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Включите, если руль уходит от центра, а не возвращается к нему. Проверка в разделе «Управление → Игровые контроллеры» покажет, какое направление верное."
+"Are you streaming? An overlay is ready for you": "Вы ведёте стрим? Для вас готов оверлей"

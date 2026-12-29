@@ -4222,3 +4222,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: кері байланыс күші қай жаққа итеретінін бір рет тексеріңіз. Бағыты теріс болса, руль ортаға қайтудың орнына одан алыстайды."
 "The direction is right": "Бағыты дұрыс"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Руль ортаға қайтудың орнына одан алыстаса, осыны қосыңыз. «Басқару → Ойын контроллерлері» бөліміндегі тексеру қай бағыт дұрыс екенін көрсетеді."
+"Are you streaming? An overlay is ready for you": "Трансляция жүргізіп жатырсыз ба? Сізге оверлей дайын"

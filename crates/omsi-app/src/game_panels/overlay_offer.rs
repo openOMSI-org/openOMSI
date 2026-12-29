@@ -1,0 +1,166 @@
+use super::*;
+use omsi_plugin::ui::Anchor;
+use omsi_ui::tr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+const LOOK_EVERY: f32 = 60.0;
+const SETTLED: f32 = 3.0;
+const READ: f32 = 8.0;
+const LONGEST: f32 = 30.0;
+
+/// Tells whoever has a streaming program open that there is an overlay for them, once.
+#[derive(Default)]
+pub(crate) struct OverlayOffer {
+    found: Arc<AtomicBool>,
+    look_in: f32,
+    still: f32,
+    seen: f32,
+    pub(crate) shown: bool,
+}
+
+impl OverlayOffer {
+    fn look(&mut self, dt: f32) {
+        self.look_in -= dt;
+        if self.look_in > 0.0 {
+            return;
+        }
+        self.look_in = LOOK_EVERY;
+        let found = self.found.clone();
+        std::thread::spawn(move || {
+            if omsi_platform::streaming::program_running() {
+                found.store(true, Ordering::Relaxed);
+            }
+        });
+    }
+
+    /// True once it has been on the screen long enough to be read.
+    fn step(&mut self, dt: f32, free: bool) -> bool {
+        self.still = if free { self.still + dt } else { 0.0 };
+        self.shown = self.still >= SETTLED;
+        if self.shown {
+            self.seen += dt;
+        }
+        self.seen >= LONGEST || (!self.shown && self.seen >= READ)
+    }
+}
+
+pub(super) fn frame(app: &mut crate::App, dt: f32) {
+    if cfg!(any(target_os = "android", target_os = "ios")) || app.settings.stream_overlay_offered {
+        return;
+    }
+    if app.settings.stream_overlay {
+        return done(app);
+    }
+    let free = app.settings.notes && room_for_it(app);
+    let offer = &mut app.menus.game_panels.overlay_offer;
+    if !offer.found.load(Ordering::Relaxed) {
+        offer.look(dt);
+    } else if offer.step(dt, free) {
+        done(app);
+    }
+}
+
+fn room_for_it(app: &crate::App) -> bool {
+    let standing = app
+        .player
+        .as_ref()
+        .is_some_and(|p| p.vehicle.physics.velocity_kmh().abs() < 1.0);
+    standing
+        && app.mouse_steers_in_view()
+        && !app.menu_or_map_open()
+        && !app.menus.game_panels.any_asked_for()
+        && !app.menus.clean_screen
+        && !app.menus.hud_arrange
+        && !app.has_process_permission_prompt()
+        && !app.integrations.plugin_focus()
+        && app.menus.tutorial.is_none()
+        && app.menus.editor.is_none()
+        && app.photo.is_none()
+        && !crate::lan::chat_open(&app.net.remotes)
+}
+
+fn done(app: &mut crate::App) {
+    app.menus.game_panels.overlay_offer.shown = false;
+    app.settings.stream_overlay_offered = true;
+    crate::game_lists::remember_setting("stream_overlay_offered", "1");
+}
+
+pub(super) fn panel(pal: Palette) -> Panel {
+    let place = ["Options", "Interface", "Stream overlay"].map(|t| tr(t).into_owned());
+    card(
+        Anchor::Top,
+        0.0,
+        24.0,
+        460.0,
+        240,
+        pal,
+        vec![
+            title(&tr("Are you streaming? An overlay is ready for you")),
+            text(&tr(overlay_panel::DESCRIPTION), 13.0, Weight::Regular),
+            note(&place.join(" → "), pal),
+            grow_row(vec![
+                button("set_up", &tr("Set up my overlay"), Some("tune")),
+                button("no", &tr("No thanks"), Some("close")),
+            ]),
+        ],
+    )
+}
+
+pub(super) fn click(app: &mut crate::App, id: &str) {
+    if id == "set_up" {
+        overlay_panel::open(app);
+        overlay_panel::click(app, "on");
+        app.frame_stream_overlay(0.0);
+        overlay_panel::click(app, "set_up");
+    }
+    if matches!(id, "set_up" | "no") {
+        done(app);
+    }
+}
+
+/// Escape: as "No thanks".
+pub(super) fn close(app: &mut crate::App) -> bool {
+    let shown = app.menus.game_panels.overlay_offer.shown;
+    if shown {
+        done(app);
+    }
+    shown
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_waits_for_the_bus_to_stand_and_goes_once_read() {
+        let mut o = OverlayOffer::default();
+        assert!(!o.step(2.0, true) && !o.shown);
+        assert!(!o.step(2.0, false) && !o.shown, "driving off starts over");
+        assert!(!o.step(3.0, true) && o.shown);
+        assert!(!o.step(0.1, false) && !o.shown, "too short to be read");
+        assert!(!o.step(3.0, true) && !o.step(3.0, true) && o.shown);
+        assert!(o.step(0.1, false), "read, and the bus drives off");
+    }
+
+    #[test]
+    fn it_goes_by_itself() {
+        let mut o = OverlayOffer::default();
+        assert!((0..29).all(|_| !o.step(1.0, true)));
+        assert!((0..4).any(|_| o.step(1.0, true)));
+    }
+
+    #[test]
+    fn it_is_not_made_twice_nor_to_who_has_the_overlay() {
+        use clap::Parser;
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        app.settings.stream_overlay = true;
+        frame(&mut app, 0.1);
+        assert!(app.settings.stream_overlay_offered);
+        app.settings.stream_overlay = false;
+        app.menus.game_panels.overlay_offer.found = Arc::new(AtomicBool::new(true));
+        frame(&mut app, 10.0);
+        assert!(!app.menus.game_panels.any());
+    }
+}

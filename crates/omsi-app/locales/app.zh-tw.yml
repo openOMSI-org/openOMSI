@@ -5360,3 +5360,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}：請檢查一次力回饋的推力方向。方向相反時，方向盤會偏離中心，而不是回到中心。"
 "The direction is right": "方向正確"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "如果方向盤偏離中心而不是回到中心，請開啟此項。「操控設定 → 遊戲控制器」中的測試會告訴您哪個方向正確。"
+"Are you streaming? An overlay is ready for you": "正在直播嗎？已為您準備好疊加層"

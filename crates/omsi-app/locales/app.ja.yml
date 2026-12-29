@@ -4277,3 +4277,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}：フォースフィードバックが押す向きを一度確認してください。向きが逆だと、ハンドルが中央に戻らず、中央から離れていきます。"
 "The direction is right": "向きは正しい"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "ハンドルが中央に戻らず離れていく場合にオンにします。「操作 → ゲームコントローラー」のテストで正しい向きが分かります。"
+"Are you streaming? An overlay is ready for you": "配信中ですか？オーバーレイをご用意しています"

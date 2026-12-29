@@ -5360,3 +5360,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: proverite jednom na koju stranu gura povratna sila. Ako je obrnuto, volan beži od sredine umesto da se vraća u nju."
 "The direction is right": "Smer je ispravan"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Uključite ako volan beži od sredine umesto da se vraća u nju. Test u Kontrole → Kontroleri igara pokazuje koji je smer ispravan."
+"Are you streaming? An overlay is ready for you": "Strimuješ? Overlay je spreman za tebe"

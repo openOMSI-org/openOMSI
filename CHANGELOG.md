@@ -144,7 +144,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
   preview where every figure, text and colour can be changed and every block dragged into place, in
   landscape, framed or vertical (TikTok) format, and the steps for OBS, Streamlabs and TikTok LIVE
-  Studio.
+  Studio. With one of these programs open, the game says once that the overlay is there; it looks for
+  them on your computer only, and nothing is sent.
 - **Short codes to play with friends**: the code of a game you host is now `OPENOMSI-K7M4P2` instead
   of the long `OMSI-…` one, and your friends type only the last six characters. For
   friends on an older version the launcher still copies the long code.

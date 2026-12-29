@@ -4242,3 +4242,4 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: controlla una volta da che parte spinge il force feedback. Al contrario, il volante si allontana dal centro invece di tornarci."
 "The direction is right": "Il verso è giusto"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Attivalo se il volante si allontana dal centro invece di tornarci. La prova in Comandi → Controller di gioco ti dice qual è il verso giusto."
+"Are you streaming? An overlay is ready for you": "Sei in diretta? Una sovrimpressione è pronta per te"
