@@ -389,24 +389,24 @@ mod tests {
         let hud = [0.0, 0.0, 1280.0, 720.0];
         let mut app = app();
         app.open_multiplayer();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         crate::platform::PHONE_KEYBOARD_ON.with(|t| t.set(false));
         app.menus
             .game_panels
             .ui
             .click(super::super::GAME, "multiplayer", Some("code"));
         assert!(app.menus.game_panels.ui.typing().is_some());
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(crate::platform::PHONE_KEYBOARD_ON.with(|t| t.get()));
         app.menus.game_panels.ui.stop_typing(false);
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(!crate::platform::PHONE_KEYBOARD_ON.with(|t| t.get()));
         // the LAN chat line as well
         app.net.remotes.chat.open();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(crate::platform::PHONE_KEYBOARD_ON.with(|t| t.get()));
         app.net.remotes.chat.blur();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(!crate::platform::PHONE_KEYBOARD_ON.with(|t| t.get()));
     }
 
@@ -419,15 +419,15 @@ mod tests {
         let mut app = app();
         app.open_multiplayer();
         app.net.remotes.chat.open();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(on());
         app.menus.menu_edit = Some(String::new());
         app.menus.menu_edit_search = true;
         app.net.remotes.chat.blur();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(on());
         app.stop_search_typing();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(!on());
     }
 

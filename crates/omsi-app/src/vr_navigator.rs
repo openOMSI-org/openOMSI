@@ -15,6 +15,14 @@ pub(crate) fn driver_origin(camera: &omsi_vehicle::Camera) -> Vec3 {
     Vec3::from(camera.pos) - Vec3::new(sy * cp, cy * cp, sp) * camera.dist.max(0.0)
 }
 
+/// The keys of the placement, on the screen while it is on.
+pub(crate) const EDIT_HELP: [&str; 4] = [
+    "Positioning navigator - changes apply to this bus",
+    "Hold left mouse: move | Hold right mouse: rotate",
+    "Wheel: distance | Ctrl+wheel: size | Shift+right drag: roll",
+    "Esc / Enter: save and finish | R: reset position",
+];
+
 pub(crate) struct Editing {
     pub moving: bool,
     pub rotating: bool,
@@ -281,17 +289,13 @@ mod tests {
             "Display tilt",
             "Display roll",
             "Move and rotate with the mouse...",
-            "Positioning navigator - changes apply to this bus",
-            "Hold left mouse: move | Hold right mouse: rotate",
-            "Wheel: distance | Ctrl+wheel: size | Shift+right drag: roll",
-            "Esc / Enter: save and finish | R: reset position",
             "Reset navigator position",
             "VR: Toggle navigator",
             "VR: Position navigator",
             "Could not save navigator position",
         ];
         for &(_, _, language, _, _) in omsi_launcher_lib::LANGUAGES.iter().filter(|l| l.2 != "en") {
-            for key in keys {
+            for key in keys.into_iter().chain(EDIT_HELP) {
                 let translated = crate::_rust_i18n_try_translate(language, key);
                 assert!(
                     translated

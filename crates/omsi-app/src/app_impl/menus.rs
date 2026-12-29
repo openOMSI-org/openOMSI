@@ -598,6 +598,10 @@ impl App {
             }
             "vehicle" => self.open_list(crate::game_lists::ListKind::Vehicle(0)),
             "world" => self.open_list(crate::game_lists::ListKind::World(0)),
+            // (a headset's menu is a card: it has lists, not the pause menu's Online page)
+            "multiplayer" | "players" if self.vr_active() && self.net.lan.is_some() => {
+                self.open_list(crate::game_lists::ListKind::PlayerList)
+            }
             "multiplayer"
                 if self.net.lan.is_some()
                     && self.shell.pause_category
