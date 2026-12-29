@@ -14,6 +14,7 @@ import { LineBadge, RouteMap } from '../routemap.js';
 import { tourId, choose, curMap, curBus, curLine, curTour, pickedTrip, realTime, realDate, start, weatherName, weatherOfItsOwn, askJoined, noServerBus, mapName, serverBuses, busFile, transportRefusal, serverFleetSelection } from '../data.js';
 import { hms, mapPicture, tripAt, depotRun, pickTrip, lineMatches, findTours, chooseLine, chooseTour, setSeason, localNow, SEASONS, PHASES, TripEnds, tripTime, weatherFacts, entryName } from '../pages/drive.js';
 import { LineTabs } from '../pages/drive-duty.js';
+import { RandomDuty } from '../pages/random-duty.js';
 import { dutyColor } from '../pages/network-view.js';
 import { lineChoice, isChosen } from '../pages/tour-lists.js';
 import { Setvars } from '../pages/bus-list.js';
@@ -165,6 +166,7 @@ function MobileDrive() {
         <button class=${!c.free ? 'on' : ''} onClick=${() => choose({ free: false })}>${t('Timetable')}</button>
         <button class=${c.free ? 'on' : ''} onClick=${() => choose({ free: true })}>${t('Free drive')}</button>
       </div>
+      ${!c.free && html`<div class="m-group m-pad"><${RandomDuty} /></div>`}
       <div class="m-group">
         ${!c.free && row('line', 'route', 'Line', line ? line.name : s.lines.loading ? html`<${Spinner} />` : '-')}
         ${!c.free && row('tour', 'calendar', 'Tour', tour ? `${tour.number} - ${tour.days}` : '-')}
