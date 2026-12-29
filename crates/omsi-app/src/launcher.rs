@@ -65,6 +65,10 @@ pub(crate) fn showroom_options(settings: &crate::settings::Settings) -> omsi_ren
         render_scale,
         preview_only: !enhanced,
         no_enhanced: !enhanced,
+        on_demand: true,
+        // (the studio is dry and clear)
+        puddle_reflections: false,
+        volumetric_fog: false,
         ray_tracing: false,
         fsr1: false,
         temporal: None,
@@ -181,6 +185,7 @@ mod tests {
             assert_eq!(options.preview_only, !super::showroom_enhanced(&settings));
             assert_eq!(options.no_enhanced, !super::showroom_enhanced(&settings));
             assert!(!options.ssao && !options.ray_tracing);
+            assert!(options.on_demand && !options.puddle_reflections && !options.volumetric_fog);
         }
     }
 

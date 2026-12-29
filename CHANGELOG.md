@@ -770,12 +770,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **The launcher no longer takes the whole computer**: the preview of a bus and the map work on half
-  of the processor's cores, four at most, and let every other program go first. A map you have clicked
-  away from is no longer finished in the background, a big map takes less work to read, and a map
-  nobody looks at gives its memory back. A big map that took more than two minutes to read made
-  the launcher read all of it a second time, with gigabytes of memory; it now waits for the first.
-  The first preview after an update, and a big map's first time, can take longer than before.
+- **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
+  shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
+  that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
+  looks the same. The preview and the map work on half of the processor's cores, four at most, and
+  let every other program go first.
+- **The launcher's map of a big map takes less work and memory**: a map you have clicked away from is no
+  longer finished in the background, a map nobody looks at gives its memory back, and one that takes
+  more than two minutes to read is no longer read a second time.
 - **A kerb pushes the steering wheel back**: with a force feedback wheel, a front tyre pressed against a
   kerb now turns the wheel away from it, on either side and even at walking pace. Before, a kerb only
   shook the wheel. *Impact vibration* sets how strong it is (#2977, #3456).

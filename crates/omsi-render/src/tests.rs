@@ -1257,7 +1257,7 @@ fn terrain_paint_fast_path_preserves_composition() {
                     }
                 }
                 for &target in targets {
-                    let mut saved: Vec<(usize, wgpu::RenderPipeline)> = Vec::new();
+                    let mut saved: Vec<(usize, pipelines::pipe::Pipe)> = Vec::new();
                     {
                         let pp = pass(&mut renderer, target);
                         for (no_pbr, dirt) in [(false, true), (true, false), (true, true)] {

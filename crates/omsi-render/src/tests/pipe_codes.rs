@@ -128,3 +128,57 @@ fn only_rich_blended_draws_take_the_dry_panes_slot_and_only_while_dry() {
         }
     }
 }
+
+/// The launcher's preview compiles what its picture takes (`RenderOptions::on_demand`): making
+/// all of the game's pipelines for one bus took minutes and gigabytes.
+#[test]
+fn a_picture_on_demand_makes_only_the_pipelines_it_takes() {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::NOOP;
+    descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+    let instance = wgpu::Instance::new(descriptor);
+    let renderer = |on_demand| {
+        pollster::block_on(Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            RenderOptions {
+                msaa: 1,
+                preview_only: true,
+                no_enhanced: true,
+                on_demand,
+                ..Default::default()
+            },
+        ))
+        .unwrap()
+    };
+    let made = |r: &Renderer| {
+        let p = &r.pass;
+        let all = p.pipelines.iter().chain(&p.rain_pipelines);
+        let others = [&p.corona_pipeline, &p.smoke_pipeline, &p.sky_pipeline];
+        (
+            all.filter(|p| p.is_made()).count(),
+            others.into_iter().filter(|p| p.is_made()).count(),
+        )
+    };
+    let game = renderer(false);
+    assert_eq!(made(&game), (2 * pipelines::scene::SceneBase::PIPELINES, 3));
+    let mut preview = renderer(true);
+    // (the one a driver is tried with, in its slot and those that share it)
+    let (first, others) = made(&preview);
+    assert!((1..=4).contains(&first) && others == 0, "{first}, {others}");
+    let mut scene = preview.new_scene();
+    let camera = Camera {
+        position: DVec3::new(0.0, -35.0, 30.0),
+        yaw: 0.0,
+        pitch: -40.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 1000.0,
+    };
+    preview
+        .render_to_image(&mut scene, 16, 16, &camera, &Lighting::default())
+        .unwrap();
+    assert!(made(&preview).0 <= first);
+}
