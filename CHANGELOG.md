@@ -791,6 +791,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Windows: "Stop" in the launcher ends the game again** when a 32-bit OMSI plugin is loaded. It said
+  "could not stop process" and the game ran on. The game is now asked to close, saves its session, and
+  is ended by force only when it does not close within a few seconds.
 - **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
   shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
   that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
