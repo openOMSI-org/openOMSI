@@ -1606,6 +1606,7 @@ pub use mirrors::{mirror_fovs, mirror_offsets, mirror_shifts, save_mirror_state}
 
 #[path = "settings/resolution.rs"]
 mod resolution;
+pub(crate) use resolution::headset_viewport;
 pub use resolution::resolution_of;
 use resolution::resolution_value;
 

@@ -176,7 +176,7 @@ impl App {
         }
         if self.vr_active() {
             #[cfg(windows)]
-            if pressed && self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
+            if pressed && !self.vr_panels_mouse() {
                 if self.input.mouse_drive {
                     self.set_mouse_drive(false);
                     self.service_msg = Some(("Mouse steering off".into(), 3.0));
@@ -224,7 +224,7 @@ impl App {
         }
         #[cfg(windows)]
         let vr_cockpit = self.xr.vr.is_some()
-            && self.menus.game_menu.is_none()
+            && !self.vr_panels_mouse()
             && matches!(self.view.as_str(), "driver" | "pax");
         #[cfg(not(windows))]
         let vr_cockpit = false;
@@ -250,7 +250,7 @@ impl App {
         // ... and those on a plugin's panel that takes them without the mouse (`grab`:
         // a card clicked away or kept), with the release - under the game's own
         // panels, as the plugins' panels are drawn
-        if self.plugin_grab(pressed) {
+        if (!self.vr_active() || self.vr_panels_mouse()) && self.plugin_grab(pressed) {
             return;
         }
         if self.input.touch.enabled {

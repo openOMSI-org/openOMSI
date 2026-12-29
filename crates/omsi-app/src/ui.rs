@@ -875,6 +875,17 @@ impl Ui {
             .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
     }
 
+    /// The photo mode's frame, which has none of the interface: a headset keeps its pointer.
+    pub fn only_headset_pointer(&mut self, r: &Renderer, scene: &mut Scene, vr: bool) {
+        self.menu_overlay_range = 0..0;
+        self.vr_tooltip_overlay = None;
+        self.vr_cursor_overlay = vr.then_some(scene.overlays.len());
+        if vr {
+            let pointer = self.text.vr_pointer(r, scene);
+            scene.overlays.push((pointer, [0.0, 0.0, 7.0, 7.0]));
+        }
+    }
+
     /// The mouse steering's cross, and the pointer of a headset.
     fn draw_cursors(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32) {
         if let (Some((x, y)), false) = (f.steer_cross, f.vr) {
@@ -1076,6 +1087,18 @@ fn clip_left(tc: &TextCache, text: &str, px: f32, width: f32) -> String {
 /// A chat line with its bad words starred out (see `omsi_lan::game::filter_chat`).
 pub fn filter_chat(text: &str) -> String {
     omsi_lan::game::filter_chat(text)
+}
+
+/// The overlays a headset shows as flat panels, of the frame's `total`: an open menu and what is
+/// drawn after it, else all but `own`, those with places of their own (the pointer, the navigator).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn headset_panels(
+    total: usize,
+    menu: std::ops::Range<usize>,
+    own: [Option<usize>; 3],
+) -> Vec<usize> {
+    let from = if menu.is_empty() { 0 } else { menu.start };
+    (from..total).filter(|i| !own.contains(&Some(*i))).collect()
 }
 
 /// Fit all VR page buttons above the separately reserved Back button.

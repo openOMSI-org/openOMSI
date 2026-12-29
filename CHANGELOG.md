@@ -20,6 +20,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
   `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
   does not touch online play. Made by [**@arthurbritol**](https://github.com/arthurbritol).
+- **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the
+  next stops, the information bar, the chat, plugin panels, the *Alt* menu and its forms, the city
+  map, the trip report and the photo mode's panel now show in front of you. They were only on the
+  monitor, or nowhere, and an open city map or form kept the mouse without showing itself.
+- **VR keys on a wheel or gamepad button**: *VR: Reset view* and the other VR actions chosen for a
+  button now work.
+- **VR says what is wrong**: when the headset cannot start, the reason is on the screen, and the keys
+  to place the navigator show in the headset while you place it.
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.
@@ -787,6 +795,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Parked cars no longer drive off through the cars around them**: a car leaves its space only when
+  it has room to get out, along a curve that clears its neighbours. Otherwise it stays parked.
+- **An empty parking space is really empty**: when a parked car had driven off, your bus could still hit
+  it and the traffic stopped for it, until the next part of the map was loaded.
 - **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
   the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
   now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and

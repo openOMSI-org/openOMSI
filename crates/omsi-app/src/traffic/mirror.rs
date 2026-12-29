@@ -131,6 +131,7 @@ impl Traffic {
             pass_retry: 0.0,
             light_at: None,
             pull_out: 0.0,
+            leaving_space: false,
             rail_trail: Default::default(),
             ai_secs: 0.0,
             script_owed: 0.0,
