@@ -215,37 +215,7 @@ impl VehicleInstance {
                 ]
             })
             .collect();
-        let rest_sag: Vec<(f32, f32)> = {
-            let rb = crate::rigid::RigidBody::from_definition(&ty.def, &ty.hub_heights(0));
-            (0..physics.wheels.len())
-                .map(|a| {
-                    let w = &rb.wheels[a * 2];
-                    (
-                        w.rest_compression().min(crate::rigid::BUMP),
-                        w.radius - w.attach.z,
-                    )
-                })
-                .collect()
-        };
-        // An AI copy has no rigid body: it stands on the contact plane of its wheels
-        // (`ai_motion::AiBody`), and what the modelled tyre reaches below its hub less than
-        // the model thinks lifts it. An axle the model does not move with `Axle_Suspension`
-        // got the spring sag taken off its hub height (`VehicleType::hub_heights`), which an
-        // AI copy without springs must not stand on.
-        let ai_lift = {
-            let offs: Vec<f32> = rest_sag
-                .iter()
-                .enumerate()
-                .map(|(a, (comp, off))| {
-                    if ty.suspension_axles.contains(&a) {
-                        *off
-                    } else {
-                        off - comp
-                    }
-                })
-                .collect();
-            offs.iter().sum::<f32>() / offs.len().max(1) as f32
-        };
+        let (rest_sag, ai_lift) = rest_sag_and_ai_lift(&ty, physics.wheels.len());
         let seed = SEEDS.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed);
         let trolley = TrolleyGear::for_type(&ty.def.trolley, seed);
         let mut instance = VehicleInstance {
@@ -774,4 +744,35 @@ fn init_engine_visual_inputs(
         };
         state.vars[id as usize] = value;
     }
+}
+
+fn rest_sag_and_ai_lift(ty: &VehicleType, wheel_count: usize) -> (Vec<(f32, f32)>, f32) {
+    let rb = crate::rigid::RigidBody::from_definition(&ty.def, &ty.hub_heights(0));
+    let rest_sag: Vec<(f32, f32)> = (0..wheel_count)
+        .map(|a| {
+            let w = &rb.wheels[a * 2];
+            (
+                w.rest_compression().min(crate::rigid::BUMP),
+                w.radius - w.attach.z,
+            )
+        })
+        .collect();
+    // An AI copy has no rigid body: it stands on the contact plane of its wheels
+    // (`ai_motion::AiBody`), and what the modelled tyre reaches below its hub less than
+    // the model thinks lifts it. An axle the model does not move with `Axle_Suspension`
+    // got the spring sag taken off its hub height (`VehicleType::hub_heights`), which an
+    // AI copy without springs must not stand on.
+    let ai_lift = rest_sag
+        .iter()
+        .enumerate()
+        .map(|(a, (comp, off))| {
+            if ty.suspension_axles.contains(&a) {
+                *off
+            } else {
+                off - comp
+            }
+        })
+        .sum::<f32>()
+        / rest_sag.len().max(1) as f32;
+    (rest_sag, ai_lift)
 }
