@@ -1661,8 +1661,22 @@ pub(crate) fn mouse_follow(fade: f32, dt: f32, smooth: bool) -> f32 {
     }
 }
 
+/// A mouse pedal's place for the cursor `input` of the way from the middle of the window to
+/// its edge. `strength` above 1 reaches the floor sooner (2: half way); below 1 the start is
+/// softer but the edge is still the floor - it used to stop the pedal at `strength`, and with
+/// it below 1 the bus never had its full throttle (nor a script its kickdown at exactly 1).
+/// The last few per cent are the pedal's end, as a wheel's pedal (`pedal_ends`): a cursor let
+/// go a few pixels short of the edge, or one that left the window there (a free cursor's last
+/// report before the edge), read 0.99 and the engine never had its full load.
 pub(crate) fn mouse_pedal_target(input: f32, strength: f32) -> f32 {
-    (input.clamp(0.0, 1.0) * strength.clamp(0.25, 4.0)).min(1.0)
+    let input = input.clamp(0.0, 1.0);
+    let strength = strength.clamp(0.25, 4.0);
+    let v = if strength >= 1.0 {
+        (input * strength).min(1.0)
+    } else {
+        input.powf(1.0 / strength)
+    };
+    omsi_input::pedal::pedal_ends(v)
 }
 
 /// A mouse pedal following the cursor, `k` of the way left behind each frame. The last bit
@@ -1783,9 +1797,22 @@ mod mouse_tests {
     fn mouse_pedal_strength_moves_the_full_pedal_threshold() {
         assert_eq!(mouse_pedal_target(0.5, 1.0), 0.5);
         assert_eq!(mouse_pedal_target(0.5, 2.0), 1.0);
-        assert_eq!(mouse_pedal_target(1.0, 0.5), 0.5);
         assert_eq!(mouse_pedal_target(1.0, 2.0), 1.0);
+        // softer: less at the start, but the edge of the window is still the floor
         assert_eq!(mouse_pedal_target(0.5, 0.5), 0.25);
+        assert_eq!(mouse_pedal_target(1.0, 0.5), 1.0);
+    }
+
+    /// The cursor a few pixels short of the top edge (or a free cursor that left the window
+    /// there) is the floor: at 0.99 the engine never had its full load, nor the gearbox
+    /// scripts their kickdown, which they ask at exactly 1.
+    #[test]
+    fn the_last_bit_of_the_mouse_pedal_is_the_floor() {
+        for strength in [0.5, 0.75, 1.0, 1.5] {
+            assert_eq!(mouse_pedal_target(0.99, strength), 1.0, "{strength}");
+            assert_eq!(mouse_pedal_target(0.01, strength), 0.0, "{strength}");
+        }
+        assert_eq!(mouse_pedal_target(0.9, 1.0), 0.9);
     }
 
     #[test]

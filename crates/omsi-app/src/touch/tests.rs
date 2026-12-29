@@ -105,6 +105,9 @@ fn a_finger_resting_at_the_foot_of_a_pedal_presses_nothing() {
     assert!(super::pedal_press(0.3, 0.15) < 0.1);
     assert!(super::pedal_press(0.6, 0.15) > 0.3 && super::pedal_press(0.6, 0.15) < 0.6);
     assert_eq!(super::pedal_press(1.0, 0.15), 1.0);
+    // a thumb near the top of the pedal is the floor (the kickdown wants exactly 1)
+    assert_eq!(super::pedal_press(0.97, 0.15), 1.0);
+    assert!(super::pedal_press(0.9, 0.15) < 1.0);
     // no rest zone: from the foot up
     assert_eq!(super::pedal_press(0.0, 0.0), 0.0);
     assert!(super::pedal_press(0.05, 0.0) > 0.0);

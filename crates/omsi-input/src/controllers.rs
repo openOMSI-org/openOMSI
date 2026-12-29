@@ -1832,11 +1832,11 @@ impl Controllers {
                                 // raw-maximum half is the throttle
                                 set(
                                     &mut out.throttle,
-                                    crate::pedal::pedal_curve(v.max(0.0), self.pedal_throttle),
+                                    crate::pedal::pedal_axis(v.max(0.0), self.pedal_throttle),
                                 );
                                 set(
                                     &mut out.brake,
-                                    crate::pedal::pedal_curve((-v).max(0.0), self.pedal_brake),
+                                    crate::pedal::pedal_axis((-v).max(0.0), self.pedal_brake),
                                 );
                             }
                         }
@@ -2014,8 +2014,8 @@ impl Controllers {
                     out.steering = Some(stick_deadzone_with(x, self.pad_deadzone));
                     out.stick = true;
                 }
-                let throttle = crate::pedal::pedal_curve(rt, self.pedal_throttle);
-                let brake = crate::pedal::pedal_curve(lt, self.pedal_brake);
+                let throttle = crate::pedal::pedal_axis(rt, self.pedal_throttle);
+                let brake = crate::pedal::pedal_axis(lt, self.pedal_brake);
                 out.press_pedals(set_up, throttle, brake);
                 // the right stick looks round, as the truck games have it (#454)
                 out.apply_default_gamepad_look(self.right_stick_look, look_x, look_y);
@@ -2039,8 +2039,8 @@ impl Controllers {
                 out.steering = Some(stick_deadzone_with(x, self.pad_deadzone));
                 out.stick = true;
             }
-            let throttle = crate::pedal::pedal_curve(rt, self.pedal_throttle);
-            let brake = crate::pedal::pedal_curve(lt, self.pedal_brake);
+            let throttle = crate::pedal::pedal_axis(rt, self.pedal_throttle);
+            let brake = crate::pedal::pedal_axis(lt, self.pedal_brake);
             out.press_pedals(set_up, throttle, brake);
             out.apply_default_gamepad_look(self.right_stick_look, look_x, look_y);
         }
@@ -2069,8 +2069,8 @@ impl Controllers {
                 &mut self.pad.axes,
                 [x, -axis(1), axis(3), axis(4), brake, throttle],
             );
-            let throttle = crate::pedal::pedal_curve(throttle, self.pedal_throttle);
-            let brake = crate::pedal::pedal_curve(brake, self.pedal_brake);
+            let throttle = crate::pedal::pedal_axis(throttle, self.pedal_throttle);
+            let brake = crate::pedal::pedal_axis(brake, self.pedal_brake);
             out.press_pedals(set_up, throttle, brake);
             out.apply_default_gamepad_look(self.right_stick_look, axis(3), axis(4));
         }
@@ -2100,8 +2100,8 @@ impl Controllers {
                 out.steering = Some(stick_deadzone_with(x, self.pad_deadzone));
                 out.stick = true;
             }
-            let throttle = crate::pedal::pedal_curve(rt, self.pedal_throttle);
-            let brake = crate::pedal::pedal_curve(lt, self.pedal_brake);
+            let throttle = crate::pedal::pedal_axis(rt, self.pedal_throttle);
+            let brake = crate::pedal::pedal_axis(lt, self.pedal_brake);
             out.press_pedals(set_up, throttle, brake);
             out.apply_default_gamepad_look(self.right_stick_look, look_x, look_y);
         }

@@ -1466,7 +1466,10 @@ fn steer_curve(s: f32) -> f32 {
 /// is a third of the way up, full braking the top.
 fn pedal_press(at: f32, rest: f32) -> f32 {
     let u = ((at - rest) / (1.0 - rest).max(0.05)).clamp(0.0, 1.0);
-    u.powf(1.6)
+    // (the top of the pedal is its floor, as a wheel's pedal's last per cent: only the very
+    // top pixel gave 1, a thumb seldom sits there, and the engine never had its full load
+    // nor the gearbox scripts their kickdown, which they ask at a throttle of exactly 1)
+    if u >= 0.95 { 1.0 } else { u.powf(1.6) }
 }
 
 impl InputState {
