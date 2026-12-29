@@ -21,13 +21,15 @@ pub fn way_seen(speed: f32) -> f32 {
     LOOK_AHEAD + 30.0 + crate::traffic::fast_reach(speed)
 }
 /// ... and at most, when it is fast.
-pub const LOOK_AHEAD_MAX: f32 = 280.0;
+pub const LOOK_AHEAD_MAX: f32 = 150.0;
 
 /// How far ahead a driver at `speed` watches for something standing in the way: far enough
 /// to slow down gently for it. With a fixed 70 m a car at 50-65 km/h first saw the player's
 /// bus standing (or a bus at its stop) so late that the following model braked at 4-5 m/s².
 pub fn look_ahead(speed: f32) -> f32 {
-    (speed * speed / 3.0 + speed * 2.0 + 20.0).clamp(LOOK_AHEAD, LOOK_AHEAD_MAX)
+    // (over 100 km/h that is too short to stop in)
+    let max = LOOK_AHEAD_MAX + (speed - 100.0 / 3.6).max(0.0) * 16.0;
+    (speed * speed / 3.0 + speed * 2.0 + 20.0).clamp(LOOK_AHEAD, max)
 }
 
 /// How far ahead of the player's bus centre a car looks for it (m): the bus's half length,
@@ -590,7 +592,8 @@ impl TrafficSim {
     /// it is in the lane - the lanes alone saw it only once it stood in them.
     pub fn player_in_way(&self, i: usize, player: &PlayerBox) -> Option<Lead> {
         let car = &self.cars[i];
-        if (car.vehicle.position - player.0).length() > LOOK_AHEAD_MAX as f64 + 30.0 {
+        let reach = look_ahead(car.state.speed).max(LOOK_AHEAD_MAX);
+        if (car.vehicle.position - player.0).length() > reach as f64 + 30.0 {
             return None;
         }
         self.player_on_way(&car.state, car.half_width, player, 0.0)
