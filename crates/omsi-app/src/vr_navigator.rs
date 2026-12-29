@@ -72,7 +72,7 @@ impl crate::App {
         self.input.mouse_look = false;
         self.input.both_drag = None;
         self.input.keys.clear();
-        self.menus.hover_key = None;
+        self.menus.hover_look = Default::default();
         #[cfg(windows)]
         {
             self.xr.vr_zoom_active = false;
@@ -106,7 +106,7 @@ impl crate::App {
         self.paused = edit.paused_before;
         self.input.mouse_drive = edit.mouse_drive_before;
         self.input.mouse_look = false;
-        self.menus.hover_key = None;
+        self.menus.hover_look = Default::default();
         self.input.keys.clear();
         self.input.cursor_hidden = None;
         #[cfg(windows)]
