@@ -309,3 +309,68 @@ fn undeclared_strings_follow_the_existing_variable_fallback_policy() {
     );
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// The scripts of fitted devices run beside the vehicle's: all the `{init}`s and `{frame}`s,
+/// each set with its own macros, and a device draws on script textures of its own.
+#[test]
+fn added_scripts_run_beside_the_vehicles() {
+    let dir = std::env::temp_dir().join(format!("omsi-added-scripts-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, text: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    let vars = write("vars.txt", "bus\nbus_ready\ndevice\nshared\nsecond\n");
+    let bus = write(
+        "bus.osc",
+        "{init}\n1 (S.L.bus_ready)\n{end}\n{macro:step}\n(L.L.bus) 1 + (S.L.bus)\n{end}\n\
+         {macro:only_bus}\n5 (S.L.shared)\n{end}\n{trigger:key}\n1 (S.L.shared)\n{end}\n\
+         {frame}\n(M.L.step)\n",
+    );
+    let device = write(
+        "device.osc",
+        "{macro:step}\n(L.L.device) 10 + (S.L.device)\n{end}\n{trigger:key}\n2 (S.L.shared)\n{end}\n\
+         {init}\n3 (S.L.device)\n(M.L.only_bus)\n{end}\n\
+         {frame}\n(M.L.step)\n0 (M.V.STLock)\n{end}\n{frame}\n99 (S.L.device)\n{end}\n",
+    );
+    let second = write(
+        "second.osc",
+        "{macro:step}\n(L.L.second) 7 + (S.L.second)\n{end}\n{frame}\n(M.L.step)\n{end}\n\
+         {frame_ai}\n{end}\n",
+    );
+    let p = compile(&CompileInput {
+        varlists: vec![vars],
+        scripts: vec![bus],
+        added: vec![vec![device], vec![], vec![second]],
+        ..Default::default()
+    });
+    std::fs::remove_dir_all(dir).ok();
+    assert!(p.errors.is_empty(), "{:?}", p.errors);
+    let mut state = crate::State::new(&p);
+    let mut vm = crate::Vm::new();
+    let value = |s: &crate::State, n: &str| s.vars[p.var(n).unwrap() as usize];
+    vm.run_init(&p, &mut state, &mut crate::NullHost);
+    assert_eq!(value(&state, "bus_ready"), 1.0);
+    assert_eq!(value(&state, "device"), 3.0);
+    assert_eq!(value(&state, "shared"), 5.0);
+    vm.run_frame(&p, &mut state, &mut crate::NullHost);
+    assert_eq!(value(&state, "bus"), 1.0);
+    assert_eq!(value(&state, "device"), 13.0);
+    assert_eq!(value(&state, "second"), 7.0);
+    assert!(
+        p.frame_ai.is_empty(),
+        "the bus runs its {{frame}} in the traffic"
+    );
+    let drawn = p
+        .blocks
+        .iter()
+        .flat_map(|b| &b.ops)
+        .find_map(|op| match op {
+            Op::Callback(n) => Some(p.name(*n)),
+            _ => None,
+        });
+    assert_eq!(drawn, Some("STLock@device0"));
+    vm.run_trigger(&p, "key", &mut state, &mut crate::NullHost);
+    assert_eq!(value(&state, "shared"), 2.0);
+}

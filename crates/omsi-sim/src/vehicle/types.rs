@@ -406,16 +406,26 @@ pub(super) fn mesh_path(root: &Path, dir: &Path, model_dir: &Path, file: &str) -
 
 impl VehicleType {
     pub fn load(root: &Path, bus_file: &Path) -> Result<VehicleType> {
-        Self::load_with(root, bus_file, true)
+        Self::load_with(root, bus_file, true, &[])
+    }
+
+    /// The type with devices of other packs in it, less those that cannot be read.
+    pub fn load_fitted(root: &Path, bus_file: &Path, fitted: &[Fitting]) -> Result<VehicleType> {
+        Self::load_with(root, bus_file, true, fitted)
     }
 
     /// The box the whole model takes (least, greatest corner; y forward), None without
     /// vertices.
     pub fn model_box(&self) -> Option<(Vec3, Vec3)> {
-        let (lo, hi) = self
-            .mesh_boxes
-            .iter()
-            .filter(|(lo, hi)| hi.x > lo.x || hi.y > lo.y)
+        // (a fitted device's boxes stand where its model was made, not in the bus)
+        let own = match self.def.devices.is_empty() {
+            true => usize::MAX,
+            false => super::device::first_device_mesh(&self.model),
+        };
+        let of_bus = |i: usize| self.meshes.get(i).is_none_or(|m| m.def_index < own);
+        let (lo, hi) = (self.mesh_boxes.iter().enumerate())
+            .filter(|(i, (lo, hi))| (hi.x > lo.x || hi.y > lo.y) && of_bus(*i))
+            .map(|(_, b)| b)
             .fold(
                 (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
                 |(a, b), (lo, hi)| (a.min(*lo), b.max(*hi)),
@@ -445,13 +455,14 @@ impl VehicleType {
     /// the upload to the GPU needs them, and a timetable fleet kept half a gigabyte of
     /// vertices on the CPU. [`VehicleType::mesh_data`] reads a mesh again.
     pub fn load_ai(root: &Path, bus_file: &Path) -> Result<VehicleType> {
-        Self::load_with(root, bus_file, false)
+        Self::load_with(root, bus_file, false, &[])
     }
 
     pub(super) fn load_with(
         root: &Path,
         bus_file: &Path,
         keep_meshes: bool,
+        fitted: &[Fitting],
     ) -> Result<VehicleType> {
         let mut def =
             Vehicle::load(bus_file).with_context(|| format!("loading {}", bus_file.display()))?;
@@ -476,17 +487,10 @@ impl VehicleType {
             .parent()
             .map(|p| p.to_path_buf())
             .unwrap_or_default();
-        let mut input = CompileInput {
-            builtin_vars: builtin_vars(root),
-            builtin_str_vars: builtin_str_vars(root),
-            declare_unknown: !has_program_varlist(root),
-            ..Default::default()
-        };
-        input.varlists = def.scripts.varlists.clone();
-        input.stringvarlists = def.scripts.stringvarlists.clone();
-        input.constfiles = def.scripts.constfiles.clone();
-        input.scripts = def.scripts.scripts.clone();
-        let mut program = compile(&input);
+        let joined: Vec<Joined> = (fitted.iter().enumerate())
+            .filter_map(|(n, f)| Joined::join(n, f, &mut def, &mut model))
+            .collect();
+        let mut program = compile(&super::device::compile_input(root, &def));
         for e in &program.errors {
             log::warn!("{e}");
         }
@@ -504,10 +508,19 @@ impl VehicleType {
                 .map(|l| l.first_mesh)
                 .unwrap_or(model.meshes.len());
             for (i, md) in model.meshes[start..end].iter().enumerate() {
-                let p = mesh_path(root, &dir, &model_dir, &md.file);
-                match omsi_o3d::load_mesh(&p) {
+                let device = joined.iter().find(|j| j.has(start + i));
+                let (dir, model_dir) = match device {
+                    Some(j) => j.dirs(),
+                    None => (dir.as_path(), model_dir.as_path()),
+                };
+                let p = mesh_path(root, dir, model_dir, &md.file);
+                let read = match device {
+                    Some(j) => j.read_mesh(start + i, &p),
+                    None => omsi_o3d::load_mesh(&p),
+                };
+                match read {
                     Ok(m) => {
-                        let skin = skin_bones(md, &m, start);
+                        let skin = skin_bones(md, &m, device.map_or(start, Joined::first_mesh));
                         let pack = winding_pack(&p);
                         match omsi_geometry::positive_det_faces_forward(&m) {
                             Some(forward) => votes
@@ -544,6 +557,9 @@ impl VehicleType {
                     },
                 }
             }
+        }
+        for j in &joined {
+            j.settle(&mut model, &mut meshes);
         }
         // `[light_emitter_interior]`: lamps made from the light-mapped meshes' textures
         if model
@@ -749,10 +765,12 @@ impl VehicleType {
                 }
             }
         }
+        let devices = super::device::first_device_mesh(&model);
+        let of_bus = || (meshes.iter().filter(|m| m.def_index < devices)).map(|m| &m.data);
         if let Some(bb) = def.bounding_box.as_mut() {
             let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
-            for m in &meshes {
-                for p in &m.data.positions {
+            for m in of_bus() {
+                for p in &m.positions {
                     lo = lo.min(*p);
                     hi = hi.max(*p);
                 }
@@ -776,8 +794,8 @@ impl VehicleType {
                 }
             }
         }
-        def.body_reach = (def.bounding_box)
-            .and_then(|bb| super::crash_box::body_reach(meshes.iter().map(|m| &m.data), bb));
+        def.body_reach =
+            (def.bounding_box).and_then(|bb| super::crash_box::body_reach(of_bus(), bb));
         if !keep_meshes {
             // a `[smoothskin]` mesh (the bellows of an articulated bus, `[setbone]`-bound to
             // the joint's dummies) keeps its vertices and its bones even for an AI copy: it
@@ -989,14 +1007,18 @@ impl VehicleType {
     }
 
     pub fn texture_dirs(&self, root: &Path) -> Vec<PathBuf> {
-        vec![
+        let mut dirs = vec![
             // (the folder as it is spelled on the disk: many add-ons ship `texture`, which a
             // case-sensitive file system - Linux, a phone - does not find as `Texture`)
             omsi_cfg::resolve_path(self.def.dir(), "Texture"),
             omsi_cfg::resolve_path(&self.model_dir, "Texture"),
             self.model_dir.clone(),
             omsi_cfg::resolve_path(root, "Texture"),
-        ]
+        ];
+        for d in &self.def.devices {
+            dirs.extend(super::device::texture_dirs(&d.def));
+        }
+        dirs
     }
 }
 

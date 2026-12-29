@@ -130,7 +130,7 @@ impl World {
                 .enumerate()
                 .map(|(slot, m)| self.far_material(renderer, scene, up, vm, slot, m))
                 .collect();
-            let key = (vt.def.path.clone(), FAR_MESH_KEY + k, vm.stamp);
+            let key = (vt.made_of(), FAR_MESH_KEY + k, vm.stamp);
             let id = match mesh_ids.get_mut(&key) {
                 Some(e) => {
                     if !mesh_keys.contains(&key) {
@@ -213,7 +213,7 @@ impl World {
                     renderer.set_lod_range(scene, inst, bands[0].1.0, bands[0].1.1);
                 }
             }
-            renderer.begin_shared_object(scene, (&vt.def.path, "far"));
+            renderer.begin_shared_object(scene, (vt.made_of(), "far"));
             for f in &set.far {
                 let (lo, hi) = bands
                     .iter()
