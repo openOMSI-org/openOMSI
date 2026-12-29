@@ -821,6 +821,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with these.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
+- **Discord status is on for new installs**: friends see the map, the bus and the line you drive. Settings
+  that are already saved stay as they are; the switch is *Settings → General → Discord Rich Presence*.
 
 ### Fixes
 

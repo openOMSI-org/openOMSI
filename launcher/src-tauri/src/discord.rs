@@ -1,5 +1,5 @@
 //! The launcher's Discord status ("In launcher - Preparing a drive"), as the game's own launcher
-//! window kept it: on while the setting `discord_status` is (off by default: it tells friends what is driven), off while a game
+//! window kept it: on while the setting `discord_status` is (on by default), off while a game
 //! starts or runs (the game then shows its own, see the game's `integrations`). A thread looks
 //! every two seconds; Discord not running is tried again every five.
 
