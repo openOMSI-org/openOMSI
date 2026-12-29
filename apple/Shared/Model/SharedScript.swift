@@ -2,11 +2,11 @@ import Foundation
 import JavaScriptCore
 
 /// Files of the other systems' launcher (`launcher/ui/js`) that hold no page, run as they are.
-@MainActor
 final class SharedScript {
     // shortcut: read as one script, without modules; an import over several lines or two files with a name in common need a real loader
     static let settings = ["settings-values", "settings-schema", "settings-layout", "settings-native"]
-    static let controllers = ["device-match", "dead-zones", "action-names", "controller-model"]
+    static let controllers = ["device-match", "dead-zones", "action-names", "controller-model", "wheel-to-test"]
+    static let network = ["tour-lists", "network"]
     static let career = ["career-text", "career-model", "company-model"]
 
     private let context = JSContext()

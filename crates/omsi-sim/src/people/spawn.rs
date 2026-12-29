@@ -32,11 +32,11 @@ fn select_spawn_variants(
 /// What a new person wears.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Dress {
-    /// Everyday clothes, whatever the weather.
-    Everyday,
     /// The weather's; under them the everyday clothes given (a person of another player's
     /// game wears what they wear there), else any.
     ForWeather(Option<usize>),
+    /// The figure's own first clothes: a player, who looks the same in every game.
+    Player,
 }
 
 #[cfg(test)]
@@ -282,6 +282,8 @@ impl PeopleSim {
             claims_out: Vec::new(),
             claimed: HashMap::new(),
             player_takes_on: false,
+            player_arrival: Arrival::default(),
+            handed_from: 0.0,
             mirror_wait: HashMap::new(),
             mirror_dest: HashMap::new(),
             comfort: RideComfort::default(),
@@ -653,7 +655,7 @@ impl PeopleSim {
         state: State,
     ) -> Option<usize> {
         // All local creation paths share the pool, including test riders and crossing
-        // pedestrians. Avatars and host mirrors use spawn_as directly and keep their
+        // pedestrians. Avatars and host mirrors use spawn_dressed directly and keep their
         // existing ownership; never evict somebody aboard a bus to make room.
         if !self.pool_room() {
             return None;
@@ -666,19 +668,6 @@ impl PeopleSim {
             None,
             Dress::ForWeather(None),
         )
-    }
-
-    /// In everyday clothes, whatever the weather: a player's avatar (`avatar`) keeps the
-    /// clothes its player chose and never follows the weather.
-    pub fn spawn_as(
-        &mut self,
-        world: &dyn World,
-        position: DVec3,
-        heading: f64,
-        state: State,
-        kind: Option<usize>,
-    ) -> Option<usize> {
-        self.spawn_dressed(world, position, heading, state, kind, Dress::Everyday)
     }
 
     /// A person dressed as `dress` says.
@@ -733,6 +722,9 @@ impl PeopleSim {
             {
                 variants = vec![worn];
             }
+            if let Dress::Player = dress {
+                variants = vec![0];
+            }
             let v0_index = (rand_v % variants.len() as u64) as usize;
             let weather_variant = if let Dress::ForWeather(_) = dress {
                 t.weather_variant(self.clothing_conditions)
@@ -764,7 +756,11 @@ impl PeopleSim {
         let age = ty.def.age.map(|a| a as f32).unwrap_or(40.0);
         let id = self.next_id;
         self.next_id += 1;
-        let carry = self.pick_carry(id, &ty, age);
+        // (a player has their hands free and stands on their own feet)
+        let carry = match dress {
+            Dress::Player => Carry::None,
+            _ => self.pick_carry(id, &ty, age),
+        };
         let pace = pace * carry.pace();
         // (the meshes and instances come when the view catches up: `view_sync::apply_people`)
         self.bodies.ops.push(BodyOp::Spawn {
@@ -772,6 +768,7 @@ impl PeopleSim {
             ty: ty.clone(),
             variant,
             position,
+            player: matches!(dress, Dress::Player),
         });
         if debug_pax() {
             log::info!(

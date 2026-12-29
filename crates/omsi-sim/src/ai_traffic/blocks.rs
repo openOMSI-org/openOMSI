@@ -81,7 +81,7 @@ impl TrafficSim {
 
     /// The lanes a train occupies: where it is, and those before while its last car is still
     /// on them.
-    fn train_lanes(&self, c: &model::AiCar) -> Vec<usize> {
+    pub(super) fn train_lanes(&self, c: &model::AiCar) -> Vec<usize> {
         let st = &c.state;
         let mut v = vec![st.lane];
         let mut left = st.rear.max(c.tail) - st.s;
@@ -102,8 +102,21 @@ impl TrafficSim {
         v
     }
 
-    /// Whether a train other than car `except` is in block `b`.
-    fn block_busy(&self, b: usize, except: Option<usize>) -> bool {
+    /// The lanes the player's rail vehicle stands on, with those under its coupled cars.
+    pub(super) fn player_rail_lanes(&self) -> Vec<usize> {
+        let Some(p) = self.player_rail else {
+            return Vec::new();
+        };
+        let mut v = self.tail_lanes(&self.player_tail, LaneKind::Rail);
+        if !v.contains(&p.lane) {
+            v.push(p.lane);
+        }
+        v
+    }
+
+    /// Whether a train other than car `except` is in block `b` (`player`: the lanes the
+    /// player's rail vehicle stands on).
+    fn block_busy(&self, b: usize, except: Option<usize>, player: &[usize]) -> bool {
         let lanes = &self.blocks.resolved[b].lanes;
         if lanes.is_empty() {
             return false;
@@ -116,7 +129,7 @@ impl TrafficSim {
         });
         let player = self
             .player_rail
-            .is_some_and(|p| p.train && lanes.contains(&p.lane));
+            .is_some_and(|p| p.train && player.iter().any(|l| lanes.contains(l)));
         cars || player
     }
 
@@ -132,6 +145,7 @@ impl TrafficSim {
         let reach = (st.speed * st.speed / (2.0 * st.decel.max(0.3)) + 150.0).clamp(200.0, 1500.0);
         let way = self.train_way(st, reach);
         let mine = self.train_lanes(&self.cars[i]);
+        let player = self.player_rail_lanes();
         let mut stop: Option<f32> = None;
         for (b, r) in self.blocks.resolved.iter().enumerate() {
             let Some(entry) = r.entry else { continue };
@@ -142,7 +156,7 @@ impl TrafficSim {
             let Some(&(_, d)) = way.iter().skip(1).find(|(l, _)| *l == entry) else {
                 continue;
             };
-            if d - st.front < -0.5 || !self.block_busy(b, Some(i)) {
+            if d - st.front < -0.5 || !self.block_busy(b, Some(i), &player) {
                 continue;
             }
             stop = Some(stop.map_or(d, |s: f32| s.min(d)));
@@ -158,9 +172,14 @@ impl TrafficSim {
             return out;
         }
         self.resolve_blocks();
+        let player = self.player_rail_lanes();
         for b in 0..self.blocks.defs.len() {
             if let Some(id) = self.blocks.defs[b].signal {
-                let a = if self.block_busy(b, None) { 0.0 } else { 1.0 };
+                let a = if self.block_busy(b, None, &player) {
+                    0.0
+                } else {
+                    1.0
+                };
                 let e = out.entry(id).or_insert(a);
                 *e = f32::min(*e, a);
             }
@@ -187,7 +206,7 @@ impl TrafficSim {
             self.train_lanes(c).into_iter().for_each(&mut add);
         }
         if let Some(p) = self.player_rail {
-            add(p.lane);
+            self.player_rail_lanes().into_iter().for_each(&mut add);
             if let Some(prev) = self.net.prev.get(p.lane) {
                 if p.s < 30.0 {
                     prev.iter().copied().for_each(&mut add);

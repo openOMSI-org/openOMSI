@@ -207,6 +207,10 @@ fn overlay_offer_preview() {
                 Some("set_up"),
             )],
         );
+        picture(
+            &format!("game-panels-online-rules-{lang}.png"),
+            &[(online_rules::panel(24.0, Palette::OPENOMSI), Some("accept"))],
+        );
     }
     omsi_ui::i18n::set_language("en");
 }

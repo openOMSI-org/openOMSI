@@ -149,6 +149,7 @@ impl HeadlessTrafficSync {
             })
             .collect();
         let bytes = lan.traffic_publish(&self.table, &viewers, dt, TRAFFIC_BYTES_PER_SECOND);
+        omsi_lan::mods::line::follow(lan);
         self.sent_bytes += bytes as u64;
         bytes
     }

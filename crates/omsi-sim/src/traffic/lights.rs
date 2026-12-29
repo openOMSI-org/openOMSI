@@ -1,6 +1,6 @@
 //! Traffic light programs: the cycle clock, its stops and jumps, and the aspects it shows.
 
-use omsi_scenery::{AskerKind, LightAskers};
+use omsi_scenery::{AskerKind, LightAskers, SceneryObject, TrafficLight, TrafficLightTime};
 
 /// The vehicle that asks a light, for lights that not everybody may ask (`LightAskers`).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -220,6 +220,9 @@ pub struct TrafficLightController {
     pub times: Vec<TimedProgram>,
     /// The window the clock currently runs (`None`: the file's own program).
     pub running: Option<usize>,
+    /// Client in LAN play: seconds since the host last told where this program stands
+    /// (`None`: it never has).
+    pub told: Option<f32>,
 }
 
 impl TrafficLightController {
@@ -250,7 +253,41 @@ impl TrafficLightController {
             base,
             times: Vec::new(),
             running: None,
+            told: None,
         }
+    }
+
+    /// The program(s) of a crossing's object file: its lights and who may ask them, the stop
+    /// and jump points and the `[traffic_light_time]` programs of the other times of day.
+    pub fn of_object(def: &SceneryObject) -> TrafficLightController {
+        fn parts(lights: &[TrafficLight]) -> Vec<(Vec<(i32, f32)>, Option<f32>)> {
+            let of = |l: &TrafficLight| {
+                let phases = l.phases.iter().map(|p| (p.state, p.duration));
+                (phases.collect(), l.approach_dist)
+            };
+            lights.iter().map(of).collect()
+        }
+        let mut c = TrafficLightController::from_program(
+            parts(&def.traffic_lights),
+            def.traffic_lights_group,
+            &def.traffic_light_stop,
+            &def.traffic_light_jump,
+        );
+        c.set_askers(def.traffic_lights.iter().map(|l| l.askers).collect());
+        if !def.traffic_light_times.is_empty() {
+            let timed = |t: &TrafficLightTime| {
+                let mut program =
+                    LightProgram::from_parts(parts(&t.lights), t.group, &t.stop, &t.jump);
+                program.askers = t.lights.iter().map(|l| l.askers).collect();
+                TimedProgram {
+                    from: f64::from(t.from),
+                    to: f64::from(t.to),
+                    program,
+                }
+            };
+            c.set_time_programs(def.traffic_light_times.iter().map(timed).collect());
+        }
+        c
     }
 
     /// From the `[traffic_light]` program of a crossing object: (per light: name, phases

@@ -524,6 +524,13 @@ pub(crate) fn gateway_client(local: SocketAddr) -> Option<std::net::IpAddr> {
         .copied()
 }
 
+/// Whose address it is that comes from `at`: a player's own behind the gateway or the relay,
+/// who come from 127.0.0.1 all of them. 127.0.0.1 itself where that is not known (a stream of
+/// the relay's, which does not say whose it is).
+pub fn source_of(at: SocketAddr) -> std::net::IpAddr {
+    gateway_client(at).unwrap_or(at.ip()).to_canonical()
+}
+
 pub(crate) struct GatewayClient(SocketAddr);
 
 impl GatewayClient {
@@ -1010,6 +1017,8 @@ fn serve(
         read::prepare(&ws).map_err(|e| e.to_string())?;
         let tcp = TcpStream::connect(SocketAddr::from(([127, 0, 0, 1], target.port())))
             .map_err(|e| e.to_string())?;
+        let at = tcp.local_addr().ok().zip(client);
+        let _client = at.map(|(local, ip)| GatewayClient::register(local, ip));
         return pump_tcp(&mut ws, tcp, stop);
     }
     let mut ws = tungstenite::accept_with_config(stream, Some(datagram_config()))

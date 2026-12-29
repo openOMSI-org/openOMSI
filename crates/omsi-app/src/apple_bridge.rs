@@ -13,7 +13,7 @@
 //!
 //! The commands: `init`, `tick {dt}` (the state's background work comes in; the reply is the
 //! snapshot the pages are drawn from), `lists` (maps, buses, weathers), `lines`,
-//! `map_overview` (the Drive page's map), `act {do: …}` (everything a page changes), `cli`
+//! `map_overview {map}` (the Drive page's map, or another one), `act {do: …}` (everything a page changes), `cli`
 //! (the launcher core's own commands: presets, tutorials …).
 //!
 //! On a Mac a game is a process of its own, as the launcher starts it everywhere; on an
@@ -156,8 +156,10 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
                 .collect::<Vec<_>>()
         )),
         "map_overview" => {
+            // (`map`: another map than the duty's, on the day the duty would have there)
+            let other = a.get("map").and_then(|v| v.as_str());
             let look = with_state(|s| {
-                let file = s.choice.map.clone();
+                let file = other.unwrap_or(&s.choice.map).to_string();
                 let global = omsi_cfg::find_in_roots(&file)
                     .map(|(_, p)| p)
                     .unwrap_or_else(|| {
@@ -165,20 +167,24 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
                     });
                 let trip = s
                     .tour()
+                    .filter(|_| other.is_none())
                     .and_then(|t| t.trips.get(s.first_trip().unwrap_or(0)))
                     .map(|t| t.name.clone())
                     .unwrap_or_default();
                 Ok(crate::launcher::mapview::Look {
                     map: file,
                     global,
-                    date: s.choice.date.clone(),
+                    date: other.map_or_else(|| s.choice.date.clone(), |m| date_on(s, m)),
                     trip,
                     entry: s.choice.entry,
                 })
             })?;
             // (the tiles are read here, a second or so on a big map: the state is not held
             // meanwhile - the Swift side asks from a queue of its own)
-            Ok(crate::launcher::mapview::overview(look))
+            let date = look.date.clone();
+            let mut v = crate::launcher::mapview::overview(look);
+            v["date"] = json!(date);
+            Ok(v)
         }
         "find_root" => {
             let given = a
@@ -447,6 +453,18 @@ fn use_root(s: &mut State, chosen: String) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The duty's date on the map `file`: moved into the years that map allows.
+fn date_on(s: &State, file: &str) -> String {
+    let on = |k: &str| s.settings.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
+    let span = s
+        .maps
+        .iter()
+        .find(|m| m.file == file)
+        .and_then(|m| m.year_span)
+        .filter(|_| !(on("use_real_date") && on("use_real_year")));
+    core::fit_date_to_years(&s.choice.date, span)
+}
+
 fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
     let st = |k: &str| a.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     let what = st("do");
@@ -455,20 +473,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
         "select_map" => {
             let file = st("file");
             if s.choice.map != file {
-                let span = s
-                    .maps
-                    .iter()
-                    .find(|m| m.file == file)
-                    .and_then(|m| m.year_span)
-                    .filter(|_| {
-                        !["use_real_date", "use_real_year"].iter().all(|k| {
-                            s.settings
-                                .get(*k)
-                                .and_then(|v| v.as_bool())
-                                .unwrap_or(false)
-                        })
-                    });
-                s.choice.date = core::fit_date_to_years(&s.choice.date, span);
+                s.choice.date = date_on(s, &file);
             }
             s.select_map(&file);
         }

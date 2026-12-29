@@ -1,6 +1,7 @@
 //! Our own bus as the others are to know it: the files it is made of, and their fingerprint.
 
 use super::*;
+use crate::mods::bus_files::Listed;
 
 /// Our own bus as the others are to know it: its files and their fingerprint, worked out
 /// once for each bus and paint (`identify`, `begin`). The list stays as it was made, so the
@@ -25,8 +26,9 @@ pub(in crate::mods) type OwnIdentity = (
 #[derive(Default)]
 pub(in crate::mods) struct OwnBus {
     own: Mutex<Option<Own>>,
-    /// (key, fingerprint) of `own`, for the frame: it never waits for one being worked out.
-    fp: Mutex<(String, String)>,
+    /// (key, fingerprint, that of `core_of`) of `own`, for the frame: it never waits for one
+    /// being worked out.
+    fp: Mutex<(String, String, String)>,
     identifying: AtomicBool,
     /// The bus and paint whose files made no valid list: not worked out again every frame
     /// (only when the bus or its paint changes).
@@ -50,16 +52,17 @@ pub(crate) fn drives_kept(fp: Option<String>) -> bool {
     kept.is_some()
 }
 
-/// The fingerprint of our bus in that paint, once it is known (else empty).
-pub(crate) fn own_fingerprint(bus: &str, paint: &str) -> String {
+/// The fingerprint of our bus in that paint and the one of what makes it that bus
+/// (`core_of`), once they are known (else empty).
+pub(crate) fn own_fingerprint(bus: &str, paint: &str) -> (String, String) {
     if let Some(fp) = DRIVES_KEPT
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
     {
-        return fp;
+        return (fp, String::new());
     }
-    own_bus().fingerprint(bus, paint)
+    own_bus().fingerprints(bus, paint)
 }
 
 /// Once a frame: work out our bus's fingerprint in the background when the bus or its
@@ -68,7 +71,7 @@ pub(crate) fn identify(
     root: &Path,
     bus: &str,
     paint: &str,
-    own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+    own: impl FnOnce() -> Listed + Send + 'static,
 ) {
     own_bus().identify(root, bus, paint, own);
 }
@@ -79,19 +82,29 @@ pub(super) fn own_manifest(
     root: &Path,
     bus: &str,
     paint: &str,
-    own: impl FnOnce() -> Vec<PathBuf>,
+    own: impl FnOnce() -> Listed,
 ) -> Option<OwnIdentity> {
     own_bus().manifest(root, bus, paint, own)
 }
 
 impl OwnBus {
-    pub(in crate::mods) fn fingerprint(&self, bus: &str, paint: &str) -> String {
+    pub(in crate::mods) fn fingerprints(&self, bus: &str, paint: &str) -> (String, String) {
         let fp = self.fp.lock().unwrap_or_else(|e| e.into_inner());
-        if fp.0 == format!("{bus}|{paint}") {
-            fp.1.clone()
+        // (once a frame: no key is put together for it)
+        let ours =
+            fp.0.strip_prefix(bus)
+                .and_then(|k| k.strip_prefix('|'))
+                .is_some_and(|k| k == paint);
+        if ours {
+            (fp.1.clone(), fp.2.clone())
         } else {
-            String::new()
+            Default::default()
         }
+    }
+
+    #[cfg(test)]
+    pub(in crate::mods) fn fingerprint(&self, bus: &str, paint: &str) -> String {
+        self.fingerprints(bus, paint).0
     }
 
     pub(in crate::mods) fn identify(
@@ -99,7 +112,7 @@ impl OwnBus {
         root: &Path,
         bus: &str,
         paint: &str,
-        own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+        own: impl FnOnce() -> Listed + Send + 'static,
     ) {
         if bus.is_empty() || self.identifying.load(Ordering::Relaxed) {
             return;
@@ -129,14 +142,15 @@ impl OwnBus {
         root: &Path,
         bus: &str,
         paint: &str,
-        own: impl FnOnce() -> Vec<PathBuf>,
+        own: impl FnOnce() -> Listed,
     ) -> Option<OwnIdentity> {
         let key = format!("{bus}|{paint}");
         let mut guard = self.own.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(o) = guard.as_ref().filter(|o| o.key == key) {
             return Some((o.manifest.clone(), o.fingerprint.clone(), o.files.clone()));
         }
-        let files = chosen(root, bus, own());
+        let listed = own();
+        let files = chosen(root, bus, listed.files);
         // (what this run read was only for `chosen`'s log of what the description misses: the
         // recording stops and its set goes - it was kept, and grew, for the whole session)
         omsi_cfg::vfs::record_reads(false);
@@ -154,6 +168,7 @@ impl OwnBus {
                 return None;
             }
         };
+        let core = core_of(root, &manifest, listed.own).fingerprint();
         // a bus taken from the server's fleet: the server's version of it, when all of it is
         // here (ours or the multiplayer cache) - what it knows it by, whatever else we keep
         if crate::mods::host_bus::from_server(bus, paint) {
@@ -175,7 +190,8 @@ impl OwnBus {
             manifest.entries.len(),
             manifest.size() as f64 / 1e6
         );
-        *self.fp.lock().unwrap_or_else(|e| e.into_inner()) = (key.clone(), fingerprint.clone());
+        *self.fp.lock().unwrap_or_else(|e| e.into_inner()) =
+            (key.clone(), fingerprint.clone(), core);
         self.failed
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -203,6 +219,29 @@ impl OwnBus {
     #[cfg(test)]
     pub(in crate::mods) fn has_failed(&self, bus: &str, paint: &str) -> bool {
         *self.failed.lock().unwrap_or_else(|e| e.into_inner()) == format!("{bus}|{paint}")
+    }
+}
+
+/// What makes the bus of the list `m` the one it is: only its files `own`
+/// (`bus_files::Listed::own`), so another player's game knows its own copy for the same bus
+/// though one of them has more beside it (another paint, a font, a list of numbers).
+pub(in crate::mods) fn core_of(
+    root: &Path,
+    m: &crate::mods::identity::VehicleManifest,
+    own: Vec<PathBuf>,
+) -> crate::mods::identity::VehicleManifest {
+    let own: HashSet<String> = listed(root, own)
+        .iter()
+        .filter_map(|(rel, _)| crate::mods::identity::key(rel))
+        .collect();
+    crate::mods::identity::VehicleManifest {
+        bus: m.bus.clone(),
+        entries: m
+            .entries
+            .iter()
+            .filter(|e| crate::mods::identity::key(&e.path).is_some_and(|k| own.contains(&k)))
+            .cloned()
+            .collect(),
     }
 }
 
@@ -261,7 +300,7 @@ pub(crate) fn listed(root: &Path, own: Vec<PathBuf>) -> Vec<(String, PathBuf)> {
 pub fn own_files(
     root: &Path,
     v: Option<&omsi_sim::VehicleInstance>,
-) -> impl FnOnce() -> Vec<PathBuf> + Send + 'static {
+) -> impl FnOnce() -> Listed + Send + 'static {
     let root = root.to_path_buf();
     // (its rear sections as the vehicle has them loaded: not read from the disk again)
     let taken = v.map(|v| {
@@ -273,10 +312,10 @@ pub fn own_files(
     });
     move || {
         let Some((ty, trailers, scheme)) = taken else {
-            return Vec::new();
+            return Listed::default();
         };
         let parts: Vec<&omsi_sim::VehicleType> = trailers.iter().map(|t| &**t).collect();
-        crate::mods::bus_files::of_parts(&root, &ty, &parts, scheme, None)
+        crate::mods::bus_files::of_parts(&root, &ty, &parts, scheme)
     }
 }
 
@@ -479,7 +518,7 @@ fn hashed_virtual(rel: &str, p: &Path) -> Option<(Entry, Option<Remembered>)> {
 fn hashed_one(
     rel: &str,
     p: &Path,
-    cache: &std::collections::HashMap<String, (u64, u64, String)>,
+    remembered: impl Fn(&str) -> Option<(u64, u64, String)>,
 ) -> Option<(Entry, Option<Remembered>)> {
     // Keep the same memory -> sealed -> ZIP -> disk precedence as vfs::read.
     if omsi_cfg::vfs::is_virtual(p) {
@@ -496,8 +535,8 @@ fn hashed_one(
             return None;
         }
         let modified = modified_secs(&before);
-        if let Some((len, mtime, hash)) = cache.get(&key) {
-            if *len == before.len() && *mtime == modified {
+        if let Some((len, mtime, hash)) = remembered(&key) {
+            if len == before.len() && mtime == modified {
                 let mut head = Vec::with_capacity(8);
                 (&mut file).take(8).read_to_end(&mut head).ok()?;
                 if crate::mods::looks_executable(&head) {
@@ -506,8 +545,8 @@ fn hashed_one(
                 return Some((
                     Entry {
                         path: rel.to_owned(),
-                        size: *len,
-                        sha256: hash.clone(),
+                        size: len,
+                        sha256: hash,
                     },
                     None,
                 ));
@@ -552,9 +591,8 @@ pub(in crate::mods) fn hashed_counted(files: &[(String, PathBuf)]) -> (Vec<Entry
         .num_threads(2)
         .thread_name(|n| format!("mod-hash-{n}"))
         .build();
-    let mut cache = crate::mods::hash_cache();
+    let mut fresh_hashes = std::collections::HashMap::new();
     let mut entries = Vec::with_capacity(files.len());
-    let mut dirty = false;
     let (mut cached, mut read) = (0usize, 0u64);
     let mut last_save = std::time::Instant::now();
     // Bounded result batches keep memory low while preserving manifest order.
@@ -563,32 +601,31 @@ pub(in crate::mods) fn hashed_counted(files: &[(String, PathBuf)]) -> (Vec<Entry
             Ok(pool) => pool.install(|| {
                 batch
                     .par_iter()
-                    .map(|(rel, p)| hashed_one(rel, p, &cache))
+                    .map(|(rel, p)| hashed_one(rel, p, crate::mods::hash_remembered))
                     .collect()
             }),
             Err(_) => batch
                 .iter()
-                .map(|(rel, p)| hashed_one(rel, p, &cache))
+                .map(|(rel, p)| hashed_one(rel, p, crate::mods::hash_remembered))
                 .collect(),
         };
         for (entry, fresh) in done.into_iter().flatten() {
             if let Some((key, value)) = fresh {
                 read += value.0;
-                cache.insert(key, value);
-                dirty = true;
+                fresh_hashes.insert(key, value);
             } else {
                 cached += 1;
             }
             entries.push(entry);
         }
-        if dirty && last_save.elapsed() >= std::time::Duration::from_secs(5) {
-            crate::mods::save_hash_cache(&cache);
-            dirty = false;
+        // (a big bus's first hashing outlives a game closed meanwhile)
+        if !fresh_hashes.is_empty() && last_save.elapsed() >= std::time::Duration::from_secs(5) {
+            crate::mods::save_hash_cache(&std::mem::take(&mut fresh_hashes));
             last_save = std::time::Instant::now();
         }
     }
-    if dirty {
-        crate::mods::save_hash_cache(&cache);
+    if !fresh_hashes.is_empty() {
+        crate::mods::save_hash_cache(&fresh_hashes);
     }
     (entries, cached, read)
 }

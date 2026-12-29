@@ -25,6 +25,8 @@ use crate::script_texture::{script_texture_subscription_table, script_texture_ta
 use crate::variable_schema;
 mod buses;
 mod car_sync;
+mod chat_filter;
+pub use chat_filter::filter_chat;
 pub mod points;
 mod sound_sync;
 use crate::animation_sync;
@@ -32,7 +34,7 @@ use crate::config::LanConfig;
 use crate::host::LanHost;
 use crate::remote::lan_now;
 use glam::DVec3;
-use omsi_net::{Footprint, LanEvent, LanSession, PartPose, Pose, Role};
+use omsi_net::{Footprint, LanSession, PartPose, Pose, Role};
 use omsi_script::VarId;
 use omsi_sim::traffic::Network;
 use std::path::{Path, PathBuf};
@@ -54,13 +56,6 @@ const CLOCK_JUMP: f64 = 2.0;
 const CHAT_LINES: usize = 6;
 /// Chat lines kept (the chat window scrolls back through them).
 pub const CHAT_KEEP: usize = 200;
-
-/// A chat line with its bad words starred out (rustrict: profanity, slurs and the usual
-/// ways of writing around a filter, without a word list to keep).
-pub fn filter_chat(text: &str) -> String {
-    use rustrict::CensorStr;
-    text.censor()
-}
 
 /// Another player of the session as the maps show them.
 #[derive(Debug, Clone, PartialEq)]
@@ -149,8 +144,9 @@ pub struct RemoteVehicle {
     /// `omsi_cfg::content_generation` when it was made: a stand-in is made again once new
     /// content came (the player's bus, sent through the server: `mods::upload`).
     made_gen: u64,
-    /// Was its bus here already when it was made? A box made so is not made again for it.
-    made_ready: bool,
+    /// Was its bus here already, or given up, when it was made (`remote_type::known`)? A box
+    /// made so is not made again for it.
+    made_known: (bool, bool),
     /// A box made while its bus was being read off the frame (`remote_load`): the count of
     /// buses read then, and that bus (file, paint). It is made again when a bus is done and
     /// its own is among them, or its turn to be read has come (`remote_load::due`).
@@ -277,6 +273,10 @@ pub struct Chat {
     pub hidden: bool,
     /// The chat is switched off in the settings: no box, no keys.
     pub disabled: bool,
+    /// The rules of online chat are not accepted yet: the line stays shut.
+    pub locked: bool,
+    /// The line was to be opened while it was `locked`.
+    pub asked: bool,
     /// What was typed when the line lost the focus (a click elsewhere): back when it opens.
     draft: String,
     /// Keys pressed while typing: their release is the chat's too.
@@ -304,7 +304,9 @@ impl Chat {
 
     /// Open the input box (a click on the chat, the '/' key).
     pub fn open(&mut self) {
-        if !self.disabled && self.typing.is_none() {
+        if self.locked {
+            self.asked |= !self.disabled;
+        } else if !self.disabled && self.typing.is_none() {
             self.hidden = false;
             self.typing = Some(std::mem::take(&mut self.draft));
         }
@@ -331,8 +333,8 @@ pub enum WorldUpdate {
     },
     /// Move the clock on (or back) by this many seconds.
     Slew(f64),
-    /// Use this weather file (None: the map's default).
-    Weather(Option<String>),
+    /// Go over to this weather file (None: the map's default) in so many seconds of the day.
+    Weather(Option<String>, f32),
     /// Host: the timetable tours the other players drive (line, tour; lower case).
     Tours(hashbrown::HashSet<(String, String)>),
 }
@@ -346,6 +348,8 @@ pub struct LanGame {
     /// What the last tick did to them that the view has to follow (taken by it).
     pub drawn: RemoteChanges,
     pub chat: Chat,
+    /// The players this player blocked: their chat lines are dropped.
+    pub blocked: hashbrown::HashSet<u32>,
     /// The chat's lines (name, text) not yet handed to the plugins (`lan_chat`).
     pub plugin_chat: Vec<(String, String)>,
     /// The `/`-lines the player typed, for the plugins (`chat_command`, #2536).
@@ -872,13 +876,14 @@ pub fn my_pose(
     let bus = content_relative(&v.ty.def.path, &args.root);
     let paint = current_paint(args, v);
     // what the bus is, by its content (worked out in the background: empty until then)
-    let content = crate::mods::upload::own_fingerprint(&bus, &paint);
+    let (content, core) = crate::mods::upload::own_fingerprint(&bus, &paint);
     Pose {
         id: 0,
         name: String::new(),
         bus,
         paint,
         content,
+        core,
         height: bb[2],
         line,
         destination,
@@ -1131,7 +1136,7 @@ fn new_remote(
     lan_host: &dyn LanHost,
     clock: Option<&omsi_sim::SimClock>,
 ) -> Option<RemoteVehicle> {
-    let made_ready = crate::mods::vehicles::ready(&pose.content);
+    let made_known = remote_type::known(&pose.content);
     let t0 = Instant::now();
     let read_before = crate::remote_load::generation();
     let RemoteType {
@@ -1257,7 +1262,7 @@ fn new_remote(
         fallback,
         read_failed,
         made_gen: omsi_cfg::content_generation(),
-        made_ready,
+        made_known,
         made_reading,
         last: pose.clone(),
         made_as: (pose.bus.clone(), pose.paint.clone(), pose.content.clone()),
@@ -1954,6 +1959,9 @@ pub fn tick_receive(
     frame: &LanInput,
 ) -> Vec<WorldUpdate> {
     let Sent { mut updates, gone } = sent;
+    if lan.role == Role::Client {
+        crate::mods::line::follow(lan);
+    }
     let world = host.world();
     // the host's world: taken over at a late welcome, the clock kept in step
     if let (Role::Client, Some(clock)) = (lan.role, frame.clock) {
@@ -1976,7 +1984,7 @@ pub fn tick_receive(
                         h.world.weather.as_str()
                     };
                     log::info!("LAN: the host's weather is now {shown}");
-                    updates.push(WorldUpdate::Weather(wt));
+                    updates.push(WorldUpdate::Weather(wt, h.weather_secs));
                 }
             }
             if let Some(hc) = host_clock_now(&h) {
@@ -2042,16 +2050,7 @@ pub fn tick_receive(
         }
     }
     for e in lan.take_events() {
-        if let LanEvent::Chat { name, text, .. } = &e {
-            // (for the plugins' `lan_chat`, a few kept while nobody takes them)
-            if game.plugin_chat.len() < 32 {
-                game.plugin_chat.push((name.clone(), filter_chat(text)));
-            }
-        }
-        game.chat.push(match e {
-            LanEvent::Chat { name, text, .. } => format!("{name}: {}", filter_chat(&text)),
-            LanEvent::Notice(n) => format!("* {n}"),
-        });
+        chat::hear(game, e);
     }
     game.status_t -= dt;
     if game.status_t <= 0.0 {
@@ -2107,7 +2106,7 @@ pub fn tick_receive(
             crate::mods::vehicles::want(
                 &args.root,
                 pose.id,
-                &pose.content,
+                [&pose.content, &pose.core],
                 &pose.bus,
                 &pose.paint,
                 args.allow_server_fleet,
@@ -2127,8 +2126,9 @@ pub fn tick_receive(
                     // another bus coming asked for it once more, and the box stayed)
                     || rv.stand_in && crate::mods::vehicles::retry_due(&pose.content)
                     // (a box while its bus is here already: made as a box in the moment
-                    // between the bus's mount and the fetch saying it is done)
-                    || rv.stand_in && !rv.made_ready && crate::mods::vehicles::ready(&pose.content)
+                    // between the bus's mount and the fetch saying it is done; or its bus is
+                    // given up since: another stands in)
+                    || rv.stand_in && remote_type::news(rv.made_known, remote_type::known(&pose.content))
                     // (a box while its bus was read off the frame, when a bus is done)
                     || rv.made_reading.as_ref().is_some_and(|(g, path, paint)| *g != crate::remote_load::generation() && crate::remote_load::due(path, paint))
                     // (another bus standing in for theirs, once theirs is here)

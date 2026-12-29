@@ -123,11 +123,7 @@ impl App {
             .iter()
             .filter(|(id, rv)| omsi_net::is_parked(**id) && !rv.stand_in && !rv.fallback)
         {
-            let v = rv.vehicle();
-            let door = h
-                .vehicle_driver_door(v)
-                .unwrap_or_else(|| h.driver_place(v));
-            let dist = (door - pos).truncate().length();
+            let dist = super::cab::entrance(h, rv.vehicle(), pos);
             if dist < DOOR_REACH + 0.6 && best.is_none_or(|b| dist < b.1) {
                 best = Some((*id, dist));
             }

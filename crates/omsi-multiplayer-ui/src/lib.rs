@@ -1,4 +1,7 @@
 //! Multiplayer panels rendered from session snapshots, without access to the game or transport.
+pub mod report;
+pub mod rules;
+
 use glam::Vec2;
 use omsi_admin::{BanView, Player, PlayerState, Role, Target};
 use omsi_ui::kit::{ButtonKind, Ui, id_of};
@@ -41,6 +44,8 @@ pub struct View {
     pub my_id: u32,
     pub rights: Option<Role>,
     pub voice: bool,
+    /// The rules of online chat wait to be accepted: no chat and no voice until then.
+    pub rules_wait: bool,
     pub time: f64,
     pub speed: f64,
     pub speeds: Vec<f64>,
@@ -362,10 +367,21 @@ pub fn players(sh: &mut Panel<'_>, v: &View, area: Rect) {
     let mut voice = v.voice;
     // (#4386) the buses that could not be sent or fetched, tried again: beside the voice
     let retry_w = (area.w / 2.0).min(200.0);
-    if checkbox(
+    let voice_area = Rect::new(area.x, area.y + 48.0, area.w - retry_w - 8.0, 36.0);
+    if v.rules_wait {
+        if button(
+            sh,
+            "pause-online-rules",
+            voice_area,
+            "Rules of online chat",
+            false,
+        ) {
+            sh.actions.push(Action::OnlineAction(0, "rules".into()));
+        }
+    } else if checkbox(
         &mut sh.ui,
         "pause-online-voice-all",
-        Rect::new(area.x, area.y + 48.0, area.w - retry_w - 8.0, 36.0),
+        voice_area,
         &mut voice,
         &omsi_ui::tr("Listen to other players"),
     ) {
@@ -458,8 +474,11 @@ fn player_row(ui: &mut Ui, p: &Player, own: bool, r: Rect, picked: &mut Option<S
     let role = omsi_ui::tr(p.admin.map_or("Player", |role| role.name()));
     let vehicle = vehicle_name(&p.vehicle);
     let detail = format!(
-        "#{} · {} · {}",
+        "#{}{} · {} · {}",
         p.id,
+        p.ping_ms
+            .map(|ms| format!(" · {ms} ms"))
+            .unwrap_or_default(),
         if vehicle.is_empty() { "—" } else { &vehicle },
         role
     );
@@ -537,6 +556,7 @@ pub fn management_modal(sh: &mut Panel<'_>, v: &View) {
         {
             Some("ban") => "Ban this machine...",
             Some("kick") => "Send away...",
+            Some("report") => "Report this player...",
             _ => "Manage player",
         },
         Rect::new(panel.x + 22.0, panel.y + 18.0, panel.w - 84.0, 30.0),
