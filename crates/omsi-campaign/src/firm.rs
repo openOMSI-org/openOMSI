@@ -55,6 +55,8 @@ pub struct Bus {
     pub id: String,
     /// The same bus in the player's depot (`depot.json`), which keeps its real wear.
     pub depot_bus: String,
+    /// And in the company's fleet (`companies.json`).
+    pub fleet_entry: String,
     pub model: Model,
     pub km: f64,
     pub condition: f64,
@@ -261,15 +263,15 @@ fn contract_for(d: &mut Dice, id: String, l: &LineFact, today: &str) -> Contract
 
 impl Campaign {
     pub fn can_found(&self) -> bool {
-        self.firm.is_none() && self.chapter >= 3 && self.flags.contains("licence")
+        self.firm.is_none()
+            && self.active.is_none()
+            && self.chapter >= 3
+            && self.flags.contains("licence")
     }
 
     pub fn found(&mut self, company: &str, depot: &str, models: &[Model]) -> Result<()> {
         if !self.can_found() {
             bail!("A company of your own comes with the fourth chapter");
-        }
-        if self.active.is_some() {
-            bail!("End the shift you are driving first");
         }
         let mut f = Firm {
             company: company.into(),
@@ -476,14 +478,15 @@ impl Campaign {
         Ok(bus)
     }
 
-    /// The bus of the player's depot a bus of the company is.
-    pub fn link_bus(&mut self, id: &str, depot_bus: &str) {
+    /// The bus of the player's depot, and of the company's fleet, a bus of the company is.
+    pub fn link_bus(&mut self, id: &str, depot_bus: &str, fleet_entry: &str) {
         if let Some(b) = self
             .firm
             .as_mut()
             .and_then(|f| f.buses.iter_mut().find(|b| b.id == id))
         {
             b.depot_bus = depot_bus.into();
+            b.fleet_entry = fleet_entry.into();
         }
     }
 
@@ -873,6 +876,7 @@ impl Campaign {
         }
         if back > 0 {
             self.book("loan", &by, -back, "");
+            self.firm.as_mut()?.loan -= back;
         }
         self.close_contracts();
         self.close_tenders();

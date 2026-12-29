@@ -82,6 +82,7 @@ fn trip(c: &Campaign, time: u64, mark: f64) -> Trip {
         time,
         map: "Maps\\M\\global.cfg".into(),
         line: s.line.clone(),
+        tour: s.number.clone(),
         metres: 8000.0,
         served: 3,
         stops: 3,
@@ -182,7 +183,14 @@ fn only_trips_of_the_shift_count() {
         map: "maps/N/global.cfg".into(),
         ..ours.clone()
     };
-    assert_eq!(c.sync(&[other_line, before, other_map, ours]), 1);
+    let other_tour = Trip {
+        tour: "9".into(),
+        ..ours.clone()
+    };
+    assert_eq!(
+        c.sync(&[other_line, before, other_map, other_tour, ours]),
+        1
+    );
 }
 
 #[test]
@@ -217,15 +225,73 @@ fn a_missed_shift_costs_trust_and_no_money() {
 }
 
 #[test]
-fn a_map_without_a_timetable_is_refused_and_changes_nothing() {
+fn a_week_without_service_is_a_week_of_rest() {
     let mut c = career(Difficulty::Normal, false);
-    let before = c.clone();
+    c.week.clear();
+    let days = c.week_dates().len();
     let empty = WeekInput {
-        days: vec![Vec::new(); c.week_dates().len()],
+        days: vec![Vec::new(); days],
         ..Default::default()
     };
-    assert!(c.plan_week(&empty).is_err());
+    c.plan_week(&empty).unwrap();
+    assert_eq!(c.lines.len(), 6, "the lines are still known");
+    for _ in 0..days {
+        assert!(c.today().unwrap().shift.is_none());
+        c.end_day().unwrap().unwrap();
+    }
+    assert!(c.needs_week());
+    live(&mut c, &mut 100, 90.0);
+}
+
+/// A career at work whose day brings something, from the first of the seeds that does.
+fn with_incident() -> Campaign {
+    (0..60)
+        .map(|seed| {
+            let mut c = career_with(Difficulty::Normal, false, seed, Pack::default());
+            c.stats.shifts = 1;
+            c.prepare_day();
+            c
+        })
+        .find(|c| c.today().unwrap().incident.is_some())
+        .unwrap()
+}
+
+#[test]
+fn an_answered_day_brings_nothing_more() {
+    let mut c = with_incident();
+    let today = c.date.clone();
+    c.swap(&today, 0).unwrap();
+    c.answer(0).unwrap();
+    let before = c.clone();
+    assert!(c.swap(&today, 0).is_err(), "no second one by a swap");
     assert_eq!(c, before);
+    c.move_to(MAP, Pack::default()).unwrap();
+    let w = week(c.week_dates().len());
+    c.plan_week(&w).unwrap();
+    assert!(c.today().unwrap().incident.is_none(), "nor by a move");
+}
+
+#[test]
+fn the_trainee_waits_for_an_answer() {
+    let mut c = career(Difficulty::Normal, false);
+    (c.chapter, c.stats.shifts) = (4, 14);
+    c.prepare_day();
+    let today = c.date.clone();
+    c.swap(&today, 0).unwrap();
+    let kind = |c: &Campaign| c.today().unwrap().incident.clone().unwrap().note.kind;
+    assert_eq!(kind(&c), "event.trainee");
+    c.answer(0).unwrap();
+    assert!(c.flags.contains("trainee") && c.flags.contains("teaching"));
+}
+
+#[test]
+fn only_one_day_is_taken_back() {
+    let mut c = career(Difficulty::Normal, false);
+    live(&mut c, &mut 100, 90.0);
+    let second = c.date.clone();
+    c.end_day().unwrap().unwrap();
+    c.take_back().unwrap();
+    assert_eq!(c.date, second, "a day at home counts as one too");
 }
 
 #[test]
@@ -364,6 +430,18 @@ fn a_hired_driver_brings_at_most_half_of_the_owners_trip() {
 }
 
 #[test]
+fn a_loan_is_paid_back_by_the_week() {
+    let mut c = owner();
+    c.borrow(12_000).unwrap();
+    for _ in 0..80 {
+        c.close_week().unwrap();
+    }
+    let loans = c.ledger.iter().filter(|e| e.kind == "loan");
+    let left: i64 = loans.map(|e| e.amount).sum();
+    assert_eq!((c.firm.unwrap().loan, left), (0, 0));
+}
+
+#[test]
 fn debts_close_the_company_and_not_the_career() {
     let mut c = owner();
     c.stats.shifts = 40;
@@ -492,7 +570,14 @@ fn a_career_file_survives_a_failed_change_and_refuses_a_newer_one() {
     });
     assert!(failed.is_err());
     assert_eq!(load_from(&p).unwrap().unwrap(), c);
-    std::fs::write(&p, r#"{"schema": 99}"#).unwrap();
-    assert!(load_from(&p).is_err());
+    set_damaged_aside(&p).unwrap();
+    assert!(p.exists(), "a good file stays");
+    std::fs::write(&p, r#"{"schema": 99, "date": 3}"#).unwrap();
+    set_damaged_aside(&p).unwrap();
+    assert!(load_from(&p).is_err(), "so does a newer one");
+    std::fs::write(&p, "{").unwrap();
+    set_damaged_aside(&p).unwrap();
+    assert!(load_from(&p).unwrap().is_none());
+    assert!(dir.join("career-damaged.json").exists());
     std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -193,8 +193,7 @@ impl Campaign {
                 bail!("This bus has to go to the workshop first");
             }
         }
-        self.morning = None;
-        self.morning = (self.difficulty != Difficulty::Hard).then(|| Box::new(self.clone()));
+        self.keep_morning();
         self.active = Some(Active {
             shift,
             started: now,
@@ -202,6 +201,12 @@ impl Campaign {
             ..Default::default()
         });
         Ok(())
+    }
+
+    /// What [`Campaign::take_back`] goes back to.
+    fn keep_morning(&mut self) {
+        self.morning = None;
+        self.morning = (self.difficulty != Difficulty::Hard).then(|| Box::new(self.clone()));
     }
 
     /// Leave the shift as if it had not begun; only while no trip was finished.
@@ -221,13 +226,19 @@ impl Campaign {
         let Some(a) = self.active.as_mut() else {
             return 0;
         };
-        let (map, line) = (map_key(&a.shift.map), a.shift.line.trim().to_lowercase());
+        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        let (map, line, tour) = (
+            map_key(&a.shift.map),
+            a.shift.line.clone(),
+            a.shift.number.clone(),
+        );
         let mut new: Vec<&Trip> = trips
             .iter()
             .filter(|t| {
                 t.time >= a.started
                     && map_key(&t.map) == map
-                    && t.line.trim().to_lowercase() == line
+                    && same(&t.line, &line)
+                    && same(&t.tour, &tour)
                     && !a.trips.iter().any(|d| d.time == t.time)
             })
             .collect();
@@ -286,6 +297,9 @@ impl Campaign {
         let evening = self.active.as_ref().and_then(|a| a.evening.as_ref());
         if evening.is_some_and(Incident::open) {
             return Ok(None);
+        }
+        if self.active.is_none() {
+            self.keep_morning();
         }
         let trust = self.trust;
         let mut report = Report {
@@ -358,7 +372,9 @@ impl Campaign {
             let pay = match firm_line {
                 Some(trip_pay) => {
                     let worth = 0.75 + mark / 400.0;
-                    (counted.len() as f64 * trip_pay as f64 * OWN_TRIP * worth) as i64
+                    // (a tour has no more trips than these, however often one is driven again)
+                    let paid = counted.len().min((shift.trips + shift.more) as usize);
+                    (paid as f64 * trip_pay as f64 * OWN_TRIP * worth) as i64
                 }
                 None => self.wage(day, shift, counted.len()),
             };

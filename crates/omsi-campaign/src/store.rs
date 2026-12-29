@@ -19,6 +19,21 @@ pub fn load_from(p: &Path) -> Result<Option<Campaign>> {
     Ok(c)
 }
 
+/// Put a file that cannot be read aside, as `career-damaged.json`, so that a new career can
+/// begin; one from a newer openOMSI stays.
+pub fn set_damaged_aside(p: &Path) -> Result<()> {
+    let Ok(bytes) = std::fs::read(p) else {
+        return Ok(());
+    };
+    let newer = serde_json::from_slice::<serde_json::Value>(&bytes)
+        .is_ok_and(|v| v["schema"].as_u64() > Some(SCHEMA.into()));
+    if newer || serde_json::from_slice::<Option<Campaign>>(&bytes).is_ok() {
+        return Ok(());
+    }
+    let to = p.with_file_name("career-damaged.json");
+    std::fs::rename(p, &to).with_context(|| format!("writing {}", to.display()))
+}
+
 static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Load the career, change it with `f` and save it, the whole way under one lock. Nothing is

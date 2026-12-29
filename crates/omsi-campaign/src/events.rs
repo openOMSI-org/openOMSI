@@ -82,6 +82,10 @@ struct Effect {
 impl Campaign {
     /// This morning: does the day bring something?
     pub(crate) fn prepare_day(&mut self) {
+        // (one a day: another shift or another map draws no second one)
+        if self.answered == self.date {
+            return;
+        }
         let Some(shift) = self
             .today()
             .filter(|d| !d.done && d.incident.is_none())
@@ -94,11 +98,10 @@ impl Campaign {
         let stop = d.pick(&shift.stops).cloned().unwrap_or(shift.from.clone());
         let winter = matches!(month(&self.date), 11 | 12 | 1 | 2);
         let mut incident = if self.chapter >= 6 && !self.flags.contains("dark_night") {
-            self.flags.insert("dark_night".into());
             Incident::new("dispatcher", "dark_night", &["drive", "delegate"])
-        } else if self.chapter == 3
+        } else if (3..=5).contains(&self.chapter)
             && self.stats.shifts >= 14
-            && self.flags.insert("trainee".into())
+            && !self.flags.contains("trainee")
         {
             let mut i = Incident::new("dispatcher", "trainee", &["accept", "refuse"]);
             i.note = i.note.with("name", &self.cast.trainee);
@@ -250,7 +253,16 @@ impl Campaign {
             if let Some(a) = self.active.as_mut() {
                 a.evening = Some(incident);
             }
-        } else if let Some(day) = self.today_mut() {
+        } else {
+            self.answered = self.date.clone();
+            for once in ["trainee", "dark_night"] {
+                if incident.note.kind == format!("event.{once}") {
+                    self.flags.insert(once.into());
+                }
+            }
+            let Some(day) = self.today_mut() else {
+                return Ok(reply);
+            };
             if effect.rules.contains(&Rule::Longer)
                 && let Some(s) = day.shift.as_mut().filter(|s| s.more > 0)
             {

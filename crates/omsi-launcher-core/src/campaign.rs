@@ -3,9 +3,9 @@
 //! `omsi-campaign`.
 
 use crate::{LineInfo, TourInfo, TripInfo, company, depot};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 pub use omsi_campaign::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The file a map's author can put beside its `global.cfg`.
 const PACK_FILE: &str = "openomsi-career.json";
@@ -19,12 +19,19 @@ pub fn update<R>(f: impl FnOnce(&mut Option<Campaign>) -> Result<R>) -> Result<R
     update_in(&path(), f)
 }
 
-/// Put the career aside before another one takes its place.
-pub fn keep_old() -> Result<()> {
-    let from = path();
-    if from.exists() {
+pub fn load() -> Result<Option<Campaign>> {
+    load_from(&path())
+}
+
+/// Put the career `old` of the file aside before another one, or none, takes its place.
+pub fn keep_old(old: &Option<Campaign>) -> Result<()> {
+    keep_beside(&path(), old)
+}
+
+fn keep_beside(from: &Path, old: &Option<Campaign>) -> Result<()> {
+    if old.is_some() {
         let to = from.with_file_name("career-previous.json");
-        std::fs::copy(&from, &to).with_context(|| format!("writing {}", to.display()))?;
+        std::fs::copy(from, &to).with_context(|| format!("writing {}", to.display()))?;
     }
     Ok(())
 }
@@ -37,7 +44,7 @@ pub fn pack_of(map: &str) -> Pack {
         if !file.is_file() {
             return Ok(None);
         }
-        anyhow::ensure!(
+        ensure!(
             std::fs::metadata(&file)?.len() <= PACK_BYTES,
             "{} is too big",
             file.display()
@@ -170,8 +177,14 @@ pub fn models() -> Vec<Model> {
 /// two more maps.
 pub fn week_input(c: &Campaign) -> Result<WeekInput> {
     let mut w = WeekInput::default();
+    let mut any = false;
     for date in c.week_dates() {
         let lines = crate::list_lines(&c.map, &date)?;
+        let own = lines.iter().filter(|l| l.user_allowed);
+        any |= own
+            .flat_map(|l| &l.tours)
+            .flat_map(|t| &t.trips)
+            .any(in_service);
         for f in facts_of(&c.map, &date, &lines) {
             match w.lines.iter_mut().find(|x| x.line == f.line) {
                 Some(x) if x.trips_day >= f.trips_day => {}
@@ -181,6 +194,7 @@ pub fn week_input(c: &Campaign) -> Result<WeekInput> {
         }
         w.days.push(tours_of(&c.map, &date, &lines));
     }
+    ensure!(any, "This map has no timetable to make a career on");
     if c.firm.is_some() {
         w.models = models();
     }
@@ -218,17 +232,29 @@ pub fn company_for(id: &str, name: &str, color: &str) -> Result<company::Company
     })
 }
 
+/// The first fleet number neither the company nor the depot has.
+fn free_number(fleet: &[company::FleetEntry], depot: &[depot::DepotBus]) -> String {
+    let taken =
+        |n: &str| fleet.iter().any(|f| f.number == n) || depot.iter().any(|b| b.number == n);
+    (1..)
+        .map(|n: u32| n.to_string())
+        .find(|n| !taken(n))
+        .unwrap_or_default()
+}
+
 /// Put a bus the career bought into the depot, with the kilometres it was sold with, and into
-/// the company's fleet; the depot bus's id.
-pub fn park(c: &Campaign, bus: &Bus, paint: &str, seed: u64) -> Result<String> {
+/// the company's fleet; the ids it has there.
+pub fn park(c: &Campaign, bus: &Bus, paint: &str, seed: u64) -> Result<(String, String)> {
     let firm = c.firm.as_ref().context("There is no company yet")?;
     let site = firm.depots.iter().find(|s| s.id == bus.site);
     let group = site.map(|s| s.name.clone()).unwrap_or_default();
-    let number = firm.buses.len().to_string();
-    let id = depot::update(|d| {
+    let companies = company::load()?;
+    let fleet = companies.get(&firm.company).map(|c| c.fleet.clone());
+    let (id, number) = depot::update(|d| {
+        let number = free_number(&fleet.unwrap_or_default(), &d.buses);
         d.add_group(&group);
         let plate = d.new_plate(seed);
-        Ok(d.add(depot::DepotBus {
+        let id = d.add(depot::DepotBus {
             name: format!("{} {number}", bus.model.name),
             bus: bus.model.bus.clone(),
             paint: paint.into(),
@@ -237,36 +263,52 @@ pub fn park(c: &Campaign, bus: &Bus, paint: &str, seed: u64) -> Result<String> {
             group,
             wear: vec![("kmcounter_km".into(), bus.km as f32)],
             ..Default::default()
-        }))
+        });
+        Ok((id, number))
     })?;
-    let kept = company::update(|s| {
-        if let Some(c) = s.get_mut(&firm.company) {
-            let mut fleet = serde_json::to_value(&c.fleet)?;
-            if let Some(list) = fleet.as_array_mut() {
-                list.push(serde_json::json!({ "id": "", "bus": bus.model.bus, "paint": paint, "number": number, "name": bus.model.name }));
-            }
-            c.apply(&serde_json::json!({ "fleet": fleet }))?;
-        }
-        Ok(())
+    let entry = company::update(|s| match s.get_mut(&firm.company) {
+        Some(c) => add_to_fleet(c, bus, paint, &number),
+        None => Ok(String::new()),
     });
-    if let Err(e) = kept {
+    // (the career goes on without it: the bus is bought and stands in the depot)
+    let entry = entry.unwrap_or_else(|e| {
         eprintln!("the company's fleet: {e:#}");
-    }
-    Ok(id)
+        String::new()
+    });
+    Ok((id, entry))
+}
+
+/// The id of the new entry.
+fn add_to_fleet(c: &mut company::Company, bus: &Bus, paint: &str, number: &str) -> Result<String> {
+    let mut fleet = c.fleet.clone();
+    fleet.push(company::FleetEntry {
+        id: String::new(),
+        bus: bus.model.bus.clone(),
+        paint: paint.into(),
+        number: number.into(),
+        name: bus
+            .model
+            .name
+            .chars()
+            .take(omsi_company::NAME_MAX)
+            .collect(),
+    });
+    c.apply(&serde_json::json!({ "fleet": fleet }))?;
+    Ok(c.fleet.last().map(|f| f.id.clone()).unwrap_or_default())
 }
 
 /// Take a sold bus out of the depot and out of the company's fleet.
 pub fn unpark(company_id: &str, bus: &Bus) -> Result<()> {
-    let gone = depot::update(|d| {
-        let gone = d.get(&bus.depot_bus).cloned();
+    depot::update(|d| {
         d.remove(&bus.depot_bus);
-        Ok(gone)
+        Ok(())
     })?;
-    let Some(gone) = gone else { return Ok(()) };
+    if bus.fleet_entry.is_empty() {
+        return Ok(());
+    }
     company::update(|s| {
         if let Some(c) = s.get_mut(company_id) {
-            c.fleet
-                .retain(|f| !(f.bus == gone.bus && f.number == gone.number));
+            c.fleet.retain(|f| f.id != bus.fleet_entry);
         }
         Ok(())
     })
@@ -304,6 +346,43 @@ mod tests {
                 .collect(),
             km: 5.0,
         }
+    }
+
+    #[test]
+    fn a_bought_bus_never_takes_the_place_of_the_players_own() {
+        let bus = |name: &str| Bus {
+            model: Model {
+                bus: "Vehicles/A/A.bus".into(),
+                name: name.into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut c = company::Company::new("Havel Bus").unwrap();
+        let own = add_to_fleet(&mut c, &bus("Mine"), "", "1").unwrap();
+        let number = free_number(&c.fleet, &[]);
+        assert_eq!(number, "2");
+        let long = "A very long name of a bus, longer than a company lets one be";
+        let bought = add_to_fleet(&mut c, &bus(long), "", &number).unwrap();
+        assert_ne!(own, bought);
+        assert_eq!(free_number(&c.fleet, &[]), "3");
+        c.fleet.retain(|f| f.id != bought);
+        assert_eq!((c.fleet.len(), c.fleet[0].id.as_str()), (1, own.as_str()));
+        assert_eq!(free_number(&c.fleet, &[]), "2", "free again");
+    }
+
+    #[test]
+    fn beginning_again_keeps_the_career_that_was_ended() {
+        let dir = std::env::temp_dir().join(format!("omsi_keep_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("career.json");
+        std::fs::write(&file, "the old one").unwrap();
+        keep_beside(&file, &Some(Campaign::default())).unwrap();
+        std::fs::write(&file, "null").unwrap();
+        keep_beside(&file, &None).unwrap();
+        let kept = std::fs::read_to_string(dir.join("career-previous.json")).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(kept, "the old one");
     }
 
     #[test]

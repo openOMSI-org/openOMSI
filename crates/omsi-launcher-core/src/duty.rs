@@ -72,6 +72,10 @@ pub struct Duty {
     /// A situation file to continue (the map's `laststn.osn`): nothing else of the duty.
     #[serde(default)]
     pub situation: Option<String>,
+    /// The date and the time are the duty's, whatever the settings ask of the computer's clock
+    /// (a shift of a career).
+    #[serde(default)]
+    pub own_clock: bool,
     /// The depot bus driven: it starts with the wear it was left with (see [`depot`]).
     #[serde(default)]
     pub depot: Option<String>,
@@ -182,7 +186,7 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
     // OMSI's [useActTime] / [useActDate] / [useActYear]: the machine's clock and calendar
     // instead of the duty's (the year only on its own switch - a map's timetable is for
     // its years)
-    let on = |k: &str| st.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
+    let on = |k: &str| !d.own_clock && st.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
     let now = local_now();
     if let (true, Some((_, _, _, h, m))) = (on("use_real_time"), now) {
         if let Some(i) = a.iter().position(|x| x == "--time") {

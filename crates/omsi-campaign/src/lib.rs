@@ -23,7 +23,7 @@ pub use people::{Cast, Pack, Regular};
 pub use rates::*;
 pub use roster::{Day, LineFact, Shift, ShiftKind, Tour, TourTrip, WeekInput};
 pub use shift::{Active, Driven, Entry, Goal, Marks, Report, Rule, Trip};
-pub use store::{load_from, update_in};
+pub use store::{load_from, set_damaged_aside, update_in};
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -135,6 +135,8 @@ pub struct Campaign {
     pub week: Vec<Day>,
     pub lines: Vec<LineFact>,
     pub swaps: u32,
+    /// The last day whose incident was answered.
+    pub answered: String,
     pub active: Option<Active>,
     pub inbox: Vec<Mail>,
     pub reports: Vec<Report>,
@@ -335,7 +337,11 @@ impl Campaign {
                 step("kept", firm.map_or(0, |f| f.kept).into(), 1),
             ],
             5 => vec![
-                step("contracts", firm.map_or(0, |f| f.contracts.len()) as i64, 3),
+                step(
+                    "contracts",
+                    firm.map_or(0, |f| f.contracts.len()) as i64,
+                    self.lines_to_know() as i64,
+                ),
                 step("buses", firm.map_or(0, |f| f.buses.len()) as i64, 8),
                 step("profit", firm.is_some_and(|f| f.month_net() > 0).into(), 1),
             ],

@@ -85,6 +85,8 @@ pub struct Shift {
     pub to: String,
     pub km: f64,
     pub stops: Vec<String>,
+    /// When each of its trips leaves, and those of the tour left after it.
+    pub leaves: Vec<f64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
@@ -143,6 +145,7 @@ fn cuts(t: &Tour, minutes: u32) -> Vec<Shift> {
             to: last.to.clone(),
             km: run[..=enough].iter().map(|x| x.km).sum(),
             stops: first.stops.iter().take(40).cloned().collect(),
+            leaves: run.iter().map(|x| x.start).collect(),
         });
     }
     out
@@ -167,15 +170,10 @@ impl Campaign {
         if w.days.len() != dates.len() {
             bail!("The roster needs the timetable of each day");
         }
-        if !w
-            .days
-            .iter()
-            .flatten()
-            .any(|t| t.trips.iter().any(|x| x.service))
-        {
-            bail!("This map has no timetable to make a career on");
+        // (none in a week without service, as in the school holidays)
+        if !w.lines.is_empty() {
+            self.lines = w.lines.clone();
         }
-        self.lines = w.lines.clone();
         self.swaps = 0;
         let mut dice = self.dice("week");
         // (two days of rest in a row; a first week begins with work)
@@ -310,7 +308,9 @@ impl Campaign {
             bail!("End the shift you are driving first");
         }
         let owner = self.firm.is_some();
-        let Some(day) = self.week.iter_mut().find(|d| d.date == date && !d.done) else {
+        let answered = self.answered.clone();
+        let open = |d: &&mut Day| d.date == date && !d.done && d.date != answered;
+        let Some(day) = self.week.iter_mut().find(open) else {
             bail!("This day is over");
         };
         if choice >= day.others.len() {
