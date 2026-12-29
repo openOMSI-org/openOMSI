@@ -14,6 +14,7 @@ const required = [
   "Weather & effects",
   "Mouse",
   "Information on screen",
+  "Messages on the screen",
   "Support & reset",
   "Favourite settings",
   "Game preferences",

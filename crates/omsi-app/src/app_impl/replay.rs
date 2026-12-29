@@ -55,7 +55,7 @@ impl App {
         } else {
             "Nothing recorded yet"
         };
-        self.service_msg = Some((omsi_ui::tr(text).into_owned(), 3.0));
+        self.service_msg = Some((omsi_ui::i18n::tr_fill(text, &[]), 3.0));
     }
 
     fn end_replay(&mut self) {

@@ -150,11 +150,11 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         );
         crate::devtools::apply_holds(cx.ui.devtools.as_deref(), &mut p.vehicle);
         if let Some(n) = p.cruise_note.take() {
-            *cx.ui.service_msg = Some((omsi_ui::tr(&n).into_owned(), 2.5));
+            *cx.ui.service_msg = Some((omsi_ui::i18n::tr_fill(&n, &[]), 2.5));
         }
         if let Some(g) = p.vehicle.trolley.as_deref_mut() {
             if let Some(n) = g.rig.take_notes().pop() {
-                *cx.ui.service_msg = Some((omsi_ui::tr(&n).into_owned(), 3.0));
+                *cx.ui.service_msg = Some((omsi_ui::i18n::tr_fill(&n, &[]), 3.0));
             }
         }
         crate::plugins::plugin_impacts(&p.vehicle, &mut **cx.integrations);
@@ -421,9 +421,14 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
             reverb_time,
             reverb_mix,
             surround: cx.common.settings.audio_surround,
-            headphones: cx.common.settings.audio_headphones,
+            headphones: cx.common.settings.headphones(a.on_headset()),
             acoustics: cx.common.settings.audio_acoustics,
             echo: cx.sound.soundscape.as_ref().map_or([0.0; 2], |s| s.echo),
+            walls: cx
+                .sound
+                .soundscape
+                .as_ref()
+                .map_or([0.0; omsi_audio::WALLS], |s| s.walls),
             open: if cx.view.cam.heard_inside {
                 cx.player
                     .player

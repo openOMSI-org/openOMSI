@@ -113,7 +113,7 @@ impl App {
             Some(_) => "IBIS: next stop",
             None => "This bus has no IBIS stop to change",
         };
-        self.service_msg = Some((omsi_ui::tr(msg).into_owned(), 2.0));
+        self.service_msg = Some((omsi_ui::i18n::tr_fill(msg, &[]), 2.0));
     }
 
     #[cfg(windows)]
@@ -206,7 +206,7 @@ impl App {
             (Some(p), Some(t), Some(w)) if p.rail_bound => {
                 crate::rail_drive::change_switch(p, &t.net, &w, &mut self.session.scenery)
             }
-            _ => omsi_ui::tr("There are no points to set from here").into_owned(),
+            _ => omsi_ui::i18n::tr_fill("There are no points to set from here", &[]),
         };
         self.service_msg = Some((msg, 3.0));
     }
@@ -269,7 +269,7 @@ impl App {
             "timetable_camera" => {
                 if !self.special_camera(true) {
                     self.service_msg = Some((
-                        omsi_ui::tr("This bus has no timetable camera").into_owned(),
+                        omsi_ui::i18n::tr_fill("This bus has no timetable camera", &[]),
                         3.0,
                     ));
                 }
@@ -564,7 +564,7 @@ impl App {
                 "{} camera {n} of {count}",
                 if pax { "Passenger" } else { "Driver" }
             );
-            self.service_msg = Some((omsi_ui::tr(&message).into_owned(), 2.0));
+            self.service_msg = Some((omsi_ui::i18n::tr_fill(&message, &[]), 2.0));
         }
     }
 

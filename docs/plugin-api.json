@@ -2204,7 +2204,7 @@
       "name": "game.notify",
       "group": "game",
       "since": "0.2.22",
-      "doc": "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`.",
+      "doc": "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.",
       "params": [
         {
           "name": "text",

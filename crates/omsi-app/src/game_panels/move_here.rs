@@ -47,7 +47,7 @@ pub(crate) fn click(app: &mut crate::App, id: &str) {
     };
     if crate::admin::request_teleport(app, at, heading) {
         app.service_msg = Some((
-            omsi_ui::tr("The bus stands where the map was clicked").into_owned(),
+            omsi_ui::i18n::tr_fill("The bus stands where the map was clicked", &[]),
             3.0,
         ));
         app.service_event("teleport", "player", None);

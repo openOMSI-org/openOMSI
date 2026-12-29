@@ -8,6 +8,8 @@ const BLOCK: usize = 512;
 const SIZE: usize = BLOCK * 2;
 /// A recording's tail past this many seconds is left out.
 const LONGEST: f32 = 2.5;
+/// And its end that holds no more than this of its energy (every part costs the same).
+const FAINT: f32 = 1e-4;
 
 /// A complex spectrum, real and imaginary parts apart (vector code).
 #[derive(Clone)]
@@ -87,16 +89,27 @@ impl Response {
         let from = peak as f32 + 0.003 * clip.sample_rate as f32;
         let n = (((frames as f32 - from) / ratio).max(0.0) as usize)
             .min((LONGEST * rate as f32) as usize);
-        let (rise, fall) = ((0.002 * rate as f32), (0.2 * rate as f32));
         let mut y: Vec<[f32; 2]> = (0..n)
             .map(|i| {
                 let x = from + i as f32 * ratio;
                 let (f, t) = (x as usize, x.fract());
-                let edge = (i as f32 / rise).min((n - i) as f32 / fall).min(1.0);
-                std::array::from_fn(|c| (at(f, c) + (at(f + 1, c) - at(f, c)) * t) * edge)
+                std::array::from_fn(|c| at(f, c) + (at(f + 1, c) - at(f, c)) * t)
             })
             .collect();
-        let energy: f32 = y.iter().map(|[l, r]| (l * l + r * r) * 0.5).sum();
+        let loud = |y: &[f32; 2]| (y[0] * y[0] + y[1] * y[1]) * 0.5;
+        let mut faint = y.iter().map(loud).sum::<f32>() * FAINT;
+        let heard = y.iter().rposition(|y| {
+            faint -= loud(y);
+            faint <= 0.0
+        });
+        let (rise, fall) = ((0.002 * rate as f32), (0.2 * rate as f32));
+        let n = n.min(heard.unwrap_or(0) + fall as usize + 1);
+        y.truncate(n);
+        for (i, v) in y.iter_mut().enumerate() {
+            let edge = (i as f32 / rise).min((n - i) as f32 / fall).min(1.0);
+            *v = v.map(|x| x * edge);
+        }
+        let energy: f32 = y.iter().map(loud).sum();
         let gain = 1.0 / energy.sqrt().max(1e-6);
         for v in y.iter_mut().flatten() {
             *v *= gain;
@@ -158,6 +171,13 @@ impl<const N: usize> Echo<N> {
 
     pub(super) fn fits(&self, rate: u32) -> bool {
         self.rate == rate
+    }
+
+    pub(super) fn start_over(&mut self) {
+        self.heard.fill(Spectrum::ZERO);
+        self.input = [0.0; SIZE];
+        self.output = [[0.0; BLOCK]; 2];
+        self.quiet = usize::MAX;
     }
 
     /// The echo of `send` (mono) added to `out` (`ch` channels), `amount` of each place's.

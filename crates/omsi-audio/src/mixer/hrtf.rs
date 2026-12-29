@@ -11,6 +11,8 @@ const DATA: &[u8] = include_bytes!("../../data/hrtf.bin");
 const LOWEST: f32 = -45.0;
 const EL_STEP: f32 = 15.0;
 const HEAD_RADIUS: f32 = 0.0875;
+/// Samples heard through one filter while the direction turns.
+const GLIDE: usize = 16;
 
 type Filter = [f32; TAPS];
 
@@ -162,14 +164,19 @@ impl Ears {
                 for (x, y) in lane.iter_mut().zip(late[first..].iter().step_by(k)) {
                     *x = *y;
                 }
-                for (i, heard) in lane.windows(TAPS).enumerate() {
-                    let n = first + i * k;
-                    let mut y = dot(heard, &to.filter);
-                    if !still {
-                        let old = dot(heard, &from.filter);
-                        y = old + (y - old) * n as f32 * step;
+                for start in (0..count).step_by(GLIDE) {
+                    let end = (start + GLIDE).min(count);
+                    let t = ((first + (start + end) / 2 * k) as f32 * step).min(1.0);
+                    let filter = if still {
+                        to.filter
+                    } else {
+                        std::array::from_fn(|n| {
+                            from.filter[n] + (to.filter[n] - from.filter[n]) * t
+                        })
+                    };
+                    for (i, heard) in lane[start..end + TAPS - 1].windows(TAPS).enumerate() {
+                        out[(first + (start + i) * k) * 2 + ear] += dot(heard, &filter);
                     }
-                    out[n * 2 + ear] += y;
                 }
             }
             self.late[ear].copy_from_slice(&late[frames..]);
@@ -206,9 +213,11 @@ pub(super) fn work_len(rate: u32, frames: usize) -> usize {
 fn between(line: &[f32], at: f32) -> f32 {
     let i = at as usize;
     let t = at - i as f32;
+    if let Some(&[a, b, c, d]) = i.checked_sub(1).and_then(|k| line.get(k..k + 4)) {
+        return super::render::cubic([a, b, c, d], t);
+    }
     let get = |k: usize| line.get(k).copied().unwrap_or(0.0);
-    let (a, b, c, d) = (get(i.wrapping_sub(1)), get(i), get(i + 1), get(i + 2));
-    b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
+    super::render::cubic([get(i.wrapping_sub(1)), get(i), get(i + 1), get(i + 2)], t)
 }
 
 /// (in eight lanes: a plain sum of floats is not made into vector code)
@@ -320,6 +329,40 @@ mod tests {
                         assert!(off < 1.0, "{d} {hz} Hz at {rate}, ear {e}: {off} dB");
                     }
                 }
+            }
+        }
+    }
+
+    /// In a block of any length a turning sound stays between where it was and where it goes.
+    #[test]
+    fn a_short_block_does_not_turn_too_far() {
+        let table = Table::ready(48_000);
+        let (ahead, behind) = (Vec3::new(0.6, 0.8, 0.0), Vec3::new(0.6, -0.8, 0.0));
+        let mut seed = 1u32;
+        let noise: Vec<f32> = (0..512)
+            .map(|_| {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (seed >> 16) as f32 / 32_768.0 - 1.0
+            })
+            .collect();
+        for frames in [1, 4, 20, 40] {
+            let last = |from: Vec3, to: Vec3| {
+                let mut ears = Ears::new(48_000);
+                let mut work = vec![0.0; work_len(48_000, 512)];
+                let mut out = vec![0.0; 1024];
+                ears.hear(&table, from, &noise, &mut out, &mut work);
+                out.fill(0.0);
+                ears.hear(&table, to, &noise[..frames], &mut out, &mut work);
+                out.truncate(frames * 2);
+                out
+            };
+            let (a, b) = (last(ahead, ahead), last(behind, behind));
+            for (i, y) in last(ahead, behind).iter().enumerate() {
+                let (low, high) = (a[i].min(b[i]) - 1e-4, a[i].max(b[i]) + 1e-4);
+                assert!(
+                    (low..=high).contains(y),
+                    "{frames} frames, {i}: {y} not in {low}..{high}"
+                );
             }
         }
     }

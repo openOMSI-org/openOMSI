@@ -47,7 +47,7 @@ mod trip_paths;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
 };
-pub use trip_paths::trip_path;
+pub use trip_paths::{network_routes, trip_path};
 
 pub use file_dialog::{pick_file, pick_folder, pick_graphics_profile, pick_hofs, pick_mod};
 pub use hof_sync::{MapHofOffer, add_shared_hofs, share_map_hofs};
@@ -2269,7 +2269,7 @@ pub struct TripPath {
 /// trip uses, and the tile's place in `global.cfg`'s `[map]` list. It is the game's own
 /// `LaneKey` (`schedule::steps_of` builds the same three fields), so the launcher's map
 /// picture can find the very lane the game would drive the trip on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RoadPiece {
     pub tile_x: i32,
     pub tile_y: i32,
@@ -2336,15 +2336,7 @@ pub fn chain_path(map: &str, date: &str, stops: &[i64]) -> Result<TripPath> {
         .parent()
         .map(|p| p.to_path_buf())
         .context("map folder")?;
-    let data = timetable_for_date(&map_dir, date);
-    let tiles = omsi_map::GlobalCfg::load(&map_dir.join("global.cfg"))
-        .map(|g| g.raw_tiles)
-        .unwrap_or_default();
-    let at = |tile_index: f64| tiles.get(tile_index as usize).copied();
-    Ok(TripPath {
-        route: link_route(&data, stops, &at),
-        stops: stops.to_vec(),
-    })
+    trip_paths::chain(&map_dir, date, stops)
 }
 
 /// The lines of a map's timetable on `date` (`YYYY-MM-DD`, the game's default when empty):

@@ -3,6 +3,7 @@
 //! thread), opens it again when asked, and looks every two seconds whether the system's
 //! default output changed.
 
+use super::headset::is_headset;
 use super::render::{MixerCell, Reverb, Shared};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::Arc;
@@ -145,8 +146,11 @@ fn run(
                     reopen.store(true, Ordering::Relaxed);
                 }
                 if let Some(current) = watched.as_mut() {
-                    let name = cpal::default_host()
-                        .default_output_device()
+                    let device = cpal::default_host().default_output_device();
+                    // (headphones in the same device's socket keep its name)
+                    let headset = device.as_ref().is_some_and(is_headset);
+                    shared.headset.store(headset, Ordering::Relaxed);
+                    let name = device
                         .and_then(|d| d.description().ok())
                         .map(|d| d.name().to_string())
                         .unwrap_or_default();
@@ -183,6 +187,8 @@ fn open_default(
     let (rate, ch) = (cfg.sample_rate(), cfg.channels().max(1) as usize);
     shared.sample_rate.store(rate, Ordering::Relaxed);
     shared.channels.store(ch, Ordering::Relaxed);
+    let headset = is_headset(&dev);
+    shared.headset.store(headset, Ordering::Relaxed);
     let cell = mixer.clone();
     let lost = reopen.clone();
     let mut errors = StreamErrors::new(Instant::now());
@@ -237,9 +243,10 @@ fn open_default(
                 log::warn!("audio: cannot start stream: {e}");
             }
             log::info!(
-                "audio: playing on {name} ({} Hz, {} channels)",
+                "audio: playing on {name} ({} Hz, {} channels{})",
                 rate,
-                cfg.channels()
+                cfg.channels(),
+                if headset { ", headphones" } else { "" }
             );
             Ok((s, name))
         }
