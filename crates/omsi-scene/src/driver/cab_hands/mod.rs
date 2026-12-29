@@ -11,7 +11,8 @@ use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene, TextureId};
 use omsi_sim::human::{HumanType, is_hand};
 use omsi_texture::{Image, TextureData};
 use std::path::Path;
-use std::sync::LazyLock;
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, LazyLock};
 
 mod grip;
 mod sleeve;
@@ -113,21 +114,21 @@ fn texel(rgba: &[u8], w: u32, h: u32, uv: Vec2) -> Vec3 {
     })
 }
 
-/// The colours of a driver's skin and sleeves (sRGB, 0..1).
+/// The colours of a driver's skin and sleeves (sRGB, 0..1), and whether the forearms are bare
+/// (no `cloth`: the whole arms are).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Look {
     skin: Vec3,
-    cloth: Vec3,
+    cloth: Option<Vec3>,
+    bare: bool,
 }
 
-const PLAIN: Look = Look {
-    skin: Vec3::new(0.78, 0.58, 0.47),
-    cloth: Vec3::new(0.16, 0.2, 0.3),
-};
+const PLAIN_SKIN: Vec3 = Vec3::new(0.78, 0.58, 0.47);
+const PLAIN_CLOTH: Vec3 = Vec3::new(0.16, 0.2, 0.3);
 
 /// Whether a colour can be somebody's skin.
 fn skin_like(c: Vec3) -> bool {
-    c.x > 0.2 && c.x > c.y * 1.08 && c.y > c.z * 1.02 && c.x < c.z * 3.2
+    c.x > 0.12 && c.x > c.y * 1.08 && c.y > c.z * 1.02 && c.x < c.z * 3.2
 }
 
 /// The middle colour of `c` by brightness, averaged with its neighbours.
@@ -140,12 +141,19 @@ fn middle(mut c: Vec<Vec3>) -> Option<Vec3> {
     Some(m.iter().sum::<Vec3>() / m.len() as f32)
 }
 
+/// Whether `c` is the skin `skin`, in the light or in a crease.
+fn is_skin(c: Vec3, skin: Vec3) -> bool {
+    let share = |c: Vec3| c / c.element_sum().max(0.05);
+    c.distance(skin) < 0.3 && share(c).distance(share(skin)) < 0.07
+}
+
 /// How the figure `ty` is coloured: its hands' skin (its face's where the hands show none), and
-/// its upper arms' cloth.
+/// its arms' cloth.
 fn look_of(root: &Path, ty: &HumanType) -> Look {
     let dirs = ty.texture_dirs(root);
     let dirs: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
-    let (mut hands, mut face, mut arms) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut hands, mut face) = (Vec::new(), Vec::new());
+    let (mut arms, mut fore) = (Vec::new(), Vec::new());
     for m in &ty.meshes {
         let pictures: Vec<Option<(Vec<u8>, u32, u32)>> = m
             .materials
@@ -179,17 +187,28 @@ fn look_of(root: &Path, ty: &HumanType) -> Look {
                     face.push(c);
                 } else if super::UPPER_ARM_SLOT.iter().any(|&s| on(s)) {
                     arms.push(c);
+                } else if super::FOREARM_SLOT.iter().any(|&s| on(s)) {
+                    fore.push(c);
                 }
             }
         }
     }
     let skin = |c: Vec<Vec3>| middle(c.into_iter().filter(|c| skin_like(*c)).collect());
-    let skin = skin(hands).or_else(|| skin(face)).unwrap_or(PLAIN.skin);
-    // (bare arms get plain sleeves)
-    let cloth = middle(arms)
-        .filter(|c| c.distance(skin) > 0.2)
-        .unwrap_or(PLAIN.cloth);
-    Look { skin, cloth }
+    let skin = skin(hands).or_else(|| skin(face)).unwrap_or(PLAIN_SKIN);
+    look_from(skin, arms, fore)
+}
+
+/// The look of somebody whose upper arms and forearms have the colours `arms` and `fore`.
+fn look_from(skin: Vec3, arms: Vec<Vec3>, fore: Vec<Vec3>) -> Look {
+    let skins = fore.iter().filter(|c| is_skin(**c, skin)).count();
+    let bare = fore.len() >= 8 && skins * 2 > fore.len();
+    let cloth = |c: Vec<Vec3>| middle(c.into_iter().filter(|c| !is_skin(*c, skin)).collect());
+    let cloth = if bare {
+        cloth(arms)
+    } else {
+        Some(cloth(fore).or_else(|| cloth(arms)).unwrap_or(PLAIN_CLOTH))
+    };
+    Look { skin, cloth, bare }
 }
 
 /// A picture's pixels, from a level small enough to sample.
@@ -213,6 +232,16 @@ fn toned(skin: Vec3) -> Image {
         }
     }
     out
+}
+
+/// The colour of the hand's wrist in the skin tone `skin`: a bare arm goes on with it.
+fn wrist_tone(skin: Vec3) -> Vec3 {
+    let m = model();
+    let end: Vec<Vec3> = (m.mesh.positions.iter().zip(&m.mesh.uvs))
+        .filter(|(p, _)| p.y < grip::wrist().y - 0.005)
+        .map(|(_, uv)| texel(&m.picture.rgba, m.picture.width, m.picture.height, *uv))
+        .collect();
+    middle(end).unwrap_or(m.tone) * skin / m.tone.max(Vec3::splat(0.05))
 }
 
 /// What a hand is at (person frame).
@@ -249,10 +278,45 @@ pub(super) fn wrist_of(side: usize, at: Vec3, dir: Vec3, palm: Vec3, tube: f32) 
     at + grip::frame(side, dir, palm) * (grip::wrist() - grip::bar_at(tube))
 }
 
+/// The pictures of somebody's hands and arms.
+pub(super) struct Paint {
+    skin: TextureData,
+    arms: TextureData,
+    bare: bool,
+}
+
+impl Paint {
+    fn new(root: &Path, ty: &HumanType) -> Paint {
+        let look = look_of(root, ty);
+        log::debug!("driver: hands of their own, {look:?}");
+        let arms = if look.bare {
+            sleeve::skin(wrist_tone(look.skin), look.cloth)
+        } else {
+            sleeve::cloth(look.cloth.unwrap_or(PLAIN_CLOTH))
+        };
+        Paint {
+            skin: TextureData::from_image(toned(look.skin)),
+            arms: TextureData::from_image(arms),
+            bare: look.bare,
+        }
+    }
+
+    /// Made by a worker: reading the model and the figure's pictures takes a frame or two.
+    pub fn begin(root: &Path, ty: &Arc<HumanType>) -> Receiver<Paint> {
+        let (tell, told) = std::sync::mpsc::channel();
+        let (root, ty) = (root.to_path_buf(), ty.clone());
+        crate::threads::background_pool().spawn(move || {
+            let _ = tell.send(Paint::new(&root, &ty));
+        });
+        told
+    }
+}
+
 pub(super) struct CabHands {
     /// Per side the hand and the sleeve, with their instances.
     hands: [(MeshId, usize); 2],
     sleeves: [(MeshId, usize); 2],
+    bare: bool,
     own: (Vec<TextureId>, Vec<MaterialId>),
     bends: [Option<Bend>; 2],
     /// Time since the wheel last moved (s).
@@ -265,24 +329,21 @@ pub(super) struct CabHands {
 
 impl CabHands {
     pub(super) fn new(
-        root: &Path,
         renderer: &Renderer,
         scene: &mut Scene,
         at: glam::DVec3,
-        ty: &HumanType,
+        paint: &Paint,
     ) -> CabHands {
-        let look = look_of(root, ty);
-        log::debug!("driver: hands of their own, {look:?}");
         let mut own = (Vec::new(), Vec::new());
-        let mut paint = |scene: &mut Scene, img: Image| {
-            let t = renderer.add_texture_data(scene, &TextureData::from_image(img));
+        let mut add_paint = |scene: &mut Scene, picture: &TextureData| {
+            let t = renderer.add_texture_data(scene, picture);
             let m = renderer.add_material(scene, Some(t), AlphaMode::Opaque, [1.0; 4], false);
             own.0.push(t);
             own.1.push(m);
             m
         };
-        let skin = paint(scene, toned(look.skin));
-        let cloth = paint(scene, sleeve::cloth(look.cloth));
+        let skin = add_paint(scene, &paint.skin);
+        let cloth = add_paint(scene, &paint.arms);
         let add = |scene: &mut Scene, data: &MeshData, material: MaterialId| {
             let mesh = renderer.add_mesh(scene, data);
             let inst = renderer.add_instance(scene, mesh, at, Mat4::IDENTITY, vec![material]);
@@ -299,6 +360,7 @@ impl CabHands {
         CabHands {
             hands: [add(scene, left, skin), add(scene, &right, skin)],
             sleeves: [(); 2].map(|_| add(scene, &plain, cloth)),
+            bare: paint.bare,
             own,
             bends: [None; 2],
             rest: 0.0,
@@ -419,7 +481,7 @@ impl CabHands {
                 shoulder: p.shoulder,
                 thumb,
             };
-            sleeve::drape(&arm, pos, nrm);
+            sleeve::drape(&arm, self.bare, pos, nrm);
             renderer.update_mesh(scene, self.sleeves[side].0, pos, nrm, sleeve::uvs());
         }
     }
@@ -489,7 +551,12 @@ mod tests {
 
     #[test]
     fn skin_is_told_from_a_uniform() {
-        for c in [[0.85, 0.65, 0.55], [0.45, 0.3, 0.22], [0.95, 0.8, 0.72]] {
+        for c in [
+            [0.85, 0.65, 0.55],
+            [0.45, 0.3, 0.22],
+            [0.95, 0.8, 0.72],
+            [0.17, 0.11, 0.08],
+        ] {
             assert!(skin_like(Vec3::from(c)), "{c:?}");
         }
         for c in [
@@ -500,5 +567,20 @@ mod tests {
         ] {
             assert!(!skin_like(Vec3::from(c)), "{c:?}");
         }
+    }
+
+    #[test]
+    fn arms_are_bare_where_the_forearms_are_the_hands_skin() {
+        let (dark, light) = (Vec3::new(0.4, 0.25, 0.21), Vec3::new(0.8, 0.6, 0.5));
+        let (navy, brown) = (Vec3::new(0.1, 0.13, 0.25), Vec3::new(0.3, 0.2, 0.12));
+        for skin in [dark, light] {
+            let shirt = look_from(skin, vec![navy; 20], vec![skin * 0.9; 20]);
+            assert!(shirt.bare && shirt.cloth.is_some_and(|c| c.distance(navy) < 0.01));
+            let vest = look_from(skin, vec![skin; 20], vec![skin; 20]);
+            assert!(vest.bare && vest.cloth.is_none());
+            let jacket = look_from(skin, vec![navy; 20], vec![navy; 20]);
+            assert!(!jacket.bare && jacket.cloth.is_some());
+        }
+        assert!(!look_from(light, vec![brown; 20], vec![brown; 20]).bare);
     }
 }

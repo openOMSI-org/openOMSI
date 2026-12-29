@@ -50,6 +50,7 @@ fn look_for_avatars(wanted: bool) -> bool {
 
 /// The character `id` before a picture's bus is made; the avatars are not downloaded for it.
 pub(crate) fn choose_for_picture(id: &str) {
+    crate::driver::wait_for_hands();
     if id.is_empty() {
         return;
     }

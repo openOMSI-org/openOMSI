@@ -329,7 +329,8 @@ pub(super) fn find_wheel(v: &impl DriverCar, hip: Vec3) -> Option<Wheel> {
             })
             .collect();
         let most = widths.iter().copied().max().unwrap_or(0);
-        widths.iter().position(|w| *w == most).unwrap_or(0)
+        // (not the simpler copy for far away, a little wider)
+        widths.iter().position(|w| *w + 2 >= most).unwrap_or(0)
     });
     let (mesh, anim, origin, var, factor) = found.swap_remove(pick);
     let origin_point = origin.transform_point3(Vec3::ZERO);

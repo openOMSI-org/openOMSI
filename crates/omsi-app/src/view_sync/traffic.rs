@@ -124,6 +124,8 @@ fn unmade(events: &[TrafficEvent]) -> HashSet<u64> {
 
 /// How far off (m) a bus driver sees the player's wave.
 const WAVE_SEEN: f64 = 60.0;
+/// The furthest a waving driver turns the head (degrees): the bus is still driven.
+const WAVE_LOOK: f64 = 22.0;
 
 /// Whether the driver of bus `id` greets the player now met (`met`): two drivers in three,
 /// once for as long as the bus stays near.
@@ -131,18 +133,28 @@ fn greets(greeted: &mut HashSet<u64>, id: u64, met: bool) -> bool {
     met && greeted.insert(id) && id % 3 != 0
 }
 
+/// How far to the side (degrees, to the right) a driver at `from`, driving towards `way`,
+/// turns the head to the bus at `to`.
+fn look_at(from: glam::DVec3, way: glam::DVec2, to: glam::DVec3) -> f32 {
+    let to = (to - from).truncate();
+    let side = way.perp_dot(to).atan2(way.dot(to)).to_degrees();
+    // (it is much further to the side by the time the hand is up)
+    -(side.abs().clamp(8.0, WAVE_LOOK) * side.signum()) as f32
+}
+
 /// The drivers who raise a hand to each other now (#4651), of the buses `buses` (id, place,
-/// the way it drives): each pair once for as long as both are near, two pairs in three.
+/// the way it drives), and whom to: each pair once for as long as both are near, two pairs in
+/// three.
 fn greet_each_other(
     met: &mut HashSet<(u64, u64)>,
     buses: &[(u64, glam::DVec3, glam::DVec2)],
-) -> HashSet<u64> {
-    let mut waving = HashSet::new();
+) -> HashMap<u64, glam::DVec3> {
+    let mut waving = HashMap::new();
     for (k, a) in buses.iter().enumerate() {
         for b in &buses[k + 1..] {
             let pair = (a.0.min(b.0), a.0.max(b.0));
             if meets(a.1, a.2, b.1, b.2) && met.insert(pair) && (pair.0 ^ pair.1) % 3 != 0 {
-                waving.extend([a.0, b.0]);
+                waving.extend([(a.0, b.1), (b.0, a.1)]);
             }
         }
     }
@@ -401,7 +413,7 @@ impl Traffic {
         let way_of = |bus: &omsi_sim::view_events::DriverFrame| {
             bus.rotation.y_axis.truncate().as_dvec3().truncate()
         };
-        let mut waving = HashSet::new();
+        let mut waving = HashMap::new();
         if self.sim.drivers_greet {
             // (only those whose driver is drawn: a handful round the camera)
             let drawn: Vec<_> = snap
@@ -449,9 +461,15 @@ impl Traffic {
                     by.is_some_and(|(from, heading)| meets(from, heading, bus.position, way))
                 };
                 let greets_player = greets(&mut view.greeted, bus.id, seen(player));
-                if seen(waved) || greets_player || waving.contains(&bus.id) {
+                let to = match (waved.filter(|_| seen(waved)), player) {
+                    (Some((from, _)), _) => Some(from),
+                    (_, Some((from, _))) if greets_player => Some(from),
+                    _ => waving.get(&bus.id).copied(),
+                };
+                if let Some(to) = to {
                     // (a moment to see it and wave back)
-                    f.wave(0.4 + (bus.id % 5) as f32 * 0.1);
+                    let delay = 0.4 + (bus.id % 5) as f32 * 0.1;
+                    f.wave(delay, bus.id as u32, look_at(bus.position, way, to));
                 }
                 f.update(renderer, scene, &car, &r.body, dt, true, false);
             }
@@ -1186,10 +1204,15 @@ mod tests {
         let south = (4, DVec3::new(-3.5, 40.0, 0.0), -DVec2::Y);
         let behind = (6, DVec3::new(0.0, -20.0, 0.0), DVec2::Y);
         let mut met = HashSet::new();
-        let both: HashSet<u64> = [1, 4].into_iter().collect();
+        let both = HashMap::from([(1, south.1), (4, north.1)]);
         assert_eq!(greet_each_other(&mut met, &[north, south]), both);
         assert!(greet_each_other(&mut met, &[north, south]).is_empty());
         assert!(greet_each_other(&mut HashSet::new(), &[north, behind]).is_empty());
+        assert!(look_at(north.1, north.2, south.1) < -4.0, "to the left");
+        assert!(
+            look_at(south.1, south.2, north.1) < -4.0,
+            "and so does the other"
+        );
         let far = (4, DVec3::new(-3.5, 90.0, 0.0), -DVec2::Y);
         assert!(greet_each_other(&mut HashSet::new(), &[north, far]).is_empty());
     }

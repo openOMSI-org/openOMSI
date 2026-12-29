@@ -441,7 +441,12 @@ fn put_tail(w: &mut BitWriter, pose: &Pose) {
         w.put(k.crouch as u64, 1);
         let lift = if k.lift.is_finite() { k.lift } else { 0.0 };
         w.put((lift.clamp(0.0, 2.55) * 100.0).round() as u64, 8);
+    } else {
+        // (an older game stops at this bit)
+        w.put(0, 1);
     }
+    // later still: the driver waves
+    w.put(pose.waving as u64, 1);
 }
 
 /// A rear section from where the receiver will put the front (its rounded position).
@@ -533,16 +538,13 @@ fn get_tail(r: &mut BitReader, p: &mut Pose) {
     let Some(more) = more else { return };
     p.rear.extend(more);
     p.collisions = r.get(2) == Some(0b11);
-    // (an older game's state ends here)
-    if r.get(1).unwrap_or(0) == 0 {
-        return;
-    }
-    if let Some(w) = p.walker.as_mut() {
-        if let (Some(crouch), Some(lift)) = (r.get(1), r.get(8)) {
+    if r.get(1).unwrap_or(0) == 1 {
+        if let (Some(crouch), Some(lift), Some(w)) = (r.get(1), r.get(8), p.walker.as_mut()) {
             w.crouch = crouch == 1;
             w.lift = lift as f32 / 100.0;
         }
     }
+    p.waving = r.get(1).unwrap_or(0) == 1;
 }
 
 fn put_walker(w: &mut BitWriter, walker: Option<Walker>) {
@@ -832,6 +834,29 @@ mod tests {
         assert!(!w.crouch && w.lift == 0.0 && (w.z - 3.0).abs() < 0.01);
     }
 
+    #[test]
+    fn a_wave_comes_through_and_an_older_state_has_none() {
+        for walker in [None, Some(Walker::default())] {
+            let mut p = bus();
+            (p.walker, p.waving) = (walker, true);
+            let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
+            assert!(q.waving && q.walker.is_some() == walker.is_some());
+            // (the state of a game that knows no wave, its last byte filled with zeros)
+            p.waving = false;
+            let mut w = BitWriter::with_header(&[]);
+            put_tail(&mut w, &p);
+            let bits = w.buf.len() * 8 + w.n as usize - if walker.is_some() { 1 } else { 2 };
+            let (data, mut old) = (w.finish(), BitWriter::with_header(&[]));
+            let mut r = BitReader::new(&data);
+            for _ in 0..bits {
+                old.put(r.get(1).unwrap(), 1);
+            }
+            let mut q = p.clone();
+            get_tail(&mut BitReader::new(&old.finish()), &mut q);
+            assert!(!q.waving);
+        }
+    }
+
     /// The knee and the jump come after the two bits for the collisions, and a game without
     /// them ends its state there.
     #[test]
@@ -846,7 +871,7 @@ mod tests {
             p.collisions = collisions;
             let mut w = BitWriter::with_header(&[]);
             put_tail(&mut w, &p);
-            let before = w.buf.len() * 8 + w.n as usize - 12;
+            let before = w.buf.len() * 8 + w.n as usize - 13;
             let data = w.finish();
             let mut q = p.clone();
             (q.collisions, q.walker) = (!collisions, Some(Walker::default()));

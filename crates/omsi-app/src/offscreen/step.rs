@@ -909,6 +909,7 @@ impl Offscreen<'_> {
                 inside_of: None,
                 radio_keyed: false,
                 collisions: settings.player_collisions,
+                waving: false,
                 figure: player
                     .as_ref()
                     .and_then(|p| p.driver.as_ref())

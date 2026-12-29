@@ -1,8 +1,9 @@
 //! The hands of the driver's own view put where the figure's would be.
 
-use super::cab_hands::{CabHands, Hold, Place};
+use super::cab_hands::{CabHands, Hold, Paint, Place};
 use super::lap::Lap;
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// When a hand that moves along the rim takes hold of it again (of its way), and how long one
 /// finger takes to open or close and waits for the one before it.
@@ -30,6 +31,12 @@ const ARM: [f32; 2] = [0.31, cab_hands::FORE];
 /// Where the eyes are from the hips in a cab without a camera of its own (m).
 const EYE_FROM_HIP: Vec3 = Vec3::new(0.0, 0.0, 0.68);
 
+/// The shoulder `side` of a driver with the eyes at `eye`, looking along `fwd`.
+pub(super) fn shoulder(side: usize, eye: Vec3, fwd: Vec3) -> Vec3 {
+    let out = fwd.cross(Vec3::Z) * if side == 1 { 1.0 } else { -1.0 };
+    eye + out * SHOULDER.x + fwd * SHOULDER.y + Vec3::Z * SHOULDER.z
+}
+
 /// The shoulder and elbow of an arm from `shoulder` to `wrist` (person frame): the elbow down
 /// and out, and the shoulder following what is too far for it.
 fn arm(side: usize, shoulder: Vec3, wrist: Vec3) -> (Vec3, Vec3) {
@@ -45,9 +52,41 @@ fn arm(side: usize, shoulder: Vec3, wrist: Vec3) -> (Vec3, Vec3) {
     (shoulder, shoulder + way * along + pole * off)
 }
 
+static AT_ONCE: AtomicBool = AtomicBool::new(false);
+
+/// The driver's own hands are waited for where they are first shown (offscreen pictures).
+pub fn wait_for_hands() {
+    AT_ONCE.store(true, Ordering::Relaxed);
+}
+
 impl DriverFigure {
+    /// Whether the hands of the driver's own view are there; the first time a worker is asked for
+    /// their pictures.
+    pub(super) fn own_hands_ready(
+        &mut self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        v: &impl DriverCar,
+    ) -> bool {
+        if self.own_hands.is_some() {
+            return true;
+        }
+        let (root, ty) = (&self.root, &self.ty);
+        let paint = (self.hands_paint).get_or_insert_with(|| Paint::begin(root, ty));
+        let paint = if AT_ONCE.load(Ordering::Relaxed) {
+            paint.recv().ok()
+        } else {
+            paint.try_recv().ok()
+        };
+        if let Some(paint) = paint {
+            self.hands_paint = None;
+            self.own_hands = Some(CabHands::new(renderer, scene, v.position(), &paint));
+        }
+        self.own_hands.is_some()
+    }
+
     /// Show the hands of the driver's own view, and the lap with the body shown, or not. They
-    /// are made when first shown and given back when switched off in the settings.
+    /// are given back when switched off in the settings.
     pub(super) fn show_own_hands(
         &mut self,
         renderer: &Renderer,
@@ -56,10 +95,6 @@ impl DriverFigure {
         on: bool,
     ) {
         let lap = on && self.show_body_in_cab;
-        if on && self.own_hands.is_none() {
-            let hands = CabHands::new(&self.root, renderer, scene, v.position(), &self.ty);
-            self.own_hands = Some(hands);
-        }
         if !self.show_hands_in_cab
             && let Some(h) = self.own_hands.take()
         {
@@ -128,15 +163,18 @@ impl DriverFigure {
                 .mv
                 .map_or([0.0; 5], |m| fingers_on_the_way(m.t));
             let shifting = (self.shift_open(k) / 0.45 * 1.6).min(1.0);
-            let raised = if k == waving { self.wave.raised() } else { 0.0 };
-            for o in &mut open {
-                *o = o.max(shifting).max(raised);
+            let waved = if k == waving {
+                self.wave.fingers()
+            } else {
+                [0.0; 5]
+            };
+            for (o, w) in open.iter_mut().zip(waved) {
+                *o = o.max(shifting).max(w);
             }
             let at = self.to_person(t.tubes[k]);
             let (dir, palm) = t.frames[k];
             let (dir, palm) = (self.turn_to_person(dir), self.turn_to_person(palm));
-            let out = if k == 1 { 1.0 } else { -1.0 };
-            let from = eye + SHOULDER * Vec3::new(out, 1.0, 1.0);
+            let from = shoulder(k, eye, Vec3::Y);
             let wrist = cab_hands::wrist_of(k, at, dir, palm, w.tube);
             let (shoulder, elbow) = arm(k, from, wrist);
             Place {

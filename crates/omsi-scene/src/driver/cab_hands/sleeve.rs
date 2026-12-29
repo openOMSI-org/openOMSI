@@ -1,4 +1,5 @@
-//! The sleeve of the driver's own view, from the cuff over the elbow to the shoulder.
+//! The arm of the driver's own view, from the wrist over the elbow to the shoulder: in a long
+//! sleeve, or bare.
 
 use glam::{Vec2, Vec3};
 use omsi_geometry::MeshData;
@@ -16,6 +17,10 @@ const FROM_WRIST: f32 = 0.022;
 /// The forearm's length (m).
 pub(in crate::driver) const FORE: f32 = 0.27;
 const TEXTURE: (u32, u32) = (256, 512);
+
+/// Where a short sleeve ends (m from the wrist's end) and how far it stands off the arm.
+const SHORT: f32 = FORE + 0.1;
+const SHORT_OFF: f32 = 0.004;
 
 /// The arm a sleeve is on; `thumb` is the way the wrist's thumb side points.
 pub(super) struct Arm {
@@ -46,12 +51,29 @@ fn middle(arm: &Arm, s: f32) -> Vec3 {
     }
 }
 
+/// Half a bare arm's width and height `s` metres from its end, which is inside the wrist of
+/// the hand's own model.
+fn half_bare(s: f32, long: f32) -> Vec2 {
+    let ease = |a: f32, b: f32| smooth((s - a) / (b - a));
+    let wrist = Vec2::new(0.0275, 0.0215);
+    let fore = Vec2::new(0.041, 0.039);
+    let elbow = Vec2::new(0.037, 0.038);
+    let upper = Vec2::new(0.046, 0.05);
+    wrist
+        + (fore - wrist) * ease(0.0, 0.17)
+        + (elbow - fore) * ease(0.17, long - 0.01)
+        + (upper - elbow) * ease(long, long + 0.12)
+        + Vec2::splat(SHORT_OFF) * ease(SHORT, SHORT + 0.002)
+}
+
+fn smooth(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// Half the sleeve's width and height `s` metres from its edge.
 fn half(s: f32, long: f32) -> Vec2 {
-    let ease = |a: f32, b: f32| {
-        let t = ((s - a) / (b - a)).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    };
+    let ease = |a: f32, b: f32| smooth((s - a) / (b - a));
     let cuff = Vec2::new(0.0385, 0.0335);
     let fore = Vec2::new(0.044, 0.042);
     let upper = Vec2::new(0.052, 0.054);
@@ -118,43 +140,46 @@ struct Rib {
 }
 
 /// Every vertex, worked out once: the forearm is always as long.
-fn ribs() -> &'static [Rib] {
-    static RIBS: LazyLock<Vec<Rib>> = LazyLock::new(|| {
-        let mut ribs = Vec::with_capacity(RINGS * (AROUND + 1));
-        for k in 0..RINGS {
-            let s = ring_at(k);
-            // (the first ring is the lining, seen inside the opening; the second its edge)
-            let inside = [0.86, 0.93].get(k).copied().unwrap_or(1.0);
-            for a in 0..=AROUND {
-                let round = a as f32 / AROUND as f32 * TAU;
-                let shape = |s: f32| half(s, FORE) * inside + folds(s, round, FORE);
-                let r = shape(s);
-                let way = Vec2::from_angle(round);
-                // (its slope along the arm and round it, from the shape itself)
-                let ds = (shape(s + 0.002).x - shape(s - 0.002).x) / 0.004;
-                let da = (folds(s, round + 0.05, FORE) - folds(s, round - 0.05, FORE)) / 0.1 / r.x;
-                let n = (way - way.perp() * da).extend(-ds.clamp(-1.5, 1.5));
-                ribs.push(Rib {
-                    out: way * r,
-                    normal: if k == 0 {
-                        -way.extend(0.0)
-                    } else {
-                        n.normalize_or(way.extend(0.0))
-                    },
-                });
-            }
-        }
-        ribs
-    });
-    &RIBS
+fn ribs(bare: bool) -> &'static [Rib] {
+    static SLEEVE: LazyLock<Vec<Rib>> = LazyLock::new(|| shaped(half, folds));
+    static BARE: LazyLock<Vec<Rib>> = LazyLock::new(|| shaped(half_bare, |_, _, _| 0.0));
+    if bare { &BARE } else { &SLEEVE }
 }
 
-/// The sleeve on `arm`.
-pub(super) fn drape(arm: &Arm, pos: &mut Vec<Vec3>, nrm: &mut Vec<Vec3>) {
+fn shaped(half: fn(f32, f32) -> Vec2, folds: fn(f32, f32, f32) -> f32) -> Vec<Rib> {
+    let mut ribs = Vec::with_capacity(RINGS * (AROUND + 1));
+    for k in 0..RINGS {
+        let s = ring_at(k);
+        // (the first ring is the lining, seen inside the opening; the second its edge)
+        let inside = [0.86, 0.93].get(k).copied().unwrap_or(1.0);
+        for a in 0..=AROUND {
+            let round = a as f32 / AROUND as f32 * TAU;
+            let shape = |s: f32| half(s, FORE) * inside + folds(s, round, FORE);
+            let r = shape(s);
+            let way = Vec2::from_angle(round);
+            // (its slope along the arm and round it, from the shape itself)
+            let ds = (shape(s + 0.002).x - shape(s - 0.002).x) / 0.004;
+            let da = (folds(s, round + 0.05, FORE) - folds(s, round - 0.05, FORE)) / 0.1 / r.x;
+            let n = (way - way.perp() * da).extend(-ds.clamp(-1.5, 1.5));
+            ribs.push(Rib {
+                out: way * r,
+                normal: if k == 0 {
+                    -way.extend(0.0)
+                } else {
+                    n.normalize_or(way.extend(0.0))
+                },
+            });
+        }
+    }
+    ribs
+}
+
+/// The sleeve on `arm`, or the arm itself.
+pub(super) fn drape(arm: &Arm, bare: bool, pos: &mut Vec<Vec3>, nrm: &mut Vec<Vec3>) {
     pos.clear();
     nrm.clear();
     let mut wide = arm.thumb;
-    for (k, ring) in ribs().chunks_exact(AROUND + 1).enumerate() {
+    for (k, ring) in ribs(bare).chunks_exact(AROUND + 1).enumerate() {
         let s = ring_at(k);
         let c = middle(arm, s);
         let along = (middle(arm, s + 0.004) - middle(arm, s - 0.004)).normalize_or(Vec3::Y);
@@ -167,9 +192,20 @@ pub(super) fn drape(arm: &Arm, pos: &mut Vec<Vec3>, nrm: &mut Vec<Vec3>) {
     }
 }
 
-/// The cloth in `colour` (sRGB, 0..1): its weave, the cuff's seams, a button and the shade
-/// inside the opening.
-pub(super) fn cloth(colour: Vec3) -> Image {
+/// A bare arm's skin in `colour` (sRGB, 0..1), and the end of the short sleeve over it.
+pub(super) fn skin(colour: Vec3, cloth: Option<Vec3>) -> Image {
+    paint(|s, _, grain, weave| match cloth {
+        Some(c) if s > SHORT => {
+            let hem = 1.0 - (((s - SHORT - 0.018) / 0.002).abs()).min(1.0);
+            c * (1.0 + 0.07 * grain + weave - 0.25 * hem)
+        }
+        _ => colour * (1.0 + 0.035 * grain),
+    })
+}
+
+/// The picture of an arm: `colour` at a place `s` metres from the wrist's end and `u` (0..1)
+/// round it, from a grain (-0.5..0.5) and the threads of a cloth.
+fn paint(colour: impl Fn(f32, f32, f32, f32) -> Vec3) -> Image {
     let (w, h) = TEXTURE;
     let mut seed = 0x9e37_79b9u32;
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
@@ -180,27 +216,7 @@ pub(super) fn cloth(colour: Vec3) -> Image {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let grain = (seed >> 24) as f32 / 255.0 - 0.5;
             let weave = if (x + y) % 2 == 0 { 0.025 } else { -0.025 };
-            let mut light = 1.0 + 0.07 * grain + weave;
-            light *= 1.0 + 70.0 * folds(s, u * TAU, FORE);
-            let line = |at: f32, wide: f32| (1.0 - ((s - at) / wide).abs()).clamp(0.0, 1.0);
-            light *= 1.0 - 0.45 * line(CUFF + 0.001, 0.003);
-            let stitch = if (x / 3) % 2 == 0 { 0.22 } else { -0.1 };
-            light *= 1.0 + stitch * (line(0.006, 0.0014) + line(CUFF - 0.006, 0.0014)).min(1.0);
-            light *= 1.0 - 0.3 * (1.0 - ((u - 0.62) * w as f32 / 1.5).abs()).clamp(0.0, 1.0);
-            let button = Vec2::new((u - 0.56) * 0.22, s - CUFF * 0.5).length();
-            let mut c = colour * light;
-            if button < 0.0058 {
-                let hole = (Vec2::new(((u - 0.56) * 0.22).abs(), (s - CUFF * 0.5).abs())
-                    - Vec2::splat(0.0014))
-                .length();
-                let edge = ((button - 0.0042) / 0.0012).clamp(0.0, 1.0);
-                let shade = if hole < 0.0009 {
-                    0.45
-                } else {
-                    1.0 - 0.3 * edge
-                };
-                c = (colour * 0.55 + Vec3::splat(0.3)) * shade;
-            }
+            let c = colour(s, u, grain, weave);
             rgba.extend(c.to_array().map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8));
             rgba.push(255);
         }
@@ -211,6 +227,38 @@ pub(super) fn cloth(colour: Vec3) -> Image {
         rgba,
         has_alpha: false,
     }
+}
+
+/// The cloth in `colour` (sRGB, 0..1): its weave, the cuff's seams, a button and the shade
+/// inside the opening.
+pub(super) fn cloth(colour: Vec3) -> Image {
+    let w = TEXTURE.0 as f32;
+    paint(|s, u, grain, weave| {
+        let mut light = 1.0 + 0.07 * grain + weave;
+        light *= 1.0 + 70.0 * folds(s, u * TAU, FORE);
+        let line = |at: f32, wide: f32| (1.0 - ((s - at) / wide).abs()).clamp(0.0, 1.0);
+        light *= 1.0 - 0.45 * line(CUFF + 0.001, 0.003);
+        let stitch = if (u * w / 3.0) as u32 % 2 == 0 {
+            0.22
+        } else {
+            -0.1
+        };
+        light *= 1.0 + stitch * (line(0.006, 0.0014) + line(CUFF - 0.006, 0.0014)).min(1.0);
+        light *= 1.0 - 0.3 * (1.0 - ((u - 0.62) * w / 1.5).abs()).clamp(0.0, 1.0);
+        let at = Vec2::new((u - 0.56) * 0.22, s - CUFF * 0.5);
+        let button = at.length();
+        if button >= 0.0058 {
+            return colour * light;
+        }
+        let hole = (at.abs() - Vec2::splat(0.0014)).length();
+        let edge = ((button - 0.0042) / 0.0012).clamp(0.0, 1.0);
+        let shade = if hole < 0.0009 {
+            0.45
+        } else {
+            1.0 - 0.3 * edge
+        };
+        (colour * 0.55 + Vec3::splat(0.3)) * shade
+    })
 }
 
 #[cfg(test)]
@@ -225,17 +273,19 @@ mod tests {
             shoulder: Vec3::new(-0.18, 0.05, 1.2),
             thumb: Vec3::X,
         };
-        let (m, mut pos, mut nrm) = (mesh(), Vec::new(), Vec::new());
-        drape(&arm, &mut pos, &mut nrm);
-        assert_eq!(pos.len(), m.uvs.len());
-        assert!(pos.iter().chain(&nrm).all(|v| v.is_finite()));
-        for k in 2..RINGS {
-            let ring = &pos[k * (AROUND + 1)..(k + 1) * (AROUND + 1)];
-            let c = middle(&arm, ring_at(k));
-            assert!(ring[0].distance(ring[AROUND]) < 1e-4, "ring {k} is closed");
-            for (p, n) in ring.iter().zip(&nrm[k * (AROUND + 1)..]) {
-                assert!((0.02..0.08).contains(&p.distance(c)), "ring {k}");
-                assert!(n.dot(*p - c) > 0.0, "ring {k}");
+        for bare in [false, true] {
+            let (m, mut pos, mut nrm) = (mesh(), Vec::new(), Vec::new());
+            drape(&arm, bare, &mut pos, &mut nrm);
+            assert_eq!(pos.len(), m.uvs.len());
+            assert!(pos.iter().chain(&nrm).all(|v| v.is_finite()));
+            for k in 2..RINGS {
+                let ring = &pos[k * (AROUND + 1)..(k + 1) * (AROUND + 1)];
+                let c = middle(&arm, ring_at(k));
+                assert!(ring[0].distance(ring[AROUND]) < 1e-4, "ring {k} is closed");
+                for (p, n) in ring.iter().zip(&nrm[k * (AROUND + 1)..]) {
+                    assert!((0.018..0.08).contains(&p.distance(c)), "ring {k}");
+                    assert!(n.dot(*p - c) > 0.0, "ring {k}");
+                }
             }
         }
     }

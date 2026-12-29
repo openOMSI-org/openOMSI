@@ -61,6 +61,7 @@ mod rig;
 mod types;
 mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
+pub use own_hands::wait_for_hands;
 use types::type_in;
 pub use types::{cached_type, driver_type, named_type, player_type};
 
@@ -329,6 +330,8 @@ pub struct DriverFigure {
     rate: f32,
     /// The elbows as last posed (model frame): the forearms the hands continue.
     elbows: Option<[Vec3; 2]>,
+    /// The shoulders as last posed (model frame): a wave is held up in front of them.
+    shoulders: Option<[Vec3; 2]>,
     /// How each hand lies now (wrist to knuckles, palm; model frame), eased.
     frames: [Option<(Vec3, Vec3)>; 2],
     /// How far each fist is rolled round the rim (degrees), eased.
@@ -345,6 +348,7 @@ pub struct DriverFigure {
     /// The hands of the driver's own view, made the first time they are shown there; whether
     /// they are now, and the installation their figure's pictures are read from.
     own_hands: Option<cab_hands::CabHands>,
+    hands_paint: Option<std::sync::mpsc::Receiver<cab_hands::Paint>>,
     at_own_hands: bool,
     /// The lap under them, with the driver's body shown as well.
     lap: Option<lap::Lap>,
@@ -356,6 +360,7 @@ pub struct DriverFigure {
 /// The upper arms' bone slots (left, right) in `Posed::bones`, numbered as in
 /// `omsi_sim::human`.
 const UPPER_ARM_SLOT: [usize; 2] = [4, 5];
+const FOREARM_SLOT: [usize; 2] = [6, 7];
 
 /// A hand on the rim: the point it holds, as an angle on the wheel (the angle seen from the
 /// seat less the wheel's), or its way to a new hold.
@@ -593,6 +598,7 @@ impl DriverFigure {
             still: 0.0,
             rate: 0.0,
             elbows: None,
+            shoulders: None,
             frames: [None; 2],
             rolls: [None; 2],
             hand_of,
@@ -601,6 +607,7 @@ impl DriverFigure {
             shift: ShiftState::default(),
             wave: Default::default(),
             own_hands: None,
+            hands_paint: None,
             at_own_hands: false,
             lap: None,
             root: world.root.clone(),
@@ -808,7 +815,11 @@ impl DriverFigure {
             self.shown = show;
         }
 
-        let own_hands = show && mirror_only && self.show_hands_in_cab && self.wheel.is_some();
+        let own_hands = show
+            && mirror_only
+            && self.show_hands_in_cab
+            && self.wheel.is_some()
+            && self.own_hands_ready(renderer, scene, v);
         self.show_own_hands(renderer, scene, v, own_hands);
         let in_window = !mirror_only || (self.show_body_in_cab && !own_hands);
         for (_, inst) in &self.meshes {
@@ -967,6 +978,12 @@ impl DriverFigure {
         if posed.ok && !own_hands {
             self.keep_elbows(&posed.elbow);
         }
+        if posed.ok {
+            self.shoulders = Some([0, 1].map(|k| {
+                let bone = &posed.bones[UPPER_ARM_SLOT[k]];
+                self.from_person(bone.transform_point3(self.ty.rig.shoulder[k]))
+            }));
+        }
         if omsi_cfg::flags::OMSI_DEBUG_DRIVER.is_set() {
             log::info!(
                 "HANDP {dt:.4} {:?} {:?} {:?} lean {:.2}",
@@ -980,7 +997,8 @@ impl DriverFigure {
             // (drawn this frame as posed; the next frame holds the rim) - a hand on its way
             // to a new hold keeps the correction it had
             let tubes = t.tubes.map(|q| self.to_person(q));
-            let holding = [0, 1].map(|k| self.hands[k].mv.is_none());
+            let waving = self.waving().then(|| self.waving_hand());
+            let holding = [0, 1].map(|k| self.hands[k].mv.is_none() && waving != Some(k));
             let off =
                 self.correct_grips(&posed.bones, tubes, 1.0 - (-dt / FIX_EASE).exp(), holding);
             if omsi_cfg::flags::OMSI_DEBUG_DRIVER.is_set() {
@@ -1035,7 +1053,7 @@ impl DriverFigure {
             .resize_with(self.ty.meshes.len(), Default::default);
         let mut open = [0, 1].map(|k| self.hands[k].open().max(self.shift_open(k)));
         let waves = &mut open[self.waving_hand()];
-        *waves = waves.max(self.wave.raised());
+        *waves = waves.max(0.85 * self.wave.raised());
         for (k, m) in self.ty.meshes.iter().enumerate() {
             let (pos, nrm) = &mut self.skins[k];
             if open.iter().any(|&o| o > 0.01) {
@@ -1380,7 +1398,13 @@ impl DriverFigure {
             if k == self.waving_hand() {
                 let side = if k == 1 { 1.0 } else { -1.0 };
                 let across = fwd.cross(Vec3::Z) * (0.14 * side);
-                let shoulder = self.hip + fwd * self.slide + Vec3::Z * 0.55 + across;
+                let sat = self.hip + fwd * self.slide + Vec3::Z * 0.55 + across;
+                let mut shoulder = self.shoulders.map_or(sat, |s| s[k]);
+                if let (true, Some(eye)) = (self.at_own_hands, self.eye) {
+                    // (further ahead and in, where the driver sees it)
+                    shoulder = own_hands::shoulder(k, eye, fwd) + fwd * 0.14 + Vec3::Z * 0.06
+                        - fwd.cross(Vec3::Z) * (0.1 * side);
+                }
                 (tube, dir, palm) = self.wave.carry(k, shoulder, fwd, (tube, dir, palm));
             }
             // the hand turns into its new frame over a moment, not in one frame
@@ -1409,13 +1433,16 @@ impl DriverFigure {
     fn pose_input(&self, targets: Option<&Targets>, fwd: Vec3) -> PoseInput<'static> {
         let floor = self.floor + fwd * self.slide;
         let hip = self.hip + fwd * self.slide;
+        let look = self.wave.look() * std::f32::consts::PI / 180.0;
+        let ahead = fwd * look.x.cos() + fwd.cross(Vec3::Z) * look.x.sin();
+        let look = ahead * 20.0 + Vec3::Z * (0.4 + 20.0 * look.y.tan());
         PoseInput {
             activity: Activity::Sit,
             origin: floor.as_dvec3(),
             heading: self.heading as f64,
             frame: 1,
             seat: Some(self.to_person(hip)),
-            look: Some(self.to_person(hip + fwd * 20.0 + Vec3::Z * 0.4)),
+            look: Some(self.to_person(hip + look)),
             grips: targets.map(|t| [0, 1].map(|k| self.to_person(t.grips[k]) + self.grip_fix[k])),
             grip_frames: targets.map(|t| {
                 t.frames
@@ -1496,7 +1523,7 @@ impl DriverFigure {
         if let Some(sh) = &self.shifter {
             a[sh.hand] = self.shift.w > 0.0;
         }
-        a[self.waving_hand()] |= self.wave.raised() > 0.0;
+        a[self.waving_hand()] |= self.waving();
         a
     }
 

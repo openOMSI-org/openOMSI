@@ -867,6 +867,8 @@ pub struct Pose {
     /// Their bus may collide with other players' now (they want it and are past the grace
     /// after a spawn); an older game never says so.
     pub collisions: bool,
+    /// The driver waves to another; an older game never says so.
+    pub waving: bool,
 }
 
 impl Pose {

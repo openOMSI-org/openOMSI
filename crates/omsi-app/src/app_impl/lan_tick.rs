@@ -82,6 +82,11 @@ impl App {
             inside_of: self.net.inside_remote,
             radio_keyed,
             collisions: self.settings.player_collisions && !self.paused,
+            waving: self
+                .player
+                .as_ref()
+                .and_then(|p| p.driver.as_ref())
+                .is_some_and(|d| d.waving()),
             figure: self
                 .player
                 .as_ref()
