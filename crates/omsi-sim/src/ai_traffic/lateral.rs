@@ -808,7 +808,7 @@ impl TrafficSim {
             (0.7, 45.0)
         };
         // (asked last, it walks the whole way of the move)
-        let line = |l: usize| fast && self.solid_line(st, l, need);
+        let line = |l: Option<usize>| fast && self.solid_line(st, l, need);
         if let Some(side) = pass_side.filter(|&l| self.open_to(i, l)) {
             let plan: Vec<usize> = st.upcoming().collect();
             let s_side = self.net.beside_s(st.lane, side, st.s);
@@ -818,7 +818,7 @@ impl TrafficSim {
                     && self.open_run(st, side, s_side, room) >= room
             };
             // (all of the moves below need at least that much room)
-            let slip = fast && free(10.0, 12.0) && self.slip_road(st.lane, side, st.s);
+            let slip = fast && self.slip_road(st.lane, side, st.s) && free(10.0, 12.0);
             // (a car that stops behind a queue halfway over blocks both lanes)
             if slip
                 && self
@@ -829,7 +829,9 @@ impl TrafficSim {
             }
             // (from a slip road into any gap, `try_change` sees to the speeds)
             if slip || fast && self.somebody_joins(i, by_lane) && free(20.0, 50.0) {
-                return (!line(side)).then_some((side, pass_dir, false));
+                // (the rule of the road it joins is for those who are on it)
+                let beside = (!slip).then_some(side);
+                return (!line(beside)).then_some((side, pass_dir, false));
             }
             if let Some((d, v, _)) =
                 self.obstacle_from(i, st.lane, st.s, Some(&plan), look, by_lane)
@@ -839,7 +841,7 @@ impl TrafficSim {
                     && d > 8.0
                     && free(20.0, 50.0)
                     && (!fast || self.faster_beside(i, (side, s_side), (v, look), by_lane))
-                    && !line(side)
+                    && !line(Some(side))
                 {
                     return Some((side, pass_dir, true));
                 }
@@ -868,8 +870,7 @@ impl TrafficSim {
         };
         (room
             && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK
-            && !(fast && self.slip_road(side, st.lane, s_side))
-            && !line(side))
+            && !(fast && self.slip_road(side, st.lane, s_side)))
         .then_some((side, keep_dir, false))
     }
 

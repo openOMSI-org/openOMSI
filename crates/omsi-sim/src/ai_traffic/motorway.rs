@@ -178,11 +178,20 @@ impl TrafficSim {
         far: bool,
         by_lane: &'a ByLane,
     ) -> impl Iterator<Item = (usize, f32)> + 'a {
+        // (one whose plan reaches past `f` without it leaves the road before)
+        let leaves = move |o: &AiState, to_f: f32| {
+            let mut d = self.net.lanes[o.lane].length() - o.s;
+            o.lane != f
+                && o.upcoming().take_while(|&l| l != f).any(|l| {
+                    d += self.net.lanes[l].length();
+                    d > to_f + 1.0
+                })
+        };
         let on = move |l: usize, off: f32, to: usize| {
             let cars = by_lane.get(&l).into_iter().flatten();
-            let coming = cars.filter(move |&&(j, _, _, foreign)| {
+            let coming = cars.filter(move |&&(j, s, _, foreign)| {
                 let o = &self.cars[j].state;
-                !foreign && o.lane == l && o.planned_next == Some(to)
+                !foreign && o.lane == l && o.planned_next == Some(to) && !leaves(o, -(s + off))
             });
             coming.map(move |&(j, s, ..)| (j, s + off))
         };
@@ -204,8 +213,8 @@ impl TrafficSim {
     }
 
     /// Does a solid line (`[rule] overtaking_prohib`) keep the car in its lane somewhere on the
-    /// next `within` metres?
-    pub(super) fn solid_line(&self, st: &AiState, beside: usize, within: f32) -> bool {
+    /// next `within` metres, or in `beside`?
+    pub(super) fn solid_line(&self, st: &AiState, beside: Option<usize>, within: f32) -> bool {
         let lanes = &self.net.lanes;
         let mut d = lanes[st.lane].length() - st.s;
         let ahead = self.way_ahead(st).take_while(|&l| {
@@ -213,7 +222,7 @@ impl TrafficSim {
             d += lanes[l].length();
             near
         });
-        let mut all = [beside, st.lane].into_iter().chain(ahead);
+        let mut all = beside.into_iter().chain([st.lane]).chain(ahead);
         all.any(|l| lanes[l].no_overtaking)
     }
 
@@ -243,7 +252,6 @@ impl TrafficSim {
     pub(super) fn slip_road(&self, slip: usize, road: usize, s: f32) -> bool {
         let on =
             |l: usize| std::iter::successors(Some(l), |&l| self.only_next(l)).take(FOLLOWED_ON);
-        let road: Vec<usize> = on(road).collect();
         let mut from = slip;
         let mut left = SLIP_ROAD + s;
         for l in on(slip).skip(1) {
@@ -251,7 +259,11 @@ impl TrafficSim {
             if left < 0.0 {
                 return false;
             }
-            if let Some(k) = road.iter().position(|&r| r == l).filter(|&k| k > 0) {
+            let joins = self.net.prev[l].len() > 1;
+            if let Some((before, _)) = joins
+                .then(|| on(road).zip(on(road).skip(1)).find(|&(_, r)| r == l))
+                .flatten()
+            {
                 let joint = &self.net.lanes[l];
                 let h = (joint.start_heading() as f64).to_radians();
                 // (the one that comes in from the side is the slip road)
@@ -260,7 +272,7 @@ impl TrafficSim {
                     let d = joint.start() - p.at((p.length() - 30.0).max(0.0)).0;
                     (d.x * h.cos() - d.y * h.sin()).abs()
                 };
-                return joint.speed_limit_kmh >= FAST_KMH && bends(from) > bends(road[k - 1]) + 0.5;
+                return joint.speed_limit_kmh >= FAST_KMH && bends(from) > bends(before) + 0.5;
             }
             from = l;
         }
@@ -725,6 +737,59 @@ mod tests {
             t.tick(0.05, None);
             let c = t.cars.iter().find(|c| c.id == me).unwrap();
             assert!(c.state.change.is_none(), "it crossed the line");
+        }
+    }
+
+    #[test]
+    fn a_car_leaves_a_slip_road_where_the_road_beside_has_a_solid_line() {
+        let f = Fixture::new();
+        let mut net = with_slip_road();
+        (net.lanes[0].no_overtaking, net.lanes[1].no_overtaking) = (true, true);
+        let mut t = traffic(&f, net);
+        let me = add_car(&mut t, &f, 2, 170.0, 0x31, Some(20.0));
+        for _ in 0..300 {
+            t.tick(0.05, None);
+            if t.cars.iter().any(|c| c.id == me && c.state.lane == 0) {
+                return;
+            }
+        }
+        panic!("it stayed on the slip road");
+    }
+
+    /// Overtaking ends where the rule begins, but the car that has passed goes back.
+    #[test]
+    fn a_car_goes_back_to_its_side_where_overtaking_is_forbidden() {
+        let f = Fixture::new();
+        let mut net = short_pieces(60);
+        net.lanes.iter_mut().for_each(|l| l.no_overtaking = true);
+        let mut t = traffic(&f, net);
+        let me = add_car(&mut t, &f, 0, 5.0, 0x31, Some(27.0));
+        for _ in 0..300 {
+            t.tick(0.05, None);
+        }
+        let c = t.cars.iter().find(|c| c.id == me).unwrap();
+        assert_eq!(c.state.lane % 2, 1, "in the outer lane");
+    }
+
+    #[test]
+    fn a_car_that_takes_the_exit_before_a_joint_is_not_coming_to_it() {
+        let f = Fixture::new();
+        let mut lanes: Vec<_> = (0..4)
+            .map(|k| street(0.0, 40.0 * k as f64, 0.0, 40.0))
+            .collect();
+        lanes.push(LaneBuilder::polyline(
+            vec![DVec3::new(0.0, 80.0, 0.0), DVec3::new(6.0, 130.0, 0.0)],
+            LaneKind::Street,
+            3.0,
+        ));
+        let mut t = traffic(&f, net_of(lanes, &[]));
+        add_car(&mut t, &f, 0, 10.0, 0x31, Some(25.0));
+        let by_lane = ByLane::from_iter([(0, vec![(0, 10.0, 0.0, false)])]);
+        for (then, coming) in [(vec![2, 3], 1), (vec![4], 0), (vec![], 1)] {
+            t.cars[0].state.planned_next = Some(1);
+            t.cars[0].state.ahead = then.clone().into();
+            let n = t.coming_to(2, 3, true, &by_lane).count();
+            assert_eq!(n, coming, "after lane 1: {then:?}");
         }
     }
 
