@@ -88,7 +88,6 @@ impl ScheduleSim {
             TourWay::Hop(..) if seen && day_time < departure => {
                 self.tour_hold
                     .insert(traffic.cars[ci].id, day_time + HOP_RETRY);
-                traffic.show_service_trip(ci);
                 return Placed::Early;
             }
             TourWay::Hop(t, _) if !seen && traffic.hop(ci, section[t], 0.0) => {
@@ -170,7 +169,6 @@ impl ScheduleSim {
                 // next trip still waits at its first stop until departure.
                 if !queued_bus(traffic, id) || !boarding_free(traffic, ci, stops[0].4, departure) {
                     self.tour_hold.insert(id, leave_at);
-                    traffic.show_service_trip(ci);
                     return Placed::Early;
                 }
             }
@@ -453,11 +451,12 @@ mod tests {
     }
 
     #[test]
-    fn the_bus_drops_its_old_line_at_set_down_and_when_released() {
+    fn only_release_changes_the_sign_to_the_service_destination() {
         let f = Fixture::new();
-        for released in [false, true] {
+        for visible_hop in [false, true] {
             let (mut traffic, mut sim) = (road(&f), tour_sim());
-            let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
+            let at = if visible_hop { 1495.0 } else { SET_DOWN };
+            let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, at);
             let mut v = crate::timetable_run::tests::script_test_vehicle(
                 "{trigger:ai_scheduled_settarget}\n(L.L.AI_target_index) (S.L.shown)\n{end}\n",
                 "AI_target_index\nshown\n",
@@ -477,21 +476,28 @@ mod tests {
             v.host.hof = Some(hof.clone());
             crate::timetable_run::set_ai_destination(&mut v, Some(&hof), "7", "Harbour", &[]);
             assert_eq!(v.str_var("SetLineTo"), "7");
+            let line = v.ty.program.str_var("Linie").unwrap() as usize;
+            v.state.str_vars[line] = "7".into();
             traffic.cars[ci].vehicle = v;
-            if released {
-                traffic.release(ci);
+            let (next, now) = if visible_hop {
+                (placing_back(2.0), DEPART - 300.0)
             } else {
-                let result = take_on(
-                    &mut sim,
-                    ci,
-                    placing(SET_DOWN + 500.0),
-                    &mut traffic,
-                    DEPART - 900.0,
-                    false,
-                );
-                assert!(matches!(result, Placed::Early));
-            }
+                (placing(SET_DOWN + 500.0), DEPART - 900.0)
+            };
+            assert!(matches!(
+                take_on(&mut sim, ci, next, &mut traffic, now, visible_hop),
+                Placed::Early
+            ));
+            let car = &traffic.cars[ci];
+            assert!(car.trip_done());
+            assert!(!car.at_station(), "a finished trip must not board");
+            assert_eq!(car.vehicle.str_var("Linie"), "7");
+            assert_eq!(car.vehicle.str_var("SetLineTo"), "7");
+            assert_eq!(car.vehicle.var("shown"), Some(0.0));
+
+            traffic.release(ci);
             let v = &traffic.cars[ci].vehicle;
+            assert_eq!(v.str_var("Linie"), "");
             assert_eq!(v.str_var("SetLineTo"), "");
             assert_eq!(v.var("shown"), Some(1.0));
         }
@@ -548,6 +554,8 @@ mod tests {
         sim.taken_on(1);
         assert!(sim.tour_hold.is_empty());
         assert!(!traffic.cars[ci].trip_done(), "on its way up");
+        let bus = traffic.cars[ci].bus.as_ref().unwrap();
+        assert_eq!(bus.stops.front().unwrap().depart, DEPART);
         sim.queue_due(&world, &mut traffic, DEPART + 0.5, 1.0);
         assert!(
             sim.pending.is_empty(),
