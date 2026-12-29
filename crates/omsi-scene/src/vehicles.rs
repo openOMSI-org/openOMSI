@@ -59,6 +59,16 @@ impl World {
 
     /// The worker-side reader of vehicle sets (see [`VehiclePrefetch`]).
     pub fn vehicle_prefetch(&self, renderer: &Renderer) -> VehiclePrefetch {
+        self.vehicle_prefetch_on(&renderer.device, &renderer.queue, renderer.mesh_pages())
+    }
+
+    /// [`World::vehicle_prefetch`] for a renderer still being made on `device`.
+    pub fn vehicle_prefetch_on(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mesh_pages: bool,
+    ) -> VehiclePrefetch {
         VehiclePrefetch {
             root: self.root.clone(),
             textures: self.textures.clone(),
@@ -66,8 +76,8 @@ impl World {
             on_gpu: self.vehicle_textures.clone(),
             meshes_on_gpu: self.vehicle_meshes.clone(),
             ready: self.vehicle_ready.clone(),
-            gpu: (renderer.device.clone(), renderer.queue.clone()),
-            mesh_pages: renderer.mesh_pages(),
+            gpu: (device.clone(), queue.clone()),
+            mesh_pages,
         }
     }
 

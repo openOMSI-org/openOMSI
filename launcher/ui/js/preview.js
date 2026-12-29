@@ -57,11 +57,14 @@ export function BusPreview({ look, class: cls = '' }) {
     let seq = 0;
     let shown = 0;
     let slotWake = null;
+    let misses = 0;
     const settle = async (args, mine) => {
       let more = false;
+      let wait = 0;
       try {
         const { head, jpeg } = await frame(args);
         if (!st.alive) return;
+        if (!head.busy) misses = 0;
         if (jpeg && canvas.current && mine > shown) {
           const bmp = await createImageBitmap(jpeg);
           try {
@@ -80,11 +83,16 @@ export function BusPreview({ look, class: cls = '' }) {
         setState(head.failed || head.ok === false ? 'failed' : head.picture ? (head.busy ? 'switching' : 'ok') : 'loading');
         st.easing = !!head.moving;
         more = head.ok !== false && !head.failed && (head.busy || head.moving || !head.picture);
+        if (head.busy && !jpeg && !st.dragging) wait = 50;
         // (the sharp picture after the soft ones of a turn, once the last of them is in)
         if (!more && args.soft && !st.dragging && mine === seq) st.force = true;
       } catch {
-        setState('failed');
+        // (a helper that ended is started again by the next question)
+        more = st.alive && ++misses < 4;
+        wait = 1000 * misses;
+        if (!more) setState('failed');
       } finally {
+        if (wait) await new Promise((res) => setTimeout(res, wait));
         inflight--;
         st.more = more;
         const slot = slotWake;
@@ -143,7 +151,7 @@ export function BusPreview({ look, class: cls = '' }) {
   const key = JSON.stringify(look);
   useEffect(() => {
     if (!look?.bus) return;
-    call('preview_look', look).then(() => wake(true));
+    call('preview_look', look).catch(() => {}).then(() => wake(true));
   }, [key]);
 
   const last = useRef(null);

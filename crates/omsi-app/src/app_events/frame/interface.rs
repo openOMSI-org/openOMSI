@@ -108,6 +108,7 @@ impl App {
         }
         // the photo mode: the photo and its panel, none of the game's interface
         if self.photo.is_some() {
+            self.menus.game_panels.put_offer_away();
             if let (Some(scene), Some(r)) = (self.scene.as_mut(), self.renderer.as_ref()) {
                 scene.overlays.clear();
                 if let Some(ui) = self.ui.as_mut() {

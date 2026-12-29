@@ -584,7 +584,7 @@ pub(crate) const BUILD_STACK: usize = 32 << 20;
 /// macOS a new thread's default quality of service had Metal's shader compiler serve it
 /// several times slower than the main thread it was built on before (0.7 s became 5-9 s for
 /// the game's renderer, with every shader in Metal's cache).
-fn as_urgent_as_the_main_thread() {
+pub(crate) fn as_urgent_as_the_main_thread() {
     #[cfg(target_os = "macos")]
     {
         unsafe extern "C" {

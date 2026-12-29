@@ -37,6 +37,18 @@ pub use vehicle_dirt::{
 mod gpu;
 mod lighting;
 pub mod pipeline_cache;
+
+/// Compile shaders on at most `threads` threads from here on: for a program that must leave the
+/// computer to others (the launcher's preview), not for the game's loading screen.
+pub fn compile_on_at_most(threads: usize) {
+    pipelines::parallel::MOST.store(threads, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Goes up while shaders compile: a slow driver is told from a hung one by it.
+pub fn pipelines_made() -> usize {
+    pipelines::parallel::FINISHED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 mod pipelines;
 mod precip;
 mod precip_field;
@@ -441,6 +453,9 @@ pub struct RenderOptions {
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
+    /// The launcher's bus preview, whichever the graphics: one dry shader for each kind of
+    /// surface a bus has, none for the weather, and nothing compiled behind the picture.
+    pub studio: bool,
     /// Enhanced+: the enhanced path with ray-traced sun shadows, ambient occlusion and
     /// reflections, where the device can trace rays (hardware ray queries); elsewhere the
     /// enhanced picture as it is.
@@ -518,6 +533,7 @@ impl Default for RenderOptions {
             enhanced_sky: false,
             classic_only: false,
             preview_only: false,
+            studio: false,
             ray_tracing: false,
             rt_gi: false,
             street_light: None,

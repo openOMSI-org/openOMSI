@@ -112,6 +112,9 @@ pub struct Instance {
     /// picture: the driver at the wheel while the player looks from the driver's seat (the
     /// figure would fill the view, but the mirrors show him as OMSI does).
     pub mirror_only: bool,
+    /// The other way round: in the window's picture and not in the mirrors (the driver's own
+    /// hands, where the mirrors show the whole figure).
+    pub window_only: bool,
     /// A vehicle's flat shadow blob (`[isshadow]`, a surface). It is drawn always, as OMSI
     /// draws it: it stood in for the sun shadow map only while that was off, and with the
     /// map on (the usual case, Enhanced always) no bus had anything under it - the sun's
