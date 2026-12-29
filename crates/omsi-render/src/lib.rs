@@ -135,27 +135,27 @@ struct PostPipelines {
 struct PassPipelines {
     weather: pipelines::dry::Weather,
     /// The same without the lamps' code (`PIPE_UNLIT`), once made.
-    unlit: Vec<pipelines::pipe::Pipe>,
+    unlit: Vec<wgpu::RenderPipeline>,
     /// The `rain_free_slot`s hold the dry shading (else they share the full one).
     rain_free: bool,
     /// The inside of the bus (10_dashboard.wgsl), only in the light mode and the window's format.
-    dashboard: Vec<pipelines::pipe::Pipe>,
+    dashboard: Vec<wgpu::RenderPipeline>,
     /// Single-sampled films, drawn after resolving the scene and its reflections.
-    rain_pipelines: Vec<pipelines::pipe::Pipe>,
+    rain_pipelines: Vec<wgpu::RenderPipeline>,
     /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
-    pipelines: Vec<pipelines::pipe::Pipe>,
-    corona_pipeline: pipelines::pipe::Pipe,
+    pipelines: Vec<wgpu::RenderPipeline>,
+    corona_pipeline: wgpu::RenderPipeline,
     /// Smoke particles (`[smoke]`): the corona sprite alpha-blended with the smoke texture.
-    smoke_pipeline: pipelines::pipe::Pipe,
+    smoke_pipeline: wgpu::RenderPipeline,
     /// The snowfall (snow.wgsl), opaque over the scene (premultiplied); with
     /// `basic_pipelines` on a phone only (`snowfall_pipeline`).
-    snow_pipeline: Option<pipelines::pipe::Pipe>,
+    snow_pipeline: Option<wgpu::RenderPipeline>,
     /// The rainfall (rain.wgsl), as the snowfall; with `basic_pipelines` too (`rainfall_pipeline`).
-    rain_fall_pipeline: Option<pipelines::pipe::Pipe>,
-    sky_pipeline: pipelines::pipe::Pipe,
+    rain_fall_pipeline: Option<wgpu::RenderPipeline>,
+    sky_pipeline: wgpu::RenderPipeline,
     /// The sun's sight for its glow (Vanilla and Vanilla+, lighting/sun_glow.rs): the dome
     /// where no scenery covers it and everywhere, counted by occlusion queries.
-    sun_probe: Option<[pipelines::pipe::Pipe; 2]>,
+    sun_probe: Option<[wgpu::RenderPipeline; 2]>,
 }
 
 pub struct Renderer {
@@ -451,9 +451,6 @@ pub struct RenderOptions {
     /// The launcher's bus preview, whichever the graphics: one dry shader for each kind of
     /// surface a bus has, none for the weather, and nothing compiled behind the picture.
     pub studio: bool,
-    /// The main pass's pipelines are made with the first draw that takes them, and the sets for
-    /// a weather not at all: for a picture of one bus, not for a drive.
-    pub on_demand: bool,
     /// Enhanced+: the enhanced path with ray-traced sun shadows, ambient occlusion and
     /// reflections, where the device can trace rays (hardware ray queries); elsewhere the
     /// enhanced picture as it is.
@@ -532,7 +529,6 @@ impl Default for RenderOptions {
             classic_only: false,
             preview_only: false,
             studio: false,
-            on_demand: false,
             ray_tracing: false,
             rt_gi: false,
             street_light: None,
