@@ -9,6 +9,7 @@
 
 mod base64;
 mod id;
+pub use id::new as new_id;
 mod logo;
 mod store;
 

@@ -627,7 +627,6 @@ pub(crate) fn is_page(k: Option<&ListKind>) -> bool {
 /// left, or changed what they drive) - a signature of the list, so the page is made again
 /// only when it changed.
 pub(crate) fn tick(app: &mut App) {
-    mark_blocked(app);
     if !is_page(app.menus.list_kind.as_ref()) {
         return;
     }
@@ -651,19 +650,11 @@ pub(crate) fn tick(app: &mut App) {
     }
 }
 
-/// Which of the session's players are blocked, for the chat.
-fn mark_blocked(app: &mut App) {
-    app.net.remotes.blocked.clear();
-    if let Some(lan) = app
-        .net
-        .lan
-        .as_ref()
-        .filter(|_| !app.sound.blocked.is_empty())
-    {
-        let theirs = lan
-            .peers()
-            .filter(|p| app.sound.blocked.is_muted(&p.pose.name));
-        app.net.remotes.blocked.extend(theirs.map(|p| p.pose.id));
+/// The blocked players' names, for the chat. A block or an unblock changes how many they are.
+pub(crate) fn mark_blocked(app: &mut App) {
+    let (list, chat) = (&app.sound.blocked, &mut app.net.remotes.blocked);
+    if list.len() != chat.len() {
+        *chat = list.names().cloned().collect();
     }
 }
 

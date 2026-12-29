@@ -10,7 +10,7 @@ The menu on the left groups the pages:
 
 | Group | Pages |
 | --- | --- |
-| **Play** | Drive, Depot, Companies, Servers, Running games |
+| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
 | **Content** | Mods, Plugins, Timetable, Add-ons |
 | **Options** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
@@ -106,6 +106,37 @@ Each bus shows its dirt and its faults, with **Refuel**, **Wash**, **Repair** an
 and its **Recent runs**. Parts never wear out with **Maintenance** set to *Infinite* (the
 default): choose *Normal* in **Settings → Gameplay** so that bulbs blow and doors wear as in OMSI.
 
+## Career
+
+A driver's own story on one of your maps, alone and offline, saved in `career.json` in the openOMSI
+data folder. You begin as a trainee, get to know the lines, and may found a company; you may also
+stay at the wheel to the end.
+
+- **Begin a career** asks for your name, a map with a timetable, how demanding the career is, how
+  long a shift is to be, and whether you begin as a trainee or with a company of your own.
+- **The roster** is cut out of the map's real timetable, week by week: early, day, late and night
+  shifts and two days of rest. Click a day still to come to swap it, or to work on a day of rest.
+- **Start the shift** starts the game on that line, tour and trip. You may leave the game after any
+  trip: every trip the game has marked since the start appears on the page, and **End the day**
+  brings the report with your pay, your reputation on the line and a word from someone. A trip that
+  went wrong through no fault of yours can be left out of the count.
+- **About one shift in three brings an incident** (a missed connection, a sick colleague, a door
+  that sticks, the first snow) with a choice to make. What you choose changes your pay, your
+  reputation or how the day's trips are marked. It does not change the traffic or the roads in the game.
+- **Six chapters** lead from the first day to a whole network. Three endings are open, and the
+  career goes on after each.
+- **The office** opens with your company: accounts and loan, buses (bought, used or leased), drivers,
+  line contracts, tenders and depots. The company is one of the [Companies](#companies) page. A bus you buy
+  goes to your [Depot](#depot) with its own plate and keeps its wear. Hired drivers work when you end
+  your day; you do not see them drive on the map.
+- **Journal** keeps your days and your figures. There you can also take the last day back (not in a
+  demanding career), move to another map, or end the career. The file of a career you end is kept as
+  `career-previous.json`.
+
+The author of a map can add people and events of their own: see
+[A map's own career events](MODDING.md#a-maps-own-career-events). On a phone the Career and
+Companies pages are under **More**.
+
 ## Companies
 
 Your own bus companies, saved on this computer (`companies.json` in the openOMSI data folder). A
@@ -126,15 +157,21 @@ session, as before.
   choose. **Import...** reads one back as a new company, so a company can be kept, moved to
   another computer or sent to a friend. The file is checked as it is read: a picture that is not
   a small PNG, a bus path that leaves the game folder or a company of a newer openOMSI is refused.
+  The Android app has no file dialogs, so it can neither import, export nor choose a picture.
 - **Delete the company** removes it from this computer only.
 
-This page is the first part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072): members, invitation codes and
-putting a company to use in a multiplayer session are not part of it.
+This page is the first part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072). A [career](#career) can run a company; members,
+invitation codes and putting a company to use in a multiplayer session are not part of it yet.
 
 ## Servers
 
 Dedicated servers and friends' sessions: saved servers, public servers, joining by address or by
 session code. See [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
+
+## Friends
+
+Who of your friends is online and on which map, with a button to join their session; signing in goes
+through Steam. See [Friends list](MULTIPLAYER.md#friends-list).
 
 ## Running games
 
@@ -482,7 +519,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Brake pedal strength (`pedal_brake`) | 50–200 % | Normal |
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
 | Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
-| The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
+| The view stays after looking aside (`arrow_look_stays`) | off: the view returns to the road when a look left/right key or button, or an arrow with a wheel, is let go | on |
 | Keep driving in the background (`ctrl_background`) | controllers work and the frame rate stays full while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
@@ -717,7 +754,7 @@ openOMSI starts the first time.
 | Language (`language`) | the interface's language | English |
 | Translate the remaining texts automatically (`machine_translation`) | offline, downloads 620 MB once | off |
 | The launcher rests while a game runs (`launcher_rest`) | gives the graphics card to the game | on |
-| Discord Rich Presence (`discord_status`) | your status in Discord, with the version on the logo (Discord must run on this computer) | on (new installs) |
+| Discord Rich Presence (`discord_status`) | your status in Discord, with the version on the logo (Discord must run on this computer) | on |
 | Discord: the map / bus / line / next stop / multiplayer / buttons | what Discord shows | on |
 | Disable plugins (`disable_plugins`) | next game without Lua or OMSI plugins | on (new installs) |
 | WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
