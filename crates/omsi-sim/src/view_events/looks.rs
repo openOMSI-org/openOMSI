@@ -204,11 +204,10 @@ impl crate::ai_traffic::TrafficSim {
                 });
             }
             // the glass it cracked and the dents it took
-            let mut cracks = Vec::new();
-            while let Some((part, glass)) = v.next_broken_glass() {
-                cracks.push((part, glass, v.part_mesh_transform(part, glass.mesh)));
-            }
-            let marks = std::iter::from_fn(|| v.next_body_mark()).collect();
+            let (glass, marks) = v.next_damage();
+            let cracks = (glass.into_iter())
+                .map(|(part, glass)| (part, glass, v.part_mesh_transform(part, glass.mesh)))
+                .collect();
             // its coupled parts: their interior lamps by its variables, their text textures
             let mut trailers = std::mem::take(&mut v.trailers);
             for (k, part) in trailers.iter_mut().enumerate() {

@@ -36,6 +36,7 @@ fn session() -> View {
     View {
         rights: Some(Role::Admin),
         voice: true,
+        rules_wait: false,
         time: 21600.0,
         speed: 1.0,
         speeds: vec![1.0, 2.0, 4.0],
