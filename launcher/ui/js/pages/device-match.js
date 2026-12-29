@@ -11,6 +11,9 @@ export function namesMatch(a, b) {
 
 export const sameGuid = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
+// one device among others of its name: what a page remembers it by
+export const deviceKey = (name, guid) => (guid ? `${name}\0${guid.trim().toLowerCase()}` : name);
+
 // the saved device `d` is the one with this name and GUID (exactly: for editing and removing it)
 export const sameTarget = (d, name, guid) => (guid ? sameGuid(d.guid, guid) : !d.guid && d.name === name);
 

@@ -904,12 +904,6 @@ impl DirectInput {
             return;
         }
         self.background = on;
-        let exclusive: Vec<(GUID, String)> = self
-            .devices
-            .iter()
-            .filter(|d| self.ff && d.ff_capable)
-            .map(|d| (d.guid, d.name.clone()))
-            .collect();
         log::info!(
             "game controllers: DirectInput {} the window is in front",
             if on {
@@ -918,7 +912,19 @@ impl DirectInput {
                 "reads only while"
             }
         );
-        self.reopen_devices(exclusive);
+        if self.ff {
+            self.reopen_wheels();
+        }
+    }
+
+    fn reopen_wheels(&mut self) {
+        let wheels = self
+            .devices
+            .iter()
+            .filter(|d| d.ff_capable)
+            .map(|d| (d.guid, d.name.clone()))
+            .collect();
+        self.reopen_devices(wheels);
     }
 
     /// Throw away stale DirectInput objects and create them again. Reusing a GUID is not

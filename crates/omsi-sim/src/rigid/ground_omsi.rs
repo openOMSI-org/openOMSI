@@ -246,9 +246,17 @@ impl RigidBody {
                 + body_rotation
                     .mul_vec3(Vec3::X * side_sign * tyre_width)
                     .as_dvec3();
-            let Some((_, face_normal)) = query_side_face(ray_start, ray_end) else {
+            let Some((hit_fraction, face_normal)) = query_side_face(ray_start, ray_end) else {
                 continue;
             };
+            // (met before the tyre's middle, the ray began inside the kerb: its normal points in)
+            let out_of_kerb = if hit_fraction < 0.5 {
+                -face_normal
+            } else {
+                face_normal
+            };
+            self.touch_kerb(wheel_index, out_of_kerb);
+            let wheel = &self.wheels[wheel_index];
             let impulse_point_x = wheel.attach.x.abs() + wheel.lever.abs();
             let impulse_offset_world =
                 body_rotation.mul_vec3(Vec3::new(impulse_point_x, wheel.attach.y, 0.0) - self.cog);
@@ -279,6 +287,38 @@ impl RigidBody {
                 // sideways kick is not taken straight back by the holding state)
                 self.holding = false;
             }
+        }
+    }
+
+    /// Note that a steered wheel presses on a face (`kerb_touches`), on either side and at any
+    /// angle: a kerb the bus does not bounce off still pushes the steering back.
+    fn touch_kerb(&mut self, wheel_index: usize, face_normal: Vec3) {
+        let wheel = &self.wheels[wheel_index];
+        if !wheel.steered {
+            return;
+        }
+        let offset = self.orientation.mul_vec3(wheel.attach - self.cog);
+        let velocity = self.velocity + self.orientation.mul_vec3(self.omega).cross(offset);
+        let speed = -velocity.dot(face_normal);
+        if speed <= 0.0 {
+            return;
+        }
+        let touch = Impact {
+            point: wheel.attach,
+            speed,
+            energy: 0.0,
+            obstacle: wheel_index,
+            broke: false,
+            push: -face_normal,
+        };
+        match self
+            .kerb_touches
+            .iter_mut()
+            .find(|t| t.obstacle == wheel_index)
+        {
+            Some(t) if t.speed >= speed => {}
+            Some(t) => *t = touch,
+            None => self.kerb_touches.push(touch),
         }
     }
 }

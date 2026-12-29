@@ -95,8 +95,8 @@ fn the_bounced_light_packs_and_unpacks() {
     );
 }
 
-/// The blur of the bounced light (ssao.wgsl `fs_blur`): its tent runs out to nothing at the
-/// window's edge, or a single hit stands in the picture as a square (#5511), and each of the
+/// The blur of the bounced light (ssao.wgsl `fs_blur`): it weighs half on the window's rim and
+/// nothing past it, or a single hit stands in the picture as a square (#5511), and each of the
 /// sixteen rotations of the 4x4 pattern weighs the same, or the pattern stands as a grid.
 #[test]
 fn the_bounced_lights_blur_leaves_no_square_and_no_grid() {
@@ -107,14 +107,18 @@ fn the_bounced_lights_blur_leaves_no_square_and_no_grid() {
             .find(before)
             .unwrap_or_else(|| panic!("no `{before}`"))
             + before.len();
-        let end = bounce[at..].find([';', ' ', ')']).unwrap();
+        let end = bounce[at..].find([';', ',', ' ', ')']).unwrap();
         bounce[at..at + end].parse().unwrap()
     };
     let (lo, hi) = (number("var x = "), number("x <= "));
     assert_eq!((lo, hi), (number("var y = "), number("y <= ")));
-    let top = number("f32((");
-    assert!(bounce.contains(&format!("f32(({top} - abs(x)) * ({top} - abs(y)))")));
-    let tent = |k: i32| top - k.abs();
+    let flat = number("f32(min(");
+    let top = number(&format!("f32(min({flat}, "));
+    assert!(bounce.contains(&format!(
+        "f32(min({flat}, {top} - abs(x)) * min({flat}, {top} - abs(y)))"
+    )));
+    let tent = |k: i32| flat.min(top - k.abs());
+    assert_eq!((2 * tent(lo), 2 * tent(hi)), (flat, flat));
     // one step past the window the weight is nothing: it is never cut off
     assert_eq!((tent(lo - 1), tent(hi + 1)), (0, 0));
     let mut share = [0; 4];

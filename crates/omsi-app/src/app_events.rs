@@ -455,6 +455,7 @@ impl App {
     /// The window's size in pixels, while the mirror panels can be worked (in the cab, no menu).
     pub(crate) fn mirror_hud_size(&self) -> Option<(f32, f32)> {
         mirror_hud_size(&self.settings, &self.cam, &self.menus, &self.gfx)
+            .filter(|_| !self.vr_active())
     }
 
     /// The mouse wheel (or a pinch of two fingers): `amount` notches, up positive.
@@ -539,6 +540,9 @@ impl App {
                 ui.chat.wheel(self.net.remotes.chat.lines.len(), amount);
                 return;
             }
+        }
+        if self.vr_cab_covered() {
+            return;
         }
         // The wheel over a cockpit switch turns it: the same <event>_drag the
         // original fires while the mouse is dragged, with the notch as the

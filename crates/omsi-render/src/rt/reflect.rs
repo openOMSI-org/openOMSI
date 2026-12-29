@@ -467,3 +467,32 @@ impl Renderer {
         pass.draw(0..3, 0..1);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn cut_out_screen_gaps_do_not_sample_scene_colour_in_reflections() {
+        // At a cut-out gap on screen (`sc.x == 2.0`), `t_scene` holds what lies behind the card
+        // along the camera ray (e.g. a vehicle's own body behind an overhanging tree crown or
+        // fence), not along the reflection ray. Sampling `t_scene` or stopping the ray on
+        // `sc.x == 2.0` caused vehicles to reflect themselves.
+        let refl = include_str!("../rt_reflect.wgsl");
+        assert!(
+            !refl.contains("sc.x == 1.0 || (cut && sc.x == 2.0)"),
+            "hit_light must not sample t_scene for cut-out depth gaps (sc.x == 2.0)"
+        );
+        assert!(
+            !refl.contains("sc.x != 1.0 && sc.x != 2.0"),
+            "cs_reflect must not treat cut-out depth gaps (sc.x == 2.0) as opaque hits"
+        );
+        assert!(
+            refl.contains("let hidden = sc.x != 1.0;") && refl.contains("MASK_SOLID_SEEN"),
+            "cs_reflect must test cut-out alpha for sc.x != 1.0 and fall through to MASK_SOLID_SEEN"
+        );
+        let gi = include_str!("../rt_gi.wgsl");
+        assert!(
+            gi.contains("MASK_SOLID_SEEN"),
+            "rt_gi cut-out gap pass-through must trace MASK_SOLID_SEEN so non-shadow-casters still block sky"
+        );
+    }
+}

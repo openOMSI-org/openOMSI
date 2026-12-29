@@ -2,6 +2,8 @@
 
 use super::*;
 
+const NO_HOF: &str = "The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.";
+
 impl App {
     /// Shift+N: the navigator, the navigator with the schedule, off (with a plugin's panel in
     /// its whole frame, which has no lower part: on, off). True in VR (where the key is used
@@ -60,12 +62,16 @@ impl App {
         if let Some(d) = self.session.duty.as_ref() {
             let (trip, stop) = d.trip_for_ibis();
             p.set_duty_destination(trip, stop);
-            // (a plugin leaves the IBIS to the driver: said, so that an empty IBIS does not
-            // look broken)
-            if !p.ibis_auto() && p.putting_into_service() {
-                msg =
-                    "Putting the vehicle into service ... A plugin leaves the IBIS for you to type."
-                        .to_string();
+            // (a plugin leaves the IBIS to the driver, or the depot file does not have the
+            // trip: said, so that an empty IBIS does not look broken)
+            if p.putting_into_service() {
+                if !p.ibis_auto() {
+                    msg =
+                        "Putting the vehicle into service ... A plugin leaves the IBIS for you to type."
+                            .to_string();
+                } else if !p.depot_has_trip(trip) {
+                    msg = NO_HOF.to_string();
+                }
             }
         }
         self.service_msg = Some((msg, 6.0));
@@ -113,7 +119,7 @@ impl App {
             Some(_) => "IBIS: next stop",
             None => "This bus has no IBIS stop to change",
         };
-        self.service_msg = Some((omsi_ui::tr(msg).into_owned(), 2.0));
+        self.service_msg = Some((omsi_ui::i18n::tr_fill(msg, &[]), 2.0));
     }
 
     #[cfg(windows)]
@@ -136,17 +142,11 @@ impl App {
                     }
                     Err(e) => {
                         log::error!("OpenXR could not restart: {e:#}");
-                        self.service_msg = Some((
-                            omsi_ui::i18n::tr_fill_words(
-                                "Could not start VR ({e})",
-                                &[("{e}", &e)],
-                            ),
-                            5.0,
-                        ));
+                        self.service_msg = Some((crate::app::could_not_start_vr(&e), 5.0));
                     }
                 }
             }
-            self.menus.hover_key = None;
+            self.menus.hover_look = Default::default();
             if matches!(
                 self.menus.list_kind,
                 Some(crate::game_lists::ListKind::Options(_))
@@ -206,7 +206,7 @@ impl App {
             (Some(p), Some(t), Some(w)) if p.rail_bound => {
                 crate::rail_drive::change_switch(p, &t.net, &w, &mut self.session.scenery)
             }
-            _ => omsi_ui::tr("There are no points to set from here").into_owned(),
+            _ => omsi_ui::i18n::tr_fill("There are no points to set from here", &[]),
         };
         self.service_msg = Some((msg, 3.0));
     }
@@ -269,7 +269,7 @@ impl App {
             "timetable_camera" => {
                 if !self.special_camera(true) {
                     self.service_msg = Some((
-                        omsi_ui::tr("This bus has no timetable camera").into_owned(),
+                        omsi_ui::i18n::tr_fill("This bus has no timetable camera", &[]),
                         3.0,
                     ));
                 }
@@ -564,7 +564,7 @@ impl App {
                 "{} camera {n} of {count}",
                 if pax { "Passenger" } else { "Driver" }
             );
-            self.service_msg = Some((omsi_ui::tr(&message).into_owned(), 2.0));
+            self.service_msg = Some((omsi_ui::i18n::tr_fill(&message, &[]), 2.0));
         }
     }
 

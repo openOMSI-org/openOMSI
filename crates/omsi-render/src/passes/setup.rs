@@ -1045,12 +1045,18 @@ fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
 }
 
 /// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option, y the
-/// player's van's bonnet seen from outside (`Lighting::inside_bonnet`).
+/// player's van's bonnet seen from outside (`Lighting::inside_bonnet`), z on where the trees'
+/// shadows sway.
 fn ground_uniform(lighting: &Lighting, eye: DVec3) -> [f32; 4] {
     let outside = (lighting.inside.as_ref()).is_some_and(|v| !point_in_vehicle_box(eye, v));
     let bonnet = lighting.inside_bonnet.filter(|_| outside).unwrap_or(-1.0);
     let bump = lighting.enhanced && lighting.ground_bump;
-    [f32::from(bump), bonnet, 0.0, 0.0]
+    [
+        f32::from(bump),
+        bonnet,
+        f32::from(lighting.moving_tree_shadows),
+        0.0,
+    ]
 }
 
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot

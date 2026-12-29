@@ -2204,7 +2204,7 @@
       "name": "game.notify",
       "group": "game",
       "since": "0.2.22",
-      "doc": "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`.",
+      "doc": "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.",
       "params": [
         {
           "name": "text",
@@ -5038,6 +5038,22 @@
           "name": "share",
           "type": "number",
           "optional": true
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "traffic_write"
+    },
+    {
+      "name": "traffic.set_lane_closures",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Replace this plugin's street lane closures with {tx, ty, id, path} rows. Renew within five simulation seconds. Empty clears them.",
+      "params": [
+        {
+          "name": "lanes",
+          "type": "table",
+          "optional": false
         }
       ],
       "returns": "boolean",

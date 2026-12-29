@@ -11,6 +11,7 @@ struct SsaoParams {
     // from a view-space point to the last frame's clip space, and in x whether that
     // frame's picture (`t_hist`) can be read at all (not after a cut)
     reproj: mat4x4<f32>,
+    // y how far there is any occlusion to work out (m): past it all is faded out, or in fog
     history: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> p: SsaoParams;
@@ -99,6 +100,9 @@ fn fs_ssao(in: VsOut) -> @location(0) vec4<f32> {
     let d0 = textureLoad(t_depth, px * ao_div(), 0);
     if (d0 <= 0.0) {
         return vec4<f32>(1.0, 60000.0, 0.0, 0.0); // sky
+    }
+    if (-lin(d0) >= p.history.y) {
+        return vec4<f32>(1.0, -lin(d0), 0.0, 0.0);
     }
     let pos = view_pos(px);
     // the normal from the depth neighbourhood (the smaller step of each pair, so an edge
@@ -246,7 +250,7 @@ fn project(v: vec3<f32>) -> vec2<f32> {
     return vec2<f32>((ndc.x + 1.0) * 0.5 * p.params.z, (1.0 - ndc.y) * 0.5 * p.params.w);
 }
 
-// --- blur: 4x4 window over the raw AO (7x7 for the bounced light), keeps edges by depth
+// --- blur: 4x4 window over the raw AO (5x5 for the bounced light), keeps edges by depth
 @group(0) @binding(2) var t_ao: texture_2d<f32>;
 
 @fragment
@@ -255,6 +259,10 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
     let d0 = textureLoad(t_depth, px * ao_div(), 0);
     let z0 = lin(d0);
+    // (the sky, and past the reach of the occlusion with all its window: nothing to blur)
+    if (d0 <= 0.0 || -z0 > (p.history.y + 0.5) / 0.9) {
+        return vec4<f32>(1.0, select(-z0, 60000.0, d0 <= 0.0), 0.0, 0.0);
+    }
     // Without bounced light (every pipeline but the Enhanced one, and the Enhanced with the
     // bounce off) the blur is the plain 4x4 one: as cheap and as it always was.
     if (p.wide.z <= 0.0) {
@@ -265,10 +273,10 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
         for (var y = -2; y <= 1; y = y + 1) {
             for (var x = -2; x <= 1; x = x + 1) {
                 let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
-                let z = lin(textureLoad(t_depth, c * ao_div(), 0));
+                let tap = textureLoad(t_ao, c, 0);
                 let tol0 = 0.3 + 0.02 * abs(z0);
-                let w = select(0.0, 1.0, abs(z - z0) < tol0);
-                sum0 = sum0 + textureLoad(t_ao, c, 0).r * w;
+                let w = select(0.0, 1.0, abs(tap.g + z0) < tol0);
+                sum0 = sum0 + tap.r * w;
                 wsum0 = wsum0 + w;
             }
         }
@@ -281,23 +289,24 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     var gsum = 0.0;
     // The occlusion keeps its 4x4 window; its weight falls off smoothly with the depth (a hard
     // cut left the pattern standing wherever a slanting ground's steps from pixel to pixel came
-    // near it). The bounced light is noisier by its few hits: a looser depth tolerance, and a
-    // tent four pixels to each side. The tent has to run out to nothing inside the window - cut
-    // off at 4x4 it left every hit standing as a square with a hard edge (#5511) - and at that
-    // width each of the pattern's sixteen rotations weighs the same, so none of it shows.
-    // (the depth comes with the tap: `fs_ssao` wrote it in g)
+    // near it). The bounced light is noisier by its few hits: a looser depth tolerance, and
+    // 5x5 taps that weigh half on the rim. A window that ends at its full weight leaves every
+    // hit standing as a square with a hard edge (#5511); with the half rim each of the
+    // pattern's sixteen rotations weighs the same, so none of it shows. (A 7x7 tent is softer
+    // still, but costs twice the taps: 0.3 ms more at 4K on an RTX 4060 Ti.)
     let tol = 0.3 + 0.04 * abs(z0);
     let gtol = 0.5 + 0.1 * abs(z0);
-    for (var y = -3; y <= 3; y = y + 1) {
-        for (var x = -3; x <= 3; x = x + 1) {
+    for (var y = -2; y <= 2; y = y + 1) {
+        for (var x = -2; x <= 2; x = x + 1) {
             let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
             let tap = textureLoad(t_ao, c, 0);
             let dz = abs(tap.g + z0);
-            let near = x >= -2 && x <= 1 && y >= -2 && y <= 1;
-            let w = select(0.0, 1.0 - smoothstep(0.5 * tol, tol, dz), near);
-            sum = sum + tap.r * w;
-            wsum = wsum + w;
-            let gw = (1.0 - smoothstep(0.5 * gtol, gtol, dz)) * f32((4 - abs(x)) * (4 - abs(y)));
+            if (x <= 1 && y <= 1) {
+                let w = 1.0 - smoothstep(0.5 * tol, tol, dz);
+                sum = sum + tap.r * w;
+                wsum = wsum + w;
+            }
+            let gw = (1.0 - smoothstep(0.5 * gtol, gtol, dz)) * f32(min(2, 3 - abs(x)) * min(2, 3 - abs(y)));
             gi_sum = gi_sum + bounce_unpack(tap) * gw;
             gsum = gsum + gw;
         }

@@ -1832,6 +1832,43 @@ Parameters: `cars` integer; `share` number, optional.
 omsi.traffic.set_density(50)
 ```
 
+### omsi.traffic.set_lane_closures
+
+`omsi.traffic.set_lane_closures(lanes)` → boolean
+
+Check for this function before calling it on older builds.
+Each array entry supplies integer tile coordinates `tx` and `ty`, the map object's
+`id` and the zero-based street `path`. A successful call replaces this plugin's
+set of up to 512 lane keys. Keys may refer to tiles outside the streamed area.
+Pass an empty table to clear. Renew within five simulation seconds. Restrictions
+from different plugin instances are combined, even when they share a name.
+Returns false without a traffic simulation
+or on LAN clients. Malformed keys raise an error before any change.
+
+Free traffic checks lateral gaps and merges one lane at a time toward an open
+street. Scheduled services can bring a planned exit merge forward across a
+connected, stop-free parallel stretch. Keep a usable lane and enough approach
+distance open. This does not control player steering or change map files.
+
+For example, on a three-lane road with paths 0, 1 and 2, the following
+requests traffic to merge toward path 0. Substitute the keys for your map.
+
+```lua
+local close = omsi.traffic.set_lane_closures
+if close then
+    local lanes = {
+        {tx = -1, ty = 0, id = 42, path = 1},
+        {tx = -1, ty = 0, id = 42, path = 2},
+    }
+    omsi.every(1, function()
+        if omsi.map.name() == "Example" then
+            local time = omsi.world.time()
+            close(time and time % 86400 < 6 * 3600 and lanes or {})
+        end
+    end)
+end
+```
+
 ### omsi.traffic.spawn
 
 `omsi.traffic.spawn(at, [options])` → the car's id, or nil
@@ -3847,7 +3884,7 @@ Whether the game menu is open.
 
 `omsi.game.notify(text, [kind], [seconds])` → boolean
 
-A notification of the game's own (the cards the server's messages use): `kind` `"info"`, `"warning"` or `"alert"`.
+A notification of the game's own (the cards the server's messages use): `kind` `"info"`, `"warning"` or `"alert"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.
 
 Parameters: `text` string; `kind` string, optional; `seconds` number, optional.
 

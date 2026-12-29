@@ -39,9 +39,10 @@ impl App {
         ctl.pedal_throttle = self.settings.pedal_throttle;
         ctl.pedal_brake = self.settings.pedal_brake;
         ctl.ff_invert = self.settings.ff_invert;
-        ctl.ff_enabled = self.settings.ff_enabled;
+        ctl.set_feedback(self.settings.ff_enabled);
         ctl.ff_road = self.settings.ff_road_vib;
         ctl.ff_impact = self.settings.ff_impact_vib;
+        ctl.ff_curb = self.settings.ff_impact_vib;
         ctl.ff_engine = self.settings.ff_engine_vib;
         ctl.ff_fade = self.settings.ff_fade;
         // ("as the bus": the player's wheel turns as far as the cab's, at every angle, #4154)

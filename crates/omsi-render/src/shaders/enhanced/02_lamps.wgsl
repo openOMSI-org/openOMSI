@@ -99,7 +99,7 @@ fn cabin_wrap(c: f32) -> f32 {
 // lit ceiling over a dark saloon. A line source falls off as 1/d near it and as 1/d² only
 // far away; its light also reaches round onto what faces a little away from it (the tube's
 // length). The classic picture keeps Omsi.exe's point lights (`interior_lamps`).
-fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
+fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32, skin: bool) -> vec3<f32> {
     if (code < 1.0) {
         return vec3<f32>(1.0, 0.96, 0.84) * clamp(code, 0.0, 1.0);
     }
@@ -123,7 +123,10 @@ fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
         // (flat within the tube's own length, an inverse square beyond it - half as much
         // again as a point of the same core far off, the tube's length)
         let att = 1.5 * core * core / (dist2 + 0.5 * core * core);
-        let ndl = mix(cabin_wrap(dot(n, d / dist)), 1.0, CABIN_ROUND);
+        let cosine = dot(n, d / dist);
+        // A mesh can name the saloon lamps for both sides of a door (#5464).
+        // The lining's bounce and the tube's wrap do not pass through the panel.
+        let ndl = select(mix(cabin_wrap(cosine), 1.0, CABIN_ROUND), max(cosine, 0.0), skin);
         sum = sum + l.color.rgb * l.color.w * att * ndl;
     }
     // (a soft knee towards white instead of a hard stop: what lies right under a lamp keeps
