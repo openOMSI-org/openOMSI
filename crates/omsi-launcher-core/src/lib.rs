@@ -12,6 +12,7 @@
 pub mod achievements;
 pub mod ai_list_profiles;
 pub mod ai_lists;
+pub mod campaign;
 pub mod company;
 pub mod crash;
 pub mod depot;
@@ -3328,7 +3329,9 @@ static IN_PROCESS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new
 /// The command line of a game the launcher asked for (taken once).
 pub fn take_in_process_launch() -> Option<Vec<String>> {
     let asked = IN_PROCESS.lock().unwrap_or_else(|e| e.into_inner()).take();
-    asked.or_else(autostart::take)
+    let line = asked.or_else(autostart::take)?;
+    instances::begins_here(&line);
+    Some(line)
 }
 
 /// Whether games run inside the launcher's own process (a phone, an iPhone, an iPad: an app

@@ -7,12 +7,17 @@ final class SharedScript {
     static let settings = ["settings-values", "settings-schema", "settings-layout", "settings-native"]
     static let controllers = ["device-match", "dead-zones", "action-names", "controller-model", "wheel-to-test"]
     static let network = ["tour-lists", "network"]
+    static let career = ["career-text", "career-model", "company-model"]
 
     private let context = JSContext()
 
     init(_ files: [String]) {
         context?.exceptionHandler = { _, e in NSLog("launcher script: %@", e?.toString() ?? "?") }
-        let translate: @convention(block) (String) -> String = { NSLocalizedString($0, comment: "") }
+        let translate: @convention(block) (String, JSValue) -> String = { key, vars in
+            (vars.isObject ? vars.toDictionary() ?? [:] : [:]).reduce(NSLocalizedString(key, comment: "")) {
+                $0.replacingOccurrences(of: "{\($1.key)}", with: "\($1.value)")
+            }
+        }
         context?.setObject(translate, forKeyedSubscript: "t" as NSString)
         let source = files.compactMap { name in
             Bundle.main.url(forResource: name, withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
@@ -23,7 +28,8 @@ final class SharedScript {
     func value(_ name: String) -> JSValue? { context?.evaluateScript(name) }
 
     /// The answer of the function `name`; null when it gave none.
-    func call(_ name: String, _ args: Any...) -> JSON { Self.json(value(name)?.call(withArguments: args)) }
+    func call(_ name: String, _ args: Any...) -> JSON { call(name, with: args) }
+    func call(_ name: String, with args: [Any]) -> JSON { Self.json(value(name)?.call(withArguments: args)) }
 
     func read(_ name: String) -> JSON { Self.json(value(name)) }
 

@@ -4,11 +4,11 @@ import SwiftUI
 
 /// The launcher's pages, under the desktop launcher's headings (`launcher/ui/js/app.js`).
 enum Page: String, CaseIterable, Identifiable {
-    case home, drive, depot, multiplayer, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
+    case home, drive, career, depot, companies, multiplayer, friends, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
     var id: String { rawValue }
 
     static let groups: [(title: LocalizedStringKey, pages: [Page])] = [
-        ("Play", [.home, .drive, .depot, .multiplayer, .games]),
+        ("Play", [.home, .drive, .career, .depot, .companies, .multiplayer, .friends, .games]),
         ("Content", [.mods, .plugins, .timetable, .addons]),
         ("Options", [.settings, .controls, .setup]),
         ("Help", [.tutorials, .troubleshoot]),
@@ -20,8 +20,11 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Home"
         case .drive: "Drive"
+        case .career: "Career"
         case .depot: "Depot"
+        case .companies: "Companies"
         case .multiplayer: "Multiplayer"
+        case .friends: "Friends"
         case .profile: "Profile"
         case .mods: "Mods"
         case .timetable: "Timetable"
@@ -41,8 +44,11 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house.fill"
         case .drive: "bus.fill"
+        case .career: "person.text.rectangle.fill"
         case .depot: "door.garage.closed"
+        case .companies: "person.3.fill"
         case .multiplayer: "person.2.fill"
+        case .friends: "person.crop.circle.fill.badge.checkmark"
         case .profile: "person.fill"
         case .mods: "puzzlepiece.extension.fill"
         case .timetable: "clock.fill"
@@ -71,6 +77,7 @@ enum DrivePicker: String, Identifiable {
 @Observable
 final class LauncherStore {
     var snapshot = Snapshot()
+    var friends: FriendsState?
     var lists = Lists()
     var lines: [LineInfo] = [] { didSet { lineLists = LineLists(lines) } }
     private(set) var lineLists = LineLists()
@@ -88,6 +95,11 @@ final class LauncherStore {
     var platform = ""
     var inProcess = false
     var storeBuild = false
+    /// Not from the App Store (iPhone and iPad always are): its rule 4.8 may ask for another sign-in beside Steam.
+    var hasFriends: Bool { ready && !storeBuild }
+    var groups: [(title: LocalizedStringKey, pages: [Page])] {
+        Page.groups.map { g in (g.title, g.pages.filter { $0 != .friends || hasFriends }) }
+    }
     /// The App Store page of a newer version, until the player puts it aside.
     var storeUpdate: URL?
     var page: Page = .home
@@ -136,6 +148,7 @@ final class LauncherStore {
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        if hasFriends { Task { await watchFriends() } }
         if snapshot.root_ok == false { page = .setup }
         #if os(iOS)
         onboarding = ready && !snapshot.root_ok && snapshot.config.root.isEmpty
@@ -170,6 +183,7 @@ final class LauncherStore {
                     page = pg
                     show(pg)
                     if pg == .controls, parts.count > 1 { controlsTab = parts[1] }
+                    if pg == .career { CareerModel.shared.open(parts.dropFirst()) }
                 }
             }
         }
@@ -381,10 +395,35 @@ final class LauncherStore {
         }
     }
 
+    func installedMap(_ file: String) -> MapInfo? {
+        let file = file.replacingOccurrences(of: "\\", with: "/").lowercased()
+        return lists.maps.first { $0.file.lowercased() == file }
+    }
+
+    /// The Drive page, ready to join the session with this code or address.
+    func joinSession(_ code: String, map: String?) {
+        if let map { act("select_map", ["file": map]) }
+        act("lan", ["mode": "join", "addr": code])
+        if code.contains(".") || code.contains(":") { act("server_ask", ["address": code, "every": 10]) }
+        page = .drive
+        phoneTab = "drive"
+    }
+
     func start() {
         starting = true
         act("launch")
         Haptics.tap()
+    }
+
+    /// Starts with `duty`'s fields over what is chosen; false when it was refused.
+    func start(duty: [String: Any]) -> Bool {
+        starting = true
+        if let e = Bridge.act("launch", ["duty": duty]) {
+            starting = false
+            say(e, error: true)
+        }
+        Haptics.tap()
+        return starting
     }
 
     func continueLast(pick: Int) {

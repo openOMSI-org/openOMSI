@@ -65,6 +65,7 @@ pub struct NavPlayer {
     /// Compass heading (degrees, 0 = +y, clockwise).
     pub heading: f64,
     pub name: String,
+    pub friend: bool,
 }
 
 /// Stable random seed shared by all processes in one LAN room.
@@ -344,6 +345,8 @@ pub enum WorldUpdate {
 #[derive(Default)]
 pub struct LanGame {
     pub remotes: hashbrown::HashMap<u32, RemoteVehicle>,
+    /// The players who are friends (`omsi_net::friend_seat`), looked up every two seconds.
+    pub friends: hashbrown::HashSet<u32>,
     pending_sounds: Vec<(omsi_net::sounds::Incoming, f32)>,
     /// What the last tick did to them that the view has to follow (taken by it).
     pub drawn: RemoteChanges,
@@ -438,6 +441,7 @@ pub use crate::gateway::{
     update_server_direct, update_server_fleet, update_server_info, update_server_players,
     update_server_world,
 };
+mod friends;
 mod session;
 use session::{adopt_at_runtime, date_of, runtime_weather_changed};
 pub use session::{
@@ -494,6 +498,7 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
         "trying": (lan.role == Role::Client && lan.host.is_none()).then(|| lan.candidates.iter().map(|a| a.to_string()).collect::<Vec<_>>()),
         "port": lan.local_addr().map(|a| a.port()),
         "session": omsi_net::session_hex(lan.session),
+        "seat": lan.connected.then(|| lan.friend_seat(lan.my_id)).flatten(),
         "tunnel": tunnel_url(),
         // (the way in from the internet as it is: starting, verifying, online, unverified,
         // recovering, unavailable; the code and LAN work all along)
@@ -533,6 +538,7 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
                     if std::fs::write(&tmp, bytes).is_ok() {
                         let _ = std::fs::rename(&tmp, &p);
                     }
+                    friends::read();
                 }
             })
             .ok()
@@ -602,14 +608,15 @@ pub fn nav_players(game: &LanGame, lan: &LanSession) -> Vec<NavPlayer> {
                 &r.name,
                 (r.vehicle.position, r.vehicle.heading),
                 my_id,
+                game.friends.contains(&r.last.id),
                 bus_of,
             )
         })
         .collect();
-    out.extend(
-        walkers_without_remote(game, lan)
-            .filter_map(|pose| nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, bus_of)),
-    );
+    out.extend(walkers_without_remote(game, lan).filter_map(|pose| {
+        let friend = game.friends.contains(&pose.id);
+        nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, friend, bus_of)
+    }));
     // (always in the same order: the tags of two players close together do not swap)
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
@@ -623,6 +630,7 @@ fn nav_player(
     name: &str,
     bus: (DVec3, f64),
     my_id: u32,
+    friend: bool,
     bus_of: impl Fn(u32) -> Option<(DVec3, f64)>,
 ) -> Option<NavPlayer> {
     let (position, heading) = match pose.walker {
@@ -642,6 +650,7 @@ fn nav_player(
         position,
         heading,
         name,
+        friend,
     })
 }
 
@@ -2055,6 +2064,7 @@ pub fn tick_receive(
     game.status_t -= dt;
     if game.status_t <= 0.0 {
         write_status(lan, game, player.as_deref());
+        game.friends = friends::among_players(lan);
         game.status_t = 2.0;
     }
     // (the others' vehicles are kept only while there is a world to draw them in)

@@ -77,6 +77,32 @@ fn lan_dir() -> PathBuf {
     crate::data_dir().join("lan")
 }
 
+/// The map of the game played in the launcher's own process.
+static HERE: Mutex<Option<String>> = Mutex::new(None);
+
+pub(crate) fn begins_here(args: &[String]) {
+    let map = args.iter().skip_while(|a| *a != "--map").nth(1);
+    *HERE.lock().unwrap_or_else(|e| e.into_inner()) = Some(map.cloned().unwrap_or_default());
+}
+
+pub fn ended_here() {
+    *HERE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// The game played in the launcher's own process: `list` has only those that are programs.
+pub fn here() -> Option<Instance> {
+    let map = HERE.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+    let pid = std::process::id();
+    let status = std::fs::read(lan_dir().join(format!("{pid}.json"))).ok();
+    Some(Instance {
+        pid,
+        map,
+        running: true,
+        lan_status: status.and_then(|b| serde_json::from_slice(&b).ok()),
+        ..Default::default()
+    })
+}
+
 fn write(inst: &Instance) {
     let d = dir();
     let _ = std::fs::create_dir_all(&d);
@@ -617,6 +643,17 @@ pub fn log_tail(pid: u32, lines: usize) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_in_this_process_is_known_until_it_ends() {
+        assert!(here().is_none());
+        begins_here(&["--map", "maps/Grundorf/global.cfg", "--free"].map(String::from));
+        let game = here().unwrap();
+        assert!(game.running);
+        assert_eq!(game.map, "maps/Grundorf/global.cfg");
+        ended_here();
+        assert!(here().is_none());
+    }
 
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]

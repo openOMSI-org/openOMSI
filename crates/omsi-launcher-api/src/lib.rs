@@ -7,8 +7,10 @@
 
 mod addons;
 mod auto_setup;
+mod career;
 mod companies;
 mod folders;
+mod friends;
 mod game_choices;
 pub mod i18n;
 mod lines;
@@ -21,6 +23,7 @@ mod updates;
 mod versions;
 mod weather;
 
+pub use friends::end as friends_end;
 pub use versions::installing;
 
 use omsi_launcher_lib as core;
@@ -993,7 +996,8 @@ fn layer(args: &Value) -> Result<String, String> {
 }
 
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
-    companies::dispatch(cmd, args)
+    career::dispatch(cmd, args)
+        .or_else(|| companies::dispatch(cmd, args))
         .unwrap_or_else(|| answer(cmd, args, p))
         .map_err(|e| core::i18n::tr(&e))
 }
@@ -1004,19 +1008,8 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "translations" => translations(arg::<String>(args, "lang")?),
         "config_save" => config_save(arg::<String>(args, "root")?, arg::<String>(args, "game")?),
         "folders_save" => folders::save(args),
-        "steam_status" => steam::status(),
-        "steam_login" => steam::login(),
-        "steam_login_password" => steam::login_password(args),
-        "steam_login_code" => steam::login_code(arg(args, "code")?),
-        "steam_login_cancel" => steam::login_cancel(),
-        "steam_logout" => steam::logout(),
-        "steam_library" => steam::library(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false)),
-        "steam_download" => steam::download(
-            arg::<Option<String>>(args, "folder")?.unwrap_or_default(),
-            arg::<String>(args, "language")?,
-            arg::<Option<Vec<u32>>>(args, "dlc")?.unwrap_or_default(),
-        ),
-        "steam_cancel" => steam::cancel(),
+        c if c.starts_with("friends_") => friends::answer(&c[8..], args),
+        c if c.starts_with("steam_") => steam::answer(&c[6..], args),
         "maps" => maps(),
         "list_dir" => list_dir(
             arg::<Option<String>>(args, "path")?,

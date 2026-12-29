@@ -33,6 +33,22 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   drivers in your place. A character of the new kind shows where the other player has those files too.
 - **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
   on the Irisbus Citelis, the hands were in the air inside it.
+- **Career**: a story of your own in the launcher (*Career*, under Play). Begin as a trainee on a map
+  you like, with a weekly roster cut out of its real timetable. Drive your shifts, answer what the
+  day brings, and win over the regulars of each line. Later you may found a company: buy used buses,
+  hire drivers, sign lines and bid for whole networks, or stay at the wheel to the end. It has six
+  chapters, three endings and three levels of difficulty, needs no connection and works on every map with
+  a timetable, on computers, phones and tablets. Authors of maps can add their own people and events.
+  Its company is one of the Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
+- **A friends list in the launcher**: on the new *Friends* page, sign in through Steam, give your friend
+  code to your friends and see who is online and on which map. Turn on
+  *Friends can join the sessions I host* and they join you with one click, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
+  Steam's own page, you can block players, and you can delete your account at any time. It is
+  optional: session codes and servers work as before without signing in. It is not yet on iPhone, iPad and
+  the App Store version for Mac.
+- **See your friends in a session**: on a server or in a friend's game, the players from your friends
+  list have a green icon beside their name and are green instead of purple on the Minimap and the
+  city map, whatever name they play under. Both of you need the launcher open and to be signed in.
 - **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
   company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
@@ -821,8 +837,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with these.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
-- **Discord status is on for new installs**: friends see the map, the bus and the line you drive. Settings
-  that are already saved stay as they are; the switch is *Settings → General → Discord Rich Presence*.
+- **Discord status is on by default**: friends see the map, the bus and the line you drive. This version
+  switches it on once for everybody, also where it was off. To switch it off again: *Settings → General →
+  Discord Rich Presence*; it then stays off.
 - **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
   stops stay as they are.
 
