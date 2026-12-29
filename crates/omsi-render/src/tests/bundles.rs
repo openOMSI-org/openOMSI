@@ -540,7 +540,7 @@ fn frames_ended_beside_the_next_one_show_what_frames_ended_in_turn_show() {
                     r.render_window(&mut w.scene, &view, SIZE, SIZE, &camera, &lighting);
                     assert_eq!(r.end_behind, !gl_backend() && crate::behind::available());
                 } else {
-                    r.render_view(&mut w.scene, &view, SIZE, SIZE, &camera, &lighting, true);
+                    r.render(&mut w.scene, &view, SIZE, SIZE, &camera, &lighting);
                     assert!(!r.end_behind);
                 }
                 shot
