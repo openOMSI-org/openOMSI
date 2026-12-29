@@ -271,8 +271,18 @@ impl PeopleSim {
             }
             let km = self.odometer.entry(bn.id).or_insert(0.0);
             *km += bn.speed.abs() * dt as f64 / 1000.0;
-            let mut reg = BusAtStops::default();
+            // An AI bus can reach its scheduled berth before the passenger
+            // stop object loads. Its all-exit instruction still applies.
+            let mut reg = BusAtStops {
+                all_exit: bn.served.is_some() && bn.terminus.is_none(),
+                ..Default::default()
+            };
             let mut request_distance = 500.0;
+            let planned = match bn.id {
+                BusId::Player => self.player_next_stop.as_ref(),
+                BusId::Ai(_) => bn.next_stop.as_ref(),
+            }
+            .map(|stop| stop.id);
             for id in &ids {
                 let s = &self.stops[id];
                 let d = bn.pos - s.pos;
@@ -303,11 +313,13 @@ impl PeopleSim {
                     continue;
                 }
                 reg.near.push(*id);
-                // A scheduled AI already knows its next stop. Nearby platforms must not
-                // overwrite that identity according to their object-id sort order.
-                // Keep the original geometric fallback for the player and unknown trips.
-                let matches_trip = !matches!(bn.id, BusId::Ai(_))
-                    || bn.next_stop.as_ref().is_none_or(|next| next.id == *id);
+                // Adjacent platforms can both face the same way. Once the player's
+                // planned stop is in reach, a higher object id must not replace it.
+                // Keep the geometric fallback until then, and the AI's exact match.
+                let matches_trip = match bn.id {
+                    BusId::Player => planned.is_none() || reg.next != planned,
+                    BusId::Ai(_) => planned.is_none() || planned == Some(*id),
+                };
                 if same_way && matches_trip {
                     reg.next = Some(*id);
                 }

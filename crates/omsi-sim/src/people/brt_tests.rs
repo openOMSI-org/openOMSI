@@ -2,6 +2,14 @@
 use super::*;
 
 pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
+    setup_with_cabin(
+        name,
+        trailer,
+        "[entry]\n0\n[entry]\n1\n{noticketsale}\n[entry]\n2\n{withbutton}\n[exit]\n0\n[exit]\n1\n[passpos]\n0\n0\n1\n0.45\n0\n",
+    )
+}
+
+fn setup_with_cabin(name: &str, trailer: Option<f32>, cabin: &str) -> (PeopleSim, BusNow) {
     let dir = std::env::temp_dir().join(format!("omsi-brt-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for (file, text) in [
@@ -9,10 +17,7 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
             "paths.cfg",
             "[pathpnt]\n1.1\n4\n0.4\n[pathpnt]\n-1.1\n4\n0.4\n[pathpnt]\n-1.1\n-4\n0.4\n[pathlink]\n0\n1\n[pathlink]\n1\n2\n[pathpnt]\n0\n4\n0.4\n[pathpnt]\n0\n-4\n0.4\n[pathlink]\n1\n3\n[pathlink]\n3\n4\n",
         ),
-        (
-            "cabin.cfg",
-            "[entry]\n0\n[entry]\n1\n{noticketsale}\n[entry]\n2\n{withbutton}\n[exit]\n0\n[exit]\n1\n[passpos]\n0\n0\n1\n0.45\n0\n",
-        ),
+        ("cabin.cfg", cabin),
         ("person.hum", "[model]\nmodel.cfg\n"),
         ("model.cfg", ""),
     ] {
@@ -352,6 +357,157 @@ fn brt_two_sided_stop_uses_the_passengers_side_with_a_centreline_box() {
     assert_ne!(choose(&mut h, &bus), 0);
     h.pax_mut(0).unwrap().pos.x = 3.0;
     assert_eq!(choose(&mut h, &bus), 0);
+}
+
+fn wait_at_first_duty_stop(h: &mut PeopleSim, bus: &mut BusNow) {
+    bus.id = BusId::Player;
+    bus.served = None;
+    bus.pos = h.stops[&42].pos - DVec3::Y * 7.;
+    bus.takes = Takes::Duty {
+        trip: Arc::new(DutyTrip {
+            name: "Outbound".into(),
+            departure: 0.,
+            terminus: "Elsewhere".into(),
+            public: true,
+            stops: vec![
+                (42, "Platform".into(), true),
+                (43, "Elsewhere".into(), true),
+            ],
+            previous_terminus: None,
+            previous_end: None,
+            next_trip: None,
+        }),
+        next: 0,
+        done: false,
+    };
+    let p = h.pax_mut(0).unwrap();
+    p.bus = None;
+    p.task = Task::WaitingForBus;
+}
+
+#[test]
+fn riders_wait_for_boarding_when_the_stand_is_inside_the_first_stop_box() {
+    let (mut h, mut bus) = setup("origin-stand", None);
+    wait_at_first_duty_stop(&mut h, &mut bus);
+    let world = crate::world_data::WorldData::default();
+    let ix = [(bus.id, 0)].into_iter().collect();
+    for open in [false, true] {
+        bus.entry_open.fill(open);
+        let buses = std::slice::from_ref(&bus);
+        let at = h.register_buses(buses, 0.);
+        assert!(h.in_stop_box(42, bus.id));
+        h.pax_task(
+            0,
+            0.05,
+            &world,
+            buses,
+            &ix,
+            &at,
+            None,
+            &mut false,
+            &mut Vec::new(),
+        );
+        assert_eq!(h.pax(0).unwrap().task == Task::ToBus, open);
+    }
+}
+
+#[test]
+fn first_duty_stop_accepts_an_open_exit_only_rear_door_when_enabled() {
+    use crate::people::entry_doors::EntryDoors;
+    let world = crate::world_data::WorldData::default();
+    let mut walking = Vec::new();
+    for (rear, doors, open, speed) in [
+        (false, EntryDoors::AsBus, true, 0.),
+        (true, EntryDoors::AsBus, false, 0.),
+        (false, EntryDoors::Last, false, 0.),
+        (true, EntryDoors::AsBus, true, 1.),
+        (false, EntryDoors::Last, true, 1.),
+        (true, EntryDoors::AsBus, true, 0.),
+        (false, EntryDoors::Last, true, 0.),
+    ] {
+        let (mut h, mut bus) = setup_with_cabin(
+            "origin-rear",
+            None,
+            "[entry]\n1\n[exit]\n2\n[passpos]\n0\n0\n1\n0.45\n0\n",
+        );
+        wait_at_first_duty_stop(&mut h, &mut bus);
+        h.rear_door_boarding = rear;
+        h.entry_doors = doors;
+        h.board_when_stopped = true;
+        h.board_at_standstill = true;
+        bus.exit_open[0] = open;
+        bus.speed = speed;
+        let ix = [(bus.id, 0)].into_iter().collect();
+        let buses = std::slice::from_ref(&bus);
+        let at = h.register_buses(buses, 0.);
+        assert!(h.in_stop_box(42, bus.id));
+        h.pax_task(
+            0,
+            0.05,
+            &world,
+            buses,
+            &ix,
+            &at,
+            None,
+            &mut false,
+            &mut Vec::new(),
+        );
+        walking.push(h.pax(0).unwrap().task == Task::ToBus);
+    }
+    assert_eq!(walking, [false, false, false, false, false, true, true]);
+}
+
+#[test]
+fn a_rider_gets_off_at_the_players_planned_platform_beside_another_one() {
+    let (mut h, mut bus) = setup("player-platform", None);
+    let world = crate::world_data::WorldData::default();
+    bus.id = BusId::Player;
+    bus.served = None;
+    bus.terminus = Some("Terminus".into());
+    h.set_player_next_stop(Some((42, "Platform", Some(h.stops[&42].pos))));
+    bus.exit_open.fill(true);
+    let other = h.build_pax_stop(&world, None, 99, DVec3::Y * 15.0, 0.0, "Neighbour");
+    h.stops.insert(99, other);
+    let p = h.pax_mut(0).unwrap();
+    p.bus = Some(bus.id);
+    p.inside = Some(bus.id);
+    p.task = Task::SittingInBus;
+    p.dest = Some("Platform".into());
+    p.seat = Some(0);
+    p.pos = bus.cabin.seats[0].pos.as_dvec3();
+    let ix = [(bus.id, 0)].into_iter().collect();
+    let buses = std::slice::from_ref(&bus);
+    let at = h.register_buses(buses, 0.0);
+    assert_eq!(at[&bus.id].next, Some(42));
+    for _ in 0..600 {
+        h.time += 0.05;
+        h.pax_frame(
+            0.05,
+            &world,
+            buses,
+            &ix,
+            &at,
+            None,
+            &mut false,
+            &mut Vec::new(),
+        );
+        if h.pax(0).is_none_or(|p| p.inside.is_none()) {
+            break;
+        }
+    }
+    assert!(
+        h.pax(0).is_none_or(|p| p.inside.is_none()),
+        "rider stayed aboard"
+    );
+    h.set_player_next_stop(None);
+    bus.exit_open.fill(false);
+    let buses = std::slice::from_ref(&bus);
+    let at = h.register_buses(buses, 0.0);
+    assert_eq!(
+        at[&bus.id].next,
+        Some(99),
+        "without a duty the fallback still works"
+    );
 }
 
 #[test]

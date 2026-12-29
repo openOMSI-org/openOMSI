@@ -274,6 +274,15 @@ impl ScheduleSim {
         // (with the clock sped up more time than the window goes by between two looks; after a
         // longer gap - the clock set, a session taken over - what left meanwhile is not put out)
         let since = day_time - std::mem::replace(&mut self.last_queued, day_time);
+        // An unloading lane can fill after the bus has already been
+        // told to wait. Recheck its way to the boarding stop every five
+        // seconds while it holds up another bus. Leave short hop retries alone.
+        if (day_time / 5.0).floor() != ((day_time - since) / 5.0).floor() {
+            self.tour_hold.retain(|&id, until| {
+                *until <= day_time + super::take_on::HOP_RETRY
+                    || !super::take_on::queued_bus(traffic, id)
+            });
+        }
         let window = if since <= MAX_LOOK_GAP {
             window.max(since)
         } else {

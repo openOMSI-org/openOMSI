@@ -202,7 +202,7 @@ fn interpolated_intermediate_stop_cannot_hold_a_bus_for_many_minutes() {
     assert_eq!(service.stop_wait(1200.0, 0.0, true, false, false), 0.0);
     service.holds.push(2);
     assert!(service.waits_here(false, false, 1200.0));
-    assert_eq!(service.stop_wait(1200.0, 0.0, false, false, false), 1180.0);
+    assert_eq!(service.stop_wait(1200.0, 0.0, false, false, false), 1200.0);
     service.holds.clear();
     service.stops.pop_front();
     assert!(
@@ -210,6 +210,27 @@ fn interpolated_intermediate_stop_cannot_hold_a_bus_for_many_minutes() {
         "the terminus still keeps its layover"
     );
     assert_eq!(service.stop_wait(1200.0, 0.0, false, false, false), 1180.0);
+}
+
+#[test]
+fn a_published_departure_keeps_the_doors_open_through_the_early_window() {
+    let stop = |id| Stop::from_tuple((0, 20.0, 0.0, 400.0, id, 0.0));
+    let mut service = BusService::new(vec![stop(7), stop(8)]);
+    service.holds = vec![7];
+    for timed_only in [true, false] {
+        assert_eq!(
+            service.stop_wait(400.0, 383.0, timed_only, false, false),
+            17.0
+        );
+        assert_eq!(
+            service.stop_wait(400.0, 403.0, timed_only, false, false),
+            0.0
+        );
+    }
+    assert_eq!(service.stop_wait(400.0, 100.0, false, false, true), 180.0);
+    let net = service_network();
+    service.arrive(&service_context(&net, 380.0, 0.0), 400.0, (0, 20.0));
+    assert_eq!(service.leave_at, 400.0);
 }
 
 #[test]

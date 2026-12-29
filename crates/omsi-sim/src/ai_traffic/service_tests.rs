@@ -1051,6 +1051,34 @@ fn a_stuck_timetable_bus_gives_up_but_not_in_line_or_at_its_trip_end() {
     );
 }
 
+#[test]
+fn a_bus_drives_out_of_its_stand_after_a_long_layover() {
+    const DT: f32 = super::fixed_step::SIM_DT;
+    let f = Fixture::new();
+    let mut t = road(&f);
+    let bus = add_bus(&mut t, &f, 1, 200.0, 0.0, 600.0);
+    let i = t.cars.iter().position(|c| c.id == bus).unwrap();
+    let car = &mut t.cars[i];
+    let lane = car.state.lane;
+    let s = car.state.s;
+    car.stopped = 320.0;
+    car.crawl = 320.0;
+    car.progress = (car.state.odometer, 320.0);
+    t.reroute(
+        i,
+        vec![lane],
+        s,
+        vec![(0, s + 70.0, 0.0, 600.0, STOP_ID, 0.0)],
+        true,
+    );
+    for _ in 0..(8.0 / DT) as usize {
+        t.tick(DT, None);
+        assert!(!t.cars[i].gone, "the layover counted as a traffic jam");
+    }
+    assert_eq!(t.cars[i].id, bus);
+    assert!(t.cars[i].state.s > s + 2.0, "bus stayed on its stand");
+}
+
 /// A bus waiting out its layover at its stop has the stand of that stop, not that of another
 /// line's stop a few metres away: there the other line's layover bus is put out as well
 /// instead of popping up behind it at its departure time (#3484).

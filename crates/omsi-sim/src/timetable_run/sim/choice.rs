@@ -5,6 +5,65 @@ use super::*;
 use rayon::prelude::*;
 
 impl ScheduleSim {
+    /// A tour can have a number reserved for the day that a second bus is still
+    /// displaying. At spawn, prefer a spare entry of that same type and depot.
+    pub fn choose_for_spawn(
+        &mut self,
+        i: usize,
+        world: &dyn TimetableWorld,
+        traffic: &TrafficSim,
+    ) -> Option<Choice> {
+        self.choose_available(i, world, |ty, number| {
+            traffic.cars.iter().any(|car| {
+                !car.gone
+                    && car.vehicle.ty.def.path == ty.def.path
+                    && car.vehicle.str_var("number").trim() == number
+            })
+        })
+    }
+
+    fn choose_available(
+        &mut self,
+        i: usize,
+        world: &dyn TimetableWorld,
+        on_road: impl Fn(&VehicleType, &str) -> bool,
+    ) -> Option<Choice> {
+        let choice = self.choose(i, world)?;
+        let Some((number, _)) = choice.number.as_ref() else {
+            return Some(choice);
+        };
+        if number.trim().is_empty() || !on_road(&choice.ty, number.trim()) {
+            return Some(choice);
+        }
+        let key = self.tour_key(i);
+        let group = self.departures[i].ai_group.to_ascii_lowercase();
+        let Some(&(k, _)) = self.tour_vehicle.get(&key) else {
+            return Some(choice);
+        };
+        let Some((ty, entries, _)) = self.depots.get(&group).and_then(|v| v.get(k)) else {
+            return Some(choice);
+        };
+        let spare = entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| {
+                !e.number.trim().is_empty()
+                    && !player_entry(self.player_bus.as_ref(), ty, e)
+                    && !on_road(ty, e.number.trim())
+            })
+            .min_by_key(|(_, e)| {
+                self.used_numbers
+                    .contains(&(group.clone(), e.number.trim().to_string()))
+            });
+        let Some((j, entry)) = spare else {
+            return Some(choice);
+        };
+        self.used_numbers
+            .insert((group, entry.number.trim().to_string()));
+        self.tour_vehicle.insert(key, (k, j));
+        self.choose(i, world)
+    }
+
     /// The bus the player drives from now on (None: on foot, or no bus of the drive). A depot
     /// bus of that file leaves the player's own line of the ailists alone from then on
     /// (#3477).
@@ -525,6 +584,46 @@ mod tests {
             &ty,
             &entry("1234", "B-V 1234", "BVG Gelb")
         ));
+    }
+
+    #[test]
+    fn a_bus_on_the_road_keeps_its_number_even_if_the_day_is_fully_booked() {
+        let ty = Arc::new(vehicle("Vehicles/bus.bus", "Standard"));
+        let world = crate::world_data::WorldData::default();
+        let mut sim = super::ScheduleSim::new(
+            std::path::Path::new(""),
+            &world,
+            &crate::SimClock::default(),
+        );
+        sim.departures.push(Departure {
+            time: 0.0,
+            trip: 0,
+            profile: 0,
+            line: "7".into(),
+            ai_group: "depot".into(),
+            tour: "1".into(),
+            mask: 1023,
+            spawned: false,
+            one_off: false,
+            yesterday: false,
+        });
+        let entries = vec![entry("1234", "B-V 1234", ""), entry("5678", "B-V 5678", "")];
+        for e in &entries {
+            sim.used_numbers.insert(("depot".into(), e.number.clone()));
+        }
+        sim.depots.insert("depot".into(), vec![(ty, entries, None)]);
+        sim.tour_vehicle.insert(sim.tour_key(0), (0, 0));
+        let scheduled = sim.choose(0, &world).unwrap();
+        assert_eq!(scheduled.number.unwrap().0, "1234");
+        let active = |_: &crate::VehicleType, n: &str| n == "1234";
+        let choice = sim.choose_available(0, &world, active).unwrap();
+        assert_eq!(choice.number.unwrap(), ("5678".into(), "B-V 5678".into()));
+        assert_eq!(sim.choose(0, &world).unwrap().number.unwrap().0, "5678");
+        let full = sim.choose_available(0, &world, |_, _| true).unwrap();
+        assert_eq!(full.number.unwrap().0, "5678");
+        sim.set_player_bus(Some(mine("Standard", "1234", "B-V 1234")));
+        let kept = sim.choose_available(0, &world, |_, n| n == "5678").unwrap();
+        assert_eq!(kept.number.unwrap().0, "5678");
     }
 
     #[test]

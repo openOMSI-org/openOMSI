@@ -542,7 +542,30 @@ impl PeopleSim {
                     let id = self.people[i].id;
                     let spread = ((id % 5) as f64 - 2.0) * 0.45;
                     let back = 0.25 + (id % 3) as f64 * 0.45;
-                    let spot = end.truncate() + right * spread - fwd * back;
+                    let mut spot = end.truncate() + right * spread - fwd * back;
+                    // The last joint in a crossing approach can lie inside the first
+                    // lane. Wait behind its edge, allowing for arrive's stopping distance.
+                    if let Some(ped) = ped.as_deref_mut() {
+                        for &k in ped.crossed_lanes(net, next.lane) {
+                            let road = &net.lanes[k];
+                            let clearance = road.width as f64 * 0.5 + BODY_OUTSIDE + 0.1;
+                            let Some((s, _)) = road.nearest_point(spot.extend(end.z)) else {
+                                continue;
+                            };
+                            let (axis, turn) = road.at(s);
+                            let delta = spot - axis.truncate();
+                            if delta.length() < clearance {
+                                let angle = (turn as f64).to_radians();
+                                let normal = DVec2::new(angle.cos(), -angle.sin());
+                                let out = if normal.dot(fwd) > 0.0 {
+                                    -normal
+                                } else {
+                                    normal
+                                };
+                                spot += out * (clearance - delta.dot(out));
+                            }
+                        }
+                    }
                     return Want {
                         vel: arrive(pos2, spot, pace * 0.6),
                         face: Some(h),
@@ -605,6 +628,20 @@ impl PeopleSim {
             corridor,
             idle: Activity::Stand,
         }
+    }
+
+    /// A stationary bus can be close enough to trigger the approach check while
+    /// leaving a clear crossing. Keep waiting if its outline is unavailable.
+    fn stopped_short(&self, at: DVec2, crossing: DVec2) -> bool {
+        let mut known = false;
+        for &k in self.scratch.blocks_at(at) {
+            let block = &self.scratch.blocks[k as usize];
+            if block.near(crossing, BODY_OUTSIDE + 0.15) {
+                return false;
+            }
+            known |= block.near(at, 0.0);
+        }
+        known
     }
 
     /// May a pedestrian at the kerb start along `next`? A pedestrian light must show green,
@@ -690,10 +727,10 @@ impl PeopleSim {
                 if dist > 90.0 {
                     continue;
                 }
-                if dist < half + 1.5 {
+                let speed = v.length();
+                if dist < half + 1.5 && (speed > 0.0 || !self.stopped_short(*p, x)) {
                     return Err("a vehicle stands on the crossing");
                 }
-                let speed = v.length();
                 if speed < 0.5 {
                     continue;
                 }

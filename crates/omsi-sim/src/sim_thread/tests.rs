@@ -319,6 +319,158 @@ fn timetable_riders_come_near_the_eye_a_few_a_frame_and_within_a_cap() {
     assert_eq!(people.ai_riders_due[&7], 0);
 }
 
+/// The last two calls are different berths at the same station. A bus may
+/// first enter the simulation at either one, with the rest of its trip past.
+fn scheduled_cabin(start: usize) -> (TrafficSim, PeopleSim) {
+    use crate::ai_traffic::bus_service::{AiTimetable, Stop};
+    use crate::ai_traffic::model::BusSetup;
+    use crate::ai_traffic::service_tests::{Fixture, road};
+    use crate::traffic::LaneKind;
+    let (mut bus, mut people) = bus_and_people();
+    let mut t = road(&Fixture::new());
+    let timetable = AiTimetable {
+        line: "A".into(),
+        terminus: "Town".into(),
+        stops: ["Origin", "Market", "Town arrivals", "Town arrivals"]
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                (
+                    i as i64 + 1,
+                    name.to_string(),
+                    60. * i as f32,
+                    60. * i as f32,
+                )
+            })
+            .collect(),
+    };
+    let stops: Vec<_> = timetable.stops[start..]
+        .iter()
+        .map(|&(id, _, _, dep)| Stop::from_tuple((0, id as f32 * 100., 0., dep as f64, id, 0.)))
+        .collect();
+    timetable.install(&mut bus.host, stops.first());
+    let ty = bus.ty.clone();
+    let setup = BusSetup {
+        route: vec![0],
+        stops,
+        number: None,
+        hof: None,
+        timetable,
+    };
+    t.place_car(
+        bus,
+        LaneKind::Street,
+        0,
+        90.,
+        ty,
+        1,
+        None,
+        Some(7),
+        Some(0.),
+        Some(setup),
+    );
+    let car = &mut t.cars[0];
+    car.bus.as_mut().unwrap().terminus = "Town".into();
+    people.eye = Some(crate::people::Eye::looking(
+        car.vehicle.position,
+        glam::DVec3::Y,
+        70.,
+        1.,
+    ));
+    (t, people)
+}
+
+#[test]
+fn scheduled_cabin_stays_empty_at_the_stand_and_boards_at_the_origin() {
+    use crate::ai_traffic::bus_service::Phase;
+    use crate::people::BusId;
+    let world = crate::world_data::WorldData::default();
+    let (mut t, mut people) = scheduled_cabin(3);
+    people.ai_riders_due.insert(7, 3);
+    for phase in [Phase::Running, Phase::Boarding, Phase::TripDone] {
+        t.cars[0].bus.as_mut().unwrap().phase = phase;
+        let buses = people.gather_buses(&world, None, Some(&t));
+        assert_eq!(people.people_in(BusId::Ai(7)), 0, "{phase:?}");
+        assert_eq!(buses[0].terminus, None);
+    }
+    let (mut t, mut people) = scheduled_cabin(0);
+    people.ai_riders_due.insert(7, 3);
+    t.cars[0].bus.as_mut().unwrap().phase = Phase::Boarding;
+    let buses = people.gather_buses(&world, None, Some(&t));
+    assert_eq!(buses[0].served, Some(1));
+    assert_eq!(buses[0].terminus.as_deref(), Some("Town"));
+    assert_eq!(people.people_in(BusId::Ai(7)), 0);
+    assert_eq!(people.ai_riders_due[&7], 0);
+}
+
+#[test]
+fn scheduled_cabin_at_a_single_arrivals_berth_unloads_when_it_stops() {
+    use crate::ai_traffic::bus_service::Phase;
+    use crate::people::BusId;
+    let world = crate::world_data::WorldData::default();
+    let (mut t, mut people) = scheduled_cabin(3);
+    t.cars[0].vehicle.host.tt_stops[2].0 = "Park".into();
+    people.ai_riders_due.insert(7, 2);
+    let buses = people.gather_buses(&world, None, Some(&t));
+    assert_eq!(buses[0].terminus.as_deref(), Some("Town"));
+    assert_eq!(people.people_in(BusId::Ai(7)), 2);
+    t.cars[0].bus.as_mut().unwrap().phase = Phase::Boarding;
+    let buses = people.gather_buses(&world, None, Some(&t));
+    assert_eq!(buses[0].served, Some(4));
+    assert_eq!(buses[0].terminus, None);
+}
+
+#[test]
+fn scheduled_cabin_serves_arrivals_without_a_request_but_passes_market() {
+    use crate::ai_traffic::fixed_step::SIM_DT;
+    use crate::people::BusId;
+    let world = crate::world_data::WorldData::default();
+    let (mut t, mut people) = scheduled_cabin(1);
+    t.set_stop_wishes(Default::default(), Default::default());
+    people.ai_riders_due.insert(7, 2);
+    people.gather_buses(&world, None, Some(&t));
+    assert_eq!(people.people_in(BusId::Ai(7)), 2);
+    // Drive from before Market to the first stop the bus actually serves.
+    for _ in 0..(90. / SIM_DT) as usize {
+        t.tick(SIM_DT, None);
+        if t.cars[0].at_station() {
+            let buses = people.gather_buses(&world, None, Some(&t));
+            assert_eq!(buses[0].served, Some(3), "arrivals before the stand");
+            assert!(people.register_buses(&buses, SIM_DT)[&BusId::Ai(7)].all_exit);
+            return;
+        }
+    }
+    panic!("bus never stopped at arrivals");
+}
+
+#[test]
+fn scheduled_cabin_unloads_before_the_stand_even_with_an_unloaded_stop_tile() {
+    use crate::ai_traffic::bus_service::Phase;
+    use crate::people::BusId;
+    let world = crate::world_data::WorldData::default();
+    let (mut t, mut people) = scheduled_cabin(1);
+    people.ai_riders_due.insert(7, 2);
+    let service = t.cars[0].bus.as_mut().unwrap();
+    service.route_open = true;
+    let rest = service.stops.split_off(1);
+    service.phase = Phase::Waiting;
+    let buses = people.gather_buses(&world, None, Some(&t));
+    assert_eq!(people.people_in(BusId::Ai(7)), 2);
+    assert_eq!(buses[0].terminus.as_deref(), Some("Town"));
+    let service = t.cars[0].bus.as_mut().unwrap();
+    service.route_open = false;
+    service.stops = rest;
+    service.phase = Phase::Boarding;
+    let buses = people.gather_buses(&world, None, Some(&t));
+    assert_eq!(buses[0].served, Some(3));
+    assert!(people.register_buses(&buses, 0.02)[&BusId::Ai(7)].all_exit);
+    assert_eq!(
+        people.people_in(BusId::Ai(7)),
+        2,
+        "riders leave through the doors"
+    );
+}
+
 fn people_digest(p: &PeopleSim) -> String {
     let mut out = format!("t {} rng {} n {}", p.time.to_bits(), p.rng, p.people.len());
     for q in &p.people {
