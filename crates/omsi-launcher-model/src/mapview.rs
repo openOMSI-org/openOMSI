@@ -94,10 +94,7 @@ impl Roads {
         static MAKING: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let mut layers = self.layers.lock().unwrap_or_else(|e| e.into_inner());
         if layers.is_none() {
-            let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
-            if stop() {
-                return None;
-            }
+            let _one = turn_of(&MAKING, stop)?;
             *layers = crate::host::host()
                 .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono, stop)
                 .map(Arc::new);
@@ -559,6 +556,27 @@ pub fn map_network(
     (roads.origin, roads.net.clone(), layers)
 }
 
+/// `lock` once it is free, or nothing as soon as `stop` says so: a map left while another one's
+/// layers are made does not wait for them with its roads in memory.
+fn turn_of<'a>(
+    lock: &'a std::sync::Mutex<()>,
+    stop: &(dyn Fn() -> bool + Sync),
+) -> Option<std::sync::MutexGuard<'a, ()>> {
+    use std::sync::TryLockError;
+    loop {
+        if stop() {
+            return None;
+        }
+        match lock.try_lock() {
+            Ok(turn) => return Some(turn),
+            Err(TryLockError::Poisoned(turn)) => return Some(turn.into_inner()),
+            Err(TryLockError::WouldBlock) => {
+                std::thread::sleep(std::time::Duration::from_millis(50))
+            }
+        }
+    }
+}
+
 /// The map the page asked for last (its folder and its day's chrono folders).
 static WANTED: std::sync::Mutex<Wanted> = std::sync::Mutex::new(Wanted {
     asked: 0,
@@ -869,6 +887,16 @@ mod package_tests {
             v.to_string().len()
         );
         assert!(triangles > 0);
+    }
+
+    #[test]
+    fn a_map_left_while_it_waits_does_not_wait_on() {
+        let lock = std::sync::Mutex::new(());
+        assert!(turn_of(&lock, &|| false).is_some());
+        let _making = lock.lock().unwrap();
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let left = || asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) >= 2;
+        assert!(turn_of(&lock, &left).is_none());
     }
 
     #[test]
