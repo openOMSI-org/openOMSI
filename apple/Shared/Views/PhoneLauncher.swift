@@ -714,11 +714,11 @@ struct PhoneMore: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("More").font(.inter(22, .bold)).padding(.horizontal, 4).padding(.bottom, 2)
                     DriverChip { store.show(.profile) }
-                    ForEach(Page.groups.indices, id: \.self) { i in
+                    ForEach(store.groups.indices, id: \.self) { i in
                         // (the tab bar has the others)
-                        let pages = Page.groups[i].pages.filter { p in p != .home && !PhoneLauncher.tabs.contains { $0.id == p.rawValue } }
+                        let pages = store.groups[i].pages.filter { p in p != .home && !PhoneLauncher.tabs.contains { $0.id == p.rawValue } }
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(Page.groups[i].title).font(.inter(12.5, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
+                            Text(store.groups[i].title).font(.inter(12.5, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
                                 .accessibilityAddTraits(.isHeader)
                             PhoneGroup {
                                 ForEach(pages) { p in

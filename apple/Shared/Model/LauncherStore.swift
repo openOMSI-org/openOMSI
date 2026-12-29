@@ -84,6 +84,11 @@ final class LauncherStore {
     var platform = ""
     var inProcess = false
     var storeBuild = false
+    /// Not from the App Store (iPhone and iPad always are): its rule 4.8 may ask for another sign-in beside Steam.
+    var hasFriends: Bool { ready && !storeBuild }
+    var groups: [(title: LocalizedStringKey, pages: [Page])] {
+        Page.groups.map { g in (g.title, g.pages.filter { $0 != .friends || hasFriends }) }
+    }
     /// The App Store page of a newer version, until the player puts it aside.
     var storeUpdate: URL?
     var page: Page = .home
@@ -128,7 +133,7 @@ final class LauncherStore {
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        if ready { Task { await watchFriends() } }
+        if hasFriends { Task { await watchFriends() } }
         if snapshot.root_ok == false { page = .setup }
         #if os(iOS)
         onboarding = ready && !snapshot.root_ok && snapshot.config.root.isEmpty

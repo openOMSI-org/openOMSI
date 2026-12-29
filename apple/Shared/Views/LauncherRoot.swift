@@ -107,7 +107,7 @@ struct DesktopLauncher: View {
         }
         .animation(.easeOut(duration: 0.16), value: store.status?.text)
         .padTarget(PadActions(tabs: { step in
-            let pages = Page.all
+            let pages = Page.all.filter { $0 != .friends || store.hasFriends }
             let i = pages.firstIndex(of: store.page) ?? 0
             store.page = pages[(i + step + pages.count) % pages.count]
         }))
@@ -179,15 +179,15 @@ struct Sidebar: View {
 
     private var pages: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(Page.groups.indices, id: \.self) { i in
+            ForEach(store.groups.indices, id: \.self) { i in
                 if railOnly {
                     if i > 0 { Divider().overlay(Theme.surface3).padding(.vertical, 6).padding(.horizontal, 10) }
                 } else {
-                    Text(Page.groups[i].title).textCase(.uppercase).font(.inter(10, .bold)).tracking(1.2).foregroundStyle(Color(hex: 0x838589))
+                    Text(store.groups[i].title).textCase(.uppercase).font(.inter(10, .bold)).tracking(1.2).foregroundStyle(Color(hex: 0x838589))
                         .padding(.horizontal, 10).padding(.top, i > 0 ? 12 : 0).padding(.bottom, 2)
                         .accessibilityAddTraits(.isHeader)
                 }
-                ForEach(Page.groups[i].pages) { SidebarItem(page: $0, railOnly: railOnly) }
+                ForEach(store.groups[i].pages) { SidebarItem(page: $0, railOnly: railOnly) }
             }
         }
     }
