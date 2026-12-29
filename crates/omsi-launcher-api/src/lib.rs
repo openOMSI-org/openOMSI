@@ -1005,13 +1005,13 @@ fn layer(args: &Value) -> Result<String, String> {
 }
 
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
-    answer(cmd, args, p).map_err(|e| core::i18n::tr(&e))
+    career::dispatch(cmd, args)
+        .or_else(|| companies::dispatch(cmd, args))
+        .unwrap_or_else(|| answer(cmd, args, p))
+        .map_err(|e| core::i18n::tr(&e))
 }
 
 fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
-    if let Some(done) = career::dispatch(cmd, args).or_else(|| companies::dispatch(cmd, args)) {
-        return done;
-    }
     match cmd {
         "bootstrap" => bootstrap(p),
         "translations" => translations(arg::<String>(args, "lang")?),
