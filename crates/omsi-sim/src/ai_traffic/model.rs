@@ -164,6 +164,8 @@ pub struct AiCar {
     /// A car that was parked at the kerb: seconds it still stands there, indicating, before
     /// it pulls out (see `Traffic::pull_out_parked`).
     pub pull_out: f32,
+    /// It is on its way out of that space, along the curve found clear (`way_out_of_space`).
+    pub leaving_space: bool,
     /// Parking: the free space it drives into (see `Traffic::park_in`).
     pub park: Option<ParkPlan>,
     /// A rail vehicle: the track it has come along, (odometer, point), oldest first -
@@ -1277,6 +1279,7 @@ impl TrafficSim {
             pass_retry: 0.0,
             light_at: None,
             pull_out: 0.0,
+            leaving_space: false,
             rail_trail: Default::default(),
             ai_secs: 0.0,
             script_owed: 0.0,

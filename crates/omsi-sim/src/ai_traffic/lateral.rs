@@ -997,6 +997,11 @@ impl TrafficSim {
         if car.is_bus() || car.passing.is_some() || car.park.is_some() {
             return;
         }
+        // (a new target would start another curve, through the car parked in front)
+        car.leaving_space &= (car.state.lateral - car.state.lateral_ramp.1).abs() > 0.01;
+        if car.leaving_space {
+            return;
+        }
         let target = if let Some(target) = kerb_swerve {
             target
         } else if self.recklessness > 0.0
