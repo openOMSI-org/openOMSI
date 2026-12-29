@@ -899,6 +899,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
   looks the same. The preview and the map work on half of the processor's cores, four at most, and
   let every other program go first.
+- **ANGLE keeps its shaders between two starts** (*Settings → Graphics API: ANGLE (DirectX 11)*): none was
+  kept, so the game and the launcher's bus preview had to make them all again each time. That could take
+  minutes. The first start can still be long, the next ones take seconds.
 - **The launcher's map of a big map takes less work and memory**: a map you have clicked away from is no
   longer finished in the background, a map nobody looks at gives its memory back, and one that takes
   more than two minutes to read is no longer read a second time.
