@@ -824,6 +824,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Multiplayer page on a phone held sideways**: the page scrolls. The player list had no height left there, so no
+  player could be managed, blocked or reported.
 - **Exhaust smoke at night**: it no longer has a brown glow where there is no light.
 - **Online chat: only real insults are starred out.** Everyday words ("retard" in French, "çok" in Turkish),
   mild swearing and bus names such as *Citaro K, O405, NL202* are left alone, and messages keep their
