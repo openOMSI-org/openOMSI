@@ -839,6 +839,7 @@ fn preview_frame(
 }
 
 /// The map with the trip's route over it (see `mapview::export` in the launcher crate).
+#[allow(clippy::too_many_arguments)]
 fn route_map(
     p: &dyn Platform,
     map: String,
@@ -847,9 +848,10 @@ fn route_map(
     surface: Option<bool>,
     editor: Option<bool>,
     route_only: Option<bool>,
+    network: Option<bool>,
 ) -> Answer {
     serde_json::from_slice(&route_map_bytes(
-        p, map, date, trip, surface, editor, route_only, None,
+        p, map, date, trip, surface, editor, route_only, network,
     )?)
     .map_err(err)
 }
@@ -1288,6 +1290,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg(args, "surface")?,
             arg(args, "editor")?,
             arg(args, "route_only")?,
+            arg(args, "network")?,
         ),
         "keyboard_actions" => keyboard_actions(
             p,
@@ -1570,5 +1573,28 @@ mod support_package_tests {
         let filename = path.file_name().unwrap().to_str().unwrap();
         assert!(filename.starts_with("support-"), "{filename}");
         assert!(filename.ends_with(".zip"), "{filename}");
+    }
+}
+
+#[cfg(test)]
+mod route_map_tests {
+    use super::*;
+
+    struct Echo;
+    impl Platform for Echo {
+        fn emit(&self, _: &str, _: Value) {}
+        fn launched(&self) {}
+        fn renderer(&self, req: Value, _: Duration) -> Result<(Value, Vec<u8>), String> {
+            Ok((Value::Null, req.to_string().into_bytes()))
+        }
+    }
+
+    #[test]
+    fn both_ways_to_ask_for_a_map_pass_the_same_request() {
+        let args = json!({ "map": "m", "date": "1989-05-30", "trip": "", "surface": false, "network": true });
+        let asked = call("route_map", &args, &Echo).unwrap();
+        assert_eq!(asked["network"], true);
+        let bytes = call_bytes("route_map", &args, &Echo).unwrap();
+        assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), asked);
     }
 }

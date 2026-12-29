@@ -82,8 +82,10 @@ final class MapNetwork {
         let (net, list) = answers
         while true {
             let (asked, names, shown) = (tab, lines.map(\.name), lists.usesShown(tab))
-            let read = try? await offMain { try Self.read(net, list, names, shown) }
+            let found = await Task.detached { Result { try Self.read(net, list, names, shown) } }.value
             guard asked == tab else { continue }
+            if case .failure(let e) = found { error = e.localizedDescription }
+            let read = try? found.get()
             strands = read?.strands ?? []
             find = read?.find
             box = Self.bounds(strands)
