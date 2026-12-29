@@ -427,7 +427,7 @@ pub(crate) fn lane(app: &App) -> Option<op::BusLane> {
     }
     let (lane, s) = street_lane(app)?;
     let l = &app.session.traffic.as_ref()?.net.lanes[lane];
-    let laws=  &app.session.traffic.as_ref()?.laws;
+    let laws = &app.session.traffic.as_ref()?.laws;
     Some(op::BusLane {
         lane,
         s,

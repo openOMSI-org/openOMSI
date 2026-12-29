@@ -47,7 +47,7 @@ impl TrafficSim {
             .filter(|&&(_, l)| (0.9..beside).contains(&l.abs()))
             .map(|&(_, l)| (beside - l.abs()) * -l.signum())
             .fold(0.0f32, |w, n| if n.abs() > w.abs() { n } else { w });
-        let mut st = AiState::new(lane, s, seed);
+        let mut st = AiState::new(lane, s, seed, &self.laws);
         st.veh_type = ty.def.ai_veh_type;
         st.traffic_pool = self.traffic_pool(ty);
         st.plan_next(&self.net);

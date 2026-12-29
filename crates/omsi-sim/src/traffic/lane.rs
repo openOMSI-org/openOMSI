@@ -617,4 +617,44 @@ mod tests {
             assert_eq!(wrap_deg(d).to_bits(), want.to_bits(), "{d}");
         }
     }
+
+    #[test]
+    fn adjusted_speed_limits_are_correct() {
+        let german_laws = laws::TrafficLaws::of_country("de").unwrap();
+        let russian_laws = laws::TrafficLaws::of_country("ru").unwrap();
+
+        let start = DVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let end = DVec3 {
+            x: 100.0,
+            y: 100.0,
+            z: 0.0,
+        };
+        let mut road_lane = LaneBuilder::polyline(vec![start, end], LaneKind::Street, 8.0);
+        let mut rail_lane = LaneBuilder::polyline(vec![start, end], LaneKind::Rail, 3.0);
+        let mut air_lane = LaneBuilder::polyline(vec![start, end], LaneKind::Air, 30.0);
+
+        assert_eq!(road_lane.adjusted_speed_limit_kmh(&german_laws), 53.0);
+        assert_eq!(rail_lane.adjusted_speed_limit_kmh(&german_laws), 50.0);
+        assert_eq!(air_lane.adjusted_speed_limit_kmh(&german_laws), 1000.0);
+
+        assert_eq!(road_lane.adjusted_speed_limit_kmh(&russian_laws), 80.0);
+        assert_eq!(rail_lane.adjusted_speed_limit_kmh(&russian_laws), 60.0);
+        assert_eq!(air_lane.adjusted_speed_limit_kmh(&russian_laws), 1000.0);
+
+        road_lane.speed_limit_kmh = Some(80.0);
+        rail_lane.speed_limit_kmh = Some(160.0);
+        air_lane.speed_limit_kmh = Some(800.0);
+
+        assert_eq!(road_lane.adjusted_speed_limit_kmh(&german_laws), 83.0);
+        assert_eq!(rail_lane.adjusted_speed_limit_kmh(&german_laws), 160.0);
+        assert_eq!(air_lane.adjusted_speed_limit_kmh(&german_laws), 800.0);
+
+        assert_eq!(road_lane.adjusted_speed_limit_kmh(&russian_laws), 100.0);
+        assert_eq!(rail_lane.adjusted_speed_limit_kmh(&russian_laws), 160.0);
+        assert_eq!(air_lane.adjusted_speed_limit_kmh(&russian_laws), 800.0);
+    }
 }
