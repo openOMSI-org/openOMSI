@@ -56,6 +56,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
   a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
   crowns thin out. It is part of *Detailed trees* and *Windy trees*.
+- **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
+  stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
+  on *Moving tree shadows* (off by default).
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).
