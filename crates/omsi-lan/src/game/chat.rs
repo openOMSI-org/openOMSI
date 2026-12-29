@@ -78,7 +78,12 @@ pub enum ChatRole {
 /// What came in: a player's line, unless they are blocked, or a notice.
 pub(super) fn hear(game: &mut LanGame, e: LanEvent) {
     let line = match e {
-        LanEvent::Chat { id, .. } if game.blocked.contains(&id) => return,
+        // (by name: a line can come before the session has told whose number it is)
+        LanEvent::Chat { name, .. }
+            if !game.blocked.is_empty() && game.blocked.contains(&name.trim().to_lowercase()) =>
+        {
+            return;
+        }
         LanEvent::Chat { name, text, .. } => {
             let text = filter_chat(&text);
             let line = format!("{name}: {text}");
@@ -232,7 +237,7 @@ mod tests {
     #[test]
     fn a_blocked_player_is_neither_shown_nor_handed_to_the_plugins() {
         let mut game = LanGame::default();
-        game.blocked.insert(2);
+        game.blocked.insert("bob".into());
         for (id, name) in [(2, "Bob"), (3, "Anna")] {
             hear(
                 &mut game,

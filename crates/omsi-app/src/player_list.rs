@@ -651,19 +651,11 @@ pub(crate) fn tick(app: &mut App) {
     }
 }
 
-/// Which of the session's players are blocked, for the chat.
+/// The blocked players' names, for the chat. A block or an unblock changes how many they are.
 fn mark_blocked(app: &mut App) {
-    app.net.remotes.blocked.clear();
-    if let Some(lan) = app
-        .net
-        .lan
-        .as_ref()
-        .filter(|_| !app.sound.blocked.is_empty())
-    {
-        let theirs = lan
-            .peers()
-            .filter(|p| app.sound.blocked.is_muted(&p.pose.name));
-        app.net.remotes.blocked.extend(theirs.map(|p| p.pose.id));
+    let (list, chat) = (&app.sound.blocked, &mut app.net.remotes.blocked);
+    if list.len() != chat.len() {
+        *chat = list.names().cloned().collect();
     }
 }
 

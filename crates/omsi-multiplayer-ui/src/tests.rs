@@ -235,11 +235,17 @@ fn every_line_of_a_player_page_reaches_the_game() {
 
 #[test]
 fn a_player_can_be_reached_on_a_phone_held_sideways() {
+    for count in [1, 10] {
+        reach_the_last_of(count);
+    }
+}
+
+fn reach_the_last_of(count: u32) {
     let mut sh = Harness::new();
     let mut online = session();
-    online.players = vec![Player {
-        id: 2,
-        conn: 102,
+    let player = |id| Player {
+        id,
+        conn: 100 + id as u64,
         name: "Alex".into(),
         state: PlayerState::Driving,
         vehicle: String::new(),
@@ -250,7 +256,8 @@ fn a_player_can_be_reached_on_a_phone_held_sideways() {
         voice_muted: false,
         ping_ms: None,
         admin: None,
-    }];
+    };
+    online.players = (2..2 + count).map(player).collect();
     let v = PageView {
         room_actions: &[],
         online: &online,
@@ -258,12 +265,12 @@ fn a_player_can_be_reached_on_a_phone_held_sideways() {
     let area = Rect::new(215.0, 50.0, 450.0, 265.0);
     let id = id_of(&format!(
         "pause-online-manage-{}",
-        online.players[0].target().tag()
+        online.players.last().unwrap().target().tag()
     ));
     for frame in 0..60 {
         sh.begin(720.0, 322.0, 1.0, 0.05);
         sh.ui.input.mouse = area.center();
-        sh.ui.input.wheel.y = if frame < 10 { -3.0 } else { 0.0 };
+        sh.ui.input.wheel.y = if frame < 20 { -3.0 } else { 0.0 };
         page(&mut sh.panel(), &v, area);
         sh.finish();
     }

@@ -701,7 +701,7 @@ mod online_action_tests {
         for (verb, blocked) in [("block", true), ("unblock", false)] {
             app.apply_online_action(0, &format!("{verb} {}", target.tag()));
             crate::player_list::tick(&mut app);
-            assert_eq!(app.net.remotes.blocked.contains(&target.id), blocked);
+            assert_eq!(app.net.remotes.blocked.contains("alex"), blocked);
         }
         // (offered to a rider of the host's bus only)
         for (what, command) in [
