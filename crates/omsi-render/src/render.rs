@@ -1186,13 +1186,19 @@ impl Renderer {
         }
         self.encode_upscale(&mut enc.picture, scene, &f, &plan, &mut timers);
         clock.stage(self, "encode", "mirror.encode");
+        let behind = self.temporal_window
+            && !f.temporal_frame
+            && !gl_backend()
+            && crate::behind::available();
+        self.end_behind = behind;
         self.finish_and_submit(
             enc,
             early_shadow,
             main_parts,
             big,
             with_overlays,
-            split_mirror || f.pool(self.encoding_pool.as_ref()).is_some(),
+            split_mirror || f.pool(self.encoding_pool.as_deref()).is_some(),
+            behind,
             &mut clock,
             timers,
         );

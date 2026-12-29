@@ -669,7 +669,7 @@ impl Renderer {
                 .and_then(|v| v.trim().parse().ok())
                 .unwrap_or(3.0),
         };
-        let pool = self.encoding_pool.as_ref();
+        let pool = self.encoding_pool.as_deref();
         let mut shadow_list = Vec::new();
         let mut batches = std::array::from_fn(|_| Vec::new());
         let mut sigs = LampSigs::default();
