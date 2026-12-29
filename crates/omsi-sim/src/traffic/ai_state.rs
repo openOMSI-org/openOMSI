@@ -1102,16 +1102,12 @@ impl AiState {
                 0.01 * idm + 0.99 * (cah + b * ((idm - cah) / b).tanh())
             };
             out = out.min(acc_lead);
-            // In a city queue, react to brake lights before the gap closes.
-            // At fast joins the lead can switch between the two approaches.
-            // Keep the normal following model there so a change of lead
-            // does not propagate a second brake demand down the queue.
+            // Respond to the brake lights before the gap has closed. Within
+            // a comfortable stopping distance, match the leader's braking and
+            // lose the closing speed over a following interval. Ease into it
+            // over the distance travelled during the driver's reaction.
             let closing = v - vl;
-            if lane.kind == LaneKind::Street
-                && lane.speed_limit_kmh < crate::ai_traffic::motorway::FAST_KMH
-                && !self.priority_drive
-                && (closing > 0.0 || al < 0.0)
-            {
+            if !self.priority_drive && (closing > 0.0 || al < 0.0) {
                 let braking = v * v / (2.0 * b);
                 let reaction = (v * self.reaction).max(0.1);
                 let near = ((braking + reaction + self.min_gap - s) / reaction).clamp(0.0, 1.0);

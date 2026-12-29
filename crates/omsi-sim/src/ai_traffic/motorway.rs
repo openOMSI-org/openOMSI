@@ -9,7 +9,7 @@ use super::*;
 
 /// A lane counts as part of a fast road from this limit on (km/h): below it, two lanes side
 /// by side are a town's street, with turns to be in lane for.
-pub(crate) const FAST_KMH: f32 = 70.0;
+const FAST_KMH: f32 = 70.0;
 /// ... beside one whose limit is at most this much off (km/h).
 const ALIKE_KMH: f32 = 40.0;
 /// The time gap kept there, times the driver's own.
