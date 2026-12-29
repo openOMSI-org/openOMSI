@@ -54,7 +54,7 @@ impl TrafficSim {
         let room = self.open_room(&st);
         LEAVING_RAMPS
             .into_iter()
-            .filter(|&r| r < room)
+            .filter(|&r| r + CHANGE_ROOM < room)
             .find_map(|ramp| {
                 st.lateral_ramp = (lat, target, st.odometer, ramp);
                 let way = st.way(&self.net);
@@ -284,12 +284,12 @@ mod tests {
             t.leave_space(id, lat, out, 2.0);
             if queue {
                 add_car(&mut t, &f, 0, s + 9.5, seed, Some(0.0));
-                t.cars[1].pull_out = 20.0;
+                t.cars.last_mut().unwrap().pull_out = 20.0;
             }
             let mut held = 0.0f32;
             for _ in 0..1000 {
                 t.tick(0.05, None);
-                let c = &t.cars[0];
+                let c = t.cars.iter().find(|c| c.id == id).unwrap();
                 if c.state.s > s + 1.0 && c.leaving_space {
                     held = held.max(c.stopped);
                 }
@@ -305,11 +305,36 @@ mod tests {
                     .map(|o| me.separation(o))
                     .fold(f64::MAX, f64::min);
                 assert!(gap > 0.05, "seed {seed}: {gap:.2} m at s {:.1}", c.state.s);
+                if c.state.s > s + 60.0 {
+                    break;
+                }
             }
             assert_eq!(held > 10.0, queue, "seed {seed}: held up {held} s");
-            let c = &t.cars[0];
+            let c = t.cars.iter().find(|c| c.id == id).unwrap();
             assert!(c.state.s > s + 30.0 && !c.leaving_space, "s {}", c.state.s);
             assert!(c.state.lateral.abs() < 0.3, "{} m aside", c.state.lateral);
         }
+    }
+
+    /// Where the lane is closed to cars a little further on, a car leaves only with room to
+    /// change lanes after its curve.
+    #[test]
+    fn a_parked_car_stays_where_its_lane_ends_too_soon() {
+        let f = Fixture::new();
+        let lane = |from: f64, to: f64| {
+            let pts = vec![DVec3::new(0.0, from, 0.0), DVec3::new(0.0, to, 0.0)];
+            LaneBuilder::polyline(pts, LaneKind::Street, 3.0)
+        };
+        let mut net = Network {
+            lanes: vec![lane(0.0, 120.0), lane(120.0, 500.0)],
+            ..Default::default()
+        };
+        net.lanes[1].no_cars = true;
+        net.link(1.5);
+        let t = traffic(&f, net);
+        let ramp = |s: f32| t.way_out_of_space(&f.ty, 0, s, 1.8, 1, &[]).map(|o| o.ramp);
+        assert_eq!(ramp(50.0), Some(16.0));
+        assert_eq!(ramp(100.0), Some(5.5));
+        assert_eq!(ramp(105.0), None);
     }
 }

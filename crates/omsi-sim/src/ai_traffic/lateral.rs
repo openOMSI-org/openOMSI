@@ -216,7 +216,9 @@ impl TrafficSim {
         } else {
             ""
         };
-        let settled = why.is_empty();
+        // (one half out of its parking space keeps its checked curve: the siren lets it go once
+        // it has stood behind it, `STUCK_RELEASE`)
+        let settled = why.is_empty() && !car.leaving_space;
         // (the way of an emergency vehicle comes before anything the car wants itself)
         if settled {
             if let Some(stop) = self.emergency_way(i, ts, sc) {
