@@ -20,6 +20,8 @@ const RTRIGGER: i32 = 18;
 const GAS: i32 = 22;
 const BRAKE: i32 = 23;
 
+const NINTENDO: u16 = 0x057e;
+
 const L2: usize = 6;
 const R2: usize = 7;
 const UP: usize = 12;
@@ -166,9 +168,11 @@ impl Pads {
         let pad = &mut self.pads[at];
         let mut now = pad.keys | pad.hat;
         if !pad.wheel {
+            let axes = pad.layout.triggers || pad.layout.centred.is_some();
+            let nintendo = pad.id.is_some_and(|(vendor, _)| vendor == NINTENDO);
             for (k, button) in [L2, R2].into_iter().enumerate() {
                 let axis = &mut pad.axes[4 + k];
-                if !pad.woken[k] {
+                if !axes || nintendo && !pad.woken[k] {
                     *axis = if now & 1 << button != 0 { 1.0 } else { -1.0 };
                 }
                 now = now & !(1 << button) | ((*axis > 0.0) as u16) << button;
@@ -541,12 +545,40 @@ mod tests {
 
     #[test]
     fn a_trigger_with_an_axis_and_a_key_follows_its_axis() {
-        let mut p = pads(XBOX);
-        p.motion(7, |a| if a == GAS { 0.2 } else { 0.0 });
-        p.key(7, 105, true);
-        assert_eq!(p.pads[0].axes[5], 0.2 * 2.0 - 1.0);
-        p.motion(7, |_| 0.0);
-        assert_eq!(p.pads[0].axes[5], -1.0);
+        let sony = "7\t1356\t3302\t1\t0,1,11,12,13,14,15,16\tDualSense Wireless Controller";
+        let numbered = "7\t1\t2\t0\t0,1,22,23\tRacing Set";
+        for (pad, gas, rest) in [(XBOX, GAS, 0.0), (sony, RY, -1.0), (numbered, GAS, 0.0)] {
+            let mut p = pads(pad);
+            p.key(7, 105, true);
+            assert_eq!(p.pads[0].axes[4..], [-1.0, -1.0], "{pad}");
+            p.motion(7, |a| if a == gas { 1.0 } else { 0.0 });
+            assert_eq!(p.pads[0].axes[5], 1.0, "{pad}");
+            p.motion(7, |a| if a == gas { rest } else { 0.0 });
+            assert_eq!(p.pads[0].axes[5], -1.0, "{pad}");
+            p.key(7, 105, false);
+            let once = [
+                (Button::RightTrigger2, true),
+                (Button::RightTrigger2, false),
+            ];
+            assert_eq!(told(&mut p), once, "{pad}");
+        }
+    }
+
+    #[test]
+    fn a_held_trigger_is_let_go_with_the_window() {
+        let joy_cons = "7\t1406\t8200\t1\t0,1,17,11,14,18,15,16\tJoy-Cons";
+        for (pad, by_key) in [(XBOX, false), (joy_cons, false), (joy_cons, true)] {
+            let mut p = pads(pad);
+            if by_key {
+                p.key(7, 105, true);
+            } else {
+                p.motion(7, |a| matches!(a, GAS | RTRIGGER) as u8 as f32);
+            }
+            assert_eq!(p.pads[0].axes[5], 1.0);
+            p.let_go(0);
+            assert_eq!(p.pads[0].axes, AT_REST);
+            assert_eq!(told(&mut p).last(), Some(&(Button::RightTrigger2, false)));
+        }
     }
 
     #[test]
