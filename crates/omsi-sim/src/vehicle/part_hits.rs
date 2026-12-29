@@ -333,6 +333,20 @@ impl VehicleInstance {
             .find_map(|(part, marks)| Some((part, marks.pop_front()?)))
     }
 
+    /// The damage the view draws in one frame, off the lists: one pane at most, for its cracks
+    /// or its fall take a few milliseconds. No mark goes ahead of a pane broken before it.
+    pub fn next_damage(&mut self) -> (Option<(usize, BrokenGlass)>, Vec<(usize, BodyMark)>) {
+        let glass = self.next_broken_glass();
+        let mut marks = Vec::new();
+        while glass.is_none()
+            && !matches!(marks.last(), Some((_, BodyMark::PaneLost { .. })))
+            && let Some(mark) = self.next_body_mark()
+        {
+            marks.push(mark);
+        }
+        (glass, marks)
+    }
+
     /// The type and the position of part `part` (0: the vehicle itself).
     pub fn part_body(&self, part: usize) -> (&Arc<VehicleType>, DVec3) {
         match part.checked_sub(1) {

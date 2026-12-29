@@ -301,12 +301,14 @@ struct Face {
     slot: u32,
 }
 
-/// A mesh's triangles, and which of one material meet at each corner.
+/// A mesh's triangles.
 struct Faces {
     /// (None for one with no size)
     tris: Vec<Option<Face>>,
-    by_corner: std::collections::HashMap<(glam::IVec3, u32), Vec<usize>>,
 }
+
+/// Which triangles of one material meet at each corner.
+type Joints = std::collections::HashMap<(glam::IVec3, u32), Vec<usize>>;
 
 impl Faces {
     // (corners joined by where they are, to the millimetre: a pane's triangles may each
@@ -331,14 +333,21 @@ impl Faces {
                 });
             }
         }
-        let mut by_corner = std::collections::HashMap::<_, Vec<usize>>::new();
-        for (i, t) in tris.iter().enumerate() {
-            for (p, slot) in t.iter().flat_map(|t| t.corners.map(|p| (p, t.slot))) {
-                let key = (Self::corner(p), slot);
-                by_corner.entry(key).or_default().push(i);
+        Faces { tris }
+    }
+
+    /// The joints of the triangles that pass `keep`: those of a whole body take too long.
+    fn joints(&self, keep: impl Fn(&Face) -> bool) -> Joints {
+        let mut joints = Joints::new();
+        for (i, t) in self.tris.iter().enumerate() {
+            for t in t.iter().filter(|t| keep(t)) {
+                for p in t.corners {
+                    let key = (Self::corner(p), t.slot);
+                    joints.entry(key).or_default().push(i);
+                }
             }
         }
-        Faces { tris, by_corner }
+        joints
     }
 
     /// The point of triangle `i` nearest to `point`, and how far that is (squared).
@@ -359,7 +368,7 @@ impl Faces {
     }
 
     /// The triangles joined to `seed`, corner by corner, that face much the same way.
-    fn island(&self, seed: usize) -> Vec<usize> {
+    fn island(&self, joints: &Joints, seed: usize) -> Vec<usize> {
         let Some(Face { normal: facing, .. }) = self.tris[seed] else {
             return Vec::new();
         };
@@ -370,7 +379,7 @@ impl Faces {
             let t = self.tris[island[k]].expect("a triangle of the island");
             k += 1;
             for p in t.corners {
-                for &j in &self.by_corner[&(Self::corner(p), t.slot)] {
+                for &j in joints.get(&(Self::corner(p), t.slot)).into_iter().flatten() {
                     let alike = |t: Face| t.normal.dot(facing).abs() >= 0.7;
                     if self.tris[j].is_some_and(alike) && seen.insert(j) {
                         island.push(j);
@@ -394,6 +403,11 @@ impl Faces {
     /// as its glass, the print on it, the rain and its inner face, one just over another.
     fn sheets(&self, own: Vec<usize>) -> Vec<Vec<usize>> {
         let (lo, hi) = self.bounds(&own);
+        // (one that runs on outside the pane's box is no sheet of it, and is seen to)
+        let joints = self.joints(|t| {
+            let [a, b, c] = t.corners;
+            a.min(b).min(c).cmple(hi + 0.03).all() && a.max(b).max(c).cmpge(lo - 0.03).all()
+        });
         let mut seen: std::collections::HashSet<usize> = own.iter().copied().collect();
         let mut sheets = vec![own];
         for (i, t) in self.tris.iter().enumerate() {
@@ -401,7 +415,7 @@ impl Faces {
             if seen.contains(&i) || !t.is_some_and(|t| t.corners.into_iter().all(inside)) {
                 continue;
             }
-            let island = self.island(i);
+            let island = self.island(&joints, i);
             seen.extend(&island);
             let (a, b) = self.bounds(&island);
             if a.distance(lo) < 0.03 && b.distance(hi) < 0.03 {
@@ -409,6 +423,13 @@ impl Faces {
             }
         }
         sheets
+    }
+
+    /// The sheets of the pane triangle `seed` is of.
+    fn pane(&self, seed: usize) -> Vec<Vec<usize>> {
+        let slot = self.tris[seed].map(|t| t.slot);
+        let joints = self.joints(|t| Some(t.slot) == slot);
+        self.sheets(self.island(&joints, seed))
     }
 }
 
@@ -419,7 +440,7 @@ impl Faces {
 pub fn pane_island(mesh: &MeshData, point: Vec3) -> Vec<usize> {
     let faces = Faces::of(mesh);
     let nearest = faces.nearest(0..faces.tris.len(), point);
-    let mut island = nearest.map_or_else(Vec::new, |n| faces.sheets(faces.island(n.1)).concat());
+    let mut island = nearest.map_or_else(Vec::new, |n| faces.pane(n.1).concat());
     island.sort_unstable();
     island
 }
@@ -448,19 +469,23 @@ pub fn panes_near(
     let mut near: Vec<_> = (0..faces.tris.len())
         .filter(|&i| faces.tris[i].is_some_and(glass))
         .filter_map(|i| faces.distance(i, point))
+        .filter(|n| n.0 <= (radius + 0.5).powi(2))
         .collect();
+    if near.is_empty() {
+        return Vec::new();
+    }
+    let joints = faces.joints(|t| glass(*t));
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut taken = vec![false; faces.tris.len()];
     let (mut panes, mut strip) = (Vec::new(), None);
     for (distance, seed, on) in near {
-        let reach = radius + if panes.is_empty() { 0.5 } else { 0.0 };
-        if distance > reach * reach {
+        if !panes.is_empty() && distance > radius * radius {
             break;
         }
         if taken[seed] {
             continue;
         }
-        let own = faces.island(seed);
+        let own = faces.island(&joints, seed);
         // (the end of a windscreen that curves round the corner is no pane of its own)
         let part_of_another = own.iter().any(|&i| taken[i]);
         for &i in &own {
@@ -529,7 +554,7 @@ impl Pane {
         let Some(Face { normal, .. }) = faces.tris[seed] else {
             return Vec::new();
         };
-        let sheets: Vec<_> = (faces.sheets(faces.island(seed)).into_iter())
+        let sheets: Vec<_> = (faces.pane(seed).into_iter())
             .filter_map(|s| {
                 let (_, i, at) = faces.nearest(s.iter().copied(), on)?;
                 let to_normal = faces.tris[i]?.seen.dot(normal) >= 0.0;

@@ -372,18 +372,26 @@ fn the_partitions_inside_do_not_break_unless_the_file_says_so() {
     add_mesh(t, "trennscheibe.o3d", across.0, across.1);
     let along = (Vec3::new(0.6, 0.0, 0.8), Vec3::new(0.6, 1.0, 2.2));
     add_mesh(t, "glas_innenraum.o3d", along.0, along.1);
-    let broken = |ty: &Arc<VehicleType>| {
+    let by_the_windscreen = (Vec3::new(0.8, 5.0, 0.8), Vec3::new(0.8, 5.8, 2.2));
+    add_mesh(
+        t,
+        "glas_fahrer.o3d",
+        by_the_windscreen.0,
+        by_the_windscreen.1,
+    );
+    let broken = |ty: &Arc<VehicleType>, y: f32| {
         let mut v = VehicleInstance::new(ty.clone(), VehicleHost::new(Default::default()));
-        v.break_glass_for_impact(Vec3::new(1.25, 0.5, 1.0), 12.0, 300_000.0);
+        v.break_glass_for_impact(Vec3::new(1.25, y, 1.0), 12.0, 300_000.0);
         v.take_broken_glass()
             .iter()
             .map(|g| g.mesh)
             .collect::<Vec<_>>()
     };
-    assert_eq!(broken(&ty), [0]);
+    assert_eq!(broken(&ty, 0.5), [0]);
+    assert_eq!(broken(&ty, 5.4), [0]);
     (Arc::get_mut(&mut ty).unwrap().def.damage.glass)
         .push(("trennscheibe.o3d".into(), GlassKind::Tempered));
-    assert_eq!(broken(&ty), [0, 1]);
+    assert_eq!(broken(&ty, 0.5), [0, 1]);
 }
 
 #[test]
@@ -436,12 +444,38 @@ fn of_a_traffic_vehicle_the_windows_break_where_hit_and_no_partition() {
     }
     assert!(ty.mesh_dropped(0) && ty.mesh_dropped(1));
     let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
-    for (y, energy, broken) in [(0.5, 90_000.0, 1), (0.6, 95_000.0, 0), (4.0, 90_000.0, 1)] {
+    for (y, energy, broken) in [(0.5, 90_000.0, 1), (1.2, 95_000.0, 0), (4.0, 90_000.0, 1)] {
         v.break_glass_for_impact(Vec3::new(1.25, y, 1.5), 9.0, energy);
         let glass = v.take_broken_glass();
         assert_eq!(glass.len(), broken, "{y}");
         assert!(glass.iter().all(|g| g.mesh == 0));
     }
+}
+
+#[test]
+fn the_view_gets_one_pane_a_frame_and_its_cracks_first() {
+    let mut v = VehicleInstance::new(bare_type(), VehicleHost::new(Default::default()));
+    for mesh in 0..2 {
+        v.broken_glass.push_back(BrokenGlass {
+            mesh,
+            point: Vec3::ZERO,
+            energy: 30_000.0,
+            glass: Glass::Tempered,
+            seed: 1,
+        });
+        let point = Vec3::ZERO;
+        v.marks.push_back(BodyMark::PaneLost { mesh, point });
+    }
+    v.marks.push_back(BodyMark::Repaired);
+    let mut frame = || {
+        let (glass, marks) = v.next_damage();
+        (glass.is_some(), marks.len())
+    };
+    let frames: Vec<_> = (0..5).map(|_| frame()).collect();
+    assert_eq!(
+        frames,
+        [(true, 0), (true, 0), (false, 1), (false, 1), (false, 1)]
+    );
 }
 
 #[test]

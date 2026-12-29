@@ -47,8 +47,9 @@ struct CoronaOut {
     @location(3) star: f32,
     // 1 for a light's cone in the fog (OMSI's fan, see below)
     @location(4) beam: f32,
-    // the cone's inner and outer half angles (radians)
-    @location(5) cone: vec2<f32>,
+    // the cone's inner and outer half angles (radians); a glass crumb's own numbers, which
+    // the smallest rounding between two pixels would change
+    @location(5) @interpolate(flat) cone: vec2<f32>,
     // a smoke puff's: how high this point is over the ground it fades into (m), and how
     // high the fade reaches (0: not faded)
     @location(6) ground: vec2<f32>,
@@ -597,8 +598,8 @@ fn smoke_color(in: CoronaOut) -> vec4<f32> {
     // upside up, as the sprite's own picture above
     let t = textureSample(t_corona, s_corona, vec2<f32>(in.uv.x, 1.0 - in.uv.y));
     let light = min(camera.ambient.rgb + camera.sun_color.rgb * 0.6, vec3<f32>(1.2));
-    let blur = length(fwidth(in.uv));
     if (in.star > 0.5) {
+        let blur = length(fwidth(in.uv));
         let crumbs = glass_crumbs(in.uv, in.cone, blur);
         return vec4<f32>(in.color.rgb * crumbs.x * light, clamp(crumbs.y * in.color.a, 0.0, 1.0));
     }

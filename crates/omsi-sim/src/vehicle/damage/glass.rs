@@ -187,7 +187,8 @@ impl VehicleInstance {
         let beside = size.x < 0.35 && (mid.x - bb[3]).abs() > half.x - 0.35;
         let door_swung_out = hi.x > bb[3] + half.x + 0.1 || lo.x < bb[3] - half.x - 0.1;
         let above = size.z < 0.35 && mid.z > bb[5] + half.z - 0.35;
-        beside || door_swung_out || above || hi.y > front - 0.6 || lo.y < rear + 0.6
+        let at_an_end = size.y < size.x * 2.0 && (hi.y > front - 0.6 || lo.y < rear + 0.6);
+        beside || door_swung_out || above || at_an_end
     }
 
     /// The panes of mesh `i` a blow at `point` reaches.
@@ -213,7 +214,9 @@ impl VehicleInstance {
         // (an AI vehicle's dropped mesh: a crash does not wait for its file, so of all its
         // windows only the place that was hit is known)
         if self.ty.mesh_dropped(i) {
-            if !(asked || self.is_outside((lo, hi), span)) {
+            // (all its windows may be one mesh, as wide and long as the body)
+            let all_round = hi.x - lo.x > self.damage_box()[0] * 0.7 && hi.y - lo.y > 1.5;
+            if !(asked || all_round || self.is_outside((lo, hi), span)) {
                 return Vec::new();
             }
             let around = ((nearest - 0.5).max(lo), (nearest + 0.5).min(hi));
@@ -267,7 +270,13 @@ impl VehicleInstance {
         let away = |(lo, hi): Bounds| point.distance(point.clamp(lo, hi));
         let nearest = (struck.iter().map(|s| away(s.bounds))).fold(f32::MAX, f32::min);
         for s in struck {
-            let known = |b: &(usize, Bounds)| b.0 == s.mesh && same_place(b.1, s.pane.bounds);
+            // (an AI vehicle's pane has no known edges: another blow this near is on it too)
+            let dropped = self.ty.mesh_dropped(s.mesh);
+            let near = |a: Bounds, b: Bounds| (a.0 + a.1).distance(b.0 + b.1) * 0.5 < 1.2;
+            let known = |b: &(usize, Bounds)| {
+                let (a, b) = ((b.0, b.1), (s.mesh, s.pane.bounds));
+                a.0 == b.0 && (same_place(a.1, b.1) || dropped && near(a.1, b.1))
+            };
             if self.damage.broken.iter().any(known) {
                 continue;
             }

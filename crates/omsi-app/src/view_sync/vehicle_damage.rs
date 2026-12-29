@@ -172,10 +172,10 @@ pub(crate) fn add_crack(
     glass: &BrokenGlass,
     local: glam::Mat4,
 ) {
-    let Some(pane) = ty.mesh_data(glass.mesh) else {
+    let Some(pane) = omsi_scene::gpu_mesh_of(ty, glass.mesh) else {
         return;
     };
-    if already_broken(render, ty, glass) {
+    if already_broken(render, ty, &pane, glass) {
         return;
     }
     let data = shape::glass_crack_mesh(&pane, glass.seed, glass.point, glass.energy, glass.glass);
@@ -200,21 +200,23 @@ pub(crate) fn add_crack(
 
 /// Whether the pane `glass` is about has fallen out, or (an AI vehicle's, whose panes the
 /// simulation cannot tell apart) is cracked.
-fn already_broken(render: &VehicleRender, ty: &omsi_sim::VehicleType, glass: &BrokenGlass) -> bool {
-    let current = render.damaged.iter().find(|(m, _, _)| *m == glass.mesh);
-    let cracked = ty.mesh_dropped(glass.mesh);
-    if current.is_none() && !cracked {
+fn already_broken(
+    render: &VehicleRender,
+    ty: &omsi_sim::VehicleType,
+    whole: &omsi_geometry::MeshData,
+    glass: &BrokenGlass,
+) -> bool {
+    let mut before = (render.glass_cracks.iter())
+        .filter(|c| c.0 == glass.mesh)
+        .filter_map(|c| render.broken_panes.iter().find(|p| p.0 == c.1))
+        .peekable();
+    if before.peek().is_none() {
         return false;
     }
-    let Some(whole) = omsi_scene::gpu_mesh_of(ty, glass.mesh) else {
-        return false;
-    };
-    let island = shape::pane_island(&whole, glass.point);
-    current.is_some_and(|(_, _, now)| shape::without_pane(now, &whole, &island).is_none())
-        || cracked
-            && (render.glass_cracks.iter().filter(|c| c.0 == glass.mesh))
-                .filter_map(|c| render.broken_panes.iter().find(|p| p.0 == c.1))
-                .any(|p| shape::pane_island(&whole, p.1) == island)
+    let island = shape::pane_island(whole, glass.point);
+    let current = render.damaged.iter().find(|(m, _, _)| *m == glass.mesh);
+    current.is_some_and(|(_, _, now)| shape::without_pane(now, whole, &island).is_none())
+        || ty.mesh_dropped(glass.mesh) && before.any(|p| shape::pane_island(whole, p.1) == island)
 }
 
 /// What a vehicle's body took: a dent, a scratch, a pane fallen out, or all of it mended.
@@ -277,6 +279,28 @@ pub(crate) fn add_mark(
     }
 }
 
+/// `data` dented, the faces of the slots `glass` left as they are at `rest`. Whether it
+/// changed.
+fn dent_body(
+    data: &mut omsi_geometry::MeshData,
+    rest: &omsi_geometry::MeshData,
+    glass: &[u32],
+    dent: &shape::Dent,
+) -> bool {
+    // (all of it fell out: see `nothing`)
+    if data.positions.len() != rest.positions.len() {
+        return false;
+    }
+    let bent = shape::apply_dent(data, Some(rest), dent);
+    for &(first, count, _) in rest.ranges.iter().filter(|r| glass.contains(&r.2)) {
+        for &i in &rest.indices[first as usize..(first + count) as usize] {
+            data.positions[i as usize] = rest.positions[i as usize];
+            data.normals[i as usize] = rest.normals[i as usize];
+        }
+    }
+    bent
+}
+
 /// A dent in mesh `d.mesh`, which is drawn from a copy of this vehicle's own from the first
 /// dent that moves any of it.
 fn add_dent(
@@ -295,16 +319,7 @@ fn add_dent(
     };
     // (the glass of a door breaks but does not bend: its cracks lie on it)
     let glass = ty.glass_slots(d.mesh).unwrap_or_default();
-    let dent = |data: &mut omsi_geometry::MeshData| {
-        let bent = shape::apply_dent(data, Some(&rest), &d.dent);
-        for &(first, count, _) in rest.ranges.iter().filter(|r| glass.contains(&r.2)) {
-            for &i in &rest.indices[first as usize..(first + count) as usize] {
-                data.positions[i as usize] = rest.positions[i as usize];
-                data.normals[i as usize] = rest.normals[i as usize];
-            }
-        }
-        bent
-    };
+    let dent = |data: &mut omsi_geometry::MeshData| dent_body(data, &rest, &glass, &d.dent);
     if let Some((_, id, data)) = render.damaged.iter_mut().find(|(m, _, _)| *m == d.mesh) {
         if dent(data) {
             renderer.update_mesh(scene, *id, &data.positions, &data.normals, &data.uvs);
@@ -472,9 +487,7 @@ fn lose_pane(
             render.damaged.push((mesh, id, left));
         }
     }
-    let mut rim = ty.mesh_data(mesh).map_or_else(nothing, |pane| {
-        shape::glass_rim_mesh(&pane, mesh as u32, point)
-    });
+    let mut rim = shape::glass_rim_mesh(&whole, mesh as u32, point);
     if rim.indices.is_empty() {
         rim = nothing();
     }
@@ -548,6 +561,33 @@ pub(crate) fn carry_damage(
 #[cfg(test)]
 mod vehicle_damage_tests {
     use super::*;
+
+    #[test]
+    fn a_door_bends_round_its_glass_and_once_all_of_it_fell_out_no_more() {
+        let quad = |x: f32| [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)].map(|(y, z)| glam::vec3(x, y, z));
+        let door = omsi_geometry::MeshData {
+            positions: [quad(0.0), quad(0.01)].concat(),
+            normals: vec![glam::Vec3::X; 6],
+            uvs: vec![glam::Vec2::ZERO; 6],
+            ranges: vec![(0, 3, 0), (3, 3, 1)],
+            indices: (0..6).collect(),
+            one_sided: false,
+        };
+        let dent = shape::Dent {
+            point: glam::vec3(0.0, 0.3, 0.3),
+            push: -glam::Vec3::X,
+            depth: 0.2,
+            radius: 2.0,
+            max_depth: 0.5,
+            seed: 1,
+            keep: None,
+        };
+        let mut data = door.clone();
+        assert!(dent_body(&mut data, &door, &[1], &dent));
+        assert_ne!(data.positions[..3], door.positions[..3]);
+        assert_eq!(data.positions[3..], door.positions[3..]);
+        assert!(!dent_body(&mut nothing(), &door, &[1], &dent));
+    }
 
     #[test]
     fn a_layer_takes_more_faces_slot_by_slot() {
