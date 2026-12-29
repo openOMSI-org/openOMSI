@@ -224,14 +224,31 @@ fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     // (two reads: four cost Apple's chips more than making the occlusion)
     let mean = textureSampleLevel(t_ao, s_ao, at / size, 0.0).rg;
     let own = textureLoad(t_ao, vec2<i32>(min(at, size - vec2<f32>(1.0))), 0).rg;
-    // At an edge the filtered read mixes two surfaces: the depths tell this one's share.
-    let apart = mean.g - own.g;
-    let k = (z - own.g) / select(apart, 1.0, abs(apart) < tol * 0.1);
-    let across = abs(apart) >= tol * 0.1 && k > 0.0 && k < 20.0;
-    // (1: a door or a panel that is not in the depth prepass, the AO behind it must not show)
-    var ao = select(1.0, clamp(own.r + (mean.r - own.r) * k, 0.0, 1.0), across);
-    ao = select(ao, own.r, abs(own.g - z) < tol * 1.5);
-    return select(ao, mean.r, abs(mean.g - z) < tol * 0.5);
+    if (abs(mean.g - z) < tol * 0.5) {
+        return mean.r;
+    }
+    if (abs(own.g - z) < tol * 1.5) {
+        return own.r;
+    }
+    // At an edge, the neighbour at this surface's depth. None: a part that is not in the
+    // depth prepass (`prepass_items`), and the edges of what is behind it must not show.
+    if (abs(mean.g - own.g) < tol * 0.1) {
+        return 1.0;
+    }
+    let here = vec2<i32>(at);
+    let side = select(vec2<i32>(-1), vec2<i32>(1), fract(at) >= vec2<f32>(0.5));
+    let last = vec2<i32>(size) - vec2<i32>(1);
+    var ao = 1.0;
+    var best = tol * 1.5;
+    for (var i = 1; i < 4; i = i + 1) {
+        let c = clamp(here + side * vec2<i32>(i & 1, i >> 1u), vec2<i32>(0), last);
+        let tap = textureLoad(t_ao, c, 0).rg;
+        if (abs(tap.g - z) < best) {
+            best = abs(tap.g - z);
+            ao = tap.r;
+        }
+    }
+    return ao;
 }
 // the tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and where
 // they lie: x, y the south-west corner (render-origin relative), z the side, w 1 when set

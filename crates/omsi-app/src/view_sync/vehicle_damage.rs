@@ -335,7 +335,7 @@ fn add_to_layer(
             // (linear light: the paint's pale band is near white on black rubber)
             if render.wheels.iter().any(|(m, _)| *m == mesh) {
                 colors[1] = [0.32, 0.32, 0.31, 0.7];
-                colors[2] = [0.14, 0.135, 0.125, 0.25];
+                colors[2] = [0.18, 0.175, 0.16, 0.36];
             }
             let mats = overlay_materials(renderer, scene, render, colors);
             // (an instance keeps the slots of its first mesh: a later scratch may need them all)

@@ -805,6 +805,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No more thin dark lines on the dashboard**: with ambient occlusion on, the edge of the windscreen or
+  of a wall hidden behind a display or another part of the cab drew a fine line across it.
 - **Windows: "Stop" in the launcher ends the game again** when a 32-bit OMSI plugin is loaded. It said
   "could not stop process" and the game ran on. The game is now asked to close, saves its session, and
   is ended by force only when it does not close within a few seconds.
