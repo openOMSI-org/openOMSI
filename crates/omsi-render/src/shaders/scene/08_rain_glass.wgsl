@@ -639,26 +639,11 @@ fn drop_reach(size_px: f32, height: f32) -> f32 {
 // explicit level some Windows drivers took its small levels unfiltered - the street behind
 // a wet windscreen in squares of four and eight pixels, #4258.)
 fn glass_blur(uv: vec2<f32>, lod: f32) -> vec3<f32> {
-    let c = clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999));
-    // At low mip levels (sharp raindrop refraction), a single hardware trilinear fetch
-    // avoids 4 redundant samples with no visible blockiness.
-    if (lod <= 1.2) {
-        let s = glass_tap(c, lod);
-        if (s.w <= 0.0) {
-            return vec3<f32>(bitcast<f32>(0x7fc00000u));
-        }
-        return s.rgb;
-    }
     let dims = vec2<f32>(textureDimensions(t_env));
-    let o = exp2(lod) * 0.65 / dims;
-    if (lod <= 2.8) {
-        let s = glass_tap(c + o * 0.5, lod) + glass_tap(c - o * 0.5, lod);
-        if (s.w <= 0.0) {
-            return vec3<f32>(bitcast<f32>(0x7fc00000u));
-        }
-        return s.rgb / s.w;
-    }
-    var s = glass_tap(c + vec2<f32>(o.x, o.y * 0.5), lod);
+    let o = exp2(lod) * 0.75 / dims;
+    let c = clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999));
+    var s = glass_tap(c, lod) * 2.0;
+    s = s + glass_tap(c + vec2<f32>(o.x, o.y * 0.5), lod);
     s = s + glass_tap(c + vec2<f32>(-o.x * 0.5, o.y), lod);
     s = s + glass_tap(c + vec2<f32>(-o.x, -o.y * 0.5), lod);
     s = s + glass_tap(c + vec2<f32>(o.x * 0.5, -o.y), lod);
@@ -872,7 +857,8 @@ fn frost_over(col: vec3<f32>, a: f32, ice: vec3<f32>, f: f32) -> vec4<f32> {
 // the traffic's cars and buses, seen from the street. OMSI gives only some buses a rain film,
 // and only the player's own wets it, so every other window stayed dry and clear in a downpour.
 // The same drops and runners (`glass_water`), as wet as the roads (`camera.shadow.w`); none
-// on the player's own bus, whose films carry its rain.
+// on the player's own bus, whose films carry its rain (nor on the glass screens in
+// an articulated bus's rear saloon, which stood in the rain).
 fn pane_rain(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>) -> GlassWater {
     // (none under a snow cover, as the bodies' drops: `camera.ambient.w`, Enhanced's
     // `enh.weather.y`; a uniform test, so the whole draw leaves `glass_water` out)
@@ -880,7 +866,7 @@ fn pane_rain(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>) -> GlassWater {
     if (DRY || !WET || !WEATHER_GLASS || wet <= 0.01) {
         return GlassWater(vec3<f32>(0.0, 0.0, 1.0), 0.0, vec3<f32>(0.0, 0.0, 1.0), 0.0, 0.0, 0.0, 0.0);
     }
-    let own = near_player_vehicle(world) > 0.5;
+    let own = (near_player_vehicle(world) > 0.5) | rear_screen(world, n);
     let far = distance(world, camera.cam_pos.xyz) > 80.0;
     let w = select(wet, 0.0, own || far);
     return glass_water(world, local, n, w, camera.post.y, false, false);

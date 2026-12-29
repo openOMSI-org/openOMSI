@@ -327,7 +327,7 @@ impl CasterSearch<'_> {
                 }
             }
             ranges.clear();
-            for (ri, (_, _, slot)) in m.ranges.iter().enumerate() {
+            for (ri, (_, _, slot)) in m.far_ranges().iter().enumerate() {
                 let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
                 let Some(mat) = scene.materials.get(mat_id) else {
                     crate::passes::batch::warn_invalid_material(inst.mesh, *slot, mat_id);

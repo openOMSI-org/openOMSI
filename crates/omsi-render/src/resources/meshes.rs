@@ -25,6 +25,9 @@ pub struct GpuMesh {
     pub(crate) pose: u32,
     pub ranges: Vec<(u32, u32, u32)>,
     pub(crate) range_bounds: Box<[RangeBounds]>,
+    /// How many ranges are drawn from afar, and how close (in the instance's heights) the
+    /// rest join them (see `Renderer::set_near_ranges`).
+    pub(crate) near: Option<(usize, f32)>,
     pub bounds_center: Vec3,
     pub bounds_radius: f32,
     /// Half the size of the mesh's box about `bounds_center`.
@@ -405,6 +408,7 @@ impl MeshPage {
             pose: 0,
             ranges: data.ranges.clone(),
             range_bounds: range_bounds(data),
+            near: None,
             bounds_center: center,
             bounds_radius: half.length(),
             bounds_half: half,
@@ -420,6 +424,13 @@ impl MeshPage {
 }
 
 impl GpuMesh {
+    /// The ranges seen from everywhere: what shadows, rays and the roof map take.
+    pub(crate) fn far_ranges(&self) -> &[(u32, u32, u32)] {
+        &self.ranges[..self
+            .near
+            .map_or(self.ranges.len(), |n| n.0.min(self.ranges.len()))]
+    }
+
     pub(crate) fn left_out(vertex_buf: wgpu::Buffer, index_buf: wgpu::Buffer) -> GpuMesh {
         GpuMesh {
             vertex_buf,
@@ -435,6 +446,7 @@ impl GpuMesh {
             pose: 0,
             ranges: Vec::new(),
             range_bounds: Box::default(),
+            near: None,
             bounds_center: Vec3::ZERO,
             bounds_radius: 0.0,
             bounds_half: Vec3::ZERO,

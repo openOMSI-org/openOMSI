@@ -74,6 +74,7 @@ impl Renderer {
         m.vertex_bytes = 0;
         m.index_bytes = 0;
         m.ranges.clear();
+        m.near = None;
         m.bounds_center = Vec3::ZERO;
         m.bounds_radius = 0.0;
         m.bounds_half = Vec3::ZERO;

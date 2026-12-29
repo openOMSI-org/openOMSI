@@ -8,6 +8,41 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Walls answer, and sounds come round the corner** (*Settings → Sound → Buildings and echoes*): a
+  house front beside the bus throws its sound back from its own side, sooner the nearer it is, so you
+  hear a gap between two houses go by. A vehicle hidden by a building is heard from the corner it will
+  come round, no longer through the wall. Lying snow makes a street echo less. Streets of added maps
+  echo too: houses without a collision box were not heard before.
+- **Buildings and echoes are on for everybody on a computer**, once after this update also where they
+  were off. Turn them off again in *Settings → Sound* and they stay off. Phones keep them off.
+- **3D sound for headphones comes on by itself** when the computer says that headphones are what it
+  plays on, and goes off again on loudspeakers. *Settings → Sound → 3D sound for headphones* has
+  *Auto*, *On* and *Off*; choose *On* when your headphones are taken for loudspeakers.
+- **Cleaner engines, announcements and radio** with *Buildings and echoes* or *3D sound for
+  headphones* on: a sound played faster or slower than it was recorded, as every engine is, keeps its
+  treble and no longer has a faint hiss beside it.
+- **See a map's whole network before you choose it**: the route button on a map in *Choose a map* shows
+  every line over its roads, a colour each, with a legend. Click a line, on the map or in the
+  list, to drive it: its route and stops then show in the same colour. On the *Drive* page, *Show
+  every line on the map* does the same for the map you are on.
+- **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
+  click on a line. On a first start, a map no longer waits until the picture of the bus is ready.
+- **Choose which messages appear on the screen**: every kind of note now has its own switch, such as the
+  weather, the cameras, the bus's controls, what passengers say, accidents, online play, errors and
+  what to do next. Keep the passengers' remarks and switch off the camera numbers, for example. Notifications
+  from plugins and from the server have a switch too. Find them in the settings: *General → Messages on
+  the screen* in the launcher, *Interface → Messages on the screen* in the game. Everything stays on until
+  you change it.
+- **Settings lined up in the launcher**: a setting's switch or list, its *Setting help* button and its star
+  now sit at the same height.
+- **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
+  out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
+  stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.
+- **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
+  under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
+  leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
+  a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
+  crowns thin out. It is part of *Detailed trees* and *Windy trees*.
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).
@@ -43,6 +78,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   then throws somebody who is on their feet off balance. They cry out, go down on their hands and
   knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
   driving* turns it off.
+- **Electric buses have a real battery**: the game works out the energy itself, in kWh, from the force
+  at the wheels, the weight and the speed. Braking charges the battery again, and heating or air
+  conditioning costs range on cold and hot days. Before, some electric buses ran empty twice as fast
+  as in OMSI 2, and others burnt diesel. *Charge* in the game menu, at a depot or a petrol station,
+  and *Start with a full tank* fill the battery. The information bar shows the charge, and a bus of
+  your depot keeps it and counts the kWh used.
+- **Hybrid buses save fuel**: braking fills a small battery whose motor then takes work off the
+  diesel, and the charge shows beside the fuel. A hybrid with a battery of its own, such as the Volvo
+  7900 H, uses it at the pace of OMSI 2 instead of twice as fast.
+- **The trip report shows the consumption**: litres and l/100 km, or kWh and kWh/km.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.
@@ -421,6 +466,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
+  frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
+  Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
 - **Lighter on your other programs**: while another window has the focus, the game draws at most 30
   frames a second, as it already did when minimised, and goes back to full speed when you return.
   With *Keep driving in the background* on, or in VR, it keeps its full frame rate.
@@ -722,9 +770,41 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A kerb pushes the steering wheel back**: with a force feedback wheel, a front tyre pressed against a
+  kerb now turns the wheel away from it, on either side and even at walking pace. Before, a kerb only
+  shook the wheel. *Impact vibration* sets how strong it is (#2977, #3456).
+- **The launcher offers to test your wheel's direction**: a force feedback wheel that was never tested gets
+  a line on *Home* and on its page under *Controls → Game controllers*. A wheel that pushes the wrong
+  way pulls away from the centre; the test finds out in a few seconds, and never starts by itself (#5111).
+- **Force feedback off lets go of the wheel**: the game no longer holds it for itself, so its own software
+  decides how it feels, for example the centring spring of Logitech G HUB (#1778). On Windows.
+- ***Wheel rotation* and *Full lock at* say what they do**, in the launcher and in the game. *1:1* turns
+  your wheel and the one in the cab alike.
+- **Steering wheels up to 2700°**: *Wheel rotation*, *Full lock at* and *Cab wheel rotation* stopped at
+  1800°, and some buses turn their steering wheel further than that.
+- **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
+  and outer cones went dark as soon as you left its axis. It now shows at half strength all round, as in
+  OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).
+- **Rain on the windows costs less**: the drops the wipers sweep are drawn by the graphics card, no longer
+  painted by the processor and sent to it, and they move in every frame at every rain quality.
+- **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
+  handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
+  screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.
+- **AI buses use the depot file their AI list names**: a timetable bus of a plain vehicle group
+  (`[aigroup_2]`) whose group names a `.hof` now runs with that file. Before, it could get another
+  depot file of its folder, often the first one, and show a wrong destination or none.
 - **The tail of a bus swings out as far as in OMSI 2**: buses whose `[boundingbox]` or `[cog]` lies off
   the middle turned about the wrong point. A three-axle bus from a player's report swung its tail out
   1.5 m on full lock instead of 1 m. Some buses now turn a little differently, as they do in OMSI 2 (#4103).
+- **Heating knobs stay on their panel**: on some buses, such as the Scania Citywide and the Volvo of the
+  Valiant Citybus Family, they flew off or turned off centre while the mouse moved them. A click or a
+  very small turn no longer sends them to the other end by itself either.
+- **Buttons with two turning points**: where a model gives one by hand and then `origin_from_mesh`, only
+  the second counts, as in OMSI 2.
+- **Pedestrians keep to the lights**: some crossed on red, because they were put out in the middle of a
+  crossing, set off from halfway along a pavement, or took the last second of a green after a long wait.
+  They now start only while the green gives them time to get across. Where a crossing has no light for
+  pedestrians, they wait until the cars have red.
 - **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
   to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
   somebody with both hands full leaves it to the next person (#5486).

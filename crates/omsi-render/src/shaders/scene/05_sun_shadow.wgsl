@@ -172,6 +172,9 @@ fn shadow_push_far(n: vec3<f32>, ndl: f32) -> vec3<f32> {
     return n * (0.3 + 0.6 * (1.0 - ndl));
 }
 
+// How much farther towards the sun a tree's tuft looks its shadow up (`tree_detail`).
+var<private> crown_lift: f32;
+
 // `thin`: an alpha-tested card (leaves, fences), whose normal says nothing about its plane
 // (OMSI points a tree's normals up): no receiver plane, the lookup moves half a metre
 // towards the sun instead, which keeps a crown from speckling itself.
@@ -179,7 +182,7 @@ fn sun_shadow(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     if (camera.shadow.x < 0.5) {
         return 1.0;
     }
-    let world = world_in + select(vec3<f32>(0.0), camera.sun_dir.xyz * 0.5, thin);
+    let world = world_in + select(vec3<f32>(0.0), camera.sun_dir.xyz * (0.5 + crown_lift), thin);
     let ndl = clamp(dot(n, camera.sun_dir.xyz), 0.0, 1.0);
     let close = shadow_close(world, n, ndl, thin);
     if (close.y >= 0.999) {

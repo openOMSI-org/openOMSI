@@ -3,6 +3,8 @@
 //! close to cars, and passing on the other half of the road - when it may, and when it may
 //! not.
 
+mod lane_closures;
+
 use super::*;
 use crate::ai_traffic::setup::RandomTypes;
 use crate::traffic::{Lane, LaneBuilder};

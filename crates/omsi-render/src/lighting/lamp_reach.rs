@@ -13,9 +13,9 @@ pub(crate) fn shown_radius(l: &PointLight, exposure: f32) -> f32 {
 /// windowed falloff drops below `UNSEEN` on a white diffuse surface. Keeps `gpu_light.extra.w`
 /// unchanged so the shader's falloff curve inside this radius is bit-exact.
 pub(crate) fn effective_bin_radius(l: &PointLight, exposure: f32) -> f32 {
-    // 0.002 for directional headlamps (matching `daylight_reach`); 0.004 for point/housed
-    // street lamps (< 0.5/255 on asphalt roads, < 1/255 on walls).
-    let unseen: f32 = if l.beam != 0.0 { 0.002 } else { 0.004 };
+    // 0.002 linear for directional headlamps (matching `daylight_reach`); 0.0006 linear for
+    // point/housed street lamps (~2/255 sRGB on a white wall, < 1/255 on typical walls/asphalt).
+    let unseen: f32 = if l.beam != 0.0 { 0.002 } else { 0.0006 };
     let r = shown_radius(l, exposure);
     if !(r > 0.0 && exposure > 0.0) {
         return r;

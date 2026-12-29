@@ -1832,6 +1832,43 @@ Parameters: `cars` integer; `share` number, optional.
 omsi.traffic.set_density(50)
 ```
 
+### omsi.traffic.set_lane_closures
+
+`omsi.traffic.set_lane_closures(lanes)` → boolean
+
+Check for this function before calling it on older builds.
+Each array entry supplies integer tile coordinates `tx` and `ty`, the map object's
+`id` and the zero-based street `path`. A successful call replaces this plugin's
+set of up to 512 lane keys. Keys may refer to tiles outside the streamed area.
+Pass an empty table to clear. Renew within five simulation seconds. Restrictions
+from different plugin instances are combined, even when they share a name.
+Returns false without a traffic simulation
+or on LAN clients. Malformed keys raise an error before any change.
+
+Free traffic checks lateral gaps and merges one lane at a time toward an open
+street. Scheduled services can bring a planned exit merge forward across a
+connected, stop-free parallel stretch. Keep a usable lane and enough approach
+distance open. This does not control player steering or change map files.
+
+For example, on a three-lane road with paths 0, 1 and 2, the following
+requests traffic to merge toward path 0. Substitute the keys for your map.
+
+```lua
+local close = omsi.traffic.set_lane_closures
+if close then
+    local lanes = {
+        {tx = -1, ty = 0, id = 42, path = 1},
+        {tx = -1, ty = 0, id = 42, path = 2},
+    }
+    omsi.every(1, function()
+        if omsi.map.name() == "Example" then
+            local time = omsi.world.time()
+            close(time and time % 86400 < 6 * 3600 and lanes or {})
+        end
+    end)
+end
+```
+
 ### omsi.traffic.spawn
 
 `omsi.traffic.spawn(at, [options])` → the car's id, or nil
@@ -3847,7 +3884,7 @@ Whether the game menu is open.
 
 `omsi.game.notify(text, [kind], [seconds])` → boolean
 
-A notification of the game's own (the cards the server's messages use): `kind` `"info"`, `"warning"` or `"alert"`.
+A notification of the game's own (the cards the server's messages use): `kind` `"info"`, `"warning"` or `"alert"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.
 
 Parameters: `text` string; `kind` string, optional; `seconds` number, optional.
 
@@ -4341,7 +4378,7 @@ end)
 - **`crash`**`(energy_kj, speed_kmh)`: The player's bus crashed: every crash, also one the same as the last (the screen's "Crash: 136 kJ"); above 50 kJ it is a heavy one. *Since 0.2.21.*
 - **`pedestrian`**`(count)`: The bus knocked people down. *Since 0.2.21.*
 - **`jolt`**`(along, across, speed_kmh, passengers)`: The bus braked, sped up or cornered hard enough to cost driving rating (m/s², signed); at most one a second. *Since 0.2.21.*
-- **`service`**`(kind, by, amount)`: The player's bus was serviced or moved. `kind`: `"refuel"` (amount: litres put in), `"wash"` (amount: the dirt left), `"repair"` (amount: the game minutes it took), `"reset"` or `"teleport"`; `by`: `"player"`, `"plugin"`, `"host"` or `"game"`. *Since 0.2.21.*
+- **`service`**`(kind, by, amount)`: The player's bus was serviced or moved. `kind`: `"refuel"` (amount: litres put in, % for an electric bus), `"wash"` (amount: the dirt left), `"repair"` (amount: the game minutes it took), `"reset"` or `"teleport"`; `by`: `"player"`, `"plugin"`, `"host"` or `"game"`. *Since 0.2.21.*
 - **`ai_collision`**`(id, energy_kj)`: The player's bus hit an AI vehicle (its id, as `traffic.list` gives it) with this energy. *Since 0.2.22.*
 
 ### Duty and stops

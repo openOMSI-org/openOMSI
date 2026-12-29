@@ -508,12 +508,12 @@ impl LampShadow {
         proj * view
     }
 }
-pub(crate) const LIGHT_GRID_SIDE: usize = 64;
+pub(crate) const LIGHT_GRID_SIDE: usize = 128;
 /// (32: a depot or a bus interior with many lamps lost the farthest past 16 in a cell)
 pub(crate) const LIGHT_CELL_CAP: usize = 32;
-/// Strongest lights retained per 12.5 m Enhanced cell (up to 4 priority vehicle beams + 4..8
-/// strongest nearby street lamps); keeps the 32-slot GPU stride untouched so empty slots stop early.
-const ENHANCED_CELL_CAP: usize = 8;
+/// Strongest lights retained per 12.5 m Enhanced cell; keeps the 32-slot GPU stride
+/// untouched so empty slots stop early while preserving dense depots and bus stations.
+const ENHANCED_CELL_CAP: usize = 16;
 /// The lights a cell holds for the classic picture: Omsi.exe lights a draw with at most the
 /// eight Direct3D lights nearest it, and the classic shader working through a cell's 32
 /// for every pixel of a city at night halved the frame rate on small graphics chips (#1467).
@@ -752,10 +752,15 @@ impl Renderer {
             }
             // Lights whose sphere lies wholly outside the view frustum (and beyond the player's
             // vehicle margin for underside puddle reflections) cannot affect any visible pixel.
+            // On ray-traced frames, `gi_lamps` in `rt_gi.wgsl` reads this grid for off-screen
+            // bounce points, so keep all in-grid lights there.
             let in_view = view_planes
                 .as_ref()
                 .is_none_or(|vp| vp.contains_sphere(p, radius));
-            if !in_view && (p - cam_rel).length_squared() > (radius + 16.0).powi(2) {
+            if self.rt.is_none()
+                && !in_view
+                && (p - cam_rel).length_squared() > (radius + 16.0).powi(2)
+            {
                 continue;
             }
             // The enhanced path's own marks in `pos.w`, which the classic shader reads as a

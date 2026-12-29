@@ -42,7 +42,7 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     // (the ice is lit by the street behind it, and a little by the saloon's lamps)
     var frost_lit = vec3<f32>(0.0);
     if (frost > 0.001) {
-        frost_lit = mist_col / 0.9 + interior_lamps_area(in.world, -g.out, in.params2.z) * 0.3;
+        frost_lit = mist_col / 0.9 + interior_lamps_area(in.world, -g.out, in.params2.z, false) * 0.3;
     }
     // the view through the wet glass between the drops: softened by the film of water
     // (a running film scatters the light by a fraction of a degree: some 0.7 % of the

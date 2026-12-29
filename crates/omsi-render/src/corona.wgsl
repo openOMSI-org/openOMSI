@@ -152,7 +152,7 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
             let inner = in.extra.x;
             let outer = in.dir.w;
             let ang = acos(clamp(dot(axis, vdir), -1.0, 1.0));
-            var from_side = select(0.0, 1.0, ang > inner);
+            var from_side = 0.5;
             if (outer > inner + 0.0001) {
                 from_side = clamp((ang - inner) / (outer - inner), 0.0, 1.0);
             }
@@ -200,7 +200,7 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
         // seen from the side it shows, from within its inner cone the glow does instead,
         // and from behind (2..3 rad off its axis) it fades out
         let ang = acos(clamp(dot(axis, vdir), -1.0, 1.0));
-        var from_side = select(0.0, 1.0, ang > inner);
+        var from_side = 0.5;
         if (outer > inner + 0.0001) {
             from_side = clamp((ang - inner) / (outer - inner), 0.0, 1.0);
         }
@@ -238,7 +238,8 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
         let ang = acos(clamp(dot(normalize(in.dir.xyz), view_dir), -1.0, 1.0));
         let outer = acos(clamp(in.dir.w, -1.0, 1.0));
         let inner = select(0.0, acos(clamp(in.extra.x, -1.0, 1.0)), in.extra.x >= -1.0);
-        let k = clamp((outer - ang) / max(outer - inner, 0.0001), 0.0, 1.0);
+        // (equal cones: Omsi.exe's interpolation, 0x7f0aa0, gives the mean at every angle)
+        let k = select(clamp((outer - ang) / max(outer - inner, 0.0001), 0.0, 1.0), 0.5, outer - inner < 0.0001);
         if (enhanced) {
             // (smoothly into the cone, and a trace of it outside, in front of the lamp)
             let front = clamp(1.0 - (ang - outer) / 0.6, 0.0, 1.0) * select(0.0, 1.0, ang < 1.65);
@@ -492,12 +493,21 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
         }
         // On the outer 63/64ths of an 8x8 glare quad (`r >= 1.0`) or sub-3px distant spots (`small >= 1.0`),
         // the bitmap sprite contributes zero; skip `soft_picture` and core exponentials completely.
+        // The centre sample is a brightness, not a picture to paste over the sprite: taking
+        // `max(lit, shape)` filled the Gaussian core with the centre's colour even where the
+        // bitmap drew nothing, so a shaped corona collapsed to a dot. Multiplying the bitmap
+        // keeps its outline and hue (#3802).
         var shape = vec3<f32>(0.0);
         if (r < 1.0 && small < 1.0) {
             shape = soft_picture_grad(vec2<f32>(qin.uv.x, 1.0 - qin.uv.y), vec2<f32>(dquv_x.x, -dquv_x.y), vec2<f32>(dquv_y.x, -dquv_y.y)).rgb;
+            // (the core never narrower than a pixel and a half: a far lamp stays a point of
+            // light, as the sprite's distance floor keeps it on the screen)
             let w = max(0.1, px * 1.5);
             let core = exp(-r * r / (w * w)) * 3.0 + exp(-r * 9.0) * 0.35;
             shape = mix(shape * (core + 0.22), shape, wet);
+            // (round, inside the circle the sprite holds: a far lamp's sprite is a few pixels,
+            // the core spans it, and brighter than white even in its corners it showed the
+            // whole quad - a square blot of light for every distant headlamp)
             shape = shape * (1.0 - smoothstep(1.0 - px, 1.0, r));
         }
         let halo = vec3<f32>(tail) * max(lit, vec3<f32>(0.25)) * in.color.a * scale;

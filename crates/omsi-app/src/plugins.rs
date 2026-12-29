@@ -506,6 +506,7 @@ pub(crate) const PLUGIN_COMMANDS: [&str; 14] = [
 ];
 
 mod game_info;
+mod lane_closures;
 pub(crate) use game_info::game_info;
 
 impl Io<'_> {
@@ -858,7 +859,7 @@ impl PluginIo for Io<'_> {
 
     fn message(&mut self, text: &str, seconds: f32) {
         match self.app.as_deref_mut() {
-            Some(app) => app.service_msg = Some((text.to_string(), seconds)),
+            Some(app) => app.service_msg = Some((omsi_hud::notes::from_plugin(text), seconds)),
             None => self.message = Some((text.to_string(), seconds)),
         }
     }
@@ -1187,6 +1188,17 @@ impl PluginIo for Io<'_> {
             t.unsched_factor = s;
         }
         true
+    }
+    fn traffic_set_lane_closures(&mut self, owner: u64, lanes: &[(i32, i32, i64, u16)]) -> bool {
+        let Some(app) = self.app_mut() else {
+            return false;
+        };
+        lane_closures::apply(
+            app.net.lan.as_ref().map(|lan| lan.role),
+            app.session.traffic.as_mut().map(|t| &mut t.sim),
+            owner,
+            lanes,
+        )
     }
     fn traffic_remove(&mut self, id: u64) -> bool {
         self.app_mut().is_some_and(|a| pbus::traffic_remove(a, id))

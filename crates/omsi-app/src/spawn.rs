@@ -507,6 +507,9 @@ pub(crate) fn spawn_player_prepared(
     // still sets what a test asks for)
     if !args.is_resuming() && !args.keep_fuel && crate::settings::Settings::load().full_tank {
         match p.vehicle.refuel() {
+            Some(l) if p.vehicle.electric_charge().is_some() => {
+                log::info!("spawn: battery charged ({l:.0} %)")
+            }
             Some(l) => log::info!("spawn: tank filled ({l:.0} l)"),
             None => log::info!(
                 "spawn: this vehicle has no fuel pump handling (veh_tank): its tank stays as its script set it"

@@ -41,6 +41,9 @@ pub(crate) const ENHANCED: &str = concat!(
 /// The compute pass that skins a human's mesh on the GPU (`render`).
 pub(crate) const SKIN: &str = include_str!("shaders/skin.wgsl");
 
+/// The drops of a rain film splatted into their canvas on the GPU.
+pub(crate) const DROPS_SPLAT: &str = include_str!("drop_splat.wgsl");
+
 const SCENE_PARTS: [&str; 9] = [
     "shaders/scene/01_camera.wgsl",
     "shaders/scene/02_bindings.wgsl",
@@ -287,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (192309, 10375142295377630716)
+            (196944, 12903754654385308363)
         );
     }
 
@@ -505,23 +508,27 @@ mod tests {
     /// And a vehicle's lining past its box lit as the cabin (#2361).
     /// And the WET override in the plain picture's snow too (#4964).
     /// And no cabin lamps on the snow on a pane (#4965).
+    /// And no rain on what faces out through the bus's box, seen from aboard, nor on the screens
+    /// in a rear saloon.
     /// And a road pulled no harder from high above.
     /// And a mirror's glass as bright as the street in it.
     /// And the classic picture's frost white by day.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
+    /// And the trees' tufts and falling leaves, and the hedges' tufts.
     /// And a van's bonnet lit as its outside (#5468).
+    /// And the saloon fill kept off exterior panels (#5464).
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (209972, 16421040650218121615));
+        assert_eq!((scene.len(), fnv1a(&scene)), (223879, 10567497065329546220));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (192309, 10375142295377630716)
+            (196944, 12903754654385308363)
         );
     }
 

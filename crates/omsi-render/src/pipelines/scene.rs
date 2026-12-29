@@ -126,6 +126,11 @@ fn conservative_scene_branches(source: String) -> (String, usize) {
 
 const CONSERVATIVE_PATTERNS: usize = 6;
 
+/// Do the pipelines carry the trees' detail? OpenGL's leave it out (`without_tree_fade`).
+pub(crate) fn details_trees(options: &RenderOptions) -> bool {
+    options.detailed_trees && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl SceneBase {
     /// `omit_enhanced`: the camera group without the enhanced path's textures (see
     /// `camera_layout_entries`).
@@ -284,9 +289,7 @@ impl SceneBase {
             dry: None,
             rain: None,
             snow: None,
-            trees: if options.detailed_trees
-                && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed)
-            {
+            trees: if details_trees(options) {
                 &[("DETAILED_TREES", 1.0)]
             } else {
                 &[]
@@ -387,11 +390,7 @@ impl SceneBase {
                     }),
                     buffers: &[self.vertex_layout.clone()],
                     compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: if fs == "fs_surface_depth" {
-                            &[]
-                        } else {
-                            self.trees
-                        },
+                        constants: self.trees,
                         ..Default::default()
                     },
                 },
@@ -884,7 +883,10 @@ fn depth_pipeline(
                 // (the place and the cut-out's coverage only: see `vs_depth`)
                 entry_point: Some("vs_depth"),
                 buffers: &[scene.vertex_layout.clone()],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: scene.trees,
+                    ..Default::default()
+                },
             },
             primitive: one_sided_primitive(cull),
             depth_stencil: Some(wgpu::DepthStencilState {

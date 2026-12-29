@@ -273,11 +273,11 @@ impl App {
         self.shell.ui.focus = None;
         if self.devtools.take().is_some() {
             self.shell.clear();
-            self.service_msg = Some((omsi_ui::tr("Developer tools closed").into_owned(), 2.0));
+            self.service_msg = Some((omsi_ui::i18n::tr_fill("Developer tools closed", &[]), 2.0));
         } else {
             self.devtools = Some(Box::new(DevTools::new(self.player.as_ref())));
             self.service_msg = Some((
-                omsi_ui::tr("Developer tools (Ctrl+Shift+D closes them)").into_owned(),
+                omsi_ui::i18n::tr_fill("Developer tools (Ctrl+Shift+D closes them)", &[]),
                 3.0,
             ));
         }

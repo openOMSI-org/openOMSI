@@ -19,6 +19,39 @@ pub(crate) fn glass_picture_needed(
     active_film || (enhanced && (rain > 0.001 || wetness > 0.02))
 }
 
+/// What `inside_c.w` and `inside2_c.w` take on top for the front and the rear section of the
+/// player's vehicle when its outer skin is out of sight from `eye`: an eighth for an eye aboard,
+/// two when it is past the section's right side, three past its left one. (A bent bus shows the
+/// one side of its other section through the windows, never both.)
+pub(crate) fn skin_out_of_sight(eye: DVec3, lighting: &Lighting) -> [f32; 2] {
+    // (an outside mirror's camera may stand inside a box wider than the body, but close to its
+    // side: it sees the skin)
+    const MIRROR_ARM: f32 = 0.2;
+    let front = lighting
+        .inside
+        .map(|(o, h, bb)| (o, h, lighting.inside_glass.unwrap_or(bb)));
+    let sections = [front, lighting.puddle_parts.first().copied()];
+    let aboard = sections.iter().flatten().any(|&(o, h, mut bb)| {
+        bb[0] -= 2.0 * MIRROR_ARM;
+        point_in_vehicle_box(eye, &(o, h, bb))
+    });
+    sections.map(|s| {
+        let Some((o, h, bb)) = s.filter(|_| aboard) else {
+            return 0.0;
+        };
+        let (sh, ch) = (h as f32).to_radians().sin_cos();
+        let d = (eye - o).as_vec3();
+        let x = d.x * ch - d.y * sh - bb[3];
+        if x.abs() <= bb[0] * 0.5 {
+            0.125
+        } else if x > 0.0 {
+            0.25
+        } else {
+            0.375
+        }
+    })
+}
+
 impl Renderer {
     fn frame_scene_target(
         &mut self,
@@ -612,12 +645,11 @@ impl Renderer {
                 lighting.ambient,
                 lighting.fog_color,
             ]);
+        let skin_out_of_sight = skin_out_of_sight(camera.position, lighting);
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
-                lighting
-                    .animation_time
-                    .unwrap_or_else(|| self.started.elapsed().as_secs_f32()),
+                self.animation_time(lighting),
                 // (z: the roads are kept clear of the snow, `Lighting::roads_clear`)
                 if lighting.roads_clear { 1.0 } else { 0.0 },
                 // (the sun's height on the screen is read by no shader any more: the close
@@ -737,7 +769,8 @@ impl Renderer {
                     let block = !f.env.no_own_vehicle_lamp_block
                         && point_in_vehicle_box(camera.position, &v);
                     let bb = lighting.inside_glass.unwrap_or(bb);
-                    [bb[3], bb[4], bb[5], if block { 2.0 } else { 1.0 }]
+                    let w = if block { 2.0 } else { 1.0 };
+                    [bb[3], bb[4], bb[5], w + skin_out_of_sight[0]]
                 }
                 None => [0.0; 4],
             },
@@ -764,11 +797,11 @@ impl Renderer {
                 let now = self.started.elapsed().as_secs_f64();
                 let (drift, last) = self.tree_gust_drift.get();
                 let drift = (drift
-                    + lighting.wind.truncate().as_dvec2() * (now - last).clamp(0.0, 1.0))
+                    + tree_wind(lighting.wind).as_dvec2() * (now - last).clamp(0.0, 1.0))
                 .rem_euclid(glam::DVec2::splat(1000.0));
                 self.tree_gust_drift.set((drift, now));
                 let wind = if lighting.windy_trees {
-                    lighting.wind.truncate()
+                    tree_wind(lighting.wind)
                 } else {
                     glam::Vec2::ZERO
                 };
@@ -791,7 +824,9 @@ impl Renderer {
                 None => [1.0, 0.0, 0.0, 0.0],
             },
             inside2_c: match lighting.puddle_parts.first() {
-                Some((_, _, bb)) if lighting.inside.is_some() => [bb[3], bb[4], bb[5], 1.0],
+                Some((_, _, bb)) if lighting.inside.is_some() => {
+                    [bb[3], bb[4], bb[5], 1.0 + skin_out_of_sight[1]]
+                }
                 _ => [0.0; 4],
             },
             cookies: self.lights.cookies.fields(),
@@ -1051,6 +1086,23 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
         ],
         [source.x, source.y, source.z, 0.0],
     ]
+}
+
+impl Renderer {
+    /// The clock the scene moves by (s).
+    pub(crate) fn animation_time(&self, lighting: &Lighting) -> f32 {
+        lighting
+            .animation_time
+            .unwrap_or_else(|| self.started.elapsed().as_secs_f32())
+    }
+}
+
+/// The wind the trees stand in: the weather's, and light air in a calm. Most of OMSI's fair
+/// weathers have no wind at all, and the whole street stood still in them.
+fn tree_wind(weather: Vec3) -> glam::Vec2 {
+    const LIGHT_AIR: f32 = 2.5;
+    let wind = weather.truncate();
+    wind + glam::Vec2::X * (LIGHT_AIR - wind.length()).max(0.0)
 }
 
 #[cfg(test)]

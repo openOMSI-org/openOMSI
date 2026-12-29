@@ -722,7 +722,9 @@ impl AiBody {
         }
         // A wheel hangs over a drop on its spring while the others carry the car; with no
         // wheel near its lane's height the car has nothing to hang from and comes down onto
-        // what is drawn under it, as Omsi.exe's wheel physics drops it.
+        // what is drawn under it, as Omsi.exe's wheel physics drops it. (Kept at the lane's
+        // height, a car whose junction's paths ran half a metre over the drawn road drove
+        // through the junction in the air, #876.)
         if all_hung && any_low {
             for (c, l) in contacts.iter_mut().zip(low.iter()) {
                 if let Some(z) = l {

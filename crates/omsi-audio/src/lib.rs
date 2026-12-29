@@ -14,5 +14,5 @@ pub mod trace;
 pub mod trolley;
 pub mod wav;
 
-pub use mixer::{AudioEngine, Clip, Listener, VoiceId, VoiceParams};
+pub use mixer::{AudioEngine, Clip, Listener, VoiceId, VoiceParams, WALL_REACH, WALLS};
 pub use soundset::SoundSet;

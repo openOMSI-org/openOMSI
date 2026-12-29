@@ -621,8 +621,7 @@ pub(crate) struct MenuState {
     /// The route navigator (ETS2-style map in a corner).
     pub(crate) navigator: Option<navigator::Navigator>,
     pub(crate) menu: Option<menu::Menu>,
-    /// Cursor and view the hover was last worked out for (see the redraw).
-    pub(crate) hover_key: Option<(i32, i32, i32, i32)>,
+    pub(crate) hover_look: crate::app_impl::HoverLook,
     /// The cockpit switch the cursor is over, shown in the HUD.
     pub(crate) hover: Option<String>,
     /// The part under the cursor when it is not a switch, so the HUD can say so.
@@ -809,7 +808,7 @@ pub(crate) struct Pumping {
     pub(crate) kind: &'static str,
     /// The seconds the tank or the dirt has not changed (it ends after `SERVICE_SETTLE`).
     pub(crate) idle: f32,
-    /// The litres in the tank when the pump started (the `service` event's amount).
+    /// The litres in the tank (the % of a battery) when the pump started (the `service` event's amount).
     pub(crate) from: f32,
     /// Who started it (the `service` event's `by`).
     pub(crate) by: &'static str,

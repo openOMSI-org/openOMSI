@@ -217,7 +217,8 @@ without setting up (see [Driving](DRIVING.md#gamepad)).
 | Vibration | shakes, kerb jolts, road and engine tremble | 100 % |
 | Invert force feedback | for a wheel that pushes the wrong way | off (on for a Logitech G27 or G29 on Windows) |
 
-**Test the direction** checks the direction (take your hands off the wheel). A Logitech G923 is
+**Test the direction** checks the direction (take your hands off the wheel). Until a direction is
+saved, *Home* and the wheel's page offer the test. A Logitech G923 is
 turned round by itself. **Reset tuning** puts the tuning back. Changes are saved in
 `~/.openomsi/Inputs/gamectrler.cfg`, the tuning in a section `[openOMSI.FFTuning]` that OMSI 2
 ignores. A running game takes them the next time you drive, or at once with **Reload saved
@@ -368,8 +369,8 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
-| Windy trees (`windy_trees`) | foliage sways in the wind | on |
-| Detailed trees (`detailed_trees`) | no streaky leaves close up, shaded crowns | on |
+| Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
+| Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
 | Road dirt on the vehicles (`procedural_dirt`) | Enhanced: road dirt where it lands, washed by rain; off: the bus's own dirt as in OMSI 2 | on |
 
@@ -447,7 +448,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Wheel rotation (`wheel_range`) | your wheel's rotation lock to lock, 180–1800° | 900° |
+| Wheel rotation (`wheel_range`) | your wheel's rotation lock to lock, 180–2700° | 900° |
 | Full lock at (`wheel_lock`) | wheel angle for the bus's full lock; OMSI = the whole wheel; 1:1 = as far as the cab's steering wheel of each bus turns (`wheel_lock=1`) | OMSI |
 | Cab wheel rotation (`cab_wheel_rotation`) | how far the cab's wheel model turns; Automatic = the bus's own | Automatic |
 | Throttle pedal strength (`pedal_throttle`) | 50–200 % | Normal |
@@ -467,7 +468,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces | on |
+| Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces and, on Windows, leaves it to its own software | on |
 | Invert force feedback by default (`ff_invert`) | wheels with a saved direction keep their own | off |
 | Road texture vibration (`ff_road_vib`) | Off to 400 % | Normal |
 | Impact vibration (`ff_impact_vib`) | Off to 400 % | Normal |
@@ -552,8 +553,8 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
-| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; no effect with 5.1 or 7.1 output | off |
-| Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, tunnels, streets and the inside of your bus echo | off |
+| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; Auto: when the system says the sound comes out of headphones; no effect with 5.1 or 7.1 output | Auto, Off on phones |
+| Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, walls beside you throw sounds back, tunnels, streets and the inside of your bus echo | on, off on phones |
 | Ambience (`ambient`) | places, weather, nature, town | on |
 | Ambience volume (`vol_ambient`) | | 80 % |
 | Passenger voices (`pax_voices`) | Greetings and tickets, Only the ticket asked for, Silent | Greetings and tickets |
@@ -603,6 +604,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
 | Passengers with luggage and mobility aids (`pax_belongings`) | bags, backpacks, suitcases, canes, rollators, prams and wheelchairs; prams and wheelchairs press the pram button (`door_kinderwagenwunsch`) | on |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
+| …also on buses without a standard IBIS (`announce_universal`) | the game plays the recordings itself where the bus has no `IBIS_vor` key or `IBIS_busstop` counter; a bus that announces by itself is left alone | off |
 | How many passengers (`pax_density`) | 0–200 % | 100 % |
 | Read the map's passenger numbers exactly (`pax_stop_numbers_exact`) | a stop's numbers as the map writes them, not rounded as in OMSI 2 | off |
 | Ability to get up (`get_up`) | `Ctrl+Shift+G` gets up and walks | off |
@@ -710,6 +712,8 @@ openOMSI starts the first time.
 | Solid box behind the delay (`hud_delay_box`) | the time ahead or behind on the information bar in white on a solid green, red or amber box, in both panel styles | off |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
 | Notes: tickets and change on the right (`notes_tickets_right`) | for head tracking | off |
+| Notes by topic (`notes_weather`, `notes_view`, `notes_controls`, `notes_passengers`, `notes_accidents`, `notes_online`, `notes_alerts`, `notes_howto`, `notes_other`) | one switch for each: weather and time, cameras and mirrors, the bus's controls, what passengers say, accidents, online play, errors and warnings, what to do next, all other messages | on |
+| Notifications from plugins, from the server (`notes_plugins`, `notes_server`) | shown even with the notes off, unless switched off here | on |
 | Chat in online games (`chat`) | | on |
 | Chat size (`chat_size`) | 50–300 %; `Ctrl+wheel` over the chat too | 100 % |
 | Other players' names above their buses (`name_tags`) | | on |

@@ -188,7 +188,7 @@ fn opaque_items(
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
-    for &(i, _, _) in visible {
+    for &(i, z, _) in visible {
         let inst = &scene.instances[i];
         if inst.ordered {
             blended.push(i);
@@ -199,7 +199,7 @@ fn opaque_items(
         let cull = culls_back_faces(scene, inst);
         let unlit = unlit_code(scene, i, inst, unlit);
         let clip = RangeClip::for_instance(view, scene, i, inst);
-        for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
+        for (ri, (_, _, slot)) in scene.seen_ranges(inst, z).iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
                 warn_invalid_material(inst.mesh, *slot, mat_id);

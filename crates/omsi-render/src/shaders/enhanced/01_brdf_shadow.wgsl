@@ -189,7 +189,7 @@ fn sun_shadow_soft(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
         return 1.0;
     }
     // (half a metre towards the sun for a leaf, as in `sun_shadow`)
-    let world = world_in + select(vec3<f32>(0.0), camera.sun_dir.xyz * select(0.5, CROWN_SHADOW_REACH, is_tree_crown()), thin);
+    let world = world_in + select(vec3<f32>(0.0), camera.sun_dir.xyz * (select(0.5, CROWN_SHADOW_REACH, is_tree_crown()) + crown_lift), thin);
     let ndl = clamp(dot(n, camera.sun_dir.xyz), 0.0, 1.0);
     // (a veil of high cloud spreads the sun into an aureole a few degrees wide: the light
     // comes from a larger source, and the shadow's edge widens with it)

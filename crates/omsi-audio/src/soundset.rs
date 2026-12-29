@@ -22,6 +22,7 @@ use omsi_vehicle::{SoundCfg, SoundEntry};
 use std::path::Path;
 use std::sync::Arc;
 
+mod announcer;
 mod doors;
 mod only_one;
 use only_one::OnlyOne;
@@ -573,6 +574,7 @@ impl SoundSet {
         if engine.pack_too_far(self.pack.id) {
             return;
         }
+        let trigger = self.announcer(trigger);
         if !engine.enabled
             || !self.sounds.iter().any(|s| {
                 s.def

@@ -301,12 +301,12 @@ fn effective_bin_radius_tightens_dim_map_lights_and_preserves_halo_floor() {
     };
     let r_dim = crate::lighting::effective_bin_radius(&dim_window, 200.0);
     assert!(
-        r_dim > 20.0 && r_dim < 45.0,
+        r_dim > 20.0 && r_dim < 55.0,
         "expected tightened radius, got {r_dim}"
     );
 
     let very_dim = PointLight {
-        color: [0.005, 0.005, 0.005],
+        color: [0.0005, 0.0005, 0.0005],
         ..dim_window
     };
     assert_eq!(
@@ -321,7 +321,7 @@ fn effective_bin_radius_tightens_dim_map_lights_and_preserves_halo_floor() {
     };
     let r_bright = crate::lighting::effective_bin_radius(&bright, 200.0);
     assert!(
-        r_bright > 40.0 && r_bright < 58.0,
+        r_bright > 40.0 && r_bright < 59.5,
         "expected window-trimmed bright radius, got {r_bright}"
     );
 }

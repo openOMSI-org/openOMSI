@@ -71,7 +71,7 @@ pub(crate) fn without_traced(src: String) -> String {
 fn without_tree_fade(src: &str) -> String {
     let src = stub_fn(
         src,
-        "fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>) -> f32 {",
+        "fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>, middle: f32) -> f32 {",
         "1.0",
     );
     stub_fn(
@@ -766,7 +766,7 @@ mod tree_detail_tests {
                 !out.contains("cross(dpdx(world), dpdy(world))") && !out.contains("0.65 * crown")
             );
             assert!(out.contains(
-                "fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>) -> f32 {\n    return 1.0;\n}"
+                "fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>, middle: f32) -> f32 {\n    return 1.0;\n}"
             ));
             assert!(out.contains("-> vec3<f32> {\n    return up;\n}"));
             assert_eq!(out.matches("fn ").count(), src.matches("fn ").count());

@@ -152,7 +152,7 @@ pub static FNS: &[ApiFn] = &[
             o("seconds", "number")
         ],
         "boolean",
-        "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`.",
+        "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.",
         NEW,
         Ui,
         false,

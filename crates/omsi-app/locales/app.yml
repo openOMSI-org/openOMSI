@@ -2297,10 +2297,6 @@ _version: 2
   en: "Enable force feedback for the steering wheel and vibration for controllers"
 "For wheels without a saved direction":
   en: "For wheels without a saved direction"
-"The steering wheel's own rotation, lock to lock":
-  en: "The steering wheel's own rotation, lock to lock"
-"How far the wheel turns for the vehicle's full lock":
-  en: "How far the wheel turns for the vehicle's full lock"
 "Adjust how strongly pedal input affects the throttle":
   en: "Adjust how strongly pedal input affects the throttle"
 "Adjust how strongly pedal input affects the brake":
@@ -2829,8 +2825,8 @@ _version: 2
   en: "Windy trees"
 "Detailed trees":
   en: "Detailed trees"
-"Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time":
-  en: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"
+"Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn":
+  en: "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn"
 "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)":
   en: "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)"
 "Stick steers like a wheel (a wheel seen as a gamepad)":
@@ -2941,10 +2937,6 @@ _version: 2
   en: "Stick steering smoothing"
 "Evens out a gamepad stick's small shakes (off: the stick as it reads)":
   en: "Evens out a gamepad stick's small shakes (off: the stick as it reads)"
-"Your wheel's rotation from lock to lock":
-  en: "Your wheel's rotation from lock to lock"
-"Rotation for the bus's full lock":
-  en: "Rotation for the bus's full lock"
 "Pedal response":
   en: "Pedal response"
 "Enable steering forces and gamepad rumble":
@@ -3011,8 +3003,8 @@ _version: 2
   en: "Latching switch | choose its action or behaviour"
 "Choose its action or switch behaviour":
   en: "Choose its action or switch behaviour"
-"The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still":
-  en: "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"
+"The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm":
+  en: "The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm"
 "Built-up snow on roads and roofs":
   en: "Built-up snow on roads and roofs"
 "Road dirt on the vehicles":
@@ -4863,6 +4855,42 @@ _version: 2
   en: "Notes: tickets and change"
 "Notes: tickets and change on the right":
   en: "Notes: tickets and change on the right"
+"Messages on the screen":
+  en: "Messages on the screen"
+"Choose which messages appear while you drive":
+  en: "Choose which messages appear while you drive"
+"Notes: weather and time":
+  en: "Notes: weather and time"
+"Notes: cameras and mirrors":
+  en: "Notes: cameras and mirrors"
+"Notes: the bus's controls":
+  en: "Notes: the bus's controls"
+"Notes: what passengers say":
+  en: "Notes: what passengers say"
+"Notes: accidents and the police":
+  en: "Notes: accidents and the police"
+"Notes: online play":
+  en: "Notes: online play"
+"Notes: errors and warnings":
+  en: "Notes: errors and warnings"
+"Notes: what to do next":
+  en: "Notes: what to do next"
+"Notes: all other messages":
+  en: "Notes: all other messages"
+"Notifications from plugins":
+  en: "Notifications from plugins"
+"Notifications from the server":
+  en: "Notifications from the server"
+"Lights, gears, cruise control, radio, autopilot, fuel and washing":
+  en: "Lights, gears, cruise control, radio, autopilot, fuel and washing"
+"The other players, the voice chat and what the host does":
+  en: "The other players, the voice chat and what the host does"
+"What went wrong or is not allowed":
+  en: "What went wrong or is not allowed"
+"The key to press or the next step, when you place a vehicle or walk for instance":
+  en: "The key to press or the next step, when you place a vehicle or walk for instance"
+"Saves, settings, vehicles and the rest":
+  en: "Saves, settings, vehicles and the rest"
 "The handbrake, the engine, a door: what keeps the bus standing":
   en: "The handbrake, the engine, a door: what keeps the bus standing"
 "What the bus's scripts write on the screen, the announcements among them":
@@ -5357,6 +5385,10 @@ _version: 2
   en: "Choose from the depot file"
 "Announcement (Q)":
   en: "Announcement (Q)"
+"…also on buses without a standard IBIS":
+  en: "…also on buses without a standard IBIS"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once":
+  en: "Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once"
 "Drive another vehicle":
   en: "Drive another vehicle"
 "Drive another vehicle...":
@@ -10720,6 +10752,24 @@ _version: 2
   en: "ticket"
 "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
   en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."
+"Charge":
+  en: "Charge"
+"Charges the battery of the current vehicle":
+  en: "Charges the battery of the current vehicle"
+"Charging... (drive off to stop)":
+  en: "Charging... (drive off to stop)"
+"Charging stopped":
+  en: "Charging stopped"
+"Charging: {now:.0} %":
+  en: "Charging: {now:.0} %"
+"charged: {now:.0} %":
+  en: "charged: {now:.0} %"
+"{value} battery":
+  en: "{value} battery"
+"energy used":
+  en: "energy used"
+"Battery low":
+  en: "Battery low"
 "Send crash reports":
   en: "Send crash reports"
 "Help fix crashes?":
@@ -10746,3 +10796,21 @@ _version: 2
   en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."
+"Show every line on the map":
+  en: "Show every line on the map"
+"Click a line to drive it.":
+  en: "Click a line to drive it."
+"Choose this map":
+  en: "Choose this map"
+"This map has no line to draw.":
+  en: "This map has no line to draw."
+"How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.":
+  en: "How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle."
+"How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.":
+  en: "How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle."
+"{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.":
+  en: "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it."
+"The direction is right":
+  en: "The direction is right"
+"Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
+  en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."
