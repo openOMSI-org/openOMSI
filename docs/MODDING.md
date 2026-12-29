@@ -110,7 +110,37 @@ Each keyword is described in a section below or on its own page.
 | `openomsi_climate.cfg` | Monthly climate for natural weather | [Climate](#climate-of-a-map) |
 | `trolley.txt` | The overhead wire | [Trolleybuses](TROLLEYBUS.md) |
 | `openomsi-realmap/` | A pre-built map picture for the navigator and city map | [Map packages](MAP_PACKAGE.md) |
+| `openomsi-career.json` | People and events of the map's own for careers | [Career events](#a-maps-own-career-events) |
 | `dependencies.json` | Signed publisher packs the map needs | [Publisher packs](PUBLISHER_PACKS.md) |
+
+### A map's own career events
+
+A map can bring people and events to the [careers](LAUNCHER.md#career) made on it, in a file
+`openomsi-career.json` beside its `global.cfg` (UTF-8, 512 KB at most). Every part may be left out:
+
+```json
+{
+  "people": { "tutor": "Hanna Krause", "dispatcher": "Jo Weber", "trainee": "Mika Lange", "rival": "Kai Blitz" },
+  "regulars": ["Olga from the bakery", "Professor Stein"],
+  "events": [
+    {
+      "who": "Olga from the bakery",
+      "line": "5",
+      "text": "The oven is broken and I have forty rolls to deliver. Can I put them beside you?",
+      "answers": [
+        { "text": "Of course", "reply": "The whole bus smells of rolls.", "reputation": 3, "money": -5 },
+        { "text": "Sorry, no", "reply": "Then I will walk.", "reputation": -2 }
+      ]
+    }
+  ]
+}
+```
+
+- `line` limits an event to one line; without it the event can come on any.
+- An answer may change `money` (-300 to 300), `reputation` (-10 to 10) and `trust`, the dispatcher's
+  (-10 to 10); larger numbers are brought back to these. An event has one to three answers.
+- The texts are shown as they are written, in the map's own language.
+- The file is read when a career begins on the map or moves to it.
 
 ### Script variables and callbacks
 

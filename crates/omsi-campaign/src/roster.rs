@@ -277,19 +277,19 @@ impl Campaign {
             return self.own_line.clone();
         }
         // (a replacement is sent first to the lines still to be learnt)
+        let known = |l: &str| self.reputation_of(&self.map, l);
         let mut unknown: Vec<&str> = lines
             .iter()
             .copied()
-            .filter(|l| (1..40).contains(&self.reputation_of(&self.map, l)))
+            .filter(|l| (1..40).contains(&known(l)))
             .collect();
-        if unknown.len() < 3 {
-            unknown.extend(
-                lines
-                    .iter()
-                    .filter(|l| self.reputation_of(&self.map, l) == 0)
-                    .take(3 - unknown.len()),
-            );
-        }
+        let begun = lines.iter().filter(|l| known(l) > 0).count();
+        unknown.extend(
+            lines
+                .iter()
+                .filter(|l| known(l) == 0)
+                .take(3usize.saturating_sub(begun)),
+        );
         let from = if unknown.is_empty() { &lines } else { &unknown };
         d.pick(from).map(|l| l.to_string()).unwrap_or_default()
     }

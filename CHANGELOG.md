@@ -8,11 +8,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Career**: a story of your own in the launcher (*Career*, under Play). Begin as a trainee on a map
+  you like, with a weekly roster cut out of its real timetable. Drive your shifts, answer what the
+  day brings, and win over the regulars of each line. Later you may found a company: buy used buses,
+  hire drivers, sign lines and bid for whole networks, or stay at the wheel to the end. It has six
+  chapters, three endings and three levels of difficulty, needs no connection and works on every map with
+  a timetable. Authors of maps can add their own people and events. Its company is one of the
+  Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
 - **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
   company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
   `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
-  does not touch online play.
+  does not touch online play. Made by [**@arthurbritol**](https://github.com/arthurbritol).
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.

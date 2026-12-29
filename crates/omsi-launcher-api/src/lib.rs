@@ -7,6 +7,7 @@
 
 mod addons;
 mod auto_setup;
+mod career;
 mod companies;
 mod folders;
 mod game_choices;
@@ -1008,7 +1009,7 @@ pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
 }
 
 fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
-    if let Some(done) = companies::dispatch(cmd, args) {
+    if let Some(done) = career::dispatch(cmd, args).or_else(|| companies::dispatch(cmd, args)) {
         return done;
     }
     match cmd {

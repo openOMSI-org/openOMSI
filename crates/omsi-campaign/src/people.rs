@@ -154,13 +154,14 @@ impl Pack {
 pub struct Regular {
     pub name: String,
     pub stop: String,
-    /// Which of the launcher's portraits and stories they have.
+    /// Which of the launcher's stories they have, each told by one person of the career; from
+    /// [`REGULAR_KINDS`] on they only greet.
     pub kind: u8,
     pub friend: u32,
 }
 
 pub const REGULAR_KINDS: usize = 6;
-const STORIES: [u32; 4] = [1, 4, 8, 14];
+const STORIES: [u32; 4] = [1, 3, 6, 10];
 
 impl Campaign {
     /// A good trip on a line: one of its regulars was aboard, and may have something to say.
@@ -170,7 +171,8 @@ impl Campaign {
         if !self.regulars.contains_key(&key) {
             let mut born = Dice::new(self.seed, "", &key);
             let count = born.between(4, 6) as usize;
-            let offset = born.below(REGULAR_KINDS);
+            let told = self.regulars.values().flatten();
+            let told = told.filter(|r| usize::from(r.kind) < REGULAR_KINDS).count();
             let people = (0..count)
                 .map(|k| Regular {
                     name: born
@@ -179,7 +181,11 @@ impl Campaign {
                         .cloned()
                         .unwrap_or_else(|| full_name(&mut born)),
                     stop: born.pick(stops).cloned().unwrap_or_default(),
-                    kind: ((offset + k) % REGULAR_KINDS) as u8,
+                    kind: if k < 2 {
+                        (told + k).min(REGULAR_KINDS)
+                    } else {
+                        REGULAR_KINDS
+                    } as u8,
                     friend: 0,
                 })
                 .collect();
@@ -191,6 +197,9 @@ impl Campaign {
         let k = d.below(people.len());
         let r = &mut people[k];
         r.friend += 1;
+        if usize::from(r.kind) >= REGULAR_KINDS {
+            return;
+        }
         let Some(tale) = STORIES.iter().position(|s| *s == r.friend) else {
             return;
         };

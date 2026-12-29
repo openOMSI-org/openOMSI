@@ -12,8 +12,8 @@ pub const GREAT_TRIP: i64 = 20;
 pub const GOAL_BONUS: i64 = 25;
 
 /// What a contract pays for a trip: a fixed part and one by the kilometre.
-pub const TRIP_BASE: f64 = 40.0;
-pub const TRIP_KM: f64 = 6.0;
+pub const TRIP_BASE: f64 = 50.0;
+pub const TRIP_KM: f64 = 7.0;
 /// The owner's own trips earn this many times a hired driver's: driving is worth more than
 /// watching others drive.
 pub const OWN_TRIP: f64 = 2.2;

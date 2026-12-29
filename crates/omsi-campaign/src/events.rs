@@ -251,11 +251,11 @@ impl Campaign {
                 a.evening = Some(incident);
             }
         } else if let Some(day) = self.today_mut() {
-            if effect.rules.contains(&Rule::Longer) {
-                if let Some(s) = day.shift.as_mut().filter(|s| s.more > 0) {
-                    s.trips += 1;
-                    s.more -= 1;
-                }
+            if effect.rules.contains(&Rule::Longer)
+                && let Some(s) = day.shift.as_mut().filter(|s| s.more > 0)
+            {
+                s.trips += 1;
+                s.more -= 1;
             }
             day.rules.extend(effect.rules);
             day.incident = Some(incident);

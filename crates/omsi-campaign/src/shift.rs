@@ -283,10 +283,9 @@ impl Campaign {
                 a.evening_drawn = true;
             }
         }
-        if let Some(e) = self.active.as_ref().and_then(|a| a.evening.as_ref()) {
-            if e.open() {
-                return Ok(None);
-            }
+        let evening = self.active.as_ref().and_then(|a| a.evening.as_ref());
+        if evening.is_some_and(Incident::open) {
+            return Ok(None);
         }
         let trust = self.trust;
         let mut report = Report {
@@ -337,10 +336,10 @@ impl Campaign {
         };
         for (n, t) in counted.iter().enumerate() {
             let change = match t.mark {
-                m if m >= great => 6,
-                m if m >= good => 4,
+                m if m >= great => 9,
+                m if m >= good => 6,
                 m if m >= good - 20.0 => 0,
-                _ => -3,
+                _ => -4,
             };
             report.reputation += self.add_reputation(&shift.map, &shift.line, change * twice);
             self.stats.trips += 1;

@@ -235,7 +235,7 @@ export function CompaniesPage() {
     }
   };
   return html`
-    <${PageHead} title="Companies" text="Companies are saved on this computer and have no effect on gameplay yet."
+    <${PageHead} title="Companies" text="Companies are saved on this computer. Your career can run one of them."
       actions=${html`<${Button} icon="folder" label="Import..." onClick=${importIt} /><${Button} kind="primary" icon="plus" label="New company" onClick=${() => setNaming(true)} />`} />
     ${s.errors.companies && html`<${Notice} kind="danger">${s.errors.companies}</${Notice}>`}
     ${!all.length

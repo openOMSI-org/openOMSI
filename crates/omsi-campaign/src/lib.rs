@@ -32,6 +32,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const SCHEMA: u32 = 1;
 const INBOX: usize = 80;
 const REPORTS: usize = 120;
+const NETWORK: usize = 8;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -325,7 +326,7 @@ impl Campaign {
             )],
             3 if self.flags.contains("licence") => vec![step("found", 0, 1)],
             3 => vec![
-                step("shifts", self.stats.shifts.into(), 30),
+                step("shifts", self.stats.shifts.into(), 20),
                 step("great_shifts", self.stats.great_shifts.into(), 5),
             ],
             4 => vec![
@@ -345,7 +346,8 @@ impl Campaign {
         }
     }
 
-    /// How many lines of the home map the company runs, of how many.
+    /// How many lines of the home map the company runs, of how many; a big map asks for
+    /// [`NETWORK`] of them.
     fn network(&self) -> (i64, i64) {
         let home = self.home_lines();
         let run = self.firm.as_ref().map_or(0, |f| {
@@ -353,7 +355,7 @@ impl Campaign {
                 .filter(|l| f.contract_on(&l.map, &l.line).is_some())
                 .count()
         });
-        (run as i64, home.len().max(1) as i64)
+        (run.min(NETWORK) as i64, home.len().clamp(1, NETWORK) as i64)
     }
 
     /// Move on to the next chapter when this one's goals are met; the chapter reached.
@@ -426,6 +428,22 @@ impl Campaign {
             Some(m) => *self = *m,
             None => bail!("There is no day to take back"),
         }
+        Ok(())
+    }
+
+    /// Go and work on another map: what was learnt stays with its lines.
+    pub fn move_to(&mut self, map: &str, pack: Pack) -> Result<()> {
+        if self.active.is_some() {
+            bail!("End the shift you are driving first");
+        }
+        if map.trim().is_empty() {
+            bail!("Choose a map for the career");
+        }
+        self.map = map.into();
+        self.pack = pack;
+        self.own_line.clear();
+        self.week.clear();
+        self.morning = None;
         Ok(())
     }
 

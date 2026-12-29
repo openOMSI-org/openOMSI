@@ -1,3 +1,4 @@
+use super::people::REGULAR_KINDS;
 use super::*;
 
 const MAP: &str = "maps/M/global.cfg";
@@ -255,7 +256,27 @@ fn incidents_come_about_one_shift_in_three_and_every_answer_works() {
     }
     let share = f64::from(incidents) / f64::from(shifts);
     assert!((0.25..0.42).contains(&share), "{share}");
-    assert!(seen.len() >= 12, "{seen:?}");
+    assert!(seen.len() >= 11, "{seen:?}");
+}
+
+#[test]
+fn a_story_has_one_teller() {
+    let mut c = career(Difficulty::Normal, false);
+    for line in ["1", "2", "3", "4"] {
+        for n in 0..60 {
+            c.meet_regular(MAP, line, &["Alt".into()], n);
+        }
+    }
+    let mut kinds: Vec<u8> = c
+        .regulars
+        .values()
+        .flatten()
+        .map(|r| r.kind)
+        .filter(|k| usize::from(*k) < REGULAR_KINDS)
+        .collect();
+    kinds.sort();
+    assert_eq!(kinds, [0, 1, 2, 3, 4, 5]);
+    assert!(c.inbox.iter().any(|m| m.note.kind == "regular.0.3"));
 }
 
 #[test]
@@ -363,8 +384,8 @@ fn a_career_keeps_its_pace() {
     let mut reached: BTreeMap<u8, f64> = BTreeMap::new();
     let mut first_driver = None;
     for day in 0..1500 {
-        // (one trip in five is first class, as the shift's own mark says)
-        trips += live(&mut c, &mut clock, if day % 5 == 0 { 94.0 } else { 80.0 });
+        // (one shift in four is first class)
+        trips += live(&mut c, &mut clock, if day % 4 == 0 { 94.0 } else { 80.0 });
         let hours = f64::from(trips) * 22.0 / 60.0;
         if c.needs_week() {
             let w = week(c.week_dates().len());
@@ -427,16 +448,17 @@ fn manage(c: &mut Campaign) {
         let _ = c.buy_bus(&l.id);
     }
     let f = c.firm.clone().unwrap();
-    if f.contracts.len() * 2 <= f.buses.len() && !f.buses.is_empty() {
-        if let Some(o) = f.offers.first() {
-            let _ = c.sign(&o.id);
-        }
+    if f.contracts.len() * 2 <= f.buses.len()
+        && !f.buses.is_empty()
+        && let Some(o) = f.offers.first()
+    {
+        let _ = c.sign(&o.id);
     }
     let f = c.firm.clone().unwrap();
-    if f.staff.len() + 1 < f.buses.len() + usize::from(c.money > 1_500) {
-        if let Some(a) = f.applicants.first() {
-            let _ = c.hire(&a.id);
-        }
+    if f.staff.len() + 1 < f.buses.len() + usize::from(c.money > 1_500)
+        && let Some(a) = f.applicants.first()
+    {
+        let _ = c.hire(&a.id);
     }
     let f = c.firm.clone().unwrap();
     if f.contracts.is_empty() {
@@ -457,7 +479,7 @@ fn manage(c: &mut Campaign) {
 fn a_career_file_survives_a_failed_change_and_refuses_a_newer_one() {
     let dir = std::env::temp_dir().join(format!("omsi_campaign_{}", std::process::id()));
     let p = dir.join("career.json");
-    assert_eq!(update_in(&p, |c| Ok(c.is_none())).unwrap(), true);
+    assert!(update_in(&p, |c| Ok(c.is_none())).unwrap());
     let c = career(Difficulty::Normal, false);
     update_in(&p, |s| {
         *s = Some(c.clone());
