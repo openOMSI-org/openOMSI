@@ -623,7 +623,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
-| Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
+| Passengers signal approaching buses (`passenger_hailing`) | one of those waiting raises a hand, with either animation | off |
 | Signal only at request stops (`passenger_hailing_requests`) | not where the timetable has the bus stop anyway | off |
 | Passengers react to full buses (`passenger_full_bus_reaction`) | | off |
 | Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |

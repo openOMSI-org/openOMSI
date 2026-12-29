@@ -991,6 +991,24 @@ fn remote_strings_are_visible_to_scripts_and_restored_before_visuals() {
     );
 }
 
+/// `rail_reach` is as far back as `retrail` asks for the track.
+#[test]
+fn the_reach_of_a_train_is_what_its_last_bogie_needs() {
+    let mut v = synthetic_rail_consist();
+    let reach = v.rail_reach();
+    let asked = std::cell::Cell::new(0.0f64);
+    v.retrail(1.0 / 30.0, &|d| {
+        asked.set(asked.get().max(d));
+        Some(DVec3::new(0.0, -d, 0.0))
+    });
+    assert!(reach > 10.0, "{reach}");
+    assert!(
+        (reach - asked.get()).abs() < 1e-4,
+        "{reach} {}",
+        asked.get()
+    );
+}
+
 /// A railcar running alone (no coupled parts) is put on its track without a panic (#2259).
 #[test]
 fn a_single_railcar_retrails_without_trailers() {

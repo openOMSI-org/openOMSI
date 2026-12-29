@@ -647,6 +647,7 @@ pub fn adopt_host_world(
         world: hw.clone(),
         at: w.at,
         speed: lan.clock_speed,
+        weather_secs: omsi_net::WEATHER_CHANGE_SECS,
     }) {
         args.date = Some(date_of(&c));
         args.day_of_year = None;
@@ -701,6 +702,7 @@ pub(super) fn adopt_at_runtime(
         world: hw.clone(),
         at: w.at,
         speed: lan.clock_speed,
+        weather_secs: omsi_net::WEATHER_CHANGE_SECS,
     }) {
         log::info!(
             "LAN: the host's clock: {} {:02}:{:02} (ours was {} {:02}:{:02})",
@@ -729,7 +731,8 @@ pub(super) fn adopt_at_runtime(
                     .to_ascii_lowercase()
             };
             if norm(&wt) != norm(&args.weather) {
-                out.push(WorldUpdate::Weather(wt.clone()));
+                // (the host has it already: it is there at once)
+                out.push(WorldUpdate::Weather(wt.clone(), 1.0));
             }
             weather = wt;
         }

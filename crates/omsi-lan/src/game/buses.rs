@@ -52,8 +52,10 @@ pub(super) fn tick(
             );
         }
     }
-    // a server that keeps its players' buses: the ones driven now are in use
-    if lan.role == Role::Host && crate::mods::upload::accepting() {
+    // the buses kept here that are driven now are in use, on a server as on a player's game (a
+    // joining game's were kept a month from the day they came, however often they were met:
+    // then they were fetched again)
+    {
         static SEEN: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
         let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
         if seen.is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {

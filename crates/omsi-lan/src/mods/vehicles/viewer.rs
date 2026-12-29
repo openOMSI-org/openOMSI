@@ -4,6 +4,10 @@
 use super::*;
 use crate::mods::failure::{self, Failure};
 mod fleet;
+mod own_copy;
+use own_copy::OwnCopy;
+#[cfg(test)]
+pub(super) use own_copy::local_copy;
 
 /// A font library shared by the vehicles that write with it (the world's, or one fetched
 /// bus's own).
@@ -42,7 +46,7 @@ pub(crate) fn fonts_of(fp: &str) -> Option<SharedFonts> {
 pub(crate) enum Wanted {
     /// Being made sure of: (bytes here, bytes in all) once a download is under way.
     Pending(u64, u64),
-    /// This machine's own copy is that bus, file for file, or stands for one that is sent to
+    /// This machine's own copy is that bus (`own_copy`), or stands for one that is sent to
     /// nobody (`local_copy`): loaded from its own place.
     Local(PathBuf),
     /// Fetched by its content: loaded from its mount.
@@ -69,6 +73,12 @@ pub(crate) struct Viewer {
     asked: Mutex<HashMap<String, std::time::Instant>>,
     /// Bytes of other players' buses fetched this session (`MAX_SESSION_DOWNLOAD`).
     pub(super) fetched: std::sync::atomic::AtomicU64,
+    /// By fingerprint: this machine's copy of a bus that is the same one, though not file for
+    /// file (`own_copy`). It does for the bus somebody drives, not for a parked one: whoever
+    /// takes that is known by its exact files (`parked`).
+    alike: Mutex<HashMap<String, PathBuf>>,
+    /// This machine's copies looked at so far (`own_copy`).
+    copies: Mutex<own_copy::Copies>,
 }
 
 /// A bus whose files to fetch take more than this is not fetched: another stands in for it
@@ -107,6 +117,10 @@ pub(super) const CHANGES_WITHIN: std::time::Duration = std::time::Duration::from
 /// Is a bus that could not be had (`why`, `since` how long, `fails` times running) to be
 /// asked for again now?
 pub(super) fn may_retry(why: &Failure, since: std::time::Duration, fails: u32) -> bool {
+    // (what one host never has, the next one may)
+    if let Failure::NeverFrom(session) = why {
+        return crate::mods::upload::host().is_some_and(|(_, now)| now != *session);
+    }
     // (a bus on its way, or a host not reached - never given up: what can come, comes)
     !why.settled() && (why.coming() || fails < GIVE_UP) && since >= why.retry_after(RETRY)
 }
@@ -140,12 +154,12 @@ pub(crate) fn audit(fp: &str, root: &Path, reads: &[PathBuf]) -> Vec<PathBuf> {
 pub(crate) fn want(
     root: &Path,
     player: u32,
-    fp: &str,
+    what: [&str; 2],
     bus: &str,
     paint: &str,
     allow_server_fleet: bool,
 ) -> Wanted {
-    viewer().want(root, player, fp, bus, paint, allow_server_fleet)
+    viewer().want(root, player, what, bus, paint, allow_server_fleet)
 }
 
 impl Viewer {
@@ -322,9 +336,10 @@ impl Viewer {
         out
     }
 
-    /// The bus with fingerprint `fp` that a player announces as `bus` in `paint`: where it is
-    /// to be loaded from, once that is known for sure - this machine's own copy when it is the
-    /// same bus file for file, else the bus fetched from the host by its content. Until then
+    /// The bus with fingerprint `fp` (and `core`, `Pose::core`) that a player announces as
+    /// `bus` in `paint`: where it is to be loaded from, once that is known for sure - this
+    /// machine's own copy when it is the same bus (`own_copy`), else the bus fetched from the
+    /// host by its content. Until then
     /// (and when it cannot be had) the state says how far it is; the work goes on in the
     /// background.
     ///
@@ -334,7 +349,7 @@ impl Viewer {
         &'static self,
         root: &Path,
         player: u32,
-        fp: &str,
+        [fp, core]: [&str; 2],
         bus: &str,
         paint: &str,
         allow_server_fleet: bool,
@@ -346,8 +361,24 @@ impl Viewer {
             return Wanted::Failed("its bus changes too often".into());
         }
         self.asked_at(fp, std::time::Instant::now());
+        let exact = omsi_net::is_parked(player);
+        let alike = self
+            .alike
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(fp)
+            .cloned();
         {
             let mut map = self.wanted();
+            match (&alike, map.get(fp)) {
+                // (its exact files are asked for: the copy here is not them)
+                (Some(_), Some((Wanted::Local(_), _, _))) if exact => {
+                    map.remove(fp);
+                }
+                (Some(_), Some((Wanted::Mounted(_), _, _))) => {}
+                (Some(p), Some(_)) if !exact => return Wanted::Local(p.clone()),
+                _ => {}
+            }
             match map.get(fp) {
                 Some((Wanted::Failed(why), at, fails)) if !may_retry(why, at.elapsed(), *fails) => {
                     return map[fp].0.clone();
@@ -368,9 +399,10 @@ impl Viewer {
                 Some((w, _, _)) => return w.clone(),
             }
         }
-        let (root, key, bus, paint) = (
+        let (root, key, core, bus, paint) = (
             root.to_path_buf(),
             fp.to_string(),
+            core.to_string(),
             bus.to_string(),
             paint.to_string(),
         );
@@ -378,7 +410,12 @@ impl Viewer {
         let spawned = std::thread::Builder::new()
             .name("bus-by-content".into())
             .spawn(move || {
-                let w = self.make_sure(&root, &fp, &bus, &paint, allow_server_fleet);
+                let core = (!exact).then_some(core.as_str());
+                let w = self.make_sure(&root, &fp, core, &bus, &paint, allow_server_fleet);
+                if exact && matches!(w, Wanted::Local(_)) {
+                    let mut alike = self.alike.lock().unwrap_or_else(|e| e.into_inner());
+                    alike.remove(&fp);
+                }
                 match &w {
                     Wanted::Local(_) => {}
                     Wanted::Mounted(_) => {
@@ -395,10 +432,13 @@ impl Viewer {
         Wanted::Pending(0, 0)
     }
 
+    /// `core`: what makes it that bus, as its driver's game says (empty: an older game);
+    /// None when only its exact files will do.
     pub(super) fn make_sure(
         &self,
         root: &Path,
         fp: &str,
+        core: Option<&str>,
         bus: &str,
         paint: &str,
         allow_server_fleet: bool,
@@ -410,12 +450,31 @@ impl Viewer {
         if let Some(p) = bus_file(fp) {
             return Wanted::Mounted(p);
         }
-        // this machine's own copy, if it is that bus file for file
-        match local_copy(root, fp, bus, paint) {
-            Ok(path) => return Wanted::Local(path),
-            Err(why) => log::info!(
-                "vehicles: {bus} ({paint}): {why}; asking the host for it by its content"
-            ),
+        // this machine's own copy, if it is that bus
+        let here = |c: &OwnCopy, why: &str| {
+            log::info!("vehicles: {bus} ({paint}) is the same bus here ({why}), not fetched");
+            let mut alike = self.alike.lock().unwrap_or_else(|e| e.into_inner());
+            alike.insert(fp.to_string(), c.path.clone());
+            Wanted::Local(c.path.clone())
+        };
+        let copies = match self.copies_of(root, bus, paint) {
+            Ok(copies) => copies,
+            Err(why) => {
+                log::info!("vehicles: {bus} ({paint}): {why}; asking the host for it");
+                Default::default()
+            }
+        };
+        if let Some(path) = own_copy::exact(&copies, fp) {
+            return Wanted::Local(path);
+        }
+        // (a copy without a font of its displays is that bus with blank signs: only when the
+        // bus itself is not to be had)
+        let same = core.and_then(|core| copies.iter().find(|c| c.core == core));
+        if let Some(c) = same.filter(|c| !c.no_font) {
+            return here(c, "but for what lies beside it");
+        }
+        if let Some(path) = own_copy::kept_back(&copies) {
+            return Wanted::Local(path);
         }
         // the host itself (a server): nobody to ask - its player is most likely still sending
         // it here; waited for as a joining game's question is (`wait_for`)
@@ -452,18 +511,38 @@ impl Viewer {
                 ),
             }
         }
-        match self.fetch(fp) {
-            Ok(()) => bus_file(fp)
+        // (its driver's older game says only the fingerprint: the host's list tells)
+        let by_list = |m: &VehicleManifest| {
+            core?;
+            copies.iter().find(|c| !c.no_font && c.is_in(m))
+        };
+        match self.fetch_unless(fp, by_list) {
+            Ok(Some(c)) => here(c, "by the host's list"),
+            Ok(None) => bus_file(fp)
                 .map(Wanted::Mounted)
                 .unwrap_or_else(|| Wanted::Failed("fetched, but not to be mounted".into())),
-            Err(e) => Wanted::Failed(e),
+            Err(e) => match same.filter(|_| !e.coming()) {
+                Some(c) => here(c, &format!("without a font of its signs; {e}")),
+                None => Wanted::Failed(e),
+            },
         }
     }
 
     /// The bus `fp` from the host: its list (checked to be that bus), and each of its files
     /// this machine does not keep - taken from its own copy where that is the same file, else
     /// fetched.
+    #[cfg(test)]
     pub(super) fn fetch(&self, fp: &str) -> Result<(), Failure> {
+        self.fetch_unless(fp, |_| None::<()>).map(|_| ())
+    }
+
+    /// `fetch`, unless `mine` finds in the host's list that the bus is here already: that,
+    /// and nothing is fetched.
+    fn fetch_unless<T>(
+        &self,
+        fp: &str,
+        mine: impl FnOnce(&VehicleManifest) -> Option<T>,
+    ) -> Result<Option<T>, Failure> {
         let (host, session) = crate::mods::upload::host().ok_or(Failure::NoHost)?;
         // (a few buses at a time: the nearest players first come first, the line is not choked)
         let _slot = self.take_slot();
@@ -481,7 +560,12 @@ impl Viewer {
         writeln!(out, "MANIFEST {fp}")
             .and_then(|_| out.flush())
             .map_err(|e| e.to_string())?;
-        let len = failure::reply(&mut input)?.ok_or("no list")?;
+        let len = match failure::reply(&mut input) {
+            Err(e) if e.host_says(failure::says::TAKES_NO_UPLOADS) => {
+                return Err(Failure::NeverFrom(session));
+            }
+            r => r?.ok_or("no list")?,
+        };
         if len > 256 << 20 {
             return Err("the list is too large".into());
         }
@@ -500,6 +584,10 @@ impl Viewer {
             .find(|e| crate::mods::refuse_path(&e.path).is_some() || e.size > crate::mods::MAX_FILE)
         {
             return Err(format!("{}: refused", bad.path).into());
+        }
+        if let Some(copy) = mine(&m) {
+            let _ = writeln!(out, "BYE").and_then(|_| out.flush());
+            return Ok(Some(copy));
         }
         // the files the host keeps it without (refused there for what they are): not asked
         // for, and never taken from anywhere else - the bus is drawn without them
@@ -569,7 +657,7 @@ impl Viewer {
                 false,
             );
         }
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -608,49 +696,6 @@ pub(super) fn escapes(at: &Path, root: &Path, reads: &[PathBuf]) -> Vec<PathBuf>
     out.sort();
     out.dedup();
     out
-}
-
-/// This machine's copy of `bus`, if its files in `paint` - listed as its driver's game lists
-/// them (`bus_files`) - are the bus `fp`. A copy that is kept back (`guard`) will do in another
-/// version too: its driver's game sends that bus to nobody, and no host can say so (it answers
-/// "no such bus" once it has waited for it). Its variables follow theirs only as far as the two
-/// variable tables agree (`game::sync_vars`).
-pub(super) fn local_copy(root: &Path, fp: &str, bus: &str, paint: &str) -> Result<PathBuf, String> {
-    let rel = omsi_net::vehicle_path(bus).ok_or("no vehicle path")?;
-    let path = omsi_cfg::find_in_roots(&rel)
-        .map(|(_, p)| p)
-        .ok_or("not installed here")?;
-    let ty = omsi_sim::VehicleType::load(root, &path).map_err(|e| e.to_string())?;
-    // (the paint by its name; a player who picked none may be in the type's own look)
-    let named = ty
-        .paint_schemes
-        .iter()
-        .position(|s| s.name.eq_ignore_ascii_case(paint));
-    let mut tries = vec![named];
-    if named.is_some() {
-        tries.push(None);
-    }
-    let mut kept = None;
-    for scheme in tries {
-        let files = crate::mods::upload::listed(
-            root,
-            crate::mods::bus_files::of_type(root, &ty, scheme, None),
-        );
-        let m = VehicleManifest {
-            bus: rel.clone(),
-            entries: crate::mods::upload::hashed(&files),
-        };
-        if m.clone().validated().is_ok_and(|m| m.fingerprint() == fp) {
-            log::info!("vehicles: {bus} ({paint}) is the same here ({fp})");
-            return Ok(path);
-        }
-        kept = kept.or_else(|| crate::mods::guard::bus_kept(&files, &m.entries));
-    }
-    if let Some(why) = kept {
-        log::info!("vehicles: {bus} ({paint}) is another version here, never sent ({why})");
-        return Ok(path);
-    }
-    Err("the copy here is another version".into())
 }
 
 /// How far a bus being fetched has come, told to the box that stands for it and to the

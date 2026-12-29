@@ -38,7 +38,7 @@ fn static_mesh_merge_preserves_geometry_uvs_and_material_order() {
 }
 
 /// A map object turned, pitched and banked a good deal at once stands as Omsi.exe puts
-/// it: `v · RotationX(pitch) · RotationZ(bank) · RotationY(heading)` in Direct3D's
+/// it: `v · RotationZ(bank) · RotationX(pitch) · RotationY(heading)` in Direct3D's
 /// left-handed frame (x right, y up, z forward), read in the world's (x, z, y).
 #[test]
 fn map_angles_compose_as_omsi_does() {
@@ -65,7 +65,7 @@ fn map_angles_compose_as_omsi_does() {
                 -v[0] * h.sin() + v[2] * h.cos(),
             ]
         };
-        let w = ry(rz(rx(v)));
+        let w = ry(rx(rz(v)));
         Vec3::new(w[0], w[2], w[1])
     };
     let (h, p, b) = (40.0, 35.0, -50.0);
