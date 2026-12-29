@@ -79,7 +79,7 @@ function Logo({ c }) {
     }
   };
   return html`<div class="company-logo-row">
-    <${Picture} class="company-logo" src=${logoUrl(c.logo)} icon="users" style=${c.logo ? '' : `color:${c.color}`} />
+    <${Picture} class="company-logo" src=${logoUrl(c.logo)} icon="building" style=${c.logo ? '' : `color:${c.color}`} />
     <div class="stack" style="gap:8px">
       <input ref=${input} type="file" accept="image/*" hidden onChange=${pick} />
       ${/* (the Android app has no file dialogs) */ !onPhone && html`<${Button} small icon="file" label="Choose a picture..." onClick=${() => input.current?.click()} />`}
@@ -239,11 +239,11 @@ export function CompaniesPage() {
       actions=${html`${!onPhone && html`<${Button} icon="folder" label="Import..." onClick=${importIt} />`}<${Button} kind="primary" icon="plus" label="New company" onClick=${() => setNaming(true)} />`} />
     ${s.errors.companies && html`<${Notice} kind="danger">${s.errors.companies}</${Notice}>`}
     ${!all.length
-      ? html`<${Card}><${Empty} icon="users" text="Your companies show up here once created." /></${Card}>`
+      ? html`<${Card}><${Empty} icon="building" text="Your companies show up here once created." /></${Card}>`
       : html`<div class="company">
           <${Card} body=${false} class="company-list">
             ${all.map((x) => html`<div class=${'list-item' + (x.id === c?.id ? ' on' : '')} onClick=${() => set({ companySel: x.id })}>
-              <${Picture} class="company-thumb" src=${logoUrl(x.logo)} icon="users" style=${x.logo ? '' : `color:${x.color}`} />
+              <${Picture} class="company-thumb" src=${logoUrl(x.logo)} icon="building" style=${x.logo ? '' : `color:${x.color}`} />
               <div class="grow" style="min-width:0">
                 <div class="title ellipsis">${x.name}</div>
                 <div class="sub ellipsis">${t('{buses} buses, {lines} lines', { buses: x.fleet.length, lines: x.lines.length })}</div>
