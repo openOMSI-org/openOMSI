@@ -6,8 +6,16 @@ use std::sync::LazyLock;
 const EVERYDAY: &[&str] = &[
     "retard", "ho", "hoe", "cok", "dik", "dic", "sex", "phuc", "dong", "annal", "ligger", "nude",
 ];
-/// Insults rustrict does not find as whole words, without their accents.
-const INSULTS: &[&str] = &["fils de pute", "negre", "negres"];
+/// Insults rustrict misses, rates as mild or finds only in part, without their accents.
+const INSULTS: &[&str] = &[
+    "fils de pute",
+    "negre",
+    "connard",
+    "connasse",
+    "wichser",
+    "hijo de puta",
+    "сука",
+];
 
 // rustrict's own table takes the whole Georgian alphabet for Latin letters
 static LEET: LazyLock<Replacements> = LazyLock::new(|| {
@@ -61,7 +69,8 @@ pub fn filter_chat(text: &str) -> String {
             .enumerate()
             .filter(|(_, w)| *w == insult)
         {
-            let end = at + insult.len();
+            let mut end = at + insult.len();
+            end += usize::from(plain.get(end) == Some(&'s'));
             if (at == 0 || !in_word(at - 1)) && !in_word(end) {
                 hidden[at + 1..end].fill(true);
             }
@@ -129,6 +138,11 @@ mod tests {
             ("espèce d'enculé", "espèce d'e*****"),
             ("fils de pute !", "f*********** !"),
             ("sale nègre", "sale n****"),
+            ("bande de connards", "bande de c*******"),
+            ("Connasse !", "C******* !"),
+            ("du Wichser", "du W******"),
+            ("hijo de puta", "h***********"),
+            ("Сука", "С***"),
         ] {
             assert_eq!(filter_chat(line), shown);
         }
