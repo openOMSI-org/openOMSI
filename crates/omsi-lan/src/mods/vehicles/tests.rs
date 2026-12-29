@@ -1214,6 +1214,23 @@ fn a_bus_that_does_not_come_is_stood_in_for_until_it_does() {
     }
 }
 
+/// A server without uploads says so at once: the bus is not waited for as a box (another stands
+/// in), nor asked for again there - but it is on the next server.
+#[test]
+fn a_bus_a_server_never_has_is_asked_for_on_the_next_one() {
+    use crate::mods::failure::Failure;
+    let _turn = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let v = Viewer::default();
+    let (fp, at) = ("v1-never-from-test", "127.0.0.1:9".parse().unwrap());
+    crate::mods::upload::remember_host(at, 7);
+    v.asked_at(fp, std::time::Instant::now());
+    v.set(fp, Wanted::Failed(Failure::NeverFrom(7)));
+    assert!(v.hopeless(fp) && !v.retry_due(fp));
+    assert_eq!(v.retry_failed(), 0);
+    crate::mods::upload::remember_host(at, 8);
+    assert!(v.retry_due(fp));
+}
+
 /// The Online menu's Retry bus sync (#4386): a bus given up is asked for again at once, from
 /// no failures; one settled for the session, one on its way and one here are left alone.
 #[test]
@@ -1411,3 +1428,5 @@ fn a_local_files_hash_is_remembered_for_the_next_game() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+mod same_bus;

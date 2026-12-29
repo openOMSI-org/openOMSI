@@ -364,7 +364,7 @@ const TUFT_REACH: f32 = 8.0;
 const HEDGE_REACH: f32 = 22.0;
 
 fn is_hedge() -> bool {
-    return material.sway.x > 1.5;
+    return material.sway.x > 1.5 && material.sway.x < 2.5;
 }
 
 fn has_tufts() -> bool {
@@ -616,8 +616,10 @@ fn leaves_left(uv: vec2<f32>, left: f32) -> f32 {
 // on view. Cut at one angle, it ended in a straight line that moved along ahead of the bus.
 fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>, middle: f32) -> f32 {
     // Shrubs and hedges bend from the ground (up to 3 m in foliage_sway).
-    // Keep their long side visible between the short crosswise cards.
-    let crown_mesh = material.sway.x > 0.5 && material.sway.z - material.sway.y > 3.0;
+    // Keep their long side visible between the short crosswise cards, as a taller plant's
+    // whose cards mostly stand one way (sway.x 3).
+    let crown_mesh = material.sway.x > 0.5 && material.sway.x < 1.5
+        && material.sway.z - material.sway.y > 3.0;
     if (!detailed_trees() || (!has_tufts() && !crown_mesh) || middle > 1.5) {
         return 1.0;
     }

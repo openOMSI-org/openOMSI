@@ -37,6 +37,7 @@ fn session() -> View {
                 aboard: None,
                 online_secs: 60,
                 voice_muted: false,
+                ping_ms: None,
                 admin: (i == 0).then_some(Role::Admin),
             })
             .collect(),

@@ -526,6 +526,12 @@ impl VehicleInstance {
                 self.put(w[3], suspension);
             }
         }
+        // (a rail vehicle's wheels do not steer: its bogies turn with the track)
+        self.show_bogie_turn();
+        // a script pantograph looks for the wire with this (see `update_ground_probe`)
+        if self.ty.def.is_rail() {
+            self.update_ground_probe();
+        }
         let first_diameter = self.ty.def.axles.first().map(|a| a.wheel_diameter);
         self.put(self.v_n_wheel, ai_n_wheel(ai.speed, first_diameter));
         let a = self.physics.accel;
@@ -680,6 +686,23 @@ impl VehicleInstance {
         }
         let (rot, wheelbase) = crate::ai_motion::rotation_point(&self.ty.def);
         (self.physics.steer_deg.to_radians().tan() / wheelbase, rot)
+    }
+
+    /// How far behind this rail vehicle's origin its last bogie stands along the track (m),
+    /// by the couplings as [`Self::retrail`] lays the parts.
+    pub fn rail_reach(&self) -> f64 {
+        let travel = |turned: bool, y: f32| if turned { -y as f64 } else { y as f64 };
+        let mut lead_turned = body_reversed(&self.ty.def, false);
+        let own = self.ty.def.boogies.map_or(0.0, |b| b.abs() as f64);
+        let (mut origin, mut reach) = (0.0, own);
+        for t in &self.trailers {
+            let turned = body_reversed(&t.ty.def, t.reversed);
+            let joint = origin - travel(lead_turned, t.coupling_back.y);
+            origin = joint + travel(turned, t.coupling_front.y);
+            reach = reach.max(origin - t.rail_ends().1 as f64);
+            lead_turned = turned;
+        }
+        reach
     }
 
     /// Put the coupled parts on a track: `at_behind(d)` is the point of the track `d` metres

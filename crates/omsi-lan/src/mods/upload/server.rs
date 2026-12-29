@@ -419,6 +419,12 @@ fn unvetted(out: &mut impl Write) -> Option<std::io::Result<()>> {
 pub(in crate::mods) const MANIFEST_WAIT: Duration =
     Duration::from_secs(if cfg!(test) { 2 } else { 90 });
 
+/// Will a bus this host does not keep never come? (A game that hosts and takes no uploads still
+/// puts its own player's bus there.)
+pub(super) fn never_comes(dedicated: bool, accepting: bool) -> bool {
+    dedicated && !accepting
+}
+
 /// `MANIFEST <fp>`: the list of a kept bus - one on its way is waited for (`MANIFEST_WAIT`,
 /// with nothing held meanwhile). The copy of the list taken from the store is held against
 /// the transfers' budget while it is answered (a hundred answers at once to a list of
@@ -433,8 +439,20 @@ pub(in crate::mods) fn send_manifest(
     if let Some(busy) = unvetted(out) {
         return busy;
     }
-    if !crate::mods::vehicles::wait_for(fp, MANIFEST_WAIT) {
-        return writeln!(out, "ERR {}", says::NO_SUCH_BUS);
+    // (a dedicated server that takes no uploads has nothing to wait for: each question was held
+    // for `MANIFEST_WAIT`, and the bus was a box to who asked meanwhile)
+    let never = never_comes(
+        crate::server_cfg::SERVER_VEHICLES.get().is_some(),
+        accepting(),
+    );
+    let wait = if never { Duration::ZERO } else { MANIFEST_WAIT };
+    if !crate::mods::vehicles::wait_for(fp, wait) {
+        let why = if never {
+            says::TAKES_NO_UPLOADS
+        } else {
+            says::NO_SUCH_BUS
+        };
+        return writeln!(out, "ERR {why}");
     }
     let Some(memory) = crate::mods::vehicles::list_memory(fp) else {
         return writeln!(out, "ERR {}", says::NO_SUCH_BUS);
@@ -567,7 +585,7 @@ pub(crate) fn keep_own(
     root: &Path,
     bus: &str,
     paint: &str,
-    own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+    own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
 ) {
     uploads().keep_own(root, bus, paint, own);
 }
@@ -621,7 +639,7 @@ impl Uploads {
         root: &Path,
         bus: &str,
         paint: &str,
-        own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+        own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
     ) {
         // (the joining players get our bus only when we share it: `set_sharing`)
         if bus.is_empty() || !self.serving() || !sharing() {
