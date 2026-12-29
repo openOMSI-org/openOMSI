@@ -152,6 +152,15 @@ fn overlay_materials<const N: usize>(
     mats
 }
 
+/// Broken tempered glass, slot by slot: the crumbs' faces catch the light all over, a light
+/// haze that is laid twice where the pane has an inner and an outer mesh.
+const TEMPERED: [[f32; 4]; 4] = [
+    [0.07, 0.12, 0.12, 0.7],
+    [0.84, 0.93, 0.93, 0.75],
+    [0.8, 0.88, 0.88, 0.12],
+    [0.88, 0.95, 0.95, 0.17],
+];
+
 /// A pane of mesh `glass.mesh` broken at `glass.point` (in the mesh's frame): its crack
 /// overlay made (`local`: the mesh's transform relative to `position`).
 pub(crate) fn add_crack(
@@ -172,17 +181,12 @@ pub(crate) fn add_crack(
     }
     let colors = match glass.glass {
         Glass::Laminated => [
-            [0.025, 0.095, 0.13, 1.0],
-            [0.72, 0.94, 1.0, 1.0],
-            [0.86, 0.93, 0.95, 0.55],
+            [0.05, 0.075, 0.08, 0.85],
+            [0.85, 0.92, 0.93, 0.8],
+            [0.88, 0.92, 0.93, 0.6],
+            [0.86, 0.91, 0.92, 0.16],
         ],
-        // (the crumbs' faces catch the light all over: a light haze, laid twice where the pane
-        // has an inner and an outer mesh)
-        Glass::Tempered => [
-            [0.05, 0.11, 0.13, 0.9],
-            [0.82, 0.93, 0.96, 0.85],
-            [0.8, 0.88, 0.9, 0.1],
-        ],
+        Glass::Tempered => TEMPERED,
     };
     let mats = overlay_materials(renderer, scene, render, colors);
     let id = renderer.add_mesh(scene, &data);
@@ -392,8 +396,9 @@ fn nothing() -> omsi_geometry::MeshData {
     }
 }
 
-/// A shattered pane fell out: the pane of mesh `mesh` round `point` (the mesh's frame) and
-/// the cracks over it are not drawn any more; the mesh's other windows stay.
+/// A shattered pane fell out: the pane of mesh `mesh` round `point` (the mesh's frame) is
+/// not drawn any more and its cracks give way to the crumbs left round the frame; the
+/// mesh's other windows stay.
 fn lose_pane(
     renderer: &Renderer,
     scene: &mut Scene,
@@ -431,13 +436,19 @@ fn lose_pane(
             render.damaged.push((mesh, id, left));
         }
     }
+    let mut rim = ty.mesh_data(mesh).map_or_else(nothing, |pane| {
+        shape::glass_rim_mesh(&pane, mesh as u32, point)
+    });
+    if rim.indices.is_empty() {
+        rim = nothing();
+    }
     // (a mesh's glass breaks once: its cracks are those of this pane)
     for k in 0..render.glass_cracks.len() {
         let (m, crack, old) = render.glass_cracks[k];
         if m != mesh || render.scratch_layers.iter().any(|(i, _)| *i == crack) {
             continue;
         }
-        let id = renderer.add_mesh(scene, &nothing());
+        let id = renderer.add_mesh(scene, &rim);
         renderer.set_instance_mesh(scene, crack, id);
         renderer.free_mesh(scene, old);
         render.glass_cracks[k].2 = id;

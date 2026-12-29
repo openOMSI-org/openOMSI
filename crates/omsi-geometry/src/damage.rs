@@ -9,15 +9,18 @@
 use crate::MeshData;
 use glam::{Mat4, Vec2, Vec3};
 
+mod glass;
 mod scuff;
+pub use glass::glass_rim_mesh;
 pub use scuff::{Scuff, scuff_mesh};
 
-/// Material slots of a crack or scratch overlay (`ranges`' third field; only scratches have
-/// the last).
+/// Material slots of a crack or scratch overlay (`ranges`' third field; the last is a
+/// scratch's rub mark, or the crumbs of a broken pane that catch the light).
 pub const SLOT_DARK: u32 = 0;
 pub const SLOT_BRIGHT: u32 = 1;
 pub const SLOT_FROST: u32 = 2;
 pub const SLOT_RUB: u32 = 3;
+pub const SLOT_GLINT: u32 = 3;
 
 /// A blow that pushes a body in, in the frame of the mesh it is applied to.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -175,6 +178,12 @@ impl Rng {
     fn s(&mut self) -> f32 {
         self.f() * 2.0 - 1.0
     }
+}
+
+fn in_triangle(p: Vec2, t: [Vec2; 3]) -> bool {
+    let side = |a: Vec2, b: Vec2| (b - a).perp_dot(p - a);
+    let sides = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+    sides.iter().all(|s| *s > 0.0) || sides.iter().all(|s| *s < 0.0)
 }
 
 fn clip_polygon_to_triangle(polygon: &[Vec2], triangle: [Vec2; 3]) -> Vec<Vec2> {
@@ -461,7 +470,14 @@ impl Pane {
             if lo.cmpgt(t.bounds.1).any() || hi.cmplt(t.bounds.0).any() {
                 continue;
             }
-            let clipped = clip_polygon_to_triangle(polygon, t.flat);
+            // (most crumbs lie in one triangle of a pane: nothing to clip)
+            let cut;
+            let clipped = if polygon.iter().all(|p| in_triangle(*p, t.flat)) {
+                polygon
+            } else {
+                cut = clip_polygon_to_triangle(polygon, t.flat);
+                &cut[..]
+            };
             if clipped.len() < 3 {
                 continue;
             }
@@ -488,9 +504,13 @@ impl Pane {
         self.push_polygon(out, &[a + side, b + side, b - side, a - side], slot, offset);
     }
 
-    /// A crack as glass shows it: a dark line and a thin bright edge beside it, where the
-    /// light catches the broken faces.
-    fn push_crack(&self, out: &mut Layers, a: Vec2, b: Vec2, width: f32) {
+    /// A crack as glass shows it: a line that catches the light (`lit`), or a dark one with
+    /// a thin bright edge.
+    fn push_crack(&self, out: &mut Layers, a: Vec2, b: Vec2, width: f32, lit: bool) {
+        if lit {
+            self.push_line(out, a, b, width, SLOT_BRIGHT, 0.00055);
+            return;
+        }
         self.push_line(out, a, b, width, SLOT_DARK, 0.00035);
         let side = (b - a).perp().normalize_or_zero() * (width * 0.45);
         self.push_line(out, a + side, b + side, width * 0.35, SLOT_BRIGHT, 0.00055);
@@ -566,186 +586,22 @@ pub fn glass_crack_mesh(
     energy: f32,
     glass: Glass,
 ) -> MeshData {
-    let Some(pane) = Pane::around(pane, impact) else {
+    let Some(struck) = Pane::around(pane, impact) else {
         return MeshData::default();
     };
     let mut out = Layers::default();
-    let mut rng = Rng::new(seed);
     let strength = (energy.max(0.0) / 20_000.0).sqrt();
     match glass {
-        Glass::Laminated => laminated(&pane, &mut out, &mut rng, strength),
-        Glass::Tempered => tempered(&pane, &mut out, &mut rng, strength),
+        Glass::Laminated => {
+            let mut rng = Rng::new(seed);
+            glass::laminated(&struck, &mut out, &mut rng, strength);
+            if let Some(half) = glass::other_half(pane, &struck, impact) {
+                glass::laminated(&half, &mut out, &mut rng, strength * 0.7);
+            }
+        }
+        Glass::Tempered => glass::tempered(&struck, &mut out, seed, strength),
     }
     out.finish()
-}
-
-/// The spot the blow crushed: a frosted, ragged patch.
-fn crushed_spot(pane: &Pane, out: &mut Layers, rng: &mut Rng, radius: f32) {
-    let n = 14;
-    let ring: Vec<Vec2> = (0..n)
-        .map(|k| {
-            let a = std::f32::consts::TAU * k as f32 / n as f32;
-            Vec2::new(a.cos(), a.sin()) * radius * (0.7 + 0.45 * rng.f())
-        })
-        .collect();
-    pane.push_polygon(out, &ring, SLOT_FROST, 0.0002);
-}
-
-fn laminated(pane: &Pane, out: &mut Layers, rng: &mut Rng, strength: f32) {
-    let radius = (strength * 0.24).clamp(0.05, 1.2).min(pane.reach);
-    if radius < 0.03 {
-        return;
-    }
-    crushed_spot(pane, out, rng, (0.012 + strength * 0.012).min(0.06));
-    // the rays out from the blow, each a little crooked, some forking
-    let rays = (9.0 + strength * 2.5).round().clamp(9.0, 18.0) as usize;
-    let mut ray_paths: Vec<Vec<Vec2>> = Vec::with_capacity(rays);
-    for k in 0..rays {
-        let base = std::f32::consts::TAU * (k as f32 + 0.5 * rng.s()) / rays as f32;
-        let length = radius * (0.55 + 0.45 * rng.f());
-        let segments = 6;
-        let mut angle = base;
-        let mut path = vec![Vec2::ZERO];
-        for s in 1..=segments {
-            angle += rng.s() * 0.12;
-            let at = Vec2::new(angle.cos(), angle.sin()) * (length * s as f32 / segments as f32);
-            path.push(at);
-        }
-        for w in path.windows(2) {
-            let width = 0.0019 * (1.0 - w[0].length() / (radius * 1.4)).max(0.35);
-            pane.push_crack(out, w[0], w[1], width);
-        }
-        if rng.f() < 0.4 {
-            let from = path[segments / 2 + (rng.f() * 2.0) as usize];
-            let turn = if rng.f() < 0.5 { 0.55 } else { -0.55 };
-            let a = angle + turn;
-            let to = from + Vec2::new(a.cos(), a.sin()) * radius * (0.15 + 0.2 * rng.f());
-            pane.push_crack(out, from, to, 0.0013);
-        }
-        ray_paths.push(path);
-    }
-    // the rings between the rays: arcs that sag in towards the blow, as a web's do
-    let rings = (2.0 + strength * 0.6).round().clamp(2.0, 4.0) as usize;
-    // (a point a share of the way along a ray, between its corners)
-    let along = |p: &Vec<Vec2>, f: f32| -> Vec2 {
-        let x = f.clamp(0.0, 1.0) * (p.len() - 1) as f32;
-        let i = (x.floor() as usize).min(p.len() - 2);
-        p[i].lerp(p[i + 1], x - i as f32)
-    };
-    for ring in 0..rings {
-        // (closer together near the blow, where a web's rings are)
-        let at = ((ring + 1) as f32 / (rings + 1) as f32).powf(1.3);
-        for k in 0..rays {
-            if rng.f() > 0.85 {
-                continue;
-            }
-            let (a, b) = (&ray_paths[k], &ray_paths[(k + 1) % rays]);
-            let (pa, pb) = (
-                along(a, at * (0.9 + 0.2 * rng.f())),
-                along(b, at * (0.9 + 0.2 * rng.f())),
-            );
-            if pa.distance(pb) > radius * 0.9 {
-                continue;
-            }
-            let mid = (pa + pb) * 0.5 * (0.84 + 0.08 * rng.f());
-            let width = 0.0012 * (1.0 - at * 0.4);
-            pane.push_crack(out, pa, mid, width);
-            pane.push_crack(out, mid, pb, width);
-        }
-    }
-    // a hard blow sends long stress cracks out to the pane's edge
-    if strength > 2.0 {
-        let long = ((strength - 2.0) * 1.2).round().clamp(1.0, 4.0) as usize;
-        for _ in 0..long {
-            let mut angle = std::f32::consts::TAU * rng.f();
-            let mut at = Vec2::new(angle.cos(), angle.sin()) * radius * 0.8;
-            let step = (pane.reach / 10.0).max(0.04);
-            for _ in 0..12 {
-                angle += rng.s() * 0.18;
-                let next = at + Vec2::new(angle.cos(), angle.sin()) * step;
-                pane.push_crack(out, at, next, 0.0011);
-                at = next;
-                if at.length() > pane.reach {
-                    break;
-                }
-            }
-        }
-    }
-}
-
-fn tempered(pane: &Pane, out: &mut Layers, rng: &mut Rng, strength: f32) {
-    // the whole pane goes milky with the crumbs' faces...
-    let r = pane.reach * 1.5 + 0.1;
-    pane.push_polygon(
-        out,
-        &[
-            Vec2::new(-r, -r),
-            Vec2::new(r, -r),
-            Vec2::new(r, r),
-            Vec2::new(-r, r),
-        ],
-        SLOT_FROST,
-        0.00025,
-    );
-    // ...and a net of cracks over all of it: crumbs a few centimetres across, smaller
-    // round the blow
-    let reach = pane.reach.min(2.5);
-    let cell = 0.05;
-    let n = ((2.0 * reach / cell).ceil() as i32).clamp(2, 100);
-    let at = |i: i32, j: i32, rng: &mut Rng| -> Vec2 {
-        let p = Vec2::new(
-            -reach + i as f32 * cell + rng.s() * cell * 0.32,
-            -reach + j as f32 * cell + rng.s() * cell * 0.32,
-        );
-        // (drawn in towards the blow: the crumbs are smaller there)
-        let d = p.length();
-        p * (0.55 + 0.45 * (d / reach.max(1e-3)).min(1.0)).max(0.3)
-    };
-    let mut points = vec![Vec2::ZERO; ((n + 1) * (n + 1)) as usize];
-    for j in 0..=n {
-        for i in 0..=n {
-            points[(j * (n + 1) + i) as usize] = at(i, j, rng);
-        }
-    }
-    let inside = |p: Vec2| pane.tris.iter().any(|t| point_in_triangle(p, t.flat, 0.06));
-    for j in 0..=n {
-        for i in 0..=n {
-            let p = points[(j * (n + 1) + i) as usize];
-            if !inside(p) {
-                continue;
-            }
-            if i < n {
-                let q = points[(j * (n + 1) + i + 1) as usize];
-                pane.push_line(out, p, q, 0.0009, SLOT_BRIGHT, 0.0004);
-            }
-            if j < n && rng.f() < 0.92 {
-                let q = points[((j + 1) * (n + 1) + i) as usize];
-                pane.push_line(out, p, q, 0.0009, SLOT_BRIGHT, 0.0004);
-            }
-            // (a crumb's diagonal now and then: the cubes are no grid)
-            if i < n && j < n && rng.f() < 0.15 {
-                let q = points[((j + 1) * (n + 1) + i + 1) as usize];
-                pane.push_line(out, p, q, 0.0007, SLOT_DARK, 0.00035);
-            }
-        }
-        if out.vertices() > 60_000 {
-            break;
-        }
-    }
-    crushed_spot(pane, out, rng, (0.02 + strength * 0.01).min(0.07));
-}
-
-fn point_in_triangle(p: Vec2, t: [Vec2; 3], margin: f32) -> bool {
-    let cross = |a: Vec2, b: Vec2, c: Vec2| (b - a).perp_dot(c - a);
-    let area = cross(t[0], t[1], t[2]);
-    if area.abs() < 1e-8 {
-        return false;
-    }
-    let s = area.signum();
-    (0..3).all(|k| {
-        let (a, b) = (t[k], t[(k + 1) % 3]);
-        cross(a, b, p) * s >= -margin * (b - a).length()
-    })
 }
 
 /// A scratch along the paint, in the frame of the mesh it is drawn on.
@@ -1075,7 +931,7 @@ mod tests {
             assert!(!m.indices.is_empty());
             assert!(within_pane(m, 0.8));
             assert_eq!(m.indices.len() % 3, 0);
-            assert!(m.ranges.iter().all(|r| r.1 % 3 == 0 && r.2 <= SLOT_FROST));
+            assert!(m.ranges.iter().all(|r| r.1 % 3 == 0 && r.2 <= SLOT_GLINT));
         }
         let radius = |m: &MeshData| {
             m.positions
@@ -1108,6 +964,54 @@ mod tests {
     }
 
     #[test]
+    fn a_blow_in_the_middle_cracks_both_halves_of_a_divided_windscreen() {
+        let mut m = quad_pane(0.5, 2);
+        let mut other = quad_pane(0.5, 2);
+        for p in &mut other.positions {
+            p.x += 1.1;
+        }
+        let base = m.positions.len() as u32;
+        m.positions.extend(other.positions);
+        m.normals.extend(other.normals);
+        m.uvs.extend(other.uvs);
+        m.indices.extend(other.indices.iter().map(|i| i + base));
+        m.ranges = vec![(0, m.indices.len() as u32, 0)];
+        let halves = |x: f32| {
+            let hit = Vec3::new(x, 0.0, 0.1);
+            let cracks = glass_crack_mesh(&m, 1, hit, 200_000.0, Glass::Laminated);
+            let on = |f: fn(f32) -> bool| cracks.positions.iter().any(|p| f(p.x));
+            (on(|x| x < 0.51), on(|x| x > 0.59))
+        };
+        assert_eq!(halves(0.54), (true, true));
+        assert_eq!(halves(-0.3), (true, false));
+    }
+
+    #[test]
+    fn a_fallen_pane_leaves_crumbs_round_its_frame_only() {
+        let pane = quad_pane(0.6, 3);
+        let rim = glass_rim_mesh(&pane, 4, Vec3::new(0.2, 0.0, 0.1));
+        assert!(within_pane(&rim, 0.6));
+        let deepest = rim
+            .positions
+            .iter()
+            .map(|p| 0.6 - p.x.abs().max(p.z.abs()))
+            .fold(0.0f32, f32::max);
+        assert!((0.03..0.2).contains(&deepest), "{deepest}");
+        for side in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z] {
+            assert!(rim.positions.iter().any(|p| p.dot(side) > 0.59), "{side}");
+        }
+    }
+
+    #[test]
+    fn the_crumbs_of_any_pane_stay_a_reasonable_mesh() {
+        for half in [0.15, 0.6, 3.0] {
+            let pane = quad_pane(half, 2);
+            let m = glass_crack_mesh(&pane, 5, Vec3::ZERO, 90_000.0, Glass::Tempered);
+            assert!(m.positions.len() < 60_000, "{half}: {}", m.positions.len());
+        }
+    }
+
+    #[test]
     fn passing_over_far_triangles_changes_no_crack() {
         let mesh = quad_pane(0.6, 8);
         let near = Pane::around(&mesh, Vec3::new(0.3, 0.0, -0.2)).unwrap();
@@ -1117,7 +1021,7 @@ mod tests {
         }
         let shatter = |pane: &Pane| {
             let mut out = Layers::default();
-            tempered(pane, &mut out, &mut Rng::new(5), 1.2);
+            glass::tempered(pane, &mut out, 5, 1.2);
             out.finish()
         };
         let (near, all) = (shatter(&near), shatter(&all));

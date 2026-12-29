@@ -89,9 +89,28 @@ pub struct Particle {
     /// World z of the ground under where it was set off (the plane its owner stands on;
     /// minus infinity where it has none).
     pub ground: f64,
+    /// Glass that has come to lie on the ground.
+    pub lying: bool,
 }
 
+/// Glass that found no ground is given up after this long (s).
+const GLASS_FALL_MAX: f32 = 4.0;
+
 impl Particle {
+    /// A piece of glass moved: it hops once or twice on the ground and then lies there.
+    fn land(&mut self) {
+        if self.pos.z > self.ground || self.vel.z > 0.0 {
+            return;
+        }
+        self.pos.z = self.ground;
+        self.lying = self.vel.z > -1.0;
+        self.vel = if self.lying {
+            Vec3::ZERO
+        } else {
+            self.vel * Vec3::new(0.4, 0.4, -0.2)
+        };
+    }
+
     /// Its width (m): the start size plus the growth over its age.
     pub fn size(&self) -> f32 {
         (self.size0 + self.grow * self.age).max(0.0)
@@ -230,13 +249,17 @@ impl ParticleSet {
             let mut ended = Vec::new();
             {
                 let e = &mut self.emitters[i];
+                let glass = e.def.glass;
                 // (an emitter's particles share their brake: one `powf` for the lot)
                 let mut slowed = (f32::NAN, 0.0);
                 e.particles.retain_mut(|p| {
                     p.age += dt;
-                    if p.age >= p.life {
+                    if p.age >= p.life || (glass && !p.lying && p.age > GLASS_FALL_MAX) {
                         ended.push((p.pos, p.vel, p.ground));
                         return false;
+                    }
+                    if p.lying {
+                        return true;
                     }
                     // (braked against the air, which moves with the wind: smoke drifts off
                     // with it - it rose straight up in a gale, #1798)
@@ -246,6 +269,9 @@ impl ParticleSet {
                     p.vel = wind + (p.vel - wind) * slowed.1;
                     p.vel.z -= 9.81 * p.gravity * dt;
                     p.pos += p.vel.as_dvec3() * dt as f64;
+                    if glass {
+                        p.land();
+                    }
                     true
                 });
                 e.ended = ended;
@@ -335,6 +361,14 @@ impl ParticleSet {
                 if self.emitters[i].particles.len() >= MAX_PER_EMITTER {
                     break;
                 }
+                let at = if def.spread == [0.0; 3] {
+                    at
+                } else {
+                    let off = Vec3::new(self.rand(), self.rand(), self.rand());
+                    at + rot
+                        .transform_vector3(off * Vec3::from(def.spread))
+                        .as_dvec3()
+                };
                 let mut p = self.new_particle(&def, at, d.normalize_or_zero(), value);
                 p.ground = floor;
                 self.emitters[i].particles.push(p);
@@ -377,6 +411,7 @@ impl ParticleSet {
             spin: (self.rand() + 1.0) * std::f32::consts::PI,
             dense: 1.0,
             ground: f64::NEG_INFINITY,
+            lying: false,
         }
     }
 }
@@ -384,6 +419,44 @@ impl ParticleSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn glass_falls_from_all_over_its_pane_and_stays_on_the_road() {
+        let c = |x| (PsValue::Const(x), PsValue::Const(0.0));
+        let def = ParticleSystemDef {
+            pos: [0.0, 0.0, 2.0],
+            spread: [0.0, 1.0, 0.4],
+            velocity: (PsValue::Const(0.0), PsValue::Const(0.5)),
+            burst: Some(c(80.0)),
+            life: c(60.0),
+            brake: c(1.0),
+            gravity: c(1.0),
+            size_start: c(0.1),
+            alpha_initial: c(1.0),
+            glass: true,
+            ..Default::default()
+        };
+        let mut s = ParticleSet::new(vec![def], 3);
+        let mut run = |seconds: f32| {
+            for _ in 0..(seconds * 60.0) as usize {
+                s.update(
+                    1.0 / 60.0,
+                    DVec3::new(0.0, 0.0, 30.0),
+                    Mat4::IDENTITY,
+                    &|_| 0.0,
+                );
+            }
+            s.particles().map(|(p, _)| p.clone()).collect::<Vec<_>>()
+        };
+        let down = run(3.0);
+        assert_eq!(down.len(), 80);
+        assert!(down.iter().all(|p| p.lying && p.pos.z == 30.0));
+        let y = |f: fn(f64, f64) -> f64, from| down.iter().map(|p| p.pos.y).fold(from, f);
+        assert!(y(f64::max, f64::MIN) - y(f64::min, f64::MAX) > 1.5);
+        let later = run(10.0);
+        assert!(later.iter().zip(&down).all(|(a, b)| a.pos == b.pos));
+        assert!(run(60.0).is_empty());
+    }
 
     fn smoke(freq: f32) -> ParticleSystemDef {
         let p: Vec<String> = [

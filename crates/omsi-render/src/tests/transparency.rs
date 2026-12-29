@@ -338,3 +338,58 @@ fn oversized_colour_texture_keeps_its_silhouette_when_fitted() {
             && p[3] == 64
     }));
 }
+
+/// Broken glass is separate crumbs with gaps between them, not a puff, whichever way it lies.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn broken_glass_is_drawn_as_crumbs() {
+    let mut renderer = more::smoke_test_renderer();
+    renderer.set_smoke_texture(&omsi_texture::Image {
+        width: 4,
+        height: 4,
+        rgba: vec![255; 64],
+        has_alpha: true,
+    });
+    let mut scene = renderer.new_scene();
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let camera = Camera {
+        position: DVec3::new(0.0, 0.0, 5.0),
+        yaw: 0.0,
+        pitch: -89.0,
+        roll: 0.0,
+        fov_deg: 30.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    let mut covered = |glass: Option<crate::Glass>| {
+        scene.smoke = glass
+            .map(|glass| SmokeParticle {
+                size: 1.0,
+                color: [1.0, 0.0, 0.0],
+                alpha: 1.0,
+                glass,
+                ..Default::default()
+            })
+            .into_iter()
+            .collect();
+        let rgba = renderer
+            .render_to_image(&mut scene, 128, 128, &camera, &lighting)
+            .unwrap();
+        rgba.chunks_exact(4)
+            .filter(|c| c[0] > 40 && c[1] < c[0] / 2 && c[2] < c[0] / 2)
+            .count()
+    };
+    assert_eq!(covered(None), 0);
+    let puff = covered(Some(crate::Glass::No));
+    for glass in [crate::Glass::Falling, crate::Glass::Lying] {
+        let crumbs = covered(Some(glass));
+        assert!(
+            crumbs > puff / 20 && crumbs < puff * 2 / 3,
+            "{glass:?}: {crumbs} of {puff}"
+        );
+    }
+}

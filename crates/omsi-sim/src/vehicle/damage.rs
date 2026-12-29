@@ -942,36 +942,64 @@ impl VehicleInstance {
         }
     }
 
-    /// A pane that fell: its crumbs drop and scatter.
+    /// A pane that fell: its crumbs drop from all of it, on with the vehicle and a little
+    /// outwards, and stay on the road for a while.
     fn drop_crumbs(&mut self, mesh: usize, point: Vec3) {
         if self.damage.crumbs >= 16 {
             return;
         }
-        // (where the pane was hit: of a mesh of all the windows, the box's middle is none)
-        let at = posed_box(self, mesh).map_or(point, |(lo, hi)| point.clamp(lo, hi));
+        // (of a dropped mesh of all the windows only the place that was hit is known)
+        let around = |(lo, hi): (Vec3, Vec3)| {
+            let at = point.clamp(lo, hi);
+            ((at - 0.5).max(lo), (at + 0.5).min(hi))
+        };
+        let (lo, hi) = self
+            .struck_pane_box(mesh, point)
+            .or_else(|| posed_box(self, mesh).map(around))
+            .unwrap_or((point, point));
+        let middle = (lo + hi) * 0.5;
+        let (bb, size) = (self.damage_box(), hi - lo);
+        let out = if size.x < size.y {
+            Vec3::X * (middle.x - bb[3]).signum()
+        } else {
+            Vec3::Y * (middle.y - bb[4]).signum()
+        };
+        let throw = out * 0.6 + Vec3::new(0.0, self.physics.speed, -0.3);
+        let c = PsValue::Const;
         self.damage.crumbs += 1;
         self.particles.push(ParticleSystemDef {
-            pos: at.to_array(),
-            dir: [0.0, 0.0, -1.0],
-            velocity: (PsValue::Const(0.9), PsValue::Const(0.7)),
-            velocity_all_round: true,
-            freq: (PsValue::Const(0.0), PsValue::Const(0.0)),
-            burst: Some((PsValue::Const(60.0), PsValue::Const(15.0))),
-            life: (PsValue::Const(1.3), PsValue::Const(0.4)),
-            brake: (PsValue::Const(1.0), PsValue::Const(0.0)),
-            gravity: (PsValue::Const(1.0), PsValue::Const(0.0)),
-            size_start: (PsValue::Const(0.018), PsValue::Const(0.008)),
-            size_grow: (PsValue::Const(0.0), PsValue::Const(0.0)),
-            alpha_initial: (PsValue::Const(0.85), PsValue::Const(0.1)),
-            alpha_final: (PsValue::Const(0.6), PsValue::Const(0.0)),
-            rgb: [
-                (PsValue::Const(0.78), PsValue::Const(0.05)),
-                (PsValue::Const(0.86), PsValue::Const(0.05)),
-                (PsValue::Const(0.86), PsValue::Const(0.05)),
-            ],
+            pos: middle.to_array(),
+            spread: ((hi - lo) * 0.5).to_array(),
+            dir: throw.to_array(),
+            velocity: (c(throw.length()), c(0.7)),
+            burst: Some((c(90.0), c(10.0))),
+            life: (c(120.0), c(30.0)),
+            brake: (c(1.0), c(0.0)),
+            gravity: (c(1.0), c(0.0)),
+            size_start: (c(0.12), c(0.04)),
+            alpha_initial: (c(1.0), c(0.0)),
+            rgb: [(c(0.8), c(0.05)), (c(0.9), c(0.05)), (c(0.88), c(0.05))],
             calc_dist: 200.0,
+            glass: true,
             ..Default::default()
         });
+    }
+
+    /// The crumbs set off this frame land on what is under them: the plane the wheels stand
+    /// on runs under a pavement.
+    pub(super) fn find_crumbs_ground(&self, set: &mut crate::particles::ParticleSet) {
+        let Some(contact) = &self.contact else {
+            return;
+        };
+        for e in set.emitters.iter_mut().filter(|e| e.def.glass) {
+            for p in e.particles.iter_mut().filter(|p| p.age == 0.0) {
+                let fall = (2.0 * (p.pos.z - p.ground).clamp(0.0, 5.0) / 9.81).sqrt();
+                let at = p.pos + p.vel.as_dvec3() * fall;
+                if let Some(z) = contact.probe(at.x, at.y, p.ground + 0.5).below {
+                    p.ground = z;
+                }
+            }
+        }
     }
 
     /// Whether mesh `i` is glass that breaks (by its name, or the file's `[damage_glass]`).

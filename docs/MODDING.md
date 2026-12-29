@@ -366,7 +366,8 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   spot. Wheels (meshes turned by `Wheel_Rotation_*`) take none.
 - **Glass.** A windscreen is laminated: it cracks in a web round a crushed spot and stays in
   its frame. A side or rear window is tempered: it crumbles into small cubes over the whole
-  pane, and most of the time it falls out a moment later, its crumbs dropping to the road.
+  pane, and most of the time it falls out a moment later: its crumbs lie on the road for about
+  two minutes, and a ragged rim stays in the frame.
   openOMSI takes a pane named like a windscreen, or one facing forward at the front, for a
   windscreen, and any other pane for tempered glass.
 - **Engine.** Where the engine's place is known, a blow near it damages it. A damaged engine

@@ -338,6 +338,13 @@ fn a_shattered_side_window_falls_out_and_scatters_its_crumbs() {
     v.update_damage(0.2);
     assert!(lost(&v.take_body_marks()));
     assert_eq!(v.particles.emitters.len(), emitters + 1);
+    let crumbs = &v.particles.emitters[emitters].def;
+    assert!(
+        crumbs.glass && crumbs.spread[1] > 0.4,
+        "{:?}",
+        crumbs.spread
+    );
+    assert!(crumbs.dir[0] > 0.0, "out of the bus: {:?}", crumbs.dir);
 }
 
 #[test]
