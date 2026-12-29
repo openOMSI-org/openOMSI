@@ -202,6 +202,13 @@ fn weather_outside_n(world: vec3<f32>, n: vec3<f32>, terrain: bool, surface: f32
     if (terrain || surface > 0.5) {
         return 1.0;
     }
+    let d = world - camera.inside_a.xyz;
+    let sh = camera.inside_a.w;
+    let ch = camera.inside_b.x;
+    let p = vec3<f32>(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z) - camera.inside_c.xyz;
+    let h = camera.inside_b.yzw;
+    // all ahead of the roof of the player's van, seen from outside, is its bonnet (#5468)
+    let bonnet = camera.inside_c.w > 0.5 && p.y > h.y - camera.ground.y && all(abs(p) < h + vec3<f32>(0.3));
     // a vehicle's part (lib.rs `Instance::roof`): under its roof it is dry, whichever
     // vehicle it is - the one the camera is in, another player's, a timetable bus
     // (what faces up only: taken for every face below the roof, the whole outer skin of
@@ -212,18 +219,13 @@ fn weather_outside_n(world: vec3<f32>, n: vec3<f32>, terrain: bool, surface: f32
         // (the code carries the roof's snow in its ten thousands, see scene/upload.rs)
         let code = -surface;
         let roof = code - 10000.0 * floor(code / 10000.0) - 5000.0;
-        if (world.z < roof - 0.3 && n.z > 0.5) {
+        if (world.z < roof - 0.3 && n.z > 0.5 && !bonnet) {
             return 0.0;
         }
     }
     if (camera.inside_c.w < 0.5) {
         return 1.0;
     }
-    let d = world - camera.inside_a.xyz;
-    let sh = camera.inside_a.w;
-    let ch = camera.inside_b.x;
-    let p = vec3<f32>(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z) - camera.inside_c.xyz;
-    let h = camera.inside_b.yzw;
     // how far past each plane of the box, and how much a face near one turns out through it
     let over = vec3<f32>(abs(p.xy), p.z) - h;
     let out = vec3<f32>(vec2<f32>(n.x * ch - n.y * sh, n.x * sh + n.y * ch) * sign(p.xy), n.z);
@@ -232,7 +234,7 @@ fn weather_outside_n(world: vec3<f32>, n: vec3<f32>, terrain: bool, surface: f32
     // box cut a dark band across them (#2361); its panes stay the boundary they are
     // (0.3 m and no more: the next vehicle's side faces this one too)
     let lining = surface < -500.0 && material.params.x < 1.5 && any(turned < vec3<f32>(-0.5));
-    if (any(over >= vec3<f32>(select(-0.03, 0.3, lining))) || p.z <= -h.z - 0.6) {
+    if (any(over >= vec3<f32>(select(-0.03, 0.3, lining))) || p.z <= -h.z - 0.6 || bonnet) {
         return 1.0;
     }
     return select(0.0, 1.0, any(turned > vec3<f32>(0.5)));

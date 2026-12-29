@@ -341,6 +341,7 @@ impl Pose {
             posed.elbow[side] = el_at;
             posed.wrist[side] = wr_at;
         }
+        fingers::open_hands(&mut out_bones);
         posed.ok = out_bones.iter().all(|b| b.is_finite());
         posed.bones = if posed.ok {
             out_bones
@@ -731,19 +732,14 @@ impl Pose {
                         Vec3::new(0.06 * sc, 0.27 * sc, up - 0.31 * sc),
                         Vec3::new(s, -0.5, -1.0),
                     ),
-                    Idle::Phone => (
-                        Vec3::new(0.0, 0.25 * sc, up - 0.36 * sc),
-                        Vec3::new(s, -0.5, -1.0),
-                    ),
+                    Idle::Phone => return None,
                 };
                 Some((mid + pelvis_q * at, pelvis_q * pole))
             };
             let blend = |w: Idle| way(w).unwrap_or((target, pole));
             let (fa, fp) = blend(self.idle_from);
             let (ta, tp) = blend(self.idle_to);
-            let through_body = (self.idle_from == Idle::Behind) != (self.idle_to == Idle::Behind)
-                && way(self.idle_from).is_some()
-                && way(self.idle_to).is_some();
+            let through_body = (self.idle_from == Idle::Behind) != (self.idle_to == Idle::Behind);
             // (round the hip rather than over it, on the side the hands are to be)
             let round = |w: Idle, m: f32| {
                 let y = if w == Idle::Behind { -0.05 } else { 0.05 };
@@ -850,7 +846,7 @@ impl Pose {
 
 /// Which way the front of the upper arm (along `a1`) and of the forearm (along `c1`) faces,
 /// the elbow pointing to `pole`.
-fn elbow_fronts(a1: Vec3, c1: Vec3, pole: Vec3) -> (Vec3, Vec3) {
+pub(super) fn elbow_fronts(a1: Vec3, c1: Vec3, pole: Vec3) -> (Vec3, Vec3) {
     let mut f = c1 - a1 * a1.dot(c1);
     if f.length_squared() < 1e-6 {
         f = pole.cross(a1).cross(a1) * -1.0;

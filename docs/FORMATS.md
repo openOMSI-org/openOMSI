@@ -1532,6 +1532,8 @@ Weekday
 
 A "type 1 (old)" trip (trains, and whole mod maps such as Novi Sad) uses `[station]` records
 and runs on the track its `[trip]` names ("1 Klisa-Liman I" → `1_Klisa-Liman1.ttr`).
+A `[station_typ2]` trip that names no track goes by its station links, even where a `.ttr` of
+its own name was left in the folder; that file counts only where a leg has no link.
 
 ### Tracks, lines and car use
 
@@ -1642,7 +1644,9 @@ x0..x1 (x1 exclusive).
 - Ticket pack (`.otp`): `[ticketpack]` (stamper probability, ticket-buying probability,
   chattiness, complaint probability), `[voicepath]`, and `[ticket]`/`[ticket_2]` blocks: name,
   English name, max stations, minimum age, maximum age, price, display string. `[ticket_2]`
-  adds a day-ticket flag and a probability.
+  adds a day-ticket flag and a probability. openOMSI's own `[payment]` (one line: `cash`, `both`
+  or `card`) says what the driver takes; without it cash. OMSI 2 passes over it. For a card no
+  money changes hands, so neither `ev_ticketsale_givemoney` nor `ev_ticketsale_takemoney` runs.
 - Item lists (`.cti`): `[item] name variable texture` and `[setvar] name value`.
 
 ### Situations (.osn)

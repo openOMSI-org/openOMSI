@@ -129,7 +129,7 @@ pub fn light(lighting: &mut omsi_render::Lighting, on: bool) {
     DRAWN.store(!lighting.classic, std::sync::atomic::Ordering::Relaxed);
     // (the wet roads' ruts: Enhanced draws the water in them, see `lane_ruts_at`)
     WET_RUTS.store(
-        if lighting.enhanced && !lighting.classic {
+        if lighting.enhanced && !lighting.plain && !lighting.classic {
             lighting.wetness.clamp(0.0, 1.0).to_bits()
         } else {
             0

@@ -112,7 +112,7 @@ pub fn vehicle_lights(
                     &v.light_fade,
                     &value_of,
                 );
-                origins.retain(|(at, _)| !v.beam_out(*at));
+                origins.retain(|(at, _)| !v.beam_out(0, *at));
                 // the classic picture: Omsi.exe's one spot, the player's, where the
                 // [spotlight] puts it (its light leaves from the vehicle's face, see
                 // `push_classic_spot`) - wherever that is: the Karosa B951's full beams stand
@@ -155,7 +155,7 @@ pub fn vehicle_lights(
         let lamps = headlamps_of_lamps(&ty.model, &v.light_fade, &value_of);
         // (the lamp left of a pair shines no brighter for the other being out)
         let left = match lamps[..] {
-            [(at, ..)] if v.beam_out(Vec3::new(-at.x, at.y, at.z)) => 0.5,
+            [(at, ..)] if v.beam_out(0, Vec3::new(-at.x, at.y, at.z)) => 0.5,
             _ => 1.0,
         };
         for (at, d, color, share) in lamps {
@@ -181,7 +181,7 @@ pub fn vehicle_lights(
     for (part, (model, origin, rot)) in parts.enumerate() {
         for sp in &model.spotlights_2 {
             for (pos, dir, share) in spotlight_2_lamps(sp, value_of(sp.variable.as_str())) {
-                if part == 0 && v.beam_out(pos) {
+                if v.beam_out(part, pos) {
                     continue;
                 }
                 let at = origin + rot.transform_point3(pos).as_dvec3();
@@ -215,7 +215,7 @@ pub fn vehicle_lights(
                 .iter()
                 .copied()
             {
-                if part == 0 && v.beam_out(pos) {
+                if v.beam_out(part, pos) {
                     continue;
                 }
                 let at = origin + rot.transform_point3(pos).as_dvec3();

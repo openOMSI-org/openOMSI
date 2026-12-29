@@ -465,6 +465,12 @@ table.table { width: 100%; border-collapse: collapse; }
 .map-row .pic { width: 76px; height: 46px; flex: none; }
 .map-row .pic.placeholder svg { width: 20px; height: 20px; }
 .addon-icon { width: 48px; height: 48px; flex: none; border-radius: 12px; }
+.plugin-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.plugin-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.plugin-cover { aspect-ratio: 16 / 9; border-radius: 0; }
+.plugin-card-body { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 14px; }
+.official { display: inline-flex; margin-left: 4px; vertical-align: -3px; color: #1d9bf0; }
+.plugin-actions { margin-top: auto; }
 .addon-icon.placeholder svg { width: 24px; height: 24px; }
 .map-row .grow { display: flex; flex-direction: column; min-width: 0; }
 .map-row b { font-weight: 600; }
@@ -1223,7 +1229,7 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-row-label { flex: none; font-weight: 500; display: flex; flex-direction: column; }
 .m-row-label small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .m-row-value { flex: 1; min-width: 0; text-align: right; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m-row > svg:last-child { color: var(--muted); width: 20px; height: 20px; flex: none; }
+.m-row > svg:last-child { color: var(--muted); width: 20px; height: 20px; flex: none; margin-left: auto; }
 .m-seg { display: flex; background: var(--surface); border-radius: 12px; padding: 4px; gap: 4px; }
 .m-seg button { flex: 1; height: 40px; border-radius: 9px; background: none; color: var(--text-2); font-weight: 600; cursor: pointer; }
 .m-seg button.on { background: var(--surface-3); color: var(--text); }
@@ -1331,6 +1337,8 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .page-timetable { padding: 12px 16px 16px; overflow: hidden; }
 .tte { height: 100%; display: grid; grid-template-columns: clamp(270px, 25%, 340px) minmax(0, 1fr) clamp(300px, 28%, 380px); gap: 12px; }
 .tte-empty { padding: 20px; }
+.m-main > .tte { padding: 12px; }
+.m-main .tte-save { top: auto; bottom: 44px; }
 .tte-side { min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .tte-left { padding: 14px 14px 12px; gap: 14px; overflow: auto; }
 .tte-block { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: none; }

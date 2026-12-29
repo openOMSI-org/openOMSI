@@ -276,24 +276,35 @@ impl PeopleSim {
                 None => p.discomfort = 0.0,
             }
         }
-        self.runner_step(i, dt, world, buses, bus_ix);
-        self.pax_move(i, dt, dt_ms, world, buses, bus_ix);
-        self.pax_task(
-            i,
-            dt,
-            world,
-            buses,
-            bus_ix,
-            at_stops,
-            player_bus,
-            taken_ticket,
-            remove,
-        );
+        if !self.on_the_floor(i) {
+            self.runner_step(i, dt, world, buses, bus_ix);
+            self.pax_move(i, dt, dt_ms, world, buses, bus_ix);
+            self.pax_task(
+                i,
+                dt,
+                world,
+                buses,
+                bus_ix,
+                at_stops,
+                player_bus,
+                taken_ticket,
+                remove,
+            );
+        }
         // (got off: a pedestrian now)
-        let Some((task, stop, bus, inside, pos, yaw, st, speed)) = self
-            .pax(i)
-            .map(|p| (p.task, p.stop, p.bus, p.inside, p.pos, p.yaw, p.st, p.speed))
-        else {
+        let Some((task, stop, bus, inside, pos, yaw, st, speed, fallen)) = self.pax(i).map(|p| {
+            (
+                p.task,
+                p.stop,
+                p.bus,
+                p.inside,
+                p.pos,
+                p.yaw,
+                p.st,
+                p.speed,
+                p.fall.is_some(),
+            )
+        }) else {
             return;
         };
         // (0x62d75b) the stop they boarded at is forgotten once the bus has left it
@@ -328,7 +339,7 @@ impl PeopleSim {
                     person.interior = 0.0;
                 }
             }
-            person.vel = if st == 1 || st == 5 {
+            person.vel = if !fallen && (st == 1 || st == 5) {
                 let (s, c) = yaw.sin_cos();
                 DVec2::new(s, c) * speed as f64
             } else {

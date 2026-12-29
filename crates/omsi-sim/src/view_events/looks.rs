@@ -151,7 +151,7 @@ impl crate::ai_traffic::TrafficSim {
         for (c, frame) in self.cars.iter_mut().zip(out.cars.iter_mut()) {
             debug_assert_eq!(c.id, frame.id);
             frame.looks = None;
-            if !c.vehicle.ai_visuals {
+            if !frame.shown || frame.waits {
                 continue;
             }
             let t = tracker.cars.entry(c.id).or_default();
@@ -293,5 +293,38 @@ impl crate::ai_traffic::TrafficSim {
             let ids: hashbrown::HashSet<u64> = self.cars.iter().map(|c| c.id).collect();
             tracker.cars.retain(|id, _| ids.contains(id));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ai_traffic::service_tests::{Fixture, add_car, road};
+
+    /// A bus whose renders are not made yet keeps what its sign shows: taken then, it was
+    /// lost, and the bus drove with a blank sign until its text changed (#5465).
+    #[test]
+    fn a_car_keeps_its_looks_until_it_can_be_drawn() {
+        let f = Fixture::new();
+        let mut t = road(&f);
+        add_car(&mut t, &f, 1, 100.0, 5.0);
+        t.cars[0].vehicle.state.str_vars = vec!["Hauptbahnhof".into()];
+        let limits = LookLimits {
+            displays_far: 100.0,
+            skin_distance: 100.0,
+            upload_budget: 1 << 20,
+        };
+        let (mut out, mut tracker) = (FrameSnapshot::default(), LookTracker::default());
+        let mut sent = |shown: bool, waits: bool| {
+            t.snapshot_into(&mut out);
+            (out.cars[0].shown, out.cars[0].waits) = (shown, waits);
+            t.snapshot_looks(&mut out, &mut tracker, &limits);
+            let looks = out.looks(&out.cars[0]);
+            looks.map(|l| l.str_changes.clone())
+        };
+        assert_eq!(sent(true, true), None);
+        assert_eq!(sent(false, false), None);
+        assert_eq!(sent(true, false), Some(vec![(0, "Hauptbahnhof".into())]));
+        assert_eq!(sent(true, false), Some(Vec::new()));
     }
 }

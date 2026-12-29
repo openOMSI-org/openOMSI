@@ -99,6 +99,8 @@ pub struct Traffic {
     /// the player's own bus is heard from its cab (#1286).
     pub(crate) riding_sounds: Option<(u64, omsi_audio::SoundSet)>,
     pub(crate) ridden: Option<u64>,
+    /// The stop button the player holds down in the bus ridden in (`on_foot::ride_buttons`).
+    pub(crate) held_button: Option<crate::on_foot::ride_buttons::HeldButton>,
     /// `[sound_ai]` configurations by file.
     pub(crate) sound_cfgs: HashMap<std::path::PathBuf, Option<Arc<omsi_vehicle::SoundCfg>>>,
     /// The depot file of the random traffic's buses, by vehicle folder (`bus_hof`).
@@ -154,6 +156,7 @@ impl Traffic {
             sounds: HashMap::new(),
             orphan_sounds: Vec::new(),
             riding_sounds: None,
+            held_button: None,
             ridden: None,
             sound_cfgs: HashMap::new(),
             traffic_hofs: HashMap::new(),

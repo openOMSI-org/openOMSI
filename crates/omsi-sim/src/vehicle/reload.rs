@@ -21,6 +21,7 @@ impl VehicleInstance {
         self.engine_running_plan = std::sync::OnceLock::new();
         self.scheme_vars_cache = None;
         self.glazed_box = std::sync::OnceLock::new();
+        self.bonnet = std::sync::OnceLock::new();
     }
 
     /// The `.bus` file read again (`def`, as `Vehicle::load` gives it): its cameras, mirrors,

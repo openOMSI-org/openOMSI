@@ -276,7 +276,7 @@ They come from OMSI 2's `Tutorials` folder.
 
 ## Troubleshooting page
 
-**Help → Troubleshooting** (not on phones) has two tabs:
+**Help → Troubleshooting** has two tabs (phones have the Overview only):
 
 - **Overview**: problems by content (packs waiting for their bus, buses missing parts, map depot
   files, failed installs), with a fresh scan. **Disk cache and multiplayer downloads** shows
@@ -354,6 +354,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Road glare (`road_glare`) | Enhanced: highlights on roads, 0–200 % | 100 % |
 | Traffic headlight brightness (`traffic_headlights`) | other vehicles' headlamps, 0–200 % | 100 % |
 | Clouds (`clouds`) | | on |
+| Enhanced sky (`enhanced_sky`) | Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; from the next start | off |
 | Sun glow (`sun_glow`) | Vanilla and Vanilla+: the glow and star round the sun while it is in sight, as in OMSI 2 | on |
 | Driving motion blur (`driving_motion_blur`) | the view streaks away from the centre with speed; with its strength (`driving_motion_blur_intensity`), 0–100 % | off, 50 % |
 | Cloud quality (`cloud_quality`) | Enhanced: High or Low | High |
@@ -522,8 +523,9 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Dead zone (`head_tracking_dead_zone`) | Tobii, 0–1° | 0.1° |
 | Yaw, pitch, roll, X, Y, Z sensitivity | per axis, 0 switches it off | 100 % |
 | Invert yaw … Invert Z | per axis | off |
-| Three screen projections (`triple_screen`) | | off |
-| Span three monitors at startup (`triple_span`) | | on |
+| Two or three screens (`triple_screen`) | a projection of its own for each screen | off |
+| Screens in the row (`triple_layout`) | Three screens, Main screen and left screen, Main screen and right screen | Three screens |
+| Span the monitors at startup (`triple_span`) | | on |
 | HUD on centre screen (`triple_hud_center`) | | on |
 | Visible width of one panel (`triple_width_mm`) | | 600 mm |
 | Eye to centre screen (`triple_distance_mm`) | | 650 mm |
@@ -536,8 +538,8 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Bus mirror refresh (`vr_mirror_rate`) | Off, 8/s to 360/s, Every frame | 16/s |
 | Show headset picture on monitor (`vr_desktop_mirror`) | | on |
 
-**Reset head-tracking axes** sets all six to 15 % and not inverted. Triple screens:
-[Triple screen](triple-screen.md). VR: [Virtual reality](VR.md).
+**Reset head-tracking axes** sets all six to 15 % and not inverted. Several screens:
+[Two or three screens](triple-screen.md). VR: [Virtual reality](VR.md).
 
 ## Sound settings
 
@@ -582,10 +584,12 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
 | Character models (`character_models`) | Original, High quality (Rocketbox avatars), or Mixed (half of the people each) | Original |
+| Payment (`pax_payment`) | As the ticket pack says, Cash only, Cash and card (half of the buyers each), Card only. A card lies on the cash desk and is clicked like the coins; no change is due | As the ticket pack says |
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | The change can run out (`cash_till`) | the driver has a till of 20 of each coin and 3 of each small note; payments go in, change comes out | off |
 | Passengers get up near their stop (`pax_stand_near_stop`) | on long legs they ring and get up in the last 500 m | off |
-| Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
+| Passengers react to bad driving (`pax_bad_driving`) | complaints, falling over, getting off early | on |
+| Passengers ask for their stop early (`pax_ask_early`) | on: everybody rings in the first half of the way to the stop; off: anywhere along it, the last ones 100 m before | off |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
 | Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
@@ -635,6 +639,7 @@ three models of each in the game; more of them, or others in their place, go int
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
 | AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
+| AI bus drivers flash their headlights (`ai_greet_flash`) | on: they flash their high beam at you, and at each other near you, though not every driver does | off |
 | Quiet and busy days (`ai_varied_days`) | on: each start of the game draws a day with 80 to 100 % of the random traffic you chose and 85 to 115 % of the people at the stops; while rain or snow falls 10 % fewer cars and 10 % more people; Saturdays, Sundays and holidays have fewer cars and people, school holidays a thinner rush hour, and a Friday afternoon runs up to an hour ahead, unless the map has its own curves by day of the week; off: as in OMSI 2 | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 
@@ -702,6 +707,7 @@ openOMSI starts the first time.
 | Arrange the on-screen panels (in the game's settings) | the mouse moves the information bar, the next stops, the frame rate and the navigator, and changes their size; `Backspace` puts them back, `Esc` ends | |
 | Information bar (`info_bar`) | time, speed and more at the top of the screen (`Shift+Y`) | off |
 | Information bar content (`info_bar_detail`) | Simple, or Detailed: a second row with passengers, fuel, temperatures and distance | Detailed |
+| Solid box behind the delay (`hud_delay_box`) | the time ahead or behind on the information bar in white on a solid green, red or amber box, in both panel styles | off |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
 | Notes: tickets and change on the right (`notes_tickets_right`) | for head tracking | off |
 | Chat in online games (`chat`) | | on |
@@ -729,6 +735,7 @@ started from the command line.
 | Cars on the map too (`nav_ai_cars`) | | on |
 | Map surface under the roads (`nav_surface`) | water, land, rail from a map package | on |
 | Classic 2D navigator (`nav_classic_2d`) | lighter top-down map | off |
+| Bus badge instead of the arrow (`nav_badge`) | your bus as a tag with its plate on both maps | off |
 | 3D buildings on the map (`nav_3d`) | | on |
 | Navigator as a widget (`nav_widget`) | drag it anywhere, size it at its corner | on |
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
@@ -746,6 +753,7 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 | Install updates without asking (`update_auto`) | | off |
 | Tell me about a new version during a session (`update_notify`) | | on |
 | Count me in the website's "playing now" (`presence`) | anonymous | on |
+| Send crash reports (`crash_reports`) | asked once, see below | not sent until you say yes |
 | Send servers an identifier for bans (`hardware_id`) | different for each server owner | on |
 
 - The version line, **Check now**, and **Choose a version…** (see [Updates](#updates)).
@@ -758,6 +766,18 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 is being played, and says goodbye at the end. It sends a random id made for each session, the
 version and the kind of system, nothing else; no addresses are kept. A dedicated server is never
 counted.
+
+**Crash reports.** The launcher asks once whether to send them (on the last page of the first start, or in a window if you played before), and sends nothing before you say yes.
+After that, a game that ended on an error sends a short report: where the program failed, the
+version, the system, the graphics card and driver, the memory, the graphics preset, the map and the
+bus (their folder names), and how long the game ran. A game that ended well sends nothing. **See
+exactly what is sent** shows the reports that wait, or an example from this computer. Your files,
+log and chat are never in one, nor an identifier, and openOMSI never adds your name. The map and the bus go
+under the name of their folder, so a person's name in it is sent too, and a rare graphics card with a
+rare map can let someone guess whose report it is. A game you
+stop from the launcher sends nothing, and neither does one started while the answer was no, even after a later yes.
+The service stores no internet address and deletes reports within 30 days; its
+[source](../services/reports) is public.
 
 ## AI Lists
 

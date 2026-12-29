@@ -79,6 +79,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
     if versions::available() {
         versions::settle();
     }
+    omsi_platform::crash_reports::send();
     let config = core::load_config();
     let settings = core::get_settings().unwrap_or_else(|_| core::settings_from_text(None));
     let lang = settings
@@ -309,6 +310,9 @@ static SETTINGS_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn settings_patch(patch: Value) -> Answer {
     let _one = SETTINGS_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     core::save_settings(&patched(core::get_settings().map_err(err)?, &patch)).map_err(err)?;
+    if patch.get("crash_reports").is_some() {
+        omsi_platform::crash_reports::send();
+    }
     core::get_settings().map_err(err)
 }
 
@@ -1007,6 +1011,8 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "folders_save" => folders::save(args),
         "steam_status" => steam::status(),
         "steam_login" => steam::login(),
+        "steam_login_password" => steam::login_password(args),
+        "steam_login_code" => steam::login_code(arg(args, "code")?),
         "steam_login_cancel" => steam::login_cancel(),
         "steam_logout" => steam::logout(),
         "steam_library" => steam::library(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false)),
@@ -1120,6 +1126,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<u64>(args, "week")?,
             arg::<u64>(args, "after")?,
         )),
+        "crash_reports_preview" => Ok(omsi_platform::crash_reports::preview()),
         "update_status" => Ok(updates::status()),
         "update_check" => Ok(updates::check(
             arg::<Option<bool>>(args, "again")?.unwrap_or(false),
@@ -1192,6 +1199,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
                 .map_err(err)
         }
         "plugin_catalog" => plugin_catalog::list(),
+        "plugin_pictures" => plugin_catalog::pictures(),
         "plugin_install" => plugin_catalog::install(&arg::<String>(args, "id")?),
         "plugin_remove" => plugin_catalog::remove(&arg::<String>(args, "id")?),
         "plugin_settings_save" => core::plugins::save_settings(

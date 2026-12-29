@@ -554,7 +554,14 @@ impl VehicleInstance {
             (Ev::AiBlinkerL, matches!(ai.blinker, 1 | 3) as i32 as f32),
             (Ev::AiBlinkerR, matches!(ai.blinker, 2 | 3) as i32 as f32),
             (Ev::AiBrakelight, ai.brake as i32 as f32),
-            (Ev::AiLight, ai.lights as i32 as f32),
+            (
+                Ev::AiLight,
+                if ai.high_beam {
+                    2.0
+                } else {
+                    ai.lights as i32 as f32
+                },
+            ),
             // (the engine's field +0x638: an AI bus lights its saloon when it drives with
             // its lights on - the LiAZ's `lights_AI` switches both saloon circuits on it)
             (Ev::AiInteriorlight, ai.lights as i32 as f32),
@@ -665,7 +672,7 @@ impl VehicleInstance {
     /// pointed at (`RigidBody::steer_axles`), or an AI vehicle's bicycle model's.
     pub(super) fn turning(&self) -> (f32, f32) {
         if let Some(rb) = &self.rigid {
-            return (rb.kappa, rb.rot_pnt_long);
+            return (rb.kappa, rb.pivot_long);
         }
         let (rot, wheelbase) = crate::ai_motion::rotation_point(&self.ty.def);
         (self.physics.steer_deg.to_radians().tan() / wheelbase, rot)

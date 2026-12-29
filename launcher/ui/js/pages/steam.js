@@ -1,5 +1,5 @@
-// OMSI 2 from the player's own Steam account: a QR code for the Steam app, the DLC on the
-// account, then the download into a folder that becomes the OMSI 2 folder (`omsi-steam`).
+// OMSI 2 from the player's own Steam account: a QR code for the Steam app (on a phone, which
+// cannot scan its own screen, the account's name and password), the DLC on the account, then the download into a folder that becomes the OMSI 2 folder (`omsi-steam`).
 
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { S, set, toast } from '../store.js';
@@ -45,7 +45,8 @@ function ActiveSteamCard() {
   const [lang, setLang] = useState(FROM_ISO[language()] || 'english');
   const [dlc, setDlc] = useState(null);
   const [folder, setFolder] = useState('');
-  const [showQr, setShowQr] = useState(false);
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
 
   // the status twice a second while something runs, every few seconds otherwise
   useEffect(() => {
@@ -95,6 +96,11 @@ function ActiveSteamCard() {
 
   if (!st) return null;
   const signIn = () => call('steam_login').then(setSt).catch((e) => toast(t(e.message), 'error'));
+  const signInHere = (e) => {
+    e.preventDefault();
+    call('steam_login_password', { name, password }).then(setSt).catch((e) => toast(t(e.message), 'error'));
+    setPassword('');
+  };
   const logout = async () => {
     setSt(await call('steam_logout'));
     setLib(null);
@@ -118,34 +124,32 @@ function ActiveSteamCard() {
   </div>`;
   const scan = html`<div>${t('Open the Steam app on your phone, tap the Steam Guard button, then on the QR code button, and point it at this code. The code changes now and then; the one shown is always the right one.')}</div>`;
   const cancel = html`<div><${Button} small label="Cancel" onClick=${() => call('steam_login_cancel').then(setSt)} /></div>`;
-  if ((st.login === 'waiting' || st.login === 'scanned') && onPhone) {
-    // (the Steam app is most likely on this very phone: its link first, the QR code for another one)
-    body = html`<div class="stack">
-      ${st.login === 'scanned'
-        ? html`<${Notice} icon="check">${t('Scanned. Approve the sign-in in the Steam app.')}</${Notice}>`
-        : html`${st.qr_url
-            ? html`<div class="stack" style="gap:8px">
-                <div><${Button} kind="primary" icon="link" label="Open in the Steam app" onClick=${() => call('open_url', { url: st.qr_url })} /></div>
-                <div class="muted small">${t('The Steam app opens on this phone: approve the sign-in there, then come back.')}</div>
-              </div>`
-            : html`<${Spinner} />`}
-          <div><${Button} small label="Scan a QR code from another phone instead" onClick=${() => setShowQr(!showQr)} /></div>
-          ${showQr && html`${qr}${scan}`}`}
-      ${cancel}
-    </div>`;
+  if ((st.login === 'waiting' || st.login === 'scanned') && st.guard) {
+    body = html`<div class="stack"><${Guard} st=${st} setSt=${setSt} />${cancel}</div>`;
   } else if (st.login === 'waiting' || st.login === 'scanned') {
-    body = html`<div class="row" style="align-items:flex-start;gap:20px">
+    body = html`<div class=${onPhone ? 'stack' : 'row'} style="align-items:flex-start;gap:20px">
       ${qr}
       <div class="stack grow">
         ${st.login === 'scanned' ? html`<${Notice} icon="check">${t('Scanned. Approve the sign-in in the Steam app.')}</${Notice}>` : scan}
         ${cancel}
       </div>
     </div>`;
+  } else if (!st.account && onPhone) {
+    body = html`<div class="stack">
+      <div>${t('Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept.')}</div>
+      ${st.login === 'failed' && html`<${Notice} kind="danger">${t(st.login_error)}</${Notice}>`}
+      <form class="stack" style="gap:10px" onSubmit=${signInHere}>
+        <${Field} label="Steam account name (not your e-mail address)"><${Input} value=${name} onInput=${setName} autocomplete="username" autocapitalize="none" /></${Field}>
+        <${Field} label="Password"><${Input} type="password" value=${password} onInput=${setPassword} autocomplete="current-password" /></${Field}>
+        <div><${Button} type="submit" kind="primary" icon="download" label="Sign in to Steam" disabled=${!name.trim() || !password} /></div>
+      </form>
+      <div><${Button} small label="Scan a QR code from another phone instead" onClick=${signIn} /></div>
+    </div>`;
   } else if (!st.account) {
     body = html`<div class="stack">
       <div>${t('Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI.')}</div>
       ${st.login === 'failed' && html`<${Notice} kind="danger">${st.login_error}</${Notice}>`}
-      <div><${Button} kind="primary" icon="download" label=${onPhone ? 'Sign in with the Steam app' : 'Sign in with a QR code'} onClick=${signIn} /></div>
+      <div><${Button} kind="primary" icon="download" label="Sign in with a QR code" onClick=${signIn} /></div>
     </div>`;
   } else {
     body = html`<div class="stack">
@@ -186,6 +190,27 @@ function ActiveSteamCard() {
     </div>`;
   }
   return html`<${Card} title="OMSI 2 from Steam" hint="Your own copy, from your Steam account">${body}</${Card}>`;
+}
+
+// What Steam Guard asks once Steam has taken the password.
+function Guard({ st, setSt }) {
+  const [code, setCode] = useState('');
+  const asks = (way) => st.guard.includes(way);
+  const send = (e) => {
+    e.preventDefault();
+    call('steam_login_code', { code }).then(setSt).catch((e) => toast(t(e.message), 'error'));
+    setCode('');
+  };
+  return html`${!st.guard.length && html`<${Spinner} />`}
+    ${asks('app') && html`<${Notice}>${t('Open the Steam app and approve the sign-in, then come back here.')}</${Notice}>`}
+    ${asks('email_link') && html`<${Notice}>${t('Open the link in the e-mail from Steam, then come back here.')}</${Notice}>`}
+    ${(asks('app_code') || asks('email_code')) &&
+    html`<form class="stack" style="gap:10px" onSubmit=${send}>
+      <div>${t(asks('app_code') ? 'Type the code from the Steam app (Steam Guard) here.' : 'Steam sent you a code by e-mail. Type it here.')}</div>
+      ${st.wrong_code && html`<${Notice} kind="danger">${t('This code is not right. Try again.')}</${Notice}>`}
+      <${Input} value=${code} placeholder="Steam Guard code" onInput=${setCode} autocomplete="one-time-code" autocapitalize="characters" />
+      <div><${Button} type="submit" kind=${asks('app') ? undefined : 'primary'} label="Continue" disabled=${!code.trim()} /></div>
+    </form>`}`;
 }
 
 function DownloadState({ dl }) {

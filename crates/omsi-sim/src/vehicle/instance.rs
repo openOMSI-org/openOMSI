@@ -359,6 +359,7 @@ impl VehicleInstance {
             program_ids: std::sync::OnceLock::new(),
             engine_running_plan: std::sync::OnceLock::new(),
             glazed_box: std::sync::OnceLock::new(),
+            bonnet: std::sync::OnceLock::new(),
             trolley,
             rail_env: None,
             rail_scripted: false,

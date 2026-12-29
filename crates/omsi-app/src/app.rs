@@ -228,31 +228,32 @@ impl App {
         {
             let mut monitors: Vec<_> = event_loop.available_monitors().collect();
             monitors.sort_by_key(|m| m.position().x);
-            let row = monitors.windows(3).find(|row| {
-                let size = row[0].size();
-                row.iter()
-                    .all(|m| m.size() == size && m.position().y == row[0].position().y)
-                    && row[1].position().x == row[0].position().x + size.width as i32
-                    && row[2].position().x == row[1].position().x + size.width as i32
-            });
-            if let Some(row) = row {
-                let size = row[0].size();
+            let places: Vec<_> = monitors
+                .iter()
+                .map(|m| (m.position().x, m.position().y, m.size().width, m.size().height))
+                .collect();
+            let home = crate::startup::home_monitor(event_loop)
+                .and_then(|home| monitors.iter().position(|m| *m == home));
+            let layout = self.settings.triple.layout;
+            let screens = layout.count();
+            if let Some(first) = layout.row(&places, home).map(|i| &monitors[i]) {
+                let size = first.size();
                 if self.settings.fullscreen
                     || gamescope
                     || resolution.is_some()
                     || self.args.size != crate::cli::DEFAULT_SIZE
                 {
                     log::info!(
-                        "triple screen: spanning three monitors instead of the fullscreen / window size settings"
+                        "triple screen: spanning {screens} monitors instead of the fullscreen / window size settings"
                     );
                 }
                 self.gfx.spanned = true;
                 attrs = attrs
                     .with_fullscreen(None)
                     .with_decorations(false)
-                    .with_position(row[0].position())
-                    .with_inner_size(winit::dpi::PhysicalSize::new(size.width * 3, size.height));
-                log::info!("triple screen: spanning {}x{}", size.width * 3, size.height);
+                    .with_position(first.position())
+                    .with_inner_size(winit::dpi::PhysicalSize::new(size.width * screens, size.height));
+                log::info!("triple screen: spanning {}x{}", size.width * screens, size.height);
             } else {
                 log::warn!(
                     "triple screen: no equal horizontal monitor row found; using configured window size (Surround/Eyefinity can expose one wide display)"

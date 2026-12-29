@@ -44,18 +44,7 @@ fn trip_path_in(map_dir: &Path, date: &str, trip: &str) -> Result<TripPath> {
         .map(|g| g.raw_tiles)
         .unwrap_or_default();
     let at = |tile_index: f64| tiles.get(tile_index as usize).copied();
-    let track_name = if t.display_name.trim().is_empty() {
-        t.name.trim()
-    } else {
-        t.display_name.trim()
-    };
-    if let Some(track) = data.tracks.iter().find(|x| {
-        !x.entries.is_empty() &&        // a .ttr file without any entry is ignored.
-        x.path
-            .file_stem()
-            .map(|s| s.to_string_lossy().eq_ignore_ascii_case(track_name))
-            .unwrap_or(false)
-    }) {
+    if let Some(track) = data.track_of(t) {
         for e in &track.entries {
             if e.values.len() < 5 {
                 continue;
@@ -81,7 +70,7 @@ mod tests {
 
     /// A small map of its own for `trip_path_in`: tiles (0, 0) and (3, 4), trip `T` from stop
     /// 101 to 102, the station link between them over splines 7 and 8 of tile (3, 4), and `ttr`
-    /// as the trip's track `T.ttr`.
+    /// as the track `T.ttr`, which the trip names.
     fn write_trip_map(map: &Path, ttr: &str) {
         let tt = map.join("TTData");
         std::fs::create_dir_all(&tt).unwrap();
@@ -92,7 +81,7 @@ mod tests {
         .unwrap();
         std::fs::write(
             tt.join("T.ttp"),
-            "[trip]\n\nEnd\nL1\n\n[station_typ2]\n101\n\n[station_typ2]\n102\n",
+            "[trip]\nT\nEnd\nL1\n\n[station_typ2]\n101\n\n[station_typ2]\n102\n",
         )
         .unwrap();
         std::fs::write(
@@ -123,7 +112,7 @@ mod tests {
         assert_eq!(path.route, vec![piece(7), piece(8)]);
     }
 
-    /// A track with entries is the trip's route, not its station links.
+    /// The track a trip names is its route, not the station links.
     #[test]
     fn a_track_with_entries_is_the_route() {
         let map = std::env::temp_dir().join(format!("openomsi-full-ttr-{}", std::process::id()));

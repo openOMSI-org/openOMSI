@@ -282,6 +282,9 @@ struct ModsStatus: Decodable {
     var installed: [ModEntry]
     var archives: [[JSON]]?
     var hof_warnings: [String]?
+    var hof_offers: [HofOffer]?
+
+    struct HofOffer: Decodable { var map: String; var files: [String] }
 }
 
 struct ModInfoReply: Decodable {
@@ -374,6 +377,8 @@ struct SavedSituation: Decodable, Hashable {
     var file: String
     var name: String
     var saved: UInt64
+    var slot: Bool?
+    var editable: Bool?
 }
 
 struct IbisReply: Decodable {

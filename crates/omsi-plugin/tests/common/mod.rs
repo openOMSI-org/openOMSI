@@ -341,6 +341,18 @@ impl PluginIo for Game {
             travelled: 1234.5,
         })
     }
+    fn bus_lane(&self) -> Option<omsi_plugin::io::BusLane> {
+        Some(omsi_plugin::io::BusLane {
+            lane: 9,
+            s: 3.5,
+            lane_length: 24.0,
+            speed_limit_kmh: 30.0,
+            junction: true,
+            turn: 2,
+            stop_sign: true,
+            has_light: false,
+        })
+    }
     fn bus_action(&mut self, name: &str, down: bool) -> bool {
         self.did(format!("action {name} {down}"));
         if name == "horn" {

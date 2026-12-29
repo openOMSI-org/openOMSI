@@ -151,12 +151,13 @@ fn basis(n: vec3<f32>) -> mat3x3<f32> {
     return mat3x3<f32>(t, bt, n);
 }
 
-// World point in the player's vehicle's local box frame (heading, pitch and roll undone).
+// World point in the player's vehicle's local box frame (heading, pitch and roll undone,
+// matching `body_rotation` = R_z(-h) * R_x(p) * R_y(b) and scene shader `fn_box_local`).
 fn vehicle_local_pos(pt: vec3<f32>) -> vec3<f32> {
     let d = pt - p.vehicle_now.xyz;
     let cn = cos(p.vehicle_now.w);
     let sn = sin(p.vehicle_now.w);
-    let v = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z);
+    let v = vec3<f32>(d.x * cn - d.y * sn, d.x * sn + d.y * cn, d.z);
     let t = p.vehicle_tilt_now;
     let tp = vec3<f32>(v.x, v.y * t.y + v.z * t.x, v.z * t.y - v.y * t.x);
     let tb = vec3<f32>(tp.x * t.w - tp.z * t.z, tp.y, tp.z * t.w + tp.x * t.z);
@@ -187,7 +188,7 @@ fn vehicle_prev_pos(pt: vec3<f32>) -> vec3<f32> {
     let up = vec3<f32>(ur.x, ur.y * t.y - ur.z * t.x, ur.z * t.y + ur.y * t.x);
     let cp = cos(p.vehicle_prev.w);
     let sp = sin(p.vehicle_prev.w);
-    return p.vehicle_prev.xyz + vec3<f32>(up.x * cp - up.y * sp, up.x * sp + up.y * cp, up.z);
+    return p.vehicle_prev.xyz + vec3<f32>(up.x * cp + up.y * sp, -up.x * sp + up.y * cp, up.z);
 }
 
 // How much of a hit geometry's texels stop a ray: 1 for a solid one, the mean alpha of its

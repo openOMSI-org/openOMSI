@@ -666,7 +666,7 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
         for p in group.iter_mut() {
             p.hail_signal_enabled = true;
         }
-        crate::view_events::one_hand_per_bus(group, leaders);
+        crate::view_events::one_hand_per_bus(group, leaders, Some(false));
         group
             .iter()
             .filter(|p| p.hail_signal_enabled && p.hail_bus.is_some())
@@ -698,6 +698,9 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
     // Once the one signalling cannot any more, the lowest id left takes over.
     group[1].hail_bus = None;
     assert_eq!(raised(&mut group, &mut leaders), [11, 1]);
+    // Nor can somebody with both hands full: the next one does (#5486).
+    group[5].carry = crate::people::Carry::Pram;
+    assert_eq!(raised(&mut group, &mut leaders), [7, 11]);
     assert!(group.iter().all(|p| p.hail_target.is_some()));
 }
 

@@ -183,6 +183,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("nav_surface", true),
     switch("nav_3d", true),
     switch("nav_classic_2d", false),
+    switch("nav_badge", false),
     switch("nav_widget", true),
     number("nav_size", 1.0, 0.6, 2.0),
     switch("get_up", false),
@@ -217,6 +218,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     // whether the game is counted on the website's "playing now"
     switch("presence", true),
     switch("hardware_id", true),
+    // "ask" until the player answered the launcher's question
+    one_of("crash_reports", "ask", &["on", "off"]),
     own(
         "reflections",
         || json!(1.0),
@@ -582,6 +585,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| field_of_view(page_number(page, "triple_fov_deg", 0.0)).to_string(),
     ),
     switch("triple_screen", false),
+    word("triple_layout", "three", triple_layout),
     switch("triple_span", true),
     number("triple_width_mm", 600.0, 200.0, 2000.0).whole_default(),
     number("triple_distance_mm", 650.0, 200.0, 3000.0).whole_default(),
@@ -590,6 +594,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("info_bar", false),
     one_of("info_bar_detail", "detailed", &["simple"]),
     one_of("hud_style", "glass", &["classic"]),
+    switch("hud_delay_box", false),
     own(
         "perf_overlay",
         || json!("off"),
@@ -615,6 +620,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
     switch("sun_glow", true),
+    // Vanilla+: the sky, the clouds and the sunlight of Enhanced (#1343)
+    switch("enhanced_sky", false),
     // opt-in; off preserves the weather's classic snow on roads
     switch("road_snow", false),
     // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
@@ -665,6 +672,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_overtake_buses", false),
     // the drivers of timetable buses wave first (#1074)
     switch("ai_greet", false),
+    switch("ai_greet_flash", false),
     // each session its own busy or quiet day, and what rain and snow change
     switch("ai_varied_days", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
@@ -680,6 +688,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
+    switch("pax_ask_early", false),
     switch("cash_till", false),
     switch("pax_ride_back", false),
     number("pax_late_tolerance_min", 5.0, 0.0, 120.0),
@@ -708,6 +717,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_no_ticket", false),
     // which doors the passengers get in through (#3124): as the vehicle says
     word("pax_entry_doors", "as_bus", entry_doors),
+    // what the fares are paid with (#3466): as the ticket pack says
+    word("pax_payment", "pack", payment),
     word("autosave", "5", autosave),
     switch("announce_arrival", true),
     switch("announce_departure", true),

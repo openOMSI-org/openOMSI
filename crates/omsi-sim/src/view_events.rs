@@ -109,6 +109,8 @@ pub struct CarFrame {
     /// Whether it is drawn at all (`VehicleInstance::ai_visuals`); a car out of sight has no
     /// parts in the snapshot.
     pub shown: bool,
+    /// Its renders are still to be made: its looks stay with it until then.
+    pub waits: bool,
     parts: Span,
     /// Its looks, when it is in view and they were taken (see [`FrameSnapshot::looks`]).
     looks: Option<u32>,
@@ -184,6 +186,7 @@ impl FrameSnapshot {
         self.cars.push(CarFrame {
             id,
             shown: vehicle.ai_visuals,
+            waits: false,
             parts,
             looks: None,
         });
@@ -438,17 +441,18 @@ impl crate::people::PeopleSim {
                 }
             }));
         if self.visual_hailing {
-            one_hand_per_bus(&mut out.people, &mut out.hail_leaders);
+            one_hand_per_bus(&mut out.people, &mut out.hail_leaders, out.umbrellas);
         }
     }
 }
 
 /// At a real stop one person of the waiting group flags the bus down and the others leave
 /// it to them. Whoever signals keeps it while they can, so the arm never jumps to a person
-/// who comes into range later; a new bus gets the lowest id.
+/// who comes into range later; a new bus gets the lowest id with a hand free (#5486).
 pub(crate) fn one_hand_per_bus(
     people: &mut [PersonFrame],
     leaders: &mut Vec<(crate::people::BusId, u32)>,
+    umbrellas: Option<bool>,
 ) {
     let can_signal = |p: &PersonFrame| {
         p.hail_bus.is_some()
@@ -457,6 +461,7 @@ pub(crate) fn one_hand_per_bus(
             && p.hidden.is_none()
             && matches!(p.place, crate::people::Place::Ground)
             && p.facts.activity != crate::human::Activity::Sit
+            && crate::human::carried::has_free_hand(p, umbrellas)
     };
     leaders.retain(|&(bus, id)| {
         people
@@ -508,6 +513,7 @@ mod tests {
         snap.cars.push(CarFrame {
             id: 7,
             shown: false,
+            waits: false,
             parts: Span::default(),
             looks: None,
         });

@@ -2,17 +2,23 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// The launcher's pages, in the desktop launcher's order (`launcher/ui/js/app.js`): the
-/// main ones, then after a gap the running games, the tutorials and the setup.
+/// The launcher's pages, under the desktop launcher's headings (`launcher/ui/js/app.js`).
 enum Page: String, CaseIterable, Identifiable {
-    case drive, depot, multiplayer, profile, mods, timetable, settings, controls, games, tutorials, setup
+    case home, drive, depot, multiplayer, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
     var id: String { rawValue }
 
-    static let main: [Page] = [.drive, .depot, .multiplayer, .profile, .mods, .timetable, .settings, .controls]
-    static let more: [Page] = [.games, .tutorials, .setup]
+    static let groups: [(title: LocalizedStringKey, pages: [Page])] = [
+        ("Play", [.home, .drive, .depot, .multiplayer, .games]),
+        ("Content", [.mods, .plugins, .timetable, .addons]),
+        ("Options", [.settings, .controls, .setup]),
+        ("Help", [.tutorials, .troubleshoot]),
+    ]
+    /// In the order a gamepad's shoulder buttons go through them.
+    static let all: [Page] = groups.flatMap(\.pages) + [.profile]
 
     var title: LocalizedStringKey {
         switch self {
+        case .home: "Home"
         case .drive: "Drive"
         case .depot: "Depot"
         case .multiplayer: "Multiplayer"
@@ -24,12 +30,16 @@ enum Page: String, CaseIterable, Identifiable {
         case .games: "Running games"
         case .tutorials: "Tutorials"
         case .setup: "Setup"
+        case .plugins: "Plugins"
+        case .addons: "Add-ons"
+        case .troubleshoot: "Troubleshooting"
         }
     }
 
     /// SF Symbols (filled) in place of the Material Symbols the desktop launcher draws.
     var icon: String {
         switch self {
+        case .home: "house.fill"
         case .drive: "bus.fill"
         case .depot: "door.garage.closed"
         case .multiplayer: "person.2.fill"
@@ -41,6 +51,9 @@ enum Page: String, CaseIterable, Identifiable {
         case .games: "gamecontroller.fill"
         case .tutorials: "book.fill"
         case .setup: "folder.fill"
+        case .plugins: "powerplug.fill"
+        case .addons: "globe"
+        case .troubleshoot: "exclamationmark.triangle.fill"
         }
     }
 }
@@ -70,12 +83,14 @@ final class LauncherStore {
     var storeBuild = false
     /// The App Store page of a newer version, until the player puts it aside.
     var storeUpdate: URL?
-    var page: Page = .drive
+    var page: Page = .home
     /// The phone launcher's tab (drive, multiplayer, profile, mods, settings, more), the page
     /// opened from More, and the full-screen sheet open over Drive.
     var phoneTab = "drive"
     var phoneMore: Page?
     var phoneSheet: PhoneSheet?
+    /// The Controls page's tab: keys or devices.
+    var controlsTab = "keys"
     /// The map or bus picker open over the Drive page.
     var picker: DrivePicker?
     /// A message of the Swift side itself (an action that failed), shown like the status.
@@ -142,9 +157,8 @@ final class LauncherStore {
             default:
                 if let pg = Page(rawValue: parts[0]) {
                     page = pg
-                    let tabs = ["drive", "multiplayer", "profile", "mods", "settings"]
-                    phoneTab = parts.count > 1 ? parts[1] : (tabs.contains(pg.rawValue) ? pg.rawValue : "more")
-                    if phoneTab == "more" { phoneMore = pg }
+                    show(pg)
+                    if pg == .controls, parts.count > 1 { controlsTab = parts[1] }
                 }
             }
         }
@@ -262,6 +276,24 @@ final class LauncherStore {
     @ObservationIgnored private var pictureCache: [String: URL?] = [:]
 
     // --- actions ---------------------------------------------------------------------------
+
+    /// Opens a page in either layout: the sidebar's, or the phone's tab (the rest are under More).
+    func show(_ to: Page) {
+        page = to
+        phoneTab = PhoneLauncher.tabs.contains { $0.id == to.rawValue } ? to.rawValue : "more"
+        phoneMore = phoneTab == "more" ? to : nil
+    }
+
+    /// A command of the launcher's core off the main thread; what went wrong is said.
+    func ask<T: Decodable & Sendable>(_ type: T.Type, _ cmd: String, _ args: [String: Any] = [:]) async -> T? {
+        nonisolated(unsafe) let args = args
+        do {
+            return try await offMain { try Bridge.api(T.self, cmd, args) }
+        } catch {
+            say(error.localizedDescription, error: true)
+            return nil
+        }
+    }
 
     func act(_ what: String, _ arg: [String: Any] = [:]) {
         if let e = Bridge.act(what, arg) { say(e, error: true) }
