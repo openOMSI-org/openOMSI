@@ -657,6 +657,10 @@ _version: 2
   en: "Passengers are switched off. Turn them on in the launcher, under Day & weather"
 "Passengers board by the destination sign only":
   en: "Passengers board by the destination sign only"
+"Passengers sway with the bus":
+  en: "Passengers sway with the bus"
+"People in your bus lean forwards when you brake and outwards in a bend, each a little differently; those who sit only slightly. Harder driving shows more. The natural passenger animations sway in any case":
+  en: "People in your bus lean forwards when you brake and outwards in a bend, each a little differently; those who sit only slightly. Harder driving shows more. The natural passenger animations sway in any case"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
   en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
 "Riders in the aisle make way":
