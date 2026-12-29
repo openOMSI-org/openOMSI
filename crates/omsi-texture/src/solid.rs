@@ -1,6 +1,12 @@
 fn bc3_block_is_solid(blk: &[u8]) -> bool {
     let (a0, a1) = (blk[0], blk[1]);
     let bits = u64::from_le_bytes(blk[..8].try_into().unwrap()) >> 16;
+    if bits == 0 {
+        return a0 == 255;
+    }
+    if bits == (1 << 48) - 1 && a0 <= a1 {
+        return true;
+    }
     (0..16).all(|i| match (bits >> (3 * i)) & 7 {
         0 => a0 == 255,
         1 => a1 == 255,

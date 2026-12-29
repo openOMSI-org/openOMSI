@@ -685,8 +685,7 @@ pub fn load_gpu_cached(
         return load_gpu_decoded(bytes, path, o);
     };
     if let Some(hit) = cache.load(&key).and_then(|e| e.restore(bytes, path)) {
-        // (kept by a version that left solid blocks in BC3)
-        return Ok((hit.0.solid_as_bc1(), hit.1));
+        return Ok(hit);
     }
     let (t, info) = load_gpu_decoded(bytes, path, o)?;
     if info.encoded || info.rejected || (work == Work::Chain && t.format.is_compressed()) {
