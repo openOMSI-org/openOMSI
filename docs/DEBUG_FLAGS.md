@@ -191,6 +191,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_OFFICIAL_KEY` | file | The official server's signing key. |
 | `OMSI_CRASH_REPORTS_URL` | URL; default: built-in | Base URL of the crash report service. |
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
+| `OMSI_FRIENDS_URL` | URL; default: built-in | Base URL of the friends service. |
 | `OMSI_PRESENCE_URL` | URL; default: built-in | Base URL of the presence ("playing now") service. |
 | `OMSI_NO_UPDATE` | flag | No update check. |
 | `OMSI_UPDATE_KEY` | text | With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh). |

@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A friends list in the launcher**: on the new *Friends* page, sign in through Steam, give your friend
+  code to your friends and see who is online and on which map. When a friend hosts a session, one click
+  joins it, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
+  Steam's own page, you can block players, and you can delete your account at any time. It is
+  optional: session codes and servers work as before without signing in. On iPhone, iPad and the
+  App Store version for Mac it comes later.
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.

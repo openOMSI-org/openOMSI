@@ -3078,6 +3078,8 @@ name = "omsi-launcher-api"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
+ "getrandom 0.3.4",
  "omsi-cfg",
  "omsi-launcher-core",
  "omsi-net",
@@ -3090,6 +3092,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "tungstenite",
+ "ureq",
  "url",
 ]
 

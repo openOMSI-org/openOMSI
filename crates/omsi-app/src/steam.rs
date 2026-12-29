@@ -18,3 +18,63 @@ impl Steam {
         }
     }
 }
+
+/// `openomsi --steam-ticket`: Steam's signed statement that the player owns OMSI 2, for the
+/// launcher (`omsi_launcher_api::friends`), in hex on a line of its own.
+pub fn print_ticket() -> anyhow::Result<()> {
+    use steamworks::sys;
+    // (kept: dropping it shuts Steam's library down)
+    let _client = steamworks::Client::init_app(252530)?;
+    // (not the crate's own call: its 1024 bytes are too few for an account with many add-ons)
+    let mut ticket = vec![0u8; 8192];
+    let mut len = 0;
+    // SAFETY: Steam is initialised, and it writes at most the length it is given
+    unsafe {
+        let user = sys::SteamAPI_SteamUser_v023();
+        let handle = sys::SteamAPI_ISteamUser_GetAuthSessionTicket(
+            user,
+            ticket.as_mut_ptr().cast(),
+            ticket.len() as i32,
+            &mut len,
+            std::ptr::null(),
+        );
+        sys::SteamAPI_ISteamUser_CancelAuthTicket(user, handle);
+    }
+    let owned = ownership_part(&ticket[..(len as usize).min(ticket.len())])
+        .ok_or_else(|| anyhow::anyhow!("Steam gave no ticket"))?;
+    let hex: String = owned.iter().map(|b| format!("{b:02x}")).collect();
+    println!("{hex}");
+    Ok(())
+}
+
+/// The part of a session ticket that says who owns what. The rest would let whoever holds it
+/// pass for the player on a server, and never leaves this program.
+fn ownership_part(ticket: &[u8]) -> Option<&[u8]> {
+    // (u32 20 and 20 bytes, u32 24 and 24 bytes, then the length of the part)
+    const HEAD: usize = 56;
+    let word = |at: usize| Some(u32::from_le_bytes(ticket.get(at..at + 4)?.try_into().ok()?));
+    let owned = ticket.get(HEAD..)?;
+    (word(0)? == 20 && word(24)? == 24 && word(HEAD - 4)? as usize == owned.len()).then_some(owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_ownership_part_of_a_ticket_is_given() {
+        let mut ticket = [
+            &20u32.to_le_bytes()[..],
+            &[1; 20],
+            &24u32.to_le_bytes(),
+            &[2; 24],
+        ]
+        .concat();
+        ticket.extend(5u32.to_le_bytes());
+        ticket.extend([3; 5]);
+        assert_eq!(ownership_part(&ticket), Some(&[3u8; 5][..]));
+        ticket.push(0);
+        assert_eq!(ownership_part(&ticket), None);
+        assert_eq!(ownership_part(&[]), None);
+    }
+}

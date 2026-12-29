@@ -22,7 +22,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/;
 export function cleanText(v, max, blocked = []) {
   if (typeof v !== "string") return "";
   if (CONTROL.test(v)) return null;
-  const t = v.split(/\s+/).filter(Boolean).join(" ").slice(0, max);
+  const t = v.split(/\s+/).filter(Boolean).join(" ").slice(0, max).toWellFormed(); // (the launcher refuses JSON with half an emoji)
   const low = t.toLowerCase();
   if (/(https?:|www\.|discord\.gg|t\.me\/|\.com\b|\.gg\b)/.test(low)) return null;
   if (blocked.some((b) => b && low.includes(b))) return null;

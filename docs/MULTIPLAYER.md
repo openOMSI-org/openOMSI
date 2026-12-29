@@ -15,6 +15,18 @@ This page is for players. To run a server that is always on, see [Dedicated serv
 
 Windows, macOS and Linux players play together. Every player needs the same version of openOMSI: a game of another network protocol version is turned away with a message saying so.
 
+## Friends list
+
+The launcher's **Friends** page shows which of your friends are online and on which map. It is optional.
+
+1. Press **Sign in through Steam** and sign in on the Steam page that opens in your browser. OMSI 2 from a box or another shop was activated on Steam too: use that account.
+2. Give your **friend code** to a friend, or type theirs and press **Send a request**.
+3. When a friend hosts a session, press **Join** beside their name, then choose your bus.
+
+Friends see your name, your map and whether you can be joined, never your Steam account. Somebody who sends you a request with your code sees only your name and your badge. Turn off **Friends can join the sessions I host** to keep your sessions out of the list. A player you **block** no longer sees whether you are online, cannot reach you, and is not told. **Delete account** erases your friends list from the service at once; the hosting company's backups keep it for up to 30 days more.
+
+The badge *Owns OMSI 2* means that Steam confirmed it. If yours is missing, start Steam with the same account and press **Check my copy**.
+
 ## Host a session
 
 The host's game runs the world for everybody: the traffic, the timetable buses, the people and the clock.

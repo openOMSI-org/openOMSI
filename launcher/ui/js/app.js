@@ -9,6 +9,7 @@ import { boot, installMod, jobRunning, fitWindow, launcherLayout } from './data.
 import { DrivePage } from './pages/drive.js';
 import { DepotPage } from './pages/depot.js';
 import { MultiplayerPage } from './pages/multiplayer.js';
+import { FriendsPage, watchFriends } from './pages/friends.js';
 import { ProfilePage } from './pages/profile.js';
 import { ModsPage } from './pages/mods.js';
 import { PluginsPage } from './pages/plugins.js';
@@ -37,7 +38,7 @@ const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
 if (PHONE) document.documentElement.classList.add('phone');
 
 const GROUPS = [
-  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['games', 'Running games', 'gamepad', GamesPage]]],
+  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['friends', 'Friends', 'users', FriendsPage], ['games', 'Running games', 'gamepad', GamesPage]]],
   ['Content', [['mods', 'Mods', 'puzzle', ModsPage], ['plugins', 'Plugins', 'power', PluginsPage], ['timetable', 'Timetable', 'clock', TimetablePage], ['addons', 'Add-ons', 'globe', AddonsPage]]],
   ['Options', [['settings', 'Settings', 'sliders', SettingsPage], ['controls', 'Controls', 'keyboard', ControlsPage], ['setup', 'Setup', 'folder', SetupPage]]],
   ['Help', [['tutorials', 'Tutorials', 'book', TutorialsPage], ['troubleshoot', 'Troubleshooting', 'alert', TroubleshootPage]]],
@@ -61,7 +62,7 @@ function Sidebar() {
     ${GROUPS.map(([title, pages]) => html`<div class="nav-group" role="group" aria-label=${t(title)}>
       <div class="nav-title">${t(title)}</div>
       ${pages.map(([id, label, icon]) => {
-        const count = id === 'games' ? running : id === 'mods' ? installing : id === 'troubleshoot' ? problems(s).length : 0;
+        const count = id === 'games' ? running : id === 'friends' ? s.friends?.list?.asks.length || 0 : id === 'mods' ? installing : id === 'troubleshoot' ? problems(s).length : 0;
         return html`<button class=${'nav-item' + (s.page === id ? ' active' : '')} onClick=${() => set({ page: id })} title=${t(label)}>
           <${Icon} name=${icon} /><span class="label">${t(label)}</span>${count > 0 && html`<span class="count">${count}</span>`}
         </button>`;
@@ -147,7 +148,7 @@ onDrop(
   (over) => over !== S.dropOver && set({ dropOver: over }),
 );
 boot()
-  .then(() => (S.boot?.selftest ? import('./selftest.js').then((m) => m.selftest()) : startUpdates()))
+  .then(() => (S.boot?.selftest ? import('./selftest.js').then((m) => m.selftest()) : (startUpdates(), watchFriends())))
   .catch((e) => set({ errors: { ...S.errors, boot: String(e.message || e) } }));
 
 // (the page follows the system's light or dark look when asked to)

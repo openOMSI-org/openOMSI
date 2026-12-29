@@ -369,6 +369,10 @@ pub fn run() -> Result<()> {
     if std::env::args().nth(1).as_deref() == Some("--probe") {
         return omsi_probe::run(&crate::startup::graphics_instance());
     }
+    #[cfg(steam)]
+    if std::env::args().nth(1).as_deref() == Some("--steam-ticket") {
+        return steam::print_ticket();
+    }
     // (the players' internet addresses cut to their network, see `logmask`)
     logmask::init();
     // a panic goes into the log (which the launcher keeps per session) with where it
