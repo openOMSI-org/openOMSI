@@ -299,6 +299,34 @@ mod tests {
         (first == Some(side), slowest, hardest)
     }
 
+    /// From a standstill it takes its time to get in: whoever comes at 90 km/h counts from
+    /// further away than the 100 m all others look.
+    #[test]
+    fn a_car_standing_at_the_joint_waits_for_a_fast_one_far_off() {
+        let f = Fixture::new();
+        let mut net = slip_road();
+        net.lanes[0] = street(DVec3::new(0.0, -100.0, 0.0), 0.0, 270.0);
+        net.lanes.iter_mut().for_each(|l| l.next.clear());
+        net.link(1.5);
+        for lane in &mut net.lanes {
+            lane.speed_limit_kmh = 100.0;
+        }
+        let mut t = traffic(&f, net);
+        let side = add_car(&mut t, &f, 3, 96.0, 0x61, Some(0.0));
+        let road = add_car(&mut t, &f, 0, 50.0, 0x62, None);
+        t.cars[1].state.speed = 25.0;
+        let (mut first, mut hardest) = (None, 0.0f32);
+        for _ in 0..500 {
+            t.tick(0.05, None);
+            first = first.or(t.cars.iter().find(|c| c.state.lane == 2).map(|c| c.id));
+            if let Some(c) = t.cars.iter().find(|c| c.id == road) {
+                hardest = hardest.min(c.state.acc);
+            }
+        }
+        assert_eq!(first, Some(road), "car {side} pulled out in front of it");
+        assert!(hardest > -2.0, "it braked at {hardest:.1} m/s²");
+    }
+
     #[test]
     fn a_car_at_speed_joins_ahead_of_one_with_room_behind_it() {
         // (the second: the map gives neither the right of way)

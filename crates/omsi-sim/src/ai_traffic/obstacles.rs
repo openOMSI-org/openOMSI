@@ -16,6 +16,8 @@ pub const GHOST_CLEARANCE: f64 = 0.2;
 
 /// How far ahead a car looks for other vehicles at least (m).
 pub const LOOK_AHEAD: f32 = 70.0;
+/// Metres of its way ahead on which a car counts as coming for those at a junction.
+pub const WAY_SEEN: f32 = LOOK_AHEAD + 30.0;
 /// ... and at most, when it is fast.
 pub const LOOK_AHEAD_MAX: f32 = 150.0;
 

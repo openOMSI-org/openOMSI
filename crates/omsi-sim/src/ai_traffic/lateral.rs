@@ -807,8 +807,9 @@ impl TrafficSim {
         } else {
             (0.7, 45.0)
         };
-        let may = |l: usize| self.open_to(i, l) && !(fast && self.solid_line(st, l, need));
-        if let Some(side) = pass_side.filter(|&l| may(l)) {
+        // (asked last, it walks the whole way of the move)
+        let line = |l: usize| fast && self.solid_line(st, l, need);
+        if let Some(side) = pass_side.filter(|&l| self.open_to(i, l)) {
             let plan: Vec<usize> = st.upcoming().collect();
             let s_side = self.net.beside_s(st.lane, side, st.s);
             let room = (5.5 * st.speed + 10.0).max(40.0);
@@ -816,7 +817,8 @@ impl TrafficSim {
                 self.lane_clear(i, side, s_side, back, ahead, by_lane)
                     && self.open_run(st, side, s_side, room) >= room
             };
-            let slip = fast && self.slip_road(st.lane, side, st.s);
+            // (all of the moves below need at least that much room)
+            let slip = fast && free(10.0, 12.0) && self.slip_road(st.lane, side, st.s);
             // (a car that stops behind a queue halfway over blocks both lanes)
             if slip
                 && self
@@ -826,10 +828,8 @@ impl TrafficSim {
                 return None;
             }
             // (from a slip road into any gap, `try_change` sees to the speeds)
-            if slip && free(10.0, 12.0)
-                || fast && self.somebody_joins(i, by_lane) && free(20.0, 50.0)
-            {
-                return Some((side, pass_dir, false));
+            if slip || fast && self.somebody_joins(i, by_lane) && free(20.0, 50.0) {
+                return (!line(side)).then_some((side, pass_dir, false));
             }
             if let Some((d, v, _)) =
                 self.obstacle_from(i, st.lane, st.s, Some(&plan), look, by_lane)
@@ -839,6 +839,7 @@ impl TrafficSim {
                     && d > 8.0
                     && free(20.0, 50.0)
                     && (!fast || self.faster_beside(i, (side, s_side), (v, look), by_lane))
+                    && !line(side)
                 {
                     return Some((side, pass_dir, true));
                 }
@@ -847,13 +848,12 @@ impl TrafficSim {
         // keep to its side when that lane is free and goes on (not into a parking lane: the
         // outer lanes of Spandau's six-lane roads carry `[rule] trafficdensity 0` and the
         // parked cars; not into a lane that closes ahead to the car, #125)
-        let side = keep_side.filter(|&l| may(l))?;
+        let side = keep_side.filter(|&l| self.open_to(i, l))?;
         let s_side = self.net.beside_s(st.lane, side, st.s);
         // (nor, on a fast road, into an exit or a slip road, or behind the next car it would pass)
         // (nor where somebody comes into that lane, or its own)
         if fast
             && (!self.runs_on_beside(st, side)
-                || self.slip_road(side, st.lane, s_side)
                 || self.somebody_joins(i, by_lane)
                 || self.somebody_joins_beside(i, side, by_lane))
         {
@@ -866,8 +866,11 @@ impl TrafficSim {
             self.lane_clear(i, side, s_side, 30.0, 70.0, by_lane)
                 && self.net.lanes[side].length() - s_side > 40.0
         };
-        (room && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK)
-            .then_some((side, keep_dir, false))
+        (room
+            && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK
+            && !(fast && self.slip_road(side, st.lane, s_side))
+            && !line(side))
+        .then_some((side, keep_dir, false))
     }
 
     /// How far car state `st` can drive on along its way before the next junction (or the

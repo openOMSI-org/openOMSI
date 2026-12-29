@@ -27,6 +27,8 @@ const RUNS_ON: f32 = 200.0;
 const ROAD_ENDS: f32 = 100.0;
 /// A lane that runs into the one beside it within this far (m) is a slip road.
 const SLIP_ROAD: f32 = 400.0;
+/// Seconds after which a driver waiting to move over takes the shortest gap (s).
+const LONG_WAIT: f32 = 30.0;
 /// A fast car counts as coming to a joint this long before (s): the longest gap a driver
 /// waits for there.
 const SEEN_COMING: f32 = 8.0;
@@ -57,7 +59,7 @@ fn pass_side(net: &Network, l: usize) -> Option<usize> {
 }
 
 /// The lane beside `l` on the side the traffic keeps to.
-fn keep_side(net: &Network, l: usize) -> Option<usize> {
+pub(super) fn keep_side(net: &Network, l: usize) -> Option<usize> {
     let lane = net.lanes.get(l)?;
     if net.left_hand { lane.left } else { lane.right }
 }
@@ -129,21 +131,76 @@ impl TrafficSim {
         st.upcoming().chain(on.take(FOLLOWED_ON))
     }
 
-    /// The way of a fast car on from `way` (`way_lanes`, which ends about 100 m ahead), as far
-    /// as it gets in `SEEN_COMING`: whoever waits to join there from a standstill has to see it.
-    pub(super) fn seen_coming(&self, st: &AiState, way: &mut Vec<(usize, f32)>) {
+    /// The joints (and the distance to them) a fast car gets to in `SEEN_COMING`, beyond `way`
+    /// (`way_lanes`, about 100 m): whoever waits beside the road to join there has to see it.
+    pub(super) fn seen_coming(
+        &self,
+        st: &AiState,
+        way: &[(usize, f32)],
+    ) -> impl Iterator<Item = (usize, f32)> {
         let reach = st.speed * SEEN_COMING;
-        if st.speed * 3.6 < FAST_KMH {
-            return;
-        }
-        for _ in 0..FOLLOWED_ON {
-            let Some(&(l, d)) = way.last() else { return };
+        let on = move |&(l, d): &(usize, f32)| {
             let d = d + self.net.lanes[l].length();
-            let Some(next) = self.only_next(l).filter(|_| d < reach) else {
-                return;
-            };
-            way.push((next, d));
+            let next = self.only_next(l).filter(|_| d < reach)?;
+            Some((next, d))
+        };
+        let last = way.last().filter(|_| st.speed * 3.6 >= FAST_KMH);
+        std::iter::successors(last.and_then(on), on)
+            .take(FOLLOWED_ON)
+            .filter(|&(l, _)| self.net.crossings[l].iter().any(|c| c.merge))
+    }
+
+    /// The braking (m/s²) car `i` expects of whoever comes up behind it on the fast road it has
+    /// to move over to. After a long wait it counts on pulling away meanwhile, and on a firmer
+    /// foot: beside a steady stream it stood there until the last car was by.
+    pub(super) fn brakes_for_it(&self, i: usize, fast: bool, decel: f32) -> f32 {
+        if !fast {
+            return decel.max(1.0);
         }
+        let car = &self.cars[i];
+        let waited = (car.sideways.signalled / LONG_WAIT).min(1.0);
+        decel.max(1.0) * (1.0 + 0.5 * waited) + car.state.accel * waited
+    }
+
+    /// Do lanes `a` and `b` run into one where one of them is fast?
+    pub(super) fn fast_joint(&self, a: usize, b: usize) -> bool {
+        [a, b]
+            .iter()
+            .any(|&l| self.net.lanes[l].speed_limit_kmh >= FAST_KMH)
+    }
+
+    /// The cars on lane `f` that go on into `next`, each with its place on `f`; `far`: also
+    /// those on the lanes before it (negative), which a fast car covers in a few seconds.
+    pub(super) fn coming_to<'a>(
+        &'a self,
+        f: usize,
+        next: usize,
+        far: bool,
+        by_lane: &'a ByLane,
+    ) -> impl Iterator<Item = (usize, f32)> + 'a {
+        let on = move |l: usize, off: f32, to: usize| {
+            let cars = by_lane.get(&l).into_iter().flatten();
+            let coming = cars.filter(move |&&(j, _, _, foreign)| {
+                let o = &self.cars[j].state;
+                !foreign && o.lane == l && o.planned_next == Some(to)
+            });
+            coming.map(move |&(j, s, ..)| (j, s + off))
+        };
+        let back = (far && self.only_next(f) == Some(next)).then(|| {
+            let end = self.net.lanes[f].length();
+            self.net.upstream(f, end, FAST_LOOK_BACK, 16)
+        });
+        let before = back.into_iter().flatten();
+        on(f, 0.0, next).chain(
+            before.flat_map(move |(l, off, to)| to.into_iter().flat_map(move |to| on(l, off, to))),
+        )
+    }
+
+    /// Does lane `l` come in beside lane `m`, as a slip road does (and no turn at a junction)?
+    pub(super) fn alongside(&self, l: usize, m: usize) -> bool {
+        let heading = |l: usize| self.net.lanes[l].start_heading();
+        let turn = (heading(l) - heading(m) + 540.0).rem_euclid(360.0) - 180.0;
+        turn.abs() < 30.0
     }
 
     /// Does a solid line (`[rule] overtaking_prohib`) keep the car in its lane somewhere on the
@@ -671,24 +728,97 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_fast_car_is_seen_coming_from_far() {
+    /// A road at 100 km/h in pieces of 40 m, and a slip road that ends beside it in a lane over
+    /// into it, all of them splines: the car standing there waits for the one at
+    /// 90 km/h `off` m before the joint. (Did it go in first, the other's hardest braking.)
+    fn standing_at_the_end(off: f32) -> (bool, f32) {
         let f = Fixture::new();
         let mut lanes: Vec<_> = (0..10)
-            .map(|k| street(0.0, 30.0 * k as f64, 0.0, 30.0))
+            .map(|k| street(0.0, 40.0 * k as f64, 0.0, 40.0))
             .collect();
+        lanes.push(street(0.0, 400.0, 0.0, 600.0));
+        lanes.push(LaneBuilder::polyline(
+            vec![DVec3::new(3.6, 388.0, 0.0), DVec3::new(0.0, 400.0, 0.0)],
+            LaneKind::Street,
+            3.0,
+        ));
+        lanes.push(street(3.6, 300.0, 0.0, 88.0));
         lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
         let mut t = traffic(&f, net_of(lanes, &[]));
-        add_car(&mut t, &f, 0, 5.0, 0x31, None);
-        t.cars[0].state.speed = 25.0;
-        let reach = |t: &TrafficSim| {
-            let mut way = t.way_lanes(&t.cars[0].state, LOOK_AHEAD + 30.0);
-            t.seen_coming(&t.cars[0].state, &mut way);
-            way.last().unwrap().1
-        };
-        assert!(reach(&t) > 170.0, "{}", reach(&t));
-        t.cars[0].state.speed = 12.0;
-        assert!(reach(&t) < 110.0, "{}", reach(&t));
+        let waits = add_car(&mut t, &f, 12, 83.0, 0x31, Some(0.0));
+        let at = 400.0 - off;
+        let road = add_car(&mut t, &f, (at / 40.0) as usize, at % 40.0, 0x32, None);
+        t.cars[1].state.speed = 25.0;
+        let (mut first, mut hardest) = (None, 0.0f32);
+        for _ in 0..600 {
+            t.tick(0.05, None);
+            first = first.or(t.cars.iter().find(|c| c.state.lane == 10).map(|c| c.id));
+            if let Some(c) = t.cars.iter().find(|c| c.id == road) {
+                hardest = hardest.min(c.state.acc);
+            }
+        }
+        assert!(first.is_some(), "nobody got there");
+        (first == Some(waits), hardest)
+    }
+
+    #[test]
+    fn a_car_standing_at_the_end_of_a_slip_road_waits_for_a_fast_one() {
+        for off in [60.0, 120.0, 180.0, 220.0, 260.0] {
+            let (went, hardest) = standing_at_the_end(off);
+            assert!(!went, "it pulled out {off} m ahead of it");
+            assert!(
+                hardest > -3.0,
+                "{off} m off, it braked at {hardest:.1} m/s²"
+            );
+        }
+        assert!(standing_at_the_end(350.0).0, "it waited for one far off");
+    }
+
+    /// A lane that ends beside a road on which a car comes by every `apart` m at 90 km/h: how
+    /// long (s) does the one standing at its end wait for a gap, and how hard do they brake?
+    fn wait_beside_a_stream(apart: f32) -> (f32, f32) {
+        let f = Fixture::new();
+        let mut lanes = vec![
+            street(0.0, 0.0, 0.0, 6000.0),
+            street(3.6, 2000.0, 0.0, 300.0),
+        ];
+        lanes.push(street(3.6, 2300.0, 0.0, 300.0));
+        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        lanes[2].no_cars = true;
+        let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+        let me = add_car(&mut t, &f, 1, 280.0, 0x31, Some(0.0));
+        for k in 0..((1950.0 / apart) as u64) {
+            add_car(&mut t, &f, 0, 2250.0 - apart * k as f32, 0x40 + k, None);
+        }
+        for c in &mut t.cars[1..] {
+            c.state.speed = 25.0;
+            c.state.max_speed_kmh = 90.0;
+            c.state.desire = 1.0;
+        }
+        let (mut waited, mut hardest) = (None, 0.0f32);
+        for k in 0..1400 {
+            t.tick(0.05, None);
+            for c in &t.cars {
+                if c.id != me && waited.is_some() && c.state.s < 2600.0 {
+                    hardest = hardest.min(c.state.acc);
+                } else if c.id == me && (c.state.lane == 0 || c.state.change.is_some()) {
+                    waited = waited.or(Some(k as f32 * 0.05));
+                }
+            }
+        }
+        (waited.unwrap_or(f32::INFINITY), hardest)
+    }
+
+    #[test]
+    fn a_car_does_not_wait_for_the_end_of_a_steady_stream() {
+        for apart in [100.0, 125.0, 150.0] {
+            let (waited, hardest) = wait_beside_a_stream(apart);
+            assert!(waited < 60.0, "{apart} m apart: it waited {waited:.0} s");
+            assert!(
+                hardest > -4.5,
+                "{apart} m apart: braked at {hardest:.1} m/s²"
+            );
+        }
     }
 
     #[test]

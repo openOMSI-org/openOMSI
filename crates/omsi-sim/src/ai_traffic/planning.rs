@@ -195,16 +195,12 @@ impl TrafficSim {
                     if before - me.front < 0.5 {
                         continue; // this car is at the joint already
                     }
-                    for &(j, os, _, foreign) in by_lane.get(&f).map(|v| v.as_slice()).unwrap_or(&[])
-                    {
-                        let other = &self.cars[j];
-                        if j == i
-                            || foreign
-                            || other.state.lane != f
-                            || other.state.planned_next != Some(next)
-                        {
+                    let fast = self.fast_joint(from, f);
+                    for (j, os) in self.coming_to(f, next, fast, by_lane) {
+                        if j == i {
                             continue;
                         }
+                        let other = &self.cars[j];
                         let theirs = self.net.lanes[f].length() - os;
                         if theirs < -2.0 {
                             continue;
@@ -248,6 +244,10 @@ impl TrafficSim {
                         let can_stop = |st: &AiState, d: f32| {
                             d > st.speed * st.speed / (2.0 * st.decel.max(1.0)) + 0.5
                         };
+                        // (who can still brake for the other once that one is at the joint)
+                        let i_brake = can_stop(me, my_dist - me.speed * t_them);
+                        let they_brake =
+                            can_stop(&other.state, dist_them - other.state.speed * t_me);
                         let first = if me_zip && them_zip {
                             other.stopped > self.cars[i].stopped + 0.1
                                 || ((other.stopped - self.cars[i].stopped).abs() <= 0.1
@@ -256,6 +256,8 @@ impl TrafficSim {
                             true
                         } else if me_zip && can_stop(&other.state, dist_them) {
                             false
+                        } else if fast && i_brake != they_brake {
+                            i_brake
                         } else {
                             t_them < t_me - 0.4
                                 || (kept && t_them < t_me + 1.0)
@@ -475,9 +477,8 @@ impl TrafficSim {
                     return true;
                 }
                 // behind: the other driver keeps a time gap and brakes gently
-                gap > 2.0
-                    + o.speed * 0.8
-                    + (o.speed - me.speed).max(0.0).powi(2) / (2.0 * o.decel.max(1.0))
+                let decel = self.brakes_for_it(i, fast, o.decel);
+                gap > 2.0 + o.speed * 0.8 + (o.speed - me.speed).max(0.0).powi(2) / (2.0 * decel)
             }
         })
     }

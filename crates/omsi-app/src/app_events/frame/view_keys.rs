@@ -59,7 +59,14 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
             - alt_key(KeyCode::KeyJ);
         cx.view.cam.look.0 += step * aside;
         if cx.input.glance.1 != cx.view.cam.look_view {
-            cx.input.glance = ([false; 2], cx.view.cam.look_view.clone());
+            let now = ([false; 2], cx.view.cam.look_view.clone());
+            let (aside, left) = std::mem::replace(&mut cx.input.glance, now);
+            // (nobody holds the head turned in the view that was left)
+            if aside.contains(&true) && !cx.common.settings.arrow_look_stays {
+                if let Some(look) = cx.view.cam.view_looks.get_mut(&left) {
+                    look.0 = 0.0;
+                }
+            }
         }
         if *cx.view.view == "outside" {
             cx.input.glance.0[1] = false;
