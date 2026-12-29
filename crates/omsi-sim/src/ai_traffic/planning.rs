@@ -1243,8 +1243,8 @@ impl TrafficSim {
         strict: bool,
         by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
     ) -> Option<(u64, f32)> {
-        let limit = self.net.lanes[opp].speed_limit_kmh / 3.6;
-        let look = (limit.clamp(8.0, 20.0) * (t_need + 1.0) + 20.0).min(300.0);
+        let fastest = self.net.lanes[opp].speed_limit_kmh / 3.6 * FASTEST_HABIT;
+        let look = (fastest.clamp(8.0, MAX_CAR_KMH / 3.6) * (t_need + 1.0) + 20.0).min(300.0);
         let lanes = self.net.upstream(opp, from, look, 48);
         for &(l, off, into) in &lanes {
             let Some(list) = by_lane.get(&l) else {

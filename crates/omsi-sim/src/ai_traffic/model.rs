@@ -658,6 +658,25 @@ pub fn scale_reaction(reaction: f32, factor: f32) -> f32 {
     (reaction * factor).max(floor)
 }
 
+/// The top speed of a random car (km/h).
+pub const MAX_CAR_KMH: f32 = 130.0;
+
+/// The most a random car's driver makes of the limit (`speed_habit`).
+pub const FASTEST_HABIT: f32 = 1.6;
+
+/// How fast, relative to the limit, a driver out of the ordinary goes. None: an ordinary one.
+fn speed_habit(seed: u64) -> Option<f32> {
+    let kind = random::draw(seed, 0x4841_4249_5400);
+    let (lo, hi) = match kind {
+        // (rare: each one leads a queue behind him, #4978)
+        k if k < 0.03 => (0.75, 0.9),
+        k if k < 0.25 => (1.15, 1.35),
+        k if k < 0.33 => (1.35, FASTEST_HABIT),
+        _ => return None,
+    };
+    Some(lo + (hi - lo) * random::draw(seed, 0x4841_4249_5401))
+}
+
 /// The driver of a random car: how fast, how close, how patient (see `AiState`).
 pub fn personality(state: &mut AiState, seed: u64, heavy: bool, rowdy_factor: Option<(f32, f32)>) {
     let ru = |k: u32| ((seed >> k) & 0xff) as f32 / 255.0;
@@ -972,8 +991,20 @@ mod pedal_tests {
 
 #[cfg(test)]
 mod personality_tests {
-    use super::personality;
+    use super::{FASTEST_HABIT, personality, speed_habit};
     use crate::traffic::AiState;
+
+    #[test]
+    fn many_drivers_speed_and_few_dawdle() {
+        let n = 20_000u64;
+        let habits: Vec<f32> = (0..n).filter_map(speed_habit).collect();
+        let share =
+            |of: &dyn Fn(f32) -> bool| habits.iter().filter(|h| of(**h)).count() as f32 / n as f32;
+        assert!((share(&|h| h < 1.0) - 0.03).abs() < 0.01);
+        assert!((share(&|h| h > 1.0) - 0.30).abs() < 0.02);
+        assert!((share(&|h| h > 1.35) - 0.08).abs() < 0.01);
+        assert!(habits.iter().all(|h| (0.75..=FASTEST_HABIT).contains(h)));
+    }
 
     #[test]
     fn no_ordinary_driver_leads_a_queue_well_under_the_limit() {
@@ -1101,12 +1132,12 @@ impl TrafficSim {
         // heavy vehicles (trucks, vans) cruise slower, which is what gets them overtaken
         let heavy = ty.def.mass > 6.0 || bus.is_some();
         personality(&mut state, seed, heavy, ty.def.rowdy_factor);
-        if bus.is_none()
-            && kind == LaneKind::Street
-            && !is_bicycle(&ty.def)
-            && random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5)
-        {
-            state.desire *= 1.15;
+        if bus.is_none() && kind == LaneKind::Street && !is_bicycle(&ty.def) {
+            if let Some(habit) = speed_habit(seed).filter(|_| !heavy) {
+                state.desire = habit;
+            } else if random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5) {
+                state.desire *= 1.15;
+            }
         }
         state.reaction = scale_reaction(state.reaction, self.reaction_factor);
         state.max_speed_kmh = if kind == LaneKind::Air {
@@ -1124,7 +1155,7 @@ impl TrafficSim {
             // Stock bicycles stay at 15-21 km/h (#327), without capping light motorbikes (#2959).
             15.0 + (seed % 7) as f32
         } else {
-            100.0
+            MAX_CAR_KMH
         };
         // (with the realistic physics a tram or a train pulls as its class does: the pull falls
         // with speed at the class's power; its brakes and its jerk stay the traffic's)

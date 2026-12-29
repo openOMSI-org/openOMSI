@@ -905,3 +905,69 @@ fn a_car_closing_in_on_the_car_it_ignores_brakes_to_a_creep_within_its_brakes() 
         slowest * 3.6
     );
 }
+
+/// At the top speed of a car (130 km/h) a driver still sees a standing car, and a bend, in
+/// time to brake for it as one ordinarily does.
+#[test]
+fn a_car_at_top_speed_stops_for_a_standing_one_and_slows_for_a_bend() {
+    let f = Fixture::new();
+    for bend in [false, true] {
+        let mut lanes = vec![street(DVec3::ZERO, 0.0, 1500.0)];
+        lanes[0].speed_limit_kmh = MAX_CAR_KMH;
+        if bend {
+            let from = DVec3::new(0.0, 1500.0, 0.0);
+            let mut arc = LaneBuilder::arc(from, 0.0, 80.0, 60.0, 0.0, LaneKind::Street, 3.0);
+            arc.speed_limit_kmh = MAX_CAR_KMH;
+            lanes.push(arc);
+        }
+        let mut net = Network {
+            lanes,
+            ..Default::default()
+        };
+        net.link(1.5);
+        let mut t = traffic(&f, net);
+        let idx = |t: &TrafficSim, id: u64| t.cars.iter().position(|c| c.id == id);
+        let other = (!bend).then(|| add_car(&mut t, &f, 0, 1200.0, 1, Some(0.0)));
+        let me = add_car(&mut t, &f, 0, 700.0, 2, Some(MAX_CAR_KMH / 3.6));
+        let m = idx(&t, me).unwrap();
+        let st = &mut t.cars[m].state;
+        // (the fixture weighs seven tonnes and is driven as a lorry: an ordinary car's driver)
+        (st.accel, st.decel, st.lat_accel, st.desire) = (1.8, 2.4, 2.5, 1.0);
+        (st.max_speed_kmh, st.speed) = (MAX_CAR_KMH, MAX_CAR_KMH / 3.6);
+        let (mut hardest, mut fastest, mut in_bend) = (0.0f32, 0.0f32, 0.0f32);
+        for _ in 0..(40.0 / SIM_DT_TEST) as usize {
+            t.advance(SIM_DT_TEST, None);
+            if let Some(o) = other.and_then(|id| idx(&t, id)) {
+                (t.cars[o].state.s, t.cars[o].state.speed) = (1200.0, 0.0);
+            }
+            let Some(c) = idx(&t, me).map(|i| &t.cars[i]) else {
+                break;
+            };
+            hardest = hardest.min(c.state.acc / c.state.ordinary_brake);
+            fastest = fastest.max(c.state.speed);
+            if c.state.lane == 1 {
+                in_bend = in_bend.max(c.state.speed);
+            }
+        }
+        println!("bend {bend}: braked {hardest:.2}, {fastest:.1} m/s, in the bend {in_bend:.1}");
+        assert!(fastest > 34.0, "it never drove fast ({fastest:.1} m/s)");
+        assert!(
+            hardest >= -1.01,
+            "bend {bend}: {hardest:.2} times its ordinary braking"
+        );
+        if let Some(o) = other {
+            let (o, c) = (idx(&t, o).unwrap(), idx(&t, me).unwrap());
+            let (o, c) = (&t.cars[o].state, &t.cars[c].state);
+            assert!(
+                c.speed < 0.1 && c.s + c.front < o.s - o.rear,
+                "it ran into it"
+            );
+        } else {
+            assert!(in_bend > 0.0, "it never came to the bend");
+            assert!(
+                in_bend < (2.5f32 * 60.0).sqrt() + 1.0,
+                "{in_bend:.1} m/s in the bend"
+            );
+        }
+    }
+}
