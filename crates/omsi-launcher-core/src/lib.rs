@@ -2524,11 +2524,12 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                     termini.push(trip.terminus.trim().to_string());
                 }
                 let served: Vec<&StopInfo> = stops.iter().filter(|s| !s.passed).collect();
-                let from = served.first().map(|s| s.name.clone()).unwrap_or_default();
+                // (where the bus stands at `departure`, also when it takes nobody on there)
+                let from = stops.first().map(|s| s.name.clone()).unwrap_or_default();
                 if served.len() >= 2 && ends.as_ref().is_none_or(|e| served.len() > e.0) {
                     ends = Some((
                         served.len(),
-                        from.clone(),
+                        served.first().map(|s| s.name.clone()).unwrap_or_default(),
                         served.last().map(|s| s.name.clone()).unwrap_or_default(),
                     ));
                 }

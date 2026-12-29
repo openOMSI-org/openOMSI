@@ -334,11 +334,9 @@ impl TrafficSim {
                     }
                 }
             }
-            for (l, d) in self
-                .way_lanes(&c.state, LOOK_AHEAD + 30.0)
-                .into_iter()
-                .skip(1)
-            {
+            let mut way = self.way_lanes(&c.state, LOOK_AHEAD + 30.0);
+            self.seen_coming(&c.state, &mut way);
+            for (l, d) in way.into_iter().skip(1) {
                 if !self.net.crossings[l].is_empty() {
                     coming.entry(l).or_default().push((i, d));
                 }

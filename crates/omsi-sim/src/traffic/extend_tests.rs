@@ -511,24 +511,28 @@ fn a_closed_lane_with_an_open_spline_laid_on_it_takes_the_traffic_back() {
         road.push(lane(14.9, along, id, 3, 0.0));
     }
     let laid = vec![
-        lane(4.25, (0.0, 80.0), 10, 0, 3.0),
-        lane(4.25, (80.0, 120.0), 11, 0, 3.0),
-        lane(4.25, (120.0, 180.0), 12, 0, 3.0),
+        lane(4.25, (0.0, 100.0), 10, 0, 3.0),
+        lane(4.25, (100.0, 140.0), 11, 0, 3.0),
+        lane(4.25, (140.0, 180.0), 12, 0, 3.0),
         lane(11.375, (0.0, 80.0), 13, 0, 2.0),
         lane(11.375, (80.0, 150.0), 14, 0, 2.0),
     ];
-    for road_first in [true, false] {
-        let (a, b) = if road_first {
-            (road.clone(), laid.clone())
-        } else {
-            (laid.clone(), road.clone())
-        };
+    let all = road.iter().chain(&laid).cloned();
+    let (near, far): (Vec<Lane>, Vec<Lane>) = all.partition(|l| l.start().y < 80.0);
+    for (a, b) in [
+        (road.clone(), laid.clone()),
+        (laid, road),
+        (near.clone(), far.clone()),
+        (far, near),
+    ] {
+        let older = a.len();
         let mut net = Network {
             lanes: a,
             ..Default::default()
         };
         net.link(1.5);
         net.extend(b, 1.5);
+        assert!(!net.reopened.is_empty() && net.reopened.iter().all(|&l| l < older));
         let density = |id: i64, path: u16| {
             let is = |l: &&Lane| l.key.is_some_and(|k| (k.id, k.path) == (id, path));
             let l = net.lanes.iter().find(is).unwrap();
@@ -552,5 +556,25 @@ fn a_closed_lane_with_an_open_spline_laid_on_it_takes_the_traffic_back() {
             [0.0; 3],
             "nothing on it"
         );
+    }
+}
+
+/// Two lone lanes on one another, one of them closed: nothing to gain, nothing changes.
+#[test]
+fn a_closed_lane_without_a_neighbour_stays_closed() {
+    for closed_first in [true, false] {
+        let mut lanes = vec![
+            straight(0.0, 0.0, 100.0, 1, (0, 0)),
+            straight(0.0, 0.0, 100.0, 2, (0, 0)),
+        ];
+        lanes[usize::from(!closed_first)].density = 0.0;
+        let before: Vec<f32> = lanes.iter().map(|l| l.density).collect();
+        let mut net = Network {
+            lanes,
+            ..Default::default()
+        };
+        net.link(1.5);
+        let after: Vec<f32> = net.lanes.iter().map(|l| l.density).collect();
+        assert_eq!(after, before);
     }
 }

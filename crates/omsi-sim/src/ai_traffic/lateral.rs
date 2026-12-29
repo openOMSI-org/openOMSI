@@ -801,7 +801,8 @@ impl TrafficSim {
         } else {
             (0.7, 45.0)
         };
-        if let Some(side) = pass_side.filter(|&l| self.open_to(i, l)) {
+        let may = |l: usize| self.open_to(i, l) && !(fast && self.solid_line(st, l, need));
+        if let Some(side) = pass_side.filter(|&l| may(l)) {
             let plan: Vec<usize> = st.upcoming().collect();
             let s_side = self.net.beside_s(st.lane, side, st.s);
             let room = (5.5 * st.speed + 10.0).max(40.0);
@@ -809,7 +810,7 @@ impl TrafficSim {
                 self.lane_clear(i, side, s_side, back, ahead, by_lane)
                     && self.open_run(st, side, s_side, room) >= room
             };
-            let slip = fast && self.slip_road(st.lane, side);
+            let slip = fast && self.slip_road(st.lane, side, st.s);
             // (a car that stops behind a queue halfway over blocks both lanes)
             if slip
                 && self
@@ -840,18 +841,18 @@ impl TrafficSim {
         // keep to its side when that lane is free and goes on (not into a parking lane: the
         // outer lanes of Spandau's six-lane roads carry `[rule] trafficdensity 0` and the
         // parked cars; not into a lane that closes ahead to the car, #125)
-        let side = keep_side.filter(|&l| self.open_to(i, l))?;
+        let side = keep_side.filter(|&l| may(l))?;
+        let s_side = self.net.beside_s(st.lane, side, st.s);
         // (nor, on a fast road, into an exit or a slip road, or behind the next car it would pass)
         // (nor where somebody comes into that lane, or its own)
         if fast
             && (!self.runs_on_beside(st, side)
-                || self.slip_road(side, st.lane)
+                || self.slip_road(side, st.lane, s_side)
                 || self.somebody_joins(i, by_lane)
                 || self.somebody_joins_beside(i, side, by_lane))
         {
             return None;
         }
-        let s_side = self.net.beside_s(st.lane, side, st.s);
         // (a fast road is known to run on: `runs_on_beside`)
         let room = if fast {
             self.room_to_go_back(i, (side, s_side), (limit * worth, look), by_lane)

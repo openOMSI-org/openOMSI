@@ -244,6 +244,17 @@ impl TrafficSim {
         }
     }
 
+    /// The lanes `added` came in with new tiles: their densities and their share of the traffic,
+    /// and those of the older lanes that changed with them.
+    pub fn lanes_added(&mut self, added: std::ops::Range<usize>) {
+        self.set_spawn_densities(added);
+        for l in std::mem::take(&mut self.net.reopened) {
+            self.set_spawn_densities(l..l + 1);
+        }
+        let weights = self.net.lanes.iter().filter_map(street_lane_weight);
+        self.street_weight = weights.sum();
+    }
+
     /// A random vehicle type for a lane of `kind`: on a street `lane`, of the groups that
     /// lane carries, as much as it carries of each.
     pub fn pick_type(&mut self, kind: LaneKind, lane: Option<usize>) -> Option<Arc<VehicleType>> {

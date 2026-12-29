@@ -126,18 +126,31 @@ impl Network {
     /// on them for the traffic (Grande Porto 2022's motorways). Nobody could change lanes
     /// there: the lane driven on had no neighbour. The road's own lanes take the traffic back,
     /// and the splines laid on them are closed instead (#5544, #5545). Looks at the lanes from
-    /// `first` on.
+    /// `first` on, and again at those that went on into tiles not loaded then.
     pub(super) fn open_covered_lanes(&mut self, first: usize) {
-        for i in first..self.lanes.len() {
-            let starts = if closed(&self.lanes[i]) {
+        self.reopened.clear();
+        let again = std::mem::take(&mut self.half_covered);
+        for i in again.into_iter().chain(first..self.lanes.len()) {
+            let l = &self.lanes[i];
+            let starts = if !closed(l) {
+                self.same_start(i, l.start(), true)
+            } else if l.left.is_some() || l.right.is_some() {
                 vec![i]
             } else {
-                self.same_start(i, self.lanes[i].start(), true)
+                continue;
             };
             for x in starts {
                 let over = self.same_start(x, self.lanes[x].start(), false);
-                let found = over.into_iter().find_map(|y| self.laid_over(x, y));
-                let Some((road, laid)) = found else { continue };
+                let found = over.iter().find_map(|&y| self.laid_over(x, y));
+                let Some((road, laid)) = found else {
+                    if !over.is_empty() && !self.half_covered.contains(&x) {
+                        self.half_covered.push(x);
+                    }
+                    continue;
+                };
+                self.half_covered.retain(|&h| h != x);
+                let changed = road.iter().map(|r| r.0).chain(laid.iter().copied());
+                self.reopened.extend(changed.filter(|&l| l < first));
                 // (the groups' own rules too: without one a group takes the map's default)
                 let shut = self.lanes[x].clone();
                 for (x, y) in road {
@@ -150,7 +163,7 @@ impl Network {
                     x.no_cars = y.no_cars;
                     x.rule_bus = y.rule_bus;
                     x.rule_trucks = y.rule_trucks;
-                    x.no_overtaking = y.no_overtaking;
+                    x.no_overtaking |= y.no_overtaking;
                 }
                 for y in laid {
                     self.lanes[y].density = shut.density;

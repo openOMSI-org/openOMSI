@@ -492,8 +492,8 @@ pub(crate) struct InputState {
     /// A controller button held for `view_zoom_in`, `view_zoom_out`, `view_zoom_hold`.
     pub(crate) pad_zoom: [bool; 3],
     /// The arrow keys, and the look left/right keys or buttons, turned the head (a glance that
-    /// comes back when they are let go).
-    pub(crate) glance: [bool; 2],
+    /// comes back when they are let go), in the view named (`look_view`).
+    pub(crate) glance: ([bool; 2], String),
     /// Head tracking (Settings → head tracking), started with the first frame that wants it.
     pub(crate) headtrack: Option<crate::headtrack::HeadTracker>,
     /// The head tracker's pose made calm for the camera, frame by frame.

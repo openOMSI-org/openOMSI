@@ -420,35 +420,37 @@ impl TrafficSim {
         let me = &self.cars[i].state;
         // the cars on the lane, and those about to come onto it from the lanes before it (a
         // bus changing lanes just after a joint cut in front of a car still on the lane
-        // before, which the target lane alone did not show)
-        let on = by_lane
-            .get(&lane)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
-            .iter()
-            .copied();
-        let before = self
-            .net
-            .prev
-            .get(lane)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
-            .iter()
-            .flat_map(|&p| {
-                let len = self.net.lanes[p].length();
-                let single = self.net.lanes[p].next.len() == 1;
-                by_lane
-                    .get(&p)
-                    .map(|v| v.as_slice())
-                    .unwrap_or(&[])
-                    .iter()
-                    .filter(move |e| {
-                        !e.3 && (single || self.cars[e.0].state.planned_next == Some(lane))
-                            && e.1 > len - 80.0
-                    })
-                    .map(move |&(j, os, lat, f)| (j, os - len, lat, f))
-            });
-        on.chain(before).all(|(j, os, _, foreign)| {
+        // before, which the target lane alone did not show); on a fast road, whose pieces can
+        // be shorter than a car needs to brake, from as far back as that, and those ahead too
+        let fast = on_fast_road(&self.net, lane);
+        let (at, back) = if fast {
+            (s, FAST_LOOK_BACK)
+        } else {
+            (0.0, 0.0)
+        };
+        let from = if fast { s - back } else { -80.0 };
+        let comes = |j: usize, p: usize, to: usize| {
+            self.net.lanes[p].next.len() == 1
+                || self.cars[j].state.planned_next == Some(to)
+                || fast && self.only_next(p) == Some(to)
+        };
+        let cars = |l: usize| by_lane.get(&l).into_iter().flatten().copied();
+        let mut around: Vec<(usize, f32, f32, bool)> = cars(lane).collect();
+        for (p, off, to) in self.net.upstream(lane, at, back, 32) {
+            let Some(to) = to else { continue };
+            let behind = cars(p).map(|(j, os, lat, f)| (j, os + off, lat, f));
+            around.extend(behind.filter(|e| !e.3 && e.1 > from && comes(e.0, p, to)));
+        }
+        if fast {
+            let (mut l, mut off) = (lane, self.net.lanes[lane].length());
+            while let Some(n) = self.only_next(l).filter(|_| off < s + FAST_LOOK_AHEAD) {
+                let ahead = cars(n).filter(|e| !e.3);
+                around.extend(ahead.map(|(j, os, lat, f)| (j, os + off, lat, f)));
+                off += self.net.lanes[n].length().max(1.0);
+                l = n;
+            }
+        }
+        around.into_iter().all(|(j, os, _, foreign)| {
             if j == i {
                 return true;
             }
