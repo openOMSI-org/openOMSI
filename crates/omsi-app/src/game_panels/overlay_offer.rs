@@ -46,7 +46,10 @@ impl OverlayOffer {
 }
 
 pub(super) fn frame(app: &mut crate::App, dt: f32) {
-    if cfg!(any(target_os = "android", target_os = "ios")) || app.settings.stream_overlay_offered {
+    if cfg!(any(target_os = "android", target_os = "ios"))
+        || app.settings.stream_overlay_offered
+        || scripted()
+    {
         return;
     }
     if app.settings.stream_overlay {
@@ -61,6 +64,13 @@ pub(super) fn frame(app: &mut crate::App, dt: f32) {
     }
 }
 
+fn scripted() -> bool {
+    use omsi_cfg::flags::{OMSI_BACKGROUND, OMSI_HIDDEN_WINDOW, OMSI_INPUT};
+    OMSI_INPUT.is_set() || OMSI_HIDDEN_WINDOW.is_set() || OMSI_BACKGROUND.is_set()
+}
+
+/// The card takes the mouse unasked: never from a driver who steers with it, nor from the
+/// cab in a headset.
 fn room_for_it(app: &crate::App) -> bool {
     let standing = app
         .player
@@ -68,12 +78,17 @@ fn room_for_it(app: &crate::App) -> bool {
         .is_some_and(|p| p.vehicle.physics.velocity_kmh().abs() < 1.0);
     standing
         && app.mouse_steers_in_view()
+        && !app.input.mouse_drive
+        && !app.vr_active()
         && !app.menu_or_map_open()
         && !app.menus.game_panels.any_asked_for()
         && !app.menus.clean_screen
         && !app.menus.hud_arrange
         && !app.has_process_permission_prompt()
         && !app.integrations.plugin_focus()
+        && app.cam.replay.showing.is_none()
+        && !app.gfx.mirror_hud.editing()
+        && app.menus.placing.is_none()
         && app.menus.tutorial.is_none()
         && app.menus.editor.is_none()
         && app.photo.is_none()
@@ -151,16 +166,35 @@ mod tests {
     }
 
     #[test]
-    fn it_is_not_made_twice_nor_to_who_has_the_overlay() {
-        use clap::Parser;
-        let mut app =
-            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
-        app.settings.stream_overlay = true;
-        frame(&mut app, 0.1);
-        assert!(app.settings.stream_overlay_offered);
-        app.settings.stream_overlay = false;
-        app.menus.game_panels.overlay_offer.found = Arc::new(AtomicBool::new(true));
-        frame(&mut app, 10.0);
-        assert!(!app.menus.game_panels.any());
+    fn it_is_made_once_and_not_to_who_steers_with_the_mouse() {
+        let shown = |change: fn(&mut crate::App)| {
+            use clap::Parser;
+            let args = crate::Args::parse_from(["openomsi"]);
+            let mut app = crate::assemble_app(args, Default::default());
+            let bus = crate::schedule::tests::script_test_vehicle("", "", "");
+            app.player = Some(crate::spawn::test_player(bus, vec![]));
+            app.view = "driver".into();
+            app.menus.game_panels.overlay_offer.found = Arc::new(AtomicBool::new(true));
+            change(&mut app);
+            frame(&mut app, 5.0);
+            app.menus.game_panels.any()
+        };
+        assert!(shown(|_| {}));
+        assert!(!shown(|app| app.settings.stream_overlay_offered = true));
+        assert!(!shown(|app| app.settings.notes = false));
+        assert!(!shown(|app| app.input.mouse_drive = true));
+        assert!(!shown(|app| app.menus.game_menu = Some(0)));
+    }
+
+    #[test]
+    fn the_photo_mode_gets_the_mouse_back() {
+        let mut panels = GamePanels::default();
+        panels.overlay_offer.shown = true;
+        let _ = panels
+            .ui
+            .set(GAME, "overlay_offer", panel(Palette::OPENOMSI));
+        panels.ui.set_focus(GAME, true);
+        panels.put_offer_away();
+        assert!(!panels.any() && !panels.focused());
     }
 }

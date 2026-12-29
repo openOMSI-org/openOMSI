@@ -92,6 +92,14 @@ impl GamePanels {
             || self.setvars.is_some()
     }
 
+    /// For the photo mode, which draws no panels and needs the mouse.
+    pub(crate) fn put_offer_away(&mut self) {
+        self.overlay_offer.shown = false;
+        if !self.any() {
+            self.ui.set_focus(GAME, false);
+        }
+    }
+
     /// Whether the panels have the mouse.
     pub(crate) fn focused(&self) -> bool {
         self.ui.focused()
