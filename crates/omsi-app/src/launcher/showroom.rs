@@ -10,6 +10,7 @@
 //! is ready, so the picture never goes blank while switching.
 
 use super::super::*;
+use super::placing::{clear_placing_mark, placing_mark, preview_is_skipped};
 use glam::DVec3;
 use omsi_render::{Camera, Lighting, Renderer, Scene};
 use std::sync::mpsc::{Receiver, channel};
@@ -133,6 +134,8 @@ pub struct Showroom {
     /// The last look that could not be shown (not read again until something changes).
     failed: Option<Look>,
     loading: Option<(Look, Receiver<Result<Ready, String>>)>,
+    /// Whether `placing_mark` names the bus being read.
+    marked: bool,
     /// The map the bus being read opened on its worker, for this thread to give it the
     /// renderer's prefetch (see `start_loading`).
     opening: Option<(
@@ -167,43 +170,6 @@ pub struct Showroom {
 }
 
 const REST_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
-
-/// Names the bus whose preview is being read and placed, until it is in the picture.
-fn placing_mark() -> PathBuf {
-    preview_guard_path(
-        &omsi_launcher_lib::data_dir(),
-        "placing",
-        omsi_platform::VERSION,
-    )
-}
-
-fn preview_guard_path(dir: &Path, kind: &str, version: &str) -> PathBuf {
-    // A newer renderer or loader must get a chance to retry previews an older one failed.
-    dir.join(format!("showroom-{kind}-{version}.txt"))
-}
-
-fn preview_is_skipped(dir: &Path, version: &str, bus: &str) -> bool {
-    let mark = preview_guard_path(dir, "placing", version);
-    let skip = preview_guard_path(dir, "skip", version);
-    if std::fs::read_to_string(&mark).is_ok_and(|b| b.trim() == bus.trim()) {
-        log::warn!(
-            "showroom: the preview of {bus} did not finish when it was last tried; it is left out for this version ({})",
-            skip.display()
-        );
-        let _ = std::fs::remove_file(mark);
-        let mut list = std::fs::read_to_string(&skip).unwrap_or_default();
-        list.push_str(bus.trim());
-        list.push('\n');
-        let _ = std::fs::write(&skip, list);
-    }
-    std::fs::read_to_string(skip).is_ok_and(|t| t.lines().any(|b| b.trim() == bus.trim()))
-}
-
-/// The launcher ends in order, leaves the screen or starts a drive while a preview is being
-/// placed: that is no hang, and the bus must not be left out of the previews from then on.
-pub(crate) fn clear_placing_mark() {
-    let _ = std::fs::remove_file(placing_mark());
-}
 
 fn args_for(look: &Look) -> Args {
     let mut v = vec![
@@ -302,6 +268,7 @@ impl Showroom {
             wanted: None,
             failed: None,
             loading: None,
+            marked: false,
             opening: None,
             error: None,
             yaw: 215.0,
@@ -395,22 +362,36 @@ impl Showroom {
         }
     }
 
-    /// Per frame: start loading what is wanted, take over what finished loading, move the
-    /// camera. Returns true when a new scene was put in place.
-    pub fn update(&mut self, renderer: &Renderer, dt: f32) -> bool {
-        let mut swapped = false;
-        // the map of the bus being read is open: the worker goes on with the renderer's
-        // prefetch of the bus's textures and meshes
+    /// The map of the bus being read is open: the worker goes on with the bus's textures and
+    /// meshes on the graphics card.
+    fn hand_over(&mut self, prefetch_of: impl FnOnce(&scene::World) -> scene::VehiclePrefetch) {
         if let Some((worlds, prefetch)) = self.opening.as_ref() {
             match worlds.try_recv() {
                 Ok(world) => {
-                    let _ = prefetch.send(world.vehicle_prefetch(renderer));
+                    let _ = prefetch.send(prefetch_of(&world));
                     self.opening = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
                 Err(_) => self.opening = None,
             }
         }
+    }
+
+    /// Read what is wanted while the renderer is still being made (`gpu`: its device, once open).
+    pub(super) fn read_ahead(&mut self, gpu: Option<&super::studio::Gpu>) {
+        if let Some(g) = gpu {
+            self.hand_over(|w| w.vehicle_prefetch_on(&g.device, &g.queue, g.mesh_pages));
+        }
+        self.start_wanted();
+        self.busy = true;
+    }
+
+    /// Per frame: start loading what is wanted, take over what finished loading, move the
+    /// camera. Returns true when a new scene was put in place.
+    pub fn update(&mut self, renderer: &Renderer, dt: f32) -> bool {
+        let mut swapped = false;
+        self.mark();
+        self.hand_over(|w| w.vehicle_prefetch(renderer));
         // what finished loading
         if let Some((look, rx)) = self.loading.as_ref() {
             match rx.try_recv() {
@@ -442,7 +423,40 @@ impl Showroom {
                 }
             }
         }
-        // what is wanted and not shown or loading
+        self.start_wanted();
+        self.mark();
+        self.busy = self.loading.is_some();
+        // camera
+        self.idle += dt;
+        if self.auto_turn && self.view == PreviewView::Outside && self.idle > 4.0 {
+            self.yaw_to += dt * 6.0;
+        }
+        let k = 1.0 - (-dt / 0.18).exp();
+        // still turning: the picture must follow
+        if (self.yaw_to - self.yaw).abs() > 0.05
+            || (self.pitch_to - self.pitch).abs() > 0.05
+            || (self.zoom_to - self.zoom).abs() > 0.001
+        {
+            self.dirty = true;
+        }
+        self.yaw += (self.yaw_to - self.yaw) * k;
+        self.pitch += (self.pitch_to - self.pitch) * k;
+        self.zoom += (self.zoom_to - self.zoom) * k;
+        self.focus_now += (self.focus_x - self.focus_now) * (1.0 - (-dt / 0.35).exp());
+        swapped
+    }
+
+    /// Name the bus being read for the next start, should it take this program down. Not
+    /// while the shaders are compiled: a driver that crashes there says nothing of the bus.
+    fn mark(&mut self) {
+        if let Some((look, _)) = self.loading.as_ref().filter(|_| !self.marked) {
+            let _ = std::fs::write(placing_mark(), &look.bus);
+            self.marked = true;
+        }
+    }
+
+    /// What is wanted and not shown or loading.
+    fn start_wanted(&mut self) {
         if let Some(w) = self.wanted.clone() {
             let shown = self.shown.as_ref().map(|s| &s.look);
             let loading = self.loading.as_ref().map(|l| &l.0);
@@ -471,25 +485,6 @@ impl Showroom {
                 }
             }
         }
-        self.busy = self.loading.is_some();
-        // camera
-        self.idle += dt;
-        if self.auto_turn && self.view == PreviewView::Outside && self.idle > 4.0 {
-            self.yaw_to += dt * 6.0;
-        }
-        let k = 1.0 - (-dt / 0.18).exp();
-        // still turning: the picture must follow
-        if (self.yaw_to - self.yaw).abs() > 0.05
-            || (self.pitch_to - self.pitch).abs() > 0.05
-            || (self.zoom_to - self.zoom).abs() > 0.001
-        {
-            self.dirty = true;
-        }
-        self.yaw += (self.yaw_to - self.yaw) * k;
-        self.pitch += (self.pitch_to - self.pitch) * k;
-        self.zoom += (self.zoom_to - self.zoom) * k;
-        self.focus_now += (self.focus_x - self.focus_now) * (1.0 - (-dt / 0.35).exp());
-        swapped
     }
 
     fn start_loading(&mut self, look: Look) {
@@ -506,7 +501,7 @@ impl Showroom {
             );
             return;
         }
-        let _ = std::fs::write(placing_mark(), &look.bus);
+        self.marked = false;
         let args = args_for(&look);
         let root = look.root.clone();
         let map_cfg = omsi_cfg::resolve_path(&root, &look.map);
@@ -729,6 +724,8 @@ impl Showroom {
     fn render(&mut self, renderer: &mut Renderer, target: &wgpu::TextureView, w: u32, h: u32) {
         let (yaw, pitch, zoom, focus) = (self.yaw, self.pitch, self.zoom, self.focus_now);
         let Some(s) = self.shown.as_mut() else { return };
+        // (settings changed since: the renderer has the shaders of the ones it was made for)
+        s.lighting.enhanced = !renderer.options.no_enhanced;
         if let (Some(v), Some(r)) = (s.vehicle.as_mut(), s.render.as_mut()) {
             player::sync_vehicle_transforms(
                 renderer,
@@ -1449,52 +1446,4 @@ fn add_studio(
         false,
         enhanced,
     );
-}
-
-#[cfg(test)]
-mod guard_tests {
-    use super::*;
-
-    #[test]
-    fn old_preview_failures_do_not_block_a_new_version() {
-        let dir = std::env::temp_dir().join(format!(
-            "openomsi-preview-old-failures-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let bus = "Vehicles/test/bus.bus";
-        std::fs::write(dir.join("showroom-skip.txt"), bus).unwrap();
-        std::fs::write(dir.join("showroom-placing.txt"), bus).unwrap();
-        std::fs::write(preview_guard_path(&dir, "skip", "0.1.1"), bus).unwrap();
-        std::fs::write(preview_guard_path(&dir, "placing", "0.1.1"), bus).unwrap();
-
-        assert!(!preview_is_skipped(&dir, "0.1.2", bus));
-        assert!(!preview_guard_path(&dir, "skip", "0.1.2").exists());
-        assert!(preview_guard_path(&dir, "placing", "0.1.1").exists());
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn unfinished_preview_is_still_blocked_in_the_same_version() {
-        let dir = std::env::temp_dir().join(format!(
-            "openomsi-preview-current-failure-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let bus = "Vehicles/test/bus.bus";
-        std::fs::write(preview_guard_path(&dir, "placing", "0.1.1"), bus).unwrap();
-
-        assert!(preview_is_skipped(&dir, "0.1.1", bus));
-        assert!(!preview_guard_path(&dir, "placing", "0.1.1").exists());
-        assert!(preview_is_skipped(&dir, "0.1.1", bus));
-        assert!(!preview_is_skipped(
-            &dir,
-            "0.1.1",
-            "Vehicles/test/other.bus"
-        ));
-        assert!(!preview_is_skipped(&dir, "0.1.2", bus));
-        std::fs::remove_dir_all(dir).unwrap();
-    }
 }

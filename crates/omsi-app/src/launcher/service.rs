@@ -12,6 +12,7 @@
 //! runs on a thread of its own (`in_process`), asked through a channel instead of a pipe.
 
 use super::showroom::{Look, PreviewView, Quality, Showroom};
+use super::studio::Studio;
 use omsi_render::Renderer;
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
@@ -237,7 +238,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
         }
     });
     let send = |id: &Value, head: Value, body: &[u8]| reply(id, head, body);
-    let mut renderer: Option<Renderer> = None;
+    let mut studio = Studio::default();
     let mut quality = Quality::now();
     let mut showroom = Showroom::new();
     // A phone's game runs in this process: for the drive the preview gives up its renderer
@@ -268,9 +269,8 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
         let f = |k: &str, d: f64| req.get(k).and_then(Value::as_f64).unwrap_or(d);
         match req.get("cmd").and_then(Value::as_str).unwrap_or("") {
             "look" => {
-                if showroom.follow(&mut quality, true) {
-                    renderer = None;
-                }
+                showroom.follow(&mut quality, true);
+                studio.retry();
                 let _ = omsi_launcher_lib::content_dir();
                 let root = omsi_launcher_lib::root_dir().unwrap_or_default();
                 showroom.want(Look {
@@ -304,7 +304,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
             "rest" => {
                 resting = true;
                 showroom.rest();
-                renderer = None;
+                studio.close();
                 send(&id, json!({ "ok": true }), &[]);
             }
             "wake" => {
@@ -314,10 +314,11 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
             }
             // (the launcher starts: the renderer's pipelines are built now, not on the first picture)
             "warm" => {
-                if renderer.is_none() && !resting {
-                    renderer = open_renderer(quality.options).ok();
+                if !resting {
+                    studio.retry();
+                    studio.advance(quality.options, &mut showroom);
                 }
-                send(&id, json!({ "ok": renderer.is_some() }), &[]);
+                send(&id, json!({ "ok": true }), &[]);
             }
             "frame" => {
                 // (`picture: true` with nothing moving is what stops the page polling until the game ends)
@@ -348,19 +349,20 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 {
                     showroom.set_view(view);
                 }
-                if showroom.follow(&mut quality, false) {
-                    renderer = None;
+                showroom.follow(&mut quality, false);
+                studio.advance(quality.options, &mut showroom);
+                if let Some(e) = studio.error() {
+                    send(&id, json!({ "ok": false, "error": e }), &[]);
+                    continue;
                 }
-                if renderer.is_none() {
-                    match open_renderer(quality.options) {
-                        Ok(r) => renderer = Some(r),
-                        Err(e) => {
-                            send(&id, json!({ "ok": false, "error": format!("{e:#}") }), &[]);
-                            continue;
-                        }
-                    }
-                }
-                let r = renderer.as_mut().unwrap();
+                let Some(r) = studio.renderer() else {
+                    send(
+                        &id,
+                        json!({ "ok": true, "busy": true, "failed": false, "moving": false, "picture": false, "view": showroom.view.name(), "views": showroom.views() }),
+                        &[],
+                    );
+                    continue;
+                };
                 let dt = last.elapsed().as_secs_f32().min(0.1);
                 last = Instant::now();
                 showroom.update(r, dt);
@@ -452,7 +454,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
             ),
         }
     }
-    super::showroom::clear_placing_mark();
+    super::placing::clear_placing_mark();
 }
 
 /// The ground of the launcher's map around `at` (metres from the page's origin, as `map`
@@ -600,19 +602,6 @@ impl Showroom {
     fn failed(&self) -> bool {
         self.error.is_some() && !self.has_picture()
     }
-}
-
-/// The preview's renderer: no window, the launcher window's own options.
-fn open_renderer(options: omsi_render::RenderOptions) -> anyhow::Result<Renderer> {
-    let instance = crate::graphics_instance();
-    let r = pollster::block_on(Renderer::new_with(
-        &instance,
-        None,
-        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
-        options,
-    ))?;
-    log::info!("launcher service: renderer on {}", r.adapter_name);
-    Ok(r)
 }
 
 /// A picture read back from the graphics card, ready to be made a JPEG.

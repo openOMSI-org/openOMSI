@@ -121,10 +121,7 @@ impl DryShading {
         format: wgpu::TextureFormat,
         options: &RenderOptions,
     ) -> Option<Self> {
-        if !plain_variants()
-            || options.preview_only
-            || omsi_cfg::flags::OMSI_NO_DRY_SHADING.is_set()
-        {
+        if !plain_variants() || options.studio || omsi_cfg::flags::OMSI_NO_DRY_SHADING.is_set() {
             return None;
         }
         Some(Self {

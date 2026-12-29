@@ -37,11 +37,24 @@ impl Renderer {
         format: Option<wgpu::TextureFormat>,
         options: RenderOptions,
     ) -> Result<Renderer> {
+        Self::open_with(instance, surface, format, options)
+            .await?
+            .finish()
+            .await
+    }
+
+    /// [`Renderer::new_with`] up to the graphics device: see [`Opened`].
+    pub async fn open_with(
+        instance: &wgpu::Instance,
+        surface: Option<&wgpu::Surface<'_>>,
+        format: Option<wgpu::TextureFormat>,
+        options: RenderOptions,
+    ) -> Result<Opened> {
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, compatible_surface: surface, force_fallback_adapter: false, ..Default::default() })
             .await
             .map_err(|e| anyhow!("no graphics adapter that can draw the game was found (Metal, Vulkan, DirectX 12 or OpenGL 3.3 or later); updating the graphics driver often helps: {e}"))?;
-        Self::new_on(adapter, surface, format, options).await
+        Self::open_on(adapter, surface, format, options).await
     }
 
     /// The adapters of `instance` that can show `surface`, the ones worth trying first first:
@@ -274,7 +287,7 @@ impl Renderer {
             ADAPTER_TEXTURE_MB.store(guess_mb, std::sync::atomic::Ordering::Relaxed);
             ADAPTER_VRAM_MB.store(discrete_vram, std::sync::atomic::Ordering::Relaxed);
             *ADAPTER_INFO.lock().unwrap_or_else(|e| e.into_inner()) = Some(info.clone());
-            pipeline_cache::open(&device, &info, surface.is_some());
+            pipeline_cache::open(&device, &info, surface.is_some(), options.studio);
         }
         // the same choice wgpu-core makes when it validates a texture or a pipeline
         let adapter_table = device
@@ -704,6 +717,10 @@ impl Opened {
         &self.queue
     }
 
+    pub fn mesh_pages(&self) -> bool {
+        self.mesh_pages
+    }
+
     /// The format the renderer draws its pictures in (the window's).
     pub fn format(&self) -> wgpu::TextureFormat {
         self.format
@@ -1036,6 +1053,7 @@ impl Renderer {
             sky: &sky_pipelines,
             msaa,
             plain_sky: passes::plain_sky(&options),
+            studio: options.studio,
         };
         let passes = kit.build(format, hdr_format, &options);
         report(2);
