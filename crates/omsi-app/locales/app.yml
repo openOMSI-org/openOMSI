@@ -7487,8 +7487,8 @@ _version: 2
   en: "nothing to save"
 "The preview loader stopped before the bus was ready":
   en: "The preview loader stopped before the bus was ready"
-"The 3D preview of this bus stopped the launcher once, so it is left out":
-  en: "The 3D preview of this bus stopped the launcher once, so it is left out"
+"The 3D preview of this bus stopped the launcher twice, so it is left out":
+  en: "The 3D preview of this bus stopped the launcher twice, so it is left out"
 "TILT":
   en: "TILT"
 "CLUTCH":
@@ -10830,3 +10830,59 @@ _version: 2
   en: "The direction is right"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
   en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."
+"A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows":
+  en: "A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows"
+"All graphics modes: enables/disables the sun's shadows, drawn or ray-traced":
+  en: "All graphics modes: enables/disables the sun's shadows, drawn or ray-traced"
+"All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights":
+  en: "All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights"
+"Classic 2D navigator":
+  en: "Classic 2D navigator"
+"Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance.":
+  en: "Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance."
+"GPU texture compression (BC/ASTC/ETC2)":
+  en: "GPU texture compression (BC/ASTC/ETC2)"
+"Light mode for slower phones":
+  en: "Light mode for slower phones"
+"Lightweight ambient occlusion (SSAO)":
+  en: "Lightweight ambient occlusion (SSAO)"
+"Smaller smallest picture, cheaper blended surfaces, no sun shadows, objects within 600 m and the simulation on its own thread; Auto turns it on once the phone cannot keep up (from the next start)":
+  en: "Smaller smallest picture, cheaper blended surfaces, no sun shadows, objects within 600 m and the simulation on its own thread; Auto turns it on once the phone cannot keep up (from the next start)"
+"Traffic headlight brightness":
+  en: "Traffic headlight brightness"
+"Classic 2D navigator (lightweight)":
+  en: "Classic 2D navigator (lightweight)"
+"Ray-traced global illumination (experimental)":
+  en: "Ray-traced global illumination (experimental)"
+"With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion":
+  en: "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion"
+"Ticket printer":
+  en: "Ticket printer"
+"Bus equipment":
+  en: "Bus equipment"
+"Validator":
+  en: "Validator"
+"On-board computer":
+  en: "On-board computer"
+"Passenger display":
+  en: "Passenger display"
+"Other equipment":
+  en: "Other equipment"
+"Fit other ticket printers, validators, on-board computers and displays into this bus":
+  en: "Fit other ticket printers, validators, on-board computers and displays into this bus"
+"Not installed: {names}. A pack has its equipment in .device files.":
+  en: "Not installed: {names}. A pack has its equipment in .device files."
+"Click the parts to take out: the new one stands in their place.":
+  en: "Click the parts to take out: the new one stands in their place."
+"Position left / right":
+  en: "Position left / right"
+"Fit and reload the bus":
+  en: "Fit and reload the bus"
+"Take out a part":
+  en: "Take out a part"
+"Parts taken out: {n}":
+  en: "Parts taken out: {n}"
+"That part belongs to the bus itself and stays in.":
+  en: "That part belongs to the bus itself and stays in."
+"Are you streaming? An overlay is ready for you":
+  en: "Are you streaming? An overlay is ready for you"
