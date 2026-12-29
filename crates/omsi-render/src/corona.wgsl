@@ -597,7 +597,9 @@ fn glass_crumbs(uv: vec2<f32>, seed: vec2<f32>, blur: f32) -> vec2<f32> {
 fn smoke_color(in: CoronaOut) -> vec4<f32> {
     // upside up, as the sprite's own picture above
     let t = textureSample(t_corona, s_corona, vec2<f32>(in.uv.x, 1.0 - in.uv.y));
-    let light = min(camera.ambient.rgb + camera.sun_color.rgb * 0.6, vec3<f32>(1.2));
+    // (the sun keeps its colour below the horizon, where it lights nothing)
+    let sun = camera.sun_color.rgb * 0.6 * smoothstep(-0.02, 0.04, camera.sun_dir.z);
+    let light = min(camera.ambient.rgb + sun, vec3<f32>(1.2));
     if (in.star > 0.5) {
         let blur = length(fwidth(in.uv));
         let crumbs = glass_crumbs(in.uv, in.cone, blur);

@@ -1,7 +1,9 @@
 //! How a pane breaks: the web of a windscreen, the crumbs of a tempered window and what
 //! stays in the frame once those fell.
 
-use super::{Layers, Pane, Rng, SLOT_BRIGHT, SLOT_DARK, SLOT_FROST, SLOT_GLINT, hash};
+use super::{
+    Layers, Pane, Rng, SLOT_BRIGHT, SLOT_DARK, SLOT_FROST, SLOT_GLINT, hash, lay_on_sides,
+};
 use crate::MeshData;
 use glam::{Vec2, Vec3};
 use std::f32::consts::TAU;
@@ -220,11 +222,7 @@ pub(super) fn tempered(pane: &Pane, out: &mut Layers, seed: u32, strength: f32) 
 /// What stays in the frame of a tempered pane that fell out: a ragged rim of crumbs, deeper
 /// here and there, the rest open.
 pub fn glass_rim_mesh(pane: &MeshData, seed: u32, point: Vec3) -> MeshData {
-    let mut out = Layers::default();
-    for side in Pane::sides(pane, point) {
-        rim(&side, &mut out, seed);
-    }
-    out.finish()
+    lay_on_sides(pane, point, |side, out| rim(side, out, seed))
 }
 
 fn rim(pane: &Pane, out: &mut Layers, seed: u32) {

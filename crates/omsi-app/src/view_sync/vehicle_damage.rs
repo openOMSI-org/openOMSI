@@ -49,7 +49,8 @@ pub fn sync_vehicle_damage_within(
         let local = vehicle.part_mesh_transform(part, glass.mesh);
         let (ty, position) = vehicle.part_body(part);
         add_crack(renderer, scene, render, ty, position, &glass, local);
-        if start.elapsed() >= budget {
+        // (another one like it has to fit too)
+        if start.elapsed() * 2 >= budget {
             return;
         }
     }
@@ -60,7 +61,7 @@ pub fn sync_vehicle_damage_within(
         let local = |m: usize| vehicle.part_mesh_transform(part, m);
         let (ty, position) = vehicle.part_body(part);
         add_mark(renderer, scene, render, ty, position, &mark, local);
-        if start.elapsed() >= budget {
+        if start.elapsed() * 2 >= budget {
             return;
         }
     }

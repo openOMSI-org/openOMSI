@@ -186,14 +186,21 @@ fn in_triangle(p: Vec2, t: [Vec2; 3]) -> bool {
     sides.iter().all(|s| *s > 0.0) || sides.iter().all(|s| *s < 0.0)
 }
 
-fn clip_polygon_to_triangle(polygon: &[Vec2], triangle: [Vec2; 3]) -> Vec<Vec2> {
+/// `polygon` cut to `triangle`, left in `clipped` (`input`: room to work in).
+fn clip_polygon_to_triangle(
+    polygon: &[Vec2],
+    triangle: [Vec2; 3],
+    clipped: &mut Vec<Vec2>,
+    input: &mut Vec<Vec2>,
+) {
+    clipped.clear();
     let orientation = (triangle[1] - triangle[0])
         .perp_dot(triangle[2] - triangle[0])
         .signum();
     if orientation == 0.0 {
-        return Vec::new();
+        return;
     }
-    let mut clipped = polygon.to_vec();
+    clipped.extend_from_slice(polygon);
     for edge in 0..3 {
         if clipped.is_empty() {
             break;
@@ -201,10 +208,11 @@ fn clip_polygon_to_triangle(polygon: &[Vec2], triangle: [Vec2; 3]) -> Vec<Vec2> 
         let a = triangle[edge];
         let b = triangle[(edge + 1) % 3];
         let dist = |p: Vec2| (b - a).perp_dot(p - a) * orientation;
-        let input = std::mem::take(&mut clipped);
+        std::mem::swap(clipped, input);
+        clipped.clear();
         let mut prev = *input.last().expect("non-empty polygon");
         let mut prev_d = dist(prev);
-        for cur in input {
+        for &cur in input.iter() {
             let cur_d = dist(cur);
             if (prev_d >= -1e-6) != (cur_d >= -1e-6) {
                 let den = prev_d - cur_d;
@@ -219,7 +227,6 @@ fn clip_polygon_to_triangle(polygon: &[Vec2], triangle: [Vec2; 3]) -> Vec<Vec2> 
             prev_d = cur_d;
         }
     }
-    clipped
 }
 
 /// One triangle of a pane in the pane's plane frame, and the plane it really lies in (a
@@ -671,16 +678,16 @@ impl Pane {
             (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
             |(lo, hi), p| (lo.min(*p), hi.max(*p)),
         );
+        let [mut cut, mut spare] = std::mem::take(&mut out.room);
         for t in &self.tris {
             if lo.cmpgt(t.bounds.1).any() || hi.cmplt(t.bounds.0).any() {
                 continue;
             }
             // (most crumbs lie in one triangle of a pane: nothing to clip)
-            let cut;
             let clipped = if polygon.iter().all(|p| in_triangle(*p, t.flat)) {
                 polygon
             } else {
-                cut = clip_polygon_to_triangle(polygon, t.flat);
+                clip_polygon_to_triangle(polygon, t.flat, &mut cut, &mut spare);
                 &cut[..]
             };
             if clipped.len() < 3 {
@@ -695,9 +702,10 @@ impl Pane {
             if area < 1e-10 {
                 continue;
             }
-            let points: Vec<Vec3> = clipped.iter().map(|p| self.lift(t, *p, offset)).collect();
-            out.fan(slot, &points, t.normal);
+            let points = clipped.iter().map(|p| self.lift(t, *p, offset));
+            out.fan(slot, points, t.normal);
         }
+        out.room = [cut, spare];
     }
 
     /// A crack line from `a` to `b` (flat frame) `width` wide.
@@ -728,23 +736,48 @@ struct Layers {
     positions: Vec<Vec3>,
     normals: Vec<Vec3>,
     slots: [Vec<u32>; 4],
+    /// Lists used again for each polygon cut: a pane has thousands.
+    room: [Vec<Vec2>; 2],
+}
+
+/// What `lay` puts on each side of the pane round `impact`, as one mesh.
+fn lay_on_sides(
+    mesh: &MeshData,
+    impact: Vec3,
+    lay: impl Fn(&Pane, &mut Layers) + Sync,
+) -> MeshData {
+    let sides = Pane::sides(mesh, impact).into_iter();
+    let mut sides: Vec<_> = sides.map(|s| (s, Layers::default())).collect();
+    let helpers = sides.len().saturating_sub(1);
+    omsi_cfg::par::frame_each(&mut sides, helpers, |(side, out)| lay(side, out));
+    let mut sides = sides.into_iter().map(|(_, out)| out);
+    let mut all = sides.next().unwrap_or_default();
+    sides.for_each(|out| all.append(out));
+    all.finish()
 }
 
 impl Layers {
-    fn fan(&mut self, slot: u32, points: &[Vec3], normal: Vec3) {
+    fn append(&mut self, other: Layers) {
         let base = self.positions.len() as u32;
-        for p in points {
-            self.positions.push(*p);
-            self.normals.push(normal);
+        self.positions.extend(other.positions);
+        self.normals.extend(other.normals);
+        for (own, more) in self.slots.iter_mut().zip(other.slots) {
+            own.extend(more.into_iter().map(|i| base + i));
         }
+    }
+
+    fn fan(&mut self, slot: u32, points: impl Iterator<Item = Vec3>, normal: Vec3) {
+        let base = self.positions.len() as u32;
+        self.positions.extend(points);
+        self.normals.resize(self.positions.len(), normal);
         let list = &mut self.slots[slot.min(3) as usize];
-        for i in 1..points.len() as u32 - 1 {
+        for i in 1..self.positions.len() as u32 - base - 1 {
             list.extend([base, base + i, base + i + 1]);
         }
     }
 
     fn quad(&mut self, slot: u32, q: [Vec3; 4], normal: Vec3) {
-        self.fan(slot, &q, normal);
+        self.fan(slot, q.into_iter(), normal);
     }
 
     fn vertices(&self) -> usize {
@@ -791,17 +824,11 @@ pub fn glass_crack_mesh(
     energy: f32,
     glass: Glass,
 ) -> MeshData {
-    let mut out = Layers::default();
     let strength = (energy.max(0.0) / 20_000.0).sqrt();
-    for side in Pane::sides(pane, impact) {
-        match glass {
-            Glass::Laminated => {
-                glass::laminated(&side, &mut out, &mut Rng::new(seed), strength);
-            }
-            Glass::Tempered => glass::tempered(&side, &mut out, seed, strength),
-        }
-    }
-    out.finish()
+    lay_on_sides(pane, impact, |side, out| match glass {
+        Glass::Laminated => glass::laminated(side, out, &mut Rng::new(seed), strength),
+        Glass::Tempered => glass::tempered(side, out, seed, strength),
+    })
 }
 
 /// A scratch along the paint, in the frame of the mesh it is drawn on.
