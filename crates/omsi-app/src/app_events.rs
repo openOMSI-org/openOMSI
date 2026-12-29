@@ -455,6 +455,7 @@ impl App {
     /// The window's size in pixels, while the mirror panels can be worked (in the cab, no menu).
     pub(crate) fn mirror_hud_size(&self) -> Option<(f32, f32)> {
         mirror_hud_size(&self.settings, &self.cam, &self.menus, &self.gfx)
+            .filter(|_| !self.vr_active())
     }
 
     /// The mouse wheel (or a pinch of two fingers): `amount` notches, up positive.
@@ -551,6 +552,7 @@ impl App {
         // Pick its current ray directly; a stale hover label or desktop zoom
         // cooldown must not swallow the wheel over a VR cockpit control.
         let vr_cockpit = self.vr_active()
+            && !self.vr_panels_mouse()
             && !self.input.mouse_drive
             && matches!(self.view.as_str(), "driver" | "pax");
         if self.view != "free" && ((self.menus.hover.is_some() && !zooming) || vr_cockpit) {

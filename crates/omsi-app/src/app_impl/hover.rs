@@ -35,6 +35,15 @@ impl App {
         hud_size(&self.settings, &self.gfx)
     }
 
+    /// Where the interface lies in the window; an open menu has all of it, in a headset as well.
+    pub(crate) fn hud_viewport(&self, size: (u32, u32)) -> [f32; 4] {
+        if self.vr_active() && self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
+            settings::headset_viewport(size)
+        } else {
+            self.settings.hud_viewport(size)
+        }
+    }
+
     pub(crate) fn hud_cursor(&self) -> (f32, f32) {
         hud_cursor(&self.settings, &self.gfx, &self.input)
     }

@@ -129,14 +129,7 @@ impl App {
             .gfx
             .surface
             .as_ref()
-            .map(|s| {
-                let size = (s.config.width, s.config.height);
-                if vr_active && self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
-                    crate::settings::headset_viewport(size)
-                } else {
-                    self.settings.hud_viewport(size)
-                }
-            })
+            .map(|s| self.hud_viewport((s.config.width, s.config.height)))
             .unwrap_or([0.0, 0.0, 1.0, 1.0]);
         // (not under the open game menu: the pause menu's rail covers the left
         // edge, and the navigator's panel stood out from under it)
