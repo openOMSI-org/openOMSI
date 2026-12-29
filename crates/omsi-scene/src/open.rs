@@ -161,6 +161,11 @@ impl World {
                     ailists,
                     date,
                     chrono_dirs,
+                    closures: omsi_sim::road_closures::RoadClosures::load(
+                        &map_dir,
+                        date,
+                        &global.raw_tiles,
+                    ),
                 }),
                 ..Default::default()
             },
@@ -713,13 +718,15 @@ impl World {
             .into_iter()
             .map(|(_, x, y, p)| (x, y, p))
             .collect();
-        navigation_map_scoped(
+        let mut map = navigation_map_scoped(
             &self.root,
             &self.map_dir,
             &self._publisher_mounts,
             &tiles,
             &self.chrono_dirs(),
-        )
+        );
+        self.data.peek().map.closures.mark(&mut map.lanes);
+        map
     }
 }
 
