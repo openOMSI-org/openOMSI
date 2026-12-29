@@ -321,6 +321,16 @@ const BRAKE_LIGHT_MIN: f32 = 0.6;
 /// How hard a driver slows for a bend ahead (m/s²): early and gently. At 2 m/s² the car ran
 /// up to the bend's speed profile and then braked at once, a jolt before every turn.
 const BEND_DECEL: f32 = 1.2;
+/// Further than this from the bend (m) a fast driver slows harder (m/s²).
+const FAR_BEND: f32 = 130.0;
+const FAR_BEND_DECEL: f32 = 3.0;
+
+/// The speed `d` metres before a bend taken at `v`.
+fn bend_approach(v: f32, d: f32) -> f32 {
+    let (near, far) = (d.clamp(0.0, FAR_BEND), (d - FAR_BEND).max(0.0));
+    (v * v + 2.0 * (BEND_DECEL * near + FAR_BEND_DECEL * far)).sqrt()
+}
+
 /// Braking gentler than this (m/s²) is put on at `BRAKE_JERK`, not in one step.
 const GENTLE_BRAKE: f32 = 2.5;
 const BRAKE_JERK: f32 = 5.0;
@@ -863,7 +873,7 @@ impl AiState {
                 break;
             }
             if let Some(v) = v {
-                best = best.min((v * v + 2.0 * BEND_DECEL * (d - 2.5).max(0.0)).sqrt());
+                best = best.min(bend_approach(v, d - 2.5));
             }
         }
         best
@@ -885,7 +895,7 @@ impl AiState {
                 // (a bend may begin anywhere up to a sample's spacing before the sample
                 // that finds it: the speed is taken from there, or the car met the start of
                 // a tight turn half a metre after its profile had allowed 1 m/s more)
-                best = best.min((v * v + 2.0 * BEND_DECEL * (d - 2.5).max(0.0)).sqrt());
+                best = best.min(bend_approach(v, d - 2.5));
             }
             d = next;
             next += 2.5;

@@ -6,6 +6,8 @@ impl App {
     /// The LAN session (a stage of its own: a joining player's bus is loaded here, and that
     /// frame was counted as the people's).
     pub(super) fn frame_lan(&mut self, dt: f32) {
+        // (before anything is received: the first lines of a session come at once)
+        crate::player_list::mark_blocked(self);
         self.tick_lan(dt);
     }
 
