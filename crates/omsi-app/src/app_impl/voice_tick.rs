@@ -1,17 +1,17 @@
 //! The voice chat of a LAN session, once a frame, and the talk keys.
 
 use super::*;
+use crate::game_panels::online_rules;
 
 impl App {
     /// The voice chat (`voice_chat`), once a frame: alive while the settings have it on in a
     /// game that hosts or joins a session, its keys, packets and sound handled there.
     pub(super) fn tick_voice(&mut self, dt: f32) {
         let mut wanted = self.settings.voice_enabled && self.net.lan.is_some();
-        if wanted && !self.menus.game_panels.online_rules.accepted() {
+        if wanted && !online_rules::accepted(&mut self.menus.game_panels.online_rules) {
             wanted = false;
-            if self.voice_key_held("voice_nearby") || self.voice_key_held("voice_radio") {
-                self.menus.game_panels.online_rules.ask();
-            }
+            let talks = self.voice_key_held("voice_nearby") || self.voice_key_held("voice_radio");
+            self.menus.game_panels.online_rules.asked |= talks;
         }
         // a game that hosts relays voice by its own range, whether it talks itself or not
         let range = self.settings.voice_range;

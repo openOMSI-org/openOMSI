@@ -15,7 +15,6 @@ mod admin;
 mod admin_panel;
 mod cab_wheel_shake;
 mod player_list;
-mod player_report;
 mod voice_chat;
 use omsi_platform::discord;
 use omsi_scene::check;

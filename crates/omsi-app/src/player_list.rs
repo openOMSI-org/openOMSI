@@ -529,7 +529,19 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
         "report" => {
             let t = target()?;
             if let Some(p) = players(app).into_iter().find(|p| p.target() == t) {
-                crate::player_report::open(app, &p, reason());
+                let report = omsi_multiplayer_ui::report::Report {
+                    name: &p.name,
+                    id: p.id,
+                    reason: reason(),
+                    session: match app.args.lan_join.as_deref() {
+                        _ if app.settings.streamer_mode => "(streamer mode)",
+                        Some(target) => target,
+                        None => "hosted by the sender",
+                    },
+                    version: omsi_platform::updater::current_version(),
+                };
+                let link = report.link(&app.net.remotes.chat.lines);
+                omsi_platform::updater::open_url(&link);
                 app.service_msg = Some((
                     omsi_ui::i18n::tr_fill(
                         "Your mail program opens with the report. Nothing opened? Write to {address}",

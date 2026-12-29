@@ -2,32 +2,12 @@ use super::*;
 use omsi_plugin::ui::Anchor;
 use omsi_ui::i18n::{tr, tr_fill};
 
-pub(crate) const CONTACT: &str = "contact@openomsi.org";
+pub(crate) use omsi_multiplayer_ui::{report::CONTACT, rules::OnlineRules};
 
-/// The rules of the chat and the voice chat, which wait until the player has accepted them.
-#[derive(Default)]
-pub(crate) struct OnlineRules {
-    accepted: Option<bool>,
-    /// The chat was opened or a talk key pressed: shown at once, also while driving.
-    asked: bool,
-    put_off: bool,
-    pub(super) shown: bool,
-}
-
-impl OnlineRules {
-    pub(crate) fn accepted(&mut self) -> bool {
-        *self
-            .accepted
-            .get_or_insert_with(|| scripted() || marker().is_some_and(|p| p.exists()))
-    }
-
-    pub(crate) fn ask(&mut self) {
-        self.asked = true;
-    }
-
-    fn step(&mut self, wanted: bool, room: bool) {
-        self.shown = !self.accepted() && (self.asked || (wanted && room && !self.put_off));
-    }
+pub(crate) fn accepted(rules: &mut OnlineRules) -> bool {
+    *rules
+        .accepted
+        .get_or_insert_with(|| scripted() || marker().is_some_and(|p| p.exists()))
 }
 
 fn scripted() -> bool {
@@ -52,15 +32,19 @@ pub(crate) fn lines() -> [String; 2] {
 
 pub(super) fn frame(app: &mut crate::App) {
     if app.net.lan.is_none() {
-        let rules = &mut app.menus.game_panels.online_rules;
-        (rules.asked, rules.put_off, rules.shown) = (false, false, false);
+        app.menus.game_panels.online_rules.session_over();
+        return;
+    }
+    if accepted(&mut app.menus.game_panels.online_rules) {
+        app.net.remotes.chat.locked = false;
+        app.menus.game_panels.online_rules.shown = false;
         return;
     }
     let room = overlay_offer::room_for_it(app);
     let wanted = app.settings.chat || app.settings.voice_enabled;
     let chat = &mut app.net.remotes.chat;
     let rules = &mut app.menus.game_panels.online_rules;
-    chat.locked = !rules.accepted();
+    chat.locked = true;
     rules.asked |= std::mem::take(&mut chat.asked);
     rules.step(wanted, room);
 }
@@ -97,8 +81,7 @@ pub(super) fn click(app: &mut crate::App, id: &str) {
 }
 
 pub(crate) fn accept(app: &mut crate::App) {
-    let rules = &mut app.menus.game_panels.online_rules;
-    (rules.accepted, rules.shown) = (Some(true), false);
+    app.menus.game_panels.online_rules.accept();
     app.net.remotes.chat.locked = false;
     let Some(path) = marker() else { return };
     if let Err(e) = std::fs::write(&path, "The rules of online chat were accepted.\n") {
@@ -108,34 +91,12 @@ pub(crate) fn accept(app: &mut crate::App) {
 
 /// Escape: as "Not now".
 pub(super) fn close(app: &mut crate::App) -> bool {
-    let rules = &mut app.menus.game_panels.online_rules;
-    (rules.asked, rules.put_off) = (false, true);
-    std::mem::take(&mut rules.shown)
+    app.menus.game_panels.online_rules.put_off()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn they_wait_for_room_unless_the_chat_is_opened() {
-        let mut r = OnlineRules {
-            accepted: Some(false),
-            ..Default::default()
-        };
-        let mut shown = |r: &mut OnlineRules, wanted, room| {
-            r.step(wanted, room);
-            r.shown
-        };
-        assert!(!shown(&mut r, true, false) && !shown(&mut r, false, true));
-        assert!(shown(&mut r, true, true));
-        r.put_off = true;
-        assert!(!shown(&mut r, true, true));
-        r.ask();
-        assert!(shown(&mut r, true, false));
-        r.accepted = Some(true);
-        assert!(!shown(&mut r, true, true));
-    }
 
     #[test]
     fn the_chat_stays_shut_until_they_are_accepted() {

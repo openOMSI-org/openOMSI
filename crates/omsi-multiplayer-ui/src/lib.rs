@@ -1,4 +1,7 @@
 //! Multiplayer panels rendered from session snapshots, without access to the game or transport.
+pub mod report;
+pub mod rules;
+
 use glam::Vec2;
 use omsi_admin::{BanView, Player, PlayerState, Role, Target};
 use omsi_ui::kit::{ButtonKind, Ui, id_of};
