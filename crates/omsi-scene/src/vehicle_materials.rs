@@ -624,6 +624,11 @@ pub(super) fn helper_text_image(
     static FONTS: std::sync::OnceLock<omsi_ui::Fonts> = std::sync::OnceLock::new();
     let fonts = FONTS.get_or_init(omsi_ui::Fonts::new);
     let (w, h) = (tt.width.max(1) as u32, tt.height.max(1) as u32);
+    let weight = if tt.font.is_empty() {
+        omsi_ui::Weight::Bold
+    } else {
+        omsi_ui::Weight::Medium
+    };
     // `@` starts a new line, as in OMSI's own text textures (#1553, #1482): drawn as a
     // letter, a Polish stop's "622@Sosnowiec@Urząd@Miasta" stood in one line with its
     // at signs, and a Chinese one was squeezed into a sliver. (A text starting with `@`
@@ -644,7 +649,7 @@ pub(super) fn helper_text_image(
     let widest = lines
         .iter()
         .filter(|l| !l.is_empty())
-        .map(|l| fonts.render(l, pitch * 0.95, omsi_ui::Weight::Medium).w)
+        .map(|l| fonts.render(l, pitch * 0.95, weight).w)
         .max()
         .unwrap_or(0);
     if widest > w {
@@ -662,7 +667,7 @@ pub(super) fn helper_text_image(
         if l.is_empty() {
             continue;
         }
-        let bmp = fonts.render(l, px, omsi_ui::Weight::Medium);
+        let bmp = fonts.render(l, px, weight);
         if bmp.w == 0 || bmp.h == 0 {
             continue;
         }

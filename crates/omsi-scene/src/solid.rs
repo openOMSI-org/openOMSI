@@ -16,11 +16,24 @@ fn sink(solid: bool, range: [&mut f64; 2]) -> bool {
 }
 
 impl World {
-    /// Lets vehicles and people through map object `id` (a door that opens), or stops them again;
-    /// false when it has no collision or is so already.
-    pub fn set_solid(&self, id: i64, solid: bool) -> bool {
-        let mut changed = false;
-        for st in self.tile_state.lock().values_mut() {
+    /// Lets vehicles and people through map object `id` (a door that opens), or stops them again
+    /// unless one of `bodies` is in the way; whether the object is now as asked.
+    pub fn set_solid(&self, id: i64, solid: bool, bodies: &[omsi_sim::collision::Obb]) -> bool {
+        let (mut changed, mut found) = (false, false);
+        let mut tiles = self.tile_state.lock();
+        let all = |st: &TileState| {
+            (st.obstacles.iter().filter(|b| b.id == id).cloned())
+                .chain((st.mesh_obstacles.iter().filter(|m| m.id == id)).map(|m| m.bounds.clone()))
+                .collect::<Vec<_>>()
+        };
+        for mut b in tiles.values().flat_map(all) {
+            found = true;
+            if solid && sink(true, [&mut b.z0, &mut b.z1]) && bodies.iter().any(|o| o.overlaps(&b))
+            {
+                return false;
+            }
+        }
+        for st in tiles.values_mut() {
             let boxes = (st.obstacles.iter_mut())
                 .filter(|b| b.id == id)
                 .map(|b| (&mut b.z0, &mut b.z1));
@@ -37,10 +50,11 @@ impl World {
                 }
             }
         }
+        drop(tiles);
         if changed {
             self.refresh_tile_lists();
         }
-        changed
+        found
     }
 }
 

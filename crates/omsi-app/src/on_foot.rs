@@ -51,7 +51,7 @@ const KNEEL_WALK: f64 = 0.5;
 /// How near a door (m) G gets in.
 const DOOR_REACH: f64 = 3.2;
 /// The walker's radius against walls and vehicles (m).
-const RADIUS: f64 = 0.28;
+pub(crate) const RADIUS: f64 = 0.28;
 /// The highest step the feet take (m).
 const STEP: f64 = 0.45;
 /// The steepest ground walked up as ground, as a gradient (tan 50 degrees); anything
@@ -486,7 +486,7 @@ fn outside_at(
 
 impl App {
     /// The boxes of the vehicles within `r` of `at` (see [`vehicle_boxes`]).
-    fn vehicle_boxes(&self, at: DVec2, r: f64) -> Vec<Obb> {
+    pub(crate) fn vehicle_boxes(&self, at: DVec2, r: f64) -> Vec<Obb> {
         vehicle_boxes(
             at,
             r,

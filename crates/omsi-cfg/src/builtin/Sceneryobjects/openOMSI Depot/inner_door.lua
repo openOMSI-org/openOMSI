@@ -1,7 +1,10 @@
 -- A door on its hinge: a click opens it and shuts it again.
 local state = {}
 
-omsi.on("object_init", function(id, kind, x, y, z) state[id] = { at = 0, want = 0, x = x, y = y, z = z } end)
+omsi.on("object_init", function(id, kind, x, y, z)
+  state[id] = { at = 0, want = 0, x = x, y = y, z = z }
+  omsi.object.set_solid(id, true)
+end)
 
 omsi.on("object_frame", function(id, dt)
   local s = state[id]
@@ -15,8 +18,8 @@ end)
 omsi.on("object_click", function(id)
   local s = state[id]
   if not s then return end
+  if not omsi.object.set_solid(id, s.want == 1) then return end -- somebody stands in it
   s.want = 1 - s.want
-  omsi.object.set_solid(id, s.want == 0)
   if s.want == 1 then omsi.audio.play("sound/latch.wav", { volume = 0.6, range = 2, x = s.x, y = s.y, z = s.z + 1 }) end
 end)
 

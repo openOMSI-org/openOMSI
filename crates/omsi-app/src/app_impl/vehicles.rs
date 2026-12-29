@@ -97,6 +97,13 @@ impl App {
     /// apart by nothing else.
     pub(crate) fn follow_depot_bus(&mut self) {
         let now = self.player.as_ref().map(|p| p.uid);
+        // (a bus that was removed, or an AI's that drove off the map, is in the depot again)
+        let (placed, traffic) = (&self.session.placed, self.session.traffic.as_ref());
+        let ids = &mut self.session.depot_ids;
+        ids.standing
+            .retain(|s| Some(s.0) == now || placed.iter().any(|q| q.uid == s.0));
+        ids.given
+            .retain(|g| traffic.is_some_and(|t| t.cars.iter().any(|c| c.id == g.0)));
         if now == self.session.depot_ids.driven {
             return;
         }

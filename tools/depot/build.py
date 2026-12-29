@@ -868,7 +868,8 @@ def ground():
             m.poly("conc", [(a, Y, Z), (b, Y, Z), (b, Y, Z + 0.1875), (a, Y, Z + 0.1875)], NORTH)
             if i < 7:
                 m.poly("tread", [(a, Y - 0.27, Z + 0.1875), (b, Y - 0.27, Z + 0.1875), (b, Y, Z + 0.1875), (a, Y, Z + 0.1875)], UP)
-        cut.box(a - 0.03, y0 - 2.2, -1.7, b + 0.03, y1 + 0.03, 0.0, "conc", skip="u")
+        # (its rim under the grass, which lies 0.1 m below the yard: over it nothing is cut)
+        cut.box(a - 0.1, y0 - 2.26, -1.7, b + 0.1, y1 + 0.1, -0.12, "conc", skip="u")
     # the gallery and its stairs
     z = 3.2
     m.poly("tread", [(hx - 35.8, hy - 29.8, z), (hx - 12, hy - 29.8, z), (hx - 12, hy - 24.5, z), (hx - 35.8, hy - 24.5, z)], UP)
@@ -919,6 +920,28 @@ def ground():
         y = hy + 6.3 + k
         if k % 2 == 0:
             line(x0, y, x1, y + 0.5)
+    # tyre marks along the ways, oil, seams of tar, covers of the drains
+    import random
+    rnd = random.Random(4)
+    for y, xs in ((118, range(118, 186, 13)), (128, range(118, 186, 13)), (155, range(98, 180, 13)), (194, range(98, 190, 13))):
+        for x in xs:
+            flat(lines, x, y + rnd.uniform(-1.5, 1.5), x + rnd.uniform(11, 17), y + 3.6, L, STAIN(2 + rnd.randrange(2)), 1)
+    for x, ys in ((192.3, range(112, 196, 13)), (204.5, range(112, 196, 13)), (201.4, (186, 203)), (208.4, (186, 203)), (178, (128, 140))):
+        for y in ys:
+            flat(lines, x + rnd.uniform(-1, 1), y, x + 3.6, y + rnd.uniform(11, 16), L + 0.002, STAIN(2 + rnd.randrange(2)))
+    for k in range(16):
+        x, y, r = rnd.uniform(116, 212), rnd.uniform(112, 170), rnd.uniform(0.8, 2.2)
+        flat(lines, x - r, y - r, x + r, y + r, L + 0.003, STAIN(k % 2))
+    for x in (120, 141, 163, 183):
+        y = 111.0
+        while y < 171:
+            nx, ny = x + rnd.uniform(-0.12, 0.12), y + rnd.uniform(2, 4)
+            lines.poly("paint:black", [(x - 0.025, y, L), (x + 0.025, y, L), (nx + 0.025, ny, L), (nx - 0.025, ny, L)], UP)
+            x, y = nx, ny
+    for x, y in ((131, 142), (152, 142), (174, 142), (199, 128), (199, 170)):
+        lines.box(x - 0.45, y - 0.3, -0.02, x + 0.45, y + 0.3, L, "metal:dgrey", skip="d")
+        for i in range(6):
+            line(x - 0.38, y - 0.24 + i * 0.09, x + 0.38, y - 0.2 + i * 0.09, "black", L + 0.002)
     for x, y, t in ((125, 158, 1), (165, 158, 1), (125, 126, 3), (165, 126, 3), (206, 150, 0), (206, 184, 0), (194, 184, 2), (194, 160, 2)):
         flat(lines, x - 1.1, y - 1.6, x + 1.1, y + 1.6, L, ARROW, t)
     text = "[rendertype]\nsurface\n\n[surface]\n\n[terrainhole]\ndepot_cut.o3d\n\n"
@@ -1168,7 +1191,7 @@ def names():
     """The player's company on the front, in the lobby and on the sign by the road: the game draws
     its name where `openomsi_company` stands."""
     for file, w, h, places in (
-        ("name_front", 22.0, 1.7, [(HALL[0] - 8, HALL[1] + 0.13, 7.2, 0)]),
+        ("name_front", 22.0, 2.0, [(HALL[0] - 8, HALL[1] + 0.13, 7.0, 0)]),
         ("name_lobby", 6.4, 0.8, [(HALL[0] + 29, HALL[1] - 11.9, 2.35, 0)]),
         ("name_sign", 2.8, 0.7, [(215.6 + 0.24, 208.0, 2.5, -90), (215.6 - 0.24, 208.0, 2.5, 90)]),
     ):

@@ -268,7 +268,7 @@ pub static FNS: &[ApiFn] = &[
         "object",
         [p("id", "integer"), p("solid", "bool")],
         "boolean",
-        "Whether an object stops vehicles and people: false lets them through its collision box or `[collision_mesh]` (a door that is open), true closes it again. False when the object has no collision or it is so already.",
+        "Whether an object stops vehicles and people: false lets them through its collision box or `[collision_mesh]` (a door that is open), true closes it again unless a person or a vehicle is in the way. Whether the object is now as asked: false when somebody is in the way or it has no collision.",
         "unreleased",
         None,
         false,

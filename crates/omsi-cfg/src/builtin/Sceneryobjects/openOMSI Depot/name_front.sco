@@ -9,7 +9,7 @@ openOMSI Depot
 openomsi_company
 
 1024
-79
+93
 0
 255
 255

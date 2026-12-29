@@ -16,21 +16,21 @@ import numpy as np
 WORK = sys.argv[sys.argv.index("--") + 1]
 # name: (Poly Haven model, triangles, side of its picture in the sheet, which objects of it)
 PROPS = {
-    "chest": ("metal_tool_chest", 900, 512, None),
-    "cart": ("tool_cart", 1100, 512, None),
-    "drill_press": ("drill_press_01", 1200, 256, None),
-    "welder": ("portable_welding_cart", 1400, 512, None),
-    "storage_cart": ("industrial_storage_cart", 900, 256, None),
+    "chest": ("metal_tool_chest", 550, 512, None),
+    "cart": ("tool_cart", 700, 512, None),
+    "drill_press": ("drill_press_01", 700, 256, None),
+    "welder": ("portable_welding_cart", 800, 512, None),
+    "storage_cart": ("industrial_storage_cart", 550, 256, None),
     "barrel_red": ("Barrel_01", 300, 256, None),
     "barrel_blue": ("Barrel_02", 300, 256, None),
     "barrel": ("barrel_03", 300, 256, None),
     "tyre": ("old_tyre", 400, 256, None),
     "extinguisher": ("korean_fire_extinguisher_01", 450, 256, None),
-    "hand_truck": ("hand_truck", 700, 256, None),
-    "ladder": ("ladder_sectioned_01", 600, 256, None),
+    "hand_truck": ("hand_truck", 450, 256, None),
+    "ladder": ("ladder_sectioned_01", 450, 256, None),
     "toolbox": ("metal_toolbox", 350, 256, None),
     "carton": ("cardboard_box_01", 260, 256, None),
-    "crate": ("plastic_crate_02", 500, 256, None),
+    "crate": ("plastic_crate_02", 350, 256, None),
     "bin": ("industrial_pastic_container", 400, 256, None),
     "container": ("plastic_container", 300, 256, None),
     "wooden_crate": ("wooden_crate_02", 300, 256, None),
@@ -41,16 +41,16 @@ PROPS = {
     "drill": ("Drill_01", 300, 256, None),
     "first_aid": ("medical_box", 300, 256, None),
     "fire_alarm": ("fire_alarm", 200, 256, None),
-    "generator": ("portable_generator", 900, 256, None),
+    "generator": ("portable_generator", 550, 256, None),
     "wet_floor": ("WetFloorSign_01", 228, 256, None),
     "stool": ("metal_stool_01", 400, 256, None),
     "gas": ("small_lpg_tank", 300, 256, None),
     "jerrycan": ("metal_jerrycan_green", 500, 256, None),
-    "aircon": ("exterior_aircon_unit", 900, 256, 0),
-    "utility_box": ("utility_box_02", 700, 256, None),
-    "armchair": ("modern_arm_chair_01", 1000, 512, None),
-    "tree": ("pachira_aquatica_01", 3200, 512, -1),
-    "bush": ("anthurium_botany_01", 1100, 512, 0),
+    "aircon": ("exterior_aircon_unit", 500, 256, 0),
+    "utility_box": ("utility_box_02", 350, 256, None),
+    "armchair": ("modern_arm_chair_01", 700, 512, None),
+    "tree": ("pachira_aquatica_01", 2000, 512, -1),
+    "bush": ("anthurium_botany_01", 800, 512, 0),
 }
 LEAVES = {"tree", "bush"}
 # thinner ones of the same picture, for the racks
@@ -184,7 +184,7 @@ def main():
             mesh.transform(o.matrix_world)
             for p in mesh.polygons:
                 p.use_smooth = True
-            mesh.set_sharp_from_angle(angle=math.radians(180 if kind == "leaf" else 42))
+            mesh.set_sharp_from_angle(angle=math.radians(180 if kind == "leaf" else 60))
             mesh.calc_loop_triangles()
             uv = mesh.uv_layers.active.data
             for t in mesh.loop_triangles:

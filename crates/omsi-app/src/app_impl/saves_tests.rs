@@ -410,7 +410,10 @@ fn a_session_that_ends_without_a_bus_is_written_and_nothing_twice() {
     );
     assert_eq!(app.placed_but_standing(true).len(), 0);
     assert_eq!(app.placed_but_standing(false).len(), 1);
-    app.session.depot_ids.standing.clear();
+    // (removed from the world, or with an AI whose car is gone: in the depot again)
+    app.session.placed.clear();
+    app.session.depot_ids.given.push((99, "second".into()));
+    app.follow_depot_bus();
     assert_eq!(missing(&mut app), ["second"]);
     app.player = None;
     assert_eq!(missing(&mut app).len(), 2);

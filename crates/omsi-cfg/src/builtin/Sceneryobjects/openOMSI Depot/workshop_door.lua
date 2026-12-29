@@ -28,6 +28,7 @@ omsi.on("object_init", function(id, kind, x, y, z, heading)
   local at = (n % 7 == 3 or n % 7 == 5) and TRAVEL or 0
   state[id] = { x = x, y = y, z = z, fx = math.sin(a), fy = math.cos(a), at = at, want = at, solid = true, blink = 0 }
   lay(id, state[id])
+  state[id].solid = omsi.object.set_solid(id, true)
 end)
 
 omsi.on("object_frame", function(id, dt)
@@ -56,8 +57,11 @@ omsi.on("object_frame", function(id, dt)
   end
   local solid = s.at < 4.2
   if solid ~= s.solid then
-    s.solid = solid
-    omsi.object.set_solid(id, solid)
+    if omsi.object.set_solid(id, solid) or not solid then
+      s.solid = solid
+    else
+      s.want = TRAVEL -- somebody is under it
+    end
   end
   local open = s.at > TRAVEL - 0.01
   omsi.object.set_visible(id, "door_green", open)
