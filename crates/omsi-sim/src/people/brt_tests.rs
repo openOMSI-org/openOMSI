@@ -941,3 +941,56 @@ fn nobody_gets_out_again_where_they_got_in() {
     bus.terminus = None;
     assert_eq!(step(&mut h, &bus), Task::InBusToExit);
 }
+
+#[test]
+fn count_a_player_exit_once_then_close_the_visit() {
+    let (mut h, mut bus) = setup("count-exits", None);
+    let world = crate::world_data::WorldData::default();
+    bus.id = BusId::Player;
+    bus.terminus = Some("Terminus".into());
+    h.set_player_next_stop(Some((42, "Platform", Some(h.stops[&42].pos))));
+    bus.exit_open.fill(true);
+    let p = h.pax_mut(0).unwrap();
+    p.bus = Some(bus.id);
+    p.inside = Some(bus.id);
+    p.task = Task::SittingInBus;
+    p.dest = Some("Platform".into());
+    p.seat = Some(0);
+    p.pos = bus.cabin.seats[0].pos.as_dvec3();
+    let ix = [(bus.id, 0)].into_iter().collect();
+    let buses = std::slice::from_ref(&bus);
+    let at = h.register_buses(buses, 0.0);
+    assert_eq!(at[&bus.id].next, Some(42));
+    for _ in 0..600 {
+        h.time += 0.05;
+        h.pax_frame(
+            0.05,
+            &world,
+            buses,
+            &ix,
+            &at,
+            None,
+            &mut false,
+            &mut Vec::new(),
+        );
+        if h.pax(0).is_none_or(|p| p.inside.is_none()) {
+            break;
+        }
+    }
+    assert_eq!(h.alightings, Some((42, 1)));
+    h.set_player_next_stop(None);
+    bus.exit_open.fill(false);
+    let buses = std::slice::from_ref(&bus);
+    let at = h.register_buses(buses, 0.0);
+    h.pax_frame(
+        0.05,
+        &world,
+        buses,
+        &ix,
+        &at,
+        None,
+        &mut false,
+        &mut Vec::new(),
+    );
+    assert_eq!(h.alightings, None);
+}

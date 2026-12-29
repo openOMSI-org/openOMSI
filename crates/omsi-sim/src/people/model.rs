@@ -284,6 +284,8 @@ pub struct PeopleSim {
     pub cabins: HashMap<Vec<(PathBuf, bool)>, Option<Arc<Cabin>>>,
     pub player_cabin: Option<Arc<Cabin>>,
     pub player_next_stop: Option<RequestStop>,
+    /// The stop being served and how many people have stepped off the player's bus.
+    pub(super) alightings: Option<(i64, usize)>,
     /// A station the player's trip only passes still lies before that stop
     /// (`timetable_run::passes_before_calling`).
     pub player_passes_first: bool,
