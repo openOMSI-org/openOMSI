@@ -361,7 +361,7 @@ private struct CareerBegin: View {
             Button { open = true } label: { Label("Begin a career", systemImage: "play.fill") }
                 .buttonStyle(.launcher(.primary, big: true)).disabled(store.lists.maps.isEmpty).padding(.top, 8)
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 36, alignment: .topLeading)], alignment: .leading, spacing: 20) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 36, alignment: .topLeading)], alignment: .leading, spacing: 20) {
             ForEach(Self.promises.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(Self.promises[i].0).font(.inter(17, .semibold)).accessibilityAddTraits(.isHeader)
@@ -371,7 +371,7 @@ private struct CareerBegin: View {
         }
         .padding(.horizontal, 8).padding(.top, 12)
         Theme.line.frame(height: 1).padding(.horizontal, 8)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 36, alignment: .topLeading)], alignment: .leading, spacing: 20) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 36, alignment: .topLeading)], alignment: .leading, spacing: 20) {
             ForEach(Array(m.texts("CHAPTERS").enumerated()), id: \.offset) { i, c in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(verbatim: "\(i + 1)").font(.inter(15, .bold).monospacedDigit()).foregroundStyle(Theme.accent)

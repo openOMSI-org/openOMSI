@@ -352,15 +352,15 @@ private struct Staff: View {
         Actions {
             Segmented(items: [("early", "Early"), ("late", "Late")], selection: d.hours) { give(d, hours: $0) }
             if d.hours != d.wants { Small(parts: [wish(d)], color: Theme.warn) }
+            Button("Dismiss") {
+                asked = Asked(title: "Dismiss", text: tr("{name} leaves with a week of pay, and the others will not like it.", ["name": d.name]), yes: "Dismiss", op: "dismiss", id: d.id)
+            }
+            .buttonStyle(.launcher(.ghost, small: true))
         }
         Actions {
             PriceButton(title: "Send on a course", icon: "book.fill", price: v.prices.training) { await m.act(store, "care", ["id": d.id, "what": "train"]) }.disabled(d.skill >= 95)
             Button { Task { await m.act(store, "care", ["id": d.id, "what": "raise"]) } } label: { Label("Raise", systemImage: "plus") }.buttonStyle(.launcher(.plain, small: true))
             Button { Task { await m.act(store, "care", ["id": d.id, "what": "leave"]) } } label: { Label("Day off", systemImage: "sun.max.fill") }.buttonStyle(.launcher(.plain, small: true)).disabled(d.morale >= 95)
-            Button("Dismiss") {
-                asked = Asked(title: "Dismiss", text: tr("{name} leaves with a week of pay, and the others will not like it.", ["name": d.name]), yes: "Dismiss", op: "dismiss", id: d.id)
-            }
-            .buttonStyle(.launcher(.ghost, small: true))
         }
     }
 
