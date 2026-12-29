@@ -6,17 +6,14 @@ use image::{
 use std::sync::OnceLock;
 
 pub fn find(dir: &Path, name: &str) -> Option<PathBuf> {
-    if name.is_empty() || name.contains(':') || name.starts_with(['\\', '/']) {
-        return None;
-    }
-    let p = dir.join(name);
-    if p.is_file() {
+    let p = resolve(dir, name)?;
+    if assets::is_file(&p) {
         return Some(p);
     }
     ["dds", "png", "tga", "bmp", "jpg"]
         .iter()
-        .map(|e| p.with_extension(e))
-        .find(|p| p.is_file())
+        .filter_map(|e| resolve(dir, &Path::new(name).with_extension(e).to_string_lossy()))
+        .find(|p| assets::is_file(p))
 }
 #[derive(Default)]
 pub struct Lookup {

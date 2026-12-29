@@ -28,8 +28,10 @@ enum Op {
     Word(String),
 }
 static TOKENS: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#""[^"]*"|'[^\n]*|\{[\w.:+-]+\}|\([a-zA-Z]\.[a-zA-Z$]\.[^)\s]+\)|[^\s']+"#)
-        .unwrap()
+    regex::Regex::new(
+        r#""[^"\r\n]*"|"[^"\r\n]*|'[^\n]*|\{[\w.:+-]+\}|\([a-zA-Z]\.[a-zA-Z$]\.[^)\s]+\)|[^\s']+"#,
+    )
+    .unwrap()
 });
 impl Program {
     pub fn has_macro(&self, name: &str) -> bool {
@@ -74,8 +76,10 @@ impl Program {
             if raw.starts_with('\'') {
                 continue;
             }
-            if raw.starts_with('"') && raw.len() > 1 {
-                block.push(Op::Str(raw[1..raw.len() - 1].into()));
+            if let Some(rest) = raw.strip_prefix('"') {
+                if let Some(value) = rest.strip_suffix('"') {
+                    block.push(Op::Str(value.into()));
+                }
                 continue;
             }
             let t = raw.to_lowercase();
@@ -691,6 +695,19 @@ impl<'a> Vm<'a> {
         }
     }
 }
+#[test]
+fn script_string_boundaries() {
+    let mut p = Program::default();
+    p.compile(
+        r#"{init} "Tür" "" "Menü
+        5 (S.L.output) "next" {end}"#,
+    );
+    assert!(matches!(p.init[0].as_slice(),
+        [Op::Str(word), Op::Str(empty), Op::N(_), Op::Var(_, _), Op::Str(next)]
+        if word == "Tür" && empty.is_empty() && next == "next"));
+    assert_eq!(p.eval(&Env::default())["output"], 5.);
+}
+
 #[test]
 fn script() {
     let mut p = Program::default();

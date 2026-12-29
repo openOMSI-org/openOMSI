@@ -45,17 +45,9 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   const [doors, openDoors] = useState(false);
   const [lights, light] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [title, setTitle] = useState('');
-  const [storageError, warn] = useState(false);
   const [collection, update] = useState(() => library.open(language()));
   const { dictionary } = collection;
   const key = 'studio-presets:' + JSON.stringify([bus.file, choice.paint]);
-  const [presets, save] = useState(() => {
-    try {
-      const list = JSON.parse(localStorage.getItem(key));
-      return Array.isArray(list) ? list.filter(p => typeof p?.name === 'string' && p.values) : [];
-    } catch { return []; }
-  });
   const values = choice.setvars || {};
   const variables = useMemo(() => (bus.variables || []).filter(v => !v.onboard_computer), [bus]);
   const entries = useMemo(() => new Map(variables.map(v => [v.name, describe(dictionary, bus.file, v, preview?.inside(v.name))])), [dictionary, variables, preview, revision]);
@@ -100,17 +92,6 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
     }
     choose({setvars:next});
     setMenu(false);
-  };
-  const store = list => {
-    try { localStorage.setItem(key,JSON.stringify(list)); warn(false); }
-    catch { warn(true); }
-    save(list);
-  };
-  const savePreset = () => {
-    if (!title.trim()) return;
-    const selection = Object.fromEntries(variables.filter(v => edited(v.name)).map(v => [v.name,values[v.name]]));
-    store([{name:title.trim(),values:selection}, ...presets.filter(p => p.name !== title.trim())]);
-    setTitle('');
   };
   const fleet = useMemo(() => selectableVehicles(choice), [choice.lan_server, choice.lan_mode, bus]);
   const makers = [...new Set(fleet.map(v => v.manufacturer))];
@@ -282,17 +263,8 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
       <div><b>${t('Dictionaries')}</b><button aria-label=${t('Close')} onClick=${() => setMenu(false)}>${icon('close')}</button></div>
       <${DictionaryPanel} key=${collection.preference} state=${collection} update=${update} />
     </div>`}
-    ${menu === true && html`<div class="ss-menu">
-      <div><b>${t('Setvar presets')}</b><button aria-label=${t('Close')} onClick=${() => setMenu(false)}>${icon('close')}</button></div>
-      <small>${bus.name} · ${paints[index][1]}</small>
-      <div><input value=${title} maxlength="80" placeholder=${t('Name')} onInput=${e => setTitle(e.target.value)} />
-        <button disabled=${!title.trim()} onClick=${savePreset}>${t(presets.some(p => p.name === title.trim()) ? 'Replace' : 'Save')}</button></div>
-      ${presets.map(p => html`<div><button onClick=${() => restore(p.values)}>${p.name}</button>
-        <button onClick=${() => store(presets.filter(x => x !== p))}>${t('Delete')}</button></div>`)}
-      <hr/>
-      <div><button onClick=${() => setMenu('dictionary')}>${t('Dictionaries')} · ${t('Import')} JSON</button></div>
-      ${storageError && html`<p role="alert">${t('Changes apply only to this session.')}</p>`}
-    </div>`}
+    ${menu === true && html`<${PresetMenu} key=${key} storageKey=${key} bus=${bus} paint=${paints[index][1]}
+      variables=${variables} values=${values} restore=${restore} setMenu=${setMenu} />`}
   </div>`;
 }
 
@@ -317,4 +289,67 @@ function Details({entry,variable,value,setPart,related,images,options:list}) {
       <button aria-pressed=${value === ''} onClick=${() => setPart('')}>${t('Automatic')}</button>
     </div>
   </div>`;
+}
+
+// Remount just the menu on a livery change so reads and writes always share a key.
+function PresetMenu({storageKey, bus, paint, variables, values, restore, setMenu}) {
+  const [title, setTitle] = useState('');
+  const read = () => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw === null) return [];
+      const list = JSON.parse(raw);
+      const names = new Set();
+      if (!Array.isArray(list)) return null;
+      for (const p of list) {
+        if (typeof p?.name !== 'string' || names.has(p.name) || !p.values ||
+            typeof p.values !== 'object' || Array.isArray(p.values)) return null;
+        names.add(p.name);
+      }
+      return list;
+    } catch { return null; }
+  };
+  const [presets, save] = useState(read);
+  const [storageError, warn] = useState(false);
+  const [busy, writing] = useState(false);
+  const store = async (name, selection) => {
+    if (!name || busy || !presets) return;
+    const update = () => {
+      const latest = read();
+      if (!latest) { warn(true); return; }
+      // Keep unrelated edits from other windows. Require a fresh click if
+      // someone else changed this very preset since the menu was opened.
+      const previous = list => JSON.stringify(list.find(p => p.name === name));
+      if (previous(latest) !== previous(presets)) {
+        save(latest);
+        warn(true);
+        return;
+      }
+      const next = latest.filter(p => p.name !== name);
+      if (selection) next.unshift({name, values:selection});
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      save(next);
+      if (selection) setTitle('');
+      warn(false);
+    };
+    writing(true);
+    try {
+      if (navigator.locks) await navigator.locks.request(storageKey, update);
+      else update();
+    } catch { warn(true); }
+    finally { writing(false); }
+  };
+  const savePreset = () => store(title.trim(), Object.fromEntries(
+    variables.filter(v => Object.hasOwn(values,v.name)).map(v => [v.name,values[v.name]])));
+  return html`<div class="ss-menu">
+      <div><b>${t('Setvar presets')}</b><button aria-label=${t('Close')} onClick=${() => setMenu(false)}>${icon('close')}</button></div>
+      <small>${bus.name} · ${paint}</small>
+      <div><input disabled=${busy} value=${title} maxlength="80" placeholder=${t('Name')} onInput=${e => setTitle(e.target.value)} />
+        <button disabled=${!presets || busy || !title.trim()} onClick=${savePreset}>${t(presets?.some(p => p.name === title.trim()) ? 'Replace' : 'Save')}</button></div>
+      ${presets?.map(p => html`<div><button onClick=${() => restore(p.values)}>${p.name}</button>
+        <button disabled=${busy} onClick=${() => store(p.name)}>${t('Delete')}</button></div>`)}
+      <hr/>
+      <div><button onClick=${() => setMenu('dictionary')}>${t('Dictionaries')} · ${t('Import')} JSON</button></div>
+      ${(!presets || storageError) && html`<p role="alert">${t('Not saved')}</p>`}
+    </div>`;
 }

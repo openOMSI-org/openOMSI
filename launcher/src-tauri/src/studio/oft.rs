@@ -20,10 +20,13 @@ pub struct Font {
 impl Registry {
     pub fn new(root: &Path, local: &Path) -> Self {
         let mut r = Self {
-            dir: root.join("Fonts"),
+            dir: vfs::without_links(|| omsi_cfg::resolve_path(root, "Fonts")),
             ..Default::default()
         };
-        for dir in [&r.dir, &local.join("Fonts")] {
+        for dir in [
+            &r.dir,
+            &vfs::without_links(|| omsi_cfg::resolve_path(local, "Fonts")),
+        ] {
             walk(dir, 4, &mut |p| {
                 if ext(&p) == "oft" {
                     r.paths

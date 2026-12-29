@@ -1,17 +1,20 @@
 //! Desktop-only, read-only vehicle preview adapted from Setvar Studio (MIT).
 //! See launcher/ui/js/studio/LICENSE.txt. The launcher owns selections and dictionaries.
+use assets::{files, read_asset, resolve};
+use omsi_cfg::vfs;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::{
-    Arc, OnceLock, RwLock,
+    Arc, RwLock,
     atomic::{AtomicU64, Ordering},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    fs,
     path::{Path, PathBuf},
 };
 use vehicle::Vehicle;
+
+mod assets;
 pub mod config;
 pub mod cti;
 
@@ -65,32 +68,15 @@ fn basename(s: &str) -> String {
 fn has(s: &str, words: &str) -> bool {
     words.split('|').any(|w| s.contains(w))
 }
-fn files(p: &Path) -> Vec<PathBuf> {
-    let mut v: Vec<_> = fs::read_dir(p)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .collect();
-    v.sort();
-    v
-}
 fn ext(p: &Path) -> String {
     p.extension()
         .unwrap_or_default()
         .to_string_lossy()
         .to_lowercase()
 }
-fn inside(root: &Path, p: &Path) -> Option<PathBuf> {
-    let p = p.canonicalize().ok()?;
-    p.starts_with(root.canonicalize().ok()?).then_some(p)
-}
 fn walk(p: &Path, depth: u8, f: &mut impl FnMut(PathBuf)) {
     for item in files(p) {
-        if item.is_symlink() {
-            continue;
-        }
-        if item.is_file() {
+        if assets::is_file(&item) {
             f(item)
         } else if depth > 0 {
             walk(&item, depth - 1, f)
@@ -98,18 +84,8 @@ fn walk(p: &Path, depth: u8, f: &mut impl FnMut(PathBuf)) {
     }
 }
 
-static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static CURRENT: RwLock<Option<(u64, Arc<Vehicle>)>> = RwLock::new(None);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
-
-// Only read assets below the installation, even for references inside a mod.
-fn read_asset(p: &Path) -> std::io::Result<Vec<u8>> {
-    let path = p.canonicalize()?;
-    if !ROOT.get().is_some_and(|root| path.starts_with(root)) {
-        return Err(std::io::ErrorKind::PermissionDenied.into());
-    }
-    fs::read(path)
-}
 
 fn get(id: u64) -> Result<Arc<Vehicle>> {
     CURRENT
@@ -151,10 +127,6 @@ pub(super) fn run(action: &str, data: &Value) -> Result<Value> {
     let text = |k: &str| data[k].as_str().unwrap_or_default();
     if action == "load" {
         let root = omsi_launcher_lib::root_dir().map_err(|e| e.to_string())?;
-        let canonical = root.canonicalize().map_err(|e| e.to_string())?;
-        if ROOT.get_or_init(|| canonical.clone()) != &canonical {
-            return Err("Restart the launcher after changing the OMSI root".into());
-        }
         let id = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
         let mut v = Vehicle::load(&root, text("bus"))?;
         let mut meta = std::mem::take(&mut v.meta);
@@ -203,6 +175,36 @@ pub(super) fn run(action: &str, data: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires local MAN SD85 and NEOMAN Overhaul V3 vehicles"]
+    fn rigid_and_articulated_resources() {
+        let root = omsi_launcher_lib::root_dir().unwrap();
+        for (file, count) in [
+            (r"Vehicles\MAN_SD200\MAN_SD85.bus", 1),
+            (r"Vehicles\NEOMAN_Overhaul_V3\_18a_MAN_A23_3D_Main.bus", 2),
+        ] {
+            let v = Vehicle::load(&root, file).unwrap();
+            assert_eq!(v.parts.len(), count);
+            for part in 0..count {
+                assert!(
+                    v.meta["meshes"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|m| m["part"] == part && m["vn"].as_u64().unwrap_or(0) > 0)
+                );
+            }
+            assert!((0..v.sources.len()).any(|i| v.texture(i, 0).is_some()));
+            eprintln!(
+                "{}: {} parts, {} meshes, {} paints",
+                v.meta["bus"]["maker"],
+                v.parts.len(),
+                v.meshes.len(),
+                v.catalog.paints.len()
+            );
+        }
+    }
 
     #[test]
     fn no_unscoped_resources() {

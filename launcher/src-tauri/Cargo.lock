@@ -3419,9 +3419,11 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
+ "tempfile",
  "ureq",
  "webview2-com",
  "windows",
+ "zip",
 ]
 
 [[package]]

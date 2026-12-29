@@ -30,17 +30,13 @@ pub struct Bus {
     pub refs: Vec<(String, PathBuf)>,
 }
 impl Bus {
-    pub fn parse(root: &Path, path: &Path) -> Result<Self> {
+    pub fn parse(path: &Path) -> Result<Self> {
         let txt = read(path)?;
         let a: Vec<_> = txt.lines().collect();
         let dir = path.parent().ok_or("无效车辆目录")?;
         let mut b = Bus {
             dir: dir.into(),
-            file: path
-                .strip_prefix(root)
-                .map_err(|_| "车辆路径无效")?
-                .to_string_lossy()
-                .replace('\\', "/"),
+            file: assets::relative(path).ok_or("车辆路径无效")?,
             ..Default::default()
         };
         let mut drivers = Vec::<CameraView>::new();
@@ -55,7 +51,7 @@ impl Bus {
                     b.model = at(&a, i + 2).into();
                     b.paint = at(&a, i + 3).into()
                 }
-                "[model]" => b.cfg = dir.join(x),
+                "[model]" => b.cfg = resolve(dir, x).ok_or("Invalid model path")?,
                 "[couple_back]" => b.trailer = x.into(),
                 "[coupling_back]" => b.back = Some(coord(&a, i + 1)),
                 "[coupling_front]" => b.front = Some(coord(&a, i + 1)),
@@ -80,7 +76,9 @@ impl Bus {
                 "[add_camera_pax]" => paxes.push(coord(&a, i + 1)),
                 "[varnamelist]" | "[script]" | "[constfile]" => {
                     for f in a.iter().skip(i + 2).take(num(x) as usize) {
-                        b.refs.push((tag.clone(), dir.join(f.trim())))
+                        if let Some(path) = resolve(dir, f) {
+                            b.refs.push((tag.clone(), path))
+                        }
                     }
                 }
                 _ => {}
@@ -260,11 +258,12 @@ pub fn load(
     let mut part = Part::default();
     let base = bus.cfg.parent().ok_or("缺少模型目录")?;
     part.lookup.roots = vec![
-        bus.dir.join("Texture"),
+        vfs::without_links(|| omsi_cfg::resolve_path(&bus.dir, "Texture")),
         base.into(),
         bus.dir.clone(),
-        root.join("Texture"),
+        vfs::without_links(|| omsi_cfg::resolve_path(root, "Texture")),
     ];
+    let model_dir = vfs::without_links(|| omsi_cfg::resolve_path(&bus.dir, "Model"));
     let txt = read(&bus.cfg)?;
     let a: Vec<_> = txt.lines().map(str::trim).collect();
     let mut lod: Option<f64> = None;
@@ -282,10 +281,7 @@ pub fn load(
         let (x, y, z) = (arg(1), arg(2), arg(3));
         match tag.as_str() {
             "[ctc]" => {
-                if !y.is_empty()
-                    && let Some(d) = inside(&bus.dir, &bus.dir.join(y))
-                    && d.is_dir()
-                {
+                if let Some(d) = resolve(&bus.dir, y) {
                     catalog.scan(&d)
                 }
             }
@@ -341,9 +337,7 @@ pub fn load(
                 if file.to_ascii_lowercase().ends_with(".o3d")
                     && !has(&file.to_lowercase(), "dum_gelenk|/dummy/|dummy/")
                 {
-                    let path = [base.join(x), bus.dir.join("Model").join(x), bus.dir.join(x)]
-                        .into_iter()
-                        .find(|p| p.is_file());
+                    let path = assets::mesh(root, &bus.dir, base, &model_dir, x);
                     if let Some(path) = path {
                         all.push(Mesh {
                             file,

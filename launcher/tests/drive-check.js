@@ -1,5 +1,6 @@
 import { html, render } from '../ui/vendor/preact-htm.js';
 import { hostLaunchStaysOnDrive } from './drive-mode-check.js';
+import { checkSetvarPresets } from './setvar-presets-check.js';
 import { Tours } from '../ui/js/pages/drive-duty.js';
 import { BusPicker, favKey } from '../ui/js/pages/bus-picker.js';
 import { MapPicker } from '../ui/js/pages/map-picker.js';
@@ -672,6 +673,8 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
   // (the launcher's window is at least 960 wide, and phones have a picker of their own)
   if (innerWidth >= 960) report['server-only bus picker'] = await serverOnlyBusPicker();
   report['map picker favourites'] = await mapPickerFavourites();
+  try { await checkSetvarPresets(); report['Setvar presets by livery'] = []; }
+  catch (e) { report['Setvar presets by livery'] = [e.message]; }
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }
   return report;

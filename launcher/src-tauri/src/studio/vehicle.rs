@@ -626,12 +626,7 @@ fn classify(c: &mut Catalog, parts: &[Part], meshes: &[Mesh]) {
 mod anchors;
 impl Vehicle {
     pub fn load(root: &Path, file: &str) -> Result<Self> {
-        let mut path = root.join(file);
-        if !matches!(ext(&path).as_str(), "bus" | "ovh")
-            || inside(&root.join("Vehicles"), &path).is_none()
-        {
-            return Err("车辆路径无效".into());
-        }
+        let mut path = assets::vehicle(root, file).ok_or("车辆路径无效")?;
         let mut catalog = Catalog::default();
         let mut parts = vec![];
         let mut meshes = vec![];
@@ -640,12 +635,12 @@ impl Vehicle {
         let mut offset = [0.; 3];
         let mut back = None::<Point>;
         let mut visited = HashSet::new();
-        let main = Bus::parse(root, &path)?;
+        let main = Bus::parse(&path)?;
         for i in 0..4 {
-            if !visited.insert(path.canonicalize().map_err(|e| e.to_string())?) {
+            if !visited.insert(path.clone()) {
                 break;
             }
-            let b = Bus::parse(root, &path)?;
+            let b = Bus::parse(&path)?;
             if i > 0 {
                 let delta = if let (Some(b), Some(f)) = (back, b.front) {
                     std::array::from_fn(|k| b[k] - f[k])
@@ -669,8 +664,9 @@ impl Vehicle {
                 break;
             }
             back = b.back;
-            path = b.dir.join(&b.trailer);
-            if inside(&root.join("Vehicles"), &path).is_none() {
+            if let Some(next) = resolve(&b.dir, &b.trailer).filter(|p| assets::is_vehicle(p)) {
+                path = next;
+            } else {
                 warnings.push(format!("未找到后车 {}", b.trailer));
                 break;
             }
