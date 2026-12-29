@@ -68,12 +68,12 @@ func tourTrip(_ tour: TourInfo, _ now: Double, _ q: String, _ own: (TripInfo) ->
     let from = ended ? 0 : max(first, 0)
     let at = tour.trips.indices.first { i in
         let x = tour.trips[i]
-        return i >= from && own(x) && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.stops.contains { has($0.name) })
+        return i >= from && own(x) && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.served.contains { has($0.name) })
     } ?? -1
     var via: String?
     if at >= 0 {
         let hit = tour.trips[at]
-        if !has(hit.line) && !has(hit.from) && !has(hit.terminus) { via = hit.stops.first { has($0.name) }?.name }
+        if !has(hit.line) && !has(hit.from) && !has(hit.terminus) { via = hit.served.first { has($0.name) }?.name }
     }
     return TourHit(tour: tour, ended: ended, at: at, via: via)
 }

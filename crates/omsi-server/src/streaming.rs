@@ -191,11 +191,7 @@ pub fn apply_populated_update(
         .traffic
         .net
         .extend(signals.network.lanes, omsi_sim::traffic::LINK_TOLERANCE);
-    sim.traffic.set_spawn_densities(range.clone());
-    sim.traffic.street_weight += sim.traffic.net.lanes[range.clone()]
-        .iter()
-        .filter_map(omsi_sim::ai_traffic::dormant::street_lane_weight)
-        .sum::<f64>();
+    sim.traffic.lanes_added(range.clone());
     for &key in &update.keys {
         sim.traffic.lane_tiles.insert(key);
     }

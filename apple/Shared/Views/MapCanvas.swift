@@ -232,6 +232,7 @@ struct MapCanvas: View {
         let t = trip
         var taken: [CGRect] = []
         for (k, s) in o.stops.enumerated() {
+            if let t, t.stops.indices.contains(s.i), t.stops[s.i].passed == true { continue }
             let at = k < stops.count ? stops[k] : CGPoint(x: s.x, y: s.y)
             let q = screen(at.x, at.y, size, c, m)
             ctx.fill(Path(ellipseIn: CGRect(x: q.x - 3.2, y: q.y - 3.2, width: 6.4, height: 6.4)), with: .color(Color(hex: 0xF0F0F0)))

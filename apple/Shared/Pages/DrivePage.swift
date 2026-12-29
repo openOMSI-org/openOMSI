@@ -464,7 +464,7 @@ struct StopsList: View {
     var body: some View {
         DisclosureGroup(isExpanded: $open) {
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(trip.stops.enumerated()), id: \.offset) { _, s in
+                ForEach(Array(trip.served.enumerated()), id: \.offset) { _, s in
                     HStack(spacing: 12) {
                         Text(hhmm(s.dep > 0 ? s.dep : s.arr)).font(.inter(13, .semibold).monospacedDigit()).foregroundStyle(Theme.text2).frame(width: 46, alignment: .leading)
                         Text(s.name).font(.inter(13)).lineLimit(1)
@@ -473,7 +473,7 @@ struct StopsList: View {
             }
             .padding(.top, 8)
         } label: {
-            Text(tr("Stops of the trip ({n})", ["n": "\(trip.stops.count)"])).font(.inter(12.5, .medium)).foregroundStyle(Theme.text2)
+            Text(tr("Stops of the trip ({n})", ["n": "\(trip.served.count)"])).font(.inter(12.5, .medium)).foregroundStyle(Theme.text2)
         }
         .tint(Theme.muted)
     }
