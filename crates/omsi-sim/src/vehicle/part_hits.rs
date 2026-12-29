@@ -327,6 +327,11 @@ impl VehicleInstance {
     /// The oldest dent, scratch or fallen pane the view has not drawn, taken off its list,
     /// with its part as [`Self::next_broken_glass`] gives it.
     pub fn next_body_mark(&mut self) -> Option<(usize, BodyMark)> {
+        // (none goes ahead of the glass the same blow breaks)
+        if self.damage.looks_for_glass() || self.trailers.iter().any(|t| t.damage.looks_for_glass())
+        {
+            return None;
+        }
         std::iter::once(&mut self.marks)
             .chain(self.trailers.iter_mut().map(|t| &mut t.marks))
             .enumerate()

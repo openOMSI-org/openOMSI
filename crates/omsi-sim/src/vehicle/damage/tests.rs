@@ -293,6 +293,29 @@ fn a_severe_accident_marks_named_glass_meshes_broken_once() {
 }
 
 #[test]
+fn glass_breaks_the_frame_after_the_blow_and_ahead_of_its_dents() {
+    let mut ty = bare_type();
+    let t = Arc::get_mut(&mut ty).unwrap();
+    let (lo, hi) = (Vec3::new(1.15, 0.0, 1.0), Vec3::new(1.25, 1.0, 2.0));
+    add_mesh(t, "side_window.o3d", lo, hi);
+    add_mesh(t, "body.o3d", lo, hi);
+    let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+    v.take_hit(
+        Vec3::new(1.25, 0.5, 1.5),
+        Vec3::NEG_X,
+        9.0,
+        30_000.0,
+        Vec3::ZERO,
+    );
+    for _ in 0..2 {
+        assert!(v.next_broken_glass().is_none() && v.next_body_mark().is_none());
+        v.update_damage(1.0 / 60.0);
+    }
+    assert_eq!(v.next_broken_glass().map(|(_, g)| g.mesh), Some(0));
+    assert!(v.next_body_mark().is_some());
+}
+
+#[test]
 fn every_window_of_one_mesh_breaks_in_its_turn_and_only_once() {
     let mut ty = bare_type();
     let t = Arc::get_mut(&mut ty).unwrap();
@@ -303,8 +326,8 @@ fn every_window_of_one_mesh_breaks_in_its_turn_and_only_once() {
     let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
     let mut broken = |y: f32, energy: f32| {
         v.break_glass_for_impact(Vec3::new(1.25, y, 1.0), 9.0, energy);
-        let crack = v.take_glass_crack().is_some();
         let mut at: Vec<_> = v.take_broken_glass().iter().map(|g| g.point.y).collect();
+        let crack = v.take_glass_crack().is_some();
         at.sort_by(f32::total_cmp);
         assert_eq!(crack, !at.is_empty(), "heard when it breaks");
         at.iter()
