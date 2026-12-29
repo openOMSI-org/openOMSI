@@ -514,8 +514,7 @@ mod tests {
 
     #[test]
     fn joy_cons_on_a_switch_drive_with_and_without_analog_triggers() {
-        let joy_cons =
-            "5\t1406\t8200\t1\t0,1,17,11,14,18,15,16\tNintendo Switch Combined Joy-Cons";
+        let joy_cons = "5\t1406\t8200\t1\t0,1,17,11,14,18,15,16\tNintendo Switch Combined Joy-Cons";
         let mut p = pads(joy_cons);
         p.motion(5, |a| match a {
             X => -0.5,
