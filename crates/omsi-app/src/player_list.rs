@@ -11,6 +11,7 @@
 
 use crate::App;
 use crate::game_lists::ListKind;
+use crate::game_panels::online_rules;
 use omsi_admin::{BanView, Player, PlayerState, Role, Target};
 use omsi_multiplayer_ui::vehicle_name;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -162,6 +163,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 ),
                 "vall".into(),
             )];
+            out.push((tr("Rules of online chat"), "rules".into()));
             // (#4386) the buses that could not be sent or fetched, tried again now
             out.push((tr("Retry bus sync"), "resync".into()));
             for p in &list {
@@ -170,7 +172,9 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 } else {
                     String::new()
                 };
-                let silenced = if p.id != my_id && app.sound.voice_mutes.is_muted(&p.name) {
+                let silenced = if p.id != my_id && app.sound.blocked.is_muted(&p.name) {
+                    format!(" [{}]", tr("blocked"))
+                } else if p.id != my_id && app.sound.voice_mutes.is_muted(&p.name) {
                     format!(" [{}]", tr("muted"))
                 } else {
                     String::new()
@@ -209,6 +213,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 )];
             };
             let muted = app.sound.voice_mutes.is_muted(&p.name);
+            let blocked = app.sound.blocked.is_muted(&p.name);
             let mut out = vec![
                 noop(format!(
                     "{} (#{}) - {}{}",
@@ -229,6 +234,21 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                         format!("vmute {}", t.tag()),
                     )
                 },
+                if blocked {
+                    (
+                        tr("Blocked. Read and hear them again"),
+                        format!("unblock {}", t.tag()),
+                    )
+                } else {
+                    (
+                        tr("Block: no chat and no voice from them"),
+                        format!("block {}", t.tag()),
+                    )
+                },
+                (
+                    tr("Report this player..."),
+                    format!("do report {}", t.tag()),
+                ),
             ];
             // (#2859) the conductor of our bus: the player who sells the tickets and gives the
             // change at our cash desk while we drive (only somebody riding in the bus)
@@ -286,10 +306,10 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
             let who = format!("{} (#{})", p.name, p.id);
             let why = reason();
             let mut out = vec![noop(
-                tr(if verb == "ban" {
-                    "Ban the machine of {who}"
-                } else {
-                    "Send away {who}"
+                tr(match verb.as_str() {
+                    "ban" => "Ban the machine of {who}",
+                    "report" => "Report {who} to openOMSI",
+                    _ => "Send away {who}",
                 })
                 .replace("{who}", &who),
             )];
@@ -336,10 +356,23 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                     tr("Only for this run (by name and address, not the machine)"),
                     format!("run ban {tg}{r}"),
                 ));
+            } else if verb == "report" {
+                out.push((
+                    tr("Write the report as an e-mail"),
+                    format!("report {}", t.tag()),
+                ));
             } else {
                 out.push((tr("Send away now"), format!("run kick {tg}{r}")));
             }
             out.push((tr("Cancel"), format!("pick {}", t.tag())));
+            out
+        }
+        ListKind::OnlineRules => {
+            let mut out: Vec<_> = online_rules::lines().into_iter().map(noop).collect();
+            if app.net.remotes.chat.locked {
+                out.push((tr("I accept"), "accept".into()));
+            }
+            out.push((tr("Back"), "list".into()));
             out
         }
         ListKind::BanList => {
@@ -488,6 +521,46 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
             }
             Some(ListKind::PlayerPage(t))
         }
+        "block" | "unblock" => {
+            let t = target()?;
+            if let Some(p) = players(app).into_iter().find(|p| p.target() == t) {
+                if !app.sound.blocked.set(&p.name, verb == "block") {
+                    app.service_msg = Some(("The mute list is full".into(), 3.0));
+                }
+            }
+            Some(ListKind::PlayerPage(t))
+        }
+        "report" => {
+            let t = target()?;
+            if let Some(p) = players(app).into_iter().find(|p| p.target() == t) {
+                let report = omsi_multiplayer_ui::report::Report {
+                    name: &p.name,
+                    id: p.id,
+                    reason: reason(),
+                    session: match app.args.lan_join.as_deref() {
+                        _ if app.settings.streamer_mode => "(streamer mode)",
+                        Some(target) => target,
+                        None => "hosted by the sender",
+                    },
+                    version: omsi_platform::updater::current_version(),
+                };
+                let link = report.link(&app.net.remotes.chat.lines);
+                omsi_platform::updater::open_url(&link);
+                app.service_msg = Some((
+                    omsi_ui::i18n::tr_fill(
+                        "Your mail program opens with the report. Nothing opened? Write to {address}",
+                        &[("{address}", &online_rules::CONTACT)],
+                    ),
+                    10.0,
+                ));
+            }
+            Some(ListKind::PlayerList)
+        }
+        "rules" => Some(ListKind::OnlineRules),
+        "accept" => {
+            online_rules::accept(app);
+            Some(ListKind::PlayerList)
+        }
         "vall" => {
             app.settings.voice_all_off = !app.settings.voice_all_off;
             crate::game_lists::remember_setting(
@@ -529,7 +602,9 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
 pub(crate) fn back(kind: &ListKind) -> Option<ListKind> {
     match kind {
         ListKind::PlayerList => None,
-        ListKind::PlayerPage(_) | ListKind::BanList => Some(ListKind::PlayerList),
+        ListKind::PlayerPage(_) | ListKind::BanList | ListKind::OnlineRules => {
+            Some(ListKind::PlayerList)
+        }
         ListKind::PlayerDo(_, t) => Some(ListKind::PlayerPage(*t)),
         _ => None,
     }
@@ -543,6 +618,7 @@ pub(crate) fn is_page(k: Option<&ListKind>) -> bool {
                 | ListKind::PlayerPage(_)
                 | ListKind::PlayerDo(..)
                 | ListKind::BanList
+                | ListKind::OnlineRules
         )
     )
 }
@@ -551,6 +627,7 @@ pub(crate) fn is_page(k: Option<&ListKind>) -> bool {
 /// left, or changed what they drive) - a signature of the list, so the page is made again
 /// only when it changed.
 pub(crate) fn tick(app: &mut App) {
+    mark_blocked(app);
     if !is_page(app.menus.list_kind.as_ref()) {
         return;
     }
@@ -571,6 +648,22 @@ pub(crate) fn tick(app: &mut App) {
     });
     if changed {
         app.refresh_list();
+    }
+}
+
+/// Which of the session's players are blocked, for the chat.
+fn mark_blocked(app: &mut App) {
+    app.net.remotes.blocked.clear();
+    if let Some(lan) = app
+        .net
+        .lan
+        .as_ref()
+        .filter(|_| !app.sound.blocked.is_empty())
+    {
+        let theirs = lan
+            .peers()
+            .filter(|p| app.sound.blocked.is_muted(&p.pose.name));
+        app.net.remotes.blocked.extend(theirs.map(|p| p.pose.id));
     }
 }
 

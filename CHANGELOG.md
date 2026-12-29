@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Block or report a player online**: `Esc` → *Player list* → the player. *Block* hides their chat lines and
+  their voice, and is kept for the next sessions. *Report* opens an e-mail to openOMSI with what is needed.
+- **Rules of online chat**: the game shows them once. The chat line and voice chat wait until you accept them.
 - **Everybody's ping in the player list** of a multiplayer session, beside the name, and in the
   dedicated server's panel and `list`. A server can send away who stays above a limit
   (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
@@ -815,6 +818,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Online chat: only real insults are starred out.** Everyday words ("retard" in French, "çok" in Turkish),
+  mild swearing and bus names such as *Citaro K, O405, NL202* are left alone, and messages keep their
+  accents.
 - **No more boxes for minutes on a server without uploads** (`accept_uploads = 0`): the bus of a player
   whose files differ from the server's was asked for again and again, each time for a minute and a half,
   though it could never come. The server says so at once, and the bus of that path here stands in.

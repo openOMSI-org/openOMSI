@@ -2,7 +2,7 @@
 //! admin/reconnect commands, and commands passed to plugins (`chat_command`, #2536).
 
 use super::{LanGame, filter_chat};
-use omsi_net::LanSession;
+use omsi_net::{LanEvent, LanSession};
 use std::time::Instant;
 
 /// A key while LAN play runs: the key bound to `chat_open` ('/' or '`', see
@@ -73,6 +73,24 @@ pub enum ChatRole {
     Cancel,
     Erase,
     Other,
+}
+
+/// What came in: a player's line, unless they are blocked, or a notice.
+pub(super) fn hear(game: &mut LanGame, e: LanEvent) {
+    let line = match e {
+        LanEvent::Chat { id, .. } if game.blocked.contains(&id) => return,
+        LanEvent::Chat { name, text, .. } => {
+            let text = filter_chat(&text);
+            let line = format!("{name}: {text}");
+            // (for the plugins' `lan_chat`, a few kept while nobody takes them)
+            if game.plugin_chat.len() < 32 {
+                game.plugin_chat.push((name, text));
+            }
+            line
+        }
+        LanEvent::Notice(n) => format!("* {n}"),
+    };
+    game.chat.push(line);
 }
 
 /// The key that opened the chat: its release is the chat's too.
@@ -204,5 +222,40 @@ fn chat_say(lan: &mut LanSession, game: &mut LanGame, text: &str) {
             log::info!("LAN chat not sent: {e}");
             game.chat.error = Some((e, Instant::now()));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_blocked_player_is_neither_shown_nor_handed_to_the_plugins() {
+        let mut game = LanGame::default();
+        game.blocked.insert(2);
+        for (id, name) in [(2, "Bob"), (3, "Anna")] {
+            hear(
+                &mut game,
+                LanEvent::Chat {
+                    id,
+                    name: name.into(),
+                    text: "hello".into(),
+                    mine: false,
+                },
+            );
+        }
+        assert_eq!(game.chat.lines, ["Anna: hello"]);
+        assert_eq!(game.plugin_chat, [("Anna".into(), "hello".into())]);
+    }
+
+    #[test]
+    fn a_locked_line_only_remembers_that_it_was_asked_for() {
+        let mut game = LanGame::default();
+        game.chat.locked = true;
+        game.chat.open();
+        assert!(game.chat.typing.is_none() && game.chat.asked);
+        game.chat.locked = false;
+        game.chat.open();
+        assert!(game.chat.typing.is_some());
     }
 }

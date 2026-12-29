@@ -27,6 +27,7 @@ pub(crate) enum ListKind {
     PlayerPage(omsi_admin::Target),
     PlayerDo(String, omsi_admin::Target),
     BanList,
+    OnlineRules,
     /// The options of the game, on this page of the settings window.
     Options(usize),
     /// A switch for each kind of message, opened from the options.
@@ -691,7 +692,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         ListKind::PlayerList
         | ListKind::PlayerPage(_)
         | ListKind::PlayerDo(..)
-        | ListKind::BanList => return crate::player_list::items(app, kind),
+        | ListKind::BanList
+        | ListKind::OnlineRules => return crate::player_list::items(app, kind),
         ListKind::Options(_) | ListKind::Vehicle(_) | ListKind::World(_) => {
             let Some((mut pages, tab)) = pages_of(app, kind) else {
                 return out;
@@ -1046,7 +1048,8 @@ pub(crate) fn menu_extras(
         ListKind::PlayerList
         | ListKind::PlayerPage(_)
         | ListKind::PlayerDo(..)
-        | ListKind::BanList => (
+        | ListKind::BanList
+        | ListKind::OnlineRules => (
             MenuKind::List,
             Some((tr("Player list"), String::new())),
             None,
@@ -1089,7 +1092,8 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         ListKind::PlayerList
         | ListKind::PlayerPage(_)
         | ListKind::PlayerDo(..)
-        | ListKind::BanList => crate::player_list::run(app, kind, action),
+        | ListKind::BanList
+        | ListKind::OnlineRules => crate::player_list::run(app, kind, action),
         ListKind::Admin
         | ListKind::AdminPlayers
         | ListKind::AdminPlayer(_)
