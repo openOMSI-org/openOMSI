@@ -12,6 +12,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dedicated server's panel and `list`. A server can send away who stays above a limit
   (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
   download is filling, or when everybody is slow.
+- **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
+  validators, on-board computers and passenger displays from installed packs. Add one, click the old one
+  to take it out, and move the new one into place with the sliders. A bus can have several, and the game
+  keeps them for that bus. Offline only. Modders: a pack offers its equipment in `.device` files, see
+  [docs/MODDING.md](docs/MODDING.md).
 - **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the
   next stops, the information bar, the chat, plugin panels, the *Alt* menu and its forms, the city
   map, the trip report and the photo mode's panel now show in front of you. They were only on the

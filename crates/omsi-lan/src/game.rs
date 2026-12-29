@@ -86,11 +86,12 @@ pub use crate::sync::{SyncTable, VarTable};
 pub use crate::spawn::footprint_of;
 use crate::spawn::{BUS_BOX, CAR_BOX};
 
-/// The sync table of a vehicle type (worked out once per type).
+/// The sync table of a vehicle type (worked out once per type; one with fitted devices has
+/// other variables than its file).
 fn sync_table(game: &mut LanGame, v: &omsi_sim::VehicleInstance) -> Arc<SyncTable> {
     let ty = &v.ty;
     game.tables
-        .entry(ty.def.path.clone())
+        .entry(ty.made_of())
         .or_insert_with(|| {
             let parts: Vec<Arc<omsi_sim::VehicleType>> =
                 v.trailers.iter().map(|t| t.ty.clone()).collect();

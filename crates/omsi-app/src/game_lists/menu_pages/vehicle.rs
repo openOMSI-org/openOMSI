@@ -61,6 +61,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
                 "setvars",
             ));
         }
+        if !server && app.net.lan.is_none() {
+            display.push(button(
+                "Bus equipment",
+                "Edit",
+                "Fit other ticket printers, validators, on-board computers and displays into this bus",
+                "bus_equipment",
+            ));
+        }
         display.push((
             row(
                 "Custom fleet number",
