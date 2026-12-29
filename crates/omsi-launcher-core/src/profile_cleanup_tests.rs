@@ -563,3 +563,13 @@ fn a_graphics_profile_copied_under_another_file_name_is_one_profile() {
     assert!(graphics_profiles_in(&dir).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_web_launcher_knows_every_profile_key() {
+    let schema = include_str!("../../../launcher/ui/js/pages/settings-schema.js");
+    let (_, keys) = schema.split_once("GRAPHICS_PROFILE_KEYS = [").unwrap();
+    let (keys, _) = keys.split_once("];").unwrap();
+    for k in GRAPHICS_PROFILE_KEYS {
+        assert!(keys.contains(&format!("'{k}'")), "{k}");
+    }
+}

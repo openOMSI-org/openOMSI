@@ -63,7 +63,7 @@ mod tests {
         let mesh = |event: &str| format!("[mesh]\r\na.x\r\n\r\n[mouseevent]\r\n{event}\r\n\r\n");
         let model = mesh("door_haltewunsch_2") + &mesh("cp_haltewunsch") + "[mesh]\r\na.x\r\n";
         std::fs::write(dir.join("model.cfg"), model).unwrap();
-        let load = |ai: bool| VehicleType::load_with(&dir, &dir.join("a.bus"), !ai).unwrap();
+        let load = |ai: bool| VehicleType::load_with(&dir, &dir.join("a.bus"), !ai, &[]).unwrap();
         let (ai, own) = (load(true), load(false));
         std::fs::remove_dir_all(&dir).unwrap();
 

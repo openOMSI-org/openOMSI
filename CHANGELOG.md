@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
+  validators, on-board computers and passenger displays from installed packs. Add one, click the old one
+  to take it out, and move the new one into place with the sliders. A bus can have several, and the game
+  keeps them for that bus. Offline only. Modders: a pack offers its equipment in `.device` files, see
+  [docs/MODDING.md](docs/MODDING.md).
 - **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the
   next stops, the information bar, the chat, plugin panels, the *Alt* menu and its forms, the city
   map, the trip report and the photo mode's panel now show in front of you. They were only on the
@@ -55,7 +60,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
   a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
-  crowns thin out. It is part of *Detailed trees* and *Windy trees*.
+  crowns thin out. It is part of *Detailed trees* and *Windy trees*. The crown fills out leaf by leaf
+  while the tree is still far off, so it keeps its shape as you drive up to it.
+- **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
+  stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
+  on *Moving tree shadows* (off by default).
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).
@@ -787,6 +796,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   opens Android's own file picker, so an archive in *Downloads* or on a cloud drive can be chosen without
   copying it into openOMSI's folder first. The *Choose a folder* window no longer has a *..* that ends in
   *Permission denied*.
+- **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
+  shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
+  that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
+  looks the same. The preview and the map work on half of the processor's cores, four at most, and
+  let every other program go first.
+- **The launcher's map of a big map takes less work and memory**: a map you have clicked away from is no
+  longer finished in the background, a map nobody looks at gives its memory back, and one that takes
+  more than two minutes to read is no longer read a second time.
 - **Parked cars no longer drive off through the cars around them**: a car leaves its space only when
   it has room to get out, along a curve that clears its neighbours. Otherwise it stays parked.
 - **An empty parking space is really empty**: when a parked car had driven off, your bus could still hit

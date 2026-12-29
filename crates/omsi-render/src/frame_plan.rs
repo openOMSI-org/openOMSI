@@ -722,6 +722,8 @@ pub(crate) struct ShadowRes {
     /// the sun it was drawn for. The mirrors look the window's three cascades up from where
     /// they are, without a shadow pass of their own.
     pub(crate) shadow_close_cache: std::cell::Cell<(Mat4, DVec3, Vec3)>,
+    /// The sun the maps are drawn for (`stepped_sun`).
+    pub(crate) held_sun: std::cell::Cell<Vec3>,
     /// Shadow atlas matrices from the first OpenXR eye, reused by the second eye.
     pub(crate) xr_shadow_cache: std::cell::Cell<Option<(DVec3, Vec3, Mat4, Mat4, Mat4)>>,
     /// Depth-only pipeline that fills its viewport with the far depth: clears the close
