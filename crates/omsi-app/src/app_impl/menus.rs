@@ -642,6 +642,7 @@ impl App {
             }
             // (a new slot, or one of the map's slots to save over: #2556)
             "saveslot" => self.open_list(crate::game_lists::ListKind::SaveSlots),
+            "replays" => self.open_list(crate::game_lists::ListKind::Replays),
             "shot" => {
                 self.close_game_menu();
                 self.take_screenshot();
@@ -1090,7 +1091,7 @@ impl crate::App {
 
 /// The lines of the game menu: (what, label). What can be set is on the pages behind
 /// "Options", "Vehicle options" and "World options" (see `game_lists`).
-pub(crate) const GAME_MENU: [(&str, &str); 17] = [
+pub(crate) const GAME_MENU: [(&str, &str); 18] = [
     ("resume", "Resume"),
     ("options", "Options..."),
     ("controls", "Controls..."),
@@ -1107,6 +1108,7 @@ pub(crate) const GAME_MENU: [(&str, &str); 17] = [
     ("save", "Save the situation"),
     ("saveslot", "Save to a slot..."),
     ("load", "Load a situation..."),
+    ("replays", "Saved replays..."),
     ("shot", "Screenshot"),
     ("photo", "Photo mode"),
     ("quit", "End the session"),
