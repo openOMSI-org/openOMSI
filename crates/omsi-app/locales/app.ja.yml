@@ -2606,7 +2606,7 @@
 "no folder for the game's data": "ゲームデータ用のフォルダがありません"
 "nothing to save": "保存するものがありません"
 "The preview loader stopped before the bus was ready": "バスの準備ができる前にプレビューの読み込みが止まりました"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "このバスの 3D プレビューで以前ランチャーが停止したため、表示しません"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "このバスの 3D プレビューでランチャーが 2 回停止したため、表示しません"
 "TILT": "傾き"
 "CLUTCH": "クラッチ"
 "GAS": "アクセル"

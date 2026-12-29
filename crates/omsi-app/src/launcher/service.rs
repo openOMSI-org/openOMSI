@@ -352,7 +352,11 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 showroom.follow(&mut quality, false);
                 studio.advance(quality.options, &mut showroom);
                 if let Some(e) = studio.error() {
-                    send(&id, json!({ "ok": false, "error": e }), &[]);
+                    send(
+                        &id,
+                        json!({ "ok": true, "busy": false, "failed": true, "error": e, "moving": false, "picture": false, "view": showroom.view.name(), "views": showroom.views() }),
+                        &[],
+                    );
                     continue;
                 }
                 let Some(r) = studio.renderer() else {

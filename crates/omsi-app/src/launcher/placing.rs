@@ -11,6 +11,15 @@ pub(super) fn placing_mark() -> PathBuf {
     )
 }
 
+/// There while a bus is read beside the shaders: an end then may be the driver's or the bus's.
+pub(super) fn ahead_mark() -> PathBuf {
+    preview_guard_path(
+        &omsi_launcher_lib::data_dir(),
+        "ahead",
+        omsi_platform::VERSION,
+    )
+}
+
 fn preview_guard_path(dir: &Path, kind: &str, version: &str) -> PathBuf {
     // A newer renderer or loader must get a chance to retry previews an older one failed.
     dir.join(format!("showroom-{kind}-{version}.txt"))
@@ -37,10 +46,27 @@ pub(super) fn preview_is_skipped(dir: &Path, version: &str, bus: &str) -> bool {
         .is_ok_and(|t| t.lines().filter(|b| b.trim() == bus.trim()).count() >= TRIES)
 }
 
+/// The bus is in the picture: what stopped it before was not the bus.
+pub(super) fn preview_worked(dir: &Path, version: &str, bus: &str) {
+    let skip = preview_guard_path(dir, "skip", version);
+    let Ok(list) = std::fs::read_to_string(&skip) else {
+        return;
+    };
+    let left: String = list
+        .lines()
+        .filter(|b| b.trim() != bus.trim())
+        .map(|b| format!("{b}\n"))
+        .collect();
+    if left != list {
+        let _ = std::fs::write(&skip, left);
+    }
+}
+
 /// The launcher ends in order, leaves the screen or starts a drive while a preview is being
 /// placed: that is no hang, and the bus must not be left out of the previews from then on.
 pub(crate) fn clear_placing_mark() {
     let _ = std::fs::remove_file(placing_mark());
+    let _ = std::fs::remove_file(ahead_mark());
 }
 
 #[cfg(test)]
@@ -80,6 +106,9 @@ mod tests {
         std::fs::write(&mark, bus).unwrap();
         assert!(!preview_is_skipped(&dir, "0.1.1", bus), "once is no hang");
         assert!(!mark.exists());
+        preview_worked(&dir, "0.1.1", bus);
+        std::fs::write(&mark, bus).unwrap();
+        assert!(!preview_is_skipped(&dir, "0.1.1", bus), "it worked since");
         std::fs::write(&mark, bus).unwrap();
 
         assert!(preview_is_skipped(&dir, "0.1.1", bus));

@@ -860,12 +860,14 @@ impl Renderer {
         // (found by another version, or with the ray tracing switched otherwise: written again
         // whatever the build comes to, so that the full set is retried once, not at every start)
         let stale = found.is_some_and(|f| !f.2);
+        // (the studio's few shaders working says nothing of the game's: the retry is the game's)
+        let keeps = options.studio || cfg!(any(target_os = "android", target_os = "ios"));
         let mut attempts: Vec<(u32, bool)> = match found {
             // (a computer tries the full set again once with every new version of the game:
             // remembered for good, one failure - a driver of the time, a device lost once -
             // took the snowfall off DirectX 12 for ever; a phone keeps to what worked, its
             // second build took long enough for Android to close the app, #1708)
-            Some((m, true, false)) if !cfg!(any(target_os = "android", target_os = "ios")) => vec![
+            Some((m, true, false)) if !keeps => vec![
                 (m.min(options.msaa).max(1), false),
                 (m.min(options.msaa).max(1), true),
                 (1, true),
@@ -877,9 +879,7 @@ impl Renderer {
             // once per version whatever comes of it: failed, it is not made again at every
             // start; crashing the driver or losing the device, the next start keeps to what
             // worked (see the device-lost path in `new_on`).
-            Some((m, b, false))
-                if !cfg!(any(target_os = "android", target_os = "ios")) && m < options.msaa =>
-            {
+            Some((m, b, false)) if !keeps && m < options.msaa => {
                 fallback_store(name, Some((m, b)), options.ray_tracing);
                 MSAA_RETRY.store(true, std::sync::atomic::Ordering::Relaxed);
                 vec![(options.msaa, b), (m.max(1), b), (1, true)]
@@ -965,6 +965,7 @@ impl Renderer {
                     // working again forgets it)
                     if (stale || remembered != Some((msaa, basic)))
                         && (msaa != options.msaa || basic || remembered.is_some())
+                        && !(options.studio && remembered.is_some())
                     {
                         fallback_store(
                             name,

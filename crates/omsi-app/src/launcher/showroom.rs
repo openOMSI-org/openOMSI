@@ -10,7 +10,9 @@
 //! is ready, so the picture never goes blank while switching.
 
 use super::super::*;
-use super::placing::{clear_placing_mark, placing_mark, preview_is_skipped};
+use super::placing::{
+    ahead_mark, clear_placing_mark, placing_mark, preview_is_skipped, preview_worked,
+};
 use glam::DVec3;
 use omsi_render::{Camera, Lighting, Renderer, Scene};
 use std::sync::mpsc::{Receiver, channel};
@@ -136,6 +138,8 @@ pub struct Showroom {
     loading: Option<(Look, Receiver<Result<Ready, String>>)>,
     /// Whether `placing_mark` names the bus being read.
     marked: bool,
+    /// Whether a bus may be read beside the shaders: not after a start that ended there.
+    ahead: bool,
     /// The map the bus being read opened on its worker, for this thread to give it the
     /// renderer's prefetch (see `start_loading`).
     opening: Option<(
@@ -198,7 +202,7 @@ fn args_for(look: &Look) -> Args {
 // (a launcher closed while a preview loads did not hang: the mark goes with it)
 impl Drop for Showroom {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(placing_mark());
+        clear_placing_mark();
     }
 }
 
@@ -269,6 +273,7 @@ impl Showroom {
             failed: None,
             loading: None,
             marked: false,
+            ahead: !ahead_mark().exists(),
             opening: None,
             error: None,
             yaw: 215.0,
@@ -294,12 +299,15 @@ impl Showroom {
     }
 
     /// Show this (a bus, its paint, the time and weather to light it with).
-    pub fn want(&mut self, look: Look) {
-        if self.wanted.as_ref() != Some(&look) {
+    /// Whether this is another look than the one wanted before.
+    pub fn want(&mut self, look: Look) -> bool {
+        let other = self.wanted.as_ref() != Some(&look);
+        if other {
             self.wanted = Some(look);
             self.failed = None;
             self.error = None;
         }
+        other
     }
 
     fn fail(&mut self, look: Look, error: String) {
@@ -382,7 +390,12 @@ impl Showroom {
         if let Some(g) = gpu {
             self.hand_over(|w| w.vehicle_prefetch_on(&g.device, &g.queue, g.mesh_pages));
         }
-        self.start_wanted();
+        if self.ahead && self.loading.is_none() {
+            self.start_wanted();
+            if self.loading.is_some() {
+                let _ = std::fs::write(ahead_mark(), "");
+            }
+        }
         self.busy = true;
     }
 
@@ -409,13 +422,13 @@ impl Showroom {
                     swapped = true;
                 }
                 Ok(Err(e)) => {
-                    let _ = std::fs::remove_file(placing_mark());
+                    clear_placing_mark();
                     log::warn!("showroom {}: {e}", look.bus);
                     self.fail(look.clone(), e);
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
                 Err(_) => {
-                    let _ = std::fs::remove_file(placing_mark());
+                    clear_placing_mark();
                     self.fail(
                         look.clone(),
                         "The preview loader stopped before the bus was ready".into(),
@@ -452,6 +465,9 @@ impl Showroom {
         if let Some((look, _)) = self.loading.as_ref().filter(|_| !self.marked) {
             let _ = std::fs::write(placing_mark(), &look.bus);
             self.marked = true;
+            if self.ahead {
+                let _ = std::fs::remove_file(ahead_mark());
+            }
         }
     }
 
@@ -497,7 +513,7 @@ impl Showroom {
         ) {
             self.fail(
                 look,
-                "The 3D preview of this bus stopped the launcher once, so it is left out".into(),
+                "The 3D preview of this bus stopped the launcher twice, so it is left out".into(),
             );
             return;
         }
@@ -659,7 +675,12 @@ impl Showroom {
             length,
             t0.elapsed().as_secs_f64()
         );
-        let _ = std::fs::remove_file(placing_mark());
+        clear_placing_mark();
+        preview_worked(
+            &omsi_launcher_lib::data_dir(),
+            omsi_platform::VERSION,
+            &r.look.bus,
+        );
         Shown {
             look: r.look,
             scene,
@@ -881,7 +902,7 @@ impl Showroom {
     }
 
     pub fn renderer_changed(&mut self) {
-        let _ = std::fs::remove_file(placing_mark());
+        clear_placing_mark();
         self.forget();
     }
 
@@ -1028,6 +1049,33 @@ mod tests {
         );
         assert!(showroom.loaders.is_empty() && !showroom.has_picture());
         assert_eq!(showroom.wanted, Some(look));
+    }
+
+    #[test]
+    fn a_look_asked_for_again_is_no_other_look() {
+        let mut showroom = std::mem::ManuallyDrop::new(Showroom::new());
+        let look = Look {
+            bus: "Vehicles/a/a.bus".into(),
+            ..Look::default()
+        };
+        assert!(showroom.want(look.clone()));
+        assert!(!showroom.want(look));
+    }
+
+    #[test]
+    fn after_an_end_beside_the_shaders_the_bus_waits_for_them() {
+        let mut showroom = std::mem::ManuallyDrop::new(Showroom::new());
+        showroom.want(Look {
+            root: "/nowhere".into(),
+            bus: "Vehicles/ahead/a.bus".into(),
+            ..Look::default()
+        });
+        showroom.ahead = false;
+        showroom.read_ahead(None);
+        assert!(showroom.busy && showroom.loading.is_none());
+        showroom.ahead = true;
+        showroom.read_ahead(None);
+        assert!(showroom.loading.is_some());
     }
 
     #[test]

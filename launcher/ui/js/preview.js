@@ -64,7 +64,7 @@ export function BusPreview({ look, class: cls = '' }) {
       try {
         const { head, jpeg } = await frame(args);
         if (!st.alive) return;
-        misses = 0;
+        if (!head.busy) misses = 0;
         if (jpeg && canvas.current && mine > shown) {
           const bmp = await createImageBitmap(jpeg);
           try {

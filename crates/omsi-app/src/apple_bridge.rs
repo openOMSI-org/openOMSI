@@ -888,8 +888,9 @@ fn preview_thread(rx: std::sync::mpsc::Receiver<PreviewMsg>) {
                 if showroom.follow(&mut quality, false) {
                     delivered = u64::MAX;
                 }
-                studio.retry();
-                showroom.want(look);
+                if showroom.want(look) {
+                    studio.retry();
+                }
             }
             PreviewMsg::Orbit(dx, dy) => showroom.orbit(dx, dy),
             PreviewMsg::Zoom(k) => showroom.zoom_by(k),

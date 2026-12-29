@@ -2565,7 +2565,7 @@
 "no folder for the game's data": "oyun verileri için klasör yok"
 "nothing to save": "kaydedilecek bir şey yok"
 "The preview loader stopped before the bus was ready": "Önizleme yükleyicisi otobüs hazır olmadan durdu"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "Bu otobüsün 3B önizlemesi başlatıcıyı bir kez durdurdu, bu yüzden atlanıyor"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "Bu otobüsün 3B önizlemesi başlatıcıyı iki kez durdurdu, bu yüzden atlanıyor"
 "TILT": "EĞİM"
 "CLUTCH": "DEBRİYAJ"
 "GAS": "GAZ"

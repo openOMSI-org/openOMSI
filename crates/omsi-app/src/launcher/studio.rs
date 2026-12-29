@@ -5,6 +5,7 @@ use super::showroom::Showroom;
 use crate::startup::BUILD_STACK;
 use omsi_render::{RenderOptions, Renderer};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::time::{Duration, Instant};
 
 /// What textures and meshes are put on the graphics card with.
 #[derive(Clone)]
@@ -18,7 +19,11 @@ struct Making {
     options: RenderOptions,
     opened: Receiver<Gpu>,
     done: Receiver<Result<Renderer, String>>,
+    /// When its driver is taken for hung.
+    until: Instant,
 }
+
+const HUNG_AFTER: Duration = Duration::from_secs(120);
 
 /// A driver that keeps losing the device is not asked for ever.
 const MOST_LOSSES: u32 = 2;
@@ -62,11 +67,22 @@ impl Studio {
     fn take_made(&mut self, options: RenderOptions, showroom: &mut Showroom) {
         let Some(m) = &self.making else { return };
         let wanted = m.options == options;
-        if let (true, Ok(gpu)) = (wanted, m.opened.try_recv()) {
+        if !wanted {
+            if self.gpu.take().is_some() {
+                showroom.renderer_changed();
+            }
+        } else if let Ok(gpu) = m.opened.try_recv() {
             self.gpu = Some(gpu);
         }
         let made = match m.done.try_recv() {
-            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Empty) => {
+                if wanted && self.error.is_none() && Instant::now() >= m.until {
+                    log::warn!("launcher preview: the graphics driver does not answer");
+                    self.options = Some(options);
+                    self.error = Some("the graphics driver does not answer".into());
+                }
+                return;
+            }
             Err(TryRecvError::Disconnected) => Err("the graphics driver failed".into()),
             Ok(made) => made,
         };
@@ -82,13 +98,13 @@ impl Studio {
                 if self.gpu.as_ref().is_some_and(|g| g.device != r.device) {
                     showroom.renderer_changed();
                 }
-                self.gpu = None;
+                (self.gpu, self.error) = (None, None);
                 self.renderer = Some(r);
             }
             Err(e) => {
                 log::warn!("launcher preview: no renderer: {e}");
                 showroom.renderer_changed();
-                self.error = Some(e);
+                (self.gpu, self.error) = (None, Some(e));
             }
         }
     }
@@ -116,7 +132,9 @@ impl Studio {
     pub(crate) fn close(&mut self) {
         self.drop_renderer();
         if let Some(m) = self.making.take() {
-            let _ = m.done.recv();
+            let _ = m
+                .done
+                .recv_timeout(m.until.saturating_duration_since(Instant::now()));
         }
     }
 }
@@ -140,6 +158,7 @@ fn make(options: RenderOptions) -> Making {
         options,
         opened,
         done,
+        until: Instant::now() + HUNG_AFTER,
     }
 }
 
@@ -164,20 +183,23 @@ fn build(options: RenderOptions, opened: &Sender<Gpu>) -> anyhow::Result<Rendere
 mod tests {
     use super::*;
 
-    fn studio(options: RenderOptions) -> (Studio, Sender<Result<Renderer, String>>) {
-        let (_, opened) = channel();
+    type Ends = (Sender<Gpu>, Sender<Result<Renderer, String>>);
+
+    fn studio(options: RenderOptions) -> (Studio, Ends) {
+        let (gpu, opened) = channel();
         let (tx, done) = channel();
         let making = Some(Making {
             options,
             opened,
             done,
+            until: Instant::now() + HUNG_AFTER,
         });
         (
             Studio {
                 making,
                 ..Default::default()
             },
-            tx,
+            (gpu, tx),
         )
     }
 
@@ -185,7 +207,7 @@ mod tests {
     fn a_failure_is_kept_until_the_preview_is_asked_for_again() {
         let options = RenderOptions::default();
         let mut showroom = std::mem::ManuallyDrop::new(Showroom::new());
-        let (mut s, tx) = studio(options);
+        let (mut s, (_gpu, tx)) = studio(options);
         s.take_made(options, &mut showroom);
         assert!(
             s.making.is_some() && s.error().is_none(),
@@ -205,9 +227,40 @@ mod tests {
         let old = RenderOptions::default();
         let new = RenderOptions { msaa: 1, ..old };
         let mut showroom = std::mem::ManuallyDrop::new(Showroom::new());
-        let (mut s, tx) = studio(old);
+        let (mut s, (gpu, tx)) = studio(old);
+        gpu.send(no_gpu()).unwrap();
+        s.take_made(old, &mut showroom);
+        assert!(s.gpu.is_some());
+        s.take_made(new, &mut showroom);
+        assert!(s.gpu.is_none(), "nothing more is read for the old device");
         tx.send(Err("old".into())).unwrap();
         s.take_made(new, &mut showroom);
         assert!(s.making.is_none() && s.error().is_none() && s.options.is_none());
+    }
+
+    #[test]
+    fn a_driver_that_does_not_answer_ends_the_wait() {
+        let options = RenderOptions::default();
+        let mut showroom = std::mem::ManuallyDrop::new(Showroom::new());
+        let (mut s, _ends) = studio(options);
+        s.making.as_mut().unwrap().until = Instant::now();
+        s.advance(options, &mut showroom);
+        assert!(s.error().is_some() && s.making.is_some());
+        s.close();
+    }
+
+    fn no_gpu() -> Gpu {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        let instance = wgpu::Instance::new(descriptor);
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        Gpu {
+            device,
+            queue,
+            mesh_pages: false,
+        }
     }
 }
