@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 import { SENTENCES, STEPS, GOALS, ENDINGS, ENTRIES, CHARACTERS } from '../ui/js/career-text.js';
-import { words, speaker, dutyOf, weekBars, gradeOf } from '../ui/js/career-model.js';
+import { words, speaker, dutyOf, weekBars, gradeOf, fitBuses, inspectionLeft, repairPrice, knownLines, closeRegulars } from '../ui/js/career-model.js';
 
 const src = new URL('../../crates/omsi-campaign/src/', import.meta.url);
 const files = (await readdir(src)).filter((f) => f !== 'tests.rs');
@@ -64,4 +64,17 @@ test('the weeks go from the oldest to the newest, a loss below zero', () => {
   const bars = weekBars([{ from: 'b', income: { a: 5 }, costs: { c: 15 } }, { from: 'a', income: { a: 20 }, costs: {} }]);
   assert.deepEqual(bars.map((b) => [b.from, b.net, b.part]), [['a', 20, 1], ['b', -10, -0.5]]);
   assert.equal(gradeOf(70, 70, 92), 'Right on track');
+});
+
+test('the office reads the same facts on every launcher', () => {
+  const bus = { condition: 60.5, inspected: '1989-05-30', broken: false };
+  assert.deepEqual([inspectionLeft(bus, '1989-06-09'), repairPrice(bus, 22), repairPrice({ condition: 100 }, 22)], [74, 880, 22]);
+  assert.deepEqual(fitBuses({ buses: [{ ...bus, broken: true }, { ...bus, condition: 24 }, bus] }), [bus]);
+  const c = {
+    lines: [{ map: 'maps\\M/global.cfg', line: 'X1' }],
+    reputation: { taught: 39, 'maps/m/global.cfg|x1': 12, 'maps/m/global.cfg|7': 40 },
+    regulars: { a: [{ name: 'A', friend: 0 }, { name: 'B', friend: 2 }], b: [{ name: 'C', friend: 5 }] },
+  };
+  assert.deepEqual(knownLines(c).map(([line, r]) => [line, r]), [['7', 40], ['X1', 12]]);
+  assert.deepEqual(closeRegulars(c).map((r) => r.name), ['C', 'B']);
 });

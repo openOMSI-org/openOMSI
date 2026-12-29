@@ -610,7 +610,15 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
             }
             s.touched();
         }
-        "launch" => s.launch(),
+        "launch" => match a.get("duty") {
+            Some(own) => {
+                let d = s.duty().with(own)?;
+                if !s.launch_duty(d) {
+                    anyhow::bail!(omsi_ui::tr(&s.status.0).into_owned());
+                }
+            }
+            None => s.launch(),
+        },
         "launch_last" => {
             s.save_pick = a.get("pick").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
             s.launch_last_situation();

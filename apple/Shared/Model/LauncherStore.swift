@@ -4,11 +4,11 @@ import SwiftUI
 
 /// The launcher's pages, under the desktop launcher's headings (`launcher/ui/js/app.js`).
 enum Page: String, CaseIterable, Identifiable {
-    case home, drive, depot, multiplayer, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
+    case home, drive, career, depot, companies, multiplayer, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
     var id: String { rawValue }
 
     static let groups: [(title: LocalizedStringKey, pages: [Page])] = [
-        ("Play", [.home, .drive, .depot, .multiplayer, .games]),
+        ("Play", [.home, .drive, .career, .depot, .companies, .multiplayer, .games]),
         ("Content", [.mods, .plugins, .timetable, .addons]),
         ("Options", [.settings, .controls, .setup]),
         ("Help", [.tutorials, .troubleshoot]),
@@ -20,7 +20,9 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Home"
         case .drive: "Drive"
+        case .career: "Career"
         case .depot: "Depot"
+        case .companies: "Companies"
         case .multiplayer: "Multiplayer"
         case .profile: "Profile"
         case .mods: "Mods"
@@ -41,7 +43,9 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house.fill"
         case .drive: "bus.fill"
+        case .career: "person.text.rectangle.fill"
         case .depot: "door.garage.closed"
+        case .companies: "person.3.fill"
         case .multiplayer: "person.2.fill"
         case .profile: "person.fill"
         case .mods: "puzzlepiece.extension.fill"
@@ -159,6 +163,7 @@ final class LauncherStore {
                     page = pg
                     show(pg)
                     if pg == .controls, parts.count > 1 { controlsTab = parts[1] }
+                    if pg == .career { CareerModel.shared.open(parts.dropFirst()) }
                 }
             }
         }
@@ -318,6 +323,17 @@ final class LauncherStore {
         starting = true
         act("launch")
         Haptics.tap()
+    }
+
+    /// Starts with `duty`'s fields over what is chosen; false when it was refused.
+    func start(duty: [String: Any]) -> Bool {
+        starting = true
+        if let e = Bridge.act("launch", ["duty": duty]) {
+            starting = false
+            say(e, error: true)
+        }
+        Haptics.tap()
+        return starting
     }
 
     func continueLast(pick: Int) {

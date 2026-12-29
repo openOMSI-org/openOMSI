@@ -1,7 +1,7 @@
 //! Duties and turning them into command line arguments for the game.
 use super::*;
 
-#[derive(Deserialize, Default, Debug, Clone)]
+#[derive(Serialize, Deserialize, Default, Debug, Clone)]
 pub struct Duty {
     pub map: String,
     pub bus: String,
@@ -79,6 +79,17 @@ pub struct Duty {
     /// The depot bus driven: it starts with the wear it was left with (see [`depot`]).
     #[serde(default)]
     pub depot: Option<String>,
+}
+
+impl Duty {
+    /// This duty with `own`'s fields over it (a career's shift over what is chosen).
+    pub fn with(&self, own: &Value) -> Result<Duty> {
+        let mut d = serde_json::to_value(self)?;
+        for (k, v) in own.as_object().into_iter().flatten() {
+            d[k.as_str()] = v.clone();
+        }
+        Ok(serde_json::from_value(d)?)
+    }
 }
 
 /// The command line a duty becomes.

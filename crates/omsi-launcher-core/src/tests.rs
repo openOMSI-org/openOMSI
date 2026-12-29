@@ -1089,6 +1089,21 @@ fn todays_year_is_kept_when_the_player_asks_for_it() {
 }
 
 #[test]
+fn a_shift_goes_over_the_duty_chosen() {
+    let chosen = Duty {
+        bus: "Vehicles/x.bus".into(),
+        time: "09:00".into(),
+        traffic: Some(12),
+        tour: Some("1".into()),
+        ..Default::default()
+    };
+    let own = serde_json::json!({"tour": "3", "time": "07:55", "own_clock": true});
+    let d = chosen.with(&own).unwrap();
+    assert_eq!((d.bus.as_str(), d.traffic), ("Vehicles/x.bus", Some(12)));
+    assert_eq!((d.tour.as_deref(), d.own_clock), (Some("3"), true));
+}
+
+#[test]
 fn a_depot_bus_is_handed_to_the_game() {
     let d = Duty {
         map: "maps/x/global.cfg".into(),

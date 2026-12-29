@@ -32,6 +32,8 @@ import { AutoSetupOffer } from '../pages/auto-setup.js';
 import { AddonsPage } from '../pages/addons.js';
 import { PluginsPage } from '../pages/plugins.js';
 import { DepotPage } from '../pages/depot.js';
+import { CareerPage } from '../pages/career.js';
+import { CompaniesPage } from '../pages/companies.js';
 import { TimetablePage } from '../pages/timetable.js';
 
 const TABS = [
@@ -43,7 +45,7 @@ const TABS = [
   ['more', 'More', 'help'],
 ];
 
-const MORE = ['games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot', 'depot', 'timetable'];
+const MORE = ['games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot', 'depot', 'career', 'companies', 'timetable'];
 // the timetable editor's three columns fit a tablet, not a phone
 const wide = () => innerWidth >= 1000;
 
@@ -51,7 +53,7 @@ export function MobileApp() {
   const s = useStore();
   // (the keys and the game controllers open from Settings, #2308: they fell back to Drive)
   const page = TABS.some((x) => x[0] === s.page) || s.page === 'controls' || MORE.includes(s.page) ? s.page : 'drive';
-  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage, depot: DepotPage, timetable: TimetablePage }[page];
+  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage, depot: DepotPage, career: CareerPage, companies: CompaniesPage, timetable: TimetablePage }[page];
   const running = s.poll.instances?.length || 0;
   return html`<div class="m-shell">
     <nav class="m-rail">
@@ -59,7 +61,7 @@ export function MobileApp() {
         <${Icon} name=${icon} size=${22} /><span>${t(label)}</span>${id === 'more' && running > 0 && html`<i class="m-dot"></i>`}
       </button>`)}
     </nav>
-    <main class=${'m-main' + (page === 'drive' || page === 'timetable' ? ' m-flush' : '')}>${html`<${Body} />`}</main>
+    <main class=${'m-main' + (page === 'drive' || page === 'timetable' ? ' m-flush' : page === 'career' ? ' page-career' : '')}>${html`<${Body} />`}</main>
   </div>`;
 }
 
@@ -72,7 +74,9 @@ function More() {
   return html`<div class="m-page">
     <h1 class="m-title">${t('More')}</h1>
     <div class="m-group">
+      ${item('career', 'Career', 'badge')}
       ${item('depot', 'Depot', 'garage')}
+      ${item('companies', 'Companies', 'users')}
       ${item('games', 'Running games', 'gamepad', running ? String(running) : null)}
       ${item('troubleshoot', 'Troubleshooting', 'alert', problems(s).length ? String(problems(s).length) : null)}
       ${item('tutorials', 'Tutorials', 'book')}

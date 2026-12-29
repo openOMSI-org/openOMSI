@@ -12,7 +12,7 @@ import { busFile, busName, choose, curBus, fitDateToMap, loadDepot, mapName, sta
 import { BusPicker } from './bus-picker.js';
 import { Office, FoundCompany } from './career-office.js';
 import { CHAPTERS, STEPS, GOALS, ENDINGS, DIFFICULTIES, ENTRIES, ROLES } from '../career-text.js';
-import { words, speaker, initials, money, gradeOf, dutyOf } from '../career-model.js';
+import { words, speaker, initials, money, gradeOf, dutyOf, fitBuses, knownLines, closeRegulars } from '../career-model.js';
 
 export const cash = (n) => money(n, language());
 const KINDS = { early: 'Early shift', day: 'Day shift', late: 'Late shift', night: 'Night shift' };
@@ -151,8 +151,7 @@ function ShiftBus({ c, bus, setBus }) {
   const s = useStore();
   const [picking, setPicking] = useState(false);
   if (c.firm?.buses.length) {
-    const fit = c.firm.buses.filter((b) => !b.broken && b.condition >= 25);
-    return html`<${Select} raw value=${bus} options=${[['', t('A bus lent by the town')], ...fit.map((b) => [b.id, s.depot?.find((d) => d.id === b.depot_bus)?.name || b.model.name])]} onChange=${setBus} />`;
+    return html`<${Select} raw value=${bus} options=${[['', t('A bus lent by the town')], ...fitBuses(c.firm).map((b) => [b.id, s.depot?.find((d) => d.id === b.depot_bus)?.name || b.model.name])]} onChange=${setBus} />`;
   }
   return html`<${Button} icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>
     ${picking && html`<${BusPicker} onTake=${(b) => (choose(b), act('favourite', { bus: b.bus }))} onClose=${() => setPicking(false)} />`}`;
@@ -165,7 +164,7 @@ function takeBus(c, id) {
   const file = kept ? kept.bus : S.choice.bus;
   const v = S.vehicles?.find((x) => busFile(x.file) === busFile(file || ''));
   if (!v || (id && !kept)) {
-    toast(t('Choose a bus'), 'error');
+    toast(t(S.vehicles ? 'Choose a bus' : 'Reading the buses…'), S.vehicles ? 'error' : 'info');
     return false;
   }
   // (a bus lent by the town is none of the depot's)
@@ -236,7 +235,7 @@ function Today({ view }) {
   const shift = c.active?.shift || day?.shift;
   const incident = c.active?.evening || day?.incident;
   const waiting = incident && incident.chosen == null;
-  const first = c.firm?.buses.find((b) => !b.broken && b.condition >= 25)?.id || '';
+  const first = (c.firm && fitBuses(c.firm)[0]?.id) || '';
   const [bus, setBus] = useState(first);
   const [busy, setBusy] = useState(false);
   const [ask, confirm] = useConfirm();
@@ -350,18 +349,18 @@ function Ending({ id }) {
 }
 
 function Lines({ c }) {
-  const known = Object.entries(c.reputation).filter(([k]) => k.includes('|')).map(([k, r]) => [c.lines.find((l) => `${l.map.replace(/\\/g, '/')}|${l.line}`.toLowerCase() === k)?.line || k.split('|')[1], r, k]).sort((a, b) => b[1] - a[1]);
+  const known = knownLines(c);
   if (!known.length) return null;
   const home = c.lines.filter((l) => l.map === c.map).map((l) => [l.line, l.line]);
   return html`<section class="home-card">
     <h2>${t('Your name on the lines')}</h2>
-    ${known.slice(0, 8).map(([line, r, k]) => html`<div class="line-fame" key=${k}><${LineSign} line=${line} /><${Bar} value=${r} /><span class="num">${r}</span></div>`)}
+    ${known.map(([line, r, k]) => html`<div class="line-fame" key=${k}><${LineSign} line=${line} /><${Bar} value=${r} /><span class="num">${r}</span></div>`)}
     ${c.chapter >= 3 && html`<${Field} label="Your own line"><${Select} raw value=${c.own_line} options=${home} placeholder="Choose a line" onChange=${(line) => act('line', { line })} /></${Field}>`}
   </section>`;
 }
 
 function Regulars({ c }) {
-  const all = Object.values(c.regulars).flat().filter((r) => r.friend > 0).sort((a, b) => b.friend - a.friend).slice(0, 5);
+  const all = closeRegulars(c);
   if (!all.length) return null;
   return html`<section class="home-card">
     <h2>${t('Your regulars')}</h2>

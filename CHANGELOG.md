@@ -25,7 +25,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   day brings, and win over the regulars of each line. Later you may found a company: buy used buses,
   hire drivers, sign lines and bid for whole networks, or stay at the wheel to the end. It has six
   chapters, three endings and three levels of difficulty, needs no connection and works on every map with
-  a timetable. Authors of maps can add their own people and events. Its company is one of the
+  a timetable, on computers, phones and tablets. Authors of maps can add their own people and events. Its company is one of the
   Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
 - **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
   company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and

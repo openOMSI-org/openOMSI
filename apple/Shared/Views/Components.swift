@@ -635,11 +635,12 @@ struct StatTile: View {
 /// A thin progress bar in orange.
 struct ProgressBar: View {
     var value: Double
+    var color = Theme.accent
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.surface3)
-                Capsule().fill(Theme.accent).frame(width: g.size.width * min(1, max(0, value)))
+                Capsule().fill(color).frame(width: g.size.width * min(1, max(0, value)))
             }
         }
         .frame(height: 6)

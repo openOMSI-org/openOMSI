@@ -9,14 +9,13 @@ import { Button, Card, Dialog, Empty, Field, Input, Picture, Select, Segmented, 
 import { loadCompanies, loadDepot, mapName } from '../data.js';
 import { logoUrl } from '../company-model.js';
 import { CHARACTERS } from '../career-text.js';
-import { initials, weekBars } from '../career-model.js';
+import { initials, weekBars, inspectionLeft, repairPrice } from '../career-model.js';
 import { act, Bar, cash, Entries, LineSign } from './career.js';
 
 const TABS = [['accounts', 'Accounts'], ['buses', 'Buses'], ['staff', 'Drivers'], ['lines', 'Lines'], ['depots', 'Depots']];
 const AIMS = { punctual: 'Punctuality', comfort: 'Smoothness' };
 const km = (n) => `${Math.round(n).toLocaleString(language())} km`;
 const day = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(language(), { day: 'numeric', month: 'short' });
-const daysTo = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 
 /** Do it, then read the depot again: buses move between the two. */
 async function withDepot(op, args) {
@@ -101,9 +100,9 @@ function Buses({ view }) {
         ? html`<${Empty} icon="bus" text="An empty yard and a lot of room. Your first bus is for sale just below." />`
         : html`<div class="career-cards">${f.buses.map((b) => {
             const kept = s.depot?.find((d) => d.id === b.depot_bus);
-            const left = 84 - daysTo(b.inspected, c.date);
+            const left = inspectionLeft(b, c.date);
             const driver = f.staff.filter((x) => x.bus === b.id).map((x) => x.name).join(', ');
-            const repair = Math.max(1, Math.ceil(100 - b.condition)) * view.prices.repair_point;
+            const repair = repairPrice(b, view.prices.repair_point);
             return html`<section class="career-card" key=${b.id}>
               <div>
                 <b class="ellipsis">${kept?.name || b.model.name}</b>

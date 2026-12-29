@@ -134,8 +134,8 @@ stay at the wheel to the end.
   `career-previous.json`.
 
 The author of a map can add people and events of their own: see
-[A map's own career events](MODDING.md#a-maps-own-career-events). The Career page is in the
-launcher for Windows and Linux; the phone, tablet and Mac launchers do not have it yet.
+[A map's own career events](MODDING.md#a-maps-own-career-events). On a phone the Career and
+Companies pages are under **More**.
 
 ## Companies
 
@@ -157,6 +157,7 @@ session, as before.
   choose. **Import...** reads one back as a new company, so a company can be kept, moved to
   another computer or sent to a friend. The file is checked as it is read: a picture that is not
   a small PNG, a bus path that leaves the game folder or a company of a newer openOMSI is refused.
+  The Android app has no file dialogs, so it can neither import, export nor choose a picture.
 - **Delete the company** removes it from this computer only.
 
 This page is the first part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072). A [career](#career) can run a company; members,

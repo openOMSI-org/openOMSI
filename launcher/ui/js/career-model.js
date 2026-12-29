@@ -48,3 +48,17 @@ export function weekBars(weeks, n = 12) {
   const top = Math.max(1, ...all.map((w) => Math.abs(w.net)));
   return all.map((w) => ({ ...w, part: w.net / top }));
 }
+
+/** The company's buses a shift can be driven with. */
+export const fitBuses = (firm) => firm.buses.filter((b) => !b.broken && b.condition >= 25);
+
+export const inspectionLeft = (bus, today) => 84 - Math.round((Date.parse(today) - Date.parse(bus.inspected)) / 86400000);
+
+export const repairPrice = (bus, point) => Math.max(1, Math.ceil(100 - bus.condition)) * point;
+
+/** The lines that know the driver, the best known first: number, reputation, key. */
+export const knownLines = (c) => Object.entries(c.reputation).filter(([k]) => k.includes('|'))
+  .map(([k, r]) => [c.lines.find((l) => `${l.map.replace(/\\/g, '/')}|${l.line}`.toLowerCase() === k)?.line || k.split('|')[1], r, k])
+  .sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+export const closeRegulars = (c) => Object.values(c.regulars).flat().filter((r) => r.friend > 0).sort((a, b) => b.friend - a.friend).slice(0, 5);
