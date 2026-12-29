@@ -300,7 +300,6 @@ impl VehicleInstance {
             marks: Default::default(),
             damage: DamageState::default(),
             broken_glass: Default::default(),
-            glass_broken: vec![false; n],
             collided: false,
             last_crash: 0.0,
             wheel_walls: true,

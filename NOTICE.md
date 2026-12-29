@@ -23,7 +23,7 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | NVIDIA Streamline integration | [Source notice](crates/omsi-render/src/temporal/streamline.rs), [frame generation](crates/omsi-render/src/temporal/dlssg.rs), [runtime scope](docs/NVIDIA_DLL_LICENSE_SCOPE.md) |
 | Inter fonts | [Game](assets/fonts/Inter-LICENSE.txt), [Apple](apple/Resources/Fonts/Inter-LICENSE.txt), [launcher](launcher/ui/fonts/Inter-LICENSE.txt), [website](https://github.com/openOMSI-org/openOMSI-Website/blob/main/static/fonts/Inter-LICENSE.txt) |
 | Head filters for headphones | Derived from the [SADIE II database](https://www.york.ac.uk/sadie-project/database.html), subject D1, copyright University of York; [Apache-2.0 license](crates/omsi-audio/data/hrtf-LICENSE.txt); changed by [build_table.py](tools/hrtf/build_table.py) |
-| Horns, knocking, scraping and trolleybus gear (`crates/omsi-audio/data/sounds`) | [CC0 recordings](crates/omsi-audio/data/sounds/CREDITS.txt) from BigSoundBank and the USC Red Library |
+| Horns, knocking, scraping, cracking glass and trolleybus gear (`crates/omsi-audio/data/sounds`) | [CC0 recordings](crates/omsi-audio/data/sounds/CREDITS.txt) from BigSoundBank, the USC Red Library and the SSE Library |
 | Google Material Symbols | [Apache-2.0 notice](assets/icons/material/LICENSE.txt) |
 | Patched GLib | [License](launcher/patches/glib/LICENSE), [copyright](launcher/patches/glib/COPYRIGHT), [patch provenance](launcher/patches/README.md) |
 | HTM | [Apache-2.0 license](launcher/ui/vendor/htm-LICENSE.txt) |

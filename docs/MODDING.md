@@ -369,7 +369,9 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   pane, and most of the time it falls out a moment later: its crumbs lie on the road for about
   two minutes, and a ragged rim stays in the frame.
   openOMSI takes a pane named like a windscreen, or one facing forward at the front, for a
-  windscreen, and any other pane for tempered glass.
+  windscreen, and any other pane for tempered glass. Every pane near the blow breaks. In a
+  mesh with several textures (a door), the faces whose texture is named like glass (`glass`,
+  `Fenster`, `Scheibe`, `window`) are the pane, and the rest is its frame.
 - **Engine.** Where the engine's place is known, a blow near it damages it. A damaged engine
   gives less drive, stumbles, loses its power for a second or two now and then, and smokes out of the engine bay, grey at first,
   then thick and black, and so does its exhaust (a `[smoke]` whose rate is an `auspuff...` or

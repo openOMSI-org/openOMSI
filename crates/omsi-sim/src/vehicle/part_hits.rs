@@ -304,7 +304,6 @@ impl VehicleInstance {
         swap(&mut self.damage, &mut t.damage);
         swap(&mut self.marks, &mut t.marks);
         swap(&mut self.broken_glass, &mut t.broken_glass);
-        swap(&mut self.glass_broken, &mut t.glass_broken);
     }
 
     /// Run `f`, the damage code, on every coupled part.
@@ -317,22 +316,12 @@ impl VehicleInstance {
     }
 
     /// The oldest broken pane the view has not drawn, taken off its list: the part it is on
-    /// (0: the vehicle itself, then its coupled parts) and the pane, its point in the mesh's
-    /// frame.
+    /// (0: the vehicle itself, then its coupled parts) and the pane.
     pub fn next_broken_glass(&mut self) -> Option<(usize, BrokenGlass)> {
-        let parts = self
-            .trailers
-            .iter_mut()
-            .map(|t| (&mut t.broken_glass, &t.mesh_transforms));
-        std::iter::once((&mut self.broken_glass, &self.mesh_transforms))
-            .chain(parts)
+        std::iter::once(&mut self.broken_glass)
+            .chain(self.trailers.iter_mut().map(|t| &mut t.broken_glass))
             .enumerate()
-            .find_map(|(part, (panes, transforms))| {
-                std::iter::from_fn(|| panes.pop_front()).find_map(|g| {
-                    let point = transforms.get(g.mesh)?.inverse().transform_point3(g.point);
-                    Some((part, BrokenGlass { point, ..g }))
-                })
-            })
+            .find_map(|(part, panes)| Some((part, panes.pop_front()?)))
     }
 
     /// The oldest dent, scratch or fallen pane the view has not drawn, taken off its list,

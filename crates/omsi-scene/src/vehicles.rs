@@ -910,6 +910,7 @@ impl World {
             skinned: Vec::new(),
             damaged: Vec::new(),
             glass_cracks: Vec::new(),
+            broken_panes: Vec::new(),
             damage_originals: Vec::new(),
             scratch_layers: Vec::new(),
             wheels: Vec::new(),

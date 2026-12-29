@@ -1,5 +1,5 @@
-The horns of the AI vehicles, the knocking on the bus door, the gear of the trolleybuses and the bodywork scraping along
-something. Recordings published under CC0 1.0
+The horns of the AI vehicles, the knocking on the bus door, the gear of the trolleybuses, the bodywork scraping along
+something and glass cracking. Recordings published under CC0 1.0
 (https://creativecommons.org/publicdomain/zero/1.0/), checked 2026-12-28; cut, brought to the
 same loudness and re-encoded for openOMSI.
 
@@ -20,3 +20,11 @@ trolley-contactor-1.mp3: Joseph Sardin, https://bigsoundbank.com/industrial-swit
 trolley-contactor-2.mp3: Joseph Sardin, https://bigsoundbank.com/industrial-switch-3-s3063.html
 trolley-hook-1.mp3: Joseph Sardin, https://bigsoundbank.com/barn-lock-locking-s1540.html
 trolley-hook-2.mp3: Joseph Sardin, https://bigsoundbank.com/barn-lock-unlocking-s1539.html
+glass-1.mp3: Joseph Sardin, https://bigsoundbank.com/cracking-ice-3-s2207.html
+glass-2.mp3: Joseph Sardin, https://bigsoundbank.com/cracking-ice-4-s2208.html
+glass-3.mp3: Joseph Sardin, https://bigsoundbank.com/glass-burst-s0148.html
+glass-4.mp3: USC Red Library, "R28-11-Glass Windows Break", https://archive.org/details/Red_Library_Crashes, and Joseph Sardin, https://bigsoundbank.com/cracking-ice-2-s2206.html
+glass-5.mp3: USC Red Library, "R28-13-Glass Windows Smashed" (same page), and Joseph Sardin, https://bigsoundbank.com/cracking-ice-1-s2205.html
+glass-6.mp3: SSE Library, small glass break, https://archive.org/details/SSE_Library_GLASS, and Joseph Sardin, https://bigsoundbank.com/cracking-ice-3-s2207.html
+glass-7.mp3: SSE Library, large glass pane break (same page), and Joseph Sardin, https://bigsoundbank.com/cracking-ice-4-s2208.html
+glass-8.mp3: USC Red Library, "R28-12-Glass Windows Break" (Red_Library_Crashes), and Joseph Sardin, https://bigsoundbank.com/cracking-ice-1-s2205.html

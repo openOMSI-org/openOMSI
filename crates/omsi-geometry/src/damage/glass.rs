@@ -220,12 +220,16 @@ pub(super) fn tempered(pane: &Pane, out: &mut Layers, seed: u32, strength: f32) 
 /// What stays in the frame of a tempered pane that fell out: a ragged rim of crumbs, deeper
 /// here and there, the rest open.
 pub fn glass_rim_mesh(pane: &MeshData, seed: u32, point: Vec3) -> MeshData {
-    let Some(pane) = Pane::around(pane, point) else {
-        return MeshData::default();
-    };
-    let edge = pane.edge();
     let mut out = Layers::default();
-    let crumbs = Crumbs::over(&pane, seed, false);
+    for side in Pane::sides(pane, point) {
+        rim(&side, &mut out, seed);
+    }
+    out.finish()
+}
+
+fn rim(pane: &Pane, out: &mut Layers, seed: u32) {
+    let edge = pane.edge();
+    let crumbs = Crumbs::over(pane, seed, false);
     for (column, row) in crumbs.each() {
         let c = crumbs.corners(column, row);
         let middle = c.iter().sum::<Vec2>() / 6.0;
@@ -248,23 +252,14 @@ pub fn glass_rim_mesh(pane: &MeshData, seed: u32, point: Vec3) -> MeshData {
         if distance > depth {
             continue;
         }
-        pane.push_polygon(&mut out, &c, SLOT_FROST, 0.0002);
+        pane.push_polygon(out, &c, SLOT_FROST, 0.0002);
         if crumbs.chance(column, row, 3) < 0.35 {
-            pane.push_polygon(&mut out, &c, SLOT_GLINT, 0.0003);
+            pane.push_polygon(out, &c, SLOT_GLINT, 0.0003);
         }
         for k in 0..6 {
-            pane.push_line(&mut out, c[k], c[(k + 1) % 6], 0.0016, SLOT_BRIGHT, 0.0004);
+            pane.push_line(out, c[k], c[(k + 1) % 6], 0.0016, SLOT_BRIGHT, 0.0004);
         }
     }
-    out.finish()
-}
-
-/// The other half of a divided windscreen, when the blow at `impact` reached it too.
-pub(super) fn other_half(mesh: &MeshData, struck: &Pane, impact: Vec3) -> Option<Pane> {
-    let half = Pane::around(&super::without_pane(mesh, impact), impact)?;
-    let apart = half.origin.distance(struck.origin);
-    // (nearer than a frame is wide, it is the inner face of the same glass)
-    ((0.03..0.4).contains(&apart) && half.normal.dot(struck.normal).abs() > 0.9).then_some(half)
 }
 
 impl Pane {

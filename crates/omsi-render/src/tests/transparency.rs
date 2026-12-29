@@ -388,7 +388,7 @@ fn broken_glass_is_drawn_as_crumbs() {
     for glass in [crate::Glass::Falling, crate::Glass::Lying] {
         let crumbs = covered(Some(glass));
         assert!(
-            crumbs > puff / 20 && crumbs < puff * 2 / 3,
+            crumbs > puff / 200 && crumbs < puff / 5,
             "{glass:?}: {crumbs} of {puff}"
         );
     }

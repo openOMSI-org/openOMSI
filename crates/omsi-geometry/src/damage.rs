@@ -241,6 +241,8 @@ struct Pane {
     tris: Vec<PaneTri>,
     /// How far the pane reaches from the blow (m).
     reach: f32,
+    /// Which way along `normal` its overlays lie off it (1 or -1).
+    side: f32,
 }
 
 fn closest_point_on_triangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Vec3 {
@@ -288,71 +290,207 @@ fn tri(mesh: &MeshData, t: &[u32]) -> Option<[Vec3; 3]> {
     ])
 }
 
-/// The triangles (by their first index's place in `indices`, divided by 3) of the pane
-/// round `point`: the triangle nearest to it and those joined to it, corner by corner, that
-/// face much the same way. A bus's windows are often one mesh: each is an island of its own.
-pub fn pane_island(mesh: &MeshData, point: Vec3) -> Vec<usize> {
-    let tris: Vec<Option<[Vec3; 3]>> = mesh.indices.chunks_exact(3).map(|t| tri(mesh, t)).collect();
-    let normal = |t: &[Vec3; 3]| (t[1] - t[0]).cross(t[2] - t[0]).normalize_or_zero();
-    let Some((seed, _)) = tris
-        .iter()
-        .enumerate()
-        .filter_map(|(i, t)| {
-            let t = t.as_ref()?;
-            (normal(t).length_squared() > 0.5).then(|| {
-                (
-                    i,
-                    closest_point_on_triangle(point, t[0], t[1], t[2]).distance_squared(point),
-                )
-            })
-        })
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-    else {
-        return Vec::new();
-    };
-    let facing = normal(tris[seed].as_ref().expect("the nearest is a triangle"));
+type Bounds = (Vec3, Vec3);
+
+#[derive(Clone, Copy)]
+struct Face {
+    corners: [Vec3; 3],
+    normal: Vec3,
+    /// The way it is seen from: the vertices' normal, which its winding may run against.
+    seen: Vec3,
+    slot: u32,
+}
+
+/// A mesh's triangles, and which of one material meet at each corner.
+struct Faces {
+    /// (None for one with no size)
+    tris: Vec<Option<Face>>,
+    by_corner: std::collections::HashMap<(glam::IVec3, u32), Vec<usize>>,
+}
+
+impl Faces {
     // (corners joined by where they are, to the millimetre: a pane's triangles may each
     // have their own vertices)
-    let key = |p: Vec3| (p * 1000.0).round().as_ivec3();
-    let mut by_corner: std::collections::HashMap<glam::IVec3, Vec<usize>> =
-        std::collections::HashMap::new();
-    for (i, t) in tris.iter().enumerate() {
-        if let Some(t) = t {
-            for p in t {
-                by_corner.entry(key(*p)).or_default().push(i);
+    fn corner(p: Vec3) -> glam::IVec3 {
+        (p * 1000.0).round().as_ivec3()
+    }
+
+    fn of(mesh: &MeshData) -> Faces {
+        let mut tris = vec![None; mesh.indices.len() / 3];
+        for &(first, count, slot) in &mesh.ranges {
+            for i in (first as usize / 3)..((first + count) as usize / 3).min(tris.len()) {
+                let corners = &mesh.indices[i * 3..i * 3 + 3];
+                tris[i] = tri(mesh, corners).and_then(|c| {
+                    let normal = (c[1] - c[0]).cross(c[2] - c[0]).normalize_or_zero();
+                    (normal.length_squared() > 0.5).then_some(Face {
+                        corners: c,
+                        normal,
+                        seen: *mesh.normals.get(corners[0] as usize).unwrap_or(&normal),
+                        slot,
+                    })
+                });
             }
         }
-    }
-    let mut seen = vec![false; tris.len()];
-    let mut island = vec![seed];
-    seen[seed] = true;
-    let mut k = 0;
-    while k < island.len() {
-        let t = tris[island[k]].expect("a triangle of the island");
-        k += 1;
-        for p in t {
-            for &j in by_corner.get(&key(p)).map_or(&[][..], |v| &v[..]) {
-                if seen[j] {
-                    continue;
-                }
-                let Some(u) = tris[j].as_ref() else { continue };
-                if normal(u).dot(facing).abs() < 0.7 {
-                    continue;
-                }
-                seen[j] = true;
-                island.push(j);
+        let mut by_corner = std::collections::HashMap::<_, Vec<usize>>::new();
+        for (i, t) in tris.iter().enumerate() {
+            for (p, slot) in t.iter().flat_map(|t| t.corners.map(|p| (p, t.slot))) {
+                let key = (Self::corner(p), slot);
+                by_corner.entry(key).or_default().push(i);
             }
         }
+        Faces { tris, by_corner }
     }
+
+    /// The point of triangle `i` nearest to `point`, and how far that is (squared).
+    fn distance(&self, i: usize, point: Vec3) -> Option<(f32, usize, Vec3)> {
+        let [a, b, c] = self.tris[i]?.corners;
+        let on = closest_point_on_triangle(point, a, b, c);
+        Some((on.distance_squared(point), i, on))
+    }
+
+    fn nearest(
+        &self,
+        among: impl Iterator<Item = usize>,
+        point: Vec3,
+    ) -> Option<(f32, usize, Vec3)> {
+        among
+            .filter_map(|i| self.distance(i, point))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// The triangles joined to `seed`, corner by corner, that face much the same way.
+    fn island(&self, seed: usize) -> Vec<usize> {
+        let Some(Face { normal: facing, .. }) = self.tris[seed] else {
+            return Vec::new();
+        };
+        let mut seen = std::collections::HashSet::from([seed]);
+        let mut island = vec![seed];
+        let mut k = 0;
+        while k < island.len() {
+            let t = self.tris[island[k]].expect("a triangle of the island");
+            k += 1;
+            for p in t.corners {
+                for &j in &self.by_corner[&(Self::corner(p), t.slot)] {
+                    let alike = |t: Face| t.normal.dot(facing).abs() >= 0.7;
+                    if self.tris[j].is_some_and(alike) && seen.insert(j) {
+                        island.push(j);
+                    }
+                }
+            }
+        }
+        island.sort_unstable();
+        island
+    }
+
+    fn bounds(&self, island: &[usize]) -> Bounds {
+        let corners = island.iter().filter_map(|&i| self.tris[i]);
+        corners.flat_map(|t| t.corners).fold(
+            (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            |(lo, hi), p| (lo.min(p), hi.max(p)),
+        )
+    }
+
+    /// The sheets of the pane `seed` is of, its own first: a window is often drawn as its
+    /// glass, the print on it, the rain and its inner face, one just over another.
+    fn sheets(&self, seed: usize) -> Vec<Vec<usize>> {
+        let own = self.island(seed);
+        let (lo, hi) = self.bounds(&own);
+        let mut seen: std::collections::HashSet<usize> = own.iter().copied().collect();
+        let mut sheets = vec![own];
+        for (i, t) in self.tris.iter().enumerate() {
+            let inside = |p: Vec3| p.cmpge(lo - 0.03).all() && p.cmple(hi + 0.03).all();
+            if seen.contains(&i) || !t.is_some_and(|t| t.corners.into_iter().all(inside)) {
+                continue;
+            }
+            let island = self.island(i);
+            seen.extend(&island);
+            let (a, b) = self.bounds(&island);
+            if a.distance(lo) < 0.03 && b.distance(hi) < 0.03 {
+                sheets.push(island);
+            }
+        }
+        sheets
+    }
+}
+
+/// The triangles (by their first index's place in `indices`, divided by 3) of the pane
+/// round `point`: the triangle nearest to it and those joined to it, corner by corner, that
+/// face much the same way, with every sheet lying on them. A bus's windows are often one mesh:
+/// each is a pane of its own.
+pub fn pane_island(mesh: &MeshData, point: Vec3) -> Vec<usize> {
+    let faces = Faces::of(mesh);
+    let nearest = faces.nearest(0..faces.tris.len(), point);
+    let mut island = nearest.map_or_else(Vec::new, |n| faces.sheets(n.1).concat());
     island.sort_unstable();
     island
 }
 
-/// `mesh` without the pane round `point` (see [`pane_island`]): a pane that fell out.
-pub fn without_pane(mesh: &MeshData, point: Vec3) -> MeshData {
-    let island = pane_island(mesh, point);
+/// A pane of a mesh a blow reached.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StruckPane {
+    /// The point of the pane nearest to the blow, just inside its edge.
+    pub point: Vec3,
+    /// The pane's least and greatest corner.
+    pub bounds: (Vec3, Vec3),
+}
+
+/// The panes of `mesh` (faces of the materials `slots`, or of any) a blow at `point` reaches,
+/// the nearest first: that one however far it is, and the others within `radius`. Strips too
+/// narrow for a window only count alone.
+pub fn panes_near(
+    mesh: &MeshData,
+    slots: Option<&[u32]>,
+    point: Vec3,
+    radius: f32,
+) -> Vec<StruckPane> {
+    let faces = Faces::of(mesh);
+    let glass = |t: Face| slots.is_none_or(|s| s.contains(&t.slot));
+    let mut near: Vec<_> = (0..faces.tris.len())
+        .filter(|&i| faces.tris[i].is_some_and(glass))
+        .filter_map(|i| faces.distance(i, point))
+        .collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut taken = vec![false; faces.tris.len()];
+    let (mut panes, mut strip) = (Vec::new(), None);
+    for (distance, seed, on) in near {
+        if !panes.is_empty() && distance > radius * radius {
+            break;
+        }
+        if taken[seed] {
+            continue;
+        }
+        let sheets = faces.sheets(seed);
+        // (the end of a windscreen that curves round the corner is no pane of its own)
+        let part_of_another = sheets[0].iter().any(|&i| taken[i]);
+        for &i in sheets.iter().flatten() {
+            taken[i] = true;
+        }
+        if part_of_another {
+            continue;
+        }
+        let [a, b, c] = faces.tris[seed].expect("a triangle with a size").corners;
+        let pane = StruckPane {
+            point: on.lerp((a + b + c) / 3.0, 0.02),
+            bounds: faces.bounds(&sheets[0]),
+        };
+        let mut size = (pane.bounds.1 - pane.bounds.0).to_array();
+        size.sort_by(f32::total_cmp);
+        if size[1] >= 0.2 {
+            panes.push(pane);
+        } else {
+            strip.get_or_insert(pane);
+        }
+    }
+    if panes.is_empty() {
+        panes.extend(strip);
+    }
+    panes
+}
+
+/// `mesh` without the triangles `island` (see [`pane_island`]): a pane that fell out.
+pub fn without_pane(mesh: &MeshData, island: &[usize]) -> MeshData {
     let mut gone = vec![false; mesh.indices.len() / 3];
-    for i in island {
+    for &i in island {
         gone[i] = true;
     }
     let mut out = MeshData {
@@ -377,23 +515,58 @@ pub fn without_pane(mesh: &MeshData, point: Vec3) -> MeshData {
 }
 
 impl Pane {
-    fn around(pane: &MeshData, impact: Vec3) -> Option<Pane> {
-        let mut nearest: Option<(f32, Vec3, Vec3)> = None;
-        for t in pane.indices.chunks_exact(3) {
-            let Some([a, b, c]) = tri(pane, t) else {
-                continue;
-            };
-            let normal = (b - a).cross(c - a).normalize_or_zero();
-            if normal.length_squared() < 0.5 {
-                continue;
-            }
-            let closest = closest_point_on_triangle(impact, a, b, c);
-            let d = closest.distance_squared(impact);
-            if nearest.is_none_or(|n| d < n.0) {
-                nearest = Some((d, closest, normal));
-            }
-        }
-        let (_, origin, normal) = nearest?;
+    /// The pane round `impact` as cracks are laid on it: on each side it is seen from, over
+    /// the outermost of its sheets, which would cover them.
+    fn sides(mesh: &MeshData, impact: Vec3) -> Vec<Pane> {
+        let faces = Faces::of(mesh);
+        let Some((_, seed, on)) = faces.nearest(0..faces.tris.len(), impact) else {
+            return Vec::new();
+        };
+        let Some(Face { normal, .. }) = faces.tris[seed] else {
+            return Vec::new();
+        };
+        let sheets: Vec<_> = (faces.sheets(seed).into_iter())
+            .filter_map(|s| {
+                let (_, i, at) = faces.nearest(s.iter().copied(), on)?;
+                let to_normal = faces.tris[i]?.seen.dot(normal) >= 0.0;
+                Some(((at - on).dot(normal), to_normal, s, at))
+            })
+            .collect();
+        [(normal, true), (-normal, false)]
+            .into_iter()
+            .filter(|(_, side)| sheets.iter().any(|s| s.1 == *side))
+            .filter_map(|(way, side)| {
+                let far = |offset: f32| if side { offset } else { -offset };
+                let outermost = sheets.iter().max_by(|a, b| far(a.0).total_cmp(&far(b.0)));
+                let (_, _, sheet, at) = outermost?;
+                Some(Pane::of(&faces, sheet, *at)?.facing(way))
+            })
+            .collect()
+    }
+
+    /// The same pane with what is laid on it on the side towards `way`.
+    fn facing(mut self, way: Vec3) -> Pane {
+        self.side = if self.normal.dot(way) < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        self
+    }
+
+    fn of(faces: &Faces, island: &[usize], impact: Vec3) -> Option<Pane> {
+        let (_, seed, origin) = faces.nearest(island.iter().copied(), impact)?;
+        let facing = faces.tris[seed]?.normal;
+        // the way the glass faces round the blow: the nearest triangle may be its bevelled edge
+        let normal = (island.iter().filter_map(|&k| faces.tris[k]))
+            .map(|t| {
+                let [a, b, c] = t.corners;
+                let away = closest_point_on_triangle(origin, a, b, c).distance_squared(origin);
+                let weight = (b - a).cross(c - a).length() / (0.05 + away);
+                t.normal * weight * t.normal.dot(facing).signum()
+            })
+            .sum::<Vec3>()
+            .normalize_or(facing);
         let reference = if normal.z.abs() < 0.9 {
             Vec3::Z
         } else {
@@ -404,12 +577,14 @@ impl Pane {
         let flat = |p: Vec3| Vec2::new((p - origin).dot(x), (p - origin).dot(y));
         // the pane's own triangles: its island (a window of a mesh of all of them), those
         // turned much as this one and near its plane (a windscreen curves round the corners)
-        let island = pane_island(pane, impact);
         let tris: Vec<PaneTri> = island
             .iter()
             .filter_map(|&k| {
-                let [a, b, c] = tri(pane, &pane.indices[k * 3..k * 3 + 3])?;
-                let n = (b - a).cross(c - a).normalize_or_zero();
+                let Face {
+                    corners: [a, b, c],
+                    normal: n,
+                    ..
+                } = faces.tris[k]?;
                 if n.dot(normal).abs() < 0.8
                     || [a, b, c]
                         .iter()
@@ -445,6 +620,7 @@ impl Pane {
             normal,
             tris,
             reach,
+            side: 1.0,
         })
     }
 
@@ -457,7 +633,7 @@ impl Pane {
         } else {
             0.0
         };
-        on_frame + self.normal * (lift + offset)
+        on_frame + self.normal * (lift + offset * self.side)
     }
 
     /// A polygon of the flat frame clipped to the pane and added as faces of `slot`.
@@ -586,20 +762,15 @@ pub fn glass_crack_mesh(
     energy: f32,
     glass: Glass,
 ) -> MeshData {
-    let Some(struck) = Pane::around(pane, impact) else {
-        return MeshData::default();
-    };
     let mut out = Layers::default();
     let strength = (energy.max(0.0) / 20_000.0).sqrt();
-    match glass {
-        Glass::Laminated => {
-            let mut rng = Rng::new(seed);
-            glass::laminated(&struck, &mut out, &mut rng, strength);
-            if let Some(half) = glass::other_half(pane, &struck, impact) {
-                glass::laminated(&half, &mut out, &mut rng, strength * 0.7);
+    for side in Pane::sides(pane, impact) {
+        match glass {
+            Glass::Laminated => {
+                glass::laminated(&side, &mut out, &mut Rng::new(seed), strength);
             }
+            Glass::Tempered => glass::tempered(&side, &mut out, seed, strength),
         }
-        Glass::Tempered => glass::tempered(&struck, &mut out, seed, strength),
     }
     out.finish()
 }
@@ -963,27 +1134,92 @@ mod tests {
         assert!(m.ranges.iter().any(|r| r.2 == SLOT_FROST));
     }
 
-    #[test]
-    fn a_blow_in_the_middle_cracks_both_halves_of_a_divided_windscreen() {
-        let mut m = quad_pane(0.5, 2);
-        let mut other = quad_pane(0.5, 2);
-        for p in &mut other.positions {
-            p.x += 1.1;
+    /// Panes a metre wide in the plane y = 0, the middle of each at `middles`, in one mesh.
+    fn panes_at(middles: &[f32]) -> MeshData {
+        let mut m = MeshData::default();
+        for x in middles {
+            let pane = quad_pane(0.5, 2);
+            let base = m.positions.len() as u32;
+            m.positions
+                .extend(pane.positions.iter().map(|p| *p + Vec3::X * *x));
+            m.normals.extend(pane.normals);
+            m.uvs.extend(pane.uvs);
+            m.indices.extend(pane.indices.iter().map(|i| i + base));
         }
-        let base = m.positions.len() as u32;
-        m.positions.extend(other.positions);
-        m.normals.extend(other.normals);
-        m.uvs.extend(other.uvs);
-        m.indices.extend(other.indices.iter().map(|i| i + base));
         m.ranges = vec![(0, m.indices.len() as u32, 0)];
-        let halves = |x: f32| {
-            let hit = Vec3::new(x, 0.0, 0.1);
-            let cracks = glass_crack_mesh(&m, 1, hit, 200_000.0, Glass::Laminated);
-            let on = |f: fn(f32) -> bool| cracks.positions.iter().any(|p| f(p.x));
-            (on(|x| x < 0.51), on(|x| x > 0.59))
+        m
+    }
+
+    #[test]
+    fn a_blow_reaches_the_nearest_pane_and_those_within_its_radius() {
+        let m = panes_at(&[0.0, 1.1, 2.2]);
+        let middles = |x: f32, radius: f32| {
+            let struck = panes_near(&m, None, Vec3::new(x, 0.0, 0.1), radius);
+            for p in &struck {
+                let on = pane_island(&m, p.point);
+                assert!(on.iter().all(|t| {
+                    let x = m.positions[m.indices[t * 3] as usize].x;
+                    (p.bounds.0.x..=p.bounds.1.x).contains(&x)
+                }));
+            }
+            (struck.iter().map(|p| (p.bounds.0.x + p.bounds.1.x) * 0.5))
+                .map(|x| (x * 10.0).round() as i32)
+                .collect::<Vec<_>>()
         };
-        assert_eq!(halves(0.54), (true, true));
-        assert_eq!(halves(-0.3), (true, false));
+        assert_eq!(middles(0.54, 0.6), [0, 11]);
+        assert_eq!(middles(1.2, 0.3), [11]);
+        assert_eq!(middles(1.2, 1.5), [11, 22, 0]);
+        assert_eq!(middles(-4.0, 0.6), [0]);
+    }
+
+    #[test]
+    fn the_glass_of_a_door_breaks_without_its_frame() {
+        // two panels side by side with common corners: the glass and the sheet metal
+        let mut m = panes_at(&[0.0, 1.0]);
+        m.ranges = vec![(0, 24, 4), (24, 24, 7)];
+        let hit = Vec3::new(0.9, 0.0, 0.0);
+        let struck = panes_near(&m, Some(&[4]), hit, 1.0);
+        assert_eq!(struck.len(), 1);
+        assert!(struck[0].bounds.1.x < 0.51);
+        let left = without_pane(&m, &pane_island(&m, struck[0].point));
+        assert_eq!(left.ranges, [(0, 24, 7)]);
+    }
+
+    #[test]
+    fn the_sheets_a_window_is_drawn_with_are_one_pane() {
+        // the glass, the print and the rain on it, and another window beside them
+        let mut m = panes_at(&[0.0, 0.0, 0.0, 1.2]);
+        for (k, p) in m.positions.iter_mut().enumerate() {
+            p.y = [0.0, 0.0007, 0.0014, 0.0][k / 9];
+        }
+        m.normals[..9].fill(Vec3::Y);
+        m.ranges = vec![(0, 24, 0), (24, 24, 2), (48, 24, 5), (72, 24, 0)];
+        let struck = panes_near(&m, Some(&[0]), Vec3::new(0.3, 0.02, 0.0), 0.2);
+        assert_eq!(struck.len(), 1);
+        let cracks = glass_crack_mesh(&m, 1, struck[0].point, 60_000.0, Glass::Tempered);
+        let above = cracks.positions.iter().filter(|p| p.y > 0.0014).count();
+        let below = cracks.positions.iter().filter(|p| p.y < 0.0).count();
+        assert_eq!(above + below, cracks.positions.len(), "none between them");
+        assert!(above > 1000 && below > 1000);
+        let left = without_pane(&m, &pane_island(&m, struck[0].point));
+        assert_eq!(left.ranges, [(0, 24, 0)]);
+        assert!(left.indices.iter().all(|&i| i >= 27));
+    }
+
+    #[test]
+    fn a_blow_on_the_bevelled_edge_of_a_pane_breaks_all_of_it() {
+        let mut m = quad_pane(0.5, 2);
+        for z in [-0.5, 0.5] {
+            m.positions.push(Vec3::new(0.51, 0.009, z));
+            m.normals.push(-Vec3::Y);
+            m.uvs.push(Vec2::ZERO);
+        }
+        m.indices.extend([2, 9, 10, 2, 10, 8]);
+        m.ranges[0].1 += 6;
+        let hit = Vec3::new(0.6, 0.0, 0.0);
+        let cracks = glass_crack_mesh(&m, 1, hit, 60_000.0, Glass::Tempered);
+        let far = cracks.positions.iter().filter(|p| p.x < -0.3).count();
+        assert!(far > 500, "{far}");
     }
 
     #[test]
@@ -1014,8 +1250,8 @@ mod tests {
     #[test]
     fn passing_over_far_triangles_changes_no_crack() {
         let mesh = quad_pane(0.6, 8);
-        let near = Pane::around(&mesh, Vec3::new(0.3, 0.0, -0.2)).unwrap();
-        let mut all = Pane::around(&mesh, Vec3::new(0.3, 0.0, -0.2)).unwrap();
+        let near = Pane::sides(&mesh, Vec3::new(0.3, 0.0, -0.2)).remove(0);
+        let mut all = Pane::sides(&mesh, Vec3::new(0.3, 0.0, -0.2)).remove(0);
         for t in &mut all.tris {
             t.bounds = (Vec2::splat(f32::MIN), Vec2::splat(f32::MAX));
         }
@@ -1031,17 +1267,8 @@ mod tests {
     #[test]
     fn only_the_window_that_was_hit_breaks_and_falls_out() {
         // two windows in one mesh, a gap between them
-        let mut m = quad_pane(0.5, 2);
-        let mut other = quad_pane(0.5, 2);
-        for p in &mut other.positions {
-            p.x += 1.2;
-        }
-        let base = m.positions.len() as u32;
-        m.positions.extend(other.positions);
-        m.normals.extend(other.normals);
-        m.uvs.extend(other.uvs);
-        m.indices.extend(other.indices.iter().map(|i| i + base));
-        m.ranges = vec![(0, m.indices.len() as u32, 0)];
+        let m = panes_at(&[0.0, 1.2]);
+        let base = m.positions.len() as u32 / 2;
         let hit = Vec3::new(1.3, 0.0, 0.1);
         assert_eq!(pane_island(&m, hit).len(), 8);
         let cracks = glass_crack_mesh(&m, 1, hit, 30_000.0, Glass::Tempered);
@@ -1049,7 +1276,7 @@ mod tests {
             cracks.positions.iter().all(|p| p.x > 0.69),
             "the other window stays whole"
         );
-        let left = without_pane(&m, hit);
+        let left = without_pane(&m, &pane_island(&m, hit));
         assert_eq!(left.indices.len(), 24);
         assert!(left.indices.iter().all(|&i| i < base));
         assert_eq!(left.ranges, [(0, 24, 0)]);

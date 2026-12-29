@@ -192,6 +192,7 @@ pub(crate) fn add_crack(
     let id = renderer.add_mesh(scene, &data);
     let instance = renderer.add_instance(scene, id, position, local, mats);
     render.glass_cracks.push((glass.mesh, instance, id));
+    render.broken_panes.push((instance, glass.point));
 }
 
 /// What a vehicle's body took: a dent, a scratch, a pane fallen out, or all of it mended.
@@ -270,8 +271,20 @@ fn add_dent(
     let Some(rest) = omsi_scene::gpu_mesh_of(ty, d.mesh) else {
         return;
     };
+    // (the glass of a door breaks but does not bend: its cracks lie on it)
+    let glass = ty.glass_slots(d.mesh).unwrap_or_default();
+    let dent = |data: &mut omsi_geometry::MeshData| {
+        let bent = shape::apply_dent(data, Some(&rest), &d.dent);
+        for &(first, count, _) in rest.ranges.iter().filter(|r| glass.contains(&r.2)) {
+            for &i in &rest.indices[first as usize..(first + count) as usize] {
+                data.positions[i as usize] = rest.positions[i as usize];
+                data.normals[i as usize] = rest.normals[i as usize];
+            }
+        }
+        bent
+    };
     if let Some((_, id, data)) = render.damaged.iter_mut().find(|(m, _, _)| *m == d.mesh) {
-        if shape::apply_dent(data, Some(&rest), &d.dent) {
+        if dent(data) {
             renderer.update_mesh(scene, *id, &data.positions, &data.normals, &data.uvs);
         }
         return;
@@ -280,7 +293,7 @@ fn add_dent(
         return;
     };
     let mut data = rest.clone();
-    if !shape::apply_dent(&mut data, Some(&rest), &d.dent) {
+    if !dent(&mut data) {
         return;
     }
     let original = scene.instances[instance].mesh;
@@ -417,7 +430,7 @@ fn lose_pane(
     let Some(current) = current else {
         return;
     };
-    let mut left = shape::without_pane(&current, point);
+    let mut left = shape::without_pane(&current, &shape::pane_island(&current, point));
     if left.indices.is_empty() {
         left = nothing();
     }
@@ -442,12 +455,16 @@ fn lose_pane(
     if rim.indices.is_empty() {
         rim = nothing();
     }
-    // (a mesh's glass breaks once: its cracks are those of this pane)
-    for k in 0..render.glass_cracks.len() {
-        let (m, crack, old) = render.glass_cracks[k];
-        if m != mesh || render.scratch_layers.iter().any(|(i, _)| *i == crack) {
-            continue;
-        }
+    // its cracks: of this mesh's broken panes, those where it was hit
+    let pane = (render.glass_cracks.iter().enumerate())
+        .filter(|(_, c)| c.0 == mesh)
+        .filter_map(|(k, c)| {
+            let (_, at) = render.broken_panes.iter().find(|p| p.0 == c.1)?;
+            Some((at.distance_squared(point), k))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((_, k)) = pane {
+        let (_, crack, old) = render.glass_cracks[k];
         let id = renderer.add_mesh(scene, &rim);
         renderer.set_instance_mesh(scene, crack, id);
         renderer.free_mesh(scene, old);
@@ -474,6 +491,7 @@ fn repair(renderer: &Renderer, scene: &mut Scene, render: &mut VehicleRender) {
         renderer.free_mesh(scene, mesh);
     }
     render.scratch_layers.clear();
+    render.broken_panes.clear();
 }
 
 pub(crate) fn carry_damage(
@@ -501,6 +519,7 @@ pub(crate) fn carry_damage(
         to.glass_cracks.push(crack);
     }
     to.scratch_layers.append(&mut from.scratch_layers);
+    to.broken_panes.append(&mut from.broken_panes);
 }
 
 #[cfg(test)]
