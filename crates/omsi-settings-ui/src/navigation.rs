@@ -29,7 +29,10 @@ impl Category {
         Some(match id {
             "resume" | "quit" => return None,
             "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" | "ai" | "police"
-            | "breakdown" => Self::Driving,
+            | "exercises" => Self::Driving,
+            "events" => Self::Driving,
+            "check" => Self::Driving,
+            "breakdown" => Self::Driving,
             "vehicle" | "world" => Self::World,
             "save" | "saveslot" | "load" | "replays" => Self::Saves,
             "shot" | "photo" => Self::Capture,
@@ -170,6 +173,9 @@ mod tests {
             ("endduty", Category::Driving),
             ("ai", Category::Driving),
             ("police", Category::Driving),
+            ("exercises", Category::Driving),
+            ("events", Category::Driving),
+            ("check", Category::Driving),
             ("breakdown", Category::Driving),
             ("vehicle", Category::World),
             ("world", Category::World),

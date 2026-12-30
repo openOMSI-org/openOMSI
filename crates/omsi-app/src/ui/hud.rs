@@ -1,6 +1,7 @@
 use super::{Renderer, Scene, Ui};
 use omsi_mapdraw::style;
 use omsi_ui::Color;
+use omsi_ui::vision::shown8;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Hud {
@@ -131,14 +132,14 @@ impl Hud {
     }
 
     pub fn thin_delay(&self, seconds: f32) -> [u8; 4] {
-        match (seconds > 59.0, seconds < -59.0, self.light) {
+        shown8(match (seconds > 59.0, seconds < -59.0, self.light) {
             (true, _, false) => [255, 179, 92, 255],
             (true, _, true) => [160, 80, 0, 255],
             (_, true, false) => [140, 190, 255, 255],
             (_, true, true) => [0, 90, 200, 255],
             (_, _, false) => [134, 214, 152, 255],
             _ => [24, 116, 56, 255],
-        }
+        })
     }
 
     pub fn shade(&self, toward: [u8; 4], k: f32, opacity: f32) -> [u8; 4] {
@@ -163,25 +164,25 @@ pub(super) fn tint(c: [u8; 4], alpha: u8) -> [u8; 4] {
 }
 
 pub(super) fn delay_color(seconds: f32) -> [u8; 4] {
-    if seconds > 59.0 {
+    shown8(if seconds > 59.0 {
         LATE
     } else if seconds < -59.0 {
         EARLY
     } else {
         ON_TIME
-    }
+    })
 }
 
 /// The information bar's delay plate. It is opaque whatever the panels' opacity, so that
 /// the delay reads over any cab while the rest of the bar stays see-through.
 pub(super) fn delay_plate(seconds: f32) -> [u8; 4] {
-    if seconds > 59.0 {
+    shown8(if seconds > 59.0 {
         LATE_PLATE
     } else if seconds < -59.0 {
         EARLY_PLATE
     } else {
         ON_TIME_PLATE
-    }
+    })
 }
 
 impl Ui {
@@ -344,9 +345,14 @@ impl Ui {
         );
         for (i, (t, kind)) in lines.iter().enumerate() {
             let (rgb, _) = kind.look();
-            let l = self
-                .text
-                .label_op(r, scene, t, px, text([rgb[0], rgb[1], rgb[2], 255]), 1.0);
+            let l = self.text.label_op(
+                r,
+                scene,
+                t,
+                px,
+                text(shown8([rgb[0], rgb[1], rgb[2], 255])),
+                1.0,
+            );
             let ly = (y0 + pad_y + lh * (i as f32 + 0.5) - l.h as f32 * 0.5).round();
             scene.overlays.push((
                 l.tex,

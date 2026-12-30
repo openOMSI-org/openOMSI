@@ -132,6 +132,9 @@ mod surf_map_tests;
 mod tests;
 
 #[cfg(test)]
+mod sign_tests;
+
+#[cfg(test)]
 mod material_tests;
 
 #[cfg(test)]

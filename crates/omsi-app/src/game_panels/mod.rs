@@ -43,8 +43,13 @@ const GAME: u64 = 1;
 pub(crate) struct GamePanels {
     pub(crate) laid_out: Option<([f32; 4], f32)>,
     pub(crate) hazard_watch: omsi_sim::ai_traffic::accident::HazardWatch,
+    /// The page of events near a stop (#5340).
+    pub(crate) events: crate::app_impl::events::OwnEvents,
     /// (copied in the integrations stage: the stages that draw the menu do not hold the traffic)
     pub(crate) accident_open: bool,
+    pub(crate) exercises: crate::app_impl::exercises::Exercises,
+    pub(crate) departure_check: crate::app_impl::departure_check::DepartureCheck,
+    pub(crate) lost: crate::app_impl::lost_property::LostDrawn,
     pub(crate) breakdown: crate::app_impl::breakdown::Breakdown,
     ui: UiState,
     draw: crate::plugin_ui::PluginPanels,
@@ -72,6 +77,8 @@ pub(crate) struct GamePanels {
     pub(crate) take: Option<u64>,
     /// The bus driven is to go to the AI: what it would do with it.
     pub(crate) give: Option<hand_over::Offer>,
+    /// The navigator's spoken directions (#5343).
+    pub(crate) directions: crate::app_impl::directions::SpokenDirections,
     /// The barriers of closed roads (#5336).
     pub(crate) barriers: crate::app_impl::road_closures::Barriers,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
