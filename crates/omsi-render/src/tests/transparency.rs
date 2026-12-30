@@ -426,9 +426,14 @@ fn glass_on_the_road_stays_as_the_camera_draws_back() {
     );
     let grey = [0.1, 0.1, 0.1, 1.0];
     let asphalt = renderer.add_material(&mut scene, None, AlphaMode::Opaque, grey, false);
-    let still = glam::Mat4::IDENTITY;
-    let road = renderer.add_surface_instance(&mut scene, mesh, DVec3::ZERO, still, vec![asphalt]);
-    scene.instances[road].render_phase = RenderPhase::Spline;
+    // (the road the glass lies on, and one well under it that cannot cover it)
+    let roads = [0.0, -0.2].map(|z| {
+        let still = glam::Mat4::IDENTITY;
+        let at = DVec3::new(0.0, 0.0, z);
+        let road = renderer.add_surface_instance(&mut scene, mesh, at, still, vec![asphalt]);
+        scene.instances[road].render_phase = RenderPhase::Spline;
+        road
+    });
     scene.smoke = vec![SmokeParticle {
         size: 1.0,
         color: [1.0, 0.0, 0.0],
@@ -455,8 +460,9 @@ fn glass_on_the_road_stays_as_the_camera_draws_back() {
                 near: 0.1,
                 far: 1000.0,
             };
-            let mut red = |road_there: bool| {
-                scene.instances[road].visible = road_there;
+            let mut red = |on_road: bool| {
+                scene.instances[roads[0]].visible = on_road;
+                scene.instances[roads[1]].visible = !on_road;
                 scene.dirty = true;
                 let rgba = renderer
                     .render_to_image(&mut scene, 128, 128, &camera, &day)
@@ -465,10 +471,10 @@ fn glass_on_the_road_stays_as_the_camera_draws_back() {
                     .filter(|c| c[0] > 110 && c[1] < c[0] / 2 && c[2] < c[0] / 2)
                     .count()
             };
-            let (bare, on_road) = (red(false), red(true));
+            let (whole, on_road) = (red(false), red(true));
             assert!(
-                bare > 20 && on_road * 10 > bare * 8,
-                "{distance} m off at {pitch}: {on_road} of {bare}"
+                whole > 20 && on_road * 10 > whole * 8,
+                "{distance} m off at {pitch}: {on_road} of {whole}"
             );
         }
     }
