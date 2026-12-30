@@ -121,7 +121,7 @@ def main() -> None:
     env.update(OMSI_BACKEND=a.backend, OMSI_GRAPHICS=a.graphics, OMSI_SEED="1",
                OMSI_HIDDEN_WINDOW="1", OMSI_NO_UPDATE="1", OMSI_MAX_FPS="1000",
                OMSI_PROFILE="1", OMSI_INPUT=a.input or
-               ("t=44 key .; t=45 keydown W" if a.suite == "texture" else "t=99999 key ."))
+               ("t=44 key .; t=45 keydown W; t=48.5 keyup W; t=48.5 keydown S" if a.suite == "texture" else "t=99999 key ."))
     if a.gpu_timers:
         env.update(OMSI_GPU_TIMERS="1", OMSI_GPU_TIMERS_SECTIONS="1")
     if a.suite == "texture":

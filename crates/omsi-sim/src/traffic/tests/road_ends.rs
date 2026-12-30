@@ -1,0 +1,107 @@
+use super::*;
+
+#[test]
+fn a_driver_with_a_choice_keeps_out_of_a_dead_end() {
+    // a lane that forks: one way ends after 50 m, the other runs round a long loop
+    let a = LaneBuilder::arc(DVec3::ZERO, 0.0, 30.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    let dead = LaneBuilder::arc(
+        DVec3::new(0.0, 30.0, 0.0),
+        10.0,
+        50.0,
+        0.0,
+        0.0,
+        LaneKind::Street,
+        3.0,
+    );
+    let on = LaneBuilder::arc(
+        DVec3::new(0.0, 30.0, 0.0),
+        350.0,
+        700.0,
+        0.0,
+        0.0,
+        LaneKind::Street,
+        3.0,
+    );
+    let mut net = Network {
+        lanes: vec![a, dead, on],
+        ..Default::default()
+    };
+    net.link(1.5);
+    assert_eq!(net.lanes[0].next.len(), 2);
+    assert!(net.reach[1] < DEAD_END && net.reach[0] >= DEAD_END && net.reach[2] >= DEAD_END);
+    for seed in 1..40 {
+        let mut car = AiState::new(0, 0.0, seed);
+        car.plan_next(&net);
+        assert_eq!(car.planned_next, Some(2), "seed {seed}");
+    }
+}
+
+#[test]
+fn road_end_keeps_parked_cars_off_short_or_visible_exits() {
+    let side = LaneBuilder::arc(DVec3::ZERO, 0., 50., 0., 0., LaneKind::Street, 3.);
+    let end = LaneBuilder::arc(side.end(), 0., 470., 0., 0., LaneKind::Street, 3.);
+    let mut net = Network {
+        lanes: vec![side, end],
+        ..Default::default()
+    };
+    net.link(1.5);
+    assert!(net.can_pull_out(0, 5.));
+    assert!(!net.can_pull_out(0, 40.));
+    assert!(!net.can_pull_out(1, 10.));
+    net.mark_visible_ends(|_| true);
+    assert!(!net.can_pull_out(0, 5.));
+    net.mark_visible_ends(|_| false);
+    net.lanes[0].density = 0.0;
+    assert!(!net.can_pull_out(0, 5.));
+}
+
+#[test]
+fn a_parked_car_needs_room_from_its_position_on_a_long_lane() {
+    let side = LaneBuilder::arc(DVec3::ZERO, 0., 700., 0., 0., LaneKind::Street, 3.);
+    let end = LaneBuilder::arc(side.end(), 0., 400., 0., 0., LaneKind::Street, 3.);
+    let mut net = Network {
+        lanes: vec![side, end],
+        ..Default::default()
+    };
+    net.link(1.5);
+    assert!(net.can_pull_out(0, 590.));
+    assert!(!net.can_pull_out(0, 620.));
+    net.lanes[1].no_cars = true;
+    net.compute_reach();
+    assert!(!net.can_pull_out(0, 590.));
+}
+
+#[test]
+fn two_short_exits_keep_an_unseen_way_out_and_reopen_when_the_camera_moves() {
+    let street =
+        |a, heading, length| LaneBuilder::arc(a, heading, length, 0., 0., LaneKind::Street, 3.);
+    let fork = street(DVec3::ZERO, 0., 30.);
+    let side = street(fork.end(), 15., 20.);
+    let end = street(side.end(), 15., 60.);
+    let other = street(fork.end(), 345., 140.);
+    let mut net = Network {
+        lanes: vec![fork, side, end, other],
+        ..Default::default()
+    };
+    net.link(1.5);
+    let reach = net.reach.clone();
+    assert!(reach.iter().all(|&r| r < DEAD_END));
+    net.mark_visible_ends(|p| p.x > 0.);
+    assert_eq!(net.visible_end, [false, true, true, false]);
+    for seed in 1..20 {
+        assert_eq!(
+            AiState::new(0, 0., seed).choose_after(&net, 0, &[]),
+            Some(3)
+        );
+    }
+    // A car already beyond the fork may still proceed and a bus may
+    // still take its scheduled turn.
+    assert_eq!(AiState::new(1, 0., 5).choose_after(&net, 1, &[]), Some(2));
+    assert_eq!(net.lanes[0].next.len(), 2);
+    net.mark_visible_ends(|_| true);
+    assert!(net.leads_to_visible_end(0));
+    net.mark_visible_ends(|p| p.x < 0.);
+    assert_eq!(net.visible_end, [false, false, false, true]);
+    assert_eq!(AiState::new(0, 0., 5).choose_after(&net, 0, &[]), Some(1));
+    assert_eq!(net.reach, reach);
+}

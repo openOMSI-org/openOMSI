@@ -6,10 +6,7 @@ use crate::scene::World;
 use omsi_sim::ai_traffic::BASE_SPAWN_RADIUS;
 use omsi_sim::ai_traffic::admission::{Budgets, Class, Denial, Retry, Verdict, decide_batch};
 use omsi_sim::ai_traffic::control::Removal;
-
-/// A car that gave up and has stood this long (s) held by nothing anybody can see goes even
-/// in view (see `Traffic::populate_seen`).
-pub(super) const PHANTOM_WAIT: f32 = 90.0;
+use omsi_sim::ai_traffic::cyclists;
 
 const MAX_SPAWN_RADIUS: f64 = 800.0;
 const BASE_TRAFFIC_TARGET: usize = 30;
@@ -263,17 +260,21 @@ impl Traffic {
                 });
             }
         }
+        // The first population pass can precede the first camera update.
+        // Do not start a stream of cars that can only stop in front of us.
+        let sim = &mut self.sim;
+        let viewer = sim.viewer;
+        let eyes = &sim.lan_eyes;
+        sim.net.mark_visible_ends(|p| {
+            viewer.map_or_else(
+                || (p - center).length() < omsi_sim::ai_traffic::viewer::NEAR_HIDE,
+                |v| !v.hides(p, 4.0, || false),
+            ) || eyes.iter().any(|v| !v.hides(p, 4.0, || false))
+        });
         let far = self.sim.spawn_radius * DESPAWN_FACTOR;
         self.send_police(world);
         self.advance_dormant();
-        // the cars somebody stands behind
-        let queued: std::collections::HashSet<u64> = self
-            .sim
-            .cars
-            .iter()
-            .filter(|c| c.stopped > 5.0)
-            .filter_map(|c| c.lead_car)
-            .collect();
+        self.sim.end_rides();
         let mut i = 0;
         let mut off_ground = 0usize;
         let mut asleep = 0usize;
@@ -304,14 +305,6 @@ impl Traffic {
             off_ground += unloaded as usize;
             let random = !c.is_bus() || c.gone;
             let r = (c.state.length as f64 * 0.5).max(2.0);
-            // standing at the end of the network (the map's edge): Omsi.exe never lets a
-            // random car stand there - once 0x71dc9c finds no next segment (0x612e10) its
-            // segment stays -1 and 0x6fe3fc deletes it the same frame (0x703bb0); a bus
-            // that gave up goes once out of sight, or too far off for the renderer to draw it
-            let at_end = c.gone
-                && c.stopped > if c.is_bus() { 20.0 } else { 0.5 }
-                && c.state.route.is_empty()
-                && self.sim.net.lanes[c.state.lane].next.is_empty();
             // (the other players of a LAN session look too)
             let from_eye = self.sim.nearest_eye(p).unwrap_or(dist);
             // a timetable bus waiting where the loaded part of its route ends
@@ -341,11 +334,8 @@ impl Traffic {
             } else if loose {
                 self.sim.is_abandoned(i) && self.out_of_sight(world, c, r)
             } else if at_edge {
-                // (its trip comes back with the tiles; kept until nobody saw it, a bus stood
-                // with its passengers at the far end of a straight road for good)
+                // Wait for the missing lanes while a player can still see the bus.
                 self.out_of_sight(world, c, r)
-                    || (c.stopped > 8.0 && from_eye > 180.0)
-                    || c.stopped > 150.0
             } else if !random {
                 // a timetable bus standing for minutes away from its stops and lights is in a
                 // jam that does not clear: it goes once nobody sees it, as one at the edge
@@ -356,40 +346,28 @@ impl Traffic {
                         c.at_station(),
                         c.light_hold,
                         c.trip_done(),
-                        || from_eye > 40.0 || self.out_of_sight(world, c, r),
+                        || self.out_of_sight(world, c, r),
                     )
-            } else if at_end
-                && (!c.is_bus()
-                    || self.out_of_sight(world, c, r)
-                    || (c.stopped > 8.0 && from_eye > 180.0)
-                    || c.stopped > 150.0
-                    || (c.stopped > 25.0 && queued.contains(&c.id) && from_eye > 25.0))
-            {
-                // (and in view too once others wait behind it: a fire engine at the end of a
-                // dead-end street held a queue of fourteen cars for two and a half minutes)
-                // (taken at once it vanished in plain view 300 m ahead; but a car kept
-                // until nobody could see it stood for good at the end of a long straight
-                // road in view, and the queue behind it - timetable buses with their
-                // passengers among them - never moved again)
-                true
             } else if c.gone || dist > far {
-                // in plain view a car stays until the renderer leaves it out anyway, and
-                // close by (the mirrors, a turn of the head) it stays in any case
-                // (one that gave up in a gridlock goes after four minutes even in view,
-                // unless right beside the viewer: kept until nobody saw it, a jam at a
-                // junction the player watched never cleared; and one held for a minute and
-                // a half by nothing anybody can see - no car, bus or light in front of it,
-                // nobody it gives way to - goes then: whatever held it, it stood against
-                // an invisible wall with the traffic queued up behind it for as long as the
-                // player looked)
+                // A car may give up its route well before the last piece of road.
+                // Only a single car actually at the end gets the distance exception.
+                let at_exit = c.gone
+                    && !c.is_bus()
+                    && c.vehicle.trailers.is_empty()
+                    && c.why.0 == "end"
+                    && c.why.1 <= 1.0
+                    && self
+                        .sim
+                        .net
+                        .lanes
+                        .get(c.state.lane)
+                        .is_some_and(|l| l.kind == LaneKind::Street && l.next.is_empty());
                 (dist > VISIBLE_RANGE * 1.3 && from_eye > NEAR_HIDE)
+                    || (at_exit
+                        && dist - r >= MIRROR_REACH
+                        && self.sim.every_eye(|v| v.clears_road_end(p, r)))
                     || self.out_of_sight(world, c, r)
                     || self.sim.jam_head_goes(i, r)
-                    || (c.gone && c.stopped > 240.0 && from_eye > 40.0)
-                    || (c.gone
-                        && c.progress.1 > PHANTOM_WAIT
-                        && matches!(c.why.0, "" | "parked" | "people")
-                        && from_eye > 25.0)
             } else {
                 false
             };
@@ -397,7 +375,7 @@ impl Traffic {
                 let c = self.sim.leave_scene(i);
                 self.drop_sounds(c.id);
                 self.events.push(TrafficEvent::Released { id: c.id });
-            } else if remove && sleeps_instead && !at_end {
+            } else if remove && sleeps_instead {
                 // (a car whose ground has gone sleeps at once; only those far away wait
                 // their turn, a few a pass)
                 if unloaded || asleep < STREET_DESPAWNS_PER_PASS {
@@ -567,6 +545,7 @@ impl Traffic {
                 // zero, are not spawned on at all; a lower density makes a lane that much less
                 // likely to be picked
                 .filter(|(_, l, ..)| !l.no_cars && l.density > 0.0)
+                .filter(|(i, ..)| !self.net.leads_to_visible_end(*i))
                 // nor, where there are others, lanes that end the network just ahead (the car
                 // would only drive into the end and wait there to be taken away)
                 .filter(|(i, ..)| {
@@ -726,7 +705,13 @@ impl Traffic {
                     return Verdict::Deny(Denial::NoGround);
                 }
                 // (a lane may carry none of the groups that drive now)
-                let Some(ty) = self.pick_type(kind, Some(r.lane)) else {
+                let cyclist = (kind == LaneKind::Street)
+                    .then(|| {
+                        let ours = types.values().filter(|t| cyclists::is_ours(&t.def));
+                        self.sim.pick_cyclist(r.lane, ours.count())
+                    })
+                    .flatten();
+                let Some(ty) = cyclist.or_else(|| self.pick_type(kind, Some(r.lane))) else {
                     return Verdict::Deny(Denial::NoPath);
                 };
                 // (nor onto the rear section of an articulated bus, nor the player's bus)
