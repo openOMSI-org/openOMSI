@@ -427,7 +427,7 @@ pub fn session_files(
         let comps = omsi_cfg::windows_components(rel);
         let mut seen: HashSet<String> = HashSet::new();
         for r in roots {
-            if original.is_some_and(|o| is_original(&r, o)) {
+            if original.is_some_and(|o| is_original(&r, o)) || omsi_cfg::made_here(&r) {
                 continue;
             }
             let dir = comps.iter().fold(r.clone(), |p, c| p.join(c));

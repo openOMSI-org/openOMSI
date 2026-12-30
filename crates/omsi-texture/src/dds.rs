@@ -547,3 +547,183 @@ mod cube_tests {
         assert_eq!(img.rgba[c + 2], 4 * 40);
     }
 }
+
+/// A PBR map as a BC7 file with its mip chain, each channel averaged on its own (the alpha
+/// is a height map, not coverage). The sides are made multiples of four.
+pub fn encode_map(img: &Image) -> Vec<u8> {
+    let (w, h) = [img.width, img.height]
+        .map(|v| v.max(1).next_multiple_of(4))
+        .into();
+    if (w, h) == (img.width, img.height) {
+        return encode_chain(img);
+    }
+    let rgba = crate::bc::resize(&img.rgba, img.width, img.height, w, h);
+    let img = Image {
+        width: w,
+        height: h,
+        rgba,
+        has_alpha: img.has_alpha,
+    };
+    encode_chain(&img)
+}
+
+/// `img`, its sides multiples of four, as `encode_map` writes it.
+fn encode_chain(img: &Image) -> Vec<u8> {
+    let (w, h) = (img.width, img.height);
+    let mut levels = vec![crate::bc7::encode(&img.rgba, w, h)];
+    let (mut rgba, mut lw, mut lh) = (img.rgba.clone(), w, h);
+    for _ in 1..crate::gpu::mip_count(w, h) {
+        (rgba, lw, lh) = halved_data(&rgba, lw, lh);
+        levels.push(crate::bc7::encode(&rgba, lw, lh));
+    }
+    let mut b = vec![0u8; 128];
+    let mut put = |o: usize, v: u32| b[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    put(0, u32::from_le_bytes(*b"DDS "));
+    put(4, 124);
+    // caps, height, width, pixel format, linear size, mip map count
+    put(8, 0x1 | 0x2 | 0x4 | 0x1000 | 0x80000 | 0x20000);
+    put(12, h);
+    put(16, w);
+    put(20, levels[0].len() as u32);
+    put(28, levels.len() as u32);
+    put(76, 32);
+    put(80, 0x4);
+    put(84, u32::from_le_bytes(*b"DX10"));
+    // texture, complex, mip map
+    put(108, 0x1000 | 0x8 | 0x40_0000);
+    // DXGI_FORMAT_BC7_UNORM, a 2D texture, one of it
+    for v in [98u32, 3, 0, 1, 0] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    for l in &levels {
+        b.extend_from_slice(l);
+    }
+    b
+}
+
+/// The next mip level of data (a normal, a roughness, a height): the plain average of 2x2
+/// texels, each channel on its own. As sRGB colours, slopes that cancel out left a tilt.
+fn halved_data(rgba: &[u8], w: u32, h: u32) -> (Vec<u8>, u32, u32) {
+    let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+    let at =
+        |x: u32, y: u32, c: usize| rgba[(y.min(h - 1) * w + x.min(w - 1)) as usize * 4 + c] as u32;
+    let mut out = Vec::with_capacity((nw * nh * 4) as usize);
+    for y in (0..nh).map(|y| y * 2) {
+        for x in (0..nw).map(|x| x * 2) {
+            for c in 0..4 {
+                let sum = at(x, y, c) + at(x + 1, y, c) + at(x, y + 1, c) + at(x + 1, y + 1, c);
+                out.push(((sum + 2) / 4) as u8);
+            }
+        }
+    }
+    (out, nw, nh)
+}
+
+/// The blocks of a BC7 file with its whole mip chain, as `encode_map` writes it (None: any
+/// other file). For PBR maps only: a colour texture's alpha has to be looked at first.
+pub fn map_blocks(b: &[u8]) -> Option<crate::TextureData> {
+    let u = |o: usize| Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?));
+    if b.get(..4)? != b"DDS " || b.get(84..88)? != b"DX10" || !matches!(u(128)?, 97..=99) {
+        return None;
+    }
+    let (h, w) = (u(12)?, u(16)?);
+    let fits = |v: u32| v > 0 && v % 4 == 0 && v as usize <= crate::MAX_DIMENSION;
+    // (a cube map is no map of a surface)
+    if !fits(w) || !fits(h) || u(112)? & 0x200 != 0 || u(28)? != crate::gpu::mip_count(w, h) {
+        return None;
+    }
+    let format = crate::PixelFormat::Bc7;
+    let mut rest = &b[148..];
+    let mut levels = Vec::new();
+    for l in 0..u(28)? {
+        let (level, after) =
+            rest.split_at_checked(format.level_bytes((w >> l).max(1), (h >> l).max(1)))?;
+        levels.push(level.to_vec());
+        rest = after;
+    }
+    Some(crate::TextureData {
+        width: w,
+        height: h,
+        format,
+        levels,
+        has_alpha: true,
+        gpu_mips: false,
+    })
+}
+
+#[cfg(test)]
+mod encode_tests {
+    use super::*;
+
+    fn picture(alpha: u8) -> Image {
+        let mut rgba = Vec::new();
+        for y in 0..16u32 {
+            for x in 0..8u32 {
+                rgba.extend_from_slice(&[(x * 30) as u8, (y * 15) as u8, 128, alpha]);
+            }
+        }
+        Image {
+            width: 8,
+            height: 16,
+            rgba,
+            has_alpha: alpha < 255,
+        }
+    }
+
+    #[test]
+    fn a_dds_with_its_chain_reads_back_whole() {
+        for alpha in [255, 100] {
+            let src = picture(alpha);
+            let bytes = encode_map(&src);
+            assert_eq!(&bytes[84..88], b"DX10");
+            let back = decode(&bytes).unwrap();
+            assert_eq!((back.width, back.height), (8, 16));
+            let off = back
+                .rgba
+                .iter()
+                .zip(&src.rgba)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap();
+            assert!(off < 32, "{off}");
+            // the game takes every level from the file, none made again
+            let t = map_blocks(&bytes).unwrap();
+            assert_eq!(t.levels.len() as u32, crate::gpu::mip_count(8, 16));
+            // a file cut short, or without its chain, is not taken as it is
+            assert!(map_blocks(&bytes[..bytes.len() - 1]).is_none());
+            let mut one = bytes.clone();
+            one[28] = 1;
+            assert!(map_blocks(&one).is_none());
+        }
+    }
+
+    #[test]
+    fn a_maps_smaller_levels_are_its_plain_average() {
+        // slopes of 0.9 left and right in turn; roughness 0.3 and 0.9; a height in the alpha
+        let texel = |x: u32| {
+            if x % 2 == 0 {
+                [243, 77, 255, 0]
+            } else {
+                [13, 230, 0, 255]
+            }
+        };
+        let img = Image {
+            width: 32,
+            height: 32,
+            rgba: (0..32 * 32).flat_map(|i| texel(i % 32)).collect(),
+            has_alpha: true,
+        };
+        let t = map_blocks(&encode_map(&img)).unwrap();
+        for (l, level) in t.levels.iter().enumerate().skip(1) {
+            let side = (32u32 >> l).max(1);
+            let px = t.format.decode_level(level, side, side, true);
+            for (c, want) in [128u8, 154, 128, 128].into_iter().enumerate() {
+                assert!(
+                    px[c].abs_diff(want) <= 3,
+                    "level {l}, channel {c}: {}",
+                    px[c]
+                );
+            }
+        }
+    }
+}

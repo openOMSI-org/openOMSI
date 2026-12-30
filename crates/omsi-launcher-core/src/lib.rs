@@ -720,7 +720,11 @@ fn inbox_entries(content: &Path) -> Vec<PathBuf> {
                 || name.eq_ignore_ascii_case(install::UNINSTALLED)
                 || name.eq_ignore_ascii_case(mods::DISABLED)
                 || name.eq_ignore_ascii_case(mods::replaced::REPLACED)
-                || name.eq_ignore_ascii_case("README.txt"))
+                || name.eq_ignore_ascii_case("README.txt")
+                // PBR maps the game made (`--pbr-map`, the Mods page's PBR card): a mod folder
+                // the game mounts as it is, which installing would spread over the content
+                // folder's own tree, out of reach of its delete button
+                || p.join("openomsi-pbr.txt").is_file())
                 && (p.is_dir()
                     || p.extension()
                         .map(|x| {

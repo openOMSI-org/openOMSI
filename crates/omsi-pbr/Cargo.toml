@@ -1,0 +1,25 @@
+[package]
+name = "omsi-pbr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "openOMSI's PBR map generator: normal, roughness and height maps for a map or a bus, written as a mod folder"
+
+[dependencies]
+omsi-cfg = { path = "../omsi-cfg" }
+omsi-lan = { path = "../omsi-lan" }
+omsi-map = { path = "../omsi-map" }
+omsi-o3d = { path = "../omsi-o3d" }
+omsi-texture = { path = "../omsi-texture" }
+anyhow.workspace = true
+glam.workspace = true
+image.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+rayon.workspace = true
+# The AI maps (PBRify): ONNX Runtime, loaded from the models folder when the tool runs -
+# nothing is linked into the game, and a game without the folder never loads it
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24"] }
+
+[target.'cfg(windows)'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }

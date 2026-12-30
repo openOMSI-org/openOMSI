@@ -30,6 +30,7 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 | Metalness | `_mm`, `_metal`, `_metallic`, `_metalness`, `_mtl` | White = metal |
 | Ambient occlusion | `_aa`, `_ao`, `_occlusion`, `_ambientocclusion`, `_ambient_occlusion` | White = open |
 | Packed ORM | `_orm`, `_arm` | Red occlusion, green roughness, blue metalness |
+| Packed ORM with height | `_ormh` | As `_orm`, the height map in its alpha |
 | Packed MRA | `_mra` | Red metalness, green roughness, blue occlusion |
 | Packed RMA | `_rma` | Red roughness, green metalness, blue occlusion |
 | Height (parallax) | `_hh`, `_height`, `_heightmap`, `_disp`, `_displacement`, `_parallax` | White = high; a grey picture |
@@ -177,10 +178,73 @@ filament
   `[light_enh]`, `[interiorlight]` or `[spotlight]` beside it for that, switched by the same
   variable.
 
+## Making maps for a map or a bus
+
+Content without maps can get them from its own textures. On the launcher's **Mods** page, the
+**PBR maps** card makes them for a map or a bus on this computer:
+
+- a normal map and a roughness map for each texture of a map's scenery, splines and ground.
+  Buildings and other objects get a light relief: a facade is a photograph, and its painted
+  windows and shadows are no dents in the wall. So do asphalt and concrete, by their names;
+- a height map (in the packed map's alpha, `_ormh`) for the ground, the splines and the objects that are roads (a crossing,
+  a bus station: told by their meshes, which lie flat), from which the Enhanced picture draws
+  cobbles, paving joints and kerbs with real depth (parallax occlusion mapping);
+- a surface for each texture: from its `.cfg` and its name (glass, water, metal, paint and
+  tiles only by whole words, so `WaterlooStation` stays stone), else matt where it is green
+  all over (leaves, grass);
+- for a bus, no relief (its panels stay smooth), only roughness and metalness.
+
+The maps go into a mod folder of their own, `Mods/PBR - <name>` in the content folder, with a
+note `openomsi-pbr.txt` in it. The game uses them from its next start; deleting the folder (the
+card's delete button) takes them out again. The original textures and the OMSI 2 folder are
+never changed. A cancelled run keeps what it made, and making the maps again goes on from there.
+The maps are derived from the authors' textures: do not pass them on without their permission.
+
+The AI maps come from Kim2091's PBRify models (CC0, made for NVIDIA's
+RTX Remix), run with ONNX Runtime on the graphics card (DirectML on Windows). The Windows x64
+release brings them and ONNX Runtime beside the game and uses Windows' own DirectML.
+Elsewhere, or for other models, they are read from a `pbr-models` folder beside the game or in its
+content folder, which goes before the release's (put every file wanted in it):
+
+| File | What it is |
+| --- | --- |
+| `1x-PBRify_NormalV3.onnx`, `1x-PBRify_RoughnessV2.onnx` | the normal and roughness models |
+| `1x-PBRify_Height.onnx` | the height model (optional: without it no height maps) |
+| `onnxruntime.dll` | ONNX Runtime (its DirectML build; a `DirectML.dll` beside it is used before Windows' own; `libonnxruntime.so` / `.dylib` elsewhere, on the processor) |
+
+The author publishes the models for PyTorch, so the release takes them converted, as one archive by
+its SHA-256 (`MODELS_SHA256` in `release.yml`). To make that archive again and compare, with
+Python 3.13:
+
+```sh
+git clone -c core.autocrlf=false https://github.com/Kim2091/PBRify_Remix
+git -C PBRify_Remix checkout 190db5378909749bdbad0f951b5724ba066ea32d
+pip install torch==2.9.1 spandrel==0.4.2 onnx==1.19.1 onnxruntime==1.23.2
+python scripts/pbr-models.py PBRify_Remix out
+```
+
+The script refuses any other input, checks that both forms of each model give the same picture, and
+prints the SHA-256 of every file and of `out/pbrify-onnx.zip`. The licence in it is the author's
+`LICENSE` (CC0 1.0), unchanged.
+
+Without the models the maps are made the simple way: relief from the texture's brightness and a
+roughness by its surface. The same runs from the command line:
+
+| Option | What it does |
+| --- | --- |
+| `--pbr-map <map>` / `--pbr-vehicle <folder or .bus>` | what to make maps for |
+| `--pbr-size <px>` | the largest side of a map made (default 512; half of it for a map's buildings and other objects) |
+| `--pbr-redo` | make every map again (only in a folder an earlier run made) |
+| `--pbr-classic` | the simple way, without the models |
+| `--pbr-models <folder>` | the models from another folder |
+| `--pbr-to <folder>` | write somewhere else than `Mods/PBR - <name>` |
+
 ## Tips
 
 - Export at the diffuse texture's resolution, or half of it.
 - Prefer one packed `_orm` file to three separate maps: one file is read instead of three.
+- Save `_nn`, `_orm` and `_ormh` as BC7 `.dds` with mipmaps: they go to the graphics card as they are
+  and take a quarter of the memory of any other file.
 - Check the green channel of a normal map. If dents look like bumps, add or remove `_gl`.
 
 ## What the maps do

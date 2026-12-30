@@ -297,6 +297,38 @@ jobs:
           ) -join "`n"
           Set-Content -Path dist/windows/FidelityFX-BINARIES-NOTICE.txt -Value $note -Encoding UTF8
           Get-ChildItem dist/windows/amd_fidelityfx_*.dll | Select-Object Name,Length
+      # The AI models of the PBR map generator (Mods page, docs/PBR.md) and ONNX Runtime, which
+      # runs them, beside the program: a folder of their own the installer would leave out. The
+      # models are CC0; their author publishes them for PyTorch only, so they were converted once
+      # (docs/PBR.md has the steps, scripts/pbr-models.py the pinned inputs) and are
+      # taken by the SHA-256 recorded here. ONNX Runtime is Microsoft's MIT-licensed package,
+      # checked by its published hash and signature. DirectML is not bundled: Windows' own is used.
+      - name: PBR models and ONNX Runtime (x64)
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        env:
+          MODELS_URL: https://github.com/openOMSI-org/openOMSI/releases/download/pbrify-onnx-1/pbrify-onnx.zip
+          MODELS_SHA256: 730149568f307ce05625eb557d702f17dd98544873e51344ad98481a85f884de
+          ORT_VERSION: 1.24.4
+          ORT_SHA512: ZjOyv495vhfVXoTJp2utRyn8ir1TFIvCj0B9JP8QZGBXS0oFx+lY7ZCZqSdnVShQX6EtxYi2T3VOtYXcmBTV4A==
+        run: |
+          $ErrorActionPreference = "Stop"
+          Invoke-WebRequest $env:MODELS_URL -OutFile models.zip
+          $have = (Get-FileHash models.zip -Algorithm SHA256).Hash.ToLower()
+          if ($have -ne $env:MODELS_SHA256) { throw "PBR models: SHA-256 $have, expected $env:MODELS_SHA256" }
+          Expand-Archive models.zip -DestinationPath dist/windows
+          $id = "microsoft.ml.onnxruntime.directml"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$id/$env:ORT_VERSION/$id.$env:ORT_VERSION.nupkg" -OutFile ort.zip
+          $have = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes("$PWD/ort.zip")))
+          if ($have -ne $env:ORT_SHA512) { throw "ONNX Runtime: SHA-512 $have, expected $env:ORT_SHA512" }
+          Expand-Archive ort.zip -DestinationPath ort
+          $dll = "ort/runtimes/win-x64/native/onnxruntime.dll"
+          $signed = Get-AuthenticodeSignature $dll
+          if ($signed.Status -ne "Valid" -or $signed.SignerCertificate.Subject -notmatch "(^|, )O=Microsoft Corporation(,|$)") { throw "ONNX Runtime's signature: $($signed.Status)" }
+          Copy-Item $dll dist/windows/
+          Copy-Item ort/LICENSE dist/windows/LICENSE-ONNXRuntime.txt
+          Copy-Item ort/ThirdPartyNotices.txt dist/windows/THIRD-PARTY-ONNXRuntime.txt
+          Get-ChildItem dist/windows/*.onnx, dist/windows/onnxruntime.dll | Select-Object Name, Length
       # The Visual C++ runtime beside the program (Microsoft allows it to be shipped
       # app-locally): without it a PC lacking the Redistributable refused to start the game
       # ("VCRUNTIME140_1.dll was not found"). It cannot be linked in instead - the OpenXR

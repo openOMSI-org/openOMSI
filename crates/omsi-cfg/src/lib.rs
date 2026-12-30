@@ -667,6 +667,17 @@ pub fn is_sandbox(path: &Path) -> bool {
         .any(|r| path.starts_with(r))
 }
 
+/// The note in a folder of PBR maps made on this computer (`openomsi --pbr-map`).
+pub const PBR_NOTE: &str = "openomsi-pbr.txt";
+
+/// Whether `path` lies in a content root of maps made on this computer: they come from other
+/// authors' textures and are not passed on.
+pub fn made_here(path: &Path) -> bool {
+    content_roots()
+        .iter()
+        .any(|r| path.starts_with(r) && r.join(PBR_NOTE).is_file())
+}
+
 /// The first content root (in the order they are searched) that has `rel`, and the file
 /// or folder found there (case-insensitive, as Windows reads the folder).
 pub fn find_in_roots(rel: &str) -> Option<(PathBuf, PathBuf)> {

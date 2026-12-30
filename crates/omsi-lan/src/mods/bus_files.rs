@@ -418,16 +418,7 @@ fn add_textures(root: &Path, ty: &VehicleType, scheme: Option<usize>, out: &mut 
         for p in variants(&found) {
             add(&mut out.all, p);
         }
-        let pbr = omsi_texture::pbr::find(&found);
-        for p in pbr
-            .normals
-            .into_iter()
-            .map(|n| n.0)
-            .chain(pbr.rough)
-            .chain(pbr.metal)
-            .chain(pbr.ao)
-            .chain(pbr.packed.map(|p| p.0))
-        {
+        for p in pbr_maps(&found) {
             add(&mut out.all, p);
         }
         out.own(found);
@@ -642,6 +633,18 @@ pub(crate) fn relative(root: &Path, path: &Path) -> Option<String> {
     (!rest.is_empty()).then(|| rest.join("/"))
 }
 
+/// The PBR maps of a texture that came with the bus or a mod, not those made on this computer.
+fn pbr_maps(texture: &Path) -> impl Iterator<Item = PathBuf> {
+    let pbr = omsi_texture::pbr::find(texture);
+    let normals = pbr.normals.into_iter().map(|n| n.0);
+    normals
+        .chain(pbr.rough)
+        .chain(pbr.metal)
+        .chain(pbr.ao)
+        .chain(pbr.packed.map(|p| p.0))
+        .filter(|p| !omsi_cfg::made_here(p))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -731,6 +734,29 @@ mod tests {
                 "Texture/body_nn.png"
             ]
         );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_bus_brings_its_authors_pbr_maps_and_not_those_made_here() {
+        let d = temp("pbr");
+        let (bus, made) = (d.join("bus"), d.join("made"));
+        for f in ["body.dds", "body_nn.dds", "seat.dds"] {
+            let p = bus.join("Vehicles/PbrTest/Texture").join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"x").unwrap();
+        }
+        let seat = made.join("Vehicles/PbrTest/Texture/seat_orm.dds");
+        std::fs::create_dir_all(seat.parent().unwrap()).unwrap();
+        std::fs::write(&seat, b"x").unwrap();
+        omsi_cfg::add_content_root(bus.clone());
+        omsi_cfg::add_content_root(made.clone());
+        let maps = |t: &str| pbr_maps(&bus.join("Vehicles/PbrTest/Texture").join(t)).count();
+        assert_eq!((maps("body.dds"), maps("seat.dds")), (1, 1));
+        std::fs::write(made.join(omsi_cfg::PBR_NOTE), b"").unwrap();
+        assert_eq!((maps("body.dds"), maps("seat.dds")), (1, 0));
+        omsi_cfg::remove_content_root(&bus);
+        omsi_cfg::remove_content_root(&made);
         let _ = std::fs::remove_dir_all(&d);
     }
 

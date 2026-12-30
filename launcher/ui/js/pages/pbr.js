@@ -1,0 +1,87 @@
+// PBR maps for a map or a bus (the Mods page): the game makes normal, roughness and
+// height maps into a mod folder of their own (`Mods/PBR - <name>`), used from the
+// game's next start. See crates/omsi-launcher-api/src/pbr.rs.
+import { html, useState, useEffect } from '../../vendor/preact-htm.js';
+import { useStore, toast } from '../store.js';
+import { t, bytes } from '../i18n.js';
+import { call } from '../api.js';
+import { Button, Card, Segmented, Select, Spinner, Notice, useConfirm } from '../ui.js';
+
+const last = (p) => String(p || '').replace(/\\/g, '/').split('/').filter(Boolean).pop() || p;
+
+/** The buses, one per folder (a run is for the folder: every bus and paint in it). */
+function busFolders(vehicles) {
+  const seen = new Map();
+  for (const v of vehicles || []) {
+    const f = v.folder || v.file.replace(/\\/g, '/').split('/').slice(0, 2).join('/');
+    if (!seen.has(f)) seen.set(f, [v.file, `${last(f)} - ${[v.manufacturer, v.name].filter(Boolean).join(' ')}`]);
+  }
+  return [...seen.values()].sort((a, b) => a[1].localeCompare(b[1]));
+}
+
+export function PbrCard() {
+  const s = useStore();
+  const [st, setSt] = useState(null);
+  const [kind, setKind] = useState('map');
+  const [target, setTarget] = useState({ map: '', vehicle: '' });
+  const [busy, setBusy] = useState(false);
+  const [ask, confirm] = useConfirm();
+  const running = st?.job?.state === 'running';
+  useEffect(() => {
+    let gone = false;
+    const load = () => call('pbr_status').then((x) => !gone && setSt(x)).catch(() => !gone && setSt({}));
+    load();
+    const every = setInterval(load, running ? 1500 : 8000);
+    return () => {
+      gone = true;
+      clearInterval(every);
+    };
+  }, [running]);
+  const act = async (cmd, args) => {
+    setBusy(true);
+    try {
+      setSt(await call(cmd, args));
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    setBusy(false);
+  };
+  const options = kind === 'map' ? (s.maps || []).map((m) => [m.file, m.friendly || m.name || last(m.file.replace(/\/global\.cfg$/i, ''))]).sort((a, b) => a[1].localeCompare(b[1])) : busFolders(s.vehicles);
+  const chosen = target[kind];
+  const make = () => act('pbr_make', { kind, target: chosen });
+  const remove = async (f) => {
+    const ok = await ask({ title: 'Delete these PBR maps?', text: [t('{name} ({size}) is deleted. The old textures are back at the next start of the game.', { name: f.name, size: bytes(f.bytes) })], yes: 'Delete', danger: true });
+    if (ok) act('pbr_remove', { name: f.name });
+  };
+  const job = st?.job;
+  const pct = job?.total ? (100 * job.done) / job.total : 0;
+  return html`<${Card} title="PBR maps">
+    ${confirm}
+    <div class="stack">
+      <p class="muted small" style="margin:0">${t('Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.')} ${t('The maps take a little more graphics memory: about 80 MB for a large map.')}</p>
+      ${st && !st.models && html`<${Notice} kind="warn">${t('The AI models are missing (see docs/PBR.md): simpler maps are made.')}</${Notice}>`}
+      <${Segmented} full value=${kind} options=${[['map', 'Map'], ['vehicle', 'Bus']]} onChange=${setKind} />
+      <${Select} raw value=${chosen} options=${options} placeholder=${kind === 'map' ? 'Choose a map' : 'Choose a bus'} disabled=${running} onChange=${(v) => setTarget({ ...target, [kind]: v })} />
+      ${running
+        ? html`<div class="grid-2"><${Button} kind="primary" disabled label="Running" /><${Button} icon="x" label="Cancel" disabled=${busy} onClick=${() => act('pbr_cancel')} /></div>`
+        : html`<${Button} kind="primary" icon="star" label="Make PBR maps" disabled=${busy || !st || !chosen || st.game === false} onClick=${make} />`}
+      ${job && html`<div class="stack" style="gap:4px">
+        <div class="small"><b>${last(job.target.replace(/\/global\.cfg$/i, ''))}</b> - ${t({ running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' }[job.state] || job.state)}${job.total ? ` - ${t('{done} of {total} textures', { done: job.done, total: job.total })}` : ''} - ${Math.round(job.seconds)} s</div>
+        ${running && html`<div class="progress"><div style=${`width:${pct.toFixed(1)}%`}></div></div>`}
+        ${running && !job.total && html`<div class="row muted small"><${Spinner} /></div>`}
+        ${job.message && !running && html`<div class=${'small selectable ' + (job.state === 'failed' ? '' : 'muted')} style=${job.state === 'failed' ? 'color:var(--danger)' : ''}>${job.message}</div>`}
+        ${job.state === 'cancelled' && html`<div class="muted small">${t('What is done is kept: start again to go on.')}</div>`}
+      </div>`}
+      ${st?.folders?.length > 0 && html`<div class="list" style="margin:0 -8px">
+        ${st.folders.map((f) => html`<div class="list-item">
+          <div class="grow" style="min-width:0">
+            <div class="title ellipsis">${f.name}</div>
+            <div class="sub">${[t(f.kind === 'vehicle' ? 'Bus' : 'Map'), bytes(f.bytes), f.ai && 'PBRify'].filter(Boolean).join(' - ')}</div>
+          </div>
+          <${Button} small kind="ghost" icon="folder" title="Open" onClick=${() => call('open_path', { path: f.path }).catch((e) => toast(t(e.message), 'error'))} />
+          <${Button} small kind="ghost" icon="trash" title="Delete" disabled=${busy || running} onClick=${() => remove(f)} />
+        </div>`)}
+      </div>`}
+    </div>
+  </${Card}>`;
+}

@@ -298,12 +298,25 @@ pub fn prepare_texture(
     queue: &wgpu::Queue,
     data: &omsi_texture::TextureData,
 ) -> Option<PreparedTexture> {
+    prepare_texture_as(device, queue, data, false)
+}
+
+/// `prepare_texture`; `linear`: data, not colours (a PBR map), read as the bytes it has.
+fn prepare_texture_as(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    data: &omsi_texture::TextureData,
+    linear: bool,
+) -> Option<PreparedTexture> {
     if let Some(small) = fit_texture(data, device.limits().max_texture_dimension_2d) {
-        return prepare_texture(device, queue, &small);
+        return prepare_texture_as(device, queue, &small, linear);
     }
     let _turn = gl_worker_turn();
     use omsi_texture::PixelFormat;
-    let format = wgpu_format(data.format)?;
+    let mut format = wgpu_format(data.format)?;
+    if linear {
+        format = format.remove_srgb_suffix();
+    }
     let (w, h) = (data.width.max(1), data.height.max(1));
     if data.levels.is_empty()
         || (data.format == PixelFormat::Rgba8
@@ -347,7 +360,7 @@ pub fn prepare_texture(
         Err(TextureCreationError::OutOfMemory) => {
             drop(_turn);
             return smaller_upload(data)
-                .and_then(|small| prepare_texture(device, queue, &small))
+                .and_then(|small| prepare_texture_as(device, queue, &small, linear))
                 .or_else(|| try_stand_in_texture(device, queue).map(PreparedTexture));
         }
         Err(TextureCreationError::Invalid) if data.format.is_mobile_compressed() => {
@@ -783,18 +796,25 @@ impl Renderer {
                 (s * 255.0 + 0.5).clamp(0.0, 255.0) as u8
             })
         });
-        let mut up = |img: &omsi_texture::Image| {
+        let mut up = |map: &omsi_texture::TextureData| {
+            if map.format.is_compressed() {
+                if let Some(t) = prepare_texture_as(&self.device, &self.queue, map, true) {
+                    scene.textures.push(t.0);
+                    return scene.textures.len() - 1;
+                }
+            }
             let data = omsi_texture::Image {
-                width: img.width,
-                height: img.height,
+                width: map.width,
+                height: map.height,
                 // (the alpha is not sRGB-encoded: a height map in it stays as it is)
-                rgba: img
-                    .rgba
+                rgba: map
+                    .format
+                    .decode_level(&map.levels[0], map.width, map.height, false)
                     .iter()
                     .enumerate()
                     .map(|(i, b)| if i % 4 == 3 { *b } else { lut[*b as usize] })
                     .collect(),
-                has_alpha: img.has_alpha,
+                has_alpha: map.has_alpha,
             };
             // (each channel averaged on its own down the mip chain: the alpha of an ORM map
             // is a height map, not a coverage that should weigh the other channels)

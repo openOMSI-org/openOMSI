@@ -10762,6 +10762,32 @@ _version: 2
   en: "{passengers} passengers will remember it"
 "{players} online":
   en: "{players} online"
+"PBR maps":
+  en: "PBR maps"
+"Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.":
+  en: "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game."
+"The maps take a little more graphics memory: about 80 MB for a large map.":
+  en: "The maps take a little more graphics memory: about 80 MB for a large map."
+"The AI models are missing (see docs/PBR.md): simpler maps are made.":
+  en: "The AI models are missing (see docs/PBR.md): simpler maps are made."
+"Make PBR maps":
+  en: "Make PBR maps"
+"Running":
+  en: "Running"
+"Failed":
+  en: "Failed"
+"Cancelled":
+  en: "Cancelled"
+"{done} of {total} textures":
+  en: "{done} of {total} textures"
+"What is done is kept: start again to go on.":
+  en: "What is done is kept: start again to go on."
+"Delete these PBR maps?":
+  en: "Delete these PBR maps?"
+"{name} ({size}) is deleted. The old textures are back at the next start of the game.":
+  en: "{name} ({size}) is deleted. The old textures are back at the next start of the game."
+"PBR maps are being made already":
+  en: "PBR maps are being made already"
 "Streamer mode":
   en: "Streamer mode"
 "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host":

@@ -14,6 +14,7 @@ mod friends;
 mod game_choices;
 pub mod i18n;
 mod lines;
+mod pbr;
 mod photos;
 mod plugin_catalog;
 mod profiles;
@@ -1003,6 +1004,12 @@ pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         .map_err(|e| core::i18n::tr(&e))
 }
 
+fn tour_buses(map: &str, group: &str, date: &str) -> Answer {
+    let buses = core::tour_buses(map, group, date).into_iter();
+    let each = |(file, paint, number)| json!({ "file": file, "paint": paint, "number": number });
+    Ok(json!(buses.map(each).collect::<Vec<_>>()))
+}
+
 fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
     match cmd {
         "bootstrap" => bootstrap(p),
@@ -1019,16 +1026,11 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "vehicles" => vehicles(p),
         "weather" => weather(),
         "nearest_airport" => nearest_airport(arg::<String>(args, "map")?),
-        "tour_buses" => Ok(json!(
-            core::tour_buses(
-                &arg::<String>(args, "map")?,
-                &arg::<String>(args, "group")?,
-                &arg::<String>(args, "date")?
-            )
-            .into_iter()
-            .map(|(file, paint, number)| json!({ "file": file, "paint": paint, "number": number }))
-            .collect::<Vec<_>>()
-        )),
+        "tour_buses" => tour_buses(
+            &arg::<String>(args, "map")?,
+            &arg::<String>(args, "group")?,
+            &arg::<String>(args, "date")?,
+        ),
         c if weather::COMMANDS.contains(&c) => weather::answer(c, args),
         "lines" => lines(arg::<String>(args, "map")?, arg::<String>(args, "date")?),
         "ibis" => ibis(
@@ -1145,6 +1147,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "optimise_cancel" => optimise_cancel(),
         "optimise_restore" => optimise_restore(),
         c if c.starts_with("auto_setup_") => auto_setup::answer(&c[11..], args, p),
+        c if c.starts_with("pbr_") => pbr::answer(&c[4..], args),
         "keybindings_get" => keybindings_get(),
         "input_profiles" => Ok(core::input_profiles::list()),
         "input_profile_create" => core::input_profiles::create(&arg::<String>(args, "name")?)

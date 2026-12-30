@@ -1026,22 +1026,20 @@ fn rt_gi_directional_sh_brightens_normal_facing_bounce_and_preserves_flat() {
             },
             false,
         );
+        let flat = |texel: [u8; 4]| {
+            omsi_texture::TextureData::from_image(omsi_texture::Image {
+                width: 4,
+                height: 4,
+                rgba: texel.repeat(16),
+                has_alpha: false,
+            })
+        };
         renderer.add_pbr_maps(
             &mut scene,
             tex,
             &omsi_texture::pbr::PbrImages {
-                normal: tn.map(|n| omsi_texture::Image {
-                    width: 4,
-                    height: 4,
-                    rgba: [n[0], n[1], n[2], 255].repeat(16),
-                    has_alpha: false,
-                }),
-                orm: Some(omsi_texture::Image {
-                    width: 4,
-                    height: 4,
-                    rgba: [255, 255, 0, 255].repeat(16),
-                    has_alpha: false,
-                }),
+                normal: tn.map(|n| flat([n[0], n[1], n[2], 255])),
+                orm: Some(flat([255, 255, 0, 255])),
                 flags: [if tn.is_some() { 1.0 } else { 0.0 }, 1.0, 1.0, 1.0],
             },
         );

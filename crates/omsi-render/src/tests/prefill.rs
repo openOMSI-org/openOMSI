@@ -62,7 +62,7 @@ fn leaves_and_fences(msaa: u32) {
         relief,
         &omsi_texture::pbr::PbrImages {
             normal: None,
-            orm: Some(heights),
+            orm: Some(omsi_texture::TextureData::from_image(heights)),
             flags: [4.0, 0.0, 0.0, 0.0],
         },
     );

@@ -34,6 +34,7 @@ mod format_tests;
 pub const MAX_DIMENSION: usize = 16384;
 
 pub mod pbr;
+pub mod pbr_gen;
 pub mod season_mix;
 mod solid;
 pub use gpu::{GpuOptions, PixelFormat, TextureData, gpu_options, set_gpu_options};

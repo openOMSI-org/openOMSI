@@ -11,13 +11,16 @@
 //! The short suffixes are doubled letters: OMSI's mods name their night maps `_n` (the
 //! Procity's `bord_bwc_n.tga`) and use `_r` and `_m` for all sorts of things.
 //! - `bus_orm`, `bus_arm` (occlusion, roughness, metalness in red, green, blue), `bus_mra`
-//!   (metalness, roughness, occlusion);
+//!   (metalness, roughness, occlusion), `bus_ormh` (`_orm` with a height map in its alpha);
 //!
 //! each as `.png`, `.tga`, `.dds`, `.bmp` or `.jpg`. The single maps are packed into one
 //! occlusion/roughness/metalness picture for the GPU. OMSI itself knows none of this: a map
 //! without such files looks as it always did.
+//!
+//! A `_nn`, `_orm` or `_ormh` written as BC7 with its mip chain goes to the GPU as it is, at a quarter
+//! of the memory (what `openomsi --pbr-map` writes).
 
-use crate::Image;
+use crate::{GpuOptions, Image, TextureData};
 use std::path::{Path, PathBuf};
 
 const EXTS: [&str; 6] = ["png", "tga", "dds", "bmp", "jpg", "jpeg"];
@@ -40,6 +43,8 @@ pub struct PbrFiles {
     /// A packed map and its channel order: occlusion, roughness, metalness as (r, g, b)
     /// indices.
     pub packed: Option<(PathBuf, [usize; 3])>,
+    /// The packed map has the height map in its alpha.
+    pub packed_height: bool,
     /// A height map (white high): the Enhanced picture's parallax occlusion mapping.
     pub height: Option<PathBuf>,
 }
@@ -57,16 +62,16 @@ impl PbrFiles {
 
 /// The PBR maps as they go to the GPU.
 pub struct PbrImages {
-    pub normal: Option<Image>,
+    pub normal: Option<TextureData>,
     /// Occlusion, roughness, metalness in red, green, blue.
-    pub orm: Option<Image>,
+    pub orm: Option<TextureData>,
     /// normal (1, or 2 for an OpenGL-style map; 4 more with a height map in the ORM map's
     /// alpha), occlusion, roughness, metalness present.
     pub flags: [f32; 4],
 }
 
-/// Largest side a PBR map is kept at on the GPU (they are uncompressed: a normal map
-/// does not survive DXT1).
+/// Largest side a PBR map is kept at on the GPU (uncompressed, unless it comes as BC7: a
+/// normal map does not survive DXT1).
 const MAX_SIDE: u32 = 4096;
 
 /// The PBR files beside `diffuse` (none: an empty set).
@@ -135,7 +140,10 @@ pub fn find(diffuse: &Path) -> PbrFiles {
         "ambient_occlusion",
     ]);
     out.height = pick(&["height", "heightmap", "displacement", "parallax"]);
-    if let Some(p) = pick(&["orm", "arm"]) {
+    if let Some(p) = pick(&["ormh"]) {
+        out.packed = Some((p, [0, 1, 2]));
+        out.packed_height = true;
+    } else if let Some(p) = pick(&["orm", "arm"]) {
         out.packed = Some((p, [0, 1, 2]));
     } else if let Some(p) = pick(&["mra"]) {
         out.packed = Some((p, [2, 1, 0]));
@@ -184,8 +192,29 @@ fn load(p: &Path) -> Option<Image> {
         .ok()
 }
 
+/// A map the GPU takes as the file has it: BC7 with its whole mip chain.
+fn ready(p: &Path, o: GpuOptions) -> Option<TextureData> {
+    if !o.bc || !p.extension()?.eq_ignore_ascii_case("dds") {
+        return None;
+    }
+    crate::dds::map_blocks(&omsi_cfg::vfs::read(p).ok()?)
+}
+
+/// A level of `t` of some 64 texels a side as a picture, to tell what it shows.
+fn glance(t: &TextureData) -> Image {
+    let level = (t.width.max(t.height) / 64).checked_ilog2().unwrap_or(0) as usize;
+    let level = level.min(t.levels.len() - 1);
+    let (w, h) = ((t.width >> level).max(1), (t.height >> level).max(1));
+    Image {
+        width: w,
+        height: h,
+        rgba: t.format.decode_level(&t.levels[level], w, h, false),
+        has_alpha: t.has_alpha,
+    }
+}
+
 /// An image no larger than `max` a side (halved as often as needed).
-fn capped(mut img: Image, max: u32) -> Image {
+pub fn capped(mut img: Image, max: u32) -> Image {
     while img.width > max || img.height > max {
         let (rgba, w, h) = crate::bc::downsample(&img.rgba, img.width, img.height);
         img = Image {
@@ -254,16 +283,23 @@ fn is_grey(img: &Image) -> bool {
 
 /// Read and pack the maps of `files` for the GPU (None: nothing usable).
 pub fn load_set(files: &PbrFiles) -> Option<PbrImages> {
+    load_set_with(files, crate::gpu_options())
+}
+
+fn load_set_with(files: &PbrFiles, o: GpuOptions) -> Option<PbrImages> {
     if files.is_empty() {
         return None;
     }
     // the first candidate that is a normal map
     let mut normal_gl = false;
     let normal = files.normals.iter().find_map(|(p, gl)| {
-        let i = load(p)?;
-        if looks_like_normal_map(&i) {
+        let t = match ready(p, o) {
+            Some(t) => t,
+            None => TextureData::from_image(capped(load(p)?, MAX_SIDE)),
+        };
+        if looks_like_normal_map(&glance(&t)) {
             normal_gl = *gl;
-            Some(capped(i, MAX_SIDE))
+            Some(t)
         } else {
             log::info!(
                 "{}: not a normal map (a night map by OMSI's `_n` naming?): left alone",
@@ -291,14 +327,26 @@ pub fn load_set(files: &PbrFiles) -> Option<PbrImages> {
     let rough = grey(&files.rough);
     let metal = grey(&files.metal);
     let ao = grey(&files.ao);
-    let packed = files
-        .packed
-        .as_ref()
-        .and_then(|(p, order)| load(p).map(|i| (i, *order)));
     let mut flags = [0.0f32; 4];
     if normal.is_some() {
         flags[0] = if normal_gl { 2.0 } else { 1.0 };
     }
+    if let Some((p, [0, 1, 2])) = &files.packed {
+        let whole = files.packed_height || files.height.is_none();
+        if let Some(orm) = ready(p, o).filter(|_| whole) {
+            let relief = if files.packed_height { 4.0 } else { 0.0 };
+            flags = [flags[0] + relief, 1.0, 1.0, 1.0];
+            return Some(PbrImages {
+                normal,
+                orm: Some(orm),
+                flags,
+            });
+        }
+    }
+    let packed = files
+        .packed
+        .as_ref()
+        .and_then(|(p, order)| load(p).map(|i| (i, *order)));
     let orm = if let Some((img, order)) = packed {
         let img = capped(img, MAX_SIDE);
         let (w, h) = (img.width, img.height);
@@ -307,6 +355,12 @@ pub fn load_set(files: &PbrFiles) -> Option<PbrImages> {
             rgba[i * 4] = px[order[0]];
             rgba[i * 4 + 1] = px[order[1]];
             rgba[i * 4 + 2] = px[order[2]];
+            if files.packed_height {
+                rgba[i * 4 + 3] = px[3];
+            }
+        }
+        if files.packed_height {
+            flags[0] += 4.0;
         }
         flags[1] = 1.0;
         flags[2] = 1.0;
@@ -315,7 +369,7 @@ pub fn load_set(files: &PbrFiles) -> Option<PbrImages> {
             width: w,
             height: h,
             rgba,
-            has_alpha: false,
+            has_alpha: files.packed_height,
         })
     } else if rough.is_some() || metal.is_some() || ao.is_some() {
         // the largest of the single maps sets the size
@@ -361,7 +415,8 @@ pub fn load_set(files: &PbrFiles) -> Option<PbrImages> {
     };
     // the height map into the ORM map's alpha (one more texture slot is none the scene shader
     // has to spare): an ORM map of "nothing known" made for it where there is none
-    let height = files.height.as_ref().and_then(|p| {
+    let height = files.height.as_ref().filter(|_| !files.packed_height);
+    let height = height.and_then(|p| {
         let i = load(p)?;
         if is_grey(&i) {
             Some(i)
@@ -392,7 +447,11 @@ pub fn load_set(files: &PbrFiles) -> Option<PbrImages> {
     if normal.is_none() && orm.is_none() {
         return None;
     }
-    Some(PbrImages { normal, orm, flags })
+    Some(PbrImages {
+        normal,
+        orm: orm.map(TextureData::from_image),
+        flags,
+    })
 }
 
 #[cfg(test)]
@@ -417,6 +476,45 @@ mod tests {
             has_alpha: false,
         };
         assert!(!looks_like_normal_map(&night));
+    }
+
+    /// What `openomsi --pbr-map` writes goes up as BC7 blocks, its height map in the packed
+    /// map's alpha; without BC it is decoded, the height map kept.
+    #[test]
+    fn a_written_set_goes_up_compressed() {
+        let dir = std::env::temp_dir().join(format!("omsi_pbr_bc7_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let map = |px: [u8; 4]| Image {
+            width: 30,
+            height: 32,
+            rgba: px.repeat(30 * 32),
+            has_alpha: true,
+        };
+        let (nn, orm) = (map([128, 128, 255, 255]), map([255, 200, 0, 90]));
+        std::fs::write(dir.join("road_nn.dds"), crate::dds::encode_map(&nn)).unwrap();
+        std::fs::write(dir.join("road_ormh.dds"), crate::dds::encode_map(&orm)).unwrap();
+        let files = find(&dir.join("road.bmp"));
+        for bc in [true, false] {
+            let o = GpuOptions {
+                bc,
+                ..Default::default()
+            };
+            let set = load_set_with(&files, o).unwrap();
+            assert_eq!(set.flags, [5.0, 1.0, 1.0, 1.0]);
+            for (t, want) in [
+                (set.normal, [128, 128, 255, 255]),
+                (set.orm, [255, 200, 0, 90]),
+            ] {
+                let t = t.unwrap();
+                assert_eq!((t.width, t.height), (32, 32));
+                assert_eq!(t.format == crate::PixelFormat::Bc7, bc);
+                assert_eq!(t.levels.len(), if bc { 6 } else { 1 });
+                let px = t.format.decode_level(&t.levels[0], 32, 32, false);
+                let off = |i: usize| px[i].abs_diff(want[i]);
+                assert!((0..4).all(|i| off(i) < 4), "{:?}", &px[..4]);
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

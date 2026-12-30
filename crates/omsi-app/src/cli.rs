@@ -7,6 +7,7 @@ pub(crate) const DEFAULT_SIZE: &str = "1600x900";
 
 #[derive(Parser, Debug, Clone)]
 #[command(name = "openomsi", version = crate::startup::VERSION, about = "openOMSI")]
+#[command(group(clap::ArgGroup::new("pbr_target").args(["pbr_map", "pbr_vehicle"])))]
 pub(crate) struct Args {
     /// Write a support package (a ZIP for a GitHub issue: the system, the graphics device and
     /// settings, no paths, names or log text) to this file and end, without starting the game.
@@ -333,6 +334,33 @@ pub(crate) struct Args {
     /// Where --pack-map writes: the server's content folder (hard links), or a .zip.
     #[arg(long, requires = "pack_map")]
     pub(crate) pack_to: Option<PathBuf>,
+    /// Make PBR maps (normal, occlusion/roughness) for the textures of a map (name, folder
+    /// or global.cfg) that have none, into a mod folder of their own, and quit.
+    #[arg(long, conflicts_with = "pbr_vehicle")]
+    pub(crate) pbr_map: Option<String>,
+    /// --pbr-map for a vehicle (its folder under Vehicles, or a .bus in it).
+    #[arg(long)]
+    pub(crate) pbr_vehicle: Option<String>,
+    /// Where --pbr-map writes (default: `<content>/Mods/PBR - <map>`).
+    #[arg(long)]
+    pub(crate) pbr_to: Option<PathBuf>,
+    /// --pbr-map: how deep the relief is (1 moderate, 2 strong).
+    #[arg(long, requires = "pbr_target", default_value_t = 1.0)]
+    pub(crate) pbr_strength: f32,
+    /// --pbr-map: the largest side of a normal, roughness or height map, in pixels (half of
+    /// it for a map's objects).
+    #[arg(long, requires = "pbr_target", default_value_t = 512)]
+    pub(crate) pbr_size: u32,
+    /// --pbr-map: make the maps again that an earlier run made.
+    #[arg(long, requires = "pbr_target")]
+    pub(crate) pbr_redo: bool,
+    /// --pbr-map: the folder of the PBRify models and ONNX Runtime (default: `pbr-models`
+    /// beside the game, else in its content folder).
+    #[arg(long, requires = "pbr_target")]
+    pub(crate) pbr_models: Option<PathBuf>,
+    /// --pbr-map: make the maps the classic way (from the brightness), without the models.
+    #[arg(long, requires = "pbr_target")]
+    pub(crate) pbr_classic: bool,
     /// Enhanced graphics, as the settings' `enhanced=1`: the physically based renderer
     /// (high-range lighting with GGX reflections, a computed sky, soft sun shadows,
     /// automatic exposure, a glow around real highlights and the PBR Neutral tone curve).
