@@ -668,7 +668,7 @@ fn excavation_keeps_ordinary_depth_prefilling_without_a_gpu() {
 }
 
 #[test]
-fn an_excavation_is_prefilled_at_1x_only_on_apple_graphics() {
+fn an_excavation_is_prefilled_at_1x_only_where_it_pays() {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::NOOP;
     descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
@@ -748,16 +748,22 @@ fn an_excavation_is_prefilled_at_1x_only_on_apple_graphics() {
         fog_density: 0.0,
         ..Default::default()
     };
-    renderer.counts.borrow_mut().clear();
-    renderer
-        .render_to_image(&mut scene, 16, 16, &camera, &lighting)
-        .unwrap();
-    let prefilled = renderer
-        .counts
-        .borrow()
-        .get("presurface prepass batches")
-        .is_some_and(|n| *n > 0.0);
-    assert_eq!(prefilled, cfg!(target_vendor = "apple"));
+    let mut prefilled = |renderer: &mut Renderer| {
+        renderer.counts.borrow_mut().clear();
+        renderer
+            .render_to_image(&mut scene, 16, 16, &camera, &lighting)
+            .unwrap();
+        renderer
+            .counts
+            .borrow()
+            .get("presurface prepass batches")
+            .is_some_and(|n| *n > 0.0)
+    };
+    assert_eq!(prefilled(&mut renderer), cfg!(target_vendor = "apple"));
+    renderer.single_prefill = crate::pipelines::scene::single_prefill(0x10de);
+    assert!(prefilled(&mut renderer), "NVIDIA cards gain");
+    renderer.single_prefill = crate::pipelines::scene::single_prefill(0x1002);
+    assert_eq!(prefilled(&mut renderer), cfg!(target_vendor = "apple"));
 }
 
 #[test]

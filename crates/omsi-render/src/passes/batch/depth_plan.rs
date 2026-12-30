@@ -173,8 +173,12 @@ pub(super) fn prepass_items(
                     entry: inst.base + *slot,
                 };
                 // Ground must finish composing before its coverage can occlude later layers.
+                // (A blended body stays out as well: it can lose to a pane drawn before it, and
+                // its depth would leave a hole - the sky in a window of Thüringer Wald's pool.)
                 if deferred {
-                    let safe = !cut && phase as u8 >= RenderPhase::BeforeNormal as u8;
+                    let safe = !cut
+                        && pre_kind != PIPE_BLEND
+                        && phase as u8 >= RenderPhase::BeforeNormal as u8;
                     track_safe_prefill(&mut safe_items, &items, item, safe);
                 }
                 if cut || left_out {

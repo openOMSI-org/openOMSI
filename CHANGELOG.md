@@ -885,6 +885,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   from *High* up choose it; your own settings stay as they are. It runs with *Enhanced* only, and not
   with a headset, a triple screen, OpenGL, DirectX 11 or on phones. The same row now offers FXAA and
   turning all edge smoothing off, and with DLSS, FSR 3 / 4 or MetalFX it says that the upscaler does it.
+- **More frames with *Enhanced* and TAA, FXAA or no edge smoothing on NVIDIA cards**, where an excavation
+  is in view: what is hidden behind something else is no longer shaded there. On a GeForce RTX 4060 Ti at
+  1080p, TAA in Thüringer Wald went from 111 to 135 fps in dry weather and from 91 to 107 in rain. Places
+  without excavations stay as they were.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
 - **Discord status is on by default**: friends see the map, the bus and the line you drive. This version
@@ -899,6 +903,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No more holes with the sky in some windows (Enhanced)**: with an excavation in view, a bit of sky could
+  show in a building's window, as at the swimming hall in Thüringer Wald.
 - **No more squares of light at night (Enhanced)**: the light that lit surfaces throw back on walls and
   roads near them stood there in small squares and as a faint grid, coarsest with *Lightweight ambient
   occlusion*. It fades out softly again (#5511).
