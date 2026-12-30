@@ -127,6 +127,15 @@ impl LostProperty {
         self.things.retain(|t| t.found);
         self.changed += 1;
     }
+
+    /// Lost property was switched off: clear items and any waiting news.
+    pub fn clear(&mut self) {
+        if !self.things.is_empty() {
+            self.things.clear();
+            self.changed += 1;
+        }
+        self.news.clear();
+    }
 }
 
 impl PeopleSim {
@@ -279,6 +288,21 @@ mod tests {
             assert_eq!(l.things.is_empty(), found);
             assert_eq!(l.hand_in(), 0);
         }
+    }
+
+    #[test]
+    fn clear_removes_things_and_news_and_marks_changed() {
+        let mut l = with(Some(1));
+        l.frame(true);
+        l.frame(false);
+        l.frame(true);
+        let changed = l.changed;
+        l.clear();
+        assert!(l.things.is_empty());
+        assert_eq!(l.take_news(), None);
+        assert_eq!(l.changed, changed + 1);
+        l.clear();
+        assert_eq!(l.changed, changed + 1);
     }
 
     #[test]
