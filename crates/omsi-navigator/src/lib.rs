@@ -29,7 +29,6 @@ use omsi_render::{Renderer, Scene, TextureId};
 use omsi_sim::traffic::{LaneKind, Network};
 use omsi_ui::paint::Align;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
-
 use omsi_sim::ai_traffic::TrafficSim;
 
 // --- colours (sRGB) -------------------------------------------------------------------
@@ -51,7 +50,6 @@ const TRANSIT_TEXT: Color = Color::rgba(80, 200, 110, 1.0);
 const BUS: Color = Color::rgba(226, 58, 52, 1.0);
 const TRAM: Color = Color::rgba(226, 58, 52, 1.0);
 const TRAM_TEXT: Color = Color::rgba(255, 130, 120, 1.0);
-
 /// The other players of a LAN session or server: an arrow the way they face, with their name.
 const PLAYER: Color = Color::rgba(190, 96, 255, 1.0);
 const FRIEND: Color = Color::rgba(22, 132, 72, 1.0);
