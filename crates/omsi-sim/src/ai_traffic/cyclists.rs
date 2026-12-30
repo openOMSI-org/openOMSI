@@ -121,6 +121,23 @@ mod tests {
     }
 
     #[test]
+    fn both_lamps_are_lit_with_the_lights_on() {
+        let host = crate::VehicleHost::new(crate::SimClock::default());
+        let mut v = VehicleInstance::new(Arc::new(bicycle()), host);
+        for lights in [false, true] {
+            let frame = crate::vehicle::AiFrame {
+                lights,
+                ..Default::default()
+            };
+            for _ in 0..50 {
+                v.update_ai(0.02, &frame);
+            }
+            assert_eq!(v.light_fade.len(), 2);
+            assert!(v.light_fade.iter().all(|&b| (b > 0.9) == lights));
+        }
+    }
+
+    #[test]
     fn no_more_than_the_most_come_in_one_pass() {
         let f = Fixture::new();
         let mut t = traffic(&f, net_of(vec![street(0.0, 0.0, 0.0, 200.0)], &[]));

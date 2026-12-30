@@ -37,6 +37,8 @@ AXLES = {"wheel_f": 16, "wheel_r": 17, "crank": 11, "pedal_l": 43, "pedal_r": 44
 # triangles kept of the parts whose detail nobody sees from a bus
 KEEP = {50: 0.35, 51: 0.35, 56: 0.35, 38: 0.4, 14: 0.5, 15: 0.6, 57: 0.3, 58: 0.3, 20: 0.6}
 FAR = {**dict.fromkeys([0, 1, 3, 9, 12, 13, 14, 15, 20, 40, 47], 0.18), 2: 0.6, 5: 0.3, 6: 0.15, 7: 0.15, 8: 0.3, 21: 0.4, 39: 0.6}
+# the middle and the size of the lamps' housings; their light is in model.cfg
+LAMPS = {"front": ((0, 0.615, 0.8), (0.06, 0.05, 0.06)), "frame": ((0, -0.415, 0.8), (0.06, 0.06, 0.04))}
 PAINTS = {"green": None, "blue": (0.58, 0.55, 0.9), "red": (0.0, 0.65, 1.1), "black": (0.6, 0.05, 0.42)}
 TYPES = {5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 SIZES = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -209,6 +211,22 @@ def ground_shadow():
     write("shadow", [v, [[0, 1, 0]] * 4, uv, [[0, 1, 2], [0, 2, 3]]], "bicycle_shadow.png")
 
 
+def lamp(at, size, dark):
+    """The housing of a lamp, `at` and `size` in the game's frame; `dark`: a black spot of the picture."""
+    c, h = np.array([at[0], at[2], -at[1]]), np.array([size[0], size[2], size[1]]) / 2
+    v, n = [], []
+    for axis in range(3):
+        for side in (-1, 1):
+            out = np.eye(3)[axis] * side
+            a = np.eye(3)[(axis + 1) % 3]
+            b = np.cross(out, a)
+            for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                v.append(c + (out + i * a + j * b) * h)
+                n.append(out)
+    f = [[k + i for i in t] for k in range(0, 24, 4) for t in ((0, 1, 2), (0, 2, 3))]
+    return [np.array(v), np.array(n), np.tile(dark, (24, 1)), np.array(f)]
+
+
 def main():
     parts, picture = read(sys.argv[1])
     for wheel, hub in HUBS.items():
@@ -226,9 +244,11 @@ def main():
     axles = {name: middle(parts[k]) * [name not in ("crank", "wheel_f", "wheel_r", "front"), 1, 1] for name, k in AXLES.items()}
     used = {k for ks in PARTS.values() for k in ks}
     groups = {**PARTS, "frame": [k for k in range(len(parts)) if k not in used]}
+    tyre = parts[5][2][0]
+    lamps = {name: [lamp(at, size, tyre)] for name, (at, size) in LAMPS.items()}
     total = 0
     for name, ks in groups.items():
-        total += write(name, join([thin(parts[k], KEEP.get(k, 1.0)) for k in ks]))
+        total += write(name, join([thin(parts[k], KEEP.get(k, 1.0)) for k in ks] + lamps.get(name, [])))
     print("triangles", total, "far", write("far", far))
     game = lambda p: tuple(round(float(c), 4) for c in (p[0], -p[2], p[1]))
     for name, p in axles.items():
