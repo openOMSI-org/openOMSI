@@ -46,6 +46,8 @@ pub(crate) struct MouseGrab {
     /// Where the system holds the cursor while it is locked (the middle it was put in):
     /// let go, the cursor is there - its reports go on from there.
     pub(crate) held_at: Option<(f32, f32)>,
+    /// The old lock point can still be queued in the batch that released the cursor.
+    released_from: Option<(f32, f32)>,
     /// A clear cursor that hides the kept one on Windows (`blank_cursor`).
     pub(crate) blank: Option<winit::window::CustomCursor>,
     /// The kept cursor shows `blank` now (the cursor's kind waits until it is let go).
@@ -80,6 +82,41 @@ pub(crate) enum CursorStep {
 }
 
 impl MouseGrab {
+    /// A warp need not send a confirmation. Don't discard a later return to the
+    /// centre just because the user hasn't moved since releasing the cursor.
+    pub(crate) fn finish_cursor_batch(&mut self) {
+        self.released_from = None;
+    }
+
+    /// Keep the virtual point only until the held cursor is released. In Plain mode
+    /// the visible system pointer already is the steering point.
+    pub(crate) fn switch_steering(&mut self, keep: bool) {
+        self.released_from = None;
+        if !keep || !matches!(self.mode, Some(GrabMode::Locked | GrabMode::Warp)) {
+            self.at = None;
+        }
+    }
+
+    fn release_point(&mut self, focused: bool, size: (f32, f32)) -> Option<(f32, f32)> {
+        let point = self.window_point(size);
+        self.at = None;
+        if focused { point } else { None }
+    }
+
+    fn restore(
+        &mut self,
+        point: (f32, f32),
+        cursor: &mut (f32, f32),
+        move_to: impl FnOnce(winit::dpi::PhysicalPosition<i32>) -> bool,
+    ) {
+        let target =
+            winit::dpi::PhysicalPosition::new(point.0.round() as i32, point.1.round() as i32);
+        if move_to(target) {
+            *cursor = (target.x as f32, target.y as f32);
+            self.released_from = self.held_at.take().filter(|&p| p != *cursor);
+        }
+    }
+
     /// The mouse moved by (dx, dy) window pixels; `from` is where it steers when it has no
     /// point yet (the cursor's place).
     pub(crate) fn add(&mut self, from: (f32, f32), dx: f32, dy: f32) {
@@ -164,6 +201,7 @@ impl MouseGrab {
     /// Held (`mode`) with the cursor put at `centre` (None: it could not be moved).
     pub(crate) fn caught(&mut self, mode: GrabMode, centre: Option<(f32, f32)>) {
         self.mode = Some(mode);
+        self.released_from = None;
         self.held_at = centre;
         self.warped_from = None;
         if centre.is_some() {
@@ -361,6 +399,9 @@ impl App {
     /// Catch the cursor while the mouse steers in the window that has the focus, and let it
     /// go when it does not.
     pub(crate) fn sync_mouse_grab(&mut self) {
+        if self.input.input_away || !self.input.window_focused {
+            self.input.mouse_grab.released_from = None;
+        }
         // (looking round holds the cursor locked meanwhile: `sync_look_hold`)
         if self.input.look_lock.is_some() {
             return;
@@ -459,9 +500,15 @@ impl App {
         self.input.mouse_grab.mode = None;
         self.input.mouse_grab.pause();
         let Some(win) = self.window.as_ref() else {
+            if !self.input.mouse_drive {
+                self.input.mouse_grab.at = None;
+            }
+            self.input.mouse_grab.held_at = None;
             return;
         };
-        let _ = win.set_cursor_grab(winit::window::CursorGrabMode::None);
+        let released = win
+            .set_cursor_grab(winit::window::CursorGrabMode::None)
+            .is_ok();
         if std::mem::take(&mut self.input.mouse_grab.blanked) {
             win.set_cursor(super::hover::cursor_icon(self.input.cursor_kind));
         }
@@ -469,6 +516,26 @@ impl App {
             return;
         }
         win.set_cursor_visible(true);
+        // Only an explicit switch off can leave a steering point here. A menu or
+        // focus change while still steering must preserve it for the next frame.
+        if !self.input.mouse_drive && self.input.mouse_grab.at.is_some() {
+            let size = win.inner_size();
+            let focused = released && self.input.window_focused && win.has_focus();
+            let grab = &mut self.input.mouse_grab;
+            if let Some(point) =
+                grab.release_point(focused, (size.width as f32, size.height as f32))
+            {
+                grab.restore(point, &mut self.input.cursor, |p| {
+                    win.set_cursor_position(p).is_ok()
+                });
+            }
+            // On failure a locked pointer is still where it was caught. Do not retry
+            // with a virtual coordinate or move a pointer belonging to another window.
+            if let Some(old) = grab.held_at.take().filter(|_| mode == GrabMode::Locked) {
+                self.input.cursor = old;
+            }
+            return;
+        }
         // A locked cursor stands where it was put when it was caught, and that is where the
         // system reports it from once it is let go: the cursor's place is taken from there,
         // and it is not moved. (Moved to where the mouse steered, the first report still came
@@ -483,7 +550,7 @@ impl App {
         }
         // the cursor shows where the mouse steered (held at the window's edges) - not when
         // the focus went to another window: the cursor is that one's
-        if self.input.window_focused {
+        if self.input.window_focused && win.has_focus() {
             let (x, y) = self.input.cursor;
             let _ = win.set_cursor_position(winit::dpi::PhysicalPosition::new(x as f64, y as f64));
         }
@@ -494,6 +561,14 @@ impl App {
     /// to the steering point. The place the rest of the game is to take as the cursor's, or
     /// None when the report is no movement of the hand.
     pub(crate) fn steer_cursor_event(&mut self, x: f32, y: f32) -> Option<(f32, f32)> {
+        // The destination echo can arrive before queued reports from the lock.
+        // A move elsewhere ends the guard even within this batch.
+        if self.input.mouse_grab.released_from == Some((x, y)) {
+            return None;
+        }
+        if (x, y) != self.input.cursor {
+            self.input.mouse_grab.finish_cursor_batch();
+        }
         // (the cursor locked for looking round: its reports are no movement)
         if self.input.look_lock.is_some() {
             return None;
@@ -587,6 +662,159 @@ mod tests {
     use super::{CursorStep, GrabMode, MouseGrab, RAW_STEERS, hold_mode, steer_reach};
 
     const SIZE: (f32, f32) = (1600.0, 900.0);
+
+    #[test]
+    fn switching_off_during_a_look_waits_for_the_release() {
+        use clap::Parser;
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        app.input.window_focused = true;
+        app.settings.mouse_steering = false;
+        app.settings.mouse_keep_cursor = true;
+        app.input.mouse_drive = true;
+        app.input.look_lock = Some(false);
+        app.input
+            .mouse_grab
+            .caught(GrabMode::Locked, Some((800.0, 450.0)));
+        app.input.mouse_grab.at = Some((250.0, 350.0));
+        app.set_mouse_drive(false);
+        assert_eq!(
+            app.input.mouse_grab.release_point(true, SIZE),
+            Some((250.0, 350.0))
+        );
+    }
+
+    #[test]
+    fn release_is_consumed_even_without_a_window() {
+        use clap::Parser;
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        app.input.window_focused = true;
+        app.settings.mouse_keep_cursor = true;
+        app.settings.mouse_steering = false;
+        app.input.mouse_drive = true;
+        app.input
+            .mouse_grab
+            .caught(GrabMode::Locked, Some((800., 450.)));
+        app.input.mouse_grab.at = Some((270., 240.));
+        app.set_mouse_drive(false);
+        assert!(app.input.mouse_grab.at.is_none());
+        assert!(app.input.mouse_grab.held_at.is_none());
+    }
+
+    #[test]
+    fn release_echo_does_not_expose_a_queued_lock_report() {
+        use clap::Parser;
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        for mode in [GrabMode::Warp, GrabMode::Locked] {
+            let input = &mut app.input;
+            let g = &mut input.mouse_grab;
+            g.caught(mode, Some((800., 450.)));
+            g.mode = None;
+            g.restore((305., 610.), &mut input.cursor, |_| true);
+            app.on_mouse_moved(305., 610.);
+            app.on_mouse_moved(800., 450.);
+            assert_eq!(app.input.cursor, (305., 610.));
+            app.input.mouse_grab.finish_cursor_batch();
+            app.on_mouse_moved(800., 450.);
+            assert_eq!(app.input.cursor, (800., 450.));
+        }
+    }
+
+    #[test]
+    fn returning_to_the_centre_without_a_release_echo_is_a_real_move() {
+        use clap::Parser;
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        app.input.window_focused = true;
+        app.input.input_away = false;
+        let input = &mut app.input;
+        let g = &mut input.mouse_grab;
+        g.caught(GrabMode::Locked, Some((800., 450.)));
+        g.mode = None;
+        g.restore((305., 610.), &mut input.cursor, |_| true);
+        app.input.mouse_grab.finish_cursor_batch();
+        app.on_mouse_moved(800., 450.);
+        assert_eq!(app.input.cursor, (800., 450.));
+    }
+
+    #[test]
+    fn a_late_lock_report_does_not_move_the_free_pointer() {
+        use clap::Parser;
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        for mode in [GrabMode::Warp, GrabMode::Locked] {
+            let input = &mut app.input;
+            let g = &mut input.mouse_grab;
+            g.caught(mode, Some((800., 450.)));
+            g.mode = None;
+            input.cursor = (800., 450.);
+            g.restore((352.6, 220.), &mut input.cursor, |_| false);
+            assert_eq!(input.cursor, (800., 450.));
+            assert_eq!(g.released_from, None);
+            g.restore((352.6, 220.), &mut input.cursor, |p| {
+                (p.x, p.y) == (353, 220)
+            });
+            assert_eq!(input.cursor, (353., 220.));
+            assert_eq!(app.steer_cursor_event(800., 450.), None);
+            assert_eq!(app.steer_cursor_event(800., 450.), None);
+            assert_eq!(app.steer_cursor_event(354., 221.), Some((354., 221.)));
+            assert_eq!(app.steer_cursor_event(800., 450.), Some((800., 450.)));
+        }
+    }
+
+    #[test]
+    fn switching_back_cancels_the_old_release() {
+        let mut g = MouseGrab::default();
+        for n in 0..10_000 {
+            g.caught(GrabMode::Warp, Some((800., 450.)));
+            g.at = Some((n as f32, 321.));
+            g.switch_steering(true);
+            g.switch_steering(false);
+            assert_eq!(g.release_point(true, SIZE), None);
+            g.recentred((800., 450.), true);
+            assert_eq!(g.at, Some((800., 450.)));
+            assert!(g.warp_pending);
+        }
+    }
+
+    #[test]
+    fn releasing_the_cross_uses_its_last_visible_pixel_once() {
+        for mode in [GrabMode::Locked, GrabMode::Warp] {
+            for (at, expected) in [
+                ((255.0, 100.0), (255.0, 100.0)),
+                ((-800.0, 900.0), (0.0, 899.0)),
+                ((3200.0, -80.0), (1599.0, 0.0)),
+            ] {
+                let mut g = MouseGrab::default();
+                g.caught(mode, Some((800.0, 450.0)));
+                g.at = Some(at);
+                g.switch_steering(true);
+                g.pause();
+                assert!(!g.warp_pending);
+                assert_eq!(g.release_point(true, SIZE), Some(expected));
+                assert_eq!(g.release_point(true, SIZE), None);
+            }
+        }
+    }
+
+    #[test]
+    fn plain_default_and_focus_loss_do_not_request_a_move() {
+        for (mode, keep, focused) in [
+            (GrabMode::Plain, true, true),
+            (GrabMode::Locked, false, true),
+            (GrabMode::Warp, false, true),
+            (GrabMode::Warp, true, false),
+        ] {
+            let mut g = MouseGrab::default();
+            g.caught(mode, Some((800.0, 450.0)));
+            g.at = Some((60.0, 200.0));
+            g.switch_steering(keep);
+            assert_eq!(g.release_point(focused, SIZE), None);
+            assert!(g.at.is_none());
+        }
+    }
 
     #[test]
     fn windows_steers_by_the_cursor_not_the_raw_movement() {

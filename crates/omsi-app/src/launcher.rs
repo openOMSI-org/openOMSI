@@ -246,10 +246,13 @@ mod tests {
         let mut s = omsi_launcher_lib::settings_from_text(None);
         s["cloud_quality"] = json!("low");
         s["mouse_smooth"] = json!(false);
+        s["mouse_keep_cursor"] = json!(true);
         let saved = omsi_launcher_lib::settings_to_text(&s, None);
         let game = crate::settings::Settings::from_text(&saved);
         assert_eq!(game.cloud_quality, "low");
         assert!(!game.mouse_smooth);
+        assert!(game.mouse_keep_cursor);
+        assert!(!crate::settings::Settings::from_text("mouse_hold=1\n").mouse_keep_cursor);
         assert!(crate::settings::Settings::from_text("").mouse_smooth);
     }
 

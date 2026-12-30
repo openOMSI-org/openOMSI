@@ -44,9 +44,9 @@ test('every row of every tab can be drawn', () => {
 
 test('a phone and a store build leave out what they cannot have', () => {
   const keys = (env) => everything({ triple_screen: true, head_tracking: true }, env).map((row) => row.key);
-  for (const key of ['fullscreen', 'vsync', 'mouse_sens', 'triple_screen', 'head_tracking', 'pedal_brake', 'update_check', 'vr', 'graphics_api']) assert.ok(!keys(ios).includes(key), key);
+  for (const key of ['fullscreen', 'vsync', 'mouse_sens', 'mouse_keep_cursor', 'triple_screen', 'head_tracking', 'pedal_brake', 'update_check', 'vr', 'graphics_api']) assert.ok(!keys(ios).includes(key), key);
   for (const key of ['touch_pedal_length', 'touch_steer_calm', 'pax_ask_early', 'volume', 'reset', 'support']) assert.ok(keys(ios).includes(key), key);
-  for (const key of ['fullscreen', 'fullscreen_resolution', 'mouse_sens', 'triple_screen', 'update_check']) assert.ok(keys(mac).includes(key), key);
+  for (const key of ['fullscreen', 'fullscreen_resolution', 'mouse_sens', 'mouse_keep_cursor', 'triple_screen', 'update_check']) assert.ok(keys(mac).includes(key), key);
   for (const key of ['touch_pedal_length', 'launcher_size', 'graphics_api', 'update_auto']) assert.ok(!keys(mac).includes(key), key);
   assert.ok(!page({}, ios).tabs.some((tab) => tab.id === 'ailists'));
   const rates = page({ max_fps: 0 }, ios, { keys: ['max_fps'] }).rows[0].options.map(([value]) => value);
