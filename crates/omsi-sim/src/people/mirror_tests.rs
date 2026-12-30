@@ -147,3 +147,91 @@ fn another_players_people_carry_what_they_carry_there() {
     let told = h.people[0].looks();
     assert_eq!(told, looks(Carry::None));
 }
+
+/// Our bus brakes for the stop at 1 m/s² from 13 m/s, its doors shut until it has stood for two
+/// seconds: where it was and how fast when the people were asked for (m before the pole, m/s).
+fn asked_at(name: &str, handed_from: f64) -> (f64, f64) {
+    let (mut h, mut bus, ix) = client(name, "Elsewhere", 2);
+    h.handed_from = handed_from;
+    let (mut y, mut v, mut stood) = (-84.5, 13.0_f64, 0.0);
+    for _ in 0..400 {
+        (v, y) = ((v - 0.1).max(0.0), y + v * 0.1);
+        stood += if v == 0.0 { 0.1 } else { 0.0 };
+        bus.pos = DVec3::new(0.0, y, 0.0);
+        bus.speed = v;
+        bus.entry_open.fill(stood > 2.0);
+        h.center = bus.pos;
+        h.time += 0.1;
+        let asked = stand(&mut h, &bus, &ix);
+        if !asked.is_empty() {
+            assert_eq!(asked, vec![1, 2]);
+            return (-y, v);
+        }
+    }
+    panic!("nobody was asked for");
+}
+
+/// A server that takes them back hands them over while the bus is on its way to the stop. A
+/// game that hosts keeps nobody: there they are asked for at the open doors, or a bus creeping
+/// past in a queue took them out of the world for everybody.
+#[test]
+fn people_are_asked_for_while_our_bus_rolls_in() {
+    let (_, speed) = asked_at("mirror-rolls-in", 0.0);
+    assert_eq!(speed, 0.0);
+    let (mut h, mut bus, ix) = client("mirror-creeps", "Elsewhere", 1);
+    bus.entry_open.fill(false);
+    for (y, speed) in [
+        (-20.0, 5.0),
+        (-4.0, 1.0),
+        (0.0, 0.0),
+        (4.0, 1.0),
+        (9.0, 2.0),
+    ] {
+        (bus.pos, bus.speed) = (DVec3::Y * y, speed);
+        assert!(
+            stand(&mut h, &bus, &ix).is_empty(),
+            "creeping past at {y} m"
+        );
+    }
+    // (already on the way there, but near the stop only)
+    let (far, speed) = asked_at("mirror-comes", 50.0 / 3.6);
+    assert!(far > 45.0 && far < 55.0, "{far:.1} m before the stop");
+    assert!(speed > 8.0, "at {speed:.1} m/s");
+}
+
+#[test]
+fn a_bus_parked_shut_or_pulling_out_asks_for_nobody() {
+    let (mut h, mut bus, ix) = client("mirror-parked", "Elsewhere", 1);
+    h.handed_from = 50.0 / 3.6;
+    bus.entry_open.fill(false);
+    assert!(stand(&mut h, &bus, &ix).is_empty(), "parked here");
+    // it closes its doors and pulls out: who comes to the stop now is not for it
+    bus.entry_open.fill(true);
+    stand(&mut h, &bus, &ix);
+    bus.entry_open.fill(false);
+    h.mirror_wait.insert(1, (42, 0));
+    h.claimed.clear();
+    for speed in [0.0, 1.0, 2.0, 2.9] {
+        bus.speed = speed;
+        assert!(stand(&mut h, &bus, &ix).is_empty(), "at {speed} m/s");
+    }
+    // under way again, the stop behind it
+    bus.pos = DVec3::Y * 20.0;
+    bus.speed = 8.0;
+    assert!(stand(&mut h, &bus, &ix).is_empty(), "left behind");
+}
+
+/// Whoever is not handed over (the host had not heard that the bus is there, or the word was
+/// lost) is asked for again within a second or so, then ever less often.
+#[test]
+fn people_not_handed_over_are_asked_for_again_soon() {
+    let (mut h, bus, ix) = client("mirror-again", "Elsewhere", 1);
+    let mut asked = Vec::new();
+    for k in 0..300 {
+        h.time = k as f64 * 0.1;
+        if !stand(&mut h, &bus, &ix).is_empty() {
+            asked.push(h.time.round() as i32);
+        }
+    }
+    assert_eq!(asked, vec![0, 1, 3, 7, 15, 25]);
+}

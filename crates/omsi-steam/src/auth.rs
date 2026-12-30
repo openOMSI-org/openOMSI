@@ -231,6 +231,11 @@ pub fn load_account(path: &Path) -> Result<Option<Account>> {
 
 /// Saves the sign-in, readable by the player only (it logs on as them).
 pub fn save_account(path: &Path, account: &Account) -> Result<()> {
+    save_private(path, account)
+}
+
+/// Saves `value` as JSON, readable by the player only.
+pub fn save_private(path: &Path, value: &impl Serialize) -> Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -241,7 +246,7 @@ pub fn save_account(path: &Path, account: &Account) -> Result<()> {
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
         let mut f = o.open(&tmp)?;
-        std::io::Write::write_all(&mut f, &serde_json::to_vec_pretty(account)?)?;
+        std::io::Write::write_all(&mut f, &serde_json::to_vec_pretty(value)?)?;
     }
     std::fs::rename(&tmp, path)?;
     Ok(())

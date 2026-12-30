@@ -95,7 +95,7 @@ impl Mirror {
             .last_buses
             .iter()
             .find(|b| b.id == omsi_sim::people::BusId::Player)
-            .map(|b| (b.pos, b.speed));
+            .map(|b| (b.pos, b.fwd() * b.speed));
         let mut done = Vec::new();
         let mut back = Vec::new();
         for (&id, &(stop, since)) in &c.waiting {
@@ -167,13 +167,14 @@ fn due(pending: &mut HashMap<u32, Option<Instant>>, now: Instant) -> Vec<u32> {
     ids
 }
 
-/// Has our bus left the stop a granted person waits at (or gone)? Far from it, or a little
-/// way off and moving.
-fn left_boarding_stop(bus: Option<(DVec3, f64)>, stop: Option<DVec3>) -> bool {
+/// Has our bus (where, how it moves) left the stop a granted person waits at (or gone)? Far
+/// from it, or a little way off and moving on, not still on its way there.
+fn left_boarding_stop(bus: Option<(DVec3, DVec2)>, stop: Option<DVec3>) -> bool {
     match (bus, stop) {
-        (Some((pos, speed)), Some(at)) => {
-            let d = (pos - at).truncate().length();
-            d > 75.0 || (d > 25.0 && speed.abs() > 2.0)
+        (Some((pos, vel)), Some(at)) => {
+            let to = (at - pos).truncate();
+            let d = to.length();
+            d > 75.0 || (d > 25.0 && vel.length() > 2.0 && vel.dot(to) < 0.0)
         }
         (None, _) => true,
         _ => false,
@@ -187,21 +188,29 @@ mod tests {
     #[test]
     fn a_bus_still_at_the_stop_keeps_its_granted_passengers() {
         let stop = DVec3::new(10.0, 0.0, 0.0);
-        assert!(!left_boarding_stop(Some((DVec3::ZERO, 0.0)), Some(stop)));
         assert!(!left_boarding_stop(
-            Some((DVec3::new(40.0, 0.0, 0.0), 0.5)),
+            Some((DVec3::ZERO, DVec2::ZERO)),
+            Some(stop)
+        ));
+        assert!(!left_boarding_stop(
+            Some((DVec3::new(40.0, 0.0, 0.0), DVec2::X * 0.5)),
             Some(stop)
         ));
         assert!(left_boarding_stop(
-            Some((DVec3::new(40.0, 0.0, 0.0), 5.0)),
+            Some((DVec3::new(40.0, 0.0, 0.0), DVec2::X * 5.0)),
             Some(stop)
         ));
         assert!(left_boarding_stop(
-            Some((DVec3::new(100.0, 0.0, 0.0), 0.0)),
+            Some((DVec3::new(100.0, 0.0, 0.0), DVec2::ZERO)),
             Some(stop)
         ));
         assert!(left_boarding_stop(None, Some(stop)));
-        assert!(!left_boarding_stop(Some((DVec3::ZERO, 0.0)), None));
+        // (on its way to the stop it keeps them)
+        assert!(!left_boarding_stop(
+            Some((DVec3::new(65.0, 0.0, 0.0), DVec2::X * -13.0)),
+            Some(stop)
+        ));
+        assert!(!left_boarding_stop(Some((DVec3::ZERO, DVec2::ZERO)), None));
     }
 
     #[test]

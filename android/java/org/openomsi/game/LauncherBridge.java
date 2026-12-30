@@ -3,13 +3,17 @@ package org.openomsi.game;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
 import android.hardware.input.InputManager;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
@@ -20,12 +24,15 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The launcher on a phone: the desktop launcher's page (launcher/ui, in the APK's assets
@@ -322,6 +329,51 @@ public final class LauncherBridge {
         }
     }
 
+    /** The answer the page waits for while Android's file picker is open. */
+    private static final AtomicReference<CompletableFuture<Uri>> PICKING = new AtomicReference<>();
+
+    /** From the activity: the file chosen, null when none was. */
+    static void picked(Uri file) {
+        CompletableFuture<Uri> answer = PICKING.getAndSet(null);
+        if (answer != null) answer.complete(file);
+    }
+
+    /** An archive from anywhere on the phone, which needs no storage permission; as JSON: null, its copy's
+     * path, or why it was not copied (not an archive, no room); false when the phone has no file picker. */
+    private static String pickArchive(File mods) throws Exception {
+        CompletableFuture<Uri> answer = new CompletableFuture<>();
+        picked(null);
+        PICKING.set(answer);
+        // (any type: Android has none for .7z and .rar that every file app knows)
+        try {
+            activity.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OmsiActivity.PICK_ARCHIVE);
+        } catch (ActivityNotFoundException e) {
+            return "false";
+        }
+        Uri file = answer.get();
+        if (file == null) return "null";
+        String name = null;
+        long size = 0;
+        String[] columns = {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
+        try (Cursor c = activity.getContentResolver().query(file, columns, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                name = c.getString(0);
+                size = c.getLong(1);
+            }
+        }
+        name = PickedArchive.name(name, file.getLastPathSegment());
+        org.json.JSONObject out = new org.json.JSONObject();
+        if (!PickedArchive.isArchive(name)) return out.put("refused", name).toString();
+        mods.mkdirs();
+        try (InputStream in = activity.getContentResolver().openInputStream(file)) {
+            if (in == null) throw new java.io.IOException(name);
+            if (size + PickedArchive.MARGIN > mods.getUsableSpace()) throw new PickedArchive.NoRoom(size + PickedArchive.MARGIN);
+            return out.put("path", PickedArchive.copy(in, name, mods, android.os.Process.myPid(), PickedArchive.MARGIN).getPath()).toString();
+        } catch (PickedArchive.NoRoom e) {
+            return out.put("needed", e.needed).put("free", mods.getUsableSpace()).toString();
+        }
+    }
+
     /** The phone's own answers to what the desktop window does itself; the rest is the game's. */
     private static String page(String cmd, String args) throws Exception {
         switch (cmd) {
@@ -334,9 +386,16 @@ public final class LauncherBridge {
                 return "1true";
             case "pick_folder":
             case "pick_file":
-            case "pick_mod":
                 // (no file dialogs on a phone: mods go into openOMSI/Mods on the storage)
                 return "1null";
+            case "pick_mod": {
+                org.json.JSONObject a = new org.json.JSONObject(args);
+                // (false: the page browses the storage itself)
+                if (!a.getBoolean("archive") || ((OmsiActivity) activity).hasStorage()) {
+                    return "1false";
+                }
+                return "1" + pickArchive(new File(a.getString("mods")));
+            }
             case "open_path":
                 // (the Google Play build's folder, which no other app on the phone may show)
                 if (new org.json.JSONObject(args).getString("path").startsWith(String.valueOf(activity.getExternalFilesDir(null)))) {

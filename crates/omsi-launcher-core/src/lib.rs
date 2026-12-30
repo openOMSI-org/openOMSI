@@ -12,6 +12,8 @@
 pub mod achievements;
 pub mod ai_list_profiles;
 pub mod ai_lists;
+pub mod campaign;
+pub mod company;
 pub mod crash;
 pub mod depot;
 mod file_dialog;
@@ -661,7 +663,7 @@ pub fn start_install(src: &Path, mode: &str) -> Result<install::Progress> {
     if !src.exists() {
         return Err(anyhow!("{} does not exist", src.display()));
     }
-    let from_inbox = src.starts_with(content.join("Mods"));
+    let from_inbox = install::is_inbox(&content, src);
     let job = install::start(
         content,
         root().ok(),
@@ -2189,6 +2191,8 @@ pub struct StopInfo {
     /// Seconds after the trip's departure (`arr` is their sum).
     #[serde(skip)]
     pub after: f64,
+    /// The bus drives by without calling (`[profile_otherstopping]` 2): lists leave it out.
+    pub passed: bool,
 }
 
 /// One trip of a tour, as OMSI's timetable dialog lists it: when it leaves, from where to
@@ -2253,6 +2257,21 @@ impl LineInfo {
             .or_else(|| self.tours.iter().find(|t| t.number == selection && t.runs))
             .or_else(|| self.tours.iter().find(|t| t.number == selection))
     }
+}
+
+/// Which of a trip's `n` stations its profile has the bus pass without calling. None on a trip
+/// that calls at fewer than two (a depot run passes them all): its stations are all it has.
+fn passed_stations(profile: Option<&omsi_timetable::TripProfile>, n: usize) -> Vec<bool> {
+    let mut passed = vec![false; n];
+    for &(i, kind) in profile.iter().flat_map(|p| &p.other_stopping) {
+        if let Some(p) = usize::try_from(i).ok().and_then(|i| passed.get_mut(i)) {
+            *p = kind == 2;
+        }
+    }
+    if passed.iter().filter(|p| !**p).count() < 2 {
+        passed.fill(false);
+    }
+    passed
 }
 
 /// The date the game starts on without `--date` (its clock's default, day 150 of 1989), and
@@ -2443,10 +2462,11 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                     continue;
                 };
                 let departure = tt.departure as f64 * 60.0;
-                let duration = trip
+                let profile = trip
                     .profiles
                     .get(tt.profile.max(0) as usize)
-                    .or(trip.profiles.first())
+                    .or(trip.profiles.first());
+                let duration = profile
                     .map(|p| p.factor as f64 * 60.0)
                     .filter(|d| *d > 0.0)
                     .unwrap_or(600.0);
@@ -2467,6 +2487,7 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                 } else {
                     trip.stations.clone()
                 };
+                let passed = passed_stations(profile, stations.len());
                 let mut lens = Vec::new();
                 for w in stations.windows(2) {
                     lens.push(link_length.get(&(w[0], w[1])).copied().unwrap_or(500.0));
@@ -2493,6 +2514,7 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                         arr: t_at,
                         dep: t_at,
                         after,
+                        passed: passed[i],
                     });
                     if i < lens.len() {
                         acc += lens[i];
@@ -2503,12 +2525,14 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                 {
                     termini.push(trip.terminus.trim().to_string());
                 }
+                let served: Vec<&StopInfo> = stops.iter().filter(|s| !s.passed).collect();
+                // (where the bus stands at `departure`, also when it takes nobody on there)
                 let from = stops.first().map(|s| s.name.clone()).unwrap_or_default();
-                if stops.len() >= 2 && ends.as_ref().is_none_or(|e| stops.len() > e.0) {
+                if served.len() >= 2 && ends.as_ref().is_none_or(|e| served.len() > e.0) {
                     ends = Some((
-                        stops.len(),
-                        from.clone(),
-                        stops.last().map(|s| s.name.clone()).unwrap_or_default(),
+                        served.len(),
+                        served.first().map(|s| s.name.clone()).unwrap_or_default(),
+                        served.last().map(|s| s.name.clone()).unwrap_or_default(),
                     ));
                 }
                 let index = trips.len() + 1;
@@ -3205,6 +3229,9 @@ pub struct Launched {
 
 /// Start a game for the duty. Any number may run at once; each writes its own log.
 pub fn launch(d: &Duty) -> Result<Launched> {
+    if d.visit_depot {
+        return launch(&d.visit());
+    }
     if IN_PROCESS_GAMES {
         let args = duty_args(d)?;
         let command = args.join(" ");
@@ -3305,7 +3332,9 @@ static IN_PROCESS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new
 /// The command line of a game the launcher asked for (taken once).
 pub fn take_in_process_launch() -> Option<Vec<String>> {
     let asked = IN_PROCESS.lock().unwrap_or_else(|e| e.into_inner()).take();
-    asked.or_else(autostart::take)
+    let line = asked.or_else(autostart::take)?;
+    instances::begins_here(&line);
+    Some(line)
 }
 
 /// Whether games run inside the launcher's own process (a phone, an iPhone, an iPad: an app

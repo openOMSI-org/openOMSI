@@ -157,13 +157,13 @@ export function strandPaths(strands, mpp) {
   return [...out.values()].sort((a, b) => a[0] - b[0]);
 }
 
-/** The line drawn at the map point (x, y), or -1. */
-export function strandAt(strands, x, y, mpp) {
+/** The line drawn at the map point (x, y), or -1. `margin`: how many pixels beside it still count. */
+export function strandAt(strands, x, y, mpp, margin = 6) {
   let best = -1;
   let bd = Infinity;
   for (const s of strands) {
     const w = strandWidth(s.on.length);
-    const reach = ((s.on.length * w) / 2 + 6) * mpp;
+    const reach = ((s.on.length * w) / 2 + margin) * mpp;
     for (let i = 0; i + 3 < s.p.length; i += 2) {
       const [ax, ay] = [s.p[i], s.p[i + 1]];
       const vx = s.p[i + 2] - ax;

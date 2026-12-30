@@ -17,6 +17,8 @@ pub(super) struct TrafficNet {
     pub(super) client: ClientTable,
     /// Epochs given to players so far (host).
     epochs: u8,
+    /// When the host's datagrams came, and the host's stamp in each (ms; client).
+    heard: Vec<(Instant, f64)>,
     /// Datagrams answered, and answers heard (for the log).
     pub(super) acks_sent: u64,
     pub(super) acks_heard: u64,
@@ -76,9 +78,38 @@ impl LanSession {
         n
     }
 
+    /// The players who answer the traffic's datagrams: their address, and how much longer than
+    /// at best (s) the way there and back takes now, if enough came lately to tell. For a
+    /// client the one way to its host, as the host tells it.
+    pub fn ways(&mut self) -> Vec<(std::net::IpAddr, Option<f64>)> {
+        if self.role == Role::Client {
+            return self.way_to_host().into_iter().collect();
+        }
+        let now = self.started.elapsed().as_secs_f64();
+        let peers = &self.peers;
+        let known = self
+            .traffic
+            .host
+            .iter_mut()
+            .filter(|(_, sync)| sync.trip.known(now));
+        known
+            .filter_map(|(id, sync)| {
+                let ip = crate::ws::source_of(peers.get(id)?.addr?);
+                Some((ip, sync.trip.extra(now)))
+            })
+            .collect()
+    }
+
     /// The host's table as this client has it (client).
     pub fn traffic_client(&self) -> &ClientTable {
         &self.traffic.client
+    }
+
+    /// When the datagrams of the host's table came since the last call, each with the host's
+    /// stamp (ms): they tell its clock wherever there is traffic, with nobody on the pavements
+    /// and no lights near (client).
+    pub fn take_traffic_heard(&mut self) -> Vec<(Instant, f64)> {
+        std::mem::take(&mut self.traffic.heard)
     }
 
     pub fn traffic_client_mut(&mut self) -> &mut ClientTable {
@@ -128,6 +159,11 @@ impl LanSession {
         let at = self.started.elapsed().as_secs_f64();
         if self.traffic.client.on_packet(data, at) {
             self.world_received += data.len() as u64;
+            if let Some(ms) = self.traffic.client.stamp() {
+                if self.traffic.heard.len() < 256 {
+                    self.traffic.heard.push((Instant::now(), ms));
+                }
+            }
         }
     }
 
@@ -154,7 +190,9 @@ impl LanSession {
         let Some(ack) = wire::decode_ack(data, PROTOCOL as u8) else {
             return;
         };
+        let now = self.started.elapsed().as_secs_f64();
         if let Some(sync) = self.traffic.host.get_mut(&id) {
+            sync.time_ack(&ack, now);
             sync.on_ack(&ack);
             self.traffic.acks_heard += 1;
         }

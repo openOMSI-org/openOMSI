@@ -74,7 +74,6 @@ impl Humans {
         map: Option<&omsi_map::GlobalCfg>,
     ) {
         use omsi_sim::people::{entry_doors::EntryDoors, free_drive::FreeDriveFill};
-        let enhanced = s.passenger_animation == "enhanced";
         self.exact_fare = s.exact_fare;
         self.payment = omsi_sim::people::card_payment::Payment::from_word(&s.pax_payment);
         self.cash_till = s.cash_till;
@@ -83,9 +82,9 @@ impl Humans {
         } else {
             0.0
         };
-        self.visual_hailing = s.passenger_hailing && enhanced;
+        self.visual_hailing = s.passenger_hailing;
         self.hail_requests_only = s.passenger_hailing_requests;
-        self.visual_full_bus_reaction = s.passenger_full_bus_reaction && enhanced;
+        self.visual_full_bus_reaction = s.passenger_full_bus_reaction;
         self.bad_driving = s.pax_bad_driving;
         self.varied_days = s.ai_varied_days;
         self.sign_only = s.pax_need_sign;
@@ -176,8 +175,14 @@ impl Humans {
     }
 
     /// Put avatar `key` where `cmd` says (see `PeopleSim::avatar`).
-    pub fn avatar(&mut self, key: u32, world: &World, cmd: AvatarCmd, kind: u64) {
-        self.sim.avatar(key, &*world.data(), cmd, kind);
+    pub fn avatar(
+        &mut self,
+        key: u32,
+        world: &World,
+        cmd: AvatarCmd,
+        figure: Option<&Arc<HumanType>>,
+    ) {
+        self.sim.avatar(key, &*world.data(), cmd, figure);
     }
 
     /// One of the host's people appears here (client; see `PeopleSim::mirror_add`).
