@@ -197,7 +197,6 @@ pub(super) fn material_extra(
         tree: false,
         sway: None,
         one_way_leaves: false,
-        tufted: false,
         moisture: 0.0,
         wet_opt_in: false,
         transmap_declared: ov.iter().any(|o| o.transmap.is_some()),
