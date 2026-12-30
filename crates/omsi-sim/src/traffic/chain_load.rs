@@ -52,6 +52,23 @@ impl Network {
         }
     }
 
+    /// The street a way on through a junction (`lane`) leads to: the first lane of a spline
+    /// after the junction's paths, as long as those do not fork. None: `lane` is no path of
+    /// a junction, or it does not come to a street within a few.
+    pub fn street_after(&self, lane: usize) -> Option<usize> {
+        let mut at = lane;
+        for _ in 0..4 {
+            if self.lanes[at].source != 2 {
+                return (at != lane).then_some(at);
+            }
+            at = match self.lanes[at].next[..] {
+                [n] => n,
+                _ => return None,
+            };
+        }
+        (self.lanes[at].source != 2).then_some(at)
+    }
+
     /// The lanes of `lane`'s chain, with the lanes of the same paths in the other
     /// direction.
     pub fn chain_of(&self, lane: usize) -> Vec<usize> {

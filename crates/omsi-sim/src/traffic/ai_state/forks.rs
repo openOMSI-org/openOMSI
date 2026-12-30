@@ -42,10 +42,17 @@ impl AiState {
             Some((p, defaults)) => l.pool_density(defaults, *p),
             None => l.density,
         };
+        let ways: Vec<(usize, f32)> = choices
+            .iter()
+            .map(|&n| (n, net.chain_fill(n, group, &density)))
+            .collect();
+        let streets: Option<Vec<f32>> = choices
+            .iter()
+            .map(|&n| net.street_after(n).map(|m| density(&net.lanes[m]).max(0.0)))
+            .collect();
         let mut best = f32::INFINITY;
         let mut equal: Vec<usize> = Vec::new();
-        for &n in choices {
-            let fill = net.chain_fill(n, group, &density);
+        for (n, fill) in self.worth_taking(ways, streets) {
             if fill < best {
                 best = fill;
                 equal.clear();
@@ -62,6 +69,28 @@ impl AiState {
             [n] => n,
             _ => ways[(self.rand() % ways.len() as u64) as usize],
         }
+    }
+
+    /// Of the ways on through a junction, those this car considers: the one to the street with
+    /// the most traffic always, another as often as its street has traffic beside that. The
+    /// streets' own `[rule] trafficdensity` (`streets`, one per way; None: not all the ways
+    /// lead to one) counted only for where cars are put on the road: a turn is a chain of its
+    /// own, so a street the map gives a hundredth of the traffic filled up like its
+    /// neighbours. Where the streets are alike nothing is drawn.
+    fn worth_taking<T>(&mut self, ways: Vec<T>, streets: Option<Vec<f32>>) -> Vec<T> {
+        let Some(streets) = streets else {
+            return ways;
+        };
+        let most = streets.iter().copied().fold(0.0, f32::max) - 1e-3;
+        if streets.iter().all(|&d| d >= most) {
+            return ways;
+        }
+        let mut dice = || (self.rand() >> 40) as f32 / (1u32 << 24) as f32;
+        ways.into_iter()
+            .zip(streets)
+            .filter(|&(_, d)| d >= most || dice() * most < d)
+            .map(|(n, _)| n)
+            .collect()
     }
 }
 
@@ -135,5 +164,78 @@ mod tests {
             .filter(|&seed| AiState::new(1, 0.0, seed * 7919).choose_after(&net, 1, &[]) == Some(8))
             .count();
         assert!((25..75).contains(&left), "{left} of 100 left the ring");
+    }
+
+    /// A road (0) into a junction whose two paths (1 straight on, 2 a right turn) lead to
+    /// streets of their own (3, 4) with these densities; side roads come into both streets.
+    fn two_streets(ahead: f32, side: f32) -> Network {
+        let street = |at: DVec3, h: f64, len: f64, radius: f64| {
+            LaneBuilder::arc(at, h, len, radius, 0.0, LaneKind::Street, 3.0)
+        };
+        let road = street(DVec3::ZERO, 0.0, 60.0, 0.0);
+        let on = street(road.end(), 0.0, 24.0, 0.0);
+        let turn = street(road.end(), 0.0, 12.0 * std::f64::consts::FRAC_PI_2, 12.0);
+        let (far, right) = (on.end(), turn.end());
+        let mut lanes = vec![
+            road,
+            on,
+            turn,
+            street(far, 0.0, 600.0, 0.0),
+            street(right, 90.0, 600.0, 0.0),
+            // (the other ways into the two streets: each begins a chain of its own)
+            LaneBuilder::polyline(
+                vec![far - DVec3::new(12.0, 12.0, 0.0), far],
+                LaneKind::Street,
+                3.0,
+            ),
+            street(right - DVec3::new(24.0, 0.0, 0.0), 90.0, 24.0, 0.0),
+        ];
+        for (k, l) in lanes.iter_mut().enumerate() {
+            l.source = if matches!(k, 0 | 3 | 4) { 1 } else { 2 };
+            l.density = 1.0;
+        }
+        (lanes[3].density, lanes[4].density) = (ahead, side);
+        let mut net = Network {
+            lanes,
+            ..Default::default()
+        };
+        net.link(1.5);
+        net.compute_reach();
+        assert_eq!(net.lanes[0].next, vec![1, 2]);
+        assert_eq!(
+            (net.street_after(1), net.street_after(2)),
+            (Some(3), Some(4))
+        );
+        net.refresh_load(Vec::<(usize, u32, Vec<usize>)>::new());
+        net
+    }
+
+    /// How many of 1000 cars, one after the other, turn into the side street.
+    fn turn_off(net: &Network) -> usize {
+        (1..=1000u64)
+            .filter(|&k| {
+                let seed = k.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                AiState::new(0, 0.0, seed).choose_after(net, 0, &[]) == Some(2)
+            })
+            .count()
+    }
+
+    #[test]
+    fn a_street_gets_the_traffic_its_density_gives_it() {
+        let share = |ahead, side| turn_off(&two_streets(ahead, side));
+        let (alike, fifth, hundredth) = (share(1.0, 1.0), share(1.0, 0.2), share(1.0, 0.01));
+        assert!((400..600).contains(&alike), "alike: {alike} of 1000");
+        assert!((60..200).contains(&fifth), "a fifth: {fifth} of 1000");
+        assert!(hundredth < 20, "a hundredth: {hundredth} of 1000");
+        assert!(share(0.2, 1.0) > 800, "the side street is the busy one");
+        assert_eq!(share(1.0, 0.0), 0, "none");
+    }
+
+    /// The streets alike, the emptier way is taken as before.
+    #[test]
+    fn between_streets_alike_the_emptier_way_is_taken() {
+        let mut net = two_streets(0.5, 0.5);
+        net.refresh_load(vec![(1usize, 0u32, Vec::new())]);
+        assert_eq!(turn_off(&net), 1000);
     }
 }
