@@ -30,6 +30,8 @@ pub(crate) struct SceneBase {
     pub(crate) rain: Option<super::dry::Look>,
     /// The shading of a snowy frame without rain (`WET` off).
     pub(crate) snow: Option<super::dry::Look>,
+    /// The shading of `simple_draw`s (`SIMPLE`).
+    pub(crate) simple: bool,
     pub(crate) trees: &'static [(&'static str, f64)],
 }
 
@@ -292,6 +294,7 @@ impl SceneBase {
             }),
             rain: None,
             snow: None,
+            simple: false,
             trees: if details_trees(options) {
                 &[("DETAILED_TREES", 1.0)]
             } else {
@@ -367,6 +370,7 @@ impl SceneBase {
         )
         .chain((self.light && !crate::gl_backend()).then_some(("SUN_SHADOWS", 0.0)))
         .chain((!self.ao && !crate::gl_backend()).then_some(("AO", 0.0)))
+        .chain(self.simple.then_some(("SIMPLE", 1.0)))
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {

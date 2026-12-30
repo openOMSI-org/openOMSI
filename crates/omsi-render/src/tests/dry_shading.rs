@@ -296,7 +296,7 @@ fn picture(
         .render_to_image(&mut scene, 128, 128, &camera, &lighting)
         .unwrap();
     let recorded = renderer.history.main_bundles.borrow();
-    if second && enhanced {
+    if second && (enhanced || (wetness, snow) == (0.0, 0.0)) {
         let seen = recorded.as_ref().map(|b| b.unlit());
         assert_eq!(seen, Some([true; 2]), "both kinds of surface are there");
     }
@@ -305,6 +305,58 @@ fn picture(
         weather => weather != Weather::Any,
     });
     (rgba, taken)
+}
+
+#[test]
+fn only_a_day_without_other_lights_takes_the_simple_shading() {
+    let day = Lighting::default();
+    assert!(simple_frame(&day, &[]));
+    let but = |change: fn(&mut Lighting)| {
+        let mut l = day.clone();
+        change(&mut l);
+        simple_frame(&l, &[])
+    };
+    assert!(!but(|l| l.night = 0.01));
+    assert!(!but(|l| l.night_maps = Some(0.01)));
+    assert!(!but(|l| l.rain_lights = 0.1));
+    let mut headlight = PointLight {
+        intensity: 1.0,
+        mode: LightMode::Vanilla,
+        d3d_spot: Some(D3dSpot {
+            range: 100.0,
+            source: DVec3::ZERO,
+            player: true,
+        }),
+        ..Default::default()
+    };
+    assert!(!simple_frame(&day, &[headlight]));
+    headlight.intensity = 0.0;
+    assert!(simple_frame(&day, &[headlight]));
+}
+
+#[test]
+fn a_material_with_a_light_of_its_own_is_not_simple() {
+    let none = <MaterialUniform as bytemuck::Zeroable>::zeroed();
+    assert!(simple_material(&none));
+    let but = |change: fn(&mut MaterialUniform)| {
+        let mut u = none;
+        change(&mut u);
+        simple_material(&u)
+    };
+    assert!(but(|u| u.extra[3] = 1.0), "a night map is dark by day");
+    assert!(!but(|u| u.extra[3] = 2.0), "a switched one is not");
+    assert!(!but(|u| u.params2[0] = 1.0));
+    assert!(but(|u| (u.params2[0], u.extra[0]) = (1.0, 1.0)), "terrain");
+    assert!(!but(|u| u.params2[3] = 16.0));
+    assert!(!but(|u| u.glow[0] = 0.5));
+    assert!(!but(|u| u.emission[3] = 1.0));
+}
+
+#[test]
+fn a_cut_out_is_drawn_after_the_walls_without_lamps() {
+    let wall = pipe_code(PIPE_OPAQUE, true, false, true, false) | PIPE_UNLIT;
+    let poster = pipe_code(PIPE_ALPHA_TEST, true, false, true, false);
+    assert!(pipe_rank(wall) < pipe_rank(poster));
 }
 
 #[test]

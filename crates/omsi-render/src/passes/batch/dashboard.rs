@@ -75,7 +75,7 @@ impl Inside {
         &self,
         scene: &Scene,
         f: &FrameCtx,
-        (dirt, look, unlit): (&DirtReach, Look, bool),
+        (dirt, look, unlit): (&DirtReach, Look, UnlitSet),
         list: &mut Vec<u32>,
         cab: &mut Vec<DrawItem>,
     ) -> Sharp {
