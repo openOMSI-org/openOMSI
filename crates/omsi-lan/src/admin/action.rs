@@ -46,6 +46,11 @@ pub enum Action {
     },
     /// A hardware ban lifted (`unban <ban id>`).
     Unban(String),
+    /// A mod a player sent approved, or refused, for the others (`approve <id>`, `refuse <id>`).
+    Mod {
+        id: String,
+        ok: bool,
+    },
     /// A player brought beside the bus of whoever asks.
     Bring(u32),
     /// Whoever asks goes beside a player's bus.
@@ -163,6 +168,10 @@ impl Action {
                 }
             }
             "unban" => Action::Unban(arg.trim().to_string()).checked()?,
+            "approve" | "refuse" => Action::Mod {
+                id: omsi_admin::mod_id(arg)?,
+                ok: verb == "approve",
+            },
             "bring" => Action::Bring(id()?),
             "goto" => Action::Goto(id()?),
             "bringall" => Action::BringAll,
@@ -368,6 +377,7 @@ pub fn act_on_session(lan: &mut LanSession, action: &Action, admin: &Admin) -> D
             }
         }
         Action::Goto(_)
+        | Action::Mod { .. }
         | Action::Time(_)
         | Action::Speed(_)
         | Action::Clock(_)

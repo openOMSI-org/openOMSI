@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The seconds of the day a weather report takes to come in.
+const REPORT_SECS: f32 = 60.0;
+
 /// A `.owt` loaded at once starts with that preset's own road wetness, just as it does at
 /// session start. One arriving through the weather cycle keeps the film already on the road:
 /// the frame's rain/sun model dries or soaks it from there (#3878).
@@ -106,7 +109,7 @@ impl App {
             .as_mut()
             .filter(|l| l.role == omsi_net::Role::Host)
         {
-            l.set_weather(&spec);
+            l.set_weather_over(&spec, 1.0);
         }
         self.service_msg = Some(("Weather: Custom weather".into(), 2.0));
     }
@@ -183,7 +186,7 @@ impl App {
         if share {
             // (a host: the others take it up with its next clock message)
             if let (Some(l), Some(f)) = (self.net.lan.as_mut(), file.as_ref()) {
-                l.set_weather(&omsi_content::own_weather::told(f));
+                l.set_weather_over(&omsi_content::own_weather::told(f), secs);
             }
         }
         log::info!("weather: going over to {file:?} ({name})");
@@ -509,14 +512,14 @@ impl App {
             self.args.weather = Some(file);
         }
         self.session.weather_cycle = None;
-        self.session.weather_blend = Some(crate::weather_cycle::Blend::new(from, to, 60.0));
+        self.session.weather_blend = Some(crate::weather_cycle::Blend::new(from, to, REPORT_SECS));
         if let Some(l) = self
             .net
             .lan
             .as_mut()
             .filter(|l| l.role == omsi_net::Role::Host)
         {
-            l.set_weather(&wire);
+            l.set_weather_over(wire, REPORT_SECS);
         }
         log::info!("weather: applying report ({name})");
         self.service_msg = Some((

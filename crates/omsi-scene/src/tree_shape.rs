@@ -11,8 +11,9 @@ const TRUNK_SIDES: usize = 8;
 const TRUNK_RINGS: usize = 6;
 /// The leaves a tree in its autumn picture keeps losing.
 const LEAVES: usize = 40;
-/// How far off a tree shows its tufts, in its own heights (03_vertex.wgsl `TUFT_REACH`).
-const TUFT_REACH: f32 = 4.0;
+/// How far off a tree's tufts are drawn, in its own heights: 03_vertex.wgsl starts them at 8, but
+/// the few leaves they have there do not show.
+const TUFT_REACH: f32 = 6.5;
 /// The bend of the windy trees starts at the pivots (`tree_sway`), so rows lie on them.
 const ROWS: [f32; 8] = [
     0.0,

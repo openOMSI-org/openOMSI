@@ -521,6 +521,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
 
 fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
     play_scrape(cx);
+    play_glass(cx);
     if let Some(r) = cx.gfx.renderer.as_mut() {
         lights::upload_corona_textures(r);
     }
@@ -771,12 +772,30 @@ fn play_scrape(cx: &mut LightsCx) {
     }
 }
 
+/// The glass of the player's bus cracking where it was hit, louder the harder.
+fn play_glass(cx: &mut LightsCx) {
+    use omsi_audio::recorded::{Sound, all, next_of};
+    let crack = (cx.player.player.as_mut()).and_then(|p| p.vehicle.take_glass_crack());
+    let (Some((at, energy)), Some(a)) = (crack, cx.sound.audio.as_ref()) else {
+        return;
+    };
+    if let Some(clip) = next_of(all(Sound::Glass)) {
+        let hard = (energy / 150_000.0).min(1.0);
+        let params = omsi_audio::VoiceParams {
+            gain: cx.common.settings.vol_own_bus * (0.6 + 0.4 * hard),
+            position: Some(at.as_vec3()),
+            ..Default::default()
+        };
+        a.play(clip, params.in_the_cab(cx.view.cam.in_cab));
+    }
+}
+
 /// The riders of the player's bus crying out as they fall, wherever the bus has taken them.
 fn play_cries(
     humans: &mut crate::humans::Humans,
     a: &omsi_audio::AudioEngine,
     playing: &mut Vec<(omsi_audio::VoiceId, u32)>,
-    gain: f32,
+    volume: f32,
     in_cab: bool,
 ) {
     playing.retain(|(voice, speaker)| {
@@ -791,7 +810,8 @@ fn play_cries(
         let clip = omsi_audio::cry::out(cry.high, cry.speaker);
         crate::view_sync::people::speak(cry.speaker, &clip);
         let params = omsi_audio::VoiceParams {
-            gain,
+            // (the clips are at -13 LUFS: at full gain a cry drowns the bus)
+            gain: 0.45 * volume,
             // (no two people sound alike)
             pitch: 0.96 + 0.02 * (cry.speaker % 5) as f32,
             position: Some(cry.position.as_vec3()),

@@ -279,7 +279,11 @@ impl SceneBase {
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
             light: options.light,
-            dry: None,
+            dry: options.studio.then_some(if options.classic_only {
+                super::dry::Look::Classic
+            } else {
+                super::dry::Look::Plain
+            }),
             rain: None,
             snow: None,
             trees: if details_trees(options) {
@@ -669,14 +673,21 @@ pub(crate) struct PaneMaskPipelines {
 
 const PREPASS_SOLID: u8 = 3;
 
+/// Whether the plain pictures lay their depth first: a Mali gains, a computer lost in a small
+/// window.
+pub(crate) fn plain_prefill() -> bool {
+    cfg!(any(test, target_os = "android")) || omsi_cfg::flags::OMSI_PLAIN_PREPASS.is_set()
+}
+
 pub(crate) fn prepass(
     device: &wgpu::Device,
     scene: &SceneBase,
     msaa: u32,
     enhanced: bool,
+    picture: wgpu::TextureFormat,
 ) -> Prepass {
     let make_prepass_samples = prepass_builder(device, scene);
-    let make_prepass = |kind: u8, cull: bool| make_prepass_samples(kind, cull, 1, false, false);
+    let make_prepass = |kind: u8, cull: bool| make_prepass_samples(kind, cull, 1, None, false);
     let pipelines = [
         make_prepass(0, false),
         make_prepass(0, true),
@@ -695,7 +706,7 @@ pub(crate) fn prepass(
     // (Only these: the prefill is drawn inside the main pass, with its colour targets.)
     // Excavations need a depth refill even at 1x, after their floors and covers.
     // The depth-only pass's pipelines cannot bind the main pass's colour targets.
-    let msaa_pipelines = (msaa > 1 || enhanced).then(|| {
+    let msaa_pipelines = (msaa > 1 || enhanced || plain_prefill()).then(|| {
         [
             (0, false),
             (0, true),
@@ -704,7 +715,7 @@ pub(crate) fn prepass(
             (2, false),
             (2, true),
         ]
-        .map(|(kind, cull)| make_prepass_samples(kind, cull, msaa, true, rt_gbuf()))
+        .map(|(kind, cull)| make_prepass_samples(kind, cull, msaa, Some(picture), rt_gbuf()))
     });
     let eye_pipelines = None;
     let need = pane_mask_textures(crate::gi_binding());
@@ -751,7 +762,7 @@ fn pane_mask(device: &wgpu::Device, scene: &SceneBase, msaa: u32) -> PaneMaskPip
             "fs_depth",
             cull,
             msaa,
-            false,
+            None,
             false,
             bias,
         )
@@ -774,7 +785,7 @@ fn pane_mask(device: &wgpu::Device, scene: &SceneBase, msaa: u32) -> PaneMaskPip
             "fs_depth_masked",
             cull,
             msaa,
-            true,
+            Some(HDR_FORMAT),
             rt_gbuf(),
             0,
         )
@@ -800,13 +811,13 @@ pub(crate) fn eye_prepass(
         (2, false),
         (2, true),
     ]
-    .map(|(kind, cull)| make(kind, cull, msaa, true, false))
+    .map(|(kind, cull)| make(kind, cull, msaa, Some(HDR_FORMAT), false))
 }
 
 fn prepass_builder<'a>(
     device: &'a wgpu::Device,
     scene: &'a SceneBase,
-) -> impl Fn(u8, bool, u32, bool, bool) -> wgpu::RenderPipeline + 'a {
+) -> impl Fn(u8, bool, u32, Option<wgpu::TextureFormat>, bool) -> wgpu::RenderPipeline + 'a {
     let prepass_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("prepass"),
         bind_group_layouts: &[Some(&scene.camera_layout), Some(&scene.material_layout)],
@@ -814,12 +825,16 @@ fn prepass_builder<'a>(
     });
     // the prepass culls exactly as the main pass does: a back face that wrote depth
     // here would hide what the main pass then draws behind it
-    move |kind: u8, cull: bool, samples: u32, in_main: bool, surfaces: bool| {
+    move |kind: u8,
+          cull: bool,
+          samples: u32,
+          in_main: Option<wgpu::TextureFormat>,
+          surfaces: bool| {
         let fragment = match kind {
             0 => "fs_depth",
             // (the multisampled prefill in the main pass: only what alpha-to-coverage will
             // cover in full, see `fs_depth_cover`)
-            1 if in_main && samples > 1 => "fs_depth_cover",
+            1 if in_main.is_some() && samples > 1 => "fs_depth_cover",
             1 => "fs_depth_test",
             2 => "fs_depth_transmap",
             PREPASS_SOLID => "fs_depth_solid",
@@ -855,7 +870,7 @@ fn depth_pipeline(
     fragment: &str,
     cull: bool,
     samples: u32,
-    in_main: bool,
+    in_main: Option<wgpu::TextureFormat>,
     surfaces: bool,
     bias: i32,
 ) -> wgpu::RenderPipeline {
@@ -897,9 +912,9 @@ fn depth_pipeline(
             fragment: Some(wgpu::FragmentState {
                 module: &scene.shader,
                 entry_point: Some(fragment),
-                targets: &if in_main {
+                targets: &if let Some(format) = in_main {
                     color_targets_for(
-                        HDR_FORMAT,
+                        format,
                         None,
                         wgpu::ColorWrites::empty(),
                         false,

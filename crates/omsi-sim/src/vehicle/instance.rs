@@ -47,6 +47,9 @@ impl VehicleInstance {
         let mut host = host;
         host.script_textures = crate::scripttex::ScriptTexture::slots_of(&ty.model);
         host.content_dir = ty.def.dir().to_path_buf();
+        host.devices = (ty.def.devices.iter())
+            .map(|d| (d.def.dir().to_path_buf(), d.first_script_texture))
+            .collect();
         let html_textures: Vec<crate::htmltex::HtmlTexture> = ty
             .model
             .html_textures
@@ -300,7 +303,6 @@ impl VehicleInstance {
             marks: Default::default(),
             damage: DamageState::default(),
             broken_glass: Default::default(),
-            glass_broken: vec![false; n],
             collided: false,
             last_crash: 0.0,
             wheel_walls: true,
@@ -323,6 +325,7 @@ impl VehicleInstance {
             ai_visuals: true,
             ai_script_period: 0.0,
             stock_ramp: Default::default(),
+            bogie_turn: None,
             ai_visuals_missed: 0.0,
             trailers_stepped: false,
             var_index: std::sync::Arc::new(var_index),

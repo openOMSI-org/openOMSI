@@ -65,6 +65,8 @@ pub struct Pose {
     pub pitch: f64,
     pub bank: f64,
     pub speed: f64,
+    /// How fast it goes up, on a slope (m/s).
+    pub climb: f64,
     pub steer: f64,
     pub blinker: u8,
     pub brake: bool,
@@ -98,6 +100,8 @@ pub struct ClientTable {
     ack_due: bool,
     troubles: Vec<(TrafficId, Trouble)>,
     last_packet: f64,
+    /// The host's stamp of the datagram that came last (ms).
+    stamp: Option<u32>,
     pub stats: ClientStats,
 }
 
@@ -129,6 +133,11 @@ impl ClientTable {
 
     pub fn look(&self, row: &ClientRow) -> Option<&Look> {
         self.looks.get(&row.look)
+    }
+
+    /// The host's clock as it sent the datagram that came last (ms).
+    pub fn stamp(&self) -> Option<f64> {
+        self.stamp.map(f64::from)
     }
 
     /// The events since the last call.
@@ -224,6 +233,7 @@ impl ClientTable {
             self.epoch = Some(p.epoch);
         }
         self.last_packet = local;
+        self.stamp = Some(p.host_ms);
         self.note_seq(p.seq);
         let ms = p.host_ms as f64;
         for (i, l) in &p.looks {
@@ -383,6 +393,7 @@ impl ClientTable {
                 pitch: a.pitch_deg(),
                 bank: a.bank_deg(),
                 speed: a.speed_ms(),
+                climb: 0.0,
                 steer: a.steer_deg(),
                 blinker,
                 brake,
@@ -393,6 +404,8 @@ impl ClientTable {
             }
         };
         if ms >= last.ms {
+            let mut going = last.row.speed_ms();
+            let mut climb = 0.0;
             let (pos, heading) = if s.len() >= 2 && last.row.speed_ms().abs() >= 0.1 {
                 let prev = &s[s.len() - 2];
                 let span = ((last.ms - prev.ms) / 1000.0).max(0.02);
@@ -411,27 +424,37 @@ impl ClientTable {
                 let mid = (last.row.heading_deg() + turn * dt / 2.0)
                     .rem_euclid(360.0)
                     .to_radians();
-                let v = last.row.speed_ms() * dt;
+                // (one that brakes comes to a stand: driven on at its speed, it was drawn past
+                // where it stops, and hopped back once told)
+                let speed = going;
+                let slower = (prev.row.speed_ms().abs() - speed.abs()) / span;
+                let v = if jumped || span > 1.0 || slower < 0.2 {
+                    speed * dt
+                } else {
+                    let slower = slower.min(9.0);
+                    let t = dt.min(speed.abs() / slower);
+                    going = speed.signum() * (speed.abs() - slower * t);
+                    speed.signum() * (speed.abs() * t - slower * t * t / 2.0)
+                };
                 let vz = if jumped || span > 1.0 {
                     0.0
                 } else {
                     ((b[2] - a[2]) / span).clamp(-6.0, 6.0)
                 };
+                // (up the slope as far as it drives on)
+                climb = vz * going / speed;
+                let up = vz * v / speed;
                 (
-                    [b[0] + mid.sin() * v, b[1] + mid.cos() * v, b[2] + vz * dt],
+                    [b[0] + mid.sin() * v, b[1] + mid.cos() * v, b[2] + up],
                     (last.row.heading_deg() + turn * dt).rem_euclid(360.0),
                 )
             } else {
                 (last.row.position(), last.row.heading_deg())
             };
-            return Some(pose(
-                &last.row,
-                pos,
-                heading,
-                ms > last.ms,
-                false,
-                &last.row,
-            ));
+            let mut out = pose(&last.row, pos, heading, ms > last.ms, false, &last.row);
+            out.speed = going;
+            out.climb = climb;
+            return Some(out);
         }
         let first = s.front()?;
         if ms <= first.ms {
@@ -468,6 +491,7 @@ impl ClientTable {
         out.pitch = lerp(a.row.pitch_deg(), b.row.pitch_deg(), t);
         out.bank = lerp(a.row.bank_deg(), b.row.bank_deg(), t);
         out.speed = lerp(a.row.speed_ms(), b.row.speed_ms(), t);
+        out.climb = (pb[2] - pa[2]) * 1000.0 / (b.ms - a.ms).max(1.0);
         out.steer = lerp(a.row.steer_deg(), b.row.steer_deg(), t);
         Some(out)
     }

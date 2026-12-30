@@ -59,6 +59,11 @@ fn shadow_map_size() -> f32 {
     return 1.0 / max(camera.shadow.y, 1e-6);
 }
 
+// The close map's size over the near map's.
+fn shadow_close_share() -> f32 {
+    return select(1.0, camera.post.w, camera.post.w > 0.0);
+}
+
 fn shadow_tent_place(uv: vec2<f32>, size: f32, widen: f32) -> vec4<f32> {
     let k = max(1.0, floor(widen + 0.5));
     // (texel i of the cascade has its centre at p = i; the first texel the tent reaches)
@@ -78,8 +83,12 @@ fn shadow_tent_axis(t0: f32, p: f32, r: f32, d: f32) -> vec4<f32> {
     return vec4<f32>(w, b / max(w, vec2<f32>(1e-6)));
 }
 
+fn shadow_near_dims() -> vec2<f32> {
+    return vec2<f32>(1.0 + shadow_close_share(), 1.0) * shadow_map_size();
+}
+
 fn shadow_tent_near(uv: vec2<f32>, size: f32, origin: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {
-    let dims = vec2<f32>(2.0, 1.0) * shadow_map_size();
+    let dims = shadow_near_dims();
     let k = max(1.0, floor(widen + 0.5));
     let pl = shadow_tent_place(uv, size, widen);
     let x = shadow_tent_axis(pl.z, pl.x, SHADOW_TENT * k, 2.0 * k);
@@ -114,9 +123,9 @@ fn shadow_tent_far(uv: vec2<f32>, size: f32, z: f32, slope: vec2<f32>, widen: f3
     return s / max((x.x + x.y) * (y.x + y.y), 1e-6);
 }
 
-// The near map is an atlas two cascades wide: the near cascade in its left half, the close
-// one (`camera.light_view_proj_close`) from the top left of its right half, drawn no bigger
-// than 2048 texels (`SHADOW_CLOSE_MAX` in lib.rs). `widen`: how much wider than the
+// The near map is an atlas of two cascades: the near one on the left, the close one
+// (`camera.light_view_proj_close`) from the top right beside it, no bigger than 2048 texels
+// (`SHADOW_CLOSE_MAX` in lib.rs). `widen`: how much wider than the
 // cascade's own the filter is (Enhanced: a veil of high cloud enlarging the sun).
 fn shadow_pcf_near(uv: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32) -> f32 {
     let size = shadow_map_size();
@@ -124,10 +133,9 @@ fn shadow_pcf_near(uv: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32) -> f32 {
 }
 
 fn shadow_pcf_close(uv: vec2<f32>, z: f32, slope: vec2<f32>) -> f32 {
-    // (camera.post.w: the close map's size over the near map's)
-    let half = shadow_map_size();
-    let size = half * select(1.0, camera.post.w, camera.post.w > 0.0);
-    return shadow_tent_near(uv, size, vec2<f32>(half, 0.0), z, slope, 1.0, SHADOW_BIAS_CLOSE / SHADOW_DEPTH_RANGE);
+    let near = shadow_map_size();
+    let size = near * shadow_close_share();
+    return shadow_tent_near(uv, size, vec2<f32>(near, 0.0), z, slope, 1.0, SHADOW_BIAS_CLOSE / SHADOW_DEPTH_RANGE);
 }
 
 fn shadow_push_close(n: vec3<f32>, ndl: f32) -> vec3<f32> {

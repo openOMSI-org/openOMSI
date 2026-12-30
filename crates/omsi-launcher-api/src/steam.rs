@@ -5,6 +5,7 @@
 //! says where they are: the QR code to show, "scanned", what Steam Guard asks after a password,
 //! how far the download is. The sign-in (never the password) is kept in `~/.openomsi/steam.json` (readable by the player alone) for the next time.
 
+use crate::arg;
 use omsi_launcher_lib as core;
 use omsi_steam::{Depot, LoginEvent, OMSI2_APP, Progress, Session, auth};
 use serde_json::{Value, json};
@@ -69,6 +70,25 @@ fn err(e: anyhow::Error) -> String {
     format!("{e:#}")
 }
 
+pub fn answer(cmd: &str, args: &Value) -> Answer {
+    match cmd {
+        "status" => status(),
+        "login" => login(),
+        "login_password" => login_password(args),
+        "login_code" => login_code(arg(args, "code")?),
+        "login_cancel" => login_cancel(),
+        "logout" => logout(),
+        "library" => library(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false)),
+        "download" => download(
+            arg::<Option<String>>(args, "folder")?.unwrap_or_default(),
+            arg::<String>(args, "language")?,
+            arg::<Option<Vec<u32>>>(args, "dlc")?.unwrap_or_default(),
+        ),
+        "cancel" => cancel(),
+        _ => Err(format!("unknown command steam_{cmd}")),
+    }
+}
+
 pub fn status() -> Answer {
     if !omsi_steam::CONTENT_DOWNLOADS_ENABLED {
         return Ok(json!({
@@ -125,11 +145,8 @@ pub fn login() -> Answer {
 
 /// Starts a sign-in with the account's name and password (a running one is left as it is).
 pub fn login_password(args: &Value) -> Answer {
-    let name: String = crate::arg(args, "name")?;
-    start_login(Some((
-        name.trim().to_string(),
-        crate::arg(args, "password")?,
-    )))
+    let name: String = arg(args, "name")?;
+    start_login(Some((name.trim().to_string(), arg(args, "password")?)))
 }
 
 /// The Steam Guard code of a sign-in with a password.
@@ -404,6 +421,23 @@ fn run_download(
     let (cdn, jobs) = s.prepare(&chosen).map_err(err)?;
     s.cm.close();
     set_state("downloading");
+    // which files are paid add-ons, so that they never go to other players; before the first
+    // of them is there
+    omsi_steam::download::check_target(folder).map_err(err)?;
+    omsi_steam::download::mark(folder).map_err(err)?;
+    let of = |dlc: bool| {
+        let depots = chosen.iter().zip(&jobs);
+        depots
+            .filter(move |(d, _)| d.dlc_app.is_some() == dlc)
+            .flat_map(|(_, j)| &j.manifest.files)
+            .filter(|f| f.flags & omsi_steam::content::FLAG_DIRECTORY == 0)
+    };
+    omsi_cfg::steam_dlc::note(
+        folder,
+        of(true).map(|f| (f.name.as_str(), f.size, f.sha.as_slice())),
+        of(false).map(|f| f.name.as_str()),
+    )
+    .map_err(|e| e.to_string())?;
     let threads = std::thread::available_parallelism()
         .map(|n| n.get().clamp(4, 16))
         .unwrap_or(8);

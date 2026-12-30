@@ -37,6 +37,9 @@ mod car_state;
 mod contact;
 mod coupling;
 pub mod crash_box;
+mod device;
+use device::Joined;
+pub use device::{Fitting, Place};
 mod drive;
 mod emission;
 mod glazed_box;
@@ -203,7 +206,6 @@ pub struct VehicleInstance {
     /// The realistic damage the vehicle carries (see `damage`).
     pub damage: DamageState,
     broken_glass: std::collections::VecDeque<BrokenGlass>,
-    glass_broken: Vec<bool>,
     /// A collision happened this frame: the `{trigger:collision}` block runs after physics.
     collided: bool,
     /// Energy of the last crash (J), for whoever wants to report it; cleared by the reader.
@@ -274,6 +276,9 @@ pub struct VehicleInstance {
     pub ai_script_period: f32,
     /// The stock ramp, worked by the driver of a timetable bus.
     pub stock_ramp: stock_ramp::StockRamp,
+    /// How far the track turns away from the car under its front and its rear bogie
+    /// (degrees, positive to the right); None for a road vehicle.
+    pub bogie_turn: Option<[f32; 2]>,
     ai_visuals_missed: f32,
     /// The coupled parts were moved on in the traffic's step already (`step_ai_trailers`):
     /// the frame's scripts and animations leave them be.

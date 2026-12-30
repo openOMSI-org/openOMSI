@@ -3,6 +3,10 @@
 
 use super::*;
 
+/// Why nothing is fetched from a server of an earlier version.
+pub(super) const NOT_CHECKED: &str =
+    "the server's version does not check what its authors let be passed on";
+
 impl Viewer {
     /// Request the server-owned exact bus and repaint, even when the dedicated
     /// server rejects player uploads. Do not download anything until its
@@ -29,6 +33,9 @@ impl Viewer {
         }
         let mut body = vec![0u8; len as usize];
         input.read_exact(&mut body).map_err(|e| e.to_string())?;
+        if !crate::mods::leave::checked(&body) {
+            return Err(NOT_CHECKED.into());
+        }
         let manifest: VehicleManifest = serde_json::from_slice(&body)
             .map_err(|e| format!("bad official fleet manifest: {e}"))?;
         let manifest = manifest.validated()?;

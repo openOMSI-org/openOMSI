@@ -28,9 +28,12 @@ impl MuteList {
     pub fn load(path: PathBuf) -> MuteList {
         let names = std::fs::read_to_string(&path)
             .map(|t| {
+                // (only the first line is a comment: a player may be called "#Bob")
+                let header = usize::from(t.starts_with('#'));
                 t.lines()
+                    .skip(header)
                     .map(str::trim)
-                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                    .filter(|l| !l.is_empty())
                     .map(key)
                     .take(MAX_ENTRIES)
                     .collect()
@@ -68,6 +71,11 @@ impl MuteList {
         self.names.len()
     }
 
+    /// The names, in lower case.
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        self.names.iter()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.names.is_empty()
     }
@@ -75,7 +83,7 @@ impl MuteList {
     fn save(&self) {
         let Some(p) = &self.path else { return };
         let text = format!(
-            "# players whose voice chat is muted (one name per line)\n{}\n",
+            "# players not to be heard (one name per line)\n{}\n",
             self.names.iter().cloned().collect::<Vec<_>>().join("\n")
         );
         if let Some(dir) = p.parent() {
@@ -98,10 +106,16 @@ mod tests {
         let mut m = MuteList::load(path.clone());
         assert!(m.set("Pichau", true));
         assert!(m.set("  Anna K ", true));
+        assert!(m.set("#Bob", true));
         assert!(!m.set("   ", true));
         assert!(m.is_muted("pichau") && m.is_muted("ANNA K") && !m.is_muted("Bob"));
         let again = MuteList::load(path.clone());
-        assert!(again.is_muted("Pichau") && again.is_muted("anna k") && again.len() == 2);
+        assert!(
+            again.is_muted("Pichau")
+                && again.is_muted("anna k")
+                && again.is_muted("#bob")
+                && again.len() == 3
+        );
         let mut m = again;
         m.set("PICHAU", false);
         assert!(!MuteList::load(path).is_muted("pichau"));
