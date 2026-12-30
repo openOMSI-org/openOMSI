@@ -3783,7 +3783,7 @@
 "IBIS: line {line}, route {route}": "IBIS: 系統 {line}、ルート {route}"
 "Mirror panels with the indicators": "ウインカー連動のミラーパネル"
 "Parking aid": "パーキングアシスト"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "物が近いほど速くなるビープ音と、後退中の後方の道路の小さな映像。独自のセンサーやカメラを持つバスはそれを使います"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "物が近いほど速くなるビープ音と、後退中の後方の道路の小さな映像。独自のセンサーやカメラを持つバスはそれを使います。センサーを使うにはオブジェクトまたは車両との衝突判定を有効にする必要があります"
 "Sensors behind": "後方センサー"
 "Sensors and camera behind": "後方センサーとカメラ"
 "Behind, and sensors in front": "後方と前方センサー"

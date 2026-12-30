@@ -3730,7 +3730,7 @@
 "IBIS: line {line}, route {route}": "IBIS: लाइन {line}, रूट {route}"
 "Mirror panels with the indicators": "इंडिकेटर के साथ मिरर पैनल"
 "Parking aid": "पार्किंग सहायता"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "कोई चीज़ जितनी पास हो उतनी तेज़ बीप, और पीछे चलते समय पीछे की सड़क की छोटी तस्वीर। जिस बस में अपने सेंसर या कैमरा हों, वह अपने ही रखती है"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "कोई चीज़ जितनी पास हो उतनी तेज़ बीप, और पीछे चलते समय पीछे की सड़क की छोटी तस्वीर। जिस बस में अपने सेंसर या कैमरा हों, वह अपने ही रखती है। सेंसर के लिए वस्तुओं या वाहनों से टकराव चालू होना ज़रूरी है"
 "Sensors behind": "पीछे के सेंसर"
 "Sensors and camera behind": "पीछे के सेंसर और कैमरा"
 "Behind, and sensors in front": "पीछे, और आगे सेंसर"

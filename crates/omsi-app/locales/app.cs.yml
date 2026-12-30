@@ -3745,7 +3745,7 @@
 "IBIS: line {line}, route {route}": "IBIS: linka {line}, trasa {route}"
 "Mirror panels with the indicators": "Panely zrcátek s blinkry"
 "Parking aid": "Parkovací asistent"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "Pípání, které se zrychluje, čím blíž něco je, a malý obraz silnice vzadu při couvání. Autobus s vlastními senzory nebo kamerou používá své"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "Pípání, které se zrychluje, čím blíž něco je, a malý obraz silnice vzadu při couvání. Autobus s vlastními senzory nebo kamerou používá své. Senzory vyžadují zapnuté kolize s objekty nebo vozidly"
 "Sensors behind": "Senzory vzadu"
 "Sensors and camera behind": "Senzory a kamera vzadu"
 "Behind, and sensors in front": "Vzadu a senzory vpředu"

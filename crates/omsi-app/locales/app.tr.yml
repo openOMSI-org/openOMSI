@@ -3743,7 +3743,7 @@
 "IBIS: line {line}, route {route}": "IBIS: hat {line}, güzergâh {route}"
 "Mirror panels with the indicators": "Sinyallerle ayna panelleri"
 "Parking aid": "Park yardımı"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "Bir şey yaklaştıkça hızlanan bip sesleri ve geri giderken arkadaki yolun küçük görüntüsü. Kendi sensörü veya kamerası olan otobüs kendisininkini kullanır"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "Bir şey yaklaştıkça hızlanan bip sesleri ve geri giderken arkadaki yolun küçük görüntüsü. Kendi sensörü veya kamerası olan otobüs kendisininkini kullanır. Sensörler için nesnelerle veya araçlarla çarpışmaların açık olması gerekir"
 "Sensors behind": "Arka sensörler"
 "Sensors and camera behind": "Arka sensörler ve kamera"
 "Behind, and sensors in front": "Arkada, ve önde sensörler"

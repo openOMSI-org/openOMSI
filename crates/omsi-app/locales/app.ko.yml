@@ -3490,7 +3490,7 @@
 "IBIS: line {line}, route {route}": "IBIS: 노선 {line}, 경로 {route}"
 "Mirror panels with the indicators": "방향지시등과 연동되는 미러 패널"
 "Parking aid": "주차 보조"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "가까울수록 빨라지는 경고음과 후진할 때 뒤쪽 도로의 작은 화면. 자체 센서나 카메라가 있는 버스는 자체 장치를 사용합니다"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "가까울수록 빨라지는 경고음과 후진할 때 뒤쪽 도로의 작은 화면. 자체 센서나 카메라가 있는 버스는 자체 장치를 사용합니다. 센서를 사용하려면 오브젝트 또는 차량 충돌을 켜야 합니다"
 "Sensors behind": "후방 센서"
 "Sensors and camera behind": "후방 센서와 카메라"
 "Behind, and sensors in front": "후방 및 전방 센서"

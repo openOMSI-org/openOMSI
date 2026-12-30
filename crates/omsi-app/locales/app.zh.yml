@@ -4923,7 +4923,7 @@
 "IBIS: line {line}, route {route}": "IBIS：线路 {line}，路径 {route}"
 "Mirror panels with the indicators": "后视镜面板随转向灯显示"
 "Parking aid": "泊车辅助"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "越接近物体蜂鸣越急促，倒车时显示后方道路的小画面。自带传感器或摄像头的巴士使用自己的"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "越接近物体蜂鸣越急促，倒车时显示后方道路的小画面。自带传感器或摄像头的巴士使用自己的。传感器需要开启与物体或车辆的碰撞"
 "Sensors behind": "后方传感器"
 "Sensors and camera behind": "后方传感器和摄像头"
 "Behind, and sensors in front": "后方，以及前方传感器"

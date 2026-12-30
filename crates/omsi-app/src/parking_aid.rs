@@ -3,7 +3,8 @@
 //! camera sits is `omsi_sim::parking_aid`'s.
 
 use crate::App;
-use omsi_render::{Lighting, Scene};
+use crate::app_events::{MIRROR_FREEZE_REDRAW, MIRROR_MAX_HZ_ECO, MIRROR_MAX_HZ_FULL};
+use omsi_render::{Lighting, Renderer, Scene};
 use omsi_sim::parking_aid::{self, Aid, Beeper, Own};
 use std::sync::{Arc, LazyLock};
 
@@ -29,6 +30,8 @@ pub(crate) struct ParkingAid {
     picture: Option<Picture>,
     /// The picture was drawn this frame.
     shown: bool,
+    /// Seconds since the camera picture was last rendered (for `mirror_refresh`).
+    since: f32,
 }
 
 /// The camera's picture and the guide lines, made when a bus first reverses.
@@ -39,24 +42,81 @@ struct Picture {
     lines: usize,
 }
 
+impl Picture {
+    /// Release both textures from the scene they were created in. When `scene` is already a
+    /// newer one (`scene.serial != self.scene`), the old scene dropped its own textures.
+    fn free(self, r: &Renderer, scene: &mut Scene) {
+        if self.scene == scene.serial {
+            scene
+                .overlays
+                .retain(|(id, _)| *id != self.view && *id != self.lines);
+            r.free_texture(scene, self.view);
+            r.free_texture(scene, self.lines);
+        }
+    }
+}
+
+/// Whether the reversing camera picture should be rendered this frame, following
+/// `mirror_refresh` (`every`: always, `full`: 30 Hz, `off`: on start and once more after
+/// `MIRROR_FREEZE_REDRAW`, otherwise `eco`: 15 Hz).
+fn camera_due(since: &mut f32, refresh: &str, dt: f32, force: bool) -> bool {
+    if force {
+        *since = 0.0;
+        return true;
+    }
+    let prev = *since;
+    let next = prev + dt.clamp(0.0, 0.1);
+    match refresh {
+        "every" => {
+            *since = 0.0;
+            true
+        }
+        "off" => {
+            *since = next.min(MIRROR_FREEZE_REDRAW + 1.0);
+            prev < MIRROR_FREEZE_REDRAW && next >= MIRROR_FREEZE_REDRAW
+        }
+        mode => {
+            let hz = if mode == "full" {
+                MIRROR_MAX_HZ_FULL
+            } else {
+                MIRROR_MAX_HZ_ECO
+            };
+            let period = 1.0 / hz;
+            if next >= period {
+                *since = (next - period).min(period);
+                true
+            } else {
+                *since = next;
+                false
+            }
+        }
+    }
+}
+
 impl App {
     /// One frame of the parking aid: `dt` seconds on. Without the setting it costs nothing.
     pub(crate) fn parking_aid(&mut self, dt: f32, lighting: &Lighting) {
-        self.gfx.mirror_hud.parking.shown = false;
+        let was_shown = std::mem::replace(&mut self.gfx.mirror_hud.parking.shown, false);
+        let vr_active = self.vr_active();
         let aid = Aid::from_setting(&self.settings.parking_aid);
-        if aid == Aid::default() || self.clock.paused {
+        if aid == Aid::default() {
+            self.clear_parking_picture();
+            return;
+        }
+        if self.clock.paused {
             return;
         }
         let Some(p) = self.player.as_ref().filter(|p| !p.vehicle.ty.def.is_rail()) else {
+            self.clear_parking_picture();
             return;
         };
         let state = &mut self.gfx.mirror_hud.parking;
-        let own = match state.bus {
-            Some((uid, own)) if uid == p.uid => own,
+        let (own, bus_changed) = match state.bus {
+            Some((uid, own)) if uid == p.uid => (own, false),
             _ => {
                 let own = parking_aid::own(&p.vehicle);
                 state.bus = Some((p.uid, own));
-                own
+                (own, true)
             }
         };
         let aid = aid.without(own);
@@ -73,7 +133,12 @@ impl App {
             };
             a.play(BEEP.clone(), params);
         }
-        if !reversing || !aid.camera || !self.cam.in_cab {
+        if !reversing || !aid.camera || !self.cam.in_cab || vr_active {
+            if (!aid.camera || bus_changed)
+                && let (Some(r), Some(scene)) = (self.renderer.as_ref(), self.scene.as_mut())
+            {
+                state.clear_picture(r, scene);
+            }
             return;
         }
         let (Some(r), Some(scene)) = (self.renderer.as_mut(), self.scene.as_mut()) else {
@@ -81,13 +146,17 @@ impl App {
         };
         let v = &p.vehicle;
         let Some(cam) = parking_aid::camera(v) else {
+            state.clear_picture(r, scene);
             return;
         };
-        let kept = (state.picture.take()).filter(|x| x.scene == scene.serial && x.bus == p.uid);
-        let picture = match kept {
-            Some(x) => x,
-            None => {
+        let (picture, fresh) = match state.picture.take() {
+            Some(x) if x.scene == scene.serial && x.bus == p.uid => (x, false),
+            other => {
+                if let Some(old) = other {
+                    old.free(r, scene);
+                }
                 let Some(rgba) = parking_aid::guide_lines(v, SIZE.0, SIZE.1) else {
+                    state.since = 0.0;
                     return;
                 };
                 let image = omsi_texture::Image {
@@ -96,28 +165,53 @@ impl App {
                     rgba,
                     has_alpha: true,
                 };
-                Picture {
-                    scene: scene.serial,
-                    bus: p.uid,
-                    view: r.add_render_texture(scene, SIZE.0, SIZE.1),
-                    lines: r.add_texture(scene, &image, false),
-                }
+                (
+                    Picture {
+                        scene: scene.serial,
+                        bus: p.uid,
+                        view: r.add_render_texture(scene, SIZE.0, SIZE.1),
+                        lines: r.add_texture(scene, &image, false),
+                    },
+                    true,
+                )
             }
         };
-        let at = match v.trailers.last() {
-            Some(t) => t.camera_world_full(&cam),
-            None => v.camera_world_full(&cam),
-        };
-        let camera = crate::camera_util::mirror_camera(at, &cam, r);
-        let lighting = crate::camera_util::small_picture(r, lighting, SIZE.1 as f32);
-        let aspect = SIZE.0 as f32 / SIZE.1 as f32;
-        r.render_to_texture(scene, picture.view, &camera, &lighting, aspect);
+        if camera_due(
+            &mut state.since,
+            &self.settings.mirror_refresh,
+            dt,
+            fresh || !was_shown,
+        ) {
+            let at = match v.trailers.last() {
+                Some(t) => t.camera_world_full(&cam),
+                None => v.camera_world_full(&cam),
+            };
+            let camera = crate::camera_util::mirror_camera(at, &cam, r);
+            let lighting = crate::camera_util::small_picture(r, lighting, SIZE.1 as f32);
+            let aspect = SIZE.0 as f32 / SIZE.1 as f32;
+            r.render_to_texture(scene, picture.view, &camera, &lighting, aspect);
+        }
         state.picture = Some(picture);
         state.shown = true;
+    }
+
+    fn clear_parking_picture(&mut self) {
+        if self.gfx.mirror_hud.parking.picture.is_some()
+            && let (Some(r), Some(scene)) = (self.renderer.as_ref(), self.scene.as_mut())
+        {
+            self.gfx.mirror_hud.parking.clear_picture(r, scene);
+        }
     }
 }
 
 impl ParkingAid {
+    fn clear_picture(&mut self, r: &Renderer, scene: &mut Scene) {
+        self.since = 0.0;
+        if let Some(old) = self.picture.take() {
+            old.free(r, scene);
+        }
+    }
+
     /// The picture into the frame's overlays, in the top corner of `hud` away from the
     /// navigator's side; left and right as in a mirror, as such cameras show it.
     pub(crate) fn push(&self, scene: &mut Scene, hud: [f32; 4], navigator_corner: &str) {

@@ -3438,7 +3438,7 @@
 "IBIS: line {line}, route {route}": "IBIS: linya {line}, ruta {route}"
 "Mirror panels with the indicators": "Mga panel ng salamin kasabay ng signal"
 "Parking aid": "Tulong sa pagparada"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "Mga beep na bumibilis habang lumalapit ang isang bagay, at maliit na larawan ng kalsada sa likod habang umaatras. Ang bus na may sariling sensor o kamera ay gagamit ng sarili nito"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "Mga beep na bumibilis habang lumalapit ang isang bagay, at maliit na larawan ng kalsada sa likod habang umaatras. Ang bus na may sariling sensor o kamera ay gagamit ng sarili nito. Kailangan ng mga sensor na naka-on ang banggaan sa mga bagay o sasakyan"
 "Sensors behind": "Mga sensor sa likod"
 "Sensors and camera behind": "Mga sensor at kamera sa likod"
 "Behind, and sensors in front": "Sa likod, at mga sensor sa harap"

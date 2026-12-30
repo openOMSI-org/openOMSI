@@ -3439,7 +3439,7 @@
 "IBIS: line {line}, route {route}": "IBIS: สาย {line} เส้นทาง {route}"
 "Mirror panels with the indicators": "แผงกระจกตามไฟเลี้ยว"
 "Parking aid": "ระบบช่วยจอด"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "เสียงเตือนที่ถี่ขึ้นเมื่อเข้าใกล้สิ่งกีดขวาง และภาพเล็กของถนนด้านหลังขณะถอย รถบัสที่มีเซ็นเซอร์หรือกล้องของตัวเองจะใช้ของตัวเอง"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "เสียงเตือนที่ถี่ขึ้นเมื่อเข้าใกล้สิ่งกีดขวาง และภาพเล็กของถนนด้านหลังขณะถอย รถบัสที่มีเซ็นเซอร์หรือกล้องของตัวเองจะใช้ของตัวเอง เซ็นเซอร์ต้องเปิดการชนกับวัตถุหรือยานพาหนะไว้"
 "Sensors behind": "เซ็นเซอร์ด้านหลัง"
 "Sensors and camera behind": "เซ็นเซอร์และกล้องด้านหลัง"
 "Behind, and sensors in front": "ด้านหลัง และเซ็นเซอร์ด้านหน้า"

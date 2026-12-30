@@ -4888,7 +4888,7 @@
 "IBIS: line {line}, route {route}": "IBIS: линија {line}, траса {route}"
 "Mirror panels with the indicators": "Панели ретровизора са показивачима правца"
 "Parking aid": "Помоћ при паркирању"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "Звучни сигнали који се убрзавају што је препрека ближа и мала слика пута позади при вожњи уназад. Аутобус са сопственим сензорима или камером користи своје"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "Звучни сигнали који се убрзавају што је препрека ближа и мала слика пута позади при вожњи уназад. Аутобус са сопственим сензорима или камером користи своје. Сензори захтевају укључене сударе са објектима или возилима"
 "Sensors behind": "Сензори позади"
 "Sensors and camera behind": "Сензори и камера позади"
 "Behind, and sensors in front": "Позади, и сензори напред"

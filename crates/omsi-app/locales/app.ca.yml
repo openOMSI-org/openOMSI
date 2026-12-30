@@ -4583,7 +4583,7 @@
 "IBIS: line {line}, route {route}": "IBIS: línia {line}, ruta {route}"
 "Mirror panels with the indicators": "Panells de retrovisors amb els intermitents"
 "Parking aid": "Ajuda d'aparcament"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "Xiulets més ràpids com més a prop hi ha alguna cosa, i una petita imatge de la via de darrere en fer marxa enrere. Un autobús amb sensors o càmera propis conserva els seus"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "Xiulets més ràpids com més a prop hi ha alguna cosa, i una petita imatge de la via de darrere en fer marxa enrere. Un autobús amb sensors o càmera propis conserva els seus. Els sensors necessiten les col·lisions amb objectes o vehicles activades"
 "Sensors behind": "Sensors al darrere"
 "Sensors and camera behind": "Sensors i càmera al darrere"
 "Behind, and sensors in front": "Al darrere, i sensors al davant"

@@ -4888,7 +4888,7 @@
 "IBIS: line {line}, route {route}": "IBIS: línea {line}, ruta {route}"
 "Mirror panels with the indicators": "Paneles de espejos con los intermitentes"
 "Parking aid": "Ayuda al aparcamiento"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "Pitidos más rápidos cuanto más cerca está algo, y una pequeña imagen de la vía trasera al dar marcha atrás. Un autobús con sensores o cámara propios conserva los suyos"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "Pitidos más rápidos cuanto más cerca está algo, y una pequeña imagen de la vía trasera al dar marcha atrás. Un autobús con sensores o cámara propios conserva los suyos. Los sensores requieren tener activadas las colisiones con objetos o vehículos"
 "Sensors behind": "Sensores detrás"
 "Sensors and camera behind": "Sensores y cámara detrás"
 "Behind, and sensors in front": "Detrás, y sensores delante"

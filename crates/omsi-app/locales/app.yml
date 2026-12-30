@@ -9892,8 +9892,8 @@ _version: 2
   en: "Mirror panels with the indicators"
 "Parking aid":
   en: "Parking aid"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those":
-  en: "Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on":
+  en: "Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on"
 "Sensors behind":
   en: "Sensors behind"
 "Sensors and camera behind":

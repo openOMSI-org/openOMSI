@@ -4888,7 +4888,7 @@
 "IBIS: line {line}, route {route}": "IBIS：路線 {line}，路徑 {route}"
 "Mirror panels with the indicators": "後視鏡面板隨方向燈顯示"
 "Parking aid": "停車輔助"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "越接近物體嗶聲越急促，倒車時顯示後方道路的小畫面。自帶感應器或鏡頭的巴士使用自己的"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "越接近物體嗶聲越急促，倒車時顯示後方道路的小畫面。自帶感應器或鏡頭的巴士使用自己的。感應器需要開啟與物體或車輛的碰撞"
 "Sensors behind": "後方感應器"
 "Sensors and camera behind": "後方感應器與鏡頭"
 "Behind, and sensors in front": "後方，以及前方感應器"

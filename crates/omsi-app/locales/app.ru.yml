@@ -4929,7 +4929,7 @@
 "IBIS: line {line}, route {route}": "IBIS: линия {line}, маршрут {route}"
 "Mirror panels with the indicators": "Панели зеркал с поворотниками"
 "Parking aid": "Помощь при парковке"
-"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those": "Сигналы, которые учащаются с приближением препятствия, и маленькая картинка дороги сзади при движении задним ходом. Автобус со своими датчиками или камерой использует свои"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on": "Сигналы, которые учащаются с приближением препятствия, и маленькая картинка дороги сзади при движении задним ходом. Автобус со своими датчиками или камерой использует свои. Для работы датчиков нужно включить столкновения с объектами или транспортом"
 "Sensors behind": "Датчики сзади"
 "Sensors and camera behind": "Датчики и камера сзади"
 "Behind, and sensors in front": "Сзади, и датчики спереди"
