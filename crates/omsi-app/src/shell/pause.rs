@@ -102,7 +102,7 @@ pub(crate) fn rail_icon(id: &str) -> &'static str {
         "streets" => "search",
         "duty" => "departure_board",
         "skipstop" => "near_me",
-        "endduty" | "events" => "sports_score",
+        "endduty" | "exercises" | "events" => "sports_score",
         "ai" => "sync_alt",
         "save" => "save",
         "saveslot" => "add",

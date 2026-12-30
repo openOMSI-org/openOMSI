@@ -70,6 +70,8 @@ pub(crate) enum ListKind {
     Hofs,
     /// The map's entry points (the launcher's "Start at"), to put the bus at.
     Spots,
+    /// The map's driving exercises (#5334).
+    Exercises,
     /// Events near a stop (#5340).
     CrowdEvents,
     /// Placing a vehicle: the buses under their makes, then its livery, its depot file (bus
@@ -733,6 +735,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         ListKind::Replays => out = crate::app_impl::replay_files::rows(app),
         ListKind::Hofs => out = list_rows::depot_files(app),
         ListKind::Spots => out = list_rows::spots(app),
+        ListKind::Exercises => out = crate::app_impl::exercises::rows(app),
         ListKind::CrowdEvents => out = crate::app_impl::events::rows(app),
         ListKind::PlaceMaker => out = place_list::rows(app),
         ListKind::PlaceLivery(bus) => out = list_rows::paints(app, bus),
@@ -1037,6 +1040,7 @@ pub(crate) fn menu_extras(
         ListKind::Hofs => (MenuKind::List, head("Depot file (HOF)..."), None),
         ListKind::SaveSlots => (MenuKind::List, head("Save to a slot..."), None),
         ListKind::LoadSaves => (MenuKind::List, head("Load a situation..."), None),
+        ListKind::Exercises => (MenuKind::List, head("Driving exercises..."), None),
         ListKind::Replays => (MenuKind::List, head("Saved replays..."), None),
         ListKind::CrowdEvents => (MenuKind::List, head("Events at stops..."), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),
@@ -1154,6 +1158,10 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         },
         ListKind::Tours(_, pick) => {
             list_actions::start_tour(app, pick.as_ref(), arg);
+            None
+        }
+        ListKind::Exercises => {
+            crate::app_impl::exercises::run(app, arg);
             None
         }
         ListKind::CrowdEvents => {

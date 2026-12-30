@@ -47,6 +47,7 @@ pub(crate) struct GamePanels {
     pub(crate) events: crate::app_impl::events::OwnEvents,
     /// (copied in the integrations stage: the stages that draw the menu do not hold the traffic)
     pub(crate) accident_open: bool,
+    pub(crate) exercises: crate::app_impl::exercises::Exercises,
     ui: UiState,
     draw: crate::plugin_ui::PluginPanels,
     /// A slider the left button holds: its panel, id and track on the window (physical
@@ -73,6 +74,8 @@ pub(crate) struct GamePanels {
     pub(crate) take: Option<u64>,
     /// The bus driven is to go to the AI: what it would do with it.
     pub(crate) give: Option<hand_over::Offer>,
+    /// The navigator's spoken directions (#5343).
+    pub(crate) directions: crate::app_impl::directions::SpokenDirections,
     /// The barriers of closed roads (#5336).
     pub(crate) barriers: crate::app_impl::road_closures::Barriers,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
