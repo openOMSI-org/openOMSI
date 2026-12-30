@@ -630,6 +630,7 @@ impl App {
             "streets" => self.open_list(crate::game_lists::ListKind::Streets),
             "exercises" => self.open_list(crate::game_lists::ListKind::Exercises),
             "events" => self.open_list(crate::game_lists::ListKind::CrowdEvents),
+            "check" => self.open_list(crate::game_lists::ListKind::DepartureCheck),
             "map" => {
                 self.close_game_menu();
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -919,6 +920,10 @@ impl crate::App {
         }
         if self.player.is_some() && self.menus.game_panels.accident_open {
             v.insert(at, ("police", "Call the police".into(), None));
+            at += 1;
+        }
+        if self.menus.game_panels.departure_check.now.is_some() {
+            v.insert(at, ("check", "Departure check".into(), None));
             at += 1;
         }
         // without a bus of one's own: no line to drive

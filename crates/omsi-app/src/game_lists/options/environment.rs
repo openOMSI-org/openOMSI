@@ -330,6 +330,10 @@ pub(super) fn toggle_set_more(
             app.settings.arrow_look_stays = on;
             Some(("arrow_look_stays", bit))
         }
+        "departure_check" => {
+            app.settings.departure_check = on;
+            Some(("departure_check", bit))
+        }
         "metar_sun_sync" => {
             app.settings.metar_sun_sync = on;
             Some(("metar_sun_sync", bit))

@@ -48,6 +48,7 @@ pub(crate) struct GamePanels {
     /// (copied in the integrations stage: the stages that draw the menu do not hold the traffic)
     pub(crate) accident_open: bool,
     pub(crate) exercises: crate::app_impl::exercises::Exercises,
+    pub(crate) departure_check: crate::app_impl::departure_check::DepartureCheck,
     ui: UiState,
     draw: crate::plugin_ui::PluginPanels,
     /// A slider the left button holds: its panel, id and track on the window (physical

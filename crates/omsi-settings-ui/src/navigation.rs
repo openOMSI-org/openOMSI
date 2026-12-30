@@ -31,6 +31,7 @@ impl Category {
             "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" | "ai" | "police"
             | "exercises" => Self::Driving,
             "events" => Self::Driving,
+            "check" => Self::Driving,
             "vehicle" | "world" => Self::World,
             "save" | "saveslot" | "load" | "replays" => Self::Saves,
             "shot" | "photo" => Self::Capture,
@@ -173,6 +174,7 @@ mod tests {
             ("police", Category::Driving),
             ("exercises", Category::Driving),
             ("events", Category::Driving),
+            ("check", Category::Driving),
             ("vehicle", Category::World),
             ("world", Category::World),
             ("save", Category::Saves),
