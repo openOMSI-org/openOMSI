@@ -11066,8 +11066,12 @@ _version: 2
   en: "Download what the authors allow ({n}, {size})"
 "Kept apart from your own mods, for multiplayer only.":
   en: "Kept apart from your own mods, for multiplayer only."
-"No author of what is missing allows it to be passed on.":
-  en: "No author of what is missing allows it to be passed on."
+"Download what the authors allow":
+  en: "Download what the authors allow"
+"Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it.":
+  en: "Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it."
+"In this launcher their buses are not downloaded yet: one you lack is shown as another bus.":
+  en: "In this launcher their buses are not downloaded yet: one you lack is shown as another bus."
 "This host passes no mods on.":
   en: "This host passes no mods on."
 "Download and continue":

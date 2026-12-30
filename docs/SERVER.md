@@ -211,6 +211,7 @@ The address is shown to whoever asks the server's status.
 | `accept_uploads` | `1` (missing: `0`) | `1`: players may drive a bus the server does not have. The others see another bus, or get it with `mod_sharing = 1` ([Players' buses](#players-buses)). |
 | `mod_sharing` | `0` | `1`: mods are passed on to players, as far as their authors allow it. You accept the [terms](#passing-mods-on) with it. |
 | `uploads_keep_days` | `30` | Days a bus players sent is kept when nobody drives it, 1 to 3650. When the disk runs short, the least lately used go first. Not in the written file. |
+| `parked_buses` | `0` | How many buses players sent stand parked in the world for any player to take ([below](#parked-buses)). 0 to 536. Needs `accept_uploads = 1` and `mod_sharing = 1`. |
 | `share_maps` | `0` | With `mod_sharing = 1`: a player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
 | `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
@@ -252,6 +253,12 @@ openomsi --root "/path/to/OMSI2" --pack-map "<map name>" --pack-to content
 
 On the same disk, files go in as hard links and take no extra space. `--pack-to map.zip` makes a zip for another machine.
 Files the map names that do not exist are listed in `openomsi-map-pack-<map>.txt` in the target folder.
+
+#### Parked buses
+
+With `parked_buses` above 0, buses that players sent stand in the world when nobody drives them, where their last driver left them (also after a restart). It needs `mod_sharing = 1`: without it no bus comes to the server.
+Any player who walks up to one takes it with the key that takes a seat. At most this many stand, one of each bus.
+A game is told only the ones near its player. Who lacks a bus gets it once you [approved it](#passing-mods-on), and sees another one until then.
 
 ### Administration keys
 
@@ -623,7 +630,7 @@ The web port (`web_port`, also behind the tunnel) answers:
 | `speed_kmh` | Speed. |
 | `on_foot` | Not driving. A player on foot is where they walk, even with their own bus parked nearby. |
 | `aboard` | The id of the player whose bus they ride in, or `null`. They are placed with that bus. |
-| `parked` | A bus standing free. |
+| `parked` | A bus standing free ([parked buses](#parked-buses)). |
 | `lat`, `lon` | On a map with `[worldcoordinates]` (such as Berlin-Spandau), else `null`. |
 
 It is off by default: tell your players when you turn it on.

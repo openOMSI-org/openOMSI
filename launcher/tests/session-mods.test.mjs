@@ -39,3 +39,15 @@ test('the overview counts what is missing and what its author lets go', () => {
   assert.deepEqual([o.offered.length, o.bytes], [2, 18]);
   assert.deepEqual(overview({}).offered, []);
 });
+
+test('a player may say yes before anything can be downloaded', () => {
+  // (a bus an admin approves later comes only to a game started with that yes)
+  const line = web.match(/const wants = (.*);/)[1];
+  const wants = new Function('mods', 'take', 'agreed', 's', `return ${line};`);
+  const s = { settings: {} };
+  assert.equal(wants({ sharing: true, buses: [] }, true, () => true, s), true);
+  assert.equal(wants({ sharing: true }, false, () => true, s), false);
+  assert.equal(wants({ sharing: true }, true, () => false, s), false);
+  assert.equal(wants({ sharing: false }, true, () => true, s), false);
+  assert.match(web, /\$\{mods\.sharing \? html`<\$\{Toggle\} checked=\$\{wants\}/);
+});

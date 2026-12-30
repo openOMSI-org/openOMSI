@@ -12,6 +12,10 @@ use std::collections::BTreeMap;
 const FILE: &str = "approvals.json";
 /// Refused buses remembered at most (made-up ones cannot fill the file; the oldest go).
 const MOST_REFUSED: usize = 500;
+/// As many of the buses the server has itself: one forgotten is approved anew when it comes.
+const MOST_OWN: usize = 500;
+/// Who approved those.
+const OWN: &str = "the server has it";
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct Word {
@@ -45,6 +49,20 @@ impl Words {
     }
 }
 
+/// The oldest words over the limits go, but the one just given on `fp`. An admin's yes stays.
+fn forget_old(given: &mut BTreeMap<String, Word>, fp: &str) {
+    for (most, one) in [
+        (MOST_REFUSED, (|w: &Word| !w.ok) as fn(&Word) -> bool),
+        (MOST_OWN, |w| w.ok && w.by == OWN),
+    ] {
+        let mut some: Vec<_> = given.iter().filter(|(_, w)| one(w)).collect();
+        some.sort_by_key(|(f, w)| (*f == fp, w.at));
+        let over = some.len().saturating_sub(most);
+        let old: Vec<String> = some[..over].iter().map(|r| r.0.clone()).collect();
+        given.retain(|f, _| !old.contains(f));
+    }
+}
+
 impl Vehicles {
     /// A bus came or went, or got a word: what may go is worked out again.
     pub(super) fn judge_again(&mut self) {
@@ -62,11 +80,7 @@ impl Vehicles {
     fn give(&mut self, fp: &str, word: Word) -> Result<(), String> {
         let mut given = self.words.given.clone();
         given.insert(fp.to_string(), word);
-        let mut refused: Vec<_> = given.iter().filter(|(_, w)| !w.ok).collect();
-        refused.sort_by_key(|(_, w)| w.at);
-        let over = refused.len().saturating_sub(MOST_REFUSED);
-        let old: Vec<String> = refused[..over].iter().map(|r| r.0.clone()).collect();
-        given.retain(|fp, _| !old.contains(fp));
+        forget_old(&mut given, fp);
         // (written before it holds: a word that did not reach the disk is none)
         let file = self.dir.join(FILE);
         let tmp = file.with_extension("part");
@@ -152,7 +166,7 @@ impl Buses {
                 .and_then(|(_, p)| self.local_sha(&p, e.size))
                 .is_some_and(|h| h.eq_ignore_ascii_case(&e.sha256))
         };
-        m.entries.iter().all(own) && self.decide(fp, true, "the server has it").is_ok()
+        m.entries.iter().all(own) && self.decide(fp, true, OWN).is_ok()
     }
 
     pub(super) fn decide(&self, id: &str, ok: bool, by: &str) -> Result<String, String> {
@@ -252,5 +266,34 @@ impl Buses {
         });
         v.words.shown = Some(all.clone());
         all
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A player's game cannot fill the file, neither with refused buses nor with ever other
+    /// selections of the server's own files.
+    #[test]
+    fn made_up_buses_do_not_fill_the_words() {
+        let mut given = BTreeMap::new();
+        let mut say = |fp: String, ok, by: &str, at| {
+            let (bus, by) = (String::new(), by.to_string());
+            given.insert(fp.clone(), Word { ok, bus, by, at });
+            forget_old(&mut given, &fp);
+            given.len()
+        };
+        for n in 0..2 * MOST_OWN {
+            say(format!("admin-{n}"), true, "an admin", 0);
+        }
+        for n in 0..MOST_OWN + 20 {
+            say(format!("own-{n}"), true, OWN, 5);
+            say(format!("no-{n}"), false, "an admin", n as u64);
+        }
+        // (the word just given stays, whatever the clock says)
+        assert_eq!(say("a".into(), true, OWN, 1), 3 * MOST_OWN + MOST_REFUSED);
+        assert!(given.contains_key("a") && given.contains_key("admin-0"));
+        assert!(!given.contains_key("no-0") && given.contains_key("no-519"));
     }
 }

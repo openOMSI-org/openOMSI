@@ -129,12 +129,14 @@ export function SessionMods() {
   if (!at || !mods) return null;
   const o = overview(mods);
   const can = o.offered.length > 0;
-  const wants = can && take && agreed(s.settings);
+  // (offered too while nothing can be had yet: a bus an admin approves later comes only to a game
+  // that was started with the player's yes)
+  const wants = !!mods.sharing && take && agreed(s.settings);
   const done = () => { choose({ take_host_mods: wants }); set({ sessionMods: null }); };
   const cancel = () => { cancelJoin(); set({ sessionMods: null }); };
   return html`<${Dialog} modal wide title="Mods of this session" onClose=${cancel} class="session-mods" footer=${html`
     <${Button} label="Cancel" onClick=${cancel} />
-    <${Button} kind="primary" label=${wants ? 'Download and continue' : 'Continue'} onClick=${done} />`}>
+    <${Button} kind="primary" label=${can && wants ? 'Download and continue' : 'Continue'} onClick=${done} />`}>
     <div class="stack" style="gap:16px">
       <p class="muted small">${t('What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here.')}</p>
       <${Part} title="Buses of the players" icon="bus" part=${o.buses} name=${busName} take=${wants} without="Shown as another bus" empty="Nobody drives a bus yet." />
@@ -144,9 +146,10 @@ export function SessionMods() {
         <${Part} title="AI traffic" icon="traffic" part=${o.traffic} name=${folderName} take=${wants} without="Shown as a green box" />`
       : mods.late ? html`<p class="muted small">${t('The host could not say what its map uses.')}</p>`
       : html`<div class="row muted small" role="status"><${Spinner} />${t('Looking up what the map uses...')}</div>`}
-      ${can ? html`<${Toggle} checked=${wants} onChange=${(on) => { setTake(on); if (on && !agreed(s.settings)) setTerms(true); }}
-          label=${t('Download what the authors allow ({n}, {size})', { n: o.offered.length, size: size(o.bytes) })} help="Kept apart from your own mods, for multiplayer only." />`
-      : [o.buses, o.map, o.parts, o.traffic].some((p) => p.missing.length) && html`<p class="muted small">${t(mods.sharing ? 'No author of what is missing allows it to be passed on.' : 'This host passes no mods on.')}</p>`}
+      ${mods.sharing ? html`<${Toggle} checked=${wants} onChange=${(on) => { setTake(on); if (on && !agreed(s.settings)) setTerms(true); }}
+          label=${can ? t('Download what the authors allow ({n}, {size})', { n: o.offered.length, size: size(o.bytes) }) : t('Download what the authors allow')}
+          help=${can ? 'Kept apart from your own mods, for multiplayer only.' : "Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it."} />`
+      : [o.buses, o.map, o.parts, o.traffic].some((p) => p.missing.length) && html`<p class="muted small">${t('This host passes no mods on.')}</p>`}
     </div>
     ${terms && html`<${ModTerms} onClose=${() => setTerms(false)} />`}
   </${Dialog}>`;

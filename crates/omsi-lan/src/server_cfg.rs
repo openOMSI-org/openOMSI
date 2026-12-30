@@ -280,6 +280,10 @@ mod_sharing = 0
 # and its author allows it, else they see another bus in its place). 0: the launcher offers
 # only the server's buses
 accept_uploads = 1
+# buses players sent stand in the world when nobody drives them, where their last driver left them,
+# for anyone to take: up to this many, one of each bus (0 = none, 536 at most). Needs
+# accept_uploads = 1 and mod_sharing = 1
+parked_buses = 0
 # a player who joins without the server's map gets it from the server (the map and the
 # objects, splines and vehicles it uses - gigabytes for a big map), as far as mod_sharing is on
 # and their authors allow it. Off: players install the map themselves and are told which one is
