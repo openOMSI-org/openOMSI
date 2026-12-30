@@ -49,12 +49,13 @@ pub(super) fn kerb_side(net: &Network, lane: usize, s: f32, parked: &[(f32, f32)
 }
 
 impl TrafficSim {
-    /// The bicycle, when the next vehicle put on `lane` is to be a cyclist.
-    pub fn pick_cyclist(&mut self, lane: usize) -> Option<Arc<VehicleType>> {
+    /// The bicycle, when the next vehicle put on `lane` is to be a cyclist; `coming` more are
+    /// on their way onto the road.
+    pub fn pick_cyclist(&mut self, lane: usize, coming: usize) -> Option<Arc<VehicleType>> {
         let bicycle = self.cyclists.bicycle.clone()?;
         if !self.cyclists.on
             || !starts_on(&self.net, lane)
-            || self.cars.iter().filter(|c| c.state.cyclist).count() >= MOST
+            || self.cars.iter().filter(|c| c.state.cyclist).count() + coming >= MOST
             || self.rand_f() >= SHARE
         {
             return None;
@@ -65,6 +66,7 @@ impl TrafficSim {
 
 #[cfg(test)]
 mod tests {
+    use super::super::lateral_tests::{Fixture, net_of, street, traffic};
     use super::*;
     use crate::traffic::LaneBuilder;
     use glam::{Mat4, Vec3};
@@ -106,6 +108,21 @@ mod tests {
         // steering right brings the front of the basket to the right
         let front = turned(&ty, 1, "Axle_Steering_0_L", 0.3);
         assert!(front.transform_point3(Vec3::new(0.0, 0.6, 0.8)).x > 0.05);
+    }
+
+    #[test]
+    fn no_more_than_the_most_come_in_one_pass() {
+        let f = Fixture::new();
+        let mut t = traffic(&f, net_of(vec![street(0.0, 0.0, 0.0, 200.0)], &[]));
+        t.cyclists.on = true;
+        t.cyclists.bicycle = Some(Arc::new(bicycle()));
+        let mut coming = 0;
+        for _ in 0..1000 {
+            coming += t.pick_cyclist(0, coming).is_some() as usize;
+        }
+        assert_eq!(coming, MOST);
+        t.cyclists.on = false;
+        assert!((0..100).all(|_| t.pick_cyclist(0, 0).is_none()));
     }
 
     #[test]

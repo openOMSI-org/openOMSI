@@ -267,7 +267,7 @@ impl TrafficSim {
         }
         let car = &self.cars[i];
         let st = &car.state;
-        if car.is_bus()
+        if (car.is_bus() && (!behind_cyclist || car.at_stop()))
             || st.is_bicycle
             || car.is_rail()
             || car.passing.is_some()
@@ -367,7 +367,7 @@ impl TrafficSim {
         };
         let lat_accel = st.lat_accel.min(BACK_IN_LAT_ACCEL);
         let ramp = back_in_ramp(side, st.speed, lat_accel);
-        let gain = gap + bus_front + bus_rear + st.front + st.rear + PAST;
+        let gain = gap + bus_front + bus_rear + st.front + car.tail + PAST;
         let out_time = ramp / st.speed.max(1.0);
         let Some((t, until)) = time_past(gain, st.speed, held, st.accel * 0.85, v_max, out_time)
         else {
@@ -394,11 +394,17 @@ impl TrafficSim {
             return no("it does not see far enough");
         }
         let stretch = until + back + st.front;
+        if car.next_stop().is_some_and(|(ri, s)| {
+            ri >= st.route_index && st.route_distance(&self.net, ri, s) < stretch + 15.0
+        }) {
+            return no("its own stop is near");
+        }
         self.open_stretch(i, stretch + 15.0)?;
         // room to get back in ahead of the bus, and to slow down there
         let way = self.way_lanes(st, stretch + 60.0);
         let at = gap + st.front + bus_front + bus_rear;
-        let room = st.length + PAST + v_max * 2.0 + v_max * v_max / (2.0 * st.decel.max(1.0));
+        let room =
+            st.front + car.tail + PAST + v_max * 2.0 + v_max * v_max / (2.0 * st.decel.max(1.0));
         if let Some(k) = way.iter().rposition(|w| w.1 <= at) {
             let rest: Vec<usize> = way.iter().skip(k + 1).map(|w| w.0).collect();
             let ahead = self.obstacle_from(
@@ -415,7 +421,7 @@ impl TrafficSim {
         }
         // whoever comes the other way, players and people on foot too
         let from = os - st.front - clear_d - 2.0;
-        let to = os + st.rear + 8.0;
+        let to = os + car.tail + 8.0;
         if let Some((who, s)) = self.oncoming_block(i, opp, from, to, t_need, true, &ts.by_lane) {
             return Err(format!("car {who} is there in {s:.1} s of {t_need:.1} s"));
         }
@@ -542,7 +548,7 @@ impl TrafficSim {
         let (past, behind, v_bus) = match self.overtaken(o.whom, ts) {
             Some((at, front, rear, v)) => {
                 let rel = (at - car.vehicle.position).truncate().dot(fwd) as f32;
-                (-rel - front - st.rear, rel - rear - st.front, v)
+                (-rel - front - car.tail, rel - rear - st.front, v)
             }
             None => (f32::MAX, f32::MIN, 0.0),
         };
@@ -612,7 +618,7 @@ impl TrafficSim {
         let v_max = st.lane_speed(lane);
         let t = pass_time(r.max(0.0), 0.0, st, v_max) + 1.0;
         let from = os - st.front - r - 1.0;
-        self.oncoming_block(i, opp, from, os + st.rear, t, false, &ts.by_lane)
+        self.oncoming_block(i, opp, from, os + car.tail, t, false, &ts.by_lane)
             .is_some()
             || self.somebody_ahead(i, whom, p.side, (r, r + 20.0 * t), ts)
     }

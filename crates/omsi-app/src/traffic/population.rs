@@ -6,6 +6,7 @@ use crate::scene::World;
 use omsi_sim::ai_traffic::BASE_SPAWN_RADIUS;
 use omsi_sim::ai_traffic::admission::{Budgets, Class, Denial, Retry, Verdict, decide_batch};
 use omsi_sim::ai_traffic::control::Removal;
+use omsi_sim::ai_traffic::cyclists;
 
 /// A car that gave up and has stood this long (s) held by nothing anybody can see goes even
 /// in view (see `Traffic::populate_seen`).
@@ -727,7 +728,10 @@ impl Traffic {
                 }
                 // (a lane may carry none of the groups that drive now)
                 let cyclist = (kind == LaneKind::Street)
-                    .then(|| self.sim.pick_cyclist(r.lane))
+                    .then(|| {
+                        let ours = types.values().filter(|t| cyclists::is_ours(&t.def));
+                        self.sim.pick_cyclist(r.lane, ours.count())
+                    })
                     .flatten();
                 let Some(ty) = cyclist.or_else(|| self.pick_type(kind, Some(r.lane))) else {
                     return Verdict::Deny(Denial::NoPath);

@@ -5,10 +5,8 @@ use crate::driver::SnapshotBus;
 use crate::scene::World;
 use hashbrown::{HashMap, HashSet};
 use omsi_render::{Renderer, Scene};
-use omsi_scene::rider::{self, Rider};
+use omsi_scene::rider::{self, Reading, Rider};
 use omsi_sim::view_events::FrameSnapshot;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How many different people are kept before one gets on another bicycle.
 const FIGURES: usize = 8;
@@ -17,7 +15,7 @@ const FIGURES: usize = 8;
 pub(crate) struct Riders {
     on: HashMap<u64, Rider>,
     waiting: Vec<Rider>,
-    reading: Option<(u64, Arc<AtomicBool>)>,
+    reading: Option<Reading>,
 }
 
 impl Riders {
@@ -67,14 +65,13 @@ impl Riders {
                 return Some(r);
             }
         }
-        match &self.reading {
-            Some((_, done)) if !done.load(Ordering::Acquire) => return None,
-            Some((id, _)) if *id == car.bus.id => self.reading = None,
-            _ => {
-                self.reading = Some((car.bus.id, rider::read(world, car.bus.id)));
-                return None;
-            }
-        }
-        Rider::new(world, renderer, scene, car, car.bus.id)
+        let reading = self
+            .reading
+            .get_or_insert_with(|| rider::read(world, car.bus.id));
+        // (one that found nobody is kept: the map has no people to read)
+        let ty = reading.get()?.clone()?;
+        self.reading = None;
+        let who = (ty, car.bus.id);
+        Some(Rider::new(world, renderer, scene, car, who))
     }
 }

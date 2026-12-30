@@ -13,23 +13,29 @@ impl DriverFigure {
         pick: u64,
     ) -> Option<Arc<AtomicBool>> {
         seat_of(v)?;
-        Some(read(world, move |map_dir, root| {
-            type_in(map_dir, root, pick)
-        }))
+        let done = Arc::new(AtomicBool::new(false));
+        let read_now = done.clone();
+        read(
+            world,
+            move |map_dir, root| type_in(map_dir, root, pick),
+            move |_| read_now.store(true, Ordering::Release),
+        );
+        Some(done)
     }
 }
 
 /// A worker reads the figure `find` names (from the map's folder and the content root) and its
-/// pictures; true once it has.
+/// pictures, then hands it to `then`.
 pub(crate) fn read(
     world: &crate::World,
     find: impl FnOnce(&Path, &Path) -> Option<Arc<HumanType>> + Send + 'static,
-) -> Arc<AtomicBool> {
-    let done = Arc::new(AtomicBool::new(false));
+    then: impl FnOnce(Option<Arc<HumanType>>) + Send + 'static,
+) {
     let (map_dir, root) = (world.map_dir.clone(), world.root.clone());
-    let (textures, read) = (world.textures.clone(), done.clone());
+    let textures = world.textures.clone();
     crate::threads::background_pool().spawn(move || {
-        if let Some(ty) = find(&map_dir, &root) {
+        let found = find(&map_dir, &root);
+        if let Some(ty) = &found {
             let dirs = ty.texture_dirs(&root);
             let look: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
             for m in ty.meshes.iter().flat_map(|hm| &hm.materials) {
@@ -38,7 +44,6 @@ pub(crate) fn read(
                 }
             }
         }
-        read.store(true, Ordering::Release);
+        then(found);
     });
-    done
 }

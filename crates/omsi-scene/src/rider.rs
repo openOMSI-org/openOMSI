@@ -8,8 +8,7 @@ use omsi_sim::human::{
     Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, skin_from,
 };
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, OnceLock};
 
 // `Model/model.cfg` of the bicycle, and where scripts/build-bicycle.py puts its parts
 const FRONT: usize = 1;
@@ -71,9 +70,19 @@ fn rider_type(map_dir: &Path, root: &Path, pick: u64) -> Option<Arc<HumanType>> 
         .or_else(|| driver_type_in(map_dir, root, pick))
 }
 
-/// A worker reads what `Rider::new` takes from storage; true once it has.
-pub fn read(world: &crate::World, pick: u64) -> Arc<AtomicBool> {
-    read_ahead::read(world, move |map_dir, root| rider_type(map_dir, root, pick))
+/// Who a worker has read, None inside where the map has nobody.
+pub type Reading = Arc<OnceLock<Option<Arc<HumanType>>>>;
+
+/// A worker reads somebody to ride, with their pictures.
+pub fn read(world: &crate::World, pick: u64) -> Reading {
+    let reading = Reading::default();
+    let found = reading.clone();
+    read_ahead::read(
+        world,
+        move |map_dir, root| rider_type(map_dir, root, pick),
+        move |ty| drop(found.set(ty)),
+    );
+    reading
 }
 
 impl Rider {
@@ -82,10 +91,9 @@ impl Rider {
         renderer: &Renderer,
         scene: &mut Scene,
         v: &impl DriverCar,
-        pick: u64,
-    ) -> Option<Rider> {
-        let ty = rider_type(&world.map_dir, &world.root, pick)?;
-        Some(Rider {
+        (ty, pick): (Arc<HumanType>, u64),
+    ) -> Rider {
+        Rider {
             curled: curl_hands(&ty, GRIP_RADIUS),
             held: grip_centres(&ty, GRIP_RADIUS),
             fix: [Vec3::ZERO; 2],
@@ -98,7 +106,7 @@ impl Rider {
             settled: false,
             shown: false,
             ty,
-        })
+        }
     }
 
     /// On another bicycle now.
