@@ -13,6 +13,7 @@ import { OptimiseSuggestion } from './optimise.js';
 import { AutoSetupOffer } from './auto-setup.js';
 import { ClassicDrive } from './drive-classic.js';
 import { LayoutDrive } from './drive-layouts.js';
+import { ModSetOffer } from './mod-sets.js';
 
 export { depotRun, tripAt, findTours };
 
@@ -82,7 +83,7 @@ export function chooseTour(x, trip, line) {
 export function DrivePage() {
   useStore();
   const layout = launcherLayout();
-  return html`<${AutoSetupOffer} /><${OptimiseSuggestion} /><${DriveMode} />${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}`;
+  return html`<${AutoSetupOffer} /><${OptimiseSuggestion} /><${DriveMode} /><${ModSetOffer} />${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}`;
 }
 
 // the player's notes on maps and buses (#1791): read once, saved as they are typed

@@ -14,6 +14,8 @@ import { LineBadge, RouteMap } from '../routemap.js';
 import { tourId, choose, curMap, curBus, curLine, curTour, pickedTrip, realTime, realDate, start, weatherName, weatherOfItsOwn, askJoined, noServerBus, mapName, serverBuses, busFile, transportRefusal, serverFleetSelection } from '../data.js';
 import { hms, mapPicture, tripAt, depotRun, pickTrip, lineMatches, findTours, chooseLine, chooseTour, setSeason, localNow, SEASONS, PHASES, TripEnds, tripTime, weatherFacts, entryName } from '../pages/drive.js';
 import { LineTabs } from '../pages/drive-duty.js';
+import { RandomDuty } from '../pages/random-duty.js';
+import { RosterButton } from '../pages/roster.js';
 import { dutyColor } from '../pages/network-view.js';
 import { lineChoice, isChosen } from '../pages/tour-lists.js';
 import { Setvars } from '../pages/bus-list.js';
@@ -22,6 +24,7 @@ import { DriveMode } from '../pages/drive-mode.js';
 import { FriendsPage } from '../pages/friends.js';
 import { ProfilePage } from '../pages/profile.js';
 import { ModsPage } from '../pages/mods.js';
+import { ModSetOffer } from '../pages/mod-sets.js';
 import { TroubleshootPage, problems } from '../pages/troubleshoot.js';
 import { SettingsPage } from '../pages/settings.js';
 import { ControlsPage } from '../pages/controls.js';
@@ -158,6 +161,7 @@ function MobileDrive() {
     <section class="m-list">
       <${AutoSetupOffer} />
       <${DriveMode} />
+      <${ModSetOffer} />
       ${joined && noServerBus() && html`<p class="muted small">${t('The server offers none of the vehicles installed here')}</p>`}
       <div class="m-group">
         ${row('map', 'map', 'Map', mapLabel, joined ? t('Set by {server}', { server: srv.name || c.lan_addr }) : null, joined)}
@@ -171,6 +175,7 @@ function MobileDrive() {
         <button class=${!c.free ? 'on' : ''} onClick=${() => choose({ free: false })}>${t('Timetable')}</button>
         <button class=${c.free ? 'on' : ''} onClick=${() => choose({ free: true })}>${t('Free drive')}</button>
       </div>
+      ${!c.free && html`<div class="m-group m-pad row wrap"><${RandomDuty} />${!joined && html`<${RosterButton} />`}</div>`}
       <div class="m-group">
         ${!c.free && row('line', 'route', 'Line', line ? line.name : s.lines.loading ? html`<${Spinner} />` : '-')}
         ${!c.free && row('tour', 'calendar', 'Tour', tour ? `${tour.number} - ${tour.days}` : '-')}

@@ -3,6 +3,11 @@ use super::*;
 use omsi_render::{LayerObject, ObjectFlats};
 use omsi_sim::world_data::TrafficArrival;
 
+mod own_light;
+pub(crate) use own_light::own_lights;
+#[cfg(test)]
+use own_light::*;
+
 impl World {
     /// The crossings of `st` warped onto the ground: object index → its own meshes.
     ///
@@ -1132,98 +1137,6 @@ fn object_lamp(
     }
 }
 
-/// How far a virtual `[maplight]` can sit from its emitting mesh and still belong to it.
-/// Real pole fixtures put the source within a metre of the emitter; a light metres away is
-/// another source that must still see the fixture's shadow.
-const POLE_LAMP_SOURCE_REACH: f32 = 1.5;
-
-/// Whether a ray from a source further away from its emitter meets the fixture. A source
-/// just outside a lamp head looks into open air; one in a cavity inside the fixture meets
-/// the cavity wall on its way out.
-fn outward_ray_is_clear(mesh: &MeshData, from: glam::Vec3, dir: glam::Vec3) -> bool {
-    !mesh.indices.chunks_exact(3).any(|t| {
-        let a = mesh.positions[t[0] as usize];
-        let e1 = mesh.positions[t[1] as usize] - a;
-        let e2 = mesh.positions[t[2] as usize] - a;
-        let p = dir.cross(e2);
-        let det = e1.dot(p);
-        if det.abs() < 1e-6 {
-            return false;
-        }
-        let inv_det = 1.0 / det;
-        let tv = from - a;
-        let u = tv.dot(p) * inv_det;
-        if !(0.0..=1.0).contains(&u) {
-            return false;
-        }
-        let q = tv.cross(e1);
-        let v = dir.dot(q) * inv_det;
-        if v < 0.0 || u + v > 1.0 {
-            return false;
-        }
-        e2.dot(q) * inv_det > 1e-4
-    })
-}
-
-/// Legacy pole fixtures can put the virtual `[maplight]` behind the emitting mesh
-/// (Spandau's Ufo Big puts it above the pole cap, inside the head; Thüringer Wald's
-/// concrete-mast lamps put it just outside a head that encloses its emitter). The source
-/// was authored for an unoccluded light map, not as a bulb hidden behind opaque geometry.
-/// Require a pole. A directional effect must face away from the source, with that mesh
-/// standing between the two: the source may be inside it, or the emitter may be inside
-/// it and within reach of a source in open air behind the head. An omnidirectional effect at
-/// the source's exact position is the lamp's own bulb wherever the fixture lies
-/// (St-Servan's Eclatec Index has it above its head). An unrelated effect elsewhere on
-/// the same fixture does not qualify the source.
-fn embedded_pole_light(ot: &ObjectType, source: glam::Vec3) -> bool {
-    ot.sco.crash_mode_pole.is_some()
-        && ot
-            .meshes
-            .iter()
-            .zip(&ot.mesh_def_index)
-            .any(|(mesh, &def)| {
-                let md = &ot.model.meshes[def];
-                md.light_enh_2.iter().any(|effect| {
-                    if effect.omni {
-                        source == glam::Vec3::from(effect.pos)
-                    } else {
-                        let emitter = glam::Vec3::from(effect.pos);
-                        let to_source = source - emitter;
-                        to_source.dot(glam::Vec3::from(effect.dir)) < 0.0
-                            && (mesh_encloses_light(&mesh.0, source)
-                                || (to_source.length() <= POLE_LAMP_SOURCE_REACH
-                                    && outward_ray_is_clear(
-                                        &mesh.0,
-                                        source,
-                                        to_source.normalize(),
-                                    )
-                                    && mesh_encloses_light(&mesh.0, emitter)))
-                    }
-                })
-            })
-}
-
-/// Generalized winding number: an enclosed point subtends a full sphere. This works
-/// with either winding and duplicated seams, unlike a bounding-box containment test.
-fn mesh_encloses_light(mesh: &MeshData, source: glam::Vec3) -> bool {
-    let source = source.as_dvec3();
-    let angle: f64 = mesh
-        .indices
-        .chunks_exact(3)
-        .map(|t| {
-            let [a, b, c] =
-                [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize].as_dvec3() - source);
-            2.0 * a.dot(b.cross(c)).atan2(
-                a.length() * b.length() * c.length()
-                    + a.dot(b) * c.length()
-                    + b.dot(c) * a.length()
-                    + c.dot(a) * b.length(),
-            )
-        })
-        .sum();
-    angle.abs() > 2.0 * std::f64::consts::PI
-}
-
 /// The sprites and `[maplight]`s of a placed object.
 fn object_lights(
     state: &mut TileState,
@@ -1267,15 +1180,7 @@ fn object_lights(
             switch: sw,
         });
     }
-    // (the same for every placement of the type: its meshes are walked once)
-    let embedded = ot.embedded_lights.get_or_init(|| {
-        ot.sco
-            .map_lights
-            .iter()
-            // (a petrol station's lamp is written into its canopy, which kept it off the ground)
-            .map(|ml| ot.sco.is_petrol_station || embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
-            .collect()
-    });
+    let own = own_lights(ot);
     for (k, ml) in ot.sco.map_lights.iter().enumerate() {
         if ot.sco.map_lights[..k]
             .iter()
@@ -1304,7 +1209,7 @@ fn object_lights(
         let window_glow = lamp.is_none() && ml.radius > 6.0;
         let held = ml.radius.max(0.5).min(15.0);
         let glow = if window_glow { 0.2 } else { 1.0 };
-        let owner = embedded.get(k).copied().unwrap_or(false).then_some(key);
+        let owner = own.get(k).copied().unwrap_or(false).then_some(key);
         let light = |core: f32, glow: f32, mode: omsi_render::LightMode| omsi_render::PointLight {
             position: p,
             radius: core * 6.0,
@@ -1660,6 +1565,48 @@ mod embedded_light_tests {
             &fixture,
             glam::Vec3::new(0.0, 0.0, 3.0)
         ));
+    }
+
+    #[test]
+    fn a_slim_lamps_own_head_does_not_shade_its_foot() {
+        // no pole, no effect: only the shape tells it is a street lamp
+        let mut fixture = pole_fixture();
+        fixture.sco.crash_mode_pole = None;
+        fixture.model.meshes[1].light_enh_2.clear();
+        let lamp = |parts: &[(f32, [f32; 3])]| {
+            let mut mesh = MeshData::default();
+            for &(size, at) in parts {
+                add_cube_at(&mut mesh, size, false, at.into());
+            }
+            mesh
+        };
+        let source = glam::Vec3::new(0.0, 0.0, 5.8);
+        // the head hangs beside the source (Str_Lampe_04), or holds it (the gas lights)
+        for head in [[0.3, 0.0, 4.9], [0.0, 0.0, 5.8]] {
+            fixture.meshes[0].0 = lamp(&[(0.25, head)]);
+            assert!(slim_fixture_shades_its_foot(&fixture, source), "{head:?}");
+        }
+        // a thin post beside the source draws its line on the ground, as before
+        let post: Vec<_> = (0..50)
+            .map(|k| (0.05, [0.4, 0.0, 0.1 * k as f32]))
+            .collect();
+        fixture.meshes[0].0 = lamp(&post);
+        assert!(!slim_fixture_shades_its_foot(&fixture, source));
+        // a shelter's roof is wider than a lamp, a wall longer: they shadow their light
+        fixture.meshes[0].0 = lamp(&[(0.7, [0.0, 0.0, 4.9])]);
+        assert!(!slim_fixture_shades_its_foot(&fixture, source));
+        fixture.meshes[0].0 = lamp(&[(0.25, [0.0, 0.0, 4.9]), (0.25, [8.0, 0.0, 4.9])]);
+        assert!(!slim_fixture_shades_its_foot(&fixture, source));
+
+        // and the light and the placed fixture share one answer
+        fixture.meshes[0].0 = lamp(&[(0.25, [0.3, 0.0, 4.9])]);
+        fixture.sco.map_lights[0].pos = source.into();
+        assert_eq!(own_lights(&fixture), [true]);
+        let mut state = TileState::default();
+        let at = (DVec3::ZERO, Mat4::IDENTITY);
+        object_lights(&mut state, &fixture, at.0, at.1, None, 456, &[]);
+        assert!(!state.lights.is_empty());
+        assert!(state.lights.iter().all(|l| l.shadow_owner == Some(456)));
     }
 
     #[test]

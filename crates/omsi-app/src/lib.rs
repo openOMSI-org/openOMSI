@@ -14,6 +14,7 @@
 mod admin;
 mod admin_panel;
 mod cab_wheel_shake;
+mod parking_aid;
 mod player_list;
 mod voice_chat;
 use omsi_platform::discord;
@@ -507,6 +508,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     ui_language(&settings::Settings::load().language);
     units::Units::from_setting(&settings::Settings::load().units).set();
     units::ClockFormat::from_setting(&settings::Settings::load().time_format).set();
+    omsi_ui::vision::Vision::from_setting(&settings::Settings::load().colour_vision).set();
     mt::enable(settings::Settings::load().machine_translation);
     // the dedicated server is a program of its own (`openomsi-server`, kept running by
     // `openomsi-server-launcher`); the game hosts a session from its own menu only

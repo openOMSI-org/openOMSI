@@ -199,7 +199,7 @@ impl Ui {
             scene,
             [x, y, x + 44.0 * s * progress.clamp(0.0, 1.0), y + 5.0 * s],
             2.5 * s,
-            hud::ON_TIME,
+            omsi_ui::vision::shown8(hud::ON_TIME),
         );
     }
 
@@ -252,7 +252,7 @@ impl Ui {
                     _ => value_weight,
                 };
                 let tint = match item.style {
-                    InfoItemStyle::Status => Some(hud::WARN),
+                    InfoItemStyle::Status => Some(omsi_ui::vision::shown8(hud::WARN)),
                     InfoItemStyle::Delay if plate.is_some() => Some([255, 255, 255, 255]),
                     InfoItemStyle::Delay => Some(hud::delay_color(delay_seconds(&item.value))),
                     _ => None,
