@@ -12,6 +12,25 @@ fn a_lane_ending_beyond_the_reach_cap_still_requires_a_merge() {
 }
 
 #[test]
+fn a_car_does_not_move_into_a_turning_lane_where_the_loaded_road_ends() {
+    let f = Fixture::new();
+    // lane 1 beside the car turns off, lane 2 is its own way on
+    let lanes = vec![
+        street(0., 0., 0., 40.),
+        street(3.5, 0., 0., 40.),
+        street(0., 40., 0., 100.),
+        street(3.5, 40., 90., 400.),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    let id = add_car(&mut t, &f, 0, 10., 0x102, Some(14.));
+    while car(&t, id).unwrap().state.lane == 0 {
+        t.tick(DT, None);
+        let st = &car(&t, id).unwrap().state;
+        assert!(st.change.is_none() && !st.emergency, "at {:.0} m", st.s);
+    }
+}
+
+#[test]
 fn a_lane_change_leaves_braking_room_on_both_sides() {
     let f = Fixture::new();
     let mut t = traffic(&f, closing_outer_lanes());

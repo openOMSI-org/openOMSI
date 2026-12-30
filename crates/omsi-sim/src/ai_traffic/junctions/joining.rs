@@ -23,23 +23,27 @@ const ROAD_SPEED: f32 = 7.0;
 const BRAKES: f32 = -0.3;
 
 /// What a driver wants left behind the first of two at a joint: a time gap (s), and the
-/// braking (m/s²) the second may need to come down to the first one's speed.
+/// braking (m/s²) the second may need to come down to the first one's speed, with `rest` m
+/// left between the two then.
 #[derive(Debug, Clone, Copy)]
 pub struct Spare {
     headway: f32,
     brake: f32,
+    rest: f32,
 }
 
 /// The one who gives way and joins ahead of a vehicle on the road: comfortable for that one.
 pub const JOINING: Spare = Spare {
     headway: 0.9,
     brake: 1.5,
+    rest: 2.0,
 };
 /// The one that follows the other in. Less than `JOINING`: nobody stops for a car which
 /// went in on the edge of that.
 pub const FOLLOWING: Spare = Spare {
     headway: 0.5,
     brake: 2.5,
+    rest: 2.0,
 };
 
 /// The one that comes up behind another which is where the two ways meet already: that one is
@@ -48,6 +52,15 @@ pub const FOLLOWING: Spare = Spare {
 pub const BEHIND: Spare = Spare {
     headway: 0.0,
     brake: 4.0,
+    rest: 2.0,
+};
+
+/// The one that follows the other in already goes on doing so. Judged by `BEHIND` each step, it
+/// braked hard for the joint and let go again by turns.
+const KEPT: Spare = Spare {
+    headway: 0.0,
+    brake: 6.0,
+    rest: 0.5,
 };
 
 /// Seconds a car stands at a joint where two lanes become one before it takes its turn.
@@ -142,7 +155,7 @@ impl First {
             .min(self.speed + JOIN_GAIN);
         let gap = room - speed * t - self.room.min(0.0) - self.len;
         let closing = (speed - at_joint).max(0.0);
-        gap > 2.0 + spare.headway * speed + closing * closing / (2.0 * spare.brake)
+        gap > spare.rest + spare.headway * speed + closing * closing / (2.0 * spare.brake)
     }
 }
 
@@ -287,15 +300,21 @@ impl TrafficSim {
         (i, l, room): (usize, usize, f32),
         (j, m, theirs): (usize, usize, f32),
     ) -> bool {
-        let o = &self.cars[j];
+        let (car, o) = (&self.cars[i], &self.cars[j]);
         // (one that gives way and can still stop has not decided yet)
         let decided = !self.net.must_yield(m, l) || !stops_before(o.state.speed, theirs);
-        let spare = if theirs <= 0.3 { BEHIND } else { FOLLOWING };
+        let spare = if car.lead_car == Some(o.id) {
+            KEPT
+        } else if theirs <= 0.3 {
+            BEHIND
+        } else {
+            FOLLOWING
+        };
         decided
             && o.state.speed > JOIN_SPEED
             && !o.yielding
             && !o.light_hold
-            && First::new(o, theirs).leaves_room((room, self.cars[i].state.speed), spare)
+            && First::new(o, theirs).leaves_room((room, car.state.speed), spare)
     }
 
     /// Does car `j` stand in a lane of its own, short of where that lane runs into the way of
@@ -358,15 +377,9 @@ impl TrafficSim {
                         continue;
                     }
                     // (each one's room up to where the two come together)
-                    let (a, b) = if c.merge {
-                        (0.0, 0.0)
-                    } else {
-                        let len = |l: usize| self.net.lanes[l].length();
-                        (
-                            len(from) - c.at + c.before,
-                            len(c.other) - c.other_at + c.other_before,
-                        )
-                    };
+                    let len = |l: usize| self.net.lanes[l].length();
+                    let a = len(from) - c.at + c.before;
+                    let b = len(c.other) - c.other_at + c.other_before;
                     let mine = (i, from, before - st.front - a);
                     if o.reserved.contains(&c.other)
                         && self.follows_in(mine, (j, c.other, left - o.state.front - b))
@@ -563,6 +576,22 @@ mod tests {
             assert!(!follows(2.0, (8.0, 22.0)));
             assert!(!follows(2.0, (2.0, 13.5)));
         }
+    }
+
+    #[test]
+    fn a_car_followed_in_already_is_not_stopped_for_a_metre_later() {
+        let f = Fixture::new();
+        let mut t = traffic(&f, slip_road());
+        let first = add_car(&mut t, &f, 4, 10.0, 0x61, Some(9.0));
+        add_car(&mut t, &f, 1, 0.0, 0x62, Some(9.0));
+        (t.cars[0].state.speed, t.cars[1].state.speed) = (13.5, 15.9);
+        let follows = |t: &TrafficSim, room: f32| t.follows_in((1, 1, room), (0, 4, -2.0));
+        let edge = (0..200).map(|d| d as f32 * 0.1).find(|&r| follows(&t, r));
+        let nearer = edge.expect("20 m are enough") - 1.0;
+        assert!(!follows(&t, nearer));
+        t.cars[1].lead_car = Some(first);
+        assert!(follows(&t, nearer), "it stopped for the car it followed");
+        assert!(!follows(&t, 0.0), "side by side there is no room");
     }
 
     // (one that just stands there: `a_car_slows_down_to_squeeze_past_what_stands_close_beside_it`)

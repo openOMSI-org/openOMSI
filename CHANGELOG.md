@@ -996,6 +996,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
+  turning lane at the last moment, and a car behind another that joins from the side follows it instead of
+  braking for the junction again and again.
 - **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
   at its last simulation step under the time of the frame. It now tells where the car is at that time.
 - **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the
