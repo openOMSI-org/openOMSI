@@ -369,6 +369,44 @@ impl Network {
         );
     }
 
+    // A crossing can start on the previous arc of the same turn. A vehicle
+    // waiting on that arc still needs to leave room for cross traffic.
+    fn meeting_extent(&self, lane: usize, at: f32, other: usize) -> (f32, f32) {
+        let a = &self.lanes[lane];
+        let b = &self.lanes[other];
+        let (mut before, after) = meeting_extent(a, at, b);
+        let mut current = lane;
+        let mut start = at;
+        while before < MEET_MAX && before > start {
+            let Some([prev]) = self.prev.get(current).map(Vec::as_slice) else {
+                break;
+            };
+            let approach = &self.lanes[*prev];
+            if approach.source != 2
+                || *prev == other
+                || approach.length() <= 0.0
+                || !approach
+                    .key
+                    .zip(a.key)
+                    .is_some_and(|(p, q)| (p.tile, p.id) == (q.tile, q.id))
+                || approach.next.as_slice() != [current]
+                || (approach.end() - self.lanes[current].start()).length() > 0.1
+            {
+                break;
+            }
+            start += approach.length();
+            while before < MEET_MAX && before <= start {
+                let point = approach.at(start - before).0;
+                if !b.nearest_point(point).is_some_and(|(_, d)| d < MEET_DIST) {
+                    return (before, after);
+                }
+                before += 0.5;
+            }
+            current = *prev;
+        }
+        (before, after)
+    }
+
     /// `conflicts`, `crossings` and `walks` of the junction objects whose lanes start at
     /// index `first` (all lanes of an object come with its tile, so a grown network only
     /// needs its new objects looked at). Returns the pairs and footpath crossings found.
@@ -418,14 +456,14 @@ impl Network {
                     if let Some((sa, sb)) = place {
                         // (after a joint the two are in one lane, and follow each other)
                         let (mut ab, mut aa) = if merge {
-                            (meeting_extent(a, sa, b).0, 0.5)
+                            (self.meeting_extent(i, sa, j).0, 0.5)
                         } else {
-                            meeting_extent(a, sa, b)
+                            self.meeting_extent(i, sa, j)
                         };
                         let (mut bb, mut ba) = if merge {
-                            (meeting_extent(b, sb, a).0, 0.5)
+                            (self.meeting_extent(j, sb, i).0, 0.5)
                         } else {
-                            meeting_extent(b, sb, a)
+                            self.meeting_extent(j, sb, i)
                         };
                         if a.crossing_problem || b.crossing_problem {
                             // the meeting place is the whole of both lanes: a vehicle on
