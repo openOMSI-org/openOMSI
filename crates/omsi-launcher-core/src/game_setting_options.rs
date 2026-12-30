@@ -72,6 +72,12 @@ const TRIPLE_LAYOUTS: [(&str, &str); 3] = [
     ("right", "Main screen and right screen"),
 ];
 
+const COLOUR_VISION: [(&str, &str); 3] = [
+    ("off", "Off"),
+    ("red_green", "Red and green"),
+    ("blue_yellow", "Blue and yellow"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
@@ -277,6 +283,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         ],
         "parking_aid" => PARKING_AID.to_vec(),
         "time_format" => vec![("24h", "24-hour"), ("12h", "12-hour (AM/PM)")],
+        "colour_vision" => COLOUR_VISION.to_vec(),
         "units" => vec![
             ("metric", "Metric (km/h, km, °C)"),
             ("uk", "British (mph, miles, yards, °C)"),
