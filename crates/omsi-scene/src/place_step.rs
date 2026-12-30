@@ -1317,14 +1317,15 @@ impl World {
                         }
                         continue;
                     }
-                    let text = tt
-                        .variable
-                        .trim()
-                        .parse::<usize>()
-                        .ok()
-                        .and_then(|k| script_strings.get(k))
-                        .cloned()
-                        .unwrap_or_default();
+                    let company = tt.variable.trim() == "openomsi_company";
+                    let text = if company {
+                        self.company.lock().clone()
+                    } else {
+                        (tt.variable.trim().parse::<usize>().ok())
+                            .and_then(|k| script_strings.get(k))
+                            .cloned()
+                            .unwrap_or_default()
+                    };
                     let alpha = text_alpha(o3d_mats, slot, overrides);
                     let slot_ov: Vec<&MaterialDef> = overrides
                         .iter()
@@ -1355,7 +1356,7 @@ impl World {
                     // read transposed (upside down), the stop name plates are not
                     // (a route arrow's name in letters its font lacks: as on the
                     // game's own arrows)
-                    let helper = if ot.sco.is_help_arrow {
+                    let helper = if ot.sco.is_help_arrow || company {
                         helper_text_image(tt, atlas.as_deref(), &text)
                     } else {
                         None
