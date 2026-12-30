@@ -43,6 +43,10 @@ fn run(cmd: &str, args: &Value) -> Answer {
 
 /// Every company, each with its logo as the base64 of a PNG.
 fn companies_get() -> Answer {
+    // (a career that cannot be read leaves the lines as they are)
+    if let Err(e) = core::campaign::follow_contracts() {
+        eprintln!("the career's lines: {e:#}");
+    }
     let s = core::company::load().map_err(err)?;
     to_json(s.companies)
 }

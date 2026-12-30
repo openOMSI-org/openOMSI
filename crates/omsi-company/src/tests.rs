@@ -357,3 +357,68 @@ fn concurrent_process_updates_do_not_lose_changes() {
     assert!(b.wait().unwrap().success());
     assert_eq!(load_from(&p).unwrap().companies.len(), 24);
 }
+
+#[test]
+fn lines_follow_the_contracts_of_a_career() {
+    let contract = |id: &str, line: &str| Contracted {
+        id: id.into(),
+        map: "maps/Grundorf/global.cfg".into(),
+        line: line.into(),
+    };
+    let mut c = Company::new("Havel Bus").unwrap();
+    c.apply(&json!({ "lines": [{ "map": "maps/Grundorf/global.cfg", "line": "5" }] }))
+        .unwrap();
+    // (the player's line 5 stands for its contract)
+    assert!(c.follow_contracts(&[contract("a", "76"), contract("b", "5")]));
+    let lines = |c: &Company| {
+        (c.lines.iter())
+            .map(|l| (l.line.clone(), l.contract.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        lines(&c),
+        [("5".into(), "".into()), ("76".into(), "a".into())]
+    );
+    assert!(!c.follow_contracts(&[contract("a", "76"), contract("b", "5")]));
+    // (hours the player changes stay, and so does the contract through the launcher's patch)
+    let mut mine = c.lines.clone();
+    mine[1].start = 360;
+    c.apply(&json!({ "lines": mine })).unwrap();
+    assert!(!c.follow_contracts(&[contract("a", "76")]));
+    assert_eq!((c.lines[1].start, c.lines[1].contract.as_str()), (360, "a"));
+    assert!(c.follow_contracts(&[]));
+    assert_eq!(lines(&c), [("5".into(), "".into())]);
+}
+
+#[test]
+fn a_contract_with_a_line_name_too_long_to_hold_gets_no_line() {
+    let mut c = Company::new("Havel Bus").unwrap();
+    let contract = |line: String| Contracted {
+        id: "a".into(),
+        map: "maps/Grundorf/global.cfg".into(),
+        line,
+    };
+    assert!(!c.follow_contracts(&[contract("x".repeat(49))]));
+    assert!(c.lines.is_empty());
+    assert!(c.follow_contracts(&[contract("x".repeat(48))]));
+    // (what was added still passes the check every load makes)
+    c.sanitize().unwrap();
+    assert_eq!(c.lines.len(), 1);
+}
+
+#[test]
+fn an_imported_company_keeps_the_lines_as_its_own() {
+    let mut c = Company::new("Havel Bus").unwrap();
+    c.follow_contracts(&[Contracted {
+        id: "a".into(),
+        map: "maps/Grundorf/global.cfg".into(),
+        line: "76".into(),
+    }]);
+    let mut store = Store::default();
+    let id = store.import(&c.export().unwrap()).unwrap();
+    let got = store.get_mut(&id).unwrap();
+    assert_eq!(
+        (got.lines[0].line.as_str(), got.lines[0].contract.as_str()),
+        ("76", "")
+    );
+}

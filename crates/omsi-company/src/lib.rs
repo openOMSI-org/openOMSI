@@ -103,6 +103,17 @@ pub struct LineRule {
     /// start: the shift runs past midnight.
     pub start: u16,
     pub end: u16,
+    /// The career contract that put the line here; empty for a line the player added.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub contract: String,
+}
+
+/// A contract of the career, as far as a company's lines go.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Contracted {
+    pub id: String,
+    pub map: String,
+    pub line: String,
 }
 
 /// Every company of the player (`companies.json`).
@@ -254,6 +265,7 @@ impl Company {
             }
             l.map = game_path(&l.map);
             l.tour = short_text(&l.tour, 96)?;
+            l.contract = short_text(&l.contract, 64)?;
             l.days &= 0x7f;
             l.start = l.start.min(1439);
             l.end = l.end.min(1439);
@@ -264,6 +276,49 @@ impl Company {
         }
         self.lines = lines;
         Ok(())
+    }
+
+    /// Makes the lines follow the career's `contracts` (none: the company is not the career's):
+    /// a line is added for each new one, round the clock on every day, and goes with its
+    /// contract. Lines the player added stay as they are, and one of them on the same map and
+    /// line stands for the contract. A contract whose line name a company cannot hold gets no
+    /// line. True when something changed.
+    pub fn follow_contracts(&mut self, contracts: &[Contracted]) -> bool {
+        let before = self.lines.len();
+        self.lines
+            .retain(|l| l.contract.is_empty() || contracts.iter().any(|c| c.id == l.contract));
+        let mut changed = self.lines.len() != before;
+        for c in contracts {
+            let map = game_path(&c.map);
+            // (a timetable's file name has no limit of its own; a line that `sanitize` refuses
+            // would leave the whole store unreadable)
+            let (Ok(line), Ok(contract)) = (short_text(&c.line, 48), short_text(&c.id, 64)) else {
+                continue;
+            };
+            let name = line.to_lowercase();
+            let there = self.lines.iter().any(|l| {
+                l.contract == c.id
+                    || (l.map.eq_ignore_ascii_case(&map) && l.line.to_lowercase() == name)
+            });
+            if there || name.is_empty() || self.lines.len() >= LINES_MAX {
+                continue;
+            }
+            self.lines.push(LineRule {
+                id: id::new(),
+                map,
+                line,
+                tour: String::new(),
+                days: 0x7f,
+                start: 0,
+                end: 1439,
+                contract,
+            });
+            changed = true;
+        }
+        if changed {
+            self.updated = now();
+        }
+        changed
     }
 
     /// Changes the fields `patch` names (`name`, `description`, `color`, `fleet`, `lines`;
@@ -376,6 +431,8 @@ impl Store {
             serde_json::from_value(v.get("company").cloned().unwrap_or(Value::Null))
                 .map_err(|_| anyhow::anyhow!("This file is not an openOMSI company"))?;
         c.sanitize()?;
+        // (the contracts of a career stay with the computer it is on)
+        c.lines.iter_mut().for_each(|l| l.contract.clear());
         let t = now();
         c.id = id::new();
         c.created = t;
