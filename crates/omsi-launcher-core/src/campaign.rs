@@ -299,6 +299,35 @@ fn add_to_fleet(c: &mut company::Company, bus: &Bus, paint: &str, number: &str) 
     Ok(c.fleet.last().map(|f| f.id.clone()).unwrap_or_default())
 }
 
+/// Bring the companies' lines up to date with the career's contracts: the career's company has
+/// a line for each, and no company keeps the line of a contract that is over.
+pub fn follow_contracts() -> Result<()> {
+    let firm = load()?.and_then(|c| c.firm);
+    let contracts: Vec<omsi_company::Contracted> = firm
+        .iter()
+        .flat_map(|f| &f.contracts)
+        .map(|c| omsi_company::Contracted {
+            id: c.id.clone(),
+            map: c.map.clone(),
+            line: c.line.clone(),
+        })
+        .collect();
+    let career = firm.map(|f| f.company).unwrap_or_default();
+    let follow = |s: &mut company::Store| {
+        let mut changed = false;
+        for c in &mut s.companies {
+            let own = if c.id == career { &contracts[..] } else { &[] };
+            changed |= c.follow_contracts(own);
+        }
+        Ok(changed)
+    };
+    // (the file is written only when a line comes or goes)
+    if follow(&mut company::load()?)? {
+        company::update(follow)?;
+    }
+    Ok(())
+}
+
 /// Take a sold bus out of the depot and out of the company's fleet.
 pub fn unpark(company_id: &str, bus: &Bus) -> Result<()> {
     depot::update(|d| {

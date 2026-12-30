@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Career contracts are company lines**: the *Companies* page shows a line for each contract of
+  the company your career runs, and takes it away when the contract is over.
 - **You decide about mods between players**: no mod goes to or comes from other players until you
   have read and accepted the terms in the settings (*Share mods with other players*, off for
   everybody). Even then, only mods go whose author allows it with a file in the mod's folder
