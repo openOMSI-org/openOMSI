@@ -3,7 +3,7 @@
 //! camera sits is `omsi_sim::parking_aid`'s.
 
 use crate::App;
-use crate::app_events::{MIRROR_FREEZE_REDRAW, MIRROR_MAX_HZ_ECO, MIRROR_MAX_HZ_FULL};
+use crate::app_events::{MIRROR_MAX_HZ_ECO, MIRROR_MAX_HZ_FULL};
 use omsi_render::{Lighting, Renderer, Scene};
 use omsi_sim::parking_aid::{self, Aid, Beeper, Own};
 use std::sync::{Arc, LazyLock};
@@ -57,23 +57,18 @@ impl Picture {
 }
 
 /// Whether the reversing camera picture should be rendered this frame, following
-/// `mirror_refresh` (`every`: always, `full`: 30 Hz, `off`: on start and once more after
-/// `MIRROR_FREEZE_REDRAW`, otherwise `eco`: 15 Hz).
+/// `mirror_refresh` (`every`: always, `full`: 30 Hz, otherwise — including `eco` and
+/// `off` — 15 Hz so reversing never shows a frozen picture).
 fn camera_due(since: &mut f32, refresh: &str, dt: f32, force: bool) -> bool {
     if force {
         *since = 0.0;
         return true;
     }
-    let prev = *since;
-    let next = prev + dt.clamp(0.0, 0.1);
+    let next = *since + dt.clamp(0.0, 0.1);
     match refresh {
         "every" => {
             *since = 0.0;
             true
-        }
-        "off" => {
-            *since = next.min(MIRROR_FREEZE_REDRAW + 1.0);
-            prev < MIRROR_FREEZE_REDRAW && next >= MIRROR_FREEZE_REDRAW
         }
         mode => {
             let hz = if mode == "full" {
@@ -228,5 +223,35 @@ impl ParkingAid {
         let top = hud[1] + margin;
         (scene.overlays).push((x.view, [left + w, top, left, top + h]));
         (scene.overlays).push((x.lines, [left, top, left + w, top + h]));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn camera_due_keeps_off_at_eco_rate() {
+        let mut since = 0.0;
+        assert!(camera_due(&mut since, "off", 0.0, true));
+        // Advance past the old 2 s mirror freeze redraw window; camera must keep updating at 15 Hz.
+        let mut draws = 0;
+        for _ in 0..300 {
+            if camera_due(&mut since, "off", 0.01, false) {
+                draws += 1;
+            }
+        }
+        assert!(
+            (40..=50).contains(&draws),
+            "expected ~45 draws in 3 s, got {draws}"
+        );
+    }
+
+    #[test]
+    fn camera_due_respects_full_and_every() {
+        let mut since = 0.0;
+        assert!(camera_due(&mut since, "every", 0.001, false));
+        assert!(!camera_due(&mut since, "full", 0.01, false));
+        assert!(camera_due(&mut since, "full", 0.03, false));
     }
 }

@@ -13,7 +13,7 @@ pub(crate) const MIRROR_MAX_HZ_ECO: f32 = 15.0;
 pub(crate) const MIRROR_MAX_HZ_FULL: f32 = 30.0;
 /// With no real-time reflections (`mirror_refresh=off`) a bus's mirrors are drawn once when
 /// it is taken over and once more this many seconds later.
-pub(crate) const MIRROR_FREEZE_REDRAW: f32 = 2.0;
+const MIRROR_FREEZE_REDRAW: f32 = 2.0;
 
 /// Consume the VR redraw budget without updating a mirror twice in one frame.
 /// Negative rates request every mirror each frame; zero freezes immediately.
