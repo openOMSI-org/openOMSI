@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (180621, 17755953331803902263)
+            (180899, 1742141143144667745)
         );
     }
 
@@ -551,6 +551,7 @@ mod tests {
     /// And the tufts leaf by leaf at their own place, from farther off.
     /// And no dark lines from the edges behind a part left out of the depth prepass.
     /// And the close shadow map beside a near one, the atlas no wider than the two.
+    /// And the night lifted for the street, not in the own saloon (#5508).
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
@@ -560,7 +561,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (221373, 1632700131821313665));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (180621, 17755953331803902263)
+            (180899, 1742141143144667745)
         );
     }
 

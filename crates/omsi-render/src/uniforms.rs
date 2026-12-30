@@ -163,7 +163,8 @@ pub(crate) struct EnhancedUniform {
     pub(crate) flash: [f32; 4],
     /// xyz towards the flash (unit vector), w how bright its channel is
     pub(crate) flash2: [f32; 4],
-    /// x a number the channel's shape is drawn from
+    /// x a number the channel's shape is drawn from; y what takes `night_lift` back off the
+    /// street's light in the player's saloon
     pub(crate) flash3: [f32; 4],
     /// The clouds' shadow field (`cloud_field`): xy where its middle is in cloud space,
     /// z one over its width, w 1 when there is one

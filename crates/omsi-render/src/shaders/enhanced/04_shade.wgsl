@@ -1184,7 +1184,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         cabin_light = interior_lamps_area(in.world, n, lamp_code, skin) * cabin_vis;
     }
     let cabin = sf_lit.albedo * cabin_light * mix(1.0, ao, 0.85);
-    var rgb = (lit + lamps) * pre + cabin;
+    // `night_lift` is there to read the street by: on the street's light in the player's dark
+    // saloon it was a grey haze over the seats and the floor (#5508). The saloon's own lamps keep it.
+    let cab_pre = pre * select(1.0, enh.flash3.y, own_cab || rear_cab);
+    var rgb = (lit + lamps) * cab_pre + cabin;
     if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {
         // [matl_lightmap]: laid onto the light with ADDSMOOTH in Omsi.exe (see the vanilla
         // shader), so it adds what the surface's own light leaves: little by day, fully at
@@ -1326,7 +1329,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         }
         return vec4<f32>(c * aer.a + aer.rgb * pre, a2);
     }
-    rgb = rgb + reflection * pre;
+    rgb = rgb + reflection * cab_pre;
     // water hides what lies under it as far as it reflects (Fresnel): see-through from
     // above, a mirror of the sky towards the horizon
     let a_out = select(alpha, clamp(alpha + (1.0 - alpha) * fr.g, alpha, 1.0), is_water);
