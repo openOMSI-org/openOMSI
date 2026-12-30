@@ -1578,9 +1578,11 @@ Town Hall
 
 Random traffic keeps off the closed paths, so close a road from junction to junction. The trips
 of the timetable and the player's duty are led round; one that begins or ends in the closed road,
-or passes only one end of the way round, keeps its route. The timetable's times stay. Barriers
-stand at both ends of every `[road]`. Which closures are in force is settled by the date when the
-map is loaded.
+passes only one end of the way round, or would leave out more than two steps outside `road` (or
+more than `road`'s lanes plus two), keeps its route. Every stop bypassed on the closed or skipped
+part has to be listed in `[closed_stop]`; otherwise it keeps its call with no step. The
+timetable's times stay. Barriers stand at both ends of every `[road]`. Which closures are in
+force is settled by the date when the map is loaded.
 
 ### Tracks, lines and car use
 

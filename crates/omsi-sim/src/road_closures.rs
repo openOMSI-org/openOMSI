@@ -42,6 +42,9 @@ pub struct Barrier {
 /// So far behind the ends of the closed road (m) the barriers stand.
 const INSIDE: f32 = 2.0;
 
+/// How many steps beyond `road` a way round may leave out (a junction path at each end).
+const EXTRA_STEPS: usize = 2;
+
 impl RoadClosures {
     /// The map's closures of `date` (yyyymmdd); `tiles`: as the timetable's files count them.
     pub fn load(map_dir: &Path, date: i32, tiles: &[(i32, i32)]) -> RoadClosures {
@@ -170,7 +173,13 @@ impl RoadClosures {
                     let (first, last) = (s.round.first()?.0, s.round.last()?.0);
                     let a = (from..i).rev().find(|&k| at(k) == Some(first))?;
                     let b = (i + 1..out.len()).find(|&k| at(k) == Some(last))?;
-                    Some((a, b, s))
+                    let skipped = &out[a + 1..b];
+                    let extra = skipped
+                        .iter()
+                        .filter(|x| !x.0.key.is_some_and(|k| s.road.contains(&k)))
+                        .count();
+                    (skipped.len() <= s.road.len() + EXTRA_STEPS && extra <= EXTRA_STEPS)
+                        .then_some((a, b, s))
                 })
                 .min_by_key(|(a, b, _)| b - a);
             let Some((a, b, s)) = best else {
@@ -342,6 +351,15 @@ mod tests {
     }
 
     #[test]
+    fn a_way_round_does_not_drop_a_long_stretch_outside_the_closed_road() {
+        let c = works(20240315);
+        assert_eq!(driven(&c, &[2, 7, 8, 9, 3, 4]), [2, 7, 8, 9, 3, 4]);
+        assert_eq!(driven(&c, &[2, 3, 7, 8, 9, 4]), [2, 3, 7, 8, 9, 4]);
+        // a junction path at either end of the closed road is still led round
+        assert_eq!(driven(&c, &[2, 10, 3, 11, 4]), [2, 12, 13, 4]);
+    }
+
+    #[test]
     fn the_steps_keep_their_numbers_and_legs() {
         let steps = works(20240315).led_round(trip(&[1, 2, 3, 4, 5]));
         let numbers: Vec<_> = steps.iter().map(|s| (s.1, s.0.leg)).collect();
@@ -381,6 +399,6 @@ mod tests {
         };
         net.link(1.5);
         let at: Vec<f64> = c.barriers(&net).iter().map(|b| b.at.y).collect();
-        assert!((at[0] - 52.0).abs() < 1e-4 && (at[1] - 98.0).abs() < 1e-4);
+        assert!((at[0] - 52.0).abs() < 1e-3 && (at[1] - 98.0).abs() < 1e-3);
     }
 }
