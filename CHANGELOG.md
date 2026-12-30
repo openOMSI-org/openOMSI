@@ -925,6 +925,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   normal one, and stayed on the slip road to its very end. They now move back over, and join the
   motorway as soon as there is room (#5544, #5545). Where a lane laid as a spline runs into another,
   a car that has to stop at its end takes its turn with a slow queue and keeps it once it has set off.
+- **AI cars get onto a motorway from a slip road made of several pieces**: they stopped at its end as at a
+  crossing and set off and stopped again, as at Arroteia on Grande Porto 2022. They now look for room to
+  join, and a car on the motorway slows down gently for one that has waited more than six seconds (#5623).
 - **Oncoming cars no longer brake hard for your bus in a bend** while you keep to your own lane. They
   still do when the bus leaves its lane or turns across their way (#5528).
 - **The view can come back after the look left and look right keys**, and after the same controller
