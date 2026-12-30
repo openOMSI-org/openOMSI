@@ -64,7 +64,7 @@ export function withMarks(days, trips) {
     if (!d.since || d.state) return d;
     // (the next shift set up ends the one before)
     const until = Math.min(Infinity, ...days.filter((x) => x.since > d.since).map((x) => x.since));
-    const fresh = trips.filter((x) => [d.number, d.tour].includes(x.tour) && x.time >= d.since && x.time < until && !d.marks.some((m) => m.time === x.time));
+    const fresh = trips.filter((x) => x.line === d.line && [d.number, d.tour].includes(x.tour) && x.time >= d.since && x.time < until && !d.marks.some((m) => m.time === x.time));
     if (!fresh.length) return d;
     changed = true;
     const marks = [...d.marks, ...fresh.map((x) => ({ time: x.time, total: x.total }))];
@@ -116,10 +116,11 @@ async function propose(map, wish, step) {
 }
 
 /** The Drive page set up for the shift at `i`. */
-async function setUp(map, i) {
+export async function setUp(map, i) {
   const d = read(map)?.days[i];
   if (!d?.line) return;
-  if (S.choice.date !== d.date) choose({ date: d.date, season: 'auto', own_date: null });
+  // Always pass `date` so choose() clears any stale prep_day left by a night trip.
+  choose(S.choice.date !== d.date ? { date: d.date, season: 'auto', own_date: null } : { date: d.date });
   try {
     const lines = await linesOn(map, d.date);
     // (another map or date chosen while the timetable was read)
@@ -132,7 +133,7 @@ async function setUp(map, i) {
       return;
     }
     if (!(await setUpDuty({ line, tour, trip }, false))) return;
-    change(map, i, { since: d.since || Math.floor(Date.now() / 1000) });
+    change(map, i, { since: Math.floor(Date.now() / 1000) });
     set({ page: 'drive' });
   } catch (e) {
     toast(t(e.message), 'error');
@@ -163,7 +164,8 @@ const What = ({ d }) => html`<div class="grow" style="min-width:0">
   <div class="sub ellipsis">${[longDate(d.date), d.line && `${hour(d.start)} - ${hour(d.end)}`, d.line && `${d.from} → ${d.to}`].filter(Boolean).join(' | ')}</div>
 </div>`;
 
-function Week({ onClose }) {
+export function Week({ onClose }) {
+  const s = useStore();
   const [map, roster] = useRoster();
   const [wish, setWish] = useState({ shifts: roster?.shifts || 5, length: roster?.length || 'medium' });
   const [busy, setBusy] = useState(null);
@@ -193,7 +195,7 @@ function Week({ onClose }) {
   const next = roster ? nextShift(roster.days) : -1;
   return html`<${Dialog} wide title="Weekly roster" onClose=${onClose} footer=${html`<${Button} label="Close" onClick=${onClose} />`}>
     <div class="stack">
-      <p class="muted">${t("A week of shifts from this map's own timetable, from the date of the Drive page on.")}</p>
+      <p class="muted">${t("A week of shifts from this map's own timetable, from the date of the Drive page on.")} ${t("This free-drive roster is separate from Career's Your roster: skipping or swapping a shift costs nothing.")}</p>
       <div class="row wrap" style="align-items:flex-end">
         <${Field} label="Shifts a week"><${Select} raw value=${wish.shifts} options=${[1, 2, 3, 4, 5, 6, 7].map((n) => [n, String(n)])} onChange=${(n) => setWish({ ...wish, shifts: Number(n) })} /></${Field}>
         <${Field} label="Length of the duty"><${Select} value=${wish.length} options=${[['any', 'Any length'], ['short', 'Up to 1.5 hours'], ['medium', '1.5 to 4 hours'], ['long', 'More than 4 hours']]} onChange=${(length) => setWish({ ...wish, length })} /></${Field}>
@@ -206,7 +208,7 @@ function Week({ onClose }) {
         ${d.state === 'done' && html`<span class="tag ok"><${Icon} name="check" size=${14} /> ${t('Done')}</span>`}
         ${d.state && html`<${Button} small kind="ghost" icon="history" title="Undo" onClick=${() => change(map, i, { state: '' })} />`}
         ${d.line && !d.state && html`
-          <${Button} small kind=${i === next ? 'primary' : ''} label="Set up" disabled=${busy != null || !today(d)} onClick=${() => (onClose(), setUp(map, i))} />
+          <${Button} small kind=${i === next ? 'primary' : ''} label="Set up" disabled=${busy != null || !today(d) || !s.vehicles} onClick=${() => (onClose(), setUp(map, i))} />
           <${Button} small kind="ghost" icon="refresh" title="Swap" disabled=${busy != null} onClick=${() => swap(d, i)} />
           <${Button} small kind="ghost" icon="check" title="Done" onClick=${() => change(map, i, { state: 'done' })} />
           <${Button} small kind="ghost" label="Skip" onClick=${() => change(map, i, { state: 'skipped' })} />`}
@@ -224,6 +226,7 @@ export function RosterButton() {
 
 /** The next shift of the chosen map, on the Home page: nothing without a roster. */
 export function NextShift() {
+  const s = useStore();
   const [map, roster] = useRoster();
   const [open, setOpen] = useState(false);
   if (!roster) return null;
@@ -232,7 +235,7 @@ export function NextShift() {
   return html`<${Notice}><div class="row wrap">
     <b>${t(d ? 'Next shift' : 'All shifts of this week are done.')}</b>
     ${d ? html`<${What} d=${d} />` : html`<span class="grow"></span>`}
-    ${d && html`<${Button} kind="primary" label="Set up" disabled=${!today(d) || !curMap()} onClick=${() => setUp(map, i)} />`}
+    ${d && html`<${Button} kind="primary" label="Set up" disabled=${!today(d) || !curMap() || !s.vehicles} onClick=${() => setUp(map, i)} />`}
     <${Button} label="Weekly roster" onClick=${() => setOpen(true)} />
   </div></${Notice}>${open && html`<${Week} onClose=${() => setOpen(false)} />`}`;
 }
