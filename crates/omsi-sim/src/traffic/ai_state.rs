@@ -441,7 +441,7 @@ impl AiState {
             rail_power: None,
             bend: BendCache::default(),
             laws: laws.clone(),
-            has_speed_habit: crate::ai_traffic::model::speed_habit(seed).is_some(),
+            has_speed_habit: false,
         }
     }
 

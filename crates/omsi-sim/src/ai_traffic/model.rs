@@ -1165,6 +1165,7 @@ impl TrafficSim {
                 None => true,
             };
             if let Some(habit) = speed_habit(seed).filter(|h| !heavy && suits(h)) {
+                state.has_speed_habit = true;
                 state.desire = habit;
             } else if random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5) {
                 state.desire *= 1.15;
