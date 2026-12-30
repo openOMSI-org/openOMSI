@@ -54,8 +54,8 @@ impl App {
         };
         let bus = self.player.as_ref();
         let driving = bus.filter(|_| self.session.on_foot.is_none() && !self.paused);
-        nav.spoken = volume > 0.0;
-        let Some(p) = driving.filter(|_| nav.spoken) else {
+        let Some(p) = driving.filter(|_| volume > 0.0) else {
+            nav.spoken = false;
             state.next = None;
             return;
         };
@@ -63,13 +63,17 @@ impl App {
             state.asked = true;
             state.speaker = Speaker::new();
         }
+        nav.spoken = state.speaker.is_some();
+        let Some(speaker) = state.speaker.as_ref() else {
+            state.next = None;
+            return;
+        };
         let traffic = self.session.traffic.as_ref().map(|t| &t.net);
         let said = nav.take_direction(traffic, p.vehicle.physics.velocity_kmh());
-        match (said, state.speaker.as_ref()) {
-            (Some(d), Some(s)) => s.say(words(d), &language()),
-            _ => {}
+        if let Some(d) = said {
+            speaker.say(words(d), &language());
         }
-        match state.speaker.as_ref().and_then(|s| s.take()) {
+        match speaker.take() {
             Some(Spoken::Clip(c)) => state.next = Some((c, 0.0)),
             Some(Spoken::NoVoice) if !state.told => {
                 state.told = true;
