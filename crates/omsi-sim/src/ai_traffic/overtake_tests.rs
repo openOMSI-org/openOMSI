@@ -307,6 +307,19 @@ fn a_bus_that_speeds_up_or_stops_is_not_cut_into() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+fn nobody_meets(t: &TrafficSim, first: f32) {
+    let feet = t.footprints();
+    for (k, a) in feet.iter().enumerate() {
+        for b in &feet[k + 1..] {
+            assert!(
+                !a.overlaps(b, 0.0),
+                "{first} m: two cars meet at t={:.1}",
+                t.time
+            );
+        }
+    }
+}
+
 /// Cars coming the other way: whenever they come, nobody meets anybody.
 #[test]
 fn oncoming_cars_are_never_met() {
@@ -318,24 +331,50 @@ fn oncoming_cars_are_never_met() {
             let s = 1500.0 - (first + k as f32 * 160.0);
             add_car(&mut t, &f, 1, s, 0xb0 + k as u64, Some(13.0));
         }
-        behind_the_bus(
+        behind_the_bus(&mut t, &f, 60.0, |_| 5.5, |t| nobody_meets(t, first));
+    }
+}
+
+/// Nor with drivers whose file asks for more than any other and who are reckless besides: they
+/// never come faster than who overtakes counts on.
+#[test]
+fn the_rowdiest_oncoming_cars_are_never_met() {
+    let mut f = Fixture::new();
+    let def = &mut Arc::get_mut(&mut f.ty).unwrap().def;
+    (def.mass, def.rowdy_factor) = (1.2, Some((5.0, 5.0)));
+    let mut passed = 0;
+    for first in [150.0f32, 250.0, 350.0, 450.0, 550.0, 650.0, 750.0] {
+        let mut t = traffic(&f, road());
+        t.overtaking.on = true;
+        t.recklessness = 1.0;
+        let most = planning::oncoming_speed(&t.net, 1);
+        let coming: Vec<u64> = (0..3)
+            .map(|k| {
+                let s = 1500.0 - (first + k as f32 * 160.0);
+                add_car(&mut t, &f, 1, s, 0xb0 + k as u64, Some(most))
+            })
+            .collect();
+        let run = behind_the_bus(
             &mut t,
             &f,
-            60.0,
+            90.0,
             |_| 5.5,
             |t| {
-                let feet = t.footprints();
-                for (k, a) in feet.iter().enumerate() {
-                    for b in &feet[k + 1..] {
-                        assert!(
-                            !a.overlaps(b, 0.0),
-                            "{first} m: two cars meet at t={:.1}",
-                            t.time
-                        );
-                    }
+                nobody_meets(t, first);
+                for c in t.cars.iter().filter(|c| coming.contains(&c.id)) {
+                    assert!(c.state.speed <= most + 0.05, "{:.1} m/s", c.state.speed);
                 }
             },
         );
+        passed += run.past as usize;
+    }
+    assert!(passed > 0, "it never overtook at all");
+    let mut t = traffic(&f, road());
+    t.recklessness = 1.0;
+    for seed in 1..60u64 {
+        let seed = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let id = add_car(&mut t, &f, 1, 100.0, seed, None);
+        assert!(car(&t, id).unwrap().state.desire <= FASTEST_HABIT);
     }
 }
 
