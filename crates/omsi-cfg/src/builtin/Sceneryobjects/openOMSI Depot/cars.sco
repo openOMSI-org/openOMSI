@@ -62,6 +62,6 @@ cars_hit.o3d
 [NightMapMode]
 0
 
-[shadow]
+[openomsi_no_shadow]
 
 [fixed]

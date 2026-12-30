@@ -9,11 +9,8 @@ openOMSI Depot
 around_hedges.o3d
 
 [matl]
-d_woods.png
+d_leaves.jpg
 0
-
-[matl_alpha]
-1
 
 [NightMapMode]
 0

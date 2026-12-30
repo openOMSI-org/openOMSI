@@ -26,9 +26,8 @@ CARS += [(229.4, 112 + 2.8 * i, 90) for i in (0, 2, 3, 6, 9, 14, 15, 19)]
 CARS += [(79.4, 120 + 2.8 * i, 270) for i in (1, 2, 5, 11, 12)]
 # trees of their own: beside the street, on the lawns, along the fence, in the meadow
 AVENUE = [x for x in range(-26, 340, 17) if not (176 < x < 236 or 16 < x < 34 or 62 < x < 84 or 258 < x < 278)]
-LAWN = [(100, 247), (101, 264), (173, 249), (174, 262), (178, 278), (240, 250), (241, 268), (96, 280), (120, 281), (152, 282),
-        (253, 206), (224.5, 92), (224.5, 146), (85, 90), (86, 150), (30, 208), (14, 205), (52, 209)]
-MEADOW = [(20, 60), (58, 38), (76, 62), (118, 36), (139, 60), (171, 41), (205, 58), (236, 38), (262, 62), (301, 45)]
+LAWN = [(100, 247), (173, 249), (240, 250), (253, 206), (224.5, 92), (224.5, 146), (85, 90), (86, 150), (30, 208), (14, 205), (52, 209)]
+MEADOW = [(20, 60), (76, 62), (118, 36), (171, 41), (236, 38), (301, 45)]
 # (x, y, heading, length, radius: right above nought) of the street's pieces
 ROAD = [(-40, STREET, 90, 380, 0), (340, STREET, 90, 94.25, -60), (400, 286, 0, 180, 0), (-40, STREET, 270, 94.25, 60), (-100, 286, 0, 180, 0)]
 
@@ -104,18 +103,26 @@ def trailer(m, hit, x, y, colour):
     solid(hit, (x - 1.3, y - 13.4, x + 1.3, y), 3)
 
 
-def hedge(m, p, q, size, h=1.7):
-    """Bushes in two rows, cards of the woods' last picture."""
+def hedge(m, p, q, h=1.7):
+    """A cut hedge: solid, as leaves with holes cost several times more."""
     d = math.hypot(q[0] - p[0], q[1] - p[1])
-    n = max(1, round(d / 1.9))
+    n = max(1, round(d / 1.3))
     dx, dy = (q[0] - p[0]) / d, (q[1] - p[1]) / d
-    for off in (-0.35, 0.35):
-        for i in range(n):
-            a, b = d * (i - 0.12) / n, d * (i + 1.12) / n
-            tall = h * (0.88 + 0.24 * ((i * 7 + (off > 0) * 3) % 5) / 4)
-            p0 = (p[0] + dx * a - dy * off, p[1] + dy * a + dx * off)
-            p1 = (p[0] + dx * b - dy * off, p[1] + dy * b + dx * off)
-            _card(m, p0, p1, 0.0, tall, 7, (i + (off > 0)) % 2)
+
+    def at(i, off, z):
+        k = math.sin(i * 12.9898 + off * 78.233) * 43758.5453
+        k -= math.floor(k)
+        a, w = d * i / n, off * (0.42 if z else 0.5) * (0.85 + 0.3 * k)
+        return (p[0] + dx * a - dy * w, p[1] + dy * a + dx * w, z and z * (0.93 + 0.14 * k))
+
+    soft = lambda s: (-dy * s * 0.5, dx * s * 0.5, 0.86)
+    for i in range(n):
+        a, b = d * i / n / 3, d * (i + 1) / n / 3
+        for s in (1, -1):
+            m.poly("leaves", [at(i, s, 0), at(i + 1, s, 0), at(i + 1, s, h), at(i, s, h)], (-dy * s, dx * s, 0.1), [soft(s)] * 4, [(a, h / 3), (b, h / 3), (b, 0), (a, 0)])
+        m.poly("leaves", [at(i, -1, h), at(i + 1, -1, h), at(i + 1, 1, h), at(i, 1, h)], UP, uv=[(a, 0), (b, 0), (b, 0.3), (a, 0.3)])
+    for i, s in ((0, -1), (n, 1)):
+        m.poly("leaves", [at(i, -1, 0), at(i, 1, 0), at(i, 1, h), at(i, -1, h)], (dx * s, dy * s, 0), uv=[(0, h / 3), (0.3, h / 3), (0.3, 0), (0, 0)])
 
 
 def _card(m, p, q, z, h, k, turned=0):
@@ -164,16 +171,18 @@ def _car(m, hit, x, y, heading, k):
         m.poly("metal:black", [(s * r[1], r[0], r[2]) for r in roof], (s, 0, 0.2))
         # (the pillars and the frame along the roof)
         for (a, b) in ((roof[0], roof[1]), (roof[2], roof[3]), ((-0.42, 0.75, 0.89), (-0.42, 0.61, 1.42)), (roof[1], roof[2])):
-            m.beam((s * (a[1] + 0.005), a[0], a[2]), (s * (b[1] + 0.005), b[0], b[2]), 0.05, 0.06, colour)
+            w = (0, 0, 0.035) if a[2] == b[2] or min(a[2], b[2]) > 1.3 else (0, 0.035, 0)
+            m.poly(colour, [(s * (r[1] + 0.012), r[0] + e * w[1], r[2] + e * w[2]) for r, e in ((a, -1), (b, -1), (b, 1), (a, 1))], (s, 0, 0.2))
         for w in (-1.32, 1.36):
             m.poly("paint:black", [(s * 0.862, w + 0.37 * math.cos(t), 0.31 + 0.37 * math.sin(t)) for t in (math.pi * i / 6 for i in range(7))], (s, 0, 0))
-            m.tube([(s * 0.68, w, 0.31), (s * 0.872, w, 0.31)], 0.31, "paint:rubber", 12)
+            m.tube([(s * 0.68, w, 0.31), (s * 0.872, w, 0.31)], 0.31, "paint:rubber", 10)
             m.poly("paint:galv", [(s * 0.876, w + 0.2 * math.cos(t), 0.31 + 0.2 * math.sin(t)) for t in (2 * math.pi * i / 8 for i in range(8))], (s, 0, 0))
         m.box(s * 0.62 - 0.14, 2.0, 0.52, s * 0.62 + 0.06, 2.1, 0.64, "paint:white", skip="sd")
         m.box(s * 0.65 - 0.09, -2.125, 0.62, s * 0.65 + 0.09, -2.04, 0.74, "paint:red", skip="nd")
         m.box(s * 0.84 - 0.09, 0.58, 0.9, s * 0.84 + 0.09, 0.68, 1.01, colour)
     for a in (-2.15, 2.15):
         m.box(-0.26, a - 0.02, 0.4, 0.26, a + 0.02, 0.51, "paint:white", skip="d")
+    m.poly("paint:black", [(a * 0.92, b * 2.2, 0.012) for a, b in ((-1, -0.94), (-0.9, -1), (0.9, -1), (1, -0.94), (1, 0.94), (0.9, 1), (-0.9, 1), (-1, 0.94))], UP)
     m.at()
     long = heading % 180 == 0
     solid(hit, (x - (0.87 if long else 2.14), y - (2.14 if long else 0.87), x + (0.87 if long else 2.14), y + (2.14 if long else 0.87)), 1.4)
@@ -183,7 +192,7 @@ def cars(write, places):
     hit, groups = Mesh(), [Mesh() for _ in range(3)]
     for k, (x, y, heading) in enumerate(CARS):
         _car(groups[0 if y > STREET else 1 if x > MIDDLE[0] else 2], hit, x, y, heading, k)
-    write("cars", "Parked cars", [(f"cars_{i + 1}", m, "") for i, m in enumerate(groups)], hit)
+    write("cars", "Parked cars", [(f"cars_{i + 1}", m, "") for i, m in enumerate(groups)], hit, shadow=False)
     places.append(("cars", 0, 0, -0.04, 0))
 
 
@@ -307,7 +316,7 @@ def north(write, places, sizes):
     for a, b in ((-40, 18), (32, 92), (246, 262), (274, 332)):
         _fence(m, hit, (a, 237.2), (b, 237.2))
     for a, b in ((104, 133.4), (141.6, 170), (183, 201), (213, 232)):
-        hedge(green, (a, 236.6), (b, 236.6), sizes, 1.2)
+        hedge(green, (a, 236.6), (b, 236.6), 1.2)
     # the bus stop on the depot's side
     x, y, z = 150.0, 219.0, 0.25
     m.box(x - 2.2, y - 0.75, z + 2.25, x + 2.2, y + 0.85, z + 2.37, "paint:dark")
@@ -324,7 +333,7 @@ def north(write, places, sizes):
     cell(m, (x - 4.4, y + 1.25), (x - 4.4, y + 1.75), z + 2.4, z + 2.9, *STOP)
     cell(m, (x - 4.42, y + 1.75), (x - 4.42, y + 1.25), z + 2.4, z + 2.9, *STOP)
     hit.box(x - 2.1, y - 0.7, 0, x + 2.1, y - 0.6, 2, "paint:grey", skip="ud")
-    write("around_north", "Across the street", [("around_north", m, ""), ("around_north_glass", see, "")], hit)
+    write("around_north", "Across the street", [("around_north", m, ""), ("around_north_glass", see, "")], hit, shadow=False)
     write("around_hedges", "Hedges", [("around_hedges", green, "")], None, solid=False, shadow=False)
     places += [("around_north", 0, 0, -0.1, 0), ("around_hedges", 0, 0, -0.1, 0)]
 
@@ -365,7 +374,7 @@ def flanks(write, places):
     m.tube([(x1 - 8, y1 - 10, 25.4), (x1 - 8, y1 - 10, 26)], 1.2, "paint:light", 14)
     block(m, (238, 190, 254, 200), [FLATS, FLATS], last=3.6)
     solid(hit, (238, 190, 254, 200))
-    write("around_east", "Factory", [("around_east", m, "")], hit)
+    write("around_east", "Factory", [("around_east", m, "")], hit, shadow=False)
 
     m, hit = Mesh(), Mesh()
     x0, y0, x1, y1 = PLANT
@@ -380,7 +389,7 @@ def flanks(write, places):
         m.tube([(x, y, 0), (x, y, 15.5), (x, y, 17)], lambda i: (3.6, 3.6, 0.6)[i], "paint:light", 20)
         m.tube([(x, y, 13), (x, y, 13.7)], 3.64, "paint:orange", 20, caps=False)
         solid(hit, (x - 3.2, y - 3.2, x + 3.2, y + 3.2))
-    write("around_west", "Works", [("around_west", m, "")], hit)
+    write("around_west", "Works", [("around_west", m, "")], hit, shadow=False)
     places += [("around_east", 0, 0, -0.1, 0), ("around_west", 0, 0, -0.1, 0)]
 
 
@@ -457,7 +466,7 @@ def woods(write, places, sizes):
     for i, j in floor:
         x, y = (i - 0.5) * step, (j - 0.5) * step
         near.poly("soil", [(x, y, 0.04), (x + step, y, 0.04), (x + step, y + step, 0.04), (x, y + step, 0.04)], UP)
-    write("woods", "Woods", [("woods", near, "")], None, solid=False, shadow=False)
+    write("woods", "Woods", near.sectors("woods", MIDDLE, 8), None, solid=False, shadow=False)
     places.append(("woods", 0, 0, 0.0, 0))
 
     m = Mesh()
@@ -513,7 +522,7 @@ def woods(write, places, sizes):
         for (r0, f0), (r1, f1) in (((1100, 0.0), (1160, 0.55)), ((1160, 0.55), (1250, 1.0))):
             pts = [at(a, r0, h * f0 - 0.5), at(b, r0, k * f0 - 0.5), at(b, r1, k * f1 - 0.5), at(a, r1, h * f1 - 0.5)]
             m.poly("soil", pts, (-math.cos(a), -math.sin(a), 0.6), uv=[(p[0] / 40, p[1] / 40) for p in pts])
-    write("country", "Fields, a town and hills", [("country", m, "")], None, solid=False, shadow=False)
+    write("country", "Fields, a town and hills", m.sectors("country", MIDDLE, 8), None, solid=False, shadow=False)
     places.append(("country", 0, 0, 0.0, 0))
 
 

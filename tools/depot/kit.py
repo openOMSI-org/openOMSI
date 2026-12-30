@@ -333,6 +333,15 @@ class Mesh:
                     m.parts[tex] = (v, half)
         return out
 
+    def sectors(self, file, middle, n):
+        """The mesh in n sectors round `middle` for write(): the game skips those out of sight."""
+        out = [Mesh() for _ in range(n)]
+        for tex, (v, t) in self.parts.items():
+            for tri in t:
+                x, y = (sum(v[i][k] for i in tri) / 3 - middle[k] for k in (0, 1))
+                out[math.floor(math.atan2(y, x) / (2 * math.pi) * n) % n].parts.setdefault(tex, (v, []))[1].append(tri)
+        return [(f"{file}_{i + 1}", m, "") for i, m in enumerate(out)]
+
     def save(self, path):
         """Writes the .o3d (y up and z forward in the file); see-through sheets go last."""
         last = ["d_decal.png", "d_leaf.png", "d_woods.png", "d_mesh.png", "d_ice.png", "d_glass.png"]
