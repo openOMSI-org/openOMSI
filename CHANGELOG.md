@@ -849,9 +849,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **AI cars waiting inside a junction to turn pull out less often in front of a car that is almost
-  there**: in the last two metres before the place where they wait, they took themselves for unable to
-  stop and went.
 - **AI cars use the motorway lanes of added maps as they should**: where the map's author laid an extra
   invisible road over a lane, as on Grande Porto 2022, cars never went back from the fast lane to the
   normal one, and stayed on the slip road to its very end. They now move back over, and join the
