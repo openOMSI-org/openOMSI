@@ -136,7 +136,7 @@ impl PreparedPlayer {
     pub(crate) fn load(args: &Args) -> Result<Self> {
         let bus = args.bus.as_deref().context("no vehicle selected")?;
         let path = player_bus_path(&args.root, bus)?;
-        let ty = Arc::new(omsi_sim::VehicleType::load(&args.root, &path)?);
+        let ty = Arc::new(crate::game_panels::device_editor::load_type(args, &path)?);
         let parts = load_coupled_types(&args.root, ty.clone());
         Ok(Self {
             ty,
@@ -322,9 +322,7 @@ pub(crate) fn spawn_player_prepared(
     let mut host = vehicle_host(args, world, &vt);
     // (before the scripts' {init}, which asks for its fonts: one not found then stays not found)
     host.font_lib = Some(fonts.clone());
-    if args.lan_host.is_none() && args.lan_join.is_none() && args.server.is_none() {
-        host.font_fallback = crate::game_lists::saved_font(&vt.def.path);
-    }
+    host.font_fallback = crate::game_lists::saved_font(&vt.def.path);
     let mut vehicle = omsi_sim::VehicleInstance::new(vt.clone(), host);
     // place at the entry point
     place_at_entry_point(args, world, &mut vehicle);
@@ -507,6 +505,9 @@ pub(crate) fn spawn_player_prepared(
     // still sets what a test asks for)
     if !args.is_resuming() && !args.keep_fuel && crate::settings::Settings::load().full_tank {
         match p.vehicle.refuel() {
+            Some(l) if p.vehicle.electric_charge().is_some() => {
+                log::info!("spawn: battery charged ({l:.0} %)")
+            }
             Some(l) => log::info!("spawn: tank filled ({l:.0} l)"),
             None => log::info!(
                 "spawn: this vehicle has no fuel pump handling (veh_tank): its tank stays as its script set it"
@@ -571,7 +572,7 @@ pub(crate) fn spawn_player_prepared(
     }
     log_debug_meshes(&p.vehicle);
     log_debug_props(&p.vehicle);
-    p.driver = crate::driver::DriverFigure::new(world, renderer, scene, &p.vehicle, 0);
+    p.driver = crate::driver::DriverFigure::new_player(world, renderer, scene, &p.vehicle);
     p.sync_transforms(
         renderer,
         scene,
@@ -832,6 +833,7 @@ fn new_player(
         head_omega: Vec3::ZERO,
         head_idle: Default::default(),
         steer_look: 0.0,
+        own_views: Default::default(),
         seat: Vec3::ZERO,
         mirror_offsets: crate::settings::mirror_offsets(&vt.def.path),
         mirror_shifts: crate::settings::mirror_shifts(&vt.def.path),
@@ -892,8 +894,11 @@ pub(crate) fn test_player(
         skinned: vec![],
         damaged: vec![],
         glass_cracks: vec![],
+        broken_panes: vec![],
+        breaking: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
+        wheels: vec![],
         hidden: false,
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
@@ -903,7 +908,7 @@ pub(crate) fn test_player(
 }
 
 #[cfg(test)]
-mod cabin_input_tests;
+pub(crate) mod cabin_input_tests;
 
 #[cfg(test)]
 mod setvar_args_tests;

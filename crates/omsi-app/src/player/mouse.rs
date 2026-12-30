@@ -319,10 +319,24 @@ impl Player {
 
     /// The mesh of the bus under a ray when it is no switch, by its file's name.
     fn hovered_body_part(&self, origin: DVec3, dir: Vec3) -> Option<(String, bool)> {
+        let i = self.nearest_part(origin, dir)?;
+        let def = &self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index];
+        let name = std::path::Path::new(&def.file.replace('\\', "/"))
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| def.file.clone());
+        Some((name, false))
+    }
+
+    /// The nearest mesh of the bus under a ray, switch or not.
+    pub(crate) fn nearest_part(&self, origin: DVec3, dir: Vec3) -> Option<usize> {
         let o = (origin - self.vehicle.position).as_vec3();
         let mut best: Option<(f32, usize)> = None;
         for (i, vm) in self.vehicle.ty.meshes.iter().enumerate() {
-            if !self.vehicle.mesh_props[i].visible {
+            let viewpoint = self.vehicle.ty.model.meshes[vm.def_index].viewpoint;
+            if !self.vehicle.mesh_props[i].visible
+                || !picking::drawn_in_view(viewpoint, self.drawn_outside)
+            {
                 continue;
             }
             let xf = self.vehicle.mesh_local_transform(i);
@@ -337,13 +351,7 @@ impl Player {
                 }
             }
         }
-        let (_, i) = best?;
-        let def = &self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index];
-        let name = std::path::Path::new(&def.file.replace('\\', "/"))
-            .file_stem()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_else(|| def.file.clone());
-        Some((name, false))
+        best.map(|(_, i)| i)
     }
 
     /// A cab control's trigger as a click fires it; while a click waits for its frame, it
@@ -611,7 +619,7 @@ impl Player {
                 // and a second click never shut it again)
                 if auto_drag_click(&ev, self.press_info.0, self.press_info.1) {
                     let has_drag = self.vehicle.has_trigger(&format!("{ev}_drag"));
-                    if has_drag && allow_auto_drag {
+                    if has_drag && allow_auto_drag && !is_heating_knob(&ev) {
                         let anim = def
                             .animations
                             .first()
@@ -801,6 +809,14 @@ fn auto_drag_click(event: &str, plain: bool, movement: f32) -> bool {
         && !["rollo", "sunblind", "sonnenblende"]
             .iter()
             .any(|name| event.contains(*name))
+}
+
+/// A knob stays at any position, so a click or a very short drag must not send it to its end.
+fn is_heating_knob(event: &str) -> bool {
+    let event = event.to_ascii_lowercase();
+    ["regler", "klima", "heiz", "hvac", "ac_drv"]
+        .iter()
+        .any(|name| event.contains(name))
 }
 
 #[cfg(test)]

@@ -51,8 +51,34 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
         ]
         .map(|a| game_key_held(&cx, a, &pressed, chord));
         let pad = cx.input.pad_look;
-        cx.view.cam.look.0 +=
-            step * 1.5 * ((pad[1] || right) as i32 - (pad[0] || left) as i32) as f32;
+        let alt =
+            cx.input.keys.contains(&KeyCode::AltLeft) || cx.input.keys.contains(&KeyCode::AltRight);
+        let alt_key = |k: KeyCode| (alt && cx.input.keys.contains(&k)) as i32 as f32;
+        let aside = 1.5 * ((pad[1] || right) as i32 - (pad[0] || left) as i32) as f32
+            + alt_key(KeyCode::KeyL)
+            - alt_key(KeyCode::KeyJ);
+        cx.view.cam.look.0 += step * aside;
+        if cx.input.glance.1 != cx.view.cam.look_view {
+            let now = ([false; 2], cx.view.cam.look_view.clone());
+            let (aside, left) = std::mem::replace(&mut cx.input.glance, now);
+            // (nobody holds the head turned in the view that was left)
+            if aside.contains(&true) && !cx.common.settings.arrow_look_stays {
+                if let Some(look) = cx.view.cam.view_looks.get_mut(&left) {
+                    look.0 = 0.0;
+                }
+            }
+        }
+        if *cx.view.view == "outside" {
+            cx.input.glance.0[1] = false;
+        } else if aside != 0.0 {
+            cx.input.glance.0[1] = true;
+        } else if cx.input.glance.0[1] {
+            cx.input.glance.0[1] = glance_back(
+                &mut cx.view.cam.look.0,
+                cx.common.settings.arrow_look_stays,
+                dt,
+            );
+        }
         cx.view.cam.look.1 = (cx.view.cam.look.1
             + step * 0.7 * ((pad[2] || up) as i32 - (pad[3] || down) as i32) as f32)
             .clamp(-85.0, 85.0);
@@ -101,9 +127,9 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
                         cx.view.cam.look.0.max(140.0),
                     )
                 };
-                cx.input.arrow_glance = true;
-            } else if cx.input.arrow_glance {
-                cx.input.arrow_glance = glance_back(
+                cx.input.glance.0[0] = true;
+            } else if cx.input.glance.0[0] {
+                cx.input.glance.0[0] = glance_back(
                     &mut cx.view.cam.look.0,
                     cx.common.settings.arrow_look_stays,
                     dt,
@@ -115,14 +141,6 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
             if held(KeyCode::ArrowDown) {
                 cx.view.cam.look.1 = (cx.view.cam.look.1 - step * 0.7).max(-85.0);
             }
-        }
-        let alt =
-            cx.input.keys.contains(&KeyCode::AltLeft) || cx.input.keys.contains(&KeyCode::AltRight);
-        if alt && cx.input.keys.contains(&KeyCode::KeyJ) {
-            cx.view.cam.look.0 -= step;
-        }
-        if alt && cx.input.keys.contains(&KeyCode::KeyL) {
-            cx.view.cam.look.0 += step;
         }
         if alt && cx.input.keys.contains(&KeyCode::KeyI) {
             cx.view.cam.look.1 = (cx.view.cam.look.1 + step * 0.7).min(85.0);
@@ -252,7 +270,11 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
     if *cx.view.view != "free" {
         cx.view.cam.ego = false;
     }
+    if *cx.view.view != "free" || cx.view.cam.ego {
+        cx.view.cam.follow = None;
+    }
     ride_with_the_bus(&mut cx);
+    follow_the_vehicle(&mut cx);
     free_camera(&mut cx, dt);
 }
 
@@ -264,6 +286,7 @@ fn ride_with_the_bus(cx: &mut ViewKeysCx) {
     let riding = *cx.view.view == "free"
         && cx.input.camera_keys_off
         && !cx.view.cam.ego
+        && cx.view.cam.follow.is_none()
         && !cx.input.touch.enabled;
     let sim = cx.player.player.as_ref().map(pose_of);
     let cam = cx.view.camera.as_mut();
@@ -275,6 +298,18 @@ fn ride_with_the_bus(cx: &mut ViewKeysCx) {
     );
     if let (Some(cam), Some(m)) = (cam, moved) {
         (cam.position, cam.yaw) = m;
+    }
+}
+
+/// The free camera goes with the AI vehicle followed (`ViewState::follow`), and still turns
+/// and flies about it.
+fn follow_the_vehicle(cx: &mut ViewKeysCx) {
+    let following = cx.view.cam.follow.is_some();
+    let ride = &mut cx.view.cam.follow_ride;
+    if let Some(cam) = cx.view.camera.as_mut() {
+        if let Some(m) = ride_frame(ride, None, following, Some((cam.position, cam.yaw))) {
+            (cam.position, cam.yaw) = m;
+        }
     }
 }
 
@@ -562,8 +597,9 @@ fn mirror_keys(cx: &mut ViewKeysCx, dt: f32) -> bool {
     ctrl_alt
 }
 
-/// The arrows let go after a glance: the head comes back to the road, or, with the setting
-/// `arrow_look_stays`, the view stays where they left it, as the mouse leaves it (#3007).
+/// The arrows or the look keys let go after a glance: the head comes back to the road, or, with
+/// the setting `arrow_look_stays`, the view stays where they left it, as the mouse leaves it
+/// (#3007, #5548).
 /// Whether the glance is still coming back.
 fn glance_back(yaw: &mut f32, stays: bool, dt: f32) -> bool {
     if stays {

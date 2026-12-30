@@ -7,6 +7,7 @@
 //! version) and shows what comes back.
 
 pub mod avatars;
+pub mod crash_reports;
 pub mod diagnostics;
 pub mod discord;
 pub mod heat;
@@ -15,6 +16,7 @@ pub mod presence;
 pub mod proxy;
 pub mod quit;
 pub mod recovery;
+pub mod streaming;
 pub mod support_bundle;
 pub mod tomorrow;
 pub mod updater;

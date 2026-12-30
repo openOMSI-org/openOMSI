@@ -16,6 +16,7 @@ use omsi_vehicle::Vehicle;
 use std::f32::consts::FRAC_PI_2;
 
 mod loose;
+mod stand;
 mod steer;
 
 /// What kind of way the vehicle follows.
@@ -135,6 +136,7 @@ pub fn pull_out_room(
                 gap + 6.0,
                 extent,
                 &[obstacle],
+                f64::MIN,
             ) >= PULL_OUT_CLEARANCE
             {
                 return gap + 0.5;
@@ -181,8 +183,8 @@ pub struct AiBody {
     pub kind: MotionKind,
     rot_long: f32,
     wheelbase: f32,
-    front_long: f32,
-    rear_long: f32,
+    pub(crate) front_long: f32,
+    pub(crate) rear_long: f32,
     /// Largest front wheel angle (deg) and how fast the driver turns towards it (deg/s).
     max_steer: f32,
     steer_rate: f32,
@@ -229,10 +231,13 @@ pub struct AiBody {
     pub position: DVec3,
     impact_offset: DVec2,
     impact_velocity: DVec2,
-    /// Knocked off its route by the player (OMSI 2's accident); yaw in deg and deg/s.
+    /// Knocked off its route by a crash (OMSI 2's accident); yaw in deg and deg/s.
     loose: bool,
     impact_yaw: f64,
     impact_yaw_rate: f64,
+    /// m over the road, m/s.
+    hop: f64,
+    hop_speed: f64,
     pub pitch_deg: f32,
     pub bank_deg: f32,
     /// Per axle (left, right): how far the wheel hangs below its rest position against
@@ -248,10 +253,12 @@ impl AiBody {
         let (rot_long, wheelbase) = rotation_point(def);
         let front_long = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
         let rear_long = def.axles.iter().map(|a| a.long).fold(f32::MAX, f32::min);
-        let (front_long, rear_long) = if def.axles.len() >= 2 {
-            (front_long, rear_long)
-        } else {
-            (rot_long + wheelbase, rot_long)
+        // (a rail vehicle stands on its bogies' middles, as the player's and the coupled cars)
+        let bogies = def.boogies.map(f32::abs).filter(|b| *b > 0.5);
+        let (front_long, rear_long) = match bogies {
+            Some(b) => (b, -b),
+            None if def.axles.len() >= 2 => (front_long, rear_long),
+            None => (rot_long + wheelbase, rot_long),
         };
         // `[mass]` is in tonnes (see `Vehicle::mass_kg`), `[momentofintertia]` in tonnes
         // times m²: 1 t and 1.49 for a Golf, 10.9 t and 300 for an SD200
@@ -384,6 +391,8 @@ impl AiBody {
             loose: false,
             impact_yaw: 0.0,
             impact_yaw_rate: 0.0,
+            hop: 0.0,
+            hop_speed: 0.0,
             pitch_deg: 0.0,
             bank_deg: 0.0,
             suspension: vec![[0.0; 2]; axle_count],
@@ -418,6 +427,8 @@ impl AiBody {
         self.impact_velocity = DVec2::ZERO;
         self.impact_yaw = 0.0;
         self.impact_yaw_rate = 0.0;
+        self.hop = 0.0;
+        self.hop_speed = 0.0;
         self.last_speed = speed;
         self.step(0.0, speed, way, ground, contact);
     }
@@ -483,6 +494,7 @@ impl AiBody {
         self.impact_velocity = self
             .impact_velocity
             .clamp_length_max(self.max_impact_speed());
+        self.hop_from(direction, recoil_speed);
         recoil_speed
     }
 
@@ -882,7 +894,7 @@ impl AiBody {
     /// before moving off) and speeds up at `accel` to at most `v_max`. The steering is the real one -
     /// its rate limit, its lock and the pure pursuit that cuts in on a steep S-bend - which
     /// is what decides whether a car standing a few metres behind a bus can get its front
-    /// corner past the bus's.
+    /// corner past the bus's. Under `enough` it is given up (`f64::MIN`: driven to the end).
     #[allow(clippy::too_many_arguments)]
     pub fn sweep_clearance(
         &self,
@@ -894,6 +906,7 @@ impl AiBody {
         distance: f32,
         extent: (f32, f32, f32),
         obstacles: &[crate::collision::Obb],
+        enough: f64,
     ) -> f64 {
         let mut body = self.clone();
         let (front, rear, half_width) = extent;
@@ -921,7 +934,7 @@ impl AiBody {
         }
         // (at most a minute of simulated time: a car that cannot move is not getting past)
         for _ in 0..1200 {
-            if x >= distance {
+            if x >= distance || best < enough {
                 break;
             }
             v = (v + accel.max(0.3) * dt).min(v_max.max(0.5));
@@ -1306,6 +1319,7 @@ mod tests {
                         gap + 6.0,
                         extent,
                         &[bus_ahead(extent.0, gap, 1.25)],
+                        f64::MIN,
                     )
                 })
                 .fold(f64::MIN, f64::max)
@@ -1362,6 +1376,7 @@ mod tests {
                     gap + 6.0,
                     (2.1, 2.2, 0.85),
                     &[bus_ahead(2.1, gap, 1.25)],
+                    f64::MIN,
                 ) >= PULL_OUT_CLEARANCE
             })
         };

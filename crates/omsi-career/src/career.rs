@@ -15,6 +15,7 @@ use crate::score::Tally;
 use glam::DVec3;
 use omsi_content::Driver;
 use omsi_sim::VehicleInstance;
+use omsi_sim::vehicle::Used;
 use std::path::{Path, PathBuf};
 
 /// Jolts: smoothed acceleration across over 3 m/s² or along over 5 m/s² weighing 0.1, at
@@ -67,6 +68,7 @@ pub struct Career {
     seesaw: std::collections::VecDeque<f64>,
     pedal: i8,
     last_pos: Option<DVec3>,
+    last_used: Used,
     last_v: f32,
     last_heading: f64,
     /// The accelerations along and across, smoothed over a fixed time (not per frame).
@@ -90,6 +92,8 @@ pub struct Career {
     trips: Vec<(u64, serde_json::Value)>,
     /// The session's file, chosen at its first write: a later one replaces it.
     session_file: Option<PathBuf>,
+    /// A trip ended since that file was written.
+    pub trip_unsaved: bool,
     taken_over: TakenOver,
 }
 
@@ -170,6 +174,7 @@ impl Default for Career {
             seesaw: Default::default(),
             pedal: 0,
             last_pos: None,
+            last_used: Used::default(),
             last_v: 0.0,
             last_heading: 0.0,
             smooth: (0.0, 0.0),
@@ -182,6 +187,7 @@ impl Default for Career {
             bus_metres: Vec::new(),
             trips: Vec::new(),
             session_file: None,
+            trip_unsaved: false,
             taken_over: TakenOver::default(),
         }
     }
@@ -259,6 +265,16 @@ impl Career {
         }
     }
 
+    /// `used` is the bus's own count: a jump in it is another bus, not a consumption.
+    fn count_used(&mut self, used: Used) {
+        let last = std::mem::replace(&mut self.last_used, used);
+        let (litres, kwh) = (used.litres - last.litres, used.kwh - last.kwh);
+        if (0.0..1.0).contains(&litres) && kwh.abs() < 1.0 {
+            self.counted.fuel_litres += litres;
+            self.counted.energy_kwh += kwh;
+        }
+    }
+
     /// One simulation frame of the player's bus.
     pub fn tick(&mut self, dt: f32, bus: &VehicleInstance, riders: usize) {
         self.seconds += dt as f64;
@@ -270,6 +286,7 @@ impl Career {
             let step = (bus.position - p).length();
             if step <= (v.abs() * dt) as f64 * 2.0 + 2.0 {
                 self.metres += step;
+                self.counted.metres += step;
                 step_km = step / 1000.0;
                 if riders > 0 {
                     self.counted.ridden_metres += step;
@@ -278,6 +295,7 @@ impl Career {
             }
         }
         self.last_pos = Some(bus.position);
+        self.count_used(bus.used());
         let raw_along = (v - self.last_v) / dt.max(1e-3);
         self.last_v = v;
         // lateral acceleration from how fast the bus is turning
@@ -423,6 +441,7 @@ impl Career {
     /// as they are (the people's own, of the session) and the trip being rated.
     pub fn go_on_from(&mut self, other: &mut Career) {
         self.last_pos = other.last_pos;
+        self.last_used = other.last_used;
         self.last_v = other.last_v;
         self.last_heading = other.last_heading;
         self.smooth = other.smooth;
@@ -489,8 +508,11 @@ impl Career {
         }
         let score = trip.score();
         let [punctuality, smoothness, safety, passengers, tickets] = score.parts.map(|p| p.1);
+        // (one ended a second time stays the trip it was)
+        let before = self.trips.iter().find(|(r, _)| *r == run);
+        let time = before.and_then(|(_, t)| t["time"].as_u64());
         let v = serde_json::json!({
-            "time": unix_now(),
+            "time": time.unwrap_or_else(unix_now),
             "line": line,
             "tour": tour,
             "terminus": trip.terminus,
@@ -510,6 +532,7 @@ impl Career {
         });
         self.trips.retain(|(r, _)| *r != run);
         self.trips.push((run, v));
+        self.trip_unsaved = true;
     }
 
     /// A timetable stop the bus arrived at `arrival` seconds after its time and left
@@ -585,6 +608,11 @@ impl Career {
         } else {
             false
         }
+    }
+
+    /// What was counted over the session.
+    pub fn counted(&self) -> &Tally {
+        &self.counted
     }
 
     /// Per cent, as the personnel dialog shows it: 100 (1 − P).
@@ -803,6 +831,7 @@ impl Career {
                 .unwrap_or_default()
         });
         omsi_cfg::write_whole(path, &serde_json::to_vec_pretty(&v)?)?;
+        self.trip_unsaved = false;
         log::info!("session written to {}", path.display());
         Ok(())
     }
@@ -935,6 +964,23 @@ mod tests {
         assert_eq!(tickets.unwrap().1, Some(100.0));
     }
 
+    #[test]
+    fn the_trip_counts_what_its_bus_used_across_a_change_of_bus() {
+        let mut c = Career::default();
+        let used = |litres, kwh| Used { litres, kwh };
+        for u in [used(0.0, 0.0), used(0.4, 0.0), used(0.8, 0.0)] {
+            c.count_used(u);
+        }
+        c.count_used(used(0.0, 40.0));
+        c.count_used(used(0.0, 40.5));
+        c.count_used(used(0.0, 40.2));
+        c.counted.metres = 2000.0;
+        let text = c.counted.consumption();
+        assert_eq!(text[0], ("fuel used", "0.8 l (40 l/100 km)".into()));
+        assert_eq!(text[1], ("energy used", "0.2 kWh (0.10 kWh/km)".into()));
+        assert!(Tally::default().consumption().is_empty());
+    }
+
     /// A trip reopened after its end was told goes on from its start, and its end is told
     /// again.
     #[test]
@@ -1014,8 +1060,10 @@ mod tests {
         });
         let mut c = Career::default();
         c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 20.0));
+        assert!(c.trip_unsaved);
         c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
             .unwrap();
+        assert!(!c.trip_unsaved);
         c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 100.0));
         c.log_trip(2, "5", "1", "Vehicles/A/A.bus", &trip(None, 100.0));
         c.log_trip(3, "7", "2", "Vehicles/B/B.bus", &trip(driven, 0.0));

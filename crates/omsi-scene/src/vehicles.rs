@@ -59,6 +59,16 @@ impl World {
 
     /// The worker-side reader of vehicle sets (see [`VehiclePrefetch`]).
     pub fn vehicle_prefetch(&self, renderer: &Renderer) -> VehiclePrefetch {
+        self.vehicle_prefetch_on(&renderer.device, &renderer.queue, renderer.mesh_pages())
+    }
+
+    /// [`World::vehicle_prefetch`] for a renderer still being made on `device`.
+    pub fn vehicle_prefetch_on(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mesh_pages: bool,
+    ) -> VehiclePrefetch {
         VehiclePrefetch {
             root: self.root.clone(),
             textures: self.textures.clone(),
@@ -66,8 +76,8 @@ impl World {
             on_gpu: self.vehicle_textures.clone(),
             meshes_on_gpu: self.vehicle_meshes.clone(),
             ready: self.vehicle_ready.clone(),
-            gpu: (renderer.device.clone(), renderer.queue.clone()),
-            mesh_pages: renderer.mesh_pages(),
+            gpu: (device.clone(), queue.clone()),
+            mesh_pages,
         }
     }
 
@@ -82,6 +92,11 @@ impl World {
         let p = self.vehicle_prefetch(renderer);
         sets.par_iter()
             .for_each(|(vt, scheme)| p.prefetch_wide(vt, *scheme));
+        self.prefetched_bytes()
+    }
+
+    /// Bytes read ahead or decoded that are not on the GPU yet.
+    pub fn prefetched_bytes(&self) -> usize {
         self.textures.held_bytes()
             + self
                 .vehicle_ready
@@ -133,7 +148,7 @@ impl World {
         vt: &omsi_sim::VehicleType,
         scheme: Option<usize>,
     ) {
-        let key = (vt.def.path.clone(), scheme);
+        let key = (vt.made_of(), scheme);
         if self.vehicle_gpu.lock().contains_key(&key) {
             // uploaded meanwhile (a bus came first): what was read for it can go
             let dirs_of = vehicle_texture_names(&self.root, vt, scheme);
@@ -146,8 +161,9 @@ impl World {
                     }
                 }
             }
+            let made_of = vt.made_of();
             let on_gpu: Vec<MeshKey> = (0..vt.meshes.len())
-                .map(|i| (vt.def.path.clone(), i, vt.meshes[i].stamp))
+                .map(|i| (made_of.clone(), i, vt.meshes[i].stamp))
                 .filter(|k| self.vehicle_meshes.lock().contains_key(k))
                 .collect();
             let mut r = self.vehicle_ready.lock();
@@ -195,7 +211,7 @@ impl World {
             (vt.def.script_share || vt.model.script_textures.is_empty())
                 .then(|| l.script_textures.as_slice())
         });
-        let key = (vt.def.path.clone(), scheme);
+        let key = (vt.made_of(), scheme);
         let cached = self.vehicle_gpu.lock().get(&key).cloned();
         let set = match cached {
             Some(c) => c,
@@ -498,32 +514,6 @@ impl World {
         Some(id)
     }
 
-    /// The snow the panes wear in a snow weather (`rain::snow_on_glass`), made once and
-    /// shared by every vehicle like any other vehicle texture. `name` and `dirs` are not
-    /// used - it has the signature the `tex!` macro calls with.
-    pub(super) fn snow_glass_texture(
-        &self,
-        renderer: &Renderer,
-        scene: &mut Scene,
-        tex_ids: &mut HashMap<PathBuf, (TextureId, usize)>,
-        held: &mut Vec<PathBuf>,
-        _name: &str,
-        _dirs: &[&Path],
-    ) -> Option<TextureId> {
-        let key = PathBuf::from("<snow on glass>");
-        if let Some(e) = tex_ids.get_mut(&key) {
-            if !held.contains(&key) {
-                e.1 += 1;
-                held.push(key);
-            }
-            return Some(e.0);
-        }
-        let id = crate::rain::add_snow_on_glass(renderer, scene, &self.root);
-        tex_ids.insert(key.clone(), (id, 1));
-        held.push(key);
-        Some(id)
-    }
-
     /// A shared `[matl_bumpmap]` height map of a vehicle (`bump_key`): what a worker made
     /// ahead, else made now (uncompressed in a window, where no frame waits for a
     /// compression); `held` becomes one of its holders.
@@ -586,7 +576,7 @@ impl World {
         vt: &omsi_sim::VehicleType,
         i: usize,
     ) -> MeshId {
-        let key = (vt.def.path.clone(), i, vt.meshes[i].stamp);
+        let key = (vt.made_of(), i, vt.meshes[i].stamp);
         if let Some(e) = mesh_ids.get_mut(&key) {
             self.vehicle_ready.lock().meshes.remove(&key);
             if !keys.contains(&key) {
@@ -931,8 +921,11 @@ impl World {
             skinned: Vec::new(),
             damaged: Vec::new(),
             glass_cracks: Vec::new(),
+            broken_panes: Vec::new(),
+            breaking: Vec::new(),
             damage_originals: Vec::new(),
             scratch_layers: Vec::new(),
+            wheels: Vec::new(),
             hidden: false,
             interior_lamps: std::cell::Cell::new(None),
             interior_blocks: std::cell::OnceCell::new(),
@@ -1156,7 +1149,10 @@ impl World {
         let of_slot =
             |o: &&MaterialDef| omsi_sim::vehicle::override_slot(&vm.materials, o) == Some(slot);
         let own_records: Vec<&MaterialDef> = def.materials.iter().filter(of_slot).collect();
-        let generated = Generated::of(&own_records);
+        let tex_name = subst(&m.texture);
+        // (a livery shows a display's own picture in place of the texture of its dots)
+        let generated =
+            Generated::of(&own_records).or_script(omsi_sim::htmltex::script_slot(&tex_name));
         let Generated {
             text: text_slot,
             script: script_slot,
@@ -1164,10 +1160,6 @@ impl World {
             script_base,
             ..
         } = generated;
-        let tex_name = subst(&m.texture);
-        // The film of water on the glass (`[alphascale] Rain_Window_…`) wears
-        // snow crystals while it snows, unless the vehicle brings a seasonal
-        // texture of its own: see `rain::snow_on_glass`.
         let rain_layer = vm.overrides.iter().filter(of_slot).any(|o| {
             o.alphascale
                 .as_deref()
@@ -1193,8 +1185,6 @@ impl World {
                 );
             }
             Some(self.mirror_texture(renderer, scene, own(mi)))
-        } else if rain_layer && self.settings.snow() && !seasonal_texture(&tex_name, dirs_ref) {
-            tex!("", &dirs_ref, snow_glass_texture)
         } else {
             tex!(&tex_name, &dirs_ref)
         };
@@ -1214,11 +1204,10 @@ impl World {
             .collect();
         let change_var = change_vars.first().cloned();
         // `\S:n` = script texture n as transparency map
-        let script_trans = ov.iter().find_map(|o| o.transmap.clone()).and_then(|t| {
-            t.trim()
-                .strip_prefix("\\S:")
-                .and_then(|n| n.trim().parse::<usize>().ok())
-        });
+        let script_trans = ov
+            .iter()
+            .find_map(|o| o.transmap.as_deref())
+            .and_then(omsi_sim::htmltex::script_slot);
         let transmap = ov
             .iter()
             .find_map(|o| o.transmap.clone())
@@ -1357,8 +1346,7 @@ impl World {
         );
         extra.wheel = turns_with_a_wheel(&vt.model.meshes, def);
         // (the transmap shares the UVs: a custom mask would repeat with the drops)
-        extra.texture_rain =
-            rain_layer && !extra.rain_film && transmap.is_none() && !self.settings.snow();
+        extra.texture_rain = rain_layer && !extra.rain_film && transmap.is_none();
         extra.roof_hatch = extra.rain_film
             && vm.overrides.iter().filter(of_slot).any(|o| {
                 o.alphascale
@@ -1425,10 +1413,7 @@ impl World {
                 .or(lightmap);
             // the item's own transparency map, else the plain material's
             let script_trans = match ov_item.iter().find_map(|o| o.transmap.clone()) {
-                Some(t) => t
-                    .trim()
-                    .strip_prefix("\\S:")
-                    .and_then(|n| n.trim().parse::<usize>().ok()),
+                Some(t) => omsi_sim::htmltex::script_slot(&t),
                 None => script_trans,
             };
             let transmap = ov_item
@@ -2026,10 +2011,8 @@ fn slot_extra(
     // must remain overlays and must not reveal the cabin behind themselves.
     extra.glass =
         transparent_layer_hint && alpha == AlphaMode::Blend && !dirt_overlay && !rain_layer;
-    // (while it snows the film is the snow-crystal texture, drawn as it is; a custom
-    // transmap's clear areas belong to its script, as `WindowWipers::new` leaves them)
+    // (a custom transmap's clear areas belong to its script, as `WindowWipers::new` leaves them)
     extra.rain_film = rain_layer
-        && !cx.settings.snow()
         && !has_transmap
         && crate::window_wipers::procedural_wipers_enabled(
             cx.settings.rain_quality(),

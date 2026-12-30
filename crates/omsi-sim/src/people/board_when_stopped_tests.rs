@@ -73,6 +73,16 @@ fn as_omsi_had_it_the_stops_passengers_set_off_as_the_bus_rolls_in() {
 }
 
 #[test]
+fn as_omsi_had_it_they_go_to_the_doors_below_three_metres_a_second() {
+    for (tag, speed, goes) in [("doors-slow", 2.5, true), ("doors-fast", 3.5, false)] {
+        let (mut h, buses, bus_ix, world) = waiting_at_a_stop(tag, speed, false);
+        step(&mut h, &buses, &bus_ix, &world);
+        let task = step(&mut h, &buses, &bus_ix, &world);
+        assert_eq!(task == Task::WalkingToBus, goes, "{tag}: {task:?}");
+    }
+}
+
+#[test]
 fn with_the_setting_on_nobody_walks_to_a_bus_still_rolling_in() {
     let (mut h, buses, bus_ix, world) = waiting_at_a_stop("rolling-wait", 5.0, true);
     h.board_when_stopped = true;
@@ -149,4 +159,47 @@ fn at_standstill_a_bus_still_rolling_in_is_still_waited_for() {
             "{tag}"
         );
     }
+}
+
+#[test]
+fn nobody_stirs_before_a_tram_rolls_slowly_then_straight_to_the_doors() {
+    // Omsi.exe 0x62baf9: from 3 m/s down, and no walk to the stop's gather point before it
+    let tram = |tag: &str, speed: f64| {
+        let (h, mut buses, bus_ix, world) = waiting_at_a_stop(tag, speed, true);
+        Arc::get_mut(&mut buses[0].cabin).unwrap().rail = true;
+        (h, buses, bus_ix, world)
+    };
+    let (mut h, buses, bus_ix, world) = tram("tram-fast", 5.0);
+    let before = h.pax(0).unwrap().pos;
+    for _ in 0..30 {
+        assert_eq!(step(&mut h, &buses, &bus_ix, &world), Task::WaitingForBus);
+    }
+    assert_eq!(h.pax(0).unwrap().pos, before);
+    let (mut h, buses, bus_ix, world) = tram("tram-slow", 2.0);
+    step(&mut h, &buses, &bus_ix, &world);
+    assert_eq!(step(&mut h, &buses, &bus_ix, &world), Task::WalkingToBus);
+    assert!(
+        h.pax(0).unwrap().target_bus,
+        "at a door, not the gather point"
+    );
+}
+
+#[test]
+fn a_tram_is_at_a_stop_with_any_car_and_from_the_track_beside_it() {
+    let listed = |tag: &str, rail: bool, at: DVec3| {
+        let (mut h, mut buses, ..) = waiting_at_a_stop(tag, 0.0, true);
+        Arc::get_mut(&mut buses[0].cabin).unwrap().rail = rail;
+        buses[0].served = None;
+        buses[0].terminus = Some("Elsewhere".into());
+        buses[0].pos = at;
+        h.register_buses(&buses, 0.0);
+        h.in_stop_box(77, BusId::Player)
+    };
+    // the track four metres from the pole, the front well past it, the rear not yet
+    let beside = DVec3::new(-4.0, 14.0, 0.0);
+    assert!(listed("tram-beside", true, beside));
+    assert!(!listed("bus-beside", false, beside));
+    // held at a light before the platform, or on the track of another one
+    assert!(!listed("tram-before", true, DVec3::new(-4.0, -50.0, 0.0)));
+    assert!(!listed("tram-other", true, DVec3::new(-16.0, 0.0, 0.0)));
 }

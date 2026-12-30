@@ -10,7 +10,7 @@ The menu on the left groups the pages:
 
 | Group | Pages |
 | --- | --- |
-| **Play** | Drive, Depot, Servers, Running games |
+| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
 | **Content** | Mods, Plugins, Timetable, Add-ons |
 | **Options** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
@@ -18,7 +18,12 @@ The menu on the left groups the pages:
 The driver's **Profile** is at the foot of the menu. The arrow at the bottom collapses the menu to
 icons. A folder or a `.zip`, `.7z` or `.rar` dropped on the window is installed as a mod.
 
-The launcher opens on **Drive**, or on **Setup** when it cannot find OMSI 2. While a game runs
+The very first start on a computer opens the setup assistant, whose steps are the stops of a bus
+line: OMSI 2 (found by itself, or chosen, dropped on the window, or downloaded from your Steam
+account), graphics, controls, driving style, and the first drive or the first tutorial. **Not now**
+leaves it; **Setup → Start the setup assistant** opens it again.
+
+The launcher opens on **Home**, or on **Setup** when it cannot find OMSI 2. While a game runs
 and the launcher is not in front, it rests (shows nothing) so that the game has the graphics card
 to itself.
 
@@ -175,10 +180,72 @@ Each bus shows its dirt and its faults, with **Refuel**, **Wash**, **Repair** an
 and its **Recent runs**. Parts never wear out with **Maintenance** set to *Infinite* (the
 default): choose *Normal* in **Settings → Gameplay** so that bulbs blow and doors wear as in OMSI.
 
+## Career
+
+A driver's own story on one of your maps, alone and offline, saved in `career.json` in the openOMSI
+data folder. You begin as a trainee, get to know the lines, and may found a company; you may also
+stay at the wheel to the end.
+
+- **Begin a career** asks for your name, a map with a timetable, how demanding the career is, how
+  long a shift is to be, and whether you begin as a trainee or with a company of your own.
+- **The roster** is cut out of the map's real timetable, week by week: early, day, late and night
+  shifts and two days of rest. Click a day still to come to swap it, or to work on a day of rest.
+- **Start the shift** starts the game on that line, tour and trip. You may leave the game after any
+  trip: every trip the game has marked since the start appears on the page, and **End the day**
+  brings the report with your pay, your reputation on the line and a word from someone. A trip that
+  went wrong through no fault of yours can be left out of the count.
+- **About one shift in three brings an incident** (a missed connection, a sick colleague, a door
+  that sticks, the first snow) with a choice to make. What you choose changes your pay, your
+  reputation or how the day's trips are marked. It does not change the traffic or the roads in the game.
+- **Six chapters** lead from the first day to a whole network. Three endings are open, and the
+  career goes on after each.
+- **The office** opens with your company: accounts and loan, buses (bought, used or leased), drivers,
+  line contracts, tenders and depots. The company is one of the [Companies](#companies) page. A bus you buy
+  goes to your [Depot](#depot) with its own plate and keeps its wear. Hired drivers work when you end
+  your day; you do not see them drive on the map.
+- **Journal** keeps your days and your figures. There you can also take the last day back (not in a
+  demanding career), move to another map, or end the career. The file of a career you end is kept as
+  `career-previous.json`.
+
+The author of a map can add people and events of their own: see
+[A map's own career events](MODDING.md#a-maps-own-career-events). On a phone the Career and
+Companies pages are under **More**.
+
+## Companies
+
+Your own bus companies, saved on this computer (`companies.json` in the openOMSI data folder). A
+company is made here, before any multiplayer: playing together still needs one player to host a
+session, as before.
+
+- **New company** asks for a name (48 characters at most). Each company has:
+  - a **picture** (the logo): any picture file; the launcher shrinks it to a small square PNG,
+    and **Remove the picture** takes it away,
+  - a **colour** and a **description**,
+  - a **fleet**: **Add a bus** picks a bus the way the Depot does. Each bus has its livery, a
+    fleet number (one of the numbers the bus offers, or typed when it offers none; two buses of
+    a company never share one) and a name of the company's own. A bus you do not have installed
+    stays in the fleet and says *not installed*,
+  - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
+    the first and last departure. A last departure before the first runs past midnight.
+- **Export the company...** writes the company as a `.omsicompany` file into a folder you
+  choose. **Import...** reads one back as a new company, so a company can be kept, moved to
+  another computer or sent to a friend. The file is checked as it is read: a picture that is not
+  a small PNG, a bus path that leaves the game folder or a company of a newer openOMSI is refused.
+  The Android app has no file dialogs, so it can neither import, export nor choose a picture.
+- **Delete the company** removes it from this computer only.
+
+This page is the first part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072). A [career](#career) can run a company; members,
+invitation codes and putting a company to use in a multiplayer session are not part of it yet.
+
 ## Servers
 
 Dedicated servers and friends' sessions: saved servers, public servers, joining by address or by
 session code. See [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
+
+## Friends
+
+Who of your friends is online and on which map, with a button to join their session; signing in goes
+through Steam. See [Friends list](MULTIPLAYER.md#friends-list).
 
 ## Running games
 
@@ -284,14 +351,16 @@ without setting up (see [Driving](DRIVING.md#gamepad)).
 | Minimum force | lifts small forces above a belt or gear wheel's dead zone (0–20 %) | 0 % |
 | Smoothing | softens grainy steps in the force (0–50 ms) | 0 ms |
 | Vibration | shakes, kerb jolts, road and engine tremble | 100 % |
-| Invert force feedback | for a wheel that pushes the wrong way | off |
+| Invert force feedback | for a wheel that pushes the wrong way | off (on for a Logitech G27 or G29 on Windows) |
 
-**Test the direction** checks the direction (take your hands off the wheel). A Logitech G923 is
+**Test the direction** checks the direction (take your hands off the wheel). Until a direction is
+saved, *Home* and the wheel's page offer the test. A Logitech G923 is
 turned round by itself. **Reset tuning** puts the tuning back. Changes are saved in
 `~/.openomsi/Inputs/gamectrler.cfg`, the tuning in a section `[openOMSI.FFTuning]` that OMSI 2
 ignores. A running game takes them the next time you drive, or at once with **Reload saved
 controllers** in its controller menu. The same rows are in the game under **Controls → Game
-controllers**.
+controllers**, and the vibration every wheel shares (road, impacts, engine, fade-out) on its
+**Force feedback** tab.
 
 ## Setup
 
@@ -299,7 +368,7 @@ Where things are.
 
 | Field | What it is |
 | --- | --- |
-| **OMSI 2 folder** | the folder with `Omsi.exe`, `maps` and `Vehicles`. Empty: the usual places are searched (Steam libraries, Wine bottles) |
+| **OMSI 2 folder** | the folder with `Omsi.exe`, `maps` and `Vehicles`; the folder around it or one inside it does as well. Empty: the usual places are searched (Steam libraries, Wine bottles) |
 | **Game program** | the `openomsi` program the duties start. Empty: the one beside the launcher |
 
 Press **Save**. The page also shows the content folder (mods), the settings and logs folder
@@ -315,8 +384,8 @@ the copy the launcher belongs to:
 
 | Field | What it is |
 | --- | --- |
-| **Settings folder** | settings, logs, caches, the launcher's choices, controls. Empty: `~/.openomsi` |
-| **Content folder** | mods, saves, screenshots. Empty: the one beside the program |
+| **Settings folder** | settings, logs, caches, the launcher's choices, and the controls unless a content folder is chosen. Empty: `~/.openomsi` |
+| **Content folder** | mods, saves, screenshots, and its own copy of the controls, which starts with those set before one was chosen. Empty: the one beside the program |
 
 They are written to `openomsi-folders.cfg` beside the program and apply from the next start. The
 file may be written by hand as well; a relative path is taken from the program's folder, so
@@ -345,7 +414,7 @@ They come from OMSI 2's `Tutorials` folder.
 
 ## Troubleshooting page
 
-**Help → Troubleshooting** (not on phones) has two tabs:
+**Help → Troubleshooting** has two tabs (phones have the Overview only):
 
 - **Overview**: problems by content (packs waiting for their bus, buses missing parts, map depot
   files, failed installs), with a fresh scan. **Disk cache and multiplayer downloads** shows
@@ -358,7 +427,8 @@ They come from OMSI 2's `Tutorials` folder.
 
 The driver whose personnel file the game writes: hours, kilometres, punctuality, tickets,
 experience and level, the best mark of each line and tour, the marks of the last trips and the
-recent runs. Create, choose or delete a driver here. The figures
+recent runs. Create, choose or delete a driver here,
+and set their sex and date of birth. The figures
 come from OMSI's `.odr` personnel files and the session summaries the game writes to
 `~/.openomsi/sessions`.
 
@@ -397,9 +467,9 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Set up my game | chooses every setting for this device and the way you drive (see [Graphics](GRAPHICS.md)) | |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
 | Anti-aliasing (`msaa`) | Off, 2x, 4x, 8x MSAA | 2x |
-| Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 3 / MetalFX where available | Standard |
+| Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 4 / FSR 3 / MetalFX where available | Standard |
 | NVIDIA DLSS runtime | Windows with RTX: installs NVIDIA's DLLs after you accept their terms | |
-| Upscaling quality (`upscale_quality`) | DLSS / FSR 3 / MetalFX: Native to Ultra performance | Quality |
+| Upscaling quality (`upscale_quality`) | DLSS / FSR 4 / FSR 3 / MetalFX: Native to Ultra performance | Quality |
 | Frame generation (`frame_generation`) | DLSS / FSR 3 / MetalFX: generated frames between the drawn ones | Off |
 | FSR quality (`fsr_quality`) | FSR 1: Ultra Quality (77 %) to Performance (50 %), Automatic, or the render scale | Quality (67 %) |
 | FSR sharpness (`fsr_sharpness`) | FSR 1's sharpening | 80 % |
@@ -422,6 +492,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Road glare (`road_glare`) | Enhanced: highlights on roads, 0–200 % | 100 % |
 | Traffic headlight brightness (`traffic_headlights`) | other vehicles' headlamps, 0–200 % | 100 % |
 | Clouds (`clouds`) | | on |
+| Enhanced sky (`enhanced_sky`) | Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; from the next start | off |
 | Sun glow (`sun_glow`) | Vanilla and Vanilla+: the glow and star round the sun while it is in sight, as in OMSI 2 | on |
 | Driving motion blur (`driving_motion_blur`) | the view streaks away from the centre with speed; with its strength (`driving_motion_blur_intensity`), 0–100 % | off, 50 % |
 | Cloud quality (`cloud_quality`) | Enhanced: High or Low | High |
@@ -435,8 +506,9 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
-| Windy trees (`windy_trees`) | foliage sways in the wind | on |
-| Detailed trees (`detailed_trees`) | no streaky leaves close up, shaded crowns | on |
+| Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
+| Moving tree shadows (`moving_tree_shadows`) | with *Windy trees*, the trees' shadows sway too | off |
+| Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
 | Road dirt on the vehicles (`procedural_dirt`) | Enhanced: road dirt where it lands, washed by rain; off: the bus's own dirt as in OMSI 2 | on |
 
@@ -450,7 +522,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | on (off on phones) |
 | Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited; at most 30 fps while another window has the focus | screen refresh rate |
-| Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; steps that do not make the game faster go back, and only the mirrors are lowered when the processor is the limit; nothing is lowered with `auto_lighten` off; the saved settings are not changed | 30 fps (Off on phones) |
+| Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (FSR 3 or 4 quality down to Performance without frame generation, mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; steps that do not make the game faster go back, and only the mirrors are lowered when the processor is the limit; nothing is lowered with `auto_lighten` off; the saved settings are not changed | 30 fps (Off on phones) |
 | Lighten the picture when the card is slow (`auto_lighten`) | at the smallest render scale, ambient occlusion and frame generation go off for the drive; off, the minimum frame rate lowers nothing either | on |
 | Draw the mouse cursor in the game (`software_cursor`) | for a G-SYNC screen that stutters when the mouse moves | off |
 | Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (through ANGLE), OpenGL; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
@@ -459,9 +531,11 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| View distance (`view_distance`) | how far tiles stay loaded, 300 to 2500 m | 1200 m |
+| View distance (`view_distance`) | how far tiles stay loaded, 300 to 2500 m; tiles load as OMSI 2's neighbouring tiles, a square around you: 9 tiles at 300 m, 25 at 600 and 900 m, 49 at 1200 m, 81 at 1500 m, 169 at 2000 m, 225 at 2500 m (a free camera or LAN players elsewhere add nine each, and more only up to 64 tiles in all, 100, 196 and 256 above 1200 m; with the tiles left behind up to 81, 121, 225 and 289, the farthest going first), fewer while the game runs under 20 fps or the card is nearly full | 1200 m |
+| Force minimum loading (`force_minimum_loading`) | on: only the tile you are on and its eight neighbours stay loaded (9 tiles), whatever the view distance says, never adapting up; the least memory and loading work possible | off |
 | Object distance (`max_obj_dist`) | Automatic, 300 to 3000 m | Automatic |
 | Small objects (`min_obj_size`) | All, Normal, Fewer, Few | Normal |
+| Object complexity (`object_complexity`) | All (3), Normal (2), Fewer (1), Few (0): OMSI 2's *Max. complexity* - decoration that its `.sco` (`[complexity]`) or its record on the map marks above this is neither drawn nor run into; roads, stops, signals, waiting places and what makes a sound always stay; from the next start | All (1 in the *Low* preset) |
 | Mirrors (`mirror_size`) | Off, 128, 256, 512, 1024 | 256 |
 | Bus mirror refresh (`mirror_refresh`) | None (frozen), Economical, Full, Every frame | Full |
 | Mirror quality (`mirror_quality`) | Enhanced: Standard, or As the picture | Standard |
@@ -512,14 +586,14 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Wheel rotation (`wheel_range`) | your wheel's rotation lock to lock, 180–1800° | 900° |
+| Wheel rotation (`wheel_range`) | your wheel's rotation lock to lock, 180–2700° | 900° |
 | Full lock at (`wheel_lock`) | wheel angle for the bus's full lock; OMSI = the whole wheel; 1:1 = as far as the cab's steering wheel of each bus turns (`wheel_lock=1`) | OMSI |
 | Cab wheel rotation (`cab_wheel_rotation`) | how far the cab's wheel model turns; Automatic = the bus's own | Automatic |
 | Throttle pedal strength (`pedal_throttle`) | 50–200 % | Normal |
 | Brake pedal strength (`pedal_brake`) | 50–200 % | Normal |
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
 | Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
-| The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
+| The view stays after looking aside (`arrow_look_stays`) | off: the view returns to the road when a look left/right key or button, or an arrow with a wheel, is let go | on |
 | Keep driving in the background (`ctrl_background`) | controllers work and the frame rate stays full while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
@@ -532,7 +606,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces | on |
+| Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces and, on Windows, leaves it to its own software | on |
 | Invert force feedback by default (`ff_invert`) | wheels with a saved direction keep their own | off |
 | Road texture vibration (`ff_road_vib`) | Off to 400 % | Normal |
 | Impact vibration (`ff_impact_vib`) | Off to 400 % | Normal |
@@ -580,6 +654,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | --- | --- | --- |
 | Camera collisions (`camera_collision`) | outside view: objects stop the camera (the ground always does) | on |
 | Driver at the wheel (`driver`) | outside views | on |
+| Driver's character (`driver_character`) | who you are at the wheel and on foot, seen by the other players too: one of 58 of the high quality people, or the map's driver. Not on phones | the map's driver |
 | Head tracking (`head_tracking`) | TrackIR / opentrack, natively | off |
 | Head tracking with (`head_tracking_source`) | Automatic, Tobii eye tracker, opentrack (UDP 4242) | Automatic |
 | Look further at the screen's edges (`tobii_edges`) | Tobii | off |
@@ -587,8 +662,9 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Dead zone (`head_tracking_dead_zone`) | Tobii, 0–1° | 0.1° |
 | Yaw, pitch, roll, X, Y, Z sensitivity | per axis, 0 switches it off | 100 % |
 | Invert yaw … Invert Z | per axis | off |
-| Three screen projections (`triple_screen`) | | off |
-| Span three monitors at startup (`triple_span`) | | on |
+| Two or three screens (`triple_screen`) | a projection of its own for each screen | off |
+| Screens in the row (`triple_layout`) | Three screens, Main screen and left screen, Main screen and right screen | Three screens |
+| Span the monitors at startup (`triple_span`) | | on |
 | HUD on centre screen (`triple_hud_center`) | | on |
 | Visible width of one panel (`triple_width_mm`) | | 600 mm |
 | Eye to centre screen (`triple_distance_mm`) | | 650 mm |
@@ -601,8 +677,8 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Bus mirror refresh (`vr_mirror_rate`) | Off, 8/s to 360/s, Every frame | 16/s |
 | Show headset picture on monitor (`vr_desktop_mirror`) | | on |
 
-**Reset head-tracking axes** sets all six to 15 % and not inverted. Triple screens:
-[Triple screen](triple-screen.md). VR: [Virtual reality](VR.md).
+**Reset head-tracking axes** sets all six to 15 % and not inverted. Several screens:
+[Two or three screens](triple-screen.md). VR: [Virtual reality](VR.md).
 
 ## Sound settings
 
@@ -615,8 +691,8 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
-| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; no effect with 5.1 or 7.1 output | off |
-| Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, tunnels, streets and the inside of your bus echo | off |
+| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; Auto: when the system says the sound comes out of headphones; no effect with 5.1 or 7.1 output | Auto, Off on phones |
+| Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, walls beside you throw sounds back, tunnels, streets and the inside of your bus echo | on, off on phones |
 | Ambience (`ambient`) | places, weather, nature, town | on |
 | Ambience volume (`vol_ambient`) | | 80 % |
 | Passenger voices (`pax_voices`) | Greetings and tickets, Only the ticket asked for, Silent | Greetings and tickets |
@@ -647,20 +723,26 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
 | Character models (`character_models`) | Original, High quality (Rocketbox avatars), or Mixed (half of the people each) | Original |
+| Payment (`pax_payment`) | As the ticket pack says, Cash only, Cash and card (half of the buyers each), Card only. A card lies on the cash desk and is clicked like the coins; no change is due | As the ticket pack says |
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
+| The change can run out (`cash_till`) | the driver has a till of 20 of each coin and 3 of each small note; payments go in, change comes out | off |
 | Passengers get up near their stop (`pax_stand_near_stop`) | on long legs they ring and get up in the last 500 m | off |
-| Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
+| Passengers react to bad driving (`pax_bad_driving`) | complaints, falling over, getting off early | on |
+| Passengers ask for their stop early (`pax_ask_early`) | on: everybody rings in the first half of the way to the stop; off: anywhere along it, the last ones 100 m before | off |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
+| Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
-| Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
+| Passengers signal approaching buses (`passenger_hailing`) | one of those waiting raises a hand, with either animation | off |
 | Signal only at request stops (`passenger_hailing_requests`) | not where the timetable has the bus stop anyway | off |
 | Passengers react to full buses (`passenger_full_bus_reaction`) | | off |
 | Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
 | Passenger weight (`passenger_weight_kg`) | for passengers whose `.hum` gives no `[mass]`, 40–120 kg | 75 kg |
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
+| Passengers with luggage and mobility aids (`pax_belongings`) | bags, backpacks, suitcases, canes, rollators, prams and wheelchairs; prams and wheelchairs press the pram button (`door_kinderwagenwunsch`) | on |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
+| …also on buses without a standard IBIS (`announce_universal`) | the game plays the recordings itself where the bus has no `IBIS_vor` key or `IBIS_busstop` counter; a bus that announces by itself is left alone | off |
 | How many passengers (`pax_density`) | 0–200 % | 100 % |
 | Read the map's passenger numbers exactly (`pax_stop_numbers_exact`) | a stop's numbers as the map writes them, not rounded as in OMSI 2 | off |
 | Ability to get up (`get_up`) | `Ctrl+Shift+G` gets up and walks | off |
@@ -671,8 +753,15 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) with living faces:
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
-people. The avatars are downloaded once (about 310 MB, into `~/.openomsi/avatars`); until then
+people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
 the people stay the content's own.
+
+**Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
+a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk
+slower; a pram or a wheelchair rides in a standing place by a door, and a wheelchair waits for
+the next bus when there is none (the SD200 double-deckers have none). There are
+three models of each in the game; more of them, or others in their place, go into
+`~/.openomsi/props` ([how to make them](MODDING.md#passenger-prop-models)).
 
 ### Traffic
 
@@ -685,10 +774,13 @@ the people stay the content's own.
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |
+| Drive as an extra bus (`extra_bus`) | off: the timetable leaves your tour to you; on: its own bus of the tour runs as well, OMSI 2's "Driving as Amplifyer" (in a LAN game, as the host has it) | off |
 | Parked buses on a server (`parked_buses_drawn`) | Automatic, None, at most 5, 10 or 25 | Automatic |
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
 | AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
+| AI bus drivers flash their headlights (`ai_greet_flash`) | on: they flash their high beam at you, and at each other near you, though not every driver does | off |
+| Quiet and busy days (`ai_varied_days`) | on: each start of the game draws a day with 80 to 100 % of the random traffic you chose and 85 to 115 % of the people at the stops; while rain or snow falls 10 % fewer cars and 10 % more people; Saturdays, Sundays and holidays have fewer cars and people, school holidays a thinner rush hour, and a Friday afternoon runs up to an hour ahead, unless the map has its own curves by day of the week; off: as in OMSI 2 | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 
 The time-of-day settings multiply the map's own traffic schedule, so leaving them at 100 %
@@ -730,17 +822,19 @@ openOMSI starts the first time.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Launcher theme | Dark, Light, System; the game follows it | Dark |
+| Launcher theme | openOMSI V2 (dark, light or as the system) and the look before it (Dark, Light, System); the game follows dark or light | openOMSI V2: Dark |
 | Launcher layout | Big Map, Control Room, Classic+, Classic | Big Map |
 | Launcher size | Smallest to Largest | Normal |
 | Language (`language`) | the interface's language | English |
 | Translate the remaining texts automatically (`machine_translation`) | offline, downloads 620 MB once | off |
 | The launcher rests while a game runs (`launcher_rest`) | gives the graphics card to the game | on |
-| Discord Rich Presence (`discord_status`) | your status in Discord (Discord must run on this computer) | off |
+| Discord Rich Presence (`discord_status`) | your status in Discord, with the version on the logo (Discord must run on this computer) | on |
 | Discord: the map / bus / line / next stop / multiplayer / buttons | what Discord shows | on |
 | Disable plugins (`disable_plugins`) | next game without Lua or OMSI plugins | on (new installs) |
 | WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
 | Remote cockpit (`remote_cockpit`) | the cockpit on a phone or tablet of the same network; the address and the code are in the game menu | off |
+| Stream overlay (`stream_overlay`) | a page for OBS, Streamlabs or TikTok LIVE Studio with your line, next stop and score, see [Streaming](DRIVING.md#on-your-stream) | off |
+| Streamer mode (`streamer_mode`) | a game you host tells nobody your address, and others join with a short code, see [Streamer mode](MULTIPLAYER.md#streamer-mode) | off |
 | Game interface size (`ui_scale`) | 50–200 % | 100 % |
 | Interface grows with the window (`ui_scale_window`) | above 1080 lines, up to twice | on |
 | Interface opacity (`ui_opacity`) | backgrounds only, texts stay solid; 20–100 % | 85 % |
@@ -749,9 +843,15 @@ openOMSI starts the first time.
 | Frame rate in the corner (`show_fps`) | | off |
 | Performance details (`perf_overlay`) | Off, Compact, Detailed | Off |
 | Benchmark recording (`bench_log`) | every 10 s while playing: frame rate, slow frames and where the time went, into `benchmarks/bench-<time>.jsonl` in the settings folder | off |
+| Style of the on-screen panels (`hud_style`) | Thin glass (computers), or Classic: the look of the information bar, the frame rate, the stops and the navigator's texts | Thin glass |
+| Arrange the on-screen panels (in the game's settings) | the mouse moves the information bar, the next stops, the frame rate and the navigator, and changes their size; `Backspace` puts them back, `Esc` ends | |
 | Information bar (`info_bar`) | time, speed and more at the top of the screen (`Shift+Y`) | off |
+| Information bar content (`info_bar_detail`) | Simple, or Detailed: a second row with passengers, fuel, temperatures and distance | Detailed |
+| Solid box behind the delay (`hud_delay_box`) | the time ahead or behind on the information bar in white on a solid green, red or amber box, in both panel styles | off |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
 | Notes: tickets and change on the right (`notes_tickets_right`) | for head tracking | off |
+| Notes by topic (`notes_weather`, `notes_view`, `notes_controls`, `notes_passengers`, `notes_accidents`, `notes_online`, `notes_alerts`, `notes_howto`, `notes_other`) | one switch for each: weather and time, cameras and mirrors, the bus's controls, what passengers say, accidents, online play, errors and warnings, what to do next, all other messages | on |
+| Notifications from plugins, from the server (`notes_plugins`, `notes_server`) | shown even with the notes off, unless switched off here | on |
 | Chat in online games (`chat`) | | on |
 | Chat size (`chat_size`) | 50–300 %; `Ctrl+wheel` over the chat too | 100 % |
 | Other players' names above their buses (`name_tags`) | | on |
@@ -777,6 +877,7 @@ started from the command line.
 | Cars on the map too (`nav_ai_cars`) | | on |
 | Map surface under the roads (`nav_surface`) | water, land, rail from a map package | on |
 | Classic 2D navigator (`nav_classic_2d`) | lighter top-down map | off |
+| Bus badge instead of the arrow (`nav_badge`) | your bus as a tag with its plate on both maps | off |
 | 3D buildings on the map (`nav_3d`) | | on |
 | Navigator as a widget (`nav_widget`) | drag it anywhere, size it at its corner | on |
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
@@ -794,6 +895,7 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 | Install updates without asking (`update_auto`) | | off |
 | Tell me about a new version during a session (`update_notify`) | | on |
 | Count me in the website's "playing now" (`presence`) | anonymous | on |
+| Send crash reports (`crash_reports`) | asked once, see below | not sent until you say yes |
 | Send servers an identifier for bans (`hardware_id`) | different for each server owner | on |
 
 - The version line, **Check now**, and **Choose a version…** (see [Updates](#updates)).
@@ -807,6 +909,18 @@ is being played, and says goodbye at the end. It sends a random id made for each
 version and the kind of system, nothing else; no addresses are kept. A dedicated server is never
 counted.
 
+**Crash reports.** The launcher asks once whether to send them (on the last page of the first start, or in a window if you played before), and sends nothing before you say yes.
+After that, a game that ended on an error sends a short report: where the program failed, the
+version, the system, the graphics card and driver, the memory, the graphics preset, the map and the
+bus (their folder names), and how long the game ran. A game that ended well sends nothing. **See
+exactly what is sent** shows the reports that wait, or an example from this computer. Your files,
+log and chat are never in one, nor an identifier, and openOMSI never adds your name. The map and the bus go
+under the name of their folder, so a person's name in it is sent too, and a rare graphics card with a
+rare map can let someone guess whose report it is. A game you
+stop from the launcher sends nothing, and neither does one started while the answer was no, even after a later yes.
+The service stores no internet address and deletes reports within 30 days; its
+[source](../services/reports) is public.
+
 ## AI Lists
 
 **Settings → AI Lists** (not on phones) chooses which AI cars, lorries and buses a map's traffic
@@ -816,11 +930,17 @@ and depots are made of, and which buses run on which line.
   often each appears.
 - **Depot buses**: the buses of each depot; the timetable draws its buses from here in
   proportion. Fleet numbers and plates can be set.
-- **Lines**: per line, *As the map has it*, *Only these types* or *Mostly these types*, and the
-  tours that get them. The line keeps its tours and times; only the bus changes.
+- **Lines**: per line, *As the map has it*, *Only these types*, *Mostly these types* and the
+  tours that get them, or *Its own buses*: buses of its depot by their fleet number, which its tours
+  take in that order. The line keeps its tours and times; only the bus changes.
 
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.
+
+**Save as profile** keeps the lists shown under a name, and *Profile* goes from one kept set to
+another, or to *The map's own lists*. A chosen profile is an unsaved change: **Save** makes the map
+use it, **Discard** takes it back. Profiles belong to the map and are kept in
+`~/.openomsi/ai_list_profiles/`, a file for each map; **Reset the map** leaves them.
 
 On a map with scenarios in its `Chrono` folder, a list beside the map chooses what is edited:
 *Every date (the map)*, or one of the scenarios that run on the date chosen on the Drive page.
@@ -853,6 +973,8 @@ menus.
 | `head_tracking_port` | opentrack's UDP port | 4242 |
 | `pause_quick_actions` | the quick menu's actions | `default` |
 | `remote_cockpit_port` | the remote cockpit's port | 8642 |
+| `stream_overlay_port` | the stream overlay's port | 8643 |
+| `stream_overlay_offered` | the game has said once that there is an overlay, a streaming program being open | off |
 | `version` | the file's version | |
 
 ## Updates

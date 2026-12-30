@@ -1,5 +1,6 @@
 use omsi_launcher_lib::min_fps::{Move, Readings, ladder};
-use omsi_launcher_lib::optimise::{GPU_SHARE, Machine, Step};
+use omsi_launcher_lib::optimise::{Apply, GPU_SHARE, Machine, Step};
+use omsi_render::TemporalQuality;
 
 const WINDOW_S: f32 = 5.0;
 /// A longer frame is a wait for the disk or another program, not a frame rate.
@@ -14,6 +15,29 @@ pub(crate) struct MinFps {
     readings: Readings,
     /// The steps taken down, applied over the saved settings for the drive.
     pub(crate) lowered: Vec<Step>,
+}
+
+/// Build from the saved preset on every reading. Readings tracks already tried steps
+/// and restores them in reverse order. Native AA and Ultra performance stay opt-in.
+fn fsr_steps(saved: &serde_json::Value, gpu_bound: bool, active: bool) -> Vec<Step> {
+    use TemporalQuality::{Balanced, Performance, Quality};
+    if !gpu_bound || !active || !matches!(saved["upscaler"].as_str(), Some("fsr3" | "fsr4")) {
+        return Vec::new();
+    }
+    let quality = TemporalQuality::parse(saved["upscale_quality"].as_str().unwrap_or_default());
+    let lower: &[TemporalQuality] = match quality {
+        Quality => &[Balanced, Performance],
+        Balanced => &[Performance],
+        _ => &[],
+    };
+    lower
+        .iter()
+        .map(|q| Step {
+            key: "upscale_quality",
+            to: q.as_str().into(),
+            apply: Apply::Now,
+        })
+        .collect()
 }
 
 impl crate::App {
@@ -77,11 +101,12 @@ impl crate::App {
                 ..Default::default()
             },
         };
-        let steps = ladder(
-            &crate::game_lists::settings_file(),
-            &machine,
-            card_is_the_limit,
-        );
+        let saved = crate::game_lists::settings_file();
+        let adjustable = !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
+            && !self.settings.triple.enabled
+            && self.renderer.as_ref().is_some_and(|r| r.can_adjust_fsr());
+        let mut steps = fsr_steps(&saved, card_is_the_limit, adjustable);
+        steps.extend(ladder(&saved, &machine, card_is_the_limit));
         let limit = (1..1000)
             .contains(&self.settings.max_fps)
             .then_some(self.settings.max_fps as f32);
@@ -134,7 +159,60 @@ impl crate::App {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::settings::Settings;
+
+    #[test]
+    fn only_gpu_bound_fsr_gets_smaller_and_stops_at_performance() {
+        for word in ["fsr3", "fsr4"] {
+            let mut file = serde_json::json!({"upscaler": word, "upscale_quality": "quality"});
+            assert!(fsr_steps(&file, false, true).is_empty());
+            assert!(fsr_steps(&file, true, false).is_empty());
+            let steps = fsr_steps(&file, true, true);
+            assert_eq!(steps.len(), 2);
+            assert_eq!(steps[0].to, "balanced");
+            assert_eq!(steps[1].to, "performance");
+            file["upscale_quality"] = "balanced".into();
+            assert_eq!(fsr_steps(&file, true, true), steps[1..]);
+            for fixed in ["native", "performance", "ultra_performance"] {
+                file["upscale_quality"] = fixed.into();
+                assert!(fsr_steps(&file, true, true).is_empty());
+            }
+        }
+        for word in ["default", "dlss", "metalfx", "fsr1"] {
+            let file = serde_json::json!({"upscaler": word, "upscale_quality": "quality"});
+            assert!(fsr_steps(&file, true, true).is_empty());
+        }
+    }
+
+    #[test]
+    fn fsr_recovers_quality_and_discards_an_unhelpful_trial() {
+        let saved = serde_json::json!({"upscaler": "fsr4", "upscale_quality": "quality"});
+        let steps = fsr_steps(&saved, true, true);
+        for helps in [false, true] {
+            let mut readings = Readings::default();
+            let mut lowered = Vec::new();
+            for _ in 0..24 {
+                let fps = if helps && !lowered.is_empty() {
+                    62.0
+                } else {
+                    48.0
+                };
+                readings.next(fps, 60.0, None, &mut lowered, &steps);
+            }
+            assert_eq!(readings.helped(), helps);
+            if helps {
+                assert_eq!(lowered, steps[..1]);
+            } else {
+                assert!(lowered.is_empty());
+            }
+            for _ in 0..8 {
+                readings.next(90.0, 60.0, None, &mut lowered, &steps);
+            }
+            assert!(lowered.is_empty());
+            assert_eq!(saved["upscale_quality"], "quality");
+        }
+    }
 
     #[test]
     fn a_computer_keeps_30_fps_until_the_player_says_otherwise() {

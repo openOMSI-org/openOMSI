@@ -52,8 +52,9 @@ impl World {
         let first = driven.is_some() || omsi_map::configure_grid_aside(&global);
         // a map from OMSI 1 lists no entry points: the entry objects of its tiles are its
         // entry points, as Omsi.exe adds them when it opens a map (only then: the launcher's
-        // list shows the same ones, and a map that lists its own opens no slower)
-        if global.entry_points.is_empty() {
+        // list shows the same ones, and a map that lists its own opens no slower; a preview
+        // needs none)
+        if driven.is_some() && global.entry_points.is_empty() {
             let added = global.add_object_entry_points();
             log::info!("entry points: {added} from the tiles' entry objects");
         }
@@ -283,6 +284,7 @@ impl World {
             near_lights: Mutex::new(Default::default()),
             cookie_fades: Mutex::new(Default::default()),
             season_extra: Mutex::new(Default::default()),
+            tree_shapes: Mutex::new(HashMap::new()),
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),
             tile_state: Mutex::new(HashMap::new()),
@@ -621,6 +623,7 @@ impl World {
                 lod0_min,
                 paint_scheme_count,
                 flats: Default::default(),
+                house: Default::default(),
                 dynamic_textures,
                 holes,
                 deform,
@@ -631,6 +634,8 @@ impl World {
                 camera: Default::default(),
                 collision_shape: Default::default(),
                 embedded_lights: Default::default(),
+                mesh_spheres: Default::default(),
+                crash_box: Default::default(),
                 crossing_meshes: Default::default(),
             }))
         })();
@@ -957,6 +962,7 @@ fn navigation_map_scoped(
         roads.extend(r);
         names.extend(n);
     }
+    lanes.shrink_to_fit();
     let positions = places_by_id(positions);
     log::info!(
         "navigation map: {} roads without a path for cars",

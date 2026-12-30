@@ -294,7 +294,7 @@ impl App {
                         crate::platform::to_gallery(&path);
                         if cfg!(target_os = "android") {
                             self.service_msg = Some((
-                                omsi_ui::tr("Screenshot saved to the gallery").into_owned(),
+                                omsi_ui::i18n::tr_fill("Screenshot saved to the gallery", &[]),
                                 4.0,
                             ));
                         }
@@ -436,6 +436,11 @@ impl App {
         // left out and the panel had no photo in it - the window flashed black)
         let photo = self.photo.is_some() && self.shell.opaque;
         let clean = self.clean_screen_shown();
+        #[cfg(windows)]
+        let panels_mouse = self.vr_panels_mouse();
+        // (the developer tools stay on the monitor)
+        #[cfg(windows)]
+        let shell_screens = self.shell_takes_mouse();
         if let Some(dt) = mirror_dt.filter(|_| !photo) {
             self.frame_mirrors(dt, lighting);
         }
@@ -453,13 +458,35 @@ impl App {
         let mut mirrored = false;
         #[cfg(not(windows))]
         let mirrored = false;
+        // (the trip's report, a question, the photo mode's panel: in the headset, not on the window)
+        #[cfg(windows)]
+        let mut shell_panel = false;
+        #[cfg(not(windows))]
+        let shell_panel = false;
         #[cfg(windows)]
         if let Some(vr) = self.xr.vr.as_mut() {
-            let menu_range = self
-                .ui
-                .as_ref()
-                .map(|u| u.menu_overlay_range.clone())
-                .unwrap_or(0..0);
+            let size = (s.config.width, s.config.height);
+            let navigator = self.menus.navigator.as_ref().and_then(|n| n.panel_overlay);
+            if let Some(panel) = self.shell.headset_panel(r, scene, size, shell_screens) {
+                shell_panel = true;
+                scene
+                    .overlays
+                    .push((panel, [0.0, 0.0, size.0 as f32, size.1 as f32]));
+            }
+            let (menu, own) = self.ui.as_ref().map_or((0..0, [None; 3]), |u| {
+                (
+                    u.menu_overlay_range.clone(),
+                    [u.vr_cursor_overlay, u.vr_tooltip_overlay, navigator],
+                )
+            });
+            let menu_open = !menu.is_empty();
+            // (the photo is as wide as the window: all of it is made to fit an eye's view)
+            let panels_scale = if self.photo.is_some() {
+                crate::settings::headset_viewport(size)[2] / size.0 as f32
+            } else {
+                1.0
+            };
+            let panels = crate::ui::headset_panels(scene.overlays.len(), menu, own);
             let cursor_overlay = self
                 .ui
                 .as_ref()
@@ -476,8 +503,11 @@ impl App {
                 cam,
                 &lighting,
                 &view,
-                (s.config.width, s.config.height),
-                menu_range,
+                size,
+                &panels,
+                panels_scale,
+                menu_open,
+                panels_mouse,
                 cursor_overlay,
                 tooltip_overlay,
                 self.input.cursor,
@@ -486,13 +516,7 @@ impl App {
                     .map(|p| (p.vehicle.position, p.vehicle.body_rotation())),
                 vr_nav_display
                     .filter(|d| d.placement.enabled)
-                    .and_then(|d| {
-                        self.menus
-                            .navigator
-                            .as_ref()
-                            .and_then(|n| n.panel_overlay)
-                            .map(|index| (index, d))
-                    }),
+                    .and_then(|d| navigator.map(|index| (index, d))),
                 self.player.as_ref().map(|p| p.uid),
                 self.settings.vr_head_smoothing_ms,
                 !self.input.mouse_drive,
@@ -502,8 +526,16 @@ impl App {
                 Err(e) => {
                     log::error!("OpenXR rendering stopped: {e:#}");
                     self.xr.vr = None;
+                    self.service_msg = Some((format!("OpenXR: {e:#}"), 15.0));
                 }
             }
+            if shell_panel {
+                scene.overlays.pop();
+            }
+        } else {
+            let size = (s.config.width, s.config.height);
+            self.shell.headset_panel(r, scene, size, false);
+            r.drop_xr_ui(scene);
         }
         // The separate glow belongs to the window's own picture only. The mirrors, the headset
         // and any pictures taken this frame were drawn with the frame's `main_view` flag off.
@@ -545,7 +577,9 @@ impl App {
             None => self.shell.glass_closed(),
         }
         // the pause menu and the photo mode's panel
-        self.shell.render(r, &view, s.config.width, s.config.height);
+        if !(mirrored && shell_panel) {
+            self.shell.render(r, &view, s.config.width, s.config.height);
+        }
         // the on-screen controls over the picture (a phone)
         if !clean {
             self.input
@@ -919,6 +953,18 @@ impl App {
             }
         }
         self.gfx.mirror_panel_cams = panel_cams;
+        if let Some(hub) = self.integrations.plugins.as_ref().map(|p| &p.hub) {
+            let bus = self.player.as_ref().map(|p| &p.vehicle);
+            let cameras = &mut self.gfx.plugin_drawn.cameras;
+            cameras.draw(
+                &hub.visuals.borrow(),
+                &self.gfx.plugin_meshes,
+                bus,
+                lighting,
+                r,
+                scene,
+            );
+        }
         self.perf.profile.add(
             crate::profile_keys::ProfKey::Mirrors,
             __t.elapsed().as_secs_f64(),
@@ -1391,108 +1437,5 @@ fn next_deadline(
 }
 
 #[cfg(test)]
-mod pace_tests {
-    use super::{next_deadline, present_target, snap_to_beat};
-    use std::time::{Duration, Instant};
-
-    #[test]
-    fn alternating_render_times_keep_even_presents_and_frame_starts() {
-        let ms = Duration::from_millis;
-        let period = ms(16);
-        let start = Instant::now();
-        let mut boundary = None;
-        let mut previous = None;
-        for i in 0..12 {
-            let frame = start + period * i;
-            let submitted = frame + ms(5);
-            let ready = frame + if i % 2 == 0 { ms(12) } else { ms(9) };
-            let at = present_target(previous, boundary, submitted, period, |timeout| {
-                assert_eq!(timeout, ms(10));
-                Some(ready)
-            });
-            if i >= 2 {
-                assert_eq!(at, frame + ms(12));
-            }
-            // The time spent waiting before present comes out of the same period.
-            let next = next_deadline(boundary, frame, at + ms(1), period);
-            assert_eq!(next, frame + period);
-            previous = Some(at);
-            boundary = Some((next, period));
-        }
-    }
-
-    #[test]
-    fn an_early_present_can_only_spend_spare_time() {
-        let ms = Duration::from_millis;
-        let t = Instant::now();
-        let p = ms(16);
-        let boundary = Some((t + p, p));
-        let target = |last, ready| {
-            present_target(Some(t + ms(last)), boundary, t + ms(18), p, |_| {
-                Some(t + ms(ready))
-            })
-        };
-        assert_eq!(target(9, 19), t + ms(22)); // at most 3 ms, even after a slow frame
-        assert_eq!(target(16, 30), t + ms(31)); // leave time for present
-        assert_eq!(target(16, 32), t + ms(32)); // no time left
-        assert_eq!(target(5, 25), t + ms(25)); // already late
-        let ready = t + ms(20);
-        let skip = |_| panic!("no GPU wait due");
-        assert_eq!(
-            present_target(Some(t + ms(6)), boundary, ready, ms(20), skip),
-            ready
-        );
-        assert_eq!(present_target(None, boundary, ready, p, skip), ready);
-        assert_eq!(present_target(Some(t + ms(6)), None, ready, p, skip), ready);
-        assert_eq!(
-            present_target(Some(t), boundary, t + ms(31), p, skip),
-            t + ms(31)
-        );
-        let timeout = present_target(Some(t), Some((t, ms(50))), ready, ms(50), |budget| {
-            assert_eq!(budget, ms(16));
-            None
-        });
-        assert_eq!(timeout, ready);
-    }
-
-    /// A deadline goes to the screen's nearest refresh, before or after the last one seen.
-    #[test]
-    fn deadlines_keep_to_the_screens_beat() {
-        let us = |x: u64| Duration::from_micros(x);
-        let at = Instant::now() + us(100_000);
-        let beat = us(8_333);
-        assert_eq!(snap_to_beat(at + us(16_000), at, beat), at + us(16_666));
-        assert_eq!(snap_to_beat(at + us(13_000), at, beat), at + us(16_666));
-        assert_eq!(snap_to_beat(at + us(11_000), at, beat), at + us(8_333));
-        assert_eq!(snap_to_beat(at - us(9_000), at, beat), at - us(8_333));
-        assert_eq!(snap_to_beat(at + us(5), at, Duration::ZERO), at + us(5));
-    }
-
-    /// Frames of uneven length keep to deadlines a period apart; a little late is made up,
-    /// a long frame starts the count anew; a new limit starts from the frame's start.
-    #[test]
-    fn deadlines_keep_one_clock() {
-        let ms = |x: u64| Duration::from_millis(x);
-        let (t0, p) = (Instant::now(), ms(10));
-        let d1 = next_deadline(None, t0, t0 + ms(3), p);
-        assert_eq!(d1, t0 + ms(10));
-        // a frame of 7 ms or of 2 ms: the next deadline is still 10 ms on
-        assert_eq!(next_deadline(Some((d1, p)), d1, d1 + ms(7), p), t0 + ms(20));
-        assert_eq!(next_deadline(Some((d1, p)), d1, d1 + ms(2), p), t0 + ms(20));
-        // 2 ms late: kept (the next frame makes it up)
-        assert_eq!(
-            next_deadline(Some((d1, p)), d1, d1 + ms(12), p),
-            t0 + ms(20)
-        );
-        // 5 ms late: a new count from now
-        assert_eq!(
-            next_deadline(Some((d1, p)), d1, d1 + ms(15), p),
-            d1 + ms(15)
-        );
-        // another limit
-        assert_eq!(
-            next_deadline(Some((d1, p)), d1, d1 + ms(1), ms(20)),
-            d1 + ms(20)
-        );
-    }
-}
+#[path = "pace_tests.rs"]
+mod pace_tests;

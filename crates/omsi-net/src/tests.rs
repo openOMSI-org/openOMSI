@@ -5,6 +5,7 @@ mod bus_info;
 mod freetex;
 mod join_queue;
 mod parked;
+mod passenger_returns;
 
 fn pose(x: f64) -> Pose {
     Pose {
@@ -60,6 +61,10 @@ fn an_info_with_everything_at_its_longest_fits_one_datagram() {
     let q = Pose::decode_info(&parts).unwrap();
     assert_eq!(q.bus, p.bus);
     assert_eq!(q.figure, p.figure);
+    // (and so does the state drawn between two that came)
+    let mut drawn = pose(0.0);
+    drawn.set_info(&q);
+    assert_eq!((drawn.figure, drawn.bus), (p.figure.clone(), p.bus.clone()));
     assert!(q.texts.len() < MAX_TEXTS);
     // and an ordinary one keeps all its texts
     let mut o = pose(1.5);
@@ -1037,7 +1042,8 @@ fn host_weather_changes_are_sent_immediately_in_clock() {
 
     let custom = "custom:vis=5000;br=0.80;wd=90;ws=4.0;t=22.0;rh=70;p=1013;c=2;cb=120;pt=1;pi=80;wet=0.50;snow=0;snowroad=0";
     host.clock_acc = 0.0;
-    host.set_weather(custom);
+    host.set_weather_over(custom, 1.0);
+    host.hands_over_from = 50.0;
     assert!(
         host.clock_acc >= CLOCK_EVERY,
         "weather change must force the next CLOCK"
@@ -1048,14 +1054,10 @@ fn host_weather_changes_are_sent_immediately_in_clock() {
         20,
         |s| s[1].host_clock.is_some(),
     );
-    assert_eq!(
-        client
-            .take_host_clock()
-            .expect("custom weather clock")
-            .world
-            .weather,
-        custom
-    );
+    let clock = client.take_host_clock().expect("custom weather clock");
+    assert_eq!(clock.world.weather, custom);
+    assert_eq!(clock.weather_secs, 1.0, "the client goes over as fast");
+    assert_eq!(client.hands_over_from, 50.0);
 
     // the same weather again sends nothing new
     host.clock_acc = 0.0;
@@ -1695,10 +1697,45 @@ fn a_player_without_a_bus_sends_a_heartbeat() {
     );
 }
 
+#[test]
+fn a_player_on_foot_without_a_bus_goes_as_smoothly_as_a_bus() {
+    let host = raw();
+    let to = vec![host.local_addr().unwrap()];
+    let mut c = LanSession::join_addr(to, None, "walker", world("m")).unwrap();
+    c.plain = true;
+    host.send_to(welcome_msg(4).as_bytes(), to_client(&c))
+        .unwrap();
+    host.set_nonblocking(true).unwrap();
+    let mut buf = [0u8; 1024];
+    let mut states = 0;
+    for i in 0..200 {
+        let walker = Walker {
+            x: 0.014 * i as f64,
+            speed: 1.4,
+            ..Default::default()
+        };
+        c.tick(
+            0.01,
+            &Pose {
+                walker: Some(walker),
+                ..Default::default()
+            },
+        );
+        while let Ok((n, _)) = host.recv_from(&mut buf) {
+            if n > 0 && buf[0] == wire::STATE_MAGIC {
+                states += 1;
+            }
+        }
+    }
+    assert!((34..=46).contains(&states), "{states} states in 2 s");
+}
+
 mod car_vars;
 mod connections;
 
+mod interest;
 mod lifecycle;
+mod relay;
 mod traffic;
 mod voice;
 

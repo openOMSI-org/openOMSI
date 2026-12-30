@@ -44,6 +44,10 @@ fn the_games_options_survive_a_save() {
         ("discord_status", json!(false)),
         ("remote_cockpit", json!(true)),
         ("remote_cockpit_port", json!(9000)),
+        ("stream_overlay", json!(true)),
+        ("stream_overlay_port", json!(9100)),
+        ("stream_overlay_offered", json!(true)),
+        ("streamer_mode", json!(true)),
         ("voice_enabled", json!(true)),
         ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
@@ -134,13 +138,18 @@ fn the_games_options_survive_a_save() {
         assert_eq!(back[k], v[k], "{k}");
     }
     assert!(
-        !settings_from_text(None)["discord_status"]
+        settings_from_text(None)["discord_status"]
             .as_bool()
             .unwrap()
     );
-    // (a player who switched it on keeps it)
+    // (an older file has it on once; switched off after that, it stays off)
     assert!(
-        settings_from_text(Some("discord_status=1\n"))["discord_status"]
+        settings_from_text(Some("version=9\ndiscord_status=0\n"))["discord_status"]
+            .as_bool()
+            .unwrap()
+    );
+    assert!(
+        !settings_from_text(Some("version=10\ndiscord_status=0\n"))["discord_status"]
             .as_bool()
             .unwrap()
     );
@@ -153,7 +162,7 @@ fn the_games_options_survive_a_save() {
         settings_from_text(Some("voice_chat=1\n"))["voice_enabled"],
         json!(false)
     );
-    let prior = settings_from_text(Some("discord_status=1\ndiscord_status=0\n"));
+    let prior = settings_from_text(Some("version=10\ndiscord_status=1\ndiscord_status=0\n"));
     assert!(!prior["discord_status"].as_bool().unwrap());
     let mut enabled = prior;
     enabled["discord_status"] = json!(true);
@@ -315,6 +324,7 @@ fn a_picked_trip_starts_the_rest_of_the_tour() {
         ..Default::default()
     };
     let a = duty_args_for_root(&d, Path::new("test-omsi")).unwrap();
+    assert!(a.iter().any(|x| x == "--keep-time"));
     let k = a.iter().position(|x| x == "--trip").unwrap();
     assert_eq!(
         (a[k + 1].as_str(), a[k + 2].as_str()),
@@ -601,11 +611,12 @@ fn vr_settings_round_trip() {
 
 #[test]
 fn triple_screen_settings_survive_launcher_save() {
-    let input = "triple_screen=1\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\nhud_safe_area=1\n";
+    let input = "triple_screen=1\ntriple_layout=left\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\nhud_safe_area=1\n";
     let values = settings_from_text(Some(input));
     let loaded = settings_from_text(Some(&settings_to_text(&values, Some(input))));
     for key in [
         "triple_screen",
+        "triple_layout",
         "triple_span",
         "triple_width_mm",
         "triple_distance_mm",
@@ -755,6 +766,11 @@ fn interface_size_round_trip() {
             .lines()
             .any(|l| l == "info_bar=1")
     );
+    assert_eq!(settings_from_text(None)["hud_style"], json!("glass"));
+    assert_eq!(
+        settings_from_text(None)["info_bar_detail"],
+        json!("detailed")
+    );
     assert_eq!(settings_from_text(None)["perf_overlay"], json!("off"));
     assert!(
         settings_to_text(&settings_from_text(Some("perf_overlay=detailed\n")), None)
@@ -833,7 +849,7 @@ fn the_cab_wheel_rotation_round_trips() {
         ("40", 0),
         ("120", 180),
         ("900.4", 900),
-        ("5000", 1800),
+        ("5000", 2700),
         ("-90", 0),
         ("x", 0),
     ] {
@@ -853,7 +869,7 @@ fn the_cab_wheel_rotation_round_trips() {
     assert!(
         settings_to_text(&settings, None)
             .lines()
-            .any(|l| l == "cab_wheel_rotation=1800")
+            .any(|l| l == "cab_wheel_rotation=2700")
     );
 }
 
@@ -1064,6 +1080,16 @@ fn todays_year_is_kept_when_the_player_asks_for_it() {
         year(serde_json::json!({"use_real_date": true, "use_real_year": true})),
         format!("{y:04}")
     );
+    // a career's shift is of its own day
+    later.own_clock = true;
+    let on =
+        serde_json::json!({"use_real_date": true, "use_real_year": true, "use_real_time": true});
+    let a = duty_args_with_settings(&later, &dir, &on).unwrap();
+    let after = |k: &str| a[a.iter().position(|x| x == k).unwrap() + 1].clone();
+    assert_eq!(
+        (after("--date").as_str(), after("--time").as_str()),
+        ("2021-01-01", "09:00")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1189,6 +1215,8 @@ upscale_quality=native
     let page = super::settings_from_text(Some("frame_generation=nonsense\n"));
     assert!(super::settings_to_text(&page, None).contains("frame_generation=off\n"));
     // (a Mac's upscaler is a word the page keeps too, not the standard one in its place)
+    let radeon = super::settings_from_text(Some("upscaler=FSR4\n"));
+    assert_eq!(radeon["upscaler"].as_str(), Some("fsr4"));
     let mac = super::settings_from_text(Some("upscaler=MetalFX\n"));
     assert_eq!(mac["upscaler"].as_str(), Some("metalfx"));
     assert!(super::settings_to_text(&mac, None).contains("upscaler=metalfx\n"));
@@ -1449,6 +1477,7 @@ fn the_added_switches_keep_their_defaults_and_read_as_switches() {
         ("ssao_cheap", false),
         ("share_my_bus", true),
         ("sun_glow", true),
+        ("enhanced_sky", false),
         ("bench_log", false),
     ];
     for (key, on) in defaults {

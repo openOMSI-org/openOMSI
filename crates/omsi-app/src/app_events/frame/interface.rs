@@ -15,7 +15,7 @@ impl App {
             None => {}
         }
     }
-    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32, bool)> {
+    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<crate::ui::NameTag> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();
         };
@@ -108,8 +108,12 @@ impl App {
         }
         // the photo mode: the photo and its panel, none of the game's interface
         if self.photo.is_some() {
-            if let Some(scene) = self.scene.as_mut() {
+            self.menus.game_panels.put_offer_away();
+            if let (Some(scene), Some(r)) = (self.scene.as_mut(), self.renderer.as_ref()) {
                 scene.overlays.clear();
+                if let Some(ui) = self.ui.as_mut() {
+                    ui.only_headset_pointer(r, scene, vr_active);
+                }
             }
             self.frame_navigator(dt, [0.0, 0.0, 1.0, 1.0], vr_active, true, vr_nav_display);
             return vr_nav_display;
@@ -126,10 +130,7 @@ impl App {
             .gfx
             .surface
             .as_ref()
-            .map(|s| {
-                self.settings
-                    .hud_viewport((s.config.width, s.config.height))
-            })
+            .map(|s| self.hud_viewport((s.config.width, s.config.height)))
             .unwrap_or([0.0, 0.0, 1.0, 1.0]);
         // (not under the open game menu: the pause menu's rail covers the left
         // edge, and the navigator's panel stood out from under it)
@@ -153,14 +154,14 @@ impl App {
         }
         self.frame_navigator(dt, hud, vr_active, nav_hidden, vr_nav_display);
         // the Lua plugins' panels (`omsi.ui`): over the picture and the navigator,
-        // under the game's own interface; not under its menus, nor in VR
+        // under the game's own interface; not under its menus
         let plugin_focus = crate::plugin_ui::focused(&self.integrations.plugins);
-        self.frame_plugin_panels(dt, hud, vr_active);
+        self.frame_plugin_panels(dt, hud);
         // the game's own panels (the quick menu, the forms, ...: `game_panels`)
-        self.frame_game_panels(dt, hud, vr_active);
+        self.frame_game_panels(dt, hud);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes
         // and the menus - drawn after them, they covered the pause menu (#1880)
-        if self.cam.in_cab {
+        if self.cam.in_cab && !vr_active {
             if let (Some(r), Some(scene), Some(w)) = (
                 self.renderer.as_ref(),
                 self.scene.as_mut(),
@@ -215,6 +216,7 @@ impl App {
         Option<String>,
     ) {
         use crate::ui::{NoticeKind, note_key};
+        use omsi_hud::notes;
         // (key, text, kind): the key names the condition, whose text may carry a value
         let mut said: Vec<(String, String, NoticeKind)> = Vec::new();
         let mut say = |key: String, text: String, kind: NoticeKind| said.push((key, text, kind));
@@ -251,6 +253,9 @@ impl App {
         // the editors' keys while one is on: help to look up, not news - they stay in the
         // corner as long as the editor does
         let mut lines: Vec<String> = mirror_help;
+        if self.xr.vr_nav_edit.is_some() {
+            lines.extend(crate::vr_navigator::EDIT_HELP.map(String::from));
+        }
         if self.menus.editor.is_some() {
             lines.push("Object editor: click picks | drag moves | wheel turns (Shift lifts) | Del | C copy | V variant | Backspace undo | Ctrl+S save | Esc".into());
         }
@@ -307,12 +312,16 @@ impl App {
         if let Some((msg, left)) = self.service_msg.as_mut() {
             *left -= dt;
             if *left > 0.0 {
-                let kind = message_kind(&omsi_ui::i18n::english(msg));
-                say(format!("message {msg}"), msg.clone(), kind);
+                let english = omsi_ui::i18n::english(msg);
+                let kind = notes::message_kind(&english);
+                if self.settings.tells(notes::topic(&english, kind)) {
+                    say(format!("message {msg}"), msg.clone(), kind);
+                }
             }
         }
         self.service_msg = self.service_msg.take().filter(|(_, l)| *l > 0.0);
-        if let Some(lan) = self.net.lan.as_ref() {
+        let online = self.settings.tells(notes::Topic::Online);
+        if let Some(lan) = self.net.lan.as_ref().filter(|_| online) {
             for t in lan::hud_lines(lan) {
                 say(t.clone(), t, NoticeKind::Info);
             }
@@ -382,7 +391,9 @@ impl App {
             }
         }
         // (the cursor no longer works the cab: how to have it back)
-        if crate::plugin_ui::focused(&self.integrations.plugins) {
+        if self.settings.tells(notes::Topic::HowTo)
+            && crate::plugin_ui::focused(&self.integrations.plugins)
+        {
             say(
                 "plugin focus".into(),
                 crate::plugin_ui::FOCUS_NOTE.into(),
@@ -399,7 +410,10 @@ impl App {
             .note_watch
             .frame(dt, &said, &mut self.menus.notices);
         self.integrations.update_watch.tick(&mut self.menus.notices);
-        if let Some((before, text, left)) = omsi_lan::mods::upload::notice() {
+        let about = self.settings.note_topics;
+        if let Some((before, text, left)) =
+            omsi_lan::mods::upload::notice().filter(|_| about[notes::Topic::Online as usize])
+        {
             self.menus.notices.retain(|n| n.text != before);
             crate::ui::push_notice(
                 &mut self.menus.notices,
@@ -441,7 +455,12 @@ impl App {
         ) {
             let old_enabled = nav.enabled;
             let old_opacity = nav.opacity;
-            nav.cockpit_display = vr_active;
+            // (the city map lies with the other panels, not on the cockpit's display)
+            let cockpit = vr_active && !nav.map_open();
+            nav.cockpit_display = cockpit;
+            let flat = !vr_active && !crate::platform::touch_controls();
+            nav.glass = self.settings.hud_look.on_screen(flat).glass;
+            nav.hovered = nav.over_panel(self.input.cursor.0, self.input.cursor.1);
             if vr_active {
                 nav.enabled = vr_nav_display.is_some_and(|d| d.placement.enabled);
                 nav.opacity = vr_nav_display.map(|d| d.placement.opacity).unwrap_or(0.95);
@@ -511,6 +530,10 @@ impl App {
                     ground.as_ref().is_some_and(|d| d.has_ground(p.x, p.y))
                 });
             }
+            // (a walker with no duty is what the map follows, no bus: the arrow)
+            nav.badge = p
+                .filter(|_| self.settings.nav_badge && (!walking || self.session.duty.is_some()))
+                .map(|p| super::map_badge(p, line.as_deref()));
             let (outside_temp, inside_temp) = match p {
                 Some(p) => vehicle_temperatures(p),
                 None => {
@@ -558,17 +581,13 @@ impl App {
                 weekday: self.clock.weekday(),
                 date: self.clock.date_code(),
                 language: &self.settings.language,
-                screen: if vr_active {
+                screen: if cockpit {
                     (1440.0, 1440.0)
                 } else {
                     (hud[2], hud[3])
                 },
-                ui_scale: if vr_active {
-                    1.0
-                } else {
-                    self.settings.ui_scale
-                },
-                follow_window: if vr_active {
+                ui_scale: if cockpit { 1.0 } else { self.settings.ui_scale },
+                follow_window: if cockpit {
                     true
                 } else {
                     self.settings.ui_scale_window
@@ -579,7 +598,7 @@ impl App {
                     .ui
                     .as_ref()
                     .and_then(|u| u.info_rect)
-                    .filter(|_| !vr_active),
+                    .filter(|_| !vr_active && self.settings.hud_look.places[0].is_none()),
                 touch_gap: self
                     .input
                     .touch
@@ -618,7 +637,8 @@ impl App {
     }
 
     /// The Lua plugins' panels (`omsi.ui`).
-    fn frame_plugin_panels(&mut self, dt: f32, hud: [f32; 4], vr_active: bool) {
+    fn frame_plugin_panels(&mut self, dt: f32, hud: [f32; 4]) {
+        let vr_active = self.vr_active();
         let (Some(r), Some(scene)) = (self.renderer.as_ref(), self.scene.as_mut()) else {
             return;
         };
@@ -632,16 +652,19 @@ impl App {
             let map_open = self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
             let frame = crate::plugin_ui::PanelsFrame {
                 hud,
+                room: self.input.touch.free_room(hud),
                 scale: dpi * size,
-                hidden: vr_active
-                    || self.menus.game_menu.is_some()
-                    || self.menus.chooser.is_some()
-                    || map_open,
+                hidden: self.menus.game_menu.is_some() || self.menus.chooser.is_some() || map_open,
                 cursor: self.input.cursor,
                 dt,
                 backdrop: ui::backdrop(settings.ui_opacity),
                 palette: crate::themes::palette(settings.is_light_theme()),
-                navigator: self.menus.navigator.as_ref().and_then(|n| n.screen_rect()),
+                navigator: self
+                    .menus
+                    .navigator
+                    .as_ref()
+                    .filter(|_| !vr_active)
+                    .and_then(|n| n.screen_rect()),
                 dock: self.menus.navigator.as_ref().and_then(|n| n.dock_slot).map(
                     |(r, scale, placed, frame)| crate::plugin_ui::Dock {
                         width: r[2],
@@ -656,6 +679,15 @@ impl App {
             self.integrations
                 .plugin_panels
                 .frame(r, scene, &mut state, &frame);
+        }
+    }
+
+    /// The cursor over the panels; far off them while a headset's pointer is on the cab.
+    fn panel_cursor(&self) -> (f32, f32) {
+        if self.vr_active() && !self.vr_panels_mouse() {
+            (-1e4, -1e4)
+        } else {
+            self.input.cursor
         }
     }
 
@@ -680,14 +712,23 @@ impl App {
             .collect();
         // (the steering cross and the notice anchor: before the renderer and the scene are borrowed)
         let steer_cross = self.steer_cross_point();
-        let notice_rect = self.menus.navigator.as_ref().and_then(|n| n.screen_rect());
+        let notice_rect = self
+            .menus
+            .navigator
+            .as_ref()
+            .filter(|_| !vr_active)
+            .and_then(|n| n.screen_rect());
+        let cursor = self.panel_cursor();
         self.refresh_perf_overlay();
         // (the pause menu is the launcher toolkit's, `frame_shell`, unless a headset shows it)
         let shell_menu = self.shell_takes_mouse();
+        let covered = self.panels_covered();
         let tags = if self.renderer.is_some()
             && self.scene.is_some()
             && self.ui.is_some()
             && self.gfx.surface.is_some()
+            // (placed for the window's camera, not for an eye)
+            && !vr_active
         {
             self.frame_name_tags(hud)
         } else {
@@ -728,7 +769,7 @@ impl App {
             // scrolls a long list)
             // the name of the cab's switch under the cursor, unless the interface
             // covers the cab there (it read like a line of the menu over it)
-            let (cx, cy) = self.input.cursor;
+            let (cx, cy) = cursor;
             let map_open = self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
             let covered = self.menus.game_menu.is_some()
                 || plugin_focus
@@ -793,7 +834,7 @@ impl App {
             let mz_view = (self.settings.milezero && self.menus.game_menu.is_none()).then(|| {
                 let m = &self.sound.milezero;
                 let song = m.song().unwrap_or_default();
-                let (cx, cy) = self.input.cursor;
+                let (cx, cy) = cursor;
                 let over = ui
                     .mz
                     .rect
@@ -823,6 +864,10 @@ impl App {
                 }
             });
             let mz_gap = if mz_view.is_some() { ui.mz.extent } else { 0.0 };
+            let nav_shown = self.menus.navigator.as_ref().filter(|n| n.enabled);
+            let flat = !vr_active && !crate::platform::touch_controls();
+            let look = self.settings.hud_look.on_screen(flat);
+            let arrange = self.menus.hud_arrange && self.menus.game_menu.is_none();
             let frame = ui::Frame {
                 scale,
                 ui_scale: ui::size_factor(
@@ -833,21 +878,18 @@ impl App {
                 ),
                 opacity: ui::backdrop(self.settings.ui_opacity),
                 light: self.settings.is_light_theme(),
+                glass: look.glass,
+                delay_box: look.delay_box,
+                speed: self.player.as_ref().map_or(0.0, speed_kmh),
+                stop_distance: nav_shown.and_then(|n| n.next_stop_distance()),
                 sizes: self.settings.hud_sizes,
+                places: look.places,
+                arrange,
                 width: w,
                 height: h,
-                cursor: (self.input.cursor.0 - hud[0], self.input.cursor.1),
+                cursor: (cursor.0 - hud[0], cursor.1),
                 steer_cross: steer_cross.map(|(x, y)| (x - hud[0], y)),
-                vr: {
-                    #[cfg(windows)]
-                    {
-                        self.xr.vr.is_some()
-                    }
-                    #[cfg(not(windows))]
-                    {
-                        false
-                    }
-                },
+                vr: vr_active,
                 // (with the fingers: only while one holds a switch - the cursor stays where the
                 // last finger was, and a switch there kept its name up in a corner)
                 tooltip: tooltip.filter(|_| {
@@ -870,23 +912,21 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: self.settings.show_fps.then(|| {
+                fps: ((self.settings.show_fps || arrange) && !covered).then(|| {
                     omsi_ui::performance::corner(
                         self.perf.fps,
                         Some(self.perf.generated.1),
                         r.upscaler_in_use(s.config.width, s.config.height),
                     )
                 }),
-                perf: self
-                    .settings
-                    .perf_overlay_on()
-                    .then_some(&self.perf.overlay),
+                perf: (self.settings.perf_overlay_on() && !covered).then_some(&self.perf.overlay),
                 perf_detailed: self.settings.perf_overlay == "detailed",
                 perf_touch: self
                     .input
                     .touch
                     .enabled
                     .then(|| self.input.touch.top_gap.map(|g| g[2])),
+                touch_right: self.input.touch.right_side(),
                 paused: self.paused,
                 menu: match chooser_sel {
                     _ if shell_menu => None,
@@ -916,7 +956,7 @@ impl App {
                 }),
                 // (not over the city map, which has the stops and their times: it
                 // covered the map's zoom and close buttons)
-                timetable: (self.menus.timetable && !map_open)
+                timetable: ((self.menus.timetable || arrange) && !map_open && !covered)
                     .then(|| {
                         timetable_rows(
                             self.session.duty.as_ref(),
@@ -928,18 +968,18 @@ impl App {
                         )
                     })
                     .flatten(),
-                info: self.menus.info_bar.then(|| {
+                info: ((self.menus.info_bar || arrange) && !covered).then(|| {
                     info_line(
                         &self.clock,
                         self.player.as_ref(),
                         self.session.duty.as_ref(),
                         self.session.humans.as_ref().map(|h| h.riding()),
                         self.session.career.metres,
-                        self.menus
-                            .navigator
-                            .as_ref()
-                            .filter(|n| n.enabled)
-                            .and_then(|n| n.speed_limit),
+                        nav_shown.and_then(|n| n.speed_limit),
+                        InfoLook {
+                            hud: look,
+                            navigator_texts: nav_shown.is_some_and(|n| n.shows_texts()),
+                        },
                     )
                 }),
                 info_room: self
@@ -980,6 +1020,10 @@ impl App {
     }
 }
 
+fn speed_kmh(p: &crate::player::Player) -> f32 {
+    p.vehicle.physics.velocity_kmh().abs()
+}
+
 /// The passenger's ticket information, in the order it is asked for, paid and owed. A hint
 /// stands in for the request: OMSI shows one or the other at the cash desk.
 fn ticket_note_lines(
@@ -1018,62 +1062,8 @@ fn ticket_note_lines(
 /// script last said it.
 const SCRIPT_MESSAGE_SECS: f64 = 4.0;
 
-/// The kind of card a message of the game's is (`App::service_msg`): what went wrong is an
-/// alert, a key to press is to do, a slow driver a warning, a change made is done, the
-/// rest information.
-fn message_kind(msg: &str) -> crate::ui::NoticeKind {
-    use crate::ui::NoticeKind;
-    let m = msg.to_ascii_lowercase();
-    if [
-        "could not",
-        "was not",
-        "were not",
-        "not saved",
-        "no duty",
-        "failed",
-        "error",
-        "cannot",
-    ]
-    .iter()
-    .any(|w| m.contains(w))
-    {
-        NoticeKind::Alert
-    } else if m.contains("slow") || m.contains("only the host") || m.contains("the host sets") {
-        NoticeKind::Warn
-    } else if m.starts_with("press ") || m.contains(". press ") || m.starts_with("on foot") {
-        NoticeKind::Action
-    } else if m.contains("saved") || m.contains("applied") || m.contains("reloaded") {
-        NoticeKind::Success
-    } else {
-        NoticeKind::Info
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_message_is_told_by_what_it_says() {
-        use crate::ui::NoticeKind::*;
-        assert_eq!(
-            super::message_kind("Key binding was not saved: disk full"),
-            Alert
-        );
-        assert_eq!(super::message_kind("No duty: no such tour"), Alert);
-        assert_eq!(
-            super::message_kind("Graphics driver is slow (40 MB/s): the game will stutter."),
-            Warn
-        );
-        assert_eq!(
-            super::message_kind("Press a key for this action (Delete clears it, Esc cancels)"),
-            Action
-        );
-        assert_eq!(
-            super::message_kind("Controller configuration saved and applied"),
-            Success
-        );
-        assert_eq!(super::message_kind("Fleet number 2412"), Info);
-    }
-
     #[test]
     fn the_ticket_note_keeps_the_request_and_the_change() {
         use crate::ui::NoticeKind::*;

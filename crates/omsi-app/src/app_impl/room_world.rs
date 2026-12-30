@@ -13,7 +13,6 @@ impl App {
         {
             return Err(reason.clone());
         }
-        let next_weather = room.args.weather.clone();
         if let Some(opened) = room.opened.take() {
             let Some(renderer) = self.renderer.as_ref() else {
                 return Err("The renderer is not ready for a new map".into());
@@ -75,8 +74,8 @@ impl App {
                     .args
                     .view_distance
                     .or_else(settings::view_distance)
-                    .unwrap_or(1200.0)
-                    .max(omsi_map::tile_size());
+                    .unwrap_or(tiles::DEFAULT_VIEW_DISTANCE)
+                    .clamp(omsi_map::tile_size(), tiles::MAX_VIEW_DISTANCE);
                 let video = video_memory_limit(&self.settings);
                 world.set_fast_texture_loads(true);
                 world.set_texture_budget(texture_budget(video));
@@ -88,7 +87,7 @@ impl App {
                     world.clone(),
                     &start_centers(&self.args, &camera, Some(&world)),
                     distance,
-                    700.0,
+                    self.settings.force_minimum_loading,
                     crate::release_free_memory,
                 ));
                 self.world = Some(world);
@@ -118,7 +117,8 @@ impl App {
                 day_of_year: clock.day_of_year,
                 time: clock.time,
             });
-            self.change_weather(next_weather, false, 240.0);
+            // (the room has this weather already)
+            self.change_weather(self.args.weather.clone(), false, 1.0);
             self.enable_room_population();
         }
         self.paused = false;
@@ -204,6 +204,7 @@ impl App {
         self.sound.ambience = None;
         self.sound.soundscape = None;
         self.sound.voices_waiting.clear();
+        self.sound.cries.clear();
         if let Some(audio) = self.sound.audio.as_ref() {
             self.sound.radio.stop(audio);
             self.sound.milezero.update(audio, false, 0.0);
@@ -214,6 +215,7 @@ impl App {
         self.gfx.sim_view = Default::default();
         self.gfx.frozen_mirrors = None;
         self.gfx.route_arrows = Default::default();
+        self.shell.headset = None;
         self.menus.editor = None;
         self.menus.navigator = None;
         self.menus.pending_placement = None;

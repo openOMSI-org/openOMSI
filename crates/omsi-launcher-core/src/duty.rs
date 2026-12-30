@@ -1,7 +1,7 @@
 //! Duties and turning them into command line arguments for the game.
 use super::*;
 
-#[derive(Deserialize, Default, Debug, Clone)]
+#[derive(Serialize, Deserialize, Default, Debug, Clone)]
 pub struct Duty {
     pub map: String,
     pub bus: String,
@@ -72,9 +72,24 @@ pub struct Duty {
     /// A situation file to continue (the map's `laststn.osn`): nothing else of the duty.
     #[serde(default)]
     pub situation: Option<String>,
+    /// The date and the time are the duty's, whatever the settings ask of the computer's clock
+    /// (a shift of a career).
+    #[serde(default)]
+    pub own_clock: bool,
     /// The depot bus driven: it starts with the wear it was left with (see [`depot`]).
     #[serde(default)]
     pub depot: Option<String>,
+}
+
+impl Duty {
+    /// This duty with `own`'s fields over it (a career's shift over what is chosen).
+    pub fn with(&self, own: &Value) -> Result<Duty> {
+        let mut d = serde_json::to_value(self)?;
+        for (k, v) in own.as_object().into_iter().flatten() {
+            d[k.as_str()] = v.clone();
+        }
+        Ok(serde_json::from_value(d)?)
+    }
 }
 
 /// The command line a duty becomes.
@@ -182,7 +197,7 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
     // OMSI's [useActTime] / [useActDate] / [useActYear]: the machine's clock and calendar
     // instead of the duty's (the year only on its own switch - a map's timetable is for
     // its years)
-    let on = |k: &str| st.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
+    let on = |k: &str| !d.own_clock && st.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
     let now = local_now();
     if let (true, Some((_, _, _, h, m))) = (on("use_real_time"), now) {
         if let Some(i) = a.iter().position(|x| x == "--time") {
@@ -234,6 +249,10 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         if let Some(t) = d.tour.as_deref().filter(|x| !x.trim().is_empty()) {
             a.extend(["--tour".into(), t.trim().to_string()]);
             if let Some(tr) = d.trip.as_deref().filter(|x| !x.trim().is_empty()) {
+                // Keep the explicit selection, including any manual adjustment after picking.
+                if d.whole_tour && !a.iter().any(|arg| arg == "--keep-time") {
+                    a.push("--keep-time".into());
+                }
                 a.extend(["--trip".into(), tr.trim().to_string()]);
                 if d.whole_tour {
                     a.push("--whole-tour".into());

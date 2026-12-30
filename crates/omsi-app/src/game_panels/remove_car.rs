@@ -4,10 +4,10 @@
 //! fills the roads again as it does.
 
 use super::{button, card, grow_row, note, title};
-use omsi_plugin::ui::{Anchor, Panel};
+use omsi_plugin::ui::{Anchor, Element, Panel};
 use omsi_ui::theme::Palette;
 
-pub(crate) fn panel(name: &str, pal: Palette) -> Panel {
+pub(crate) fn panel(name: &str, follow: Option<Element>, pal: Palette) -> Panel {
     card(
         Anchor::Center,
         0.0,
@@ -15,14 +15,17 @@ pub(crate) fn panel(name: &str, pal: Palette) -> Panel {
         380.0,
         236,
         pal,
-        vec![
-            title("Take this vehicle off the road?"),
+        [
+            title(&omsi_ui::tr("Take this vehicle off the road?")),
             note(name, pal),
-            grow_row(vec![
-                button("yes", "Remove", Some("delete")),
-                button("no", "Cancel", Some("close")),
-            ]),
-        ],
+        ]
+        .into_iter()
+        .chain(follow)
+        .chain([grow_row(vec![
+            button("yes", &omsi_ui::tr("Remove"), Some("delete")),
+            button("no", &omsi_ui::tr("Cancel"), Some("close")),
+        ])])
+        .collect(),
     )
 }
 
@@ -80,6 +83,9 @@ pub(crate) fn click(app: &mut crate::App, el: &str) {
     let Some(id) = app.menus.game_panels.remove.take() else {
         return;
     };
+    if el == "follow" {
+        super::follow_vehicle::toggle(app, id);
+    }
     if el != "yes" {
         return;
     }
@@ -92,7 +98,7 @@ pub(crate) fn click(app: &mut crate::App, el: &str) {
         if t.remove_car(id) {
             crate::view_sync::apply_traffic(t, &mut app.gfx.sim_view.traffic, w, r, scene);
             app.service_msg = Some((
-                omsi_ui::tr("The vehicle was taken off the road").into_owned(),
+                omsi_ui::i18n::tr_fill("The vehicle was taken off the road", &[]),
                 3.0,
             ));
         }

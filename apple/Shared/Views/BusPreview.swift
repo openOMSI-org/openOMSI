@@ -62,6 +62,7 @@ struct BusPreview: View {
     @State private var lastZoom: CGFloat = 1
     @Environment(\.displayScale) private var scale
     var buttonsTop = false
+    var buttons = true
 
     static let views: [(id: String, label: LocalizedStringKey, icon: String)] = [
         ("outside", "Outside view", "bus.fill"),
@@ -114,7 +115,7 @@ struct BusPreview: View {
                     }
                     .onEnded { _ in lastZoom = 1 }
             )
-            .overlay(alignment: buttonsTop ? .topTrailing : .bottomTrailing) { viewButtons.padding(.top, buttonsTop ? 44 : 0) }
+            .overlay(alignment: buttonsTop ? .topTrailing : .bottomTrailing) { if buttons { viewButtons.padding(.top, buttonsTop ? 44 : 0) } }
             .onAppear { model.run(id, width: Int(geo.size.width * scale), height: Int(geo.size.height * scale)) }
             .onChange(of: geo.size) { _, s in model.run(id, width: Int(s.width * scale), height: Int(s.height * scale)) }
             .onChange(of: store.snapshot.preview.error, initial: true) { _, error in
@@ -139,7 +140,7 @@ struct BusPreview: View {
                             .background(on ? Theme.accent : Theme.bg.opacity(0.72), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .opacity(can.contains(v.id) ? 1 : 0.4)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                     .disabled(!can.contains(v.id))
                     .help(v.label)
                     .accessibilityLabel(Text(v.label))

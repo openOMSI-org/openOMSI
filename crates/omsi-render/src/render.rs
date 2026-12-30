@@ -589,9 +589,10 @@ impl Renderer {
         }
         self.temporal_forget();
         let views = rig.views(camera, width, height);
-        // all three panels have the same size: they share the size-keyed targets
-        let pw = panel_width(width);
-        if self.targets.triple_targets.as_ref().map(|t| t.0) != Some((width, height)) {
+        // all panels have the same size: they share the size-keyed targets
+        let pw = rig.panel_width(width);
+        let made = self.targets.triple_targets.as_ref();
+        if made.map(|t| (t.0, t.1.len())) != Some(((width, height), views.len())) {
             let targets = views
                 .iter()
                 .map(|v| {
@@ -649,9 +650,11 @@ impl Renderer {
         let overlays = std::mem::take(&mut scene.overlays);
         let overlay_res = std::mem::take(&mut scene.overlay_res);
         let env_heading = self.env_heading.replace(Some(camera.yaw));
-        // Centre meters exposure and updates shared lighting once. All panels
+        // The main panel meters exposure and updates shared lighting once. All panels
         // then use that same exposure and sun shadow atlas.
-        for (turn, i) in [1, 0, 2].into_iter().enumerate() {
+        let main = rig.layout.main();
+        let sides = (0..views.len()).filter(|i| *i != main);
+        for (turn, i) in std::iter::once(main).chain(sides).enumerate() {
             let view = self.targets.triple_targets.as_ref().unwrap().1[i].0.clone();
             self.swap_triple_culling(i);
             self.render_inner(
@@ -733,21 +736,25 @@ impl Renderer {
     /// Eye-specific positions make the menu fuse into one virtual panel.
     pub fn render_xr_ui(
         &self,
-        scene: &Scene,
+        scene: &mut Scene,
         eyes: &[wgpu::TextureView; 2],
         desktop_size: (u32, u32),
         eye_size: (u32, u32),
-        menu_range: std::ops::Range<usize>,
-        menu_transforms: [Mat4; 2],
+        panels: &[usize],
+        dimmed: bool,
+        panel_transforms: [Mat4; 2],
         cursor_overlay: Option<usize>,
         tooltip_overlay: Option<usize>,
         cursor_transforms: [Option<Mat4>; 2],
         navigator: Option<(TextureId, [Mat4; 2])>,
     ) {
-        let Some(menu) = scene.overlays.get(menu_range) else {
-            return;
-        };
-        if menu.is_empty() && cursor_transforms.iter().all(Option::is_none) && navigator.is_none() {
+        let panels: Vec<_> = panels
+            .iter()
+            .filter_map(|i| scene.overlays.get(*i))
+            .collect();
+        if panels.is_empty() && cursor_transforms.iter().all(Option::is_none) && navigator.is_none()
+        {
+            scene.xr_ui_res.clear();
             return;
         }
         let (w, h) = (desktop_size.0.max(1) as f32, desktop_size.1.max(1) as f32);
@@ -759,32 +766,7 @@ impl Renderer {
                 uniform[index * 4..index * 4 + 4].copy_from_slice(&corner.to_array());
             }
             uniform[16] = scene.premultiplied.contains(id) as u8 as f32;
-            let buffer = buffer_init(
-                &self.device,
-                &self.queue,
-                Some("OpenXR menu rectangle"),
-                bytemuck::cast_slice(&uniform),
-                wgpu::BufferUsages::UNIFORM,
-            );
-            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("OpenXR menu rectangle"),
-                layout: &self.overlay_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&texture.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::Sampler(&self.sky.sky_sampler),
-                    },
-                ],
-            });
-            Some((buffer, group))
+            Some(((*id, texture.generation), uniform))
         };
         let mut prepared = [Vec::new(), Vec::new()];
         for eye in 0..2 {
@@ -800,10 +782,11 @@ impl Renderer {
                     prepared[eye].push(item);
                 }
             }
-            for (index, (id, rect)) in menu.iter().enumerate() {
-                // The first rectangle dims the view. Every other rectangle is
-                // projected from the same menu plane in world space.
-                let transform = if index == 0
+            for (index, (id, rect)) in panels.iter().enumerate() {
+                // An open menu's first rectangle dims the view. Every other rectangle
+                // is projected from the same plane in world space.
+                let transform = if dimmed
+                    && index == 0
                     && rect[0] <= 0.0
                     && rect[1] <= 0.0
                     && rect[2] >= w
@@ -811,7 +794,7 @@ impl Renderer {
                 {
                     Mat4::IDENTITY
                 } else {
-                    menu_transforms[eye]
+                    panel_transforms[eye]
                 };
                 let x0 = rect[0] / w * 2.0 - 1.0;
                 let y0 = 1.0 - rect[1] / h * 2.0;
@@ -862,12 +845,15 @@ impl Renderer {
                 }
             }
         }
+        let first_eye = prepared[0].len();
+        self.keep_xr_ui(scene, prepared.concat());
+        let (left, right) = scene.xr_ui_res.split_at(first_eye);
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("OpenXR menu"),
             });
-        for (eye, target) in eyes.iter().enumerate() {
+        for (quads, target) in [left, right].into_iter().zip(eyes) {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("OpenXR menu"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -885,12 +871,57 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.xr_ui_pipeline);
-            for (_, group) in &prepared[eye] {
+            for (_, _, group, _) in quads {
                 pass.set_bind_group(0, group, &[]);
                 pass.draw(0..6, 0..1);
             }
         }
         self.queue.submit(Some(encoder.finish()));
+    }
+
+    /// The headset's rectangles, kept from frame to frame as `prepare_overlays` keeps the window's.
+    fn keep_xr_ui(&self, scene: &mut Scene, quads: Vec<((TextureId, u64), [f32; 20])>) {
+        scene.xr_ui_res.truncate(quads.len());
+        for (k, (key, uniform)) in quads.into_iter().enumerate() {
+            if let Some((_, buffer, _, last)) = scene.xr_ui_res.get_mut(k).filter(|q| q.0 == key) {
+                if *last != uniform {
+                    self.queue
+                        .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));
+                    *last = uniform;
+                }
+                continue;
+            }
+            let buffer = buffer_init(
+                &self.device,
+                &self.queue,
+                Some("OpenXR menu rectangle"),
+                bytemuck::cast_slice(&uniform),
+                wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            );
+            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("OpenXR menu rectangle"),
+                layout: &self.overlay_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&scene.textures[key.0].view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::Sampler(&self.sky.sky_sampler),
+                    },
+                ],
+            });
+            let quad = (key, buffer, group, uniform);
+            match scene.xr_ui_res.get_mut(k) {
+                Some(slot) => *slot = quad,
+                None => scene.xr_ui_res.push(quad),
+            }
+        }
     }
 
     pub(crate) fn prepare_overlays(&self, scene: &mut Scene, full_w: u32, full_h: u32) {
@@ -1011,6 +1042,7 @@ impl Renderer {
                 self.cull_restrict.clone()
             },
         };
+        scene.near_ranges = crate::pipelines::scene::details_trees(&self.options);
         let f = self.begin_frame(scene, env, args, &mut clock);
         let sh = self.plan_shadow_cache(scene, &f);
         let (vp_mat, cu, probe_redraw) = self.frame_uniforms(scene, &f, &sh, &mut clock);
@@ -1049,7 +1081,7 @@ impl Renderer {
             || !f.lamp_shadows.is_empty()
             || !self.pending_skin.borrow().is_empty();
         let depth_work =
-            f.prepass_on || plan.ground.active() || f.enhanced || f.rt_frame || probe_redraw;
+            f.prepass_on || plan.ground.active() || f.enhanced_sky || f.rt_frame || probe_redraw;
         let make = |label| {
             self.device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) })
@@ -1098,11 +1130,13 @@ impl Renderer {
             }
         }
         if f.rt_frame {
+            self.encode_rt_whole_depth(depth, scene, &f, &plan, &mut timers);
             self.encode_ray_tracing(depth, scene, timers.set.as_ref(), &mut timers.timed);
         }
         self.encode_sky_cube(depth, scene, &f, probe_redraw, &mut timers);
         self.encode_clouds(depth, scene, &f, vp_mat, &mut timers);
         self.encode_probe(depth, scene, probe_redraw, &mut timers);
+        self.encode_vol_march(depth, scene, &f, vp_mat, &mut timers);
         let early_shadow = self.finish_shadow_early(&mut enc, &f, &plan);
         clock.stage(self, "encode", "mirror.encode");
         let main_bundles = self.record_main_bundles(scene, &f, &mut plan);
@@ -1150,7 +1184,7 @@ impl Renderer {
         if f.enhanced {
             self.encode_post(&mut enc.picture, scene, &f, puddles_on, &mut timers);
         }
-        self.encode_upscale(&mut enc.picture, scene, &f, &mut timers);
+        self.encode_upscale(&mut enc.picture, scene, &f, &plan, &mut timers);
         clock.stage(self, "encode", "mirror.encode");
         self.finish_and_submit(
             enc,

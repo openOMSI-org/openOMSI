@@ -25,8 +25,8 @@ pub(crate) struct MaterialUniform {
     /// a texture that is a season's snow picture (no snow laid over it), 2 the map's water,
     /// -1 a slot without a texture
     pub(crate) ambient: [f32; 4],
-    /// `MaterialExtra::sway`: x 1 for foliage the wind moves, y its pivot's and z its top's
-    /// height (mesh units), w how much it gives to the wind
+    /// `MaterialExtra::sway`: x 1 for foliage the wind moves (2 `tufted`, 3
+    /// `one_way_leaves`), y its pivot's and z its top's height (mesh units), w how much it gives to the wind
     pub(crate) sway: [f32; 4],
     /// Window mask: mesh X/Z origin and inverse size; zero disables it.
     pub(crate) wipe_bounds: [f32; 4],
@@ -400,6 +400,11 @@ pub struct MaterialExtra {
     /// crown leaves the trunk (nothing below it moves), of the crown's top, and how much the
     /// tree gives to the wind (1 a broadleaf). `None`: not foliage.
     pub sway: Option<[f32; 3]>,
+    /// Foliage whose pictures mostly stand one way (a row of bushes, a hedge): no other one
+    /// stands in for those seen side-on, so *Detailed trees* does not thin them out (#4940).
+    pub one_way_leaves: bool,
+    /// A shrub or hedge whose mesh has tufts as its near ranges (needs `sway`).
+    pub tufted: bool,
     /// `[matl_glow] <texture> <value>` (an openOMSI extension): the material is its own
     /// light. The named picture - a greyscale mask of how much shines where - is bound in
     /// the light map's slot (the shaders sample it as `t_light`) and the light is the
@@ -430,6 +435,17 @@ pub struct MaterialExtra {
     /// A road wheel, which turns under the dirt laid out on the body: it takes the rain's
     /// film of it alone (`params2.w` bit 128).
     pub wheel: bool,
+}
+
+impl MaterialExtra {
+    /// `MaterialUniform::sway`'s x of foliage: which leaves *Detailed trees* thins out, and how.
+    fn foliage_kind(&self) -> f32 {
+        match (self.tufted, self.one_way_leaves) {
+            (true, _) => 2.0,
+            (false, true) => 3.0,
+            (false, false) => 1.0,
+        }
+    }
 }
 
 /// The textures a material's bind group samples.
@@ -638,23 +654,7 @@ impl Renderer {
         } else {
             bounds[3].abs()
         };
-        self.copy_material(scene, base, texture, Some((Some((mask, drops)), bounds)))
-    }
-
-    /// The snow variant of a rain film's layer on a pane without a wiper mask of its own (a
-    /// door, an opening window, a side window away from the wipers): the pane of glass that
-    /// shows settled snow while it snows, as `add_window_wetness_material`'s snow variant
-    /// does, its cover the layer's own wetness (`window_wetness` without a mask). Without it
-    /// such a pane kept drawing the rain film's water drops in a snowfall.
-    pub fn add_window_snow_material(
-        &self,
-        scene: &mut Scene,
-        base: MaterialId,
-    ) -> Option<MaterialId> {
-        let texture = scene.materials.get(base)?.texture;
-        // (no mask: `wipe_bounds.z` 0, the vertex stage lays no `wipe_uv`; `w` below zero
-        // marks the snow variant, `is_snow_pane`)
-        self.copy_material(scene, base, texture, Some((None, [0.0, 0.0, 0.0, -1.0])))
+        self.copy_material(scene, base, texture, Some(((mask, drops), bounds)))
     }
 
     pub(crate) fn copy_material(
@@ -662,7 +662,7 @@ impl Renderer {
         scene: &mut Scene,
         base: MaterialId,
         texture: Option<TextureId>,
-        wetness: Option<(Option<(TextureId, TextureId)>, [f32; 4])>,
+        wetness: Option<((TextureId, TextureId), [f32; 4])>,
     ) -> Option<MaterialId> {
         let (
             alpha,
@@ -702,12 +702,10 @@ impl Renderer {
                 src.uniform,
             )
         };
-        if let Some((maps, bounds)) = wetness {
-            if let Some((mask, drops)) = maps {
-                transmap = Some((mask, true));
-                bump = Some((drops, 0.0));
-                uniform.params[2] = 0.0;
-            }
+        if let Some(((mask, drops), bounds)) = wetness {
+            transmap = Some((mask, true));
+            bump = Some((drops, 0.0));
+            uniform.params[2] = 0.0;
             uniform.wipe_bounds = bounds;
             // the snow variant is a pane of glass, not the film of water (`emissive.w` 2)
             if bounds[3] < 0.0 && uniform.emissive[3] > 1.5 {
@@ -969,7 +967,9 @@ impl Renderer {
         let no_z_write = extra.no_z_write || screen_no_z_write;
         // a mirror's glass shows a picture this renderer drew (`add_render_texture`): the
         // enhanced shader must not brighten it as it does a display (see enhanced.wgsl)
+        // (a bus's own navigator is drawn by the game as well, but it is a screen)
         let mirror = unlit
+            && !extra.screen
             && texture
                 .and_then(|t| scene.textures.get(t))
                 .is_some_and(|t| {
@@ -1135,7 +1135,7 @@ impl Renderer {
                         0.0
                     },
                 ],
-                |s| [1.0, s[0], s[1], s[2]],
+                |s| [extra.foliage_kind(), s[0], s[1], s[2]],
             ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)
             // (y: an LED panel's share of its glow, see `MaterialExtra::led_glow`)

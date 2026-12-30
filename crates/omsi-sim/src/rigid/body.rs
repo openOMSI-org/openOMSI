@@ -117,6 +117,10 @@ impl RigidBody {
         for (w, a) in wheels.iter_mut().zip(&wheel_axle) {
             w.rest_load = loads.get(*a).copied().unwrap_or(0.0);
         }
+        // Omsi.exe takes the `[boundingbox]`'s centre without a `[cog]` (0x7b8c92)
+        let centre_long = (def.cog.map(|c| c[1]))
+            .or(def.bounding_box.map(|b| b[4]))
+            .unwrap_or(0.0);
         let s = (front_long - def.rot_pnt_long).abs().max(1.0);
         let max_steer_deg = (def.inv_min_turn_radius * s)
             .atan()
@@ -150,6 +154,7 @@ impl RigidBody {
             kappa: 0.0,
             max_steer_deg,
             rot_pnt_long: def.rot_pnt_long,
+            pivot_long: def.rot_pnt_long + centre_long,
             inv_min_turn_radius,
             body_freq,
             holding: true,
@@ -163,6 +168,7 @@ impl RigidBody {
             last_frame_velocity: None,
             friction: 0.85,
             wheel_impacts: Vec::new(),
+            kerb_touches: Vec::new(),
             coupled: Vec::new(),
             rear_stand: None,
             front_stands: None,
@@ -791,7 +797,7 @@ impl RigidBody {
             };
             let wheel_kappa = kappa * multiplier;
             let across = (1.0 - w.attach.x * wheel_kappa).max(0.2);
-            w.steer = ((w.attach.y - self.rot_pnt_long) * wheel_kappa / across)
+            w.steer = ((w.attach.y - self.pivot_long) * wheel_kappa / across)
                 .atan()
                 .clamp(-1.05, 1.05);
         }

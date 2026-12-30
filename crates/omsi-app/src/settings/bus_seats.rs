@@ -1,4 +1,8 @@
-//! Bus seats persistence.
+//! The driver's seat per bus (`~/.openomsi/seats.cfg`, a line `bus|x|y|z|pitch` each, the
+//! bus by its `.bus` file relative to the installation, lower case). The seat set in the
+//! menu was one for every bus: fitted to a Solaris, every other bus put the driver
+//! somewhere else than its `.bus` file does (#1355). A bus that has none takes the
+//! settings' own seat, which is where a seat set before this lives on.
 use std::path::PathBuf;
 
 fn path() -> Option<PathBuf> {

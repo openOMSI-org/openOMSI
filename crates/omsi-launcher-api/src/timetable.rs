@@ -510,6 +510,7 @@ fn ensure_writable_tt(place: &Place, layer_tt: &Path) -> Result<(PathBuf, bool),
             let dst_cfg = dst_ev.join("Chrono.cfg");
             if dst_ev != place.content.join(&place.rel)
                 && omsi_cfg::vfs::is_file(&src_cfg)
+                && !omsi_cfg::vfs::is_sealed(&src_cfg)
                 && !dst_cfg.exists()
             {
                 if let Ok(bytes) = omsi_cfg::vfs::read(&src_cfg) {
@@ -544,7 +545,9 @@ fn save_target(place: &Place, line: &Line, default_tt: &Path) -> Result<PathBuf,
 }
 
 fn copy_whole(original: &Path, dir: &Path) -> Result<(), String> {
-    let names = omsi_cfg::vfs::list_dir(original).ok_or_else(|| {
+    // (a copy is plain text on disk: nothing of an encrypted pack is copied)
+    let names = omsi_cfg::vfs::list_dir(original).filter(|_| !omsi_cfg::vfs::is_sealed(original));
+    let names = names.ok_or_else(|| {
         core::i18n::tr("{folder} cannot be read")
             .replace("{folder}", &original.display().to_string())
     })?;
@@ -1347,5 +1350,32 @@ mod tests {
         assert!(!tt.join(NEW_TRIPS).exists());
         reset_in(&p).unwrap();
         assert!(tt.join("Theirs.ttp").is_dir());
+    }
+
+    #[test]
+    fn timetable_data_of_a_sealed_store_is_not_copied_to_disk() {
+        use omsi_cfg::vfs::{SealKey, SealedFile};
+        let dir = std::env::temp_dir().join(format!("omsi-tt-sealed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let key = std::sync::Arc::new(SealKey::new(&[3; 32]));
+        let blob = dir.join("blob");
+        std::fs::write(&blob, omsi_cfg::vfs::seal(&key, b"a", b"secret").unwrap()).unwrap();
+        let mount = omsi_cfg::vfs::mount_sealed(
+            &dir.join("mount"),
+            key,
+            vec![SealedFile {
+                rel: "TTData/line.ttl".into(),
+                blob,
+                aad: b"a".to_vec(),
+                size: 6,
+            }],
+        );
+        let out = dir.join("copy");
+        let copied = super::copy_whole(&mount.join("TTData"), &out);
+        omsi_cfg::vfs::unmount_sealed(&mount);
+        let written = out.exists();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(copied.is_err());
+        assert!(!written, "a copy of sealed timetable data was written");
     }
 }

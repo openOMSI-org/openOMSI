@@ -157,7 +157,7 @@ impl PreparedJoin {
         let target = omsi_net::official::resolve_target(target)?;
         crate::bans::announce_local_hardware_id();
         let mut candidate = Self::open(&target, name, world.clone(), None, None)?;
-        match candidate.wait(planned, wait) {
+        match candidate.wait(planned, crate::join::answer_wait(&target, wait)) {
             Ok(()) => Ok(candidate),
             Err(error)
                 if candidate.session.turned_away.is_none()

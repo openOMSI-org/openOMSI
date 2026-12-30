@@ -19,6 +19,39 @@ pub(crate) fn glass_picture_needed(
     active_film || (enhanced && (rain > 0.001 || wetness > 0.02))
 }
 
+/// What `inside_c.w` and `inside2_c.w` take on top for the front and the rear section of the
+/// player's vehicle when its outer skin is out of sight from `eye`: an eighth for an eye aboard,
+/// two when it is past the section's right side, three past its left one. (A bent bus shows the
+/// one side of its other section through the windows, never both.)
+pub(crate) fn skin_out_of_sight(eye: DVec3, lighting: &Lighting) -> [f32; 2] {
+    // (an outside mirror's camera may stand inside a box wider than the body, but close to its
+    // side: it sees the skin)
+    const MIRROR_ARM: f32 = 0.2;
+    let front = lighting
+        .inside
+        .map(|(o, h, bb)| (o, h, lighting.inside_glass.unwrap_or(bb)));
+    let sections = [front, lighting.puddle_parts.first().copied()];
+    let aboard = sections.iter().flatten().any(|&(o, h, mut bb)| {
+        bb[0] -= 2.0 * MIRROR_ARM;
+        point_in_vehicle_box(eye, &(o, h, bb))
+    });
+    sections.map(|s| {
+        let Some((o, h, bb)) = s.filter(|_| aboard) else {
+            return 0.0;
+        };
+        let (sh, ch) = (h as f32).to_radians().sin_cos();
+        let d = (eye - o).as_vec3();
+        let x = d.x * ch - d.y * sh - bb[3];
+        if x.abs() <= bb[0] * 0.5 {
+            0.125
+        } else if x > 0.0 {
+            0.25
+        } else {
+            0.375
+        }
+    })
+}
+
 impl Renderer {
     fn frame_scene_target(
         &mut self,
@@ -220,18 +253,19 @@ impl Renderer {
         // FXAA on the plain graphics too, where there is no multisampling to smooth the
         // edges (the Enhanced path has it in its post passes): the picture is drawn into a
         // texture of the window's size and smoothed on its way to the window, the HUD after
+        let enhanced_light = lighting.enhanced && self.enhanced_sky_made() && !env.no_enhanced;
+        let enhanced_view = enhanced_light && !lighting.plain && self.hdr_pass.is_some();
         let vanilla_fxaa = with_overlays
             && !temporal_frame
             && (width, height) == (full_w, full_h)
             && self.options.fxaa
             && self.options.msaa <= 1
-            && !(lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced)
+            && !enhanced_view
             && !env.no_fxaa;
         let blur = self.driving_blur_amount(with_overlays && projection.is_none());
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
-        let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
-        let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
+        let glass_film = !self.options.studio && (scene.has_film() || lighting.glass_frost > 0.001);
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
             && glass_picture_needed(lighting.rain, lighting.wetness, glass_film, enhanced_view)
@@ -248,13 +282,13 @@ impl Renderer {
         let xr_view = projection.is_some();
         let eye_color = enhanced_view && !with_overlays && xr_view && self.hdr_eye_pass.is_some();
         let lead_view = (with_overlays || xr_view) && !second_eye;
-        let enhanced_frame = lighting.enhanced
-            && self.hdr_pass.is_some()
-            && !env.no_enhanced
+        let enhanced_frame = enhanced_view
             && (with_overlays || xr_view || env.mirror_enhanced || self.options.mirror_enhanced);
         // the mirrors are drawn by the same path as the window (their picture graded with
         // the window's exposure, see the post passes)
         let enhanced = enhanced_frame;
+        let enhanced_sky =
+            enhanced || (enhanced_light && lighting.plain && (with_overlays || xr_view));
         // Rain reflections belong to all graphics modes. Classic shading uses the same
         // scene/mask targets, then presents their linear colour without Enhanced grading.
         let puddles_wanted = with_overlays
@@ -308,7 +342,8 @@ impl Renderer {
                 && projection.is_none()
                 && self.shadows.shadow_pipelines.len() > 6,
         );
-        let sun_glow = self.sun_glow_frame(enhanced, with_overlays && !xr_view, exclude_texture);
+        let sun_glow =
+            self.sun_glow_frame(enhanced_sky, with_overlays && !xr_view, exclude_texture);
         self.prepare_coronas(
             scene,
             lighting.night,
@@ -378,7 +413,7 @@ impl Renderer {
         // `trace_size`)
         let cloud_size =
             crate::cloud_pass::trace_size(temporal_frame, (full_w, full_h), (width, height));
-        if enhanced && lead_view && self.ensure_cloud_targets(cloud_size.0, cloud_size.1) {
+        if enhanced_sky && lead_view && self.ensure_cloud_targets(cloud_size.0, cloud_size.1) {
             scene.camera_bind_group = None;
         }
         // (the ground albedo picture only while that pass can run)
@@ -467,6 +502,7 @@ impl Renderer {
             lead_view,
             enhanced_frame,
             enhanced,
+            enhanced_sky,
             puddles_wanted,
             reflection_frame,
             dry: crate::pipelines::dry::dry_frame(lighting, enhanced),
@@ -592,7 +628,10 @@ impl Renderer {
             (f.enhanced, f.rt_frame, f.ao_on, f.glass_on, sh.shadows);
         let lamp_shadows = &f.lamp_shadows;
         // (the same pictures as take the window's sky, `sky_mirror_pipeline`)
-        let mirror = lighting.enhanced && !enhanced && !f.with_overlays && !f.env.no_enhanced;
+        let mirror = lighting.enhanced
+            && !enhanced
+            && (!f.with_overlays || f.enhanced_sky)
+            && !f.env.no_enhanced;
         let [sun_color, secondary, ambient, fog_color] = mirror
             .then(|| self.mirror_light(lighting))
             .flatten()
@@ -602,12 +641,11 @@ impl Renderer {
                 lighting.ambient,
                 lighting.fog_color,
             ]);
+        let skin_out_of_sight = skin_out_of_sight(camera.position, lighting);
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
-                lighting
-                    .animation_time
-                    .unwrap_or_else(|| self.started.elapsed().as_secs_f32()),
+                self.animation_time(lighting),
                 // (z: the roads are kept clear of the snow, `Lighting::roads_clear`)
                 if lighting.roads_clear { 1.0 } else { 0.0 },
                 // (the sun's height on the screen is read by no shader any more: the close
@@ -727,7 +765,8 @@ impl Renderer {
                     let block = !f.env.no_own_vehicle_lamp_block
                         && point_in_vehicle_box(camera.position, &v);
                     let bb = lighting.inside_glass.unwrap_or(bb);
-                    [bb[3], bb[4], bb[5], if block { 2.0 } else { 1.0 }]
+                    let w = if block { 2.0 } else { 1.0 };
+                    [bb[3], bb[4], bb[5], w + skin_out_of_sight[0]]
                 }
                 None => [0.0; 4],
             },
@@ -754,11 +793,11 @@ impl Renderer {
                 let now = self.started.elapsed().as_secs_f64();
                 let (drift, last) = self.tree_gust_drift.get();
                 let drift = (drift
-                    + lighting.wind.truncate().as_dvec2() * (now - last).clamp(0.0, 1.0))
+                    + tree_wind(lighting.wind).as_dvec2() * (now - last).clamp(0.0, 1.0))
                 .rem_euclid(glam::DVec2::splat(1000.0));
                 self.tree_gust_drift.set((drift, now));
                 let wind = if lighting.windy_trees {
-                    lighting.wind.truncate()
+                    tree_wind(lighting.wind)
                 } else {
                     glam::Vec2::ZERO
                 };
@@ -781,7 +820,9 @@ impl Renderer {
                 None => [1.0, 0.0, 0.0, 0.0],
             },
             inside2_c: match lighting.puddle_parts.first() {
-                Some((_, _, bb)) if lighting.inside.is_some() => [bb[3], bb[4], bb[5], 1.0],
+                Some((_, _, bb)) if lighting.inside.is_some() => {
+                    [bb[3], bb[4], bb[5], 1.0 + skin_out_of_sight[1]]
+                }
                 _ => [0.0; 4],
             },
             cookies: self.lights.cookies.fields(),
@@ -806,7 +847,7 @@ impl Renderer {
             ],
             glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
-            ground: ground_flag(lighting.enhanced, lighting.ground_bump),
+            ground: ground_uniform(lighting, camera.position),
         }
     }
 
@@ -929,7 +970,7 @@ impl Renderer {
         }
         // the night sky's glow from the lamps round the camera (the window's view leads), in
         // steps of a tenth: the sky is recomputed for a new value, not for every metre driven
-        if enhanced && lead_view {
+        if f.enhanced_sky && lead_view {
             let raw = lamp_sky_glow(scene, cam_rel);
             let target = raw.clamp(0.03, 1.5);
             let step = (target.ln() * 10.0).round() / 10.0;
@@ -956,7 +997,7 @@ impl Renderer {
             self.tone.flash = self.tone.lightning.step(storm, f.dt);
         }
         // (the enhanced uniform is written whole for the lead view, and the first frame)
-        let whole = enhanced && (lead_view || self.sky.sky_state.is_none());
+        let whole = f.enhanced_sky && (lead_view || self.sky.sky_state.is_none());
         let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
         self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
@@ -992,25 +1033,39 @@ impl Renderer {
 }
 
 /// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
-/// panes, and how far its defroster has cleared the windscreen.
+/// panes, how far its defroster has cleared the windscreen, and whether it holds snow.
 fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
+    let frozen = lighting.glass_snow || (lighting.snowfall > 0.01 && lighting.air_temp <= 0.0);
     [
         lighting.glass_frost.clamp(0.0, 1.0),
         lighting.glass_defrost.clamp(0.0, 1.0),
-        0.0,
+        f32::from(frozen),
         0.0,
     ]
 }
 
-/// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option.
-fn ground_flag(enhanced: bool, bump: bool) -> [f32; 4] {
-    [(enhanced && bump) as u8 as f32, 0.0, 0.0, 0.0]
+/// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option, y the
+/// player's van's bonnet seen from outside (`Lighting::inside_bonnet`), z on where the trees'
+/// shadows sway.
+fn ground_uniform(lighting: &Lighting, eye: DVec3) -> [f32; 4] {
+    let outside = (lighting.inside.as_ref()).is_some_and(|v| !point_in_vehicle_box(eye, v));
+    let bonnet = lighting.inside_bonnet.filter(|_| outside).unwrap_or(-1.0);
+    let bump = lighting.enhanced && lighting.ground_bump;
+    [
+        f32::from(bump),
+        bonnet,
+        f32::from(lighting.moving_tree_shadows),
+        0.0,
+    ]
 }
 
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot
 /// (the scene gives the player's alone, as Omsi.exe lights the road by it alone, 0x708acc);
 /// none while it is off or in a frame without a player's vehicle.
 fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
+    // Omsi.exe's coarse vertices spread the usual 70 degree cone over the whole road; lit per
+    // pixel from a lamp at the bus's face it is a strip narrower than the lane.
+    const OUTER_COS_AT_MOST: f32 = 0.6428; // half of 100 degrees
     let spot = lights.iter().find_map(|l| {
         let s = l.d3d_spot?;
         (s.player && l.mode == crate::LightMode::Vanilla && l.intensity > 0.0).then_some((l, s))
@@ -1024,7 +1079,7 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
     let c = l.color;
     [
         [at.x, at.y, at.z, s.range],
-        [d.x, d.y, d.z, l.cone[1]],
+        [d.x, d.y, d.z, l.cone[1].min(OUTER_COS_AT_MOST)],
         [
             c[0] * l.intensity,
             c[1] * l.intensity,
@@ -1033,6 +1088,23 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
         ],
         [source.x, source.y, source.z, 0.0],
     ]
+}
+
+impl Renderer {
+    /// The clock the scene moves by (s).
+    pub(crate) fn animation_time(&self, lighting: &Lighting) -> f32 {
+        lighting
+            .animation_time
+            .unwrap_or_else(|| self.started.elapsed().as_secs_f32())
+    }
+}
+
+/// The wind the trees stand in: the weather's, and light air in a calm. Most of OMSI's fair
+/// weathers have no wind at all, and the whole street stood still in them.
+fn tree_wind(weather: Vec3) -> glam::Vec2 {
+    const LIGHT_AIR: f32 = 2.5;
+    let wind = weather.truncate();
+    wind + glam::Vec2::X * (LIGHT_AIR - wind.length()).max(0.0)
 }
 
 #[cfg(test)]
@@ -1069,7 +1141,7 @@ mod tests {
         assert_eq!(spot[3], [s.x, s.y, s.z, 0.0]);
         assert_eq!(spot[2], [0.5, 0.45, 0.4, 0.95]);
         let d = direction.normalize_or_zero();
-        assert_eq!(spot[1], [d.x, d.y, d.z, 0.8]);
+        assert_eq!(spot[1], [d.x, d.y, d.z, 0.6428]);
         // Both positions must be rebased, including a change of render origin.
         let shift = DVec3::new(512.0, -256.0, 16.0);
         let moved = classic_spot(&[lamp], origin + shift);

@@ -90,7 +90,10 @@ impl World {
         }
         // OMSI_DUMP_GROUND=file: every loaded tile's final terrain and how much of it the
         // roads cut away, as text (to compare a whole-map load with a streamed one)
-        if let Some(path) = omsi_cfg::flags::OMSI_DUMP_GROUND.os() {
+        if let Some(path) = omsi_cfg::flags::OMSI_DUMP_GROUND
+            .os()
+            .filter(|_| omsi_cfg::vfs::protected_reads() == 0)
+        {
             let mut out = String::new();
             let data = self.data.peek();
             let (terrains, surfaces) = (&data.ground.terrains, &data.ground.surfaces);
@@ -243,6 +246,7 @@ impl World {
         // objects on Ahlheim took 30 MB in each)
         let objects = std::mem::take(&mut built.objects);
         let dups = std::mem::take(&mut built.duplicates);
+        let beside = std::mem::take(&mut built.beside_stop);
         if !dups.is_empty() {
             log::info!(
                 "map index: {} objects share their id with an object of another tile",
@@ -278,7 +282,9 @@ impl World {
         // (published together: the stops' facts and where the objects stand. A rebuilt index
         // - new chrono folders - adds the objects it did not know)
         self.data.update(|d| {
-            Arc::make_mut(&mut d.objects).add_index(
+            let places = Arc::make_mut(&mut d.objects);
+            places.keep_stops(beside);
+            places.add_index(
                 objects
                     .into_iter()
                     .map(|(id, (_, pos, rot))| (id, (pos, rot))),
@@ -1116,6 +1122,7 @@ impl World {
                 lamp_parent: o.var_parent,
                 parked,
                 map_object: true,
+                detail: o.detail,
                 instance: 0,
                 key: o.id,
             });
@@ -1148,6 +1155,7 @@ impl World {
                 lamp_parent: o.var_parent.or(Some(parent)),
                 parked,
                 map_object: false,
+                detail: o.detail,
                 instance: 0,
                 key: o.id,
             });
@@ -1168,9 +1176,7 @@ impl World {
             // not either. Grundorf Island 4's `bridge_pier` row 3275328 in tile -2,0 (lateral
             // 0, start -32) is one of this kind; laid out, its piers stand in the road and
             // OMSI never shows them.
-            // (Repeaters stay as they are: their copies carry the master's numbers, and the
-            // few that read before their own spline - 8 of Berlin-Spandau's 216 - stay drawn
-            // until OMSI's way with them has been seen.)
+            // (Repeaters are left to `tile_row_objects`: they start at their own object number.)
             if a.repeater.is_none()
                 && omsi_world::map_index::row_starts_before_its_spline(a, &tile.splines)
             {
@@ -1228,6 +1234,7 @@ impl World {
                     lamp_parent: a.var_parent,
                     parked,
                     map_object: false,
+                    detail: a.detail,
                     instance: ro.index,
                     key,
                 });

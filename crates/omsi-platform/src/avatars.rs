@@ -6,11 +6,26 @@
 
 use std::path::{Path, PathBuf};
 
-/// The avatars' archive (a pre-release of the project's own), its SHA-256 and size.
-const PACK_URL: &str =
-    "https://github.com/openOMSI-org/openOMSI/releases/download/avatars-2/openOMSI-avatars-2.zip";
-const PACK_SHA256: &str = "fb6d40d34f51f1860b6b57934341f9bd032c987ceef8b4caf2aae63b8f21823d";
-const PACK_BYTES: u64 = 326_209_348;
+/// An archive of the avatars (a pre-release of the project's own), its SHA-256 and size.
+struct Pack {
+    url: &'static str,
+    sha256: &'static str,
+    bytes: u64,
+}
+
+/// Everyday people only, and the children in more than one set of clothes.
+const PACK: Pack = Pack {
+    url: "https://github.com/openOMSI-org/openOMSI/releases/download/avatars-3/openOMSI-avatars-3.zip",
+    sha256: "c8edefcff4fc47b371f9394ae57002e7ade5bb5aeaf640001f6efc9abda58063",
+    bytes: 258_033_832,
+};
+
+/// The one before, for who has none at all while [`PACK`] cannot be had.
+const PACK_BEFORE: Pack = Pack {
+    url: "https://github.com/openOMSI-org/openOMSI/releases/download/avatars-2/openOMSI-avatars-2.zip",
+    sha256: "fb6d40d34f51f1860b6b57934341f9bd032c987ceef8b4caf2aae63b8f21823d",
+    bytes: 326_209_348,
+};
 
 /// One avatar of the pack.
 #[derive(Debug, Clone)]
@@ -28,7 +43,7 @@ pub struct ClipFile {
     pub female: bool,
 }
 
-const PACK_VERSION: u64 = 2;
+const PACK_VERSION: u64 = 3;
 
 fn version(dir: &Path) -> u64 {
     std::fs::read_to_string(dir.join("pack.json"))
@@ -94,6 +109,15 @@ pub fn find_dir() -> Option<PathBuf> {
         return d.join("pack.json").is_file().then_some(d);
     }
     if let Some(d) = user_dir() {
+        static UPGRADE: std::sync::Once = std::sync::Once::new();
+        UPGRADE.call_once(|| {
+            if let Err(e) = take_upgrade(&d) {
+                log::warn!(
+                    "avatars: the new pack could not be put into {}: {e:#}",
+                    d.display()
+                );
+            }
+        });
         if let Err(e) = restore_backup(&d) {
             log::warn!(
                 "avatars: the backup pack could not be put back into {}: {e}",
@@ -109,6 +133,15 @@ fn restore_backup(dir: &Path) -> std::io::Result<()> {
     let old = dir.with_extension("old");
     if !dir.exists() && old.join("pack.json").is_file() {
         std::fs::rename(&old, dir)?;
+    }
+    Ok(())
+}
+
+/// Put a pack downloaded by an earlier session in its place.
+fn take_upgrade(dir: &Path) -> anyhow::Result<()> {
+    let next = dir.with_extension("next");
+    if next.join("pack.json").is_file() {
+        promote(&next, dir)?;
     }
     Ok(())
 }
@@ -174,18 +207,20 @@ pub fn fetching() -> bool {
 
 static FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Fetch the pack in the background when there is none yet: the release asset `avatars-2`
+/// Fetch the pack in the background when there is none yet: the release asset `avatars-3`
 /// of the project, checked and unpacked into the user's openOMSI folder. The avatars are
 /// drawn from the next drive on.
 pub fn fetch_if_missing() {
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if cfg!(target_os = "android")
-        || !needs_fetch(find_dir().as_deref())
+    if !needs_fetch(find_dir().as_deref())
         || STARTED.swap(true, std::sync::atomic::Ordering::Relaxed)
     {
         return;
     }
     let Some(dir) = user_dir() else { return };
+    if version(&dir.with_extension("next")) >= PACK_VERSION {
+        return;
+    }
     let part = dir.with_extension("zip.part");
     // (another openOMSI process - the launcher, the game - is fetching it now)
     if std::fs::metadata(&part)
@@ -200,10 +235,22 @@ pub fn fetch_if_missing() {
     std::thread::Builder::new()
         .name("avatars fetch".into())
         .spawn(move || {
-            match fetch(&dir, &part) {
-                Ok(()) => log::info!(
+            let none = find_dir().is_none();
+            let got = fetch(&PACK, &dir, &part).or_else(|e| {
+                if !none {
+                    return Err(e);
+                }
+                log::warn!("avatars: {e:#}; trying the pack before");
+                fetch(&PACK_BEFORE, &dir, &part)
+            });
+            match got {
+                Ok(at) if at == dir => log::info!(
                     "avatars: the passenger avatars were downloaded into {}",
-                    dir.display()
+                    at.display()
+                ),
+                Ok(at) => log::info!(
+                    "avatars: the new passenger avatars were downloaded into {}; they are used from the next start",
+                    at.display()
                 ),
                 Err(e) => {
                     let _ = std::fs::remove_file(&part);
@@ -215,19 +262,20 @@ pub fn fetch_if_missing() {
         .ok();
 }
 
-/// Download the archive to `part`, check it, unpack it beside `dir` and put it in its place.
-fn fetch(dir: &Path, part: &Path) -> anyhow::Result<()> {
+/// Download the archive to `part`, check it and unpack it; returns where it lies (see `install`).
+fn fetch(pack: &Pack, dir: &Path, part: &Path) -> anyhow::Result<PathBuf> {
     use sha2::Digest;
     use std::io::{Read, Write};
     if let Some(d) = part.parent() {
         std::fs::create_dir_all(d)?;
     }
     log::info!(
-        "avatars: downloading the passenger avatars ({} MB) from {PACK_URL}",
-        PACK_BYTES >> 20
+        "avatars: downloading the passenger avatars ({} MB) from {}",
+        pack.bytes >> 20,
+        pack.url
     );
     let resp = crate::updater::agent()
-        .get(PACK_URL)
+        .get(pack.url)
         .call()
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let mut reader = resp.into_reader();
@@ -247,7 +295,7 @@ fn fetch(dir: &Path, part: &Path) -> anyhow::Result<()> {
         if done - last_note > 32 << 20 {
             last_note = done;
             out.flush()?;
-            log::info!("avatars: {} of {} MB", done >> 20, PACK_BYTES >> 20);
+            log::info!("avatars: {} of {} MB", done >> 20, pack.bytes >> 20);
         }
     }
     out.flush()?;
@@ -258,7 +306,7 @@ fn fetch(dir: &Path, part: &Path) -> anyhow::Result<()> {
         .map(|b| format!("{b:02x}"))
         .collect();
     anyhow::ensure!(
-        got == PACK_SHA256,
+        got == pack.sha256,
         "the download is damaged ({done} bytes, SHA-256 {got})"
     );
     let tmp = dir.with_extension("unpacking");
@@ -268,9 +316,21 @@ fn fetch(dir: &Path, part: &Path) -> anyhow::Result<()> {
         tmp.join("pack.json").is_file(),
         "the archive holds no pack.json"
     );
-    promote(&tmp, dir)?;
+    let at = install(&tmp, dir)?;
     let _ = std::fs::remove_file(part);
-    Ok(())
+    Ok(at)
+}
+
+/// A pack already there waits for the next start: replaced in use, it left people white (#5435).
+fn install(new: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
+    if !dir.join("pack.json").is_file() {
+        promote(new, dir)?;
+        return Ok(dir.to_path_buf());
+    }
+    let next = dir.with_extension("next");
+    let _ = std::fs::remove_dir_all(&next);
+    std::fs::rename(new, &next)?;
+    Ok(next)
 }
 
 fn promote(new: &Path, dir: &Path) -> anyhow::Result<()> {
@@ -298,9 +358,9 @@ mod tests {
     fn the_published_pack_is_fetched() {
         let dir = std::env::temp_dir().join(format!("omsi-avatars-fetch-{}", std::process::id()));
         let part = dir.with_extension("zip.part");
-        super::fetch(&dir, &part).unwrap();
+        super::fetch(&super::PACK, &dir, &part).unwrap();
         let a = super::load(&dir);
-        assert_eq!(a.len(), 91);
+        assert_eq!(a.len(), 70);
         assert_eq!(super::clips(&dir).len(), 34);
         assert_eq!(super::version(&dir), super::PACK_VERSION);
         assert!(!part.exists());
@@ -312,7 +372,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("omsi-avatars-clips-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("clips")).unwrap();
         std::fs::write(dir.join("clips/w.fbx"), b"x").unwrap();
-        std::fs::write(dir.join("pack.json"), r#"{"version":2,"avatars":[],"clips":[{"id":"w","file":"clips/w.fbx","kind":"walk","female":true},{"id":"g","file":"clips/g.fbx","kind":"sit"}]}"#).unwrap();
+        std::fs::write(dir.join("pack.json"), r#"{"version":3,"avatars":[],"clips":[{"id":"w","file":"clips/w.fbx","kind":"walk","female":true},{"id":"g","file":"clips/g.fbx","kind":"sit"}]}"#).unwrap();
         let c = super::clips(&dir);
         assert_eq!(c.len(), 1);
         assert!(c[0].female && c[0].kind == "walk");
@@ -354,6 +414,30 @@ mod tests {
         super::promote(&new, &dir).unwrap();
         assert_eq!(super::version(&dir), 2);
         assert!(!new.exists() && !dir.with_extension("old").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_pack_in_use_is_replaced_at_the_next_start() {
+        let dir = std::env::temp_dir().join(format!("omsi-avatars-in-use-{}", std::process::id()));
+        let (new, next) = (dir.with_extension("unpacking"), dir.with_extension("next"));
+        let pack = |v: u32| {
+            std::fs::create_dir_all(&new).unwrap();
+            std::fs::write(new.join("pack.json"), format!(r#"{{"version":{v}}}"#)).unwrap();
+        };
+        pack(2);
+        std::fs::write(new.join("pilot.jpg"), b"x").unwrap();
+        assert_eq!(super::install(&new, &dir).unwrap(), dir);
+        assert_eq!(super::version(&dir), 2, "the first pack is there at once");
+
+        pack(3);
+        assert_eq!(super::install(&new, &dir).unwrap(), next);
+        assert_eq!(super::version(&dir), 2);
+        assert!(dir.join("pilot.jpg").is_file());
+
+        super::take_upgrade(&dir).unwrap();
+        assert_eq!(super::version(&dir), 3);
+        assert!(!dir.join("pilot.jpg").exists() && !next.exists() && !new.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

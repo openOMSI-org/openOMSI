@@ -1,8 +1,9 @@
 use omsi_launcher_lib::auto_setup;
 use std::path::Path;
 
-const IMPORTED_FROM_OMSI: [&str; 5] = [
+const IMPORTED_FROM_OMSI: [&str; 6] = [
     "min_obj_size",
+    "object_complexity",
     "max_obj_dist",
     "anisotropy",
     "mirror_size",
@@ -24,7 +25,10 @@ pub(crate) fn choose(app: &mut crate::App) -> Option<&'static str> {
     auto_setup::save_computer(&found).ok()?;
     let computer = auto_setup::computer()?;
     let mut v = omsi_launcher_lib::get_settings().ok()?;
-    let plan = auto_setup::plan(&computer, &auto_setup::Wishes::default(), &v);
+    // (an upscaler, still experimental, is for who asks for the setup)
+    let mut plain = v.clone();
+    plain["temporal_upscalers"] = serde_json::json!([]);
+    let plan = auto_setup::plan(&computer, &auto_setup::Wishes::default(), &plain);
     merge(&mut v, &plan.changes);
     omsi_launcher_lib::save_settings(&v).ok()?;
     take(app, crate::settings::Settings::load());

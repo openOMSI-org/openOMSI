@@ -58,12 +58,12 @@ pub(super) static SETTINGS: &[Setting] = &[
             _ => "auto".to_string(),
         },
     ),
-    // metres, or "auto" (the game's 1200 m); whole ones, as the page's select has them
+    // metres, or "auto" (the game's 1200 m); 2500 at most, whole ones, as the page's select has them
     own(
         "view_distance",
         || json!("auto"),
         |x| match x.parse::<f64>() {
-            Ok(m) if m > 0.0 => json!((m.round() as i64).to_string()),
+            Ok(m) if m > 0.0 => json!((m.min(2500.0).round() as i64).to_string()),
             _ => json!("auto"),
         },
         |page| page_metres(page, "view_distance", |m| m > 0.0),
@@ -100,14 +100,16 @@ pub(super) static SETTINGS: &[Setting] = &[
         |x| json!(x.parse().map_or(256, mirror_size)),
         |page| mirror_size(page_whole(page, "mirror_size", 256)).to_string(),
     ),
-    switch("audio_headphones", false),
-    switch("audio_acoustics", false),
+    word("audio_headphones", "auto", light_mode),
+    switch("audio_acoustics", true),
     switch("doppler", true),
     // #2037: five speakers for the [3d] sounds
     switch("audio_surround", false),
     switch("driver", true),
     whole("max_fps", 0, 0, i64::MAX, cut),
     level("min_obj_size", 0.013, f64::MIN, f64::MAX),
+    // (OMSI's [maxcomplexity]: 3 leaves nothing out)
+    whole("object_complexity", 3, 0, 3, percent),
     own(
         "max_obj_dist",
         || json!("auto"),
@@ -140,9 +142,13 @@ pub(super) static SETTINGS: &[Setting] = &[
     whole("parked_buses_drawn", -1, -1, i64::MAX, |x| {
         x.parse().map_or(-1, |x: f64| x.max(-1.0) as i64)
     }),
+    whole("trip_prep_minutes", 2, 0, 30, |v| {
+        v.parse::<i64>().unwrap_or(2).clamp(0, 30)
+    }),
     switch("use_real_time", false),
     switch("use_real_date", false),
     switch("use_real_year", false),
+    switch("extra_bus", false),
     switch("collision_vehicles", true),
     switch("collision_objects", true),
     switch("collision_pedestrians", true),
@@ -180,6 +186,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("nav_surface", true),
     switch("nav_3d", true),
     switch("nav_classic_2d", false),
+    switch("nav_badge", false),
     switch("nav_widget", true),
     number("nav_size", 1.0, 0.6, 2.0),
     switch("get_up", false),
@@ -214,6 +221,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     // whether the game is counted on the website's "playing now"
     switch("presence", true),
     switch("hardware_id", true),
+    // "ask" until the player answered the launcher's question
+    one_of("crash_reports", "ask", &["on", "off"]),
     own(
         "reflections",
         || json!(1.0),
@@ -261,11 +270,11 @@ pub(super) static SETTINGS: &[Setting] = &[
         || json!(0),
         |x| {
             let turn = finite(x).filter(|x| *x >= 90.0);
-            json!(turn.map_or(0, |x| (x.round() as i64).clamp(180, 1800)))
+            json!(turn.map_or(0, |x| (x.round() as i64).clamp(180, 2700)))
         },
         |page| match page_whole(page, "cab_wheel_rotation", 0) {
             x if x < 90 => "0".into(),
-            x => x.clamp(180, 1800).to_string(),
+            x => x.clamp(180, 2700).to_string(),
         },
     ),
     own(
@@ -335,6 +344,17 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("notes_tickets", true),
     switch("notes_tickets_right", false),
     switch("notes_change", true),
+    switch("notes_weather", true),
+    switch("notes_view", true),
+    switch("notes_controls", true),
+    switch("notes_passengers", true),
+    switch("notes_accidents", true),
+    switch("notes_online", true),
+    switch("notes_alerts", true),
+    switch("notes_howto", true),
+    switch("notes_other", true),
+    switch("notes_plugins", true),
+    switch("notes_server", true),
     switch("mouse_steering", false),
     switch("mouse_right_off", false),
     switch("mouse_smooth", true),
@@ -364,8 +384,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| page_vr(page, "vr_mirror_rate", 16.0, -1.0, 360.0),
     ),
     switch("vr_desktop_mirror", true),
-    // it tells friends the map, bus and line: only when asked
-    switch("discord_status", false),
+    switch("discord_status", true),
     switch("discord_map", true),
     switch("discord_bus", true),
     switch("discord_line", true),
@@ -386,6 +405,12 @@ pub(super) static SETTINGS: &[Setting] = &[
             port.unwrap_or(8642).to_string()
         },
     ),
+    switch("stream_overlay", false),
+    whole("stream_overlay_port", 8643, 1, 65535, |x| {
+        x.parse().unwrap_or(8643)
+    }),
+    switch("stream_overlay_offered", false),
+    switch("streamer_mode", false),
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
     switch("launcher_rest", true),
     // iPhone, iPad, Mac: the cross-platform launcher (this one, drawn by the game) instead of
@@ -574,12 +599,16 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| field_of_view(page_number(page, "triple_fov_deg", 0.0)).to_string(),
     ),
     switch("triple_screen", false),
+    word("triple_layout", "three", triple_layout),
     switch("triple_span", true),
     number("triple_width_mm", 600.0, 200.0, 2000.0).whole_default(),
     number("triple_distance_mm", 650.0, 200.0, 3000.0).whole_default(),
     number("triple_bezel_mm", 0.0, 0.0, 100.0).whole_default(),
     // the game's information bar along the top, as the last session left it (#1164)
     switch("info_bar", false),
+    one_of("info_bar_detail", "detailed", &["simple"]),
+    one_of("hud_style", "glass", &["classic"]),
+    switch("hud_delay_box", false),
     own(
         "perf_overlay",
         || json!("off"),
@@ -594,14 +623,20 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("info_size", 1.0, 0.6, 2.0),
     number("timetable_size", 1.0, 0.6, 2.0),
     number("perf_size", 1.0, 0.6, 2.0),
+    text("info_at", ""),
+    text("timetable_at", ""),
+    text("perf_at", ""),
     // the trees' foliage bends and sways in the weather's wind
     switch("windy_trees", true),
+    switch("moving_tree_shadows", false),
     switch("stars_twinkle", true),
     switch("rain_lights", true).unset(),
     switch("window_frost", false).unset(),
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
     switch("sun_glow", true),
+    // Vanilla+: the sky, the clouds and the sunlight of Enhanced (#1343)
+    switch("enhanced_sky", false),
     // opt-in; off preserves the weather's classic snow on roads
     switch("road_snow", false),
     // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
@@ -620,6 +655,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("lan_player_teleport", false),
     switch("pax_stand_near_stop", false),
     switch("texture_vram_saver", false).unset(),
+    switch("force_minimum_loading", false),
     switch("mirror_hud_every_frame", false),
     switch("mirror_hud_blinkers", false),
     switch("mirror_shadows", false),
@@ -651,6 +687,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_overtake_buses", false),
     // the drivers of timetable buses wave first (#1074)
     switch("ai_greet", false),
+    switch("ai_greet_flash", false),
+    // each session its own busy or quiet day, and what rain and snow change
+    switch("ai_varied_days", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
     // with cars left in the lane where there is no way round (off: it stops behind it and
     // goes round it)
@@ -664,6 +703,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
+    switch("pax_ask_early", false),
+    switch("cash_till", false),
+    switch("pax_ride_back", false),
     number("pax_late_tolerance_min", 5.0, 0.0, 120.0),
     number("pax_stamp_reject_percent", 0.0, 0.0, 10.0),
     // cars stopping with their hazards on (#2372)
@@ -683,16 +725,20 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("passenger_weight_fixed", false),
     number("passenger_weight_spread", 0.0, 0.0, 50.0),
     switch("pax_short_rides_stand", false),
+    switch("pax_belongings", true),
     // the arrival half of the stops of a depot file that keeps two recordings per stop
     switch("auto_announce", false),
     // a fare paid without a ticket (#2742); off, as OMSI has always sold tickets
     switch("pax_no_ticket", false),
     // which doors the passengers get in through (#3124): as the vehicle says
     word("pax_entry_doors", "as_bus", entry_doors),
+    // what the fares are paid with (#3466): as the ticket pack says
+    word("pax_payment", "pack", payment),
     word("autosave", "5", autosave),
     switch("announce_arrival", true),
     switch("announce_departure", true),
     switch("announce_approach", false),
+    switch("announce_universal", false),
     loose_number("announce_approach_m", 120.0, 0.0, 1000.0).whole_default(),
     number("triple_left_angle_deg", 45.0, 0.0, 90.0).whole_default(),
     number("triple_right_angle_deg", 45.0, 0.0, 90.0).whole_default(),
@@ -702,6 +748,13 @@ pub(super) static SETTINGS: &[Setting] = &[
     one_of("passenger_animation", "original", &["enhanced"]),
     // the people as drawn: the content's own, or the Rocketbox avatars (this computer only)
     one_of("character_models", "original", &["improved", "mixed"]),
+    // the player's own figure, one of those avatars ("": the map's driver)
+    own(
+        "driver_character",
+        || json!(""),
+        |x| json!(character(x)),
+        |page| character(page_text(page, "driver_character", "")).into(),
+    ),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)

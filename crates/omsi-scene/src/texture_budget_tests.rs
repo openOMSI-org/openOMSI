@@ -518,6 +518,39 @@ fn near_scenery_comes_back_at_once_while_the_card_has_room() {
 }
 
 #[test]
+fn all_the_scenery_round_a_player_put_down_there_comes_back_in_the_next_frames() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (_, id) = scenery(&world, &renderer, &mut scene, "near.png", (0, 0));
+    for i in 0..60 {
+        let held = TexEntry {
+            dropped: 2,
+            far: FarHold::Due,
+            ..whole(id)
+        };
+        let path = PathBuf::from(format!("{i}.dds"));
+        world.gpu.lock().textures.insert(path, held);
+    }
+    world.set_texture_budget(4_000_000_000);
+    world.set_texture_memory_saver(false);
+    let here = [DVec3::new(150.0, 150.0, 0.0)];
+    world.update_texture_budget(&renderer, &mut scene, &here, true);
+    for queued in [24, 24, 12] {
+        // (not looked through again before the workers have taken them)
+        for _ in 0..2 {
+            assert_eq!(world.gpu.lock().wants_restore.len(), queued);
+            world.update_texture_budget(&renderer, &mut scene, &here, false);
+        }
+        let taken = std::mem::take(&mut world.gpu.lock().wants_restore);
+        world.upgrades_pending.lock().extend(taken);
+        world.update_texture_budget(&renderer, &mut scene, &here, false);
+    }
+    assert!(world.gpu.lock().wants_restore.is_empty());
+    assert!(!world.budget_checked.lock().near_left);
+}
+
+#[test]
 fn a_retry_due_before_the_last_look_lets_the_budget_rest() {
     let (_fixture, world) = Fixture::world();
     let renderer = renderer();
@@ -901,6 +934,8 @@ fn emergency_squeezed_near_texture_needs_budget_for_an_intermediate_mip() {
             tries: Default::default(),
             squeezed: true,
             near_restore: false,
+            far: FarHold::No,
+            away: None,
         },
     );
     let entries = [(0.0, path.clone())];
@@ -1314,9 +1349,8 @@ fn a_vehicle_texture_halved_at_load_waits_for_its_upgrade_not_a_restore() {
     assert_eq!(queue(&mut gpu, &none).0, 1);
 }
 
-#[test]
-fn a_tile_on_its_way_in_ranks_its_textures_by_its_own_distance() {
-    let tex = |id| TexEntry {
+fn whole(id: TextureId) -> TexEntry {
+    TexEntry {
         id,
         alpha: false,
         users: 1,
@@ -1329,11 +1363,17 @@ fn a_tile_on_its_way_in_ranks_its_textures_by_its_own_distance() {
         tries: Default::default(),
         squeezed: false,
         near_restore: false,
-    };
+        far: FarHold::No,
+        away: None,
+    }
+}
+
+#[test]
+fn a_tile_on_its_way_in_ranks_its_textures_by_its_own_distance() {
     let (placed, unplaced) = (PathBuf::from("placed.dds"), PathBuf::from("unplaced.dds"));
     let mut gpu = GpuCache::default();
-    gpu.textures.insert(placed.clone(), tex(0));
-    gpu.textures.insert(unplaced.clone(), tex(1));
+    gpu.textures.insert(placed.clone(), whole(0));
+    gpu.textures.insert(unplaced.clone(), whole(1));
     let mut states = HashMap::new();
     let mut far = TileState::default();
     far.gpu.shared_textures.push(placed.clone());
@@ -1349,4 +1389,76 @@ fn a_tile_on_its_way_in_ranks_its_textures_by_its_own_distance() {
     assert_eq!(rank(Some((0, 0))), (far, 0.0), "the bus stands in it");
     let (_, nearer) = rank(Some((0, 2)));
     assert!(nearer > 0.0 && nearer < far, "{nearer}");
+}
+
+#[test]
+fn what_is_just_behind_the_camera_is_near_all_the_same() {
+    let house = PathBuf::from("house.dds");
+    let mut gpu = GpuCache::default();
+    gpu.camera_forward = Some((1.0, 0.0));
+    let mut states = HashMap::new();
+    let mut tile = TileState::default();
+    tile.gpu.shared_textures.push(house.clone());
+    states.insert((-1, 0), tile);
+    gpu.textures.insert(house, whole(0));
+    let away = |x: f64| {
+        let at = [DVec3::new(x, 150.0, 0.0)];
+        texture_budget_entries(&states, &gpu, &at, None).0[0].0
+    };
+    assert_eq!(away(100.0), 100.0, "seen in the mirrors");
+    assert_eq!(away(200.0), 1000.0, "behind and far");
+}
+
+#[path = "far_texture_tests.rs"]
+mod far_texture_tests;
+
+#[test]
+fn the_chosen_view_distance_is_there_from_the_start() {
+    let (_fixture, mut world) = Fixture::world();
+    let row = |x: i32| (-5..=5).map(move |y| (x, y));
+    for (x, y) in (-5..=5).flat_map(row) {
+        let file = format!("tile_{x}_{y}.map");
+        std::fs::write(world.map_dir.join(&file), "").unwrap();
+        world.global.tiles.push(omsi_map::MapTileRef {
+            x,
+            y,
+            file,
+            ..Default::default()
+        });
+    }
+    let world = Arc::new(world);
+    let start = |distance, least| {
+        let at = [DVec3::new(150.0, 150.0, 0.0)];
+        let s = tiles::Streamer::new(world.clone(), &at, distance, least, || ());
+        (s.neighbours(), s.initial_progress().unwrap().1)
+    };
+    assert_eq!(
+        start(1200.0, false),
+        (3, 25),
+        "the third ring comes in the drive"
+    );
+    assert_eq!(start(2500.0, false), (7, 25));
+    assert_eq!(start(600.0, false), (2, 25));
+    assert_eq!(start(300.0, false), (1, 9));
+    assert_eq!(start(1200.0, true), (1, 9));
+}
+
+#[test]
+fn the_tiles_kept_beyond_the_square_give_way_at_the_limit() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    // (more than one centre can leave: several did)
+    for key in (-5..=5).flat_map(|x| (-5..=5).map(move |y| (x, y))) {
+        world.tile_state.lock().entry(key).or_default();
+    }
+    let world = Arc::new(world);
+    let at = [DVec3::new(150.0, 150.0, 0.0)];
+    let mut s = tiles::Streamer::new(world.clone(), &at, 1200.0, false, || ());
+    let budget = std::time::Duration::from_secs(60);
+    s.update(&renderer, &mut scene, &at, budget, None);
+    let left = world.loaded_tiles();
+    assert_eq!(left.len(), tiles::most_kept(3));
+    let square = left.iter().filter(|t| t.0.abs() <= 3 && t.1.abs() <= 3);
+    assert_eq!(square.count(), 49);
 }

@@ -4,6 +4,7 @@ pub mod stop_labels;
 pub mod transit;
 
 use omsi_cfg::CfgFile;
+use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -730,48 +731,45 @@ impl TimetableData {
             .map(|(i, l)| (l.name.to_ascii_lowercase(), i))
             .collect();
 
-        for p in names {
-            let ext = p
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            let stem = p
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let res = match ext.as_str() {
-                "ttp" => Trip::load(&p).map(|t| {
-                    let key = t.name.to_ascii_lowercase();
-                    if let Some(&idx) = trip_map.get(&key) {
-                        d.trips[idx] = t;
-                    } else {
-                        trip_map.insert(key, d.trips.len());
-                        d.trips.push(t);
-                    }
-                }),
-                "ttr" => Track::load(&p).map(|t| {
-                    let key = stem.to_ascii_lowercase();
-                    if let Some(&idx) = track_map.get(&key) {
-                        d.tracks[idx] = t;
-                    } else {
-                        track_map.insert(key, d.tracks.len());
-                        d.tracks.push(t);
-                    }
-                }),
-                "ttl" if lines => Line::load(&p).map(|t| {
-                    let key = t.name.to_ascii_lowercase();
-                    if let Some(&idx) = line_map.get(&key) {
-                        d.lines[idx] = t;
-                    } else {
-                        line_map.insert(key, d.lines.len());
-                        d.lines.push(t);
-                    }
-                }),
-                _ => Ok(()),
-            };
-            if let Err(e) = res {
-                d.errors.push(e.to_string());
+        enum Read {
+            Trip(Trip),
+            Track(String, Track),
+            Line(Line),
+        }
+        // (a big map has thousands of these files, and opening one is slow on Windows)
+        let read: Vec<Result<Read, omsi_cfg::CfgError>> = names
+            .par_iter()
+            .filter_map(|p| {
+                let ext = p.extension()?.to_str()?.to_ascii_lowercase();
+                Some(match ext.as_str() {
+                    "ttp" => Trip::load(p).map(Read::Trip),
+                    "ttr" => Track::load(p).map(|t| {
+                        let stem = p.file_stem().unwrap_or_default().to_string_lossy();
+                        Read::Track(stem.to_ascii_lowercase(), t)
+                    }),
+                    "ttl" if lines => Line::load(p).map(Read::Line),
+                    _ => return None,
+                })
+            })
+            .collect();
+        fn put<T>(list: &mut Vec<T>, at: &mut HashMap<String, usize>, key: String, item: T) {
+            if let Some(&idx) = at.get(&key) {
+                list[idx] = item;
+            } else {
+                at.insert(key, list.len());
+                list.push(item);
+            }
+        }
+        for r in read {
+            match r {
+                Ok(Read::Trip(t)) => {
+                    put(&mut d.trips, &mut trip_map, t.name.to_ascii_lowercase(), t)
+                }
+                Ok(Read::Track(key, t)) => put(&mut d.tracks, &mut track_map, key, t),
+                Ok(Read::Line(l)) => {
+                    put(&mut d.lines, &mut line_map, l.name.to_ascii_lowercase(), l)
+                }
+                Err(e) => d.errors.push(e.to_string()),
             }
         }
     }
@@ -779,11 +777,77 @@ impl TimetableData {
     pub fn trip(&self, name: &str) -> Option<&Trip> {
         self.trips.iter().find(|t| t.is_named(name))
     }
+
+    /// The track `trip` runs on; none: it goes by the station links between its stops.
+    ///
+    /// The track is the one its `[trip]` block names (Novi Sad's trip "1 Klisa-Liman I" runs
+    /// track "1_Klisa-Liman1"), else the one named like the trip. That one is a leftover of
+    /// the editor where the trip lists `[station_typ2]` stops with a link for every leg
+    /// (St-Servan's "HLP_Depot-Thiers.ttr" passes one of its stops by).
+    pub fn track_of(&self, trip: &Trip) -> Option<&Track> {
+        let named = trip.display_name.trim();
+        let name = if named.is_empty() {
+            trip.name.trim()
+        } else {
+            named
+        };
+        // (a file without any entry is no track)
+        let track = self.tracks.iter().find(|t| {
+            !t.entries.is_empty()
+                && t.path
+                    .file_stem()
+                    .is_some_and(|s| s.to_string_lossy().trim().eq_ignore_ascii_case(name))
+        })?;
+        let linked = |w: &[i64]| {
+            let link = (self.stn_links.iter()).find(|l| l.from_id == w[0] && l.to_id == w[1]);
+            link.is_some_and(|l| !l.entries.is_empty())
+        };
+        let leftover =
+            named.is_empty() && trip.stations.len() > 1 && trip.stations.windows(2).all(linked);
+        (!leftover).then_some(track)
+    }
 }
 
 #[cfg(test)]
 mod line_tests {
     use super::*;
+
+    #[test]
+    fn a_leftover_track_does_not_replace_the_station_links() {
+        let link = |from_id, to_id| StnLink {
+            from_id,
+            to_id,
+            entries: vec![StnLinkEntry { values: [0.0; 7] }],
+            ..Default::default()
+        };
+        let mut data = TimetableData {
+            tracks: vec![Track {
+                path: "T.ttr".into(),
+                entries: vec![TrackEntry {
+                    values: vec![0.0; 5],
+                }],
+            }],
+            stn_links: vec![link(1, 2), link(2, 3)],
+            ..Default::default()
+        };
+        let mut trip = Trip {
+            name: "T".into(),
+            stations: vec![1, 2, 3],
+            ..Default::default()
+        };
+        assert!(data.track_of(&trip).is_none());
+        trip.display_name = "t".into();
+        assert!(data.track_of(&trip).is_some(), "the trip names its track");
+        trip.display_name.clear();
+        data.stn_links.pop();
+        assert!(data.track_of(&trip).is_some(), "a leg has no link");
+        trip.name = "T ".into();
+        assert!(data.track_of(&trip).is_some(), "a space ends the file name");
+        data.stn_links.push(link(2, 3));
+        trip.stations_legacy = vec![vec!["1".into()], vec!["2".into()]];
+        trip.stations.clear();
+        assert!(data.track_of(&trip).is_some(), "a type-1 trip");
+    }
 
     #[test]
     fn a_trip_whose_file_name_ends_with_a_space_is_found_by_the_tours_name() {

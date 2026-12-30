@@ -187,6 +187,16 @@ impl crate::App {
         let Some(r) = self.renderer.as_mut() else {
             return;
         };
+        // A temporary FSR step changes the input size on the next frame. Leave the
+        // running provider and pipelines alone, including a fallback from FSR 4 to 3.
+        if let Some(t) = r.options.temporal.as_mut()
+            && matches!(
+                t.upscaler,
+                omsi_render::TemporalUpscaler::Fsr3 | omsi_render::TemporalUpscaler::Fsr4
+            )
+        {
+            t.quality = omsi_render::TemporalQuality::parse(&self.settings.upscale_quality);
+        }
         r.options.render_scale = o.render_scale;
         r.options.max_obj_dist = o.max_obj_dist;
         r.options.min_obj_size = o.min_obj_size;

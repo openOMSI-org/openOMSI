@@ -113,7 +113,8 @@ fn compose(base: char, mark: char) -> Option<char> {
 pub const PAD: u32 = 1;
 
 pub struct Fonts {
-    faces: Vec<(Weight, FontVec)>,
+    /// One copy for every interface of the game.
+    faces: &'static [(Weight, FontVec)],
 }
 
 /// The system's fonts for the scripts Inter has not (Chinese, Japanese, Korean, the
@@ -255,14 +256,17 @@ impl Default for Fonts {
 
 impl Fonts {
     pub fn new() -> Fonts {
-        let faces = Weight::ALL
-            .iter()
-            .filter_map(|&w| {
-                let mut f = FontVec::try_from_vec(INTER.to_vec()).ok()?;
-                f.set_variation(b"wght", w.wght());
-                Some((w, f))
-            })
-            .collect();
+        static FACES: std::sync::OnceLock<Vec<(Weight, FontVec)>> = std::sync::OnceLock::new();
+        let faces = FACES.get_or_init(|| {
+            Weight::ALL
+                .iter()
+                .filter_map(|&w| {
+                    let mut f = FontVec::try_from_vec(INTER.to_vec()).ok()?;
+                    f.set_variation(b"wght", w.wght());
+                    Some((w, f))
+                })
+                .collect()
+        });
         Fonts { faces }
     }
 

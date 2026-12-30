@@ -668,3 +668,70 @@ fn a_pack_whose_publisher_is_not_trusted_is_reported_with_publishers_json() {
         "{error:?}"
     );
 }
+
+#[test]
+fn a_map_mounts_more_than_32768_files_and_bad_manifests_still_fail() {
+    let _guard = TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let root = std::env::temp_dir().join(format!("omsi-many-files-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("Packs")).unwrap();
+    let signer = SigningKey::generate(&ring::rand::SystemRandom::new()).unwrap();
+    let mut trust = TrustedPublishers::default();
+    trust.insert("fixture", signer.key_id(), signer.public_key());
+    trust.save_file(&root.join("Publishers.json")).unwrap();
+    let dependency = |pack: String| serde_json::json!({"publisher_id":"fixture","pack_id":pack,"version":"1.0.0"});
+    let file = |pack: usize, n: usize| format!("Sceneryobjects/Many/{pack}/{n}.sco");
+    for pack in 0..9 {
+        let assets: Vec<_> = (0..3700)
+            .map(|n| fixture_asset(&n.to_string(), &file(pack, n)))
+            .collect();
+        let metadata = PackMetadata {
+            publisher_id: "fixture".into(),
+            author: "Fixture".into(),
+            pack_id: format!("many-{pack}"),
+            version: "1.0.0".into(),
+            license: "CC0-1.0".into(),
+            redistribution: true,
+            key_id: None,
+            dependencies: vec![],
+        };
+        let out = root.join(format!("Packs/many-{pack}.oopp"));
+        let never = AtomicBool::new(false);
+        omsi_pack::create_pack(&out, metadata, &assets, &signer, None, &never).unwrap();
+    }
+    let map = root.join("maps/Fixture");
+    std::fs::create_dir_all(&map).unwrap();
+    let declare = |packs: Vec<serde_json::Value>| {
+        let refs = serde_json::json!({"format_version":1,"dependencies":packs,"assets":[]});
+        std::fs::write(map.join("dependencies.json"), refs.to_string()).unwrap();
+    };
+    omsi_cfg::add_content_root(root.clone());
+    declare((0..9).map(|p| dependency(format!("many-{p}"))).collect());
+    {
+        let mounts = omsi_cfg::publisher::validate_map(&map).unwrap();
+        for pack in 0..9 {
+            let path = mounts.resolve_map_alias(&map, &file(pack, 3699)).unwrap();
+            assert_eq!(omsi_cfg::vfs::read(&path).unwrap(), b"fixture");
+        }
+    }
+    // a manifest naming a file its pack does not hold
+    let refs = serde_json::json!({"format_version":1,"dependencies":[dependency("many-0".into())],
+        "assets":[{"path":file(0, 0),"dependency":dependency("many-0".into()),"asset_id":"none"}]});
+    std::fs::write(map.join("dependencies.json"), refs.to_string()).unwrap();
+    let error = omsi_cfg::publisher::validate_map(&map).unwrap_err();
+    assert!(error.to_string().contains("was not found"), "{error}");
+    // and what still bounds the memory: at most 128 packs in the folder
+    for n in 0..120 {
+        std::fs::create_dir(root.join(format!("Packs/extra-{n}"))).unwrap();
+    }
+    declare(vec![dependency("many-0".into())]);
+    let error = omsi_cfg::publisher::validate_map(&map).unwrap_err();
+    assert!(
+        error.to_string().contains("too many publisher packs"),
+        "{error}"
+    );
+    omsi_cfg::remove_content_root(&root);
+    std::fs::remove_dir_all(root).unwrap();
+}

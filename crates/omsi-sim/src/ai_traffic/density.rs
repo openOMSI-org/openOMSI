@@ -1,5 +1,6 @@
 //! How much random traffic the map makes now, of which kinds, and the dice.
 
+use super::motorway::keep_side;
 use super::*;
 
 impl TrafficSim {
@@ -81,7 +82,9 @@ impl TrafficSim {
             .iter()
             .find(|(mask, _)| *mask == 0 || mask & bit != 0)
         {
-            Some((_, curve)) => gr.factor * omsi_map::global::curve_at(curve, self.hour()).max(0.0),
+            Some((_, curve)) => {
+                gr.factor * omsi_map::global::curve_at(curve, self.like_hour()).max(0.0)
+            }
             None => 0.0,
         }
     }
@@ -112,17 +115,53 @@ impl TrafficSim {
         (self.day_time.rem_euclid(86400.0) / 3600.0) as f32
     }
 
+    /// Today, for what the calendar does to the map's curves (`day_shape`).
+    fn today(&self) -> crate::day_shape::Today {
+        crate::day_shape::Today {
+            weekday: self.weekday,
+            holiday: self.holidays.0,
+            school_holiday: self.holidays.1,
+        }
+    }
+
+    /// The hour the map's curves are read at: a Friday afternoon runs ahead of the clock, but
+    /// not where the map tells the days apart itself.
+    fn like_hour(&self) -> f32 {
+        if self.varied_days && !self.map_has_days() {
+            self.today().like_hour(self.hour())
+        } else {
+            self.hour()
+        }
+    }
+
+    /// Does the map itself tell the days of the week apart? Then its curves are today's
+    /// already, and the calendar takes nothing off them.
+    fn map_has_days(&self) -> bool {
+        let mut curves = self.groups.iter().flat_map(|g| &g.densities);
+        self.has_extended() || (self.group_curves && curves.any(|(mask, _)| *mask != 0))
+    }
+
     /// The map's own street density curve (global.cfg) now.
     fn map_curve(&self) -> f32 {
-        omsi_map::global::curve_at(&self.density_curve, self.hour()).clamp(0.0, 2.0)
+        omsi_map::global::curve_at(&self.density_curve, self.like_hour()).clamp(0.0, 2.0)
     }
 
     /// The street traffic density now, 1 = the map's normal level, times the options' share
-    /// of random traffic and the player's time-of-day schedule.
+    /// of random traffic, the player's time-of-day schedule, the day's mood and the weather.
     pub fn street_density(&self) -> f32 {
         let player_factor =
             omsi_map::global::curve_at(&self.player_density_curve, self.hour()).clamp(0.0, 3.0);
-        self.street_density_map() * self.unsched_factor * player_factor
+        let day = if self.varied_days {
+            let calendar = if self.map_has_days() {
+                1.0
+            } else {
+                self.today().traffic(self.hour())
+            };
+            self.mood.traffic(self.wet) * calendar
+        } else {
+            1.0
+        };
+        self.street_density_map() * self.unsched_factor * player_factor * day
     }
 
     pub fn street_density_map(&self) -> f32 {
@@ -202,7 +241,40 @@ impl TrafficSim {
             {
                 self.net.lanes[l].density = d;
             }
+            self.thin_overtaking_lane(l);
         }
+    }
+
+    /// The lanes `added` came in with new tiles: their densities and their share of the traffic,
+    /// and those of the older lanes that changed with them.
+    pub fn lanes_added(&mut self, added: std::ops::Range<usize>) {
+        self.set_spawn_densities(added.clone());
+        let weight = |lanes: &[crate::traffic::Lane]| -> f64 {
+            lanes.iter().filter_map(street_lane_weight).sum()
+        };
+        let mut reopened = std::mem::take(&mut self.net.reopened);
+        if reopened.is_empty() {
+            self.street_weight += weight(&self.net.lanes[added]);
+            return;
+        }
+        reopened.sort_unstable();
+        reopened.dedup();
+        for &l in &reopened {
+            self.set_spawn_densities(l..l + 1);
+        }
+        // (an older lane for overtaking had no open lane beside it until now)
+        for &l in &reopened {
+            let lane = &self.net.lanes[l];
+            for n in [lane.left, lane.right].into_iter().flatten() {
+                if n < added.start
+                    && reopened.binary_search(&n).is_err()
+                    && keep_side(&self.net, n) == Some(l)
+                {
+                    self.thin_overtaking_lane(n);
+                }
+            }
+        }
+        self.street_weight = weight(&self.net.lanes);
     }
 
     /// A random vehicle type for a lane of `kind`: on a street `lane`, of the groups that
@@ -313,5 +385,72 @@ mod tests {
         assert!((sim.street_density() - 0.8).abs() < 0.001);
         sim.day_time = 21.0 * 3600.0;
         assert!((sim.street_density() - 0.4).abs() < 0.001);
+    }
+
+    #[test]
+    fn the_mood_and_rain_only_ever_thin_the_traffic_the_player_asked_for() {
+        let f = Fixture::new();
+        let mut sim = traffic(&f, crate::traffic::Network::default());
+        sim.density_curve = vec![(0.0, 1.0), (24.0, 1.0)];
+        let asked = sim.street_density();
+        println!("seed  dry    rain   (cars for 60 asked)");
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 1..=8 {
+            sim.mood = crate::day_mood::DayMood::from_seed(seed);
+            sim.varied_days = false;
+            sim.wet = true;
+            assert_eq!(sim.street_density(), asked, "the switch is off");
+            sim.varied_days = true;
+            sim.day_time = 10.0 * 3600.0;
+            sim.weekday = 6;
+            let sunday = sim.street_density();
+            sim.weekday = 0;
+            sim.wet = false;
+            assert!(sunday < sim.street_density(), "a Sunday is quieter");
+            let dry = sim.street_density();
+            sim.wet = true;
+            let rain = sim.street_density();
+            println!("{seed:>4}  {:>4.0}  {:>5.0}", dry * 60.0, rain * 60.0);
+            assert!(rain < dry && dry <= asked, "{rain} {dry} {asked}");
+            seen.insert((dry * 60.0).round() as i32);
+        }
+        assert!(seen.len() > 1, "{seen:?}");
+        sim.set_lan_seed(7);
+        sim.wet = false;
+        assert_eq!(sim.street_density(), asked);
+    }
+
+    #[test]
+    fn a_lane_opened_by_a_new_tile_counts_and_thins_the_one_beside_it() {
+        use crate::ai_traffic::dormant::street_lane_weight;
+        use crate::ai_traffic::lateral_tests::street;
+        let road = |x: f64, y: f64, density: f32| {
+            let mut l = street(x, y, 0.0, 100.0);
+            (l.source, l.speed_limit_kmh, l.density) = (1, 100.0, density);
+            l
+        };
+        // the fast lane, the closed one beside it, and the first half of what lies on that
+        let half = |y: f64| {
+            let mut l = street(0.0, y, 0.0, 50.0);
+            (l.source, l.speed_limit_kmh, l.density) = (1, 100.0, 1.0);
+            l
+        };
+        let mut net = crate::ai_traffic::lateral_tests::net_of(
+            vec![road(-3.5, 0.0, 1.0), road(0.0, 0.0, 0.0), half(0.0)],
+            &[],
+        );
+        (net.lanes[0].right, net.lanes[1].left) = (Some(1), Some(0));
+        net.half_covered = vec![1];
+        let f = Fixture::new();
+        let mut sim = traffic(&f, net);
+        let before = sim.net.lanes[0].density;
+        let added = sim
+            .net
+            .extend(vec![half(50.0)], crate::traffic::LINK_TOLERANCE);
+        sim.lanes_added(added);
+        assert!(sim.net.lanes[1].density > 0.0, "it stayed closed");
+        assert!(sim.net.lanes[0].density < before, "as full as on its own");
+        let sum: f64 = sim.net.lanes.iter().filter_map(street_lane_weight).sum();
+        assert!((sim.street_weight - sum).abs() < 1e-6);
     }
 }

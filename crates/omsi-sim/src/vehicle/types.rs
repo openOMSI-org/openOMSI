@@ -1,6 +1,7 @@
 //! The vehicle type: its definition, compiled scripts, model meshes and paint schemes, loaded once
 //! and shared by every instance.
 
+use super::stop_button::is_stop_button_mesh;
 use super::*;
 
 // A vehicle pack may contain many tiny trim meshes and only a few large body/interior
@@ -128,16 +129,17 @@ pub fn builtin_vars(root: &Path) -> Vec<String> {
         v.push(format!("PAX_Entry{a}_Busy"));
         v.push(format!("PAX_Exit{a}_Busy"));
     }
+    // the ramp or lift (openOMSI's): the engine asks `PAX_Ramp_Req`, the script
+    // answers `PAX_Ramp_Ready` - last, so no variable above moves
+    v.extend(["PAX_Ramp_Req".into(), "PAX_Ramp_Ready".into()]);
     v
 }
-
 pub fn has_program_varlist(root: &Path) -> bool {
     omsi_cfg::vfs::is_file(&omsi_cfg::resolve_path(
         root,
         "program/varlist_roadvehicle.txt",
     ))
 }
-
 pub fn builtin_str_vars(root: &Path) -> Vec<String> {
     match omsi_cfg::CfgFile::read(omsi_cfg::resolve_path(
         root,
@@ -160,7 +162,6 @@ pub fn builtin_str_vars(root: &Path) -> Vec<String> {
         ],
     }
 }
-
 /// A bone of a `[smoothskin]` mesh: the model mesh whose animation moves it (`[setbone]
 /// name id`, the id counting the meshes of the model's first level of detail - the GN92's and
 /// the O530G's joint dummies `Gelenk_A`-`D` are its first four) and the weights of the o3d
@@ -405,16 +406,26 @@ pub(super) fn mesh_path(root: &Path, dir: &Path, model_dir: &Path, file: &str) -
 
 impl VehicleType {
     pub fn load(root: &Path, bus_file: &Path) -> Result<VehicleType> {
-        Self::load_with(root, bus_file, true)
+        Self::load_with(root, bus_file, true, &[])
+    }
+
+    /// The type with devices of other packs in it, less those that cannot be read.
+    pub fn load_fitted(root: &Path, bus_file: &Path, fitted: &[Fitting]) -> Result<VehicleType> {
+        Self::load_with(root, bus_file, true, fitted)
     }
 
     /// The box the whole model takes (least, greatest corner; y forward), None without
     /// vertices.
     pub fn model_box(&self) -> Option<(Vec3, Vec3)> {
-        let (lo, hi) = self
-            .mesh_boxes
-            .iter()
-            .filter(|(lo, hi)| hi.x > lo.x || hi.y > lo.y)
+        // (a fitted device's boxes stand where its model was made, not in the bus)
+        let own = match self.def.devices.is_empty() {
+            true => usize::MAX,
+            false => super::device::first_device_mesh(&self.model),
+        };
+        let of_bus = |i: usize| self.meshes.get(i).is_none_or(|m| m.def_index < own);
+        let (lo, hi) = (self.mesh_boxes.iter().enumerate())
+            .filter(|(i, (lo, hi))| (hi.x > lo.x || hi.y > lo.y) && of_bus(*i))
+            .map(|(_, b)| b)
             .fold(
                 (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
                 |(a, b), (lo, hi)| (a.min(*lo), b.max(*hi)),
@@ -444,13 +455,14 @@ impl VehicleType {
     /// the upload to the GPU needs them, and a timetable fleet kept half a gigabyte of
     /// vertices on the CPU. [`VehicleType::mesh_data`] reads a mesh again.
     pub fn load_ai(root: &Path, bus_file: &Path) -> Result<VehicleType> {
-        Self::load_with(root, bus_file, false)
+        Self::load_with(root, bus_file, false, &[])
     }
 
     pub(super) fn load_with(
         root: &Path,
         bus_file: &Path,
         keep_meshes: bool,
+        fitted: &[Fitting],
     ) -> Result<VehicleType> {
         let mut def =
             Vehicle::load(bus_file).with_context(|| format!("loading {}", bus_file.display()))?;
@@ -475,17 +487,10 @@ impl VehicleType {
             .parent()
             .map(|p| p.to_path_buf())
             .unwrap_or_default();
-        let mut input = CompileInput {
-            builtin_vars: builtin_vars(root),
-            builtin_str_vars: builtin_str_vars(root),
-            declare_unknown: !has_program_varlist(root),
-            ..Default::default()
-        };
-        input.varlists = def.scripts.varlists.clone();
-        input.stringvarlists = def.scripts.stringvarlists.clone();
-        input.constfiles = def.scripts.constfiles.clone();
-        input.scripts = def.scripts.scripts.clone();
-        let mut program = compile(&input);
+        let joined: Vec<Joined> = (fitted.iter().enumerate())
+            .filter_map(|(n, f)| Joined::join(n, f, &mut def, &mut model))
+            .collect();
+        let mut program = compile(&super::device::compile_input(root, &def));
         for e in &program.errors {
             log::warn!("{e}");
         }
@@ -503,10 +508,19 @@ impl VehicleType {
                 .map(|l| l.first_mesh)
                 .unwrap_or(model.meshes.len());
             for (i, md) in model.meshes[start..end].iter().enumerate() {
-                let p = mesh_path(root, &dir, &model_dir, &md.file);
-                match omsi_o3d::load_mesh(&p) {
+                let device = joined.iter().find(|j| j.has(start + i));
+                let (dir, model_dir) = match device {
+                    Some(j) => j.dirs(),
+                    None => (dir.as_path(), model_dir.as_path()),
+                };
+                let p = mesh_path(root, dir, model_dir, &md.file);
+                let read = match device {
+                    Some(j) => j.read_mesh(start + i, &p),
+                    None => omsi_o3d::load_mesh(&p),
+                };
+                match read {
                     Ok(m) => {
-                        let skin = skin_bones(md, &m, start);
+                        let skin = skin_bones(md, &m, device.map_or(start, Joined::first_mesh));
                         let pack = winding_pack(&p);
                         match omsi_geometry::positive_det_faces_forward(&m) {
                             Some(forward) => votes
@@ -543,6 +557,9 @@ impl VehicleType {
                     },
                 }
             }
+        }
+        for j in &joined {
+            j.settle(&mut model, &mut meshes);
         }
         // `[light_emitter_interior]`: lamps made from the light-mapped meshes' textures
         if model
@@ -675,14 +692,14 @@ impl VehicleType {
                 }
             })
             .collect();
-        let mesh_bounds = if keep_meshes {
-            meshes
-                .iter()
-                .map(|m| omsi_geometry::bounding_sphere(&m.data.positions))
-                .collect()
-        } else {
-            vec![(Vec3::ZERO, 0.0); meshes.len()]
-        };
+        let whole = |m: &VehicleMesh| keep_meshes || is_stop_button_mesh(&model, m);
+        let mesh_bounds = meshes
+            .iter()
+            .map(|m| match whole(m) {
+                true => omsi_geometry::bounding_sphere(&m.data.positions),
+                false => (Vec3::ZERO, 0.0),
+            })
+            .collect();
         // A `[boundingbox]` much longer or wider than the model itself: the W906 Sprinter mod
         // declares 12 m for a 7 m van (copied from a bus), and the walkers ran into an
         // invisible wall metres ahead of its nose and behind its tail, the traffic kept its
@@ -748,10 +765,12 @@ impl VehicleType {
                 }
             }
         }
+        let devices = super::device::first_device_mesh(&model);
+        let of_bus = || (meshes.iter().filter(|m| m.def_index < devices)).map(|m| &m.data);
         if let Some(bb) = def.bounding_box.as_mut() {
             let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
-            for m in &meshes {
-                for p in &m.data.positions {
+            for m in of_bus() {
+                for p in &m.positions {
                     lo = lo.min(*p);
                     hi = hi.max(*p);
                 }
@@ -775,6 +794,8 @@ impl VehicleType {
                 }
             }
         }
+        def.body_reach =
+            (def.bounding_box).and_then(|bb| super::crash_box::body_reach(of_bus(), bb));
         if !keep_meshes {
             // a `[smoothskin]` mesh (the bellows of an articulated bus, `[setbone]`-bound to
             // the joint's dummies) keeps its vertices and its bones even for an AI copy: it
@@ -783,8 +804,10 @@ impl VehicleType {
             // GN92 or O530G kept its bellows perfectly straight through every bend because
             // there was nothing left to skin it from. There are only ever one or two such
             // meshes in a model, so keeping them costs nothing like the half gigabyte this
-            // was written to save.
-            for m in meshes.iter_mut().filter(|m| m.skin.is_empty()) {
+            // was written to save. The stop buttons stay as well: the player who rides along
+            // presses them.
+            let goes = |m: &&mut VehicleMesh| m.skin.is_empty() && !is_stop_button_mesh(&model, m);
+            for m in meshes.iter_mut().filter(goes) {
                 m.data = MeshData {
                     ranges: std::mem::take(&mut m.data.ranges),
                     ..Default::default()
@@ -870,37 +893,6 @@ impl VehicleType {
                 Some(model.unwrap_or(r) - sag)
             })
             .collect()
-    }
-
-    /// Texture substitutions of a paint scheme: default `[CTCTexture]` file (lower case) →
-    /// replacement file, plus the folder to search first.
-    pub fn scheme_substitutions(
-        &self,
-        scheme: usize,
-        find_texture: fn(&str, &[&Path]) -> Option<PathBuf>,
-    ) -> (HashMap<String, String>, Option<PathBuf>) {
-        let mut map = HashMap::new();
-        let Some(s) = self.paint_schemes.get(scheme) else {
-            return (map, None);
-        };
-        for (ctc_name, file) in &s.textures {
-            // The picture is the scheme folder's, named in full; one the folder has not
-            // is looked for where the model's own textures are. Only what the `.cti` names
-            // comes from the scheme folder: the folder is no search path for the rest of
-            // the model's textures - with it first in line, a same-named file left there
-            // for another scheme (the IK-103's yellow `sedista-diffuse.bmp` beside the grey
-            // bars schemes) painted the details of every scheme of the folder.
-            let value = match find_texture(file, &[s.dir.as_path()]) {
-                Some(full) => full.to_string_lossy().into_owned(),
-                None => file.clone(),
-            };
-            for (name, default) in &self.model.ctc_textures {
-                if name.eq_ignore_ascii_case(ctc_name) {
-                    map.insert(default.to_ascii_lowercase(), value.clone());
-                }
-            }
-        }
-        (map, Some(s.dir.clone()))
     }
 
     /// The texture swaps of the model's own look (no paint scheme chosen): none for the
@@ -1015,14 +1007,18 @@ impl VehicleType {
     }
 
     pub fn texture_dirs(&self, root: &Path) -> Vec<PathBuf> {
-        vec![
+        let mut dirs = vec![
             // (the folder as it is spelled on the disk: many add-ons ship `texture`, which a
             // case-sensitive file system - Linux, a phone - does not find as `Texture`)
             omsi_cfg::resolve_path(self.def.dir(), "Texture"),
             omsi_cfg::resolve_path(&self.model_dir, "Texture"),
             self.model_dir.clone(),
             omsi_cfg::resolve_path(root, "Texture"),
-        ]
+        ];
+        for d in &self.def.devices {
+            dirs.extend(super::device::texture_dirs(&d.def));
+        }
+        dirs
     }
 }
 

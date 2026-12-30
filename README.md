@@ -14,6 +14,12 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/openOMSI-org/openOMSI?style=for-the-badge"></a>
 </p>
 
+https://github.com/user-attachments/assets/5bd185b1-6a01-40d3-aea7-cc2ea57f6c56
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=xduFR31JMVk">Watch the trailer in 1440p on YouTube</a>
+</p>
+
 > [!WARNING]
 > **Early development. Expect bugs.** Things may be missing, broken or change between
 > versions. Please report problems in [Issues](https://github.com/openOMSI-org/openOMSI/issues)
@@ -130,8 +136,8 @@ window) or put into the `Mods` folder next to the game.
   setting chooses one by hand.
 * **Stuck at a bridge or an invisible wall** on a mod map - Esc → Options → *Collisions with
   objects* off (also under **Settings → Gameplay**).
-* **Multiplayer: you do not meet the others** - every player needs the host's map. A map
-  installed through the Mods page is passed on; one in the OMSI 2 folder is not.
+* **Multiplayer: you do not meet the others** - every player needs the host's map
+  installed: a game you host does not send it.
 * **Keys do not do what you set** - the **Controls** page shows which driving keys are in
   use (Settings → Driving → *Driving keys*); a key changed there takes effect at once.
 * **Anything else** - when the game ends on an error, the launcher shows it with *Copy report*

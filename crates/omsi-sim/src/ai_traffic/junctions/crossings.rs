@@ -160,7 +160,12 @@ impl TrafficSim {
                 let Some(mt) = self.meeting(&ap, l, dl, c) else {
                     continue;
                 };
+                // (from further off: only for whoever joins from a slip road, `seen_coming`)
+                let far = |d: f32| d > c.other_at + WAY_SEEN;
                 for toward in vehicles_toward(on_lane, coming, mt.m, c.other_at) {
+                    if far(toward.1) && !(c.merge && self.alongside(l, mt.m)) {
+                        continue;
+                    }
                     if let Some(rival) = self.rival(&ap, &mt, toward) {
                         self.weigh_rival(&ap, &mt, &rival, &mut out);
                     }
@@ -345,6 +350,12 @@ impl TrafficSim {
             at_stop,
         } = rival;
         let (st, me_id, l, m) = (&ap.car.state, ap.car.id, mt.l, mt.m);
+        // Where the two run into one lane, one that goes in well ahead is followed, and
+        // needs no more than that of the other either (see `joining`).
+        let (mine, other) = ((ap.i, l, mt.my_room), (j, m, theirs));
+        if mt.c.merge && (claimed || is_on) && !waits_short && self.follows_in(mine, other) {
+            return;
+        }
         if is_on && theirs <= 0.3 {
             // in the meeting place right now: unless this car is further in
             // already (then it is the other one that has to wait)
@@ -364,6 +375,9 @@ impl TrafficSim {
             return;
         }
         let o_prio = self.emergency.is_siren(o.id);
+        if mt.c.merge && !o_prio && self.joins_ahead(mine, other) {
+            return;
+        }
         // (see `too_close_to_pull_out`)
         if ap.jn.inside
             && !ap.committed
@@ -526,6 +540,21 @@ impl TrafficSim {
                 (mt.must_yield, mt.equals),
                 ap.patience,
             );
+            // (where the two run into one lane: ahead of it with the room an AI car gets)
+            let theirs = dm + mt.c.other_at - mt.c.other_before - u.half_len;
+            let ahead = || self.joins_ahead_of((ap.i, l, mt.my_room), (m, theirs, u.speed));
+            if verdict == Verdict::Ruled && mt.c.merge && !u.prio && ahead() {
+                continue;
+            }
+            // (one on a long slip road went in before it looked at who comes along the road)
+            let runs_in = verdict == Verdict::Free
+                && ap.jn.inside
+                && !ap.prio
+                && mt.c.merge
+                && t_j < f32::MAX
+                && self.runs_in_front((ap.i, l, mt.my_room), m, (u.speed, t_j, t_clear))
+                && !ahead();
+            let verdict = if runs_in { Verdict::Hard } else { verdict };
             // (in the way, or only having the right of way)
             let by_rule = match verdict {
                 Verdict::Free => continue,

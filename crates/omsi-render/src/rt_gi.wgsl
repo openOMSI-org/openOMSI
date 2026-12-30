@@ -72,6 +72,7 @@ struct GiLight {
 };
 @group(0) @binding(17) var<storage, read> gi_lights: array<GiLight>;
 @group(0) @binding(18) var<storage, read> gi_grid: array<u32>;
+@group(0) @binding(19) var t_dir_out: texture_storage_2d<rgba16float, write>;
 
 // The street lamps' irradiance at `pt` on a surface facing `n` (02_lamps.wgsl `lamp_light`'s
 // falloff, cone and housing, no shadows, no headlamps: their beams are drawn on the road).
@@ -127,48 +128,17 @@ fn gi_lamps(pt: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return sum;
 }
 
-// Inside the player's vehicle's box (the hits on its seats and walls see the sky only
-// through its windows).
-fn gi_in_vehicle(pt: vec3<f32>) -> bool {
-    if (p.vehicle_box.w < 0.5) {
-        return false;
-    }
-    let d = pt - p.vehicle_now.xyz;
-    let cn = cos(p.vehicle_now.w);
-    let sn = sin(p.vehicle_now.w);
-    let local = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z) - p.vehicle_centre.xyz;
-    return all(abs(local) <= p.vehicle_box.xyz);
-}
-
 // Last frame's picture at the rays' size (`cs_gi_capture`, the reflections' module's `t_hist`
 // binding): rgb its light (not pre-exposed), a the view depth it was drawn at (0: the sky).
 // `p.gi.w` 3 when it is there.
 
-// A point on the player's vehicle where it was a frame ago (rt_denoise.wgsl `vehicle_prev`).
-fn gi_vehicle_prev(pt: vec3<f32>) -> vec3<f32> {
-    if (p.vehicle_box.w < 0.5) {
-        return pt;
-    }
-    let d = pt - p.vehicle_now.xyz;
-    let cn = cos(p.vehicle_now.w);
-    let sn = sin(p.vehicle_now.w);
-    let local = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z) - p.vehicle_centre.xyz;
-    if (any(abs(local) > p.vehicle_box.xyz + vec3<f32>(0.3))) {
-        return pt;
-    }
-    let l = local + p.vehicle_centre.xyz;
-    let cp = cos(p.vehicle_prev.w);
-    let sp = sin(p.vehicle_prev.w);
-    return p.vehicle_prev.xyz + vec3<f32>(l.x * cp - l.y * sp, l.x * sp + l.y * cp, l.z);
-}
-
 // The light last frame's picture had at a hit (w 1), or none (w 0: off it, or the picture
-// showed something nearer there).
-fn gi_seen(pt: vec3<f32>) -> vec4<f32> {
-    if (p.gi.w < 2.5) {
+// showed something nearer or the opposite face of a thin surface).
+fn gi_seen(pt: vec3<f32>, nf: vec3<f32>) -> vec4<f32> {
+    if (p.gi.w < 2.5 || dot(nf, p.eye.xyz - pt) <= 0.0) {
         return vec4<f32>(0.0);
     }
-    let c = p.prev_view_proj * vec4<f32>(gi_vehicle_prev(pt), 1.0);
+    let c = p.prev_view_proj * vec4<f32>(vehicle_prev_pos(pt), 1.0);
     if (c.w <= 0.05) {
         return vec4<f32>(0.0);
     }
@@ -177,7 +147,10 @@ fn gi_seen(pt: vec3<f32>) -> vec4<f32> {
         return vec4<f32>(0.0);
     }
     let size = vec2<i32>(textureDimensions(t_hist));
-    let s = textureLoad(t_hist, min(vec2<i32>(uv * vec2<f32>(size)), size - vec2<i32>(1)), 0);
+    // Match `cs_gi_capture`'s fixed cell centre (`hp * GI_DIV + GI_OFF + 0.5`).
+    let f = (uv * p.size.xy - vec2<f32>(f32(GI_OFF) + 0.5)) / f32(GI_DIV);
+    let q = clamp(vec2<i32>(round(f)), vec2<i32>(0), size - vec2<i32>(1));
+    let s = textureLoad(t_hist, q, 0);
     if (s.a <= 0.0 || abs(s.a - c.w) > 0.03 * c.w + 0.1) {
         return vec4<f32>(0.0);
     }
@@ -185,8 +158,8 @@ fn gi_seen(pt: vec3<f32>) -> vec4<f32> {
 }
 
 // The light a hit sends back along the ray (not pre-exposed): its colour lit by the sun, the
-// sky and the lamps, or its own light if it is unlit.
-fn gi_hit_light(pt: vec3<f32>, d: vec3<f32>, r: Record, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
+// moon, the sky and the lamps, or its own light if it is unlit.
+fn gi_hit_light(pt: vec3<f32>, d: vec3<f32>, r: Record, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nf: vec3<f32>) -> vec3<f32> {
     var albedo = r.color.rgb;
     if (texel.a >= 0.0) {
         albedo = albedo * texel.rgb;
@@ -198,30 +171,51 @@ fn gi_hit_light(pt: vec3<f32>, d: vec3<f32>, r: Record, texel: vec4<f32>, nh: ve
         // (drawn at `exposure.y` pre-exposed: its radiance)
         return albedo * enh.exposure.y / max(enh.exposure.x, 1e-6);
     }
-    var nf = -d;
-    if (dot(nh, nh) > 0.5) {
-        nf = select(nh, -nh, dot(nh, d) > 0.0);
+    let in_veh = in_vehicle_box(pt);
+    if (!in_veh) {
+        let up = smoothstep(0.78, 0.95, nf.z);
+        if (enh.weather.y > 0.01 && up > 0.0) {
+            albedo = mix(albedo, vec3<f32>(0.82, 0.84, 0.88), clamp(enh.weather.y * up * 0.75, 0.0, 0.9));
+        } else if (enh.weather.x > 0.01 && nf.z > 0.7) {
+            let soak = enh.weather.x * (1.0 - clamp(enh.weather.y, 0.0, 1.0)) * smoothstep(0.7, 0.95, nf.z);
+            albedo = albedo * mix(1.0, 0.65, soak);
+        }
     }
     var e = vec3<f32>(0.0);
     let nl = dot(nf, p.sun.xyz);
     if (p.sun.w > 0.0 && nl > 0.0) {
-        if (ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, 0.0, 1500.0, pt + nf * 0.03 - d * 0.02, p.sun.xyz).kind == RAY_QUERY_INTERSECTION_NONE) {
+        let so = pt + nf * 0.03 - d * 0.02;
+        if (ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, 0.0, 1500.0, so, p.sun.xyz).kind == RAY_QUERY_INTERSECTION_NONE) {
+            var vis = 1.0;
+            if (in_veh) {
+                // Tinted bus/car windows attenuate sunlight entering the cabin.
+                vis = select(1.0, 0.45, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_GLASS, 0.0, 40.0, so, p.sun.xyz).kind != RAY_QUERY_INTERSECTION_NONE);
+            }
             let beam = select(1.0, clamp(enh.pbr_ext.x, 0.0, 1.0), enh.pbr_ext.y > 0.5);
-            e = enh.sun.rgb * beam * nl;
+            e = enh.sun.rgb * beam * nl * vis;
+        }
+    } else if (p.sun.w <= 0.0 && max(enh.moon_light.r, enh.moon_light.g) > 1e-9) {
+        let mnl = dot(nf, enh.moon.xyz);
+        if (mnl > 0.0) {
+            var mvis = 1.0;
+            if (enh.moon_light.w > 0.5) {
+                mvis = select(0.0, 1.0, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, 0.0, 1500.0, pt + nf * 0.03 - d * 0.02, enh.moon.xyz).kind == RAY_QUERY_INTERSECTION_NONE);
+            }
+            e = enh.moon_light.rgb * mnl * mvis;
         }
     }
-    let sky_k = select(1.0, 0.3, gi_in_vehicle(pt));
+    let sky_k = select(1.0, 0.3, in_veh);
     e = e + sky_light(nf) * sky_k + gi_lamps(pt + nf * 0.05, nf);
-    return albedo / PI * e;
+    let emit = hit_emissive(r, prim, bary, texel) / max(enh.exposure.x, 1e-6);
+    return albedo / PI * e + emit;
 }
 
 // One ray from `o` along `d`: x y z the light it brings back, w how much of the sky it saw
-// (both already through a pane on its way). Kept lean: at most two queries (a pane, then
-// what is behind it) and the hit lit once after them. (A loop that started the query again
-// past every cut-out texel and lit the hit inside it took the trace from 1 to 6 ms of an
-// M4's 1080p frame - the shader's size, not its rays, kept the GPU from filling up.)
-// A cut-out mesh (leaves, a fence) stops the ray by its texel's coverage there, else the
-// ray is taken as having gone through to the sky.
+// (both already through a pane on its way). Kept lean: at most two queries (past a pane, or
+// past a transparent cut-out gap onto solid geometry behind it) and the hit lit once after
+// them. (A loop that started the query again past every cut-out texel and lit the hit inside
+// it took the trace from 1 to 6 ms of an M4's 1080p frame - the shader's size, not its rays,
+// kept the GPU from filling up.)
 struct GiSample {
     light_sky: vec4<f32>,
     hit_t: f32,
@@ -235,32 +229,49 @@ fn gi_ray(o: vec3<f32>, d: vec3<f32>, seed: vec3<u32>) -> GiSample {
     }
     var through = 1.0;
     var ri = h.instance_custom_data + h.geometry_index;
+    var second_used = false;
     if ((records[ri].flags & 64u) != 0u) {
         // a pane: most of the light through it, and what lies behind
         through = 0.7;
+        second_used = true;
         h = ray_hit(RT_FORCE_OPAQUE, MASK_SEEN, h.t + 0.01, range, o, d);
         if (h.kind == RAY_QUERY_INTERSECTION_NONE) {
             return GiSample(vec4<f32>(0.0, 0.0, 0.0, through), range);
         }
         ri = h.instance_custom_data + h.geometry_index;
     }
-    let pt = o + d * h.t;
-    // (a hit near the end of the range is partly the sky: no edge where it stops)
-    let far = smoothstep(0.5 * range, range, h.t);
-    let seen = gi_seen(pt);
-    if (seen.w > 0.5) {
-        return GiSample(vec4<f32>(seen.rgb * through * (1.0 - far), through * far), h.t);
-    }
-    let r = records[ri];
-    let texel = hit_texel(r, h.primitive_index, h.barycentrics);
+    var r = records[ri];
+    var texel = hit_texel(r, h.primitive_index, h.barycentrics);
     if ((r.flags & 1u) != 0u) {
         let a = select(coverage(r), smoothstep(ALPHA_REF - 0.2, ALPHA_REF + 0.2, texel.a), texel.a >= 0.0);
         if (hash3(seed + vec3<u32>(ri, 3u, 0u)) >= a) {
-            return GiSample(vec4<f32>(0.0, 0.0, 0.0, through), range);
+            if (second_used) {
+                return GiSample(vec4<f32>(0.0, 0.0, 0.0, through), range);
+            }
+            // Reuse the second query slot for solid geometry behind a transparent fence/leaf
+            // gap so gaps in front of a dark wall, road or roof do not leak open sky.
+            h = ray_hit(RT_FORCE_OPAQUE, MASK_SOLID_SEEN, h.t + 0.01, range, o, d);
+            if (h.kind == RAY_QUERY_INTERSECTION_NONE) {
+                return GiSample(vec4<f32>(0.0, 0.0, 0.0, through), range);
+            }
+            ri = h.instance_custom_data + h.geometry_index;
+            r = records[ri];
+            texel = hit_texel(r, h.primitive_index, h.barycentrics);
         }
     }
+    let pt = o + d * h.t;
+    // (a hit near the end of the range is partly the sky: no edge where it stops)
+    let far = smoothstep(0.5 * range, range, h.t);
     let nh = hit_normal(r, h.primitive_index, h.barycentrics, h.world_to_object);
-    let l = gi_hit_light(pt, d, r, texel, nh);
+    var nf = -d;
+    if (dot(nh, nh) > 0.5) {
+        nf = select(nh, -nh, dot(nh, d) > 0.0);
+    }
+    let seen = gi_seen(pt, nf);
+    if (seen.w > 0.5) {
+        return GiSample(vec4<f32>(seen.rgb * through * (1.0 - far), through * far), h.t);
+    }
+    let l = gi_hit_light(pt, d, r, h.primitive_index, h.barycentrics, texel, nf);
     return GiSample(vec4<f32>(finite(l) * through * (1.0 - far), through * far), h.t);
 }
 
@@ -290,6 +301,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (depth <= 0.0) {
         textureStore(t_out, hp, vec4<f32>(0.0, 0.0, 0.0, 1.0));
         textureStore(t_meta_out, hp, vec4<f32>(0.0));
+        textureStore(t_dir_out, hp, vec4<f32>(0.0));
         return;
     }
     let uv = (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw;
@@ -302,11 +314,12 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (fade <= 0.0) {
         textureStore(t_meta_out, hp, vec4<f32>(clip_w, p.gi.x, oct_encode(n)));
         textureStore(t_out, hp, vec4<f32>(0.0, 0.0, 0.0, 1.0));
+        textureStore(t_dir_out, hp, vec4<f32>(0.0));
         return;
     }
     let o = world + n * (0.03 + dist * 0.002);
     let b = basis(n);
-    let rays = select(1u, u32(max(p.gi.y, 1.0)), p.temporal.x < 0.5);
+    let rays = select(1u, u32(max(p.gi.y, 1.0)), p.temporal.x < 0.5 || p.gi.w < 1.5);
     let u0 = gi_noise(hp);
     // (no single ray brighter than the open ground in the sun: a speck of a sunlit pane or a
     // lamp's glass seen by one ray in a hundred stays a speck after the denoiser)
@@ -315,6 +328,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
     let lw = vec3<f32>(0.2126, 0.7152, 0.0722);
     let open = max(dot(sh_conv(n), lw), 1e-6);
     var sum = vec4<f32>(0.0);
+    var dir_sum = vec3<f32>(0.0);
     var hit_sum = 0.0;
     for (var k = 0u; k < rays; k++) {
         // (the R2 sequence on from this frame's blue-noise pair: the rays of a still picture spread)
@@ -328,20 +342,25 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
         let lum = dot(s.rgb, lw);
         // (the sky this ray saw, weighted by the sky's light its way)
         let sky = s.a * dot(sh_irradiance(d), lw) / open;
-        s = vec4<f32>(s.rgb * min(1.0, cap / max(lum, 1e-6)), sky);
+        let k_cap = min(1.0, cap / max(lum, 1e-6));
+        let rgb_c = s.rgb * k_cap;
+        s = vec4<f32>(rgb_c, sky);
         sum += s;
+        dir_sum += d * (lum * k_cap);
     }
     sum = sum / f32(rays);
     let avg_hit = hit_sum / f32(rays);
     textureStore(t_meta_out, hp, vec4<f32>(clip_w, avg_hit, oct_encode(n)));
     // (cosine-weighted: the irradiance is pi times the rays' mean radiance)
     let e = sum.rgb * PI;
-    textureStore(t_out, hp, vec4<f32>(e * fade, mix(1.0, clamp(sum.a, 0.0, 2.0), fade)));
+    let dir_e = (dir_sum / f32(rays)) * PI;
+    textureStore(t_out, hp, vec4<f32>(e * fade, mix(1.0, clamp(sum.a, 0.0, 3.0), fade)));
+    textureStore(t_dir_out, hp, vec4<f32>(dir_e * fade, 0.0));
 }
 
-// After the main pass: the picture at the rays' size for the next frame's rays (`gi_seen`) -
-// one hardware 2 x 2 bilinear tap at the exact center of the 4 x 4 block (un-exposed) and its
-// linear view depth.
+// After the main pass (before RT reflections): the picture at the rays' size for the next
+// frame's rays (`gi_seen`) - depth-consistent 2 x 2 average at the block centre (so bright
+// sky cannot bleed into foreground silhouettes), un-exposed and with aerial fog removed.
 @compute @workgroup_size(8, 8)
 fn cs_gi_capture(@builtin(global_invocation_id) gid: vec3<u32>) {
     let hp = vec2<i32>(gid.xy);
@@ -359,8 +378,26 @@ fn cs_gi_capture(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let lin0 = linear_depth(depth);
     let inv_exp = 1.0 / max(enh.exposure.x, 1e-6);
-    // (pixel centers sit at k + 0.5, so base + 2.0 hits the exact midpoint of the center 2 x 2)
-    let uv = clamp(vec2<f32>(base + vec2<i32>(GI_OFF)), vec2<f32>(0.5), p.size.xy - vec2<f32>(0.5)) * p.size.zw;
-    let c = textureSampleLevel(t_scene, s_lin, uv, 0.0).rgb * inv_exp;
+    let tol = 0.03 * lin0 + 0.1;
+    var sum = textureLoad(t_scene, px, 0).rgb;
+    var cnt = 1.0;
+    for (var j = -1; j <= 0; j++) {
+        for (var i = -1; i <= 0; i++) {
+            if (i == 0 && j == 0) {
+                continue;
+            }
+            let q = clamp(px + vec2<i32>(i, j), vec2<i32>(0), size - vec2<i32>(1));
+            let dq = textureLoad(t_depth, q, 0);
+            if (dq > 0.0 && abs(linear_depth(dq) - lin0) < tol) {
+                sum += textureLoad(t_scene, q, 0).rgb;
+                cnt += 1.0;
+            }
+        }
+    }
+    var c = (sum / cnt) * inv_exp;
+    let ext = exp(-(enh.fog.x + enh.fog.w) * lin0);
+    if (ext < 0.995) {
+        c = max((c - enh.fog_color.rgb * (1.0 - ext)) / max(ext, 0.25), vec3<f32>(0.0));
+    }
     textureStore(t_out, hp, vec4<f32>(finite(c), lin0));
 }

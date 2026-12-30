@@ -10,7 +10,10 @@
 #![recursion_limit = "256"]
 
 pub mod achievements;
+pub mod ai_list_profiles;
 pub mod ai_lists;
+pub mod campaign;
+pub mod company;
 pub mod crash;
 pub mod depot;
 mod file_dialog;
@@ -46,7 +49,7 @@ mod trip_paths;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
 };
-pub use trip_paths::trip_path;
+pub use trip_paths::{network_routes, trip_path};
 
 pub use file_dialog::{pick_file, pick_folder, pick_graphics_profile, pick_hofs, pick_mod};
 pub use hof_sync::{MapHofOffer, add_shared_hofs, share_map_hofs};
@@ -366,7 +369,7 @@ pub fn default_hof(
         .or_else(|| like(&[want.as_str()]))
         .or(Some(want.clone()).filter(|w| !w.is_empty()))
         .or_else(|| like(&map_hints))
-        .or_else(|| v.hofs.first().cloned())
+        .or_else(|| v.hofs.iter().find(|h| !is_own_depot(h)).cloned())
         .unwrap_or_default()
 }
 
@@ -436,6 +439,10 @@ fn register_roots(content: &Path) {
     // looked for once, at the start, and a folder set later was never a root)
     if let Some(r) = find_root(&load_config_raw().root) {
         omsi_cfg::add_content_root(r);
+        // openOMSI's own content after it, as the game has it (#712)
+        if let Some(own) = omsi_cfg::builtin::content_root() {
+            omsi_cfg::add_content_root(own);
+        }
     }
 }
 
@@ -548,6 +555,11 @@ fn bases() -> Vec<PathBuf> {
     }
     if let Ok(r) = root() {
         v.push(r);
+        v.extend(omsi_cfg::builtin::content_root());
+    }
+    // buses in publisher packs, after every plain folder, as the game mounts them
+    if let Some(c) = content_dir() {
+        v.extend(omsi_cfg::publisher::mount_vehicle_packs(&c, &v));
     }
     v
 }
@@ -651,7 +663,7 @@ pub fn start_install(src: &Path, mode: &str) -> Result<install::Progress> {
     if !src.exists() {
         return Err(anyhow!("{} does not exist", src.display()));
     }
-    let from_inbox = src.starts_with(content.join("Mods"));
+    let from_inbox = install::is_inbox(&content, src);
     let job = install::start(
         content,
         root().ok(),
@@ -1600,6 +1612,17 @@ pub fn list_vehicles() -> Result<Vec<VehicleInfo>> {
     list_vehicles_progress(|_, _, _| {})
 }
 
+/// Is `name` a depot of openOMSI's own content (the test track's)? No bus takes it by itself on
+/// a map that does not name it, as in the game (`omsi_vehicle::hof::first_depot`).
+fn is_own_depot(name: &str) -> bool {
+    omsi_cfg::builtin::content_root().is_some_and(|root| {
+        omsi_cfg::vfs::read_dir_paths(&root.join("HOFs"))
+            .iter()
+            .filter_map(|p| omsi_vehicle::Hof::read_name(p))
+            .any(|n| n.trim().eq_ignore_ascii_case(name.trim()))
+    })
+}
+
 /// The depot files (by `[name]`) beside bus or map file `bus` (relative to `root`) whose IBIS
 /// trips carry line `line`, the fullest first, read once per file and line.
 pub fn depot_names_with_line(root: &Path, bus: &str, line: &str) -> Vec<String> {
@@ -1616,6 +1639,7 @@ pub fn depot_names_with_line(root: &Path, bus: &str, line: &str) -> Vec<String> 
         .map(|dir| {
             let mut hofs: Vec<omsi_vehicle::Hof> = omsi_vehicle::hof::depot_files(dir)
                 .into_iter()
+                .filter(|p| !omsi_cfg::builtin::is_ours(p))
                 .filter_map(|p| omsi_vehicle::Hof::load(&p).ok())
                 .filter(|h| h.has_line(line))
                 .collect();
@@ -1689,6 +1713,10 @@ pub fn list_vehicles_progress(
                 subs.sort();
                 stamped.extend(subs);
             }
+        }
+        // (what a bus of an encrypted pack says is not written into the index)
+        if dirs.iter().any(|d| omsi_cfg::vfs::in_encrypted_pack(d)) {
+            return read_vehicle_folder(folder, dirs, lang).0;
         }
         index::cached(key, index::folder_stamp(&stamped), || {
             read_vehicle_folder(folder, dirs, lang)
@@ -1942,14 +1970,16 @@ pub struct WeatherInfo {
     pub snow: bool,
     #[serde(default)]
     pub installed: bool,
+    /// Saved by the player: it can be replaced and deleted.
+    #[serde(default)]
+    pub own: bool,
 }
 
 pub use omsi_content::weather_choice::metar_airports;
-mod airports;
 mod announce_keys;
-pub use airports::nearest_airport;
+pub use omsi_map::airports::nearest_airport;
 mod custom_weather;
-pub use custom_weather::{CustomWeather, custom_weather};
+pub use custom_weather::{CustomWeather, custom_weather, delete_weather, save_weather};
 
 pub fn list_weather() -> Result<Vec<WeatherInfo>> {
     root()?;
@@ -2054,6 +2084,7 @@ fn read_weather(f: &Path, lang: &str) -> Option<WeatherInfo> {
         precip,
         snow: w.snow,
         installed: in_content(f),
+        own: w.own && in_content(f),
     })
 }
 
@@ -2160,6 +2191,8 @@ pub struct StopInfo {
     /// Seconds after the trip's departure (`arr` is their sum).
     #[serde(skip)]
     pub after: f64,
+    /// The bus drives by without calling (`[profile_otherstopping]` 2): lists leave it out.
+    pub passed: bool,
 }
 
 /// One trip of a tour, as OMSI's timetable dialog lists it: when it leaves, from where to
@@ -2183,6 +2216,10 @@ pub struct TripInfo {
 
 #[derive(Serialize, Clone, Debug)]
 pub struct TourInfo {
+    /// Whether this same service can be loaded on the previous calendar date.
+    pub prep_previous: bool,
+    /// Trips beyond 24:00 normally belong to yesterday's tour.
+    pub from_yesterday: bool,
     /// Selection identity within a line; the displayed number may repeat on other days.
     pub id: String,
     pub number: String,
@@ -2222,6 +2259,21 @@ impl LineInfo {
     }
 }
 
+/// Which of a trip's `n` stations its profile has the bus pass without calling. None on a trip
+/// that calls at fewer than two (a depot run passes them all): its stations are all it has.
+fn passed_stations(profile: Option<&omsi_timetable::TripProfile>, n: usize) -> Vec<bool> {
+    let mut passed = vec![false; n];
+    for &(i, kind) in profile.iter().flat_map(|p| &p.other_stopping) {
+        if let Some(p) = usize::try_from(i).ok().and_then(|i| passed.get_mut(i)) {
+            *p = kind == 2;
+        }
+    }
+    if passed.iter().filter(|p| !**p).count() < 2 {
+        passed.fill(false);
+    }
+    passed
+}
+
 /// The date the game starts on without `--date` (its clock's default, day 150 of 1989), and
 /// the launcher's own default date.
 pub const DEFAULT_DATE: &str = "1989-05-30";
@@ -2240,7 +2292,7 @@ pub struct TripPath {
 /// trip uses, and the tile's place in `global.cfg`'s `[map]` list. It is the game's own
 /// `LaneKey` (`schedule::steps_of` builds the same three fields), so the launcher's map
 /// picture can find the very lane the game would drive the trip on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RoadPiece {
     pub tile_x: i32,
     pub tile_y: i32,
@@ -2307,15 +2359,7 @@ pub fn chain_path(map: &str, date: &str, stops: &[i64]) -> Result<TripPath> {
         .parent()
         .map(|p| p.to_path_buf())
         .context("map folder")?;
-    let data = timetable_for_date(&map_dir, date);
-    let tiles = omsi_map::GlobalCfg::load(&map_dir.join("global.cfg"))
-        .map(|g| g.raw_tiles)
-        .unwrap_or_default();
-    let at = |tile_index: f64| tiles.get(tile_index as usize).copied();
-    Ok(TripPath {
-        route: link_route(&data, stops, &at),
-        stops: stops.to_vec(),
-    })
+    trip_paths::chain(&map_dir, date, stops)
 }
 
 /// The lines of a map's timetable on `date` (`YYYY-MM-DD`, the game's default when empty):
@@ -2340,6 +2384,13 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
     let chrono = omsi_map::active_chrono_dirs(map_dir, code);
     let off = omsi_map::chrono_deactivated_lines(&chrono);
     let data = omsi_timetable::TimetableData::load_with_chrono(map_dir, &chrono, &off);
+    // Only a Chrono boundary warrants reading a second timetable. Do this once per
+    // list, never on a frame or for each click. Keep the world's date independent.
+    let previous = omsi_map::active_chrono_dirs(map_dir, day_before(code));
+    let before = (previous != chrono).then(|| {
+        let off = omsi_map::chrono_deactivated_lines(&previous);
+        omsi_timetable::TimetableData::load_with_chrono(map_dir, &previous, &off)
+    });
     // which tours run that day: the tour's mask as the game reads it (bits 0-6 Monday to
     // Sunday, 7 a public holiday, 8 school days, 9 school holidays: the original, #1883)
     let calendar = omsi_map::Calendar::load(&map_dir.join("Holidays.txt")).unwrap_or_default();
@@ -2369,6 +2420,19 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
     for b in &data.bus_stops {
         stop_name.entry(b.object_id).or_insert(b.name.trim());
     }
+    let runs_on = |mask: i32, c: i32| {
+        let day = if calendar.is_holiday(c) {
+            1 << 7
+        } else {
+            1 << weekday(c)
+        };
+        let school = if calendar.in_holiday_range(c) {
+            1 << 9
+        } else {
+            1 << 8
+        };
+        mask & day != 0 && mask & school != 0
+    };
     let mut next_runs: HashMap<i32, Option<String>> = HashMap::new();
     let mut out = Vec::new();
     for l in &data.lines {
@@ -2379,29 +2443,16 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
         let mut tours = Vec::new();
         for (index, t) in l.tours.iter().enumerate() {
             let mask = t.extra.trim().parse::<i32>().unwrap_or(1023);
-            let runs_on = |c: i32| {
-                let day = if calendar.is_holiday(c) {
-                    1 << 7
-                } else {
-                    1 << weekday(c)
-                };
-                let school = if calendar.in_holiday_range(c) {
-                    1 << 9
-                } else {
-                    1 << 8
-                };
-                mask & day != 0 && mask & school != 0
-            };
             // (and yesterday's night tour: its trips past 24:00 run today, #1576)
             let night = t.trips.iter().any(|tt| tt.departure >= 24.0 * 60.0);
             let runs = (mask & day_bit != 0 && mask & school_bit != 0)
-                || (night && runs_on(day_before(code)));
+                || (night && runs_on(mask, day_before(code)));
             let next_run = next_runs
                 .entry(mask)
                 .or_insert_with(|| {
                     (0..400)
                         .map(|k| add_days(code, k))
-                        .find(|c| runs_on(*c))
+                        .find(|c| runs_on(mask, *c))
                         .map(|c| format!("{:04}-{:02}-{:02}", c / 10000, c / 100 % 100, c % 100))
                 })
                 .clone();
@@ -2411,10 +2462,11 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                     continue;
                 };
                 let departure = tt.departure as f64 * 60.0;
-                let duration = trip
+                let profile = trip
                     .profiles
                     .get(tt.profile.max(0) as usize)
-                    .or(trip.profiles.first())
+                    .or(trip.profiles.first());
+                let duration = profile
                     .map(|p| p.factor as f64 * 60.0)
                     .filter(|d| *d > 0.0)
                     .unwrap_or(600.0);
@@ -2435,6 +2487,7 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                 } else {
                     trip.stations.clone()
                 };
+                let passed = passed_stations(profile, stations.len());
                 let mut lens = Vec::new();
                 for w in stations.windows(2) {
                     lens.push(link_length.get(&(w[0], w[1])).copied().unwrap_or(500.0));
@@ -2461,6 +2514,7 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                         arr: t_at,
                         dep: t_at,
                         after,
+                        passed: passed[i],
                     });
                     if i < lens.len() {
                         acc += lens[i];
@@ -2471,12 +2525,14 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                 {
                     termini.push(trip.terminus.trim().to_string());
                 }
+                let served: Vec<&StopInfo> = stops.iter().filter(|s| !s.passed).collect();
+                // (where the bus stands at `departure`, also when it takes nobody on there)
                 let from = stops.first().map(|s| s.name.clone()).unwrap_or_default();
-                if stops.len() >= 2 && ends.as_ref().is_none_or(|e| stops.len() > e.0) {
+                if served.len() >= 2 && ends.as_ref().is_none_or(|e| served.len() > e.0) {
                     ends = Some((
-                        stops.len(),
-                        from.clone(),
-                        stops.last().map(|s| s.name.clone()).unwrap_or_default(),
+                        served.len(),
+                        served.first().map(|s| s.name.clone()).unwrap_or_default(),
+                        served.last().map(|s| s.name.clone()).unwrap_or_default(),
                     ));
                 }
                 let index = trips.len() + 1;
@@ -2499,7 +2555,42 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
             let first = trips.first().map(|t| t.departure).unwrap_or(0.0);
             let last = trips.last().map(|t| t.arrival).unwrap_or(0.0);
             let id = serde_json::to_string(&(index, &t.number, &t.ai_group, &t.extra))?;
+            // The game resolves a displayed number to the first available tour,
+            // falling back to the first of that number. A weekend variant with
+            // the same number must never take the place of the selected duty.
+            let prep_previous = if trips.iter().any(|x| x.departure.rem_euclid(86400.) < 1800.) {
+                let old = before
+                    .as_ref()
+                    .and_then(|d| d.lines.iter().find(|line| line.name == l.name));
+                let candidates = old
+                    .unwrap_or(l)
+                    .tours
+                    .iter()
+                    .filter(|x| x.number.eq_ignore_ascii_case(&t.number));
+                let yesterday = day_before(code);
+                let selected = candidates
+                    .clone()
+                    .find(|x| {
+                        let mask = x.extra.trim().parse::<i32>().unwrap_or(1023);
+                        runs_on(mask, yesterday)
+                            || (x.trips.iter().any(|tt| tt.departure >= 1440.)
+                                && runs_on(mask, day_before(yesterday)))
+                    })
+                    .or_else(|| candidates.into_iter().next());
+                selected == Some(t)
+                    && before.as_ref().is_none_or(|data| {
+                        old.is_some()
+                            && t.trips.iter().all(|tt| {
+                                data.trips.iter().find(|x| x.is_named(&tt.trip))
+                                    == trip_named.get(&key(&tt.trip)).copied()
+                            })
+                    })
+            } else {
+                true
+            };
             tours.push(TourInfo {
+                prep_previous,
+                from_yesterday: night && runs_on(mask, day_before(code)),
                 id,
                 number: t.number.clone(),
                 ai_group: t.ai_group.clone(),
@@ -2528,6 +2619,42 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
     }
     out.sort_by(|a, b| natural_key(&a.name).cmp(&natural_key(&b.name)));
     Ok(out)
+}
+
+/// Suggest a calendar start for the native launcher without shifting the trip itself.
+pub fn trip_start(
+    day: &str,
+    departure: f64,
+    prep: i32,
+    real_date: bool,
+    tour: Option<&TourInfo>,
+) -> (i32, String, bool) {
+    let departure = (departure / 60.0).floor() as i32;
+    let minute = departure.rem_euclid(1440);
+    let next =
+        prep > 0 && departure >= 1440 && tour.is_some_and(|t| !t.from_yesterday) && !real_date;
+    let Some(code) = omsi_map::date_code(day) else {
+        return (minute, day.to_string(), false);
+    };
+    let early = minute < prep;
+    if early && (real_date || (!next && tour.is_some_and(|t| !t.prep_previous))) {
+        return (0, day.to_string(), true);
+    }
+    let date = match (next, early) {
+        (true, false) => add_days(code, 1),
+        (false, true) => day_before(code),
+        _ => code,
+    };
+    (
+        (minute - prep).rem_euclid(1440),
+        format!(
+            "{:04}-{:02}-{:02}",
+            date / 10000,
+            date / 100 % 100,
+            date % 100
+        ),
+        false,
+    )
 }
 
 mod date_codes;
@@ -2853,6 +2980,7 @@ pub fn create_profile(name: &str, sex: &str) -> Result<Profile> {
             } else {
                 sex.trim().to_string()
             },
+            employ_date: personnel::today(),
             ..Default::default()
         };
         d.save(&file)?;
@@ -2913,8 +3041,10 @@ pub fn delete_profile(name: &str) -> Result<()> {
     delete_profile_sessions(&data_dir().join("sessions"), name)
 }
 
+mod personnel;
 #[cfg(test)]
 mod profile_cleanup_tests;
+pub use personnel::{DriverDetails, driver_details, save_driver_details};
 
 // ---------------------------------------------------------------------------------------
 // key bindings: the newer of ~/.openomsi/Inputs/keyboard.cfg and the content folder's once
@@ -3199,7 +3329,9 @@ static IN_PROCESS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new
 /// The command line of a game the launcher asked for (taken once).
 pub fn take_in_process_launch() -> Option<Vec<String>> {
     let asked = IN_PROCESS.lock().unwrap_or_else(|e| e.into_inner()).take();
-    asked.or_else(autostart::take)
+    let line = asked.or_else(autostart::take)?;
+    instances::begins_here(&line);
+    Some(line)
 }
 
 /// Whether games run inside the launcher's own process (a phone, an iPhone, an iPad: an app
@@ -3331,6 +3463,8 @@ pub fn cli(cmd: &str, arg: &str) -> Result<Value> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod trip_preparation_tests;
 
 /// The machine's local date and time: (year, month, day, hour, minute).
 #[cfg(unix)]

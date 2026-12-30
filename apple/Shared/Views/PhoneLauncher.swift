@@ -40,6 +40,10 @@ struct PhoneLauncher: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: store.phoneSheet)
+        .padTarget(PadActions(tabs: { step in
+            let i = Self.tabs.firstIndex { $0.id == store.phoneTab } ?? 0
+            store.phoneTab = Self.tabs[(i + step + Self.tabs.count) % Self.tabs.count].id
+        }))
         .onAppear {
             if !store.snapshot.root_ok {
                 store.phoneTab = "more"
@@ -72,7 +76,7 @@ struct PhoneLauncher: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
             }
         }
         .padding(.vertical, 6)
@@ -128,7 +132,7 @@ struct PhoneRow: View {
             .overlay(alignment: .top) { if divider { Rectangle().fill(Color.white.opacity(0.04)).frame(height: 1) } }
             .contentShape(Rectangle())
         }
-        .buttonStyle(PhonePressStyle())
+        .buttonStyle(.phonePress)
     }
 }
 
@@ -138,6 +142,16 @@ struct PhonePressStyle: ButtonStyle {
         configuration.label.background(configuration.isPressed ? Theme.surface2 : .clear)
     }
 }
+
+#if os(iOS)
+extension PrimitiveButtonStyle where Self == PadStyle<PhonePressStyle> {
+    static var phonePress: Self { PadStyle(look: PhonePressStyle(), inside: true) }
+}
+#else
+extension ButtonStyle where Self == PhonePressStyle {
+    static var phonePress: Self { PhonePressStyle() }
+}
+#endif
 
 /// Two or more big choices side by side (Timetable | Free drive, the seasons).
 struct PhoneSegmented: View {
@@ -155,7 +169,7 @@ struct PhoneSegmented: View {
                         .background(on ? Theme.surface3 : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
             }
         }
         .padding(4)
@@ -219,7 +233,7 @@ struct PhoneDrive: View {
             .padding(.horizontal, 12).frame(height: 34)
             .background(Theme.bg.opacity(0.78), in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 
     private var list: some View {
@@ -241,7 +255,7 @@ struct PhoneDrive: View {
                 PhoneSegmented(items: [("line", "Timetable"), ("free", "Free drive")], selection: c.free ? "free" : "line") { store.act("free", ["on": $0 == "free"]) }
                 PhoneGroup {
                     if !c.free {
-                        PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.line?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))
+                        PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.pickedLine?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))
                         PhoneRow(icon: "calendar", label: "Tour", value: store.tour.map { "\($0.number) - \($0.days)" } ?? "-", divider: true, action: open(.tour))
                         PhoneRow(icon: "clock.arrow.circlepath", label: "First trip", value: store.startTrip.map { "\(hhmm($0.departure)) \($0.from)" } ?? "-", sub: store.startTrip.flatMap { $0.km > 0 ? String(format: "%.1f km", $0.km) : nil }, divider: true, action: open(.trip))
                     }
@@ -268,7 +282,7 @@ struct PhoneDrive: View {
                                 PhoneRow(icon: "clock.arrow.circlepath", label: LocalizedStringKey(s.name), value: Date(timeIntervalSince1970: TimeInterval(s.saved)).formatted(date: .abbreviated, time: .shortened), trailing: "play.fill") {
                                     if !store.starting { store.continueLast(pick: i) }
                                 }
-                                if c.lan_mode != "join" { DeleteSaveButton { deleting = s }.padding(.trailing, 6) }
+                                if c.lan_mode != "join" { SaveMenu(save: s) { deleting = s }.padding(.trailing, 6) }
                             }
                             .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Color.white.opacity(0.04)).frame(height: 1) } }
                         }
@@ -307,11 +321,11 @@ struct TrailingSwitchStyle: ToggleStyle {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
-/// The big amber Start button over the bus.
+/// The big orange Start button over the bus.
 struct PhoneStartButton: View {
     @Environment(LauncherStore.self) private var store
 
@@ -331,7 +345,8 @@ struct PhoneStartButton: View {
             .shadow(color: .black.opacity(0.4), radius: 12, y: 8)
             .opacity(enabled ? 1 : 0.5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain(first: true))
+        .padTarget(PadActions(start: { store.start() }))
         .disabled(!enabled)
     }
 }
@@ -373,7 +388,7 @@ struct PhoneSheetView: View {
                     Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
                 Text(sheet.title).font(.inter(17, .semibold))
                 Spacer()
             }
@@ -384,6 +399,7 @@ struct PhoneSheetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background(Theme.bg.ignoresSafeArea())
+        .padLayer(1, back: close)
     }
 
     private func close() { store.phoneSheet = nil }
@@ -394,7 +410,7 @@ struct PhoneSheetView: View {
         case .map: list { mapTiles }
         case .bus: list { busList }
         case .paint: list { paints }
-        case .line: list { lines }
+        case .line: split { lines } map: { LineNetworkPanel(chosen: close) }
         case .tour: list { tours }
         case .trip: split { trips } map: { RouteMapPanel() }
         case .entry: split { entries } map: { RouteMapPanel() }
@@ -442,7 +458,7 @@ struct PhoneSheetView: View {
             .opacity(dim ? 0.6 : 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain(first: on))
         .id(on ? "on" : nil)
     }
 
@@ -477,7 +493,7 @@ struct PhoneSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain(first: on))
             }
         }
     }
@@ -527,15 +543,15 @@ struct PhoneSheetView: View {
 
     @ViewBuilder
     private var lines: some View {
-        let all = store.lines.filter { $0.user_allowed && !$0.tours.isEmpty }
-        NextDepartures(lines: all, big: true) { close() }
+        let all = store.drivable
+        NextDepartures(lines: store.lineLists.map, big: true) { close() }
             .padding(.bottom, 6)
         LineList(lines: all, big: true) { close() }
     }
 
     @ViewBuilder
     private var tours: some View {
-        if let line = store.line {
+        if let line = store.pickedLine {
             if let t = store.tour { TourBuses(tour: t).padding(.bottom, 6) }
             TourList(line: line, big: true) { close() }
         }
@@ -657,7 +673,7 @@ struct PhoneTimeSheet: View {
                 .background(Theme.surface3, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .opacity(disabled ? 0.4 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .disabled(disabled)
     }
 
@@ -685,29 +701,31 @@ struct PhoneMore: View {
                         Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                     Text("More").font(.inter(15)).foregroundStyle(Theme.muted)
                     Spacer()
                 }
                 .padding(.horizontal, 8)
                 PageView(page: p)
             }
+            .padTarget(PadActions(back: { store.phoneMore = nil }))
         } else {
-            let running = store.snapshot.instances.filter { $0.running != false }.count
             Scroll {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("More").font(.inter(22, .bold)).padding(.horizontal, 4).padding(.bottom, 2)
-                    DriverChip { store.phoneTab = "profile" }
-                    PhoneGroup {
-                        PhoneRow(icon: Page.games.icon, label: "Running games", value: running > 0 ? "\(running)" : "") { store.phoneMore = .games }
-                        PhoneRow(icon: Page.tutorials.icon, label: "Tutorials", divider: true) { store.phoneMore = .tutorials }
-                        PhoneRow(icon: Page.setup.icon, label: "Setup", value: store.snapshot.root_ok ? "" : String(localized: "OMSI 2 not found"), divider: true) { store.phoneMore = .setup }
-                    }
-                    PhoneGroup {
-                        PhoneRow(icon: Page.depot.icon, label: "Depot") { store.phoneMore = .depot }
-                        PhoneRow(icon: Page.timetable.icon, label: "Timetable", divider: true) { store.phoneMore = .timetable }
-                        PhoneRow(icon: Page.controls.icon, label: "Controls", divider: true) { store.phoneMore = .controls }
-                        PhoneRow(icon: Page.profile.icon, label: "Profile", value: store.snapshot.config.profile, divider: true) { store.phoneTab = "profile" }
+                    DriverChip { store.show(.profile) }
+                    ForEach(store.groups.indices, id: \.self) { i in
+                        // (the tab bar has the others)
+                        let pages = store.groups[i].pages.filter { p in p != .home && !PhoneLauncher.tabs.contains { $0.id == p.rawValue } }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(store.groups[i].title).font(.inter(12.5, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
+                                .accessibilityAddTraits(.isHeader)
+                            PhoneGroup {
+                                ForEach(pages) { p in
+                                    PhoneRow(icon: p.icon, label: p.title, value: value(p), divider: p != pages.first) { store.show(p) }
+                                }
+                            }
+                        }
                     }
                     Text("openOMSI \(store.version)").font(.inter(12)).foregroundStyle(Theme.muted).padding(.horizontal, 4).padding(.top, 4)
                 }
@@ -716,5 +734,16 @@ struct PhoneMore: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private func value(_ p: Page) -> String {
+        let n = switch p {
+        case .games: store.snapshot.instances.filter { $0.running != false }.count
+        case .friends: store.friends?.list?.asks.count ?? 0
+        case .troubleshoot: store.problems.count
+        default: 0
+        }
+        if p == .setup, !store.snapshot.root_ok { return String(localized: "OMSI 2 not found") }
+        return n > 0 ? "\(n)" : ""
     }
 }

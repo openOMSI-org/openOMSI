@@ -21,6 +21,12 @@ pub(crate) fn dir() -> Option<std::path::PathBuf> {
     crate::settings::Settings::path().and_then(|p| p.parent().map(|d| d.join("remote")))
 }
 
+pub(crate) fn bus_name(v: &omsi_sim::VehicleInstance) -> String {
+    let def = &v.ty.def;
+    let short = omsi_launcher_lib::vehicle_type_label(&def.type_name, &def.path);
+    omsi_launcher_lib::display_bus_name(&format!("{} {short}", def.manufacturer))
+}
+
 impl App {
     pub(crate) fn remote_description(&self) -> String {
         match self.integrations.remote.server.as_ref() {
@@ -31,7 +37,7 @@ impl App {
     }
 
     fn remote_switch(&mut self) {
-        let wanted = self.settings.remote_cockpit && self.args.server.is_none();
+        let wanted = self.settings.remote_cockpit;
         let port = self.settings.remote_cockpit_port;
         if self.integrations.remote.must_stop(wanted, port) {
             for c in self.integrations.remote.stop() {
@@ -167,7 +173,10 @@ impl App {
         };
         server.set_pairing(self.menus.game_panels.remote.is_some());
         if server.take_paired() && self.menus.game_panels.remote.take().is_some() {
-            self.service_msg = Some((omsi_ui::tr("Phone or tablet connected").into_owned(), 4.0));
+            self.service_msg = Some((
+                omsi_ui::i18n::tr_fill("Phone or tablet connected", &[]),
+                4.0,
+            ));
         }
         let lang = omsi_sim::vehicle_api::locale();
         if r.lang != lang {
@@ -231,10 +240,8 @@ impl App {
             action_aliases: crate::player::ACTION_ALIASES,
         };
         let describe = |v: &omsi_sim::VehicleInstance| {
-            let def = &v.ty.def;
-            let short = omsi_launcher_lib::vehicle_type_label(&def.type_name, &def.path);
             (
-                omsi_launcher_lib::display_bus_name(&format!("{} {short}", def.manufacturer)),
+                bus_name(v),
                 p.map(|p| p.bound_actions()).unwrap_or_default(),
             )
         };

@@ -1126,6 +1126,39 @@ fn a_footway_over_a_surface_plate_is_seen_from_every_angle() {
     );
 }
 
+/// A road covers the ground flush with it, and not a footway a centimetre over it, however high
+/// the camera is.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_road_seen_from_above_does_not_cover_a_footway_on_it() {
+    let mut renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let mut sheet = |colour: [f32; 4]| {
+        let mesh = renderer.add_mesh(&mut scene, &grid(0.0, 0.0, 0.0, 150.0, 60, 0.0, false));
+        let material = renderer.add_material(&mut scene, None, AlphaMode::Opaque, colour, true);
+        (mesh, vec![material])
+    };
+    let (ground, blue) = sheet([0.0, 0.0, 1.0, 1.0]);
+    let (road, red) = sheet([1.0, 0.0, 0.0, 1.0]);
+    let (footway, green) = sheet([0.0, 1.0, 0.0, 1.0]);
+    let i = renderer.add_instance(&mut scene, ground, DVec3::ZERO, Mat4::IDENTITY, blue);
+    scene.instances[i].render_phase = RenderPhase::Terrain;
+    let i = renderer.add_surface_instance(&mut scene, road, DVec3::ZERO, Mat4::IDENTITY, red);
+    scene.instances[i].render_phase = RenderPhase::Spline;
+    let [r, _, b] = count(&mut renderer, &mut scene);
+    assert!(
+        r > 15_000 && b <= r / 200,
+        "{r} pixels of the road, {b} of the ground"
+    );
+    let up = DVec3::new(0.0, 0.0, 0.012);
+    renderer.add_instance(&mut scene, footway, up, Mat4::IDENTITY, green);
+    let [r, g, _] = count(&mut renderer, &mut scene);
+    assert!(
+        g > 15_000 && r <= g / 200,
+        "{r} pixels of the road, {g} of the footway"
+    );
+}
+
 /// A sign of two meshes in one plane laid on a sign of three: its second mesh is seen, not a
 /// mix of its two.
 #[test]

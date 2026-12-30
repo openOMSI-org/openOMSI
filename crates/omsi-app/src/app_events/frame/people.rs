@@ -6,6 +6,8 @@ impl App {
     /// The LAN session (a stage of its own: a joining player's bus is loaded here, and that
     /// frame was counted as the people's).
     pub(super) fn frame_lan(&mut self, dt: f32) {
+        // (before anything is received: the first lines of a session come at once)
+        crate::player_list::mark_blocked(self);
         self.tick_lan(dt);
     }
 
@@ -40,7 +42,8 @@ impl App {
             );
             // (#3281) a bus whose announcements the game cannot press on says so once a trip,
             // where the player is looking, rather than only in `game.log`
-            if let Some(text) = note {
+            if let Some(text) = note.filter(|_| self.settings.tells(omsi_hud::notes::Topic::Other))
+            {
                 crate::ui::push_notice(
                     &mut self.menus.notices,
                     crate::ui::Notice {
@@ -317,7 +320,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 .player
                 .as_ref()
                 .map(|p| h.player_bus_view(&p.vehicle));
-            cx.traffic.pipeline.owe_people(step_dt, w.data(), bus);
+            cx.traffic
+                .pipeline
+                .owe_people(step_dt, w.data(), bus, h.bus_numbers);
         } else {
             took |= steps::tick_humans(
                 h,
@@ -331,10 +336,11 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             );
         }
         if let Some(m) = h.take_message() {
-            *cx.ui.service_msg = Some((omsi_ui::tr(&m).into_owned(), 6.0));
+            let said = omsi_ui::i18n::tr_fill(&m, &[]);
+            *cx.ui.service_msg = Some((omsi_hud::notes::from_passenger(said), 6.0));
         }
         if let Some(t) = h.take_dialog().and_then(|n| passenger_dialog(&n)) {
-            *cx.ui.service_msg = Some((t, 5.0));
+            *cx.ui.service_msg = Some((omsi_hud::notes::from_passenger(t), 5.0));
         }
         if let Some(p) = cx.player.player.as_mut() {
             if took {
@@ -349,6 +355,12 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 // (0x62e42c), not the cab's stop button `door_haltewunsch`,
                 // whose switch and brake sounds some buses play
                 p.vehicle.trigger("int_haltewunsch");
+            }
+            if std::mem::take(&mut h.pram_request) {
+                p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
+            }
+            for trigger in std::mem::take(&mut h.ramp_request) {
+                omsi_sim::people::access_signals::fire_access_trigger(&mut p.vehicle, &trigger);
             }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
@@ -365,6 +377,10 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                     let given = m.value_of(&coins);
                     coins.extend(m.change_left_coins(owed - given));
                 }
+            }
+            let (coins, told) = h.change_from_till(coins, &mut p.vehicle);
+            if let Some(told) = told {
+                *cx.ui.service_msg = Some((told, 5.0));
             }
             h.give_change(w, r, scene, &coins);
         }
@@ -387,7 +403,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
 pub(super) fn on_foot(mut cx: crate::on_foot::OnFootCx, dt: f32) {
     let dt = if *cx.clock.paused { 0.0 } else { dt };
     crate::on_foot::tick(&mut cx, dt);
-    crate::on_foot::remote_walkers(&mut cx);
+    crate::on_foot::remote_walkers(&mut cx, dt);
 }
 
 /// OMSI's hint for what a passenger has just said (`TooCold_1`: "Passengers complain about

@@ -2,7 +2,7 @@
 """The Swift launcher's string catalog (apple/Resources/Localizable.xcstrings) and
 apple/Resources/InfoPlist.xcstrings (the permission prompts of the Info.plists) from the game
 launcher's translations (crates/omsi-app/locales/app.yml and app.<language>.yml): the English text is the key in
-both. Only the texts the Swift sources use are taken. Run after changing either:
+both. Only the texts the Swift sources use are taken, and the marks of a trip. Run after changing either:
 
     python3 apple/Tools/gen-strings.py
 """
@@ -16,6 +16,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 YML = os.path.join(ROOT, "crates", "omsi-app", "locales", "app.yml")
 OUT = os.path.join(ROOT, "apple", "Resources", "Localizable.xcstrings")
 INFO_OUT = os.path.join(ROOT, "apple", "Resources", "InfoPlist.xcstrings")
+GRADES = os.path.join(ROOT, "crates", "omsi-career", "src", "score.rs")
 LANGS = os.path.join(ROOT, "crates", "omsi-cfg", "src", "lang.rs")
 PLISTS = [os.path.join(ROOT, "apple", p, "Info.plist") for p in ("iOS", "macOS")]
 
@@ -79,6 +80,24 @@ def swift_texts():
     return texts
 
 
+def shared_texts():
+    # (the web launcher's files the Swift pages read as they are: SharedScript.swift)
+    texts, pages = set(), os.path.join(ROOT, "launcher", "ui", "js", "pages")
+    lit = re.compile(r"""'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)\"""")
+    for f in sorted(os.listdir(pages)):
+        if f.endswith(".js") and f.startswith(("settings-", "action-names", "controller-model")):
+            for single, double in lit.findall(open(os.path.join(pages, f), encoding="utf-8").read()):
+                texts.add(re.sub(r"\\(['\"\\])", r"\1", single or double))
+    return texts
+
+
+def grade_titles():
+    # (a trip's mark reaches the Swift pages at run time, so it is in none of their sources)
+    titles = set(re.findall(r'Grade::\w+ => "([^"]+)"', open(GRADES, encoding="utf-8").read()))
+    assert titles, f"no grade titles in {GRADES}"
+    return titles
+
+
 def write(strings, out=OUT):
     rows = [json.dumps(k, ensure_ascii=False) + ": " + json.dumps(v, ensure_ascii=False, separators=(",", ":")) for k, v in strings.items()]
     with open(out, "w", encoding="utf-8") as f:
@@ -111,7 +130,12 @@ def localized(tr):
 
 def main():
     table = read_yml(YML)
-    used = swift_texts()
+    for name in ("graphics", "server_fleet", "storage", "teleport", "career", "companies"):
+        for text, tr in read_yml(os.path.join(os.path.dirname(YML), name + ".yml")).items():
+            table.setdefault(text, tr)
+    # (what the career's rules and the companies answer reaches the pages at run time)
+    said = {text for name in ("career", "companies") for text in read_yml(os.path.join(os.path.dirname(YML), name + ".yml"))}
+    used = swift_texts() | shared_texts() | grade_titles() | said
     strings = {}
     for text in sorted(used):
         tr = table.get(text)

@@ -8,6 +8,7 @@
 //! description\u{1f}fraction`, see `ui::MenuKind::Options`); what a click does goes back to
 //! the game as an [`Action`].
 
+mod duty_page;
 mod navigation_ui;
 pub(crate) mod online_ui;
 pub(crate) mod quick_actions;
@@ -22,7 +23,6 @@ use omsi_settings_ui::parse_row;
 use omsi_settings_ui::row::{self, Act};
 use omsi_ui::paint::Align;
 use omsi_ui::{Color, Rect, Weight};
-use std::borrow::Cow;
 
 use super::{Action, Shell};
 use crate::ui::{DropdownView, MenuKind, Preview};
@@ -51,6 +51,8 @@ pub(crate) struct ListView<'a> {
     pub items: Vec<(&'a str, &'a str)>,
     pub sel: usize,
     pub preview: Option<&'a Preview>,
+    /// What stands beside a line's tours.
+    pub duty: Option<&'a crate::game_lists::duty_page::DutyPage>,
     pub pane_first: Option<usize>,
     pub dropdown: Option<DropdownView<'a>>,
     /// Names the list for its scroll position (its kind and page).
@@ -101,6 +103,7 @@ pub(crate) fn rail_icon(id: &str) -> &'static str {
         "duty" => "departure_board",
         "skipstop" => "near_me",
         "endduty" => "sports_score",
+        "ai" => "sync_alt",
         "save" => "save",
         "saveslot" => "add",
         "load" => "history",
@@ -821,44 +824,7 @@ fn list_rows(sh: &mut Shell, v: &PauseView, list: &ListView, r: Rect, keep_marke
                 .and_then(|rest| rest.rsplit_once("  ("))
                 .map(|(n, t)| (n, t.trim_end_matches(')')))
             {
-                // a line of the timetable: its number on a sign, as a line sign on a bus
-                let sw = (ui.width(name, 14.0, Weight::Bold) + 22.0).max(48.0);
-                let sign = Rect::new(row.x + 10.0, cy - 13.0, sw, 26.0);
-                ui.p().rounded(
-                    sign,
-                    6.0,
-                    th().accent.mix(
-                        Color::rgba(150, 104, 30, 1.0),
-                        if marked || h { 0.0 } else { 0.3 },
-                    ),
-                );
-                ui.text_in(
-                    name,
-                    sign,
-                    14.0,
-                    Weight::Bold,
-                    Color::rgba(18, 14, 8, 1.0),
-                    Align::Center,
-                );
-                ui.text_in(
-                    info,
-                    Rect::new(
-                        sign.right() + 12.0,
-                        row.y,
-                        row.right() - sign.right() - 40.0,
-                        row.h,
-                    ),
-                    13.0,
-                    Weight::Regular,
-                    ink,
-                    Align::Left,
-                );
-                ui.icon(
-                    "chevron_right",
-                    Vec2::new(row.right() - 16.0, cy),
-                    16.0,
-                    th().text_dim,
-                );
+                line_row(ui, row, name, info, marked || h);
             } else if let Some((code, name)) = code_and_name(label).filter(|_| code_w > 0.0) {
                 ui.text_in(
                     code,
@@ -920,6 +886,45 @@ fn list_rows(sh: &mut Shell, v: &PauseView, list: &ListView, r: Rect, keep_marke
     sh.actions.extend(acts);
 }
 
+/// A line of the timetable in `row`: its number on a sign, as a line sign on a bus, and facts.
+fn line_row(ui: &mut Ui, row: Rect, name: &str, facts: &str, lit: bool) {
+    let sw = (ui.width(name, 14.0, Weight::Bold) + 22.0).max(48.0);
+    let sign = Rect::new(row.x + 10.0, row.center().y - 13.0, sw, 26.0);
+    let dimmed = if lit { 0.0 } else { 0.3 };
+    ui.p().rounded(
+        sign,
+        6.0,
+        th().accent.mix(Color::rgba(150, 104, 30, 1.0), dimmed),
+    );
+    ui.text_in(
+        name,
+        sign,
+        14.0,
+        Weight::Bold,
+        Color::rgba(18, 14, 8, 1.0),
+        Align::Center,
+    );
+    ui.text_in(
+        facts,
+        Rect::new(
+            sign.right() + 12.0,
+            row.y,
+            row.right() - sign.right() - 40.0,
+            row.h,
+        ),
+        13.0,
+        Weight::Regular,
+        if lit { th().text } else { th().text_soft },
+        Align::Left,
+    );
+    ui.icon(
+        "chevron_right",
+        Vec2::new(row.right() - 16.0, row.center().y),
+        16.0,
+        th().text_dim,
+    );
+}
+
 fn search_field(ui: &mut Ui, field: Rect, label: &str) {
     ui.p().rounded(field, 6.0, th().surface_2);
     let at = Vec2::new(field.x + 16.0, field.center().y);
@@ -943,6 +948,9 @@ fn code_and_name(label: &str) -> Option<(&str, &str)> {
 
 /// The lines or a line's tours, with the timetable of the chosen one beside them.
 fn timetable_lists(sh: &mut Shell, v: &PauseView, list: &ListView, body: Rect) {
+    if duty_page::draw(sh, v, list, body) {
+        return;
+    }
     // (narrow - a phone: the timetable with its Start under the list instead of beside it;
     // without it a tour could be marked but not started)
     if let (Some(p), true) = (list.preview, body.w < 760.0 && !across(&sh.ui)) {

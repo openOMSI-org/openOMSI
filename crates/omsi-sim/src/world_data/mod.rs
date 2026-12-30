@@ -58,6 +58,22 @@ pub struct MapFacts {
     pub chrono_dirs: Vec<PathBuf>,
 }
 
+/// A place to wait: an object's `[passpos]`, where the object stands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaitingPlace {
+    /// The object's id: every object of a spline attachment row has the row's.
+    pub object: i64,
+    /// Where this very object stands. The stops take the places of the objects near them
+    /// (0x61c6b4: each object's own record), and looked up by the id every object of a row
+    /// stood where its first one does: along a bus station's platforms all but the first few
+    /// places belonged to no stop, and nobody waited there (#4935).
+    pub origin: DVec3,
+    pub pos: DVec3,
+    /// The way somebody waiting faces (degrees).
+    pub face: f64,
+    pub height: f32,
+}
+
 /// What the loaded tiles hold, gathered over all of them (`World::refresh_tile_lists`).
 #[derive(Clone, Default)]
 pub struct TileLists {
@@ -68,7 +84,7 @@ pub struct TileLists {
     pub bus_stops: Vec<(i64, DVec3, f64, String)>,
     /// Where people wait at the stops: (object id, world position, heading in degrees, seat
     /// height - 0 for a standing place).
-    pub waiting_places: Vec<(i64, DVec3, f64, f32)>,
+    pub waiting_places: Vec<WaitingPlace>,
     /// Obstacles for vehicle collisions.
     pub collision: Arc<CollisionWorld>,
     /// The boxes of the parked cars, which people walk round.
@@ -94,6 +110,8 @@ pub struct ObjectPlaces {
     base: Arc<HashMap<i64, Place>>,
     layers: Vec<Arc<HashMap<i64, Place>>>,
     dups: Arc<HashMap<((i32, i32), i64), Place>>,
+    /// Those of `dups` that are not what their id names (`MapIndex::beside_stop`).
+    beside: Arc<HashSet<((i32, i32), i64)>>,
 }
 
 /// More placing layers than this are merged into one.
@@ -145,9 +163,15 @@ impl ObjectPlaces {
         }
     }
 
+    /// The objects (tile, id) that only share their id with a bus stop of another tile
+    /// (`MapIndex::beside_stop`): placing them leaves the id with the stop.
+    pub fn keep_stops(&mut self, beside: HashSet<((i32, i32), i64)>) {
+        self.beside = Arc::new(beside);
+    }
+
     /// The objects of tile `tile` as placed: each stands where it was put, and so does its
     /// entry among the duplicates (when it has one).
-    pub fn place(&mut self, tile: (i32, i32), placed: Vec<(i64, Place)>) {
+    pub fn place(&mut self, tile: (i32, i32), mut placed: Vec<(i64, Place)>) {
         if placed.is_empty() {
             return;
         }
@@ -161,6 +185,9 @@ impl ObjectPlaces {
                     *e = *p;
                 }
             }
+        }
+        if !self.beside.is_empty() {
+            placed.retain(|(id, _)| !self.beside.contains(&(tile, *id)));
         }
         self.layers.push(Arc::new(placed.into_iter().collect()));
         if self.layers.len() > PLACE_LAYERS {
@@ -305,6 +332,23 @@ mod tests {
                 (4, 4.0)
             ]
         );
+    }
+
+    /// A tree with a bus stop's id (Berlin 186, #5257): the id stays the stop's, whichever of
+    /// their tiles is placed last, and the tree is still found by its tile.
+    #[test]
+    fn a_stop_keeps_its_id_from_what_shares_it() {
+        let (stop, tree) = ((0, 0), (5, 0));
+        let mut o = ObjectPlaces::default();
+        o.add_index([(7, at(1.0))], [((stop, 7), at(1.0)), ((tree, 7), at(9.0))]);
+        o.keep_stops(HashSet::from([(tree, 7)]));
+        o.place(tree, vec![(7, at(9.5)), (8, at(8.0))]);
+        assert_eq!(o.get(&7), Some(&at(1.0)));
+        o.place(stop, vec![(7, at(1.5))]);
+        o.place(tree, vec![(7, at(9.5))]);
+        assert_eq!(o.get(&7), Some(&at(1.5)));
+        assert_eq!(o.dup(tree, 7), Some(&at(9.5)));
+        assert_eq!(o.get(&8), Some(&at(8.0)));
     }
 
     #[test]

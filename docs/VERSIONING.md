@@ -78,16 +78,17 @@ than 10 % and by more than chance. Do not publish on a failure without knowing w
 
 ### Publish a beta
 
-A push to `main` runs the tests and builds Windows x64. Every six hours `main` is built and tested
-for every platform, if it changed since. Neither publishes anything. A newer push replaces a
-build that still runs, so on a busy day the six-hourly run may be the first complete one.
+A push to `main` runs the tests and builds Windows x64. When the last build of every platform is
+six hours old or more, or failed, the push builds them all. A schedule does the same for a last
+push that nothing followed, but GitHub starts it hours late. None of them publishes anything. A
+push waits for the build of the one before it, and only the newest waiting push is built.
 
 1. Open **Actions → Release → Run workflow** on GitHub and run it from `main`
    (or `gh workflow run release.yml --ref main`).
 2. The workflow (`.github/workflows/release.yml`) works out the version with `scripts/version.sh`.
 3. It builds Windows x64 and ARM64, macOS (Apple silicon and Intel), Linux x64 and ARM64 and
    Android, and packs the dedicated server from the Linux and Windows builds.
-   When a six-hourly build already made this version of that commit, its files are published
+   When a build of `main` already made this version of that commit, its files are published
    instead (waiting for that build if it still runs), and nothing is built twice. Commits since
    then that only change `CHANGELOG.md` or the documentation do not matter
    (`scripts/release/find-build.sh`).
@@ -207,8 +208,8 @@ Pull requests run the tests on Linux and Windows and build Windows x64, without 
   dependencies, the build scripts or code of one system (`target_os`, `cfg(windows)`...).
 - The label `ci:all-platforms` builds all seven platforms: add it, then push or choose
   **Re-run all jobs** on the *Release* run.
-- Every push to `main` runs the tests and builds Windows x64; all seven are built and tested every
-  six hours.
+- Every push to `main` runs the tests and builds Windows x64; the first one after six hours,
+  or after a build of all seven that failed, builds all seven.
 
 - `.github/workflows/pr_builds.yml` comments on the pull request with a download link per
   platform through [nightly.link](https://nightly.link) (no GitHub account needed), and

@@ -60,7 +60,16 @@ impl VehicleInstance {
             precip: self.host.falling_precip().clamp(0.0, 1.0),
             snow: self.host.precip_type as i32 == 2,
             offroad: self.host.offroad,
+            temperature: self.host.temperature,
         }
+    }
+
+    /// Whether what lies on the glass is snow, not water: it snows in a frost, or it has stopped
+    /// and the snow is still there.
+    pub fn glass_holds_snow(&self) -> bool {
+        self.host.temperature <= 0.0
+            && (self.host.precip_type as i32 == 2
+                || (self.host.falling_precip() <= 0.0 && self.road_dirt.snow > 0.01))
     }
 
     /// How many times as fast as any this body gathers its road dirt (its
@@ -102,8 +111,7 @@ impl VehicleInstance {
         // rain soaks the glass in a few seconds; without it the film dries in twenty seconds.
         // Snow builds the film up the same way: `rain.osc` only ever adds `PrecipRate *
         // Timegap` and clamps at 1 - it never asks what is falling - so in the original the
-        // glass gets as covered in a snowfall as in a shower and the wipers clear it. (The
-        // film wears snow crystals then, see `rain::snow_on_glass`.) Held to a fifth for a
+        // glass gets as covered in a snowfall as in a shower and the wipers clear it. Held to a fifth for a
         // "haze", the panes stayed clear in the thickest snowfall and the wipers had
         // nothing to do (#883).
         self.set_engine_ev(Ev::PrecipRate, glass_precip_rate(rain));
@@ -292,7 +300,9 @@ impl VehicleInstance {
         self.apply_scheme_vars_each_frame();
         self.run_control_cables();
         let p = self.ty.program.clone();
+        let supply = self.supply_before_scripts();
         self.vm.run_frame(&p, &mut self.state, &mut self.host);
+        self.step_supply(supply, dt);
         // and once more after them: what is drawn is the scheme's (see the method)
         self.apply_scheme_vars_each_frame();
         self.show_radio_text();
@@ -461,6 +471,11 @@ impl VehicleInstance {
         self.set_engine_ev(Ev::ScheduleActive, self.host.schedule_active);
         self.physics.speed = ai.speed;
         self.physics.steer_deg = ai.steer_deg;
+        // (the buses alone: on every car round a junction it cost 9 % of the frame)
+        let file = self.ty.def.path.extension();
+        if file.is_some_and(|e| e.eq_ignore_ascii_case("bus")) {
+            self.road_dirt.step_snow(dt, self.dirt_weather());
+        }
         let v_kmh = ai.speed * 3.6;
         self.put(self.v_velocity, v_kmh);
         self.put(self.v_velocity_ground, v_kmh);
@@ -511,6 +526,12 @@ impl VehicleInstance {
                 self.put(w[3], suspension);
             }
         }
+        // (a rail vehicle's wheels do not steer: its bogies turn with the track)
+        self.show_bogie_turn();
+        // a script pantograph looks for the wire with this (see `update_ground_probe`)
+        if self.ty.def.is_rail() {
+            self.update_ground_probe();
+        }
         let first_diameter = self.ty.def.axles.first().map(|a| a.wheel_diameter);
         self.put(self.v_n_wheel, ai_n_wheel(ai.speed, first_diameter));
         let a = self.physics.accel;
@@ -541,7 +562,14 @@ impl VehicleInstance {
             (Ev::AiBlinkerL, matches!(ai.blinker, 1 | 3) as i32 as f32),
             (Ev::AiBlinkerR, matches!(ai.blinker, 2 | 3) as i32 as f32),
             (Ev::AiBrakelight, ai.brake as i32 as f32),
-            (Ev::AiLight, ai.lights as i32 as f32),
+            (
+                Ev::AiLight,
+                if ai.high_beam {
+                    2.0
+                } else {
+                    ai.lights as i32 as f32
+                },
+            ),
             // (the engine's field +0x638: an AI bus lights its saloon when it drives with
             // its lights on - the LiAZ's `lights_AI` switches both saloon circuits on it)
             (Ev::AiInteriorlight, ai.lights as i32 as f32),
@@ -575,11 +603,13 @@ impl VehicleInstance {
         self.run_collision_trigger();
         let p = self.ty.program.clone();
         crate::timetable_run::apply_pending_destination(self);
+        let supply = self.supply_before_scripts();
         if p.frame_ai.is_empty() {
             self.vm.run_frame(&p, &mut self.state, &mut self.host);
         } else {
             self.vm.run_frame_ai(&p, &mut self.state, &mut self.host);
         }
+        self.step_supply(supply, dt);
         // Apply the native poles after scripted AI poses, before updating animations.
         self.step_ai_trolley(dt);
         self.clear_pax_requests();
@@ -652,10 +682,27 @@ impl VehicleInstance {
     /// pointed at (`RigidBody::steer_axles`), or an AI vehicle's bicycle model's.
     pub(super) fn turning(&self) -> (f32, f32) {
         if let Some(rb) = &self.rigid {
-            return (rb.kappa, rb.rot_pnt_long);
+            return (rb.kappa, rb.pivot_long);
         }
         let (rot, wheelbase) = crate::ai_motion::rotation_point(&self.ty.def);
         (self.physics.steer_deg.to_radians().tan() / wheelbase, rot)
+    }
+
+    /// How far behind this rail vehicle's origin its last bogie stands along the track (m),
+    /// by the couplings as [`Self::retrail`] lays the parts.
+    pub fn rail_reach(&self) -> f64 {
+        let travel = |turned: bool, y: f32| if turned { -y as f64 } else { y as f64 };
+        let mut lead_turned = body_reversed(&self.ty.def, false);
+        let own = self.ty.def.boogies.map_or(0.0, |b| b.abs() as f64);
+        let (mut origin, mut reach) = (0.0, own);
+        for t in &self.trailers {
+            let turned = body_reversed(&t.ty.def, t.reversed);
+            let joint = origin - travel(lead_turned, t.coupling_back.y);
+            origin = joint + travel(turned, t.coupling_front.y);
+            reach = reach.max(origin - t.rail_ends().1 as f64);
+            lead_turned = turned;
+        }
+        reach
     }
 
     /// Put the coupled parts on a track: `at_behind(d)` is the point of the track `d` metres

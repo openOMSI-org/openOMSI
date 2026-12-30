@@ -71,6 +71,8 @@ test("an icon is a small real PNG", () => {
 test("a status page proves a listing only with the challenge and the name", () => {
   assert.ok(statusProves({ list_challenge: "abc", name: "N" }, "abc", "N"));
   assert.ok(!statusProves({ list_challenge: "abd", name: "N" }, "abc", "N"));
+  const long = "a".repeat(47) + "🚌";
+  assert.ok(statusProves({ list_challenge: "abc", name: long }, "abc", cleanText(long, 48)));
   assert.ok(!statusProves({ list_challenge: "abc", name: "Other" }, "abc", "N"));
   assert.ok(!statusProves(null, "abc", "N"));
   assert.ok(!statusProves("abc", "abc", "N"));

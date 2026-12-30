@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The seconds of the day a weather report takes to come in.
+const REPORT_SECS: f32 = 60.0;
+
 /// A `.owt` loaded at once starts with that preset's own road wetness, just as it does at
 /// session start. One arriving through the weather cycle keeps the film already on the road:
 /// the frame's rain/sun model dries or soaks it from there (#3878).
@@ -106,7 +109,7 @@ impl App {
             .as_mut()
             .filter(|l| l.role == omsi_net::Role::Host)
         {
-            l.set_weather(&spec);
+            l.set_weather_over(&spec, 1.0);
         }
         self.service_msg = Some(("Weather: Custom weather".into(), 2.0));
     }
@@ -183,7 +186,7 @@ impl App {
         if share {
             // (a host: the others take it up with its next clock message)
             if let (Some(l), Some(f)) = (self.net.lan.as_mut(), file.as_ref()) {
-                l.set_weather(f);
+                l.set_weather_over(&omsi_content::own_weather::told(f), secs);
             }
         }
         log::info!("weather: going over to {file:?} ({name})");
@@ -366,6 +369,36 @@ impl App {
         self.set_custom_weather(c);
     }
 
+    /// The weather in force kept as a preset of the player's own ("My weather 1", ...), as
+    /// OMSI 2's weather dialog saves the current one. The launcher gives it another name.
+    pub(crate) fn save_weather_preset(&mut self) {
+        use omsi_content::own_weather::{SaveError, free_name, save};
+        let Some(w) = self.session.weather.as_ref() else {
+            return;
+        };
+        let c = crate::weather_setup::CustomWeather::from_weather(w, 1.0, self.session.wetness);
+        let saved = omsi_cfg::content_dir()
+            .ok_or_else(|| SaveError::Io(std::io::ErrorKind::NotFound.into()))
+            .and_then(|dir| {
+                let name = free_name(&dir, &omsi_ui::tr("My weather"));
+                save(&dir, &name, &c, false).map(|_| name)
+            });
+        let text = match saved {
+            Ok(name) => {
+                log::info!("weather: saved as {name:?}");
+                omsi_ui::i18n::tr_fill_words("Weather saved: {name}", &[("{name}", &name)])
+            }
+            Err(e) => {
+                log::warn!("weather: not saved: {e}");
+                omsi_ui::i18n::tr_fill(
+                    "The weather could not be saved: {e}",
+                    &[("{e}", &e.to_string())],
+                )
+            }
+        };
+        self.service_msg = Some((text, 4.0));
+    }
+
     /// The METAR sync: with it on, the report is downloaded in the background (at once, then
     /// every ten minutes) and the weather goes over to it; `dt` is real seconds.
     pub(crate) fn tick_metar(&mut self, dt: f32) {
@@ -479,14 +512,14 @@ impl App {
             self.args.weather = Some(file);
         }
         self.session.weather_cycle = None;
-        self.session.weather_blend = Some(crate::weather_cycle::Blend::new(from, to, 60.0));
+        self.session.weather_blend = Some(crate::weather_cycle::Blend::new(from, to, REPORT_SECS));
         if let Some(l) = self
             .net
             .lan
             .as_mut()
             .filter(|l| l.role == omsi_net::Role::Host)
         {
-            l.set_weather(&wire);
+            l.set_weather_over(wire, REPORT_SECS);
         }
         log::info!("weather: applying report ({name})");
         self.service_msg = Some((

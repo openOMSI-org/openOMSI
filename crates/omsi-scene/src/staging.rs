@@ -17,6 +17,7 @@ impl From<PathBuf> for SoundFile {
 }
 
 /// A loaded scenery object type: model meshes + material descriptions.
+#[derive(Default)]
 pub struct ObjectType {
     pub sco: SceneryObject,
     /// The `[sound]` config's file, found the first time it is needed.
@@ -49,6 +50,8 @@ pub struct ObjectType {
     pub paint_scheme_count: usize,
     /// Its larger flat surfaces, found the first time a tile with it is prepared.
     pub flats: std::sync::OnceLock<omsi_render::ObjectFlats>,
+    /// Its shape as a house, found the first time a tile with it is prepared.
+    pub house: std::sync::OnceLock<Vec<omsi_geometry::Column>>,
     /// Runtime scenery texture groups (`[CTC]` and `[texchanges]`), each selected by its own
     /// script variable and supplying one or more material texture replacements per choice.
     pub dynamic_textures: Vec<DynamicTextureGroup>,
@@ -74,6 +77,24 @@ pub struct ObjectType {
     /// Per `[maplight]`: whether it is its own pole fixture's bulb (worked out on first
     /// use, see `place::embedded_pole_light`): its lamp's shadow map leaves the fixture out.
     pub embedded_lights: std::sync::OnceLock<Vec<bool>>,
+    /// A sphere round each LOD 0 mesh in its own frame, parallel to `meshes` (worked out on
+    /// first use, see [`ObjectType::mesh_spheres`]).
+    pub mesh_spheres: std::sync::OnceLock<Vec<(glam::Vec3, f32)>>,
+    /// See [`ObjectType::crash_box`].
+    pub crash_box: std::sync::OnceLock<Option<[f32; 6]>>,
+}
+
+impl ObjectType {
+    /// A sphere round each LOD 0 mesh in its own frame: the mouse's rays pass by the meshes
+    /// of a switch they cannot come near without a test of every triangle.
+    pub fn mesh_spheres(&self) -> &[(glam::Vec3, f32)] {
+        self.mesh_spheres.get_or_init(|| {
+            self.meshes
+                .iter()
+                .map(|m| omsi_geometry::bounding_sphere(&m.0.positions))
+                .collect()
+        })
+    }
 }
 
 /// One scenery texture selector and its indexed replacement sets.
@@ -279,6 +300,30 @@ impl ObjectType {
         }
         let (s, c) = (hi - lo, (hi + lo) * 0.5);
         Some([s.x, s.y, s.z, c.x, c.y, c.z])
+    }
+
+    /// The `[boundingbox]` vehicles run into: cut down to the model where it stands out of it.
+    /// (Not one that moves, or with a mesh that could not be read.)
+    pub fn crash_box(&self) -> Option<[f32; 6]> {
+        *self.crash_box.get_or_init(|| {
+            use omsi_sim::vehicle::crash_box::{body_reach, object_reach};
+            // (the declared size decides: a fence of one plane is cut to a few centimetres)
+            let bb = (self.sco.bounding_box)
+                .filter(|b| b[..2].iter().all(|size| *size > 0.05 && *size < 400.0))?;
+            let whole = !self.model.lods.is_empty()
+                && self.meshes.len() == self.model.lod_meshes(0).len()
+                && (self.model.lod_meshes(0).iter()).all(|m| m.animations.is_empty());
+            let meshes = self.meshes.iter().map(|m| &m.0);
+            let reach = if self.sco.fixed || self.sco.crash_mode_pole.is_some() {
+                object_reach(meshes)
+            } else {
+                body_reach(meshes, bb)
+            };
+            Some(match reach.filter(|_| whole) {
+                Some(reach) => omsi_vehicle::cut_box(bb, reach),
+                None => bb,
+            })
+        })
     }
 
     /// Bytes of the meshes the type keeps on the CPU.
@@ -580,6 +625,8 @@ pub(super) struct StagedObject {
     pub(super) parked: bool,
     /// The record is an `[object]` (its position goes into `object_positions`).
     pub(super) map_object: bool,
+    /// The record's detail level (see `complexity`).
+    pub(super) detail: u8,
     /// The instance of a spline-attachment row this object represents.
     pub(super) instance: usize,
     /// What the collisions call this object: its map id, or for an object of a spline
@@ -1029,6 +1076,8 @@ pub struct PendingUpload {
     pub(super) types: Vec<Arc<ObjectType>>,
     pub(super) tg: TileGpu,
     pub(super) placing: Placing,
+    /// A far tile: what its textures are drawn on (see `far_textures`).
+    pub(super) far: Option<Extents>,
 }
 
 /// The ground of a tile being placed, for the painted layers that go on it.
@@ -1073,7 +1122,7 @@ impl PendingUpload {
 pub struct TileState {
     pub bus_stops: Vec<(i64, DVec3, f64, String)>,
     /// The tile's waiting places (see `World::waiting_places`).
-    pub waiting_places: Vec<(i64, DVec3, f64, f32)>,
+    pub waiting_places: Vec<omsi_sim::world_data::WaitingPlace>,
     pub obstacles: Vec<omsi_sim::collision::Obb>,
     /// The boxes of the tile's parked cars (also among `obstacles`), for the pedestrians.
     pub parked_boxes: Vec<omsi_sim::collision::Obb>,
@@ -1218,6 +1267,9 @@ pub(super) struct TexEntry {
     pub(super) tries: RestoreTries,
     pub(super) squeezed: bool,
     pub(super) near_restore: bool,
+    pub(super) far: FarHold,
+    /// Since when only far tiles use it whole (see `World::discard_far_textures`).
+    pub(super) away: Option<std::time::Instant>,
 }
 
 impl TexEntry {
@@ -1235,6 +1287,8 @@ impl TexEntry {
             tries: Default::default(),
             squeezed: false,
             near_restore: false,
+            far: FarHold::No,
+            away: None,
         };
         entry.record_upload(data, scene);
         entry
@@ -1253,6 +1307,9 @@ impl TexEntry {
             self.dropped = self.dropped.max(1);
         }
         self.squeezed &= self.dropped > 0;
+        if self.dropped == 0 {
+            self.far = FarHold::No;
+        }
     }
 }
 
@@ -1297,6 +1354,8 @@ pub(super) struct SplineGpu {
 
 pub(super) struct TreeGpu {
     pub(super) material: MaterialId,
+    /// Cut to the picture (`None`: the plain cards).
+    pub(super) mesh: Option<MeshId>,
     pub(super) texture: Option<PathBuf>,
     pub(super) users: usize,
 }

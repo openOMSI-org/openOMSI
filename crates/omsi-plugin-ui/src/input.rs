@@ -45,11 +45,12 @@ pub struct Press {
     pub hit: bool,
 }
 
-/// A panel's place moved by where the player dragged it, kept on the screen.
+/// A panel's place moved by where the player dragged it, kept on the screen; one larger than
+/// the screen goes up and left until its far edge is there.
 pub fn moved(at: Vec2, by: (f32, f32), w: f32, h: f32, screen: Vec2) -> Vec2 {
     Vec2::new(
-        (at.x + by.0).clamp(0.0, (screen.x - w).max(0.0)),
-        (at.y + by.1).clamp(0.0, (screen.y - h).max(0.0)),
+        (at.x + by.0).clamp((screen.x - w).min(0.0), (screen.x - w).max(0.0)),
+        (at.y + by.1).clamp((screen.y - h).min(0.0), (screen.y - h).max(0.0)),
     )
 }
 
@@ -91,6 +92,16 @@ impl PluginPanels {
         false
     }
 
+    /// Whether a finger at `(x, y)` (physical pixels on the window) is the panels': on a part
+    /// that takes clicks, or on a panel that can be dragged. A finger cannot ask for the mouse,
+    /// so neither `grab` nor the panel's size matters there.
+    pub fn finger_at(&self, ui: &UiState, x: f32, y: f32) -> bool {
+        self.grabs_at(ui, x, y)
+            || self
+                .press_at(ui, x, y)
+                .is_some_and(|p| p.element.is_some() || p.drag || ui.focused())
+    }
+
     /// What a press at `(x, y)` (physical pixels on the window) is on: the topmost panel's
     /// part there.
     pub fn press_at(&self, ui: &UiState, x: f32, y: f32) -> Option<Press> {
@@ -104,8 +115,9 @@ impl PluginPanels {
             // (each card at its own scale: the navigator's for the panel in its board, which
             // stays where the navigator puts it)
             let k = card.scale.max(0.25);
-            let draggable =
-                e.panel.draggable && e.panel.anchor != omsi_plugin::ui::Anchor::Navigator;
+            // (one that does not fit is dragged to see the rest of it, whatever its plugin says)
+            let draggable = (e.panel.draggable || card.cropped)
+                && e.panel.anchor != omsi_plugin::ui::Anchor::Navigator;
             let local = (Vec2::new(x, y) - card.origin) / k;
             if !Rect::new(0.0, 0.0, card.laid.w, card.laid.h).contains(local) {
                 continue;
@@ -177,6 +189,7 @@ mod tests {
             origin,
             y: None,
             seen: panels.frame,
+            cropped: false,
             full_h: h,
             room: f32::INFINITY,
         };
@@ -262,6 +275,39 @@ mod tests {
         assert!(!panels.grabs_at(&ui, 150.0, 150.0));
     }
 
+    #[test]
+    fn a_finger_reaches_the_parts_of_a_panel_that_does_not_grab() {
+        let mut panels = PluginPanels::default();
+        let mut ui = UiState::default();
+        let mut show = |id, src, x, h| {
+            let at = Vec2::new(x, 0.0);
+            sized(&mut panels, &mut ui, 1, id, src, at, (300.0, h), 1.0);
+        };
+        // (higher than a quarter of the screen: `grab` gives it no click)
+        show("list", "{ grab = true, draggable = true }", 0.0, 1080.0);
+        show("plain", "{}", 400.0, 100.0);
+        let part = crate::Hit {
+            r: Rect::new(10.0, 10.0, 80.0, 30.0),
+            element: Some("close".into()),
+            kind: HitKind::Click,
+        };
+        let plain = panels.cards.get_mut(&Key::Panel(1, "plain".into()));
+        plain.unwrap().laid.hits.push(part);
+        assert!(
+            panels.finger_at(&ui, 100.0, 900.0),
+            "dragged by its free parts"
+        );
+        assert!(panels.finger_at(&ui, 420.0, 20.0), "its button");
+        assert!(!panels.finger_at(&ui, 600.0, 80.0), "beside it: the cab's");
+        assert!(!panels.finger_at(&ui, 900.0, 20.0));
+        let plain = panels.cards.get_mut(&Key::Panel(1, "plain".into()));
+        plain.unwrap().cropped = true;
+        assert!(
+            panels.finger_at(&ui, 600.0, 80.0),
+            "one that does not fit is dragged"
+        );
+    }
+
     /// A panel that fills the navigator's frame takes a click without the mouse on its
     /// buttons alone, however large the navigator is: on its map and its free parts the press
     /// is the navigator's (to drag it, or open the city map).
@@ -302,6 +348,7 @@ mod tests {
             origin: Vec2::new(0.0, 0.0),
             y: None,
             seen: panels.frame,
+            cropped: false,
             full_h: 0.0,
             room: f32::INFINITY,
         };

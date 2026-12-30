@@ -92,11 +92,26 @@ impl App {
         }
     }
 
+    /// The depot bus driven, written into the depot as it is now; its next outing counts from
+    /// here.
+    pub(crate) fn record_depot_bus(&mut self) {
+        if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
+            let (career, base) = (&self.session.career, &self.session.depot_base);
+            let outing = crate::depot_bus::outing_since(career, &self.args, base);
+            if outing.seconds > 0.0 {
+                crate::depot_bus::record(&p.vehicle, id, &outing);
+            }
+        }
+        self.session.depot_base = crate::depot_bus::base_now(&self.session.career);
+    }
+
     pub(crate) fn repaint_driven(&mut self, scheme: Option<usize>) {
         if self.net.lan.is_some() {
             self.service_msg = Some((
-                omsi_ui::tr("In a LAN session the livery is chosen before the bus is placed")
-                    .into_owned(),
+                omsi_ui::i18n::tr_fill(
+                    "In a LAN session the livery is chosen before the bus is placed",
+                    &[],
+                ),
                 3.0,
             ));
             return;
@@ -215,16 +230,7 @@ impl App {
             (self.args.depot, self.args.bus) = (before.0, before.1);
             return;
         };
-        let c = &self.session.career;
-        let base = omsi_launcher_lib::depot::Outing {
-            metres: c.metres,
-            seconds: c.seconds,
-            stops: c.stops[0],
-            tickets: c.tickets.0,
-            takings: c.tickets.1,
-            crashes: c.crashes[0],
-            ..Default::default()
-        };
+        let base = crate::depot_bus::base_now(&self.session.career);
         self.session.depot_prev = Some(crate::depot_bus::DepotSwitch {
             prev: (before.0, before.1),
             old_uid,
@@ -382,7 +388,7 @@ impl App {
             .is_some_and(|l| l.role == omsi_net::Role::Client)
         {
             self.service_msg = Some((
-                omsi_ui::tr("In a LAN session the city map does not move you").into_owned(),
+                omsi_ui::i18n::tr_fill("In a LAN session the city map does not move you", &[]),
                 3.0,
             ));
             return;
@@ -402,12 +408,15 @@ impl App {
             .and_then(|w| crate::placing::ground_hit(&w, top, glam::DVec3::NEG_Z, 6000.0))
             .or_else(|| street_height().map(|z| glam::DVec3::new(at.x, at.y, z)));
         let Some(g) = ground else {
-            self.service_msg = Some((omsi_ui::tr("No ground to stand on there").into_owned(), 3.0));
+            self.service_msg = Some((
+                omsi_ui::i18n::tr_fill("No ground to stand on there", &[]),
+                3.0,
+            ));
             return;
         };
         if self.session.on_foot.is_none() && self.player.is_none() {
             self.service_msg = Some((
-                omsi_ui::tr("There is no bus of your own to get up from").into_owned(),
+                omsi_ui::i18n::tr_fill("There is no bus of your own to get up from", &[]),
                 3.0,
             ));
             return;
@@ -424,7 +433,7 @@ impl App {
         (f.seat, f.inside, f.transit, f.arrive) = (None, None, None, None);
         (f.footing, f.bus_turn) = (None, None);
         self.service_msg = Some((
-            omsi_ui::tr("You are on foot where the map was clicked").into_owned(),
+            omsi_ui::i18n::tr_fill("You are on foot where the map was clicked", &[]),
             3.0,
         ));
     }
@@ -462,7 +471,7 @@ impl App {
         let heading = heading as f64;
         if crate::admin::request_teleport(self, pos, heading) {
             self.service_msg = Some((
-                omsi_ui::tr("The bus stands where the map was clicked").into_owned(),
+                omsi_ui::i18n::tr_fill("The bus stands where the map was clicked", &[]),
                 3.0,
             ));
             self.service_event("teleport", "player", None);
@@ -555,8 +564,11 @@ fn replace_driven_vehicle(q: Player, cx: &mut PlacementCx) {
                 &w,
             );
         }
-        if let Some(mut d) = old.driver.take() {
-            d.hide(r, scene);
+        if let Some(d) = old.driver.take() {
+            d.release(r, scene);
+        }
+        if let Some(mut tv) = old.trolley_view.take() {
+            tv.release(r, scene);
         }
         w.release_vehicle(r, scene, old.render);
         for t in old.trailer_renders {

@@ -7,6 +7,32 @@ use omsi_sim::human::Activity;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// The script context of a timetable bus the host drives (its line, stops, delay and system
+/// values), as the host sends it to the players' games: one place for every kind of host.
+pub fn ai_context(host: &omsi_sim::VehicleHost) -> omsi_net::ai_context::Context {
+    omsi_net::ai_context::Context {
+        active: host.schedule_active,
+        line: host.tt_line.clone(),
+        terminus: host.tt_terminus_index,
+        stops: host
+            .tt_stops
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                (
+                    host.tt_stop_ids.get(i).copied().unwrap_or(0),
+                    s.0.clone(),
+                    s.1,
+                    s.2,
+                )
+            })
+            .collect(),
+        index: host.tt_busstop_index,
+        delay: host.tt_delay,
+        system: host.system_values(),
+    }
+}
+
 /// How long a client guesses on past the last frame of something moving (ms).
 pub const MAX_EXTRAPOLATE: f64 = 300.0;
 
@@ -148,9 +174,12 @@ pub fn local_file(root: &Path, rel: &str) -> Option<PathBuf> {
         .to_ascii_lowercase()
         .replace('\\', "/")
         .find("vehicles/")?;
-    omsi_cfg::find_in_roots(&rel.replace('\\', "/")[k..])
+    let rel = &rel.replace('\\', "/")[k..];
+    omsi_cfg::find_in_roots(rel)
         .map(|(_, p)| p)
         .filter(|p| omsi_cfg::vfs::is_file(p))
+        // (a host's mod given to the AI: here it is among the buses fetched)
+        .or_else(|| crate::mods::vehicles::mounted_as(rel))
 }
 
 pub fn net_activity(a: Activity) -> NetActivity {

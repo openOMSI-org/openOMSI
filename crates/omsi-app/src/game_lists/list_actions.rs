@@ -13,6 +13,11 @@ pub(super) fn back(app: &mut App, kind: &ListKind) -> Option<ListKind> {
         ListKind::Tours(..) => Some(ListKind::Lines),
         ListKind::Events => Some(ListKind::Keyboard(0)),
         ListKind::Keyboard(_) => Some(ListKind::Controls),
+        ListKind::Notes => {
+            let pages = pages_of(app, &ListKind::Options(0))?.0;
+            let has = |p: &Page| p.1.iter().any(|r| r.1 == "notes_page");
+            Some(ListKind::Options(pages.iter().position(has).unwrap_or(0)))
+        }
         ListKind::PlaceLivery(_) | ListKind::PlaceHof(..) | ListKind::PlacePlate(..) => {
             Some(place_quick::back(kind))
         }
@@ -63,16 +68,21 @@ pub(super) fn settings_page(
         "time_edit" | "clock_ontime" | "clock_set" | "clock_shift" => {
             clock_lines::clock_action(app, verb, arg)
         }
+        "notes_page" => return Some(ListKind::Notes),
         "view_editor" => {
             crate::game_panels::view_editor::open(app);
             return None;
         }
-        "mirror_hud_edit" | "touch_edit" => {
+        "hud_arrange" | "mirror_hud_edit" | "touch_edit" => {
             app.page_action(verb);
             return None;
         }
         "remote_panel" => {
             crate::game_panels::remote_panel::open(app);
+            return None;
+        }
+        "overlay_panel" => {
+            crate::game_panels::overlay_panel::open(app);
             return None;
         }
         "seat_reset" => {
@@ -244,7 +254,7 @@ pub(super) fn move_to_spot(app: &mut App, arg: &str) {
         Some((pos, heading)) => {
             if crate::admin::request_teleport(app, pos, heading) {
                 app.service_msg = Some((
-                    omsi_ui::tr("The bus stands at the start point").into_owned(),
+                    omsi_ui::i18n::tr_fill("The bus stands at the start point", &[]),
                     3.0,
                 ));
                 app.service_event("teleport", app.menu_by(), None);

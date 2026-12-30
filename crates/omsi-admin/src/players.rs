@@ -58,6 +58,10 @@ pub struct Player {
     pub aboard: Option<u32>,
     /// Seconds since they joined.
     pub online_secs: u64,
+    /// Their voice chat is silenced for the session (`vmute`).
+    pub voice_muted: bool,
+    /// How long they take to answer the host (ms), when known.
+    pub ping_ms: Option<u32>,
     /// Administers the server from the game, with this role.
     pub admin: Option<Role>,
 }
@@ -159,6 +163,8 @@ mod tests {
             tour: String::new(),
             aboard: None,
             online_secs: 0,
+            voice_muted: false,
+            ping_ms: None,
             admin: None,
         }
     }

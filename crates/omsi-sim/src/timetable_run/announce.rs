@@ -434,6 +434,8 @@ pub struct Policy {
     pub approach: bool,
     /// How far before the stop the approach announcement plays (m).
     pub approach_m: f32,
+    /// On a bus without an IBIS to press on the game plays the recordings itself (#4793).
+    pub universal: bool,
 }
 
 impl Policy {
@@ -444,6 +446,7 @@ impl Policy {
         arrival: true,
         approach: false,
         approach_m: 120.0,
+        universal: false,
     };
 
     /// Whether the game is to press anything at all (all three boxes off: it leaves the bus's
@@ -678,7 +681,8 @@ mod tests {
                 departure: false,
                 arrival: false,
                 approach: false,
-                approach_m: 120.0
+                approach_m: 120.0,
+                universal: true,
             }
             .any()
         );

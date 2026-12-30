@@ -16,7 +16,62 @@ pub struct MenuItem {
     pub icon: Option<String>,
 }
 
+/// Most rows one plugin puts on the page at the end of a trip.
+pub const MAX_TRIP_ROWS: usize = 8;
+
+/// A plugin's rows on the page at the end of a trip (`ui.set_trip_summary`): what, how much.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TripRows {
+    pub owner: u64,
+    pub title: String,
+    pub rows: Vec<(String, String)>,
+}
+
+/// `text` as one line: a line break or another control character is a space.
+fn one_line(text: &str) -> String {
+    text.split(|c: char| c.is_control() || c.is_whitespace())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 impl UiState {
+    /// Put a plugin's rows on the page at the end of a trip, in place of those it had there;
+    /// no rows: it has none.
+    pub fn set_trip_rows(
+        &mut self,
+        owner: u64,
+        title: &str,
+        rows: Vec<(String, String)>,
+    ) -> Result<(), String> {
+        if rows.len() > MAX_TRIP_ROWS {
+            return Err(format!("a plugin has {MAX_TRIP_ROWS} rows there at most"));
+        }
+        let title = one_line(title);
+        let rows: Vec<_> = rows
+            .iter()
+            .map(|(label, value)| (one_line(label), one_line(value)))
+            .collect();
+        let long = |t: &String| t.chars().count() > MAX_MENU_LABEL;
+        if long(&title) || rows.iter().any(|(label, value)| long(label) || long(value)) {
+            return Err(format!("a text is longer than {MAX_MENU_LABEL} characters"));
+        }
+        let at = self.trip.iter().position(|t| t.owner == owner);
+        let new = TripRows { owner, title, rows };
+        match at {
+            Some(i) if new.rows.is_empty() => drop(self.trip.remove(i)),
+            Some(i) => self.trip[i] = new,
+            None if new.rows.is_empty() => {}
+            None => self.trip.push(new),
+        }
+        Ok(())
+    }
+
+    /// Every plugin's rows on the page at the end of a trip.
+    pub fn trip_rows(&self) -> &[TripRows] {
+        &self.trip
+    }
+
     /// Put a line in the pause menu, or change the plugin's line `id`.
     pub fn set_menu_item(
         &mut self,
@@ -26,13 +81,7 @@ impl UiState {
         icon: Option<String>,
     ) -> Result<(), String> {
         check_id("the line's id", id)?;
-        // (one line of text: a line break or another control character is a space)
-        let label = label
-            .split(|c: char| c.is_control() || c.is_whitespace())
-            .filter(|w| !w.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
-        let label = label.as_str();
+        let label = one_line(label);
         if label.is_empty() {
             return Err("the label is empty".into());
         }
@@ -44,7 +93,7 @@ impl UiState {
         let item = MenuItem {
             owner,
             id: id.to_string(),
-            label: label.to_string(),
+            label,
             icon: icon.filter(|i| !i.trim().is_empty()),
         };
         match self
@@ -137,5 +186,27 @@ mod tests {
         assert!(ui.take_menu_picks(2).is_empty());
         ui.remove_owner(1);
         assert_eq!(ui.menu_items().len(), 1);
+    }
+
+    #[test]
+    fn a_plugin_has_one_set_of_rows_at_the_end_of_a_trip() {
+        let row = |a: &str, b: &str| (a.to_string(), b.to_string());
+        let mut ui = UiState::default();
+        ui.set_trip_rows(1, "Fines", vec![row("Red light", "135 €")])
+            .unwrap();
+        ui.set_trip_rows(2, "Fuel", vec![row("Used", "3 l")])
+            .unwrap();
+        ui.set_trip_rows(1, "Fines", vec![row("Stop\nsign", "35 €")])
+            .unwrap();
+        assert_eq!(ui.trip_rows()[0].rows, [row("Stop sign", "35 €")]);
+        let many = vec![row("a", "b"); MAX_TRIP_ROWS + 1];
+        assert!(ui.set_trip_rows(1, "Fines", many).is_err());
+        let long = "x".repeat(MAX_MENU_LABEL + 1);
+        assert!(ui.set_trip_rows(1, &long, vec![row("a", "b")]).is_err());
+        assert_eq!(ui.trip_rows().len(), 2, "a refused call changes nothing");
+        ui.set_trip_rows(1, "", Vec::new()).unwrap();
+        assert_eq!(ui.trip_rows()[0].owner, 2);
+        ui.remove_owner(2);
+        assert!(ui.trip_rows().is_empty());
     }
 }

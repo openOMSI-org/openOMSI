@@ -13,6 +13,7 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
             stops: vec![(42, "Platform".into(), true), (43, "X10 stop".into(), true)],
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }),
         0,
         false,
@@ -53,6 +54,10 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
         cabin: Some(CabinView {
             entry_open: vec![true; bus.cabin.entries.len()],
             exit_open: vec![true; bus.cabin.exits.len()],
+            ramp_ready: true,
+            ramp_doors_ready: Vec::new(),
+            ramp_anchor: None,
+            lift_at: None,
             trailers: Vec::new(),
             places_off: Vec::new(),
         }),

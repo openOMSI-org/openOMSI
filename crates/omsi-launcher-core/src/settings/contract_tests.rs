@@ -31,6 +31,13 @@ const FILES: &[&str] = &[
     "version=7;min_fps=0",
     "version=7;min_fps=45",
     "version=8;min_fps=0",
+    "version=8;audio_acoustics=0",
+    "version=9;audio_acoustics=0",
+    "version=8;audio_headphones=0",
+    "version=8;audio_headphones=1",
+    "version=9;audio_headphones=off",
+    "version=9;discord_status=0",
+    "version=10;discord_status=0",
     "version=7;enhanced=1",
     "version=7;enhanced=1;graphics=vanilla",
     "version=7;renderer=enhanced+",
@@ -84,9 +91,9 @@ fn grouped(results: &[(String, String)]) -> String {
 fn behaviours(keys: &[String]) -> BTreeMap<String, String> {
     let everything = |value: &str| -> String {
         let all: String = keys.iter().map(|k| format!("{k}={value}\n")).collect();
-        format!("{all}version=8\n")
+        format!("{all}version=10\n")
     };
-    let default = settings_from_text_on(Some("version=8"), false);
+    let default = settings_from_text_on(Some("version=10"), false);
     let read: Vec<(&str, Value, String)> = [UNKNOWN, ""]
         .into_iter()
         .chain(VALUES.split_whitespace())
@@ -165,10 +172,10 @@ fn or_none(changed: Vec<String>) -> String {
 /// empty file and, after `>`, the lines written that an empty file does not give.
 fn files() -> String {
     let mut out = String::new();
-    let base = settings_from_text_on(Some("version=8"), false);
+    let base = settings_from_text_on(Some("version=10"), false);
     let written = settings_to_text(&base, None);
     let no_file = settings_from_text_on(None, false);
-    let phone = settings_from_text_on(Some("version=8"), true);
+    let phone = settings_from_text_on(Some("version=10"), true);
     writeln!(out, "no file: {}", changes(&base, &no_file)).unwrap();
     writeln!(out, "phone: {}", changes(&base, &phone)).unwrap();
     for file in FILES {

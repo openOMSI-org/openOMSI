@@ -47,6 +47,8 @@ pub struct Instance {
     pub ended: Option<u64>,
     #[serde(default)]
     pub exit_code: Option<i32>,
+    #[serde(default)]
+    pub signal: Option<i32>,
     /// When Stop was pressed (the game is writing its session and leaving until it ends).
     #[serde(default)]
     pub stopping: Option<u64>,
@@ -75,6 +77,32 @@ fn lan_dir() -> PathBuf {
     crate::data_dir().join("lan")
 }
 
+/// The map of the game played in the launcher's own process.
+static HERE: Mutex<Option<String>> = Mutex::new(None);
+
+pub(crate) fn begins_here(args: &[String]) {
+    let map = args.iter().skip_while(|a| *a != "--map").nth(1);
+    *HERE.lock().unwrap_or_else(|e| e.into_inner()) = Some(map.cloned().unwrap_or_default());
+}
+
+pub fn ended_here() {
+    *HERE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// The game played in the launcher's own process: `list` has only those that are programs.
+pub fn here() -> Option<Instance> {
+    let map = HERE.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+    let pid = std::process::id();
+    let status = std::fs::read(lan_dir().join(format!("{pid}.json"))).ok();
+    Some(Instance {
+        pid,
+        map,
+        running: true,
+        lan_status: status.and_then(|b| serde_json::from_slice(&b).ok()),
+        ..Default::default()
+    })
+}
+
 fn write(inst: &Instance) {
     let d = dir();
     let _ = std::fs::create_dir_all(&d);
@@ -97,6 +125,10 @@ fn reap() {
                 inst.running = false;
                 inst.ended = Some(now_secs());
                 inst.exit_code = status.code();
+                #[cfg(unix)]
+                {
+                    inst.signal = std::os::unix::process::ExitStatusExt::signal(&status);
+                }
                 write(&inst);
             }
             false
@@ -180,6 +212,10 @@ pub fn process_start(pid: u32) -> Option<u64> {
         fn CloseHandle(h: isize) -> i32;
     }
     const QUERY_LIMITED: u32 = 0x1000;
+    // (an ended process can still be opened while anything holds it)
+    if !pid_alive(pid) {
+        return None;
+    }
     unsafe {
         let h = OpenProcess(QUERY_LIMITED, 0, pid);
         if h == 0 {
@@ -514,13 +550,8 @@ fn end_process(inst: &Instance, grace: std::time::Duration) -> Result<bool> {
     } else {
         request_quit(inst.pid)
     };
-    if let Err(e) = asked {
-        // (it may have ended just now)
-        if !ended() {
-            return Err(e);
-        }
-        return Ok(true);
-    }
+    // (one that could not be asked may have ended just now, or have no window yet)
+    let _ = asked;
     let t0 = std::time::Instant::now();
     while t0.elapsed() < grace {
         if ended() {
@@ -565,7 +596,7 @@ fn signal(pid: u32, sig: libc::c_int) -> Result<()> {
 }
 
 /// Windows: taskkill without /F closes the game's window (the game ends its session as
-/// when the window is closed); with /F it ends the process.
+/// when the window is closed); with /F it ends the process and those it started.
 #[cfg(not(unix))]
 fn request_quit(pid: u32) -> Result<()> {
     taskkill(pid, false)
@@ -579,9 +610,10 @@ fn force_kill(pid: u32) -> Result<()> {
 #[cfg(not(unix))]
 fn taskkill(pid: u32, force: bool) -> Result<()> {
     let pid = pid.to_string();
-    let mut args = vec!["/PID", pid.as_str(), "/T"];
+    let mut args = vec!["/PID", pid.as_str()];
     if force {
-        args.push("/F");
+        // (never /T alone: the plugin hosts have no window, and the game is then not asked at all)
+        args.extend(["/T", "/F"]);
     }
     let status = std::process::Command::new("taskkill")
         .args(&args)
@@ -610,8 +642,18 @@ pub fn log_tail(pid: u32, lines: usize) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
     use super::*;
+
+    #[test]
+    fn a_game_in_this_process_is_known_until_it_ends() {
+        assert!(here().is_none());
+        begins_here(&["--map", "maps/Grundorf/global.cfg", "--free"].map(String::from));
+        let game = here().unwrap();
+        assert!(game.running);
+        assert_eq!(game.map, "maps/Grundorf/global.cfg");
+        ended_here();
+        assert!(here().is_none());
+    }
 
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
@@ -640,6 +682,18 @@ mod tests {
         inst.ended = Some(now_secs());
         assert!(!is_that_game(&inst));
         assert!(process_start(u32::MAX / 2).is_none(), "no such process");
+    }
+
+    #[test]
+    fn an_ended_process_that_is_still_held_is_not_running() {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        child.wait().unwrap();
+        // (`child` keeps its handle: on Windows the process can still be opened)
+        assert!(process_start(child.id()).is_none());
     }
 
     #[cfg(unix)]
@@ -760,6 +814,62 @@ mod tests {
             !pid_alive(stuck.pid) || process_start(stuck.pid) != stuck.process_started,
             "the stuck game is gone"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn stop_closes_a_game_with_windowless_children_and_kills_one_without_a_window() {
+        let game = |id: &str, script: &str| {
+            let child = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-Command", script])
+                .spawn()
+                .unwrap();
+            let pid = child.id();
+            CHILDREN.lock().unwrap().push((id.to_string(), child));
+            Instance {
+                id: id.into(),
+                pid,
+                process_started: process_start(pid),
+                ..Default::default()
+            }
+        };
+        let dir = std::env::temp_dir().join(format!("omsi-stop-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (open, done) = (dir.join("open"), dir.join("done"));
+        let windowed = game(
+            "windowed-test",
+            &format!(
+                "Add-Type -AssemblyName System.Windows.Forms; \
+                 $p = Start-Process ping -ArgumentList '-n 60 127.0.0.1' -NoNewWindow -PassThru; \
+                 $f = New-Object System.Windows.Forms.Form; \
+                 $f.Add_Shown({{ Set-Content '{}' 1 }}); \
+                 [void]$f.ShowDialog(); Set-Content '{}' 1; $p.Kill()",
+                open.display(),
+                done.display()
+            ),
+        );
+        let t0 = std::time::Instant::now();
+        while !open.exists() && t0.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(open.exists(), "the window is open");
+        assert!(
+            end_process(&windowed, std::time::Duration::from_secs(20)).unwrap(),
+            "ended by itself"
+        );
+        assert!(
+            done.exists(),
+            "it finished its work after the window closed"
+        );
+
+        let windowless = game("windowless-test", "Start-Sleep 60");
+        assert!(
+            !end_process(&windowless, std::time::Duration::from_millis(600)).unwrap(),
+            "killed"
+        );
+        reap();
+        assert!(!is_our_child("windowless-test"), "reaped after the kill");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

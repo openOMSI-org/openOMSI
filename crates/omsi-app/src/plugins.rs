@@ -506,6 +506,7 @@ pub(crate) const PLUGIN_COMMANDS: [&str; 14] = [
 ];
 
 mod game_info;
+mod lane_closures;
 pub(crate) use game_info::game_info;
 
 impl Io<'_> {
@@ -656,6 +657,21 @@ impl PluginIo for Io<'_> {
     }
     fn bus_mesh_get(&self, index: usize) -> Option<omsi_plugin::MeshGeometry> {
         crate::plugin_io::insides::bus_mesh_get(self.app()?, index)
+    }
+    fn bus_body(&self, section: usize) -> Option<omsi_plugin::BusBody> {
+        crate::plugin_io::bus_shape::body(self.app()?, section)
+    }
+    fn bus_raycast(&mut self, ray: omsi_plugin::BusRay) -> Option<omsi_plugin::BusHit> {
+        crate::plugin_io::bus_shape::raycast(self.app_mut()?, ray)
+    }
+    fn scene_clearance(
+        &self,
+        from: [f64; 3],
+        heading: f64,
+        reach: f64,
+        strip: [f64; 2],
+    ) -> Option<f64> {
+        crate::plugin_io::bus_shape::clearance(self.app()?, from, heading, reach, strip)
     }
     fn bus_mesh_set(&mut self, index: usize, g: omsi_plugin::MeshGeometry) -> Result<(), String> {
         let a = self.app_mut().ok_or("no game")?;
@@ -843,7 +859,7 @@ impl PluginIo for Io<'_> {
 
     fn message(&mut self, text: &str, seconds: f32) {
         match self.app.as_deref_mut() {
-            Some(app) => app.service_msg = Some((text.to_string(), seconds)),
+            Some(app) => app.service_msg = Some((omsi_hud::notes::from_plugin(text), seconds)),
             None => self.message = Some((text.to_string(), seconds)),
         }
     }
@@ -1035,6 +1051,9 @@ impl PluginIo for Io<'_> {
             [c.throttle, c.brake, c.clutch, c.steering]
         })
     }
+    fn bus_lane(&self) -> Option<op::BusLane> {
+        pbus::lane(self.app()?)
+    }
     fn bus_track(&self) -> Option<op::TrackPos> {
         let app = self.app()?;
         let r = app.player.as_ref()?.rail.as_ref()?;
@@ -1169,6 +1188,17 @@ impl PluginIo for Io<'_> {
             t.unsched_factor = s;
         }
         true
+    }
+    fn traffic_set_lane_closures(&mut self, owner: u64, lanes: &[(i32, i32, i64, u16)]) -> bool {
+        let Some(app) = self.app_mut() else {
+            return false;
+        };
+        lane_closures::apply(
+            app.net.lan.as_ref().map(|lan| lan.role),
+            app.session.traffic.as_mut().map(|t| &mut t.sim),
+            owner,
+            lanes,
+        )
     }
     fn traffic_remove(&mut self, id: u64) -> bool {
         self.app_mut().is_some_and(|a| pbus::traffic_remove(a, id))

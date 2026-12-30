@@ -36,6 +36,7 @@ fn session() -> View {
     View {
         rights: Some(Role::Admin),
         voice: true,
+        rules_wait: false,
         time: 21600.0,
         speed: 1.0,
         speeds: vec![1.0, 2.0, 4.0],
@@ -85,6 +86,8 @@ fn search_matches_unicode_names_vehicles_and_ids() {
         tour: String::new(),
         aboard: None,
         online_secs: 60,
+        voice_muted: false,
+        ping_ms: None,
         admin: None,
     };
     for query in ["alex", "名稱", "man_d87", "#2"] {
@@ -182,4 +185,101 @@ fn online_confirmation_cancel_and_accept_keep_their_existing_actions() {
             }
         }
     }
+}
+
+#[test]
+fn every_line_of_a_player_page_reaches_the_game() {
+    let player = Player {
+        id: 2,
+        conn: 101,
+        name: "Alex".into(),
+        state: PlayerState::Aboard,
+        vehicle: String::new(),
+        line: String::new(),
+        tour: String::new(),
+        aboard: Some(1),
+        online_secs: 60,
+        voice_muted: false,
+        ping_ms: None,
+        admin: None,
+    };
+    for action in [
+        "crew take 2#101",
+        "crew none 2#101",
+        "vmute 2#101",
+        "vunmute 2#101",
+        "reason",
+        "run bring 2#101",
+    ] {
+        let mut v = session();
+        v.management = Some((player.clone(), vec![("line".into(), action.into())]));
+        let mut sh = Harness::new();
+        sh.state.management = Some((player.target(), None));
+        sh.begin(1440.0, 900.0, 1.0, 0.016);
+        management_modal(&mut sh.panel(), &v);
+        let r = *sh
+            .ui
+            .drawn
+            .get(&id_of("pause-online-manage-action-0"))
+            .unwrap();
+        sh.finish();
+        sh.begin(1440.0, 900.0, 1.0, 0.016);
+        sh.ui.input.mouse = r.center();
+        sh.ui.input.pressed = true;
+        sh.ui.input.released = true;
+        management_modal(&mut sh.panel(), &v);
+        assert_eq!(sh.actions, [Action::OnlineAction(0, action.into())]);
+        assert_eq!(sh.state.management, Some((player.target(), None)));
+    }
+}
+
+#[test]
+fn a_player_can_be_reached_on_a_phone_held_sideways() {
+    for count in [1, 10] {
+        reach_the_last_of(count);
+    }
+}
+
+fn reach_the_last_of(count: u32) {
+    let mut sh = Harness::new();
+    let mut online = session();
+    let player = |id| Player {
+        id,
+        conn: 100 + id as u64,
+        name: "Alex".into(),
+        state: PlayerState::Driving,
+        vehicle: String::new(),
+        line: String::new(),
+        tour: String::new(),
+        aboard: None,
+        online_secs: 60,
+        voice_muted: false,
+        ping_ms: None,
+        admin: None,
+    };
+    online.players = (2..2 + count).map(player).collect();
+    let v = PageView {
+        room_actions: &[],
+        online: &online,
+    };
+    let area = Rect::new(215.0, 50.0, 450.0, 265.0);
+    let id = id_of(&format!(
+        "pause-online-manage-{}",
+        online.players.last().unwrap().target().tag()
+    ));
+    for frame in 0..60 {
+        sh.begin(720.0, 322.0, 1.0, 0.05);
+        sh.ui.input.mouse = area.center();
+        sh.ui.input.wheel.y = if frame < 20 { -3.0 } else { 0.0 };
+        page(&mut sh.panel(), &v, area);
+        sh.finish();
+    }
+    let r = *sh.ui.drawn.get(&id).expect("the player's button");
+    assert!(r.y >= area.y && r.bottom() <= area.bottom(), "{r:?}");
+    sh.begin(720.0, 322.0, 1.0, 0.016);
+    sh.ui.input.mouse = r.center();
+    sh.ui.input.pressed = true;
+    sh.ui.input.released = true;
+    page(&mut sh.panel(), &v, area);
+    assert!(sh.state.management.is_some());
 }

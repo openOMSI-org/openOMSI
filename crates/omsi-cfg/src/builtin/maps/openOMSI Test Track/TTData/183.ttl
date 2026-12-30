@@ -1,0 +1,216 @@
+----------------------
+Time Table Line File
+----------------------
+
+Created with openMapper 0.3.15
+
+[userallowed]
+
+[priority]
+1
+------------------------------------
+
+[newtour]
+1
+Articulated
+1023
+
+------------------------------------
+
+  Dep.: 6:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+392.000
+
+  Dep.: 6:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+402.000
+
+  Dep.: 7:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+452.000
+
+  Dep.: 7:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+462.000
+
+  Dep.: 8:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+512.000
+
+  Dep.: 8:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+522.000
+
+  Dep.: 9:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+572.000
+
+  Dep.: 9:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+582.000
+
+  Dep.: 10:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+632.000
+
+  Dep.: 10:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+642.000
+
+  Dep.: 11:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+692.000
+
+  Dep.: 11:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+702.000
+
+  Dep.: 12:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+752.000
+
+  Dep.: 12:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+762.000
+
+  Dep.: 13:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+812.000
+
+  Dep.: 13:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+822.000
+
+  Dep.: 14:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+872.000
+
+  Dep.: 14:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+882.000
+
+  Dep.: 15:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+932.000
+
+  Dep.: 15:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+942.000
+
+  Dep.: 16:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+992.000
+
+  Dep.: 16:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+1002.000
+
+  Dep.: 17:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+1052.000
+
+  Dep.: 17:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+1062.000
+
+  Dep.: 18:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+1112.000
+
+  Dep.: 18:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+1122.000
+
+  Dep.: 19:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+1172.000
+
+  Dep.: 19:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+1182.000
+
+  Dep.: 20:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+1232.000
+
+  Dep.: 20:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+1242.000
+
+  Dep.: 21:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+1292.000
+
+  Dep.: 21:42:0
+[addtrip]
+183_North Bends-Training Centre
+0
+1302.000
+
+  Dep.: 22:32:0
+[addtrip]
+183_Training Centre-North Bends
+0
+1352.000

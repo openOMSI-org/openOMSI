@@ -47,6 +47,9 @@ impl VehicleInstance {
         let mut host = host;
         host.script_textures = crate::scripttex::ScriptTexture::slots_of(&ty.model);
         host.content_dir = ty.def.dir().to_path_buf();
+        host.devices = (ty.def.devices.iter())
+            .map(|d| (d.def.dir().to_path_buf(), d.first_script_texture))
+            .collect();
         let html_textures: Vec<crate::htmltex::HtmlTexture> = ty
             .model
             .html_textures
@@ -300,7 +303,6 @@ impl VehicleInstance {
             marks: Default::default(),
             damage: DamageState::default(),
             broken_glass: Default::default(),
-            glass_broken: vec![false; n],
             collided: false,
             last_crash: 0.0,
             wheel_walls: true,
@@ -322,6 +324,8 @@ impl VehicleInstance {
             cabin_air: None,
             ai_visuals: true,
             ai_script_period: 0.0,
+            stock_ramp: Default::default(),
+            bogie_turn: None,
             ai_visuals_missed: 0.0,
             trailers_stepped: false,
             var_index: std::sync::Arc::new(var_index),
@@ -339,6 +343,10 @@ impl VehicleInstance {
             active_cab: None,
             program_ids: std::sync::OnceLock::new(),
             glazed_box: std::sync::OnceLock::new(),
+            supply: std::sync::OnceLock::new(),
+            battery: Default::default(),
+            brake_force: 0.0,
+            bonnet: std::sync::OnceLock::new(),
             trolley,
             rail_env: None,
             rail_scripted: false,
@@ -351,7 +359,28 @@ impl VehicleInstance {
         };
         instance.declare_trolley_vars();
         instance.init_pantograph();
+        instance.set_livery_pages(instance.host.paint_scheme.flatten());
         instance
+    }
+
+    /// The numbers and strings of the vehicle's scripts by name, as `restore_script_state`
+    /// takes them.
+    #[allow(clippy::type_complexity)]
+    pub fn script_state(&self) -> (Vec<(String, f32)>, Vec<(String, String)>) {
+        let p = &self.ty.program;
+        let var = |i: usize| self.state.vars.get(i).copied().unwrap_or(0.0) as f32;
+        let text = |i: usize| self.state.str_vars.get(i).cloned().unwrap_or_default();
+        let named = |names: &[String]| names.iter().cloned().enumerate().collect::<Vec<_>>();
+        (
+            named(&p.var_names)
+                .into_iter()
+                .map(|(i, n)| (n, var(i)))
+                .collect(),
+            named(&p.str_var_names)
+                .into_iter()
+                .map(|(i, n)| (n, text(i)))
+                .collect(),
+        )
     }
 
     /// Restore a situation without running scripts against an incomplete host. Nothing is
@@ -574,6 +603,7 @@ impl VehicleInstance {
         }
         self.host.paint_scheme = Some(scheme);
         self.apply_paint_vars(scheme);
+        self.set_livery_pages(scheme);
     }
 
     /// Set `name` to `v` and keep it over the paint scheme's own value (`--setvar`). A scheme

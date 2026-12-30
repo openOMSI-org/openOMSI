@@ -18,12 +18,18 @@ pub(crate) struct SoundState {
     pub(crate) voice: Option<crate::voice_chat::VoiceChat>,
     /// The players whose voice this player muted (by name, kept between sessions).
     pub(crate) voice_mutes: omsi_voice::mutes::MuteList,
+    /// The players whose chat and voice this player blocked (kept the same way).
+    pub(crate) blocked: omsi_voice::mutes::MuteList,
     /// How far the walker's eyes are inside the player's bus, as the sound follows them
     /// (see `App::foot_sound_amount`); None when nobody walks about it.
     pub(crate) foot_in: Option<f32>,
     /// Passengers' lines whose clip is still being read, with when they were said (see the
     /// surroundings stage: spoken once read, let go after two seconds).
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
+    /// The player's bus scraping along something, while it does.
+    pub(crate) scrape: Option<omsi_audio::VoiceId>,
+    /// Who is crying out in the player's bus, which takes the sound along.
+    pub(crate) cries: Vec<(omsi_audio::VoiceId, u32)>,
 }
 
 impl SoundState {
@@ -36,9 +42,12 @@ impl SoundState {
             ambience: None,
             soundscape: None,
             voice: None,
-            voice_mutes: crate::voice_chat::load_mutes(),
+            voice_mutes: crate::voice_chat::load_mutes("voice_mutes.txt"),
+            blocked: crate::voice_chat::load_mutes("blocked_players.txt"),
             foot_in: None,
             voices_waiting: Vec::new(),
+            scrape: None,
+            cries: Vec::new(),
         }
     }
 }
@@ -72,7 +81,9 @@ pub(crate) struct HostBusCheck {
 pub(crate) struct NetState {
     pub(crate) room: crate::app_impl::rooms::RoomSwitch,
     /// Other players on foot whose avatars are drawn: their ids and figures (`kind`).
-    pub(crate) remote_walkers: Vec<(u32, u64)>,
+    pub(crate) remote_walkers: Vec<u32>,
+    /// Where they are drawn, between two states of theirs.
+    pub(crate) walker_glides: hashbrown::HashMap<u32, omsi_lan::walkers::Glide>,
     /// The player on foot is in this other player's bus (see `lan`: drawn from inside).
     pub(crate) inside_remote: Option<u32>,
     /// A dedicated server said we administer it (`admin`).
@@ -154,6 +165,7 @@ pub(crate) struct Integrations {
     /// The scenery objects whose Lua scripts run (see `plugin_io::object`).
     pub(crate) object_scripts: crate::plugin_io::object::ObjectScripts,
     pub(crate) remote: crate::remote::RemoteCockpit,
+    pub(crate) overlay: omsi_remote::overlay::Overlay,
 }
 
 /// How the frames go and what is measured or scripted about them: the frame rate, the
@@ -348,8 +360,8 @@ pub(crate) struct GfxState {
     pub(crate) window_hidden: bool,
     /// OMSI 2's route arrows over the road (the `nav_dynamic_arrows` setting).
     pub(crate) route_arrows: crate::route_arrows::RouteArrows,
-    /// The plugins' cables in the scene (`omsi.cable`).
-    pub(crate) plugin_cables: omsi_scene::plugin_cables::PluginCables,
+    /// The plugins' cables (`omsi.cable`) and cameras in the scene.
+    pub(crate) plugin_drawn: crate::plugin_io::Drawn,
     /// The plugins' own meshes in the world (`omsi.mesh`).
     pub(crate) plugin_meshes: omsi_scene::plugin_meshes::PluginMeshes,
     /// Frames the window was hidden for (they are not drawn).
@@ -380,6 +392,9 @@ pub(crate) struct ViewState {
     /// The bus as the free camera rides with it (the keys handed to the bus in the free
     /// view, #633): where it is drawn this frame, and where it was last frame.
     pub(crate) free_ride: FreeRide,
+    /// The AI vehicle the free camera follows (#5274), and its ride along with it.
+    pub(crate) follow: Option<u64>,
+    pub(crate) follow_ride: FreeRide,
     /// The player's flashlight is on (Alt+F, `flashlight` in keyboard.cfg's `[game]`): a lamp
     /// held at the eye that shines where the view looks, in every view.
     pub(crate) flashlight: bool,
@@ -418,6 +433,8 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
+    /// The other views of this bus as the player changed them, and those added (#5150).
+    pub(crate) own_views: std::sync::Arc<omsi_vehicle::own_views::OwnViews>,
     /// How far the player set the outside camera (None: the bus's own distance).
     pub(crate) orbit: Option<f32>,
     /// The cinematic camera, while it films the bus from the outside view.
@@ -477,8 +494,9 @@ pub(crate) struct InputState {
     pub(crate) pad_voice_nearby: bool,
     /// A controller button held for `view_zoom_in`, `view_zoom_out`, `view_zoom_hold`.
     pub(crate) pad_zoom: [bool; 3],
-    /// The arrow keys turned the head (a glance that comes back when they are let go).
-    pub(crate) arrow_glance: bool,
+    /// The arrow keys, and the look left/right keys or buttons, turned the head (a glance that
+    /// comes back when they are let go), in the view named (`look_view`).
+    pub(crate) glance: ([bool; 2], String),
     /// Head tracking (Settings → head tracking), started with the first frame that wants it.
     pub(crate) headtrack: Option<crate::headtrack::HeadTracker>,
     /// The head tracker's pose made calm for the camera, frame by frame.
@@ -607,8 +625,7 @@ pub(crate) struct MenuState {
     /// The route navigator (ETS2-style map in a corner).
     pub(crate) navigator: Option<navigator::Navigator>,
     pub(crate) menu: Option<menu::Menu>,
-    /// Cursor and view the hover was last worked out for (see the redraw).
-    pub(crate) hover_key: Option<(i32, i32, i32, i32)>,
+    pub(crate) hover_look: crate::app_impl::HoverLook,
     /// The cockpit switch the cursor is over, shown in the HUD.
     pub(crate) hover: Option<String>,
     /// The part under the cursor when it is not a switch, so the HUD can say so.
@@ -679,6 +696,8 @@ pub(crate) struct MenuState {
     pub(crate) admin_list: Option<Vec<(String, String)>>,
     /// Which of the game menu's lists `admin_list` holds (see `game_lists`).
     pub(crate) list_kind: Option<crate::game_lists::ListKind>,
+    /// What stands beside a line's tours while they are listed.
+    pub(crate) duty_page: Option<crate::game_lists::duty_page::DutyPage>,
     /// A binding chosen in the pause menu that is waiting for the next physical key:
     /// (true: [game], false: [vehicles], index in that section).
     pub(crate) key_capture: Option<(bool, usize)>,
@@ -694,6 +713,10 @@ pub(crate) struct MenuState {
     /// OMSI's timetable window (`view_set_schedule`, Insert).
     pub(crate) timetable: bool,
     pub(crate) hud_resize: Option<(usize, f32, [f32; 2], f32)>,
+    /// The mouse arranges the panels (`hud_arrange`), and the one it holds: which, where it
+    /// was taken and its size.
+    pub(crate) hud_arrange: bool,
+    pub(crate) hud_drag: Option<(usize, [f32; 2], [f32; 2])>,
     /// The notifications on the screen (the server's `notify`, the plugins', the update
     /// check's and the game's own), oldest first.
     pub(crate) notices: Vec<crate::ui::Notice>,
@@ -759,6 +782,8 @@ pub(crate) struct SessionState {
     pub(crate) career: career::Career,
     pub(crate) depot_base: omsi_launcher_lib::depot::Outing,
     pub(crate) depot_prev: Option<crate::depot_bus::DepotSwitch>,
+    /// The depot bus the AI was given: its car in the traffic and its id in the depot.
+    pub(crate) depot_given: Option<(u64, String)>,
     /// The duty's stops with their times as driven, kept in a file (`journey`).
     pub(crate) journey: Option<crate::journey::Journey>,
     /// How wet the roads are (0..1), built up by rain and dried by the sun.
@@ -787,7 +812,7 @@ pub(crate) struct Pumping {
     pub(crate) kind: &'static str,
     /// The seconds the tank or the dirt has not changed (it ends after `SERVICE_SETTLE`).
     pub(crate) idle: f32,
-    /// The litres in the tank when the pump started (the `service` event's amount).
+    /// The litres in the tank (the % of a battery) when the pump started (the `service` event's amount).
     pub(crate) from: f32,
     /// Who started it (the `service` event's `by`).
     pub(crate) by: &'static str,

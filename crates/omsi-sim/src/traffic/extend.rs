@@ -9,6 +9,14 @@ use super::*;
 /// links its road network with, and what a driving choice measures short paths against.
 pub const LINK_TOLERANCE: f64 = 1.5;
 
+/// Two lanes this near (m) are one laid on the other.
+const LAID_ON: f64 = 1.0;
+
+/// Does no random traffic use the lane?
+fn closed(l: &Lane) -> bool {
+    l.density <= 0.0 && l.group_density.iter().all(|g| g.1 <= 0.0)
+}
+
 impl Network {
     /// Append `new` lanes and link them. Returns the range of their indices.
     pub fn extend(&mut self, new: Vec<Lane>, tol: f64) -> std::ops::Range<usize> {
@@ -62,6 +70,7 @@ impl Network {
                 }
             }
         }
+        self.open_covered_lanes(first);
         // Find possible predecessors as well as successors so a streamed signal
         // lane can replace a direct link that was made before it was loaded.
         let near = |net: &Network, p: DVec3| -> Vec<usize> {
@@ -111,6 +120,122 @@ impl Network {
         self.conflicts_from(first);
         self.update_reach_from(first);
         first..end
+    }
+
+    /// Some maps close lanes of a road (traffic density 0) and lay splines of their own exactly
+    /// on them for the traffic (Grande Porto 2022's motorways). Nobody could change lanes
+    /// there: the lane driven on had no neighbour. The road's own lanes take the traffic back,
+    /// and the splines laid on them are closed instead (#5544, #5545). Looks at the lanes from
+    /// `first` on, and again at those that went on into tiles not loaded then.
+    pub(super) fn open_covered_lanes(&mut self, first: usize) {
+        self.reopened.clear();
+        let again = std::mem::take(&mut self.half_covered);
+        for i in again.into_iter().chain(first..self.lanes.len()) {
+            let l = &self.lanes[i];
+            let starts = if !closed(l) {
+                self.same_start(i, l.start(), true)
+            } else if l.left.is_some() || l.right.is_some() {
+                vec![i]
+            } else {
+                continue;
+            };
+            for x in starts {
+                let over = self.same_start(x, self.lanes[x].start(), false);
+                let found = over.iter().find_map(|&y| self.laid_over(x, y));
+                let Some((road, laid)) = found else {
+                    if !over.is_empty() && !self.half_covered.contains(&x) {
+                        self.half_covered.push(x);
+                    }
+                    continue;
+                };
+                self.half_covered.retain(|&h| h != x);
+                let changed = road.iter().map(|r| r.0).chain(laid.iter().copied());
+                self.reopened.extend(changed.filter(|&l| l < first));
+                // (the groups' own rules too: without one a group takes the map's default)
+                let shut = self.lanes[x].clone();
+                for (x, y) in road {
+                    let y = self.lanes[y].clone();
+                    let x = &mut self.lanes[x];
+                    x.density = y.density;
+                    x.group_density = y.group_density;
+                    x.speed_limit_kmh = y.speed_limit_kmh;
+                    x.priority = y.priority;
+                    x.no_cars = y.no_cars;
+                    x.rule_bus = y.rule_bus;
+                    x.rule_trucks = y.rule_trucks;
+                    x.no_overtaking |= y.no_overtaking;
+                }
+                for y in laid {
+                    self.lanes[y].density = shut.density;
+                    self.lanes[y].group_density = shut.group_density.clone();
+                }
+            }
+        }
+    }
+
+    /// The closed lanes of a road from `x` on, each with the lane laid on it, and all those
+    /// laid there from `y` on, up to where both ways end together. None when they do not.
+    fn laid_over(&self, x: usize, y: usize) -> Option<(Vec<(usize, usize)>, Vec<usize>)> {
+        let (mut road, mut laid) = (vec![(x, y)], vec![y]);
+        let (mut last_x, mut last_y) = (x, y);
+        let (mut to_x, mut to_y) = (self.lanes[x].length(), self.lanes[y].length());
+        let on = |p: DVec3, l: usize| {
+            let near = self.lanes[l].nearest_point(p);
+            near.is_some_and(|(_, d)| d < LAID_ON)
+        };
+        while road.len() + laid.len() < 32 {
+            let (a, b) = (&self.lanes[last_x], &self.lanes[last_y]);
+            if (a.end() - b.end()).length() < LINK_TOLERANCE {
+                let both =
+                    on(a.at(a.length() * 0.5).0, last_y) || on(b.at(b.length() * 0.5).0, last_x);
+                return both.then_some((road, laid));
+            }
+            if to_x < to_y {
+                if !on(a.end(), last_y) {
+                    return None;
+                }
+                last_x = *self.same_start(last_x, a.end(), true).first()?;
+                to_x += self.lanes[last_x].length();
+                road.push((last_x, last_y));
+            } else {
+                if !on(b.end(), last_x) {
+                    return None;
+                }
+                last_y = *self.same_start(last_y, b.end(), false).first()?;
+                to_y += self.lanes[last_y].length();
+                laid.push(last_y);
+            }
+        }
+        None
+    }
+
+    /// The lanes that start at `p` the way lane `like` runs there: those of a road's closed
+    /// lanes with another beside it (`shut`), or the open ones on their own.
+    fn same_start(&self, like: usize, p: DVec3, shut: bool) -> Vec<usize> {
+        let l = &self.lanes[like];
+        if l.source != 1 || l.kind != LaneKind::Street {
+            return Vec::new();
+        }
+        let heading = l
+            .nearest_point(p)
+            .map_or(l.start_heading(), |(s, _)| l.at(s).1);
+        let (cx, cy) = Self::grid_cell(p);
+        (-1..=1)
+            .flat_map(|dx| (-1..=1).map(move |dy| (cx + dx, cy + dy)))
+            .filter_map(|c| self.start_grid.get(&c))
+            .flatten()
+            .copied()
+            .filter(|&j| {
+                let o = &self.lanes[j];
+                j != like
+                    && o.source == 1
+                    && o.kind == LaneKind::Street
+                    && closed(o) == shut
+                    && (o.left.is_some() || o.right.is_some()) == shut
+                    && (o.start() - p).length() < LAID_ON
+                    && wrap_deg(o.start_heading() - heading).abs() < 10.0
+            })
+            .collect()
     }
 
     /// Appending lanes can only change the reach of those lanes and their predecessors.

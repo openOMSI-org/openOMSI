@@ -1,0 +1,216 @@
+----------------------
+Time Table Line File
+----------------------
+
+Created with openMapper 0.3.15
+
+[userallowed]
+
+[priority]
+1
+------------------------------------
+
+[newtour]
+1
+Solo
+1023
+
+------------------------------------
+
+  Dep.: 6:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+408.000
+
+  Dep.: 6:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+413.000
+
+  Dep.: 7:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+468.000
+
+  Dep.: 7:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+473.000
+
+  Dep.: 8:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+528.000
+
+  Dep.: 8:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+533.000
+
+  Dep.: 9:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+588.000
+
+  Dep.: 9:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+593.000
+
+  Dep.: 10:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+648.000
+
+  Dep.: 10:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+653.000
+
+  Dep.: 11:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+708.000
+
+  Dep.: 11:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+713.000
+
+  Dep.: 12:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+768.000
+
+  Dep.: 12:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+773.000
+
+  Dep.: 13:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+828.000
+
+  Dep.: 13:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+833.000
+
+  Dep.: 14:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+888.000
+
+  Dep.: 14:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+893.000
+
+  Dep.: 15:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+948.000
+
+  Dep.: 15:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+953.000
+
+  Dep.: 16:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+1008.000
+
+  Dep.: 16:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+1013.000
+
+  Dep.: 17:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+1068.000
+
+  Dep.: 17:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+1073.000
+
+  Dep.: 18:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+1128.000
+
+  Dep.: 18:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+1133.000
+
+  Dep.: 19:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+1188.000
+
+  Dep.: 19:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+1193.000
+
+  Dep.: 20:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+1248.000
+
+  Dep.: 20:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+1253.000
+
+  Dep.: 21:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+1308.000
+
+  Dep.: 21:53:0
+[addtrip]
+100_Glass Quarter-Training Centre
+0
+1313.000
+
+  Dep.: 22:48:0
+[addtrip]
+100_Training Centre-Glass Quarter
+0
+1368.000

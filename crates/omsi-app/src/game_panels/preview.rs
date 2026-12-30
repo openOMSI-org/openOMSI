@@ -129,7 +129,7 @@ fn picture(name: &str, panels: &[(Panel, Option<&str>)]) {
 fn preview() {
     let state = quick_menu::TileState {
         off: vec!["map"],
-        lit: vec!["arrows", "duty"],
+        lit: vec!["arrows", "duty", "ai"],
     };
     picture(
         "game-panels-quick.png",
@@ -190,6 +190,47 @@ fn preview() {
             Some("yes"),
         )],
     );
+}
+
+#[test]
+#[ignore]
+fn overlay_offer_preview() {
+    omsi_ui::i18n::set_lookup(|lang, text| {
+        crate::_rust_i18n_try_translate(lang, text).map(|value| value.into_owned())
+    });
+    for lang in ["en", "fr", "de"] {
+        omsi_ui::i18n::set_language(lang);
+        picture(
+            &format!("game-panels-overlay-offer-{lang}.png"),
+            &[(
+                overlay_offer::panel(24.0, Palette::OPENOMSI),
+                Some("set_up"),
+            )],
+        );
+        picture(
+            &format!("game-panels-online-rules-{lang}.png"),
+            &[(online_rules::panel(24.0, Palette::OPENOMSI), Some("accept"))],
+        );
+    }
+    omsi_ui::i18n::set_language("en");
+}
+
+/// The question of the AI driver's button, in English and with longer words.
+#[test]
+#[ignore]
+fn hand_over_preview() {
+    omsi_ui::i18n::set_lookup(|lang, text| {
+        crate::_rust_i18n_try_translate(lang, text).map(|value| value.into_owned())
+    });
+    for lang in ["en", "pt", "nl"] {
+        omsi_ui::i18n::set_language(lang);
+        let card = hand_over::panel(hand_over::Offer::Trip, Palette::OPENOMSI);
+        picture(
+            &format!("game-panels-ai-{lang}.png"),
+            &[(card, Some("autopilot"))],
+        );
+    }
+    omsi_ui::i18n::set_language("en");
 }
 
 #[test]

@@ -9,11 +9,19 @@ pub(crate) fn profiles_path() -> Option<std::path::PathBuf> {
     crate::settings::Settings::path().map(|p| p.with_file_name("vr-navigator.json"))
 }
 
-fn driver_origin(camera: &omsi_vehicle::Camera) -> Vec3 {
+pub(crate) fn driver_origin(camera: &omsi_vehicle::Camera) -> Vec3 {
     let (sy, cy) = camera.yaw.to_radians().sin_cos();
     let (sp, cp) = camera.pitch.to_radians().sin_cos();
     Vec3::from(camera.pos) - Vec3::new(sy * cp, cy * cp, sp) * camera.dist.max(0.0)
 }
+
+/// The keys of the placement, on the screen while it is on.
+pub(crate) const EDIT_HELP: [&str; 4] = [
+    "Positioning navigator - changes apply to this bus",
+    "Hold left mouse: move | Hold right mouse: rotate",
+    "Wheel: distance | Ctrl+wheel: size | Shift+right drag: roll",
+    "Esc / Enter: save and finish | R: reset position",
+];
 
 pub(crate) struct Editing {
     pub moving: bool,
@@ -72,7 +80,7 @@ impl crate::App {
         self.input.mouse_look = false;
         self.input.both_drag = None;
         self.input.keys.clear();
-        self.menus.hover_key = None;
+        self.menus.hover_look = Default::default();
         #[cfg(windows)]
         {
             self.xr.vr_zoom_active = false;
@@ -106,7 +114,7 @@ impl crate::App {
         self.paused = edit.paused_before;
         self.input.mouse_drive = edit.mouse_drive_before;
         self.input.mouse_look = false;
-        self.menus.hover_key = None;
+        self.menus.hover_look = Default::default();
         self.input.keys.clear();
         self.input.cursor_hidden = None;
         #[cfg(windows)]
@@ -281,17 +289,13 @@ mod tests {
             "Display tilt",
             "Display roll",
             "Move and rotate with the mouse...",
-            "Positioning navigator - changes apply to this bus",
-            "Hold left mouse: move | Hold right mouse: rotate",
-            "Wheel: distance | Ctrl+wheel: size | Shift+right drag: roll",
-            "Esc / Enter: save and finish | R: reset position",
             "Reset navigator position",
             "VR: Toggle navigator",
             "VR: Position navigator",
             "Could not save navigator position",
         ];
         for &(_, _, language, _, _) in omsi_launcher_lib::LANGUAGES.iter().filter(|l| l.2 != "en") {
-            for key in keys {
+            for key in keys.into_iter().chain(EDIT_HELP) {
                 let translated = crate::_rust_i18n_try_translate(language, key);
                 assert!(
                     translated

@@ -601,10 +601,15 @@ impl World {
                     },
                 );
                 let m = gpu.material(renderer, scene, m);
+                let mesh = found
+                    .as_ref()
+                    .and_then(|f| self.tree_shape(&f.1, images))
+                    .map(|s| crate::tree_shape::add_tree_mesh(renderer, scene, &s));
                 gpu.trees.insert(
                     tkey.clone(),
                     TreeGpu {
                         material: m,
+                        mesh,
                         texture: found.map(|f| f.1),
                         users: 0,
                     },
@@ -616,13 +621,14 @@ impl World {
                 tg.trees.push(tkey.clone());
             }
             let mat = tr.material;
+            let mesh = tr.mesh.unwrap_or(tree_mesh);
             let xf = tree_card_turn(*heading)
                 * Mat4::from_scale(glam::Vec3::new(
                     *width as f32,
                     *width as f32,
                     *height as f32,
                 ));
-            let _ = instance!(gpu, renderer, scene, tg; renderer.add_instance(scene, tree_mesh, *pos, xf, vec![mat]));
+            let _ = instance!(gpu, renderer, scene, tg; renderer.add_instance(scene, mesh, *pos, xf, vec![mat]));
             pl.trees += 1;
         }
         pl.next = end;
@@ -781,8 +787,9 @@ impl World {
                 || ot.model.meshes.iter().any(|m| m.no_distance_check);
             let near_only = stand_in_area(&ot, &xf, pos, (p.tx, p.ty));
             for inst in all_instances.iter().chain(&lod_instances) {
-                scene.instances[*inst].shadow_owner =
-                    ot.sco.crash_mode_pole.is_some().then_some(collision_key);
+                scene.instances[*inst].shadow_owner = (ot.sco.crash_mode_pole.is_some()
+                    || ot.sco.is_petrol_station)
+                    .then_some(collision_key);
                 scene.instances[*inst].presurface =
                     ot.sco.render_type == omsi_scenery::sco::RenderType::PreSurface;
                 renderer.set_object_culling(scene, *inst, radius, detail, any_distance);
@@ -1077,37 +1084,50 @@ impl World {
         // (the map's strings are the object's string variables, and its
         // {init} may make the file name of them: read after it has run)
         if let Some((_, o3d_mats, overrides)) = ot.meshes.get(mi) {
-            for override_ in overrides.iter().filter(|o| !o.item && o.freetex.is_some()) {
-                let Some(slot) = omsi_sim::vehicle::override_slot(o3d_mats, override_) else {
+            for (at, override_) in overrides.iter().enumerate() {
+                let Some(slot) = omsi_sim::vehicle::override_slot(o3d_mats, override_)
+                    .filter(|slot| !override_.item && *slot < mats.len())
+                else {
                     continue;
                 };
-                let Some((_, var)) = &override_.freetex else {
+                let (mut picture, mut night_picture) = (None, None);
+                for (order, _, key, var) in scenery_freetexes(overrides).filter(|f| f.1 == at) {
+                    let Some(name) = resolve_scenery_freetex_name(
+                        var,
+                        order,
+                        object_script,
+                        freetex_probe,
+                        script_strings,
+                    ) else {
+                        continue;
+                    };
+                    let dirs = self.object_texture_dirs(ot);
+                    let Some((tex, path)) = gpu.texture(renderer, scene, name, &dirs, images)
+                    else {
+                        continue;
+                    };
+                    tg.shared_textures.push(path);
+                    let (plain, night) = scenery_freetex_stages(override_, key);
+                    if plain {
+                        picture = Some(tex);
+                    }
+                    if night {
+                        night_picture = Some(tex);
+                    }
+                }
+                if picture.is_none() && night_picture.is_none() {
                     continue;
-                };
-                let Some(name) = resolve_scenery_freetex_name(
-                    var,
-                    override_,
-                    overrides,
-                    object_script,
-                    freetex_probe,
-                    script_strings,
-                ) else {
-                    continue;
-                };
-                let dirs = self.object_texture_dirs(ot);
-                let Some((tex, path)) = gpu.texture(renderer, scene, name, &dirs, images) else {
-                    continue;
-                };
+                }
                 let Some(base) = mats.get(slot).and_then(|id| scene.materials.get(*id)) else {
-                    gpu.release_texture(renderer, scene, &path);
                     continue;
                 };
-                let (alpha, color, unlit, transmap, night, light, env, emissive) = (
+                let (diffuse, alpha, color, unlit, transmap, night, light, env, emissive) = (
+                    base.texture,
                     base.alpha,
                     base.color,
                     base.unlit,
                     base.transmap,
-                    base.nightmap,
+                    night_picture.or(base.nightmap),
                     base.lightmap,
                     base.envmap,
                     base.emissive,
@@ -1127,7 +1147,7 @@ impl World {
                     .set(tex_addressing(slot_ov.iter().copied()));
                 let mat = renderer.add_material_extra(
                     scene,
-                    Some(tex),
+                    picture.or(diffuse),
                     alpha,
                     color,
                     unlit,
@@ -1140,7 +1160,6 @@ impl World {
                 );
                 let mat = gpu.material(renderer, scene, mat);
                 tg.materials.push(mat);
-                tg.shared_textures.push(path);
                 renderer.set_material(scene, inst, slot, mat);
             }
         }

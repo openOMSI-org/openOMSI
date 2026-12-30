@@ -41,6 +41,9 @@ pub(crate) const ENHANCED: &str = concat!(
 /// The compute pass that skins a human's mesh on the GPU (`render`).
 pub(crate) const SKIN: &str = include_str!("shaders/skin.wgsl");
 
+/// The drops of a rain film splatted into their canvas on the GPU.
+pub(crate) const DROPS_SPLAT: &str = include_str!("drop_splat.wgsl");
+
 const SCENE_PARTS: [&str; 9] = [
     "shaders/scene/01_camera.wgsl",
     "shaders/scene/02_bindings.wgsl",
@@ -185,6 +188,19 @@ mod tests {
     }
 
     #[test]
+    fn the_dashboard_shader_parses_and_validates() {
+        let source =
+            super::scene_shader_source(false) + include_str!("shaders/scene/10_dashboard.wgsl");
+        let module = naga::front::wgsl::parse_str(&source).expect("it must parse");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("it must validate");
+    }
+
+    #[test]
     fn fsr1_shader_parses_and_validates() {
         // No GPU or OMSI installation required. Run even though FSR is off by default.
         // Both variants: an sRGB window (gamma 2.0 in and out) and one that is not.
@@ -274,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (169943, 14880870871118376273)
+            (180611, 15146845730700441116)
         );
     }
 
@@ -288,7 +304,7 @@ mod tests {
             .split_once("if (!PANE && material.params.y > 0.5) {")
             .expect("the enhanced shader must have an unlit early-return branch");
         let branch = after
-            .split_once("    let outside = weather_outside_n(")
+            .split_once("    var outside = weather_outside_n(")
             .expect("the unlit branch must end before the lit surface's weather")
             .0;
         assert!(
@@ -342,7 +358,7 @@ mod tests {
             "the mirror's early return and the lit surface must both gate the wet film"
         );
         let unlit_end = shader
-            .find("    let outside = weather_outside_n(")
+            .find("    var outside = weather_outside_n(")
             .expect("the unlit branch must end before the lit surface's weather");
         let mirror = hits
             .iter()
@@ -408,6 +424,31 @@ mod tests {
         );
     }
 
+    /// OpenGL reserves `gl_`, and a second `gl` in a shader is written `gl_1`: NVIDIA's driver
+    /// refused the Enhanced picture for it.
+    #[test]
+    fn no_shader_has_a_name_opengl_reserves() {
+        let mut folders = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let mut read = 0;
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "wgsl") {
+                    read += 1;
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    let code = text.lines().map(|l| l.split("//").next().unwrap_or(""));
+                    let name = code
+                        .flat_map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_'))
+                        .find(|w| *w == "gl" || w.starts_with("gl_"));
+                    assert_eq!(name, None, "{}", path.display());
+                }
+            }
+        }
+        assert!(read > 40, "{read} shaders read");
+    }
+
     /// The assembled modules are byte for byte the single files they were cut from (sizes
     /// and hashes taken of `shader.wgsl` and `enhanced.wgsl` before the cut, updated for
     /// 0.2.30's capped surface pull and the Vanilla/transparency fixes in both modules,
@@ -422,7 +463,7 @@ mod tests {
     /// occlusion, the bounced light and the lightning's light, and the sun's share through the clouds' shadow field, and the cube maps of lamps that shine every way, and the wet roads' and the water's traced reflection), and the textures read with FSR 1's mip bias, `camera.lod`,
     /// and a script's screen never taken for a pane (#2927), and the lamp tiles' taps in loops of fixed bounds,
     /// and the colour/mask-only headset entry point, and a self-lit blended layer's alpha giving
-    /// Omsi.exe's encoded mix, and the vertex-lit Direct3D headlight excluding its own vehicle,
+    /// Omsi.exe's encoded mix, and the Direct3D headlight per pixel, its own vehicle excluded,
     /// and the traced sample read once for FXC, the road glare in its own uniform lane,
     /// and the detail grain's octaves left out where faded, and the instance's parameters
     /// handed to the fragments flat (#1488), no lamp glint on a face seen from behind, no sun glint on a face seen from behind (#3359), and an unswitched night map's gain capped (#3362),
@@ -469,11 +510,15 @@ mod tests {
     /// And puddles that mirror the street, one-material cars' windows as glass.
     /// And the defroster on the classic pictures' snow (#4965).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
+    /// And the saloon lamps taking the material's colour, so an untextured tinted prop
+    /// keeps its colour inside the bus instead of washing to white (#484).
     /// And one shadow filter for the sun and the moon, the light summed before the lamps.
     /// And Enhanced's snow leaves out with `SNOW`.
     /// And that filter called before the surface's reflectance is worked out.
     /// And the WET override: no rain in the shading of Enhanced's snow.
     /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
+    /// And the frost lit as the ice it is, no light of its own, the defroster on the snow in
+    /// every picture (#4965).
     /// And the classic film keeping its test for the plain ambient occlusion, for Apple's compiler.
     /// And the PANE override: a clear bus pane's own shading.
     /// And the shadow tent read with four filtered comparisons.
@@ -488,18 +533,33 @@ mod tests {
     /// And a vehicle's lining past its box lit as the cabin (#2361).
     /// And the WET override in the plain picture's snow too (#4964).
     /// And no cabin lamps on the snow on a pane (#4965).
+    /// And no rain on what faces out through the bus's box, seen from aboard, nor on the screens
+    /// in a rear saloon.
+    /// And a road pulled no harder from high above.
+    /// And a mirror's glass as bright as the street in it.
+    /// And the classic picture's frost white by day.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
+    /// And the daylight through the saloon's windows, and its lamps' light off the lining.
+    /// And no thinning out of a row of bushes or a hedge seen side-on (#4940).
+    /// And paint that mirrors as much as the daylight on it lets it.
+    /// And the trees' tufts and falling leaves, and the hedges' tufts.
+    /// And a van's bonnet lit as its outside (#5468).
+    /// And the saloon fill kept off exterior panels (#5464).
+    /// And the trees' shadows still, unless asked to sway.
+    /// And no variable named `gl`, which OpenGL reserves once numbered.
+    /// And the tufts leaf by leaf at their own place, from farther off.
+    /// And no dark lines from the edges behind a part left out of the depth prepass.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (204501, 16451151260372095793));
+        assert_eq!((scene.len(), fnv1a(&scene)), (221254, 15670458055570559105));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (169943, 14880870871118376273)
+            (180611, 15146845730700441116)
         );
     }
 

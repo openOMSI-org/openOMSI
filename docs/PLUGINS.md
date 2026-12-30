@@ -8,8 +8,8 @@ openOMSI runs three kinds of plugins.
 
 | Kind | File | Made with | Runs on |
 | --- | --- | --- | --- |
-| Lua plugin | `.lua` | any text editor | Windows, macOS, Linux, Android |
-| Compiled plugin | `.oop` | the openOMSI Development Tools (Lua or Rust) | Windows, macOS, Linux, Android |
+| Lua plugin | `.lua` | any text editor | Windows, macOS, Linux, Android, iOS |
+| Compiled plugin | `.oop` | the openOMSI Development Tools (Lua or Rust) | Windows, macOS, Linux, Android, iOS |
 | OMSI 2 plugin | `.opl` + DLL | as for OMSI 2 | Windows; macOS and Linux through Wine |
 | Native plugin | `.native.dll`, `.so`, `.dylib` | Rust or any language with a C interface | the system it was built for |
 
@@ -222,7 +222,7 @@ end)
 
 **F10** gives the panels the mouse, and a click on the button sounds the horn. The full example is [`trip_panel.lua`](examples/plugins/trip_panel.lua).
 
-Panels belong to their plugin. One plugin cannot change or remove another's. When the plugin stops or reloads, its panels go (its notifications run out their time). Panels show over the picture and the navigator, under the game's own text, menus and windows. They are hidden while the game menu, one of its lists or the city map is open, and in VR.
+Panels belong to their plugin. One plugin cannot change or remove another's. When the plugin stops or reloads, its panels go (its notifications run out their time). Panels show over the picture and the navigator, under the game's own text, menus and windows. They are hidden while the game menu, one of its lists or the city map is open. In VR they show on a flat panel in front of the player, and a `grab` panel takes clicks only while a panel has the mouse: the pointer is on the cab otherwise.
 
 Panel texts are shown as they are. They are not translated into the game's language.
 
@@ -231,6 +231,8 @@ Panel texts are shown as they are. They are not translated into the game's langu
 Panels take clicks only while they have the mouse. `omsi.ui.focus(true)` gives it to them: the cursor shows, and a click goes to the panel under it, not to the bus. `omsi.ui.focus(false)`, **Esc** or a game menu gives it back. The `ui_focus` event reports both.
 
 A panel with `grab = true` takes a left click even while the panels do not have the mouse. Its buttons, boxes, sliders and tabs answer, and the cab behind gets nothing. Such a click does not start typing in a text field or drag the panel. It is meant for small cards: a panel that covers more than a quarter of the screen, or whose background is less than half opaque, does not grab clicks.
+
+On a phone or a tablet a finger works on every panel, with or without `grab`: on its buttons and other clickable parts, and on its free parts when it is `draggable`. While the on-screen controls show, the panels lie in the part of the screen they leave free. A panel too large for it is drawn smaller, down to half its size, and one that is larger still can be dragged to see the rest. There are no keys, so whatever a hotkey does also needs a button or a line in the pause menu (`omsi.ui.set_menu_item`).
 
 ### The panel table
 
@@ -408,6 +410,21 @@ end)
 ```
 
 The label (at most 40 characters) is shown as given, so write it in the player's language. The icon is a Material Symbols name; without one, or with an unknown one, the line gets the plugins' icon. The lines go when the plugin stops; `omsi.ui.remove_menu_item` takes one out earlier.
+
+### Rows at the end of a trip
+
+`omsi.ui.set_trip_summary` adds a block of rows to the page the game shows when a trip ends, in that page's own look:
+
+```lua
+local late = 0
+omsi.on("trip_start", function() late = 0 end)
+omsi.on("stop_arrive", function(_, _, _, delay) if delay > 120 then late = late + 1 end end)
+omsi.on("trip_done", function()
+  omsi.ui.set_trip_summary("My company", { { "Stops reached late", late } })
+end)
+```
+
+The texts are shown as given, and cut with "…" where a narrow screen has no room for them. A plugin has one block of at most 8 rows; it stays until the next call, and `omsi.ui.set_trip_summary()` takes it away. *Copy* and *Save* on that page leave it out.
 
 ### An interface theme
 
@@ -866,9 +883,12 @@ A plugin of the plugins folder can reach into the game as far as its scenery and
 | changing the bus's geometry | `omsi.bus.mesh_set(i, mesh)`, `omsi.bus.mesh_reset(i)` | `vehicle_write` |
 | meshes of your own in the world | `omsi.mesh.set(id, mesh)`, `omsi.mesh.remove(id)`, `omsi.mesh.clear()` | `ui` |
 | pictures for them: files or pixels the plugin draws | `omsi.texture.load(id, file)`, `omsi.texture.create(id, w, h, rgba)`, `omsi.texture.remove(id)` | `ui` |
+| the live picture of a camera of your own | `omsi.texture.camera(id, w, h, camera)` | `ui` |
 | lights in the world or on the bus | `omsi.light.set(id, light)`, `omsi.light.remove(id)` | `ui` |
 | move, turn, hide any scenery object, live | `omsi.object.place(id, {x, y, z, heading})`, `omsi.object.hide(id)`, `omsi.object.reset(id)` | `world_write` |
 | where a ray meets the ground | `omsi.scene.raycast(from, dir)` | none |
+| what a ray meets of the bus, and the bus's size | `omsi.bus.raycast(from, dir)`, `omsi.bus.body()` | none |
+| how far the next solid thing is | `omsi.scene.clearance(from, heading, reach)` | none |
 | AI cars and people where you want them | `omsi.traffic.spawn(at, {model, speed})`, `omsi.people.spawn(at, to)` | `traffic_write` |
 | the bus's motion | `omsi.bus.set_velocity(v, spin)`, `omsi.bus.push(dv)` | `vehicle_write` |
 | driving the bus | `omsi.bus.hold_controls({throttle, brake, clutch, steering}, seconds)`, `omsi.bus.release_controls()` | `vehicle_write` |
@@ -1232,7 +1252,9 @@ An update is a pull request that changes the files and raises `version`. The lau
   "license": "MIT",
   "tags": ["driving"],
   "homepage": "https://github.com/you/my-plugin",
-  "min_game": "0.3.55"
+  "min_game": "0.3.55",
+  "platforms": ["windows", "macos", "linux"],
+  "picture": "cover.jpg"
 }
 ```
 
@@ -1247,6 +1269,8 @@ An update is a pull request that changes the files and raises `version`. The lau
 | `tags` | no | a list of words |
 | `homepage` | no | a web address |
 | `min_game` | no | the oldest openOMSI it needs |
+| `platforms` | no | the systems it is for, of `windows`, `macos`, `linux`, `android` and `ios`; left out, it is for all of them. **Browse** shows it on those only (launchers from 0.3.67) |
+| `picture` | no | a `.jpg` or `.png` of the folder, shown on the plugin's card: 16:9, at most 300 KB (960 x 540 is enough) |
 
 ### What the catalog does not take
 
@@ -1262,6 +1286,8 @@ Plugins that only work with paid add-ons are fine; say so in the description.
 - It refuses to overwrite a `plugins/<id>/` folder that did not come from the catalog.
 - It offers an update when `version` goes up, and keeps `plugins/<id>/data/` on an update.
 - It reads `catalog.json` each time **Browse** opens: a plugin added to the catalog shows up at once, without a new openOMSI version.
+- It shows `picture` only when it is the file `catalog.json` names; a plugin without one gets a plain icon.
+- A blue check beside the author marks a plugin of the openOMSI team. It comes from the catalog's `official.json`, which only the team can change; `plugin.json` cannot ask for it.
 - **Remove** deletes the plugin's files, settings and saved data.
 - A plugin taken out of the catalog stays in the game of those who installed it (with its saved data); **Browse** marks it *No longer in the catalog* and offers **Remove**.
 - An entry that breaks a rule is left out of the list. A catalog newer than the launcher asks you to update openOMSI.

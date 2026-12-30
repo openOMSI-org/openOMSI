@@ -27,6 +27,22 @@ impl Scene {
     }
 }
 
+impl Scene {
+    /// The ranges of an instance whose middle is `z` metres deep in the view (its distance is no
+    /// less, and by that from its foot the shader folds the near ones away).
+    pub(crate) fn seen_ranges(&self, inst: &Instance, z: f32) -> &[(u32, u32, u32)] {
+        let m = &self.meshes[inst.mesh];
+        match m.near {
+            Some((_, reach))
+                if self.near_ranges && z < (reach + 0.5) * inst.transform.z_axis.length() =>
+            {
+                &m.ranges
+            }
+            _ => m.far_ranges(),
+        }
+    }
+}
+
 impl Renderer {
     pub fn new_scene(&self) -> Scene {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -72,6 +88,7 @@ impl Renderer {
             premultiplied: Default::default(),
             transposed: Default::default(),
             overlay_res: Vec::new(),
+            xr_ui_res: Vec::new(),
             dirty: true,
             changed: Vec::new(),
             mesh_pages: Vec::new(),
@@ -79,6 +96,7 @@ impl Renderer {
             origin_moved: false,
             origin_moved_z: false,
             cache_bounds: !omsi_cfg::flags::OMSI_NO_BOUNDS_CACHE.is_set(),
+            near_ranges: false,
             bounds_meshes: Vec::new(),
             bounds_known: Vec::new(),
             bounds_users: Vec::new(),
@@ -116,6 +134,10 @@ impl Renderer {
             pbr_maps: HashMap::new(),
             snow_textures: Default::default(),
         }
+    }
+
+    pub fn drop_xr_ui(&self, scene: &mut Scene) {
+        scene.xr_ui_res.clear();
     }
 
     /// A model begins: the meshes added from now on, one after another from one place, are
@@ -231,6 +253,7 @@ impl Renderer {
             any_distance: false,
             near_only: None,
             mirror_only: false,
+            window_only: false,
             omsi_caster: false,
             ordered: false,
             casts_shadow: !surface,
@@ -450,6 +473,18 @@ impl Renderer {
         }
     }
 
+    /// Show an instance everywhere but in the mirrors (see [`Instance::window_only`]).
+    pub fn set_window_only(&self, scene: &mut Scene, instance: usize, on: bool) {
+        if let Some(i) = scene.instances.get_mut(instance) {
+            if i.window_only != on {
+                scene
+                    .visibility_revision
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                i.window_only = on;
+            }
+        }
+    }
+
     pub fn set_interior(&self, scene: &mut Scene, instance: usize, interior: f32) {
         let i = &mut scene.instances[instance];
         if (i.interior - interior).abs() > 1e-4 {
@@ -484,6 +519,12 @@ impl Renderer {
         if changed {
             Self::mark_changed(scene, instance);
         }
+    }
+
+    /// Draw the mesh's ranges from `first` on only where the camera is within `reach` times
+    /// the instance's height, and only with *Detailed trees*, whose shader places them.
+    pub fn set_near_ranges(&self, scene: &mut Scene, mesh: MeshId, first: usize, reach: f32) {
+        scene.meshes[mesh].near = Some((first, reach));
     }
 
     /// Restrict an instance to a screen-size range (LOD levels).

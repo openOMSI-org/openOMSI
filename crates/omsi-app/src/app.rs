@@ -113,15 +113,33 @@ pub(crate) struct App {
     pub(crate) pipeline: crate::sim_thread::Pipeline,
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_HEADSET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(windows)]
+pub(crate) fn could_not_start_vr(e: &anyhow::Error) -> String {
+    omsi_ui::i18n::tr_fill_words("Could not start VR ({e})", &[("{e}", e)])
+}
+
 #[rustfmt::skip]
 impl App {
     #[cfg(windows)]
     pub(crate) fn vr_active(&self) -> bool {
+        #[cfg(test)]
+        if TEST_HEADSET.get() {
+            return true;
+        }
         self.xr.vr.is_some()
     }
 
     #[cfg(not(windows))]
     pub(crate) fn vr_active(&self) -> bool {
+        #[cfg(test)]
+        if TEST_HEADSET.get() {
+            return true;
+        }
         false
     }
 
@@ -228,31 +246,32 @@ impl App {
         {
             let mut monitors: Vec<_> = event_loop.available_monitors().collect();
             monitors.sort_by_key(|m| m.position().x);
-            let row = monitors.windows(3).find(|row| {
-                let size = row[0].size();
-                row.iter()
-                    .all(|m| m.size() == size && m.position().y == row[0].position().y)
-                    && row[1].position().x == row[0].position().x + size.width as i32
-                    && row[2].position().x == row[1].position().x + size.width as i32
-            });
-            if let Some(row) = row {
-                let size = row[0].size();
+            let places: Vec<_> = monitors
+                .iter()
+                .map(|m| (m.position().x, m.position().y, m.size().width, m.size().height))
+                .collect();
+            let home = crate::startup::home_monitor(event_loop)
+                .and_then(|home| monitors.iter().position(|m| *m == home));
+            let layout = self.settings.triple.layout;
+            let screens = layout.count();
+            if let Some(first) = layout.row(&places, home).map(|i| &monitors[i]) {
+                let size = first.size();
                 if self.settings.fullscreen
                     || gamescope
                     || resolution.is_some()
                     || self.args.size != crate::cli::DEFAULT_SIZE
                 {
                     log::info!(
-                        "triple screen: spanning three monitors instead of the fullscreen / window size settings"
+                        "triple screen: spanning {screens} monitors instead of the fullscreen / window size settings"
                     );
                 }
                 self.gfx.spanned = true;
                 attrs = attrs
                     .with_fullscreen(None)
                     .with_decorations(false)
-                    .with_position(row[0].position())
-                    .with_inner_size(winit::dpi::PhysicalSize::new(size.width * 3, size.height));
-                log::info!("triple screen: spanning {}x{}", size.width * 3, size.height);
+                    .with_position(first.position())
+                    .with_inner_size(winit::dpi::PhysicalSize::new(size.width * screens, size.height));
+                log::info!("triple screen: spanning {}x{}", size.width * screens, size.height);
             } else {
                 log::warn!(
                     "triple screen: no equal horizontal monitor row found; using configured window size (Surround/Eyefinity can expose one wide display)"
@@ -557,7 +576,10 @@ impl App {
                 self.settings.vr_desktop_mirror,
             ) {
                 Ok(vr) => self.xr.vr = Some(vr),
-                Err(e) => log::error!("OpenXR could not start: {e:#}"),
+                Err(e) => {
+                    log::error!("OpenXR could not start: {e:#}");
+                    self.service_msg = Some((could_not_start_vr(&e), 15.0));
+                }
             }
         }
         let upload = renderer.upload_speed_mb_s();
@@ -736,6 +758,11 @@ impl App {
             let r = c.rand();
             self.args.weather = crate::weather_cycle::pick(&all, &clear, "", month, r);
             log::info!("weather cycle: starting with {:?}", self.args.weather);
+            // (the others are told which one it is: told "cycle", each picked its own)
+            if let Some(l) = self.net.lan.as_mut().filter(|l| l.role == omsi_net::Role::Host) {
+                let file = self.args.weather.as_deref().unwrap_or_default();
+                l.set_weather_over(&omsi_content::own_weather::told(file), 1.0);
+            }
             self.session.weather_cycle = Some(c);
         }
         let (weather, model) = load_weather_run(&self.args);
@@ -767,8 +794,8 @@ impl App {
                         .args
                         .view_distance
                         .or_else(settings::view_distance)
-                        .unwrap_or(1200.0)
-                        .max(omsi_map::tile_size());
+                        .unwrap_or(tiles::DEFAULT_VIEW_DISTANCE)
+                        .clamp(omsi_map::tile_size(), tiles::MAX_VIEW_DISTANCE);
                     w.set_fast_texture_loads(true);
                     let video = video_memory_limit(&self.settings);
                     let textures = texture_budget(video);
@@ -786,7 +813,7 @@ impl App {
                         w.clone(),
                         &start_centers(&self.args, &cam, Some(&w)),
                         distance,
-                        700.0,
+                        self.settings.force_minimum_loading,
                         crate::release_free_memory,
                     ));
                     self.world = Some(w);
@@ -1212,9 +1239,28 @@ pub(crate) fn streaming(cx: StreamingCx) {
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
     r.trim_targets_for_budget(scene, w.video_memory_limit_bytes());
+    w.set_camera_view(cx.view.camera.as_ref().map(|c| {
+        let yaw = (c.yaw as f64).to_radians();
+        ((yaw.sin(), yaw.cos()), c.fov_deg)
+    }));
     w.update_texture_budget(r, scene, &centers, false);
     if centers.is_empty() {
         return;
+    }
+    {
+        let strain = omsi_scene::card_strain(
+            video_memory_limit(&cx.common.settings),
+            r.gpu_memory(scene),
+        );
+        if cx.gfx.gfx.window_hidden {
+            streamer.pause_pressure();
+        } else {
+            let limit = cx.common.settings.max_fps;
+            streamer.note_pressure(
+                strain,
+                (1..1000).contains(&limit).then_some(limit as f32),
+            );
+        }
     }
     let changed = streamer.update(
         r,

@@ -211,6 +211,8 @@ fn a_phone_starts_from_the_games_phone_defaults() {
         ("detail_textures", json!(false)),
         ("sim_thread", json!(false)),
         ("min_fps", json!(0)),
+        ("audio_acoustics", json!(false)),
+        ("audio_headphones", json!("off")),
     ] {
         assert_eq!(phone[k], x, "{k}");
         assert_eq!(saved[k], x, "{k}");
@@ -244,6 +246,8 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "mirror_refresh",
             "detail_textures",
             "min_fps",
+            "audio_acoustics",
+            "audio_headphones",
         ]
         .contains(&k.as_str())
         {
@@ -558,4 +562,14 @@ fn a_graphics_profile_copied_under_another_file_name_is_one_profile() {
     std::fs::remove_file(&copy).unwrap();
     assert!(graphics_profiles_in(&dir).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_web_launcher_knows_every_profile_key() {
+    let schema = include_str!("../../../launcher/ui/js/pages/settings-schema.js");
+    let (_, keys) = schema.split_once("GRAPHICS_PROFILE_KEYS = [").unwrap();
+    let (keys, _) = keys.split_once("];").unwrap();
+    for k in GRAPHICS_PROFILE_KEYS {
+        assert!(keys.contains(&format!("'{k}'")), "{k}");
+    }
 }

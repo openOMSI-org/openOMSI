@@ -17,7 +17,7 @@
 //! within a byte budget (`TRAFFIC_BYTES_PER_SECOND`); people within `PERSON_RADIUS` (ten
 //! times a second while they move, once a second while they stand), the light programs
 //! within `LIGHT_RADIUS` (once a second), and once per person a description (`DESC`: its
-//! human file). `OMSI_DEBUG_LAN` logs the counts and the bytes a second,
+//! human file, what they carry and wear: `looks`). `OMSI_DEBUG_LAN` logs the counts and the bytes a second,
 //! `OMSI_LAN_TRACE=<file.csv>` every car pose of the table (host) and drawn (client) for
 //! comparing them.
 
@@ -29,7 +29,7 @@ use crate::view_sync::people::PeopleView;
 use glam::{DVec2, DVec3, Vec3};
 use hashbrown::{HashMap, HashSet};
 use omsi_lan::config::LanConfig;
-use omsi_net::traffic_table::{ClientTable, TrafficId};
+use omsi_net::traffic_table::{ClientTable, Glide, HostTime, TrafficId};
 use omsi_net::world::{
     self as nw, Activity as NetActivity, Desc, EntityRef, LightState, PersonPlace, PersonState,
     WorldFrame,
@@ -100,8 +100,8 @@ struct View {
     lights_acc: f32,
     /// Per thing: the quantised pose sent last and the seconds since.
     sent: HashMap<Key, ([i64; 4], f32)>,
-    /// Per thing: the hash of the description sent.
-    described: HashMap<Key, u64>,
+    /// Per person: the looks they were described with.
+    described: HashMap<Key, Option<nw::Look>>,
     /// Per car (its table id): the page of its script context sent last, how many pages have
     /// gone, and the seconds since.
     context_pages: HashMap<u32, ContextSent>,
@@ -124,6 +124,8 @@ struct Mirror {
     on: bool,
     people: HashMap<u32, Track<PersonState>>,
     descs: HashMap<Key, Desc>,
+    /// Looks that came since the people were drawn last (somebody drawn already changes).
+    relooked: Vec<(u32, nw::Look)>,
     context_receiver: omsi_net::ai_context::Receiver,
     contexts: HashMap<u32, omsi_net::ai_context::Context>,
     /// When a car's context (by table id) last came.
@@ -132,6 +134,8 @@ struct Mirror {
     waiting: (usize, usize, usize),
     /// Descriptions asked for and when.
     wanted: HashMap<Key, Instant>,
+    /// Cars a box stands for (`cars`).
+    stood_in: HashSet<u32>,
     /// Vehicle types by file: loaded, being loaded, or not to be had.
     types: HashMap<PathBuf, Option<Arc<VehicleType>>>,
     loading: HashSet<PathBuf>,
@@ -146,13 +150,19 @@ struct Mirror {
     drawn_people: HashSet<u32>,
     /// Distance each car has rolled (its wheels).
     odometer: HashMap<u32, f32>,
-    /// The host's clock minus ours (ms), from the frames that came fastest.
-    offset: Option<f64>,
+    /// The host's clock, from everything of its that came stamped, and how far behind to draw.
+    time: HostTime,
     play: PlayClock,
+    /// Each car as it was drawn last (no hop when a guess was wrong).
+    glide: HashMap<u32, Glide>,
+    /// The host's moment they were drawn at (ms).
+    drawn_at: f64,
     epoch: Option<Instant>,
     bytes_at: u64,
     granted: u32,
     denied: u32,
+    /// Passengers a host keeps in escrow for our bus (`claims`).
+    claims: claims::Claims,
 }
 
 impl Mirror {
@@ -160,13 +170,19 @@ impl Mirror {
         let e = *self.epoch.get_or_insert_with(Instant::now);
         e.elapsed().as_secs_f64() * 1000.0
     }
+
+    /// When a datagram that came at `at` came, on the clock of `now_ms`.
+    fn came(&mut self, at: Instant) -> f64 {
+        let e = *self.epoch.get_or_insert(at);
+        at.saturating_duration_since(e).as_secs_f64() * 1000.0
+    }
 }
 
 /// The people of a client's own on foot, as the host draws them (host).
 #[derive(Default)]
 struct Upstream {
     tracks: HashMap<u32, Track<PersonState>>,
-    files: HashMap<u32, String>,
+    files: HashMap<u32, looks::Described>,
     /// Their ids here, by the client's.
     ids: HashMap<u32, u32>,
     offset: Option<f64>,
@@ -178,7 +194,7 @@ struct Upstream {
 struct UpView {
     acc: f32,
     sent: HashMap<u32, ([i64; 4], f32)>,
-    described: HashSet<u32>,
+    told: omsi_lan::telling::Telling,
     gone: Vec<(u32, f32)>,
 }
 
@@ -263,49 +279,6 @@ fn refresh_host_positions<'a>(
     }
 }
 
-/// Gather other players' people and riders near the receiving player.
-fn gather_relayed_people(
-    ups: &HashMap<u32, Upstream>,
-    vehicle_positions: &[(u32, DVec3)],
-    id: u32,
-    at: DVec3,
-    others: &mut Vec<(PersonState, String)>,
-) {
-    for (peer, up) in ups {
-        if *peer == id {
-            continue;
-        }
-        let bus_near = vehicle_positions
-            .iter()
-            .any(|(pp, pos)| pp == peer && (*pos - at).truncate().length() < CAR_RADIUS);
-        for (pid, track) in &up.tracks {
-            let (Some(local), Some(last), Some(file)) =
-                (up.ids.get(pid), track.samples.last(), up.files.get(pid))
-            else {
-                continue;
-            };
-            let near = match last.v.place {
-                PersonPlace::Foot { x, y, .. } => {
-                    (DVec2::new(x, y) - at.truncate()).length() < PERSON_RADIUS
-                }
-                PersonPlace::Aboard { .. } => bus_near,
-            };
-            if !near {
-                continue;
-            }
-            let mut st = last.v;
-            st.id = RELAYED | ((local - (1 << 29)) & 0x3F_FFFF);
-            if let PersonPlace::Foot {
-                ref mut waiting, ..
-            } = st.place
-            {
-                *waiting = None;
-            }
-            others.push((st, file.clone()));
-        }
-    }
-}
-
 impl LanWorld {
     /// Once a frame, after `LanSession::tick`.
     #[allow(clippy::too_many_arguments)]
@@ -365,6 +338,7 @@ impl LanWorld {
         }
         let v = &mut self.up_view;
         v.acc += dt;
+        v.told.tick(dt);
         for s in v.sent.values_mut() {
             s.1 += dt;
         }
@@ -383,17 +357,15 @@ impl LanWorld {
         };
         let mut frame = WorldFrame::default();
         let mut seen: HashSet<u32> = HashSet::new();
+        let mut tell = Vec::new();
         for p in h.lan_people(me, PERSON_RADIUS) {
             if p.aboard.is_some() {
                 continue;
             }
             let id = wire(p.id);
             seen.insert(id);
-            if v.described.insert(id) {
-                lan.send_desc_up(&Desc::Person {
-                    id,
-                    file: Humans::type_file(&p.ty),
-                });
+            if v.told.due(id, looks::wire(p.looks)) {
+                tell.push(looks::person_desc(id, &p));
             }
             let q = quant(p.pos.x, p.pos.y, p.pos.z, p.heading);
             let q = [q[0], q[1], q[2], q[3] ^ ((p.activity as i64) << 40)];
@@ -425,11 +397,8 @@ impl LanWorld {
             };
             let id = wire(p.id);
             seen.insert(id);
-            if v.described.insert(id) {
-                lan.send_desc_up(&Desc::Person {
-                    id,
-                    file: Humans::type_file(&p.ty),
-                });
+            if v.told.due(id, looks::wire(p.looks)) {
+                tell.push(looks::person_desc(id, &p));
             }
             let place = PersonPlace::Aboard {
                 bus: nw::PLAYER_BUS | lan.my_id,
@@ -455,6 +424,10 @@ impl LanWorld {
             v.sent.insert(id, (q, 0.0));
             frame.people.push(st);
         }
+        for d in v.told.take(tell) {
+            lan.send_desc_up(&d);
+        }
+        v.told.keep(|id| seen.contains(&id));
         let gone: Vec<u32> = v
             .sent
             .keys()
@@ -489,8 +462,16 @@ impl LanWorld {
         let _ = h.take_claims();
         let epoch = *self.epoch.get_or_insert_with(Instant::now);
         for (id, d) in lan.take_descs_up() {
-            let Desc::Person { id: pid, file } = d;
-            self.ups.entry(id).or_default().files.insert(pid, file);
+            let Desc::Person {
+                id: pid,
+                file,
+                look,
+            } = d;
+            let up = self.ups.entry(id).or_default();
+            if let (Some(local), Some(l)) = (up.ids.get(&pid), look) {
+                h.mirror_looks(*local, looks::local(l));
+            }
+            up.files.insert(pid, (file, look));
         }
         for (id, at, f) in lan.take_world_up() {
             self.points.came_up(id, &f.points);
@@ -548,8 +529,7 @@ impl LanWorld {
                 };
                 let pose = person_pose(a, b, k);
                 if let Some(local) = up.ids.get(pid).copied() {
-                    if h.has_mirror(local) {
-                        h.mirror_set(local, &pose);
+                    if h.mirror_set(local, &pose) {
                         continue;
                     }
                     up.ids.remove(pid);
@@ -557,7 +537,11 @@ impl LanWorld {
                 if pose.aboard.map(|a| !h.knows_bus(a.0)).unwrap_or(false) {
                     continue;
                 }
-                let Some(ty) = up.files.get(pid).and_then(|f| h.type_by_file(f)) else {
+                let Some((ty, look)) = up
+                    .files
+                    .get(pid)
+                    .and_then(|(f, l)| h.type_by_file(f).map(|t| (t, l.map(looks::local))))
+                else {
                     continue;
                 };
                 if self.next_up_id < 1 << 29 {
@@ -565,7 +549,7 @@ impl LanWorld {
                 }
                 let local = self.next_up_id;
                 self.next_up_id += 1;
-                let added = h.mirror_add(world, local, ty, &pose);
+                let added = h.mirror_add(world, local, ty, look, &pose);
                 crate::view_sync::apply_people(h, view, world, renderer, scene);
                 if added {
                     up.ids.insert(*pid, local);
@@ -612,6 +596,17 @@ impl LanWorld {
         }
         if let Some(h) = humans.as_deref_mut() {
             h.lan_centers = centers;
+            h.remote_at.clear();
+            h.remote_at.extend(
+                lan.peers()
+                    .filter(|p| p.has_pose && p.pose.has_vehicle())
+                    .map(|p| {
+                        let q = &p.pose;
+                        let at = DVec3::new(q.x, q.y, q.z);
+                        (q.id, at, q.speed_kmh as f64 / 3.6)
+                    })
+                    .filter(|r| r.1.is_finite()),
+            );
         }
         // waiting people a client's bus takes
         for (id, ids) in lan.take_claims() {
@@ -649,7 +644,7 @@ impl LanWorld {
         let h_ref = humans.as_deref();
         for (id, refs) in wants {
             for r in refs {
-                if let Some(d) = describe(h_ref, r) {
+                if let Some(d) = looks::describe(h_ref, &self.ups, r) {
                     lan.send_desc(id, &d);
                 }
             }
@@ -716,7 +711,7 @@ impl LanWorld {
             } = g;
             // the riders of our own bus, and the other players' people and riders: everybody
             // sees everybody's passengers
-            let mut others: Vec<(PersonState, String)> = Vec::new();
+            let mut others: Vec<(PersonState, Desc)> = Vec::new();
             if let Some(h) = h_ref {
                 for p in h.lan_riders() {
                     let Some((_, l, lh, seat)) = p.aboard else {
@@ -742,18 +737,18 @@ impl LanWorld {
                                 seat: seat.map(|s| s.min(254) as u8),
                             },
                         },
-                        Humans::type_file(&p.ty),
+                        looks::person_desc(p.id, &p),
                     ));
                 }
             }
-            gather_relayed_people(&self.ups, vehicle_positions, id, at, &mut others);
-            for (st, file) in others {
+            looks::gather_relayed_people(&self.ups, vehicle_positions, id, at, &mut others);
+            for (st, desc) in others {
                 let key = (true, st.id);
                 seen.insert(key);
                 ids_hash ^= fnv(&(st.id as u64 | 1 << 40).to_le_bytes());
-                if !view.described.contains_key(&key) {
-                    view.described.insert(key, 0);
-                    descs.push(Desc::Person { id: st.id, file });
+                let Desc::Person { look, .. } = desc;
+                if view.described.insert(key, look) != Some(look) {
+                    descs.push(desc);
                 }
                 let q = person_q(&st);
                 let due = match view.sent.get(&key) {
@@ -843,6 +838,7 @@ impl LanWorld {
                 .map(|(id, p)| (*id, [p.x, p.y, p.z]))
                 .collect();
             let n = lan.traffic_publish(&t.table, &viewers, dt, TRAFFIC_BYTES_PER_SECOND);
+            omsi_lan::mods::line::follow(lan);
             self.traffic_bytes += n as u64;
         }
         self.log_t -= dt;
@@ -926,11 +922,12 @@ impl LanWorld {
             return;
         }
         let now = m.now_ms();
-        m.take_frames(lan, dt, world, renderer, scene, traffic.as_deref_mut());
+        m.take_frames(lan, world, renderer, scene, traffic.as_deref_mut());
         self.points.came_down(&std::mem::take(&mut m.points));
+        let behind = m.time.behind();
         let render_ms = m
             .play
-            .step(now, now + m.offset.unwrap_or(0.0) - INTERP_DELAY, 500.0);
+            .step(now, now + m.time.offset().unwrap_or(0.0) - behind, 500.0);
         m.ask_descriptions(lan);
         m.take_loaded_types();
         // cars: the host's table (the events are the table's own bookkeeping: the cars gone,
@@ -1003,17 +1000,18 @@ impl LanWorld {
             let rate = (lan.world_received - m.bytes_at) as f32 / 4.0 / 1024.0;
             m.bytes_at = lan.world_received;
             log::info!(
-                "LAN world from the host: {} cars ({} drawn; {} waiting for a context, {} for a type, {} left out), {} people ({} drawn), ids {:016X}; {:.1} KB/s; drawn {:.0} ms behind the host; {} passengers handed to us, {} not",
+                "LAN world from the host: {} cars ({} drawn; {} waiting for a context, {} for a type, {} left out, {} as a box), {} people ({} drawn), ids {:016X}; {:.1} KB/s; drawn {:.0} ms behind the host; {} passengers handed to us, {} not",
                 table.len(),
                 m.drawn_cars.len(),
                 m.waiting.0,
                 m.waiting.1,
                 m.waiting.2,
+                m.stood_in.len(),
                 m.people.len(),
                 m.drawn_people.len(),
                 ids_hash,
                 rate,
-                INTERP_DELAY,
+                m.time.behind(),
                 m.granted,
                 m.denied
             );
@@ -1057,6 +1055,9 @@ impl Mirror {
             m.drawn_people.clear();
             m.shown.clear();
             m.odometer.clear();
+            m.glide.clear();
+            m.stood_in.clear();
+            m.time = Default::default();
             m.contexts.clear();
             m.context_heard.clear();
             m.context_receiver = Default::default();
@@ -1076,7 +1077,6 @@ impl Mirror {
     fn take_frames(
         &mut self,
         lan: &mut LanSession,
-        dt: f32,
         world: &World,
         renderer: &Renderer,
         scene: &mut Scene,
@@ -1084,9 +1084,9 @@ impl Mirror {
     ) {
         let m = self;
         for d in lan.take_descs() {
-            let key = match &d {
-                Desc::Person { id, .. } => (true, *id),
-            };
+            let Desc::Person { id, look, .. } = &d;
+            let key = (true, *id);
+            m.relooked.extend(look.map(|l| (*id, l)));
             m.wanted.remove(&key);
             m.descs.insert(key, d);
         }
@@ -1112,20 +1112,15 @@ impl Mirror {
                 }
             }
         }
+        for (at, ms) in lan.take_traffic_heard() {
+            let arrived = m.came(at);
+            m.time.heard(arrived, ms);
+        }
         for (at, f) in lan.take_world() {
             m.points.extend_from_slice(&f.points);
-            // the host's clock against ours: the frame that took the shortest way sets it
-            let arrived = at
-                .checked_duration_since(*m.epoch.get_or_insert(at))
-                .map(|d| d.as_secs_f64() * 1000.0)
-                .unwrap_or(0.0);
-            let off = f.host_ms as f64 - arrived;
-            m.offset = Some(match m.offset {
-                // (and drifts down slowly, so that a clock that runs a little slower is
-                // followed; a jump of more than a second is taken at once)
-                Some(o) if (off - o).abs() < 1000.0 => off.max(o - dt as f64 * 2.0),
-                _ => off,
-            });
+            // the host's clock against ours
+            let arrived = m.came(at);
+            m.time.heard(arrived, f.host_ms as f64);
             let ms = f.host_ms as f64;
             for p in f.people {
                 m.people
@@ -1139,7 +1134,7 @@ impl Mirror {
             if let Some(t) = traffic.as_deref_mut() {
                 for l in &f.lights {
                     // Compensate travel time through the same bounded prediction as a client tick.
-                    let late = ((m.offset.unwrap_or(off) + arrived) - ms).max(0.0) / 1000.0;
+                    let late = ((m.time.offset().unwrap_or(0.0) + arrived) - ms).max(0.0) / 1000.0;
                     t.set_light_state(l.object, l.time, l.held, late);
                 }
             }
@@ -1184,136 +1179,6 @@ impl Mirror {
         }
     }
 
-    /// Vehicle types loaded in the background.
-    fn take_loaded_types(&mut self) {
-        let m = self;
-        if m.loaded_tx.is_none() {
-            let (tx, rx) = mpsc::channel();
-            m.loaded_tx = Some(tx);
-            m.loaded_rx = Some(rx);
-        }
-        if let Some(rx) = m.loaded_rx.as_ref() {
-            while let Ok((path, ty)) = rx.try_recv() {
-                m.loading.remove(&path);
-                if ty.is_none() {
-                    log::warn!(
-                        "LAN: the host's vehicle {} cannot be loaded here",
-                        path.display()
-                    );
-                }
-                m.types.insert(path, ty);
-            }
-        }
-    }
-
-    /// The host's cars that are gone taken away, the new ones made (their types loaded in
-    /// the background first).
-    #[allow(clippy::too_many_arguments)]
-    fn add_and_remove_cars(
-        &mut self,
-        table: &ClientTable,
-        t: &mut Traffic,
-        view: &mut SimView,
-        args: &LanConfig,
-        world: &World,
-        renderer: &Renderer,
-        scene: &mut Scene,
-    ) {
-        let m = self;
-        let gone: Vec<u32> = m
-            .drawn_cars
-            .iter()
-            .copied()
-            .filter(|raw| !TrafficId::from_raw(*raw).is_some_and(|id| table.get(id).is_some()))
-            .collect();
-        for id in gone {
-            t.remove_car(id as u64);
-            crate::view_sync::apply_traffic(t, &mut view.traffic, world, renderer, scene);
-            m.drawn_cars.remove(&id);
-            m.shown.remove(&id);
-            m.odometer.remove(&id);
-        }
-        let new: Vec<TrafficId> = table
-            .ids()
-            .filter(|id| !m.drawn_cars.contains(&id.raw()))
-            .collect();
-        m.waiting = (0, 0, 0);
-        for tid in new {
-            let id = tid.raw();
-            let Some(row) = table.get(tid) else { continue };
-            let Some(look) = table.look(row) else {
-                m.waiting.2 += 1;
-                continue;
-            };
-            let (file, scheme, paint) = (look.file.clone(), look.scheme, look.paint.clone());
-            let hof_name = row.meta.hof.clone();
-            // Never run init with an incomplete host timetable.
-            let Some(context) = m.contexts.get(&id).cloned() else {
-                m.waiting.0 += 1;
-                continue;
-            };
-            let Some(path) = local_file(&args.root, &file) else {
-                if m.types.insert(PathBuf::from(&file), None).is_none() {
-                    log::warn!(
-                        "LAN: the host's vehicle {file} is not installed here; it is left out"
-                    );
-                }
-                m.waiting.2 += 1;
-                continue;
-            };
-            let ty = match m.types.get(&path) {
-                Some(Some(ty)) => ty.clone(),
-                Some(None) => {
-                    m.waiting.2 += 1;
-                    continue;
-                }
-                None => match t.loaded_type(&path) {
-                    Some(ty) => {
-                        m.types.insert(path.clone(), Some(ty.clone()));
-                        ty
-                    }
-                    None => {
-                        if m.loading.insert(path.clone()) {
-                            let tx = m.loaded_tx.clone().unwrap();
-                            let root = args.root.clone();
-                            std::thread::spawn(move || {
-                                let ty = VehicleType::load_ai(&root, &path).ok().map(Arc::new);
-                                let _ = tx.send((path, ty));
-                            });
-                        }
-                        m.waiting.1 += 1;
-                        continue;
-                    }
-                },
-            };
-            let Some(first) = table.newest(tid) else {
-                m.waiting.2 += 1;
-                continue;
-            };
-            // the repaint by its name: the index counts the host's repaints, and this game
-            // may have others installed (#2018); one it does not have is not guessed at
-            let scheme = if paint.is_empty() {
-                scheme.map(|s| s as usize)
-            } else {
-                ty.paint_schemes
-                    .iter()
-                    .position(|p| p.name.trim().eq_ignore_ascii_case(&paint))
-            };
-            t.add_mirror_car(
-                world,
-                id as u64,
-                ty.clone(),
-                scheme,
-                &context,
-                mirror_hof(&mut m.hofs, world, &ty, &hof_name),
-                DVec3::new(first.pos[0], first.pos[1], first.pos[2]),
-                first.heading,
-            );
-            crate::view_sync::apply_traffic(t, &mut view.traffic, world, renderer, scene);
-            m.drawn_cars.insert(id);
-        }
-    }
-
     /// Where each car is now (between the host's poses at `render_ms`), and what its
     /// scripts make of it. The cars placed, with their ids.
     fn place_cars(
@@ -1327,13 +1192,21 @@ impl Mirror {
         // where each is now, and what its scripts make of it
         let index: HashMap<u64, usize> =
             t.cars.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+        let passed = (render_ms - std::mem::replace(&mut m.drawn_at, render_ms)).max(0.0) / 1000.0;
         let mut work: Vec<(usize, u32, omsi_net::traffic_table::Pose)> = Vec::new();
         for tid in table.ids() {
             let Some(&i) = index.get(&(tid.raw() as u64)) else {
                 continue;
             };
-            let Some(pose) = table.sample(tid, render_ms) else {
+            let Some(told) = table.sample(tid, render_ms) else {
                 continue;
+            };
+            let pose = match m.glide.get_mut(&tid.raw()) {
+                Some(glide) => glide.step(told, passed),
+                None => {
+                    m.glide.insert(tid.raw(), Glide::new(told));
+                    told
+                }
             };
             work.push((i, tid.raw(), pose));
         }
@@ -1387,6 +1260,7 @@ impl Mirror {
                             blinker: c.blinker as i32,
                             brake: c.brake,
                             lights: c.lights,
+                            high_beam: false,
                             at_station: c.at_station as i32,
                             at_station_side: sides.get(i).copied().unwrap_or(0.0),
                             priority_warning: false,
@@ -1459,26 +1333,9 @@ impl Mirror {
         render_ms: f64,
     ) {
         let m = self;
-        // the host's answers to our claims
-        for (ids, granted) in lan.take_grants() {
-            for id in ids {
-                if granted {
-                    if h.grant(id) {
-                        m.granted += 1;
-                        log::info!("LAN: the host hands waiting passenger {id} over to our bus");
-                    } else {
-                        // the host has let them go (they are ours now, and the host
-                        // says no more of them): a copy kept here would stand at the
-                        // stop for good, one more after every stop
-                        h.mirror_remove(id);
-                    }
-                    m.people.remove(&id);
-                    m.drawn_people.remove(&id);
-                } else {
-                    m.denied += 1;
-                }
-            }
-        }
+        h.handed_from = f64::from(lan.hands_over_from) / 3.6;
+        m.take_answers(lan, h);
+        m.settle_claims(lan, h, view, world, renderer, scene);
         let gone: Vec<u32> = m
             .drawn_people
             .iter()
@@ -1489,14 +1346,16 @@ impl Mirror {
             h.mirror_remove(id);
             m.drawn_people.remove(&id);
         }
+        for (id, look) in m.relooked.drain(..) {
+            h.mirror_looks(id, looks::local(look));
+        }
         for (id, track) in &m.people {
             let Some((a, b, k)) = track.around(render_ms) else {
                 continue;
             };
             let pose = person_pose(a, b, k);
             if m.drawn_people.contains(id) {
-                if h.has_mirror(*id) {
-                    h.mirror_set(*id, &pose);
+                if h.mirror_set(*id, &pose) {
                     continue;
                 }
                 // (taken away here with a bus that went: drawn again once it is back)
@@ -1506,13 +1365,13 @@ impl Mirror {
             if pose.aboard.map(|a| !h.knows_bus(a.0)).unwrap_or(false) {
                 continue;
             }
-            let Some(Desc::Person { file, .. }) = m.descs.get(&(true, *id)) else {
+            let Some(Desc::Person { file, look, .. }) = m.descs.get(&(true, *id)) else {
                 continue;
             };
             let Some(ty) = h.type_by_file(file) else {
                 continue;
             };
-            let added = h.mirror_add(world, *id, ty, &pose);
+            let added = h.mirror_add(world, *id, ty, look.map(looks::local), &pose);
             crate::view_sync::apply_people(h, &mut view.people, world, renderer, scene);
             if added {
                 m.drawn_people.insert(*id);
@@ -1523,7 +1382,7 @@ impl Mirror {
             log::info!(
                 "LAN: our bus stands at a stop: asking the host for waiting passengers {claims:?}"
             );
-            lan.claim(&claims);
+            lan.claim_with_escrow(&claims);
         }
     }
 }
@@ -1556,12 +1415,9 @@ fn gather_people(
         let key = (true, p.id);
         g.seen.insert(key);
         g.ids_hash ^= fnv(&(p.id as u64 | 1 << 40).to_le_bytes());
-        if !view.described.contains_key(&key) {
-            view.described.insert(key, 0);
-            g.descs.push(Desc::Person {
-                id: p.id,
-                file: Humans::type_file(&p.ty),
-            });
+        let look = Some(looks::wire(p.looks));
+        if view.described.insert(key, look) != Some(look) {
+            g.descs.push(looks::person_desc(p.id, &p));
         }
         let (place, q) = match p.aboard {
             Some((bus, l, lh, seat)) => (
@@ -1729,18 +1585,6 @@ fn person_pose(a: &PersonState, b: &PersonState, k: f64) -> MirrorPose {
     }
 }
 
-/// What a person asked for is (the cars are told with their rows: `traffic_table`).
-fn describe(humans: Option<&Humans>, r: EntityRef) -> Option<Desc> {
-    if !r.person {
-        return None;
-    }
-    let p = humans?.lan_people_by_id(r.id)?;
-    Some(Desc::Person {
-        id: r.id,
-        file: Humans::type_file(&p),
-    })
-}
-
 #[cfg(test)]
 mod tests;
 
@@ -1776,8 +1620,11 @@ fn mirror_hof(
 }
 pub(crate) use display::{car_meta, names_a_destination, show_car_destination};
 
+mod cars;
+mod claims;
 mod context;
 mod lifecycle;
+mod looks;
 #[cfg(test)]
 use context::ai_context;
 pub(crate) use context::apply_ai_context;

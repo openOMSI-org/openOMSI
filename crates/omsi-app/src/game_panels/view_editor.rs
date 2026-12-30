@@ -6,12 +6,15 @@
 //! camera as it now is, with its mirrors, in `views.cfg` beside the seats - written as
 //! OMSI's own `[add_camera_driver]` and `[add_camera_reflexion]` entries (x, y, z, distance,
 //! field of view, turn, tilt: `omsi_vehicle::vehicle::read_camera`), ready to be put into
-//! the bus's file; the turn and the field of view are read back from it.
+//! the bus's file; the turn and the field of view are read back from it. The bus's other views
+//! and those the player adds are in `own`.
 
-use super::{button, card, divider, grow_row, note, slider_row, title};
+use super::{button, card, divider, note, row, slider_row, title};
 use omsi_plugin::api::Value;
-use omsi_plugin::ui::{Anchor, Panel};
+use omsi_plugin::ui::{Anchor, Element, Panel, RowAlign};
 use omsi_ui::theme::Palette;
+
+mod own;
 
 #[derive(Default)]
 pub(crate) struct ViewEditor {
@@ -29,6 +32,28 @@ const FOV: (f32, f32) = (0.0, 110.0);
 const MIRROR_ACROSS: (f32, f32) = (-45.0, 45.0);
 const MIRROR_UP: (f32, f32) = (-30.0, 30.0);
 
+/// The top line: what is edited, and the cross that closes the editor.
+fn head(t: &str) -> Element {
+    let t = Element {
+        grow: true,
+        ..title(t)
+    };
+    row(vec![t, button("close", "", Some("close"))], RowAlign::Start)
+}
+
+/// *Save for this vehicle* beside the button `id`. Its words are long in many languages: it has
+/// all the room the other one leaves.
+fn save_row(id: &str, name: &str) -> Element {
+    let save = Element {
+        grow: true,
+        ..button("save", &omsi_ui::tr("Save for this vehicle"), Some("save"))
+    };
+    row(
+        vec![save, button(id, &omsi_ui::tr(name), None)],
+        RowAlign::Start,
+    )
+}
+
 /// What the editor shows: the seat, the look's tilt and turn, the field of view (None: the
 /// vehicle's) and each mirror's turn across and up.
 pub(crate) struct ViewValues {
@@ -41,6 +66,9 @@ pub(crate) struct ViewValues {
 
 impl ViewEditor {
     pub(crate) fn panel(&self, app: &crate::App, pal: Palette) -> Panel {
+        if let Some(panel) = own::panel(app, self.said.as_deref(), pal) {
+            return panel;
+        }
         let mirrors = app
             .player
             .as_ref()
@@ -50,7 +78,7 @@ impl ViewEditor {
                     .collect()
             })
             .unwrap_or_default();
-        self.panel_of(
+        let mut panel = self.panel_of(
             &ViewValues {
                 seat: app.settings.seat,
                 pitch: app.settings.seat_pitch_deg,
@@ -59,21 +87,27 @@ impl ViewEditor {
                 mirrors,
             },
             pal,
-        )
+        );
+        if let Some(p) = app.player.as_ref() {
+            panel.children.splice(0..1, own::chooser(p, &app.view));
+        }
+        panel
     }
 
     pub(crate) fn panel_of(&self, v: &ViewValues, pal: Palette) -> Panel {
         let cm = |v: f32| format!("{:+.0} cm", v * 100.0);
         let deg = |v: f32| format!("{v:+.1}°");
         let mut c = vec![
-            title("View editor"),
+            head(&omsi_ui::tr("View editor")),
             note(
-                "The driver's view of this vehicle; the cab behind shows each change.",
+                &omsi_ui::tr(
+                    "The driver's view of this vehicle; the cab behind shows each change.",
+                ),
                 pal,
             ),
             slider_row(
                 "seat0",
-                "Eye left / right",
+                &omsi_ui::tr("Eye left / right"),
                 &cm(v.seat[0]),
                 v.seat[0],
                 SEAT,
@@ -81,7 +115,7 @@ impl ViewEditor {
             ),
             slider_row(
                 "seat1",
-                "Eye forward / back",
+                &omsi_ui::tr("Eye forward / back"),
                 &cm(v.seat[1]),
                 v.seat[1],
                 SEAT,
@@ -89,14 +123,28 @@ impl ViewEditor {
             ),
             slider_row(
                 "seat2",
-                "Eye up / down",
+                &omsi_ui::tr("Eye up / down"),
                 &cm(v.seat[2]),
                 v.seat[2],
                 SEAT,
                 0.01,
             ),
-            slider_row("yaw", "Look left / right", &deg(v.yaw), v.yaw, TURN, 0.5),
-            slider_row("pitch", "Look up / down", &deg(v.pitch), v.pitch, TILT, 0.5),
+            slider_row(
+                "yaw",
+                &omsi_ui::tr("Look left / right"),
+                &deg(v.yaw),
+                v.yaw,
+                TURN,
+                0.5,
+            ),
+            slider_row(
+                "pitch",
+                &omsi_ui::tr("Look up / down"),
+                &deg(v.pitch),
+                v.pitch,
+                TILT,
+                0.5,
+            ),
         ];
         let fov = v.fov.unwrap_or(0.0);
         let fov_text = if fov < 20.0 {
@@ -104,7 +152,14 @@ impl ViewEditor {
         } else {
             format!("{fov:.0}°")
         };
-        c.push(slider_row("fov", "Field of view", &fov_text, fov, FOV, 1.0));
+        c.push(slider_row(
+            "fov",
+            &omsi_ui::tr("Field of view"),
+            &fov_text,
+            fov,
+            FOV,
+            1.0,
+        ));
         if !v.mirrors.is_empty() {
             c.push(divider());
         }
@@ -126,11 +181,7 @@ impl ViewEditor {
                 0.5,
             ));
         }
-        c.push(grow_row(vec![
-            button("save", "Save for this vehicle", Some("save")),
-            button("reset", "Reset", Some("restart_alt")),
-            button("close", "Close", Some("close")),
-        ]));
+        c.push(save_row("reset", "Reset"));
         if let Some(said) = &self.said {
             c.push(note(said, pal));
         }
@@ -355,6 +406,7 @@ pub(crate) fn change(app: &mut crate::App, id: &str, value: &Value) {
         "pitch" => app.settings.seat_pitch_deg = v,
         "yaw" => app.cam.view_yaw = v,
         "fov" => app.cam.view_fov = (v >= 20.0).then_some(v),
+        own if own.starts_with("own") => own::change(app, &own[3..], v),
         m => {
             // a mirror's turn: `m<i>x` across, `m<i>y` up
             let Some((i, axis)) = mirror_axis_id(m) else {
@@ -393,7 +445,7 @@ pub(crate) fn click(app: &mut crate::App, id: &str) {
             }
         }
         "close" => close(app, false),
-        _ => {}
+        _ => own::click(app, id),
     }
 }
 
@@ -437,7 +489,7 @@ fn save_view(app: &mut crate::App) -> String {
             }
         })
         .collect();
-    match store(&bus, &cam, &mirrors) {
+    match store(&bus, &cam, &mirrors, &app.cam.own_views.to_text()) {
         Ok(path) => format!(
             "{} {}",
             omsi_ui::tr("Saved for this vehicle:"),
@@ -492,6 +544,7 @@ fn store(
     bus: &str,
     driver: &omsi_vehicle::Camera,
     mirrors: &[omsi_vehicle::Camera],
+    own: &str,
 ) -> std::io::Result<std::path::PathBuf> {
     let path =
         views_path().ok_or_else(|| std::io::Error::other("no folder for the game's data"))?;
@@ -513,6 +566,7 @@ fn store(
     for m in mirrors {
         out.push_str(&camera_entry("add_camera_reflexion", m));
     }
+    out.push_str(own);
     out.push('\n');
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d)?;
@@ -530,9 +584,23 @@ pub(crate) fn stored(bus: &str, std: &omsi_vehicle::Camera) -> (f32, Option<f32>
     stored_in(&text, bus, std)
 }
 
-fn stored_in(text: &str, bus: &str, std: &omsi_vehicle::Camera) -> (f32, Option<f32>) {
+/// The bus's other views as the player keeps them for `bus`, and those added.
+pub(crate) fn own_views(bus: &str) -> omsi_vehicle::own_views::OwnViews {
+    let text = views_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .unwrap_or_default();
+    omsi_vehicle::own_views::OwnViews::from_text(&block_of(&text, bus).unwrap_or_default())
+}
+
+/// The entries of `bus` in a `views.cfg` text.
+fn block_of(text: &str, bus: &str) -> Option<String> {
     let key = bus.trim().replace('\\', "/").to_ascii_lowercase();
-    let Some((_, body)) = blocks(text).into_iter().find(|(k, _)| *k == key) else {
+    let of_bus = blocks(text).into_iter().find(|(k, _)| *k == key);
+    of_bus.map(|(_, body)| body)
+}
+
+fn stored_in(text: &str, bus: &str, std: &omsi_vehicle::Camera) -> (f32, Option<f32>) {
+    let Some(body) = block_of(text, bus) else {
         return (0.0, None);
     };
     let mut lines = body

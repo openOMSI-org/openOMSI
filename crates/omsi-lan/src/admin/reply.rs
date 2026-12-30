@@ -86,6 +86,10 @@ pub fn parse_player(arg: &str) -> Option<Player> {
         aboard,
         online_secs,
         admin,
+        // (not in the line: the games' menus do not show it)
+        voice_muted: false,
+        // (the game asks its session: `LanSession::ping`)
+        ping_ms: None,
     })
 }
 
@@ -254,6 +258,8 @@ mod tests {
             tour: String::new(),
             aboard: None,
             online_secs: 95,
+            voice_muted: false,
+            ping_ms: None,
             admin: Some(Role::Moderator),
         };
         let line = player_line(&p);

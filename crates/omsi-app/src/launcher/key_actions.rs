@@ -334,6 +334,10 @@ fn take_scan_update(root: &str, run: u64, update: omsi_input::describe::ScriptAc
             total_buses: update.total,
         };
         drop(held);
+        // (what the scripts of an encrypted pack declare is not written down)
+        if omsi_cfg::vfs::protected_reads() != 0 {
+            return;
+        }
         if let Err(error) = save_script_action_cache(&script_action_cache_path(), &cache) {
             log::warn!("key action catalog cache could not be saved: {error}");
         }

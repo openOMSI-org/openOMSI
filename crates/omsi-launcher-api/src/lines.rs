@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn pack(mut lines: Vec<core::LineInfo>) -> Value {
-    let mut known: std::collections::HashMap<Vec<(String, u64)>, usize> = Default::default();
+    let mut known: std::collections::HashMap<Vec<(String, u64, bool)>, usize> = Default::default();
     let (mut patterns, mut runs) = (Vec::new(), Vec::new());
     let trips = lines
         .iter_mut()
@@ -9,8 +9,13 @@ pub(super) fn pack(mut lines: Vec<core::LineInfo>) -> Value {
         .flat_map(|t| &mut t.trips);
     for trip in trips {
         let stops = std::mem::take(&mut trip.stops);
-        let pattern: Vec<_> = stops.iter().map(|s| (s.name.as_str(), s.after)).collect();
-        let key = stops.iter().map(|s| (s.name.clone(), s.after.to_bits()));
+        let pattern: Vec<_> = stops
+            .iter()
+            .map(|s| (s.name.as_str(), s.after, s.passed))
+            .collect();
+        let key = stops
+            .iter()
+            .map(|s| (s.name.clone(), s.after.to_bits(), s.passed));
         runs.push(*known.entry(key.collect()).or_insert_with(|| {
             patterns.push(json!(pattern));
             patterns.len() - 1
@@ -30,6 +35,7 @@ mod tests {
             arr: 0.0,
             dep: 0.0,
             after,
+            passed: false,
         };
         let trip = |stops| core::TripInfo {
             name: String::new(),
@@ -47,6 +53,8 @@ mod tests {
             user_allowed: true,
             termini: Vec::new(),
             tours: vec![core::TourInfo {
+                prep_previous: true,
+                from_yesterday: false,
                 id: String::new(),
                 number: String::new(),
                 ai_group: String::new(),
@@ -64,6 +72,9 @@ mod tests {
         };
         let v = pack(vec![line]);
         assert_eq!(v["runs"], json!([0, 1, 0]));
-        assert_eq!(v["patterns"][1], json!([["A", 0.0], ["A", 90.0]]));
+        assert_eq!(
+            v["patterns"][1],
+            json!([["A", 0.0, false], ["A", 90.0, false]])
+        );
     }
 }

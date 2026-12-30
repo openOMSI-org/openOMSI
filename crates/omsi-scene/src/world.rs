@@ -192,6 +192,8 @@ pub struct World {
     pub(crate) cookie_fades: Mutex<crate::lights::CookieFades>,
     /// What a season's second look costs, for the log (see `season_looks`).
     pub(crate) season_extra: Mutex<crate::season_looks::SeasonExtra>,
+    /// Where the `[tree]` pictures have leaves, by file.
+    pub(super) tree_shapes: Mutex<HashMap<PathBuf, Arc<crate::tree_shape::TreeShape>>>,
     /// OMSI_CHECK_SPLINES: the ends of the splines staged (see `stage::SplineEnds`).
     pub spline_ends: Mutex<crate::stage::SplineEnds>,
     /// Every tile file of the map read once: splines for the spline attachment rows,
@@ -672,7 +674,11 @@ fn model_lights_into(
                 vehicle_lamp: exterior_mesh && is_exterior_lamp_channel(&l.variable),
                 direction: dir,
                 cone_cos: half_cos(outer),
-                inner_cos: if inner > 0.0 { half_cos(inner) } else { -2.0 },
+                inner_cos: if inner > 0.0 || inner == outer {
+                    half_cos(inner)
+                } else {
+                    -2.0
+                },
                 // an omnidirectional light has no face to show: it turns to the viewer
                 rotating: if l.omni {
                     2
@@ -945,6 +951,11 @@ impl World {
     /// The ground under a point of the outside camera's arm (see `WorldData::camera_ground`).
     pub fn camera_ground(&self, x: f64, y: f64, top: f64) -> Option<f64> {
         self.data.peek().camera_ground(x, y, top)
+    }
+
+    /// The same without hedges, fences and walls (see `WorldData::camera_bare_ground`).
+    pub fn camera_bare_ground(&self, x: f64, y: f64, top: f64) -> Option<f64> {
+        self.data.peek().camera_bare_ground(x, y, top)
     }
 
     /// Local visible road plane under a vehicle (see `WorldData::puddle_surface`).

@@ -461,17 +461,6 @@ fn mouse_pedal_strength_is_saved_and_clamped() {
 }
 
 #[test]
-fn triple_hud_defaults_to_the_centre_panel_and_can_span() {
-    let mut s = super::Settings::from_text("triple_screen=1\n");
-    assert_eq!(s.hud_viewport((5760, 1080)), [1920.0, 0.0, 1920.0, 1080.0]);
-    assert_eq!(s.hud_viewport((5761, 1080)), [1921.0, 0.0, 1921.0, 1080.0]);
-    s.triple_hud_center = false;
-    assert_eq!(s.hud_viewport((5761, 1080)), [0.0, 0.0, 5761.0, 1080.0]);
-    let s = super::Settings::from_text("triple_screen=0\n");
-    assert_eq!(s.hud_viewport((1920, 1080)), [0.0, 0.0, 1920.0, 1080.0]);
-}
-
-#[test]
 fn ultrawide_hud_is_full_window_unless_a_safe_area_is_asked_for() {
     let s = super::Settings::from_text("");
     assert!(!s.hud_safe_area);
@@ -611,18 +600,6 @@ fn photo_mode_setting_round_trip() {
     assert_eq!(s.photo_mode, "advanced");
     assert_eq!(Settings::from_text(&s.to_text()).photo_mode, "advanced");
     assert_eq!(Settings::from_text("photo_mode=pro\n").photo_mode, "simple");
-}
-
-#[test]
-fn character_models_setting_round_trip() {
-    assert_eq!(Settings::default().character_models, "original");
-    let s = Settings::from_text("character_models=mixed\n");
-    assert_eq!(s.character_models, "mixed");
-    assert!(s.to_text().contains("character_models=mixed"));
-    assert_eq!(
-        Settings::from_text("character_models=whatever\n").character_models,
-        "original"
-    );
 }
 
 #[test]
@@ -888,11 +865,10 @@ fn interface_size_is_read_within_its_range() {
 }
 
 #[test]
-fn discord_settings_round_trip_and_default_off() {
-    // (Discord's status tells friends the map, bus, line and multiplayer: only when asked)
-    assert!(!Settings::default().discord_status);
+fn discord_settings_round_trip_and_default_on() {
+    assert!(Settings::default().discord_status);
     let settings = Settings {
-        discord_status: true,
+        discord_status: false,
         discord_app_id: "123456".into(),
         ..Default::default()
     };
@@ -927,6 +903,18 @@ fn remote_cockpit_round_trips_and_is_off_by_default() {
         remote_cockpit_port: 9000,
         ..Default::default()
     };
+    assert_eq!(Settings::from_text(&s.to_text()), s);
+}
+
+#[test]
+fn stream_overlay_round_trips_and_is_off_by_default() {
+    let off = Settings::default();
+    assert!(!off.stream_overlay && !off.streamer_mode);
+    let s = Settings::from_text(
+        "stream_overlay=1\nstream_overlay_port=9100\nstream_overlay_offered=1\nstreamer_mode=1\n",
+    );
+    assert!(s.stream_overlay_offered && !off.stream_overlay_offered);
+    assert!(s.stream_overlay && s.streamer_mode && s.stream_overlay_port == 9100);
     assert_eq!(Settings::from_text(&s.to_text()), s);
 }
 
@@ -1143,7 +1131,7 @@ fn lamp_shadows_on_by_default_and_round_trip_through_the_launcher() {
 }
 
 /// The cab wheel's rotation: the bus's own (0) at first and in a file from before it; under 90
-/// Automatic, else rounded within 180..=1800, as the launcher reads it; kept through both
+/// Automatic, else rounded within 180..=2700, as the launcher reads it; kept through both
 /// writers.
 #[test]
 fn cab_wheel_rotation_defaults_to_the_bus_and_is_clamped() {
@@ -1163,8 +1151,8 @@ fn cab_wheel_rotation_defaults_to_the_bus_and_is_clamped() {
         ("120", 180),
         ("180", 180),
         ("900.4", 900),
-        ("1800", 1800),
-        ("5000", 1800),
+        ("2700", 2700),
+        ("5000", 2700),
     ] {
         assert_eq!(
             Settings::from_text(&format!("cab_wheel_rotation={text}\n")).cab_wheel_rotation,
@@ -1313,7 +1301,9 @@ fn the_note_kinds_go_round_the_file() {
         s.notes_tickets,
         s.notes_tickets_right,
     ) = (false, true, false, true, true);
+    s.note_topics[omsi_hud::notes::Topic::View as usize] = false;
     let back = Settings::from_text(&s.to_text());
+    assert_eq!(back.note_topics, s.note_topics);
     assert_eq!(
         (
             back.notes_driving,
@@ -1496,5 +1486,7 @@ fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
 mod ai_recklessness_tests;
 /// The settings this pack adds: sharing our bus, the cheap SSAO.
 mod pack_options;
+mod triple_hud;
 
 mod ai_parked;
+mod character;

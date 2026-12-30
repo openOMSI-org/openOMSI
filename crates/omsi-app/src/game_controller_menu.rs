@@ -585,10 +585,10 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                     crate::game_lists::slider_row(app, "ctrl_deadzone", "Dead zone", "Ignore movement around the centre or at pedal rest", &|v| format!("{:.0} %", v * 100.0)),
                     zone_row(app, "steer", "Steering dead zone"),
                     crate::game_lists::switch_row(app, "arrows_switch_cams", "Arrows switch the cameras", "With a wheel, Left/Right change the interior camera as without one, instead of turning the head"),
-                    crate::game_lists::switch_row(app, "arrow_look_stays", "The arrows' view stays", "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road").filter(|_| !app.settings.arrows_switch_cams),
+                    crate::game_lists::switch_row(app, "arrow_look_stays", "The view stays after looking aside", "Off: let go of a \"look left\" or \"look right\" key or button, or of the arrows with a wheel, and the view comes back to the road"),
                     crate::game_lists::switch_row(app, "ctrl_background", "Keep driving in the background", "The wheel, the pedals and the buttons go on working while another window has the focus"),
-                    crate::game_lists::slider_row(app, "wheel_range", "Wheel rotation", "Your wheel's rotation from lock to lock", &|v| format!("{v:.0}°")),
-                    crate::game_lists::slider_row(app, "wheel_lock", "Full lock at", "Rotation for the bus's full lock", &crate::game_lists::wheel_lock_label),
+                    crate::game_lists::slider_row(app, "wheel_range", "Wheel rotation", "How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.", &|v| format!("{v:.0}°")),
+                    crate::game_lists::slider_row(app, "wheel_lock", "Full lock at", "How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.", &crate::game_lists::wheel_lock_label),
                 ].into_iter().flatten());
                 out.push(("Pedals".into(), HEADING.into()));
                 out.extend(
@@ -636,6 +636,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                     .into_iter()
                     .flatten(),
                 );
+                out.push(("Vibration".into(), HEADING.into()));
+                out.extend(crate::game_lists::vibration_rows(app));
                 out.push((crate::game_lists::row("Device strengths", 'i', "", "Select a device and open its Force feedback tab to adjust force, vibration and direction", None), "noop".into()));
             }
         },
@@ -709,7 +711,9 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                     let on_step = |v: f32| (v * 20.0).round().clamp(0.0, 40.0) as usize;
                     out.push(slider("Steering force", &format!("{:.0} %", ff.0 * 100.0), "Overall strength of the steering forces on this wheel; lower it on a strong direct-drive base, raise it on a weak wheel.", "force".into(), on_step(ff.0), 41));
                     out.push(slider("Vibration", &format!("{:.0} %", ff.1 * 100.0), "Overall strength of shakes, kerb jolts and the road and engine tremble on this wheel.", "vibration".into(), on_step(ff.1), 41));
-                    let invert = d.ff_invert.unwrap_or(app.settings.ff_invert);
+                    let invert = d.ff_invert.unwrap_or(
+                        app.settings.ff_invert || live.is_some_and(|c| c.ff_starts_inverted()),
+                    );
                     out.push((
                         crate::game_lists::row(
                             "Invert force feedback",
@@ -1049,6 +1053,11 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
     }
     let mut devices = configurations(app);
     let (guid, dev_name) = parse_controller_id(name);
+    let inverted = app.settings.ff_invert
+        || app.input.controllers.as_ref().is_some_and(|cs| {
+            crate::controllers::find_connected_for(&cs.connected(), guid, dev_name)
+                .is_some_and(|c| c.ff_starts_inverted())
+        });
     let duplicate_name = app.input.controllers.as_ref().is_some_and(|cs| {
         cs.connected()
             .iter()
@@ -1128,9 +1137,7 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
             d.ff_tune = tuned(t);
         }
         "reset_tuning" if matches!(mv, Move::Next) => d.ff_tune = None,
-        "force_invert" => {
-            d.ff_invert = Some(switched(d.ff_invert.unwrap_or(app.settings.ff_invert), mv))
-        }
+        "force_invert" => d.ff_invert = Some(switched(d.ff_invert.unwrap_or(inverted), mv)),
         "continuous" => {
             if let Some(b) = arg
                 .parse::<usize>()

@@ -60,6 +60,7 @@ pub(super) struct PanelLook {
     pub fade: f32,
     pub backdrop: f32,
     pub grip: bool,
+    pub glass: bool,
     /// A screen in the cockpit shows the map, not the plugins' panels.
     pub plugins: bool,
     pub map_scale: f64,
@@ -91,7 +92,8 @@ impl PanelLook {
             } else {
                 omsi_ui::theme::backdrop(nav.opacity).min(1.0)
             },
-            grip: nav.widget,
+            grip: nav.widget && (!nav.glass || nav.hovered),
+            glass: nav.glass,
             plugins: true,
             map_scale: 1.0,
             fixed_north: false,
@@ -112,6 +114,7 @@ impl PanelLook {
             fade: 1.0,
             backdrop: 1.0,
             grip: false,
+            glass: false,
             plugins: false,
             map_scale: 1.0,
             fixed_north: false,
@@ -309,6 +312,17 @@ impl Navigator {
         self.draw_every = draw_every(self.draw_every, self.frame_dt);
     }
 
+    /// Half as often while the bus stands, where that still makes a smooth picture.
+    pub(super) fn redraw_every(&self, speed_kmh: f32) -> u32 {
+        let half = self.draw_every * 2;
+        let stands = speed_kmh.abs() < 0.5;
+        if stands && half as f32 * self.frame_dt < 1.0 / 28.0 {
+            half
+        } else {
+            self.draw_every
+        }
+    }
+
     pub(super) fn stop_list_height(&self, scale: f32, stops: usize) -> f32 {
         if self.schedule {
             (stops.clamp(1, 5) as f32 * 22.0 + 12.0) * scale
@@ -414,6 +428,8 @@ impl Navigator {
                 &pal,
             );
         }
+        let turn = (angle_diff(view.heading, f.heading) as f32).to_radians();
+        self.own_badge(&mut p, view.on_screen(f.bus), turn, s);
         // the package's places: its icons on the map, the municipality and the street under it
         let icon_verts = self.minimap_icons(
             view.layer.view_proj,
@@ -430,7 +446,11 @@ impl Navigator {
             self.draw_place_row(&mut p, Rect::new(0.0, map.bottom(), pw, loc_h), 10.0 * s, s);
         }
         if cards && !look.no_nav_ui {
-            self.draw_cards(&mut p, f, wd, net, map, s, &pal);
+            if look.glass {
+                self.draw_thin_texts(&mut p, f, wd, net, map, map_radius, s);
+            } else {
+                self.draw_cards(&mut p, f, wd, net, map, s, &pal);
+            }
         }
         if self.schedule && !framed && !remote && !look.no_nav_ui {
             let loc_h = self.place_row_height(s);
@@ -990,13 +1010,18 @@ impl Navigator {
             stop_pin(ui, &mut self.atlas, sp, k == 0, k + 1 == n_stops, s);
         }
         transit.sort_by(|a, b| (a.0 - f.bus).length().total_cmp(&(b.0 - f.bus).length()));
-        let mut taken: Vec<Rect> = Vec::new();
+        // (the bus's own tag keeps its place: it is drawn last, over whatever is there)
+        let own = view.on_screen(f.bus).and_then(|p| self.own_place(p, s));
+        let mut taken: Vec<Rect> = own.into_iter().collect();
         for pl in &f.players {
             let Some(p) = view.on_screen(pl.position).filter(|p| map.contains(*p)) else {
                 continue;
             };
             let a = (angle_diff(view.heading, pl.heading) as f32).to_radians();
-            puck(ui, p, a, 7.5 * s, PLAYER);
+            if self.player_badge(ui, pl, p, a, s, &mut taken) {
+                continue;
+            }
+            puck(ui, p, a, 7.5 * s, player_color(pl));
             let px = 9.5 * s;
             let name = self.fonts.fit(&pl.name, px, Weight::Bold, 90.0 * s);
             let w = self.fonts.width(&name, px, Weight::Bold) + 10.0 * s;
@@ -1005,7 +1030,7 @@ impl Navigator {
                 continue;
             }
             taken.push(r);
-            ui.rounded(r, 7.0 * s, PLAYER);
+            ui.rounded(r, 7.0 * s, player_color(pl));
             ui.text_in(
                 &mut self.atlas,
                 &self.fonts,
@@ -1040,7 +1065,7 @@ impl Navigator {
         }
         if let Some(bp) = view.on_screen(f.bus) {
             let a = (angle_diff(view.heading, f.heading) as f32).to_radians();
-            puck(ui, bp, a, 10.0 * s, style::LIGHT.route);
+            self.own_arrow(ui, bp, a, s, style::LIGHT.route);
         }
     }
 
@@ -1216,3 +1241,4 @@ pub(super) fn car_dot(p: &mut Painter, at: Vec3, light: bool) {
 mod cards;
 #[cfg(test)]
 mod tests;
+mod thin;

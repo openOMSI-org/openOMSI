@@ -14,6 +14,7 @@ fn what_the_culling_reads_of_an_instance_fits_in_two_cache_lines() {
         offset_of!(Instance, any_distance) + 1,
         offset_of!(Instance, visible) + 1,
         offset_of!(Instance, mirror_only) + 1,
+        offset_of!(Instance, window_only) + 1,
         offset_of!(Instance, blob) + 1,
         offset_of!(Instance, surface) + 1,
         offset_of!(Instance, casts_shadow) + 1,

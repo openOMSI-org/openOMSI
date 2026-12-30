@@ -10,15 +10,15 @@ mod coupling;
 mod depot;
 mod editor_ops;
 mod hover;
+mod hud_arrange;
 pub(crate) use clock::{
     JumpCx, ShiftClockCx, real_time_locked, restart_timetable, shift_clock, time_speed,
     timetable_after_clock_jump,
 };
-pub(crate) use hover::{hud_cursor, hud_size, sight_extent, triple_rig};
+pub(crate) use hover::{HoverLook, hud_cursor, hud_size, sight_extent, triple_rig};
 pub(crate) use vehicles::{PlacementCx, placement, placement_args};
 mod accident;
 pub(crate) mod autopilot;
-pub(crate) mod lan_duties;
 pub(crate) mod lan_tick;
 mod menu_lists;
 mod menus;

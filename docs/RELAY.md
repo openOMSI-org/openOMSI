@@ -4,7 +4,7 @@ When two players cannot connect directly, the relay passes the session's data be
 
 **In short**
 
-- **Nothing is sold, shared for advertising or used to profile you.** There is no advertising, no tracker and no account.
+- **Nothing is sold, shared for advertising or used to profile you.** There is no advertising and no tracker, and the relay knows no account.
 - **What you do in the game is not recorded.** Positions, chat, voice and files pass through and are not stored.
 - **Your IP address is not written to the relay's log.** It is held in memory while you play, then forgotten.
 - **The relay cannot read the session.** Positions, chat, voice and mods are encrypted between each player and the host.

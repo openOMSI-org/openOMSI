@@ -13,12 +13,18 @@ use omsi_ui::theme::Palette;
 
 mod bus_tiles;
 mod dest_form;
+pub(crate) mod device_editor;
+mod follow_vehicle;
+pub(crate) mod hand_over;
 mod move_here;
 mod multiplayer;
+pub(crate) mod online_rules;
+mod overlay_offer;
 pub(crate) mod radio_panel;
 pub(crate) mod take_control;
 pub(crate) use dest_form::open as open_dest_form;
 pub(crate) use move_here::ask as ask_move;
+pub(crate) mod overlay_panel;
 #[cfg(test)]
 mod preview;
 pub(crate) mod quick_menu;
@@ -52,10 +58,18 @@ pub(crate) struct GamePanels {
     pub(crate) view: Option<view_editor::ViewEditor>,
     pub(crate) radio: Option<radio_panel::RadioPanel>,
     pub(crate) remote: Option<remote_panel::RemotePanel>,
+    pub(crate) overlay: bool,
+    pub(crate) overlay_offer: overlay_offer::OverlayOffer,
+    pub(crate) online_rules: online_rules::OnlineRules,
     pub(crate) setvars: Option<setvar_editor::SetvarEditor>,
+    pub(crate) device: Option<omsi_launcher_model::bus_devices::Editor>,
+    /// The bus last read again without its equipment, for a session.
+    pub(crate) stripped: Option<u64>,
     /// Where the map camera's click asks to move the bus to.
     pub(crate) move_to: Option<glam::DVec3>,
     pub(crate) take: Option<u64>,
+    /// The bus driven is to go to the AI: what it would do with it.
+    pub(crate) give: Option<hand_over::Offer>,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.
@@ -65,6 +79,10 @@ pub(crate) struct GamePanels {
 impl GamePanels {
     /// Whether any panel is open.
     pub(crate) fn any(&self) -> bool {
+        self.overlay_offer.shown || self.online_rules.shown || self.any_asked_for()
+    }
+
+    fn any_asked_for(&self) -> bool {
         self.multiplayer.is_some()
             || self.quick.is_some()
             || self.trip.is_some()
@@ -73,9 +91,21 @@ impl GamePanels {
             || self.radio.is_some()
             || self.move_to.is_some()
             || self.take.is_some()
+            || self.give.is_some()
             || self.remove.is_some()
             || self.remote.is_some()
+            || self.overlay
             || self.setvars.is_some()
+            || self.device.is_some()
+    }
+
+    /// For the photo mode, which draws no panels and needs the mouse.
+    pub(crate) fn put_offer_away(&mut self) {
+        self.overlay_offer.shown = false;
+        self.online_rules.shown = false;
+        if !self.any() {
+            self.ui.set_focus(GAME, false);
+        }
     }
 
     /// Whether the panels have the mouse.
@@ -259,7 +289,7 @@ pub(super) fn card(
 
 impl crate::App {
     /// Work off what was clicked and changed, set the open panels and draw them.
-    pub(crate) fn frame_game_panels(&mut self, dt: f32, hud: [f32; 4], vr_active: bool) {
+    pub(crate) fn frame_game_panels(&mut self, dt: f32, hud: [f32; 4]) {
         let changes = self.menus.game_panels.ui.take_changes(GAME);
         // Enter commits a field and clicks it in the same frame: use the new code first.
         for c in changes.iter().filter(|c| c.panel == "multiplayer") {
@@ -275,10 +305,15 @@ impl crate::App {
                 "view" => view_editor::click(self, el),
                 "move" => move_here::click(self, el),
                 "take" => take_control::click(self, el),
+                "give" => hand_over::click(self, el),
                 "remove" => remove_car::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
+                "overlay" => overlay_panel::click(self, el),
+                "overlay_offer" => overlay_offer::click(self, el),
+                "online_rules" => online_rules::click(self, el),
                 "setvars" => setvar_editor::click(self, el),
+                "device" => device_editor::click(self, el),
                 _ => {}
             }
         }
@@ -286,12 +321,15 @@ impl crate::App {
             match c.panel.as_str() {
                 "view" => view_editor::change(self, &c.element, &c.value),
                 "setvars" => setvar_editor::change(self, &c.element, &c.value),
+                "device" => device_editor::change(self, &c.element, &c.value),
                 "dest" => dest_form::change(self, &c.element, &c.value),
                 "multiplayer" => {}
                 _ => {}
             }
         }
-        self.trip_report_opens(dt, vr_active);
+        self.trip_report_opens(dt);
+        online_rules::frame(self);
+        overlay_offer::frame(self, dt);
         let pal = crate::themes::palette(self.settings.is_light_theme());
         // (the quick menu's tile under the mouse is the one chosen, its name shown)
         let gp = &mut self.menus.game_panels;
@@ -309,7 +347,12 @@ impl crate::App {
             }
         }
         take_control::forget_gone(self);
+        hand_over::road_ended(self);
         remove_car::forget_gone(self);
+        device_editor::keep_up(self);
+        if self.player.is_none() {
+            self.menus.game_panels.give = None;
+        }
         let panels: Vec<(&str, Option<Panel>)> = vec![
             (
                 "view",
@@ -347,16 +390,23 @@ impl crate::App {
                 self.menus
                     .game_panels
                     .take
-                    .and_then(|id| take_control::name_of(self, id))
-                    .map(|n| take_control::panel(&n, pal)),
+                    .and_then(|id| Some((take_control::name_of(self, id)?, id)))
+                    .map(|(n, id)| take_control::panel(&n, follow_vehicle::row(self, id), pal)),
+            ),
+            (
+                "give",
+                self.menus
+                    .game_panels
+                    .give
+                    .map(|o| hand_over::panel(o, pal)),
             ),
             (
                 "remove",
                 self.menus
                     .game_panels
                     .remove
-                    .and_then(|id| remove_car::name_of(self, id))
-                    .map(|n| remove_car::panel(&n, pal)),
+                    .and_then(|id| Some((remove_car::name_of(self, id)?, id)))
+                    .map(|(n, id)| remove_car::panel(&n, follow_vehicle::row(self, id), pal)),
             ),
             (
                 "radio",
@@ -375,12 +425,43 @@ impl crate::App {
                     .map(|r| r.panel(self, pal)),
             ),
             (
+                "overlay",
+                self.menus
+                    .game_panels
+                    .overlay
+                    .then(|| overlay_panel::panel(self, pal)),
+            ),
+            (
+                "overlay_offer",
+                self.menus
+                    .game_panels
+                    .overlay_offer
+                    .shown
+                    .then(|| overlay_offer::panel(overlay_offer::top(self), pal)),
+            ),
+            (
+                "online_rules",
+                self.menus
+                    .game_panels
+                    .online_rules
+                    .shown
+                    .then(|| online_rules::panel(overlay_offer::top(self), pal)),
+            ),
+            (
                 "setvars",
                 self.menus
                     .game_panels
                     .setvars
                     .as_ref()
                     .map(|e| e.panel(pal)),
+            ),
+            (
+                "device",
+                self.menus
+                    .game_panels
+                    .device
+                    .as_ref()
+                    .map(|e| device_editor::panel(e, pal)),
             ),
         ];
         let gp = &mut self.menus.game_panels;
@@ -408,8 +489,7 @@ impl crate::App {
                 crate::platform::phone_keyboard(self.window.as_deref(), typing);
             }
         }
-        let hidden = vr_active
-            || self.menu_or_map_open()
+        let hidden = self.menu_or_map_open()
             || self.photo.is_some()
             || self.trip_report_shown()
             || self.clean_screen_shown();
@@ -429,6 +509,7 @@ impl crate::App {
         self.menus.game_panels.laid_out = Some((hud, dpi * size));
         let frame = crate::plugin_ui::PanelsFrame {
             hud,
+            room: hud,
             scale: dpi * size,
             hidden,
             cursor: self.input.cursor,
@@ -494,12 +575,17 @@ impl crate::App {
             if gp.quick.take().is_some() {
                 return true;
             }
+            if gp.device.as_ref().is_some_and(|e| e.taking_out) {
+                device_editor::take_out(self);
+                return true;
+            }
             return gp.multiplayer.is_some()
                 || gp.dest.is_some()
                 || gp.move_to.is_some()
                 || gp.take.is_some()
                 || gp.remove.is_some()
                 || gp.remote.is_some()
+                || gp.overlay
                 || gp.setvars.is_some();
         };
         match (pr.kind, pr.element.as_deref()) {
@@ -575,6 +661,10 @@ impl crate::App {
             return true;
         }
         let gp = &mut self.menus.game_panels;
+        // (a list in the destination form goes back to the form)
+        if gp.quick.is_none() && gp.dest.as_mut().is_some_and(|d| d.list.take().is_some()) {
+            return true;
+        }
         if gp.quick.take().is_some()
             || gp.move_to.take().is_some()
             || gp.take.take().is_some()
@@ -583,6 +673,7 @@ impl crate::App {
             || gp.trip.take().is_some()
             || gp.radio.take().is_some()
             || gp.remote.take().is_some()
+            || std::mem::take(&mut gp.overlay)
             || gp.setvars.take().is_some()
         {
             return true;
@@ -591,7 +682,7 @@ impl crate::App {
             view_editor::close(self, false);
             return true;
         }
-        false
+        device_editor::close(self) || online_rules::close(self) || overlay_offer::close(self)
     }
 
     /// Alt pressed and let go with nothing else between: OMSI 2's quick menu opens (or
@@ -608,7 +699,6 @@ impl crate::App {
                 if self.menus.game_menu.is_none()
                     && self.menus.chooser.is_none()
                     && self.photo.is_none()
-                    && !self.vr_active()
                 {
                     quick_menu::toggle(self);
                 }
@@ -620,11 +710,7 @@ impl crate::App {
 
     /// `open_menue` (the quick menu) from a key that is not a Shift, Ctrl or Alt key.
     pub(crate) fn quick_menu_key(&mut self) {
-        if self.menus.game_menu.is_none()
-            && self.menus.chooser.is_none()
-            && self.photo.is_none()
-            && !self.vr_active()
-        {
+        if self.menus.game_menu.is_none() && self.menus.chooser.is_none() && self.photo.is_none() {
             quick_menu::toggle(self);
         }
     }

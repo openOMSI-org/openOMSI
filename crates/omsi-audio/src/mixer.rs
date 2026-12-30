@@ -1,4 +1,4 @@
-//! A small software mixer on top of cpal: voices with per-sample linear resampling (pitch),
+//! A small software mixer on top of cpal: voices with per-sample resampling (pitch),
 //! gain, looping and Omsi.exe's 3D model (inverse-distance attenuation beyond a `[3d]`
 //! sound's range, a pan of a few dB - see [`pan_gains`]).
 //!
@@ -11,10 +11,13 @@
 
 mod device;
 mod echo;
+mod headset;
 mod hrtf;
 mod render;
 mod space;
+mod walls;
 pub use device::set_away;
+pub use walls::{WALL_REACH, WALLS};
 
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -113,6 +116,8 @@ pub struct Listener {
     pub echo: [f32; 2],
     /// How open the listener's cab is to the street (1 outside).
     pub open: f32,
+    /// How far the walls are that throw sounds back, clockwise from north (m; 0: none there).
+    pub walls: [f32; WALLS],
 }
 
 impl Default for Listener {
@@ -129,6 +134,7 @@ impl Default for Listener {
             acoustics: false,
             echo: [0.0; 2],
             open: 1.0,
+            walls: [0.0; WALLS],
         }
     }
 }
@@ -143,8 +149,9 @@ const FIRST_ROOM: usize = 512;
 struct Live {
     params: VoiceParams,
     pending: Option<(u64, VoiceParams)>,
-    /// How hidden it is behind buildings, and the look that found it (see `look_around`).
-    hidden: Option<f32>,
+    /// How hidden it is behind buildings and the corner it comes round, and the look that
+    /// found it (see `look_around`).
+    hidden: Option<(f32, Option<Vec3>)>,
     looked: u64,
 }
 
@@ -301,17 +308,22 @@ pub const SOUND_EXTENSIONS: [&str; 9] = [
     "wav", "ogg", "flac", "mp3", "m4a", "aac", "aiff", "aif", "caf",
 ];
 
-/// Read and decode a clip (any thread).
-pub fn read_clip(path: &Path) -> Option<Arc<Clip>> {
-    let bytes = match omsi_cfg::vfs::read(path) {
-        Ok(b) => b,
-        // a sound a mod converted to another format and left the name in its sound.cfg
-        // (`horn.wav` shipped as `horn.ogg`): the same name in a format read here
-        Err(_) => SOUND_EXTENSIONS
+/// A sound file's bytes.
+pub(crate) fn read_sound(path: &Path) -> std::io::Result<Vec<u8>> {
+    // a sound a mod converted to another format and left the name in its sound.cfg
+    // (`horn.wav` shipped as `horn.ogg`): the same name in a format read here
+    omsi_cfg::vfs::read(path).or_else(|e| {
+        SOUND_EXTENSIONS
             .iter()
             .filter(|e| path.extension().is_none_or(|x| !x.eq_ignore_ascii_case(e)))
-            .find_map(|e| omsi_cfg::vfs::read(&path.with_extension(e)).ok())?,
-    };
+            .find_map(|e| omsi_cfg::vfs::read(&path.with_extension(e)).ok())
+            .ok_or(e)
+    })
+}
+
+/// Read and decode a clip (any thread).
+pub fn read_clip(path: &Path) -> Option<Arc<Clip>> {
+    let bytes = read_sound(path).ok()?;
     // (by content: a `.wav` that is an MP3 is common)
     let clip = match crate::wav::parse_any(&bytes) {
         Ok(w) => Some(Arc::new(Clip {
@@ -437,6 +449,8 @@ impl AudioEngine {
     /// Open the default output device. Returns a silent engine if none is available.
     pub fn new() -> AudioEngine {
         crate::trace::engine("device");
+        crate::recorded::prepare();
+        crate::cry::prepare();
         let mut engine = AudioEngine::with_mixer(48_000, 2, muted(), false, false);
         let thread = device::DeviceThread::start(
             engine.shared.clone(),
@@ -485,6 +499,11 @@ impl AudioEngine {
         }
     }
 
+    /// Sounds are heard or mixed: not without a device, nor while its last one is gone.
+    pub fn is_heard(&self) -> bool {
+        self.enabled && (self.capture || self.silent || self.device.lock().playing)
+    }
+
     /// A clip from the cache, read now if it is not there.
     pub fn load_clip(&self, path: &Path) -> Option<Arc<Clip>> {
         if let Some(c) = self.clips.lock().get_mut(path) {
@@ -497,6 +516,13 @@ impl AudioEngine {
             (clip.clone(), std::time::Instant::now()),
         );
         clip
+    }
+
+    /// How many sound files are held and their bytes.
+    pub fn clips_held(&self) -> (usize, usize) {
+        let clips = self.clips.lock();
+        let bytes = clips.values().filter_map(|(c, _)| c.as_ref());
+        (clips.len(), bytes.map(|c| c.samples.len() * 2).sum())
     }
 
     /// Let go of the clips nobody holds (no sound set, no voice) and nobody asked for in
@@ -677,6 +703,23 @@ impl AudioEngine {
         })
     }
 
+    /// A long recording to play once, decoded as it plays (see `recording`).
+    pub fn open_recording(&self, path: &Path) -> crate::recording::Recording {
+        if self.capture {
+            crate::recording::Recording::whole(path)
+        } else {
+            crate::recording::Recording::open(path)
+        }
+    }
+
+    pub fn play_recording(
+        &self,
+        recording: &crate::recording::Recording,
+        params: VoiceParams,
+    ) -> VoiceId {
+        self.play_stream(recording.buf.clone(), params)
+    }
+
     /// The bus radio's effects on stream voice `id` (see `radio_fx`): made, retuned, or
     /// done away with when all of them are 0.
     pub fn set_radio_fx(&self, id: VoiceId, params: crate::radio_fx::RadioFxParams) {
@@ -741,6 +784,11 @@ impl AudioEngine {
 
     pub fn listener_position(&self) -> Vec3 {
         self.game.lock().listener.position
+    }
+
+    /// The sound comes out of headphones, as far as the system says.
+    pub fn on_headset(&self) -> bool {
+        self.shared.headset.load(Ordering::Relaxed)
     }
 
     pub(crate) fn headphones(&self) -> bool {

@@ -9,7 +9,7 @@ use parking_lot::Mutex;
 use std::sync::Arc;
 
 mod draw;
-mod file_triggers;
+pub(crate) mod file_triggers;
 mod info;
 
 /// How many stops a page's departures are kept for at the same time (`omsi.getDepartures`).
@@ -144,6 +144,10 @@ pub struct VehicleHost {
     pub remote_script_textures: bool,
     /// Folder for `STLoadTex` paths (the vehicle directory).
     pub content_dir: std::path::PathBuf,
+    /// The folder of each device fitted into the vehicle and its first script texture: its
+    /// scripts' `ST*` callbacks count from there.
+    pub devices: Vec<(std::path::PathBuf, usize)>,
+    first_texture: usize,
     /// Depot file (termini, bus stop strings, IBIS trips) behind the `Get*` callbacks.
     pub hof: Option<Arc<Hof>>,
     /// The map's ticket pack for `GetTicketName/Value`.
@@ -373,6 +377,14 @@ impl VehicleHost {
     pub fn fresh_message(&self, secs: f64) -> Option<&str> {
         let (text, at) = self.last_message.as_ref()?;
         (self.clock.run_time - at <= secs && !text.trim().is_empty()).then_some(text.as_str())
+    }
+
+    /// An announcement of the game itself (`timetable_run::spoken`), `file` from the folder of
+    /// the vehicle's sounds: heard as a script's `(T.F.)`, but not counted as one.
+    pub fn announce(&mut self, file: &str) {
+        const TRIGGER: &str = "openomsi_announcement";
+        self.record_network_sound(TRIGGER, Some(file));
+        (self.fired_file_triggers).push((TRIGGER.to_string(), file.to_string()));
     }
 
     fn record_network_sound(&mut self, name: &str, file: Option<&str>) {
@@ -703,6 +715,17 @@ impl Host for VehicleHost {
     }
 
     fn callback(&mut self, name: &str, id: NameId, stacks: &mut Stacks, state: &mut State) {
+        if !self.devices.is_empty()
+            && let Some((name, n)) = name.split_once(omsi_script::compile::ADDED)
+            && let Some(n) = n.parse::<usize>().ok().filter(|n| *n < self.devices.len())
+        {
+            std::mem::swap(&mut self.content_dir, &mut self.devices[n].0);
+            self.first_texture = self.devices[n].1;
+            self.callback(name, id, stacks, state);
+            self.first_texture = 0;
+            std::mem::swap(&mut self.content_dir, &mut self.devices[n].0);
+            return;
+        }
         let cb = self.callback_kind(name, id);
         if debug_text() && omsi_script::compile::with_lower(name, |l| l.starts_with("st")) {
             log::info!(
@@ -1423,6 +1446,23 @@ mod tests {
             h.fired_file_triggers,
             vec![("ev_door".into(), "door.wav".into())]
         );
+    }
+
+    /// An announcement of the game is heard here and by the others in the bus, once, and is not
+    /// taken for the bus's own voice.
+    #[test]
+    fn an_announcement_of_the_game_is_heard_by_everybody_and_not_the_bus_s_own() {
+        let mut h = VehicleHost::default();
+        h.capture_sound_triggers = true;
+        h.announce("..\\..\\Announcements\\Depot\\Markt.wav");
+        assert_eq!(h.fired_file_triggers.len(), 1);
+        let sent = &h.network_sound_triggers;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(
+            sent[0].1.as_deref(),
+            Some("..\\..\\Announcements\\Depot\\Markt.wav")
+        );
+        assert_eq!(h.file_triggers.announcements, 0);
     }
 }
 

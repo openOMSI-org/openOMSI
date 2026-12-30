@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The launcher's controls, as the desktop launcher has them (`launcher/ui/js/ui.js`,
-// `styles.css`): cards on the surface colour, controls on a lighter one, no outlines anywhere.
+// `styles.css`): cards on the surface colour, controls on a lighter one.
 
 /// A card: a title (and a hint under it) with its actions on the right, then the body.
 struct Card<Content: View>: View {
@@ -73,7 +73,7 @@ struct PageHeader<Actions: View>: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.inter(26, .bold)).tracking(-0.5).foregroundStyle(Theme.text)
+                Text(title).font(.inter(29, .bold)).tracking(-1).foregroundStyle(Theme.text)
                 if let subtitle {
                     Text(subtitle).font(.inter(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 }
@@ -210,6 +210,13 @@ struct SelectField: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
+        .padTarget(PadActions(press: { choose() }))
+    }
+
+    private func choose() {
+        #if os(iOS)
+        PadFocus.shared.choose(options, selection, onChange)
+        #endif
     }
 }
 
@@ -218,10 +225,14 @@ struct InputField: View {
     var prompt: LocalizedStringKey
     @Binding var text: String
     var mono = false
+    var secure = false
     var onSubmit: () -> Void = {}
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Theme.muted))
+        let hint = Text(prompt).foregroundStyle(Theme.muted)
+        Group {
+            if secure { SecureField("", text: $text, prompt: hint) } else { TextField("", text: $text, prompt: hint) }
+        }
             .textFieldStyle(.plain)
             .font(mono ? .inter(14).monospacedDigit() : .inter(14))
             .foregroundStyle(Theme.text)
@@ -236,7 +247,7 @@ struct InputField: View {
     }
 }
 
-/// The launcher's switch: a 36 x 20 track, amber when on.
+/// The launcher's switch: a 36 x 20 track, orange when on.
 struct SwitchToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button {
@@ -252,7 +263,7 @@ struct SwitchToggleStyle: ToggleStyle {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
@@ -280,7 +291,7 @@ struct ToggleRow: View {
     }
 }
 
-/// The launcher's slider: a 4 point track, amber up to the value, a light round thumb.
+/// The launcher's slider: a 4 point track, orange up to the value, a light round thumb.
 struct LauncherSlider: View {
     var value: Double
     var range: ClosedRange<Double>
@@ -338,81 +349,11 @@ struct SliderField: View {
             }
         }
         .padding(.vertical, 4)
-    }
-}
-
-/// A setting of the settings file shown as a select.
-struct SettingSelect: View {
-    @Environment(LauncherStore.self) private var store
-    var label: LocalizedStringKey
-    var key: String
-    var options: [(String, String)]
-    var help: String? = nil
-    var fallback: String? = nil
-    var heavy: ((String) -> Bool)? = nil
-
-    var body: some View {
-        let current = matching(store.setting(key)?.string ?? fallback ?? options.first?.0 ?? "")
-        LabeledRow(label, detail: help.map { NSLocalizedString($0, comment: "") }, warn: heavy?(current) == true ? NSLocalizedString("Heavy: can cost many frames per second on most graphics cards", comment: "") : nil) {
-            SelectField(options: options.map { (value: $0.0, label: NSLocalizedString($0.1, comment: "")) }, selection: current, onChange: { v in
-                store.set(key, typed(v))
-            })
-        }
-    }
-
-    /// The option the stored value means ("2" and 2.0 are the same choice).
-    private func matching(_ current: String) -> String {
-        if options.contains(where: { $0.0 == current }) { return current }
-        if let d = Double(current), let o = options.first(where: { Double($0.0) == d }) { return o.0 }
-        return current
-    }
-
-    /// Numbers go to the settings as numbers, words as words.
-    private func typed(_ v: String) -> Any {
-        if let i = Int(v) { return i }
-        if let d = Double(v) { return d }
-        return v
-    }
-}
-
-/// A switch of the settings file.
-struct SettingToggle: View {
-    @Environment(LauncherStore.self) private var store
-    var label: LocalizedStringKey
-    var key: String
-    var fallback = false
-    var help: String? = nil
-
-    var body: some View {
-        LabeledRow(label, detail: help.map { NSLocalizedString($0, comment: "") }) {
-            Toggle("", isOn: Binding(get: { store.flag(key, fallback) }, set: { store.set(key, $0) }))
-                .labelsHidden()
-                .toggleStyle(.launcher)
-        }
-    }
-}
-
-/// A number of the settings file on a slider (saved when the hand lets go).
-struct SettingSlider: View {
-    @Environment(LauncherStore.self) private var store
-    var label: LocalizedStringKey
-    var key: String
-    var range: ClosedRange<Double>
-    var step: Double
-    var fallback: Double
-    var round: Double? = nil
-    var zeroBelow: Double? = nil
-    var also: [String: Any] = [:]
-    var help: String? = nil
-    var format: (Double) -> String = { String(format: "%.2f", $0) }
-
-    var body: some View {
-        SliderField(label: label, value: store.setting(key)?.double ?? fallback, range: range, step: step, format: format, help: help.map { NSLocalizedString($0, comment: "") }) { v in
-            let q = round ?? step
-            let kept = v < (zeroBelow ?? -.infinity) ? 0 : ((v / q).rounded() * q * 10000).rounded() / 10000
-            if also.isEmpty { store.set(key, kept) } else { store.act("settings", ["values": also.merging([key: kept]) { $1 }]) }
-        }
-        .padding(.vertical, 2)
+        .padTarget(PadActions(adjust: { sign, held in
+            // (held: the whole range in some three seconds)
+            let by = held ? max(step, ((range.upperBound - range.lowerBound) / 30 / step).rounded() * step) : step
+            commit(min(range.upperBound, max(range.lowerBound, value + sign * by)))
+        }))
     }
 }
 
@@ -433,7 +374,7 @@ struct SearchField: View {
                 .autocorrectionDisabled()
                 #endif
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }.buttonStyle(.plain)
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }.buttonStyle(.padPlain)
             }
         }
         .padding(.horizontal, 11)
@@ -470,7 +411,7 @@ struct Segmented: View {
                         .background(on ? Theme.surface4 : .clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
             }
         }
         .padding(3)
@@ -479,7 +420,7 @@ struct Segmented: View {
     }
 }
 
-/// Tabs underlined in amber (Settings, Multiplayer).
+/// Tabs underlined in orange (Settings, Multiplayer).
 struct UnderlineTabs: View {
     var items: [(String, LocalizedStringKey)]
     @Binding var selection: String
@@ -498,7 +439,7 @@ struct UnderlineTabs: View {
                         .fixedSize()
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                 }
             }
         }
@@ -546,7 +487,7 @@ struct ListItem<Trailing: View>: View {
             .background(selected ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
@@ -610,13 +551,16 @@ struct EmptyState: View {
     }
 }
 
-/// A line number as the stops' signs show it: dark figures on light.
+/// A line number as the stops' signs show it: dark figures on light, or in the colour of the
+/// line at `place` of its list.
 struct LineBadge: View {
     var line: String
+    var place: Int?
     var body: some View {
-        Text(line).font(.inter(13, .bold).monospacedDigit()).foregroundStyle(Theme.bg).lineLimit(1)
+        let look = place.map { LineColors.at($0) } ?? (ground: Theme.text, text: Theme.bg)
+        Text(line).font(.inter(13, .bold).monospacedDigit()).foregroundStyle(look.text).lineLimit(1)
             .padding(.horizontal, 7).frame(minWidth: 34, minHeight: 24)
-            .background(Theme.text, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .background(look.ground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 }
 
@@ -647,9 +591,9 @@ struct Avatar: View {
     var body: some View {
         Text(String(name.first ?? "?").uppercased())
             .font(.inter(size * 0.4, .bold))
-            .foregroundStyle(Theme.text2)
+            .foregroundStyle(Color(hex: 0xFFAD76))
             .frame(width: size, height: size)
-            .background(Theme.surface3, in: Circle())
+            .background(Color(hex: 0x38312C), in: Circle())
     }
 }
 
@@ -674,6 +618,7 @@ struct StatTile: View {
     var icon: String
     var value: String
     var label: LocalizedStringKey
+    var ground = Theme.surface
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -686,18 +631,19 @@ struct StatTile: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface()
+        .surface(ground)
     }
 }
 
-/// A thin progress bar in amber.
+/// A thin progress bar in orange.
 struct ProgressBar: View {
     var value: Double
+    var color = Theme.accent
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.surface3)
-                Capsule().fill(Theme.accent).frame(width: g.size.width * min(1, max(0, value)))
+                Capsule().fill(color).frame(width: g.size.width * min(1, max(0, value)))
             }
         }
         .frame(height: 6)
@@ -732,7 +678,7 @@ struct StatusToast: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
             .frame(maxWidth: 420, alignment: .leading)
-            .background(Theme.surface2, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .surface(Theme.surface3)
             .shadow(color: .black.opacity(0.35), radius: 15, y: 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }

@@ -1,0 +1,216 @@
+----------------------
+Time Table Line File
+----------------------
+
+Created with openMapper 0.3.15
+
+[userallowed]
+
+[priority]
+1
+------------------------------------
+
+[newtour]
+1
+Articulated
+1023
+
+------------------------------------
+
+  Dep.: 6:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+384.000
+
+  Dep.: 6:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+394.000
+
+  Dep.: 7:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+444.000
+
+  Dep.: 7:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+454.000
+
+  Dep.: 8:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+504.000
+
+  Dep.: 8:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+514.000
+
+  Dep.: 9:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+564.000
+
+  Dep.: 9:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+574.000
+
+  Dep.: 10:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+624.000
+
+  Dep.: 10:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+634.000
+
+  Dep.: 11:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+684.000
+
+  Dep.: 11:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+694.000
+
+  Dep.: 12:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+744.000
+
+  Dep.: 12:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+754.000
+
+  Dep.: 13:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+804.000
+
+  Dep.: 13:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+814.000
+
+  Dep.: 14:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+864.000
+
+  Dep.: 14:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+874.000
+
+  Dep.: 15:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+924.000
+
+  Dep.: 15:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+934.000
+
+  Dep.: 16:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+984.000
+
+  Dep.: 16:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+994.000
+
+  Dep.: 17:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+1044.000
+
+  Dep.: 17:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+1054.000
+
+  Dep.: 18:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+1104.000
+
+  Dep.: 18:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+1114.000
+
+  Dep.: 19:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+1164.000
+
+  Dep.: 19:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+1174.000
+
+  Dep.: 20:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+1224.000
+
+  Dep.: 20:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+1234.000
+
+  Dep.: 21:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+1284.000
+
+  Dep.: 21:34:0
+[addtrip]
+181_Garden Road-Training Centre
+0
+1294.000
+
+  Dep.: 22:24:0
+[addtrip]
+181_Training Centre-Garden Road
+0
+1344.000

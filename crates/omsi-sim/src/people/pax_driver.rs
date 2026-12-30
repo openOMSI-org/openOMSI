@@ -29,6 +29,10 @@ impl PeopleSim {
         if k <= 0.0 || !self.bad_driving {
             return;
         }
+        // (0.1: a hard bend, braking or start; 0.05 is only a jerky foot)
+        if let (true, Some(bus)) = (k >= 0.1, bus_ix.get(&BusId::Player)) {
+            self.throw_riders(&buses[*bus]);
+        }
         for i in 0..self.people.len() {
             if self.people[i].remote || self.people[i].puppet.is_some() {
                 continue;
@@ -303,8 +307,11 @@ impl PeopleSim {
                 .payment
                 .filter(|amount| amount.is_finite())
                 .map(|amount| amount.max(value));
+            let by_card = self.card_offered(payment.is_some());
             if let Some(m) = self.money.as_mut() {
-                let coins = if auto {
+                let coins = if by_card {
+                    vec![super::card_payment::CARD]
+                } else if auto {
                     m.exact_coins_for(value)
                 } else if let Some(payment) = payment {
                     m.exact_coins_for(payment)
@@ -314,7 +321,9 @@ impl PeopleSim {
                     m.omsi_coins_for(value)
                 };
                 // Real payment made by the passenger, which may be different from the ticket price.
-                paid = m.value_of(&coins);
+                if !by_card {
+                    paid = m.value_of(&coins);
+                }
                 if let Some((pos, var, parent)) = point {
                     let coin_count = m
                         .currency
@@ -336,6 +345,7 @@ impl PeopleSim {
                 }
             }
             self.paid = Some((paid, value));
+            self.card_sale = by_card;
             let pp = self.pax_mut(i).unwrap();
             pp.paid = paid;
             // paid: after the ticket (5) - or, with a fare that keeps no ticket, at once
@@ -344,7 +354,12 @@ impl PeopleSim {
             pp.reach = false;
             pp.talking = false;
             pp.look_driver = false;
-            pp.timer = if keeps_ticket { 10.0 } else { 0.0 };
+            pp.timer = match (keeps_ticket, by_card) {
+                (true, _) => 10.0,
+                // (long enough to see the card)
+                (false, true) => 1.5,
+                (false, false) => 0.0,
+            };
         } else if p.sub == 5 && tk_ok {
             // the ticket: the hand to where it comes out
             let pp = self.pax_mut(i).unwrap();
@@ -390,7 +405,7 @@ impl PeopleSim {
                 self.change_due = Some(owed);
             } else {
                 pp.sub = 8;
-                self.change_due = Some(0.0);
+                self.change_due = (!self.card_sale).then_some(0.0);
                 if !auto {
                     self.ticket_points += 2;
                 }
@@ -423,6 +438,7 @@ impl PeopleSim {
             if let Some(m) = self.money.as_mut() {
                 m.clear(true);
             }
+            self.take_card_along();
             self.change_due = None;
             self.request = None;
             self.desk_busy = None;

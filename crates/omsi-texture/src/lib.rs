@@ -20,6 +20,8 @@ pub mod dds;
 pub mod disk_cache;
 pub mod gpu;
 pub mod ktx;
+mod paint;
+pub use paint::sources as paint_sources;
 pub mod tga;
 
 #[cfg(test)]
@@ -509,7 +511,31 @@ pub fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
     // the GG2 gantries with the pack's stock sign, the Grundorf Island `Sign` plates and
     // tunnel signs with the `Road` folder's road textures, the `Generic` objects with a
     // London bus stop's `text.bmp` - so it is not done.
-    find_texture_in_season(name, dirs, season_folder().as_deref()).or_else(|| {
+    find_as_it_is(name, dirs).and_then(paint::finished)
+}
+
+/// As `find_texture`, whatever the season is now: the picture outside the season folders,
+/// and one that is only in a season folder from the first of them that has it. For a list of
+/// a vehicle's files, which is the same the year round.
+pub fn find_texture_all_year(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
+    [
+        None,
+        Some("Spring"),
+        Some("Fall"),
+        Some("WinterSnowfall"),
+        Some("SummerDry"),
+    ]
+    .into_iter()
+    .find_map(|season| find_for(name, dirs, season))
+    .and_then(paint::finished)
+}
+
+fn find_as_it_is(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
+    find_for(name, dirs, season_folder().as_deref())
+}
+
+fn find_for(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf> {
+    find_texture_in_season(name, dirs, season).or_else(|| {
         // a picture that came with a glTF / FBX / OBJ model, beside it or packed into it
         let bare = name.trim().replace('\\', "/");
         let bare = bare.rsplit('/').next().unwrap_or(&bare);
@@ -612,7 +638,8 @@ fn in_season(
                 }
             }
         }
-        if let Some(file) = parts.last() {
+        // (`S:1` is its own last part)
+        if let Some(file) = parts.last().filter(|f| **f != name) {
             if let Some(p) = in_season(file, &dirs, season, seen) {
                 return Some(p);
             }
@@ -968,6 +995,13 @@ impl TextureCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_like_a_drive_is_missing_and_not_looked_for_for_ever() {
+        for name in ["\\S:1", "D:", "D:x.bmp"] {
+            assert_eq!(find_texture_uncached(name, &[Path::new("nowhere")]), None);
+        }
+    }
 
     #[test]
     fn seasonal_textures_keep_pack_priority_and_terrain_mapping() {

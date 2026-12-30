@@ -1,4 +1,4 @@
-use super::{hud, wrap_rows, Frame, Label, MenuKind, Renderer, Scene, TextureId, Ui, BOLD};
+use super::{BOLD, Frame, Label, MenuKind, Renderer, Scene, TextureId, Ui, hud, wrap_rows};
 
 /// A translated label and its live value on the information bar.
 #[derive(Clone, Debug, PartialEq)]
@@ -57,6 +57,8 @@ struct InfoItemLabels {
     progress: Option<f32>,
     style: InfoItemStyle,
     tint: Option<[u8; 4]>,
+    /// A solid plate under the item in place of the wash of its tint.
+    plate: Option<[u8; 4]>,
     width: f32,
     height: f32,
 }
@@ -147,12 +149,14 @@ fn info_row_offsets(widths: &[f32], gap: f32, room: f32) -> Vec<f32> {
         .collect()
 }
 
-fn delay_seconds(value: &str) -> f32 {
+pub(super) fn delay_seconds(value: &str) -> f32 {
     let (sign, rest) = match value.strip_prefix('-') {
         Some(rest) => (-1.0, rest),
         None => (1.0, value.trim_start_matches('+')),
     };
-    let mut parts = rest.split(':').map(|part| part.trim().parse::<f32>().unwrap_or(0.0));
+    let mut parts = rest
+        .split(':')
+        .map(|part| part.trim().parse::<f32>().unwrap_or(0.0));
     let minutes = parts.next().unwrap_or(0.0);
     let seconds = parts.next().unwrap_or(0.0);
     sign * (minutes * 60.0 + seconds)
@@ -231,9 +235,25 @@ impl Ui {
                     InfoItemStyle::Normal => 13.0,
                 };
                 let value_px = (value_px * s).round().max(1.0) as u32;
-                let value_weight = if !secondary && matches!(item.style, InfoItemStyle::Clock | InfoItemStyle::Speed | InfoItemStyle::SpeedLimit) { BOLD } else { 0 };
+                let plate = (look.delay_box && item.style == InfoItemStyle::Delay)
+                    .then(|| hud::delay_plate(delay_seconds(&item.value)));
+                let value_weight = if !secondary
+                    && matches!(
+                        item.style,
+                        InfoItemStyle::Clock | InfoItemStyle::Speed | InfoItemStyle::SpeedLimit
+                    ) {
+                    BOLD
+                } else {
+                    0
+                };
+                // (what stands on the plate is bold)
+                let value_weight = match plate {
+                    Some(_) if !secondary => BOLD,
+                    _ => value_weight,
+                };
                 let tint = match item.style {
                     InfoItemStyle::Status => Some(hud::WARN),
+                    InfoItemStyle::Delay if plate.is_some() => Some([255, 255, 255, 255]),
                     InfoItemStyle::Delay => Some(hud::delay_color(delay_seconds(&item.value))),
                     _ => None,
                 };
@@ -256,7 +276,11 @@ impl Ui {
                         _ => None,
                     }
                 };
-                let icon_size = if item.style == InfoItemStyle::Status { 18.0 } else { 16.0 } * s;
+                let icon_size = if item.style == InfoItemStyle::Status {
+                    18.0
+                } else {
+                    16.0
+                } * s;
                 let icon_room = icon_name.map_or(0.0, |_| icon_size + stack_gap);
                 let prefix_room = if icon_room > 0.0 {
                     icon_room
@@ -300,7 +324,10 @@ impl Ui {
                 let values: Vec<Label> = text
                     .values
                     .iter()
-                    .map(|line| ui.text.label_op(r, scene, line, value_px | value_weight, value_color, 1.0))
+                    .map(|line| {
+                        ui.text
+                            .label_op(r, scene, line, value_px | value_weight, value_color, 1.0)
+                    })
                     .collect();
                 let badge = item.badge.as_deref().map(|text| {
                     ui.text
@@ -393,6 +420,7 @@ impl Ui {
                     progress: item.progress,
                     style: item.style,
                     tint,
+                    plate,
                     width,
                     height,
                 }
@@ -429,7 +457,7 @@ impl Ui {
                 scene,
                 [item_x, item_y, item_x + item.width, item_y + item.height],
                 hud::RADIUS * s,
-                hud::tint(tint, 41),
+                item.plate.unwrap_or_else(|| hud::tint(tint, 41)),
             );
         }
         if primary && item.style == InfoItemStyle::SpeedLimit {
@@ -577,6 +605,9 @@ impl Ui {
             .as_ref()
             .filter(|info| !rail && (!info.primary.is_empty() || !info.secondary.is_empty()))
         {
+            if f.glass {
+                return self.draw_glass_bar(r, scene, f, info, s, size);
+            }
             let label_px = (11.0 * s).round().max(1.0) as u32;
             let pad_x = 9.0 * s;
             let pad_y = 6.0 * s;
@@ -655,12 +686,14 @@ impl Ui {
                     .sum::<f32>();
                 let h = rows.iter().map(|row| row.3).sum::<f32>() + row_spacing + pad_y * 2.0;
                 let (w, h) = quantize_info_bar_dimensions(w, h, available_width, 8.0 * s);
-                let x = (x0 + x1 - w) * 0.5;
+                let (x, y) = Self::placed(f, 0, ((x0 + x1 - w) * 0.5, y), (w, h));
                 let opacity = self.text.backdrop.clamp(0.0, 1.0);
                 self.hud_card(r, scene, [x, y, x + w, y + h], hud::RADIUS * s, opacity, s);
-                let divider = self
-                    .text
-                    .solid(r, scene, hud::tint(self.hud.ink, (30.0 * opacity).round() as u8));
+                let divider = self.text.solid(
+                    r,
+                    scene,
+                    hud::tint(self.hud.ink, (30.0 * opacity).round() as u8),
+                );
                 let mut row_y = y + pad_y;
                 for (row_at, (primary, indexes, row_width, row_height)) in rows.iter().enumerate() {
                     let labels = if *primary {
@@ -819,11 +852,13 @@ mod tests {
         });
         assert_eq!(lines.labels.join(" "), "Next stop");
         assert_eq!(lines.values.concat(), item.value);
-        assert!(lines
-            .labels
-            .iter()
-            .chain(&lines.values)
-            .all(|line| line.chars().count() <= 8));
+        assert!(
+            lines
+                .labels
+                .iter()
+                .chain(&lines.values)
+                .all(|line| line.chars().count() <= 8)
+        );
     }
 
     #[test]
@@ -847,10 +882,12 @@ mod tests {
             |text, _| text.chars().count() as f32,
         );
         assert_eq!(lines.values.concat(), item.value);
-        assert!(lines
-            .values
-            .iter()
-            .all(|line| line.chars().count() as f32 + icon_and_gap <= room));
+        assert!(
+            lines
+                .values
+                .iter()
+                .all(|line| line.chars().count() as f32 + icon_and_gap <= room)
+        );
     }
 
     #[test]

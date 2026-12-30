@@ -54,6 +54,11 @@ const TRAM_TEXT: Color = Color::rgba(255, 130, 120, 1.0);
 
 /// The other players of a LAN session or server: an arrow the way they face, with their name.
 const PLAYER: Color = Color::rgba(190, 96, 255, 1.0);
+const FRIEND: Color = Color::rgba(22, 132, 72, 1.0);
+
+fn player_color(p: &NavPlayer) -> Color {
+    if p.friend { FRIEND } else { PLAYER }
+}
 
 /// An aircraft of the timetable (Spandau's approaches into Tegel run as line `TXL` on the
 /// map's air paths): no vehicle of the streets, left off the maps.
@@ -492,8 +497,16 @@ pub struct Navigator {
     pub show_3d: bool,
     /// Simpler top-down 2D map style, independent of the 3D buildings toggle.
     pub classic_2d: bool,
+    /// What the bus's badge says, drawn in place of its arrow (the `nav_badge` setting, #5110).
+    pub badge: Option<String>,
+    /// Where that badge stands on the city map: no entry point's name goes there.
+    own_tag: Option<Rect>,
     /// The navigator is a widget: dragged anywhere and resized by its corner (`nav_widget`).
     pub widget: bool,
+    /// The thin glass look (`hud_style`): texts on the map instead of cards, the grip only
+    /// under the mouse (`hovered`).
+    pub glass: bool,
+    pub hovered: bool,
     /// Its size against the usual one (`nav_size`, 0.6 - 2).
     pub size: f32,
     /// A press on the navigator's corner: the size, the cursor and the panel's width then.
@@ -706,7 +719,11 @@ impl Navigator {
             layers_rx: None,
             show_3d: true,
             classic_2d: false,
+            badge: None,
+            own_tag: None,
             widget: true,
+            glass: false,
+            hovered: false,
             size: 1.0,
             resizing: None,
             drawn_cars: HashMap::new(),
@@ -860,6 +877,14 @@ impl Navigator {
     /// The whole map's network, once read.
     pub fn map_net(&self) -> Option<&Network> {
         self.global.as_deref()
+    }
+
+    /// The speed and the limit stand on the map (not under a plugin's panel without them).
+    pub fn shows_texts(&self) -> bool {
+        self.enabled
+            && self
+                .framed
+                .is_none_or(|map| map.is_some_and(|(_, cards)| cards))
     }
 
     /// The route-following distance to its stop, refreshed during navigator frames.
@@ -1296,7 +1321,7 @@ impl Navigator {
         // (a frame panel's map moved, or came or went: at once, not a few frames late)
         if !self.city.open
             && (resized
-                || self.frames_since_drawn >= self.draw_every
+                || self.frames_since_drawn >= self.redraw_every(f.speed_kmh)
                 || (self.framed, self.frame_card) != self.framed_drawn)
         {
             self.frames_since_drawn = 0;
@@ -1413,6 +1438,7 @@ mod place;
 mod relief;
 mod surface;
 mod timetable_lines;
+pub mod trip_sketch;
 pub use omsi_mapdraw as mapmesh;
 pub use omsi_mapdraw::style;
 mod panel;
@@ -1420,6 +1446,7 @@ mod screen;
 pub use screen::Screen;
 mod duty;
 pub use duty::duty_parts;
+mod badge;
 mod build;
 mod follow;
 mod live;

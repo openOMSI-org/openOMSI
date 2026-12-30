@@ -61,6 +61,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
                 "setvars",
             ));
         }
+        if !server && app.net.lan.is_none() {
+            display.push(button(
+                "Bus equipment",
+                "Edit",
+                "Fit other ticket printers, validators, on-board computers and displays into this bus",
+                "bus_equipment",
+            ));
+        }
         display.push((
             row(
                 "Custom fleet number",
@@ -158,19 +166,8 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
     }
     let mut service: Vec<(String, String)> = Vec::new();
     if has {
-        service.push(button(
-            "Refuel",
-            "Refuel",
-            "Fills the tank of the current vehicle",
-            "refuel",
-        ));
-        service.push(button("Wash", "Wash", "Cleans the current vehicle", "wash"));
-        service.push(button(
-            "Repair",
-            "Repair",
-            "Repairs the current vehicle",
-            "repair",
-        ));
+        service.push(fill_button(app));
+        service.extend(care_rows(app));
         // (#3452: the bus made ready by hand - set to a value, the scripts carry on from it)
         service.extend(slider_row(
             app,
@@ -302,9 +299,6 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
 }
 
 fn font_rows(app: &App) -> Vec<(String, String)> {
-    if app.net.lan.is_some() || crate::input_script::on_server(&app.args) {
-        return Vec::new();
-    }
     let mut rows = Vec::new();
     let value = app
         .player
@@ -328,11 +322,52 @@ fn font_rows(app: &App) -> Vec<(String, String)> {
         "Rescan installed fonts",
         "bus_font_refresh",
     ));
-    rows.push(button(
-        "Reload this vehicle",
-        "Reload",
-        "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
-        "reload",
-    ));
+    // (alone only: it puts the bus down anew)
+    if app.net.lan.is_none() && !crate::input_script::on_server(&app.args) {
+        rows.push(button(
+            "Reload this vehicle",
+            "Reload",
+            "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
+            "reload",
+        ));
+    }
+    rows
+}
+
+fn fill_button(app: &App) -> (String, String) {
+    if app
+        .player
+        .as_ref()
+        .is_some_and(|p| p.vehicle.electric_charge().is_some())
+    {
+        return button(
+            "Charge",
+            "Charge",
+            "Charges the battery of the current vehicle",
+            "refuel",
+        );
+    }
+    button(
+        "Refuel",
+        "Refuel",
+        "Fills the tank of the current vehicle",
+        "refuel",
+    )
+}
+
+/// Wash and repair, and "Refill the till" where the change can run out (#3464).
+fn care_rows(app: &App) -> Vec<(String, String)> {
+    let mut rows = vec![
+        button("Wash", "Wash", "Cleans the current vehicle", "wash"),
+        button("Repair", "Repair", "Repairs the current vehicle", "repair"),
+    ];
+    if app.settings.cash_till {
+        rows.push(button(
+            "Refill the till",
+            "Refill",
+            "Coins and small notes for the change, as at the start of a shift",
+            "till",
+        ));
+    }
     rows
 }

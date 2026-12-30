@@ -38,6 +38,7 @@ pub fn upscaler_word(s: &str) -> &'static str {
         "fsr1" => "fsr1",
         "dlss" => "dlss",
         "fsr3" => "fsr3",
+        "fsr4" => "fsr4",
         "metalfx" => "metalfx",
         _ => "default",
     }
@@ -74,6 +75,16 @@ pub fn graphics_mode(v: &str) -> &'static str {
         "enhanced" | "1" => "enhanced",
         "vanilla" | "classic" | "original" | "omsi" | "omsi2" | "omsi_2" => "vanilla",
         _ => "vanilla_plus",
+    }
+}
+
+/// The screens drawn with a projection of their own: the main one with one on either side, or
+/// with the left or the right one only (#2046).
+pub fn triple_layout(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "left" => "left",
+        "right" => "right",
+        _ => "three",
     }
 }
 
@@ -144,7 +155,7 @@ pub(super) fn street_light(x: &str) -> &'static str {
     }
 }
 
-/// The phones' light mode: `on` or `off`, else `auto`.
+/// The phones' light mode and the headphones' 3D sound: `on` or `off`, else `auto`.
 pub fn light_mode(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {
         "on" | "1" | "true" => "on",
@@ -226,11 +237,33 @@ pub(super) fn entry_doors(x: &str) -> &'static str {
     }
 }
 
+/// #3466: what the passengers pay with; `pack`: as the ticket pack says.
+pub(super) fn payment(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "cash" => "cash",
+        "both" => "both",
+        "card" => "card",
+        _ => "pack",
+    }
+}
+
 /// The `units` setting's value: `metric`, `uk` or `us` (the game's `units` module).
 pub(super) fn units(v: &str) -> &'static str {
     match v.trim().to_ascii_lowercase().as_str() {
         "uk" | "british" => "uk",
         "us" | "american" | "imperial" => "us",
         _ => "metric",
+    }
+}
+
+/// The player's driver character as it is spelled (`Male_Adult_03`); the game knows which
+/// there are.
+pub(super) fn character(x: &str) -> &str {
+    let x = x.trim();
+    let name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    if x.len() <= 40 && x.chars().all(name) {
+        x
+    } else {
+        ""
     }
 }

@@ -109,6 +109,16 @@ public class OmsiActivity extends NativeActivity {
         }
     }
 
+    static final int PICK_ARCHIVE = 3;
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_ARCHIVE) {
+            LauncherBridge.picked(result == RESULT_OK && data != null ? data.getData() : null);
+        }
+    }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);

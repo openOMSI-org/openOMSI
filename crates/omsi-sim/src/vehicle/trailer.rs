@@ -191,7 +191,6 @@ pub struct TrailerPart {
     pub(super) damage: DamageState,
     pub(super) marks: std::collections::VecDeque<BodyMark>,
     pub(super) broken_glass: std::collections::VecDeque<BrokenGlass>,
-    pub(super) glass_broken: Vec<bool>,
     /// Obstacles it was put down inside (see `RigidBody::spawned_inside`).
     pub(super) spawned_inside: Option<Vec<i64>>,
 }
@@ -377,6 +376,11 @@ pub(super) struct Swing {
 const JOINT_FORCE_MAX: f32 = 100_000.0;
 
 impl TrailerPart {
+    /// Its pitch and lean (degrees) as it travels (not turned round for a reversed part).
+    pub fn tilt(&self) -> (f32, f32) {
+        (self.pitch, self.bank)
+    }
+
     /// Its mass (kg, the people aboard included) and its inertia about the vertical through
     /// its centre of gravity (kg m²).
     pub(super) fn mass_and_yaw_inertia(&self) -> (f64, f64) {
@@ -694,7 +698,6 @@ impl TrailerPart {
             damage: DamageState::default(),
             marks: Default::default(),
             broken_glass: Default::default(),
-            glass_broken: vec![false; n],
             spawned_inside: None,
             ty,
         }

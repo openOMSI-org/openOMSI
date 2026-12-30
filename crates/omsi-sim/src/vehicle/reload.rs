@@ -19,6 +19,8 @@ impl VehicleInstance {
         self.props_plan = PropsPlan::default();
         self.program_ids = std::sync::OnceLock::new();
         self.glazed_box = std::sync::OnceLock::new();
+        self.supply = std::sync::OnceLock::new();
+        self.bonnet = std::sync::OnceLock::new();
     }
 
     /// The `.bus` file read again (`def`, as `Vehicle::load` gives it): its cameras, mirrors,
@@ -45,8 +47,10 @@ impl VehicleInstance {
                 bb[3] = mid.x;
             }
         }
+        def.body_reach = self.ty.def.body_reach;
         // (the scripts stay those compiled: the program is not made again)
         def.scripts = self.ty.def.scripts.clone();
+        def.devices = self.ty.def.devices.clone();
         self.retyped(|ty| ty.def = def);
         self.v_cables = super::instance::control_cables(&self.ty);
         // the simple physics: the new sizes and masses, the motion as it was
@@ -153,18 +157,7 @@ impl VehicleInstance {
     /// The vehicle's scripts compiled again from their files as they are now (`root`: the
     /// game folder, for the built-in variable lists), for [`VehicleInstance::reload_program`].
     pub fn recompile(&self, root: &Path) -> Program {
-        let def = &self.ty.def;
-        let input = CompileInput {
-            builtin_vars: builtin_vars(root),
-            builtin_str_vars: builtin_str_vars(root),
-            varlists: def.scripts.varlists.clone(),
-            stringvarlists: def.scripts.stringvarlists.clone(),
-            constfiles: def.scripts.constfiles.clone(),
-            scripts: def.scripts.scripts.clone(),
-            declare_unknown: !super::types::has_program_varlist(root),
-            ..Default::default()
-        };
-        compile(&input)
+        compile(&super::device::compile_input(root, &self.ty.def))
     }
 
     /// A program compiled again after the constfiles changed: its constants and curves are

@@ -449,7 +449,7 @@ impl Shell {
         // (before the map is read, which takes the most memory of the whole start)
         crate::android_launcher::preview_rests(true);
         let game = prepare(args, false).and_then(|p| match p {
-            Some((args, server)) => make_app(args, server),
+            Some(args) => make_app(args),
             None => Ok(None),
         });
         let mut app = match game {
@@ -485,7 +485,7 @@ impl ApplicationHandler for Shell {
         // (the system may end an app in the background without a word: see
         // `previous_run_crash`, and the bus whose preview is being read)
         log::info!("app in the background");
-        crate::launcher::showroom::clear_placing_mark();
+        crate::launcher::placing::clear_placing_mark();
         if let Some(g) = self.game.as_mut() {
             g.suspended(event_loop);
         }

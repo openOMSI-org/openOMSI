@@ -1,0 +1,216 @@
+----------------------
+Time Table Line File
+----------------------
+
+Created with openMapper 0.3.15
+
+[userallowed]
+
+[priority]
+1
+------------------------------------
+
+[newtour]
+1
+Articulated
+1023
+
+------------------------------------
+
+  Dep.: 6:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+388.000
+
+  Dep.: 6:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+398.000
+
+  Dep.: 7:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+448.000
+
+  Dep.: 7:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+458.000
+
+  Dep.: 8:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+508.000
+
+  Dep.: 8:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+518.000
+
+  Dep.: 9:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+568.000
+
+  Dep.: 9:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+578.000
+
+  Dep.: 10:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+628.000
+
+  Dep.: 10:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+638.000
+
+  Dep.: 11:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+688.000
+
+  Dep.: 11:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+698.000
+
+  Dep.: 12:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+748.000
+
+  Dep.: 12:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+758.000
+
+  Dep.: 13:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+808.000
+
+  Dep.: 13:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+818.000
+
+  Dep.: 14:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+868.000
+
+  Dep.: 14:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+878.000
+
+  Dep.: 15:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+928.000
+
+  Dep.: 15:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+938.000
+
+  Dep.: 16:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+988.000
+
+  Dep.: 16:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+998.000
+
+  Dep.: 17:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+1048.000
+
+  Dep.: 17:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+1058.000
+
+  Dep.: 18:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+1108.000
+
+  Dep.: 18:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+1118.000
+
+  Dep.: 19:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+1168.000
+
+  Dep.: 19:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+1178.000
+
+  Dep.: 20:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+1228.000
+
+  Dep.: 20:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+1238.000
+
+  Dep.: 21:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+1288.000
+
+  Dep.: 21:38:0
+[addtrip]
+182_High Street-Training Centre
+0
+1298.000
+
+  Dep.: 22:28:0
+[addtrip]
+182_Training Centre-High Street
+0
+1348.000

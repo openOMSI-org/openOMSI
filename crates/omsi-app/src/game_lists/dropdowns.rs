@@ -144,6 +144,22 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
             (tr("Cancel"), "noop".to_string()),
             (tr("Reset all settings"), "reset_all".to_string()),
         ],
+        "sel driver_character" => {
+            let own = &app.settings.driver_character;
+            let none = (tr("The map's driver"), "pick driver_character ".to_string());
+            current = Some(0);
+            let mut v = vec![none];
+            for (id, what, n) in crate::driver::character::all() {
+                if id == *own {
+                    current = Some(v.len());
+                }
+                v.push((
+                    format!("{} {n}", tr(what)),
+                    format!("pick driver_character {id}"),
+                ));
+            }
+            v
+        }
         key if key.starts_with("sel ") => {
             let key = &key[4..];
             let (options, at, _) = select_state(&settings_file(), key);
@@ -261,7 +277,10 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                     && app.renderer.as_ref().is_some_and(|r| !r.lamp_cube_maps())
                 {
                     app.service_msg = Some((
-                        omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
+                        omsi_ui::i18n::tr_fill(
+                            "Takes effect when the game starts the next time",
+                            &[],
+                        ),
                         5.0,
                     ));
                 }
@@ -293,7 +312,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                     }
                 });
                 app.service_msg = Some((
-                    omsi_ui::tr("Graphics preset selected. Confirm to apply.").into_owned(),
+                    omsi_ui::i18n::tr_fill("Graphics preset selected. Confirm to apply.", &[]),
                     5.0,
                 ));
             }
@@ -314,7 +333,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 }
             });
             app.service_msg = Some((
-                omsi_ui::tr("Graphics preset selected. Confirm to apply.").into_owned(),
+                omsi_ui::i18n::tr_fill("Graphics preset selected. Confirm to apply.", &[]),
                 5.0,
             ));
         }
@@ -589,6 +608,31 @@ pub(super) fn select_state(
     (options, at, cur)
 }
 
+/// The options on the page of the driver's character, its list of figures open.
+pub(crate) fn open_character(app: &mut App) {
+    const ROW: &str = "sel driver_character";
+    let pages = pages_of(app, &ListKind::Options(0)).map(|p| p.0);
+    let has = |p: &Page| p.1.iter().any(|r| r.1 == ROW);
+    let tab = pages.and_then(|p| p.iter().position(has)).unwrap_or(0);
+    app.open_list(ListKind::Options(tab));
+    let rows = app.menus.admin_list.as_ref();
+    let Some(k) = rows.and_then(|l| l.iter().position(|r| r.1 == ROW)) else {
+        return;
+    };
+    app.menus.chooser = Some(k);
+    app.menus.dropdown = dropdown_for(app, k, ROW);
+    app.dd_reveal();
+}
+
+/// The player's driver character: their own figure at the wheel and on foot.
+pub(super) fn character_row(app: &App) -> (String, String) {
+    let label = crate::character::name(&app.settings.driver_character)
+        .unwrap_or_else(|| omsi_ui::tr("The map's driver").into_owned());
+    let desc = "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)";
+    let row = row("Driver's character", 'o', &label, desc, None);
+    (row, "sel driver_character".into())
+}
+
 pub(super) fn select_row(
     file: &serde_json::Value,
     key: &str,
@@ -781,10 +825,10 @@ pub(super) fn sync_live(app: &mut App) {
             && !r.set_upscaler(o.fsr1, o.fsr_sharpness, o.render_scale)
         {
             app.service_msg = Some((
-                omsi_ui::tr(
+                omsi_ui::i18n::tr_fill(
                     "FSR 1 does not run on this graphics driver: the standard upscaler stays",
-                )
-                .into_owned(),
+                    &[],
+                ),
                 6.0,
             ));
         }

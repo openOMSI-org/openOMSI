@@ -32,6 +32,9 @@ extension LauncherStore {
         return lists.vehicles.filter { s.contains(busFile($0.file)) }
     }
 
+    var realTime: Bool { snapshot.real_time || flag("use_real_time") }
+    var realDate: Bool { flag("use_real_date") }
+
     var noServerBus: Bool { serverBuses != nil && !lists.vehicles.isEmpty && offeredVehicles.isEmpty }
 
     var busOffered: Bool { serverBuses?.contains(busFile(choice.bus)) ?? true }
@@ -127,7 +130,7 @@ struct StarButton: View {
                 .foregroundStyle(on ? Theme.accent : Theme.muted)
                 .frame(width: 34, height: 34).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .help(LocalizedStringKey(on ? "Remove from the favourites" : "Add to the favourites"))
         .onAppear { data.load() }
     }
@@ -177,7 +180,7 @@ struct SaveDelete: ViewModifier {
     @Binding var item: SavedSituation?
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("Delete the save", isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }), presenting: item) { x in
+        content.confirm("Delete the save", item: $item) { x in
             Button("Delete", role: .destructive) {
                 do {
                     if try !JSONDecoder().decode(Bool.self, from: Bridge.call("act", ["do": "delete_situation", "file": x.file])) { store.say(String(localized: "Nothing found"), error: true) }
@@ -186,21 +189,43 @@ struct SaveDelete: ViewModifier {
                 }
                 store.tick()
             }
-            Button("Cancel", role: .cancel) {}
         } message: { x in
             Text(tr("Delete \"{name}\"? It cannot be brought back.", ["name": String(localized: String.LocalizationValue(x.name))]))
         }
     }
 }
 
-struct DeleteSaveButton: View {
-    var action: () -> Void
+struct SaveMenu: View {
+    @Environment(LauncherStore.self) private var store
+    var save: SavedSituation
+    var delete: () -> Void
+    @State private var naming = false
+    @State private var name = ""
+
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "trash").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                .frame(width: 34, height: 34).contentShape(Rectangle())
+        if save.editable != false {
+            Menu {
+                if save.slot == true { Button("Rename the save", systemImage: "pencil") { name = save.name; naming = true } }
+                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .frame(width: 34, height: 34).contentShape(Rectangle())
+            }
+            .menuStyle(.button).buttonStyle(.padPlain).menuIndicator(.hidden)
+            .accessibilityLabel(Text("More"))
+            .alert("Rename the save", isPresented: $naming) {
+                TextField("Name", text: $name)
+                Button("Save") { rename() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Cancel", role: .cancel) {}
+            }
         }
-        .buttonStyle(.plain)
-        .help("Delete")
+    }
+
+    private func rename() {
+        let args = ["map": store.choice.map, "file": save.file, "name": name.trimmingCharacters(in: .whitespaces)]
+        Task {
+            if await store.ask(Bool.self, "rename_situation", args) == false { store.say(String(localized: "Nothing found"), error: true) }
+            store.tick()
+        }
     }
 }

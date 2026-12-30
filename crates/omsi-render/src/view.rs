@@ -149,6 +149,9 @@ pub struct Lighting {
     /// Enhanced graphics: the physically based high-range renderer (enhanced.wgsl) with its
     /// computed sky, automatic exposure, glow and tone mapping (post.wgsl).
     pub enhanced: bool,
+    /// With `enhanced`: only its sky and light, over the plain shading (Vanilla+ with the
+    /// settings' `enhanced_sky`), as the mirrors of an Enhanced picture are drawn.
+    pub plain: bool,
     /// Vanilla graphics - the picture as OMSI 2 draws it: none of the extras the
     /// rewrite's own vanilla renderer (Vanilla+) adds (snow laid on the surfaces, rain drops
     /// running down the panes). Shadows, ambient occlusion and the detail grain are switched off by the settings.
@@ -156,11 +159,16 @@ pub struct Lighting {
     /// The player's vehicle (origin, heading in degrees, `[boundingbox]` w l h cx cy cz):
     /// no rain sheen or snow cover is shaded inside it.
     pub inside: Option<(DVec3, f64, [f32; 6])>,
+    /// The player looks from the driver's seat of `inside`.
+    pub driver_view: bool,
     /// `inside`'s box as the shaders tell the vehicle's own panes by: its ends moved out to
     /// the panes that stand beyond them (`VehicleInstance::glazed_box`, #4924). Whether the eye is
     /// in the vehicle still goes by `inside`: a mirror's eye just ahead of a short box was
     /// taken for the cab's, and its picture was sorted and lit as the cab's.
     pub inside_glass: Option<[f32; 6]>,
+    /// How far behind the front of `inside_glass` the roof starts, over a bonnet
+    /// (`VehicleInstance::bonnet`): seen from outside, all ahead of it is the vehicle's skin (#5468).
+    pub inside_bonnet: Option<f32>,
     /// The player's vehicle's body rotation (pitch and roll as well as heading): the
     /// saloon's lamps look down from the vehicle's own frame (`LampShadow::cabin`). Without
     /// it the heading alone stands in.
@@ -204,6 +212,8 @@ pub struct Lighting {
     /// How far the defroster has cleared the windscreen (0..1), for the frost's clear patch
     /// and the classic pictures' snow.
     pub glass_defrost: f32,
+    /// Snow lies on the player's bus's panes (`VehicleInstance::glass_holds_snow`).
+    pub glass_snow: bool,
     /// The pitch and roll of `inside` as sin, cos, sin, cos (its `body_rotation`'s): the
     /// condensation is laid on its panes in the bus's own frame, so it stays on the glass on
     /// a hill (#3958). Level: `[0, 1, 0, 1]`.
@@ -251,6 +261,8 @@ pub struct Lighting {
     /// Windy trees (the `windy_trees` setting): the foliage of trees bends and sways in
     /// `wind` (see shader.wgsl `tree_sway`).
     pub windy_trees: bool,
+    /// The shadows of the windy trees sway with them (the `moving_tree_shadows` setting).
+    pub moving_tree_shadows: bool,
     /// The stars twinkle and a shooting star crosses the clear night sky now and then (the
     /// `stars_twinkle` setting, #3642; sky_enhanced.wgsl `twinkle`, `shooting_star`).
     pub stars_twinkle: bool,
@@ -293,6 +305,7 @@ impl Lighting {
     /// sharp shadows on a road beyond the lamps.
     pub fn casts_moon_shadows(&self) -> bool {
         self.enhanced
+            && !self.plain
             && self.lamp_shadows
             && self.sun_dir.normalize_or_zero().z < -0.1
             && self.moon_dir.normalize_or_zero().z > 0.1
@@ -333,6 +346,7 @@ impl Default for Lighting {
             condensation: [0.0; 4],
             glass_frost: 0.0,
             glass_defrost: 0.0,
+            glass_snow: false,
             pane_tilt: [0.0, 1.0, 0.0, 1.0],
             cabin_light: 0.0,
             lamp_shadows: false,
@@ -346,9 +360,12 @@ impl Default for Lighting {
             snow_ruts: 0.0,
             snow_tracks: false,
             enhanced: false,
+            plain: false,
             classic: false,
             inside: None,
+            driver_view: false,
             inside_glass: None,
+            inside_bonnet: None,
             inside_rotation: None,
             puddle_ground: None,
             puddle_normal: Vec3::Z,
@@ -373,6 +390,7 @@ impl Default for Lighting {
             low_clouds: false,
             glass_wind: Vec3::ZERO,
             windy_trees: false,
+            moving_tree_shadows: false,
             stars_twinkle: false,
             moon_dir: Vec3::new(0.0, -0.5, -0.866),
             moon_illum: 0.0,

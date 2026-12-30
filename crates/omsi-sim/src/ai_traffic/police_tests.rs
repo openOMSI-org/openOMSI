@@ -154,3 +154,27 @@ fn they_come_over_streets_laid_as_invisible_lanes() {
     t.clear_accidents();
     assert!(t.police_ways(0).next().is_some());
 }
+
+#[test]
+fn a_car_that_runs_into_a_wreck_waits_for_the_police_as_well() {
+    let f = Fixture::new();
+    let (mut t, hit) = accident(&f);
+    assert_eq!(t.clear_accidents(), 1);
+    let police = send(&mut t, &f);
+    let other = add_car(&mut t, &f, 1, 100.0, 9, Some(0.0));
+    let index = |t: &TrafficSim, id: u64| t.cars.iter().position(|c| c.id == id).unwrap();
+    let (h, o, p) = (index(&t, hit), index(&t, other), index(&t, police));
+    t.cars[o].body.set_loose(true);
+    t.book_crash(h, o);
+    assert!(t.police.attends(other));
+    // the police car itself is hit on the way: it drives on, and is no part of the accident
+    t.cars[p].body.set_loose(true);
+    t.book_crash(p, o);
+    assert!(!t.police.attends(police));
+    for _ in 0..50 * 45 {
+        t.cars_hit_cars(0.02);
+    }
+    assert!(!get(&t, police).body.is_loose());
+    assert!(get(&t, hit).body.is_loose() && get(&t, other).body.is_loose());
+    assert!(!get(&t, hit).gone, "kept until the police are done");
+}

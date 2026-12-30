@@ -11,13 +11,16 @@
 //! [`VehicleInstance::update_damage`]).
 
 use super::*;
-use omsi_geometry::damage::{Dent, Glass, KeepOut, Scratch, pane_island};
+use omsi_geometry::damage::{Dent, Glass, KeepOut, Scratch};
 use omsi_model::{ParticleSystemDef, PsValue};
 use omsi_vehicle::GlassKind;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 mod faults;
+mod glass;
+mod kerbs;
 pub use faults::{set_engine_damage, set_lamp_damage, set_steering_damage};
+pub use kerbs::VehicleScuff;
 
 static REALISTIC: AtomicBool = AtomicBool::new(true);
 
@@ -61,6 +64,8 @@ pub struct VehicleScratch {
 pub enum BodyMark {
     Dent(VehicleDent),
     Scratch(VehicleScratch),
+    /// A wheel rubbed along a kerb.
+    Scuff(VehicleScuff),
     /// A shattered tempered pane fell out of its frame: the pane of the mesh round the
     /// point (the mesh's frame) is no longer drawn (a bus's windows may be one mesh).
     PaneLost {
@@ -74,7 +79,7 @@ pub enum BodyMark {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BrokenGlass {
     pub mesh: usize,
-    /// Where the pane was hit (the vehicle's frame).
+    /// Where the pane was hit (the mesh's frame).
     pub point: Vec3,
     pub energy: f32,
     pub glass: Glass,
@@ -96,8 +101,18 @@ struct Scrape {
     idle: f32,
 }
 
+/// The body rubbing along something, as it is heard.
+#[derive(Debug, Clone, Copy)]
+struct Rub {
+    /// Where (the vehicle's frame) and how fast (m/s).
+    at: Vec3,
+    speed: f32,
+    /// Seconds without contact.
+    idle: f32,
+}
+
 /// The damage a vehicle carries. 0 is sound, 1 wrecked.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct DamageState {
     /// The body by zone: front, rear, left, right.
     pub zones: [f32; 4],
@@ -107,8 +122,21 @@ pub struct DamageState {
     pub panes: u32,
     faults: faults::Faults,
     scrape: Option<Scrape>,
-    /// Shattered panes about to fall out: (mesh, seconds left, where it was hit).
-    falling: Vec<(usize, f32, Vec3)>,
+    /// A kerb marked a wheel.
+    scuffed: bool,
+    /// The wheels a kerb can mark, looked up once.
+    wheels: Option<Vec<kerbs::Wheel>>,
+    rub: Option<Rub>,
+    /// The panes broken: the mesh and the pane's box in it.
+    broken: Vec<(usize, Bounds)>,
+    /// Shattered panes about to fall out.
+    falling: Vec<glass::Falling>,
+    searches: Vec<glass::GlassSearch>,
+    /// The last blow the glass took: where and how hard.
+    glass_blow: Option<(Vec3, f32)>,
+    /// Glass that broke since the app last asked (see `VehicleInstance::take_glass_crack`):
+    /// where (the vehicle's frame) and how hard it was hit.
+    crack: Option<(Vec3, f32)>,
     /// A misfire: seconds of it left, seconds to the next.
     misfire: f32,
     misfire_wait: f32,
@@ -162,6 +190,7 @@ impl DamageState {
         self.engine > 0.0
             || self.panes > 0
             || self.scratches > 0
+            || self.scuffed
             || self.body() > 0.0
             || self.faults.any()
     }
@@ -169,9 +198,20 @@ impl DamageState {
     /// Whether there is anything for `VehicleInstance::age_damage` to do.
     fn at_work(&self) -> bool {
         self.scrape.is_some()
+            || self.rub.is_some()
             || !self.falling.is_empty()
+            || self.looks_for_glass()
             || self.engine > 0.0
             || self.smoke.is_some()
+    }
+
+    /// Whether a blow's glass is still to break.
+    pub(super) fn looks_for_glass(&self) -> bool {
+        !self.searches.is_empty()
+    }
+
+    pub(super) fn frame_drawn(&mut self) {
+        self.searches.iter_mut().for_each(|s| s.drawn = true);
     }
 
     /// The worst of the body's zones.
@@ -222,13 +262,11 @@ fn names_of(names: &[String; 3]) -> [&str; 3] {
     [&names[0], &names[1], &names[2]]
 }
 
-/// The box (least, greatest corner) mesh `i` takes in the vehicle's frame as it is posed.
-pub(super) fn posed_box(v: &VehicleInstance, i: usize) -> Option<(Vec3, Vec3)> {
-    let &(lo, hi) = v.ty.mesh_boxes.get(i)?;
-    if lo == hi {
-        return None;
-    }
-    let transform = v.mesh_transforms.get(i)?;
+/// A box: its least and greatest corner.
+type Bounds = (Vec3, Vec3);
+
+/// The box round `bounds` moved by `transform`.
+fn moved(transform: &Mat4, (lo, hi): Bounds) -> Bounds {
     let (mut a, mut b) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for x in [lo.x, hi.x] {
         for y in [lo.y, hi.y] {
@@ -239,7 +277,16 @@ pub(super) fn posed_box(v: &VehicleInstance, i: usize) -> Option<(Vec3, Vec3)> {
             }
         }
     }
-    Some((a, b))
+    (a, b)
+}
+
+/// The box (least, greatest corner) mesh `i` takes in the vehicle's frame as it is posed.
+pub(super) fn posed_box(v: &VehicleInstance, i: usize) -> Option<Bounds> {
+    let &(lo, hi) = v.ty.mesh_boxes.get(i)?;
+    if lo == hi {
+        return None;
+    }
+    Some(moved(v.mesh_transforms.get(i)?, (lo, hi)))
 }
 
 fn segment_box_distance(from: Vec3, to: Vec3, (lo, hi): (Vec3, Vec3)) -> f32 {
@@ -404,6 +451,11 @@ impl VehicleInstance {
         self.bend_steering(point, energy, seed);
         if spec.scratches {
             let tangent = slide - into * slide.dot(into);
+            self.damage.rub = Some(Rub {
+                at: point,
+                speed: tangent.length().max(speed),
+                idle: 0.0,
+            });
             if tangent.length() > 0.7 {
                 // the contact runs back along the body the way the body slid past
                 let length = (tangent.length() * 0.15).clamp(0.12, 1.6);
@@ -455,20 +507,20 @@ impl VehicleInstance {
             ((0.3 + (energy / 60_000.0).sqrt() * 0.3) / spec.stiffness.sqrt()).clamp(0.25, 1.6);
         let cockpit = self.cockpit();
         for i in 0..self.ty.meshes.len() {
-            let mesh = &self.ty.meshes[i];
-            if !mesh.skin.is_empty() || is_shadow_mesh(&self.ty, i) || self.is_glass(i) {
-                continue;
-            }
-            let names = mesh_names(&self.ty, i);
-            if self.ty.def.damage.is_rigid(&names_of(&names)) {
-                continue;
-            }
             // (an empty mesh has no box; not `mesh_bounds`, which an AI-loaded type - every
             // AI car - leaves at zero)
             let Some(bx) = posed_box(self, i) else {
                 continue;
             };
             if point.distance(point.clamp(bx.0, bx.1)) > radius {
+                continue;
+            }
+            let mesh = &self.ty.meshes[i];
+            if !mesh.skin.is_empty() || is_shadow_mesh(&self.ty, i) || self.is_glass(i) {
+                continue;
+            }
+            let names = mesh_names(&self.ty, i);
+            if self.ty.def.damage.is_rigid(&names_of(&names)) {
                 continue;
             }
             if cockpit.is_some_and(|(lo, hi)| lo.cmple(bx.0).all() && hi.cmpge(bx.1).all()) {
@@ -501,15 +553,15 @@ impl VehicleInstance {
             return;
         }
         let mut near: Vec<(f32, usize)> = (0..self.ty.meshes.len())
-            .filter(|&i| {
+            .filter_map(|i| {
+                let d = segment_box_distance(from, to, posed_box(self, i)?);
+                (d <= 0.35).then_some((d, i))
+            })
+            .filter(|&(_, i)| {
                 self.ty.meshes[i].skin.is_empty()
                     && !is_shadow_mesh(&self.ty, i)
                     && !is_wheel(&self.ty, i)
                     && !self.is_glass(i)
-            })
-            .filter_map(|i| {
-                let d = segment_box_distance(from, to, posed_box(self, i)?);
-                (d <= 0.35).then_some((d, i))
             })
             .collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -544,6 +596,11 @@ impl VehicleInstance {
         if tangent.length() < 0.8 || into == Vec3::ZERO {
             return;
         }
+        self.damage.rub = Some(Rub {
+            at: point,
+            speed: tangent.length(),
+            idle: 0.0,
+        });
         let dir = -tangent.normalize();
         match self.damage.scrape.as_mut() {
             Some(s) if s.last.distance(point) < 0.8 && s.dir.dot(dir) > 0.7 => {
@@ -563,6 +620,20 @@ impl VehicleInstance {
                 });
             }
         }
+    }
+
+    /// Where in the world the bodywork is being marked, and how fast it slides there (m/s): the
+    /// fastest of the front and the coupled parts.
+    pub fn rubbing(&self) -> Option<(DVec3, f32)> {
+        let front = self
+            .damage
+            .rub
+            .map(|r| (self.position, self.world_transform(), r));
+        let parts = (self.trailers.iter())
+            .filter_map(|t| Some((t.position, t.world_transform(), t.damage.rub?)));
+        (front.into_iter().chain(parts))
+            .map(|(origin, m, r)| (origin + m.transform_vector3(r.at).as_dvec3(), r.speed))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
     fn finish_scrape(&mut self) {
@@ -618,7 +689,9 @@ impl VehicleInstance {
             }
         }
         self.age_damage(dt);
+        self.scuff_wheels(dt);
         self.each_part(|v| {
+            v.damage.faults.tick(dt);
             if v.damage.at_work() {
                 v.age_damage(dt);
             }
@@ -651,6 +724,12 @@ impl VehicleInstance {
 
     /// The slide's scratch, the falling panes and the engine of one body.
     fn age_damage(&mut self, dt: f32) {
+        if let Some(r) = self.damage.rub.as_mut() {
+            r.idle += dt;
+            if r.idle > 0.2 {
+                self.damage.rub = None;
+            }
+        }
         // the slide: drawn in lengths as it goes, ended when the contact is lost
         if let Some(mut s) = self.damage.scrape {
             s.idle += dt;
@@ -670,28 +749,8 @@ impl VehicleInstance {
                 self.damage.scrape = Some(s);
             }
         }
-        // shattered panes fall out of their frames
-        if !self.damage.falling.is_empty() {
-            let mut fallen = Vec::new();
-            self.damage.falling.retain_mut(|(mesh, left, point)| {
-                *left -= dt;
-                if *left <= 0.0 {
-                    fallen.push((*mesh, *point));
-                    false
-                } else {
-                    true
-                }
-            });
-            for (mesh, point) in fallen {
-                let Some(transform) = self.mesh_transforms.get(mesh) else {
-                    continue;
-                };
-                let local = transform.inverse().transform_point3(point);
-                self.marks
-                    .push_back(BodyMark::PaneLost { mesh, point: local });
-                self.drop_crumbs(mesh, point);
-            }
-        }
+        self.drop_shattered_panes(dt);
+        self.break_found_panes();
         if self.engine_hurt() > 0.0 || self.damage.smoke.is_some() || self.damage.misfire > 0.0 {
             self.update_engine_damage(dt);
         }
@@ -724,9 +783,6 @@ impl VehicleInstance {
             vars: self.damage.vars,
             ..Default::default()
         };
-        for b in &mut self.glass_broken {
-            *b = false;
-        }
         self.broken_glass.clear();
         self.marks.clear();
         self.marks.push_back(BodyMark::Repaired);
@@ -889,159 +945,6 @@ impl VehicleInstance {
         }
     }
 
-    /// A pane that fell: its crumbs drop and scatter.
-    fn drop_crumbs(&mut self, mesh: usize, point: Vec3) {
-        if self.damage.crumbs >= 16 {
-            return;
-        }
-        // (where the pane was hit: of a mesh of all the windows, the box's middle is none)
-        let at = posed_box(self, mesh).map_or(point, |(lo, hi)| point.clamp(lo, hi));
-        self.damage.crumbs += 1;
-        self.particles.push(ParticleSystemDef {
-            pos: at.to_array(),
-            dir: [0.0, 0.0, -1.0],
-            velocity: (PsValue::Const(0.9), PsValue::Const(0.7)),
-            velocity_all_round: true,
-            freq: (PsValue::Const(0.0), PsValue::Const(0.0)),
-            burst: Some((PsValue::Const(60.0), PsValue::Const(15.0))),
-            life: (PsValue::Const(1.3), PsValue::Const(0.4)),
-            brake: (PsValue::Const(1.0), PsValue::Const(0.0)),
-            gravity: (PsValue::Const(1.0), PsValue::Const(0.0)),
-            size_start: (PsValue::Const(0.018), PsValue::Const(0.008)),
-            size_grow: (PsValue::Const(0.0), PsValue::Const(0.0)),
-            alpha_initial: (PsValue::Const(0.85), PsValue::Const(0.1)),
-            alpha_final: (PsValue::Const(0.6), PsValue::Const(0.0)),
-            rgb: [
-                (PsValue::Const(0.78), PsValue::Const(0.05)),
-                (PsValue::Const(0.86), PsValue::Const(0.05)),
-                (PsValue::Const(0.86), PsValue::Const(0.05)),
-            ],
-            calc_dist: 200.0,
-            ..Default::default()
-        });
-    }
-
-    /// Whether mesh `i` is glass that breaks (by its name, or the file's `[damage_glass]`).
-    pub(super) fn is_glass(&self, i: usize) -> bool {
-        self.glass_of(i, None).is_some()
-    }
-
-    /// How mesh `i` breaks, if it is glass: as the file's `[damage_glass]` says, else a
-    /// windscreen (by its name, or a pane facing forward at the front) is laminated and any
-    /// other pane tempered. With `hit` (the vehicle's frame) the pane struck there decides:
-    /// all the windows of a bus may be one mesh.
-    fn glass_of(&self, i: usize, hit: Option<Vec3>) -> Option<Glass> {
-        let mesh = self.ty.meshes.get(i)?;
-        let names = mesh_names(&self.ty, i);
-        match self.ty.def.damage.glass_kind(&names_of(&names)) {
-            GlassKind::None => return None,
-            GlassKind::Laminated => return Some(Glass::Laminated),
-            GlassKind::Tempered => return Some(Glass::Tempered),
-            GlassKind::Auto => {}
-        }
-        if !is_glass_mesh(&self.ty, mesh) {
-            return None;
-        }
-        let lower = names
-            .iter()
-            .map(|n| n.to_ascii_lowercase())
-            .collect::<Vec<_>>();
-        let windscreen = [
-            "windshield",
-            "windscreen",
-            "windschutz",
-            "frontscheibe",
-            "frontfenster",
-            "front_window",
-            "frontglas",
-            "scheibe_vorn",
-            "fenster_vorn",
-        ];
-        if lower
-            .iter()
-            .any(|n| windscreen.iter().any(|w| n.contains(w)))
-        {
-            return Some(Glass::Laminated);
-        }
-        let bb = self.damage_box();
-        let faces_ahead = |(lo, hi): (Vec3, Vec3)| {
-            let size = hi - lo;
-            let mid = (lo + hi) * 0.5;
-            mid.y > bb[4] + bb[1] * 0.35 && size.y < size.x * 0.6 && size.x > 0.8
-        };
-        let windscreen = posed_box(self, i).is_some_and(faces_ahead)
-            || hit
-                .and_then(|p| self.struck_pane_box(i, p))
-                .is_some_and(faces_ahead);
-        Some(if windscreen {
-            Glass::Laminated
-        } else {
-            Glass::Tempered
-        })
-    }
-
-    /// The box of the pane of mesh `i` nearest to `point` (both in the vehicle's frame).
-    /// None for an AI vehicle's dropped mesh: a crash does not wait for its file.
-    fn struck_pane_box(&self, i: usize, point: Vec3) -> Option<(Vec3, Vec3)> {
-        if self.ty.mesh_dropped(i) {
-            return None;
-        }
-        let data = self.ty.mesh_data(i)?;
-        let transform = self.mesh_transforms.get(i)?;
-        pane_island(&data, transform.inverse().transform_point3(point))
-            .into_iter()
-            .flat_map(|t| &data.indices[t * 3..t * 3 + 3])
-            .map(|&k| transform.transform_point3(data.positions[k as usize]))
-            .fold(None, |b, p| {
-                let (lo, hi) = b.unwrap_or((p, p));
-                Some((lo.min(p), hi.max(p)))
-            })
-    }
-
-    pub(super) fn break_glass_for_impact(&mut self, point: Vec3, speed: f32, energy: f32) {
-        if !self.damage_on() || speed < 4.0 || energy < 12_000.0 {
-            return;
-        }
-        let influence_radius = (0.45 + (energy / 100_000.0).sqrt() * 0.45).clamp(0.6, 1.5);
-        let nearby = (0..self.ty.meshes.len())
-            .filter_map(|i| {
-                if self.glass_broken.get(i).copied().unwrap_or(true) {
-                    return None;
-                }
-                let bx = posed_box(self, i)?;
-                let distance = point.distance_squared(point.clamp(bx.0, bx.1));
-                if distance > influence_radius * influence_radius {
-                    return None;
-                }
-                Some((i, self.glass_of(i, Some(point))?))
-            })
-            .collect::<Vec<_>>();
-        // a tempered pane mostly lets go of its frame a moment after it crumbles (one draw a
-        // blow: a pane's inner and outer faces are often two meshes and must fall together)
-        let falls = self.damage.rand() < 0.7;
-        let delay = 0.25 + 0.9 * self.damage.rand();
-        for (i, glass) in nearby {
-            self.glass_broken[i] = true;
-            self.damage.panes += 1;
-            let seed = (i as u32).wrapping_mul(0x9e37_79b9) ^ self.damage.seq;
-            self.broken_glass.push_back(BrokenGlass {
-                mesh: i,
-                point,
-                energy,
-                glass,
-                seed,
-            });
-            if glass == Glass::Tempered && falls {
-                self.damage.falling.push((i, delay, point));
-            }
-        }
-    }
-
-    /// Take the glass panes broken by an accident for per-instance visual shattering.
-    pub fn take_broken_glass(&mut self) -> Vec<BrokenGlass> {
-        std::mem::take(&mut self.broken_glass).into()
-    }
-
     /// Drain the new dents, scratches and fallen panes so the app can apply them to this
     /// instance's private render meshes.
     pub fn take_body_marks(&mut self) -> Vec<BodyMark> {
@@ -1057,40 +960,6 @@ fn is_wheel(ty: &VehicleType, mesh: usize) -> bool {
             .to_ascii_lowercase()
             .starts_with("wheel_rotation_")
     })
-}
-
-pub(super) fn is_glass_mesh(ty: &VehicleType, mesh: &VehicleMesh) -> bool {
-    let Some(def) = ty.model.meshes.get(mesh.def_index) else {
-        return false;
-    };
-    let looks_like_glass = |text: &str| {
-        let text = text.to_ascii_lowercase();
-        [
-            "glass",
-            "glas",
-            "fenster",
-            "scheibe",
-            "window",
-            "windshield",
-            "windscreen",
-        ]
-        .iter()
-        .any(|word| text.contains(word))
-    };
-    if def
-        .mesh_ident
-        .as_deref()
-        .is_some_and(|name| looks_like_glass(name))
-        || looks_like_glass(&def.file)
-        || looks_like_glass(&mesh.file.to_string_lossy())
-    {
-        return true;
-    }
-    if mesh.materials.len().max(def.materials.len()) > 1 {
-        return false;
-    }
-    mesh.materials.iter().any(|m| looks_like_glass(&m.texture))
-        || def.materials.iter().any(|m| looks_like_glass(&m.texture))
 }
 
 #[cfg(test)]

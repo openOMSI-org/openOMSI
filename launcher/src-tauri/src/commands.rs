@@ -124,6 +124,7 @@ pub fn start_watch(app: AppHandle) {
                 let running: Vec<_> = all.iter().filter(|i| i.running).cloned().collect();
                 if running.is_empty() {
                     crate::service::no_game_since(asked);
+                    crate::service::forget_unused_map();
                 }
                 for ended in was
                     .iter()
@@ -133,6 +134,9 @@ pub fn start_watch(app: AppHandle) {
                         core::log_to_file(&format!("game {} ended: {event}", ended.pid));
                         let _ = app.emit(event, what);
                     }
+                }
+                if was.iter().any(|w| !running.iter().any(|r| r.id == w.id)) {
+                    omsi_platform::crash_reports::send();
                 }
                 if !was.is_empty() && running.is_empty() {
                     let _ = app.emit("games-ended", ());
@@ -211,7 +215,11 @@ async fn open_url(url: String) -> Answer {
         if !(url.starts_with("https://") || url.starts_with("http://")) {
             return Err("not a web address".into());
         }
-        open_with_system(std::ffi::OsStr::new(&url))
+        // (not open_with_system: explorer loses the parameters of an address)
+        omsi_platform::updater::browser(&url)
+            .spawn()
+            .map(|_| json!(true))
+            .map_err(err)
     })
     .await
 }

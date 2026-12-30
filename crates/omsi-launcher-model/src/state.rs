@@ -205,6 +205,8 @@ pub struct Choice {
     /// Minutes of the day.
     pub time: i32,
     pub start_trip: Option<(String, String, usize, i32)>,
+    /// Calendar date of the list, even if preparation starts on another day.
+    pub prep_day: Option<String>,
     pub date: String,
     /// "auto", spring, summer, autumn, winter.
     pub season: String,
@@ -253,6 +255,7 @@ impl Default for Choice {
             free: false,
             time: 9 * 60,
             start_trip: None,
+            prep_day: None,
             date: "1989-05-30".into(),
             season: "auto".into(),
             phase: "mid".into(),
@@ -425,6 +428,7 @@ impl State {
             .unwrap_or(false)
         {
             choice.start_trip = None;
+            choice.prep_day = None;
         }
         let mut s = State {
             config,
@@ -592,14 +596,26 @@ impl State {
                 .and_then(|l| self.maps.iter().find(|m| m.file.eq_ignore_ascii_case(&l)))
                 .or(self.maps.first())
             {
+                self.choice.prep_day = None;
                 self.choice.map = m.file.clone();
                 self.choice.entry = -1;
             }
         }
     }
 
+    /// Changing the date or map starts a new selection.
     pub fn load_lines(&mut self) {
-        let (map, date) = (self.choice.map.clone(), self.choice.date.clone());
+        self.choice.prep_day = None;
+        self.reload_lines();
+    }
+
+    fn timetable_date(&self) -> &str {
+        self.choice.prep_day.as_deref().unwrap_or(&self.choice.date)
+    }
+
+    /// Rereading content keeps the departure date, even after an overnight pick.
+    pub fn reload_lines(&mut self) {
+        let (map, date) = (self.choice.map.clone(), self.timetable_date().to_owned());
         if map.is_empty() {
             return;
         }
@@ -685,7 +701,9 @@ impl State {
         let t = self.choice.lan_addr.clone();
         self.spawn(move || Msg::Join(core::check_join(&t)));
         // the host's status (its buses): at the code's addresses, else through its tunnel
-        if omsi_net::looks_like_code(&self.choice.lan_addr) {
+        if omsi_net::looks_like_code(&self.choice.lan_addr)
+            || omsi_net::short_code::is_short_code(&self.choice.lan_addr)
+        {
             let code = self.choice.lan_addr.clone();
             self.spawn(move || Msg::Server {
                 info: host_status(&code),
@@ -850,8 +868,13 @@ impl State {
     }
 
     pub fn launch(&mut self) {
+        self.launch_duty(self.duty());
+    }
+
+    /// False when it cannot start; the status says why.
+    pub fn launch_duty(&mut self, d: core::Duty) -> bool {
         if !self.save_pending_settings() {
-            return;
+            return false;
         }
         if !omsi_cfg::missing_original_essentials(std::path::Path::new(&self.config.root))
             .is_empty()
@@ -860,11 +883,11 @@ impl State {
                 "A session needs the original OMSI 2: choose its folder under Setup first.",
                 true,
             );
-            return;
+            return false;
         }
-        let d = self.duty();
         self.set_status("Starting the game...", false);
         self.queued_launch = Some(d);
+        true
     }
 
     /// The duty as the backend takes it.
@@ -957,6 +980,7 @@ impl State {
             }),
             tutorial: None,
             situation: None,
+            own_clock: false,
             depot: None,
         }
     }
@@ -1186,6 +1210,7 @@ impl State {
         if self.choice.map == file {
             return;
         }
+        self.choice.prep_day = None;
         self.choice.map = file.to_string();
         self.choice.entry = -1;
         self.choice.line = None;
@@ -1254,14 +1279,37 @@ impl State {
             .unwrap_or(false)
     }
 
-    /// Start the tour at trip `index` (leaving at `departure`): at its departure, or at the
-    /// real time, which then stays and the bus waits for the trip.
+    /// Only an explicit selection suggests a time. Leave later clock edits alone.
     pub fn pick_trip(&mut self, index: usize, departure: f64) {
         let (Some(line), Some(tour)) = (self.choice.line.clone(), self.choice.tour.clone()) else {
             return;
         };
-        if !self.real_time() {
-            self.choice.time = (departure / 60.0).floor() as i32;
+        if !self.real_time() && self.settings["time_sync"] != true && self.choice.lan_mode != "join"
+        {
+            let day = self
+                .choice
+                .prep_day
+                .clone()
+                .unwrap_or_else(|| self.choice.date.clone());
+            let minutes = self.settings["trip_prep_minutes"]
+                .as_i64()
+                .unwrap_or(2)
+                .clamp(0, 30) as i32;
+            let real_date = self.settings["use_real_date"] == true;
+            let (time, date, shortened) =
+                core::trip_start(&day, departure, minutes, real_date, self.tour());
+            self.choice.time = time;
+            self.choice.date = date;
+            self.choice.prep_day = Some(day);
+            if shortened {
+                let key = if real_date {
+                    "Preparation shortened to {n} min to keep the real date."
+                } else {
+                    "Preparation shortened to {n} min because the previous day has a different timetable."
+                };
+                let n = (departure / 60.0).floor() as i32 % 1440;
+                self.set_status(core::i18n::trf(key, &[("n", &n)]), false);
+            }
         }
         self.choice.start_trip = Some((line, tour, index, self.choice.time));
         self.touched();

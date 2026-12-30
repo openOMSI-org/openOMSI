@@ -11,7 +11,7 @@
 use std::ops::Range;
 
 use glam::Vec2;
-use omsi_render::Renderer;
+use omsi_render::{Renderer, Scene, TextureId};
 use omsi_ui::{Draw, Gpu, Layer, Vertex};
 
 use omsi_ui::kit::Ui;
@@ -47,6 +47,8 @@ pub(crate) enum Action {
     Side(usize),
     /// A click in the timetable beside a line's tours (see `App::tour_pane_click`).
     Pane(usize),
+    /// Another line, chosen beside a line's tours.
+    DutyLine(String),
     /// Entry `i` of the open drop-down.
     Dropdown(usize),
     /// The open drop-down closes without a choice.
@@ -74,6 +76,8 @@ pub(crate) struct Shell {
     gpu: Option<(Gpu, wgpu::TextureFormat)>,
     shot_gpu: Option<Gpu>,
     drawn: Option<Drawn>,
+    /// The screens' picture for a headset, and its size (`headset_panel`).
+    pub(crate) headset: Option<(TextureId, (u32, u32))>,
     /// What the clicks of the last frame ask of the game.
     pub(crate) actions: Vec<Action>,
     /// A picture to show under the screens (the photo mode's developed photo), to be sent
@@ -98,10 +102,17 @@ pub(crate) struct Shell {
     glass_taken: Option<std::time::Instant>,
     /// Physical pixels per point of the last frame.
     pub(crate) scale: f32,
+    /// Where the screens lie across the window, in physical pixels: their left edge and the
+    /// window's width (the main one of several monitors, `begin_on`).
+    place: (f32, f32),
+    /// The part of the window's picture behind the screens (x, width).
+    behind: (u32, u32),
     /// The mouse was over a panel of the screens in the last frame.
     pub(crate) over_ui: bool,
     /// The line the keyboard chose last frame (to scroll it into view when it changes).
     pub(crate) last_sel: Option<(u64, usize)>,
+    /// The line marked last beside its tours (to scroll it into view when it changes).
+    duty_line: Option<u64>,
     /// Where the mouse rests while a gamepad has the menu (`pointer_rests`).
     resting: Option<Vec2>,
     /// How many cards the pause menu's page has side by side.
@@ -153,6 +164,7 @@ impl Shell {
             gpu: None,
             shot_gpu: None,
             drawn: None,
+            headset: None,
             actions: Vec::new(),
             picture: None,
             picture_tex: None,
@@ -164,8 +176,11 @@ impl Shell {
             glass: None,
             glass_taken: None,
             scale: 1.0,
+            place: (0.0, 0.0),
+            behind: (0, 0),
             over_ui: false,
             last_sel: None,
+            duty_line: None,
             resting: None,
             card_columns: 2,
             dd_anchor: None,
@@ -176,6 +191,17 @@ impl Shell {
     /// A frame of the screens begins: the window's size in physical pixels and how many of
     /// them make a point.
     pub(crate) fn begin(&mut self, width: f32, height: f32, scale: f32, dt: f32) {
+        self.begin_on([0.0, 0.0, width, height], width, scale, dt);
+    }
+
+    /// `begin` on a part of a window `window` pixels wide: the main one of several monitors
+    /// (`Settings::shell_area`; x, y, width, height, as high as the window).
+    pub(crate) fn begin_on(&mut self, area: [f32; 4], window: f32, scale: f32, dt: f32) {
+        let [left, _, width, height] = area;
+        // (the mouse rests where it is on the monitors when the screens move to another one)
+        self.ui.input.mouse.x += (self.place.0 - left) / self.scale;
+        self.place = (left, window);
+        self.behind = (left as u32, width as u32);
         // Keep pointer capture in the same coordinate space until its release is handled.
         let captured = self.ui.active.is_some() && (self.ui.input.down || self.ui.input.released);
         let next_scale = if captured {
@@ -211,7 +237,14 @@ impl Shell {
     /// The frame of the screens is drawn: its layers kept for `render`.
     pub(crate) fn finish(&mut self) {
         self.over_ui = self.ui.over_ui;
-        let (layers, verts, ranges) = self.ui.finish();
+        let (mut layers, verts, ranges) = self.ui.finish();
+        let (left, window) = self.place;
+        for l in &mut layers {
+            l.viewport[0] = -left / self.scale;
+            l.viewport[2] = window / self.scale;
+            l.clip[0] += left;
+            l.clip[2] += left;
+        }
         self.drawn = Some(Drawn {
             layers,
             verts,
@@ -255,7 +288,7 @@ impl Shell {
 
     pub(crate) fn pointer(&mut self, x: f32, y: f32) {
         self.resting = None;
-        self.ui.input.mouse = Vec2::new(x, y) / self.scale;
+        self.ui.input.mouse = Vec2::new(x - self.place.0, y) / self.scale;
     }
 
     /// A gamepad chooses: what lies under the resting mouse, or where a finger was last, is not
@@ -274,10 +307,11 @@ impl Shell {
     }
 
     pub(crate) fn onto_slider(&self, start: Vec2, p: Vec2) -> Option<Vec2> {
+        let left = Vec2::new(self.place.0, 0.0);
         self.ui
-            .onto_slider(start / self.scale, p / self.scale)
+            .onto_slider((start - left) / self.scale, (p - left) / self.scale)
             .filter(|_| self.showing() && self.dd_anchor.is_none())
-            .map(|q| q * self.scale)
+            .map(|q| q * self.scale + left)
     }
 
     pub(crate) fn button(&mut self, pressed: bool) {
@@ -347,9 +381,13 @@ impl Shell {
             return;
         };
         let format = *format;
+        // (only what lies behind the screens: the main one of several monitors)
+        let (all, (x, width)) = (src.size(), self.behind);
+        let x = x.min(all.width.saturating_sub(1));
         let size = wgpu::Extent3d {
+            width: width.clamp(1, (all.width - x).max(1)),
             depth_or_array_layers: 1,
-            ..src.size()
+            ..all
         };
         let (w, h) = (size.width.max(1), size.height.max(1));
         let factor = ((blur * 0.5).round().max(1.0) as u32)
@@ -418,7 +456,9 @@ impl Shell {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("glass: copy"),
             });
-        enc.copy_texture_to_texture(src.as_image_copy(), g.copy.0.as_image_copy(), size);
+        let mut part = src.as_image_copy();
+        part.origin.x = x;
+        enc.copy_texture_to_texture(part, g.copy.0.as_image_copy(), size);
         r.queue.submit([enc.finish()]);
         let mut from = (g.copy.1, w, h);
         // (a texel apart going down, half a texel coming up)
@@ -542,6 +582,35 @@ impl Shell {
             &draws,
         );
         r.queue.submit([enc.finish()]);
+    }
+
+    /// The screens on a texture as large as the window, for a headset (none: nothing shows).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn headset_panel(
+        &mut self,
+        r: &Renderer,
+        scene: &mut Scene,
+        size: (u32, u32),
+        shown: bool,
+    ) -> Option<TextureId> {
+        let shown = shown && self.drawn.is_some();
+        let stale = |h: &mut (TextureId, (u32, u32))| !shown || h.1 != size;
+        if let Some((old, _)) = self.headset.take_if(stale) {
+            r.free_texture(scene, old);
+            scene.premultiplied.remove(&old);
+        }
+        if !shown {
+            return None;
+        }
+        if self.headset.is_none() {
+            let new = r.try_add_render_texture(scene, size.0, size.1)?;
+            scene.premultiplied.insert(new);
+            self.headset = Some((new, size));
+        }
+        let (panel, _) = self.headset?;
+        r.clear_texture(scene, panel, wgpu::Color::TRANSPARENT);
+        self.render(r, &r.texture_view(scene, panel)?, size.0, size.1);
+        Some(panel)
     }
 
     /// The screens as an RGBA picture (premultiplied) of `w` x `h`, for the `shot` pictures

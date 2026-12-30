@@ -17,6 +17,7 @@ mod lane;
 mod lights;
 mod network;
 mod rail_points;
+mod sight;
 mod stop_signs;
 pub use rail_points::{next_branch, settable_branches};
 pub use stop_signs::{is_stop_sign, mark_stop_signs};
@@ -41,9 +42,11 @@ pub use lane::{
     pool_density, wrap_deg,
 };
 pub use lights::{
-    Aspect, DEFAULT_APPROACH, LightProgram, LightStop, PLAYER_SEARCH_RANGE, TimedProgram,
+    Asker, Aspect, DEFAULT_APPROACH, LightProgram, LightStop, PLAYER_SEARCH_RANGE, TimedProgram,
     TrafficLightController, UNLINKED_PHASE, WAITING_AT_LINE,
 };
+#[cfg(test)]
+use sight::stopping_speed;
 pub use walk_path::PathFooting;
 
 /// The whole network.
@@ -63,6 +66,10 @@ pub struct Network {
     /// Lanes by the cell containing their start. Population only needs lane starts near
     /// a viewer; the geometry grid above can contain the same long lane in many cells.
     pub start_grid: HashMap<(i32, i32), Vec<usize>>,
+    /// Closed lanes with an open spline laid on their start whose end is not loaded yet, and the
+    /// lanes loaded before that the last `extend` opened or closed (see `open_covered_lanes`).
+    pub half_covered: Vec<usize>,
+    pub reopened: Vec<usize>,
     /// Per street lane: where the other street and rail lanes of its junction object cross
     /// it or run into its end (`conflicts` with the places).
     pub crossings: Vec<Vec<Crossing>>,
@@ -194,6 +201,8 @@ pub const GRID_CELL: f64 = 50.0;
 
 mod rings;
 
+#[cfg(test)]
+mod level_crossing_tests;
 #[cfg(test)]
 mod red_age_tests;
 #[cfg(test)]

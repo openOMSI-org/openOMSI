@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn walker() -> OnFoot {
+pub(crate) fn walker() -> OnFoot {
     OnFoot {
         pos: DVec3::ZERO,
         heading: 0.0,
@@ -19,7 +19,7 @@ fn walker() -> OnFoot {
         lag: DVec3::ZERO,
         settle: 0.0,
         view_before: "driver".into(),
-        kind: 0,
+        figure: None,
         face_seat: false,
         transit: None,
         arrive: None,
@@ -395,6 +395,13 @@ fn walker_pose_follows_moving_bus() {
     let local = glam::Vec3::new(0.5, 2.0, 1.0);
 
     let cabin = Arc::new(Cabin {
+        rail: false,
+        accessible: false,
+        ramp_mode: Default::default(),
+        platform_mesh: None,
+        ramp_trigger: String::new(),
+        ramp_trigger_declared: false,
+        wheelchair_paths: Vec::new(),
         data: Default::default(),
         graph: omsi_sim::crowd::PathGraph::new(vec![local], &[]),
         links: Vec::new(),
@@ -413,6 +420,9 @@ fn walker_pose_follows_moving_bus() {
             switch_var: None,
             taken_var: None,
             group: 0,
+            wheelchair: false,
+            preferential: false,
+            part: 0,
         }],
         parts: Vec::new(),
         groups: 1,
@@ -424,6 +434,9 @@ fn walker_pose_follows_moving_bus() {
         money_point: None,
         money_var: None,
         change_point: None,
+        access_signals: Default::default(),
+        access_entry: None,
+        access_exit: None,
     });
 
     let mut people = PeopleSim::new(std::path::Path::new("/nonexistent"), 0);
@@ -448,6 +461,10 @@ fn walker_pose_follows_moving_bus() {
         takes: Takes::Nobody,
         next_stop: None,
         places_off: Vec::new(),
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         served: None,
         route: None,
     });
@@ -491,6 +508,12 @@ fn walker_pose_follows_moving_bus() {
     let aboard = pose.aboard.unwrap();
     assert_eq!(aboard.owner, owner);
     assert_eq!(aboard.seat, None);
+
+    // Standing in a traffic bus: the others leave the figure out.
+    app.session.on_foot.as_mut().unwrap().inside = Some((BusId::Ai(42), local));
+    let pose = app.walker_pose().unwrap();
+    assert!(pose.seated && pose.aboard.is_none());
+    app.session.on_foot.as_mut().unwrap().inside = Some((bus, local));
 
     // Without the bus snapshot, keep the original walker position.
     let humans = app.session.humans.as_mut().unwrap();
@@ -601,4 +624,70 @@ fn a_step_to_the_wheel_ends_at_the_wheel() {
     tick_app(&mut app, 0.1);
     assert!(app.session.on_foot.is_none());
     assert_eq!(app.view, "driver");
+}
+
+/// #5276: a tram whose files name no door by its cab is stepped out of beside it, and got
+/// back into from there.
+#[test]
+fn a_tram_is_left_and_entered_by_its_cab() {
+    let place = |rail: bool| {
+        let mut v = crate::schedule::tests::script_test_vehicle("", "", "");
+        let ty = std::sync::Arc::get_mut(&mut v.ty).expect("a type of its own");
+        ty.def.bounding_box = Some([2.4, 14.0, 3.0, 0.0, 0.0, 1.5]);
+        if rail {
+            ty.def.kind = omsi_vehicle::VehicleKind::Other(2);
+        }
+        v.position = DVec3::new(100.0, 50.0, 0.0);
+        v.heading = 90.0;
+        v
+    };
+    let mut view = Default::default();
+    let mut h = crate::humans::Humans::new(std::path::Path::new("/nonexistent"), &mut view);
+    let tram = place(true);
+    assert!(tram.ty.def.is_rail());
+    // (headed east: the cab ahead of the middle, its right to the south)
+    let cab = h.driver_place(&tram);
+    assert!(cab.x > 104.0, "{cab:?}");
+    for (side, south) in [(1.0, true), (-1.0, false)] {
+        let out = super::cab::way_out(&mut h, None, &tram, &[], side, cab).expect("out");
+        assert_eq!(out.y < 50.0, south, "{out:?}");
+        assert!(
+            (out.y - 50.0).abs() > 1.2 + RADIUS,
+            "clear of the body: {out:?}"
+        );
+        assert!((out.x - cab.x).abs() < 0.5, "beside the cab: {out:?}");
+        assert!(super::cab::gets_in(&mut h, &tram, out));
+        assert!(super::cab::entrance(&mut h, &tram, out) < DOOR_REACH + 0.6);
+    }
+    // from the middle of the car nobody leaves by the cab, nor gets in there
+    let middle = DVec3::new(100.0, 50.0, 0.0);
+    assert!(super::cab::way_out(&mut h, None, &tram, &[], 1.0, middle).is_none());
+    assert!(!super::cab::gets_in(&mut h, &tram, middle - DVec3::Y * 2.0));
+    // a bus goes by its doors
+    assert!(super::cab::way_out(&mut h, None, &place(false), &[], 1.0, cab).is_none());
+}
+
+/// A tram without a passenger cabin (#5276): out beside its cab, and G there is back at the
+/// wheel.
+#[test]
+fn the_driver_gets_out_of_a_tram_without_a_cabin_and_in_again() {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.settings.get_up = true;
+    let mut tram = crate::schedule::tests::script_test_vehicle("", "", "");
+    let def = &mut Arc::make_mut(&mut tram.ty).def;
+    def.bounding_box = Some([2.4, 30.0, 3.4, 0.0, 0.0, 1.7]);
+    def.cameras_driver = vec![omsi_vehicle::Camera {
+        pos: [0.0, 9.0, 2.6],
+        ..Default::default()
+    }];
+    app.player = Some(crate::spawn::test_player(tram, vec![]));
+    app.get_up();
+    let at = app.session.on_foot.as_ref().expect("on foot").pos;
+    assert!(
+        (at.x.abs() - 1.8).abs() < 0.01 && (at.y - 9.0).abs() < 0.01,
+        "{at}"
+    );
+    assert!(app.foot_key(KeyCode::KeyG, true, false, false, false));
+    assert!(app.session.on_foot.is_none(), "{:?}", app.service_msg);
 }

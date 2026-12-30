@@ -38,6 +38,8 @@ struct DepotBus: Decodable, Identifiable {
     var group: String
     var odometer: Double?
     var fuel: Double?
+    var charge: Double?
+    var energy_used: Double?
     var dirt: Double?
     var faults: [Fault]
 }
@@ -89,7 +91,7 @@ struct DepotPage: View {
                         Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                     Text("Depot").font(.inter(15)).foregroundStyle(Theme.muted)
                     Spacer()
                 }
@@ -134,6 +136,7 @@ struct DepotPage: View {
                 .environment(store)
                 .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent)
                 .preferredColorScheme(.dark)
+                .padSheet()
         }
         .alert(naming == .rename ? "Rename the depot" : "New depot", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
             TextField("Grand Paris-Moulon", text: $name)
@@ -141,7 +144,7 @@ struct DepotPage: View {
             Button("Save") { saveName(g) }
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || (naming == .rename && name.trimmingCharacters(in: .whitespaces) == g))
         }
-        .confirmationDialog("Delete the depot", isPresented: $confirmGroup) {
+        .confirm("Delete the depot", isPresented: $confirmGroup) {
             Button("Delete", role: .destructive) {
                 groupCall("depot_group_remove", ["name": g]) { group = "" }
             }
@@ -296,6 +299,7 @@ struct DepotDetail: View {
                     }
                 }
                 HStack(spacing: 16) {
+                    if let c = b.charge { Label("\(Int((c * 100).rounded())) %", systemImage: "bolt.fill") }
                     if let f = b.fuel { Label("\(Int(f.rounded())) L", systemImage: "fuelpump.fill") }
                     Label(tr("Dirt {n} %", ["n": "\(Int(((b.dirt ?? 0) * 100).rounded()))"]), systemImage: "sun.max.fill")
                 }
@@ -317,7 +321,9 @@ struct DepotDetail: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    Button { service("refuel") } label: { Label("Refuel", systemImage: "fuelpump.fill") }.buttonStyle(.launcher(.plain, small: true)).disabled(b.fuel == nil)
+                    Button { service("refuel") } label: {
+                        if b.charge != nil { Label("Charge", systemImage: "bolt.fill") } else { Label("Refuel", systemImage: "fuelpump.fill") }
+                    }.buttonStyle(.launcher(.plain, small: true)).disabled(b.fuel == nil && b.charge == nil)
                     Button { service("wash") } label: { Label("Wash", systemImage: "drop.fill") }.buttonStyle(.launcher(.plain, small: true)).disabled((b.dirt ?? 0) == 0)
                     Button { service("repair") } label: { Label("Repair all", systemImage: "wrench.and.screwdriver.fill") }.buttonStyle(.launcher(.plain, small: true)).disabled(b.faults.isEmpty)
                 }
@@ -330,7 +336,11 @@ struct DepotDetail: View {
                 StatTile(icon: "mappin.circle.fill", value: "\(b.stops)", label: "stops served")
                 StatTile(icon: "ticket.fill", value: "\(b.tickets)", label: "tickets sold")
                 StatTile(icon: "banknote.fill", value: String(format: "%.2f", b.takings), label: "takings")
-                StatTile(icon: "fuelpump.fill", value: String(format: "%.1f L", b.fuel_used), label: "fuel used")
+                if b.charge != nil {
+                    StatTile(icon: "bolt.fill", value: String(format: "%.1f kWh", b.energy_used ?? 0), label: "energy used")
+                } else {
+                    StatTile(icon: "fuelpump.fill", value: String(format: "%.1f L", b.fuel_used), label: "fuel used")
+                }
                 StatTile(icon: "exclamationmark.triangle.fill", value: "\(b.crashes)", label: "crashes")
             }
             Card("Recent runs") {
@@ -356,7 +366,7 @@ struct DepotDetail: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { name = b.name; plate = b.plate }
         .onDisappear { saveName(); savePlate() }
-        .confirmationDialog("Remove from the depot", isPresented: $confirmRemove) {
+        .confirm("Remove from the depot", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) { remove() }
         } message: {
             Text(tr("{name} leaves the depot with its kilometres and its wear.", ["name": b.name]))

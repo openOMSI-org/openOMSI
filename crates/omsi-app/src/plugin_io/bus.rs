@@ -412,14 +412,38 @@ pub(crate) fn light_ahead(app: &App, reach: f64) -> Option<op::Light> {
     })
 }
 
+/// The street lane the player's bus is on, and how far along it.
+fn street_lane(app: &App) -> Option<(usize, f32)> {
+    let v = veh(app)?;
+    let net = &app.session.traffic.as_ref()?.net;
+    let street = omsi_sim::traffic::LaneKind::Street;
+    let (lane, s, _) = net.lane_along(v.position, v.heading, street, 4.0, 45.0)?;
+    Some((lane, s))
+}
+
+pub(crate) fn lane(app: &App) -> Option<op::BusLane> {
+    if app.player.as_ref()?.rail.is_some() {
+        return None;
+    }
+    let (lane, s) = street_lane(app)?;
+    let l = &app.session.traffic.as_ref()?.net.lanes[lane];
+    Some(op::BusLane {
+        lane,
+        s,
+        lane_length: l.length(),
+        speed_limit_kmh: l.speed_limit_kmh,
+        junction: l.source == 2,
+        turn: l.turn as u8,
+        stop_sign: l.stop_sign,
+        has_light: l.traffic_light.is_some(),
+    })
+}
+
 /// The light at the start of the lane the player's bus is on (see `op::EnteredLight`).
 pub(crate) fn light_entered(app: &App) -> Option<op::EnteredLight> {
-    use omsi_sim::traffic::{Aspect, LaneKind, TrafficLightController};
+    use omsi_sim::traffic::{Aspect, TrafficLightController};
     let t = app.session.traffic.as_ref()?;
-    let v = veh(app)?;
-    let (lane, s, _) = t
-        .net
-        .lane_along(v.position, v.heading, LaneKind::Street, 4.0, 45.0)?;
+    let (lane, s) = street_lane(app)?;
     let (c, li) = t.net.lanes[lane].traffic_light?;
     let aspect = TrafficLightController::aspect(t.light_state(c, li)?.0);
     Some(op::EnteredLight {

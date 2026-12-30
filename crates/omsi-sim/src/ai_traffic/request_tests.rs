@@ -117,6 +117,41 @@ fn asked(t: &mut TrafficSim) -> bool {
     t.lights[0].request[0]
 }
 
+/// `[approachdist_for]` and `[approach_min_delay]` (#5180): a car standing at the line does
+/// not ask a light for buses, a bus does, and one for late buses only a late one.
+#[test]
+fn a_light_for_buses_hears_no_cars_and_one_for_late_buses_only_those() {
+    use omsi_scenery::{AskerKind, LightAskers};
+    let f = Fixture::new();
+    let bus = vehicle_type(&f, "bus.bus", "[ai_veh_type]\n2\n");
+    let rule = |who, min_delay| LightAskers { who, min_delay };
+    let asks = |ty: &Arc<VehicleType>, late: Option<f32>, rule: LightAskers| {
+        let mut net = road_to_light(120.0);
+        // (a vehicle of the bus kind only drives where buses are let through)
+        net.lanes.iter_mut().for_each(|l| l.rule_bus = true);
+        let mut t = traffic(&f, net);
+        let mut c = program(Some(50.0));
+        c.set_askers(vec![rule]);
+        t.lights = vec![c];
+        let id = place_front(&mut t, ty, LaneKind::Street, 0, 0.6, 0.0, 0x31);
+        let car = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+        if let Some(late) = late {
+            car.vehicle.host.schedule_active = 1.0;
+            car.vehicle.host.tt_delay = late;
+        }
+        asked(&mut t)
+    };
+    assert!(asks(&f.ty, None, rule(AskerKind::Any, None)));
+    assert!(!asks(&f.ty, None, rule(AskerKind::Bus, None)));
+    assert!(asks(&bus, None, rule(AskerKind::Bus, None)));
+    assert!(!asks(&bus, None, rule(AskerKind::Player, None)));
+    assert!(!asks(&bus, None, rule(AskerKind::Scheduled, None)));
+    assert!(asks(&bus, Some(0.0), rule(AskerKind::Scheduled, None)));
+    assert!(!asks(&bus, None, rule(AskerKind::Bus, Some(60.0))));
+    assert!(!asks(&bus, Some(30.0), rule(AskerKind::Bus, Some(60.0))));
+    assert!(asks(&bus, Some(90.0), rule(AskerKind::Bus, Some(60.0))));
+}
+
 #[test]
 fn a_car_standing_at_the_line_asks_a_light_of_no_distance() {
     let f = Fixture::new();
@@ -396,6 +431,35 @@ fn the_players_rear_sections_keep_the_light_asked() {
     assert!(run(track_to_crossing(200.0), car(180.0), true));
 }
 
+/// A crossing's track 10 m long under train cars 27 m long: asked wherever the train stands
+/// over it, also between a car's middle and its rear or between two cars. It was not asked
+/// there for a moment, and the barriers opened under the train (#5462).
+#[test]
+fn a_crossing_shorter_than_a_train_car_stays_asked_under_it() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, track_to_crossing(200.0));
+    let on = (0..t.net.lanes.len())
+        .find(|&l| t.net.lanes[l].traffic_light.is_some())
+        .expect("the crossing's track");
+    let (lo, hi) = (t.net.lanes[on].at(0.0).0.y, t.net.lanes[on].at(1e6).0.y);
+    assert!(hi - lo < 13.0, "a short track: {lo} .. {hi}");
+    t.lights = vec![program(Some(0.0))];
+    for step in 0..=220 {
+        // (the middle of the first of three cars, 28 m from each other)
+        let front = lo + 0.5 * step as f64;
+        let parts: Vec<lights::TailPart> = (0..3)
+            .map(|k| (DVec3::new(0.0, front - 28.0 * k as f64, 0.0), 0.0, 13.5))
+            .collect();
+        let rear = front - 56.0 - 13.5;
+        let asked = !t.tail_lights(&parts, LaneKind::Rail).is_empty();
+        if front > lo + 0.1 && rear < hi - 0.1 {
+            assert!(asked, "the train from {front} back to {rear} stands on it");
+        } else if rear > hi + 3.0 {
+            assert!(!asked, "the train has left, its rear at {rear}");
+        }
+    }
+}
+
 /// An AI car whose front has just driven off the light's path asks it until its rear has.
 #[test]
 fn an_ai_cars_rear_on_the_path_keeps_the_light_asked() {
@@ -416,4 +480,42 @@ fn an_ai_cars_rear_on_the_path_keeps_the_light_asked() {
     assert!(rear > 1.0, "the fixture car is {rear} m behind its origin");
     assert!(on, "the car's rear was still on the light's path");
     assert!(!run(rear + 3.0).0, "the whole car has left the path");
+}
+
+/// Multiplayer: a client waits for its host at a stop point, but a light the host tells
+/// nothing of (a crossing the server has no program for) runs here and hears the player: it
+/// stood red for good.
+#[test]
+fn a_light_the_host_does_not_tell_of_turns_for_the_player() {
+    let f = Fixture::new();
+    // red until somebody asks at 2 s, then green
+    let demand = || {
+        TrafficLightController::from_program(
+            vec![(vec![(0, 4.0), (6, 20.0)], Some(20.0))],
+            Some(24.0),
+            &[[0.0, 2.0, 1.0]],
+            &[],
+        )
+    };
+    let at_the_line = (DVec3::new(0.0, -6.0, 0.0), 0.0, 5.0, 1.25, 0.0);
+    let run = |told: bool| {
+        let mut t = traffic(&f, road_to_light(120.0));
+        t.lights = vec![demand()];
+        t.controller_of_object.insert(7, 0);
+        t.mirror = true;
+        let mut green = false;
+        for k in 0..400 {
+            if told && k % 20 == 0 {
+                t.set_light_state(7, 2.0, true, 0.0);
+            }
+            t.tick(0.05, Some(at_the_line));
+            green |= t.lights[0].state(0) == 6;
+        }
+        green
+    };
+    assert!(
+        run(false),
+        "the light the host is silent about never turned"
+    );
+    assert!(!run(true), "the host's clock was overruled");
 }

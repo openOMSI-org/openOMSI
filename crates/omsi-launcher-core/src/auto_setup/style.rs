@@ -75,6 +75,7 @@ impl Style {
             "ai_double_parking": if realistic { 20.0 } else { 0.0 },
             "ai_queue_styles": realistic,
             "passenger_connections": realistic,
+            "ai_varied_days": !omsi,
         }))
     }
 }

@@ -1,6 +1,7 @@
 //! Multiplayer controls use the same fields and cards as the other in-game forms.
 
 use super::{button, card, divider, el, grow_row, input, note, row, text, theme_color};
+use omsi_net::short_code;
 use omsi_plugin::api::Value;
 use omsi_plugin::ui::{Anchor, Element, Kind, Panel, RowAlign, Weight};
 use omsi_ui::theme::Palette;
@@ -93,6 +94,9 @@ impl Multiplayer {
                     &tr("Connection code or server address"),
                     2048,
                 )];
+                if maybe_short(&self.target) {
+                    entry.insert(0, section_heading(short_code::PREFIX, pal));
+                }
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 entry.push(button(
                     "paste",
@@ -160,6 +164,12 @@ impl Multiplayer {
         panel.radius = 18.0;
         panel
     }
+}
+
+/// Nothing yet, or the start of a short code: its prefix stands before the field.
+fn maybe_short(target: &str) -> bool {
+    let t = target.trim();
+    t.len() <= 6 && t.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
 fn section_heading(label: &str, pal: Palette) -> Element {
@@ -233,7 +243,7 @@ pub(super) fn click(app: &mut crate::App, id: &str) {
                 .as_ref()
                 .map(|f| f.target.clone())
             {
-                app.connect_room(&target);
+                app.connect_room(&short_code::completed(&target));
             }
         }
         "confirm" => app.net.room.accept = true,
@@ -379,24 +389,24 @@ mod tests {
         let hud = [0.0, 0.0, 1280.0, 720.0];
         let mut app = app();
         app.open_multiplayer();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         crate::platform::PHONE_KEYBOARD_ON.with(|t| t.set(false));
         app.menus
             .game_panels
             .ui
             .click(super::super::GAME, "multiplayer", Some("code"));
         assert!(app.menus.game_panels.ui.typing().is_some());
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(crate::platform::PHONE_KEYBOARD_ON.with(|t| t.get()));
         app.menus.game_panels.ui.stop_typing(false);
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(!crate::platform::PHONE_KEYBOARD_ON.with(|t| t.get()));
         // the LAN chat line as well
         app.net.remotes.chat.open();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(crate::platform::PHONE_KEYBOARD_ON.with(|t| t.get()));
         app.net.remotes.chat.blur();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(!crate::platform::PHONE_KEYBOARD_ON.with(|t| t.get()));
     }
 
@@ -409,15 +419,15 @@ mod tests {
         let mut app = app();
         app.open_multiplayer();
         app.net.remotes.chat.open();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(on());
         app.menus.menu_edit = Some(String::new());
         app.menus.menu_edit_search = true;
         app.net.remotes.chat.blur();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(on());
         app.stop_search_typing();
-        app.frame_game_panels(0.0, hud, false);
+        app.frame_game_panels(0.0, hud);
         assert!(!on());
     }
 

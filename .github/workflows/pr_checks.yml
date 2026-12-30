@@ -94,6 +94,11 @@ jobs:
           fi
           bash scripts/arch-guard-test.sh
 
+      # The licence list server must keep signing the bytes the game's test verifies.
+      - name: Licence list Worker
+        if: ${{ !cancelled() }}
+        run: node --test tools/revocation-worker/test.mjs
+
       - name: Traffic gate tests
         if: ${{ !cancelled() }}
         run: python3 scripts/traffic-gate-test.py

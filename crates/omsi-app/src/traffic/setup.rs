@@ -218,11 +218,7 @@ impl Traffic {
         let mut added = self.sim.net.lanes.len()..self.sim.net.lanes.len();
         if n > 0 {
             added = self.sim.net.extend(new, omsi_sim::traffic::LINK_TOLERANCE);
-            self.sim.set_spawn_densities(added.clone());
-            self.sim.street_weight += self.sim.net.lanes[added.clone()]
-                .iter()
-                .filter_map(street_lane_weight)
-                .sum::<f64>();
+            self.sim.lanes_added(added.clone());
             log::debug!(
                 "traffic: {} lanes added ({} in all)",
                 added.len(),
@@ -272,21 +268,18 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.queue_styles = settings.ai_queue_styles;
     sim.overtaking.on = settings.ai_overtake_buses;
     sim.drivers_greet = settings.ai_greet;
+    sim.greeting_flash.on = settings.ai_greet_flash;
+    sim.varied_days = settings.ai_varied_days;
     sim.drive_through_parked = settings.ai_drive_through_parked;
     sim.reaction_factor = settings.ai_reaction;
     sim.honk_factor = settings.ai_honk_factor;
 }
 
 /// Whether the AI drives through parked cars (`TrafficSim::drive_through_parked`) with the
-/// launcher's setting `saved` (on the traffic from `apply_settings`): a dedicated server's
-/// `server.cfg` decides alone (its `ai_drive_through_parked = 0` holds against the host's
-/// launcher), elsewhere the command line can only turn it on as well.
+/// launcher's setting `saved` (on the traffic from `apply_settings`): the command line can
+/// only turn it on as well.
 pub(crate) fn drive_through_parked(saved: bool, args: &crate::Args) -> bool {
-    if args.server.is_some() {
-        args.ai_drive_through_parked
-    } else {
-        saved || args.ai_drive_through_parked
-    }
+    saved || args.ai_drive_through_parked
 }
 
 pub(super) fn take_from_tiles(

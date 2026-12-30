@@ -17,13 +17,16 @@ export const CHOICE_DEFAULTS = {
 
 export async function boot() {
   const b = await call('bootstrap');
+  const newcomer = !onPhone && !b.selftest && !remembered('onboarded') && (await call('auto_setup_status').catch(() => null));
   await setLanguage(b.language);
   const choice = { ...CHOICE_DEFAULTS, ...(b.choice || {}) };
   // (a server joined in an earlier session is not joined again by itself)
   if (choice.lan_mode === 'join') Object.assign(choice, { lan_mode: 'off', lan_ws_fallback: null });
   if (choice.version < 2) Object.assign(choice, { entry: -1, version: 2 });
-  Object.assign(choice, clockPatch(choice, b.settings));
-  set({ boot: b, settings: b.settings, config: b.config, choice, favourites: b.favourites || [], ready: true, page: b.root ? 'home' : 'setup', onboarding: onPhone && !b.root && !remembered('onboarded') });
+  const clock = clockPatch(choice, b.settings);
+  if (clock.date) choice.prep_day = null;
+  Object.assign(choice, clock);
+  set({ boot: b, settings: b.settings, config: b.config, choice, favourites: b.favourites || [], ready: true, page: b.root ? 'home' : 'setup', onboarding: onPhone ? !b.root && !remembered('onboarded') : !!newcomer?.new_player && !newcomer.done });
   if (b.crash) set({ crash: b.crash });
   reconcileTheme(b.settings);
   await applyTheme();
@@ -59,8 +62,9 @@ export function fitWindow() {
   if (inTauri) call('fit_zoom', { size: Number(launcherSize()) || 1 }).catch(() => {});
 }
 
-// openOMSI V2 is a look over the dark theme (theme-v2.css); the game only knows it as dark.
-export const launcherSkin = () => (remembered('skin', 'default') === 'v2' ? 'v2' : 'default');
+// openOMSI V2 is the look of the launcher, dark and light (theme-v2.css), unless the look before it
+// was chosen; the game only knows dark and light.
+export const launcherSkin = () => (remembered('skin', 'v2') === 'default' ? 'default' : 'v2');
 
 export function resolvedTheme(pick = remembered('theme', 'dark')) {
   return pick === 'light' || (pick === 'system' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
@@ -71,14 +75,12 @@ export function resolvedTheme(pick = remembered('theme', 'dark')) {
 function reconcileTheme(settings) {
   const gameTheme = settings.ui_theme === 'light' ? 'light' : 'dark';
   if (remembered('theme') !== 'system' || resolvedTheme() !== gameTheme) remember('theme', gameTheme);
-  // (the game switched to light: V2 is dark only, so the launcher follows the game)
-  if (gameTheme === 'light' && launcherSkin() === 'v2') remember('skin', 'default');
 }
 
 export function applyTheme() {
   const resolved = resolvedTheme();
   document.documentElement.dataset.theme = resolved;
-  document.documentElement.dataset.skin = resolved === 'dark' ? launcherSkin() : 'default';
+  document.documentElement.dataset.skin = launcherSkin();
   document.documentElement.dataset.layout = launcherLayout();
   if (S.ready && S.settings && S.settings.ui_theme !== resolved) {
     const previous = S.settings.ui_theme;
@@ -90,14 +92,19 @@ export function applyTheme() {
   return Promise.resolve();
 }
 
+// (a weather's name comes in English where OMSI has none in the interface's language: the
+// interface's tables translate it further; the player's own keep the name they were given)
+function putWeathers(weather) {
+  set({ weather: weather.map((w) => ({ ...w, name: w.own ? w.name : t(w.name) })) });
+  fixChoice();
+}
+
+/** The weathers again, after one was saved or deleted. */
+export const loadWeathers = () => call('weather').then(putWeathers);
+
 export async function loadContent() {
   const list = (what) => call(what).catch((e) => (set({ errors: { ...S.errors, [what]: e.message } }), []));
-  // (a weather's name comes in English where OMSI has none in the interface's language: the
-  // interface's tables translate it further)
-  list('weather').then((weather) => {
-    set({ weather: weather.map((w) => ({ ...w, name: t(w.name) })) });
-    fixChoice();
-  });
+  list('weather').then(putWeathers);
   set({ maps: await list('maps') });
   fixChoice();
   loadLines();
@@ -363,6 +370,8 @@ function randomFleetNumber(vehicle) {
 export function choose(patch) {
   const before = S.choice;
   const c = { ...before, ...patch };
+  // Only picking a trip can move the spawn date without changing the timetable.
+  if (!patch.prep_day && (c.map !== before.map || 'date' in patch || c.free)) c.prep_day = null;
   // (a map's [years] only move the date when another map is chosen: a date the player
   // picked or typed stays as it is, even outside them)
   if (c.map !== before.map) c.date = fitDateToMap(c.date, c.map);
@@ -373,10 +382,16 @@ export function choose(patch) {
   if (c.bus !== before.bus && !('plate' in patch) && depotBusOf(before)) c.plate = '';
   // (nor with the variables picked for it: its onboard computer is its own)
   if (c.bus !== before.bus && !('setvars' in patch)) c.setvars = {};
+  // A preparation notice only describes the start just selected.
+  if (S.toasts.some(x => x.scope === 'trip') &&
+      ['map', 'line', 'tour', 'free', 'start_trip', 'date', 'time'].some(key => key in patch)) {
+    set({ toasts: S.toasts.filter(x => x.scope !== 'trip') });
+  }
   set({ choice: c });
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => call('choice_save', { choice: S.choice }).catch(() => {}), 400);
-  if (c.map !== before.map || c.date !== before.date) {
+  if (patch.prep_day) return;
+  if (c.map !== before.map || (c.prep_day || c.date) !== (before.prep_day || before.date)) {
     loadLines();
   }
   if (c.map !== before.map) loadSituations();
@@ -392,7 +407,7 @@ export function unpackLines(packed) {
   let i = 0;
   for (const trip of lines.flatMap((l) => l.tours).flatMap((tour) => tour.trips)) {
     const stops = patterns[runs[i++]];
-    const get = () => stops.map(([name, after]) => ({ name, arr: trip.departure + after, dep: trip.departure + after }));
+    const get = () => stops.map(([name, after, passed]) => ({ name, arr: trip.departure + after, dep: trip.departure + after, passed: !!passed }));
     Object.defineProperty(trip, 'stops', { get, enumerable: true });
   }
   return lines;
@@ -401,11 +416,12 @@ export function unpackLines(packed) {
 export async function loadLines() {
   const c = S.choice;
   if (!c?.map) return;
-  const key = `${c.map}|${c.date}`;
+  const date = c.prep_day || c.date;
+  const key = `${c.map}|${date}`;
   if (S.lines.key === key && (S.lines.list || S.lines.loading)) return;
   set({ lines: { key, list: S.lines.key.split('|')[0] === c.map ? S.lines.list : null, loading: true, error: null } });
   try {
-    const list = unpackLines(await call('lines', { map: c.map, date: c.date }));
+    const list = unpackLines(await call('lines', { map: c.map, date }));
     if (S.lines.key !== key) return;
     set({ lines: { key, list, loading: false, error: null } });
     // a line or tour that is not there on this date gives way to the first one
@@ -419,7 +435,7 @@ export async function loadLines() {
 
 export async function updateHof() {
   const c = S.choice;
-  const hof = await call('default_hof', { map: curMap() || null, bus: curBus() || null, date: c.date, line: c.free ? null : c.line }).catch(() => '');
+  const hof = await call('default_hof', { map: curMap() || null, bus: curBus() || null, date: c.prep_day || c.date, line: c.free ? null : c.line }).catch(() => '');
   set({ hof });
   loadIbis();
 }
@@ -444,6 +460,14 @@ export async function loadIbis(trip = ibisTrip) {
   if (ibisAsked !== key) return;
   if ('error' in ibis) ibisAsked = '';
   set({ ibis });
+}
+
+export async function loadCompanies() {
+  try {
+    set({ companies: await call('companies_get'), errors: { ...S.errors, companies: null } });
+  } catch (e) {
+    set({ companies: [], errors: { ...S.errors, companies: e.message } });
+  }
 }
 
 export async function loadDepot() {

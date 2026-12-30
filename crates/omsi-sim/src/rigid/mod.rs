@@ -766,6 +766,9 @@ pub struct RigidBody {
     /// `[rot_pnt_long]` and `[inv_min_turnradius]`: the line the bus turns about and the
     /// curvature of the full lock.
     pub rot_pnt_long: f32,
+    /// Where the bus really turns, from the model's origin: Omsi.exe sets the speed of the centre
+    /// of gravity, so `[rot_pnt_long]` counts from there (0x7e4164, 0x7afe44).
+    pub pivot_long: f32,
     pub inv_min_turn_radius: f32,
     /// sqrt(sum of the springs / mass) (1/s): OMSI damps the body's pitch and roll by
     /// sin(x)/x a frame with x = 1.5 of it times the frame (Omsi.exe 0x7e4f55).
@@ -788,6 +791,9 @@ pub struct RigidBody {
     pub friction: f32,
     /// Wheels a face stopped during the last step, one entry per wheel.
     pub wheel_impacts: Vec<Impact>,
+    /// OMSI 2's model: the faces the steered wheels pressed on in the last step, one entry per
+    /// wheel. For the force feedback alone: they move and damage nothing.
+    pub kerb_touches: Vec<Impact>,
     /// The parts coupled behind (see [`CoupledPart`]); `drive_torque` is shared by their
     /// driven wheels and the body's own.
     pub coupled: Vec<CoupledPart>,

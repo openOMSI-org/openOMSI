@@ -1,0 +1,987 @@
+	########################
+		HOF
+	########################
+
+	Created with openMapper 0.3.15
+
+[name]
+openOMSI Test Track
+
+[servicetrip]
+Service trip
+
+[global_strings]
+4
+
+
+
+
+
+stringcount_terminus
+8
+
+stringcount_busstop
+4
+
+[addterminus_allexit]
+0
+Blank
+
+
+
+
+
+
+
+
+................
+
+[addterminus_allexit]
+1
+Service trip
+SERVICE TRIP
+
+  SERVICE TRIP
+  SERVICE TRIP
+
+Service trip
+
+
+................
+
+[addterminus_allexit]
+2
+Special trip
+SPECIAL TRIP
+
+  SPECIAL TRIP
+  SPECIAL TRIP
+
+Special trip
+
+
+................
+
+[addterminus]
+3
+Forest
+FOREST
+
+     FOREST
+     FOREST
+
+Forest
+
+
+................
+
+[addterminus]
+4
+Training Centre
+TRAINING CENTRE
+
+TRAINING CENTRE
+TRAINING CENTRE
+
+Training Centre
+
+
+................
+
+[addterminus]
+5
+Hilltop
+HILLTOP
+
+    HILLTOP
+    HILLTOP
+
+Hilltop
+
+
+................
+
+[addterminus]
+6
+Speed Table
+SPEED TABLE
+
+  SPEED TABLE
+  SPEED TABLE
+
+Speed Table
+
+
+................
+
+[addterminus]
+7
+Market Square
+MARKET SQUARE
+
+ MARKET SQUARE
+ MARKET SQUARE
+
+Market Square
+
+
+................
+
+[addterminus]
+8
+Hill Start
+HILL START
+
+   HILL START
+   HILL START
+
+Hill Start
+
+
+................
+
+[addterminus]
+9
+Hairpin Road
+HAIRPIN ROAD
+
+  HAIRPIN ROAD
+  HAIRPIN ROAD
+
+Hairpin Road
+
+
+................
+
+[addterminus]
+10
+Garden Road
+GARDEN ROAD
+
+  GARDEN ROAD
+  GARDEN ROAD
+
+Garden Road
+
+
+................
+
+[addterminus]
+11
+High Street
+HIGH STREET
+
+  HIGH STREET
+  HIGH STREET
+
+High Street
+
+
+................
+
+[addterminus]
+12
+North Bends
+NORTH BENDS
+
+  NORTH BENDS
+  NORTH BENDS
+
+North Bends
+
+
+................
+
+[addterminus]
+13
+Old Square
+OLD SQUARE
+
+   OLD SQUARE
+   OLD SQUARE
+
+Old Square
+
+
+................
+
+[addterminus]
+14
+Weavers Lane
+WEAVERS LANE
+
+  WEAVERS LANE
+  WEAVERS LANE
+
+Weavers Lane
+
+
+................
+
+[addterminus]
+15
+Railway Road
+RAILWAY ROAD
+
+  RAILWAY ROAD
+  RAILWAY ROAD
+
+Railway Road
+
+
+................
+
+[addterminus]
+16
+Glass Quarter
+GLASS QUARTER
+
+ GLASS QUARTER
+ GLASS QUARTER
+
+Glass Quarter
+
+
+................
+
+[addterminus]
+17
+Airport
+AIRPORT
+
+    AIRPORT
+    AIRPORT
+
+Airport
+
+
+................
+
+[addterminus]
+18
+Belvedere
+BELVEDERE
+
+   BELVEDERE
+   BELVEDERE
+
+Belvedere
+
+
+................
+
+[addterminus]
+19
+Eastgate
+EASTGATE
+
+    EASTGATE
+    EASTGATE
+
+Eastgate
+
+
+................
+
+[addterminus_allexit]
+90
+openOMSI
+OPENOMSI
+
+    OPENOMSI
+    OPENOMSI
+
+openOMSI
+
+
+................
+
+[addterminus_allexit]
+91
+Not in service
+NOT IN SERVICE
+
+ NOT IN SERVICE
+ NOT IN SERVICE
+
+Not in service
+
+
+................
+
+[addterminus_allexit]
+92
+Driver training
+DRIVER TRAINING
+
+DRIVER TRAINING
+DRIVER TRAINING
+
+Driver training
+
+
+................
+
+[addterminus_allexit]
+93
+Test drive
+TEST DRIVE
+
+   TEST DRIVE
+   TEST DRIVE
+
+Test drive
+
+
+................
+
+[addterminus_allexit]
+94
+Private hire
+PRIVATE HIRE
+
+  PRIVATE HIRE
+  PRIVATE HIRE
+
+Private hire
+
+
+................
+
+[addterminus_allexit]
+95
+Out of order
+OUT OF ORDER
+
+  OUT OF ORDER
+  OUT OF ORDER
+
+Out of order
+
+
+................
+
+[addterminus_allexit]
+96
+Free ride
+FREE RIDE
+
+   FREE RIDE
+   FREE RIDE
+
+Free ride
+
+
+................
+
+[addterminus_allexit]
+97
+Happy holidays
+HAPPY HOLIDAYS
+
+ HAPPY HOLIDAYS
+ HAPPY HOLIDAYS
+
+Happy holidays
+
+
+................
+
+[addterminus_allexit]
+98
+Race day
+RACE DAY
+
+    RACE DAY
+    RACE DAY
+
+Race day
+
+
+................
+
+[addbusstop]
+Training Centre
+TRAINING CENTRE
+Training Centre
+
+Training Centre
+................
+
+[addbusstop]
+Main Straight
+MAIN STRAIGHT
+Main Straight
+
+Main Straight
+................
+
+[addbusstop]
+Railway Road
+RAILWAY ROAD
+Railway Road
+
+Railway Road
+................
+
+[addbusstop]
+Forest
+FOREST
+Forest
+
+Forest
+................
+
+[addbusstop]
+Market Square
+MARKET SQUARE
+Market Square
+
+Market Square
+................
+
+[addbusstop]
+High Street
+HIGH STREET
+High Street
+
+High Street
+................
+
+[addbusstop]
+Garden Road
+GARDEN ROAD
+Garden Road
+
+Garden Road
+................
+
+[addbusstop]
+Arrivals
+ARRIVALS
+Arrivals
+
+Arrivals
+................
+
+[addbusstop]
+Hill Start
+HILL START
+Hill Start
+
+Hill Start
+................
+
+[addbusstop]
+Hilltop
+HILLTOP
+Hilltop
+
+Hilltop
+................
+
+[addbusstop]
+North Bends
+NORTH BENDS
+North Bends
+
+North Bends
+................
+
+[addbusstop]
+Speed Table
+SPEED TABLE
+Speed Table
+
+Speed Table
+................
+
+[addbusstop]
+Hairpin Road
+HAIRPIN ROAD
+Hairpin Road
+
+Hairpin Road
+................
+
+[addbusstop]
+Weavers Lane
+WEAVERS LANE
+Weavers Lane
+
+Weavers Lane
+................
+
+[addbusstop]
+Old Square
+OLD SQUARE
+Old Square
+
+Old Square
+................
+
+[addbusstop]
+City Park
+CITY PARK
+City Park
+
+City Park
+................
+
+[addbusstop]
+Central Station
+CENTRAL STATION
+Central Station
+
+Central Station
+................
+
+[addbusstop]
+Glass Quarter
+GLASS QUARTER
+Glass Quarter
+
+Glass Quarter
+................
+
+[addbusstop]
+Airport
+AIRPORT
+Airport
+
+Airport
+................
+
+[addbusstop]
+Eastgate
+EASTGATE
+Eastgate
+
+Eastgate
+................
+
+[addbusstop]
+Belvedere
+BELVEDERE
+Belvedere
+
+Belvedere
+................
+
+[infosystem_trip]
+12101
+TRAINING CENTRE-FOREST
+3
+121
+
+[infosystem_busstop_list]
+4
+Training Centre
+Main Straight
+Railway Road
+Forest
+
+[infosystem_trip]
+12102
+FOREST-TRAINING CENTRE
+4
+121
+
+[infosystem_busstop_list]
+6
+Forest
+Market Square
+High Street
+Garden Road
+Arrivals
+Training Centre
+
+[infosystem_trip]
+12201
+TRAINING CENTRE-HILLTOP
+5
+122
+
+[infosystem_busstop_list]
+4
+Training Centre
+Main Straight
+Hill Start
+Hilltop
+
+[infosystem_trip]
+12202
+HILLTOP-TRAINING CENTRE
+4
+122
+
+[infosystem_busstop_list]
+6
+Hilltop
+North Bends
+Market Square
+High Street
+Arrivals
+Training Centre
+
+[infosystem_trip]
+12301
+TRAINING CENTRE-SPEED TABLE
+6
+123
+
+[infosystem_busstop_list]
+3
+Training Centre
+Main Straight
+Speed Table
+
+[infosystem_trip]
+12302
+SPEED TABLE-TRAINING CENTRE
+4
+123
+
+[infosystem_busstop_list]
+9
+Speed Table
+Hairpin Road
+Hill Start
+Hilltop
+North Bends
+Market Square
+High Street
+Arrivals
+Training Centre
+
+[infosystem_trip]
+15101
+TRAINING CENTRE-MARKET SQUARE
+7
+151
+
+[infosystem_busstop_list]
+5
+Training Centre
+Main Straight
+Railway Road
+Forest
+Market Square
+
+[infosystem_trip]
+15102
+MARKET SQUARE-TRAINING CENTRE
+4
+151
+
+[infosystem_busstop_list]
+5
+Market Square
+High Street
+Garden Road
+Arrivals
+Training Centre
+
+[infosystem_trip]
+15201
+TRAINING CENTRE-HILL START
+8
+152
+
+[infosystem_busstop_list]
+3
+Training Centre
+Main Straight
+Hill Start
+
+[infosystem_trip]
+15202
+HILL START-TRAINING CENTRE
+4
+152
+
+[infosystem_busstop_list]
+8
+Hill Start
+Hilltop
+North Bends
+Market Square
+High Street
+Garden Road
+Arrivals
+Training Centre
+
+[infosystem_trip]
+15301
+TRAINING CENTRE-HAIRPIN ROAD
+9
+153
+
+[infosystem_busstop_list]
+4
+Training Centre
+Main Straight
+Speed Table
+Hairpin Road
+
+[infosystem_trip]
+15302
+HAIRPIN ROAD-TRAINING CENTRE
+4
+153
+
+[infosystem_busstop_list]
+8
+Hairpin Road
+Hill Start
+Hilltop
+North Bends
+Market Square
+High Street
+Arrivals
+Training Centre
+
+[infosystem_trip]
+18101
+TRAINING CENTRE-GARDEN ROAD
+10
+181
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Railway Road
+Forest
+Market Square
+High Street
+Garden Road
+
+[infosystem_trip]
+18102
+GARDEN ROAD-TRAINING CENTRE
+4
+181
+
+[infosystem_busstop_list]
+3
+Garden Road
+Arrivals
+Training Centre
+
+[infosystem_trip]
+18201
+TRAINING CENTRE-HIGH STREET
+11
+182
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Hill Start
+Hilltop
+North Bends
+Market Square
+High Street
+
+[infosystem_trip]
+18202
+HIGH STREET-TRAINING CENTRE
+4
+182
+
+[infosystem_busstop_list]
+4
+High Street
+Garden Road
+Arrivals
+Training Centre
+
+[infosystem_trip]
+18301
+TRAINING CENTRE-NORTH BENDS
+12
+183
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Speed Table
+Hairpin Road
+Hill Start
+Hilltop
+North Bends
+
+[infosystem_trip]
+18302
+NORTH BENDS-TRAINING CENTRE
+4
+183
+
+[infosystem_busstop_list]
+5
+North Bends
+Market Square
+High Street
+Arrivals
+Training Centre
+
+[infosystem_trip]
+12401
+TRAINING CENTRE-OLD SQUARE
+13
+124
+
+[infosystem_busstop_list]
+7
+Training Centre
+Main Straight
+Railway Road
+Forest
+Market Square
+Weavers Lane
+Old Square
+
+[infosystem_trip]
+12402
+OLD SQUARE-TRAINING CENTRE
+4
+124
+
+[infosystem_busstop_list]
+3
+Old Square
+Arrivals
+Training Centre
+
+[infosystem_trip]
+15401
+TRAINING CENTRE-WEAVERS LANE
+14
+154
+
+[infosystem_busstop_list]
+6
+Training Centre
+Main Straight
+Railway Road
+Forest
+Market Square
+Weavers Lane
+
+[infosystem_trip]
+15402
+WEAVERS LANE-TRAINING CENTRE
+4
+154
+
+[infosystem_busstop_list]
+4
+Weavers Lane
+Old Square
+Arrivals
+Training Centre
+
+[infosystem_trip]
+18401
+TRAINING CENTRE-RAILWAY ROAD
+15
+184
+
+[infosystem_busstop_list]
+3
+Training Centre
+Main Straight
+Railway Road
+
+[infosystem_trip]
+18402
+RAILWAY ROAD-TRAINING CENTRE
+4
+184
+
+[infosystem_busstop_list]
+7
+Railway Road
+Forest
+Market Square
+Weavers Lane
+Old Square
+Arrivals
+Training Centre
+
+[infosystem_trip]
+10001
+TRAINING CENTRE-GLASS QUARTER
+16
+100
+
+[infosystem_busstop_list]
+4
+Training Centre
+City Park
+Central Station
+Glass Quarter
+
+[infosystem_trip]
+10002
+GLASS QUARTER-TRAINING CENTRE
+4
+100
+
+[infosystem_busstop_list]
+6
+Glass Quarter
+Market Square
+High Street
+Garden Road
+Arrivals
+Training Centre
+
+[infosystem_trip]
+14001
+TRAINING CENTRE-AIRPORT
+17
+140
+
+[infosystem_busstop_list]
+3
+Training Centre
+Main Straight
+Airport
+
+[infosystem_trip]
+14002
+AIRPORT-TRAINING CENTRE
+4
+140
+
+[infosystem_busstop_list]
+3
+Airport
+Arrivals
+Training Centre
+
+[infosystem_trip]
+13001
+EASTGATE-BELVEDERE
+18
+130
+
+[infosystem_busstop_list]
+2
+Eastgate
+Belvedere
+
+[infosystem_trip]
+13002
+BELVEDERE-EASTGATE
+19
+130
+
+[infosystem_busstop_list]
+2
+Belvedere
+Eastgate

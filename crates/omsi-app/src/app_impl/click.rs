@@ -6,6 +6,10 @@ use super::*;
 
 impl App {
     pub(super) fn left_now(&mut self, pressed: bool) {
+        // (first of all: a held button comes back up whatever the cursor is over by now)
+        if !pressed {
+            self.release_ride_button();
+        }
         if self.xr.vr_nav_edit.is_some() {
             return;
         }
@@ -13,22 +17,29 @@ impl App {
         if self.menus.game_menu.is_none() && self.editor_mouse(pressed) {
             return;
         }
+        if self.hud_arranging() {
+            return self.hud_arrange_button(pressed);
+        }
         // the MileZero card's volume slider let go: the volume is kept for the next game
         if !pressed && self.sound.milezero.dragging {
             self.milezero_drag_end();
             return;
         }
-        if pressed && self.settings.milezero && self.milezero_click() {
+        // (a headset's pointer is on the cab, not on the panels in front of it)
+        let covered = self.vr_cab_covered();
+        let on_screen = !self.vr_active() || covered;
+        if pressed && on_screen && self.settings.milezero && self.milezero_click() {
             return;
         }
         // a trolleybus's pole in the mouse's hand: let go, or taken (see `trolley_mouse`)
-        if pressed && self.menus.game_menu.is_none() && self.trolley_mouse_click() {
+        if pressed && !covered && self.menus.game_menu.is_none() && self.trolley_mouse_click() {
             return;
         }
-        if self.hud_grip_button(pressed) || self.navigator_button(pressed) {
+        if (on_screen && self.hud_grip_button(pressed)) || self.navigator_button(pressed) {
             return;
         }
         if pressed
+            && !covered
             && self.ctrl_held()
             && self.view == "free"
             && self.menus.game_menu.is_none()
@@ -46,9 +57,17 @@ impl App {
             // a click anywhere else leaves the line and goes on to the game
             self.net.remotes.chat.blur();
         }
+        // (a release goes on: a switch held as the panel came is let go)
+        if pressed && covered {
+            return;
+        }
         // in another player's bus: a passenger, whose clicks work nothing of it (they
         // went to the driver's game, which worked its switches for them)
         if self.view == "foot" && self.net.inside_remote.is_some() {
+            return;
+        }
+        // a stop button of the AI bus the player rides in: nearer than anything outside it
+        if pressed && self.press_ride_button() {
             return;
         }
         // a page (`[htmltexture]`) on a scenery object: pressed and released like the bus's own
@@ -133,7 +152,7 @@ impl App {
     }
 
     /// A part of the interface pulled at its corner to size it: let go, or taken.
-    fn hud_grip_button(&mut self, pressed: bool) -> bool {
+    pub(super) fn hud_grip_button(&mut self, pressed: bool) -> bool {
         let (x, y) = self.input.cursor;
         if !pressed {
             if let Some((k, ..)) = self.menus.hud_resize.take() {
@@ -156,10 +175,11 @@ impl App {
 
     /// A click on the navigator opens the city map; while it is open the mouse is the map's
     /// (a click outside closes it).
-    fn navigator_button(&mut self, pressed: bool) -> bool {
+    pub(super) fn navigator_button(&mut self, pressed: bool) -> bool {
         let (x, y) = self.input.cursor;
         let clean = self.clean_screen_shown();
         let vr_active = self.vr_active();
+        let arranging = self.hud_arranging();
         let Some(n) = self.menus.navigator.as_mut() else {
             return false;
         };
@@ -177,6 +197,7 @@ impl App {
             return false;
         }
         match n.panel_release() {
+            Some(false) if arranging => {}
             Some(false) => n.toggle_map(),
             Some(true) => {
                 let at = n.placement();
@@ -426,7 +447,7 @@ impl App {
         // (a timetable bus: take control of it; any other AI vehicle: take it off the
         // road, #1453)
         match crate::game_panels::take_control::vehicle_under_cursor(self) {
-            Some((id, true)) if crate::game_panels::take_control::ask(self, id) => return,
+            Some((id, true)) if crate::game_panels::take_control::ask_from_map(self, id) => return,
             Some((id, false)) if crate::game_panels::remove_car::ask(self, id) => return,
             _ => {}
         }

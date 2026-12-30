@@ -61,8 +61,10 @@ impl App {
                     (self.cam.view_yaw, self.cam.view_fov) = std.map_or((0.0, None), |c| {
                         crate::game_panels::view_editor::stored(&bus, c)
                     });
+                    self.cam.own_views = crate::game_panels::view_editor::own_views(&bus).into();
                     self.session.seat_bus = bus;
                 }
+                p.own_views = self.cam.own_views.clone();
                 p.seat = glam::Vec3::from_array(self.settings.seat);
                 // head tracking: the head's turn on top of the look, its movement
                 // on top of the seat (opentrack: x left, y up, z back, in cm; the
@@ -148,10 +150,13 @@ impl App {
                     )
                 };
                 let mut tracked_rot = None;
+                let mut passenger_offset = glam::Vec3::ZERO;
                 if let Some(t) = tracked {
                     let t = self.head_track_adjust(t);
                     tracked_rot = Some(t.rot);
-                    if let Some(p) = self.player.as_mut() {
+                    if self.view == "pax" {
+                        passenger_offset = t.seat_offset();
+                    } else if let Some(p) = self.player.as_mut() {
                         p.seat += t.seat_offset();
                     }
                 }
@@ -212,7 +217,14 @@ impl App {
                 } else {
                     head_look
                 };
-                let view_fov = self.cam.view_fov.filter(|_| own_view);
+                let view_fov = if own_view {
+                    self.cam.view_fov
+                } else {
+                    self.player
+                        .as_ref()
+                        .filter(|_| !vr_on)
+                        .and_then(|p| p.own_views.fov(p.own_view_id(&self.view)?))
+                };
                 // what turns the bus's own camera into the picture: the head's turn,
                 // the field of view setting and the zoom (for the camera left in a
                 // switch as well as for the one taken)
@@ -257,8 +269,13 @@ impl App {
                     let part = p.trailer_driver_seat().map(|s| s.0);
                     p.vehicle.follow_driver_camera(part);
                 }
-                let mut cam =
-                    p.camera_look(&self.view, &base, head_look, self.cam.orbit_dist(Some(p)));
+                let mut cam = p.tracked_camera_look(
+                    &self.view,
+                    &base,
+                    head_look,
+                    self.cam.orbit_dist(Some(p)),
+                    passenger_offset,
+                );
                 finish(&mut cam);
                 // Smooth cockpit camera switch (arrow keys): the camera left comes closer to the one
                 // taken in the bus's own frame each frame, as in Omsi.exe (`cam_approach`); the bus's

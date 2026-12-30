@@ -281,7 +281,11 @@ impl World {
                 log::info!("tile ({tx}, {ty}): terrain cut under flush surfaces");
             }
             let rgba = ts.mask_image(&terrain_at, surface_flush());
-            if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_CUT.var() {
+            // (not with an encrypted pack in play: the map may be its)
+            if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_CUT
+                .var()
+                .filter(|_| omsi_cfg::vfs::protected_reads() == 0)
+            {
                 let a: Vec<u8> = rgba.chunks_exact(4).map(|p| p[3]).collect();
                 if let Some(img) = image::GrayImage::from_raw(ts.size as u32, ts.size as u32, a) {
                     let _ = image::imageops::flip_vertical(&img)
@@ -400,9 +404,8 @@ impl World {
                 for h in &ot.holes {
                     if !outside(&mesh_bounds(h, &pose.rot, pose.pos)) {
                         // (a stray junction left at height zero dug a 30 m pit: Spandau, tile 2382/11287)
-                        if hole_is_buried(h, &pose.rot, pose.pos, &|x, y| {
-                            Self::base_ground(&src, x, y)
-                        }) {
+                        let ground_at = |x, y| Self::base_ground(&src, x, y);
+                        if hole_is_buried(h, &pose.rot, pose.pos, &ground_at) {
                             continue;
                         }
                         let rims: Vec<_> = omsi_geometry::hole_mesh_rims(h, &pose.rot, pose.pos)
@@ -413,6 +416,9 @@ impl World {
                             let ring: Vec<_> = rim.iter().map(|v| v.truncate()).collect();
                             !omsi_geometry::outline_crosses_itself(&ring)
                         };
+                        if !rims.is_empty() && omsi_geometry::rims_above_ground(&rims, &ground_at) {
+                            continue;
+                        }
                         if !rims.is_empty() && rims.iter().all(clean) {
                             cut_rims(&mut ts, &mut hole_rims, &rims, key, p.origin);
                         } else {
@@ -534,6 +540,8 @@ impl World {
         if prepared.len() <= 16 {
             for p in prepared.iter_mut() {
                 for o in p.objects.iter_mut() {
+                    // (worked out here, not on the thread that draws: see `far_textures`)
+                    o.ot.mesh_spheres();
                     let freetex =
                         o.ot.meshes
                             .iter()
@@ -593,6 +601,7 @@ impl World {
             for p in prepared.iter_mut() {
                 p.images = decoded.clone();
             }
+            self.prepare_tree_shapes(prepared, &decoded);
             // (and how a surface object's pictures blend, which `type_gpu` reads from the whole
             // file: 30-60 ms on the thread that draws for St-Servan's crossings and depot)
             let mut seen: hashbrown::HashSet<*const ObjectType> = hashbrown::HashSet::new();
@@ -871,6 +880,7 @@ impl World {
         // (the model's box per type: the same house stands many times)
         let mut boxes: HashMap<*const ObjectType, Option<(glam::Vec3, glam::Vec3)>> =
             HashMap::new();
+        let mut houses = Vec::new();
         for o in &p.objects {
             let kind = catalog::classify(&o.ot.sco);
             if let Some(k) = kind {
@@ -879,6 +889,11 @@ impl World {
                     pos: local(o.pos),
                     id: o.map_id,
                 });
+            }
+            let columns = o.ot.house.get_or_init(|| house_of(&o.ot));
+            if !columns.is_empty() {
+                let at = Mat4::from_translation(glam::Vec3::from(local(o.pos))) * o.xf;
+                houses.push((&columns[..], at));
             }
             let Some((lo, hi)) = *boxes
                 .entry(Arc::as_ptr(&o.ot))
@@ -905,6 +920,7 @@ impl World {
                 g.buildings.push([l[0], l[1], size.z]);
             }
         }
+        g.houses = omsi_geometry::Houses::new(tile_size() as f32, houses.iter().copied());
         if let Some(q) = q {
             for (kind, speed, points) in &q.sound_lines {
                 g.lines.push(omsi_geometry::SoundLine {
@@ -1018,6 +1034,15 @@ mod buried_hole_tests {
             &nowhere
         ));
     }
+}
+
+/// An object type's shape when it is a house, in its own frame.
+fn house_of(ot: &ObjectType) -> Vec<omsi_geometry::Column> {
+    omsi_geometry::house_columns(ot.meshes.iter().map(|m| &m.0), |mesh, slot| {
+        let shadow = ot.mesh_shadow.get(mesh).is_some_and(|s| *s);
+        let (_, materials, overrides) = &ot.meshes[mesh];
+        !shadow && material_alpha(materials, slot as usize, overrides) == AlphaMode::Opaque
+    })
 }
 
 /// The box of an object type's model (its first level of detail), in its own frame.

@@ -13,7 +13,7 @@
 //!
 //! The commands: `init`, `tick {dt}` (the state's background work comes in; the reply is the
 //! snapshot the pages are drawn from), `lists` (maps, buses, weathers), `lines`,
-//! `map_overview` (the Drive page's map), `act {do: …}` (everything a page changes), `cli`
+//! `map_overview {map}` (the Drive page's map, or another one), `act {do: …}` (everything a page changes), `cli`
 //! (the launcher core's own commands: presets, tutorials …).
 //!
 //! On a Mac a game is a process of its own, as the launcher starts it everywhere; on an
@@ -59,6 +59,7 @@ pub(crate) fn game_starting() {
 /// The game in this process ended (or never started): the launcher is back.
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub(crate) fn game_ended() {
+    core::instances::ended_here();
     GAME_RUNNING.store(false, Ordering::Relaxed);
     if let Some(s) = STATE.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         s.launch_hold = None;
@@ -113,8 +114,10 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
     match cmd {
         "init" => {
             prepare_once();
+            crate::launcher::install();
             let mut g = STATE.lock().unwrap_or_else(|e| e.into_inner());
             if g.is_none() {
+                omsi_platform::crash_reports::send();
                 *g = Some(State::new());
                 LISTS_REV.fetch_add(1, Ordering::Relaxed);
             }
@@ -154,8 +157,10 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
                 .collect::<Vec<_>>()
         )),
         "map_overview" => {
+            // (`map`: another map than the duty's, on the day the duty would have there)
+            let other = a.get("map").and_then(|v| v.as_str());
             let look = with_state(|s| {
-                let file = s.choice.map.clone();
+                let file = other.unwrap_or(&s.choice.map).to_string();
                 let global = omsi_cfg::find_in_roots(&file)
                     .map(|(_, p)| p)
                     .unwrap_or_else(|| {
@@ -163,20 +168,24 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
                     });
                 let trip = s
                     .tour()
+                    .filter(|_| other.is_none())
                     .and_then(|t| t.trips.get(s.first_trip().unwrap_or(0)))
                     .map(|t| t.name.clone())
                     .unwrap_or_default();
                 Ok(crate::launcher::mapview::Look {
                     map: file,
                     global,
-                    date: s.choice.date.clone(),
+                    date: other.map_or_else(|| s.choice.date.clone(), |m| date_on(s, m)),
                     trip,
                     entry: s.choice.entry,
                 })
             })?;
             // (the tiles are read here, a second or so on a big map: the state is not held
             // meanwhile - the Swift side asks from a queue of its own)
-            Ok(crate::launcher::mapview::overview(look))
+            let date = look.date.clone();
+            let mut v = crate::launcher::mapview::overview(look);
+            v["date"] = json!(date);
+            Ok(v)
         }
         "find_root" => {
             let given = a
@@ -199,19 +208,39 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
             omsi_launcher_api::call(c, a.get("args").unwrap_or(&json!({})), &Apple)
                 .map_err(anyhow::Error::msg)
         }
+        "friends_end" => {
+            omsi_launcher_api::friends_end();
+            Ok(Value::Null)
+        }
+        "photo" => photo(),
         _ => with_state(|s| state_call(s, cmd, &a)),
     }
+}
+
+/// The next background photo, as a file: a reply is text.
+fn photo() -> anyhow::Result<Value> {
+    let bytes = omsi_launcher_api::call_bytes("backdrop_photo", &json!({}), &Apple)
+        .map_err(anyhow::Error::msg)?;
+    let end = bytes
+        .iter()
+        .position(|b| *b == b'\n')
+        .ok_or_else(|| anyhow::anyhow!("a photo without its description"))?;
+    let head: Value = serde_json::from_slice(&bytes[..end])?;
+    let path = core::cache_dir().join("launcher-backdrop");
+    std::fs::create_dir_all(core::cache_dir())?;
+    std::fs::write(&path, &bytes[end + 1..])?;
+    Ok(json!({ "path": path, "credit": head["credit"] }))
 }
 
 struct Apple;
 
 impl omsi_launcher_api::Platform for Apple {
-    fn renderer(
-        &self,
-        _req: Value,
-        _wait: std::time::Duration,
-    ) -> Result<(Value, Vec<u8>), String> {
-        Err("the Apple launcher draws its pictures through openomsi_preview_frame".into())
+    fn renderer(&self, req: Value, wait: std::time::Duration) -> Result<(Value, Vec<u8>), String> {
+        static SERVICE: std::sync::OnceLock<crate::launcher::InProcess> =
+            std::sync::OnceLock::new();
+        SERVICE
+            .get_or_init(crate::launcher::InProcess::start)
+            .ask(req, wait)
     }
     fn probe(&self) -> Option<Result<Value, String>> {
         Some(Ok(
@@ -260,7 +289,19 @@ fn tick(s: &mut State, dt: f32) {
         s.loading_content,
     );
     let lines_before = (s.lines_for.clone(), s.lines.len(), s.loading_lines);
+    let running: Vec<String> = s
+        .instances
+        .iter()
+        .filter(|i| i.running)
+        .map(|i| i.id.clone())
+        .collect();
     s.update(dt);
+    if running
+        .iter()
+        .any(|id| !s.instances.iter().any(|i| i.running && i.id == *id))
+    {
+        omsi_platform::crash_reports::send();
+    }
     if before
         != (
             s.maps.len(),
@@ -299,6 +340,27 @@ fn tick(s: &mut State, dt: f32) {
     }
 }
 
+/// The depot file of the duty, read from the disk again only when the choice or the content
+/// changed: the launcher asks four times a second.
+fn default_hof(s: &State) -> String {
+    static KEPT: Mutex<(Option<Value>, String)> = Mutex::new((None, String::new()));
+    let c = &s.choice;
+    let key = json!([
+        LISTS_REV.load(Ordering::Relaxed),
+        s.config.root,
+        c.map,
+        c.bus,
+        c.date,
+        c.free,
+        c.line
+    ]);
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if kept.0.as_ref() != Some(&key) {
+        *kept = (Some(key), s.default_hof());
+    }
+    kept.1.clone()
+}
+
 fn snapshot(s: &mut State) -> Value {
     let preview = {
         let p = PREVIEW_STATE.lock().unwrap_or_else(|e| e.into_inner());
@@ -310,7 +372,7 @@ fn snapshot(s: &mut State) -> Value {
     let saved: Vec<Value> = s
         .saved_situations()
         .iter()
-        .map(|x| json!({ "file": x.file.to_string_lossy(), "name": x.name, "saved": x.saved }))
+        .map(|x| json!({ "file": x.file.to_string_lossy(), "name": x.name, "saved": x.saved, "slot": x.slot, "editable": x.editable }))
         .collect();
     let servers: Vec<Value> = s
         .servers
@@ -344,7 +406,7 @@ fn snapshot(s: &mut State) -> Value {
         "loading_lines": s.loading_lines,
         "counts": { "maps": s.maps.len(), "vehicles": s.vehicles.len(), "weathers": s.weathers.len(), "lines": s.lines.len() },
         "choice": s.choice,
-        "default_hof": s.default_hof(),
+        "default_hof": default_hof(s),
         "season": s.season(),
         "first_trip": s.first_trip(),
         "picked_trip": s.picked_trip(),
@@ -396,6 +458,18 @@ fn use_root(s: &mut State, chosen: String) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The duty's date on the map `file`: moved into the years that map allows.
+fn date_on(s: &State, file: &str) -> String {
+    let on = |k: &str| s.settings.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
+    let span = s
+        .maps
+        .iter()
+        .find(|m| m.file == file)
+        .and_then(|m| m.year_span)
+        .filter(|_| !(on("use_real_date") && on("use_real_year")));
+    core::fit_date_to_years(&s.choice.date, span)
+}
+
 fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
     let st = |k: &str| a.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     let what = st("do");
@@ -404,20 +478,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
         "select_map" => {
             let file = st("file");
             if s.choice.map != file {
-                let span = s
-                    .maps
-                    .iter()
-                    .find(|m| m.file == file)
-                    .and_then(|m| m.year_span)
-                    .filter(|_| {
-                        !["use_real_date", "use_real_year"].iter().all(|k| {
-                            s.settings
-                                .get(*k)
-                                .and_then(|v| v.as_bool())
-                                .unwrap_or(false)
-                        })
-                    });
-                s.choice.date = core::fit_date_to_years(&s.choice.date, span);
+                s.choice.date = date_on(s, &file);
             }
             s.select_map(&file);
         }
@@ -559,7 +620,15 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
             }
             s.touched();
         }
-        "launch" => s.launch(),
+        "launch" => match a.get("duty") {
+            Some(own) => {
+                let d = s.duty().with(own)?;
+                if !s.launch_duty(d) {
+                    anyhow::bail!(omsi_ui::tr(&s.status.0).into_owned());
+                }
+            }
+            None => s.launch(),
+        },
         "launch_last" => {
             s.save_pick = a.get("pick").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
             s.launch_last_situation();
@@ -587,6 +656,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
         "save_settings" => {
             core::save_settings(&s.settings)?;
             s.settings_dirty = 0.0;
+            omsi_platform::crash_reports::send();
         }
         "graphics_profile_save" => {
             let name = core::save_graphics_profile(&st("name"), &s.settings)?;
@@ -662,7 +732,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
             omsi_cfg::content_changed();
             s.load_content();
         }
-        "lines" => s.load_lines(),
+        "lines" => s.reload_lines(),
         "delete_situation" => {
             let deleted = core::delete_situation(&s.choice.map, std::path::Path::new(&st("file")))?;
             s.last_sit = None;
@@ -824,9 +894,8 @@ fn preview_release() {
 }
 
 fn preview_thread(rx: std::sync::mpsc::Receiver<PreviewMsg>) {
-    let mut renderer: Option<omsi_render::Renderer> = None;
+    let mut studio = crate::launcher::studio::Studio::default();
     let mut quality = crate::launcher::showroom::Quality::now();
-    let mut failed = false;
     let mut showroom = crate::launcher::showroom::Showroom::new();
     let mut last = Instant::now();
     let mut delivered = u64::MAX;
@@ -835,16 +904,19 @@ fn preview_thread(rx: std::sync::mpsc::Receiver<PreviewMsg>) {
         match m {
             PreviewMsg::Want(look) => {
                 if showroom.follow(&mut quality, false) {
-                    renderer = None;
-                    failed = false;
                     delivered = u64::MAX;
                 }
-                showroom.want(look);
+                if showroom.want(look) {
+                    studio.retry();
+                }
             }
             PreviewMsg::Orbit(dx, dy) => showroom.orbit(dx, dy),
             PreviewMsg::Zoom(k) => showroom.zoom_by(k),
             PreviewMsg::View(v) => showroom.set_view(v),
-            PreviewMsg::Release => return,
+            PreviewMsg::Release => {
+                studio.close();
+                return;
+            }
             PreviewMsg::Frame { w, h, reply } => {
                 // (asked again after a pause: a preview that came back on the screen gets the
                 // picture again, though nothing in it changed)
@@ -852,29 +924,15 @@ fn preview_thread(rx: std::sync::mpsc::Receiver<PreviewMsg>) {
                     delivered = u64::MAX;
                 }
                 asked = Instant::now();
-                if renderer.is_none() && !failed {
-                    let instance = crate::startup::graphics_instance();
-                    match pollster::block_on(omsi_render::Renderer::new_with(
-                        &instance,
-                        None,
-                        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
-                        quality.options,
-                    )) {
-                        Ok(r) => renderer = Some(r),
-                        Err(e) => {
-                            log::warn!("launcher preview: no renderer: {e:#}");
-                            preview_state(
-                                false,
-                                Some(format!(
-                                    "{}: {e:#}",
-                                    omsi_ui::tr("No graphics device for the preview")
-                                )),
-                            );
-                            failed = true;
-                        }
-                    }
+                studio.advance(quality.options, &mut showroom);
+                if let Some(e) = studio.error() {
+                    let what = omsi_ui::tr("No graphics device for the preview");
+                    preview_state(false, Some(format!("{what}: {e}")));
                 }
-                let Some(r) = renderer.as_mut() else {
+                let Some(r) = studio.renderer() else {
+                    if studio.error().is_none() {
+                        preview_state(true, None);
+                    }
                     let _ = reply.send(None);
                     continue;
                 };

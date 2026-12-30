@@ -1,8 +1,8 @@
 //! Enhanced graphics: the volumetric fog (volumetric_fog.wgsl, the settings'
-//! `volumetric_fog`). The air between the camera and the depth prepass is marched at half
-//! size each frame, blended into the frames before, and exchanged over the full picture for
-//! the analytic air the main pass laid on. Off - or in Vanilla, or where the pipelines could
-//! not be made - the main pass's analytic fog is all there is, as before.
+//! `volumetric_fog`). The air between the camera and the depth prepass is marched at a
+//! quarter of the size each frame, blended into the frames before, and exchanged over the
+//! full picture for the analytic air the main pass laid on. Off - or in Vanilla, or where the
+//! pipelines could not be made - the main pass's analytic fog is all there is, as before.
 
 use crate::passes::{FrameCtx, PassTimers};
 use crate::pipelines::common::*;
@@ -16,8 +16,10 @@ const NOISE_SIZE: u32 = 64;
 const BANKS: [f64; 3] = [260.0, 260.0, 70.0];
 const EDDIES: [f64; 3] = [52.0, 52.0, 26.0];
 /// Steps along a ray: the settings' cloud quality (`Lighting::low_clouds`) halves them.
-const STEPS: f32 = 24.0;
-const STEPS_LOW: f32 = 12.0;
+const STEPS: f32 = 16.0;
+const STEPS_LOW: f32 = 8.0;
+/// The picture's pixels one marched ray stands for, a side - the shader's `VF_CELL`.
+const CELL: u32 = 4;
 /// How far the air is marched (m): past it the analytic fog goes on. Through a broken sky
 /// the sun's beams are followed farther (they stand kilometres long under the clouds).
 const REACH: f32 = 1200.0;
@@ -34,7 +36,7 @@ pub(crate) struct VolFogUniform {
     pub(crate) detail: [f32; 4],
 }
 
-/// The half-size results of one picture size: each frame marches into one pair and reads
+/// The quarter-size results of one picture size: each frame marches into one pair and reads
 /// the other (the last frame's), and the composite reads the one just marched.
 struct Targets {
     size: (u32, u32),
@@ -66,6 +68,8 @@ pub(crate) struct VolFog {
     sampler: wgpu::Sampler,
     targets: Option<Targets>,
     frame: u32,
+    /// Whether this frame's air was marched (then it goes over the picture).
+    marched: bool,
     last: Option<Last>,
     /// How far the wind has carried the banks and the eddies since the start (m, world).
     drift: [DVec3; 2],
@@ -106,7 +110,7 @@ impl VolFog {
             let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("volumetric fog"),
                 entries: &[
-                    uniform_entry(0, wgpu::ShaderStages::FRAGMENT),
+                    uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
                     texture_entry(
                         1,
                         wgpu::TextureSampleType::Depth,
@@ -114,12 +118,12 @@ impl VolFog {
                     ),
                     texture_entry(
                         2,
-                        wgpu::TextureSampleType::Float { filterable: false },
+                        wgpu::TextureSampleType::Float { filterable: true },
                         wgpu::TextureViewDimension::D2,
                     ),
                     texture_entry(
                         3,
-                        wgpu::TextureSampleType::Float { filterable: false },
+                        wgpu::TextureSampleType::Float { filterable: true },
                         wgpu::TextureViewDimension::D2,
                     ),
                     texture_entry(
@@ -180,7 +184,8 @@ impl VolFog {
                 "fs_vol_composite",
                 &[target(hdr_format, Some(exchange))],
             )
-            .vs("vs_vol_fog")
+            .vs("vs_vol_over")
+            .depth(depth_test(wgpu::CompareFunction::Greater))
             .create(device);
             let noise = noise_texture(device, queue);
             let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -207,13 +212,14 @@ impl VolFog {
                 sampler,
                 targets: None,
                 frame: 0,
+                marched: false,
                 last: None,
                 drift: [DVec3::ZERO; 2],
             }
         })
     }
 
-    /// The half-size targets and bind groups for this picture size and depth prepass.
+    /// The quarter-size targets and bind groups for this picture size and depth prepass.
     fn ensure_targets(
         &mut self,
         device: &wgpu::Device,
@@ -229,16 +235,16 @@ impl VolFog {
         {
             return;
         }
-        let half = wgpu::Extent3d {
-            width: w.div_ceil(2),
-            height: h.div_ceil(2),
+        let small = wgpu::Extent3d {
+            width: w.div_ceil(CELL),
+            height: h.div_ceil(CELL),
             depth_or_array_layers: 1,
         };
         let make = |label: &str, format: wgpu::TextureFormat| {
             device
                 .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
-                    size: half,
+                    size: small,
                     mip_level_count: 1,
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
@@ -308,46 +314,53 @@ impl Renderer {
     /// Whether this frame's picture gets the volumetric fog in place of the analytic one:
     /// the option, the pipelines and the Enhanced picture (`enh.vol_fog.x`).
     pub(crate) fn vol_fog_enabled(&self, lighting: &Lighting) -> bool {
-        self.options.volumetric_fog && lighting.enhanced && self.lights.vol_fog.is_some()
+        self.options.volumetric_fog
+            && lighting.enhanced
+            && !lighting.plain
+            && self.lights.vol_fog.is_some()
     }
 
-    /// The volumetric fog over this frame's picture, before the lamps' light in the air is
-    /// added to it (`encode_fog_lamps`); true when it was drawn (the shafts are its then).
-    /// `view`: the picture to draw over (`None`: nothing to draw this frame).
-    pub(crate) fn encode_vol_fog(
+    /// The air of this frame marched into the small picture, before the main pass: it wants the
+    /// prepass's depth and the shadow maps only, and after the main pass it held up what follows.
+    pub(crate) fn encode_vol_march(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         f: &FrameCtx,
         vp_mat: Mat4,
-        view: Option<&wgpu::TextureView>,
         timers: &mut PassTimers,
-    ) -> bool {
+    ) {
+        // (a mirror has none, and drawing it leaves the window's history alone)
+        if !f.with_overlays {
+            return;
+        }
+        // Drawn wherever the camera looks while there is anything to show of it (`shown`): by
+        // the sun's shafts alone it came and went as the camera turned.
+        // (asked before the pass is taken out: `vol_fog_enabled` looks whether it is there)
+        let wanted = self.vol_fog_enabled(f.lighting)
+            && f.enhanced
+            && f.prepass_on
+            && f.masked_frame
+            && self.tone.enh_last.vol_fog2[3] > 0.0;
         let Some(mut vf) = self.lights.vol_fog.take() else {
-            return false;
+            return;
         };
-        let drawn = match view {
-            Some(view) if self.vol_fog_enabled(f.lighting) => {
-                self.record_vol_fog(&mut vf, encoder, scene, f, vp_mat, view, timers)
-            }
-            _ => false,
-        };
-        if !drawn {
+        vf.marched = wanted && self.record_vol_march(&mut vf, encoder, scene, f, vp_mat, timers);
+        if !vf.marched {
             vf.last = None;
+            vf.targets = None;
         }
         self.lights.vol_fog = Some(vf);
-        drawn
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn record_vol_fog(
+    fn record_vol_march(
         &self,
         vf: &mut VolFog,
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         f: &FrameCtx,
         vp_mat: Mat4,
-        view: &wgpu::TextureView,
         timers: &mut PassTimers,
     ) -> bool {
         let (Some(ao), Some(cam_bg)) = (self.targets.ao.as_ref(), scene.camera_bind_group.as_ref())
@@ -355,6 +368,9 @@ impl Renderer {
             return false;
         };
         let (w, h) = (f.width, f.height);
+        if (ao.depth_tex.width(), ao.depth_tex.height()) != (w, h) {
+            return false;
+        }
         vf.ensure_targets(&self.device, w, h, &ao.depth_tex, &ao.depth_view);
         let exposure = self.tone.enh_last.exposure[0].max(1e-12);
         let cam_rel = f.cam_rel;
@@ -372,16 +388,27 @@ impl Renderer {
         };
         vf.frame = vf.frame.wrapping_add(1);
         let k = (vf.frame & 1) as usize;
-        // (the 2 x 2 block's pixels in a crossed order, and the steps' start by the golden ratio)
-        let sub = [0.0, 3.0, 1.0, 2.0][(vf.frame % 4) as usize];
+        // (the block's pixels in a scattered order: 7 and 16 share no factor)
+        let sub = (vf.frame % (CELL * CELL) * 7 % (CELL * CELL)) as f32;
         let detail = wrapped(f.ro - vf.drift[1], EDDIES);
-        let half = (w.div_ceil(2), h.div_ceil(2));
+        let inv = vp_mat.inverse();
+        // (aboard, the cab's air is clear: its pixels fail the composite's depth test)
+        let aboard = (f.lighting.inside.as_ref())
+            .is_some_and(|bus| crate::point_in_vehicle_box(f.camera.position, bus));
+        let ahead = (inv.project_point3(Vec3::new(0.0, 0.0, 0.5)) - cam_rel).normalize_or_zero();
+        let from = vp_mat.project_point3(cam_rel + ahead * if aboard { 2.0 } else { 0.3 });
         let u = VolFogUniform {
-            inv_view_proj: vp_mat.inverse().to_cols_array_2d(),
+            inv_view_proj: inv.to_cols_array_2d(),
             prev_view_proj: prev_vp.to_cols_array_2d(),
-            size: [w as f32, h as f32, half.0 as f32, half.1 as f32],
+            size: [
+                w as f32,
+                h as f32,
+                w.div_ceil(CELL) as f32,
+                h.div_ceil(CELL) as f32,
+            ],
             march: [
-                if f.lighting.low_clouds {
+                // (a thick fog is marched over a short way: half the steps are as dense)
+                if f.lighting.low_clouds || self.tone.enh_last.vol_fog[2] < 400.0 {
                     STEPS_LOW
                 } else {
                     STEPS
@@ -391,7 +418,7 @@ impl Renderer {
                 ratio,
             ],
             prev_cam: [prev_cam.x, prev_cam.y, prev_cam.z, sub],
-            detail: [detail.x, detail.y, detail.z, 0.0],
+            detail: [detail.x, detail.y, detail.z, from.z.clamp(0.0, 1.0)],
         };
         self.queue.write_buffer(&vf.buf, 0, bytemuck::bytes_of(&u));
         let t = vf.targets.as_ref().unwrap();
@@ -433,29 +460,6 @@ impl Renderer {
             pass.set_bind_group(2, &t.march[k], &[]);
             pass.draw(0..3, 0..1);
         }
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("volumetric fog composite"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            pass.set_pipeline(&vf.composite);
-            pass.set_bind_group(0, cam_bg, &[]);
-            pass.set_bind_group(1, &vf.empty, &[]);
-            pass.set_bind_group(2, &t.composite[k], &[]);
-            pass.draw(0..3, 0..1);
-        }
         vf.last = Some(Last {
             view_proj: vp_mat,
             ro: f.ro,
@@ -465,13 +469,59 @@ impl Renderer {
         });
         true
     }
+
+    /// The marched air over this frame's picture `view`, before the lamps' light in the air is
+    /// added to it (`encode_fog_lamps`).
+    pub(crate) fn encode_vol_composite(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        scene: &Scene,
+        view: &wgpu::TextureView,
+    ) {
+        let (Some(vf), Some(ao), Some(cam_bg)) = (
+            self.lights.vol_fog.as_ref().filter(|v| v.marched),
+            self.targets.ao.as_ref(),
+            scene.camera_bind_group.as_ref(),
+        ) else {
+            return;
+        };
+        let Some(t) = vf.targets.as_ref() else {
+            return;
+        };
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("volumetric fog composite"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            // (read only: the shader reads it as well)
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &ao.depth_view,
+                depth_ops: None,
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&vf.composite);
+        pass.set_bind_group(0, cam_bg, &[]);
+        pass.set_bind_group(1, &vf.empty, &[]);
+        pass.set_bind_group(2, &t.composite[(vf.frame & 1) as usize], &[]);
+        pass.draw(0..3, 0..1);
+    }
 }
 
 /// The enhanced uniform's slots (enhanced_common.wgsl `vol_fog`, `vol_fog2`) for the volumetric
 /// fog `vf` (`None`: off this frame), and the wind's drift of the fog carried on by `dt`: x 1
 /// with the volumetric fog on, y how much the fog thickens and thins in banks (0 even), z how
 /// far the air is marched (m); xyz of the second the banks' offset in the noise (m, within its
-/// period).
+/// period), w how much of it all is shown (`shown`).
 pub(crate) fn slots(
     vf: Option<&mut VolFog>,
     lighting: &Lighting,
@@ -505,25 +555,34 @@ pub(crate) fn slots(
         0.0
     };
     let reach = march_reach(weather_fog, lighting.cloud_density > 0.0 && cloud_shadows);
+    // (the haze is lost in a thick fog of the weather's own: none to march there)
+    let haze = ground_haze(lighting) * (1.0 - weather_fog / HAZE_FOG_OUT).clamp(0.0, 1.0);
     (
+        [1.0, 0.85 * droplets, reach, haze],
         [
-            1.0,
-            0.85 * droplets,
-            reach,
-            // (the haze is lost in a thick fog of the weather's own: none to march there)
-            ground_haze(lighting) * (1.0 - weather_fog / HAZE_FOG_OUT).clamp(0.0, 1.0),
+            banks.x,
+            banks.y,
+            banks.z,
+            shown(haze, weather_fog * droplets),
         ],
-        [banks.x, banks.y, banks.z, 0.0],
     )
+}
+
+/// How much of the marched air is shown in place of the analytic one (0: none, and it is not
+/// marched): all of it in a mist or a low sun's haze, none in the thin even air of a fair day,
+/// of rain or of snow, where the two look alike. It fades between, so nothing pops.
+pub(crate) fn shown(haze: f32, mist: f32) -> f32 {
+    crate::atmosphere::smoothstep(0.0012, 0.003, mist).max((haze / 0.0006).min(1.0))
 }
 
 /// The low haze over the ground the volumetric fog marches besides the weather's own fog
 /// (1/m at the ground, thinning over some 40 m - volumetric_fog.wgsl `HAZE_HEIGHT`): the
 /// moisture and dust of the lowest air, thickest round sunrise and sunset (dew and the
-/// evening's cooling), faint at noon, swept away by wind and washed out by rain. It is what
-/// shows the sun's shafts through the crowns and between the houses on a clear morning, a
-/// low sun's beams through a street's trees - the weather's fog alone is zero then, and
-/// the air was as clear as a vacuum to them.
+/// evening's cooling), swept away by wind and washed out by rain. It is what shows the
+/// sun's shafts through the crowns and between the houses on a clear morning, a low sun's
+/// beams through a street's trees - the weather's fog alone is zero then, and the air was as
+/// clear as a vacuum to them. None under a high sun, where it only greyed the picture, nor in
+/// the dark, where nothing lights it: the clear day and the clear night cost no march.
 pub(crate) fn ground_haze(lighting: &Lighting) -> f32 {
     let alt = lighting
         .sun_dir
@@ -533,19 +592,16 @@ pub(crate) fn ground_haze(lighting: &Lighting) -> f32 {
         .asin()
         .to_degrees();
     let low_sun = (-((alt - 3.0) / 10.0).powi(2)).exp();
-    let night = crate::atmosphere::smoothstep(-2.0, -10.0, alt);
-    let base = HAZE_NOON + (HAZE_LOW_SUN - HAZE_NOON) * low_sun;
-    let base = base + (HAZE_NIGHT - base) * night;
+    let day = crate::atmosphere::smoothstep(-10.0, -2.0, alt);
     let wind = lighting.wind.truncate().length();
     let swept = 1.0 / (1.0 + wind / 5.0);
     let washed = 1.0 - 0.6 * lighting.rain.clamp(0.0, 1.0);
-    base * swept * washed
+    (HAZE_LOW_SUN * low_sun * day * swept * washed - HAZE_UNSEEN).max(0.0)
 }
 
-/// The ground haze's density round a low sun, at noon and at night (1/m).
+/// The ground haze's density round a low sun, and what is too thin to see (1/m).
 const HAZE_LOW_SUN: f32 = 0.0035;
-const HAZE_NOON: f32 = 0.00045;
-const HAZE_NIGHT: f32 = 0.0009;
+const HAZE_UNSEEN: f32 = 0.0004;
 /// The weather's fog (1/m) at which the ground haze is gone in it.
 const HAZE_FOG_OUT: f32 = 0.004;
 
