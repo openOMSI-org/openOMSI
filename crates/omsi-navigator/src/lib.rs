@@ -189,6 +189,8 @@ const PITCH: f64 = 52.0;
 /// Off the route for this long (s) before a way back is looked for, and between tries.
 const OFF_ROUTE_AFTER: f32 = 2.0;
 const REROUTE_EVERY: f32 = 2.5;
+/// Off the route for this long (s) before a way back may leave out the next stop.
+const SKIP_STOP_AFTER: f32 = 30.0;
 
 /// One stop of the trip for the map.
 #[derive(Debug, Clone)]
