@@ -981,6 +981,7 @@ impl State {
             }),
             tutorial: None,
             situation: None,
+            visit_depot: false,
             own_clock: false,
             depot: None,
         }
