@@ -30,6 +30,10 @@ override SNOW: bool = true;
 override WET: bool = true;
 // false: an Enhanced surface no lamp reaches (`Renderer::reached`), its registers left out.
 override LAMPS: bool = true;
+// false: light mode, which never has the sun's shadows.
+override SUN_SHADOWS: bool = true;
+// false: a renderer without ambient occlusion.
+override AO: bool = true;
 // true: the classic picture; false in the full shading leaves it to the camera.
 override CLASSIC: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.

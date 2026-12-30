@@ -23,6 +23,7 @@ pub(crate) struct SceneBase {
     /// setting (`road_mip_bias`).
     road_mip_bias: f64,
     light: bool,
+    ao: bool,
     /// The shading without the weather's code (`DRY`, see `dry.rs`).
     pub(crate) dry: Option<super::dry::Look>,
     /// The shading of a rainy frame without snow (`SNOW` off).
@@ -283,6 +284,7 @@ impl SceneBase {
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
             light: options.light,
+            ao: options.ssao,
             dry: options.studio.then_some(if options.classic_only {
                 super::dry::Look::Classic
             } else {
@@ -363,6 +365,8 @@ impl SceneBase {
                 .contains(&Some(super::dry::Look::Unlit))
                 .then_some(("LAMPS", 0.0)),
         )
+        .chain((self.light && !crate::gl_backend()).then_some(("SUN_SHADOWS", 0.0)))
+        .chain((!self.ao && !crate::gl_backend()).then_some(("AO", 0.0)))
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {

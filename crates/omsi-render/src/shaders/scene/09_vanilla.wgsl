@@ -203,7 +203,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     var ao = 1.0;
     // (not on a blended surface: the AO is the opaque depth's, and a translucent door
     // showed the shade of what stood behind it)
-    if (!PANE && camera.clouds.w > 0.5 && mode < 1.5) {
+    if (AO && !PANE && camera.clouds.w > 0.5 && mode < 1.5) {
         ao = ao_at(in.clip.xy, in.world);
     }
     // (and the PBR set's own occlusion map, on the same indirect light)
