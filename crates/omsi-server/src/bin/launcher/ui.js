@@ -22,6 +22,9 @@ const TEXT = {
     offline: "Start the server to change these.", sent: "Sent.", noPlayers: "No players connected.",
     player: "Player", vehicle: "Bus", line: "Line", online: "Online", kick: "Kick", ban: "Ban", unban: "Unban",
     unbanAsk: "Let {name} in again?",
+    tabMods: "Mods", modsWait: "Waiting for you", modsHelp: "Buses players brought that this server does not have. Nobody else gets one before you approve it.",
+    modsDone: "Approved and refused", noMods: "Nothing is waiting.", noModsDone: "Nothing yet.", approve: "Approve", refuse: "Refuse", author: "Author", unknown: "not named", size: "Size", sentBy: "Driven by",
+    refuseAsk: "Refuse {name}? It is deleted here and not taken again.", approved: "approved", refused: "refused", did_mod: "Mod:",
     stopAsk: "Stop the server with {n} players connected?", restartAsk: "Restart the server with {n} players connected? They have to rejoin.",
     waiting: "Saved, but the running server does not have it yet: {list}.",
     found: "{n} settings", none: "No setting matches. Try another word.", more: "{n} advanced settings hidden.",
@@ -67,6 +70,9 @@ const TEXT = {
     offline: "Ligue o servidor pra mudar isto.", sent: "Enviado.", noPlayers: "Nenhum jogador conectado.",
     player: "Jogador", vehicle: "Ônibus", line: "Linha", online: "Online", kick: "Expulsar", ban: "Banir", unban: "Desbanir",
     unbanAsk: "Deixar {name} entrar de novo?",
+    tabMods: "Mods", modsWait: "Esperando você", modsHelp: "Ônibus que os jogadores trouxeram e este servidor não tem. Ninguém mais recebe nenhum antes de você aprovar.",
+    modsDone: "Aprovados e recusados", noMods: "Nada esperando.", noModsDone: "Nada ainda.", approve: "Aprovar", refuse: "Recusar", author: "Autor", unknown: "sem nome", size: "Tamanho", sentBy: "Quem dirige",
+    refuseAsk: "Recusar {name}? Ele é apagado daqui e não é aceito de novo.", approved: "aprovado", refused: "recusado", did_mod: "Mod:",
     stopAsk: "Parar o servidor com {n} jogadores conectados?", restartAsk: "Reiniciar o servidor com {n} jogadores conectados? Eles vão ter que entrar de novo.",
     waiting: "Salvo, mas o servidor ligado ainda não tem: {list}.",
     found: "{n} configurações", none: "Nada com essa palavra. Tente outra.", more: "{n} avançadas escondidas.",
@@ -229,8 +235,10 @@ function showLive() {
   if ($("ctl-note").dataset.sent !== "1") put("ctl-note", why("offline"));
   put("people-note", why("offlinePeople"));
   put("chat-note", why("offlinePeople"));
+  if ($("mods-note").dataset.sent !== "1") put("mods-note", why("offline"));
   showPlayers(on ? live.players || [] : [], on);
   showBans(on ? live.bans || [] : []);
+  showMods(on ? live.mods || [] : [], on);
   showPlayer();
   if (!on) {
     $("s-players").textContent = `0 / ${state?.server_cfg.max_players ?? "-"}`;
@@ -280,6 +288,22 @@ function showBans(bans) {
     [action("unban", b.name, "b" + b.id, async () => {
       if (await ask(T("unbanAsk", { name: b.name }), T("unban"))) op({ op: "unban", id: b.id }, "people-note");
     })]]))]);
+}
+
+// The mods players sent: an admin's word on each (`mods::vehicles::approval`).
+function showMods(mods, on) {
+  const wait = mods.filter(m => m.ok == null), done = mods.filter(m => m.ok != null);
+  put("n-mods", wait.length ? `(${wait.length})` : "");
+  const word = (m, ok) => action(ok ? "approve" : "refuse", busName(m.bus), `m${ok}${m.id}`, async () => {
+    if (ok || await ask(T("refuseAsk", { name: busName(m.bus) }), T("refuse"))) op({ op: "mod", id: m.id, ok }, "mods-note");
+  }, ok ? "go" : "");
+  const what = m => el("span", {}, busName(m.bus), " ", el("small", { className: "muted" }, `${m.bus} · ${m.id.slice(3, 15)}`));
+  const rows = (list, last, acts) => [table([T("vehicle"), T("author"), T("size"), last, ""], list.map(m => [what(m),
+    [m.author || T("unknown"), m.link].filter(Boolean).join(" · "), m.bytes ? `${Math.max(1, Math.round(m.bytes / 1e6))}\u00a0MB` : "-",
+    m.ok == null ? m.from.join(", ") || "-" : `${T(m.ok ? "approved" : "refused")}, ${T("by", { v: byWhom(m.by) })}`, acts(m)]))];
+  const none = text => on ? [el("p", { className: "muted" }, T(text))] : [];
+  drawIn($("mods-wait"), [on, wait], () => wait.length ? rows(wait, T("sentBy"), m => [word(m, true), word(m, false)]) : none("noMods"));
+  drawIn($("mods-done"), [on, done], () => done.length ? rows(done, "", m => [word(m, !m.ok)]) : none("noModsDone"));
 }
 
 // ---- one player ---------------------------------------------------------------------------
