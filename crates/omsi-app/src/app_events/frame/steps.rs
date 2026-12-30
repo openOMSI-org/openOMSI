@@ -263,6 +263,8 @@ pub(crate) fn humans_by_hour(
     });
     (h.events.date, h.events.weekday) = (clock.date_code(), clock.weekday());
     h.events.scale = pax_density;
+    h.school.day = clock.weekday() < 5 && !k.holiday && !k.school_holiday;
+    h.school.date = Some((clock.year, clock.day_of_year));
     h.today = Default::default();
     if extended.is_none() {
         h.today = omsi_sim::day_shape::Today {

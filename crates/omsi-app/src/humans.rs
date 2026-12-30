@@ -96,6 +96,7 @@ impl Humans {
         self.events.on = s.pax_events;
         self.lost.on = s.pax_lost_property;
         self.loud.on = s.pax_loud;
+        self.school.on = s.pax_school;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
         let late_min = map.map_or(s.pax_late_tolerance_min, |g| {

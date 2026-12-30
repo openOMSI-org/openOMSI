@@ -268,7 +268,7 @@ impl PeopleSim {
     /// Whether the stops fill by their own numbers rather than by the timetable's trips:
     /// out on a free drive, or on a duty whose timetable has no trip due anywhere (#3841).
     /// A player who turned that off in the settings keeps the timetable rule in either case.
-    fn stops_fill_by_numbers(&self) -> bool {
+    pub(super) fn stops_fill_by_numbers(&self) -> bool {
         let working = self.duty.is_some()
             && self
                 .due_dests
@@ -552,12 +552,29 @@ impl PeopleSim {
     /// A person put at a free waiting place of stop `id` (sub_626044) with a destination
     /// drawn from the stop's (sub_61baa8); they settle there as task 6 does.
     pub fn spawn_waiting(&mut self, world: &dyn World, id: i64) -> Option<usize> {
+        self.spawn_waiting_as(world, id, None)
+    }
+
+    /// The same with the figure and the destination given, if they are.
+    pub(super) fn spawn_waiting_as(
+        &mut self,
+        world: &dyn World,
+        id: i64,
+        given: Option<(usize, &str)>,
+    ) -> Option<usize> {
         if self.stops.get(&id)?.taken.iter().all(|t| *t) || !self.pool_room() {
             return None;
         }
         let k = self.take_spot(id, Carry::None)?;
         let sp = self.stops[&id].spots[k].clone();
-        let (dest, line) = self.draw_dest(id);
+        let (dest, line) = match given {
+            Some((_, to)) => {
+                let lines = &self.stops[&id].lines;
+                let line = lines.iter().position(|(n, _)| n.trim() == to.trim());
+                (Some(to.to_string()), line)
+            }
+            None => self.draw_dest(id),
+        };
         let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
         let mut pax = Pax::new(walk, self.rand_f());
         pax.stop = Some(id);
@@ -567,7 +584,15 @@ impl PeopleSim {
         pax.dest = dest.clone();
         pax.line = line;
         pax.st = 0;
-        let Some(i) = self.spawn(world, sp.pos, sp.face, State::Pax(Box::new(pax))) else {
+        let state = State::Pax(Box::new(pax));
+        let made = match given {
+            Some((kind, _)) => {
+                let dress = spawn::Dress::ForWeather(None);
+                self.spawn_dressed(world, sp.pos, sp.face, state, Some(kind), dress)
+            }
+            None => self.spawn(world, sp.pos, sp.face, state),
+        };
+        let Some(i) = made else {
             self.free_spot(id, k);
             return None;
         };

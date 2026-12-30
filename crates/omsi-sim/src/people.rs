@@ -74,6 +74,7 @@ mod changeover;
 pub mod events;
 pub mod lost_property;
 pub mod loud;
+pub mod school;
 pub mod sway;
 #[rustfmt::skip]
 pub mod door_requests;

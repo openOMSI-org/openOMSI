@@ -128,6 +128,7 @@ timetable, depot and AI files.
 | `Holidays.txt` | `[holidays]` ranges and `[holiday]` single days, each with a name |
 | `timezone.txt` | `[timezone]`, `[DST]`, `[location]` |
 | `events.txt` | openOMSI's own, optional: events near a stop (setting "Events at stops"). Per event an `[event]`, then its name, its stops (`;` between them), when it begins and ends (`20:00`, `22:15`), how many people come (at most 400) and its days: `1` to `7` for Monday to Sunday (`67`: at the weekend), a date `20270514`, or an empty line for every day |
+| `schools.txt` | openOMSI's own, optional: where the setting "Pupils on school days" has pupils ride to. Per school a `[school]`, then the name of its stop, when lessons begin and when they end (`8:00`, `13:15`; a line left empty is that). Without the file a stop named after a school (Schule, Gymnasium, School, ...) is one |
 | `humans.txt` | The people the map's pedestrians and passengers are drawn from, one `Humans\<group>\<file>.hum` per line |
 | `parklist_p.txt`, `parklist_p_<n>.txt` | Parked-car objects (see [Parking spaces](#parking-spaces)) |
 | `ailists.cfg` | AI vehicle groups and depots |

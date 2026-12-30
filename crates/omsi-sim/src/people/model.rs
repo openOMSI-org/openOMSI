@@ -525,6 +525,8 @@ pub struct PeopleSim {
     pub lost: super::lost_property::LostProperty,
     /// A loud passenger on a late trip.
     pub loud: super::loud::LoudPassengers,
+    /// Pupils on school days.
+    pub school: super::school::SchoolTraffic,
     /// Passengers pay the exact fare: no change is ever due.
     pub exact_fare: bool,
     /// What the fares are paid with (#3466); None: as the ticket pack says.
