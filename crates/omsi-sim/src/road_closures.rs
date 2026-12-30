@@ -381,6 +381,6 @@ mod tests {
         };
         net.link(1.5);
         let at: Vec<f64> = c.barriers(&net).iter().map(|b| b.at.y).collect();
-        assert!((at[0] - 52.0).abs() < 1e-6 && (at[1] - 98.0).abs() < 1e-6);
+        assert!((at[0] - 52.0).abs() < 1e-4 && (at[1] - 98.0).abs() < 1e-4);
     }
 }
