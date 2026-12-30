@@ -9944,6 +9944,36 @@ _version: 2
   en: "Midday"
 "Length of the duty":
   en: "Length of the duty"
+"Weekly roster":
+  en: "Weekly roster"
+"A week of shifts from this map's own timetable, from the date of the Drive page on.":
+  en: "A week of shifts from this map's own timetable, from the date of the Drive page on."
+"This free-drive roster is separate from Career's Your roster: skipping or swapping a shift costs nothing.":
+  en: "This free-drive roster is separate from Career's Your roster: skipping or swapping a shift costs nothing."
+"Shifts a week":
+  en: "Shifts a week"
+"Propose a week":
+  en: "Propose a week"
+"Propose a new week in place of this one?":
+  en: "Propose a new week in place of this one?"
+"Early shift":
+  en: "Early shift"
+"Late shift":
+  en: "Late shift"
+"Night shift":
+  en: "Night shift"
+"Day off":
+  en: "Day off"
+"Next shift":
+  en: "Next shift"
+"Set up":
+  en: "Set up"
+"All shifts of this week are done.":
+  en: "All shifts of this week are done."
+"This map has no shifts for this week.":
+  en: "This map has no shifts for this week."
+"This shift is no longer in the timetable: swap it for another.":
+  en: "This shift is no longer in the timetable: swap it for another."
 "Any length":
   en: "Any length"
 "Up to 1.5 hours":

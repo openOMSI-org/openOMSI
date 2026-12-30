@@ -71,7 +71,6 @@ function limits() {
 
 let rolls = 0;
 export async function roll(wish) {
-  const mine = ++rolls;
   // (the clock runs on by itself, or the server's: only a duty of now can be driven on time)
   const sync = !!S.settings?.time_sync;
   const fixed = realTime() || sync || S.choice.lan_mode === 'join';
@@ -81,15 +80,23 @@ export async function roll(wish) {
     toast(t('No duty of this map fits: allow another time or length.'), 'error');
     return;
   }
+  await setUpDuty(found, wish.starred);
+}
+
+/** The Drive page filled in with a duty, and a bus for it. False: something else was chosen
+ * meanwhile. */
+export async function setUpDuty(found, starred) {
+  const mine = ++rolls;
   const { map } = S.choice;
   const given = found.tour.ai_group ? await call('tour_buses', { map, group: found.tour.ai_group, date: S.choice.date }).catch(() => []) : [];
   // (rolled again, or another map chosen, while the buses were read)
-  if (mine !== rolls || map !== S.choice.map) return;
-  const bus = busForDuty(given, selectableVehicles(), curMap(), wish.starred ? S.favourites : null);
+  if (mine !== rolls || map !== S.choice.map) return false;
+  const bus = busForDuty(given, selectableVehicles(), curMap(), starred ? S.favourites : null);
   choose({ free: false, ...(bus && { ...bus, hof_manual: false }) });
   chooseTour(found.tour, found.trip, found.line);
   if (!bus) toast(t('None of these buses can drive on this map: your bus stays.'));
   else toast(`${t('Line')} ${found.trip.line || found.line.name} | ${t('Tour')} ${found.tour.number} | ${hms(found.trip.departure)}`, 'ok');
+  return true;
 }
 
 /** The button and, beside it, its limits. */
