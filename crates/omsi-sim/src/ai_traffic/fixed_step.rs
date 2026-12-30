@@ -131,7 +131,7 @@ impl TrafficSim {
         let p = &mut self.poses;
         p.shown.clear();
         p.actual.clear();
-        if !self.replayed.is_empty() {
+        if self.replayed_only || !self.replayed.is_empty() {
             self.show_replayed();
             return;
         }
@@ -187,6 +187,15 @@ impl TrafficSim {
                 .get(&c.id)
                 .filter(|at| at.len() == 1 + v.trailers.len())
             else {
+                if self.replayed_only {
+                    p.shown.push((i, p.actual.len() as u32));
+                    p.actual.push((v.position, v.heading, v.pitch, v.bank));
+                    v.position.z -= AWAY;
+                    for t in &mut v.trailers {
+                        p.actual.push((t.position, t.heading, t.pitch, t.bank));
+                        t.position.z -= AWAY;
+                    }
+                }
                 continue;
             };
             p.shown.push((i, p.actual.len() as u32));
@@ -219,6 +228,9 @@ impl TrafficSim {
         p.actual.clear();
     }
 }
+
+/// How far under the ground a car is that a saved replay does not show (m).
+const AWAY: f64 = 5_000.0;
 
 /// The cars' poses kept for drawing between two steps (see `TrafficSim::advance`), in flat
 /// lists reused from step to step and frame to frame.

@@ -4,6 +4,7 @@
 //! game's `App`, the renderer or the network.
 
 pub mod career;
+pub mod eco;
 pub mod journey;
 pub mod real_time;
 pub mod score;

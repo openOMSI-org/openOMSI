@@ -190,6 +190,11 @@ pub fn hand_slot(side: usize) -> usize {
     HAND[side.min(1)]
 }
 
+/// The bone slot of the head.
+pub fn head_slot() -> usize {
+    HEAD
+}
+
 /// [`skin`] of `mesh` with its positions and normals replaced (see [`curl_hands`]).
 pub fn skin_from(
     mesh: &HumanMesh,
