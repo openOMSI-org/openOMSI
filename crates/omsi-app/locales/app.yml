@@ -9884,6 +9884,34 @@ _version: 2
   en: "Random bus"
 "A random bus of the ones shown, with one of its paints":
   en: "A random bus of the ones shown, with one of its paints"
+"Random duty":
+  en: "Random duty"
+"Picks a line, a tour, a trip and a bus that suits them":
+  en: "Picks a line, a tour, a trip and a bus that suits them"
+"Limits of the random duty":
+  en: "Limits of the random duty"
+"Any time":
+  en: "Any time"
+"Within the next hour":
+  en: "Within the next hour"
+"Midday":
+  en: "Midday"
+"Length of the duty":
+  en: "Length of the duty"
+"Any length":
+  en: "Any length"
+"Up to 1.5 hours":
+  en: "Up to 1.5 hours"
+"1.5 to 4 hours":
+  en: "1.5 to 4 hours"
+"More than 4 hours":
+  en: "More than 4 hours"
+"Starred buses only":
+  en: "Starred buses only"
+"No duty of this map fits: allow another time or length.":
+  en: "No duty of this map fits: allow another time or length."
+"None of these buses can drive on this map: your bus stays.":
+  en: "None of these buses can drive on this map: your bus stays."
 "Announcements":
   en: "Announcements"
 "How loud the stop announcements of the bus you drive are":
