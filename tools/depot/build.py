@@ -54,7 +54,7 @@ def write(name, title, meshes, collision=None, extra="", mode=0, solid=True, sha
     if collision:
         collision.save(f"{OUT}/model/{name}_hit.o3d")
         text += f"[collision_mesh]\n{name}_hit.o3d\n\n"
-    text += f"[NightMapMode]\n{mode}\n\n" + "[shadow]\n\n" * shadow
+    text += f"[NightMapMode]\n{mode}\n\n" + ("[shadow]\n\n" if shadow else "[openomsi_no_shadow]\n\n")
     text += "[fixed]\n\n"
     if not collision or not solid:
         text += "[nocollision]\n"
@@ -172,33 +172,34 @@ def hall():
             m.poly("conc", [(a, y, 1.1), (b, y, 1.1), (b, y + f * 0.05, 1.1), (a, y + f * 0.05, 1.1)], UP)
     m.wall("x", -35.71, 1, (-29.76, 0, -0.24, 1.1), "conc")
     m.wall("x", 19.83, -1, (-29.76, 0, -0.24, 1.1), "conc", [gate])
+    # (what stands under the roof is the fittings': no sun shadow is drawn of them)
     frames = [-35.55] + [-28 + 8 * i for i in range(6)] + [19.65]
     for x in frames:
         for y in (-0.45, -29.55):
-            m.ibeam((x, y, 0), (x, y, 7.1), 0.24, 0.26, "paint:grey", 0.02)
-            m.box(x - 0.2, y - 0.2, 0, x + 0.2, y + 0.2, 0.03, "metal:galv")
-            m.box(x - 0.135, y - 0.145, 0.03, x + 0.135, y + 0.145, 1.2, "paint:yellow", 0.01)
+            inside.ibeam((x, y, 0), (x, y, 7.1), 0.24, 0.26, "paint:grey", 0.02)
+            inside.box(x - 0.2, y - 0.2, 0, x + 0.2, y + 0.2, 0.03, "metal:galv")
+            inside.box(x - 0.135, y - 0.145, 0.03, x + 0.135, y + 0.145, 1.2, "paint:yellow", 0.01)
             for z in (0.3, 0.7):
-                m.box(x - 0.137, y - 0.147, z, x + 0.137, y + 0.147, z + 0.2, "paint:black")
-        m.ibeam((x, -0.35, 6.95), (x, -29.65, 6.95), 0.2, 0.2, "paint:grey", 0.02)
-        m.ibeam((x, -0.35, 8.05), (x, -29.65, 8.05), 0.2, 0.2, "paint:grey", 0.02)
+                inside.box(x - 0.137, y - 0.147, z, x + 0.137, y + 0.147, z + 0.2, "paint:black")
+        inside.ibeam((x, -0.35, 6.95), (x, -29.65, 6.95), 0.2, 0.2, "paint:grey", 0.02)
+        inside.ibeam((x, -0.35, 8.05), (x, -29.65, 8.05), 0.2, 0.2, "paint:grey", 0.02)
         n = 12
         for i in range(n):
             y0, y1 = (-0.35 - 29.3 * (i + e) / n for e in (0, 1))
             z0, z1 = (7.0, 8.0) if i % 2 else (8.0, 7.0)
-            m.beam((x, y0, z0), (x, y1, z1), 0.07, 0.07, "paint:grey")
-            m.beam((x, y1, 7.0), (x, y1, 8.0), 0.05, 0.05, "paint:grey")
+            inside.beam((x, y0, z0), (x, y1, z1), 0.07, 0.07, "paint:grey")
+            inside.beam((x, y1, 7.0), (x, y1, 8.0), 0.05, 0.05, "paint:grey")
     skylights = [(x - 1.1, -26, x + 1.1, -4) for x in BAYS]
     for j in range(9):
         y = -1.2 - 3.45 * j
-        m.beam((-35.7, y, 8.22), (19.8, y, 8.22), 0.08, 0.14, "paint:grey")
+        inside.beam((-35.7, y, 8.22), (19.8, y, 8.22), 0.08, 0.14, "paint:grey")
     for x0, y0, x1, y1 in _around(-35.8, -29.8, 19.9, -0.2, skylights):
         k = math.floor(x0 / 0.5)
         xs = [x0] + [k * 0.5 + d for k in range(k, int(x1 / 0.5) + 2) for d in (0, 0.2, 0.25, 0.45) if x0 < k * 0.5 + d < x1] + [x1]
         lev = lambda x: 8.3 if (x % 0.5) < 0.22 else 8.37
         for a, b in zip(xs, xs[1:]):
             za, zb = lev(a + 1e-4), lev(b - 1e-4)
-            m.poly("paint:light", [(a, y0, za), (b, y0, zb), (b, y1, zb), (a, y1, za)], DOWN)
+            inside.poly("paint:light", [(a, y0, za), (b, y0, zb), (b, y1, zb), (a, y1, za)], DOWN)
         m.poly("paint:grey", [(x0, y0, 8.6), (x1, y0, 8.6), (x1, y1, 8.6), (x0, y1, 8.6)], UP)
     for x0, y0, x1, y1 in skylights:
         for a, b, c, d, n in ((x0, y0, x1, y0, NORTH), (x0, y1, x1, y1, SOUTH), (x0, y0, x0, y1, EAST), (x1, y0, x1, y1, WEST)):
@@ -251,7 +252,7 @@ def hall():
         lamps.append((x, 1.5, 5.2, 0.9, 0.82, 0.62, 5))
     lamps += [(24, -4, 3.3, 1, 0.9, 0.74, 5), (33, -4, 3.3, 1, 0.9, 0.74, 5), (29, 5, 3.4, 1, 0.85, 0.65, 5)]
     write("workshop", "Workshop and offices", [("workshop", m, ""), ("offices", lobby, ""), ("workshop_glass", see, "")], hit, lights(lamps))
-    write("workshop_fittings", "Workshop fittings", [("workshop_fittings", inside, ""), ("workshop_tools", tools, ""), ("workshop_racks", racks, ""), ("lobby_plants", plants, "")], solid=False)
+    write("workshop_fittings", "Workshop fittings", [("workshop_fittings", inside, ""), ("workshop_tools", tools, ""), ("workshop_racks", racks, ""), ("lobby_plants", plants, "")], solid=False, shadow=False)
     PLACES.append(("workshop", *HALL, 0.0, 0))
     PLACES.append(("workshop_fittings", *HALL, 0.0, 0))
 

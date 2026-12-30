@@ -392,6 +392,7 @@ or names a separate one with `[model]`.
 | `[LightMapMapping]`, `[nomaplighting]`, `[NightMapMode]` | Light map behaviour |
 | `[fixed]`, `[absheight]` | Not movable; z is absolute |
 | `[collision_mesh]`, `[nocollision]` | Collision |
+| `[openomsi_no_shadow]` | openOMSI: the sun draws no shadow of the object (what stands under a roof, woods far off) |
 | `[crossing_heightdeformation]` | Junction plate meets the ground (see [Maps](#terrain-holes-and-crossings)) |
 | `[terrainhole]` | Terrain cutter mesh |
 | `[surface]` | The object is a road surface |

@@ -28,6 +28,8 @@ d_gravel.jpg
 [NightMapMode]
 0
 
+[openomsi_no_shadow]
+
 [fixed]
 
 [nocollision]

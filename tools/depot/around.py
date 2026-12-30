@@ -138,6 +138,55 @@ def tree(m, k, x, y, h, turn, sizes, cross=True, z=-0.1):
         _card(m, (x - c, y - s), (x + c, y + s), z, h, k, int(turn) % 2)
 
 
+def _car(m, hit, x, y, heading, k):
+    """A parked car of some 250 triangles, its windows dark and not see-through."""
+    colour = "paint:" + ("light", "navy", "dgrey", "red", "white", "black", "steel", "green", "blue", "cream")[k * 7 % 10]
+    estate = k % 3 == 1
+    m.at(x, y, 0.0, -heading)
+    # (from the tail to the nose: y, half width, sill, shoulder, middle of the top)
+    body = [(-2.12, 0.70, 0.34, 0.74, 0.78), (-2.02, 0.80, 0.24, 0.86, 0.92), (-1.3, 0.85, 0.2, 0.9, 0.95), (0.9, 0.85, 0.2, 0.88, 0.94),
+            (1.75, 0.82, 0.22, 0.74, 0.82), (2.05, 0.72, 0.28, 0.62, 0.68), (2.14, 0.62, 0.34, 0.54, 0.56)]
+    roof = [(-2.0 if estate else -1.75, 0.76, 0.88), (-1.72 if estate else -0.95, 0.60, 1.40), (0.05, 0.60, 1.43), (0.95, 0.74, 0.90)]
+    ring = lambda s: [(-s[1] * 0.94, s[0], s[2]), (-s[1], s[0], (s[2] + s[3]) / 2), (-s[1] * 0.93, s[0], s[3]), (0, s[0], s[4]),
+                      (s[1] * 0.93, s[0], s[3]), (s[1], s[0], (s[2] + s[3]) / 2), (s[1] * 0.94, s[0], s[2])]
+    round_ = [(-0.8, 0, -0.6), (-1, 0, 0.1), (-0.5, 0, 0.85), (0, 0, 1), (0.5, 0, 0.85), (1, 0, 0.1), (0.8, 0, -0.6)]
+    for a, b in zip(body, body[1:]):
+        p, q = ring(a), ring(b)
+        for i in range(6):
+            n = tuple(round_[i][j] + round_[i + 1][j] for j in range(3))
+            m.poly(colour, [p[i], q[i], q[i + 1], p[i + 1]], n, [round_[i], round_[i], round_[i + 1], round_[i + 1]])
+    m.poly(colour, ring(body[0]), (0, -1, 0))
+    m.poly(colour, ring(body[-1]), (0, 1, 0))
+    for a, b in zip(roof, roof[1:]):
+        flat = a[2] > 1.3 and b[2] > 1.3
+        m.poly(colour if flat else "metal:black", [(-a[1], a[0], a[2]), (a[1], a[0], a[2]), (b[1], b[0], b[2]), (-b[1], b[0], b[2])], (0, b[0] - a[0] if flat else a[2] - b[2], 1))
+    for s in (-1, 1):
+        m.poly("metal:black", [(s * r[1], r[0], r[2]) for r in roof], (s, 0, 0.2))
+        # (the pillars and the frame along the roof)
+        for (a, b) in ((roof[0], roof[1]), (roof[2], roof[3]), ((-0.42, 0.75, 0.89), (-0.42, 0.61, 1.42)), (roof[1], roof[2])):
+            m.beam((s * (a[1] + 0.005), a[0], a[2]), (s * (b[1] + 0.005), b[0], b[2]), 0.05, 0.06, colour)
+        for w in (-1.32, 1.36):
+            m.poly("paint:black", [(s * 0.862, w + 0.37 * math.cos(t), 0.31 + 0.37 * math.sin(t)) for t in (math.pi * i / 6 for i in range(7))], (s, 0, 0))
+            m.tube([(s * 0.68, w, 0.31), (s * 0.872, w, 0.31)], 0.31, "paint:rubber", 12)
+            m.poly("paint:galv", [(s * 0.876, w + 0.2 * math.cos(t), 0.31 + 0.2 * math.sin(t)) for t in (2 * math.pi * i / 8 for i in range(8))], (s, 0, 0))
+        m.box(s * 0.62 - 0.14, 2.0, 0.52, s * 0.62 + 0.06, 2.1, 0.64, "paint:white", skip="sd")
+        m.box(s * 0.65 - 0.09, -2.125, 0.62, s * 0.65 + 0.09, -2.04, 0.74, "paint:red", skip="nd")
+        m.box(s * 0.84 - 0.09, 0.58, 0.9, s * 0.84 + 0.09, 0.68, 1.01, colour)
+    for a in (-2.15, 2.15):
+        m.box(-0.26, a - 0.02, 0.4, 0.26, a + 0.02, 0.51, "paint:white", skip="d")
+    m.at()
+    long = heading % 180 == 0
+    solid(hit, (x - (0.87 if long else 2.14), y - (2.14 if long else 0.87), x + (0.87 if long else 2.14), y + (2.14 if long else 0.87)), 1.4)
+
+
+def cars(write, places):
+    hit, groups = Mesh(), [Mesh() for _ in range(3)]
+    for k, (x, y, heading) in enumerate(CARS):
+        _car(groups[0 if y > STREET else 1 if x > MIDDLE[0] else 2], hit, x, y, heading, k)
+    write("cars", "Parked cars", [(f"cars_{i + 1}", m, "") for i, m in enumerate(groups)], hit)
+    places.append(("cars", 0, 0, -0.04, 0))
+
+
 def lots(write, places):
     """The ground of the plots, their ways across the pavement, the path through the meadow."""
     m, lines = Mesh(), Mesh()
@@ -397,8 +446,10 @@ def woods(write, places, sizes):
             k = rnd.choice((4, 5, 6)) if fir else rnd.choice((0, 1, 2, 3))
             h = rnd.uniform(11, 17) if fir else rnd.uniform(9, 14)
             if edge:
-                tree(near, k, x, y, h, rnd.uniform(0, 180), sizes)
-                tree(near, 7, x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2), rnd.uniform(2.2, 3.8), rnd.uniform(0, 180), bush, cross=False)
+                # (one picture that looks at the plots: a cross of two costs twice as much and shows no more from there)
+                turn = math.degrees(math.atan2(y - MIDDLE[1], x - MIDDLE[0])) + 90
+                tree(near, k, x, y, h, turn + rnd.uniform(-28, 28), sizes, cross=False)
+                tree(near, 7, x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2), rnd.uniform(2.2, 3.8), turn + rnd.uniform(-28, 28), bush, cross=False)
             else:
                 # (its crown only, over the leaves)
                 tree(near, k, x, y, h + 2, rnd.uniform(0, 180), sizes, cross=False)
@@ -468,6 +519,7 @@ def woods(write, places, sizes):
 
 def make(write, places, sizes):
     lots(write, places)
+    cars(write, places)
     north(write, places, sizes)
     flanks(write, places)
     woods(write, places, sizes)

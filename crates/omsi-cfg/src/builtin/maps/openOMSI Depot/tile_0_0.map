@@ -500,11 +500,11 @@ Object Nr. 28
 
 [object]
 0
-Sceneryobjects\openOMSI Depot\around_north.sco
+Sceneryobjects\openOMSI Depot\cars.sco
 34
 300
 300
-0
+0.06
 180
 0
 0
@@ -514,7 +514,7 @@ Object Nr. 29
 
 [object]
 0
-Sceneryobjects\openOMSI Depot\around_hedges.sco
+Sceneryobjects\openOMSI Depot\around_north.sco
 35
 300
 300
@@ -528,7 +528,7 @@ Object Nr. 30
 
 [object]
 0
-Sceneryobjects\openOMSI Depot\around_east.sco
+Sceneryobjects\openOMSI Depot\around_hedges.sco
 36
 300
 300
@@ -542,7 +542,7 @@ Object Nr. 31
 
 [object]
 0
-Sceneryobjects\openOMSI Depot\around_west.sco
+Sceneryobjects\openOMSI Depot\around_east.sco
 37
 300
 300
@@ -556,11 +556,11 @@ Object Nr. 32
 
 [object]
 0
-Sceneryobjects\openOMSI Depot\woods.sco
+Sceneryobjects\openOMSI Depot\around_west.sco
 38
 300
 300
-0.1
+0
 180
 0
 0
@@ -570,7 +570,7 @@ Object Nr. 33
 
 [object]
 0
-Sceneryobjects\openOMSI Depot\country.sco
+Sceneryobjects\openOMSI Depot\woods.sco
 39
 300
 300
@@ -584,10 +584,10 @@ Object Nr. 34
 
 [object]
 0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_4L_break_L.sco
+Sceneryobjects\openOMSI Depot\country.sco
 40
-184
-142
+300
+300
 0.1
 180
 0
@@ -600,8 +600,8 @@ Object Nr. 35
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_4L_break_L.sco
 41
-154
-158
+184
+142
 0.1
 180
 0
@@ -614,8 +614,8 @@ Object Nr. 36
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_4L_break_L.sco
 42
-124
-142
+154
+158
 0.1
 180
 0
@@ -628,8 +628,8 @@ Object Nr. 37
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_4L_break_L.sco
 43
-172
-182
+124
+142
 0.1
 180
 0
@@ -642,8 +642,8 @@ Object Nr. 38
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_4L_break_L.sco
 44
-86
-140
+172
+182
 0.1
 180
 0
@@ -657,7 +657,7 @@ Object Nr. 39
 Sceneryobjects\Streetobjects_RUE\sodiumlight_4L_break_L.sco
 45
 86
-204
+140
 0.1
 180
 0
@@ -668,11 +668,11 @@ Object Nr. 40
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\flag.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_4L_break_L.sco
 46
-109.5
-95.5
-0
+86
+204
+0.1
 180
 0
 0
@@ -684,7 +684,7 @@ Object Nr. 41
 0
 Sceneryobjects\openOMSI Test Track\flag.sco
 47
-106.5
+109.5
 95.5
 0
 180
@@ -698,7 +698,7 @@ Object Nr. 42
 0
 Sceneryobjects\openOMSI Test Track\flag.sco
 48
-103.5
+106.5
 95.5
 0
 180
@@ -710,12 +710,12 @@ Object Nr. 43
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\openOMSI Test Track\flag.sco
 49
-200
-53
+103.5
+95.5
 0
-296.579795
+180
 0
 0
 0
@@ -724,12 +724,12 @@ Object Nr. 44
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 50
-199
-36
+200
+53
 0
-234.305703
+296.579795
 0
 0
 0
@@ -738,12 +738,12 @@ Object Nr. 45
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 51
-127
-51
+199
+36
 0
-54.33641
+234.305703
 0
 0
 0
@@ -752,12 +752,12 @@ Object Nr. 46
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 52
-126
-38
+127
+51
 0
-206.077063
+54.33641
 0
 0
 0
@@ -766,12 +766,12 @@ Object Nr. 47
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_large_01.sco
 53
-122
-22
+126
+38
 0
-12.917522
+206.077063
 0
 0
 0
@@ -780,12 +780,12 @@ Object Nr. 48
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 54
-60
-50
+122
+22
 0
-311.64801
+12.917522
 0
 0
 0
@@ -794,12 +794,12 @@ Object Nr. 49
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 55
-59
-32
+60
+50
 0
-200.879613
+311.64801
 0
 0
 0
@@ -808,12 +808,12 @@ Object Nr. 50
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 56
-204
-20
+59
+32
 0
-2.676864
+200.879613
 0
 0
 0
@@ -822,12 +822,12 @@ Object Nr. 51
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_large_01.sco
 57
-180
-19
+204
+20
 0
-193.498437
+2.676864
 0
 0
 0
@@ -836,12 +836,12 @@ Object Nr. 52
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 58
-148
-18
+180
+19
 0
-336.112446
+193.498437
 0
 0
 0
@@ -850,12 +850,12 @@ Object Nr. 53
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 59
-47
-94
+148
+18
 0
-205.147952
+336.112446
 0
 0
 0
@@ -864,12 +864,12 @@ Object Nr. 54
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 60
-75.5
-208
+47
+94
 0
-212.656685
+205.147952
 0
 0
 0
@@ -878,12 +878,12 @@ Object Nr. 55
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_large_01.sco
 61
 75.5
-154
+208
 0
-332.826908
+212.656685
 0
 0
 0
@@ -892,12 +892,12 @@ Object Nr. 56
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 62
-215
-210
+75.5
+154
 0
-117.666765
+332.826908
 0
 0
 0
@@ -906,12 +906,12 @@ Object Nr. 57
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 63
-214
-150
+215
+210
 0
-224.568706
+117.666765
 0
 0
 0
@@ -920,12 +920,12 @@ Object Nr. 58
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 64
-270
-92
+214
+150
 0
-260.366027
+224.568706
 0
 0
 0
@@ -934,12 +934,12 @@ Object Nr. 59
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_large_01.sco
 65
-286
-95
+270
+92
 0
-45.87596
+260.366027
 0
 0
 0
@@ -948,12 +948,12 @@ Object Nr. 60
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 66
-248
-91
+286
+95
 0
-161.175219
+45.87596
 0
 0
 0
@@ -962,12 +962,12 @@ Object Nr. 61
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 67
-280
-240
+248
+91
 0
-27.757062
+161.175219
 0
 0
 0
@@ -976,12 +976,12 @@ Object Nr. 62
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 68
-242
-262
+280
+240
 0
-322.804971
+27.757062
 0
 0
 0
@@ -990,12 +990,12 @@ Object Nr. 63
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_large_01.sco
 69
-224
-238
+242
+262
 0
-171.451838
+322.804971
 0
 0
 0
@@ -1004,12 +1004,12 @@ Object Nr. 64
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 70
-182
-264
+224
+238
 0
-196.769765
+171.451838
 0
 0
 0
@@ -1018,12 +1018,12 @@ Object Nr. 65
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 71
-161
-240
+182
+264
 0
-129.048645
+196.769765
 0
 0
 0
@@ -1032,12 +1032,12 @@ Object Nr. 66
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 72
-129
-259
+161
+240
 0
-284.259343
+129.048645
 0
 0
 0
@@ -1046,12 +1046,12 @@ Object Nr. 67
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_large_01.sco
 73
-95
-242
+129
+259
 0
-231.93183
+284.259343
 0
 0
 0
@@ -1060,12 +1060,12 @@ Object Nr. 68
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 74
-64
-262
+95
+242
 0
-222.405206
+231.93183
 0
 0
 0
@@ -1074,12 +1074,12 @@ Object Nr. 69
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 75
-38
-238
+64
+262
 0
-291.053457
+222.405206
 0
 0
 0
@@ -1088,12 +1088,12 @@ Object Nr. 70
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 76
--1
-255
+38
+238
 0
-113.805489
+291.053457
 0
 0
 0
@@ -1102,12 +1102,12 @@ Object Nr. 71
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_large_01.sco
 77
-206.638547
-91.5
+-1
+255
 0
-29.376059
+113.805489
 0
 0
 0
@@ -1116,12 +1116,12 @@ Object Nr. 72
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 78
-198.122173
+206.277094
 91.5
 0
-314.063115
+29.376059
 0
 0
 0
@@ -1130,12 +1130,12 @@ Object Nr. 73
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 79
-190.704511
+190.044346
 91.5
 0
-202.604031
+314.063115
 0
 0
 0
@@ -1144,12 +1144,12 @@ Object Nr. 74
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 80
-184.080798
+176.009022
 91.5
 0
-254.145137
+202.604031
 0
 0
 0
@@ -1158,12 +1158,12 @@ Object Nr. 75
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_medium_01.sco
 81
-175.2392
+163.561595
 91.5
 0
-333.93323
+254.145137
 0
 0
 0
@@ -1172,12 +1172,12 @@ Object Nr. 76
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_medium_02.sco
 82
-168.371706
+146.6784
 91.5
 0
-30.802271
+333.93323
 0
 0
 0
@@ -1186,12 +1186,12 @@ Object Nr. 77
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 83
-160.493631
+133.743411
 91.5
 0
-287.916119
+30.802271
 0
 0
 0
@@ -1200,12 +1200,12 @@ Object Nr. 78
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
 84
-152.211241
-91.5
+326
+63.8
 0
-71.637996
+343.146375
 0
 0
 0
@@ -1214,12 +1214,12 @@ Object Nr. 79
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
 85
-145.711807
-91.5
+309
+63.8
 0
-26.792536
+287.916119
 0
 0
 0
@@ -1228,12 +1228,12 @@ Object Nr. 80
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
 86
-137.549607
-91.5
+292
+63.8
 0
-135.049498
+105.976613
 0
 0
 0
@@ -1242,12 +1242,12 @@ Object Nr. 81
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
 87
-129.541109
-91.5
+258
+63.8
 0
-283.657595
+71.637996
 0
 0
 0
@@ -1258,10 +1258,10 @@ Object Nr. 82
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 88
-326
+241
 63.8
 0
-172.862945
+267.874744
 0
 0
 0
@@ -1272,10 +1272,10 @@ Object Nr. 83
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 89
-309
+207
 63.8
 0
-222.50368
+26.792536
 0
 0
 0
@@ -1286,10 +1286,10 @@ Object Nr. 84
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 90
-292
+190
 63.8
 0
-330.524216
+9.070741
 0
 0
 0
@@ -1300,10 +1300,10 @@ Object Nr. 85
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 91
-258
+173
 63.8
 0
-92.570735
+135.049498
 0
 0
 0
@@ -1314,10 +1314,10 @@ Object Nr. 86
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 92
-241
+156
 63.8
 0
-234.714432
+82.600304
 0
 0
 0
@@ -1328,10 +1328,10 @@ Object Nr. 87
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 93
-207
+139
 63.8
 0
-356.026716
+283.657595
 0
 0
 0
@@ -1342,10 +1342,10 @@ Object Nr. 88
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 94
-190
+54
 63.8
 0
-194.114613
+172.862945
 0
 0
 0
@@ -1356,10 +1356,10 @@ Object Nr. 89
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 95
-173
+20
 63.8
 0
-60.557708
+222.50368
 0
 0
 0
@@ -1370,10 +1370,10 @@ Object Nr. 90
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 96
-156
+3
 63.8
 0
-95.245512
+330.524216
 0
 0
 0
@@ -1384,10 +1384,10 @@ Object Nr. 91
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 97
-139
+-14
 63.8
 0
-26.289338
+92.570735
 0
 0
 0
@@ -1398,10 +1398,10 @@ Object Nr. 92
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 98
-54
+-31
 63.8
 0
-135.172012
+234.714432
 0
 0
 0
@@ -1410,12 +1410,12 @@ Object Nr. 93
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 99
-20
-63.8
+320
+81.8
+0.25
 0
-292.949105
 0
 0
 0
@@ -1424,12 +1424,12 @@ Object Nr. 94
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 100
-3
-63.8
+280
+81.8
+0.25
 0
-70.306332
 0
 0
 0
@@ -1438,12 +1438,12 @@ Object Nr. 95
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 101
--14
-63.8
+240
+81.8
+0.25
 0
-33.973156
 0
 0
 0
@@ -1452,12 +1452,12 @@ Object Nr. 96
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 102
--31
-63.8
+200
+81.8
+0.25
 0
-28.762274
 0
 0
 0
@@ -1468,7 +1468,7 @@ Object Nr. 97
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 103
-320
+160
 81.8
 0.25
 0
@@ -1482,7 +1482,7 @@ Object Nr. 98
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 104
-280
+120
 81.8
 0.25
 0
@@ -1496,7 +1496,7 @@ Object Nr. 99
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 105
-240
+80
 81.8
 0.25
 0
@@ -1510,7 +1510,7 @@ Object Nr. 100
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 106
-200
+40
 81.8
 0.25
 0
@@ -1524,7 +1524,7 @@ Object Nr. 101
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 107
-160
+0
 81.8
 0.25
 0
@@ -1536,442 +1536,8 @@ Object Nr. 102
 
 [object]
 0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-108
-120
-81.8
-0.25
-0
-0
-0
-0
-
-Object Nr. 103
-
-[object]
-0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-109
-80
-81.8
-0.25
-0
-0
-0
-0
-
-Object Nr. 104
-
-[object]
-0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-110
-40
-81.8
-0.25
-0
-0
-0
-0
-
-Object Nr. 105
-
-[object]
-0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-111
-0
-81.8
-0.25
-0
-0
-0
-0
-
-Object Nr. 106
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-112
-189.5
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 107
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-113
-186.8
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 108
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-114
-181.4
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 109
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-115
-178.7
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 110
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-116
-170.6
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 111
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-117
-165.2
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 112
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-118
-162.5
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 113
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-119
-154.4
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 114
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-120
-146.3
-56.8
-0.06
-180
-0
-0
-0
-
-Object Nr. 115
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-121
-109.6
-54
-0.06
-0
-0
-0
-0
-
-Object Nr. 116
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-122
-106.5
-54
-0.06
-0
-0
-0
-0
-
-Object Nr. 117
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-123
-103.4
-54
-0.06
-0
-0
-0
-0
-
-Object Nr. 118
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-124
-84.8
-54
-0.06
-0
-0
-0
-0
-
-Object Nr. 119
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-125
-81.7
-54
-0.06
-0
-0
-0
-0
-
-Object Nr. 120
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-126
-70.6
-188
-0.06
-270
-0
-0
-0
-
-Object Nr. 121
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-127
-70.6
-182.4
-0.06
-270
-0
-0
-0
-
-Object Nr. 122
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-128
-70.6
-179.6
-0.06
-270
-0
-0
-0
-
-Object Nr. 123
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-129
-70.6
-171.2
-0.06
-270
-0
-0
-0
-
-Object Nr. 124
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-130
-70.6
-162.8
-0.06
-270
-0
-0
-0
-
-Object Nr. 125
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-131
-70.6
-148.8
-0.06
-270
-0
-0
-0
-
-Object Nr. 126
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-132
-70.6
-146
-0.06
-270
-0
-0
-0
-
-Object Nr. 127
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-133
-70.6
-134.8
-0.06
-270
-0
-0
-0
-
-Object Nr. 128
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-134
-220.6
-177.2
-0.06
-90
-0
-0
-0
-
-Object Nr. 129
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-135
-220.6
-174.4
-0.06
-90
-0
-0
-0
-
-Object Nr. 130
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-136
-220.6
-166
-0.06
-90
-0
-0
-0
-
-Object Nr. 131
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-137
-220.6
-149.2
-0.06
-90
-0
-0
-0
-
-Object Nr. 132
-
-[object]
-0
-Sceneryobjects\Generic\car_park.sco
-138
-220.6
-146.4
-0.06
-90
-0
-0
-0
-
-Object Nr. 133
-
-[object]
-0
 Sceneryobjects\Generic\entrypoint_bus.sco
-139
+108
 124
 168
 0.1
@@ -1980,5 +1546,5 @@ Sceneryobjects\Generic\entrypoint_bus.sco
 0
 0
 
-Object Nr. 134
+Object Nr. 103
 

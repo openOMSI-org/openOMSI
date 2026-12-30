@@ -167,7 +167,7 @@ d_leaf.png
 [NightMapMode]
 0
 
-[shadow]
+[openomsi_no_shadow]
 
 [fixed]
 

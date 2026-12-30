@@ -70,14 +70,12 @@ trees = [stock(f"tree_{t}.sco") for t in ("medium_01", "medium_02", "medium_05",
 for i, (x, y) in enumerate(around.LAWN + around.MEADOW):
     obj(trees[i % 4], x, y, 0, random.uniform(0, 360))
 # a row along the fence, seen from the yard
-for i in range(11):
-    obj(trees[i % 3], 94 + i * 7.6 + random.uniform(-1, 1), 208.5, 0, random.uniform(0, 360))
+for i in range(6):
+    obj(trees[i % 3], 95 + i * 14.4 + random.uniform(-2, 2), 208.5, 0, random.uniform(0, 360))
 for x in around.AVENUE:
     obj(stock("tree_avenue_01.sco"), x, 236.2, 0, random.uniform(0, 360))
 for x in range(-20, 340, 40):
     obj(stock("sodiumlight_L_whip_L.sco"), x, 218.2, 0.25, 180)
-for x, y, turn in around.CARS:
-    obj("Sceneryobjects\\Generic\\car_park.sco", x, y, 0.06, turn)
 
 obj(stock("entrypoint_bus.sco"), 176, 132, Z, 218)
 START = sunny(176, 132, 218)

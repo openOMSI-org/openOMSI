@@ -18,6 +18,8 @@ d_paint.png
 [NightMapMode]
 0
 
+[openomsi_no_shadow]
+
 [fixed]
 
 [nocollision]
