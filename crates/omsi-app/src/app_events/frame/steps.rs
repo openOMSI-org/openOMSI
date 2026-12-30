@@ -244,6 +244,7 @@ pub(crate) fn humans_by_hour(
         pax.density(day, k.school_holiday, hour)
     });
     h.school.day = clock.weekday() < 5 && !k.holiday && !k.school_holiday;
+    h.school.date = Some((clock.year, clock.day_of_year));
     h.today = Default::default();
     if extended.is_none() {
         h.today = omsi_sim::day_shape::Today {

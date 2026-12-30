@@ -37,9 +37,13 @@ pub struct SchoolTraffic {
     pub on: bool,
     /// Whether today is a school day (set by the app: the map's calendar).
     pub day: bool,
+    /// Today's calendar day `(year, day_of_year)` (set by the app: the map's calendar).
+    pub date: Option<(i32, i32)>,
     /// What `schools.txt` of the map names, once read (none: the names of the stops tell).
     listed: Option<Vec<School>>,
     salt: u64,
+    /// The calendar day `come` belongs to.
+    come_date: Option<(i32, i32)>,
     /// The groups that have come: the stop and which of its groups, morning or not.
     come: HashSet<(i64, u32, bool)>,
     next_look: f64,
@@ -136,6 +140,19 @@ impl SchoolTraffic {
             }),
         }
     }
+
+    /// Whether any school's morning window is open at `now`.
+    fn morning_open(&self, now: f64) -> bool {
+        let len = MORNING.0 - MORNING.1;
+        let open = |begin: f64| {
+            let start = begin - MORNING.0;
+            (start..start + len + GIVE_UP).contains(&now)
+        };
+        match self.listed.as_deref() {
+            Some(l) if !l.is_empty() => l.iter().any(|x| open(x.begin)),
+            _ => open(BEGIN),
+        }
+    }
 }
 
 impl PeopleSim {
@@ -143,7 +160,12 @@ impl PeopleSim {
     pub(super) fn school_tick(&mut self, world: &dyn World) {
         if !self.school.on || !self.school.day || self.mirror || self.avatar_only {
             self.school.come.clear();
+            self.school.come_date = self.school.date;
             return;
+        }
+        if self.school.come_date != self.school.date {
+            self.school.come.clear();
+            self.school.come_date = self.school.date;
         }
         if self.time < self.school.next_look {
             return;
@@ -170,10 +192,11 @@ impl PeopleSim {
             });
             let (k, morning, dest) = match home {
                 Some((k, dest)) => (k, false, dest),
-                None => match self.way_to_school(id, now) {
-                    Some((k, dest)) if own.is_none() => (k, true, dest),
-                    _ => continue,
+                None if own.is_none() => match self.way_to_school(id, now) {
+                    Some((k, dest)) => (k, true, dest),
+                    None => continue,
                 },
+                None => continue,
             };
             if self.school.come.contains(&(id, k, morning)) {
                 continue;
@@ -191,6 +214,9 @@ impl PeopleSim {
     /// The group due at stop `id` in the morning, and the school's stop it goes to by a bus
     /// that calls here soon.
     fn way_to_school(&self, id: i64, now: f64) -> Option<(u32, String)> {
+        if !self.school.morning_open(now) {
+            return None;
+        }
         let s = self.stops.get(&id)?;
         let soon = if self.stops_fill_by_numbers() {
             None
@@ -298,5 +324,128 @@ mod tests {
         assert!((1000.0..1601.0).contains(&first));
         assert!(at(first + GIVE_UP + 1.0).is_none() && at(999.0).is_none());
         assert_ne!(moment(5, 0, 99, 600.0), moment(5, 1, 99, 600.0));
+    }
+
+    fn stop(name: &str, pos: DVec3, near: bool, dests: Vec<(&str, f32)>) -> PaxStop {
+        PaxStop {
+            name: name.into(),
+            alias: String::new(),
+            pos,
+            heading: 0.0,
+            side: 0,
+            gather: DVec3::ZERO,
+            spots: Vec::new(),
+            taken: Vec::new(),
+            enter_max: 1.0,
+            enter_min: 0.0,
+            length: 30.0,
+            lane: None,
+            was_near: false,
+            near,
+            out_of_reach: 0.0,
+            clock_ms: 0.0,
+            want: 0,
+            factor: 1.0,
+            buses: Vec::new(),
+            dests: dests.into_iter().map(|(n, w)| (n.into(), w)).collect(),
+            lines: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn come_resets_across_consecutive_school_days() {
+        let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+        h.map_humans_done = true;
+        h.school.on = true;
+        h.school.day = true;
+        h.school.date = Some((2026, 150));
+        h.school.listed = Some(Vec::new());
+        h.school.salt = 42;
+        h.stops.insert(
+            1,
+            stop(
+                "Grundschule Nord",
+                DVec3::new(200.0, 0.0, 0.0),
+                true,
+                vec![("Markt", 1.0)],
+            ),
+        );
+        let world = super::super::stuck_tests::Bare::default();
+        let at = END + moment(1, 0, h.school.salt, HOME);
+        let k = due(1, GROUPS.1, h.school.salt, (END, HOME), at + 1.0).unwrap();
+        h.time_of_day = at + 1.0;
+
+        // First school day: group arrives and is recorded.
+        h.school_tick(&world);
+        assert!(h.school.come.contains(&(1, k, false)));
+        assert_eq!(h.school.come_date, Some((2026, 150)));
+
+        // Later on the same school day: entry stays recorded.
+        h.time = 2.0;
+        h.time_of_day = at + 10.0;
+        h.school_tick(&world);
+        assert!(h.school.come.contains(&(1, k, false)));
+
+        // Next consecutive school day (before lessons end): come is cleared.
+        h.school.date = Some((2026, 151));
+        h.time = 4.0;
+        h.time_of_day = 60.0;
+        h.school_tick(&world);
+        assert!(h.school.come.is_empty());
+        assert_eq!(h.school.come_date, Some((2026, 151)));
+
+        // Afternoon of the next school day: group can arrive again.
+        h.time = 6.0;
+        h.time_of_day = at + 1.0;
+        h.school_tick(&world);
+        assert!(h.school.come.contains(&(1, k, false)));
+    }
+
+    #[test]
+    fn way_to_school_skips_outside_morning_window() {
+        let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+        h.school.listed = Some(Vec::new());
+        h.school.salt = 42;
+        h.stops.insert(
+            1,
+            stop("Markt", DVec3::ZERO, true, vec![("Grundschule Nord", 1.0)]),
+        );
+        h.stops.insert(
+            2,
+            stop(
+                "Grundschule Nord",
+                DVec3::new(500.0, 0.0, 0.0),
+                false,
+                vec![],
+            ),
+        );
+        let start = BEGIN - MORNING.0;
+        let len = MORNING.0 - MORNING.1;
+        let at = start + moment(1, 0, h.school.salt, len);
+        assert!(!h.school.morning_open(start - 1.0));
+        assert!(!h.school.morning_open(start + len + GIVE_UP));
+        assert!(h.school.morning_open(at + 1.0));
+        assert_eq!(h.way_to_school(1, start - 1.0), None);
+        assert_eq!(h.way_to_school(1, start + len + GIVE_UP), None);
+        assert_eq!(
+            h.way_to_school(1, at + 1.0).map(|(_, d)| d),
+            Some("Grundschule Nord".into())
+        );
+
+        // Listed school hours override the default morning window.
+        h.school.listed = Some(vec![School {
+            stop: "Grundschule Nord".into(),
+            begin: 10.0 * 3600.0,
+            end: 15.0 * 3600.0,
+        }]);
+        assert!(!h.school.morning_open(at + 1.0));
+        assert_eq!(h.way_to_school(1, at + 1.0), None);
+        let listed_start = 10.0 * 3600.0 - MORNING.0;
+        let listed_at = listed_start + moment(1, 0, h.school.salt, len);
+        assert!(h.school.morning_open(listed_at + 1.0));
+        assert_eq!(
+            h.way_to_school(1, listed_at + 1.0).map(|(_, d)| d),
+            Some("Grundschule Nord".into())
+        );
     }
 }
