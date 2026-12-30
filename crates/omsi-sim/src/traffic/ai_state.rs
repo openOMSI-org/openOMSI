@@ -506,24 +506,6 @@ impl AiState {
         if !way_on.is_empty() {
             choices = way_on;
         }
-        // At a loaded map edge two ways can both end within DEAD_END.
-        // Prefer one that lets the car leave out of sight.
-        if choices.len() > 1 && choices.iter().any(|&n| !net.leads_to_visible_end(n)) {
-            choices.retain(|&n| !net.leads_to_visible_end(n));
-        }
-        // and a way that goes on rather than into the end of the network, where there is
-        // the choice (the map's edge is where OMSI takes its cars away; a village like
-        // Grundorf had a queue of twenty growing at the end of its one outbound road)
-        if l.kind == LaneKind::Street && net.reach.len() == net.lanes.len() {
-            let through: Vec<usize> = choices
-                .iter()
-                .copied()
-                .filter(|&n| net.reach[n] >= DEAD_END)
-                .collect();
-            if !through.is_empty() {
-                choices = through;
-            }
-        }
         // Nothing open on but lanes of density 0 (a junction whose paths the map gives no
         // traffic of their own, as Berlin-Spandau's): Omsi.exe's `[rule] trafficdensity` is
         // where and how often it puts cars on the road, not where they may drive, so a car
@@ -555,6 +537,19 @@ impl AiState {
                         && (!nl.next.contains(&lane) || nl.continues_from(l, LINK_TOLERANCE))
                 })
                 .collect();
+        }
+        // Zero-density turns can also lead to a visible road end. Check them
+        // after restoring the legal choices, before picking a turn at random.
+        if choices.len() > 1 && choices.iter().any(|&n| !net.leads_to_visible_end(n)) {
+            choices.retain(|&n| !net.leads_to_visible_end(n));
+        }
+        // Prefer a through road even before the camera marks visible ends.
+        if choices.len() > 1
+            && l.kind == LaneKind::Street
+            && net.reach.len() == net.lanes.len()
+            && choices.iter().any(|&n| net.reach[n] >= DEAD_END)
+        {
+            choices.retain(|&n| net.reach[n] >= DEAD_END);
         }
         if self.turn_wish != 0 {
             let wished: Vec<usize> = choices
