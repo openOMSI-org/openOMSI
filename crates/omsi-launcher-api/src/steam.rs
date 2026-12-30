@@ -421,6 +421,23 @@ fn run_download(
     let (cdn, jobs) = s.prepare(&chosen).map_err(err)?;
     s.cm.close();
     set_state("downloading");
+    // which files are paid add-ons, so that they never go to other players; before the first
+    // of them is there
+    omsi_steam::download::check_target(folder).map_err(err)?;
+    omsi_steam::download::mark(folder).map_err(err)?;
+    let of = |dlc: bool| {
+        let depots = chosen.iter().zip(&jobs);
+        depots
+            .filter(move |(d, _)| d.dlc_app.is_some() == dlc)
+            .flat_map(|(_, j)| &j.manifest.files)
+            .filter(|f| f.flags & omsi_steam::content::FLAG_DIRECTORY == 0)
+    };
+    omsi_cfg::steam_dlc::note(
+        folder,
+        of(true).map(|f| (f.name.as_str(), f.size, f.sha.as_slice())),
+        of(false).map(|f| f.name.as_str()),
+    )
+    .map_err(|e| e.to_string())?;
     let threads = std::thread::available_parallelism()
         .map(|n| n.get().clamp(4, 16))
         .unwrap_or(8);

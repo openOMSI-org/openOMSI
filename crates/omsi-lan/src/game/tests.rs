@@ -179,7 +179,7 @@ pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
         fallback: false,
         read_failed: None,
         made_gen: 0,
-        made_known: (true, false),
+        made_known: Default::default(),
         made_reading: None,
         last: pose.clone(),
         made_as: (pose.bus.clone(), pose.paint.clone(), pose.content.clone()),

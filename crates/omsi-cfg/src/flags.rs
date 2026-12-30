@@ -412,6 +412,7 @@ flags! {
     OMSI_NO_ENHANCED: Bool, Switch, Frame, "off", "Enhanced settings drawn with the plain path.";
     OMSI_NO_ENVMAP: Bool, Switch, Use, "off", "No environment maps.";
     OMSI_NO_FAR_TEXTURES: Bool, Switch, Use, "off", "Far tiles' textures go up whole, without holding back the levels nobody sees from there (A/B).";
+    OMSI_NO_FRAME_THREAD: Bool, Switch, Use, "off", "The end of a frame (commands finished, submitted, shown) stays on the game's own thread.";
     OMSI_NO_FSR_MIP_BIAS: Bool, Switch, Frame, "off", "FSR 1 without its textures' mip bias (to compare).";
     OMSI_NO_FXAA: Bool, Switch, Frame, "off", "No FXAA.";
     OMSI_NO_GLARE: Bool, Switch, Frame, "off", "No sun glare.";
@@ -424,7 +425,6 @@ flags! {
     OMSI_NO_INTERP: Bool, Switch, Once, "off", "The old way without interpolation, for comparing.";
     OMSI_NO_LAMP_SIGHT: Bool, Switch, Use, "off", "Enhanced by night: every lamp near the line of sight dazzles, hidden or not.";
     OMSI_NO_LAN_MODS: Bool, Switch, Use, "off", "LAN: do not exchange mods.";
-    OMSI_NO_LAN_UPLOADS: Bool, Switch, Use, "off", "LAN: a game hosting a session takes no buses from the players who join.";
     OMSI_NO_LIGHT_MAP: Bool, Switch, Use, "off", "No night light maps on the tiles (A/B).";
     OMSI_NO_MAP_CACHE: Bool, Test, Use, "off", "Read the map's navigator layers (houses, ground, paving) again instead of from the cache.";
     OMSI_NO_MATERIAL_SPLINE_BATCHING: Bool, Switch, Use, "off", "No batching of splines by material.";
@@ -450,6 +450,7 @@ flags! {
     OMSI_NO_RT_FRAME: Bool, Switch, Frame, "off", "Ray queries kept but nothing traced.";
     OMSI_NO_RT_GRADE: Bool, Switch, Frame, "off", "Real-Time Ray Tracing without its colour grade.";
     OMSI_NO_SHADOWS: Bool, Switch, Use, "off", "No shadows.";
+    OMSI_NO_SHADOW_SWEEP: Bool, Switch, Frame, "off", "The near and close shadow maps take what stands all round the camera, not only what can shade the picture (A/B).";
     OMSI_NO_SMOKE: Bool, Switch, Frame, "off", "No smoke.";
     OMSI_NO_SNOWFALL: Bool, Switch, Frame, "off", "No snowfall.";
     OMSI_NO_SPLINE_BATCHING: Bool, Switch, Use, "off", "No spline batching.";
@@ -484,6 +485,7 @@ flags! {
     OMSI_PHONE_SHADOWS: Bool, Switch, Once, "off", "The phones' sun shadow filter on a computer: one hardware 2x2 comparison instead of the soft tent (A/B).";
     OMSI_PHOTO: Text, Test, Use, "-", "Photo mode settings for a test, key=value by commas: orbit (dist, around, up), kmh (the bus moving), focal (mm), dof, fstop (f-number), focus (m; none: on the bus), motion, shutter (1/s), filter (0..10), vignette, grain, exposure (EV), aspect (0..7), grid (0..3), quality (0..3).";
     OMSI_PICK_BUSES: Text, Test, Use, "-", "cargo test -p omsi-app installed_switches_stay_reachable_from_inside: more .bus files to check, by commas (under the root, or absolute).";
+    OMSI_PLAIN_PREPASS: Bool, Switch, Once, "off", "Vanilla and Vanilla+ lay the scenery's depth before its colours, as on Android (A/B).";
     OMSI_PLUGIN_FULL_ACCESS_DEV: Text, Setup, Use, "none", "Plugin names, comma separated, that get full access without the question (a developer's own plugins while they change; a warning is logged for each).";
     OMSI_PLUGIN_HOST32: Text, Setup, Use, "beside the game", "Path of omsi-plugin-host32.exe.";
     OMSI_PLUGIN_PROCESS_ALLOW: Text, Setup, Use, "none", "Optional native process preapproval: absolute path to a JSON manifest binding plugin content and in-folder helpers to SHA256 hashes. The interactive game otherwise asks the player. Changes revoke consent; packages must declare process. Approved programs run with the game account permissions.";

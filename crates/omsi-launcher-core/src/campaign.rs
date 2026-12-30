@@ -117,7 +117,9 @@ fn tours_of(map: &str, date: &str, lines: &[LineInfo]) -> Vec<Tour> {
                     start: x.departure,
                     end: x.arrival,
                     km: x.km,
-                    stops: x.stops.iter().map(|s| s.name.clone()).collect(),
+                    stops: (x.stops.iter().filter(|s| !s.passed))
+                        .map(|s| s.name.clone())
+                        .collect(),
                 })
                 .collect(),
         })
@@ -323,6 +325,41 @@ pub fn service(bus: &Bus, what: &str) -> Result<()> {
     })
 }
 
+/// What the signs of the player's depot say: the company of their career, else the one they
+/// changed last, else openOMSI.
+pub fn company_name() -> String {
+    let firm = load().ok().flatten().and_then(|c| c.firm);
+    let all = company::load().map(|s| s.companies).unwrap_or_default();
+    sign_name(firm.map(|f| f.company).as_deref(), &all)
+}
+
+fn sign_name(career: Option<&str>, all: &[company::Company]) -> String {
+    let named = || all.iter().filter(|c| !c.name.trim().is_empty());
+    // (`rev`: of two of the same time the first counts)
+    (named().find(|c| Some(c.id.as_str()) == career))
+        .or_else(|| named().rev().max_by_key(|c| c.updated))
+        .map_or_else(|| "openOMSI".into(), |c| c.name.clone())
+}
+
+/// The depot's buses to show, the last driven first, each with whether it is out of order;
+/// `here`: the ids of those in the world already.
+pub fn depot_fleet(here: &[&str]) -> Vec<(depot::DepotBus, bool)> {
+    let career = load().ok().flatten().and_then(|c| c.firm);
+    let broken: Vec<String> = (career.iter().flat_map(|f| &f.buses))
+        .filter(|b| b.broken)
+        .map(|b| b.depot_bus.clone())
+        .collect();
+    let mut buses = depot::load().map(|d| d.buses).unwrap_or_default();
+    buses.retain(|b| !here.contains(&b.id.as_str()));
+    buses.sort_by_key(|b| std::cmp::Reverse(b.last_used.max(b.added)));
+    (buses.into_iter())
+        .map(|b| {
+            let out = broken.contains(&b.id) || !b.faults().is_empty();
+            (b, out)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -370,6 +407,27 @@ mod tests {
         c.fleet.retain(|f| f.id != bought);
         assert_eq!((c.fleet.len(), c.fleet[0].id.as_str()), (1, own.as_str()));
         assert_eq!(free_number(&c.fleet, &[]), "2", "free again");
+    }
+
+    #[test]
+    fn the_depots_signs_name_the_players_own_company() {
+        let firm = |id: &str, name: &str, updated| company::Company {
+            id: id.into(),
+            name: name.into(),
+            updated,
+            ..Default::default()
+        };
+        let all = [
+            firm("a", "Älvdal Buss", 5),
+            firm("b", "Havel Bus", 9),
+            firm("c", " ", 20),
+        ];
+        assert_eq!(sign_name(Some("a"), &all), "Älvdal Buss", "the career's");
+        assert_eq!(sign_name(None, &all), "Havel Bus", "changed last");
+        assert_eq!(sign_name(Some("gone"), &all[..1]), "Älvdal Buss");
+        let same = [firm("a", "First", 0), firm("b", "Second", 0)];
+        assert_eq!(sign_name(None, &same), "First");
+        assert_eq!(sign_name(None, &all[2..]), "openOMSI", "none with a name");
     }
 
     #[test]
@@ -426,6 +484,33 @@ mod tests {
         assert_eq!(service, [false, true, true]);
         let facts = facts_of("m", TODAY, &lines);
         assert_eq!((facts.len(), facts[0].km), (1, 5.0));
+    }
+
+    #[test]
+    fn a_tour_names_only_the_stops_its_bus_serves() {
+        let mut t = trip(1, "5", 3);
+        t.stops[1].name = "Driven by".into();
+        t.stops[1].passed = true;
+        let line = LineInfo {
+            name: "5".into(),
+            user_allowed: true,
+            termini: vec![],
+            tours: vec![TourInfo {
+                prep_previous: false,
+                from_yesterday: false,
+                id: "1".into(),
+                number: "1".into(),
+                ai_group: String::new(),
+                first: 0.0,
+                last: 0.0,
+                days: String::new(),
+                runs: true,
+                next_run: Some("1989-05-30".into()),
+                trips: vec![t],
+            }],
+        };
+        let tours = tours_of("m", "1989-05-30", &[line]);
+        assert_eq!(tours[0].trips[0].stops, ["A", "A"]);
     }
 
     #[test]

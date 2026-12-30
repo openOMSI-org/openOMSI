@@ -8,6 +8,54 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Cyclists in the traffic**: on the quiet streets of a map that has no bicycles of its own, some of the
+  random traffic now rides a bicycle, at the kerb and at 15 to 21 km/h. The people of the map ride them:
+  they wear a helmet, pedal, steer with both hands and put a foot down when they stop. In the dark they
+  have a small white lamp in front and a red one behind. Cars go past them when the other side
+  of the road is free; on a road with several lanes a timetable bus stays behind.
+  *Cyclists in the traffic* in the settings turns them off; on a phone they are off until you turn them on.
+- **You decide about mods between players**: no mod goes to or comes from other players until you
+  have read and accepted the terms in the settings (*Share mods with other players*, off for
+  everybody). Even then, only mods go whose author allows it with a file in the mod's folder
+  (`openomsi-share.txt`). A dedicated server has `mod_sharing`, off as well. OMSI 2's own vehicles
+  and maps and paid add-ons (DLC) from Steam never go, whatever that file says, a renamed copy of one of their models included.
+  From an OMSI 2 without Steam nothing goes, as its add-ons cannot be told apart. From a
+  server of an earlier version, which does not ask the authors, no bus is downloaded.
+- **An admin approves each mod on a dedicated server**: a bus the server lacks goes to nobody
+  before. In the server's launcher and web panel (**Mods**), or `mods`, `approve` and `refuse`.
+  A game a player hosts takes no mods in and passes none on. Whoever runs a server can read the
+  buses sent to it; the terms say so.
+- **No grey box for a bus that never comes**: when its player's game does not send a bus, or an admin
+  refused it, the others see another one at once. Before, they saw a box for up to three minutes.
+- **Depot files follow the same rules**: a server's `.hof` goes to its players only with sharing on
+  and its author's word, and stays in memory.
+- **The mods of a session, before you join**: its players' buses, the map, the map's objects and
+  splines, and the AI traffic, what you lack of them and what happens with each. You choose there
+  whether to download what authors allow.
+- **AI cars no longer all drive at the same speed**: about a third of the cars go over the limit, some of
+  them far too fast (up to 1.6 times the limit), most keep to it and a rare one dawdles. A car's top
+  speed is now 130 km/h instead of 100. Lorries, buses and bicycles drive as before, and so
+  do the cars whose file asks for a calm driver (`rowdy_factor`). It also applies with *AI driver recklessness* off;
+  that setting still adds late lights and forgotten indicators.
+- **Walk about in your own depot** (*Visit the depot*, on the Depot page and in the career's Office): a depot
+  of its own opens and you stand in the yard, on foot. The name of your company is on the building. The
+  buses of your depot come to their places under the solar roof with their paint, number and plate, and
+  those out of order stand in the workshop. Press `G` at a driver's door and drive round the yard. In the
+  wash hall the game menu's *Refuel* and *Wash* work. As many buses stand there as your graphics memory
+  holds, the last driven first.
+- **The depot works**: click on the workshop's seven doors, or stop a bus before one, and they roll up under
+  the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
+  brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
+  at night.
+- **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
+  avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
+  and a builders' store, beside the yard a brick factory and a works with silos. Behind them come woods, a
+  meadow with a path, fields, a town whose windows light up at night, and hills.
+- **The depot's signs name your own company** without a career too: the one of the *Companies* page you
+  changed last. A long name is written in two lines where that makes it easier to read.
+- **Scripts of objects can let one through**: `omsi.object.set_solid(id, false)` opens the way through a door
+  for people and vehicles, `true` closes it.
+- **The test track's bus wash works**: *Refuel* and *Wash* in the game menu can be used inside it.
 - **Glass breaks more like glass** (realistic damage on): a windscreen gets a dense web of fine cracks,
   crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
   the whole pane, land on the road and lie there for about two minutes, and a ragged rim stays in the
@@ -140,9 +188,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   computed sound.
 - **Recorded sounds for the trolleybus's gear**: the shoes on the wire, the arcs, the contactors,
   the frogs and the pole's hook are recordings now. No sound of the game is computed any more.
-- **A game you host no longer sends its map**: players install the map themselves, and the game says
-  which one is missing. A player who has the map still gets the few objects they lack, up to 50 MB.
-  A dedicated server sends its map only with `share_maps = 1`, as before.
+- **A game you host sends no files any more**: players install the map and what it uses themselves, and
+  the game says which map is missing. A dedicated server sends its map only with `share_maps = 1`, as before.
 - **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
   then throws somebody who is on their feet off balance. They cry out, go down on their hands and
   knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
@@ -536,6 +583,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **More frames in Vanilla on Android**: what a house or your bus hides is no longer worked out. A phone with a
+  Mali-G57 and light mode off draws 5 % more frames in Berlin-Spandau, at the wheel and from outside.
+- **Faster sun shadows on Android**: they are read once instead of four times, as on the iPhone. Their edges
+  are sharper and a little jagged. At the wheel in Berlin-Spandau in Vanilla, the same phone draws about 9 %
+  more frames with it.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
   frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
   Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
@@ -702,12 +754,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
   forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
-- **Paid add-ons are no longer passed on in multiplayer**: a bus or map with protected (payware)
-  models, with an author's `openomsi-noshare.txt` in its folder, or from a protected publisher
-  pack is no longer sent to the server, kept by it, or passed on to other players. Servers remove
-  such buses they kept before when they start. A new setting, *Share my bus with other players*
-  (on by default), lets you keep your own bus to yourself. See
-  [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **Buses stay with their players in multiplayer** unless everybody agreed to share: a player's bus
+  goes to others only over a dedicated server with mod sharing on (see *You decide about mods
+  between players* in this list).
+  If you have the same bus you see your own copy, whatever its version; if not, you see another
+  bus in its place at once, and a message names the player and the bus the first time you meet.
+  The setting *Share my bus with other players* is gone, and so are the server's `parked_buses`.
+  A server still offers the buses of its own `vehicles` list. A map or bus with protected models,
+  or with its author's `openomsi-noshare.txt` in its folder, is not passed on by a host or a
+  server either. See [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
 - **Vanilla and Vanilla+ draw faster**: the painted ground (roads and pavements painted on the
   tiles) no longer shades the parts its paint leaves empty. The picture is the same; on an
   RX 7900 XT a frame takes 5-20 % less time than in 0.3.62, most on graphics-bound machines.
@@ -842,9 +897,29 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Discord Rich Presence*; it then stays off.
 - **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
   stops stay as they are.
+- **Realistic road model (development only): the joint of an articulated bus is damped**, as by a real
+  one's hydraulic cylinders, where the rear section drives the bus: it sways less after a jerk at the
+  wheel at high speed. A bus's script that declares `articulation_<n>_damping` sets its own. OMSI 2's
+  road physics are unchanged.
 
 ### Fixes
 
+- **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
+  at its last simulation step under the time of the frame. It now tells where the car is at that time.
+- **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the
+  pedals of any bicycle stood still.
+- **The navigator knows the junctions a map sets along its roads**: it left them out, said *Off route* on the
+  right road and could then follow the way back of the trip, as on MarLines M1 of Grande Porto.
+- **No more squares of light at night (Enhanced)**: the light that lit surfaces throw back on walls and
+  roads near them stood there in small squares and as a faint grid, coarsest with *Lightweight ambient
+  occlusion*. It fades out softly again (#5511).
+- **Two buses of one model in your depot no longer mix up their kilometres**: swapping the depot bus you
+  drive for another vehicle, taking a second one or handing one to the AI could write the kilometres and
+  the wear of one into the other.
+- **Career**: an event or a regular passenger of a shift no longer names a stop the bus drives past without
+  serving it.
+- **Without passengers you stay in the bus you give to the AI**: with passengers off, *Give the bus to the AI*
+  put you on the pavement and the bus left without you, so the same button could not give you the wheel back.
 - **AI cars use the motorway lanes of added maps as they should**: where the map's author laid an extra
   invisible road over a lane, as on Grande Porto 2022, cars never went back from the fast lane to the
   normal one, and stayed on the slip road to its very end. They now move back over, and join the
@@ -985,6 +1060,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).
 - **Rain on the windows costs less**: the drops the wipers sweep are drawn by the graphics card, no longer
   painted by the processor and sent to it, and they move in every frame at every rain quality.
+- **Street lamps light the ground beneath them (Enhanced)**: many lamps, such as those of Thüringer Wald
+  and the gas lights of Spandau, stood in their own way: a black disc with stepped edges lay at their
+  foot, or no light reached the street at all (#5511).
 - **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
   handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
   screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.

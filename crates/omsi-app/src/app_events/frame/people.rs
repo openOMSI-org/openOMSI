@@ -8,6 +8,10 @@ impl App {
     pub(super) fn frame_lan(&mut self, dt: f32) {
         // (before anything is received: the first lines of a session come at once)
         crate::player_list::mark_blocked(self);
+        let behind = self.traffic_time_behind();
+        if let Some(t) = self.session.traffic.as_mut() {
+            t.behind = behind;
+        }
         self.tick_lan(dt);
     }
 
@@ -17,6 +21,8 @@ impl App {
         if self.session.depot_prev.is_some() {
             self.settle_depot_switch(false);
         }
+        self.follow_depot_bus();
+        self.park_depot_buses();
         if self.session.duty.is_none() {
             self.session.career.no_trip();
         }
@@ -132,11 +138,17 @@ impl App {
                 let yaw = c.yaw as f64;
                 self.start_on_foot(glam::DVec3::new(p.x, p.y, z), yaw);
             }
-            self.service_msg = Some((
+            if self
+                .world
+                .as_ref()
+                .is_some_and(|w| w.global.bays.is_empty())
+            {
+                self.service_msg = Some((
                 "On foot: Esc menu, Place a vehicle..., then G at its driver's door to drive it"
                     .into(),
                 8.0,
             ));
+            }
         }
     }
 }

@@ -42,12 +42,15 @@ fn configured_player_capacity_limits_new_remote_peers() {
     let hello = format!("HELLO|{PROTOCOL}|-|p|Vehicles/x.bus|m|1989-05-30|32400|||||||wait-v1");
     let first = raw();
     first.send_to(hello.as_bytes(), at).unwrap();
-    host.tick(0.02, &pose(0.0));
+    // (a datagram takes a moment even on this machine: macOS)
+    pump(&mut [&mut host], &[pose(0.0)], 150, |s| {
+        s[0].peer_count() > 0
+    });
     assert_eq!(host.peer_count(), 1);
 
     let second = raw();
     second.send_to(hello.as_bytes(), at).unwrap();
-    host.tick(0.02, &pose(0.0));
+    pump(&mut [&mut host], &[pose(0.0)], 5, |_| false);
     assert_eq!(
         host.peer_count(),
         1,

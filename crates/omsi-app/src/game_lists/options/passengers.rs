@@ -40,6 +40,43 @@ pub(super) fn toggle_set_passengers(
             (app.session.humans.iter_mut()).for_each(|h| h.cash_till = on);
             Some(("cash_till", bit))
         }
+        "pax_sway" => {
+            app.settings.pax_sway = on;
+            // (the natural animations have their own)
+            let own = app.settings.passenger_animation == "enhanced";
+            (app.session.humans.iter_mut()).for_each(|h| h.sway.on = on && !own);
+            Some(("pax_sway", bit))
+        }
+        "pax_events" => {
+            app.settings.pax_events = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.events.on = on);
+            Some(("pax_events", bit))
+        }
+        "pax_lost_property" => {
+            app.settings.pax_lost_property = on;
+            (app.session.humans.iter_mut()).for_each(|h| {
+                h.lost.on = on;
+                if !on {
+                    h.lost.clear();
+                }
+            });
+            Some(("pax_lost_property", bit))
+        }
+        "pax_loud" => {
+            app.settings.pax_loud = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.loud.on = on);
+            Some(("pax_loud", bit))
+        }
+        "pax_school" => {
+            app.settings.pax_school = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.school.on = on);
+            Some(("pax_school", bit))
+        }
+        "pax_questions" => {
+            app.settings.pax_questions = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.questions.on = on);
+            Some(("pax_questions", bit))
+        }
         "pax_make_way" => {
             app.settings.pax_make_way = on;
             (app.session.humans.iter_mut()).for_each(|h| h.aisle_room = on);

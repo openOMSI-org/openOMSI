@@ -9,7 +9,7 @@ use super::*;
 
 /// A lane counts as part of a fast road from this limit on (km/h): below it, two lanes side
 /// by side are a town's street, with turns to be in lane for.
-const FAST_KMH: f32 = 70.0;
+pub(crate) const FAST_KMH: f32 = 70.0;
 /// ... beside one whose limit is at most this much off (km/h).
 const ALIKE_KMH: f32 = 40.0;
 /// The time gap kept there, times the driver's own.
@@ -91,8 +91,14 @@ pub fn overtaking_lane(net: &Network, l: usize) -> bool {
 impl TrafficSim {
     /// Fewer random cars appear in lane `l` if it is one for overtaking: the lanes of a fast
     /// road are one road, which each of them filled as if it were a road of its own.
+    /// (Not where a lane of the road took over the cars of a spline laid on it: the map gave
+    /// each its share, and the cars taken off jammed the streets around.)
     pub(super) fn thin_overtaking_lane(&mut self, l: usize) {
-        if overtaking_lane(&self.net, l) {
+        let took_over = |l: usize| self.net.lanes[l].took_over;
+        if overtaking_lane(&self.net, l)
+            && !took_over(l)
+            && !keep_side(&self.net, l).is_some_and(took_over)
+        {
             self.net.lanes[l].density *= OVERTAKING_SHARE;
         }
     }

@@ -22,8 +22,16 @@ fn plan_weights(a: Vec3, b: Vec3, c: Vec3, x: f32, y: f32, tol: f32) -> Option<(
     if d.abs() < 1e-9 {
         return None;
     }
-    let l2 = (p - a).perp_dot(c - a) / d;
-    let l3 = (b - a).perp_dot(p - a) / d;
+    let (n2, n3) = ((p - a).perp_dot(c - a), (b - a).perp_dot(p - a));
+    // Most faces asked are beside the point: further than `tol` past the line of one side is
+    // told without a division (a hair more than `tol`, for the rounding).
+    let far = (tol as f64).powi(2) * 1.001;
+    let past = |n: f64, side: DVec2| n * d < 0.0 && n * n > far * side.length_squared();
+    if past(n2, c - a) || past(n3, b - a) || past(d - n2 - n3, c - b) {
+        return None;
+    }
+    let l2 = n2 / d;
+    let l3 = n3 / d;
     let l1 = 1.0 - l2 - l3;
     if l1 >= 0.0 && l2 >= 0.0 && l3 >= 0.0 {
         return Some((l1 as f32, l2 as f32, l3 as f32));
@@ -704,6 +712,62 @@ fn bucket(
 #[cfg(test)]
 mod side_face_tests {
     use super::*;
+
+    /// Against the same worked out from the three sides for every point: faces of every
+    /// shape, points in them, on their seams and beside them.
+    #[test]
+    fn faces_beside_the_point_are_left_out_and_no_other() {
+        let slow = |t: [Vec3; 3], x: f32, y: f32, tol: f64| {
+            let [a, b, c] = t.map(|v| v.truncate().as_dvec2());
+            let p = DVec2::new(x as f64, y as f64);
+            let d = (b - a).perp_dot(c - a);
+            if d.abs() < 1e-9 {
+                return false;
+            }
+            let l2 = (p - a).perp_dot(c - a) / d;
+            let l3 = (b - a).perp_dot(p - a) / d;
+            let off = [(a, b), (b, c), (c, a)].map(|(u, v)| {
+                let s = ((p - u).dot(v - u) / (v - u).length_squared()).clamp(0.0, 1.0);
+                p.distance_squared(u + (v - u) * s)
+            });
+            (l2 >= 0.0 && l3 >= 0.0 && 1.0 - l2 - l3 >= 0.0)
+                || off.into_iter().fold(f64::MAX, f64::min) <= tol * tol
+        };
+        let mut seed = 7u32;
+        let mut next = move || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1 << 24) as f32
+        };
+        let (mut on, mut beside, mut seam) = (0, 0, 0);
+        for k in 0..40_000 {
+            let size = [0.05, 1.0, 12.0, 300.0][k % 4];
+            let thin = [1.0, 0.01][k / 4 % 2];
+            let mut corner = || Vec3::new(next() * size, next() * size * thin, next());
+            let t = [corner(), corner(), corner()];
+            // (a third of them along a side, up to twice the tolerance off it)
+            let (x, y) = if k % 3 == 0 {
+                let at = t[0].lerp(t[1], next() * 1.02 - 0.01).truncate();
+                let to = (t[1] - t[0]).truncate().perp().normalize_or_zero();
+                let q = at + to * (next() * 4.0 - 2.0) * SEAM_TOLERANCE;
+                (q.x, q.y)
+            } else {
+                (next() * size, next() * size * thin)
+            };
+            let found = plan_weights(t[0], t[1], t[2], x, y, SEAM_TOLERANCE).is_some();
+            assert_eq!(
+                found,
+                slow(t, x, y, SEAM_TOLERANCE as f64),
+                "{t:?} at {x}, {y}"
+            );
+            on += usize::from(found);
+            beside += usize::from(!found);
+            seam += usize::from(k % 3 == 0 && found);
+        }
+        assert!(
+            on > 5000 && beside > 5000 && seam > 5000,
+            "{on} {beside} {seam}"
+        );
+    }
 
     /// A kerb's face (two triangles standing on x = 5) is kept for the tyre's side, not as
     /// ground: a sideways segment through it finds it halfway, its normal towards the

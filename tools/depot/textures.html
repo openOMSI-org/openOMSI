@@ -1,0 +1,684 @@
+<!doctype html>
+<meta charset="utf-8" />
+<!-- Paints the depot's pictures. textures.mjs opens it with ?raw=<folder of the source photos>. -->
+<body></body>
+<script type="module">
+  const raw = new URLSearchParams(location.search).get("raw");
+  const out = {};
+  const canvas = (w, h = w) => {
+    const c = document.createElement("canvas");
+    [c.width, c.height] = [w, h];
+    return [c, c.getContext("2d", { willReadFrequently: true })];
+  };
+  const load = (name) =>
+    new Promise((done, fail) => {
+      const i = new Image();
+      i.onload = () => done(i);
+      i.onerror = () => fail(name);
+      i.src = `${raw}/${name}`;
+    });
+  const jpg = (name, c, q = 0.86) => (out[name] = c.toDataURL("image/jpeg", q));
+  const png = (name, c) => (out[name] = c.toDataURL("image/png"));
+  const FONT = "Helvetica Neue, Arial, sans-serif";
+  const text = (g, t, x, y, size, fill, weight = 700, align = "center") => {
+    g.font = `${weight} ${size}px ${FONT}`;
+    g.textAlign = align;
+    g.textBaseline = "middle";
+    g.fillStyle = fill;
+    g.fillText(t, x, y);
+  };
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // ---- photographed surfaces, brought to the depot's own colours
+  async function surface(name, photo, side, rgb, contrast, extra) {
+    const [c, g] = canvas(side);
+    g.drawImage(await load(`${photo}_diff.jpg`), 0, 0, side, side);
+    const d = g.getImageData(0, 0, side, side);
+    let mean = 0;
+    for (let i = 0; i < d.data.length; i += 4)
+      mean += 0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2];
+    mean /= d.data.length / 4;
+    for (let i = 0; i < d.data.length; i += 4) {
+      const l = 0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2];
+      const k = 1 + ((l - mean) / mean) * contrast;
+      for (let j = 0; j < 3; j++) d.data[i + j] = rgb[j] * k;
+    }
+    g.putImageData(d, 0, 0);
+    extra?.(g, side);
+    jpg(name + ".jpg", c);
+    // (the yard fills the screen: its relief cost a phone one frame in five)
+    if (!["d_asphalt", "d_concrete", "d_gravel"].includes(name)) await maps(name, photo);
+  }
+  async function maps(name, photo, side = 512) {
+    const [n, h] = canvas(side);
+    h.drawImage(await load(`${photo}_nor.jpg`), 0, 0, side, side);
+    jpg(name + "_nn_gl.jpg", n, 0.82);
+    const [a, b] = canvas(side);
+    b.drawImage(await load(`${photo}_arm.jpg`), 0, 0, side, side);
+    jpg(name + "_arm.jpg", a, 0.78);
+  }
+  await surface("d_asphalt", "clean_asphalt", 1024, [99, 100, 102], 1.5);
+  await surface("d_concrete", "brushed_concrete", 1024, [150, 149, 144], 0.9);
+  await surface("d_epoxy", "white_plaster_02", 1024, [150, 156, 160], 0.55);
+  await surface("d_tread", "metal_plate", 512, [128, 131, 134], 0.75);
+  {
+    const [c, g] = canvas(1024);
+    g.drawImage(await load("laminate_floor_02_diff.jpg"), 0, 0, 1024, 1024);
+    jpg("d_wood.jpg", c, 0.84);
+    await maps("d_wood", "laminate_floor_02");
+  }
+  await surface("d_tiles", "white_plaster_02", 1024, [186, 186, 183], 0.35, (g, s) => {
+    const k = s / 4;
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) {
+        g.fillStyle = `rgba(${rnd() < 0.5 ? "0,0,0" : "255,255,255"},${rnd() * 0.05})`;
+        g.fillRect(x * k, y * k, k, k);
+      }
+    g.fillStyle = "rgba(110,110,108,.9)";
+    for (let i = 0; i < 4; i++) {
+      g.fillRect(i * k - 1.5, 0, 3, s);
+      g.fillRect(0, i * k - 1.5, s, 3);
+    }
+  });
+
+  // ---- one small cell per plain colour (the order is kit.py's PALETTE)
+  const COLOURS = [
+    "#eef0f0", "#cfd3d5", "#9aa0a4", "#5d6469", "#2b3036", "#121417", "#f26a1b", "#f3b81c",
+    "#b3261e", "#1f5fa8", "#2f7d4a", "#aeb6ba", "#7f878d", "#e6dfcd", "#1d2b44", "#1f8a8c",
+    "#6b4a32", "#c99b7a", "#9ac43c", "#9fc3dd", "#1b1b1c", "#ffb347", "#fff4dc", "#ffe2b0", "#bfe3d0",
+  ];
+  for (const [name, noise] of [["d_paint", 5], ["d_metal", 12], ["d_lamp", 0]]) {
+    const [c, g] = canvas(256);
+    COLOURS.forEach((col, i) => {
+      g.fillStyle = col;
+      g.fillRect((i % 8) * 32, Math.floor(i / 8) * 32, 32, 32);
+    });
+    if (noise) {
+      const d = g.getImageData(0, 0, 256, 256);
+      for (let i = 0; i < d.data.length; i += 4) {
+        const k = (rnd() - 0.5) * noise;
+        for (let j = 0; j < 3; j++) d.data[i + j] += k;
+      }
+      g.putImageData(d, 0, 0);
+    }
+    png(name + ".png", c);
+  }
+
+  // ---- solar panel, wire mesh
+  {
+    const [c, g] = canvas(256, 512);
+    g.fillStyle = "#c9ced2";
+    g.fillRect(0, 0, 256, 512);
+    for (let y = 0; y < 12; y++)
+      for (let x = 0; x < 6; x++) {
+        const s = g.createLinearGradient(x * 41, y * 41, x * 41 + 41, y * 41 + 41);
+        s.addColorStop(0, "#0f1c33");
+        s.addColorStop(1, "#1a2d4d");
+        g.fillStyle = s;
+        g.fillRect(6 + x * 41, 10 + y * 41, 39, 39);
+        g.fillStyle = "rgba(190,205,220,.35)";
+        for (let k = 1; k < 4; k++) g.fillRect(6 + x * 41 + k * 10, 10 + y * 41, 0.8, 39);
+      }
+    jpg("d_solarpanel.jpg", c);
+  }
+  {
+    const [c, g] = canvas(256);
+    g.fillStyle = "#59626a";
+    g.globalAlpha = 0.02;
+    g.fillRect(0, 0, 256, 256);
+    g.globalAlpha = 1;
+    for (let i = 0; i < 20; i++) g.fillRect(i * 12.8 + 5, 0, 2.6, 256);
+    for (let i = 0; i < 5; i++) g.fillRect(0, i * 51.2 + 20, 256, 5);
+    png("d_mesh.png", c);
+  }
+  {
+    const [c, g] = canvas(64);
+    g.fillStyle = "rgba(150,178,190,.30)";
+    g.fillRect(0, 0, 64, 64);
+    png("d_glass.png", c);
+    g.clearRect(0, 0, 64, 64);
+    g.fillStyle = "rgba(225,235,238,.62)";
+    g.fillRect(0, 0, 64, 64);
+    png("d_ice.png", c);
+  }
+
+  // ---- see-through paint for floors and walls: 8 x 8 cells
+  {
+    const [c, g] = canvas(1024);
+    const cell = (i) => [(i % 8) * 128, Math.floor(i / 8) * 128];
+    for (let i = 0; i < 40; i++) {
+      const [x, y] = cell(i);
+      text(g, String(i + 1), x + 64, y + 68, i > 8 ? 96 : 112, "#f4f4f2", 800);
+    }
+    const hazard = (x, y, w, h) => {
+      g.save();
+      g.beginPath();
+      g.rect(x, y, w, h);
+      g.clip();
+      g.fillStyle = "#f3b81c";
+      g.fillRect(x, y, w, h);
+      g.fillStyle = "#17181a";
+      for (let i = -h; i < w; i += 42) {
+        g.beginPath();
+        g.moveTo(x + i, y + h);
+        g.lineTo(x + i + 21, y + h);
+        g.lineTo(x + i + 21 + h, y);
+        g.lineTo(x + i + h, y);
+        g.fill();
+      }
+      g.restore();
+    };
+    hazard(0, 648, 504, 48);
+    const arrow = (x, y, f) => {
+      g.fillStyle = f;
+      g.beginPath();
+      for (const [a, b] of [[64, 8], [108, 58], [80, 58], [80, 120], [48, 120], [48, 58], [20, 58]])
+        g.lineTo(x + a, y + b);
+      g.fill();
+    };
+    arrow(512, 640, "#f4f4f2");
+    arrow(640, 640, "#f3b81c");
+    // (a person on a footpath)
+    g.fillStyle = "#f4f4f2";
+    g.beginPath();
+    g.arc(832, 662, 12, 0, 7);
+    g.fill();
+    g.lineWidth = 11;
+    g.strokeStyle = "#f4f4f2";
+    g.lineCap = "round";
+    for (const l of [[832, 684, 828, 716], [828, 716, 846, 752], [828, 716, 808, 752], [832, 686, 854, 706], [832, 686, 810, 704]]) {
+      g.beginPath();
+      g.moveTo(l[0], l[1]);
+      g.lineTo(l[2], l[3]);
+      g.stroke();
+    }
+    // (a charging bolt)
+    g.beginPath();
+    g.fillStyle = "#7fd38a";
+    for (const [a, b] of [[74, 6], [28, 72], [60, 72], [50, 122], [100, 50], [68, 50]]) g.lineTo(896 + a, 640 + b);
+    g.fill();
+    // (stains: oil, tyre marks)
+    for (let k = 0; k < 4; k++) {
+      const [x, y] = [k * 256, 768];
+      if (k < 2)
+        for (let i = 0; i < 26; i++) {
+          const [a, b, r] = [x + 128 + (rnd() - 0.5) * 110, y + 128 + (rnd() - 0.5) * 110, 10 + rnd() * 46];
+          const s = g.createRadialGradient(a, b, 0, a, b, r);
+          s.addColorStop(0, "rgba(22,20,18,.30)");
+          s.addColorStop(1, "rgba(22,20,18,0)");
+          g.fillStyle = s;
+          g.fillRect(x + 4, y + 4, 248, 248);
+        }
+      else
+        for (let j = 0; j < 248; j += 2) {
+          const f = Math.sin((j / 248) * Math.PI);
+          for (const o of [70, 160]) {
+            const s = g.createLinearGradient(x + o - 16, 0, x + o + 34, 0);
+            s.addColorStop(0, "rgba(18,18,18,0)");
+            s.addColorStop(0.5, `rgba(18,18,18,${f * (0.26 + rnd() * 0.14)})`);
+            s.addColorStop(1, "rgba(18,18,18,0)");
+            g.fillStyle = s;
+            g.fillRect(x + o - 16, y + 4 + j, 50, 2);
+          }
+        }
+    }
+    png("d_decal.png", c);
+  }
+
+  // ---- signs, screens, posters: 4 x 4 cells of 256
+  const sheet = (night) => {
+    const [c, g] = canvas(1024);
+    g.fillStyle = "#1b1f24";
+    g.fillRect(0, 0, 1024, 1024);
+    const at = (i) => [(i % 4) * 256, Math.floor(i / 4) * 256];
+    const dim = (i, k) => {
+      if (!night) return;
+      const [x, y] = at(i);
+      g.fillStyle = `rgba(0,0,0,${1 - k})`;
+      g.fillRect(x, y, 256, 256);
+    };
+    // 0-3: the four boards of the lobby and the workshop
+    const board = (i, title, rows) => {
+      const [x, y] = at(i);
+      g.fillStyle = "#0e151d";
+      g.fillRect(x, y, 256, 144);
+      g.fillStyle = "#f26a1b";
+      g.fillRect(x, y, 256, 22);
+      text(g, title, x + 8, y + 12, 13, "#fff", 700, "left");
+      rows.forEach((r, k) => {
+        g.fillStyle = k % 2 ? "#13202c" : "#101a24";
+        g.fillRect(x, y + 24 + k * 20, 256, 20);
+        r.forEach((t, j) => text(g, t, x + [8, 62, 178, 224][j], y + 35 + k * 20, 11, ["#ffd27a", "#e8eef2", "#9fb4c4", "#7fd38a"][j], 600, "left"));
+      });
+    };
+    board(0, "DEPARTURES", [["04:38", "Line 100", "Bay 7", "OK"], ["04:51", "Line 5", "Bay 12", "OK"], ["05:06", "Line 13", "Bay 3", "OK"], ["05:20", "Line 100", "Bay 9", "OK"], ["05:32", "Line 92", "Bay 15", "OK"], ["05:47", "Line 137", "Bay 2", "OK"]]);
+    board(1, "WORKSHOP", [["1", "Brakes", "60 %", ""], ["2", "Engine", "25 %", ""], ["3", "Inspection", "80 %", ""], ["4", "Tyres", "10 %", ""], ["5", "Doors", "45 %", ""], ["6", "Free", "", "OK"]]);
+    {
+      const [x, y] = at(2);
+      g.fillStyle = "#dfe6e2";
+      g.fillRect(x, y, 256, 256);
+      g.lineWidth = 5;
+      for (const [col, pts] of [["#f26a1b", [10, 200, 70, 190, 120, 130, 180, 120, 250, 40]], ["#1f5fa8", [20, 20, 60, 90, 120, 130, 130, 200, 200, 246]], ["#2f7d4a", [6, 110, 60, 90, 180, 120, 246, 190]], ["#b3261e", [150, 6, 180, 120, 160, 180, 40, 240]]]) {
+        g.strokeStyle = col;
+        g.beginPath();
+        for (let k = 0; k < pts.length; k += 2) g.lineTo(x + pts[k], y + pts[k + 1]);
+        g.stroke();
+        g.fillStyle = "#fff";
+        for (let k = 0; k < pts.length; k += 2) {
+          g.beginPath();
+          g.arc(x + pts[k], y + pts[k + 1], 4.5, 0, 7);
+          g.fill();
+          g.lineWidth = 2;
+          g.stroke();
+          g.lineWidth = 5;
+        }
+      }
+      dim(2, 0.12);
+    }
+    {
+      // (3: a desk screen)
+      const [x, y] = at(3);
+      g.fillStyle = "#18232f";
+      g.fillRect(x, y, 256, 160);
+      g.fillStyle = "#f26a1b";
+      g.fillRect(x, y, 40, 160);
+      for (let k = 0; k < 7; k++) {
+        g.fillStyle = "#24384a";
+        g.fillRect(x + 50, y + 12 + k * 20, 196, 15);
+        g.fillStyle = "#6fb4e8";
+        g.fillRect(x + 50, y + 12 + k * 20, 40 + rnd() * 150, 15);
+      }
+    }
+    // 4-7: safety signs
+    const sign = (i, bg, draw) => {
+      const [x, y] = at(i);
+      g.fillStyle = bg;
+      g.fillRect(x, y, 256, 256);
+      g.save();
+      g.translate(x, y);
+      draw();
+      g.restore();
+      dim(i, 0.1);
+    };
+    sign(4, "#157a43", () => {
+      g.fillStyle = "#fff";
+      g.fillRect(150, 40, 74, 176);
+      g.beginPath();
+      g.arc(92, 62, 17, 0, 7);
+      g.fill();
+      g.lineWidth = 16;
+      g.lineCap = "round";
+      g.strokeStyle = "#fff";
+      for (const l of [[88, 92, 80, 140], [80, 140, 112, 172], [112, 172, 108, 212], [80, 140, 52, 178], [52, 178, 26, 176], [88, 96, 122, 116], [88, 96, 52, 116]]) {
+        g.beginPath();
+        g.moveTo(l[0], l[1]);
+        g.lineTo(l[2], l[3]);
+        g.stroke();
+      }
+    });
+    sign(5, "#b3261e", () => {
+      g.fillStyle = "#fff";
+      g.fillRect(100, 84, 60, 140);
+      g.fillRect(116, 58, 28, 26);
+      g.fillRect(84, 46, 80, 14);
+      g.lineWidth = 10;
+      g.strokeStyle = "#fff";
+      g.beginPath();
+      g.arc(100, 110, 46, 1.7, 3.6);
+      g.stroke();
+    });
+    sign(6, "#f3b81c", () => {
+      g.lineWidth = 16;
+      g.lineJoin = "round";
+      g.strokeStyle = "#17181a";
+      g.beginPath();
+      for (const p of [[128, 34], [232, 218], [24, 218]]) g.lineTo(...p);
+      g.closePath();
+      g.stroke();
+      text(g, "!", 128, 150, 120, "#17181a", 900);
+    });
+    sign(7, "#1f5fa8", () => {
+      g.fillStyle = "#fff";
+      g.beginPath();
+      g.arc(128, 128, 100, 0, 7);
+      g.fill();
+      g.fillStyle = "#1f5fa8";
+      g.beginPath();
+      g.arc(128, 132, 62, Math.PI, 0);
+      g.fill();
+      g.fillRect(52, 130, 152, 18);
+      g.fillRect(84, 156, 88, 34);
+    });
+    // 8-9: the depot's mark, wide
+    {
+      const [x, y] = at(8);
+      g.fillStyle = "#f26a1b";
+      g.fillRect(x, y, 512, 128);
+      text(g, "BUS DEPOT", x + 256, y + 68, 78, "#fff", 800);
+      g.fillStyle = "#22272d";
+      g.fillRect(x, y + 128, 512, 128);
+      text(g, "WORKSHOP", x + 256, y + 196, 78, "#fff", 800);
+    }
+    {
+      const [x, y] = at(10);
+      g.fillStyle = "#1f5fa8";
+      g.fillRect(x, y, 512, 128);
+      text(g, "BUS WASH", x + 256, y + 68, 78, "#fff", 800);
+      g.fillStyle = "#22272d";
+      g.fillRect(x, y + 128, 512, 128);
+      text(g, "4.40 m", x + 256, y + 196, 84, "#fff", 800);
+    }
+    // 12: a control box; 13: lockers; 14: key cabinet; 15: tools on the wall
+    sign(12, "#d9dde0", () => {
+      g.fillStyle = "#2b3036";
+      g.fillRect(28, 20, 200, 216);
+      for (const [y, col] of [[72, "#36c26b"], [140, "#e8e8e6"], [204, "#e23b2e"]]) {
+        g.fillStyle = "#0c0d0f";
+        g.beginPath();
+        g.arc(128, y, 32, 0, 7);
+        g.fill();
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(128, y, 25, 0, 7);
+        g.fill();
+      }
+    });
+    sign(13, "#5d6469", () => {
+      for (let k = 0; k < 4; k++) {
+        g.fillStyle = k % 2 ? "#eb6f26" : "#e9ecec";
+        g.fillRect(k * 64 + 2, 4, 60, 248);
+        g.fillStyle = "rgba(0,0,0,.45)";
+        for (let j = 0; j < 4; j++) g.fillRect(k * 64 + 16, 22 + j * 9, 32, 3);
+        g.fillRect(k * 64 + 50, 122, 6, 22);
+      }
+    });
+    sign(14, "#e9ecec", () => {
+      g.fillStyle = "#c3c9cc";
+      g.fillRect(8, 8, 240, 240);
+      for (let r = 0; r < 5; r++)
+        for (let k = 0; k < 8; k++) {
+          g.fillStyle = "#4b5257";
+          g.fillRect(24 + k * 28, 22 + r * 46, 8, 5);
+          if (rnd() < 0.75) {
+            g.fillStyle = ["#f26a1b", "#1f5fa8", "#f3b81c", "#2f7d4a"][Math.floor(rnd() * 4)];
+            g.fillRect(21 + k * 28, 29 + r * 46, 14, 20);
+          }
+        }
+    });
+    sign(15, "#8f979c", () => {
+      g.fillStyle = "rgba(0,0,0,.28)";
+      for (let a = 8; a < 256; a += 12) for (let b = 8; b < 256; b += 12) g.fillRect(a, b, 3, 3);
+      g.lineCap = "round";
+      for (let k = 0; k < 9; k++) {
+        const x = 20 + k * 27;
+        const h = 50 + rnd() * 50;
+        g.strokeStyle = k % 3 ? "#e3e7ea" : "#23272b";
+        g.lineWidth = 7;
+        g.beginPath();
+        g.moveTo(x, 28);
+        g.lineTo(x, 28 + h);
+        g.stroke();
+        g.fillStyle = ["#d3d8db", "#b3261e", "#f3b81c"][k % 3];
+        g.fillRect(x - 9, 20, 18, 14);
+        g.fillRect(x - 7, 150, 14, 60 + rnd() * 26);
+        g.fillStyle = "#33393e";
+        g.fillRect(x - 4, 140, 8, 20);
+      }
+    });
+    return c;
+  };
+  jpg("d_sheet.jpg", sheet(false), 0.88);
+  jpg("night/d_sheet.jpg", sheet(true), 0.88);
+
+  // ---- the upper floors' windows, seen from outside: 4 rooms side by side
+  for (const night of [false, true]) {
+    seed = 77;
+    const [c, g] = canvas(1024, 256);
+    for (let k = 0; k < 4; k++) {
+      const x = k * 256;
+      const lit = !night || k !== 2;
+      const s = g.createLinearGradient(0, 0, 0, 256);
+      const [top, low] = night ? (lit ? ["#ffeecb", "#8a7350"] : ["#0a0d12", "#05070a"]) : ["#3c4a55", "#1d262e"];
+      s.addColorStop(0, top);
+      s.addColorStop(1, low);
+      g.fillStyle = s;
+      g.fillRect(x, 0, 256, 256);
+      if (lit) {
+        g.fillStyle = night ? "#fffdf4" : "#8f9aa2";
+        for (let j = 0; j < 3; j++) g.fillRect(x + 20 + j * 80, 14 + (j % 2) * 10, 52, 7);
+        g.fillStyle = night ? "rgba(60,44,26,.75)" : "rgba(12,17,22,.75)";
+        g.fillRect(x + 16, 178, 96, 8);
+        g.fillRect(x + 40, 140, 44, 30);
+        g.fillRect(x + 150, 110, 66, 146);
+        g.fillRect(x + 118, 196, 20, 60);
+      }
+      const blind = [0.15, 0.45, 0.6, 0.25][k] * 256;
+      g.fillStyle = night ? (lit ? "rgba(255,236,200,.85)" : "#0b0e12") : "rgba(196,203,206,.9)";
+      for (let y = 0; y < blind; y += 8) g.fillRect(x, y, 256, 6);
+    }
+    if (!night) {
+      const s = g.createLinearGradient(0, 0, 1024, 256);
+      for (const [p, a] of [[0, 0.3], [0.3, 0.05], [0.55, 0.28], [0.8, 0.02], [1, 0.22]]) s.addColorStop(p, `rgba(170,200,225,${a})`);
+      g.fillStyle = s;
+      g.fillRect(0, 0, 1024, 256);
+    }
+    jpg((night ? "night/" : "") + "d_windows.jpg", c, 0.86);
+  }
+  // ---- outside the fence: walls four metres high in rows that repeat every 16 m, 64 px a metre
+  const shade = async (photo, w, h, rgb, contrast) => {
+    const [c, g] = canvas(w, h);
+    g.drawImage(await load(`${photo}_diff.jpg`), 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h);
+    let mean = 0;
+    for (let i = 0; i < d.data.length; i += 4) mean += d.data[i + 1];
+    mean /= d.data.length / 4;
+    for (let i = 0; i < d.data.length; i += 4) {
+      const k = 1 + (d.data[i + 1] / mean - 1) * contrast;
+      for (let j = 0; j < 3; j++) d.data[i + j] = rgb[j] * k;
+    }
+    g.putImageData(d, 0, 0);
+    return c;
+  };
+  const plaster = await shade("white_plaster_02", 512, 256, [214, 205, 184], 0.35);
+  const brick = await shade("factory_brick", 128, 128, [138, 78, 62], 0.9);
+  const ribs = {
+    light: await shade("corrugated_iron_02", 256, 256, [196, 202, 205], 0.35),
+    dark: await shade("corrugated_iron_02", 256, 256, [66, 76, 84], 0.5),
+  };
+  const shutter = await shade("painted_metal_shutter", 192, 192, [168, 174, 178], 0.7);
+  const walls = (night) => {
+    seed = 31;
+    const [c, g] = canvas(1024, 2048);
+    const fill = (pic, y, h = 256) => {
+      for (let b = 0; b < h; b += pic.height)
+        for (let a = 0; a < 1024; a += pic.width) g.drawImage(pic, a, y + b);
+    };
+    const glass = (x, y, w, h, lit, day = ["#5d7282", "#26323c"]) => {
+      const s = g.createLinearGradient(0, y, 0, y + h);
+      const [top, low] = night ? (lit ? ["#ffe9c0", "#a5814f"] : ["#0c1016", "#07090d"]) : day;
+      s.addColorStop(0, top);
+      s.addColorStop(1, low);
+      g.fillStyle = s;
+      g.fillRect(x, y, w, h);
+    };
+    // (at night the picture is what shines by itself: only the lit windows)
+    const wall = (pic, y) => {
+      if (night) {
+        g.fillStyle = "#000";
+        g.fillRect(0, y, 1024, 256);
+      } else fill(pic, y);
+    };
+    const paint = (col, x, y, w, h) => {
+      g.fillStyle = night ? "#000" : col;
+      g.fillRect(x, y, w, h);
+    };
+    wall(ribs.light, 0);
+    wall(ribs.dark, 256);
+    wall(brick, 512);
+    for (let k = 0; k < 4; k++) {
+      paint("#9c9484", k * 256, 512, 26, 256);
+      paint("rgba(40,24,20,.35)", k * 256 + 26, 512, 5, 256);
+    }
+    // 3: an office floor with a band of windows
+    wall(ribs.light, 768);
+    paint("#d9dde0", 0, 768, 1024, 256);
+    for (let k = 0; k < 12; k++) {
+      const [x, w] = [Math.round((k * 1024) / 12), 86];
+      const lit = rnd() < 0.34;
+      glass(x, 836, w, 128, lit);
+      if (!night || lit) {
+        g.fillStyle = night ? "rgba(255,240,210,.9)" : "rgba(214,220,223,.85)";
+        g.fillRect(x, 836, w, rnd() < 0.5 ? 18 + rnd() * 50 : 0);
+      }
+      paint("#2b3036", x - 2, 836, 5, 128);
+    }
+    paint("#2b3036", 0, 832, 1024, 5);
+    paint("#8b9297", 0, 963, 1024, 7);
+    paint("#b9bfc3", 0, 1012, 1024, 12);
+    // 4: a floor of flats
+    wall(plaster, 1024);
+    for (let k = 0; k < 5; k++) {
+      const x = Math.round(((k + 0.5) * 1024) / 5) - 44;
+      const lit = rnd() < 0.4;
+      paint("#efece2", x - 7, 1082, 102, 124);
+      glass(x, 1089, 88, 110, lit);
+      if (!night || lit) {
+        g.fillStyle = night ? "rgba(255,226,180,.8)" : "rgba(226,224,214,.75)";
+        g.fillRect(x, 1089, 20, 110);
+        g.fillRect(x + 68, 1089, 20, 110);
+      }
+      paint("#efece2", x + 41, 1089, 6, 110);
+      paint("#8d8676", x - 10, 1206, 108, 7);
+    }
+    // 5: a loading bay every four metres
+    wall(ribs.light, 1280);
+    for (let k = 0; k < 4; k++) {
+      const x = k * 256;
+      paint("#17191c", x + 26, 1300, 204, 236);
+      if (!night) g.drawImage(shutter, 0, 0, 192, 192, x + 44, 1322, 168, 214);
+      paint("#f3b81c", x + 14, 1440, 8, 96);
+      paint("#f3b81c", x + 234, 1440, 8, 96);
+      paint("#1f5fa8", x + 104, 1286, 48, 12);
+      if (night) {
+        g.fillStyle = "#ffdca0";
+        g.fillRect(x + 110, 1282, 36, 8);
+      }
+    }
+    // 6: a glass front
+    paint("#2b3036", 0, 1536, 1024, 256);
+    for (let k = 0; k < 8; k++) {
+      glass(k * 128 + 5, 1548, 118, 232, true, ["#7d95a5", "#39464f"]);
+      if (!night) {
+        g.fillStyle = "rgba(235,242,246,.16)";
+        g.beginPath();
+        for (const [a, b] of [[20, 1780], [70, 1548], [100, 1548], [50, 1780]]) g.lineTo(k * 128 + a, b);
+        g.fill();
+      }
+      g.fillStyle = night ? "rgba(70,46,20,.6)" : "rgba(20,26,31,.55)";
+      g.fillRect(k * 128 + 14, 1712 - (k % 3) * 18, 96, 68 + (k % 3) * 18);
+    }
+    // 7: what does not repeat: two names, a gate, a roof light, a stop's sign, a door
+    const name = (x, y, w, bg, t, size) => {
+      g.fillStyle = bg;
+      g.fillRect(x, y, w, 128);
+      text(g, t, x + w / 2, y + 68, size, "#fff", 800);
+    };
+    name(0, 1792, 512, "#1f5fa8", "LOGISTIK", 84);
+    name(0, 1920, 512, "#b3261e", "AUTO SERVICE", 66);
+    paint("#c3c9cc", 512, 1792, 256, 256);
+    if (!night) g.drawImage(shutter, 0, 0, 192, 192, 524, 1804, 232, 244);
+    glass(536, 1870, 208, 34, true);
+    paint("#eef0f0", 768, 1792, 128, 128);
+    glass(774, 1798, 116, 116, true, ["#c9d6dd", "#8fa2ad"]);
+    g.fillStyle = "#2f7d4a";
+    g.fillRect(896, 1792, 128, 128);
+    g.fillStyle = "#f3b81c";
+    g.beginPath();
+    g.arc(960, 1856, 56, 0, 7);
+    g.fill();
+    text(g, "H", 960, 1860, 84, "#2f7d4a", 900);
+    paint("#5d6469", 768, 1920, 128, 128);
+    glass(790, 1934, 84, 50, true);
+    paint("#aeb6ba", 896, 1920, 128, 128);
+    return c;
+  };
+  jpg("d_walls.jpg", walls(false), 0.82);
+  jpg("night/d_walls.jpg", walls(true), 0.8);
+  await surface("d_gravel", "gravel_floor_02", 512, [150, 141, 124], 0.8);
+
+  // a leaf pixel in its season
+  const season = (look, fir, r, v, b, a) => {
+    const l = 0.3 * r + 0.59 * v + 0.11 * b;
+    const leaf = v > r * 0.98 && v > b;
+    if (fir || !look) return [r, v, b, a];
+    if (look === "fall") return leaf ? [l * 1.3, l * 0.92, l * 0.42, a] : [r, v, b, a];
+    return [l * 0.95, l * 0.86, l * 0.74, leaf && rnd() < 0.55 ? 0 : a];
+  };
+  // ---- the woods: trees.py's seven pictures and a bush of the third one's crown, 4 x 2
+  for (const [folder, look] of [["", null], ["Fall/", "fall"], ["Winter/", "winter"]]) {
+    seed = 9;
+    const [c, g] = canvas(1024, 512);
+    for (let k = 0; k < 7; k++) {
+      g.filter = k < 2 ? "brightness(1.5) saturate(1.7)" : "saturate(1.4)";
+      g.drawImage(await load(`tree_${k}.png`), (k % 4) * 256 + 2, (k >> 2) * 256 + 2, 252, 252);
+    }
+    g.save();
+    g.beginPath();
+    g.rect(770, 258, 252, 252);
+    g.clip();
+    for (let k = 0; k < 26; k++) {
+      const [w, up] = [110 + 50 * rnd(), k < 9 ? 0.75 : rnd() * 0.6];
+      g.filter = `brightness(${0.6 + 0.022 * k}) saturate(1.4)`;
+      g.drawImage(await load("tree_2.png"), 60, 0, 431, 400, 770 + (252 - w) * rnd(), 510 - w * 0.93 - up * 150 + 40, w, w * 0.93);
+    }
+    g.restore();
+    const d = g.getImageData(0, 0, 1024, 512);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const [x, y] = [(i / 4) % 1024, i / 4 / 1024];
+      const fir = y >= 256 && x < 768;
+      let [r, v, b, a] = d.data.slice(i, i + 4);
+      [r, v, b, a] = season(look, fir, r, v, b, a);
+      // (few steps of colour and hard edges: the file stays small, the game cuts the edge anyway)
+      a = a > 110 ? 255 : 0;
+      const step = (q) => Math.min(255, Math.round(q / 12) * 12);
+      d.data.set(a ? [step(r), step(v), step(b), 255] : [0, 0, 0, 0], i);
+    }
+    g.putImageData(d, 0, 0);
+    png(folder + "d_woods.png", c);
+  }
+  // the inside of the woods: foliage without gaps, tiled
+  for (const [folder, look] of [["", null], ["Fall/", "fall"], ["Winter/", "winter"]]) {
+    seed = 21;
+    const [c, g] = canvas(512);
+    g.fillStyle = "#141d0e";
+    g.fillRect(0, 0, 512, 512);
+    // (faded out below, where the picture is cut)
+    const [crown, m] = canvas(431, 330);
+    m.drawImage(await load("tree_2.png"), -60, 0);
+    m.globalCompositeOperation = "destination-in";
+    const fade = m.createLinearGradient(0, 190, 0, 325);
+    fade.addColorStop(0, "#000");
+    fade.addColorStop(1, "transparent");
+    m.fillStyle = fade;
+    m.fillRect(0, 0, 431, 330);
+    for (let k = 0; k < 150; k++) {
+      const [w, x, y] = [100 + 70 * rnd(), 512 * rnd(), 512 * rnd()];
+      g.filter = `brightness(${0.45 + 0.0045 * k}) saturate(1.4)`;
+      for (const dx of [0, -512]) for (const dy of [0, -512]) g.drawImage(crown, x + dx, y + dy, w, w * 0.77);
+    }
+    const d = g.getImageData(0, 0, 512, 512);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const [r, v, b, a] = season(look, false, ...d.data.slice(i, i + 4));
+      d.data.set(a ? [r, v, b, 255] : [44, 39, 32, 255], i);
+    }
+    g.putImageData(d, 0, 0);
+    jpg(folder + "d_leaves.jpg", c, 0.72);
+  }
+  {
+    const [c] = canvas(512, 128);
+    png("d_name.png", c);
+  }
+  document.body.textContent = JSON.stringify(out);
+  document.title = "done";
+</script>

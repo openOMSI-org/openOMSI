@@ -59,6 +59,8 @@ impl PeopleSim {
         let player = bus_ix.get(&BusId::Player).map(|k| &buses[*k]);
         let near = at_stops.get(&BusId::Player).map_or(&[][..], |r| &r.near);
         self.missed_stop_complaints(player, near);
+        self.lost_property_frame(player, near);
+        self.loud_tick(dt, buses, bus_ix, world);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
         self.make_aisle_room(dt, buses, bus_ix);
         // (`remove` as a mask, brought up to date with what was added to it before each
@@ -308,6 +310,7 @@ impl PeopleSim {
         }
         // where the person is drawn
         if let Some((w, h)) = self.pax_world(&p, buses, bus_ix) {
+            let sway = (p.inside).map_or(Mat4::IDENTITY, |b| self.sways(i, b));
             let person = &mut self.people[i];
             person.position = w;
             person.heading = h;
@@ -316,7 +319,7 @@ impl PeopleSim {
                     person.place = Place::Bus(b, p.pos.as_vec3());
                     person.lheading = p.yaw.to_degrees();
                     if let Some(bn) = bus_ix.get(&b).map(|k| &buses[*k]) {
-                        person.tilt = bn.tilt_at(p.pos.as_vec3());
+                        person.tilt = sway * bn.tilt_at(p.pos.as_vec3());
                         person.interior = bn.interior;
                     }
                 }

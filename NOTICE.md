@@ -29,7 +29,9 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | HTM | [Apache-2.0 license](launcher/ui/vendor/htm-LICENSE.txt) |
 | Portraits of the driver's characters (`launcher/ui/characters.webp`) | Rendered from the [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), [MIT notice](launcher/ui/characters-LICENSE.txt) |
 | Models of what passengers carry (`assets/props`) | [Made for openOMSI](assets/props/CREDITS.txt), from code, without anybody else's models or textures |
+| Tools, plants, furniture and floors of the depot (`crates/omsi-cfg/src/builtin/Sceneryobjects/openOMSI Depot`) | [CC0 1.0](<crates/omsi-cfg/src/builtin/Sceneryobjects/openOMSI Depot/CREDITS.txt>), from Poly Haven |
 | The driver's hands in the cab view (`assets/hands`) | [CC0 1.0](assets/hands/CREDITS.txt), from the hands of Godot XR Tools |
+| The cyclists' bicycle (`crates/omsi-cfg/src/builtin/Vehicles/openOMSI_Bicycle`) | [CC BY 4.0](crates/omsi-cfg/src/builtin/Vehicles/openOMSI_Bicycle/CREDITS.txt), from "Classic Bicycle" by by__Rx on Sketchfab, changed for openOMSI |
 | Passengers crying out (`crates/omsi-audio/data/cries`) | Recordings from Freesound, [CC0 1.0, with their authors](crates/omsi-audio/data/cries/CREDITS.txt) |
 | jpeg-encoder | This software is based in part on the work of the Independent JPEG Group. |
 

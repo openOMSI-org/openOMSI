@@ -186,7 +186,8 @@ fn mesh_pages_use_their_device_not_another_renderers_rt_state() {
                 .spawn(move || {
                     with_auxiliary_context(context, || {
                         assert!(
-                            crate::MeshPage::new(&device, 4096, 4096).is_some(),
+                            crate::MeshPage::new(&device, 4096, 4096, wgpu::IndexFormat::Uint16)
+                                .is_some(),
                             "a non-RT preview device must not request BLAS input buffers"
                         );
                     })

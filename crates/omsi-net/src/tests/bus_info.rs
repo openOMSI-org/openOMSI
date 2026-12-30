@@ -10,12 +10,14 @@ fn info_carries_what_the_bus_is_and_its_height_and_an_older_info_has_neither() {
     p.height = 3.1;
     let core = format!("v2-{}", "fedcba9876543210".repeat(4));
     p.core = core.clone();
+    p.bus_name = "MAN NL 263".into();
     p.freetex = vec!["17.tga".into()];
     let text = p.encode_info();
     let q = Pose::decode_info(&text.split('|').collect::<Vec<_>>()).unwrap();
     assert_eq!((&q.content, &q.core), (&fp, &core));
     assert!((q.height - 3.1).abs() < 0.01);
     assert_eq!(q.freetex, p.freetex);
+    assert_eq!(q.bus_name, p.bus_name);
     // it stays with the player when a state comes, and with what an INFO before said
     let (mut told, mut moved) = (pose(9.0), pose(2.0));
     told.set_info(&q);
@@ -29,13 +31,12 @@ fn info_carries_what_the_bus_is_and_its_height_and_an_older_info_has_neither() {
     assert!(Pose::decode_info(&named).unwrap().core.is_empty());
     named.push(&fp);
     assert_eq!(Pose::decode_info(&named).unwrap().core, fp);
-    assert_eq!(text.split('|').nth(17), Some(""));
     let older: Vec<&str> = text.split('|').take(17).collect();
     let q = Pose::decode_info(&older).unwrap();
     assert!(q.content == fp && q.core.is_empty());
     let older: Vec<&str> = text.split('|').take(15).collect();
     let q = Pose::decode_info(&older).unwrap();
-    assert!(q.content.is_empty() && q.height == 0.0);
+    assert!(q.content.is_empty() && q.height == 0.0 && q.bus_name.is_empty());
     assert_eq!(q.freetex, p.freetex);
     // what is no fingerprint is not taken for one
     for bad in ["v1-xyz", "v2-0123", &fp.to_uppercase(), "Vehicles/x.bus"] {
@@ -60,6 +61,7 @@ fn info_carries_what_the_bus_is_and_its_height_and_an_older_info_has_neither() {
     p.paint = "Ö".repeat(70);
     p.line = "Щ".repeat(20);
     p.destination = "Weiden (Oberpfalz) Bahnhof/ZOB – über Stockerhut ".repeat(3);
+    p.bus_name = "Щ".repeat(70);
     p.tour = "ä".repeat(70);
     p.figure = format!("Humans/{}/{}.hum", "é".repeat(60), "f".repeat(120));
     let text = p.encode_info();
@@ -74,4 +76,5 @@ fn info_carries_what_the_bus_is_and_its_height_and_an_older_info_has_neither() {
     let mut kept = Pose::decode_info(&text.split('|').collect::<Vec<_>>()).unwrap();
     kept.set_state(pose(2.0));
     assert_eq!(kept.content, fp);
+    assert!(!kept.bus_name.is_empty());
 }

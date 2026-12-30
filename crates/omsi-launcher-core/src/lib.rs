@@ -3229,6 +3229,9 @@ pub struct Launched {
 
 /// Start a game for the duty. Any number may run at once; each writes its own log.
 pub fn launch(d: &Duty) -> Result<Launched> {
+    if d.visit_depot {
+        return launch(&d.visit());
+    }
     if IN_PROCESS_GAMES {
         let args = duty_args(d)?;
         let command = args.join(" ");

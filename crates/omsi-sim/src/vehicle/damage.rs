@@ -112,7 +112,7 @@ struct Rub {
 }
 
 /// The damage a vehicle carries. 0 is sound, 1 wrecked.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct DamageState {
     /// The body by zone: front, rear, left, right.
     pub zones: [f32; 4],
@@ -131,6 +131,7 @@ pub struct DamageState {
     broken: Vec<(usize, Bounds)>,
     /// Shattered panes about to fall out.
     falling: Vec<glass::Falling>,
+    searches: Vec<glass::GlassSearch>,
     /// The last blow the glass took: where and how hard.
     glass_blow: Option<(Vec3, f32)>,
     /// Glass that broke since the app last asked (see `VehicleInstance::take_glass_crack`):
@@ -199,8 +200,18 @@ impl DamageState {
         self.scrape.is_some()
             || self.rub.is_some()
             || !self.falling.is_empty()
+            || self.looks_for_glass()
             || self.engine > 0.0
             || self.smoke.is_some()
+    }
+
+    /// Whether a blow's glass is still to break.
+    pub(super) fn looks_for_glass(&self) -> bool {
+        !self.searches.is_empty()
+    }
+
+    pub(super) fn frame_drawn(&mut self) {
+        self.searches.iter_mut().for_each(|s| s.drawn = true);
     }
 
     /// The worst of the body's zones.
@@ -496,20 +507,20 @@ impl VehicleInstance {
             ((0.3 + (energy / 60_000.0).sqrt() * 0.3) / spec.stiffness.sqrt()).clamp(0.25, 1.6);
         let cockpit = self.cockpit();
         for i in 0..self.ty.meshes.len() {
-            let mesh = &self.ty.meshes[i];
-            if !mesh.skin.is_empty() || is_shadow_mesh(&self.ty, i) || self.is_glass(i) {
-                continue;
-            }
-            let names = mesh_names(&self.ty, i);
-            if self.ty.def.damage.is_rigid(&names_of(&names)) {
-                continue;
-            }
             // (an empty mesh has no box; not `mesh_bounds`, which an AI-loaded type - every
             // AI car - leaves at zero)
             let Some(bx) = posed_box(self, i) else {
                 continue;
             };
             if point.distance(point.clamp(bx.0, bx.1)) > radius {
+                continue;
+            }
+            let mesh = &self.ty.meshes[i];
+            if !mesh.skin.is_empty() || is_shadow_mesh(&self.ty, i) || self.is_glass(i) {
+                continue;
+            }
+            let names = mesh_names(&self.ty, i);
+            if self.ty.def.damage.is_rigid(&names_of(&names)) {
                 continue;
             }
             if cockpit.is_some_and(|(lo, hi)| lo.cmple(bx.0).all() && hi.cmpge(bx.1).all()) {
@@ -542,15 +553,15 @@ impl VehicleInstance {
             return;
         }
         let mut near: Vec<(f32, usize)> = (0..self.ty.meshes.len())
-            .filter(|&i| {
+            .filter_map(|i| {
+                let d = segment_box_distance(from, to, posed_box(self, i)?);
+                (d <= 0.35).then_some((d, i))
+            })
+            .filter(|&(_, i)| {
                 self.ty.meshes[i].skin.is_empty()
                     && !is_shadow_mesh(&self.ty, i)
                     && !is_wheel(&self.ty, i)
                     && !self.is_glass(i)
-            })
-            .filter_map(|i| {
-                let d = segment_box_distance(from, to, posed_box(self, i)?);
-                (d <= 0.35).then_some((d, i))
             })
             .collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -739,6 +750,7 @@ impl VehicleInstance {
             }
         }
         self.drop_shattered_panes(dt);
+        self.break_found_panes();
         if self.engine_hurt() > 0.0 || self.damage.smoke.is_some() || self.damage.misfire > 0.0 {
             self.update_engine_damage(dt);
         }

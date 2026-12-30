@@ -51,3 +51,12 @@ fn stopped_ring_queue_does_not_trap_a_long_waiter_already_inside() {
 fn moving_ring_traffic_is_still_judged_by_the_gap_rules() {
     assert!(!ring_queue_blocks(true, false, 2.0, 5.0, true, true));
 }
+
+#[test]
+fn consecutive_waiters_cannot_keep_the_priority_road_stopped_forever() {
+    use super::courtesy::offers_gap;
+    assert!(offers_gap(0.0, false, false));
+    assert!(!offers_gap(COURTESY_WAIT, false, false));
+    assert!(!offers_gap(0.0, true, false));
+    assert!(offers_gap(COURTESY_WAIT, true, true));
+}

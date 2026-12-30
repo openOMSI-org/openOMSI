@@ -1,6 +1,6 @@
-//! The host's mods for the players who join: whatever of the host's session is not stock
-//! OMSI 2 content - its map, the bus it drives, the objects, splines, AI vehicles and people
-//! the map uses, and the mod fonts - goes to every player who joins, for the session only.
+//! A dedicated server's mods for the players who join: with `share_maps`, whatever of its
+//! session is not stock OMSI 2 content - its map, the objects, splines, vehicles and people the
+//! map uses, and the mod fonts - for the session only. A player's game that hosts sends none.
 //!
 //! The host serves the list of those files and the files themselves over TCP, on the same
 //! port number as its LAN session (UDP). It serves nothing but the files of that list, by
@@ -192,6 +192,10 @@ pub struct Manifest {
     pub map: String,
     pub bus: String,
     pub entries: Vec<Entry>,
+    /// The host lists only what its authors let be passed on (`guard`); a game of a version
+    /// before that says nothing here.
+    #[serde(default)]
+    pub allowed_only: bool,
 }
 
 // -------------------------------------------------------------------------------------
@@ -290,14 +294,22 @@ pub struct ModSource {
     pub map: String,
     pub bus: Option<String>,
     pub weather: Option<String>,
-    /// The map itself goes to the players too (a server's `share_maps`); a player's game that
-    /// hosts passes on only what the map uses.
-    pub whole_map: bool,
+    /// A server's `share_maps`; a player's game that hosts passes nothing on.
+    pub passed_on: bool,
 }
 
 /// The files the host's session uses that are not stock content, with where each is read
 /// from (a folder or a mounted archive); the host's bus among them only `sharing` it.
 fn collect(args: &ModSource, sharing: bool) -> (Manifest, Vec<PathBuf>) {
+    // (nor before the server's owner agreed to the terms: `upload::agree`)
+    if !args.passed_on || !upload::players_buses_travel() {
+        let none = Manifest {
+            map: args.map.replace('\\', "/"),
+            allowed_only: true,
+            ..Default::default()
+        };
+        return (none, Vec::new());
+    }
     let t0 = Instant::now();
     let (list, _) = session_files(
         &args.map,
@@ -316,11 +328,7 @@ fn collect(args: &ModSource, sharing: bool) -> (Manifest, Vec<PathBuf>) {
     // what is protected payware or kept back by its author stays here (`guard`): a map that is
     // is not passed on at all (the players install it, as with `share_maps = 0`); of the rest
     // only the vehicles, objects and splines that are stay here
-    let (mut entries, mut sources) =
-        not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
-    if !args.whole_map {
-        (entries, sources) = map_extras::without_the_map(entries, sources);
-    }
+    let (entries, sources) = not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
     let total: u64 = entries.iter().map(|e| e.size).sum();
     log::info!(
         "LAN mods: {} files ({:.1} MB) of this session are not stock content and go to joining players (listed in {:.1} s)",
@@ -333,6 +341,7 @@ fn collect(args: &ModSource, sharing: bool) -> (Manifest, Vec<PathBuf>) {
             map: args.map.replace('\\', "/"),
             bus: args.bus.clone().unwrap_or_default().replace('\\', "/"),
             entries,
+            allowed_only: true,
         },
         sources,
     )
@@ -550,7 +559,8 @@ pub fn session_files(
                 }
             }
             for line in text.lines() {
-                let t = line.trim();
+                // (a vehicle of `ailists.cfg` has its weight behind a tab)
+                let t = line.trim().split('\t').next().unwrap_or("").trim_end();
                 if t.len() < 5 || t.len() > 300 || t.starts_with('[') {
                     continue;
                 }
@@ -692,6 +702,8 @@ pub fn share_maps(on: bool) {
     SHARE_MAPS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+mod leave;
+pub mod overview;
 mod server;
 pub use server::{Server, serve};
 
@@ -755,7 +767,7 @@ fn handle(
         out.write_all(b"ERR not this session\n")?;
         return Ok(());
     }
-    // the list may still be being made (hashing a big map takes a while); `share_my_bus`
+    // the list may still be being made (hashing a big map takes a while); `upload::sharing`
     // turned off later withdraws the host's bus from it (`listing`)
     let Some((mut slot, mut data)) = listing.wait_or_say(stopped, &mut out)? else {
         return Ok(());
@@ -843,7 +855,7 @@ fn handle(
                             entries: package.0.entries.clone(),
                         };
                         active = package;
-                        let body = serde_json::to_vec(&m).unwrap_or_default();
+                        let body = serde_json::to_vec(&leave::Checked::new(&m)).unwrap_or_default();
                         writeln!(out, "OK {}", body.len())?;
                         out.write_all(&body)?;
                     }
@@ -895,8 +907,9 @@ fn handle(
                     }
                 }
             }
-            // the depot file of the host's AI buses (`hofs`)
-            ["HOF", name_hex] => match server_fleet::unhex_text(name_hex) {
+            // the depot file of the host's AI buses (`hofs`); an earlier version's request, which
+            // writes it to that player's disk, is a word it does not know
+            ["DEPOT", name_hex] => match server_fleet::unhex_text(name_hex) {
                 Some(name) => hofs::answer(root, &name, &mut out)?,
                 None => writeln!(out, "ERR invalid depot name")?,
             },
@@ -917,8 +930,12 @@ fn handle(
 /// its author keeps it back (`guard`): then they are told so, and drive one of their own.
 fn fleet_not_kept_back(
     bus: &str,
-    package: (Manifest, Vec<PathBuf>),
+    mut package: (Manifest, Vec<PathBuf>),
 ) -> Result<(Manifest, Vec<PathBuf>), String> {
+    if !upload::players_buses_travel() {
+        return Err(failure::says::STAYS.into());
+    }
+    package.0.allowed_only = true;
     let kept = guard::kept(
         package
             .0
@@ -1308,6 +1325,7 @@ fn fetch_with(
         }
         host_bus::remember(bus, paint, &manifest.entries);
     }
+    let manifest = manifest.with_leave(selected_request.is_some())?;
     let (raw, out, input) = conn;
     if manifest.entries.len() > MAX_FILES {
         return Err(format!("{} files are too many", manifest.entries.len()));
@@ -1755,6 +1773,7 @@ mod tests {
                 map: "maps/M/global.cfg".into(),
                 bus: String::new(),
                 entries,
+                allowed_only: true,
             },
             sources,
         ));

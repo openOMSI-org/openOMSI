@@ -268,7 +268,7 @@ impl PeopleSim {
     /// Whether the stops fill by their own numbers rather than by the timetable's trips:
     /// out on a free drive, or on a duty whose timetable has no trip due anywhere (#3841).
     /// A player who turned that off in the settings keeps the timetable rule in either case.
-    fn stops_fill_by_numbers(&self) -> bool {
+    pub(super) fn stops_fill_by_numbers(&self) -> bool {
         let working = self.duty.is_some()
             && self
                 .due_dests
@@ -311,10 +311,14 @@ impl PeopleSim {
         // and frame was stops x people every frame). Exact through the loop: a stop's own
         // spawns and departures change its count only, and it is read before them.
         let mut counts: HashMap<i64, usize> = HashMap::with_capacity(ids.len());
+        let mut event_counts: HashMap<i64, usize> = HashMap::with_capacity(ids.len());
         for p in &self.people {
             if let State::Pax(x) = &p.state {
                 if let Some(s) = x.stop {
                     *counts.entry(s).or_default() += 1;
+                    if x.event_stop == Some(s) {
+                        *event_counts.entry(s).or_default() += 1;
+                    }
                 }
             }
         }
@@ -387,6 +391,7 @@ impl PeopleSim {
                     .count()
                     + self.handed.iter().filter(|h| h.0 == id).count()
             );
+            let event_waiting = event_counts.get(&id).copied().unwrap_or(0);
             let want = {
                 let s = &self.stops[&id];
                 let mean = (s.enter_max + s.enter_min) / 2.0;
@@ -425,6 +430,11 @@ impl PeopleSim {
                 let w = (density * day * mean * s.factor * served * share)
                     .round()
                     .max(0.0) as usize;
+                // (an event's people, where a bus is due to take them)
+                let w = match served * share > 0.0 {
+                    true => w + self.events.crowd(s, self.time_of_day, event_waiting),
+                    false => w,
+                };
                 forced.unwrap_or(w).min(s.spots.len())
             };
             let pos = self.stops[&id].pos;
@@ -441,7 +451,12 @@ impl PeopleSim {
             s.clock_ms += dt * 1000.0;
             if !changed {
                 let r = self.rand_f() as f32;
-                if self.stops[&id].clock_ms <= r * 5000.0 + 10000.0 {
+                let s = &self.stops[&id];
+                // (a crowd comes together)
+                let more = self.events.crowd(s, self.time_of_day, 0);
+                let crowd = more > 0 && more + event_waiting > 4;
+                let wait = if crowd { 1000.0 } else { r * 5000.0 + 10000.0 };
+                if s.clock_ms <= wait {
                     continue;
                 }
             }
@@ -512,6 +527,13 @@ impl PeopleSim {
             }
             None => stop.dests.iter().map(|(n, w)| (n, *w)).collect(),
         };
+        // (before an event most ride there)
+        if r < 0.6
+            && let Some(to) = self.events.draws(&dests, self.time_of_day)
+        {
+            let line = stop.lines.iter().position(|(n, _)| n.trim() == to.trim());
+            return (Some(to), line);
+        }
         for (n, w) in dests {
             if r <= 0.0 {
                 break;
@@ -530,25 +552,58 @@ impl PeopleSim {
     /// A person put at a free waiting place of stop `id` (sub_626044) with a destination
     /// drawn from the stop's (sub_61baa8); they settle there as task 6 does.
     pub fn spawn_waiting(&mut self, world: &dyn World, id: i64) -> Option<usize> {
+        self.spawn_waiting_as(world, id, None)
+    }
+
+    /// The same with the figure and the destination given, if they are.
+    pub(super) fn spawn_waiting_as(
+        &mut self,
+        world: &dyn World,
+        id: i64,
+        given: Option<(usize, &str)>,
+    ) -> Option<usize> {
         if self.stops.get(&id)?.taken.iter().all(|t| *t) || !self.pool_room() {
             return None;
         }
         let k = self.take_spot(id, Carry::None)?;
         let sp = self.stops[&id].spots[k].clone();
-        let (dest, line) = self.draw_dest(id);
+        let (dest, line) = match given {
+            Some((_, to)) => {
+                let lines = &self.stops[&id].lines;
+                let line = lines.iter().position(|(n, _)| n.trim() == to.trim());
+                (Some(to.to_string()), line)
+            }
+            None => self.draw_dest(id),
+        };
         let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
         let mut pax = Pax::new(walk, self.rand_f());
         pax.stop = Some(id);
         pax.spot = Some(k);
         pax.pos = sp.pos;
         pax.yaw = sp.face.to_radians();
-        pax.dest = dest;
+        pax.dest = dest.clone();
         pax.line = line;
         pax.st = 0;
-        let Some(i) = self.spawn(world, sp.pos, sp.face, State::Pax(Box::new(pax))) else {
+        let state = State::Pax(Box::new(pax));
+        let made = match given {
+            Some((kind, _)) => {
+                let dress = spawn::Dress::ForWeather(None);
+                self.spawn_dressed(world, sp.pos, sp.face, state, Some(kind), dress)
+            }
+            None => self.spawn(world, sp.pos, sp.face, state),
+        };
+        let Some(i) = made else {
             self.free_spot(id, k);
             return None;
         };
+        if self
+            .events
+            .came(&self.stops[&id], dest.as_deref(), self.time_of_day)
+        {
+            if let State::Pax(x) = &mut self.people[i].state {
+                x.event_stop = Some(id);
+            }
+        }
         let dummy_b: Vec<BusNow> = Vec::new();
         let dummy_ix: HashMap<BusId, usize> = HashMap::new();
         self.wheelchair_where_served(i, id);

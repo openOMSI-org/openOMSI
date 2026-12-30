@@ -110,6 +110,47 @@ impl TrafficSim {
         }
     }
 
+    /// A new timetable bus must not straddle a closed stop line. Once the front is
+    /// over it, light_stop lets the bus clear the crossing. Retry the placement instead.
+    pub fn bus_over_light(&self, ty: &VehicleType, route: &[usize], start: usize, s: f32) -> bool {
+        if route
+            .get(start)
+            .is_none_or(|&l| self.net.lanes[l].kind != LaneKind::Street)
+        {
+            return false;
+        }
+        let (front, rear, _) = model::extents(ty, 12.0);
+        let mut d = -s;
+        let mut first = start;
+        // Include the whole body and the last signal on this crossing.
+        // entry_light needs it to recognise a repeated or unrelated light.
+        while first > 0 {
+            let lane = &self.net.lanes[route[first]];
+            if d < -rear && (lane.source != 2 || lane.traffic_light.is_some()) {
+                break;
+            }
+            first -= 1;
+            d -= self.net.lanes[route[first]].length();
+        }
+        let mut way = Vec::new();
+        for &l in &route[first..] {
+            if d > front {
+                break;
+            }
+            way.push((l, d));
+            if d >= -rear
+                && self
+                    .light_at_entry(&way, way.len() - 1)
+                    .and_then(|(c, li)| self.lights.get(c).map(|ctl| ctl.state(li)))
+                    .is_some_and(|state| !TrafficLightController::allows_go(state))
+            {
+                return true;
+            }
+            d += self.net.lanes[l].length();
+        }
+        false
+    }
+
     pub fn red_ahead(&self, i: usize) -> Option<f32> {
         let st = &self.cars[i].state;
         let way = self.way_lanes(st, 200.0);
@@ -176,12 +217,15 @@ impl TrafficSim {
     /// lane the car is on does
     /// not hold it (the search's first segment, 0x716970 `local_1b1`).
     pub fn light_stop(&mut self, i: usize, way: &[(usize, f32)]) -> Option<f32> {
-        let front = self.cars[i].state.front;
+        let (front, reach) = {
+            let st = &self.cars[i].state;
+            (st.front, stop_reach(st.speed))
+        };
         let mut stop = None;
         // (the light it went over on yellow, for the red-run count of `stats`)
         let mut amber = self.cars[i].amber;
         for (k, &(_, d)) in way.iter().enumerate().skip(1) {
-            if d > 150.0 {
+            if d > reach {
                 break;
             }
             let Some((c, li)) = self.light_at_entry(way, k) else {

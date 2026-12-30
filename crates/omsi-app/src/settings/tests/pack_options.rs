@@ -1,17 +1,5 @@
 use super::Settings;
 
-/// Our bus is shared unless the player turns it off, and the choice is kept.
-#[test]
-fn sharing_my_bus_is_on_unless_turned_off() {
-    assert!(Settings::default().share_my_bus);
-    assert!(Settings::from_text("voice_enabled=1\n").share_my_bus);
-    let off = Settings {
-        share_my_bus: false,
-        ..Default::default()
-    };
-    assert_eq!(Settings::from_text(&off.to_text()), off);
-}
-
 #[test]
 fn cheap_ssao_is_opt_in_and_round_trips_through_settings() {
     let default = Settings::from_text("");

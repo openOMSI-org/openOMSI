@@ -158,6 +158,12 @@ impl App {
         let plugin_focus = crate::plugin_ui::focused(&self.integrations.plugins);
         self.frame_plugin_panels(dt, hud);
         // the game's own panels (the quick menu, the forms, ...: `game_panels`)
+        self.step_exercises(dt);
+        self.step_directions(dt);
+        self.step_events();
+        self.step_departure_check(dt);
+        self.step_breakdown(dt);
+        self.step_barriers();
         self.frame_game_panels(dt, hud);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes
         // and the menus - drawn after them, they covered the pause menu (#1880)
@@ -175,6 +181,7 @@ impl App {
                     hud,
                     (self.input.cursor.0 - hud[0], self.input.cursor.1),
                 );
+                (self.gfx.mirror_hud.parking).push(scene, hud, &self.settings.navigator_corner);
             }
         }
         self.frame_ui_draw(
@@ -422,6 +429,21 @@ impl App {
                     text,
                     left,
                     total: left,
+                },
+            );
+        }
+        for (player, bus) in self.net.remotes.another_bus.notes.drain(..) {
+            let text = omsi_ui::i18n::tr_fill(
+                "{player} drives {bus}, which you do not have: another bus is shown in its place",
+                &[("{player}", &player), ("{bus}", &bus)],
+            );
+            crate::ui::push_notice(
+                &mut self.menus.notices,
+                crate::ui::Notice {
+                    kind: crate::ui::NoticeKind::Info,
+                    text,
+                    left: 10.0,
+                    total: 10.0,
                 },
             );
         }
