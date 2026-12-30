@@ -852,8 +852,8 @@ Object Nr. 53
 0
 Sceneryobjects\Trees_MC\tree_medium_05.sco
 59
-57
-95
+47
+94
 0
 205.147952
 0
@@ -1412,7 +1412,7 @@ Object Nr. 93
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 99
-37
+20
 63.8
 0
 292.949105
@@ -1426,7 +1426,7 @@ Object Nr. 94
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 100
-20
+3
 63.8
 0
 70.306332
@@ -1440,7 +1440,7 @@ Object Nr. 95
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 101
-3
+-14
 63.8
 0
 33.973156
@@ -1454,7 +1454,7 @@ Object Nr. 96
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 102
--14
+-31
 63.8
 0
 28.762274
@@ -1466,12 +1466,12 @@ Object Nr. 97
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 103
--31
-63.8
+320
+81.8
+0.25
 0
-344.233919
 0
 0
 0
@@ -1482,7 +1482,7 @@ Object Nr. 98
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 104
-320
+280
 81.8
 0.25
 0
@@ -1496,7 +1496,7 @@ Object Nr. 99
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 105
-280
+240
 81.8
 0.25
 0
@@ -1510,7 +1510,7 @@ Object Nr. 100
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 106
-240
+200
 81.8
 0.25
 0
@@ -1524,7 +1524,7 @@ Object Nr. 101
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 107
-200
+160
 81.8
 0.25
 0
@@ -1538,7 +1538,7 @@ Object Nr. 102
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 108
-160
+120
 81.8
 0.25
 0
@@ -1552,7 +1552,7 @@ Object Nr. 103
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 109
-120
+80
 81.8
 0.25
 0
@@ -1566,7 +1566,7 @@ Object Nr. 104
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 110
-80
+40
 81.8
 0.25
 0
@@ -1580,7 +1580,7 @@ Object Nr. 105
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 111
-40
+0
 81.8
 0.25
 0
@@ -1592,12 +1592,12 @@ Object Nr. 106
 
 [object]
 0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+Sceneryobjects\Generic\car_park.sco
 112
-0
-81.8
-0.25
-0
+189.5
+56.8
+0.06
+180
 0
 0
 0
@@ -1608,7 +1608,7 @@ Object Nr. 107
 0
 Sceneryobjects\Generic\car_park.sco
 113
-189.5
+186.8
 56.8
 0.06
 180
@@ -1622,7 +1622,7 @@ Object Nr. 108
 0
 Sceneryobjects\Generic\car_park.sco
 114
-186.8
+181.4
 56.8
 0.06
 180
@@ -1636,7 +1636,7 @@ Object Nr. 109
 0
 Sceneryobjects\Generic\car_park.sco
 115
-181.4
+178.7
 56.8
 0.06
 180
@@ -1650,7 +1650,7 @@ Object Nr. 110
 0
 Sceneryobjects\Generic\car_park.sco
 116
-178.7
+170.6
 56.8
 0.06
 180
@@ -1664,7 +1664,7 @@ Object Nr. 111
 0
 Sceneryobjects\Generic\car_park.sco
 117
-170.6
+165.2
 56.8
 0.06
 180
@@ -1678,7 +1678,7 @@ Object Nr. 112
 0
 Sceneryobjects\Generic\car_park.sco
 118
-165.2
+162.5
 56.8
 0.06
 180
@@ -1692,7 +1692,7 @@ Object Nr. 113
 0
 Sceneryobjects\Generic\car_park.sco
 119
-162.5
+154.4
 56.8
 0.06
 180
@@ -1706,7 +1706,7 @@ Object Nr. 114
 0
 Sceneryobjects\Generic\car_park.sco
 120
-154.4
+146.3
 56.8
 0.06
 180
@@ -1720,10 +1720,10 @@ Object Nr. 115
 0
 Sceneryobjects\Generic\car_park.sco
 121
-146.3
-56.8
+109.6
+54
 0.06
-180
+0
 0
 0
 0
@@ -1734,7 +1734,7 @@ Object Nr. 116
 0
 Sceneryobjects\Generic\car_park.sco
 122
-109.6
+106.5
 54
 0.06
 0
@@ -1748,7 +1748,7 @@ Object Nr. 117
 0
 Sceneryobjects\Generic\car_park.sco
 123
-106.5
+103.4
 54
 0.06
 0
@@ -1762,7 +1762,7 @@ Object Nr. 118
 0
 Sceneryobjects\Generic\car_park.sco
 124
-103.4
+84.8
 54
 0.06
 0
@@ -1776,7 +1776,7 @@ Object Nr. 119
 0
 Sceneryobjects\Generic\car_park.sco
 125
-84.8
+81.7
 54
 0.06
 0
@@ -1790,10 +1790,10 @@ Object Nr. 120
 0
 Sceneryobjects\Generic\car_park.sco
 126
-81.7
-54
+70.6
+188
 0.06
-0
+270
 0
 0
 0
@@ -1805,7 +1805,7 @@ Object Nr. 121
 Sceneryobjects\Generic\car_park.sco
 127
 70.6
-188
+182.4
 0.06
 270
 0
@@ -1819,7 +1819,7 @@ Object Nr. 122
 Sceneryobjects\Generic\car_park.sco
 128
 70.6
-182.4
+179.6
 0.06
 270
 0
@@ -1833,7 +1833,7 @@ Object Nr. 123
 Sceneryobjects\Generic\car_park.sco
 129
 70.6
-179.6
+171.2
 0.06
 270
 0
@@ -1847,7 +1847,7 @@ Object Nr. 124
 Sceneryobjects\Generic\car_park.sco
 130
 70.6
-171.2
+162.8
 0.06
 270
 0
@@ -1861,7 +1861,7 @@ Object Nr. 125
 Sceneryobjects\Generic\car_park.sco
 131
 70.6
-162.8
+148.8
 0.06
 270
 0
@@ -1875,7 +1875,7 @@ Object Nr. 126
 Sceneryobjects\Generic\car_park.sco
 132
 70.6
-148.8
+146
 0.06
 270
 0
@@ -1889,7 +1889,7 @@ Object Nr. 127
 Sceneryobjects\Generic\car_park.sco
 133
 70.6
-146
+134.8
 0.06
 270
 0
@@ -1902,10 +1902,10 @@ Object Nr. 128
 0
 Sceneryobjects\Generic\car_park.sco
 134
-70.6
-134.8
+220.6
+177.2
 0.06
-270
+90
 0
 0
 0
@@ -1917,7 +1917,7 @@ Object Nr. 129
 Sceneryobjects\Generic\car_park.sco
 135
 220.6
-177.2
+174.4
 0.06
 90
 0
@@ -1931,7 +1931,7 @@ Object Nr. 130
 Sceneryobjects\Generic\car_park.sco
 136
 220.6
-174.4
+166
 0.06
 90
 0
@@ -1945,7 +1945,7 @@ Object Nr. 131
 Sceneryobjects\Generic\car_park.sco
 137
 220.6
-166
+149.2
 0.06
 90
 0
@@ -1959,7 +1959,7 @@ Object Nr. 132
 Sceneryobjects\Generic\car_park.sco
 138
 220.6
-149.2
+146.4
 0.06
 90
 0
@@ -1970,22 +1970,8 @@ Object Nr. 133
 
 [object]
 0
-Sceneryobjects\Generic\car_park.sco
-139
-220.6
-146.4
-0.06
-90
-0
-0
-0
-
-Object Nr. 134
-
-[object]
-0
 Sceneryobjects\Generic\entrypoint_bus.sco
-140
+139
 124
 168
 0.1
@@ -1994,5 +1980,5 @@ Sceneryobjects\Generic\entrypoint_bus.sco
 0
 0
 
-Object Nr. 135
+Object Nr. 134
 

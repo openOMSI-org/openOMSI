@@ -25,9 +25,9 @@ CARS += [(190.4 + 3.1 * i, 246.0, 180) for i in (0, 1, 2, 8, 9)]
 CARS += [(229.4, 112 + 2.8 * i, 90) for i in (0, 2, 3, 6, 9, 14, 15, 19)]
 CARS += [(79.4, 120 + 2.8 * i, 270) for i in (1, 2, 5, 11, 12)]
 # trees of their own: beside the street, on the lawns, along the fence, in the meadow
-AVENUE = [x for x in range(-26, 340, 17) if not (176 < x < 236 or 16 < x < 34 or 62 < x < 84)]
+AVENUE = [x for x in range(-26, 340, 17) if not (176 < x < 236 or 16 < x < 34 or 62 < x < 84 or 258 < x < 278)]
 LAWN = [(100, 247), (101, 264), (173, 249), (174, 262), (178, 278), (240, 250), (241, 268), (96, 280), (120, 281), (152, 282),
-        (243, 205), (224.5, 92), (224.5, 146), (85, 90), (86, 150), (30, 208), (14, 205), (52, 209)]
+        (253, 206), (224.5, 92), (224.5, 146), (85, 90), (86, 150), (30, 208), (14, 205), (52, 209)]
 MEADOW = [(20, 60), (58, 38), (76, 62), (118, 36), (139, 60), (171, 41), (205, 58), (236, 38), (262, 62), (301, 45)]
 # (x, y, heading, length, radius: right above nought) of the street's pieces
 ROAD = [(-40, STREET, 90, 380, 0), (340, STREET, 90, 94.25, -60), (400, 286, 0, 180, 0), (-40, STREET, 270, 94.25, 60), (-100, 286, 0, 180, 0)]
@@ -383,10 +383,10 @@ def woods(write, places, sizes):
     cx, cy = MIDDLE
     size = 190.0
     kinds = ("meadow", "meadow", "crop", "soil", "meadow", "meadow")
-    # (the game lays its own grass to some 900 m only)
+    # (the game's own grass ends at some 450 m)
     for i in range(36):
         a, b = 2 * math.pi * i / 36, 2 * math.pi * (i + 1) / 36
-        for r, q in ((640, 880), (880, 1165)):
+        for r, q in ((430, 760), (760, 1165)):
             m.poly("meadow", [(cx + d * math.cos(t), cy + d * math.sin(t), 0.03) for t, d in ((a, r), (a, q), (b, q), (b, r))], UP)
     # (a net of crooked fields: its knots are moved at random)
     knots = {(i, j): (cx + i * size + rnd.uniform(-52, 52), cy + j * size + rnd.uniform(-52, 52)) for i in range(-6, 7) for j in range(-6, 7)}

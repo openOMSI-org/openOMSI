@@ -610,12 +610,13 @@ def _offices(m, see, hit):
     hit.box(x1 - 0.2, y0, 0, x1, lobby, 4, "paint:grey", skip="ud")
     m.box(x0 + 0.12, lobby, 0, x1 - 0.3, lobby + 0.03, 0.1, "paint:dark")
     m.box(x0 + 0.12, gate[2] + 0.06, 0, x0 + 0.15, y1 - 0.3, 0.1, "paint:dark")
-    # behind the desk: slats of wood, the company's name on them (object company_name)
+    # behind the desk: slats of wood, on them the board for the company's name (object name_lobby)
     k = 0
     while 25.0 + k * 0.12 < 33.0:
         X = 25.0 + k * 0.12
         m.box(X, lobby, 0.1, X + 0.07, lobby + 0.06, 3.5, "wood")
         k += 1
+    m.box(25.6, lobby + 0.06, 1.58, 32.4, lobby + 0.085, 2.56, "paint:dark")
     m.box(24.9, lobby, 3.5, 33.1, lobby + 0.1, 3.58, "paint:dark")
     m.box(24.95, lobby + 0.08, 3.52, 33.05, lobby + 0.1, 3.54, "lamp:glow")
     # the desk
