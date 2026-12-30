@@ -14,9 +14,9 @@ fn thread() -> Option<&'static mpsc::Sender<Job>> {
     THREAD
         .get_or_init(|| {
             let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-            // (on a Mali phone it gained nothing and made the longest frames longer)
+            // (a Mali phone gained nothing and had longer slow frames, a MacBook Air lost 5 %)
             if cores < 3
-                || cfg!(target_os = "android")
+                || cfg!(any(target_os = "android", target_vendor = "apple"))
                 || omsi_cfg::flags::OMSI_NO_FRAME_THREAD.is_set()
             {
                 return None;
