@@ -1447,6 +1447,30 @@ _version: 2
   en: "Let go of everything"
 "Line and tour...":
   en: "Line and tour..."
+"Driving exercises...":
+  en: "Driving exercises..."
+"Driving exercise":
+  en: "Driving exercise"
+"Repeat the driving exercise":
+  en: "Repeat the driving exercise"
+"Stop at the kerb":
+  en: "Stop at the kerb"
+"Pull away and brake gently":
+  en: "Pull away and brake gently"
+"Round a tight corner":
+  en: "Round a tight corner"
+"Reverse into a bay":
+  en: "Reverse into a bay"
+"{ahead} m from the mark, {aside} m from the kerb":
+  en: "{ahead} m from the mark, {aside} m from the kerb"
+"Strongest jolt {jolt} m/s², {ahead} m from the mark":
+  en: "Strongest jolt {jolt} m/s², {ahead} m from the mark"
+"{seconds} s, {hits} collisions":
+  en: "{seconds} s, {hits} collisions"
+"{ahead} m from the end, {aside} m from the middle, {askew}° askew":
+  en: "{ahead} m from the end, {aside} m from the middle, {askew}° askew"
+"{points} of 100 points (best: {best})":
+  en: "{points} of 100 points (best: {best})"
 "Line and tour":
   en: "Line and tour"
 "Lines":
@@ -3795,6 +3819,32 @@ _version: 2
   en: "Installed mods"
 "Search mods...":
   en: "Search mods..."
+"Mod sets":
+  en: "Mod sets"
+"The mods that are on now, saved under a name: one click brings them back and switches the others off.":
+  en: "The mods that are on now, saved under a name: one click brings them back and switches the others off."
+"Save as a set":
+  en: "Save as a set"
+"All mods":
+  en: "All mods"
+"Switched on: {mods}":
+  en: "Switched on: {mods}"
+"Switched off: {mods}":
+  en: "Switched off: {mods}"
+"No longer installed: {mods}":
+  en: "No longer installed: {mods}"
+"There is a set of this name already.":
+  en: "There is a set of this name already."
+"Offer it with the map":
+  en: "Offer it with the map"
+"Take the mods that are on now":
+  en: "Take the mods that are on now"
+"Delete this set? The mods themselves stay as they are.":
+  en: "Delete this set? The mods themselves stay as they are."
+"The mod set {name} goes with this map.":
+  en: "The mod set {name} goes with this map."
+"Mod sets for maps that are switched off:":
+  en: "Mod sets for maps that are switched off:"
 "Reading the content folder...":
   en: "Reading the content folder..."
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.":
@@ -9858,6 +9908,34 @@ _version: 2
   en: "Random bus"
 "A random bus of the ones shown, with one of its paints":
   en: "A random bus of the ones shown, with one of its paints"
+"Random duty":
+  en: "Random duty"
+"Picks a line, a tour, a trip and a bus that suits them":
+  en: "Picks a line, a tour, a trip and a bus that suits them"
+"Limits of the random duty":
+  en: "Limits of the random duty"
+"Any time":
+  en: "Any time"
+"Within the next hour":
+  en: "Within the next hour"
+"Midday":
+  en: "Midday"
+"Length of the duty":
+  en: "Length of the duty"
+"Any length":
+  en: "Any length"
+"Up to 1.5 hours":
+  en: "Up to 1.5 hours"
+"1.5 to 4 hours":
+  en: "1.5 to 4 hours"
+"More than 4 hours":
+  en: "More than 4 hours"
+"Starred buses only":
+  en: "Starred buses only"
+"No duty of this map fits: allow another time or length.":
+  en: "No duty of this map fits: allow another time or length."
+"None of these buses can drive on this map: your bus stays.":
+  en: "None of these buses can drive on this map: your bus stays."
 "Announcements":
   en: "Announcements"
 "How loud the stop announcements of the bus you drive are":
@@ -9894,6 +9972,16 @@ _version: 2
   en: "IBIS: line {line}, route {route}"
 "Mirror panels with the indicators":
   en: "Mirror panels with the indicators"
+"Parking aid":
+  en: "Parking aid"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on":
+  en: "Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on"
+"Sensors behind":
+  en: "Sensors behind"
+"Sensors and camera behind":
+  en: "Sensors and camera behind"
+"Behind, and sensors in front":
+  en: "Behind, and sensors in front"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them":
   en: "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"
 "No auto announce":
@@ -10374,6 +10462,20 @@ _version: 2
   en: "Next time: keep an eye on the departure times"
 "Next time: brake earlier and take the bends more gently":
   en: "Next time: brake earlier and take the bends more gently"
+"Eco driving":
+  en: "Eco driving"
+"Hard acceleration":
+  en: "Hard acceleration"
+"Late braking":
+  en: "Late braking"
+"Long idling":
+  en: "Long idling"
+"To save fuel: pull away more gently":
+  en: "To save fuel: pull away more gently"
+"To save fuel: let the bus roll up to the stop and brake less":
+  en: "To save fuel: let the bus roll up to the stop and brake less"
+"To save fuel: switch the engine off on a long wait":
+  en: "To save fuel: switch the engine off on a long wait"
 "Next time: keep more distance and close the doors before you go":
   en: "Next time: keep more distance and close the doors before you go"
 "Next time: look after the heating, the saloon lights and a gentle ride":

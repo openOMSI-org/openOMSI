@@ -1,0 +1,5 @@
+# The straight road to Nordspitze Bauernhof: pull away and stop at the line
+kind = smooth
+map = Grundorf
+start = 496.7 628 0
+mark = 498.6 705 0

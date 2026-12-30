@@ -660,6 +660,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("force_minimum_loading", false),
     switch("mirror_hud_every_frame", false),
     switch("mirror_hud_blinkers", false),
+    one_of("parking_aid", "off", &["sensors", "camera", "both"]),
     switch("mirror_shadows", false),
     switch("mirror_particles", false),
     whole("mirror_hud", 0, 0, 7, |x| {
