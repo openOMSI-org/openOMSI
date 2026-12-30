@@ -8,7 +8,7 @@ import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { BusPreview } from '../preview.js';
 import { Button, Card, Dialog, Field, Input, Select, Empty, Notice, PageHead, useConfirm } from '../ui.js';
-import { busName, mapName, busFile, loadDepot, driveDepotBus } from '../data.js';
+import { busName, mapName, busFile, loadDepot, driveDepotBus, start } from '../data.js';
 import { BusPicker } from './bus-picker.js';
 
 const hours = (secs) => t('{h} h {m} min', { h: Math.floor(secs / 3600), m: String(Math.floor((secs % 3600) / 60)).padStart(2, '0') });
@@ -149,6 +149,8 @@ export function NameDialog({ title, value = '', label = 'Depot name', placeholde
   </${Dialog}>`;
 }
 
+export const VisitDepot = ({ kind }) => html`<${Button} kind=${kind} icon="person" label="Visit the depot" title="Walk among your buses, get in and drive round the yard" disabled=${!S.depot?.length} onClick=${() => start({ visit_depot: true })} />`;
+
 export function DepotPage() {
   const s = useStore();
   const [adding, setAdding] = useState(false);
@@ -194,7 +196,7 @@ export function DepotPage() {
   };
   return html`
     <${PageHead} title="Depot" text="Your own buses: each keeps its number plate, its kilometres and the state you left it in."
-      actions=${html`<${Button} kind="primary" icon="plus" label="Add a bus" disabled=${!s.vehicles?.length} onClick=${() => setAdding(true)} />`} />
+      actions=${html`<${VisitDepot} kind="ghost" /><${Button} kind="primary" icon="plus" label="Add a bus" disabled=${!s.vehicles?.length} onClick=${() => setAdding(true)} />`} />
     ${s.errors.depot && html`<${Notice} kind="danger">${s.errors.depot}</${Notice}>`}
     ${!all.length && !groups.length
       ? html`<${Card}><${Empty} icon="garage" text="Your buses show up here once added." /></${Card}>`

@@ -31,6 +31,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   speed is now 130 km/h instead of 100. Lorries, buses and bicycles drive as before, and so
   do the cars whose file asks for a calm driver (`rowdy_factor`). It also applies with *AI driver recklessness* off;
   that setting still adds late lights and forgotten indicators.
+- **Walk about in your own depot** (*Visit the depot*, on the Depot page and in the career's Office): a depot
+  of its own opens and you stand in the yard, on foot. The name of your company is on the building. The
+  buses of your depot come to their places under the solar roof with their paint, number and plate, and
+  those out of order stand in the workshop. Press `G` at a driver's door and drive round the yard. In the
+  wash hall the game menu's *Refuel* and *Wash* work. As many buses stand there as your graphics memory
+  holds, the last driven first.
+- **The depot works**: click on the workshop's seven doors, or stop a bus before one, and they roll up under
+  the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
+  brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
+  at night.
+- **Scripts of objects can let one through**: `omsi.object.set_solid(id, false)` opens the way through a door
+  for people and vehicles, `true` closes it.
+- **The test track's bus wash works**: *Refuel* and *Wash* in the game menu can be used inside it.
 - **Glass breaks more like glass** (realistic damage on): a windscreen gets a dense web of fine cracks,
   crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
   the whole pane, land on the road and lie there for about two minutes, and a ragged rim stays in the
@@ -870,6 +883,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Two buses of one model in your depot no longer mix up their kilometres**: swapping the depot bus you
+  drive for another vehicle, taking a second one or handing one to the AI could write the kilometres and
+  the wear of one into the other.
+- **Career**: an event or a regular passenger of a shift no longer names a stop the bus drives past without
+  serving it.
 - **AI cars use the motorway lanes of added maps as they should**: where the map's author laid an extra
   invisible road over a lane, as on Grande Porto 2022, cars never went back from the fast lane to the
   normal one, and stayed on the slip road to its very end. They now move back over, and join the

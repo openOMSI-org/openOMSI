@@ -51,7 +51,7 @@ const KNEEL_WALK: f64 = 0.5;
 /// How near a door (m) G gets in.
 const DOOR_REACH: f64 = 3.2;
 /// The walker's radius against walls and vehicles (m).
-const RADIUS: f64 = 0.28;
+pub(crate) const RADIUS: f64 = 0.28;
 /// The highest step the feet take (m).
 const STEP: f64 = 0.45;
 /// The steepest ground walked up as ground, as a gradient (tan 50 degrees); anything
@@ -486,7 +486,7 @@ fn outside_at(
 
 impl App {
     /// The boxes of the vehicles within `r` of `at` (see [`vehicle_boxes`]).
-    fn vehicle_boxes(&self, at: DVec2, r: f64) -> Vec<Obb> {
+    pub(crate) fn vehicle_boxes(&self, at: DVec2, r: f64) -> Vec<Obb> {
         vehicle_boxes(
             at,
             r,
@@ -844,6 +844,7 @@ impl App {
         self.record_depot_bus();
         let mut p = self.player.take()?;
         self.args.depot = None;
+        self.session.depot_ids.driven = None;
         if self.session.on_foot.take().is_some() {
             if let Some(h) = self.session.humans.as_mut() {
                 h.avatar_remove(AVATAR_KEY);
@@ -922,6 +923,20 @@ impl App {
             }
         }
         best.map(|b| b.0)
+    }
+
+    /// Outside, where G would take a wheel: a phone shows its button there.
+    pub(crate) fn at_a_cab(&mut self) -> bool {
+        let Some(pos) = (self.session.on_foot.as_ref())
+            .filter(|f| f.cam == FootCam::First && f.seat.is_none())
+            .filter(|f| f.inside.is_none() && f.transit.is_none())
+            .map(|f| f.pos)
+        else {
+            return false;
+        };
+        let own = (self.player.as_ref().zip(self.session.humans.as_mut()))
+            .is_some_and(|(p, h)| cab::entrance(h, &p.vehicle, pos) < DOOR_REACH);
+        own || self.parked_cab_near(pos).is_some() || self.placed_cab_near(pos).is_some()
     }
 
     /// Take the wheel of placed vehicle `k` (the one driven now, if any, stays placed).
