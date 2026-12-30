@@ -631,3 +631,106 @@ fn a_turning_driver_sees_the_other_cars_approaching_corner() {
         }
     }
 }
+
+fn bend_fixture() -> Fixture {
+    let mut f = Fixture::new();
+    let path = f.dir.join("bus.bus");
+    let definition = concat!(
+        "[model]\nmodel.cfg\n[mass]\n12\n[boundingbox]\n2.48\n9.56\n3\n0\n0.90\n1.5\n",
+        "[coupling_back]\n0\n-3.7\n0.3\n[coupling_front]\n0\n4.6\n0.3\n",
+        "[rot_pnt_long]\n-1.7\n[newachse]\nachse_long\n3.9\n[newachse]\nachse_long\n-1.7\n",
+    );
+    std::fs::write(&path, definition).unwrap();
+    f.ty = Arc::new(VehicleType::load_ai(&f.dir, &path).unwrap());
+    f
+}
+
+fn bend_pair(f: &Fixture, a: Lane, b: Lane, speed: f32, trailer: bool) -> TrafficSim {
+    let mut t = traffic(f, net_of(vec![a, b], &[]));
+    add_car(&mut t, f, 0, 0., 1, Some(4.45));
+    add_car(&mut t, f, 1, 0., 2, Some(speed));
+    for c in &mut t.cars {
+        c.bus = Some(Box::new(BusService::new(Vec::new())));
+    }
+    let b = &mut t.cars[1];
+    if trailer {
+        b.vehicle.attach_trailer(f.ty.clone());
+        b.vehicle.step_ai_trailers(DT);
+        b.tail = body_tail(b);
+    }
+    assert_eq!(any_overlap(&t, 0.), None);
+    t
+}
+
+#[test]
+fn a_turning_bus_brakes_before_its_outside_corner_hits_a_stopped_bus() {
+    let f = bend_fixture();
+    // The right turn passes an oncoming bus at a light. On the left turn
+    // the obstacle is the rear section of a bus queued beyond the bend.
+    for (radius, x, y, heading, trailer) in [
+        (14.2, 2.87, 16.60, 206., false),
+        (-15.2, -6.88, 22.21, -29.7, true),
+    ] {
+        let lane = LaneBuilder::arc(DVec3::ZERO, 0., 30., radius, 0., LaneKind::Street, 3.5);
+        let mut t = bend_pair(&f, lane, street(x, y, heading, 80.), 0., trailer);
+        // The bus already waiting at the light arrived first.
+        if !trailer {
+            let [turning, stopped] = &mut t.cars[..] else {
+                unreachable!()
+            };
+            std::mem::swap(&mut turning.id, &mut stopped.id);
+        }
+        let feet = foot_grid::Feet::new(t.footprints());
+        let (lead, j) = t
+            .body_in_way(0, &feet, &HashMap::new())
+            .expect("the outside corner swings into the stopped bus");
+        assert_eq!(j, 1);
+        assert!(lead.gap > 0. && lead.gap <= 5.5, "{}", lead.gap);
+        let stopped = t.cars[1].bus.as_mut().unwrap();
+        stopped.phase = Phase::Waiting;
+        stopped.leave_at = t.day_time + 60.;
+        for _ in 0..(4. / DT) as usize {
+            t.tick(DT, None);
+            assert_eq!(any_overlap(&t, 0.), None, "radius {radius}");
+        }
+        assert!(
+            t.cars[0].state.speed < 0.1,
+            "radius {radius}, speed {} other {}",
+            t.cars[0].state.speed,
+            t.cars[1].state.speed
+        );
+    }
+}
+
+#[test]
+fn a_bus_keeps_braking_as_the_oncoming_car_stops() {
+    let f = bend_fixture();
+    // Relative poses on the left turn past a yielding car and the right
+    // turn past a car at a red light. Neither car clears the bend.
+    for (radius, x, y, heading, speed, acc, len, width) in [
+        (-39., 0.75, 14.18, 194.8, 1.56, -1.16, 1.83, 0.82),
+        (15., 4.61, 12.39, 225.19, 0., 0., 2.34, 0.87),
+    ] {
+        let mut lane = LaneBuilder::arc(DVec3::ZERO, 0., 30., radius, 0., LaneKind::Street, 3.5);
+        lane.turn = if radius < 0. { 1 } else { 2 };
+        let mut t = bend_pair(&f, lane, street(x, y, heading, 80.), speed, false);
+        let car = &mut t.cars[1];
+        car.bus = None;
+        car.state.front = len;
+        car.state.rear = len;
+        car.half_width = width;
+        car.state.acc = acc;
+        let gap = |t: &TrafficSim| {
+            let feet = foot_grid::Feet::new(t.footprints());
+            t.body_in_way(0, &feet, &HashMap::new())
+                .map(|(lead, _)| lead.gap)
+        };
+        assert!(
+            gap(&t).is_some_and(|d| d > 0. && d <= 6.5),
+            "{radius} {:?}",
+            gap(&t)
+        );
+        t.cars[1].vehicle.position.z += 8.;
+        assert!(gap(&t).is_none());
+    }
+}

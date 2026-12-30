@@ -397,6 +397,79 @@ impl TrafficSim {
         gap
     }
 
+    /// A bus's front corner can swing past the lane edge. Check the steering
+    /// path against stopped vehicles, including a driver about to stop whose
+    /// current speed would otherwise carry it clear of the turn.
+    fn stopped_in_bend(
+        &self,
+        car: &AiCar,
+        near: &[&Footprint],
+        look: f32,
+    ) -> Option<(Lead, usize)> {
+        if car.is_rail() {
+            return None;
+        }
+        let now = car_foot(car, 0.0);
+        let mut stopped = Vec::new();
+        for &&f in near {
+            let other = &self.cars[f.car];
+            if !(car.is_bus() || other.is_bus())
+                || (f.center - now.center).dot(now.fwd) <= 0.0
+                || now.overlaps(&f, 0.0)
+            {
+                continue;
+            }
+            let mut at_rest = f;
+            if f.speed.abs() >= 0.5 {
+                // Only extrapolate a short, straight stop. A driver still
+                // crossing the junction is handled by the moving-body test.
+                let brake = -other.state.acc;
+                if f.speed < 0.0
+                    || brake <= 0.0
+                    || f.speed > 1.5 * brake
+                    || now.fwd.dot(f.fwd) >= 0.0
+                    || self.net.lanes[other.state.lane].turn != 0
+                {
+                    continue;
+                }
+                at_rest.center += f.fwd * f64::from(f.speed * f.speed / (2.0 * brake));
+            }
+            stopped.push(at_rest);
+        }
+        if stopped.is_empty() {
+            return None;
+        }
+        let path = car.state.way(&self.net);
+        let mut block = None;
+        let mut previous = 0.0;
+        car.body.predict(
+            &|d| path.point(d),
+            car.state.speed,
+            0.5,
+            look,
+            &mut |d, body| {
+                let nose = car_foot_at(car, body.position, body.heading, 0.0);
+                let z = path.point(d).z;
+                if let Some(f) = stopped
+                    .iter()
+                    .find(|f| (f.z - z).abs() <= BODY_LEVEL && nose.overlaps(f, 0.0))
+                {
+                    block = Some((
+                        Lead {
+                            gap: previous,
+                            ..Lead::default()
+                        },
+                        f.car,
+                    ));
+                    return true;
+                }
+                previous = d;
+                false
+            },
+        );
+        block
+    }
+
     /// Another AI vehicle's body in car `i`'s way where the lanes do not show it: a bus
     /// standing in its bay across a turning path, a car stopped half inside a junction, the
     /// rear section of an articulated bus still swinging round, a car cutting in. The way
@@ -456,11 +529,10 @@ impl TrafficSim {
         if near.is_empty() {
             return None;
         }
-        let mut swept: Option<(Lead, usize)> = None;
+        let mut swept = self.stopped_in_bend(car, &near, look);
         // A turn can put a front corner in the path of through traffic
         // before either centre line reaches the crossing. Recheck each
-        // step as the two headings change. Leave stopped queues to the
-        // normal lead and right-of-way rules.
+        // step as the two headings change.
         // The oncoming driver already yields to an articulated vehicle's
         // predicted sweep. Do not make the articulated vehicle yield back.
         if st.speed > 0.5
