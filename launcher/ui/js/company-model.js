@@ -83,8 +83,9 @@ const after = (date, days) => new Date(Date.parse(date) + days * 86400000).toISO
 const weekday = (date) => (new Date(Date.parse(date)).getUTCDay() + 6) % 7;
 
 /** The first departure of a line's rule in one day's timetable: the trips with passengers of
- * the tours that run, leaving between the rule's first and last departure. `null`: none. */
-export function departureOf(rule, lines) {
+ * the tours that set out that day, leaving between the rule's first and last departure.
+ * `null`: none. */
+export function departureOf(rule, lines, date) {
   const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
   const line = lines.find((l) => l.user_allowed && same(l.name, rule.line));
   const from = rule.start * 60;
@@ -92,7 +93,9 @@ export function departureOf(rule, lines) {
   const to = (rule.end + (rule.end < rule.start ? 1440 : 0)) * 60;
   let best = null;
   for (const tour of line?.tours || []) {
-    if (!tour.runs || (rule.tour && !same(rule.tour, tour.number) && !same(rule.tour, tour.id))) continue;
+    // (`runs` also marks yesterday's night tour, for its trips past midnight; only a tour
+    // that sets out on the day has it as its next run)
+    if (!tour.runs || tour.next_run !== date || (rule.tour && !same(rule.tour, tour.number) && !same(rule.tour, tour.id))) continue;
     for (const trip of tour.trips) {
       if (!trip.line.trim() || trip.stops.length < 2 || trip.arrival <= trip.departure) continue;
       if (trip.departure < from || trip.departure > to + 59 || (best && trip.departure >= best.leaves)) continue;
@@ -108,7 +111,7 @@ export async function nextDeparture(rule, date, linesOn) {
   for (let i = 0; i < 14; i++) {
     const day = after(date, i);
     if (!hasDay(rule.days, weekday(day))) continue;
-    const found = departureOf(rule, await linesOn(day));
+    const found = departureOf(rule, await linesOn(day), day);
     if (found) return { ...found, date: day };
   }
   return null;

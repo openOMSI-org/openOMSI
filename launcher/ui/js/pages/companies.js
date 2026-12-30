@@ -61,6 +61,8 @@ async function driveLine(rule, entry) {
   const { choice, extra } = dutyOf(shift, found.date);
   const own = entry ? { bus: v.file, paint: entry.paint, number: entry.number, plate: '', hof_manual: false } : {};
   choose({ ...choice, ...own });
+  // (another bus draws a number of its own where the company's has none)
+  if (entry && S.choice.number !== entry.number) choose({ number: entry.number });
   // (another map had it fitted to its years; the day is the one found)
   if (S.choice.date !== choice.date) choose({ date: choice.date });
   await updateHof();

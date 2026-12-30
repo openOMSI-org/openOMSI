@@ -85,20 +85,27 @@ test('a new line runs on weekdays from six to ten', () => {
 });
 
 const trip = (index, departure, line = '42') => ({ index, departure, arrival: departure + 600, line, stops: [{}, {}] });
-const day = (trips, extra = {}) => [{ name: '42', user_allowed: true, tours: [{ id: 't1', number: '1', runs: true, trips, ...extra }] }];
+const day = (trips, extra = {}) => [{ name: '42', user_allowed: true, tours: [{ id: 't1', number: '1', runs: true, next_run: '2000-01-03', trips, ...extra }] }];
 const rule = { map: 'maps/X/global.cfg', line: '42', tour: '', days: WEEKDAYS, start: 360, end: 1320 };
 
 test('the first departure inside the line\'s hours is driven', () => {
-  const found = departureOf(rule, day([trip(1, 300 * 60), trip(3, 500 * 60), trip(2, 400 * 60)]));
+  const found = departureOf(rule, day([trip(1, 300 * 60), trip(3, 500 * 60), trip(2, 400 * 60)]), '2000-01-03');
   assert.deepEqual([found.tour, found.number, found.first, found.leaves], ['t1', '1', 2, 400 * 60]);
-  assert.equal(departureOf({ ...rule, tour: '2' }, day([trip(1, 400 * 60)])), null);
-  assert.equal(departureOf(rule, day([trip(1, 400 * 60)], { runs: false })), null);
-  assert.equal(departureOf(rule, day([trip(1, 400 * 60, '')])), null);
+  assert.equal(departureOf({ ...rule, tour: '2' }, day([trip(1, 400 * 60)]), '2000-01-03'), null);
+  assert.equal(departureOf(rule, day([trip(1, 400 * 60)], { runs: false }), '2000-01-03'), null);
+  assert.equal(departureOf(rule, day([trip(1, 400 * 60, '')]), '2000-01-03'), null);
+});
+
+test('yesterday\'s night tour is not taken for one that sets out today', () => {
+  const night = { ...rule, start: 1380, end: 120 };
+  const monday = day([trip(1, 1410 * 60), trip(2, 1470 * 60)]);
+  assert.equal(departureOf(night, monday, '2000-01-04'), null);
+  assert.equal(departureOf(night, monday, '2000-01-03').first, 1);
 });
 
 test('hours past midnight reach the trips after 24:00', () => {
   const night = { ...rule, start: 1380, end: 120 };
-  assert.equal(departureOf(night, day([trip(1, 600 * 60), trip(2, 1470 * 60)])).first, 2);
+  assert.equal(departureOf(night, day([trip(1, 600 * 60), trip(2, 1470 * 60)]), '2000-01-03').first, 2);
 });
 
 test('the search goes to the next day the line runs, two weeks at most', async () => {
