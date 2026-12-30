@@ -1,4 +1,4 @@
-# Deploys the Cloudflare Workers in services/ (presence counter, server list, backup tunnels, crash reports) from main.
+# Deploys the Cloudflare Workers in services/ (presence counter, server list, backup tunnels, crash reports, friends) from main.
 # Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 name: Services
 
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [presence, serverlist, tunnels, reports]
+        service: [presence, serverlist, tunnels, reports, friends]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6

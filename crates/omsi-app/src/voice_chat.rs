@@ -116,9 +116,17 @@ pub(crate) fn place_of(
     }
 }
 
-/// The mute list beside the settings (`voice_mutes.txt`).
-pub(crate) fn load_mutes() -> MuteList {
-    match Settings::path().and_then(|p| p.parent().map(|d| d.join("voice_mutes.txt"))) {
+/// Whether the player of this name is not to be heard. A voice can come before the session has
+/// told whose it is: while somebody is muted, one without a name waits.
+fn unheard(mutes: [&MuteList; 2], name: &str) -> bool {
+    mutes
+        .iter()
+        .any(|m| !m.is_empty() && (name.is_empty() || m.is_muted(name)))
+}
+
+/// A list of players' names beside the settings.
+pub(crate) fn load_mutes(file: &str) -> MuteList {
+    match Settings::path().and_then(|p| p.parent().map(|d| d.join(file))) {
         Some(p) => MuteList::load(p),
         None => MuteList::default(),
     }
@@ -226,7 +234,7 @@ impl VoiceChat {
         my_bus: Option<DVec3>,
         my_inside: Option<u32>,
         held: (bool, bool),
-        mutes: &MuteList,
+        mutes: [&MuteList; 2],
     ) {
         let host = lan.role == omsi_net::Role::Host;
         if host {
@@ -272,7 +280,7 @@ impl VoiceChat {
         // who is not to be heard
         let muted: HashSet<u32> = lan
             .peers()
-            .filter(|p| mutes.is_muted(&p.pose.name))
+            .filter(|p| unheard(mutes, &p.pose.name))
             .map(|p| p.pose.id)
             .collect();
         self.engine.set_muted(muted, s.voice_all_off);
@@ -281,6 +289,10 @@ impl VoiceChat {
             lan.voice_send(o.channel.id(), o.end, o.seq, &o.payload);
         }
         for v in lan.take_voice() {
+            let speaker = lan.peers().find(|p| p.pose.id == v.from);
+            if unheard(mutes, speaker.map_or("", |p| &p.pose.name)) {
+                continue;
+            }
             if let Some(channel) = Channel::from_id(v.channel) {
                 self.engine.feed(Frame {
                     from: v.from,
@@ -420,6 +432,15 @@ mod tests {
             nearby: 1.0,
             radio: 1.0,
         }
+    }
+
+    #[test]
+    fn a_voice_without_a_name_waits_while_somebody_is_muted() {
+        let (none, mut some) = (MuteList::default(), MuteList::default());
+        assert!(!unheard([&none, &none], "") && !unheard([&none, &none], "Bob"));
+        some.set("Bob", true);
+        assert!(unheard([&none, &some], "bob") && unheard([&none, &some], ""));
+        assert!(!unheard([&none, &some], "Anna"));
     }
 
     #[test]

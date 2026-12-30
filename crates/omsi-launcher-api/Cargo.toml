@@ -12,6 +12,8 @@ serde_json.workspace = true
 url.workspace = true
 sha2.workspace = true
 omsi-launcher-core = { path = "../omsi-launcher-core" }
+omsi-company = { path = "../omsi-company" }
+omsi-campaign = { path = "../omsi-campaign" }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-timetable = { path = "../omsi-timetable" }
 # (the version the release was built as: OPENOMSI_VERSION, as the game's)
@@ -24,3 +26,8 @@ omsi-weather = { path = "../omsi-weather" }
 omsi-steam = { path = "../omsi-steam" }
 # the background photos of the openOMSI V2 look, by the loading screen's rules
 omsi-photos = { path = "../omsi-photos" }
+ureq.workspace = true
+# the friends list (friends.rs)
+tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+base64 = "0.23"
+getrandom = "0.3"

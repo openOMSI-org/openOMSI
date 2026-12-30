@@ -141,11 +141,11 @@ struct SteamCard: View {
             Field("Password") {
                 InputField(prompt: "", text: $password, secure: true, onSubmit: signInHere).textContentType(.password)
             }
-            Button(action: signInHere) { Label("Sign in to Steam", systemImage: "arrow.down.circle") }.buttonStyle(.primary)
+            Button(action: signInHere) { Label { Text("Sign in to Steam") } icon: { SteamLogo() } }.buttonStyle(.primary)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
             Button("Scan a QR code from another phone instead") { send("steam_login") }.buttonStyle(.secondary)
         } else {
-            Button { send("steam_login") } label: { Label("Sign in with a QR code", systemImage: "qrcode") }.buttonStyle(.primary)
+            Button { send("steam_login") } label: { Label { Text("Sign in with a QR code") } icon: { SteamLogo() } }.buttonStyle(.primary)
         }
     }
 

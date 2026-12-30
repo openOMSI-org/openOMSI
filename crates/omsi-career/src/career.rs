@@ -92,6 +92,8 @@ pub struct Career {
     trips: Vec<(u64, serde_json::Value)>,
     /// The session's file, chosen at its first write: a later one replaces it.
     session_file: Option<PathBuf>,
+    /// A trip ended since that file was written.
+    pub trip_unsaved: bool,
     taken_over: TakenOver,
 }
 
@@ -185,6 +187,7 @@ impl Default for Career {
             bus_metres: Vec::new(),
             trips: Vec::new(),
             session_file: None,
+            trip_unsaved: false,
             taken_over: TakenOver::default(),
         }
     }
@@ -505,8 +508,11 @@ impl Career {
         }
         let score = trip.score();
         let [punctuality, smoothness, safety, passengers, tickets] = score.parts.map(|p| p.1);
+        // (one ended a second time stays the trip it was)
+        let before = self.trips.iter().find(|(r, _)| *r == run);
+        let time = before.and_then(|(_, t)| t["time"].as_u64());
         let v = serde_json::json!({
-            "time": unix_now(),
+            "time": time.unwrap_or_else(unix_now),
             "line": line,
             "tour": tour,
             "terminus": trip.terminus,
@@ -526,6 +532,7 @@ impl Career {
         });
         self.trips.retain(|(r, _)| *r != run);
         self.trips.push((run, v));
+        self.trip_unsaved = true;
     }
 
     /// A timetable stop the bus arrived at `arrival` seconds after its time and left
@@ -824,6 +831,7 @@ impl Career {
                 .unwrap_or_default()
         });
         omsi_cfg::write_whole(path, &serde_json::to_vec_pretty(&v)?)?;
+        self.trip_unsaved = false;
         log::info!("session written to {}", path.display());
         Ok(())
     }
@@ -1052,8 +1060,10 @@ mod tests {
         });
         let mut c = Career::default();
         c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 20.0));
+        assert!(c.trip_unsaved);
         c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
             .unwrap();
+        assert!(!c.trip_unsaved);
         c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 100.0));
         c.log_trip(2, "5", "1", "Vehicles/A/A.bus", &trip(None, 100.0));
         c.log_trip(3, "7", "2", "Vehicles/B/B.bus", &trip(driven, 0.0));

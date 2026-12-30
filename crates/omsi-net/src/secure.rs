@@ -205,7 +205,7 @@ pub(crate) struct Secure {
     links: HashMap<SocketAddr, Entry>,
     /// A joining game's: whom it asked, with which key pair.
     asked: Vec<(SocketAddr, KeyPair, Instant)>,
-    /// The session key a joining game met first where it had no code to know it by.
+    /// The key of the host a joining game last agreed with.
     met: Option<Vec<u8>>,
     second: (Instant, u32, HashMap<IpAddr, u32>),
 }
@@ -218,6 +218,10 @@ impl Secure {
             met: None,
             second: (Instant::now(), 0, HashMap::new()),
         }
+    }
+
+    pub fn met(&self) -> Option<&[u8]> {
+        self.met.as_deref()
     }
 
     pub fn is_sealed(d: &[u8]) -> bool {

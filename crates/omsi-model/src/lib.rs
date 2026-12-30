@@ -496,6 +496,10 @@ pub struct ParticleSystemDef {
     /// model - mode 0 all along their way (a trail), 1 when one ends (a burst), 2 against
     /// its motion (a rocket's jet).
     pub attach: Option<(usize, u8)>,
+    /// Half the size of the box round `pos` the particles start in (the owner's frame).
+    pub spread: [f32; 3],
+    /// Broken glass, not smoke: handfuls of crumbs that land on the road and lie there.
+    pub glass: bool,
 }
 
 impl ParticleSystemDef {
