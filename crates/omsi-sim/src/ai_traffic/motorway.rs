@@ -976,11 +976,9 @@ mod tests {
         }
     }
 
-    /// A car comes by every 70 m at 72 km/h in both lanes of a motorway, and eight wait on the
-    /// slip road that joins it in a junction object: how many get in within two minutes, and the
-    /// hardest braking (m/s²).
-    fn joint_beside_a_stream() -> (usize, f32) {
-        let f = Fixture::new();
+    /// A motorway (lanes 0 to 2, and 3 to 5 beside them) that a slip road (6) joins in a junction
+    /// object, in three pieces (7 to 9).
+    fn joint_of_pieces() -> Network {
         let object = |mut lane: crate::traffic::Lane, path: u16, priority: f32| {
             (lane.source, lane.priority) = (2, priority);
             lane.key = Some(crate::traffic::LaneKey {
@@ -1011,12 +1009,17 @@ mod tests {
             piece((1.4, 2526.0), (0.0, 2540.0), 4),
         ];
         lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
-        let mut t = traffic(&f, net_of(lanes, &[(3, 0), (4, 1), (5, 2)]));
-        assert!(
-            t.net.crossings[8]
-                .iter()
-                .any(|c| c.other == 1 && !c.merge && c.joins)
-        );
+        let net = net_of(lanes, &[(3, 0), (4, 1), (5, 2)]);
+        let mut beside = net.crossings[8].iter();
+        assert!(beside.any(|c| c.other == 1 && !c.merge && c.joins));
+        net
+    }
+
+    /// A car comes by every 70 m at 72 km/h in both lanes of the motorway, and eight wait on the
+    /// slip road: how many get in within two minutes, and the hardest braking (m/s²).
+    fn joint_beside_a_stream() -> (usize, f32) {
+        let f = Fixture::new();
+        let mut t = traffic(&f, joint_of_pieces());
         for k in 0..8 {
             add_car(&mut t, &f, 6, 190.0 - 8.0 * k as f32, 0x31 + k, Some(0.0));
         }
@@ -1047,6 +1050,32 @@ mod tests {
         let (joined, hardest) = joint_beside_a_stream();
         assert!(joined >= 5, "only {joined} of 8 got in");
         assert!(hardest > -4.0, "braked at {hardest:.1} m/s²");
+    }
+
+    /// A car comes to the joint at the same time as one on the motorway, 155 ways: in the few
+    /// where it cannot go ahead nor stop in time any more, that one brakes hard. (22 when the
+    /// pieces were crossings, 26 when a car beside the motorway always went on.)
+    #[test]
+    fn a_car_that_comes_to_a_joint_of_pieces_seldom_makes_anybody_brake_hard() {
+        let f = Fixture::new();
+        let mut hard = Vec::new();
+        for kmh in [30.0, 36.0, 45.0, 54.0, 70.0] {
+            for back in (0..31).map(|k| k as f32 * 5.0) {
+                let mut t = traffic(&f, joint_of_pieces());
+                add_car(&mut t, &f, 6, 150.0, 0x31, Some(kmh / 3.6));
+                let road = add_car(&mut t, &f, 0, 2450.0 - back, 0x50, Some(15.0));
+                t.cars[0].state.max_speed_kmh = kmh;
+                t.cars[1].state.max_speed_kmh = 67.0;
+                let brakes = (0..600).any(|_| {
+                    t.tick(0.05, None);
+                    t.cars.iter().any(|c| c.id == road && c.state.acc < -4.5)
+                });
+                if brakes {
+                    hard.push((kmh, back));
+                }
+            }
+        }
+        assert!(hard.len() <= 4, "(km/h, m behind): {hard:?}");
     }
 
     /// A lane that ends beside a road on which a car comes by every `apart` m at 90 km/h: how
