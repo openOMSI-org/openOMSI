@@ -346,33 +346,63 @@ def _clear(x, y):
     return not (-70 < x < 340 and 34 < y < 68)
 
 
+def _deep(x, y):
+    """How far a spot lies inside the belt of woods, seen from the plots; None outside of it."""
+    off = math.hypot(max(-58 - x, 0, x - 352), max(20 - y, 0, y - 322))
+    deep = 34 + 15 * math.sin(x * 0.021 + 1) + 12 * math.sin(y * 0.027)
+    return off if 0 < off < deep and _clear(x, y) else None
+
+
+def _thicket(m, inside, step, x0, y0, nx, ny, high):
+    """A mass of leaves without gaps over the cells `inside` (x, y) says: what stands behind it
+    costs nothing, where rows of cut-out trees are all drawn one over the other."""
+    cells = {(i, j) for i in range(nx) for j in range(ny) if inside(x0 + (i + 0.5) * step, y0 + (j + 0.5) * step)}
+
+    def knot(i, j):
+        whole = all((i - a, j - b) in cells for a in (0, 1) for b in (0, 1))
+        t = math.sin(i * 12.9898 + j * 78.233) * 43758.5453
+        t -= math.floor(t)
+        return (x0 + (i + (t - 0.5) * 0.5) * step, y0 + (j + (t * 7 % 1 - 0.5) * 0.5) * step, high * (0.86 + 0.34 * t if whole else 0.55 + 0.25 * t))
+
+    for i, j in cells:
+        a, b, c, d = knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)
+        m.poly("leaves", [a, b, c], (0, 0, 1), uv=[(p[0] / 11, p[1] / 11) for p in (a, b, c)])
+        m.poly("leaves", [a, c, d], (0, 0, 1), uv=[(p[0] / 11, p[1] / 11) for p in (a, c, d)])
+        for near, p, q, n in (((i, j - 1), a, b, (0, -1)), ((i + 1, j), b, c, (1, 0)), ((i, j + 1), c, d, (0, 1)), ((i - 1, j), d, a, (-1, 0))):
+            if near in cells:
+                continue
+            along = [t[0] / 11 if n[1] else t[1] / 11 for t in (p, q)]
+            m.poly("leaves", [(*p[:2], -0.1), (*q[:2], -0.1), q, p], (*n, 0.5), uv=[(along[0], 0), (along[1], 0), (along[1], -q[2] / 11), (along[0], -p[2] / 11)])
+
+
 def woods(write, places, sizes):
-    """A belt of trees round it all, and behind it the country: fields, hedgerows, a town, hills."""
+    """A belt of woods round it all, and behind it the country: fields, hedgerows, a town, hills."""
     rnd = random.Random(11)
     near = Mesh()
     bush = [None] * 7 + [(1.7, 1)]
-    spots = {}
+    _thicket(near, lambda x, y: (_deep(x, y) or 0) > 7 and all(_deep(x + a, y + b) for a in (-6, 6) for b in (-6, 6)), 9.0, -130, -60, 63, 52, 9.5)
     step = 6.4
+    floor = set()
     for i in range(-32, 78):
         for j in range(-26, 74):
             x, y = i * step + rnd.uniform(-2.6, 2.6), j * step + rnd.uniform(-2.6, 2.6)
-            # (a rounded frame about the plots)
-            dx, dy = max(-58 - x, 0, x - 352), max(20 - y, 0, y - 322)
-            off = math.hypot(dx, dy)
-            deep = 34 + 15 * math.sin(x * 0.021 + 1) + 12 * math.sin(y * 0.027)
-            if not (0 < off < deep) or not _clear(x, y) or rnd.random() < 0.18:
+            off = _deep(x, y)
+            if off is None or rnd.random() < 0.18:
                 continue
-            spots[(i, j)] = (x, y, off)
-    for (i, j), (x, y, off) in spots.items():
-        fir = math.sin(x * 0.017) + math.sin(y * 0.023 + 2) + rnd.uniform(-0.8, 0.8) > 0.75
-        k = rnd.choice((4, 5, 6)) if fir else rnd.choice((0, 1, 2, 3))
-        h = rnd.uniform(11, 17) if fir else rnd.uniform(9, 14)
-        # (what is behind the first rows shows its crown only)
-        tree(near, k, x, y, h, rnd.uniform(0, 180), sizes, cross=off < 16)
-        if off < 9:
-            tree(near, 7, x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2), rnd.uniform(2.2, 3.8), rnd.uniform(0, 180), bush)
+            floor |= {(i + a, j + b) for a in (0, 1) for b in (0, 1)}
+            edge = off < 9 or not all(_clear(x + a, y + b) for a in (-9, 9) for b in (-9, 9))
+            if not edge and rnd.random() < (0.55 if off < 22 else 0.8):
+                continue
+            fir = math.sin(x * 0.017) + math.sin(y * 0.023 + 2) + rnd.uniform(-0.8, 0.8) > 0.75
+            k = rnd.choice((4, 5, 6)) if fir else rnd.choice((0, 1, 2, 3))
+            h = rnd.uniform(11, 17) if fir else rnd.uniform(9, 14)
+            if edge:
+                tree(near, k, x, y, h, rnd.uniform(0, 180), sizes)
+                tree(near, 7, x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2), rnd.uniform(2.2, 3.8), rnd.uniform(0, 180), bush, cross=False)
+            else:
+                # (its crown only, over the leaves)
+                tree(near, k, x, y, h + 2, rnd.uniform(0, 180), sizes, cross=False)
     # (their floor: cells of the same net, so that no grass shows between the trunks)
-    floor = {(i + a, j + b) for i, j in spots for a in (0, 1) for b in (0, 1)}
     for i, j in floor:
         x, y = (i - 0.5) * step, (j - 0.5) * step
         near.poly("soil", [(x, y, 0.04), (x + step, y, 0.04), (x + step, y + step, 0.04), (x, y + step, 0.04)], UP)
@@ -402,12 +432,12 @@ def woods(write, places, sizes):
             for p, q in ((a[0], a[1]), (a[0], a[3])):
                 if rnd.random() < 0.45:
                     continue
-                for _ in range(rnd.randrange(6, 11)):
+                for _ in range(rnd.randrange(3, 6)):
                     s = rnd.random()
                     tree(m, rnd.randrange(7), p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, rnd.uniform(9, 15), rnd.uniform(0, 180), sizes, cross=False)
             if rnd.random() < 0.3:
-                for _ in range(24):
-                    tree(m, rnd.randrange(7), mx + rnd.gauss(0, 17), my + rnd.gauss(0, 17), rnd.uniform(10, 17), rnd.uniform(0, 180), sizes, cross=False)
+                w = rnd.uniform(22, 44)
+                _thicket(m, lambda u, v: math.hypot(u - mx, v - my) < w, 14.0, mx - 49, my - 49, 7, 7, 12)
     # the town: flats and towers in the north-east, a few in the west
     for x, y, w, d, n, row in (
         (560, 520, 16, 48, 8, FLATS), (610, 560, 48, 14, 6, FLATS), (640, 480, 18, 18, 15, OFFICE), (700, 610, 20, 20, 21, OFFICE), (745, 540, 16, 52, 9, FLATS),

@@ -13,6 +13,10 @@ woods.o3d
 0
 
 [matl]
+d_leaves.jpg
+0
+
+[matl]
 d_woods.png
 0
 

@@ -24,6 +24,7 @@ TILED = {
     "solar": ("d_solarpanel.jpg", 1.0),
     "mesh": ("d_mesh.png", 1.0),
     "gravel": ("d_gravel.jpg", 3.0),
+    "leaves": ("d_leaves.jpg", 11.0),
     "meadow": (FIELDS + "meadow.png", 40.0),
     "crop": (FIELDS + "rape.png", 40.0),
     "soil": (FIELDS + "forest_floor.png", 30.0),

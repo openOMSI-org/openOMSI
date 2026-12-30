@@ -25,6 +25,10 @@ d_concrete.jpg
 0
 
 [matl]
+d_leaves.jpg
+0
+
+[matl]
 d_paint.png
 0
 

@@ -607,6 +607,14 @@
   jpg("night/d_walls.jpg", walls(true), 0.8);
   await surface("d_gravel", "gravel_floor_02", 512, [150, 141, 124], 0.8);
 
+  // a leaf pixel in its season
+  const season = (look, fir, r, v, b, a) => {
+    const l = 0.3 * r + 0.59 * v + 0.11 * b;
+    const leaf = v > r * 0.98 && v > b;
+    if (fir || !look) return [r, v, b, a];
+    if (look === "fall") return leaf ? [l * 1.3, l * 0.92, l * 0.42, a] : [r, v, b, a];
+    return [l * 0.95, l * 0.86, l * 0.74, leaf && rnd() < 0.55 ? 0 : a];
+  };
   // ---- the woods: trees.py's seven pictures and a bush of the third one's crown, 4 x 2
   for (const [folder, look] of [["", null], ["Fall/", "fall"], ["Winter/", "winter"]]) {
     seed = 9;
@@ -630,13 +638,7 @@
       const [x, y] = [(i / 4) % 1024, i / 4 / 1024];
       const fir = y >= 256 && x < 768;
       let [r, v, b, a] = d.data.slice(i, i + 4);
-      const l = 0.3 * r + 0.59 * v + 0.11 * b;
-      const leaf = v > r * 0.98 && v > b;
-      if (look === "fall" && !fir && leaf) [r, v, b] = [l * 1.3, l * 0.92, l * 0.42];
-      if (look === "winter" && !fir) {
-        if (leaf && rnd() < 0.55) a = 0;
-        [r, v, b] = [l * 0.95, l * 0.86, l * 0.74];
-      }
+      [r, v, b, a] = season(look, fir, r, v, b, a);
       // (few steps of colour and hard edges: the file stays small, the game cuts the edge anyway)
       a = a > 110 ? 255 : 0;
       const step = (q) => Math.min(255, Math.round(q / 12) * 12);
@@ -644,6 +646,34 @@
     }
     g.putImageData(d, 0, 0);
     png(folder + "d_woods.png", c);
+  }
+  // the inside of the woods: foliage without gaps, tiled
+  for (const [folder, look] of [["", null], ["Fall/", "fall"], ["Winter/", "winter"]]) {
+    seed = 21;
+    const [c, g] = canvas(512);
+    g.fillStyle = "#141d0e";
+    g.fillRect(0, 0, 512, 512);
+    // (faded out below, where the picture is cut)
+    const [crown, m] = canvas(431, 330);
+    m.drawImage(await load("tree_2.png"), -60, 0);
+    m.globalCompositeOperation = "destination-in";
+    const fade = m.createLinearGradient(0, 190, 0, 325);
+    fade.addColorStop(0, "#000");
+    fade.addColorStop(1, "transparent");
+    m.fillStyle = fade;
+    m.fillRect(0, 0, 431, 330);
+    for (let k = 0; k < 150; k++) {
+      const [w, x, y] = [100 + 70 * rnd(), 512 * rnd(), 512 * rnd()];
+      g.filter = `brightness(${0.45 + 0.0045 * k}) saturate(1.4)`;
+      for (const dx of [0, -512]) for (const dy of [0, -512]) g.drawImage(crown, x + dx, y + dy, w, w * 0.77);
+    }
+    const d = g.getImageData(0, 0, 512, 512);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const [r, v, b, a] = season(look, false, ...d.data.slice(i, i + 4));
+      d.data.set(a ? [r, v, b, 255] : [44, 39, 32, 255], i);
+    }
+    g.putImageData(d, 0, 0);
+    jpg(folder + "d_leaves.jpg", c, 0.72);
   }
   {
     const [c] = canvas(512, 128);
