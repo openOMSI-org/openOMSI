@@ -465,7 +465,7 @@ impl Shell {
         };
         let window = self.spare.take();
         app.create_window(event_loop, window);
-        self.game = Some(Box::new(app));
+        self.game = Some(app);
         crate::android_launcher::launched();
     }
 }
