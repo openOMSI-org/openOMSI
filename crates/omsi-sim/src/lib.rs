@@ -30,6 +30,7 @@ pub mod physics;
 pub mod rail;
 pub mod replay;
 pub mod rigid;
+pub mod road_closures;
 pub mod scenery;
 pub mod scripttex;
 pub mod sim_thread;

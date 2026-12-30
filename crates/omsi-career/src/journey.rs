@@ -4,6 +4,7 @@
 //! time the bus reaches or leaves a stop, so it is there however the session ends.
 
 use crate::career::{EARLY_DEPARTURE, LATE_ARRIVAL};
+use crate::eco::Eco;
 use crate::score::{Part, Score, Tally, stop_mark};
 use omsi_sim::timetable_run::{PlannedTrip, PlayerDuty};
 use std::path::{Path, PathBuf};
@@ -184,6 +185,11 @@ impl TripSummary {
                 first.unwrap_or_default(),
                 letters.as_str()
             ));
+        }
+        if let Some(eco) = self.tally.as_ref().and_then(Eco::of) {
+            for (label, value) in eco.rows() {
+                out.push_str(&format!("\n{}: {value}", tr(label)));
+            }
         }
         out.push_str("\n\n");
         let score = self.score();
