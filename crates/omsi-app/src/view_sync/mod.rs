@@ -38,6 +38,7 @@
 pub(crate) mod digest;
 pub(crate) mod lan;
 pub(crate) mod people;
+pub(crate) mod riders;
 pub(crate) mod traffic;
 pub(crate) mod traffic_audio;
 pub(crate) mod vehicle;

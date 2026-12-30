@@ -38,6 +38,23 @@ impl ScheduleSim {
     ///
     /// Which track: `TimetableData::track_of`.
     pub(super) fn steps_of(&self, trip_name: &str, stations: &[i64]) -> (Vec<Step>, bool) {
+        let (steps, _, track) = self.steps_now(trip_name, stations);
+        (steps, track)
+    }
+
+    /// `steps_of`, led round the closed roads, with each step's number in the trip as the map
+    /// has it (none on a way round).
+    pub(super) fn steps_now(
+        &self,
+        trip_name: &str,
+        stations: &[i64],
+    ) -> (Vec<Step>, Vec<Option<usize>>, bool) {
+        let (steps, track) = self.steps_in_map(trip_name, stations);
+        let (steps, numbers) = self.closures.led_round(steps).into_iter().unzip();
+        (steps, numbers, track)
+    }
+
+    fn steps_in_map(&self, trip_name: &str, stations: &[i64]) -> (Vec<Step>, bool) {
         let key = |id: f64, path: f64, tile_index: f64| {
             self.tile_coords
                 .get(tile_index as usize)

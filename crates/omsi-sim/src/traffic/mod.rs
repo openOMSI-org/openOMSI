@@ -16,9 +16,12 @@ mod extend;
 mod lane;
 mod lights;
 mod network;
+mod quiet;
 mod rail_points;
 mod sight;
 mod stop_signs;
+pub use quiet::on_quiet_way;
+use quiet::quiet_ways;
 pub use rail_points::{next_branch, settable_branches};
 pub use stop_signs::{is_stop_sign, mark_stop_signs};
 #[cfg(test)]
@@ -31,7 +34,7 @@ use ai_state::smooth01;
 pub use ai_state::{
     AiState, BODY_MAX_LEAD, BODY_SLACK, BodyLink, EMERGENCY_LIMIT_FACTOR, EMERGENCY_LIMIT_PLUS,
     Envelope, JERK, LaneChange, Lead, MAX_BRAKE, ORDINARY_BRAKE, SIGNAL_BEFORE_CHANGE,
-    STOP_LINE_GAP, Way, arrival_time, ramp_progress_for,
+    STOP_LINE_GAP, Way, arrival_time, fast_reach, ramp_progress_for,
 };
 pub use chain_load::{LaneLoad, NO_DENSITY_FILL, load_group};
 pub use extend::LINK_TOLERANCE;
