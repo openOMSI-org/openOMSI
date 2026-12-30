@@ -71,6 +71,14 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
             ),
             ("unban <ban number>", "let a banned player in again"),
             (
+                "mods",
+                "the mods players sent, those that wait for you first",
+            ),
+            (
+                "approve <mod number>",
+                "let a mod go to the other players (refuse: never)",
+            ),
+            (
                 "vmute <number>",
                 "silence a player's voice chat (vunmute allows it again)",
             ),
@@ -196,12 +204,14 @@ enum Builtin {
     TimingStop,
     TimingReset,
     TimingReport,
+    Mods,
 }
 
 fn builtin(command: &str) -> Option<Builtin> {
     match command {
         "help" | "?" => Some(Builtin::Help),
         "list" | "players" => Some(Builtin::List),
+        "mods" => Some(Builtin::Mods),
         "status" => Some(Builtin::Status),
         "tps" => Some(Builtin::Tps),
         "stop" => Some(Builtin::Stop),
@@ -270,6 +280,34 @@ pub fn run_builtin(
                     players.join(", ")
                 }
             );
+        }
+        Some(Builtin::Mods) => {
+            let mods = omsi_lan::admin::mods(lan);
+            let line = |m: &omsi_admin::ModView| {
+                let state = match m.ok {
+                    None => "waits for you",
+                    Some(true) => "approved",
+                    Some(false) => "refused",
+                };
+                let digits = m.id.split_once('-').map_or("", |f| f.1);
+                format!(
+                    "{} {} ({:.0} MB, author: {}, driven by: {}): {state}",
+                    &digits[..digits.len().min(12)],
+                    omsi_admin::clean(&m.bus, 100),
+                    m.bytes as f64 / 1e6,
+                    if m.author.is_empty() { "-" } else { &m.author },
+                    if m.from.is_empty() {
+                        "-".into()
+                    } else {
+                        m.from.join(", ")
+                    },
+                )
+            };
+            if mods.is_empty() {
+                say(&["no player has sent a mod".to_string()]);
+            } else {
+                say(&mods.iter().map(line).collect::<Vec<_>>());
+            }
         }
         Some(Builtin::Status) => {
             let players = lan.peers().filter(|p| p.has_info).count();
@@ -602,6 +640,7 @@ mod tests {
                     .replace("<number>|all", "3")
                     .replace("<number>", "3")
                     .replace("<ban number>", "a1b2")
+                    .replace("<mod number>", "0123456789ab")
                     .replace("<seconds>", "60")
                     .replace("<1-30>", "2")
                     .replace("<0-3>", "1")

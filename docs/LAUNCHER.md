@@ -822,6 +822,7 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 | Tell me about a new version during a session (`update_notify`) | | on |
 | Count me in the website's "playing now" (`presence`) | anonymous | on |
 | Send crash reports (`crash_reports`) | asked once, see below | not sent until you say yes |
+| Share mods with other players (`mod_sharing`) | only what authors allow, after you accept the terms ([more](MULTIPLAYER.md#sharing-and-paid-content)) | off |
 | Send servers an identifier for bans (`hardware_id`) | different for each server owner | on |
 
 - The version line, **Check now**, and **Choose a version…** (see [Updates](#updates)).

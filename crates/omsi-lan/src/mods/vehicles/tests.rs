@@ -38,7 +38,14 @@ enum Version {
     Zlib,
     /// Pieces packed with zstd to a game that asks for it.
     Zstd,
+    /// As `Zstd`, with the bus among the server's own (`FLEETINFO`, `GET`).
+    Fleet,
+    /// As `Fleet`, from before a host said that it asked the authors.
+    Unchecked,
 }
+
+/// What the test hosts were asked for, but for the greeting and the end.
+static ASKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Pieces the test hosts sent packed with zstd.
 static SENT_ZSTD: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -86,9 +93,23 @@ fn host_of(
                         return Ok(());
                     }
                     let req: Vec<&str> = line.split_whitespace().collect();
+                    if let Some(what) = req.first().filter(|w| **w != "BYE") {
+                        let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+                        asked.push(what.to_string());
+                    }
+                    let fleet = matches!(version, Version::Fleet | Version::Unchecked);
                     match req.as_slice() {
-                        ["MANIFEST", _] => {
-                            let body = serde_json::to_vec(&list).unwrap();
+                        ["GET", i] if fleet => {
+                            let d = &files[&list.entries[i.parse::<usize>().unwrap()].sha256];
+                            writeln!(out, "OK {}", d.len())?;
+                            out.write_all(d)?;
+                        }
+                        ["MANIFEST", _] | ["FLEETINFO", ..] if fleet || req[0] == "MANIFEST" => {
+                            let body = match version {
+                                Version::Unchecked => serde_json::to_vec(&list),
+                                _ => serde_json::to_vec(&crate::mods::leave::Checked::new(&list)),
+                            }
+                            .unwrap();
                             writeln!(out, "OK {}", body.len())?;
                             out.write_all(&body)?;
                         }
@@ -1429,4 +1450,24 @@ fn a_local_files_hash_is_remembered_for_the_next_game() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+mod leave;
 mod same_bus;
+
+/// What the game does with another player's bus: the installed one of that path, whatever its
+/// version, else nothing, at once and for good.
+#[test]
+fn another_players_bus_is_the_one_installed_here_or_none() {
+    let _turn = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mine = temp("not-fetched");
+    let bus = mine.join("Vehicles/OnlyMine/x.bus");
+    std::fs::create_dir_all(bus.parent().unwrap()).unwrap();
+    std::fs::write(&bus, "[model]\n").unwrap();
+    omsi_cfg::add_content_root(mine.clone());
+    let fp = format!("v2-{}", "a1".repeat(32));
+    let of = |rel: &str| viewer().without_other_players(&mine, &fp, rel, "", false);
+    assert!(matches!(of("Vehicles/OnlyMine/x.bus"), Wanted::Local(p) if p == bus));
+    let gone = of("Vehicles/OnlyTheirs/y.bus");
+    assert!(matches!(&gone, Wanted::Failed(why) if why.settled()));
+    omsi_cfg::remove_content_root(&mine);
+    let _ = std::fs::remove_dir_all(&mine);
+}
