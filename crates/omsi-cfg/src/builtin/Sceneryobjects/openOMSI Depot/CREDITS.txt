@@ -1,7 +1,8 @@
 openOMSI's own depot. The buildings, the painted pictures, the scripts and the sounds are made
-by tools/depot in openOMSI's repository.
+by tools/depot in openOMSI's repository. So is all that stands round it.
 
-The small things in it (tools, plants, furniture) and the photographs of its floors are from
+The small things in it (tools, plants, furniture), the trees of the woods (pictures made of the
+models) and the photographs of its floors and walls are from
 Poly Haven (https://polyhaven.com), CC0 1.0, thinned out and packed together.
 
 Models:
@@ -14,5 +15,9 @@ Models:
   power_box_01, security_camera_01, small_lpg_tank, tool_cart, utility_box_02, wall_clock,
   wooden_crate_02
 
+Trees:
+  fir_sapling_medium, jacaranda_tree, tree_small_02
+
 Textures:
-  brushed_concrete, clean_asphalt, laminate_floor_02, metal_plate, white_plaster_02
+  brushed_concrete, clean_asphalt, corrugated_iron_02, factory_brick, gravel_floor_02,
+  laminate_floor_02, metal_plate, painted_metal_shutter, white_plaster_02

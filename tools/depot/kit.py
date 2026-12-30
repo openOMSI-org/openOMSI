@@ -11,6 +11,8 @@ PALETTE = (
     "white light grey dgrey dark black orange yellow red blue green galv steel cream navy "
     "teal brown skin lime sky rubber amber glow warm mint"
 ).split()
+# (pictures of the test track's splines, from an object's texture folder)
+FIELDS = "..\\..\\..\\Splines\\openOMSI Test Track\\texture\\"
 # material: (texture, metres per repeat); palette materials take a colour instead
 TILED = {
     "asphalt": ("d_asphalt.jpg", 5.0),
@@ -21,6 +23,11 @@ TILED = {
     "tread": ("d_tread.jpg", 1.0),
     "solar": ("d_solarpanel.jpg", 1.0),
     "mesh": ("d_mesh.png", 1.0),
+    "gravel": ("d_gravel.jpg", 3.0),
+    "leaves": ("d_leaves.jpg", 11.0),
+    "meadow": (FIELDS + "meadow.png", 40.0),
+    "crop": (FIELDS + "rape.png", 40.0),
+    "soil": (FIELDS + "forest_floor.png", 30.0),
 }
 SHEETS = {
     "decal": "d_decal.png",
@@ -31,6 +38,8 @@ SHEETS = {
     "glass": "d_glass.png",
     "ice": "d_ice.png",
     "name": "d_name.png",
+    "walls": "d_walls.jpg",
+    "woods": "d_woods.png",
 }
 PAINTS = {"paint": "d_paint.png", "metal": "d_metal.png", "lamp": "d_lamp.png"}
 
@@ -324,9 +333,18 @@ class Mesh:
                     m.parts[tex] = (v, half)
         return out
 
+    def sectors(self, file, middle, n):
+        """The mesh in n sectors round `middle` for write(): the game skips those out of sight."""
+        out = [Mesh() for _ in range(n)]
+        for tex, (v, t) in self.parts.items():
+            for tri in t:
+                x, y = (sum(v[i][k] for i in tri) / 3 - middle[k] for k in (0, 1))
+                out[math.floor(math.atan2(y, x) / (2 * math.pi) * n) % n].parts.setdefault(tex, (v, []))[1].append(tri)
+        return [(f"{file}_{i + 1}", m, "") for i, m in enumerate(out)]
+
     def save(self, path):
         """Writes the .o3d (y up and z forward in the file); see-through sheets go last."""
-        last = ["d_decal.png", "d_leaf.png", "d_mesh.png", "d_ice.png", "d_glass.png"]
+        last = ["d_decal.png", "d_leaf.png", "d_woods.png", "d_mesh.png", "d_ice.png", "d_glass.png"]
         names = sorted(self.parts, key=lambda n: (last.index(n) + 1 if n in last else 0, n))
         verts, tris, seen = [], [], {}
         for m, n in enumerate(names):

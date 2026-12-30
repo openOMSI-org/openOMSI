@@ -50,9 +50,6 @@ d_props.jpg
 d_sheet.jpg
 0
 
-[matl_nightmap]
-d_sheet.jpg
-
 [matl]
 d_wood.jpg
 0

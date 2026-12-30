@@ -5,6 +5,8 @@ import random
 import re
 import sys
 
+import around
+
 MAPS = "crates/omsi-cfg/src/builtin/maps/"
 TRACK, OUT = MAPS + "openOMSI Test Track/", MAPS + "openOMSI Depot/"
 Z = 0.1  # the yard's height
@@ -38,10 +40,10 @@ def obj(path, x, y, z=0.0, turn=0.0):
     )
 
 
-def spline(path, x, y, z, turn, length):
+def spline(path, x, y, z, turn, length, radius):
     x, y, turn = sunny(x, y, turn)
     splines.append(
-        ["[spline]", "0", path, str(new_id()), "0", "0", num(x), num(z), num(y), num(turn), num(length), "0", *["0"] * 7, ""]
+        ["[spline]", "0", path, str(new_id()), "0", "0", num(x), num(z), num(y), num(turn), num(length), num(radius), *["0"] * 7, ""]
     )
 
 
@@ -52,7 +54,8 @@ def stock(name):
     return re.search(r"^(.*\\" + name + r")$", track, re.M | re.I)[1]
 
 
-spline("Splines\\openOMSI Test Track\\street.sli", 0, 226, 0, 90, 300)
+for x, y, turn, length, radius in around.ROAD:
+    spline("Splines\\openOMSI Test Track\\street.sli", x, y, 0, turn, length, radius)
 for name, x, y, z, turn in json.load(open(sys.argv[1])):
     # (a map's headings go clockwise)
     obj(f"Sceneryobjects\\openOMSI Depot\\{name}.sco", x, y, Z + z, -turn % 360)
@@ -63,24 +66,16 @@ for x, y in ((116, 158), (146, 142), (176, 158), (128, 118), (214, 160), (214, 9
 for x in (190.5, 193.5, 196.5):
     obj("Sceneryobjects\\openOMSI Test Track\\flag.sco", x, 204.5, 0)
 
-trees = [stock(f"tree_{t}.sco") for t in ("medium_01", "medium_02", "medium_05", "large_01")] + [stock("fir_medium_01.sco")]
-spots = []
-while len(spots) < 95:
-    x, y = random.uniform(5, 295), random.uniform(5, 214)
-    if (80 < x < 228 and 64 < y < 222) or any(math.hypot(x - a, y - b) < 9 for a, b in spots):
-        continue
-    spots.append((x, y))
-    obj(random.choice(trees), x, y, 0, random.uniform(0, 360))
+trees = [stock(f"tree_{t}.sco") for t in ("medium_01", "medium_02", "medium_05", "large_01")]
+for i, (x, y) in enumerate(around.LAWN + around.MEADOW):
+    obj(trees[i % 4], x, y, 0, random.uniform(0, 360))
 # a row along the fence, seen from the yard
-for i in range(17):
-    if not 11 <= i <= 16:
-        obj(trees[i % 3], 94 + i * 7.6 + random.uniform(-1, 1), 208.5, 0, random.uniform(0, 360))
-for x in range(14, 294, 17):
-    obj(stock("tree_avenue_01.sco"), x, 236.5, 0.25, random.uniform(0, 360))
-for x in range(20, 300, 40):
+for i in range(6):
+    obj(trees[i % 3], 95 + i * 14.4 + random.uniform(-2, 2), 208.5, 0, random.uniform(0, 360))
+for x in around.AVENUE:
+    obj(stock("tree_avenue_01.sco"), x, 236.2, 0, random.uniform(0, 360))
+for x in range(-20, 340, 40):
     obj(stock("sodiumlight_L_whip_L.sco"), x, 218.2, 0.25, 180)
-for i, x in enumerate((30, 75, 120, 165, 210, 255)):
-    obj(stock(("haus01a.sco", "haus01e.sco", "haus02c.sco")[i % 3]), x, 250, 0, 0)
 
 obj(stock("entrypoint_bus.sco"), 176, 132, Z, 218)
 START = sunny(176, 132, 218)
@@ -101,6 +96,8 @@ seasons = "".join(s + "\n" for s in re.findall(r"\[addseason\]\n.*?\n(?=\n)", ol
 with open(OUT + "tile_0_0.map", "w", newline="") as f:
     head = ["Made by tools/depot/map.py.", "", "[version]", "14", "", "[terrain]", ""]
     f.write("\n".join(head + ["\n".join(s) for s in splines] + [""] + ["\n".join(o) + "\n" for o in objects]) + "\n")
+with open(OUT + "parklist_p.txt", "w", newline="") as f:
+    f.write(open(TRACK + "parklist_p.txt", encoding="latin-1", newline="").read())
 with open(OUT + "flat.map", "w", newline="") as f:
     f.write("[version]\n14\n")
 with open(OUT + "global.cfg", "w", newline="") as f:

@@ -47,6 +47,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
   brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
   at night.
+- **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
+  avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
+  and a builders' store, beside the yard a brick factory and a works with silos. Behind them come woods, a
+  meadow with a path, fields, a town whose windows light up at night, and hills.
+- **The depot's signs name your own company** without a career too: the one of the *Companies* page you
+  changed last. A long name is written in two lines where that makes it easier to read.
 - **Scripts of objects can let one through**: `omsi.object.set_solid(id, false)` opens the way through a door
   for people and vehicles, `true` closes it.
 - **The test track's bus wash works**: *Refuel* and *Wash* in the game menu can be used inside it.
