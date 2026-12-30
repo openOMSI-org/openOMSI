@@ -32,6 +32,14 @@ fn is_at(exit: Option<[f64; 3]>, x: f64, y: f64) -> bool {
     exit.is_some_and(|[ex, ey, radius]| (x - ex).hypot(y - ey) < radius)
 }
 
+/// Asked before the depot is let go: a map that fails later ends the game.
+fn map_opens(root: &std::path::Path, map: &str) -> bool {
+    let file = omsi_cfg::resolve_path(root, map);
+    omsi_map::GlobalCfg::load(&file)
+        .inspect_err(|e| log::warn!("the shift's map: {e:#}"))
+        .is_ok()
+}
+
 impl App {
     /// Called before simulation and drawing: false while there is no world to show.
     pub(crate) fn tick_leaving(&mut self, event_loop: &ActiveEventLoop, dt: f32) -> bool {
@@ -87,7 +95,12 @@ impl App {
             return;
         };
         if shift.depot == self.args.depot {
-            self.session.depot_ids.leaving = Some(Leaving::Dark(0.0));
+            if map_opens(&self.args.root, &shift.map) {
+                self.session.depot_ids.leaving = Some(Leaving::Dark(0.0));
+            } else if self.service_msg.is_none() {
+                let text = format!("{}: {}", omsi_ui::tr("No map found"), shift.map);
+                self.service_msg = Some((text, 6.0));
+            }
         } else if self.service_msg.is_none() {
             let bus = shift.depot.map(|id| crate::depot_visit::told(&id));
             self.service_msg = Some((
@@ -159,6 +172,11 @@ mod tests {
         assert!(!next.on_foot && next.shift.is_none());
         let broken = Args::parse_from(["openomsi", "--shift", r#"["--no-such-thing"]"#]);
         assert!(broken.next_shift().is_none());
+    }
+
+    #[test]
+    fn a_shift_on_a_missing_map_stays_at_the_depot() {
+        assert!(!map_opens("none".as_ref(), "maps/M/global.cfg"));
     }
 
     #[test]
