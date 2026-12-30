@@ -2,6 +2,7 @@
 //! matrices), and what each of them draws.
 
 use super::shadow::{LampSigs, lamp_item_hash};
+use super::shadow_sweep::{Seen, SunSweep};
 use super::*;
 
 /// Solid casters are left out of the near and close maps when the window traces its own
@@ -27,6 +28,9 @@ pub(crate) struct ShadowPlan {
     pub light_view_proj: Mat4,
     pub light_view_proj_far: Mat4,
     pub light_view_proj_close: Mat4,
+    /// What the near and the close cascade are drawn for (None: all round the camera).
+    pub near_sweep: Option<SunSweep>,
+    pub close_sweep: Option<SunSweep>,
     /// The precipitation's roof map this frame (`passes::precip_map`): the window's own
     /// frame while it rains or snows.
     pub precip: Option<RoofMap>,
@@ -66,6 +70,14 @@ fn follow_sun(held: &std::cell::Cell<Vec3>, sun: Vec3, casts: bool) -> Vec3 {
         held.set(sun);
     }
     sun
+}
+
+/// The near cascade is looked up no nearer to the camera than this (`shadow_close`).
+const SHADOW_NEAR_FROM: f32 = SHADOW_RANGE_CLOSE * 0.6;
+
+/// How far (m) beside the point it shades a map may be read.
+fn lookup_reach(range: f32, texels: u32) -> f32 {
+    0.3 + 10.0 * range * 2.0 / texels.max(1) as f32
 }
 
 pub(crate) fn cascade_matrix(sun: Vec3, cam_rel: Vec3, range: f32, texels: u32) -> Mat4 {
@@ -111,6 +123,7 @@ struct CasterSearch<'a> {
     /// The near, far and close cascade: range, light matrix, the smallest caster's radius.
     boxes: [(f32, Mat4, f32); 3],
     active: [bool; 3],
+    sweeps: [Option<SunSweep>; 3],
     /// The precipitation's roof map: what stands over the ground round the camera.
     precip_box: Option<Mat4>,
     lamp_shadows: &'a [LampShadow],
@@ -144,6 +157,10 @@ impl CasterSearch<'_> {
             && self.lamp_shadows.iter().any(|l| l.reaches(c, r))
     }
 
+    fn seen(&self, cascade: usize, c: Vec3, r: f32) -> bool {
+        self.sweeps[cascade].is_none_or(|s| s.touches(c, r))
+    }
+
     fn reaches_block(&self, c: Vec3, r: f32) -> bool {
         let in_box = |m: Mat4, range: f32| {
             let lc = m.project_point3(c);
@@ -152,7 +169,10 @@ impl CasterSearch<'_> {
         };
         self.lamp_reach(c, r)
             || self.precip_box.is_some_and(|pm| in_box(pm, PRECIP_RANGE))
-            || (self.boxes.iter().zip(self.active)).any(|(b, active)| active && in_box(b.1, b.0))
+            || (0..3).any(|k| {
+                let (range, lvp, _) = self.boxes[k];
+                self.active[k] && in_box(lvp, range) && self.seen(k, c, r)
+            })
     }
 
     /// The casters among the instances of `span`, into the lists.
@@ -255,7 +275,7 @@ impl CasterSearch<'_> {
                     }
                     continue;
                 }
-                hits[cascade] = caster;
+                hits[cascade] = caster && self.seen(cascade, c, r);
             }
             // (a pole or a sign is no roof: only what is a fair size)
             let roof_hit = precip_box.is_some_and(|pm| {
@@ -464,6 +484,8 @@ impl Renderer {
                 light_view_proj: near,
                 light_view_proj_far: far,
                 light_view_proj_close: close,
+                near_sweep: None,
+                close_sweep: None,
             };
         }
         let shadows = (f.with_overlays || projection.is_some()) && casts;
@@ -492,13 +514,37 @@ impl Renderer {
         let phase = ShadowPhase(frames);
         let near_jumped =
             (near_m.project_point3(cam_rel) - near_wanted.project_point3(cam_rel)).length() > 0.03;
+        let seen = self.sweeps_shadows(f).then(|| {
+            let seen = Seen::new(f.camera, cam_rel, f.aspect);
+            (seen, Seen::kept(f.camera, cam_rel, f.aspect))
+        });
+        let near_outside = (self.shadows.shadow_near_sweep.get())
+            .is_some_and(|s| !seen.is_some_and(|(now, _)| s.holds(&now)));
         let redraw_near = draw_shadows
             && (phase.near_due()
                 || near_jumped
+                || near_outside
                 || near_m == Mat4::IDENTITY
                 || near_origin != scene.render_origin
                 || near_sun.dot(sun) < 0.99999
                 || f.env.shadow_near_every_frame);
+        let size = self.options.shadow_size;
+        let near_sweep = seen.map(|(_, kept)| {
+            // (Enhanced's shafts of light read this map right from the camera on)
+            let from = if enhanced_frame || f.enhanced_sky {
+                0.0
+            } else {
+                SHADOW_NEAR_FROM
+            };
+            SunSweep::new(&kept, sun, from, lookup_reach(SHADOW_RANGE, size))
+        });
+        let close_sweep = seen.map(|(now, _)| {
+            let reach = lookup_reach(SHADOW_RANGE_CLOSE, size.min(SHADOW_CLOSE_MAX));
+            SunSweep::new(&now, sun, 0.0, reach)
+        });
+        if redraw_near {
+            self.shadows.shadow_near_sweep.set(near_sweep);
+        }
         let light_view_proj = if let Some((_, _, near, _, _)) = shared_xr_shadows {
             near
         } else if !shadows {
@@ -609,7 +655,21 @@ impl Renderer {
             light_view_proj,
             light_view_proj_far,
             light_view_proj_close,
+            near_sweep,
+            close_sweep,
         }
+    }
+
+    /// Whether the window's picture is all that looks this frame's shadow maps up.
+    fn sweeps_shadows(&self, f: &FrameCtx) -> bool {
+        f.with_overlays
+            && f.projection.is_none()
+            && self.targets.triple_targets.is_none()
+            && !self.options.mirror_shadows
+            && !self.options.mirror_enhanced
+            && !f.rt_frame
+            && !f.puddles_wanted
+            && !f.env.no_shadow_sweep
     }
 
     /// Plan the view and its shadow maps independently. Only the main thread touches
@@ -651,6 +711,7 @@ impl Renderer {
                 sh.draw_shadows && sh.redraw_far,
                 sh.draw_shadows,
             ],
+            sweeps: [sh.near_sweep, None, sh.close_sweep],
             precip_box,
             lamp_shadows,
             lamp_union: LampShadow::union_sphere(lamp_shadows),
@@ -669,7 +730,7 @@ impl Renderer {
                 .and_then(|v| v.trim().parse().ok())
                 .unwrap_or(3.0),
         };
-        let pool = self.encoding_pool.as_ref();
+        let pool = self.encoding_pool.as_deref();
         let mut shadow_list = Vec::new();
         let mut batches = std::array::from_fn(|_| Vec::new());
         let mut sigs = LampSigs::default();

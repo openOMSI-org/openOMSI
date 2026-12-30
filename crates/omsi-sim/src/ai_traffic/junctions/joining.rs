@@ -5,6 +5,7 @@
 //! not a fixed number of seconds, which kept a car rolling at the road's own speed waiting
 //! for a bus far off.
 
+use super::super::planning::pass_time;
 use super::*;
 
 /// Only a vehicle rolling at this speed or more (m/s) is followed in: behind one that stands
@@ -49,6 +50,63 @@ pub const BEHIND: Spare = Spare {
     brake: 4.0,
 };
 
+/// Seconds a car stands at a joint where two lanes become one before it takes its turn.
+const ZIP_WAIT: f32 = 1.5;
+/// How far (m) a car that has set off in its turn keeps it: to where it is in the other's way.
+const TURN_KEPT: f32 = 6.0;
+/// A slow car is taken to speed up to this (m/s) on its way to a joint.
+const JOINT_SPEED: f32 = 6.0;
+
+impl AiCar {
+    /// It has stood for `dt` s more.
+    pub(in crate::ai_traffic) fn stand(&mut self, dt: f32) {
+        self.stopped += dt;
+        if self.stopped > ZIP_WAIT {
+            self.turn_from = self.state.odometer;
+        }
+    }
+}
+
+/// Has car `c`, its front `dist` metres short of a joint, stood there for its turn, or set off
+/// in it? `clear`: where it waits for the other lane's cars (`merge_clearance`).
+fn has_turn(c: &AiCar, dist: f32, clear: f32) -> bool {
+    dist < clear + c.state.min_gap + 2.5 && c.state.odometer - c.turn_from < TURN_KEPT
+}
+
+/// How long a car has waited for its turn; one that has set off comes before any that stands.
+fn turn_wait(c: &AiCar, dist: f32) -> f32 {
+    if c.stopped > 0.0 {
+        c.stopped
+    } else {
+        1.0e4 - dist
+    }
+}
+
+/// Seconds until a car `dist` metres short of a joint is there.
+fn joint_time(st: &AiState, dist: f32) -> f32 {
+    pass_time(dist, 0.0, st, st.speed.max(JOINT_SPEED))
+}
+
+/// How far before the joint where lane `b` runs into the lane `a` runs into a car on `b`
+/// (half width `hb`) keeps its front to be out of the way of a car on `a` (half width
+/// `ha`): where `b` has come within the two half widths and a margin of `a` (m, at least
+/// one). Waiting a metre short of the joint, a car at a merge of 45 degrees still stood
+/// with its nose in the other lane: the car it let go first could not get past it, and
+/// the two lanes took turns at a car every quarter of a minute.
+fn merge_clearance(net: &Network, b: usize, a: usize, ha: f32, hb: f32) -> f32 {
+    let (lb, la) = (&net.lanes[b], &net.lanes[a]);
+    let need = (ha + hb + 0.3) as f64;
+    let mut x = 1.0f32;
+    while x < 12.0 && x < lb.length() {
+        let (p, _) = lb.at(lb.length() - x);
+        if la.nearest_point(p).is_none_or(|(_, d)| d > need) {
+            return x;
+        }
+        x += 0.5;
+    }
+    x.min(12.0)
+}
+
 /// The first of two on their way to a joint: metres from its front to where the two ways
 /// meet (negative once in there), speed, acceleration, seconds until it moves off, length.
 #[derive(Debug, Clone, Copy)]
@@ -89,6 +147,66 @@ impl First {
 }
 
 impl TrafficSim {
+    /// Car `i` on lane `from` and car `j` on lane `f`, each so many metres short of the joint
+    /// where the two become one: does car `j` go in first? Also where car `i` waits for it.
+    pub(in crate::ai_traffic) fn goes_in_first(
+        &self,
+        (i, from, my_dist): (usize, usize, f32),
+        (j, f, dist_them): (usize, usize, f32),
+        fast: bool,
+    ) -> (bool, f32) {
+        let (car, other) = (&self.cars[i], &self.cars[j]);
+        let (me, them) = (&car.state, &other.state);
+        let (mine, theirs) = (car.half_width, other.half_width);
+        let my_clear = merge_clearance(&self.net, from, f, theirs, mine);
+        let their_clear = merge_clearance(&self.net, f, from, mine, theirs);
+        let held = other.yielding || other.light_hold;
+        let t_me = joint_time(me, my_dist);
+        let t_them = if held {
+            f32::MAX
+        } else {
+            joint_time(them, dist_them)
+        };
+        let can_stop =
+            |st: &AiState, d: f32| d > st.speed * st.speed / (2.0 * st.decel.max(1.0)) + 0.5;
+        // (short of where it would be in the other's way, without braking hard at the last metre)
+        let stops_short = |st: &AiState, d: f32| can_stop(st, d - 0.7 * st.min_gap);
+        let i_stop = stops_short(me, my_dist - my_clear);
+        let they_stop = held || stops_short(them, dist_them - their_clear);
+        // Taking turns (the zip): a car that has stood at the joint for a few seconds goes
+        // next, unless the other can no longer stop gently. By arrival alone the one standing
+        // there never came first while the other lane's queue kept rolling, and stood for
+        // minutes, the lanes behind it and the junctions they come out of filling up.
+        let my_turn = has_turn(car, my_dist, my_clear);
+        let their_turn = has_turn(other, dist_them, their_clear) && !held;
+        let first = if my_turn && their_turn {
+            let more = turn_wait(other, dist_them) - turn_wait(car, my_dist);
+            more > 0.1 || (more.abs() <= 0.1 && other.id < car.id)
+        } else if i_stop != they_stop {
+            i_stop
+        } else if i_stop && my_turn != their_turn {
+            their_turn
+        } else {
+            // (who can still brake for the other once that one is at the joint)
+            let i_brake = can_stop(me, my_dist - me.speed * t_them);
+            let they_brake = can_stop(them, dist_them - them.speed * t_me);
+            if fast && i_brake != they_brake {
+                i_brake
+            } else {
+                // who reaches the joint first goes first; a near tie goes to the one already
+                // let in (the order is kept, it does not flip frame by frame)
+                let kept = car.merge_after == Some(other.id);
+                t_them < t_me - 0.4
+                    || (kept && t_them < t_me + 1.0)
+                    || ((t_them - t_me).abs() <= 0.4
+                        && !kept
+                        && other.merge_after != Some(car.id)
+                        && other.id < car.id)
+            }
+        };
+        (first, my_clear)
+    }
+
     /// Does one of the lanes `a` and `b`, which run into one, give way to the other?
     fn joins(&self, a: usize, b: usize) -> bool {
         self.net.must_yield(a, b) != self.net.must_yield(b, a)
@@ -297,6 +415,34 @@ mod tests {
             }
         }
         (first == Some(side), slowest, hardest)
+    }
+
+    /// From a standstill it takes its time to get in: whoever comes at 90 km/h counts from
+    /// further away than the 100 m all others look.
+    #[test]
+    fn a_car_standing_at_the_joint_waits_for_a_fast_one_far_off() {
+        let f = Fixture::new();
+        let mut net = slip_road();
+        net.lanes[0] = street(DVec3::new(0.0, -100.0, 0.0), 0.0, 270.0);
+        net.lanes.iter_mut().for_each(|l| l.next.clear());
+        net.link(1.5);
+        for lane in &mut net.lanes {
+            lane.speed_limit_kmh = 100.0;
+        }
+        let mut t = traffic(&f, net);
+        let side = add_car(&mut t, &f, 3, 96.0, 0x61, Some(0.0));
+        let road = add_car(&mut t, &f, 0, 50.0, 0x62, None);
+        t.cars[1].state.speed = 25.0;
+        let (mut first, mut hardest) = (None, 0.0f32);
+        for _ in 0..500 {
+            t.tick(0.05, None);
+            first = first.or(t.cars.iter().find(|c| c.state.lane == 2).map(|c| c.id));
+            if let Some(c) = t.cars.iter().find(|c| c.id == road) {
+                hardest = hardest.min(c.state.acc);
+            }
+        }
+        assert_eq!(first, Some(road), "car {side} pulled out in front of it");
+        assert!(hardest > -2.0, "it braked at {hardest:.1} m/s²");
     }
 
     #[test]

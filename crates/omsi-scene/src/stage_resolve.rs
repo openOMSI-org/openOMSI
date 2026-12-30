@@ -190,8 +190,7 @@ impl World {
             .map(|o| match &o.place {
                 // Omsi.exe places every object, a parking space's car as well, with the pitch
                 // and bank of the map file on the terrain height at its position (0x79e3c8
-                // .. 0x79e5fb: RotationX(pitch), RotationZ(bank), RotationY(heading), the
-                // translation) - it is never leaned to the slope. Leaned by the terrain under
+                // .. 0x79e70e: `object_rotation`, then the translation) - it is never leaned to the slope. Leaned by the terrain under
                 // it, a car at the kerb of a hill street stood crooked on a road that runs
                 // on a different grade from the ground beneath.
                 Placement::Ground { x, y, z, rot } => Some(Pose {

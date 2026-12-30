@@ -153,6 +153,31 @@ impl AiState {
         self.way(net).point(d)
     }
 
+    /// The rail lane `d` metres ahead of a rail vehicle's origin (behind it for negative `d`)
+    /// and how far along it: by its plan ahead, behind it the lanes it came over, and before
+    /// those the track that leads up to them. None past the end of the track.
+    pub fn rail_at(&self, net: &Network, d: f32) -> Option<(usize, f32)> {
+        let mut u = self.s + d;
+        if u >= 0.0 {
+            let seq = self.seq();
+            let (i, u) = seq.locate(net, self.s, d);
+            return Some((seq.lanes[i], u));
+        }
+        let (mut lane, mut came) = (self.lane, self.driven.iter().rev());
+        // (a bounded number of lanes: a loop of lanes without length would never end)
+        for _ in 0..256 {
+            lane = match came.next() {
+                Some(&l) => l,
+                None => net.rail_before(lane)?,
+            };
+            u += net.lanes[lane].length();
+            if u >= 0.0 {
+                return Some((lane, u));
+            }
+        }
+        None
+    }
+
     /// The car's way, for asking many points of it (see [`AiState::way_point`]).
     pub fn way<'a>(&'a self, net: &'a Network) -> Way<'a> {
         Way {
@@ -164,5 +189,19 @@ impl AiState {
                 .filter(|c| c.to < net.lanes.len())
                 .map(|c| (c, self.change_seq(c.to))),
         }
+    }
+}
+
+impl Network {
+    /// The rail lane before `lane` that runs on into it most nearly straight.
+    pub fn rail_before(&self, lane: usize) -> Option<usize> {
+        let start = self.lanes[lane].headings.first().copied().unwrap_or(0.0);
+        let turn = |p: usize| {
+            let end = self.lanes[p].headings.last().copied().unwrap_or(start);
+            wrap_deg(start - end).abs()
+        };
+        (self.prev.get(lane)?.iter().copied())
+            .filter(|&p| self.lanes[p].kind == LaneKind::Rail)
+            .min_by(|&a, &b| turn(a).total_cmp(&turn(b)))
     }
 }

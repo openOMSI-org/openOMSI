@@ -4,11 +4,11 @@ import SwiftUI
 
 /// The launcher's pages, under the desktop launcher's headings (`launcher/ui/js/app.js`).
 enum Page: String, CaseIterable, Identifiable {
-    case home, drive, depot, multiplayer, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
+    case home, drive, career, depot, companies, multiplayer, friends, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
     var id: String { rawValue }
 
     static let groups: [(title: LocalizedStringKey, pages: [Page])] = [
-        ("Play", [.home, .drive, .depot, .multiplayer, .games]),
+        ("Play", [.home, .drive, .career, .depot, .companies, .multiplayer, .friends, .games]),
         ("Content", [.mods, .plugins, .timetable, .addons]),
         ("Options", [.settings, .controls, .setup]),
         ("Help", [.tutorials, .troubleshoot]),
@@ -20,8 +20,11 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Home"
         case .drive: "Drive"
+        case .career: "Career"
         case .depot: "Depot"
+        case .companies: "Companies"
         case .multiplayer: "Multiplayer"
+        case .friends: "Friends"
         case .profile: "Profile"
         case .mods: "Mods"
         case .timetable: "Timetable"
@@ -41,8 +44,11 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house.fill"
         case .drive: "bus.fill"
+        case .career: "person.text.rectangle.fill"
         case .depot: "door.garage.closed"
+        case .companies: "building.2.fill"
         case .multiplayer: "person.2.fill"
+        case .friends: "person.crop.circle.fill.badge.checkmark"
         case .profile: "person.fill"
         case .mods: "puzzlepiece.extension.fill"
         case .timetable: "clock.fill"
@@ -71,16 +77,29 @@ enum DrivePicker: String, Identifiable {
 @Observable
 final class LauncherStore {
     var snapshot = Snapshot()
+    var friends: FriendsState?
     var lists = Lists()
-    var lines: [LineInfo] = []
+    var lines: [LineInfo] = [] { didSet { lineLists = LineLists(lines) } }
+    private(set) var lineLists = LineLists()
+    /// How the lines are listed: `map` or `shown` (by the number the buses show).
+    var lineTab = UserDefaults.standard.string(forKey: "line_tab") ?? "map" { didSet { UserDefaults.standard.set(lineTab, forKey: "line_tab") } }
+    private var shownLine: String?
     var overview: MapOverview?
     var overviewLoading = false
+    /// The Drive page's map shows every line instead of the duty's route.
+    var showNetwork = false
+    private var network: MapNetwork?
     var tutorials: [Tutorial] = []
     var version = ""
     var build = ""
     var platform = ""
     var inProcess = false
     var storeBuild = false
+    /// Not from the App Store (iPhone and iPad always are): its rule 4.8 may ask for another sign-in beside Steam.
+    var hasFriends: Bool { ready && !storeBuild }
+    var groups: [(title: LocalizedStringKey, pages: [Page])] {
+        Page.groups.map { g in (g.title, g.pages.filter { $0 != .friends || hasFriends }) }
+    }
     /// The App Store page of a newer version, until the player puts it aside.
     var storeUpdate: URL?
     var page: Page = .home
@@ -91,6 +110,8 @@ final class LauncherStore {
     var phoneSheet: PhoneSheet?
     /// The Controls page's tab: keys or devices.
     var controlsTab = "keys"
+    /// The controller the Controls page opens on.
+    var padShown: String?
     /// The map or bus picker open over the Drive page.
     var picker: DrivePicker?
     /// A message of the Swift side itself (an action that failed), shown like the status.
@@ -104,6 +125,8 @@ final class LauncherStore {
     private var timer: Timer?
     private var lastTick = Date()
     private var overviewKey = ""
+    /// The line chosen on another map's network: taken once that map's timetable is read.
+    private var wantedLine: String?
 
     init() {}
 
@@ -125,6 +148,7 @@ final class LauncherStore {
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        if hasFriends { Task { await watchFriends() } }
         if snapshot.root_ok == false { page = .setup }
         #if os(iOS)
         onboarding = ready && !snapshot.root_ok && snapshot.config.root.isEmpty
@@ -159,6 +183,7 @@ final class LauncherStore {
                     page = pg
                     show(pg)
                     if pg == .controls, parts.count > 1 { controlsTab = parts[1] }
+                    if pg == .career { CareerModel.shared.open(parts.dropFirst()) }
                 }
             }
         }
@@ -184,9 +209,14 @@ final class LauncherStore {
         if linesChanged || (lines.isEmpty && s.counts.lines > 0), let l = try? Bridge.get(LinesReply.self, "lines") {
             lines = l.lines
         }
+        if let name = wantedLine, !s.loading_lines, !lines.isEmpty {
+            wantedLine = nil
+            chooseLine(name)
+        }
         if !busOffered, let v = offeredVehicles.first { Bridge.act("select_bus", ["file": v.file]) }
         if starting && !s.in_game && s.status.error { starting = false }
         refreshOverviewIfNeeded()
+        refreshNetwork()
     }
 
     // --- what the pages read -------------------------------------------------------------
@@ -195,6 +225,23 @@ final class LauncherStore {
     var bus: VehicleInfo? { lists.vehicles.first { $0.file == choice.bus } }
     var map: MapInfo? { lists.maps.first { $0.file == choice.map } }
     var line: LineInfo? { lines.first { $0.name == choice.line } }
+    /// The lines to choose from: a place in this list is the line's colour.
+    var drivable: [LineInfo] { lineLists.lines(lineTab) }
+    /// The duty's line in that list: of those its tour has, the one chosen, else the one its next trip shows.
+    var pickedLine: LineInfo? {
+        guard lineLists.usesShown(lineTab) else { return line }
+        guard let tour else { return nil }
+        let its = lineLists.shown.filter { l in l.tours.contains { $0.id == tour.id && $0.owner == choice.line } }
+        let i = tripAt(tour, Double(choice.time * 60))
+        let now = tour.trips.indices.contains(i) ? tour.trips[i].shown : nil
+        return its.first { $0.name == shownLine } ?? its.first { $0.shows == now } ?? its.first
+    }
+    /// The duty's route takes the colour of its line.
+    var dutyColor: Color? {
+        guard !choice.free, let name = pickedLine?.name else { return nil }
+        return drivable.firstIndex { $0.name == name }.map { LineColors.at($0).ground }
+    }
+    var shownNetwork: MapNetwork? { showNetwork ? network : nil }
     var tour: TourInfo? { line?.tours.first { $0.id == choice.tour } ?? line?.tours.first { $0.number == choice.tour && $0.runs } ?? line?.tours.first { $0.number == choice.tour } }
     var firstTrip: TripInfo? {
         guard let t = tour else { return nil }
@@ -296,8 +343,42 @@ final class LauncherStore {
     }
 
     func act(_ what: String, _ arg: [String: Any] = [:]) {
+        if ["line", "tour", "pick_trip"].contains(what) { showNetwork = false }
+        if ["line", "select_map"].contains(what) { wantedLine = nil }
         if let e = Bridge.act(what, arg) { say(e, error: true) }
         tick()
+    }
+
+    /// Takes a line of the map with the tour that leaves next.
+    func chooseLine(_ name: String) {
+        guard let l = drivable.first(where: { $0.name == name }) else { return }
+        let now = Double(choice.time * 60)
+        if l.shows != nil {
+            guard let next = findTours(l, now: now, q: "", showEnded: true, keep: nil).shown.first else { return }
+            shownLine = name
+            return chooseTour(next.tour, next.trip, of: l)
+        }
+        act("line", ["line": name])
+        if let t = findTours(l, now: now, q: "", showEnded: false, keep: nil).shown.first?.tour ?? l.tours.first(where: \.runs) ?? l.tours.first, t.runs {
+            act("tour", ["tour": t.id])
+        }
+    }
+
+    /// Takes a tour listed under `line`, at `trip` when given.
+    func chooseTour(_ x: TourInfo, _ trip: TripInfo?, of line: LineInfo) {
+        let owner = x.owner ?? line.name
+        if owner != choice.line || choice.free { act("line", ["line": owner]) }
+        act("tour", ["tour": x.id])
+        if let trip { act("pick_trip", ["index": trip.index, "departure": trip.departure]) }
+    }
+
+    /// Takes a map, with one of its lines or with every line shown on it.
+    func chooseMap(_ file: String, line: String? = nil) {
+        showNetwork = line == nil
+        let other = file != choice.map
+        if other { act("select_map", ["file": file]) }
+        guard let line else { return refreshNetwork() }
+        if other || snapshot.loading_lines { wantedLine = line } else { chooseLine(line) }
     }
 
     func set(_ key: String, _ value: Any) {
@@ -314,10 +395,35 @@ final class LauncherStore {
         }
     }
 
+    func installedMap(_ file: String) -> MapInfo? {
+        let file = file.replacingOccurrences(of: "\\", with: "/").lowercased()
+        return lists.maps.first { $0.file.lowercased() == file }
+    }
+
+    /// The Drive page, ready to join the session with this code or address.
+    func joinSession(_ code: String, map: String?) {
+        if let map { act("select_map", ["file": map]) }
+        act("lan", ["mode": "join", "addr": code])
+        if code.contains(".") || code.contains(":") { act("server_ask", ["address": code, "every": 10]) }
+        page = .drive
+        phoneTab = "drive"
+    }
+
     func start() {
         starting = true
         act("launch")
         Haptics.tap()
+    }
+
+    /// Starts with `duty`'s fields over what is chosen; false when it was refused.
+    func start(duty: [String: Any]) -> Bool {
+        starting = true
+        if let e = Bridge.act("launch", ["duty": duty]) {
+            starting = false
+            say(e, error: true)
+        }
+        Haptics.tap()
+        return starting
     }
 
     func continueLast(pick: Int) {
@@ -347,6 +453,13 @@ final class LauncherStore {
                 self.overviewLoading = false
             }
         }
+    }
+
+    func refreshNetwork() {
+        let c = choice
+        guard showNetwork, !c.map.isEmpty, !snapshot.loading_content else { return }
+        if let n = network, n.map == c.map, n.date == c.date, n.day == c.prep_day { return n.list(lineTab) }
+        network = MapNetwork(map: c.map, date: c.date, day: c.prep_day, tab: lineTab)
     }
 
     /// The whole settings as the launcher's core has just saved them.

@@ -160,7 +160,12 @@ impl TrafficSim {
                 let Some(mt) = self.meeting(&ap, l, dl, c) else {
                     continue;
                 };
+                // (from further off: only for whoever joins from a slip road, `seen_coming`)
+                let far = |d: f32| d > c.other_at + WAY_SEEN;
                 for toward in vehicles_toward(on_lane, coming, mt.m, c.other_at) {
+                    if far(toward.1) && !(c.merge && self.alongside(l, mt.m)) {
+                        continue;
+                    }
                     if let Some(rival) = self.rival(&ap, &mt, toward) {
                         self.weigh_rival(&ap, &mt, &rival, &mut out);
                     }

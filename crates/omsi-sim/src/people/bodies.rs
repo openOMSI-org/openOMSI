@@ -17,6 +17,8 @@ pub enum BodyOp {
         ty: Arc<HumanType>,
         variant: usize,
         position: DVec3,
+        /// A player: drawn as the very figure they chose, never as another of its kind.
+        player: bool,
     },
     /// Somebody went: hidden, and their meshes kept for the next person of the type
     /// (`tkey`: the type's key, `Arc::as_ptr` of it; `variant`: their clothes).
@@ -153,6 +155,7 @@ impl PeopleSim {
                 ty,
                 variant,
                 position,
+                player: false,
             });
         }
     }

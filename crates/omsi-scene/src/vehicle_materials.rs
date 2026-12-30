@@ -196,6 +196,7 @@ pub(super) fn material_extra(
         no_map_lights: false,
         tree: false,
         sway: None,
+        one_way_leaves: false,
         tufted: false,
         moisture: 0.0,
         wet_opt_in: false,
@@ -452,6 +453,11 @@ pub fn material_alpha(
         .iter()
         .filter(|o| !o.item && omsi_sim::vehicle::override_slot(materials, o) == Some(slot))
         .collect();
+    resolved_alpha(&mine)
+}
+
+/// Alpha of the base overrides of a single, already resolved material slot.
+pub(super) fn resolved_alpha(mine: &[&MaterialDef]) -> AlphaMode {
     let plain = || mine.iter().filter(|o| o.change.is_none());
     plain()
         .rev()
@@ -623,6 +629,12 @@ pub(super) fn helper_text_image(
     static FONTS: std::sync::OnceLock<omsi_ui::Fonts> = std::sync::OnceLock::new();
     let fonts = FONTS.get_or_init(omsi_ui::Fonts::new);
     let (w, h) = (tt.width.max(1) as u32, tt.height.max(1) as u32);
+    let company = tt.variable.trim() == "openomsi_company";
+    let weight = if company {
+        omsi_ui::Weight::Bold
+    } else {
+        omsi_ui::Weight::Medium
+    };
     // `@` starts a new line, as in OMSI's own text textures (#1553, #1482): drawn as a
     // letter, a Polish stop's "622@Sosnowiec@Urząd@Miasta" stood in one line with its
     // at signs, and a Chinese one was squeezed into a sliver. (A text starting with `@`
@@ -634,7 +646,7 @@ pub(super) fn helper_text_image(
     // are 0.7 of its size, so nearly the line height gives letters of the same height)
     let line = atlas
         .map(|a| a.font.height.max(8) as f32)
-        .unwrap_or(h as f32 * 0.2);
+        .unwrap_or(h as f32 * if company { 0.9 } else { 0.2 });
     // the lines share the texture's height when they would not fit at the font's own
     let mut pitch = line.min(h as f32 / n);
     // A line too long for the texture is made smaller first, letters and all, down to two
@@ -643,7 +655,7 @@ pub(super) fn helper_text_image(
     let widest = lines
         .iter()
         .filter(|l| !l.is_empty())
-        .map(|l| fonts.render(l, pitch * 0.95, omsi_ui::Weight::Medium).w)
+        .map(|l| fonts.render(l, pitch * 0.95, weight).w)
         .max()
         .unwrap_or(0);
     if widest > w {
@@ -661,7 +673,7 @@ pub(super) fn helper_text_image(
         if l.is_empty() {
             continue;
         }
-        let bmp = fonts.render(l, px, omsi_ui::Weight::Medium);
+        let bmp = fonts.render(l, px, weight);
         if bmp.w == 0 || bmp.h == 0 {
             continue;
         }

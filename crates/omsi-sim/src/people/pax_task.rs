@@ -1,6 +1,7 @@
 //! Passengers' tasks (sub_62e42c): setting one up and what each task does every frame.
 
 use super::boarding_order::Turn;
+use super::bus_comes::ON_RAILS_SLOW;
 use super::pax_stops::{away_from_side, away_point, entry_on_platform, scan_roll};
 use super::*;
 
@@ -357,45 +358,6 @@ impl PeopleSim {
         })
     }
 
-    /// `Task::ToBus` set up: the bus comes. As in Omsi.exe everybody walks to the stop's gather
-    /// point, a metre from its pole, to show that they want to get on. With
-    /// [`Self::board_when_stopped`], and in a wheelchair, they stay where they wait instead.
-    fn set_task_bus_comes(&mut self, i: usize) {
-        let Some(p) = self.pax(i) else { return };
-        let stop = p.stop.and_then(|s| self.stops.get(&s));
-        let gather = stop.map(|s| s.gather);
-        let waits_here = (self.board_when_stopped || self.wheelchair(i))
-            && p.late.is_none()
-            && stop.is_some_and(|s| {
-                (p.pos - s.pos).truncate().length() < (s.length as f64).max(10.0) + 10.0
-            });
-        if !waits_here {
-            if let (Some(s), Some(k)) = (p.stop, p.spot) {
-                self.free_spot(s, k);
-            }
-        }
-        let p = self.pax_mut(i).unwrap();
-        let sat = p.pax_state == 2.0;
-        p.target_bus = false;
-        p.pax_state = 1.0;
-        p.st = 1;
-        if waits_here {
-            // (their place stays theirs: they may have to wait on. 0.7 m short of the target)
-            p.short = true;
-            p.target = p.pos;
-            if sat {
-                p.target += DVec3::new(p.yaw.sin(), p.yaw.cos(), 0.0) * 1.4;
-            } else {
-                p.st = 2;
-            }
-        } else {
-            p.spot = None;
-            if let Some(g) = gather {
-                p.target = g;
-            }
-        }
-    }
-
     /// `Task::InBusToExit` set up: the stop asked for, the nearest exit of their
     /// sections - and a wheelchair user waiting in the bay for the ramp instead of
     /// walking to it (see `access_alight_wait`).
@@ -618,6 +580,9 @@ impl PeopleSim {
                     return;
                 }
                 self.pax_mut(i).unwrap().bus = Some(b);
+                if bn.cabin.rail && bn.speed.abs() >= ON_RAILS_SLOW {
+                    return;
+                }
                 // still rolling in, or standing in the stop's box: to the gather point
                 if bn.speed.abs() <= 2.0 && !self.in_stop_box(stop, b) {
                     return;
@@ -1011,7 +976,8 @@ impl PeopleSim {
             pp.seat = None;
             access_reset(pp);
         }
-        if bn.speed.abs() >= 3.0 {
+        // (a tram's go back to where they waited: 0x62be06)
+        if bn.speed.abs() >= 3.0 && !bn.cabin.rail {
             self.set_task(i, Task::ToBus, buses, bus_ix, world);
         } else {
             self.set_task(i, Task::WalkingToBusstop, buses, bus_ix, world);
