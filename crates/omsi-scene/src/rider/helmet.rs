@@ -20,7 +20,7 @@ const FOAM: [u8; 3] = [20, 20, 22];
 const HEAD: Vec3 = Vec3::new(0.08, 0.1, 0.115);
 const CHIN: f32 = -0.12;
 /// A head longer or wider than this has a hat or a lot of hair on it (m).
-const LARGEST: Vec2 = Vec2::new(0.2, 0.25);
+const LARGEST: Vec2 = Vec2::new(0.2, 0.235);
 /// How thick it is over the head, and how deep the openings are (m).
 const THICK: Vec3 = Vec3::new(0.02, 0.032, 0.024);
 const DEEP: f32 = 0.014;
@@ -94,9 +94,9 @@ impl Shape {
             across.cos() * over.sin(),
         );
         let mut p = dir * (outer - Vec3::splat(sunk));
-        // (the rim is lower at the back)
-        let slope = if dir.y > 0.0 { 0.012 } else { 0.03 };
-        p.z += (slope * dir.y - 0.006) * (1.0 - dir.z);
+        // (the rim is over the brows in front and lower at the back)
+        let slope = if dir.y > 0.0 { 0.046 } else { 0.024 };
+        p.z += slope * dir.y * (1.0 - dir.z);
         self.vertex(p, (dir / outer).normalize())
     }
 
@@ -153,7 +153,7 @@ fn helmet() -> MeshData {
         let chin = at(0.0, 0.045, CHIN - 0.004);
         let along = Vec3::Y * 0.007;
         for (from, to) in [
-            (at(wide, 0.06, rim), ear),
+            (at(wide, 0.06, rim + 0.02), ear),
             (at(wide, -0.05, rim), ear),
             (ear, chin),
         ] {
@@ -224,8 +224,8 @@ mod tests {
             let on = *p / HEAD;
             assert!(uv.x > 0.5 || on.length() > 1.05, "inside the head at {on}");
             assert!(
-                uv.x > 0.5 || on.y < 0.5 || on.z > -0.06,
-                "over the face at {on}"
+                uv.x > 0.5 || on.y < 1.0 || p.z > 0.03,
+                "over the eyes at {on}"
             );
         }
     }
