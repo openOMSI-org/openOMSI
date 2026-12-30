@@ -185,6 +185,7 @@ impl PeopleSim {
         // the stops: which buses stand at them (sub_61f93c), who waits there (sub_61bf94)
         let at_stops = self.register_buses(buses, dt);
         self.claim_waiting(buses, &bus_ix);
+        self.sway_tick(dt, bus);
         self.ride_comfort(dt, bus, buses, &bus_ix, world);
         if !self.avatar_only {
             self.events_tick(world);

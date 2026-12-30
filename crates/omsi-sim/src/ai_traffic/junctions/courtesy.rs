@@ -30,3 +30,9 @@ pub(super) fn ring_queue_blocks(
         && distance < 10.0
         && !long_waiter_may_be_let_in(long_waiter, true, inside)
 }
+
+/// Both drivers must agree on a courtesy gap. A driver who has already
+/// waited a turn stops offering new gaps, but honours a car already admitted.
+pub(super) fn offers_gap(wait: f32, taking_turn: bool, admitted: bool) -> bool {
+    admitted || (!taking_turn && wait < COURTESY_WAIT)
+}

@@ -260,6 +260,8 @@ pub struct TrafficSim {
     pub bus_loads: hashbrown::HashMap<u64, f32>,
     /// Seconds the player's vehicle has been standing.
     pub player_still: f32,
+    /// The local bus is serving a stop, including a scheduled wait with the doors shut.
+    pub player_at_stop: bool,
     /// Time of day (seconds since midnight); light cycles and timetables run on it.
     pub day_time: f64,
     /// How fast the clock runs (the time speed): the timetable keeps to it.
@@ -489,6 +491,8 @@ pub struct TrafficSim {
     pub poses: fixed_step::StepPoses,
     /// Where a replay shows the cars, by id (#902); empty: where they stand.
     pub replayed: HashMap<u64, Vec<fixed_step::PartPose>>,
+    /// The replay is another drive's (#5346): the cars it does not have are not shown.
+    pub replayed_only: bool,
     /// The lane changes the cars' ways require and those begun this step (see
     /// `lateral::ChangeClaim`).
     pub change_claims: Vec<lateral::ChangeClaim>,

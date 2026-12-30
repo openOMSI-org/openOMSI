@@ -107,6 +107,7 @@ pub(crate) fn rail_icon(id: &str) -> &'static str {
         "save" => "save",
         "saveslot" => "add",
         "load" => "history",
+        "replays" => "play_arrow",
         "copycode" => "content_copy",
         "admin" => "key",
         "players" | "multiplayer" => "group",
