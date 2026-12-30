@@ -12,6 +12,8 @@ const ENTRY_LOOKAHEAD: f32 = 25.0;
 /// crossings.
 struct Approach<'a> {
     net: &'a Network,
+    /// (see `beside`)
+    beside: std::cell::OnceCell<(bool, f32)>,
     i: usize,
     car: &'a AiCar,
     jn: &'a Junction,
@@ -74,31 +76,39 @@ fn brakes_for(car: &AiCar, c: &Crossing, room: f32) -> bool {
 }
 
 impl Approach<'_> {
-    /// At a joint of several pieces: where the car comes beside the road, in the way of its
-    /// traffic. (whether it can still stop there, where)
-    fn beside(&self) -> impl Iterator<Item = (bool, f32)> + '_ {
-        let st = &self.car.state;
-        let least = st.front + st.speed * st.speed / MAX_BRAKE - 0.5;
-        let pieces = self.jn.lanes.iter().flat_map(|&(l, dl)| {
-            let joints = self.net.crossings[l].iter().filter(|c| c.joins && !c.merge);
-            joints.map(move |c| dl + c.at - c.before)
-        });
-        pieces.map(move |p| (p > least, p))
+    /// At a joint of several pieces the car comes beside the road, in the way of its traffic:
+    /// is it too late to stop before one of them, and the first where it still can.
+    fn beside(&self) -> (bool, f32) {
+        *self.beside.get_or_init(|| {
+            let st = &self.car.state;
+            let least = st.front + st.speed * st.speed / MAX_BRAKE - 0.5;
+            let pieces = self.jn.lanes.iter().flat_map(|&(l, dl)| {
+                let joints = self.net.crossings[l].iter().filter(|c| c.joins && !c.merge);
+                joints.map(move |c| dl + c.at - c.before)
+            });
+            pieces.fold((false, f32::MAX), |(late, first), p| {
+                if p > least {
+                    (late, first.min(p))
+                } else {
+                    (true, first)
+                }
+            })
+        })
     }
 
     /// Where the car stops for who holds it at `mt`: before it comes beside the road, if it can.
     fn stop_place(&self, mt: &Meeting) -> f32 {
-        if !(mt.c.joins && mt.must_yield) {
-            return mt.meet;
+        if mt.c.joins && mt.must_yield {
+            mt.meet.min(self.beside().1)
+        } else {
+            mt.meet
         }
-        let places = self.beside().filter(|x| x.0).map(|x| x.1);
-        places.fold(mt.meet, f32::min)
     }
 
     /// The room a car wants to go in ahead of another. One that would come to a stop beside the
     /// road goes on with less: stopping there it is more in the way.
     fn spare(&self) -> Spare {
-        if self.car.state.speed > JOIN_SPEED && self.beside().any(|x| !x.0) {
+        if self.car.state.speed > JOIN_SPEED && self.beside().0 {
             FOLLOWING
         } else {
             JOINING
@@ -177,6 +187,7 @@ impl TrafficSim {
         let prio = self.emergency.is_siren(car.id);
         let ap = Approach {
             net: &self.net,
+            beside: Default::default(),
             i,
             car,
             jn,

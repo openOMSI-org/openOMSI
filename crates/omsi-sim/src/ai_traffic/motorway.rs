@@ -396,9 +396,10 @@ impl TrafficSim {
         let kept = self.cars[i].letting_join;
         let here = self.cars[i].vehicle.position;
         let near = |p: &DVec3| (*p - here).length() < 2.0 * LET_JOIN_LOOK as f64;
-        if (kept.is_none() && !self.joiners.iter().any(near))
-            || !on_fast_road(&self.net, st.lane)
+        if (kept.is_none() && self.joiners.is_empty())
             || st.change.is_some()
+            || !on_fast_road(&self.net, st.lane)
+            || (kept.is_none() && !self.joiners.iter().any(near))
         {
             return None;
         }

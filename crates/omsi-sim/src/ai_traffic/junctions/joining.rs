@@ -334,9 +334,7 @@ impl TrafficSim {
             if before > LOOK_AHEAD {
                 break;
             }
-            let joints = self.net.crossings[from]
-                .iter()
-                .filter(|c| c.merge || c.joins);
+            let joints = self.net.crossings[from].iter().filter(|c| c.joins);
             for c in joints {
                 for &(j, s, _, foreign) in by_lane.get(&c.other).into_iter().flatten() {
                     let o = &self.cars[j];
