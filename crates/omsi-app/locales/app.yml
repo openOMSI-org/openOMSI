@@ -10018,6 +10018,28 @@ _version: 2
   en: "Replay"
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)":
   en: "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)"
+"Saved replays...":
+  en: "Saved replays..."
+"No saved replays yet":
+  en: "No saved replays yet"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record":
+  en: "No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record"
+"Watch a drive you saved again":
+  en: "Watch a drive you saved again"
+"S: save this replay":
+  en: "S: save this replay"
+"Replay saved: {name}":
+  en: "Replay saved: {name}"
+"The replay could not be saved: {error}":
+  en: "The replay could not be saved: {error}"
+"The replay cannot be read (saved by openOMSI {version})":
+  en: "The replay cannot be read (saved by openOMSI {version})"
+"Not installed here: {name}":
+  en: "Not installed here: {name}"
+"This replay was made on the map {name}: start a drive there first":
+  en: "This replay was made on the map {name}: start a drive there first"
+"This replay needs the bus {name}: take it and open the replay again":
+  en: "This replay needs the bus {name}: take it and open the replay again"
 "Nothing recorded yet":
   en: "Nothing recorded yet"
 "The replay needs a bus with you at the wheel":
