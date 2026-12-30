@@ -334,6 +334,10 @@ pub(super) fn toggle_set_more(
             app.settings.departure_check = on;
             Some(("departure_check", bit))
         }
+        "breakdown_help" => {
+            app.settings.breakdown_help = on;
+            Some(("breakdown_help", bit))
+        }
         "metar_sun_sync" => {
             app.settings.metar_sun_sync = on;
             Some(("metar_sun_sync", bit))

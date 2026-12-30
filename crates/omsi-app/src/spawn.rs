@@ -205,6 +205,8 @@ pub(crate) struct PendingPlacement {
     pub(crate) replace: Option<u64>,
     /// The driven vehicle read again from its files (the menu's reload).
     pub(crate) reload: bool,
+    /// Sent in place of a broken-down bus: its passengers change over into it.
+    pub(crate) change_over: bool,
     pub(crate) heading: f64,
     /// A server's parked bus taken over (`on_foot::parked`): its number.
     pub(crate) taken: Option<u32>,

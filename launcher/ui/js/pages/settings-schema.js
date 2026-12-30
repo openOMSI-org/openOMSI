@@ -509,6 +509,7 @@ const gameplay = {
         { type: 'toggle', key: 'get_up', label: 'Ability to get up (Ctrl+Shift+G)' },
         { type: 'toggle', key: 'extra_bus', label: 'Drive as an extra bus', help: "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place" },
         { type: 'toggle', key: 'departure_check', label: 'Departure check', help: 'At the start of a duty a short list of what a driver looks at before leaving: lights, indicators, doors, mirrors, dirt and damage. It can be skipped' },
+        { type: 'toggle', key: 'breakdown_help', label: 'Wait for help after a breakdown', help: 'The game menu gets a line to call the control centre: the workshop or another bus comes after some minutes, and the trip report does not count that delay' },
         { type: 'toggle', key: 'full_tank', label: 'Start with a full tank' },
         { type: 'toggle', key: 'trip_summary', label: 'Trip summary' },
         { type: 'section', title: 'Traffic' },

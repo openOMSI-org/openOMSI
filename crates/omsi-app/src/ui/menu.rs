@@ -1047,6 +1047,7 @@ pub(super) fn game_menu_icon(id: &str) -> &'static str {
         "skipstop" => "near_me",
         "endduty" | "exercises" | "events" => "sports_score",
         "check" => "check_circle",
+        "breakdown" => "build",
         "ai" => "sync_alt",
         "save" => "save",
         "saveslot" => "add",

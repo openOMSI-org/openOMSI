@@ -591,6 +591,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "cam_smooth" => s.driverview_smooth,
         "extra_bus" => s.extra_bus,
         "departure_check" => s.departure_check,
+        "breakdown_help" => s.breakdown_help,
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
         "realistic_damage" => s.realistic_damage,
