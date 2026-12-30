@@ -215,11 +215,7 @@ impl TrafficSim {
         // A driver who gives way by a sign and can still stop has not taken the way
         // from the traffic he gives way to by deciding early: his claim stands
         // against the others, not against them.
-        let me_yields_by_sign = signed
-            && must_yield
-            && !ap.prio
-            && (stops_before(st.speed, my_room)
-                || keeps_waiting(ap.car.yielding, st.speed, my_room));
+        let me_yields_by_sign = signed && must_yield && !ap.prio && stops_before(st.speed, my_room);
         // standing in the junction before a meeting place where it gives way (pulled
         // in to turn across the oncoming traffic, held up in a queue): it gives way
         // there as at a line
@@ -449,8 +445,7 @@ impl TrafficSim {
             && self.net.must_yield(m, l)
             && !o_prio
             && (theirs > firm_stop(o.state.speed) + 0.5 * o.state.speed + 2.0
-                || (o.state.speed < STANDING && stops_before(o.state.speed, theirs))
-                || keeps_waiting(o.yielding, o.state.speed, theirs));
+                || (o.state.speed < STANDING && stops_before(o.state.speed, theirs)));
         if claimed || (is_on && o.state.speed > 0.5 && !waits_short) {
             if they_yield_by_sign {
                 return;
