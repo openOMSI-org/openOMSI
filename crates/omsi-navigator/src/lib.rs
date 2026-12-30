@@ -26,12 +26,11 @@
 use glam::{DVec2, DVec3, Mat3, Mat4, Vec2, Vec3};
 use hashbrown::HashMap;
 use omsi_render::{Renderer, Scene, TextureId};
+use omsi_sim::ai_traffic::TrafficSim;
 use omsi_sim::traffic::{LaneKind, Network};
 use omsi_ui::paint::Align;
 use omsi_ui::vision::shown;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
-
-use omsi_sim::ai_traffic::TrafficSim;
 
 // --- colours (sRGB) -------------------------------------------------------------------
 
