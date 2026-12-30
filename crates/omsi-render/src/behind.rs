@@ -14,7 +14,11 @@ fn thread() -> Option<&'static mpsc::Sender<Job>> {
     THREAD
         .get_or_init(|| {
             let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-            if cores < 3 || omsi_cfg::flags::OMSI_NO_FRAME_THREAD.is_set() {
+            // (on a Mali phone it gained nothing and made the longest frames longer)
+            if cores < 3
+                || cfg!(target_os = "android")
+                || omsi_cfg::flags::OMSI_NO_FRAME_THREAD.is_set()
+            {
                 return None;
             }
             #[cfg(windows)]
