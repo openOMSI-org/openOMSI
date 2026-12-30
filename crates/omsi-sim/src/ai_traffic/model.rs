@@ -73,7 +73,7 @@ pub struct AiCar {
     /// A car it does not take for its lead until the time given: two that had each other
     /// for their lead (see `Traffic::break_lead_pairs`).
     pub ignore_lead: Option<(u64, f64)>,
-    /// It drives on through `ignore_lead` close ahead this step: at walking pace only
+    /// It has been released from a nearby lane conflict and may only creep
     /// (`IGNORE_CREEP`), as OMSI lets the one of a blockade go first at 5 km/h.
     pub ignoring: bool,
     /// The lane beyond a red light it has come to a halt at, to turn on red there
@@ -334,10 +334,14 @@ pub struct Footprint {
 
 /// A car's own footprint, grown forward by `ahead` metres.
 pub fn car_foot(c: &AiCar, ahead: f32) -> Footprint {
+    car_foot_at(c, c.vehicle.position, c.vehicle.heading, ahead)
+}
+
+pub(super) fn car_foot_at(c: &AiCar, pos: DVec3, heading: f64, ahead: f32) -> Footprint {
     let st = &c.state;
-    let h = c.vehicle.heading.to_radians();
+    let h = heading.to_radians();
     let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));
-    let center = c.vehicle.position.truncate() + fwd * ((st.front + ahead - st.rear) * 0.5) as f64;
+    let center = pos.truncate() + fwd * ((st.front + ahead - st.rear) * 0.5) as f64;
     Footprint {
         car: usize::MAX,
         center,
@@ -346,7 +350,7 @@ pub fn car_foot(c: &AiCar, ahead: f32) -> Footprint {
         half_len: ((st.front + ahead + st.rear) * 0.5) as f64,
         half_w: c.half_width as f64,
         speed: st.signed_speed(),
-        z: c.vehicle.position.z,
+        z: pos.z,
     }
 }
 

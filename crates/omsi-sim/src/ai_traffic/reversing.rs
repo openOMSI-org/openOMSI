@@ -14,6 +14,8 @@ const QUEUE_LOOK: usize = 32;
 #[derive(Debug, Default)]
 pub struct Recovery {
     pub active: bool,
+    /// Just released from an AI crash, until the car makes forward progress.
+    pub leaving_crash: bool,
     pub attempts: u8,
     pub origin_odometer: f32,
 }
@@ -91,6 +93,7 @@ impl TrafficSim {
             let odometer = self.cars[i].state.odometer;
             let recovery = &mut self.cars[i].recovery;
             recovery.attempts = 0;
+            recovery.leaving_crash = false;
             recovery.origin_odometer = odometer;
         }
         let car = &self.cars[i];
@@ -100,9 +103,21 @@ impl TrafficSim {
         }
         let blocked_by_stopped_lead =
             lead.is_some_and(|(lead, _)| lead.speed < 0.1 && lead.gap <= 12.0);
+        // Two drivers sent on after a crash may still face each other's bumpers.
+        // Only one backs out. The other must still wait for the way to clear.
+        let parting = car.recovery.leaving_crash
+            && lead.and_then(|l| l.1).is_some_and(|j| {
+                let Some(other) = self.cars.get(j) else {
+                    return false;
+                };
+                other.recovery.leaving_crash
+                    && car.id < other.id
+                    && car.geo_block == Some(other.id)
+                    && self.geo_prev.get(j).copied().flatten() == Some(car.id)
+            });
         let can_try = state.reverse_target.is_none()
             && state.speed < 0.05
-            && car.stopped + ts.dt >= STUCK_WAIT
+            && (parting || (!car.gone && car.stopped + ts.dt >= STUCK_WAIT))
             && blocked_by_stopped_lead
             && (stop_at.is_none() || why.0 == "keep_back")
             && (why.0.is_empty() || why.0 == "keep_back")
@@ -115,7 +130,6 @@ impl TrafficSim {
             && car.park.is_none()
             && car.double_park.is_none()
             && !car.at_stop()
-            && !car.gone
             && !car.is_rail()
             // (a coupled part - an articulated bus's rear, a trailer - is pulled, never pushed:
             // backing up, the train would fold)
@@ -132,7 +146,7 @@ impl TrafficSim {
                 .get(state.lane)
                 .is_some_and(|l| l.kind == LaneKind::Street);
         can_try
-            && !self.in_a_queue(lead)
+            && (parting || !self.in_a_queue(lead))
             && self.reverse_clear(i, ts, REVERSE_DISTANCE + REVERSE_STOPPING_ROOM)
     }
 
@@ -169,7 +183,14 @@ impl TrafficSim {
         if distance <= 0.0 {
             return 0.0;
         }
-        let def = car.vehicle.ty.def.bounding_box.unwrap_or(DEFAULT_BOX);
+        // Use the same fallback as the collision check for an unsized car
+        // leaving a crash. A bus-sized box can cover the entire crossing.
+        let fallback = if car.recovery.leaving_crash {
+            super::control::CAR_BOX
+        } else {
+            DEFAULT_BOX
+        };
+        let def = car.vehicle.ty.def.bounding_box.unwrap_or(fallback);
         let box_def = [
             (2.0 * car.half_width).max(def[0]),
             (state.front + rear).max(def[1]),
@@ -205,8 +226,9 @@ impl TrafficSim {
             let z1 = candidate.z1 + 0.5;
             for other in ts.feet.near(at.truncate(), state.length as f64 + 2.0) {
                 if other.car != i
-                    && other.z >= z0
-                    && other.z <= z1
+                    // A footprint stores the vehicle origin, not its roof. Use
+                    // the same road-level check as the forward sweep.
+                    && (other.z - at.z).abs() <= BODY_LEVEL
                     && footprint.overlaps(other, 0.2)
                 {
                     return clear;
@@ -680,19 +702,24 @@ mod tests {
             z1: 2.6,
             ..Obb::point(DVec3::ZERO, 0.0)
         };
-        let ts = TickScene {
+        let mut ts = TickScene {
             dt: 0.02,
             debug: false,
             player: None,
             player_standing: 0.0,
             others: vec![],
-            feet: Feet::new(vec![Footprint::from_obb(i + 1, &bus, 0.0)]),
+            feet: Feet::new(vec![]),
             by_lane: HashMap::new(),
             coming: HashMap::new(),
             walkers: HashMap::new(),
         };
-        let clear = sim.reverse_clearance(i, &ts, 6.0);
-        assert!(clear < 6.0, "reversed into the lower bus: {clear}");
+        for (z, blocked) in [(-0.42, true), (-0.65, true), (-4.5, false)] {
+            let mut behind = Footprint::from_obb(i + 1, &bus, 0.0);
+            behind.z = z;
+            ts.feet = Feet::new(vec![behind]);
+            let clear = sim.reverse_clearance(i, &ts, 6.0);
+            assert_eq!(clear < 6.0, blocked, "origin {z}, clearance {clear}");
+        }
     }
 
     /// A car stuck behind a standing one may back up; the same car with a trailer coupled
