@@ -24,14 +24,21 @@ fn folder(app: &App) -> PathBuf {
 pub(crate) fn rows(app: &App) -> Vec<(String, String)> {
     let files = file::saved(&folder(app));
     if files.is_empty() {
-        return vec![(
-            omsi_ui::tr("No saved replays yet").into_owned(),
-            "back".into(),
-        )];
+        let unbound = app.settings.shortcuts.chord("replay").is_none();
+        return vec![(empty_row(unbound), "back".into())];
     }
     (files.into_iter())
         .map(|(name, f)| (name, format!("replay {}", f.to_string_lossy())))
         .collect()
+}
+
+fn empty_row(unbound: bool) -> String {
+    let text = if unbound {
+        "No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record"
+    } else {
+        "No saved replays yet"
+    };
+    omsi_ui::tr(text).into_owned()
 }
 
 impl App {
@@ -222,6 +229,12 @@ mod tests {
         assert_eq!(lacks("maps/None/global.cfg", &bus), Some(Lacks::Map));
         let other = "Vehicles/None/None.bus";
         assert_eq!(lacks("maps/M/global.cfg", other), Some(Lacks::Bus));
+    }
+
+    #[test]
+    fn empty_row_tells_when_the_replay_shortcut_is_unbound() {
+        assert_eq!(empty_row(false), "No saved replays yet");
+        assert!(empty_row(true).contains("App shortcuts"));
     }
 
     #[test]

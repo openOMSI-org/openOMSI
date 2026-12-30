@@ -4947,6 +4947,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "გამეორება: {time} წინ (Space: პაუზა, ისრები: 5 წმ, Esc: დასრულება)"
 "Saved replays...": "შენახული გამეორებები..."
 "No saved replays yet": "შენახული გამეორებები ჯერ არ არის"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "შენახული გამეორებები ჯერ არ არის: ჩასაწერად მიანიჭეთ „გამეორება“ განყოფილებაში მართვის საშუალებები → კლავიატურა → აპლიკაციის მალსახმობები"
 "Watch a drive you saved again": "შენახული მგზავრობის ხელახლა ნახვა"
 "S: save this replay": "S: ამ გამეორების შენახვა"
 "Replay saved: {name}": "გამეორება შენახულია: {name}"

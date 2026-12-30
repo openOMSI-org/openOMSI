@@ -3799,6 +3799,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Visszajátszás: {time} ezelőtt (szóköz: szünet, nyilak: 5 mp, Esc: vége)"
 "Saved replays...": "Mentett visszajátszások..."
 "No saved replays yet": "Még nincs mentett visszajátszás"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Még nincs mentett visszajátszás: a rögzítéshez rendeld hozzá a Visszajátszás parancsot az Irányítás → Billentyűzet → Az alkalmazás gyorsbillentyűi alatt"
 "Watch a drive you saved again": "Egy mentett út újranézése"
 "S: save this replay": "S: visszajátszás mentése"
 "Replay saved: {name}": "Visszajátszás mentve: {name}"

@@ -4978,6 +4978,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "回放：{time}前（空格：暂停，方向键：5 秒，Esc：结束）"
 "Saved replays...": "已保存的回放..."
 "No saved replays yet": "尚无已保存的回放"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "尚无已保存的回放：请在 控制 → 键盘 → 应用快捷键 中绑定“回放”以进行录制"
 "Watch a drive you saved again": "重看已保存的驾驶"
 "S: save this replay": "S：保存此回放"
 "Replay saved: {name}": "已保存回放：{name}"

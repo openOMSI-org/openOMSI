@@ -3798,6 +3798,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "रीप्ले: {time} पहले (स्पेस: रोकें, तीर: 5 से., Esc: समाप्त)"
 "Saved replays...": "सहेजे गए रीप्ले..."
 "No saved replays yet": "अभी कोई सहेजा गया रीप्ले नहीं"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "अभी कोई सहेजा गया रीप्ले नहीं: रिकॉर्ड करने के लिए कंट्रोल → कीबोर्ड → ऐप के शॉर्टकट में रीप्ले बाइंड करें"
 "Watch a drive you saved again": "सहेजी गई ड्राइव फिर से देखें"
 "S: save this replay": "S: यह रीप्ले सहेजें"
 "Replay saved: {name}": "रीप्ले सहेजा गया: {name}"

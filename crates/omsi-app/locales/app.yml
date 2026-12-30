@@ -10022,6 +10022,8 @@ _version: 2
   en: "Saved replays..."
 "No saved replays yet":
   en: "No saved replays yet"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record":
+  en: "No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record"
 "Watch a drive you saved again":
   en: "Watch a drive you saved again"
 "S: save this replay":

@@ -4947,6 +4947,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "重播：{time}前（空白鍵：暫停，方向鍵：5 秒，Esc：結束）"
 "Saved replays...": "已儲存的重播..."
 "No saved replays yet": "尚無已儲存的重播"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "尚無已儲存的重播：請在 操控設定 → 鍵盤 → 應用程式快捷鍵 中綁定「重播」以進行錄製"
 "Watch a drive you saved again": "重看已儲存的駕駛"
 "S: save this replay": "S：儲存此重播"
 "Replay saved: {name}": "已儲存重播：{name}"

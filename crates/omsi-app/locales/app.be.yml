@@ -3797,6 +3797,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Паўтор: {time} назад (Прабел: паўза, стрэлкі: 5 с, Esc: канец)"
 "Saved replays...": "Захаваныя паўторы..."
 "No saved replays yet": "Захаваных паўтораў яшчэ няма"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Захаваных паўтораў яшчэ няма: прызначце «Паўтор» у раздзеле Кіраванне → Клавіятура → Спалучэнні прыкладання для запісу"
 "Watch a drive you saved again": "Зноў паглядзець захаваную паездку"
 "S: save this replay": "S: захаваць гэты паўтор"
 "Replay saved: {name}": "Паўтор захаваны: {name}"

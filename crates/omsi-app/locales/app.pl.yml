@@ -4060,6 +4060,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Powtórka: {time} temu (Spacja: pauza, strzałki: 5 s, Esc: koniec)"
 "Saved replays...": "Zapisane powtórki..."
 "No saved replays yet": "Nie ma jeszcze zapisanych powtórek"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Nie ma jeszcze zapisanych powtórek: przypisz Powtórka w Sterowanie → Klawiatura → Skróty aplikacji, aby nagrywać"
 "Watch a drive you saved again": "Obejrzyj ponownie zapisaną jazdę"
 "S: save this replay": "S: zapisz tę powtórkę"
 "Replay saved: {name}": "Zapisano powtórkę: {name}"

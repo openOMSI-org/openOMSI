@@ -4976,6 +4976,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Повтор: {time} назад (Пробел: пауза, стрелки: 5 с, Esc: конец)"
 "Saved replays...": "Сохранённые повторы..."
 "No saved replays yet": "Сохранённых повторов пока нет"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Сохранённых повторов пока нет: назначьте «Повтор» в разделе Управление → Клавиатура → Сочетания клавиш приложения для записи"
 "Watch a drive you saved again": "Посмотреть сохранённую поездку ещё раз"
 "S: save this replay": "S: сохранить этот повтор"
 "Replay saved: {name}": "Повтор сохранён: {name}"

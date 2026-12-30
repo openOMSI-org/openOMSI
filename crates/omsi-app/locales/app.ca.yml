@@ -4642,6 +4642,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Repetició: fa {time} (Espai: pausa, fletxes: 5 s, Esc: fi)"
 "Saved replays...": "Repeticions desades..."
 "No saved replays yet": "Encara no hi ha repeticions desades"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Encara no hi ha repeticions desades: assigneu Repetició a Controls → Teclat → Dreceres de l'aplicació per enregistrar"
 "Watch a drive you saved again": "Torneu a veure un viatge desat"
 "S: save this replay": "S: desa aquesta repetició"
 "Replay saved: {name}": "Repetició desada: {name}"

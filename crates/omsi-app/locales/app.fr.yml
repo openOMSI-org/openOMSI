@@ -4947,6 +4947,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Rediffusion : il y a {time} (Espace : pause, flèches : 5 s, Échap : fin)"
 "Saved replays...": "Ralentis enregistrés..."
 "No saved replays yet": "Aucun ralenti enregistré pour l'instant"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Aucun ralenti enregistré pour l'instant : attribuez Rediffusion dans Commandes → Clavier → Raccourcis de l'application pour enregistrer"
 "Watch a drive you saved again": "Revoir une conduite enregistrée"
 "S: save this replay": "S : enregistrer ce ralenti"
 "Replay saved: {name}": "Ralenti enregistré : {name}"

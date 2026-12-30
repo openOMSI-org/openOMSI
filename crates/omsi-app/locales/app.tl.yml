@@ -3506,6 +3506,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Replay: {time} ang nakalipas (Space: ihinto, mga arrow: 5 s, Esc: tapusin)"
 "Saved replays...": "Mga naka-save na replay..."
 "No saved replays yet": "Wala pang naka-save na replay"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Wala pang naka-save na replay: i-bind ang Replay sa Mga kontrol → Keyboard → Mga shortcut ng app para makapag-record"
 "Watch a drive you saved again": "Panooring muli ang naka-save na biyahe"
 "S: save this replay": "S: i-save ang replay na ito"
 "Replay saved: {name}": "Na-save ang replay: {name}"

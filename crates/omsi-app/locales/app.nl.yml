@@ -4162,6 +4162,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Herhaling: {time} geleden (spatie: pauze, pijlen: 5 s, Esc: einde)"
 "Saved replays...": "Opgeslagen herhalingen..."
 "No saved replays yet": "Nog geen opgeslagen herhalingen"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Nog geen opgeslagen herhalingen: wijs Herhaling toe onder Besturing → Toetsenbord → App-sneltoetsen om op te nemen"
 "Watch a drive you saved again": "Een opgeslagen rit opnieuw bekijken"
 "S: save this replay": "S: deze herhaling opslaan"
 "Replay saved: {name}": "Herhaling opgeslagen: {name}"

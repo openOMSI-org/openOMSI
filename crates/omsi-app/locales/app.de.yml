@@ -4955,6 +4955,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Wiederholung: vor {time} (Leertaste: anhalten, Pfeile: 5 s, Esc: beenden)"
 "Saved replays...": "Gespeicherte Wiederholungen..."
 "No saved replays yet": "Noch keine gespeicherten Wiederholungen"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Noch keine gespeicherten Wiederholungen: Lege „Wiederholung“ unter Steuerung → Tastatur → App-Tastenkürzel fest, um aufzuzeichnen"
 "Watch a drive you saved again": "Eine gespeicherte Fahrt noch einmal ansehen"
 "S: save this replay": "S: diese Wiederholung speichern"
 "Replay saved: {name}": "Wiederholung gespeichert: {name}"

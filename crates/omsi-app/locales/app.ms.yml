@@ -3507,6 +3507,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Main semula: {time} yang lalu (Ruang: jeda, anak panah: 5 s, Esc: tamat)"
 "Saved replays...": "Main semula disimpan..."
 "No saved replays yet": "Belum ada main semula disimpan"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Belum ada main semula disimpan: tetapkan Main semula di Kawalan → Keyboard → Pintasan aplikasi untuk merakam"
 "Watch a drive you saved again": "Tonton semula pemanduan yang disimpan"
 "S: save this replay": "S: simpan main semula ini"
 "Replay saved: {name}": "Main semula disimpan: {name}"

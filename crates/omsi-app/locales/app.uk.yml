@@ -3896,6 +3896,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Повтор: {time} тому (Пробіл: пауза, стрілки: 5 с, Esc: кінець)"
 "Saved replays...": "Збережені повтори..."
 "No saved replays yet": "Збережених повторів ще немає"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Збережених повторів ще немає: призначте «Повтор» у розділі Керування → Клавіатура → Комбінації клавіш застосунку для запису"
 "Watch a drive you saved again": "Переглянути збережену поїздку ще раз"
 "S: save this replay": "S: зберегти цей повтор"
 "Replay saved: {name}": "Повтор збережено: {name}"

@@ -4947,6 +4947,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Понављање: пре {time} (размак: пауза, стрелице: 5 с, Esc: крај)"
 "Saved replays...": "Сачувани снимци..."
 "No saved replays yet": "Још нема сачуваних снимака"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Још нема сачуваних снимака: за снимање доделите Понављање у Kontrole → Tastatura → Prečice aplikacije"
 "Watch a drive you saved again": "Поново погледајте сачувану вожњу"
 "S: save this replay": "S: сачувај овај снимак"
 "Replay saved: {name}": "Снимак сачуван: {name}"

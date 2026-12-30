@@ -3816,6 +3816,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Replay: {time} fa (Spazio: pausa, frecce: 5 s, Esc: fine)"
 "Saved replays...": "Replay salvati..."
 "No saved replays yet": "Nessun replay salvato"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Nessun replay salvato: assegna Replay in Comandi → Tastiera → Scorciatoie dell'app per registrare"
 "Watch a drive you saved again": "Rivedi una guida salvata"
 "S: save this replay": "S: salva questo replay"
 "Replay saved: {name}": "Replay salvato: {name}"

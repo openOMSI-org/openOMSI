@@ -3507,6 +3507,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Putar ulang: {time} yang lalu (Spasi: jeda, panah: 5 dtk, Esc: selesai)"
 "Saved replays...": "Tayangan ulang tersimpan..."
 "No saved replays yet": "Belum ada tayangan ulang tersimpan"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Belum ada tayangan ulang tersimpan: tetapkan Putar ulang di Kontrol → Keyboard → Pintasan aplikasi untuk merekam"
 "Watch a drive you saved again": "Tonton lagi perjalanan yang disimpan"
 "S: save this replay": "S: simpan tayangan ulang ini"
 "Replay saved: {name}": "Tayangan ulang disimpan: {name}"

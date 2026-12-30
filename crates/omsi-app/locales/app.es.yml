@@ -4947,6 +4947,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Repetición: hace {time} (Espacio: pausa, flechas: 5 s, Esc: fin)"
 "Saved replays...": "Repeticiones guardadas..."
 "No saved replays yet": "Aún no hay repeticiones guardadas"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Aún no hay repeticiones guardadas: asigna Repetición en Controles → Teclado → Atajos de la aplicación para grabar"
 "Watch a drive you saved again": "Vuelve a ver un viaje guardado"
 "S: save this replay": "S: guardar esta repetición"
 "Replay saved: {name}": "Repetición guardada: {name}"

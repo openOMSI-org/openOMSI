@@ -4394,6 +4394,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Repris: för {time} sedan (mellanslag: paus, pilar: 5 s, Esc: avsluta)"
 "Saved replays...": "Sparade repriser..."
 "No saved replays yet": "Inga sparade repriser än"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Inga sparade repriser än: bind Repris under Kontroller → Tangentbord → Appens genvägar för att spela in"
 "Watch a drive you saved again": "Se en sparad körning igen"
 "S: save this replay": "S: spara den här reprisen"
 "Replay saved: {name}": "Reprisen sparad: {name}"

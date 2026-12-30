@@ -3507,6 +3507,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "รีเพลย์: {time} ที่แล้ว (Space: หยุดชั่วคราว, ลูกศร: 5 วิ, Esc: จบ)"
 "Saved replays...": "รีเพลย์ที่บันทึกไว้..."
 "No saved replays yet": "ยังไม่มีรีเพลย์ที่บันทึกไว้"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "ยังไม่มีรีเพลย์ที่บันทึกไว้: กำหนดปุ่มรีเพลย์ใน การควบคุม → คีย์บอร์ด → ทางลัดของแอป เพื่อบันทึก"
 "Watch a drive you saved again": "ดูการขับที่บันทึกไว้อีกครั้ง"
 "S: save this replay": "S: บันทึกรีเพลย์นี้"
 "Replay saved: {name}": "บันทึกรีเพลย์แล้ว: {name}"

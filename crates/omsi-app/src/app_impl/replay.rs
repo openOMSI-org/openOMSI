@@ -82,7 +82,21 @@ impl App {
         });
     }
 
-    fn end_replay(&mut self) {
+    /// Whether a replay is currently shown (`Some(playing)`).
+    pub(crate) fn replay_playing(&self) -> Option<bool> {
+        self.cam.replay.showing.as_ref().map(|s| s.playing)
+    }
+
+    /// Holds or resumes the replay currently shown.
+    pub(crate) fn toggle_replay_playing(&mut self) {
+        if let Some(s) = self.cam.replay.showing.as_mut() {
+            s.playing = !s.playing;
+            s.moved = std::time::Instant::now();
+        }
+    }
+
+    pub(crate) fn end_replay(&mut self) {
+        self.menus.game_panels.replay = None;
         let Some(s) = self.cam.replay.showing.take() else {
             return;
         };
@@ -120,7 +134,10 @@ impl App {
             _ if !pressed => {}
             KeyCode::ArrowLeft => s.at -= SKIP,
             KeyCode::ArrowRight => s.at += SKIP,
-            KeyCode::Space if !repeat => s.playing = !s.playing,
+            KeyCode::Space if !repeat => {
+                s.playing = !s.playing;
+                s.moved = std::time::Instant::now();
+            }
             KeyCode::KeyS if !repeat && s.saved.is_none() => self.save_replay(),
             KeyCode::Escape if !repeat => self.end_replay(),
             _ => {}
@@ -234,6 +251,20 @@ pub(super) mod tests {
         assert_eq!(app.menus.notices.len(), 1);
         assert!(app.menus.notices[0].text.contains("0:05"));
         app.replay_key(KeyCode::Escape, true, false);
+        assert!(!app.paused && app.menus.notices.is_empty());
+    }
+
+    #[test]
+    fn playback_controls_toggle_and_end_the_replay() {
+        let mut app = app_with_a_recording();
+        assert_eq!(app.replay_playing(), None);
+        app.show_replay(None, false);
+        app.frame_replay();
+        assert_eq!(app.replay_playing(), Some(false));
+        app.toggle_replay_playing();
+        assert_eq!(app.replay_playing(), Some(true));
+        app.end_replay();
+        assert_eq!(app.replay_playing(), None);
         assert!(!app.paused && app.menus.notices.is_empty());
     }
 }

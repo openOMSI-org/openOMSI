@@ -3558,6 +3558,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "다시 보기: {time} 전 (스페이스: 일시 정지, 화살표: 5초, Esc: 종료)"
 "Saved replays...": "저장된 다시 보기..."
 "No saved replays yet": "저장된 다시 보기가 아직 없습니다"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "저장된 다시 보기가 아직 없습니다: 녹화하려면 조작 설정 → 키보드 → 앱 단축키에서 '다시 보기'를 지정하세요"
 "Watch a drive you saved again": "저장한 운행을 다시 보기"
 "S: save this replay": "S: 이 다시 보기 저장"
 "Replay saved: {name}": "다시 보기 저장됨: {name}"

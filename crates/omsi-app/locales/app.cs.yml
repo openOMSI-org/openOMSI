@@ -3813,6 +3813,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Záznam jízdy: před {time} (mezerník: pauza, šipky: 5 s, Esc: konec)"
 "Saved replays...": "Uložené záznamy..."
 "No saved replays yet": "Zatím žádné uložené záznamy"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Zatím žádné uložené záznamy: pro nahrávání přiřaďte Záznam jízdy v Ovládání → Klávesnice → Zkratky aplikace"
 "Watch a drive you saved again": "Znovu se podívat na uloženou jízdu"
 "S: save this replay": "S: uložit tento záznam"
 "Replay saved: {name}": "Záznam uložen: {name}"

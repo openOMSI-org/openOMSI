@@ -3507,6 +3507,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Phát lại: {time} trước (Phím cách: tạm dừng, mũi tên: 5 giây, Esc: kết thúc)"
 "Saved replays...": "Các bản phát lại đã lưu..."
 "No saved replays yet": "Chưa có bản phát lại nào được lưu"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Chưa có bản phát lại nào được lưu: gán Phát lại trong Điều khiển → Keyboard → Phím tắt của ứng dụng để ghi"
 "Watch a drive you saved again": "Xem lại chuyến lái đã lưu"
 "S: save this replay": "S: lưu bản phát lại này"
 "Replay saved: {name}": "Đã lưu bản phát lại: {name}"

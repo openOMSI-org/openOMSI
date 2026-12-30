@@ -3796,6 +3796,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Қайталау: {time} бұрын (бос орын: кідірту, көрсеткілер: 5 с, Esc: аяқтау)"
 "Saved replays...": "Сақталған қайталаулар..."
 "No saved replays yet": "Сақталған қайталау әлі жоқ"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Сақталған қайталау әлі жоқ: жазу үшін Басқару → Пернетақта → Қолданба комбинациялары ішінде «Қайталау» пернесін тағайындаңыз"
 "Watch a drive you saved again": "Сақталған сапарды қайта көру"
 "S: save this replay": "S: осы қайталауды сақтау"
 "Replay saved: {name}": "Қайталау сақталды: {name}"

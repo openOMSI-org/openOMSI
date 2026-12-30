@@ -2021,6 +2021,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "Повторение: преди {time} (интервал: пауза, стрелки: 5 с, Esc: край)"
 "Saved replays...": "Запазени повторения..."
 "No saved replays yet": "Още няма запазени повторения"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "Още няма запазени повторения: задайте „Повторение“ в Управление → Клавиатура → Клавишни комбинации на приложението, за да записвате"
 "Watch a drive you saved again": "Гледайте отново запазено пътуване"
 "S: save this replay": "S: запазване на това повторение"
 "Replay saved: {name}": "Повторението е запазено: {name}"

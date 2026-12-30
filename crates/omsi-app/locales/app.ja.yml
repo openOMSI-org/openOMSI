@@ -3851,6 +3851,7 @@
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)": "リプレイ：{time}前（スペース：一時停止、矢印：5秒、Esc：終了）"
 "Saved replays...": "保存したリプレイ..."
 "No saved replays yet": "保存したリプレイはまだありません"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record": "保存したリプレイはまだありません。録画するには 操作 → キーボード → アプリのショートカット で「リプレイ」を割り当ててください"
 "Watch a drive you saved again": "保存した運転をもう一度見る"
 "S: save this replay": "S: このリプレイを保存"
 "Replay saved: {name}": "リプレイを保存しました: {name}"
