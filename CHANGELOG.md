@@ -29,7 +29,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **AI cars no longer all drive at the same speed**: about a third of the cars go over the limit, some of
   them far too fast (up to 1.6 times the limit), most keep to it and a rare one dawdles. A car's top
   speed is now 130 km/h instead of 100. Lorries, buses and bicycles drive as before, and so
-  do the vehicles whose file sets its own `rowdy_factor`. It also applies with *AI driver recklessness* off;
+  do the cars whose file asks for a calm driver (`rowdy_factor`). It also applies with *AI driver recklessness* off;
   that setting still adds late lights and forgotten indicators.
 - **Glass breaks more like glass** (realistic damage on): a windscreen gets a dense web of fine cracks,
   crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
