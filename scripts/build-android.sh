@@ -13,6 +13,9 @@
 #   OPENOMSI_STORE=1 [OPENOMSI_PR=<n>] scripts/build-android.sh
 #                                       an APK with the Play build's content folder, to test it
 set -eu
+# (out of the environment before cargo runs: a dependency's build script could read it)
+keystore="${ANDROID_KEYSTORE_B64:-}"
+unset ANDROID_KEYSTORE_B64
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"
 . android/env.sh
@@ -82,8 +85,8 @@ sed -e "s/@VERSION_CODE@/$code/" -e "s/@VERSION_NAME@/$version/" -e "s/android:l
 key=android/debug.keystore
 # (the CI signs with the same key every time when it is given as a secret: an update then
 # installs over the last release)
-if [ ! -f "$key" ] && [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then
-    printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$key"
+if [ ! -f "$key" ] && [ -n "$keystore" ]; then
+    printf '%s' "$keystore" | base64 -d > "$key"
 fi
 if [ ! -f "$key" ]; then
     "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storepass android -keypass android \

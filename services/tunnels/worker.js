@@ -35,7 +35,7 @@ function cloudflare(token) {
 async function probe(url) {
   try {
     const r = await fetch(url + "/status", { redirect: "manual", signal: AbortSignal.timeout(8000) });
-    const j = r.status === 200 ? await r.json() : null;
+    const j = r.status === 200 ? JSON.parse(await readCapped(r, 65536)) : null;
     return typeof j?.name === "string" && "max_players" in j;
   } catch {
     return false;
