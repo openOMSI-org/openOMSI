@@ -45,6 +45,7 @@ struct ControllersPage: View {
             }
         }
         .task {
+            if let shown = store.padShown { (chosen, store.padShown) = (shown, nil) }
             pads.off = off
             await pads.run(store)
         }
@@ -320,6 +321,13 @@ private struct WheelCards: View {
             let axis = device.axes.firstIndex { $0.use == 0 }
             Card("Force feedback", actions: AnyView(Button("Reset tuning") { Pads.shared.set(device, "ff_tune", .null) }.buttonStyle(.launcher(.ghost, small: true)).disabled(!device.tuned))) {
                 if !store.snapshot.instances.isEmpty { Notice(text: String(localized: "Changes take effect the next time you drive, or after Reload saved controllers in the game's controller menu."), kind: .warn) }
+                if untested {
+                    Notice(text: wheelDirectionText(device.name), kind: .warn)
+                    HStack(spacing: 8) {
+                        Button("Test the direction") { testing = true }.buttonStyle(.launcher(.primary, small: true)).disabled(axis == nil)
+                        Button { Pads.shared.set(device, "ff_invert", .bool(inverted)) } label: { Label("The direction is right", systemImage: "checkmark") }.buttonStyle(.launcher(.plain, small: true))
+                    }
+                }
                 SectionTitle("Steering")
                 slider("Steering force", "Overall strength of the steering forces on this wheel; lower it on a strong direct-drive base, raise it on a weak wheel.", device.forces[0], 2) { Pads.shared.setForce(device, 0, $0) }
                 tuned("centring", "Self-centring", "How strongly the moving bus turns the wheel back to straight after a turn; it never pulls while the bus is stopped.", tune, 2)
@@ -347,6 +355,10 @@ private struct WheelCards: View {
         }
     }
 
+    private var untested: Bool {
+        guard let live, !Pads.shared.isOff(device.name) else { return false }
+        return GameActions.script.call("untestedWheel", device.raw.any, ["ff": live.ff, "gamepad": live.gamepad], ["ff_enabled": store.flag("ff_enabled", true)]).bool == true
+    }
     private var inverted: Bool { device.raw["ff_invert"]?.bool ?? (store.flag("ff_invert") || live?.ff_inverted == true) }
 
     private func slider(_ label: LocalizedStringKey, _ help: String, _ value: Double, _ max: Double, step: Double = 0.05, format: @escaping (Double) -> String = percent, _ commit: @escaping (Double) -> Void) -> some View {
@@ -356,6 +368,10 @@ private struct WheelCards: View {
     private func tuned(_ key: String, _ label: LocalizedStringKey, _ help: String, _ tune: JSON, _ max: Double, step: Double = 0.05, format: @escaping (Double) -> String = percent) -> some View {
         slider(label, help, tune[key]?.double ?? 0, max, step: step, format: format) { Pads.shared.change(device, "setTune", [key: $0]) }
     }
+}
+
+func wheelDirectionText(_ name: String) -> String {
+    tr("{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.", ["name": name])
 }
 
 /// Two short pushes that find which way the wheel's force goes.

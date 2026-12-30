@@ -17,6 +17,7 @@
 
 pub mod angle;
 pub mod atmosphere;
+mod behind;
 mod cloud_pass;
 pub mod clouds;
 mod cookies;
@@ -37,6 +38,18 @@ pub use vehicle_dirt::{
 mod gpu;
 mod lighting;
 pub mod pipeline_cache;
+
+/// Compile shaders on at most `threads` threads from here on: for a program that must leave the
+/// computer to others (the launcher's preview), not for the game's loading screen.
+pub fn compile_on_at_most(threads: usize) {
+    pipelines::parallel::MOST.store(threads, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Goes up while shaders compile: a slow driver is told from a hung one by it.
+pub fn pipelines_made() -> usize {
+    pipelines::parallel::FINISHED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 mod pipelines;
 mod precip;
 mod precip_field;
@@ -192,6 +205,8 @@ pub struct Renderer {
     temporal: Option<TemporalState>,
     temporal_failed: bool,
     temporal_window: bool,
+    /// This frame's end is done on another thread (see `behind`).
+    end_behind: bool,
     /// Belongs to the opened device, even when its pipelines are rebuilt for another upscaler.
     vulkan_for_fsr4: bool,
     /// Strength of the glow around nightmap-lit surfaces, from `Settings::nightmap_glow`. The
@@ -302,7 +317,9 @@ pub struct Renderer {
     draw_audit_at: std::time::Instant,
     /// Reuse a small set of encoding workers instead of creating OS threads for each
     /// main/mirror picture. Keep these separate from simulation's worker queue.
-    encoding_pool: Option<rayon::ThreadPool>,
+    encoding_pool: Option<std::sync::Arc<rayon::ThreadPool>>,
+    /// The finish times of the frames whose end another thread did (OMSI_PROFILE).
+    behind_times: std::sync::Arc<std::sync::Mutex<[f64; 6]>>,
     /// Instances any of the current mirror batch's cameras could see (see
     /// `Renderer::render_to_textures`): the per-mirror cull then tests only these
     /// instead of the whole scene, once per mirror.
@@ -441,6 +458,9 @@ pub struct RenderOptions {
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
+    /// The launcher's bus preview, whichever the graphics: one dry shader for each kind of
+    /// surface a bus has, none for the weather, and nothing compiled behind the picture.
+    pub studio: bool,
     /// Enhanced+: the enhanced path with ray-traced sun shadows, ambient occlusion and
     /// reflections, where the device can trace rays (hardware ray queries); elsewhere the
     /// enhanced picture as it is.
@@ -518,6 +538,7 @@ impl Default for RenderOptions {
             enhanced_sky: false,
             classic_only: false,
             preview_only: false,
+            studio: false,
             ray_tracing: false,
             rt_gi: false,
             street_light: None,

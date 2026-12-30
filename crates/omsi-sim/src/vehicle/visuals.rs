@@ -324,6 +324,9 @@ impl VehicleInstance {
                     );
                 }
             }
+            for set in std::iter::once(&mut ps).chain(&mut parts) {
+                self.find_crumbs_ground(set);
+            }
             self.particles = ps;
             for (t, set) in self.trailers.iter_mut().zip(parts) {
                 t.particles = set;

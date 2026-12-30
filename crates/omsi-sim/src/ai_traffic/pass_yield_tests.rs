@@ -2,6 +2,7 @@
 
 use super::lateral_tests::{Fixture, add_car, car, net_of, street, traffic, two_way};
 use super::*;
+use crate::traffic::LaneBuilder;
 
 const DT: f32 = fixed_step::SIM_DT;
 
@@ -189,4 +190,66 @@ fn a_car_gives_up_going_round_when_the_players_bus_indicates_out() {
         }
     }
     panic!("it never went round the bus");
+}
+
+/// Coming out of a bend the bus's reach still points across the other half of the road: a car
+/// coming there does not brake for a bus that keeps to its own lane, only for one leaving it
+/// (#5528).
+#[test]
+fn an_oncoming_car_passes_a_bus_that_keeps_to_its_lane() {
+    let f = Fixture::new();
+    let bend = |x: f64, y: f64, heading: f64, radius: f64| {
+        let start = DVec3::new(x, y, 0.0);
+        LaneBuilder::arc(start, heading, 40.0, radius, 0.0, LaneKind::Street, 3.0)
+    };
+    // a left bend, then 90 m straight on to a junction
+    let into = bend(0.0, 0.0, 0.0, -33.0);
+    let (end, h) = (into.end(), into.end_heading() as f64);
+    let out = street(end.x, end.y, h, 90.0);
+    let (sin, cos) = h.to_radians().sin_cos();
+    let at = |along: f64, right: f64| {
+        end + DVec3::new(sin * along + cos * right, cos * along - sin * right, 0.0)
+    };
+    let from = at(180.0, -3.5);
+    let mut net = net_of(
+        vec![into, out, street(from.x, from.y, h + 180.0, 180.0)],
+        &[],
+    );
+    net.lanes.iter_mut().for_each(|l| l.source = 1);
+    let mut t = traffic(&f, net);
+    let mut sees = |(along, right): (f64, f64), heading: f64, turn: f64, ahead: f64| {
+        t.cars.clear();
+        let s = (180.0 - along - ahead) as f32;
+        let me = add_car(&mut t, &f, 2, s, 0xa0a, Some(12.0));
+        t.player_turn = turn;
+        let bus: PlayerBox = (at(along, right), h + heading, 6.0, 1.25, 14.0);
+        t.player = Some(bus);
+        let c = car(&t, me).expect("on the road");
+        t.player_on_way(&c.state, c.half_width, &bus, 0.0).is_some()
+    };
+    let ahead = 30.0;
+    assert!(
+        !sees((5.0, 0.0), 0.0, -0.03, ahead),
+        "it brakes for a bus in its own lane"
+    );
+    assert!(
+        sees((5.0, 0.0), -20.0, -0.03, ahead),
+        "it does not see the bus turning across"
+    );
+    assert!(
+        sees((5.0, -1.4), 0.0, -0.03, ahead),
+        "it does not see the bus over the middle"
+    );
+    assert!(
+        !sees((45.0, 0.0), 0.0, -0.01, ahead),
+        "it brakes for a small correction"
+    );
+    assert!(
+        sees((45.0, 0.0), 0.0, -0.03, ahead),
+        "it does not see the bus swerve"
+    );
+    assert!(
+        sees((82.0, 0.0), 0.0, -0.01, ahead),
+        "it does not see the bus turn off"
+    );
 }

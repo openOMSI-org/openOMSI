@@ -33,6 +33,8 @@ struct Vehicles {
     withheld: HashMap<String, String>,
     /// By fingerprint: the files a kept bus is without (`<fp>.withheld.json` beside its list).
     withheld_of: HashMap<String, Vec<Withheld>>,
+    /// The admins' words on the buses (`approval`).
+    words: approval::Words,
 }
 
 /// A file a bus is kept and drawn without: its path in the bus's list, and why it was refused
@@ -71,6 +73,8 @@ pub(in crate::mods) struct Buses {
     arrived: (Mutex<u64>, Condvar),
     /// The fingerprints the session's players announce now (`announce`); None before the first.
     announced: Mutex<Option<HashSet<String>>>,
+    /// Buses their players' games do not send (`staying`), and since when that is known.
+    staying: Mutex<HashMap<String, std::time::Instant>>,
     /// One offer at a time is compared with this machine's own files (`adopt_local`).
     adopting: Mutex<()>,
     /// Hashes of this machine's own files (`local_sha`).
@@ -88,6 +92,9 @@ pub(in crate::mods) struct Buses {
     unvetted: AtomicBool,
     /// The check is under way (one at a time).
     vetting: AtomicBool,
+    /// A bus goes to others only with an admin's word (`approval`): always, but in the tests of
+    /// how files travel.
+    approval: AtomicBool,
 }
 
 impl Default for Buses {
@@ -99,6 +106,7 @@ impl Default for Buses {
             finishing: Mutex::default(),
             arrived: Default::default(),
             announced: Mutex::default(),
+            staying: Mutex::default(),
             adopting: Mutex::default(),
             local_shas: Mutex::default(),
             recompressing: Mutex::default(),
@@ -106,6 +114,7 @@ impl Default for Buses {
             leases: Mutex::default(),
             unvetted: AtomicBool::new(false),
             vetting: AtomicBool::new(false),
+            approval: AtomicBool::new(!cfg!(test)),
         }
     }
 }
@@ -140,17 +149,24 @@ pub(crate) fn mounted(path: &Path) -> Option<(String, String)> {
     omsi_net::is_fingerprint(fp).then(|| (fp.to_string(), file.to_string()))
 }
 
+mod approval;
 mod kept;
 mod local_files;
 mod recompress;
 mod room;
+mod staying;
 mod viewer;
 
 // (each part's items, as reachable as they were when this was one file)
+#[cfg(test)]
+pub(in crate::mods) use approval::ask_for_test;
+pub(in crate::mods) use approval::{came, file_may_go, may_go, word_on};
+pub use approval::{decide, mods};
 pub(crate) use kept::*;
 pub(in crate::mods) use local_files::*;
 pub(in crate::mods) use recompress::*;
 pub use room::*;
+pub(in crate::mods) use staying::{stays_away, stays_with_player};
 pub use viewer::SharedFonts;
 pub(crate) use viewer::*;
 

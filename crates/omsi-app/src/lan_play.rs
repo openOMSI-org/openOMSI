@@ -70,7 +70,7 @@ pub(crate) fn name_tags(
     rig: Option<&omsi_render::TripleScreen>,
     speaks: &dyn Fn(&str, u32) -> bool,
     on_radio: &dyn Fn(&str, u32) -> bool,
-) -> Vec<((f32, f32), String, String, f32, bool)> {
+) -> Vec<crate::ui::NameTag> {
     let views: Vec<_> = if let Some(rig) = rig {
         rig.views(cam, width as u32, height as u32)
             .iter()
@@ -149,7 +149,7 @@ pub(crate) fn name_tags(
             name,
             sub,
             alpha,
-            verified,
+            [verified, game.friends.contains(&r.last.id)],
         ));
     }
     tags

@@ -1084,37 +1084,50 @@ impl World {
         // (the map's strings are the object's string variables, and its
         // {init} may make the file name of them: read after it has run)
         if let Some((_, o3d_mats, overrides)) = ot.meshes.get(mi) {
-            for override_ in overrides.iter().filter(|o| !o.item && o.freetex.is_some()) {
-                let Some(slot) = omsi_sim::vehicle::override_slot(o3d_mats, override_) else {
+            for (at, override_) in overrides.iter().enumerate() {
+                let Some(slot) = omsi_sim::vehicle::override_slot(o3d_mats, override_)
+                    .filter(|slot| !override_.item && *slot < mats.len())
+                else {
                     continue;
                 };
-                let Some((_, var)) = &override_.freetex else {
+                let (mut picture, mut night_picture) = (None, None);
+                for (order, _, key, var) in scenery_freetexes(overrides).filter(|f| f.1 == at) {
+                    let Some(name) = resolve_scenery_freetex_name(
+                        var,
+                        order,
+                        object_script,
+                        freetex_probe,
+                        script_strings,
+                    ) else {
+                        continue;
+                    };
+                    let dirs = self.object_texture_dirs(ot);
+                    let Some((tex, path)) = gpu.texture(renderer, scene, name, &dirs, images)
+                    else {
+                        continue;
+                    };
+                    tg.shared_textures.push(path);
+                    let (plain, night) = scenery_freetex_stages(override_, key);
+                    if plain {
+                        picture = Some(tex);
+                    }
+                    if night {
+                        night_picture = Some(tex);
+                    }
+                }
+                if picture.is_none() && night_picture.is_none() {
                     continue;
-                };
-                let Some(name) = resolve_scenery_freetex_name(
-                    var,
-                    override_,
-                    overrides,
-                    object_script,
-                    freetex_probe,
-                    script_strings,
-                ) else {
-                    continue;
-                };
-                let dirs = self.object_texture_dirs(ot);
-                let Some((tex, path)) = gpu.texture(renderer, scene, name, &dirs, images) else {
-                    continue;
-                };
+                }
                 let Some(base) = mats.get(slot).and_then(|id| scene.materials.get(*id)) else {
-                    gpu.release_texture(renderer, scene, &path);
                     continue;
                 };
-                let (alpha, color, unlit, transmap, night, light, env, emissive) = (
+                let (diffuse, alpha, color, unlit, transmap, night, light, env, emissive) = (
+                    base.texture,
                     base.alpha,
                     base.color,
                     base.unlit,
                     base.transmap,
-                    base.nightmap,
+                    night_picture.or(base.nightmap),
                     base.lightmap,
                     base.envmap,
                     base.emissive,
@@ -1134,7 +1147,7 @@ impl World {
                     .set(tex_addressing(slot_ov.iter().copied()));
                 let mat = renderer.add_material_extra(
                     scene,
-                    Some(tex),
+                    picture.or(diffuse),
                     alpha,
                     color,
                     unlit,
@@ -1147,7 +1160,6 @@ impl World {
                 );
                 let mat = gpu.material(renderer, scene, mat);
                 tg.materials.push(mat);
-                tg.shared_textures.push(path);
                 renderer.set_material(scene, inst, slot, mat);
             }
         }
@@ -1305,14 +1317,15 @@ impl World {
                         }
                         continue;
                     }
-                    let text = tt
-                        .variable
-                        .trim()
-                        .parse::<usize>()
-                        .ok()
-                        .and_then(|k| script_strings.get(k))
-                        .cloned()
-                        .unwrap_or_default();
+                    let company = tt.variable.trim() == "openomsi_company";
+                    let text = if company {
+                        self.company.lock().clone()
+                    } else {
+                        (tt.variable.trim().parse::<usize>().ok())
+                            .and_then(|k| script_strings.get(k))
+                            .cloned()
+                            .unwrap_or_default()
+                    };
                     let alpha = text_alpha(o3d_mats, slot, overrides);
                     let slot_ov: Vec<&MaterialDef> = overrides
                         .iter()
@@ -1343,7 +1356,7 @@ impl World {
                     // read transposed (upside down), the stop name plates are not
                     // (a route arrow's name in letters its font lacks: as on the
                     // game's own arrows)
-                    let helper = if ot.sco.is_help_arrow {
+                    let helper = if ot.sco.is_help_arrow || company {
                         helper_text_image(tt, atlas.as_deref(), &text)
                     } else {
                         None

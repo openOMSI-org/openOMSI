@@ -47,8 +47,10 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+mod browser;
 #[cfg(test)]
 mod downgrade_tests;
+pub use browser::*;
 pub mod signed;
 mod stable;
 #[cfg(test)]
@@ -1465,36 +1467,4 @@ pub fn just_updated() -> Option<String> {
         return (v == current_version()).then_some(v);
     }
     None
-}
-
-/// Open a web page in the system's browser.
-pub fn open_url(url: &str) {
-    #[cfg(target_os = "android")]
-    let _ = crate::android::hooks().map(|h| (h.open_url)(url));
-    #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open").arg(url).spawn();
-    #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("rundll32")
-        .arg("url.dll,FileProtocolHandler")
-        .arg(url)
-        .spawn();
-    #[cfg(target_os = "ios")]
-    {
-        // (the Swift app's UIApplication.open, linked into the same program, see omsi-app's
-        // `apple.rs`)
-        unsafe extern "C" {
-            fn openomsi_swift_open_url(url: *const std::ffi::c_char);
-        }
-        if let Ok(u) = std::ffi::CString::new(url) {
-            // SAFETY: a nul-terminated string the call only reads
-            unsafe { openomsi_swift_open_url(u.as_ptr()) }
-        }
-    }
-    #[cfg(all(
-        unix,
-        not(target_os = "macos"),
-        not(target_os = "android"),
-        not(target_os = "ios")
-    ))]
-    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }

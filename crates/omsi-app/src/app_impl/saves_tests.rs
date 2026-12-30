@@ -308,22 +308,29 @@ fn autosave_setting_round_trips_through_game_and_launcher() {
     }
 }
 
-/// In a process of its own: the settings folder is the environment's.
+/// Runs the test `name` in a process of its own (the settings folder is the environment's):
+/// true in that process.
+fn in_its_own_process(name: &str) -> bool {
+    if std::env::var_os("OPENOMSI_TEST_OWN_PROCESS").is_some() {
+        return true;
+    }
+    let dir = temp(name);
+    let done = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "--nocapture"])
+        .arg(format!("app_impl::saves::tests::{name}"))
+        .env("OPENOMSI_TEST_OWN_PROCESS", "1")
+        .env("OMSI_USER_DIR", &dir)
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let said = String::from_utf8_lossy(&done.stdout);
+    assert!(done.status.success() && said.contains("1 passed"), "{said}");
+    false
+}
+
 #[test]
 fn a_session_that_ends_without_a_bus_is_written_and_nothing_twice() {
-    const NAME: &str =
-        "app_impl::saves::tests::a_session_that_ends_without_a_bus_is_written_and_nothing_twice";
-    if std::env::var_os("OPENOMSI_TEST_SESSION_END").is_none() {
-        let dir = temp("session-end");
-        let done = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", NAME, "--nocapture"])
-            .env("OPENOMSI_TEST_SESSION_END", "1")
-            .env("OMSI_USER_DIR", &dir)
-            .output()
-            .unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        let said = String::from_utf8_lossy(&done.stdout);
-        assert!(done.status.success() && said.contains("1 passed"), "{said}");
+    if !in_its_own_process("a_session_that_ends_without_a_bus_is_written_and_nothing_twice") {
         return;
     }
     use omsi_launcher_lib::depot;
@@ -362,4 +369,170 @@ fn a_session_that_ends_without_a_bus_is_written_and_nothing_twice() {
     assert_eq!(hektom(), 50.0);
     assert_eq!((mine().metres, mine().sessions), (5000.0, 2));
     assert_eq!(std::fs::read_dir(dir.join("sessions")).unwrap().count(), 1);
+
+    // (two buses of one model, driven one after the other: each keeps its own kilometres)
+    depot::save(&depot::Depot {
+        buses: vec![bus("first"), bus("second")],
+        ..Default::default()
+    })
+    .unwrap();
+    let metres = || {
+        depot::load()
+            .unwrap()
+            .buses
+            .iter()
+            .map(|b| b.metres)
+            .collect::<Vec<_>>()
+    };
+    let [first, second] = [(); 2].map(|_| crate::spawn::cabin_input_tests::player());
+    app.args.depot = Some("first".into());
+    app.session
+        .depot_ids
+        .standing
+        .push((second.uid, "second".into()));
+    app.player = Some(first);
+    app.session.placed = vec![second];
+    app.follow_depot_bus();
+    app.session.depot_base = crate::depot_bus::base_now(&app.session.career);
+    for (driven, kilometres) in [("second", [1000.0, 0.0]), ("first", [1000.0, 2000.0])] {
+        app.session.career.metres += if driven == "second" { 1000.0 } else { 2000.0 };
+        app.session.career.seconds += 60.0;
+        let left = app.player.replace(app.session.placed.remove(0)).unwrap();
+        app.session.placed.push(left);
+        app.follow_depot_bus();
+        assert_eq!(app.args.depot.as_deref(), Some(driven));
+        assert_eq!(metres(), kilometres);
+    }
+
+    // (on the depot's own map: none is parked twice, and a saved session leaves them out)
+    let missing = |app: &mut crate::App| {
+        (app.depot_buses_missing().into_iter())
+            .map(|b| b.0.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        missing(&mut app),
+        [""; 0],
+        "one is driven, one stands there"
+    );
+    assert_eq!(app.placed_but_standing(true).len(), 0);
+    assert_eq!(app.placed_but_standing(false).len(), 1);
+    // (removed from the world, or with an AI whose car is gone: in the depot again)
+    app.session.placed.clear();
+    app.session.depot_ids.given.push((99, "second".into()));
+    app.follow_depot_bus();
+    assert_eq!(missing(&mut app), ["second"]);
+    app.player = None;
+    assert_eq!(missing(&mut app).len(), 2);
+}
+
+/// All the buses here are of one model: only their depot ids tell them apart.
+#[test]
+fn a_depot_id_never_goes_to_another_vehicle() {
+    if !in_its_own_process("a_depot_id_never_goes_to_another_vehicle") {
+        return;
+    }
+    use crate::spawn::cabin_input_tests::player;
+    use omsi_launcher_lib::depot;
+    let file = player().vehicle.ty.def.path.to_string_lossy().into_owned();
+    let bus = |id: &str| depot::DepotBus {
+        id: id.into(),
+        bus: file.clone(),
+        ..Default::default()
+    };
+    depot::save(&depot::Depot {
+        buses: vec![bus("first"), bus("second")],
+        ..Default::default()
+    })
+    .unwrap();
+    let km = || {
+        let buses = depot::load().unwrap().buses;
+        [buses[0].metres / 1000.0, buses[1].metres / 1000.0]
+    };
+    fn drive(app: &mut crate::App, km: f64) {
+        app.session.career.metres += km * 1000.0;
+        app.session.career.seconds += 60.0;
+    }
+    let second = || Some(("second".to_string(), file.clone()));
+
+    let mut app = app();
+    app.args.depot = Some("first".into());
+    app.player = Some(player());
+    app.follow_depot_bus();
+    drive(&mut app, 1.0);
+
+    // The second is asked for, and its loading fails.
+    app.begin_depot_switch(true);
+    app.session.depot_prev.as_mut().unwrap().next = second();
+    drive(&mut app, 1.0);
+    app.settle_depot_switch(false);
+    assert_eq!(app.args.depot.as_deref(), Some("first"));
+    app.record_depot_bus();
+    assert_eq!(km(), [2.0, 0.0]);
+
+    // One that was to be parked fails: the vehicle placed last is not taken for it.
+    app.session.depot_ids.parking = Some("second".into());
+    app.session.placed.push(player());
+    app.follow_depot_bus();
+    assert_eq!(app.session.depot_ids.here().count(), 0);
+
+    // An unrelated bus takes the driven one's place, then a depot bus takes its place.
+    let base = |app: &crate::App| crate::depot_bus::base_now(&app.session.career);
+    app.session.depot_base = base(&app);
+    for (next, id) in [(None, None), (second(), Some("second"))] {
+        drive(&mut app, 1.0);
+        app.begin_depot_switch(true);
+        app.session.depot_prev.as_mut().unwrap().next = next;
+        // (driven on while the new one loads)
+        drive(&mut app, 1.0);
+        let new = player();
+        app.menus.swapped.uid = Some(new.uid);
+        app.menus.swapped.out = vec![("engine_wear".into(), 7.0)];
+        app.player = Some(new);
+        app.settle_depot_switch(false);
+        app.follow_depot_bus();
+        assert_eq!(app.args.depot.as_deref(), id);
+        assert_eq!(km(), [4.0, 0.0]);
+        let buses = depot::load().unwrap().buses;
+        assert_eq!(buses[0].wear, [("engine_wear".to_string(), 7.0)]);
+        assert!(buses[1].wear.is_empty());
+    }
+
+    // The depot bus is left standing, or removed, and an unrelated one driven.
+    drive(&mut app, 1.0);
+    let left = app.player.replace(player()).unwrap();
+    app.session.placed = vec![left];
+    app.follow_depot_bus();
+    assert_eq!((app.args.depot.as_deref(), km()), (None, [4.0, 1.0]));
+    drive(&mut app, 1.0);
+    let other = app.player.replace(app.session.placed.remove(0)).unwrap();
+    app.session.placed.push(other);
+    app.follow_depot_bus();
+    assert_eq!(app.args.depot.as_deref(), Some("second"));
+    app.release_player();
+    app.player = app.session.placed.pop();
+    app.follow_depot_bus();
+    drive(&mut app, 1.0);
+    app.record_depot_bus();
+    assert_eq!((app.args.depot.as_deref(), km()), (None, [4.0, 1.0]));
+
+    // The AI drives the first, the player an unrelated one, then the first again.
+    app.release_player();
+    app.player = Some(player());
+    app.follow_depot_bus();
+    drive(&mut app, 1.0);
+    let ids = &mut app.session.depot_ids;
+    ids.given = vec![(98, "second".into()), (99, "first".into())];
+    let back = player();
+    ids.taken_back(99, back.uid);
+    let other = app.player.replace(back).unwrap();
+    app.session.placed.push(other);
+    app.follow_depot_bus();
+    assert_eq!(
+        (app.args.depot.as_deref(), km()),
+        (Some("first"), [4.0, 1.0])
+    );
+    drive(&mut app, 1.0);
+    app.release_player();
+    assert_eq!(km(), [5.0, 1.0]);
 }
