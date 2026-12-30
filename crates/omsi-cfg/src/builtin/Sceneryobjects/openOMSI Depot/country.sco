@@ -1,0 +1,50 @@
+[friendlyname]
+Fields, a town and hills
+
+[groups]
+1
+openOMSI Depot
+
+[mesh]
+country.o3d
+
+[matl]
+..\..\..\Splines\openOMSI Test Track\texture\forest_floor.png
+0
+
+[matl]
+..\..\..\Splines\openOMSI Test Track\texture\meadow.png
+0
+
+[matl]
+..\..\..\Splines\openOMSI Test Track\texture\rape.png
+0
+
+[matl]
+d_concrete.jpg
+0
+
+[matl]
+d_paint.png
+0
+
+[matl]
+d_walls.jpg
+0
+
+[matl_nightmap]
+d_walls.jpg
+
+[matl]
+d_woods.png
+0
+
+[matl_alpha]
+1
+
+[NightMapMode]
+0
+
+[fixed]
+
+[nocollision]

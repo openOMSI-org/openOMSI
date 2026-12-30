@@ -10,6 +10,7 @@ import math
 import os
 import sys
 
+import around
 from kit import Mesh, load_props
 
 PROPS = load_props(sys.argv[1])
@@ -32,10 +33,12 @@ LOOKS = {
     "d_name.png": "[useTextTexture]\n0\n\n[matl_alpha]\n2\n\n[matl_emissive]\n0.7\n0.7\n0.7\n1\n",
     "d_mesh.png": "[matl_alpha]\n1\n",
     "d_leaf.png": "[matl_alpha]\n1\n",
+    "d_woods.png": "[matl_alpha]\n1\n",
+    "d_walls.jpg": "[matl_nightmap]\nd_walls.jpg\n",
 }
 
 
-def write(name, title, meshes, collision=None, extra="", mode=0, solid=True):
+def write(name, title, meshes, collision=None, extra="", mode=0, solid=True, shadow=True):
     """The .sco of an object and its models: meshes is a list of (file, Mesh, lines after it)."""
     text = f"[friendlyname]\n{title}\n\n[groups]\n1\nopenOMSI Depot\n\n"
     text += extra
@@ -52,7 +55,7 @@ def write(name, title, meshes, collision=None, extra="", mode=0, solid=True):
     if collision:
         collision.save(f"{OUT}/model/{name}_hit.o3d")
         text += f"[collision_mesh]\n{name}_hit.o3d\n\n"
-    text += f"[NightMapMode]\n{mode}\n\n[shadow]\n\n"
+    text += f"[NightMapMode]\n{mode}\n\n" + "[shadow]\n\n" * shadow
     text += "[fixed]\n\n"
     if not collision or not solid:
         text += "[nocollision]\n"
@@ -1247,6 +1250,8 @@ def main():
     os.makedirs(f"{OUT}/model", exist_ok=True)
     for make in (hall, door, sliding_door, hinged_door, crane, ground, canopy, wash, gate, names, fence, corner):
         make()
+    with open(f"{os.path.dirname(sys.argv[1])}/raw/tex/tree_sizes.json") as f:
+        around.make(write, PLACES, json.load(f))
     with open(f"{OUT}/places.json", "w") as f:
         json.dump(PLACES, f)
 
