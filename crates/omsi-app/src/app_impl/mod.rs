@@ -28,6 +28,7 @@ mod mouse_grab;
 mod quick_actions;
 pub(crate) mod replay;
 pub(crate) mod replay_files;
+pub(crate) mod road_closures;
 mod room_world;
 pub(crate) mod rooms;
 pub(crate) mod saves;

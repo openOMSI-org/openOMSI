@@ -207,6 +207,7 @@ impl TrafficSim {
             reaction_factor: 1.0,
             honk_factor: 1.0,
             recklessness: 0.0,
+            cyclists: Default::default(),
             overtaking: Default::default(),
             drivers_greet: false,
             greeting_flash: Default::default(),

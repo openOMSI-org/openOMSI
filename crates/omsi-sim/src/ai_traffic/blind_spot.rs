@@ -143,7 +143,7 @@ impl crate::vehicle::VehicleInstance {
 
 impl super::TrafficSim {
     /// What stands beside and behind the player's bus now (#2090): the AI cars around it,
-    /// measured in the bus's own frame. A car already taken off the road does not count.
+    /// measured in the bus's own frame.
     pub fn blind_spot(&self, player: PlayerBox) -> BlindSpot {
         self.blind_spot_with(player, Zone::DEFAULT)
     }
@@ -151,10 +151,7 @@ impl super::TrafficSim {
     /// [`TrafficSim::blind_spot`] with zones of the caller's size.
     pub fn blind_spot_with(&self, player: PlayerBox, zone: Zone) -> BlindSpot {
         rise(
-            self.cars
-                .iter()
-                .filter(|c| !c.gone)
-                .map(|c| (c.vehicle.position, c.half_width)),
+            self.cars.iter().map(|c| (c.vehicle.position, c.half_width)),
             player,
             zone,
         )
@@ -185,6 +182,22 @@ mod tests {
         );
         assert_eq!(spot.left, Some(1.5));
         assert!(spot.right.is_none());
+    }
+
+    #[test]
+    fn a_cyclist_whose_ride_is_over_still_counts() {
+        use super::super::lateral_tests::{
+            Fixture, add_car, car, car_mut, net_of, street, traffic,
+        };
+        let f = Fixture::new();
+        let mut t = traffic(&f, net_of(vec![street(0.0, 0.0, 0.0, 200.0)], &[]));
+        let rider = add_car(&mut t, &f, 0, 50.0, 0xb1, Some(5.0));
+        let c = car_mut(&mut t, rider);
+        c.state.cyclist = true;
+        c.gone = true;
+        let mut player = bus();
+        player.0 = car(&t, rider).unwrap().vehicle.position - DVec3::X * 3.5;
+        assert!(t.blind_spot(player).right.is_some());
     }
 
     #[test]

@@ -117,8 +117,8 @@ fn a_fast_car_with_weak_brakes_keeps_its_parking_plan_and_signal() {
 
 /// A vehicle type with no model and no scripts, in a folder of its own.
 pub(crate) struct Fixture {
-    dir: std::path::PathBuf,
-    pub ty: Arc<VehicleType>,
+    pub(crate) dir: std::path::PathBuf,
+    pub(crate) ty: Arc<VehicleType>,
 }
 
 impl Fixture {
@@ -238,7 +238,7 @@ pub(super) fn car_mut(t: &mut TrafficSim, id: u64) -> &mut AiCar {
     t.cars.iter_mut().find(|c| c.id == id).unwrap()
 }
 
-fn set_route(t: &mut TrafficSim, id: u64, route: Vec<usize>, s: f32) {
+pub(crate) fn set_route(t: &mut TrafficSim, id: u64, route: Vec<usize>, s: f32) {
     let TrafficSim { net, cars, .. } = t;
     cars.iter_mut()
         .find(|c| c.id == id)
