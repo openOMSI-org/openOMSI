@@ -1214,6 +1214,7 @@ impl Settings {
                 "voice_enabled" | "voice_mode" | "voice_mic_gain" | "voice_threshold_db" | "voice_input_device" | "voice_volume" | "voice_volume_nearby" | "voice_volume_radio" | "voice_range" | "voice_talker_list" | "voice_all_off" => s.read_voice(&k, v),
                 "share_my_bus" => s.share_my_bus = b(v),
                 "remote_cockpit" => s.remote_cockpit = b(v), "stream_overlay" => s.stream_overlay = b(v),
+                "stream_overlay_offered" => s.stream_overlay_offered = b(v),
                 "streamer_mode" => s.streamer_mode = b(v),
                 "stream_overlay_port" => s.stream_overlay_port = v.parse::<u16>().ok().filter(|p| *p > 0).unwrap_or(s.stream_overlay_port),
                 "remote_cockpit_port" => s.remote_cockpit_port = v.parse::<u16>().ok().filter(|p| *p > 0).unwrap_or(s.remote_cockpit_port),
@@ -1427,7 +1428,7 @@ impl Settings {
         text.push_str(&format!("voice_volume={}\nvoice_volume_nearby={}\nvoice_volume_radio={}\nvoice_range={}\nvoice_talker_list={}\nvoice_all_off={}\n", self.voice_volume, self.voice_volume_nearby, self.voice_volume_radio, self.voice_range, self.voice_talker_list as u8, self.voice_all_off as u8));
         text.push_str(&format!("share_my_bus={}\n", self.share_my_bus as u8));
         text.push_str(&format!("player_collisions={}\nremote_cockpit={}\nremote_cockpit_port={}\n", self.player_collisions as u8, self.remote_cockpit as u8, self.remote_cockpit_port));
-        text.push_str(&format!("stream_overlay={}\nstream_overlay_port={}\nstreamer_mode={}\n", self.stream_overlay as u8, self.stream_overlay_port, self.streamer_mode as u8));
+        text.push_str(&format!("stream_overlay={}\nstream_overlay_offered={}\nstream_overlay_port={}\nstreamer_mode={}\n", self.stream_overlay as u8, self.stream_overlay_offered as u8, self.stream_overlay_port, self.streamer_mode as u8));
         text.push_str(&format!("windy_trees={}\nmoving_tree_shadows={}\nstars_twinkle={}\n", self.windy_trees as u8, self.moving_tree_shadows as u8, self.stars_twinkle as u8));
         text.push_str(&format!("rain_lights={}\n", self.rain_lights as u8));
         text.push_str(&format!("window_frost={}\n", self.window_frost as u8));
