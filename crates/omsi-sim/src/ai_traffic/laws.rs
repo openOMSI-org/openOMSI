@@ -48,6 +48,8 @@ pub struct TrafficLaws {
     /// are provided, they are added together (e.g. British "10% + 2 mph" informal rule).
     pub speeding_tolerance_kmh: f32,
     pub speeding_tolerance_percentage: f32,
+    /// Don't apply a tolerance cap for AI drivers.
+    pub uncapped: bool,
 }
 
 impl Default for TrafficLaws {
@@ -59,6 +61,7 @@ impl Default for TrafficLaws {
             default_speed_limit_kmh: 50.0,
             speeding_tolerance_kmh: 0.0,
             speeding_tolerance_percentage: 0.0,
+            uncapped: true,
         }
     }
 }
@@ -73,6 +76,7 @@ impl TrafficLaws {
             "br" => Some(TrafficLaws {
                 default_speed_limit_kmh: 60.0,
                 speeding_tolerance_kmh: 7.0,
+                uncapped: false,
                 ..none
             }),
             "us" => Some(TrafficLaws {
@@ -80,12 +84,14 @@ impl TrafficLaws {
                 all_way_stop: true,
                 default_speed_limit_kmh: 25.0 * MPH_TO_KMH,
                 speeding_tolerance_kmh: 5.0 * MPH_TO_KMH,
+                uncapped: false,
                 ..none
             }),
             "de" => Some(TrafficLaws {
                 let_bus_out: true,
                 default_speed_limit_kmh: 50.0,
                 speeding_tolerance_kmh: 3.0,
+                uncapped: false,
                 ..none
             }),
             "gb" | "uk" => Some(TrafficLaws {
@@ -93,12 +99,14 @@ impl TrafficLaws {
                 default_speed_limit_kmh: 30.0 * MPH_TO_KMH,
                 speeding_tolerance_kmh: 2.0 * MPH_TO_KMH,
                 speeding_tolerance_percentage: 0.1,
+                uncapped: false,
                 ..none
             }),
             "ru" => Some(TrafficLaws {
                 let_bus_out: true,
                 default_speed_limit_kmh: 60.0,
                 speeding_tolerance_kmh: 20.0,
+                uncapped: false,
                 ..none
             }),
             _ => None,

@@ -1204,10 +1204,10 @@ impl TrafficSim {
                     continue;
                 }
                 let v = o.state.speed;
-                let v_max = ((self.net.lanes[l]
-                    .adjusted_speed_limit_kmh(&self.laws)
-                    .max(self.net.lanes[opp].adjusted_speed_limit_kmh(&self.laws))
-                    * o.state.desire)
+                let v_max = (o
+                    .state
+                    .wanted_speed(&self.net.lanes[l])
+                    .max(o.state.wanted_speed(&self.net.lanes[opp]))
                     .min(o.state.max_speed_kmh)
                     / 3.6)
                     .max(v);

@@ -10,6 +10,7 @@ const LAWS: TrafficLaws = TrafficLaws {
     default_speed_limit_kmh: 50.0,
     speeding_tolerance_kmh: 0.0,
     speeding_tolerance_percentage: 0.0,
+    uncapped: true,
 };
 
 #[test]

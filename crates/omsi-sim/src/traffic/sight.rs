@@ -30,8 +30,6 @@ impl AiState {
 
     /// The speed (m/s) this driver goes on `lane` in the weather there is.
     pub fn lane_speed(&self, lane: &Lane) -> f32 {
-        self.weather_speed(
-            (lane.adjusted_speed_limit_kmh(&self.laws) * self.desire).min(self.max_speed_kmh) / 3.6,
-        )
+        self.weather_speed(self.wanted_speed(lane).min(self.max_speed_kmh) / 3.6)
     }
 }

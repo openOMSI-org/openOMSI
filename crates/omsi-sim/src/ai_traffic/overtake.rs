@@ -119,7 +119,7 @@ pub fn time_past(
 /// The speed (m/s) a car at `st` gets up to at most going round something on `lane`, in the
 /// weather there is: counted on a clear day's, a pass in fog took longer than it was given.
 pub(super) fn pass_speed(st: &AiState, lane: &crate::traffic::Lane) -> f32 {
-    let dry = (lane.adjusted_speed_limit_kmh(&st.laws) * st.desire).min(st.max_speed_kmh) / 3.6;
+    let dry = st.wanted_speed(lane).min(st.max_speed_kmh) / 3.6;
     st.weather_speed(dry.clamp(4.0, PASS_SPEED))
 }
 

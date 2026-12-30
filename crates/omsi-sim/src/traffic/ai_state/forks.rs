@@ -76,6 +76,7 @@ mod tests {
         default_speed_limit_kmh: 50.0,
         speeding_tolerance_kmh: 0.0,
         speeding_tolerance_percentage: 0.0,
+        uncapped: true,
     };
 
     /// A ring of eight arcs (0-7, `radius` m) with an exit (8-11) after every other one, and

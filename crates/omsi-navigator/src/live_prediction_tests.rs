@@ -8,6 +8,7 @@ const LAWS: TrafficLaws = TrafficLaws {
     default_speed_limit_kmh: 50.0,
     speeding_tolerance_kmh: 0.0,
     speeding_tolerance_percentage: 0.0,
+    uncapped: true,
 };
 
 fn straight_lane(x0: f64, x1: f64, speed_limit_kmh: f32) -> Lane {

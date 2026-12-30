@@ -432,6 +432,19 @@ impl AiState {
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
+    /// Wanted speed along a `lane`.
+    pub fn wanted_speed(&self, lane: &Lane) -> f32 {
+        if self.priority_drive {
+            (lane.nominal_speed_limit_kmh(&self.laws) * EMERGENCY_LIMIT_FACTOR)
+                .min(lane.nominal_speed_limit_kmh(&self.laws) + EMERGENCY_LIMIT_PLUS)
+        } else if self.laws.uncapped {
+            lane.nominal_speed_limit_kmh(&self.laws) * self.desire.max(self.pace)
+        } else {
+            (lane.nominal_speed_limit_kmh(&self.laws) * self.desire.max(self.pace))
+                .min(lane.adjusted_speed_limit_kmh(&self.laws))
+        }
+    }
+
     /// The lanes ahead, nearest first: `planned_next`, then the rest of the plan.
     pub fn upcoming(&self) -> impl Iterator<Item = usize> + '_ {
         self.planned_next

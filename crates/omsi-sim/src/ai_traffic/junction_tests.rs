@@ -12,6 +12,7 @@ const LAWS: TrafficLaws = TrafficLaws {
     default_speed_limit_kmh: 50.0,
     speeding_tolerance_kmh: 0.0,
     speeding_tolerance_percentage: 0.0,
+    uncapped: true,
 };
 
 /// Lanes 0 (150 m north to the line), 1 (the crossing object's path, 20 m, light 0), 2
