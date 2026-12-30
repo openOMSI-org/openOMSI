@@ -91,8 +91,14 @@ pub fn overtaking_lane(net: &Network, l: usize) -> bool {
 impl TrafficSim {
     /// Fewer random cars appear in lane `l` if it is one for overtaking: the lanes of a fast
     /// road are one road, which each of them filled as if it were a road of its own.
+    /// (Not where a lane of the road took over the cars of a spline laid on it: the map gave
+    /// each its share, and the cars taken off jammed the streets around.)
     pub(super) fn thin_overtaking_lane(&mut self, l: usize) {
-        if overtaking_lane(&self.net, l) {
+        let took_over = |l: usize| self.net.lanes[l].took_over;
+        if overtaking_lane(&self.net, l)
+            && !took_over(l)
+            && !keep_side(&self.net, l).is_some_and(took_over)
+        {
             self.net.lanes[l].density *= OVERTAKING_SHARE;
         }
     }

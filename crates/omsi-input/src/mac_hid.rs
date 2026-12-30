@@ -42,6 +42,9 @@ pub struct HidAxes {
 
 pub struct MacHid {
     manager: CFRetained<IOHIDManager>,
+    // IOKit uses both objects again when removing its sources at shutdown.
+    run_loop: CFRetained<CFRunLoop>,
+    mode: CFRetained<CFString>,
     devices: Vec<Device>,
     last_scan: Option<std::time::Instant>,
     /// The devices of the last scan, in address order (each held by `devices` or the manager)
@@ -50,6 +53,16 @@ pub struct MacHid {
 
 // (the manager and the devices are only touched from the thread that polls the controllers)
 unsafe impl Send for MacHid {}
+
+impl Drop for MacHid {
+    fn drop(&mut self) {
+        unsafe {
+            self.manager
+                .unschedule_from_run_loop(&self.run_loop, &self.mode)
+        };
+        self.manager.close(0);
+    }
+}
 
 fn string_property(device: &IOHIDDevice, key: &str) -> Option<String> {
     let v = device.property(&CFString::from_str(key))?;
@@ -97,21 +110,21 @@ impl MacHid {
             log::warn!("HID: no run loop; wheels and pedals are read through gilrs");
             return None;
         };
-        unsafe {
-            manager.schedule_with_run_loop(&run_loop, &CFString::from_static_str(RUN_LOOP_MODE))
+        let mut h = MacHid {
+            manager,
+            run_loop,
+            mode: CFString::from_static_str(RUN_LOOP_MODE),
+            devices: Vec::new(),
+            last_scan: None,
+            seen: None,
         };
-        if manager.open(0) != 0 {
+        unsafe { h.manager.schedule_with_run_loop(&h.run_loop, &h.mode) };
+        if h.manager.open(0) != 0 {
             log::warn!(
                 "HID: cannot open the device manager; wheels and pedals are read through gilrs"
             );
             return None;
         }
-        let mut h = MacHid {
-            manager,
-            devices: Vec::new(),
-            last_scan: None,
-            seen: None,
-        };
         h.scan();
         Some(h)
     }
@@ -125,7 +138,7 @@ impl MacHid {
             return;
         }
         self.last_scan = Some(std::time::Instant::now());
-        CFRunLoop::run_in_mode(Some(&CFString::from_static_str(RUN_LOOP_MODE)), 0.0, false);
+        CFRunLoop::run_in_mode(Some(&self.mode), 0.0, false);
         let Some(set) = self.manager.devices() else {
             self.devices.clear();
             self.seen = None;

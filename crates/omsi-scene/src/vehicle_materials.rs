@@ -453,6 +453,11 @@ pub fn material_alpha(
         .iter()
         .filter(|o| !o.item && omsi_sim::vehicle::override_slot(materials, o) == Some(slot))
         .collect();
+    resolved_alpha(&mine)
+}
+
+/// Alpha of the base overrides of a single, already resolved material slot.
+pub(super) fn resolved_alpha(mine: &[&MaterialDef]) -> AlphaMode {
     let plain = || mine.iter().filter(|o| o.change.is_none());
     plain()
         .rev()
