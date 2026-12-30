@@ -8,6 +8,10 @@ impl App {
     pub(super) fn frame_lan(&mut self, dt: f32) {
         // (before anything is received: the first lines of a session come at once)
         crate::player_list::mark_blocked(self);
+        let behind = self.traffic_time_behind();
+        if let Some(t) = self.session.traffic.as_mut() {
+            t.behind = behind;
+        }
         self.tick_lan(dt);
     }
 

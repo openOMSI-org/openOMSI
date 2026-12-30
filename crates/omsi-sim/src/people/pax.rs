@@ -271,6 +271,8 @@ pub struct Pax {
     pub access_via: Vec<DVec3>,
     /// When they last asked for the ramp (`PeopleSim::press_ramp_button`).
     pub ramp_pressed: f64,
+    /// The stop whose leaving event spawned them (`events::Event`), if any.
+    pub event_stop: Option<i64>,
     /// They gave up waiting for the ramp to get off here: no new attempt until the
     /// bus has driven on and stopped again.
     pub access_hold: bool,
@@ -368,6 +370,7 @@ impl Pax {
             access_anchor: None,
             access_via: Vec::new(),
             ramp_pressed: f64::NEG_INFINITY,
+            event_stop: None,
             access_hold: false,
         }
     }

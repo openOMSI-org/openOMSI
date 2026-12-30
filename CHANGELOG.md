@@ -47,6 +47,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
   brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
   at night.
+- **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
+  avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
+  and a builders' store, beside the yard a brick factory and a works with silos. Behind them come woods, a
+  meadow with a path, fields, a town whose windows light up at night, and hills.
+- **The depot's signs name your own company** without a career too: the one of the *Companies* page you
+  changed last. A long name is written in two lines where that makes it easier to read.
 - **Scripts of objects can let one through**: `omsi.object.set_solid(id, false)` opens the way through a door
   for people and vehicles, `true` closes it.
 - **The test track's bus wash works**: *Refuel* and *Wash* in the game menu can be used inside it.
@@ -898,6 +904,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
+  at its last simulation step under the time of the frame. It now tells where the car is at that time.
+- **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the
+  pedals of any bicycle stood still.
+- **The navigator knows the junctions a map sets along its roads**: it left them out, said *Off route* on the
+  right road and could then follow the way back of the trip, as on MarLines M1 of Grande Porto.
 - **No more squares of light at night (Enhanced)**: the light that lit surfaces throw back on walls and
   roads near them stood there in small squares and as a faint grid, coarsest with *Lightweight ambient
   occlusion*. It fades out softly again (#5511).

@@ -9,7 +9,10 @@ mod clock;
 mod coupling;
 pub(crate) mod departure_check;
 mod depot;
+pub(crate) mod directions;
 mod editor_ops;
+pub(crate) mod events;
+pub(crate) mod exercises;
 mod hover;
 mod hud_arrange;
 pub(crate) use clock::{
