@@ -1057,13 +1057,8 @@ impl App {
             Btn::Edit(what) => self.touch_edit_do(what),
             Btn::Kneel => self.kneel(),
             Btn::Sit => {
-                if down
-                    && self
-                        .session
-                        .on_foot
-                        .as_ref()
-                        .is_some_and(|f| f.can_touch_sit())
-                {
+                let inside = (self.session.on_foot.as_ref()).is_some_and(|f| f.can_touch_sit());
+                if down && (inside || self.at_a_cab()) {
                     self.use_seat();
                 }
             }

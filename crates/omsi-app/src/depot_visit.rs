@@ -69,7 +69,10 @@ impl App {
                 chosen.unwrap_or(-1),
                 w.texture_budget_bytes(),
             ));
-            let (text, seconds) = depot_text(here + buses.len(), all);
+            let (mut text, seconds) = depot_text(here + buses.len(), all);
+            if crate::platform::touch_controls() {
+                text = without_key(&text, &omsi_ui::tr("Drive"));
+            }
             self.service_msg = Some((text, seconds));
             self.session.depot_ids.to_park = Some(buses.into());
             return;
@@ -131,5 +134,33 @@ fn depot_text(shown: usize, all: usize) -> (String, f32) {
             tr("Your depot: G at a bus's driver's door to drive it"),
             8.0,
         )
+    }
+}
+
+/// The text for a phone: the button's name where the key G stands.
+fn without_key(text: &str, button: &str) -> String {
+    let key = (text.match_indices('G').map(|(i, _)| i))
+        .find(|i| !text[i + 1..].starts_with(|c: char| c.is_ascii_alphabetic()));
+    match key {
+        Some(i) => format!("{}\"{button}\"{}", &text[..i], &text[i + 1..]),
+        None => text.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_key;
+
+    #[test]
+    fn a_phone_reads_the_button_instead_of_the_key() {
+        assert_eq!(
+            without_key("der Grafikspeicher fasst. G an einer Fahrertür", "Fahren"),
+            "der Grafikspeicher fasst. \"Fahren\" an einer Fahrertür"
+        );
+        assert_eq!(
+            without_key("문에서 G를 누르면", "운전"),
+            "문에서 \"운전\"를 누르면"
+        );
+        assert_eq!(without_key("empty", "Drive"), "empty");
     }
 }
