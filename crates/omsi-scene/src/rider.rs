@@ -4,11 +4,11 @@
 mod helmet;
 pub use helmet::Helmets;
 
-use crate::driver::{DriverCar, cached_type, driver_type_in, figure, read_ahead};
+use crate::driver::{DriverCar, cached_type, driver_type_in, figure, read_ahead, skin_vertices};
 use glam::{Mat4, Vec3};
 use omsi_render::{Renderer, Scene};
 use omsi_sim::human::{
-    Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, head_slot, skin_from,
+    Activity, BODY_SLOTS, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, head_slot, skin_from,
 };
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
@@ -50,6 +50,7 @@ pub struct Rider {
     helmet: Option<(usize, Mat4)>,
     head: Mat4,
     skins: Vec<(Vec<Vec3>, Vec<Vec3>)>,
+    on_gpu: bool,
     /// How far the foot is on the ground (0 … 1).
     waits: f32,
     owed: f32,
@@ -92,6 +93,7 @@ pub fn read(world: &crate::World, pick: u64) -> Reading {
 }
 
 impl Rider {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         world: &crate::World,
         renderer: &Renderer,
@@ -99,14 +101,24 @@ impl Rider {
         helmets: &Helmets,
         v: &impl DriverCar,
         (ty, pick): (Arc<HumanType>, u64),
+        gpu: bool,
     ) -> Rider {
+        let figure = figure::upload(world, renderer, scene, &ty, v.position());
+        let curled = curl_hands(&ty, GRIP_RADIUS);
+        let on_gpu = gpu
+            && ty.meshes.iter().enumerate().all(|(k, m)| {
+                let mut rest = m.data.clone();
+                (rest.positions, rest.normals) = curled[k].clone();
+                renderer.set_mesh_skin(scene, figure.0[k].0, &rest, &skin_vertices(m))
+            });
         Rider {
-            curled: curl_hands(&ty, GRIP_RADIUS),
+            curled,
             held: grip_centres(&ty, GRIP_RADIUS),
             fix: [Vec3::ZERO; 2],
             seed: pick as u32,
             pose: Pose::new(pick as u32),
-            figure: figure::upload(world, renderer, scene, &ty, v.position()),
+            figure,
+            on_gpu,
             helmet: helmet::fit(&ty).map(|fit| {
                 (
                     helmets.another(renderer, scene, pick as u32, v.position()),
@@ -192,7 +204,8 @@ impl Rider {
         away: f32,
     ) {
         let every = match away {
-            a if a < 35.0 => 0.0,
+            a if a < 12.0 => 0.0,
+            a if a < 35.0 => 1.0 / 30.0,
             a if a < 90.0 => 1.0 / 20.0,
             _ => 1.0 / 8.0,
         };
@@ -209,6 +222,8 @@ impl Rider {
                 self.hold_bars(v, &posed.bones, 1.0);
             }
             self.settled = true;
+            // (not all of them in the same frame)
+            self.owed = (self.seed % 2) as f32 * 0.02;
             self.skin(renderer, scene, v);
         } else if self.owed >= every {
             let dt = std::mem::take(&mut self.owed);
@@ -236,6 +251,12 @@ impl Rider {
         }
         self.hold_bars(v, &posed.bones, 0.2);
         self.head = posed.bones[head_slot()].into();
+        if self.on_gpu {
+            for &(mesh, _) in &self.figure.0 {
+                renderer.pose_skinned_mesh(scene, mesh, &posed.bones, BODY_SLOTS);
+            }
+            return;
+        }
         for (k, m) in self.ty.meshes.iter().enumerate() {
             let (pos, nrm) = &mut self.skins[k];
             skin_from(m, &self.curled[k], &posed.bones, pos, nrm);

@@ -5,6 +5,15 @@ use super::*;
 /// The meshes with their instances (hidden until posed), and the textures and materials made.
 pub(crate) type Uploaded = (Vec<(MeshId, usize)>, (Vec<TextureId>, Vec<MaterialId>));
 
+/// The bones and weights of `mesh`'s vertices as the GPU skins them.
+pub fn skin_vertices(mesh: &omsi_sim::human::HumanMesh) -> Vec<omsi_render::SkinVertex> {
+    let vertex = |i: &omsi_sim::human::Influence| omsi_render::SkinVertex {
+        bones: i.slot,
+        weights: i.weight,
+    };
+    mesh.skin.iter().map(vertex).collect()
+}
+
 pub(crate) fn upload(
     world: &crate::World,
     renderer: &Renderer,

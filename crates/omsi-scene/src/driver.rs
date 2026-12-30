@@ -54,6 +54,7 @@ mod cab_hands;
 mod car;
 pub mod character;
 pub(crate) mod figure;
+pub use figure::skin_vertices;
 mod lap;
 mod own_hands;
 mod person_frame;
