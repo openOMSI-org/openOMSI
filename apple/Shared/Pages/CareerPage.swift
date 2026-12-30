@@ -537,6 +537,11 @@ private struct Today: View {
             let chosen = bus.flatMap { b in b.isEmpty || fit.contains { $0.id == b } ? b : nil } ?? fit.first?.id ?? ""
             Button { once { await m.startShift(store, bus: chosen) } } label: { Label("Start the shift", systemImage: "play.fill") }
                 .buttonStyle(.launcher(.primary, big: true)).disabled(busy || waiting || running || store.lists.vehicles.isEmpty)
+            if !chosen.isEmpty {
+                Button { once { await m.startShift(store, bus: chosen, fromDepot: true) } } label: { Label("From the depot", systemImage: "figure.walk") }
+                    .buttonStyle(.launcher(.plain, big: true)).disabled(busy || waiting || running || store.lists.vehicles.isEmpty)
+                    .help("Walk to your bus, get in and drive out of the gate into your shift")
+            }
             if c.firm?.buses.isEmpty == false {
                 SelectField(options: [(value: "", label: String(localized: "A bus lent by the town"))] + fit.map { (value: $0.id, label: m.name($0)) }, selection: chosen, onChange: { bus = $0 })
                     .frame(maxWidth: 280)

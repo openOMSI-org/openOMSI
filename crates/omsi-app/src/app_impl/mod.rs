@@ -10,6 +10,7 @@ mod clock;
 mod coupling;
 pub(crate) mod departure_check;
 mod depot;
+pub(crate) mod depot_leave;
 pub(crate) mod directions;
 mod editor_ops;
 pub(crate) mod events;

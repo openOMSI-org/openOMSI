@@ -109,6 +109,9 @@ impl App {
             return;
         }
         if !self.shell_takes_mouse() {
+            if self.frame_fade(dt) {
+                return;
+            }
             if self.shell.showing() {
                 self.shell.clear();
             }

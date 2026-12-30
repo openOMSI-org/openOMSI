@@ -173,19 +173,19 @@ function takeBus(c, id) {
   return true;
 }
 
-async function drive(shift, day, done) {
+async function drive(shift, day, done, own = {}) {
   const { choice, extra } = dutyOf(shift, day, done);
   choose(choice);
   // (another map had it fitted to its years; the roster is of the career's own date)
   if (S.choice.date !== choice.date) choose({ date: choice.date });
   await updateHof();
-  return start(extra);
+  return start({ ...extra, ...own });
 }
 
-async function driveShift(c, shift, bus) {
+async function driveShift(c, shift, bus, own) {
   if (!takeBus(c, bus)) return;
   if ((await act('go', { bus })) === undefined) return;
-  if (!(await drive(shift, c.date, 0))) await act('stand_down');
+  if (!(await drive(shift, c.date, 0, own))) await act('stand_down');
 }
 
 /** Back into the game after a break: from the first trip of the shift that is still to drive. */
@@ -278,6 +278,7 @@ function Today({ view }) {
                 ${!running && !trips.length && html`<${Button} label="Put the shift back" disabled=${busy} onClick=${once(() => act('stand_down'))} />`}`
             : shift
               ? html`<${Button} big kind="primary" icon="play" label="Start the shift" disabled=${busy || waiting || !s.vehicles} onClick=${once(() => driveShift(c, shift, bus))} />
+                  ${bus && html`<${Button} big icon="person" label="From the depot" title="Walk to your bus, get in and drive out of the gate into your shift" disabled=${busy || waiting || !s.vehicles} onClick=${once(() => driveShift(c, shift, bus, { from_depot: true }))} />`}
                   <${ShiftBus} c=${c} bus=${bus} setBus=${setBus} />
                   <${Button} label=${c.firm ? 'Leave today to the drivers' : 'Stay at home'} disabled=${busy || waiting} onClick=${endDay} />`
               : html`<${Button} big kind="primary" icon="right" label="Go on to tomorrow" disabled=${busy} onClick=${endDay} />`}

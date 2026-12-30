@@ -169,6 +169,8 @@ pub struct GlobalCfg {
     pub entry_points: Vec<EntryPoint>,
     /// Where the buses of the player's depot stand (openOMSI's `[openomsi_bays]`).
     pub bays: Vec<Bay>,
+    /// The way out of the depot: x, y and how near counts (openOMSI's `[openomsi_exit]`).
+    pub exit: Option<[f64; 3]>,
     pub spline_obj_types: Vec<String>,
     pub scen_obj_list: Vec<String>,
     pub tiles: Vec<MapTileRef>,
@@ -355,6 +357,7 @@ impl GlobalCfg {
                         });
                     }
                 }
+                "openomsi_exit" => g.exit = Some(r.f64s()),
                 "openomsi_flat" => {
                     let reach = r.i32().clamp(0, MAX_FLAT_REACH);
                     let file = r.str().to_string();

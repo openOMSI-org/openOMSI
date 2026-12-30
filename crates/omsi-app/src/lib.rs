@@ -601,6 +601,20 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     Ok(Some(args))
 }
 
+/// What `build_app` settles of a duty, for one that begins in a running game.
+pub(crate) fn start_on_duty(args: &mut Args) {
+    let settings = settings::Settings::load();
+    if settings.time_sync {
+        real_time::start_at_now(args);
+    }
+    season_phase::apply_season_date(args);
+    place_on_duty(args);
+    if args.drive_keys.eq_ignore_ascii_case("simple") {
+        args.drive_keys = settings.drive_keys.clone();
+    }
+    args.session_settings = startup::SessionSettings::for_session(&settings, args);
+}
+
 /// The game for `args`, ready for its window; None when there is no window to open (a
 /// picture or a model was written instead).
 /// Boxed: moved by value, it fills the 1 MB stack of an iPhone's main thread.

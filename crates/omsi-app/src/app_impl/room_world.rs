@@ -166,7 +166,7 @@ impl App {
         }
     }
 
-    fn clear_room_world(&mut self) {
+    pub(super) fn clear_room_world(&mut self) {
         self.pipeline = Default::default();
         self.gfx.streamer = None;
         self.world = None;

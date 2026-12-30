@@ -410,6 +410,9 @@ impl App {
         raw_dt: f32,
     ) -> bool {
         self.tick_room_switch(raw_dt);
+        if !self.tick_leaving(event_loop, raw_dt) {
+            return false;
+        }
         if self.net.room.loading() {
             self.gfx.loading.update(
                 omsi_loading::Phase::Room,

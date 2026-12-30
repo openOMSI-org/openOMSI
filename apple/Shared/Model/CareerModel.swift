@@ -407,10 +407,10 @@ final class CareerModel {
     func name(_ b: FirmBus) -> String { kept(b)?.name ?? b.model.name }
     func kept(_ b: FirmBus) -> DepotBus? { depot.first { $0.id == b.depot_bus } }
 
-    func startShift(_ store: LauncherStore, bus: String) async {
+    func startShift(_ store: LauncherStore, bus: String, fromDepot: Bool = false) async {
         guard let c = view?.career, let shift = c.today?.shift, let look = look(store, c, bus) else { return }
         guard await act(store, "go", ["bus": bus]) != nil else { return }
-        if !drive(store, shift, c.date, done: 0, look) { await act(store, "stand_down") }
+        if !drive(store, shift, c.date, done: 0, look, fromDepot: fromDepot) { await act(store, "stand_down") }
     }
 
     /// Back into the game: from the first trip of the shift that is still to drive.
@@ -434,7 +434,7 @@ final class CareerModel {
         return Look(file: v.file, kept: own, lent: c.firm != nil && own == nil)
     }
 
-    private func drive(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, _ look: Look) -> Bool {
+    private func drive(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, _ look: Look, fromDepot: Bool = false) -> Bool {
         let d = model("dutyOf", shift.plain, day, done)
         guard case .object(var extra)? = d["extra"], let choice = d["choice"] else { return false }
         store.act("lan", ["mode": "off"])
@@ -451,6 +451,7 @@ final class CareerModel {
         }
         store.act("hof", ["hof": ""])
         if let b = look.kept { extra["depot"] = .string(b.id) }
+        if fromDepot { extra["from_depot"] = .bool(true) }
         return store.start(duty: extra.mapValues(\.any))
     }
 
