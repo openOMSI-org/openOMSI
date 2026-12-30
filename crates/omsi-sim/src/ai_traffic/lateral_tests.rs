@@ -118,7 +118,7 @@ fn a_fast_car_with_weak_brakes_keeps_its_parking_plan_and_signal() {
 /// A vehicle type with no model and no scripts, in a folder of its own.
 pub(crate) struct Fixture {
     dir: std::path::PathBuf,
-    ty: Arc<VehicleType>,
+    pub ty: Arc<VehicleType>,
 }
 
 impl Fixture {
