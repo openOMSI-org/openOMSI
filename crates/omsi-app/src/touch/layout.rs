@@ -321,7 +321,7 @@ impl App {
             pad + self.input.touch.stick_r + 10.0 * u,
             h - pad - self.input.touch.stick_r - 10.0 * u,
         );
-        let at_a_cab = self.at_a_cab();
+        let at_a_cab = self.input.touch.at_a_cab;
         if let Some(f) = self
             .session
             .on_foot
