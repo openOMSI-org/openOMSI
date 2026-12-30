@@ -12,9 +12,6 @@ planters.o3d
 d_paint.png
 0
 
-[matl_roughness]
-0.55
-
 [matl]
 d_wood.jpg
 0

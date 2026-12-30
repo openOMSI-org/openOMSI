@@ -18,9 +18,6 @@ crane_rails.o3d
 d_paint.png
 0
 
-[matl_roughness]
-0.55
-
 [mesh]
 crane_bridge.o3d
 
@@ -37,9 +34,6 @@ d_metal.png
 [matl]
 d_paint.png
 0
-
-[matl_roughness]
-0.55
 
 [matl]
 d_decal.png
@@ -66,9 +60,6 @@ d_metal.png
 [matl]
 d_paint.png
 0
-
-[matl_roughness]
-0.55
 
 [mesh]
 crane_rope.o3d
@@ -99,9 +90,6 @@ d_metal.png
 [matl]
 d_paint.png
 0
-
-[matl_roughness]
-0.55
 
 [NightMapMode]
 0

@@ -47,7 +47,8 @@
     g.putImageData(d, 0, 0);
     extra?.(g, side);
     jpg(name + ".jpg", c);
-    await maps(name, photo);
+    // (the yard fills the screen: its relief cost a phone one frame in five)
+    if (!["d_asphalt", "d_concrete"].includes(name)) await maps(name, photo);
   }
   async function maps(name, photo, side = 512) {
     const [n, h] = canvas(side);

@@ -28,9 +28,6 @@ d_metal.png
 d_paint.png
 0
 
-[matl_roughness]
-0.55
-
 [matl]
 d_decal.png
 0
@@ -57,9 +54,6 @@ d_metal.png
 d_paint.png
 0
 
-[matl_roughness]
-0.55
-
 [mesh]
 brush_side.o3d
 
@@ -77,9 +71,6 @@ d_metal.png
 d_paint.png
 0
 
-[matl_roughness]
-0.55
-
 [mesh]
 brush_top.o3d
 
@@ -96,9 +87,6 @@ d_metal.png
 [matl]
 d_paint.png
 0
-
-[matl_roughness]
-0.55
 
 [NightMapMode]
 0

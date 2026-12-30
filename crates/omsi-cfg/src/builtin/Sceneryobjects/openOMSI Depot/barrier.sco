@@ -31,18 +31,12 @@ d_lamp.png
 d_paint.png
 0
 
-[matl_roughness]
-0.55
-
 [mesh]
 barrier_arm.o3d
 
 [matl]
 d_paint.png
 0
-
-[matl_roughness]
-0.55
 
 [collision_mesh]
 barrier_hit.o3d

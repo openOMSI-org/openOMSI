@@ -21,7 +21,6 @@ PLACES = []
 NORTH, SOUTH, EAST, WEST, UP, DOWN = (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)
 
 LOOKS = {
-    "d_paint.png": "[matl_roughness]\n0.55\n",
     "d_metal.png": "[matl_metallic]\n0.85\n\n[matl_roughness]\n0.42\n",
     "d_lamp.png": "[matl_nightmap]\nd_lamp.png\n\n[matl_emissive]\n1\n0.96\n0.88\n1.6\n",
     "d_sheet.jpg": "[matl_nightmap]\nd_sheet.jpg\n",

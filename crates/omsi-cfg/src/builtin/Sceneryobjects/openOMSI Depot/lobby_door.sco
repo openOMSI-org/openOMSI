@@ -18,9 +18,6 @@ lobby_door_r.o3d
 d_paint.png
 0
 
-[matl_roughness]
-0.55
-
 [matl]
 d_glass.png
 0
@@ -39,9 +36,6 @@ lobby_door_l.o3d
 [matl]
 d_paint.png
 0
-
-[matl_roughness]
-0.55
 
 [matl]
 d_glass.png
