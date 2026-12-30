@@ -136,9 +136,19 @@ impl TrafficSim {
         None
     }
 
+    pub(super) fn same_motorway_joint(&self, a: usize, b: usize) -> bool {
+        a != b
+            && self.fast_joint(a, b)
+            && self.net.alongside(a, b)
+            && self.net.lanes[a]
+                .next
+                .iter()
+                .any(|n| self.net.lanes[b].next.contains(n))
+    }
+
     /// Two cars that have each other for their lead - a car that ended up in a bus's body,
     /// each finding the other in its way - wait for each other for good. The one further
-    /// along its lane (on the same lane; else the lower number) stops taking the other for
+    /// along the road (across lane boundaries too) stops taking the other for
     /// its lead for a few seconds and drives off.
     pub fn break_lead_pairs(&mut self) {
         let index: HashMap<u64, usize> = self
@@ -157,13 +167,36 @@ impl TrafficSim {
             let (sa, sb) = (&self.cars[a].state, &self.cars[b].state);
             let a_goes = if sa.lane == sb.lane {
                 sa.s > sb.s
-            } else {
+            } else if self.same_motorway_joint(sa.lane, sb.lane) {
+                // On a slip road the two cars may be side by side for several seconds.
+                // Use the same stable tie-break as the motorway merge.
                 c.id < bid
+            } else if sa.upcoming().any(|l| l == sb.lane) {
+                false
+            } else if sb.upcoming().any(|l| l == sa.lane) {
+                true
+            } else {
+                // On converging lanes the bus behind may reach past the other
+                // car's rear. Release the one ahead, still checking both bodies.
+                let a = car_foot(c, 0.);
+                let b = car_foot(&self.cars[b], 0.);
+                let along = (a.center - b.center).dot(a.fwd + b.fwd);
+                if a.fwd.dot(b.fwd) > 0. && along != 0. {
+                    along > 0.
+                } else {
+                    c.id < bid
+                }
             };
             let (go, other) = if a_goes { (a, bid) } else { (b, c.id) };
             pairs.push((go, other));
         }
         for (go, other) in pairs {
+            if self.cars[go]
+                .ignore_lead
+                .is_some_and(|(id, until)| id == other && until > self.time as f64)
+            {
+                continue;
+            }
             if omsi_cfg::flags::OMSI_DEBUG_STUCK.is_set() {
                 log::info!(
                     "t={:.1}: cars {} and {} each waited for the other: {} drives off",
@@ -305,6 +338,65 @@ impl TrafficSim {
         }
     }
 
+    /// A bus on the inside of a bend must wait for the rear section
+    /// outside it to cut in. The trailer can reach the front corner
+    /// without ever covering the lane beyond the bumper.
+    fn trailer_in_bend(&self, car: &AiCar, other: &AiCar, look: f32) -> Option<f32> {
+        let (st, lead) = (&car.state, &other.state);
+        if other.vehicle.trailers.is_empty()
+            || !other.is_bus()
+            || other.is_rail()
+            || lead.speed < 0.05
+            || st.lane == lead.lane
+            || st.upcoming().any(|l| l == lead.lane)
+        {
+            return None;
+        }
+        let (a, b) = (car_foot(car, 0.0), car_foot(other, 0.0));
+        let delta = b.center - a.center;
+        if (a.z - b.z).abs() > BODY_LEVEL
+            || a.fwd.dot(b.fwd) <= 0.0
+            || delta.dot(a.fwd + b.fwd) <= 0.0
+            || delta.length() > f64::from(st.front + look + other.tail)
+        {
+            return None;
+        }
+        let (shape, mut poses) = scenery::Shape::of(
+            &other.vehicle,
+            (lead.front, lead.rear, other.half_width),
+            other.body.position.z,
+        );
+        let path = lead.way(&self.net);
+        let mut sweep = Vec::new();
+        // Only the distance until the rear clears the leading bus's current position.
+        const STEP: f32 = 0.5;
+        other.body.predict(
+            &|d| path.point(d),
+            lead.speed,
+            STEP,
+            other.tail,
+            &mut |_, body| {
+                let at = body.position.truncate();
+                shape.follow(at, body.heading, &mut poses);
+                let boxes = shape.boxes(at, body.heading, body.position.z, &poses);
+                sweep.extend(boxes.iter().skip(1).map(|b| Footprint::from_obb(0, b, 0.0)));
+                false
+            },
+        );
+        let path = st.way(&self.net);
+        let mut gap = None;
+        car.body
+            .predict(&|d| path.point(d), st.speed, STEP, look, &mut |d, body| {
+                let nose = car_foot_at(car, body.position, body.heading, 0.0);
+                if sweep.iter().any(|part| nose.overlaps(part, 0.0)) {
+                    gap = Some((d - STEP).max(0.0));
+                    return true;
+                }
+                false
+            });
+        gap
+    }
+
     /// Another AI vehicle's body in car `i`'s way where the lanes do not show it: a bus
     /// standing in its bay across a turning path, a car stopped half inside a junction, the
     /// rear section of an articulated bus still swinging round, a car cutting in. The way
@@ -364,11 +456,36 @@ impl TrafficSim {
         if near.is_empty() {
             return None;
         }
+        let mut swept: Option<(Lead, usize)> = None;
+        if car.is_bus() && !car.is_rail() {
+            // The grid returns each vehicle's sections together.
+            let mut last = None;
+            for f in &near {
+                if last == Some(f.car) {
+                    continue;
+                }
+                last = Some(f.car);
+                if let Some(gap) = self.trailer_in_bend(car, &self.cars[f.car], look)
+                    && swept.is_none_or(|(l, _)| gap < l.gap)
+                {
+                    swept = Some((
+                        Lead {
+                            gap,
+                            ..Lead::default()
+                        },
+                        f.car,
+                    ));
+                }
+            }
+        }
         let hw = car.half_width as f64;
         let mut d = st.front + 0.2;
         let way = st.way(&self.net);
         let mut p3 = way.point(d);
         while d <= reach {
+            if swept.is_some_and(|(l, _)| l.gap <= d - st.front) {
+                return swept;
+            }
             // (finer close by, where the gap matters)
             let step = if d < st.front + 20.0 { 0.75 } else { 1.5 };
             let q3 = way.point(d + step);
@@ -409,7 +526,7 @@ impl TrafficSim {
             p3 = q3;
             d += step;
         }
-        None
+        swept
     }
 
     /// Would car `i`, driven along `way(d)` (the point of its origin `d` metres on, for d
@@ -1044,16 +1161,15 @@ impl TrafficSim {
     }
 }
 
-/// A car let go of a deadlock (`break_lead_pairs`) drives on through the other's place at
-/// no more than this (m/s, 5 km/h: OMSI lets the one of a blockade go first at 5 km/h) while
-/// the other is still within `IGNORE_CLOSE` (m) ahead.
+/// A driver released from a nearby lane conflict creeps at most this fast
+/// (5 km/h). A vehicle physically in the way still takes precedence.
 pub const IGNORE_CREEP: f32 = 5.0 / 3.6;
 pub const IGNORE_CLOSE: f32 = 12.0;
 
 impl AiCar {
     /// The most acceleration it may use now: `PULL_OUT_ACCEL` edging out round something
     /// standing close ahead; up to `IGNORE_CREEP` and no faster, eased in over half a second,
-    /// while it drives on through the car it ignores close ahead.
+    /// while it edges past the other vehicle.
     pub(super) fn creep_cap(&self) -> Option<f32> {
         let edging = self
             .passing

@@ -41,6 +41,7 @@ fn on_road(
             at,
             other_at: at,
             merge,
+            joins: merge,
             before: 2.0,
             after: 1.0,
             other_before: 2.0,
