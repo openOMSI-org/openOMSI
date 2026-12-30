@@ -55,13 +55,8 @@ pub const BEHIND: Spare = Spare {
     rest: 2.0,
 };
 
-/// The one that follows the other in already goes on doing so. Judged by `BEHIND` each step, it
-/// braked hard for the joint and let go again by turns.
-const KEPT: Spare = Spare {
-    headway: 0.0,
-    brake: 6.0,
-    rest: 0.5,
-};
+/// Seconds a car goes on counting as followed in after `follows_in` last said so.
+const KEPT_FOR: f64 = 0.25;
 
 /// Seconds a car stands at a joint where two lanes become one before it takes its turn.
 const ZIP_WAIT: f32 = 1.5;
@@ -303,8 +298,14 @@ impl TrafficSim {
         let (car, o) = (&self.cars[i], &self.cars[j]);
         // (one that gives way and can still stop has not decided yet)
         let decided = !self.net.must_yield(m, l) || !stops_before(o.state.speed, theirs);
-        let spare = if car.lead_car == Some(o.id) {
-            KEPT
+        let kept = |&(id, t): &(u64, f64)| id == o.id && self.time as f64 - t < KEPT_FOR;
+        let spare = if car.joined.as_ref().is_some_and(kept) {
+            // (it goes on as long as it need not brake harder than drivers usually do)
+            Spare {
+                headway: 0.0,
+                brake: car.state.ordinary_brake,
+                rest: 0.5,
+            }
         } else if theirs <= 0.3 {
             BEHIND
         } else {
@@ -590,6 +591,8 @@ mod tests {
         let nearer = edge.expect("20 m are enough") - 1.0;
         assert!(!follows(&t, nearer));
         t.cars[1].lead_car = Some(first);
+        assert!(!follows(&t, nearer), "ahead of it, but not followed in");
+        t.cars[1].joined = Some((first, t.time as f64));
         assert!(follows(&t, nearer), "it stopped for the car it followed");
         assert!(!follows(&t, 0.0), "side by side there is no room");
     }

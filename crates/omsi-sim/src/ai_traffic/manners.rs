@@ -63,7 +63,12 @@ impl TrafficSim {
     /// over into its lane (`let_merger_in`) - or, no courtesy, one joining its road ahead of
     /// it (`joining_lead`).
     pub(super) fn courtesy_lead(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
-        let lead = self.joining_lead(i, lead, by_lane);
+        let joined = self.joining_lead(i, lead, by_lane);
+        if joined.map(|l| l.1) != lead.map(|l| l.1) {
+            let id = joined.and_then(|l| l.1).map(|j| self.cars[j].id);
+            self.cars[i].joined = id.map(|id| (id, self.time as f64));
+        }
+        let lead = joined;
         let lead = self.let_ai_bus_out(i, lead, by_lane);
         self.let_merger_in(i, lead, by_lane)
     }

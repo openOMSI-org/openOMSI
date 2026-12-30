@@ -853,6 +853,32 @@ impl Network {
         Some((lane.length() - s + onward).min(REACH_MAX))
     }
 
+    /// Does another street lane go on beside the end of lane `i`, for 30 m at least and much
+    /// the same way? Where none does, the loaded part of the road ends.
+    pub(crate) fn is_dropped(&self, i: usize) -> bool {
+        let look = || {
+            let l = &self.lanes[i];
+            let near = self.lane_spans_within(l.end(), 6.0);
+            near.into_iter()
+                .any(|(o, _, to)| o != i && self.runs_on(o, to, l.end_heading(), 30.0))
+        };
+        self.dropped
+            .get(i)
+            .map_or_else(look, |d| *d.get_or_init(look))
+    }
+
+    /// Does a street go on from `s` on lane `i` for `run` m, within 45 degrees of `heading` there?
+    fn runs_on(&self, i: usize, s: f32, heading: f64, run: f32) -> bool {
+        let l = &self.lanes[i];
+        let left = (l.length() - s).max(0.1);
+        l.kind == LaneKind::Street
+            && if left >= run {
+                wrap_deg(l.at(s + run).1 - heading).abs() < 45.0
+            } else {
+                (l.next.iter()).any(|&n| self.runs_on(n, 0.0, heading, run - left))
+            }
+    }
+
     /// A car at the kerb can stay parked until there is a way through.
     pub fn can_pull_out(&self, i: usize, s: f32) -> bool {
         let lane = &self.lanes[i];
@@ -909,6 +935,8 @@ impl Network {
             .filter(|(l, r)| l.kind == LaneKind::Street && **r < DEAD_END)
             .count();
         self.reach = reach;
+        self.dropped.clear();
+        self.dropped.resize_with(n, Default::default);
         dead
     }
 

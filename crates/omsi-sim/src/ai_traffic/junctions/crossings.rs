@@ -477,6 +477,7 @@ impl TrafficSim {
         // needs no more than that of the other either (see `joining`).
         let (mine, other) = ((ap.i, l, mt.my_room), (j, m, theirs));
         if mt.c.joins && (claimed || is_on) && !waits_short && self.follows_in(mine, other) {
+            out.follows = out.follows.or(Some(o.id));
             return;
         }
         if is_on && theirs <= 0.3 {

@@ -391,30 +391,12 @@ impl TrafficSim {
         }
         let lane = &self.net.lanes[last];
         if lane.next.is_empty() {
-            return self
-                .open_neighbour(i, d)
-                .filter(|_| self.dropped(last))
-                .map(|_| d);
+            return (self.net.is_dropped(last) && self.open_neighbour(i, d).is_some()).then_some(d);
         }
         lane.next
             .iter()
             .all(|&n| !lane_open_to(&self.net.lanes[n], st))
             .then_some(d)
-    }
-
-    /// Does another lane go on beside the end of `lane`? Where none does, the loaded part of the
-    /// road ends: a car that moved over there got into a turning lane and braked hard.
-    fn dropped(&self, lane: usize) -> bool {
-        let l = &self.net.lanes[lane];
-        let near = self.net.lane_spans_within(l.end(), 6.0);
-        near.into_iter().any(|(o, _, to)| {
-            let beside = &self.net.lanes[o];
-            let turn = crate::traffic::wrap_deg(beside.at(to).1 - l.end_heading());
-            o != lane
-                && beside.kind == LaneKind::Street
-                && turn.abs() < 30.0
-                && self.net.reach_from(o, to).is_none_or(|run| run >= 30.0)
-        })
     }
 
     /// The lane beside car `i` that stays open to it well past `end` (where its own way

@@ -14,25 +14,28 @@ fn a_lane_ending_beyond_the_reach_cap_still_requires_a_merge() {
 #[test]
 fn a_car_does_not_move_into_a_turning_lane_where_the_loaded_road_ends() {
     let f = Fixture::new();
-    // lane 1 beside the car turns off to the right, lane 2 is its own way on
-    let bend = LaneBuilder::arc(
-        DVec3::new(3.5, 60., 0.),
-        0.,
-        39.27,
-        25.,
-        0.,
-        LaneKind::Street,
-        3.,
-    );
+    // Lane 1 beside the car turns off to the right, lane 2 is its own way on. Beside the end of
+    // that: an oncoming lane, one that ends soon and one that turns off there.
+    let turn = |x: f64, y: f64, radius: f64| {
+        let start = DVec3::new(x, y, 0.);
+        LaneBuilder::arc(start, 0., 39.27, radius, 0., LaneKind::Street, 3.)
+    };
     let lanes = vec![
         street(0., 0., 0., 60.),
         street(3.5, 0., 0., 60.),
         street(0., 60., 0., 80.),
-        bend,
+        turn(3.5, 60., 25.),
         street(28.5, 85., 90., 400.),
+        street(-3.5, 400., 180., 400.),
+        street(3.5, 130., 0., 25.),
+        turn(-3.5, 140., -25.),
+        street(-28.5, 165., 270., 400.),
     ];
     let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
-    assert_eq!(t.net.lanes[3].next, [4]);
+    assert_eq!(
+        (&t.net.lanes[3].next, &t.net.lanes[7].next),
+        (&vec![4], &vec![8])
+    );
     let id = add_car(&mut t, &f, 0, 10., 0x102, Some(14.));
     assert_eq!(t.closing_ahead(0), None);
     while car(&t, id).unwrap().state.lane == 0 {
