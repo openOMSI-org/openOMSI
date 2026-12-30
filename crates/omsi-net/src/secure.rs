@@ -44,6 +44,7 @@ const AGREEMENTS: u32 = 200;
 const AGREEMENTS_PER_SOURCE: u32 = 20;
 /// Games of another version told so a second: the answer is longer than what asks for it.
 const REFUSALS: u32 = 20;
+const REFUSALS_PER_SOURCE: u32 = 4;
 
 struct KeyPair {
     private: EphemeralPrivateKey,
@@ -209,8 +210,38 @@ pub(crate) struct Secure {
     asked: Vec<(SocketAddr, KeyPair, Instant)>,
     /// The key of the host a joining game last agreed with.
     met: Option<Vec<u8>>,
-    second: (Instant, u32, HashMap<IpAddr, u32>),
-    refused: (Instant, u32),
+    second: Second,
+    refused: Second,
+}
+
+/// What was done in this second, all together and for each address.
+struct Second(Instant, u32, HashMap<IpAddr, u32>);
+
+impl Second {
+    fn new() -> Second {
+        Second(Instant::now(), 0, HashMap::new())
+    }
+
+    /// Counts one more for `from`, unless `most` are done or `most_each` for that address.
+    fn allows(&mut self, from: SocketAddr, most: u32, most_each: u32) -> bool {
+        let Second(since, all, each) = self;
+        if since.elapsed() >= Duration::from_secs(1) {
+            (*since, *all) = (Instant::now(), 0);
+            each.clear();
+        }
+        if *all >= most {
+            return false;
+        }
+        if let Some(ip) = crate::source_ip(from) {
+            let n = each.entry(ip).or_default();
+            if *n >= most_each {
+                return false;
+            }
+            *n += 1;
+        }
+        *all += 1;
+        true
+    }
 }
 
 impl Secure {
@@ -219,8 +250,8 @@ impl Secure {
             links: HashMap::new(),
             asked: Vec::new(),
             met: None,
-            second: (Instant::now(), 0, HashMap::new()),
-            refused: (Instant::now(), 0),
+            second: Second::new(),
+            refused: Second::new(),
         }
     }
 
@@ -375,33 +406,12 @@ impl Secure {
     }
 
     /// Host: whether one more game of another version is answered in this second.
-    pub fn may_refuse(&mut self) -> bool {
-        let (since, n) = &mut self.refused;
-        if since.elapsed() >= Duration::from_secs(1) {
-            (*since, *n) = (Instant::now(), 0);
-        }
-        *n += 1;
-        *n <= REFUSALS
+    pub fn may_refuse(&mut self, from: SocketAddr) -> bool {
+        self.refused.allows(from, REFUSALS, REFUSALS_PER_SOURCE)
     }
 
     fn may_agree(&mut self, from: SocketAddr) -> bool {
-        let (since, all, each) = &mut self.second;
-        if since.elapsed() >= Duration::from_secs(1) {
-            (*since, *all) = (Instant::now(), 0);
-            each.clear();
-        }
-        if *all >= AGREEMENTS {
-            return false;
-        }
-        if let Some(ip) = crate::source_ip(from) {
-            let n = each.entry(ip).or_default();
-            if *n >= AGREEMENTS_PER_SOURCE {
-                return false;
-            }
-            *n += 1;
-        }
-        *all += 1;
-        true
+        self.second.allows(from, AGREEMENTS, AGREEMENTS_PER_SOURCE)
     }
 
     fn room_for(&mut self, from: SocketAddr) -> bool {

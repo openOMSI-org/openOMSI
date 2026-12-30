@@ -14,8 +14,8 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { connect } from "cloudflare:sockets";
-import { TTL_MS, MIN_BEAT_MS, givenUp, expired, REVERIFY_MS, MAX_LISTINGS, MAX_PER_SOURCE, REGISTERS_PER_HOUR, MAX_BODY, Limiter, ListingStore, checkRegistration, checkIcon, statusProves, sourceKey, hex, readStatus, STATUS_TIMEOUT_MS, MAX_STATUS } from "./logic.js";
-import { readCapped } from "../tunnels/logic.js";
+import { TTL_MS, MIN_BEAT_MS, givenUp, expired, REVERIFY_MS, MAX_LISTINGS, MAX_PER_SOURCE, REGISTERS_PER_HOUR, MAX_BODY, Limiter, ListingStore, checkRegistration, checkIcon, statusProves, sourceKey, hex, readStatus, STATUS_TIMEOUT_MS } from "./logic.js";
+import { MAX_PAGE, readCapped } from "../tunnels/logic.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -30,7 +30,7 @@ function json(body, status = 200, extra = {}) {
 async function tunnelStatus(address) {
   const r = await fetch(address + "/status", { redirect: "manual", signal: AbortSignal.timeout(STATUS_TIMEOUT_MS), headers: { "User-Agent": "openOMSI-serverlist/1" } });
   if (r.status !== 200) throw new Error("the status page answered " + r.status);
-  const text = await readCapped(r, MAX_STATUS);
+  const text = await readCapped(r, MAX_PAGE);
   if (text === null) throw new Error("the status page is too big");
   return text;
 }

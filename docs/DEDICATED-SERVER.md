@@ -88,7 +88,8 @@ weather or time, nor moderate. Closing the window stops the server.
 
 `openomsi-server-launcher --web` serves the same panel and opens it in the browser instead,
 beside its terminal (`--port N` picks its port, `--no-browser` only prints its address). The address holds a key that
-is new at every start: the panel opens only with the whole address.
+is new at every start: the panel opens only with the whole address. On a computer you share, use
+`--no-browser` and open the address yourself: a browser started with it shows it in the list of processes.
 
 ## The console
 

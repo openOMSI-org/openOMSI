@@ -30,6 +30,25 @@ export async function readCapped(request, max) {
   }
 }
 
+// A server's status page lists its whole fleet: up to 256 buses with 128 paints each.
+export const MAX_PAGE = 2 << 20;
+
+// Whether a game answers at `url` (its gateway's status page, `ServerInfo` in
+// crates/omsi-net/src/ws.rs).
+export async function probe(url, ask = fetch) {
+  try {
+    const r = await ask(url + "/status", { redirect: "manual", signal: AbortSignal.timeout(8000) });
+    if (r.status !== 200) return false;
+    const text = await readCapped(r, MAX_PAGE);
+    // (too long to read: something answers, and a tunnel in use is not to be closed)
+    if (text === null) return true;
+    const j = JSON.parse(text);
+    return typeof j?.name === "string" && "max_players" in j;
+  } catch {
+    return false;
+  }
+}
+
 // `api(method, path, body)` gives the result of a Cloudflare API call, null for a 404, and
 // throws for anything else. `probe(url)` says whether a game answers there.
 export class Tunnels {

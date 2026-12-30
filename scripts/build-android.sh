@@ -13,7 +13,7 @@
 #   OPENOMSI_STORE=1 [OPENOMSI_PR=<n>] scripts/build-android.sh
 #                                       an APK with the Play build's content folder, to test it
 set -eu
-# (out of the environment before cargo runs: a dependency's build script could read it)
+# (not handed on to cargo and the build scripts it runs; this shell's own /proc entry still has it)
 keystore="${ANDROID_KEYSTORE_B64:-}"
 unset ANDROID_KEYSTORE_B64
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
