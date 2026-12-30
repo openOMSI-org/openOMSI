@@ -888,6 +888,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the wear of one into the other.
 - **Career**: an event or a regular passenger of a shift no longer names a stop the bus drives past without
   serving it.
+- **Without passengers you stay in the bus you give to the AI**: with passengers off, *Give the bus to the AI*
+  put you on the pavement and the bus left without you, so the same button could not give you the wheel back.
 - **AI cars use the motorway lanes of added maps as they should**: where the map's author laid an extra
   invisible road over a lane, as on Grande Porto 2022, cars never went back from the fast lane to the
   normal one, and stayed on the slip road to its very end. They now move back over, and join the
