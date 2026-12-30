@@ -87,7 +87,9 @@ Without a password it can still start, stop and configure the server, but not ch
 weather or time, nor moderate. Closing the window stops the server.
 
 `openomsi-server-launcher --web` serves the same panel and opens it in the browser instead,
-beside its terminal (`--port N` picks its port, `--no-browser` only prints its address).
+beside its terminal (`--port N` picks its port, `--no-browser` only prints its address). The address holds a key that
+is new at every start: the panel opens only with the whole address. On a computer you share, use
+`--no-browser` and open the address yourself: a browser started with it shows it in the list of processes.
 
 ## The console
 
@@ -110,8 +112,8 @@ topic and `help <word>` those that have to do with that word. For the settings:
 ## Updating
 
 The server never updates by itself: an owner types `update install`, in the terminal or on the
-Console page. The server downloads the release's package for its system, compares its SHA-256 with
-the one published beside it, says goodbye to the players and ends. The launcher checks the package
+Console page. The server downloads the release's package for its system, checks it against the
+release's signed manifest, says goodbye to the players and ends. The launcher checks the package
 again, puts its files in place and starts the new server. The players have to rejoin, and need a
 game of a version that fits the new server.
 

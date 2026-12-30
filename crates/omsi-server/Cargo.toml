@@ -28,6 +28,8 @@ ureq.workspace = true
 serde_json.workspace = true
 zip.workspace = true
 sha2.workspace = true
+# (the signature of a release's manifest)
+ring.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
 omsi-vehicle = { path = "../omsi-vehicle" }

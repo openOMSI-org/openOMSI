@@ -4355,6 +4355,7 @@ dependencies = [
  "omsi-vehicle",
  "omsi-weather",
  "omsi-world",
+ "ring",
  "serde_json",
  "sha2",
  "ureq",

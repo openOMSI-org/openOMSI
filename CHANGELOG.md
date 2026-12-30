@@ -996,6 +996,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
+  the game never goes back by itself to a release from before the signed ones (0.3.60).
+- **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
+  key that is new at every start: before, its port was enough for any user of the same computer. With
+  `--no-browser` the key is not on a browser's command line either.
 - **Shrubs and hedges no longer change as the bus passes them** with *Detailed trees* on: leaves came
   out of them from 22 m on, so each bush looked as if it were there twice.
 - **The broken glass on the road stays in sight as you zoom out** in the outside view: the road covered it.
