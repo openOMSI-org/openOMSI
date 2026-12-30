@@ -84,8 +84,14 @@ fn lights(v: &VehicleInstance) -> Option<bool> {
 
 /// Any door is open (nothing for a bus without doors that open).
 fn doors(v: &VehicleInstance) -> Option<bool> {
-    let leaves = (0..32).map_while(|n| v.var(&format!("door_{n}")));
-    leaves.fold(None, |open, x| Some(open.unwrap_or(false) || x > 0.05))
+    let pantograph = v.pantograph_var();
+    (0..32)
+        .map_while(|n| {
+            let name = format!("door_{n}");
+            v.var(&name).map(|x| (name, x))
+        })
+        .filter(|(name, _)| pantograph.is_none_or(|p| !p.eq_ignore_ascii_case(name)))
+        .fold(None, |open, (_, x)| Some(open.unwrap_or(false) || x > 0.05))
 }
 
 /// The bus's side mirrors: which of them it has (1 left, 2 right).
@@ -266,5 +272,68 @@ mod tests {
         check.tick(Item::Doors);
         assert!(check.take_ticked().is_empty());
         assert_eq!(check.left(), 1);
+    }
+
+    fn vehicle_with_vars(vars: &[&str], pantograph: Option<&str>) -> VehicleInstance {
+        let program = omsi_script::compile(&omsi_script::CompileInput {
+            builtin_vars: vars.iter().map(|s| (*s).to_string()).collect(),
+            ..Default::default()
+        });
+        assert!(program.errors.is_empty(), "{:?}", program.errors);
+        let def = omsi_vehicle::Vehicle {
+            pantograph_var: pantograph.map(str::to_string),
+            ..Default::default()
+        };
+        let ty = std::sync::Arc::new(crate::VehicleType {
+            def,
+            model: Default::default(),
+            model_dir: Default::default(),
+            program: std::sync::Arc::new(program),
+            meshes: Vec::new(),
+            lod_meshes: Vec::new(),
+            paint_schemes: Vec::new(),
+            texchanges: Vec::new(),
+            wheel_meshes: Vec::new(),
+            suspension_axles: Vec::new(),
+            missing_packs: Vec::new(),
+            mesh_bounds: Vec::new(),
+            mesh_boxes: Vec::new(),
+        });
+        VehicleInstance::new(ty, crate::VehicleHost::new(Default::default()))
+    }
+
+    #[test]
+    fn a_pantograph_door_variable_does_not_block_the_doors_check() {
+        let mut tram = vehicle_with_vars(&["door_0", "door_1"], Some("Door_0"));
+        tram.set_var("door_0", 1.0); // pantograph raised
+        tram.set_var("door_1", 0.0); // passenger door closed
+        assert_eq!(doors(&tram), Some(false));
+        let mut check = Check::new(&tram);
+        assert!(check.items().contains(&(Item::Doors, false)));
+        let step = |check: &mut Check, tram: &VehicleInstance| {
+            check.step(&Now {
+                bus: tram,
+                eye: DVec3::ZERO,
+                towards: Vec3::Y,
+                in_cab: true,
+                indicator: 0,
+                dt: 0.1,
+            })
+        };
+        tram.set_var("door_1", 1.0);
+        assert_eq!(step(&mut check, &tram), Some(Vec::new()));
+        tram.set_var("door_1", 0.0);
+        assert_eq!(step(&mut check, &tram), Some(vec![Item::Doors]));
+        assert!(check.items().contains(&(Item::Doors, true)));
+
+        let mut panto_only = vehicle_with_vars(&["door_0"], Some("door_0"));
+        panto_only.set_var("door_0", 1.0);
+        assert_eq!(doors(&panto_only), None);
+        assert!(
+            !Check::new(&panto_only)
+                .items()
+                .iter()
+                .any(|x| x.0 == Item::Doors)
+        );
     }
 }

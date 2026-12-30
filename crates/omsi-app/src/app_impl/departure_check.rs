@@ -21,7 +21,7 @@ pub(crate) fn rows(app: &App) -> Vec<(String, String)> {
     };
     let mut out: Vec<(String, String)> = (check.items().iter())
         .map(|(item, done)| {
-            let mark = if *done { "✓" } else { "–" };
+            let mark = if *done { "[x]" } else { "[ ]" };
             (format!("{mark} {}", tr(item.name())), "show".into())
         })
         .collect();
@@ -105,7 +105,7 @@ impl App {
         }
         let said = if check.left() > 0 {
             let names: Vec<_> = ticked.iter().map(|i| tr(i.name())).collect();
-            format!("✓ {}", names.join(", "))
+            format!("{}: {}", names.join(", "), tr("done"))
         } else if departure_check::dirty(&p.vehicle) || p.vehicle.has_damage() {
             tr("Checked. Wash or repair the bus in the pause menu, or leave as it is").into_owned()
         } else {
