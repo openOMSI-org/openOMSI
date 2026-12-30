@@ -77,7 +77,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             fog,
             &*cx.clock.clock,
             cx.people.humans.as_ref(),
-            cx.player.player.as_ref(),
+            w,
             &r.options,
         );
         t.sim.aboard = cx.people.on_foot.as_ref().and_then(|f| f.bus_aboard());

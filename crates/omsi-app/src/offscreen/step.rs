@@ -79,7 +79,7 @@ impl Offscreen<'_> {
                 weather.fog.0 as f64,
                 run_clock,
                 humans_off.as_ref(),
-                player.as_ref(),
+                world,
                 &renderer.options,
             );
             steps::traffic_day(t, world, run_clock);
