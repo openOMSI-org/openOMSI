@@ -1,10 +1,14 @@
-//! What never leaves a machine for other players: a vehicle or map that is recognisably paid
-//! for or that its author keeps to themselves. Everything else - freeware in plain folders,
-//! as it always was - is shared with no list, no signing and no setup.
+//! What may leave a machine for other players: only what its author lets be passed on. Freeware
+//! is no exception: free to download is not free to redistribute.
 //!
-//! A vehicle, map, object pack or spline pack (its whole folder, `group_of`) is kept back when:
+//! A vehicle, map, object pack or spline pack (its whole folder, `group_of`) may go when its
+//! author says so in its folder (`omsi_cfg::share_permission`), or all its files are in a
+//! publisher pack that may be passed on. It is kept back all the same when:
 //! - one of its meshes is a protected OMSI 2 mesh (`omsi_o3d::is_protected`: version 7 with
 //!   the protection flags, the form payware ships in) - one such file marks the whole folder;
+//! - it holds a file of a paid add-on from Steam (`omsi_cfg::steam_dlc`), by its path or as a
+//!   copied model, whatever the author's file says;
+//! - it is a vehicle, map, object or spline pack of OMSI 2 itself: no author's file speaks for it;
 //! - its author put a marker file in its folder (`NOSHARE`);
 //! - one of its files belongs to a publisher pack (`omsi_cfg::publisher`) that is protected
 //!   (has a content key) or says it may not be passed on.
@@ -14,13 +18,14 @@
 //! what that uses (`collect`) and a server's own buses (`server_fleet`). A server judges a
 //! bus by the packs installed on it: a pack only the player has is checked by the player's game.
 //!
-//! What it does not do: unprotected payware that is in no pack and has no marker looks like
-//! freeware here and is shared. Its publisher can ship it protected, or ask its authors to add
-//! the marker.
+//! What it does not do: the author's file is a statement, not a proof. Someone who writes one
+//! into a folder that is not theirs is not found out here.
 
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+
+use omsi_cfg::share_permission::{self, Statement};
 
 /// The files an author puts in a vehicle's or map's folder (any one, any case) to keep it out
 /// of multiplayer sharing.
@@ -31,21 +36,30 @@ pub(crate) const NOSHARE: &[&str] = &["openomsi-noshare.txt", "noshare", "noshar
 pub(crate) enum Kept {
     /// A protected mesh (this file).
     Protected(String),
+    /// A file of a paid add-on from Steam.
+    Paid(String),
+    /// A file of OMSI 2 itself.
+    Base(String),
     /// Its author's marker in this folder.
     NoShare(String),
     /// A file of a protected or not-to-be-passed-on publisher pack.
     Pack(String),
+    /// Nobody said that this file may be passed on.
+    NotAllowed(String),
 }
 
 impl std::fmt::Display for Kept {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Kept::Protected(p) => write!(f, "{p} is a protected (payware) model"),
+            Kept::Paid(p) => write!(f, "{p} belongs to a paid add-on from Steam"),
+            Kept::Base(p) => write!(f, "{p} came with OMSI 2 itself"),
             Kept::NoShare(d) => write!(f, "its author marked {d} as not to be shared"),
             Kept::Pack(p) => write!(
                 f,
                 "{p} is in a pack its publisher does not let be passed on"
             ),
+            Kept::NotAllowed(p) => write!(f, "its author has not allowed {p} to be passed on"),
         }
     }
 }
@@ -92,7 +106,7 @@ fn is_mesh(rel: &str) -> bool {
 }
 
 /// The folder on the disk that holds the group of `rel`, from where `rel` is read (`source`).
-fn folder_on_disk(rel: &str, source: &Path) -> Option<PathBuf> {
+pub(crate) fn folder_on_disk(rel: &str, source: &Path) -> Option<PathBuf> {
     let depth = rel.split(['/', '\\']).filter(|p| !p.is_empty()).count();
     let group = group_of(rel).split('/').count();
     let mut dir = source.to_path_buf();
@@ -119,12 +133,24 @@ fn has_marker(dir: &Path) -> bool {
 #[derive(Default)]
 pub(crate) struct Packs {
     restricted: HashMap<String, bool>,
+    /// The paid add-ons from Steam this machine knows of.
+    pub(crate) dlc: std::sync::Arc<omsi_cfg::steam_dlc::Paid>,
+    /// A test of how files travel, not of who allowed it.
+    #[cfg(test)]
+    pub(crate) no_word_needed: bool,
 }
 
 impl Packs {
     /// From every content root that trusts a publisher (`Publishers.json`).
     pub(crate) fn installed() -> Packs {
-        let mut p = Packs::default();
+        let mut p = Packs {
+            dlc: omsi_cfg::steam_dlc::Paid::installed(),
+            ..Default::default()
+        };
+        #[cfg(test)]
+        {
+            p.no_word_needed = !NEEDS_WORD.load(std::sync::atomic::Ordering::SeqCst);
+        }
         #[cfg(test)]
         for sha in TEST_RESTRICTED
             .lock()
@@ -164,6 +190,92 @@ impl Packs {
             .copied()
             .unwrap_or(false)
     }
+
+    /// Is it a file of a pack that may be passed on?
+    fn allows(&self, sha: &str) -> bool {
+        self.restricted.get(&sha.to_ascii_lowercase()) == Some(&false)
+    }
+
+    fn needs_word(&self) -> bool {
+        #[cfg(test)]
+        if self.no_word_needed {
+            return false;
+        }
+        true
+    }
+}
+
+/// `Packs::installed` asks for the authors' word, as in the game (`needs_word_for_test`).
+#[cfg(test)]
+static NEEDS_WORD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Until it is dropped; taken after `vehicles::TEST_LOCK`, so no other test sees it.
+#[cfg(test)]
+pub(crate) struct NeedsWord;
+
+#[cfg(test)]
+pub(crate) fn needs_word_for_test() -> NeedsWord {
+    NEEDS_WORD.store(true, std::sync::atomic::Ordering::SeqCst);
+    NeedsWord
+}
+
+#[cfg(test)]
+impl Drop for NeedsWord {
+    fn drop(&mut self) {
+        NEEDS_WORD.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The files (path, SHA-256) nobody allowed to be passed on, by their folder: neither its
+/// author (`words`, by folder), nor the author of another mod of this list whose file it is,
+/// nor a pack's publisher.
+fn without_word<'a>(
+    files: impl IntoIterator<Item = (&'a str, &'a str)>,
+    words: &HashMap<String, Statement>,
+    packs: &Packs,
+) -> HashMap<String, Kept> {
+    let mut out = HashMap::new();
+    if !packs.needs_word() {
+        return out;
+    }
+    for (rel, sha) in files {
+        let g = group_of(rel);
+        let base = packs.dlc.is_base(rel);
+        let said = (!base && words.get(&g).is_some_and(|w| w.share))
+            || packs.allows(sha)
+            || words.values().any(|w| w.share && w.also_covers(rel));
+        if !said {
+            let why = if base { Kept::Base } else { Kept::NotAllowed };
+            out.entry(g).or_insert_with(|| why(rel.to_string()));
+        }
+    }
+    out
+}
+
+/// The authors' files of the folders `files` (relative path, where it is read from) are in, to
+/// go with them: who gets the mod sees the same word, and a server checks it.
+pub(crate) fn statements_of(files: &[(String, PathBuf)]) -> Vec<(String, PathBuf)> {
+    let mut seen = std::collections::HashSet::new();
+    files
+        .iter()
+        .filter_map(|(rel, source)| {
+            let group = group_of(rel);
+            if !seen.insert(group.clone()) {
+                return None;
+            }
+            let at = share_permission::file_in(&folder_on_disk(rel, source)?)?;
+            // (the folder as this list spells it)
+            let folder: Vec<&str> = rel
+                .split(['/', '\\'])
+                .filter(|p| !p.is_empty())
+                .take(group.split('/').count())
+                .collect();
+            Some((
+                format!("{}/{}", folder.join("/"), share_permission::FILE),
+                at,
+            ))
+        })
+        .collect()
 }
 
 /// Files the tests make restricted as if an installed pack said so (`restrict_for_test`).
@@ -193,14 +305,27 @@ pub(crate) fn kept<'a>(
 ) -> HashMap<String, Kept> {
     let mut out: HashMap<String, Kept> = HashMap::new();
     let mut looked: HashMap<String, bool> = HashMap::new();
-    for f in files {
+    let mut words: HashMap<String, Statement> = HashMap::new();
+    let mut asked: std::collections::HashSet<String> = Default::default();
+    let files: Vec<File> = files.into_iter().collect();
+    for f in &files {
         let g = group_of(f.rel);
+        if asked.insert(g.clone()) {
+            let folder = folder_on_disk(f.rel, f.source);
+            if let Some(w) = folder.and_then(|d| share_permission::in_folder(&d)) {
+                words.insert(g.clone(), w);
+            }
+        }
         if out.contains_key(&g) {
             continue;
         }
         // (by where it is read from too: the catalog of installed packs has a size budget)
         if packs.restricts(f.sha256) || omsi_cfg::vfs::in_encrypted_pack(f.source) {
             out.insert(g, Kept::Pack(f.rel.to_string()));
+            continue;
+        }
+        if packs.dlc.has(f.rel, f.source) {
+            out.insert(g, Kept::Paid(f.rel.to_string()));
             continue;
         }
         if is_mesh(f.rel) && head_of(f.source).is_some_and(|h| omsi_o3d::is_protected(&h)) {
@@ -222,6 +347,11 @@ pub(crate) fn kept<'a>(
             out.insert(g.clone(), Kept::NoShare(g));
         }
     }
+    // (what is kept back for another reason speaks for nothing else either)
+    words.retain(|g, _| !out.contains_key(g));
+    for (g, why) in without_word(files.iter().map(|f| (f.rel, f.sha256)), &words, packs) {
+        out.entry(g).or_insert(why);
+    }
     out
 }
 
@@ -229,9 +359,10 @@ pub(crate) fn kept<'a>(
 /// is kept back keeps the whole bus.
 pub(crate) fn bus_kept(
     files: &[(String, PathBuf)],
-    entries: &[crate::mods::Entry],
+    m: &crate::mods::identity::VehicleManifest,
 ) -> Option<Kept> {
-    let sha: HashMap<String, &str> = entries
+    let sha: HashMap<String, &str> = m
+        .entries
         .iter()
         .map(|e| (e.path.to_lowercase(), e.sha256.as_str()))
         .collect();
@@ -245,9 +376,8 @@ pub(crate) fn bus_kept(
         &packs,
     );
     // (the bus's own folder first, as the reason the player is told)
-    files
-        .iter()
-        .map(|(rel, _)| group_of(rel))
+    std::iter::once(group_of(&m.bus))
+        .chain(files.iter().map(|(rel, _)| group_of(rel)))
         .find_map(|g| kept.get(&g).cloned())
 }
 
@@ -274,11 +404,46 @@ pub(crate) fn came_kept(
             return Some(Kept::NoShare(group_of(&e.path)));
         }
     }
-    m.entries
+    if let Some(e) = m.entries.iter().find(|e| packs.dlc.names(&e.path)) {
+        return Some(Kept::Paid(e.path.clone()));
+    }
+    for e in m.entries.iter().filter(|e| is_mesh(&e.path)) {
+        let Some(d) = read(e) else { continue };
+        if omsi_o3d::is_protected(&d) {
+            return Some(Kept::Protected(e.path.clone()));
+        }
+        if packs.dlc.is(&d) {
+            return Some(Kept::Paid(e.path.clone()));
+        }
+    }
+    let words: HashMap<String, Statement> = m
+        .entries
         .iter()
-        .filter(|e| is_mesh(&e.path))
-        .find(|e| read(e).is_some_and(|d| omsi_o3d::is_protected(&d)))
-        .map(|e| Kept::Protected(e.path.clone()))
+        .filter(|e| is_statement(&e.path))
+        .filter_map(|e| Some((group_of(&e.path), Statement::parse(&read(e)?))))
+        .collect();
+    let mut kept = without_word(
+        m.entries
+            .iter()
+            .map(|e| (e.path.as_str(), e.sha256.as_str())),
+        &words,
+        packs,
+    );
+    let first = m
+        .entries
+        .iter()
+        .map(|e| group_of(&e.path))
+        .find(|g| kept.contains_key(g))?;
+    kept.remove(&group_of(&m.bus))
+        .or_else(|| kept.remove(&first))
+}
+
+/// Is `rel` the author's file of the folder it belongs to (not one deeper in it)?
+fn is_statement(rel: &str) -> bool {
+    let rel = rel.replace('\\', "/").to_lowercase();
+    rel.strip_suffix(share_permission::FILE)
+        .and_then(|d| d.strip_suffix('/'))
+        .is_some_and(|d| d == group_of(&rel))
 }
 
 #[cfg(test)]

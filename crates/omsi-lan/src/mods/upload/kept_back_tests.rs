@@ -5,10 +5,11 @@ use super::super::Manifest;
 use super::*;
 use crate::mods::failure::{Failure, says};
 use crate::mods::guard::tests::{FREE_MESH, PROTECTED};
+use crate::mods::vehicles;
 use std::net::TcpListener;
 use std::sync::Arc;
 
-fn temp(name: &str) -> PathBuf {
+pub(super) fn temp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("openomsi-keptback-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -16,7 +17,7 @@ fn temp(name: &str) -> PathBuf {
 }
 
 /// A mods server of this game's own code on a free port: its address and session.
-fn server() -> (SocketAddr, u64) {
+pub(in crate::mods) fn server() -> (SocketAddr, u64) {
     let key = Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
     let session = key.session();
     let ready = crate::mods::listing::Listing::fixed((Manifest::default(), Vec::new()));
@@ -40,7 +41,7 @@ fn server() -> (SocketAddr, u64) {
     (host, session)
 }
 
-fn write(dir: &Path, files: &[(&str, &[u8])]) -> Vec<(String, PathBuf)> {
+pub(super) fn write(dir: &Path, files: &[(&str, &[u8])]) -> Vec<(String, PathBuf)> {
     files
         .iter()
         .map(|(rel, data)| {
@@ -52,7 +53,7 @@ fn write(dir: &Path, files: &[(&str, &[u8])]) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-fn manifest_of(bus: &str, files: &[(String, PathBuf)]) -> VehicleManifest {
+pub(super) fn manifest_of(bus: &str, files: &[(String, PathBuf)]) -> VehicleManifest {
     VehicleManifest {
         bus: bus.into(),
         entries: hashed(files),
@@ -67,6 +68,7 @@ fn a_player_who_does_not_share_sends_nothing() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("off-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -100,6 +102,7 @@ fn a_protected_bus_is_neither_sent_nor_kept() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("prot-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -165,6 +168,7 @@ fn a_bus_of_a_restricted_pack_sent_anyway_is_not_kept() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("pack-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -319,6 +323,7 @@ fn after_a_kept_back_bus_another_bus_is_still_offered() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("after-kept-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -360,7 +365,7 @@ fn after_a_kept_back_bus_another_bus_is_still_offered() {
     let _ = std::fs::remove_dir_all(&store_dir);
 }
 
-/// A host that keeps its bus to itself (`share_my_bus` off) lists none of it for the joining
+/// A host that keeps its bus to itself (`upload::sharing` off) lists none of it for the joining
 /// players (`collect`); sharing, it goes as before.
 #[test]
 fn a_host_that_does_not_share_its_bus_lists_none_of_it() {
@@ -442,7 +447,8 @@ fn nothing_kept_is_served_while_the_start_checks_it() {
     assert_eq!(answer(|o| send_piece(o, &mesh, 0, true)), busy);
     gate.release_and_wait();
     assert!(super::super::vehicles::vetted(), "the check finished");
-    let none = format!("ERR {}", says::NO_SUCH_BUS);
+    // (this host takes none in, so it will not come either)
+    let none = format!("ERR {}", says::TAKES_NO_UPLOADS);
     assert_eq!(answer(|o| send_manifest(o, &fp)), none);
     assert_eq!(
         answer(|o| send_blob(o, &mesh)),
@@ -454,47 +460,153 @@ fn nothing_kept_is_served_while_the_start_checks_it() {
     let _ = std::fs::remove_dir_all(&store_dir);
 }
 
-/// Greptile on #4942: a hosting game kept its own bus for the joining players; the player turns
-/// `share_my_bus` off. The bus leaves the store - its list and its files, also the copy kept in
-/// memory of the files served last - and nobody can ask for it by its fingerprint any more.
+/// An admin's word: a bus a player sent is kept, and neither its list nor a file only it has
+/// goes out before an admin approved it. Refused, it is gone and is not taken again. Both
+/// words hold after a restart.
 #[test]
-fn the_hosts_own_bus_is_withdrawn_when_it_stops_sharing() {
-    let _turn = super::super::vehicles::TEST_LOCK
+fn a_bus_waits_for_an_admins_word() {
+    let _turn = vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    let store_dir = temp("withdraw-store");
-    super::super::vehicles::open_for_test(&store_dir);
-    let dir = temp("withdraw-files");
-    let own = write(
-        &dir,
-        &[
-            ("Vehicles/Mine/m.bus", b"[model]\nmodel\\model.cfg\nmine\n"),
-            ("Vehicles/Mine/model/body.o3d", FREE_MESH),
-        ],
-    );
-    let fp = keep_files("Vehicles/Mine/m.bus", own.clone()).unwrap();
-    let m = manifest_of("Vehicles/Mine/m.bus", &own);
-    let (fp_req, mesh) = (
-        Fingerprint::parse(&fp).unwrap(),
-        Sha256::parse(&m.entries[1].sha256).unwrap(),
-    );
-    let host = Uploads::default();
-    host.kept_own_as(&fp);
-    assert!(answer(|o| send_manifest(o, &fp_req)).starts_with("OK "));
-    // (served once: held among the files served last)
-    assert!(answer(|o| send_piece(o, &mesh, 0, false)).starts_with("OK "));
-
-    host.withdraw_own();
+    let _travel = let_buses_travel();
+    let _asks = vehicles::ask_for_test();
+    let (store, dir) = (temp("word-store"), temp("word-files"));
+    vehicles::open_for_test(&store);
+    accept(true);
+    let (host, session) = server();
+    let bus = |name: &str| {
+        let (b, m) = (
+            format!("Vehicles/{name}/w.bus"),
+            format!("Vehicles/{name}/model/w.o3d"),
+        );
+        let text = format!("[model]\nmodel\\model.cfg\n{name}\n");
+        let files = write(&dir, &[(&b, text.as_bytes()), (&m, FREE_MESH)]);
+        let list = manifest_of(&b, &files);
+        (
+            b,
+            files,
+            Fingerprint::parse(&list.fingerprint()).unwrap(),
+            list,
+        )
+    };
+    let send = |b: &(String, Vec<(String, PathBuf)>, Fingerprint, VehicleManifest)| {
+        send_files(&b.0, b.1.clone(), host, session, true)
+    };
+    let (one, two) = (bus("WordA"), bus("WordB"));
+    let file = |m: &VehicleManifest, end: &str| {
+        let e = m.entries.iter().find(|e| e.path.ends_with(end)).unwrap();
+        Sha256::parse(&e.sha256).unwrap()
+    };
+    let own = |m: &VehicleManifest| file(m, ".bus");
+    let shared = file(&one.3, ".o3d");
+    let waits = format!("ERR {}", says::WAITS);
+    let no_file = format!("ERR {}", says::NO_SUCH_FILE);
+    let held = |b: &(String, Vec<(String, PathBuf)>, Fingerprint, VehicleManifest)| {
+        assert_eq!(answer(|o| send_manifest(o, &b.2)), waits);
+        assert_eq!(answer(|o| send_blob(o, &own(&b.3))), no_file);
+        assert_eq!(answer(|o| send_piece(o, &own(&b.3), 0, false)), no_file);
+        assert_eq!(answer(|o| send_piece(o, &own(&b.3), 0, true)), no_file);
+    };
+    for b in [&one, &two] {
+        assert!(send(b).is_err_and(|e| e.host_says(says::WAITS)));
+        // (sent again: still waiting, still there)
+        assert!(send(b).is_err_and(|e| e.host_says(says::WAITS)));
+        held(b);
+    }
+    assert_eq!(answer(|o| send_blob(o, &shared)), no_file);
+    let listed = vehicles::mods();
     assert_eq!(
-        answer(|o| send_manifest(o, &fp_req)),
-        format!("ERR {}", says::NO_SUCH_BUS)
+        listed
+            .iter()
+            .map(|m| (m.bus.as_str(), m.ok))
+            .collect::<Vec<_>>(),
+        [(one.0.as_str(), None), (two.0.as_str(), None)]
     );
-    let gone = format!("ERR {}", says::NO_SUCH_FILE);
-    assert_eq!(answer(|o| send_blob(o, &mesh)), gone);
-    assert_eq!(answer(|o| send_piece(o, &mesh, 0, false)), gone);
-    assert_eq!(answer(|o| send_piece(o, &mesh, 0, true)), gone);
-    // (withdrawn once: a second time finds nothing to take out)
-    host.withdraw_own();
+
+    // one approved: it goes, the other still does not, but for what both have
+    assert!(
+        vehicles::decide("0000000000", true, "x").is_err(),
+        "no such bus"
+    );
+    let short = &one.2.as_str()[3..15];
+    vehicles::decide(short, true, "an admin").unwrap();
+    assert!(answer(|o| send_manifest(o, &one.2)).starts_with("OK "));
+    assert!(answer(|o| send_blob(o, &own(&one.3))).starts_with("OK "));
+    assert!(answer(|o| send_piece(o, &shared, 0, true)).starts_with("OK "));
+    held(&two);
+    assert!(send(&one).is_ok());
+
+    // the other refused: gone, and not taken again
+    vehicles::decide(two.2.as_str(), false, "an admin").unwrap();
+    assert!(vehicles::manifest(two.2.as_str()).is_none());
+    assert!(send(&two).is_err_and(|e| e.host_says(says::REFUSED)));
+    assert!(vehicles::manifest(two.2.as_str()).is_none());
+    vehicles::open_for_test(&store);
+    assert!(send(&two).is_err_and(|e| e.host_says(says::REFUSED)));
+    assert!(answer(|o| send_manifest(o, &one.2)).starts_with("OK "));
+    let words: Vec<_> = vehicles::mods().into_iter().map(|m| (m.ok, m.by)).collect();
+    assert_eq!(
+        words,
+        [
+            (Some(true), "an admin".into()),
+            (Some(false), "an admin".into())
+        ]
+    );
+
+    // approved after all: taken again. And an approved bus refused later goes no more.
+    vehicles::decide(two.2.as_str(), true, "an admin").unwrap();
+    assert!(send(&two).is_ok());
+    vehicles::decide(one.2.as_str(), false, "an admin").unwrap();
+    assert!(!answer(|o| send_manifest(o, &one.2)).starts_with("OK "));
+    assert_eq!(answer(|o| send_blob(o, &own(&one.3))), no_file);
+    accept(false);
     let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&store_dir);
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+/// A bus the server has itself, file for file, needs no word.
+#[test]
+fn a_bus_the_server_has_needs_no_word() {
+    let _turn = vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let _asks = vehicles::ask_for_test();
+    let (store, dir) = (temp("word-own-store"), temp("word-own"));
+    vehicles::open_for_test(&store);
+    let bus = "Vehicles/WordOwn/w.bus";
+    let files = write(&dir, &[(bus, b"[model]\nmodel\\model.cfg\nown\n")]);
+    let list = manifest_of(bus, &files);
+    keep_files(bus, files).unwrap();
+    assert!(!vehicles::came(&list.fingerprint(), &list));
+    omsi_cfg::add_content_root(dir.clone());
+    assert!(vehicles::came(&list.fingerprint(), &list));
+    omsi_cfg::remove_content_root(&dir);
+    assert!(vehicles::may_go(&list.fingerprint()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+/// A player's game that hosts gives out nothing of its store and takes nothing in.
+#[test]
+fn a_hosting_game_neither_takes_nor_gives_a_bus() {
+    let _turn = vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let _travel = let_buses_travel();
+    let (store, dir) = (temp("lan-store"), temp("lan-files"));
+    vehicles::open_for_test(&store);
+    let bus = "Vehicles/LanHost/l.bus";
+    let files = write(&dir, &[(bus, b"[model]\nmodel\\model.cfg\nlan\n")]);
+    let fp = keep_files(bus, files.clone()).unwrap();
+    let (host, session) = server();
+    accept(true);
+    let ask = || super::tests::ask(host, session, &format!("MANIFEST {fp}"));
+    assert!(ask().is_ok());
+    passes_on(false);
+    let (asked, sent) = (ask(), send_files(bus, files, host, session, true));
+    passes_on(true);
+    assert!(asked.is_err_and(|e| e.contains(says::STAYS)));
+    assert!(sent.is_err_and(|e| e.host_says(says::TAKES_NO_UPLOADS)));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&store);
 }

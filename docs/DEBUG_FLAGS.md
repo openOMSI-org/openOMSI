@@ -184,7 +184,6 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_NO_TUNNEL` | flag | LAN: no tunnel. |
 | `OMSI_CLOUDFLARED` | path | The `cloudflared` program for the LAN tunnel. Searched after the game's folder and before the `PATH`. |
 | `OMSI_NO_LAN_MODS` | flag | LAN: do not exchange mods. |
-| `OMSI_NO_LAN_UPLOADS` | flag | LAN: a game hosting a session takes no buses from the players who join. |
 | `OMSI_NO_VAR_SYNC` | flag | LAN: no variable sync. |
 | `OMSI_REMOTE_SCRIPTS_FULL` | flag | LAN: every other player's bus runs its scripts every frame, far from the camera too (A/B). Without it they run every 4 frames from 120 m and every 12 beyond 500 m. |
 | `OMSI_NO_HARDWARE_ID` | flag | LAN: the game sends no hardware identifier (a host can then turn the player away, and cannot ban the machine). |
