@@ -317,7 +317,11 @@ impl Renderer {
         }
         #[cfg(not(windows))]
         let _ = surface;
-        frame.present();
+        if self.end_behind {
+            crate::behind::hand_over(move || frame.present());
+        } else {
+            frame.present();
+        }
     }
 
     pub(crate) fn temporal_start(&mut self) -> bool {

@@ -232,7 +232,7 @@ pub(crate) fn encode_batches_filtered<'a, E: wgpu::util::RenderEncoder<'a>>(
             let m = &scene.meshes[b.mesh as usize];
             if page.is_none_or(|(v, i)| *v != m.vertex_buf || *i != m.index_buf) {
                 pass.set_vertex_buffer(0, m.vertex_buf.slice(..));
-                pass.set_index_buffer(m.index_buf.slice(..), wgpu::IndexFormat::Uint32);
+                pass.set_index_buffer(m.index_buf.slice(..), m.index_format);
                 page = Some((&m.vertex_buf, &m.index_buf));
             }
             (base_vertex, first_index) = (m.base_vertex, m.first_index);
@@ -718,6 +718,8 @@ pub(crate) struct ShadowRes {
     /// The same for the near cascade, drawn every other frame (see `render_inner`), with the
     /// window frames counted instead of its age (the frame's `ShadowPhase`).
     pub(crate) shadow_near_cache: std::cell::Cell<(Mat4, u32, DVec3, Vec3)>,
+    /// What the near cascade was drawn for (None: all round the camera).
+    pub(crate) shadow_near_sweep: std::cell::Cell<Option<crate::passes::SunSweep>>,
     /// The close cascade as the window last drew it: its light matrix, the render origin and
     /// the sun it was drawn for. The mirrors look the window's three cascades up from where
     /// they are, without a shadow pass of their own.

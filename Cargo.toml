@@ -147,12 +147,12 @@ gpu-allocator = { git = "https://github.com/openOMSI-Project/gpu-allocator", rev
 # failures, Adapter::memory_info, GLES over ANGLE (Direct3D 11) on Windows, and fixes backported from
 # v30 (Vulkan acquire fence, out-of-memory checks, DX12 textureNumLevels, 3D texture init); every crate of the
 # fork that Cargo.lock lists is patched, or the fork's and crates.io's halves would not match
-wgpu = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
-wgpu-core = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
-wgpu-core-deps-apple = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
-wgpu-core-deps-emscripten = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
-wgpu-core-deps-windows-linux-android = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
-wgpu-hal = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
-wgpu-types = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
-wgpu-naga-bridge = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
-naga = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "c51cb30377e3e033106a49fd960c3532bd7c0fd4" }
+wgpu = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }
+wgpu-core = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }
+wgpu-core-deps-apple = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }
+wgpu-core-deps-emscripten = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }
+wgpu-core-deps-windows-linux-android = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }
+wgpu-hal = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }
+wgpu-types = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }
+wgpu-naga-bridge = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }
+naga = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "560c9d0c8fd6c72414c3a1aa8cc4ccfd9831b049" }

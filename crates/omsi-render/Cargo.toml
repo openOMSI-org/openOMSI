@@ -29,7 +29,7 @@ winit.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # (DLSS and FSR 3 run on wgpu's own D3D12 device and queue, see `temporal`)
-windows = { workspace = true, features = ["Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Direct3D12", "Win32_Foundation", "Win32_System_LibraryLoader"] }
+windows = { workspace = true, features = ["Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Direct3D12", "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
 # (the `windows::core::implement` macro in `temporal::streamline` expands to code naming this
 # crate, so it has to be a dependency here even though nothing imports it by that name)
 windows-core = { workspace = true }
