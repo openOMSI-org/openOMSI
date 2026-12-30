@@ -1,6 +1,5 @@
 //! Discord Rich Presence over the local Discord IPC connection.
 
-use omsi_launcher_lib::i18n::{tr, trf};
 use std::io::{self, Read, Write};
 use std::sync::{
     Arc, Mutex,
@@ -161,7 +160,7 @@ impl Presence {
             details.push(compact(map, 24));
         }
         if let (true, Some((line, _))) = (show.line, game.duty) {
-            details.push(trf("Line {line}", &[("line", &line.trim())]));
+            details.push(format!("Line {}", line.trim()));
         }
         let party = game
             .players
@@ -173,8 +172,7 @@ impl Presence {
             .filter(|(name, _)| show.stop && game.duty.is_some() && !name.trim().is_empty());
         match (bus, next_stop) {
             (Some(_), Some((stop, delay))) => state.push(format!(
-                "{}: {} ({})",
-                tr("Next stop"),
+                "Next stop: {} ({})",
                 compact(stop, 28),
                 delay_text(delay)
             )),
@@ -183,20 +181,18 @@ impl Presence {
                     state.push(compact(short, 16));
                 }
                 match game.duty {
-                    Some((_, tour)) if show.line => {
-                        state.push(trf("Tour {tour}", &[("tour", &tour.trim())]))
-                    }
-                    None => state.push(tr("Free drive")),
+                    Some((_, tour)) if show.line => state.push(format!("Tour {}", tour.trim())),
+                    None => state.push("Free drive".into()),
                     _ => {}
                 }
                 if state.is_empty() {
-                    state.push(tr("Driving"));
+                    state.push("Driving".into());
                 }
             }
-            (None, _) => state.push(tr("On foot")),
+            (None, _) => state.push("On foot".into()),
         }
         if multiplayer && party.is_none() {
-            state.push(tr("Multiplayer"));
+            state.push("Multiplayer".into());
         }
         let mut large_text = game_version();
         if show.map {
@@ -206,11 +202,11 @@ impl Presence {
             large_text.push_str(&format!(" | {full}"));
         }
         let small = if multiplayer {
-            ("online", tr("Multiplayer"))
+            ("online", "Multiplayer".into())
         } else if bus.is_some() {
-            ("bus", tr("Driving"))
+            ("bus", "Driving".into())
         } else {
-            ("walk", tr("On foot"))
+            ("walk", "On foot".into())
         };
         Some(Self {
             details: details.join(" | "),
@@ -229,8 +225,8 @@ impl Presence {
         show_buttons: bool,
     ) -> Option<Self> {
         (enabled && !launching && !game_running).then(|| Self {
-            details: tr("In launcher"),
-            state: tr("Preparing a drive"),
+            details: "In launcher".into(),
+            state: "Preparing a drive".into(),
             large_text: game_version(),
             buttons: buttons(show_buttons),
             ..Default::default()
@@ -247,8 +243,8 @@ fn buttons(shown: bool) -> Vec<(String, &'static str)> {
         return Vec::new();
     }
     vec![
-        (tr("Get openOMSI"), WEBSITE),
-        (tr("Join the Discord"), COMMUNITY),
+        ("Get openOMSI".into(), WEBSITE),
+        ("Join the Discord".into(), COMMUNITY),
     ]
 }
 
@@ -834,7 +830,6 @@ mod tests {
 
     #[test]
     fn presence_requires_a_map_and_describes_session() {
-        omsi_launcher_lib::i18n::pin_language("ENG");
         let show = Show::default();
         let bus = Some(("Bus", "Full bus name"));
         assert_eq!(
@@ -889,7 +884,6 @@ mod tests {
 
     #[test]
     fn each_part_can_be_hidden() {
-        omsi_launcher_lib::i18n::pin_language("ENG");
         let game = Game {
             map: Some("Map"),
             bus: Some(("Bus", "Full bus name")),
@@ -1052,7 +1046,6 @@ mod tests {
 
     #[test]
     fn local_discord_peer_handles_ready_asset_failure_ping_and_reconnect() {
-        omsi_launcher_lib::i18n::pin_language("ENG");
         use std::collections::VecDeque;
 
         let (client_one, mut peer_one) = pair();
@@ -1146,7 +1139,6 @@ mod tests {
 
     #[test]
     fn unanswered_activity_times_out_and_reconnects() {
-        omsi_launcher_lib::i18n::pin_language("ENG");
         use std::sync::atomic::AtomicUsize;
 
         let (client, mut peer) = pair();
@@ -1217,7 +1209,6 @@ mod tests {
 
     #[test]
     fn launcher_yields_to_games_and_respects_the_switch() {
-        omsi_launcher_lib::i18n::pin_language("ENG");
         let idle = Presence::for_launcher(true, false, false, true).unwrap();
         assert_eq!(idle.details, "In launcher");
         assert_eq!(idle.buttons.len(), 2);
@@ -1267,7 +1258,6 @@ mod tests {
 
     #[test]
     fn short_bus_label_preserves_full_name_in_tooltip() {
-        omsi_launcher_lib::i18n::pin_language("ENG");
         let game = Game {
             map: Some("Grundorf"),
             bus: Some((
@@ -1290,7 +1280,6 @@ mod tests {
 
     #[test]
     fn a_driven_bus_with_an_empty_type_uses_its_full_name() {
-        omsi_launcher_lib::i18n::pin_language("ENG");
         for short in ["", "   "] {
             let free = Game {
                 map: Some("Grundorf"),

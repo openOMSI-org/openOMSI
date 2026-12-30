@@ -501,6 +501,9 @@ pub(crate) fn lan_send(app: &mut App, plugin: &str, to: u32, text: &str) -> Resu
 
 pub(crate) fn lan_chat(app: &mut App, text: &str) -> Result<(), String> {
     let l = app.net.lan.as_mut().ok_or("no LAN session")?;
+    if app.net.remotes.chat.locked {
+        return Err("the player has not accepted the rules of online chat".into());
+    }
     // (the chat's own filter, as for the player's lines; never a `/` command)
     let text = crate::ui::filter_chat(text.trim_start_matches('/'));
     if text.trim().is_empty() {

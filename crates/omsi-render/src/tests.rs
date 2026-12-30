@@ -839,7 +839,7 @@ fn meshes_coming_and_going_tile_by_tile_keep_the_pages_from_growing() {
             let m = &scene.meshes[id];
             assert_eq!(m.vertex_offset % std::mem::size_of::<Vertex>() as u64, 0);
             assert!(m.vertex_offset + m.vertex_bytes <= m.vertex_buf.size());
-            assert!(m.first_index as u64 * 4 + m.index_bytes <= m.index_buf.size());
+            assert!(m.index_offset() + m.index_bytes <= m.index_buf.size());
         }
     }
 }

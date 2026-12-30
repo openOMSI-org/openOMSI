@@ -110,6 +110,8 @@ pub struct ObjectPlaces {
     base: Arc<HashMap<i64, Place>>,
     layers: Vec<Arc<HashMap<i64, Place>>>,
     dups: Arc<HashMap<((i32, i32), i64), Place>>,
+    /// Those of `dups` that are not what their id names (`MapIndex::beside_stop`).
+    beside: Arc<HashSet<((i32, i32), i64)>>,
 }
 
 /// More placing layers than this are merged into one.
@@ -161,9 +163,15 @@ impl ObjectPlaces {
         }
     }
 
+    /// The objects (tile, id) that only share their id with a bus stop of another tile
+    /// (`MapIndex::beside_stop`): placing them leaves the id with the stop.
+    pub fn keep_stops(&mut self, beside: HashSet<((i32, i32), i64)>) {
+        self.beside = Arc::new(beside);
+    }
+
     /// The objects of tile `tile` as placed: each stands where it was put, and so does its
     /// entry among the duplicates (when it has one).
-    pub fn place(&mut self, tile: (i32, i32), placed: Vec<(i64, Place)>) {
+    pub fn place(&mut self, tile: (i32, i32), mut placed: Vec<(i64, Place)>) {
         if placed.is_empty() {
             return;
         }
@@ -177,6 +185,9 @@ impl ObjectPlaces {
                     *e = *p;
                 }
             }
+        }
+        if !self.beside.is_empty() {
+            placed.retain(|(id, _)| !self.beside.contains(&(tile, *id)));
         }
         self.layers.push(Arc::new(placed.into_iter().collect()));
         if self.layers.len() > PLACE_LAYERS {
@@ -321,6 +332,23 @@ mod tests {
                 (4, 4.0)
             ]
         );
+    }
+
+    /// A tree with a bus stop's id (Berlin 186, #5257): the id stays the stop's, whichever of
+    /// their tiles is placed last, and the tree is still found by its tile.
+    #[test]
+    fn a_stop_keeps_its_id_from_what_shares_it() {
+        let (stop, tree) = ((0, 0), (5, 0));
+        let mut o = ObjectPlaces::default();
+        o.add_index([(7, at(1.0))], [((stop, 7), at(1.0)), ((tree, 7), at(9.0))]);
+        o.keep_stops(HashSet::from([(tree, 7)]));
+        o.place(tree, vec![(7, at(9.5)), (8, at(8.0))]);
+        assert_eq!(o.get(&7), Some(&at(1.0)));
+        o.place(stop, vec![(7, at(1.5))]);
+        o.place(tree, vec![(7, at(9.5))]);
+        assert_eq!(o.get(&7), Some(&at(1.5)));
+        assert_eq!(o.dup(tree, 7), Some(&at(9.5)));
+        assert_eq!(o.get(&8), Some(&at(8.0)));
     }
 
     #[test]

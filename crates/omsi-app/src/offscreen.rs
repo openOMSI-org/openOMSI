@@ -248,7 +248,7 @@ fn pose_player(
         1.0 / 30.0,
         settings.driver,
         args.view == "driver",
-        false,
+        settings.hands_in_cab,
         settings.driver_like_omsi,
     );
 }

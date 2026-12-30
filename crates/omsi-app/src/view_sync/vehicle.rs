@@ -570,7 +570,7 @@ pub fn sync_vehicle_textures(
     render: &VehicleRender,
     budget: &mut usize,
 ) {
-    vehicle.update_html_textures();
+    vehicle.update_html_textures_in_background();
     sync_interior_lamps(
         renderer,
         scene,

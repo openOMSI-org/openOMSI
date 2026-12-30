@@ -81,6 +81,7 @@ pub(crate) fn from_app(app: &crate::App) -> View {
         my_id: app.net.lan.as_ref().map_or(0, |lan| lan.my_id),
         rights: crate::player_list::rights(app),
         voice: !app.settings.voice_all_off,
+        rules_wait: app.net.remotes.chat.locked,
         time,
         speed: if remote {
             panel.state_value("speed").parse().unwrap_or(1.0)

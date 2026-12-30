@@ -47,8 +47,9 @@ struct CoronaOut {
     @location(3) star: f32,
     // 1 for a light's cone in the fog (OMSI's fan, see below)
     @location(4) beam: f32,
-    // the cone's inner and outer half angles (radians)
-    @location(5) cone: vec2<f32>,
+    // the cone's inner and outer half angles (radians); a glass crumb's own numbers, which
+    // the smallest rounding between two pixels would change
+    @location(5) @interpolate(flat) cone: vec2<f32>,
     // a smoke puff's: how high this point is over the ground it fades into (m), and how
     // high the fade reaches (0: not faded)
     @location(6) ground: vec2<f32>,
@@ -112,11 +113,13 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
             // (seen from straight above or below)
             side = camera.cam_right.xyz;
         }
-        let right0 = normalize(side);
-        let up0 = cross(view_dir, right0);
+        let glass = in.extra.y > 0.5;
+        let lying = in.extra.y > 1.5;
+        let right0 = select(normalize(side), vec3<f32>(1.0, 0.0, 0.0), lying);
+        let up0 = select(cross(view_dir, right0), vec3<f32>(0.0, 1.0, 0.0), lying);
         let right = right0 * in.dir.x + up0 * in.dir.y;
         let up = up0 * in.dir.x - right0 * in.dir.y;
-        let size = max(in.size, dist * 0.002) * 0.9;
+        let size = select(max(in.size, dist * 0.002) * 0.9, in.size, glass);
         let wp = in.pos + (right * c.x + up * c.y) * size;
         var sout: CoronaOut;
         sout.clip = camera.view_proj * vec4<f32>(wp, 1.0);
@@ -125,8 +128,10 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
             sout.clip.z = nearer.z / nearer.w * sout.clip.w;
         }
         sout.uv = c * 0.5 + 0.5;
-        let a = in.color.a;
+        let a = in.color.a * select(1.0, 1.0 - smoothstep(60.0, 90.0, dist), glass);
         sout.color = vec4<f32>(in.color.rgb, a);
+        sout.star = select(0.0, 1.0, glass);
+        sout.cone = in.dir.xy;
         // Omsi.exe lets a puff sink on into the road, which cuts it off in a straight line
         // (under a wheel's spray: bright bands across the road); here it fades out over
         // its lowest part into the ground it was thrown up from (up.x, when up.y is 1),
@@ -557,13 +562,49 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
     return vec4<f32>(in.color.rgb * shape * in.color.a * scale, 1.0);
 }
 
+// A handful of glass crumbs: some twenty small blocks strewn over the sprite, each catching
+// the light its own way. `seed` is the sprite's own, `blur` a pixel in sprite widths.
+// Gives the brightness and how much is covered.
+fn glass_crumbs(uv: vec2<f32>, seed: vec2<f32>, blur: f32) -> vec2<f32> {
+    let grid = uv * 6.0;
+    let cell = floor(grid);
+    let key = vec3<f32>(cell + seed * 37.0, seed.x * 11.0);
+    let r = fract(sin(vec4<f32>(
+        dot(key, vec3<f32>(12.99, 78.23, 37.72)),
+        dot(key, vec3<f32>(39.35, 11.14, 83.16)),
+        dot(key, vec3<f32>(73.16, 52.24, 9.15)),
+        dot(key, vec3<f32>(26.65, 95.32, 61.41)),
+    )) * 43758.55);
+    let off_middle = length(cell - vec2<f32>(2.5));
+    if (r.x < 0.1 + off_middle * 0.27) {
+        return vec2<f32>(0.0);
+    }
+    let turn = r.y * 6.283;
+    let p = fract(grid) - 0.5 - (r.zw - 0.5) * 0.5;
+    let q = abs(vec2<f32>(p.x * cos(turn) + p.y * sin(turn), p.y * cos(turn) - p.x * sin(turn)));
+    let half_size = vec2<f32>(0.08 + 0.17 * r.x * r.x, 0.07 + 0.13 * r.y);
+    let d = max(q.x - half_size.x, q.y - half_size.y);
+    let soft = clamp(blur * 6.0, 0.02, 0.5);
+    let cover = 1.0 - smoothstep(-soft, soft, d);
+    let rim = smoothstep(-0.07, 0.0, d);
+    let shine = 0.3 + 0.5 * r.z + 0.9 * step(0.88, r.w) + 0.2 * rim;
+    return vec2<f32>(shine, cover);
+}
+
 // Smoke ([smoke] particles): the smoke texture tinted with the particle's colour, lit by the
 // scene's ambient and sun light, blended with its alpha (the particle's times the texture's),
 // faded out into the ground under it (see `vs_main`).
 fn smoke_color(in: CoronaOut) -> vec4<f32> {
     // upside up, as the sprite's own picture above
     let t = textureSample(t_corona, s_corona, vec2<f32>(in.uv.x, 1.0 - in.uv.y));
-    let light = min(camera.ambient.rgb + camera.sun_color.rgb * 0.6, vec3<f32>(1.2));
+    // (the sun keeps its colour below the horizon, where it lights nothing)
+    let sun = camera.sun_color.rgb * 0.6 * smoothstep(-0.02, 0.04, camera.sun_dir.z);
+    let light = min(camera.ambient.rgb + sun, vec3<f32>(1.2));
+    if (in.star > 0.5) {
+        let blur = length(fwidth(in.uv));
+        let crumbs = glass_crumbs(in.uv, in.cone, blur);
+        return vec4<f32>(in.color.rgb * crumbs.x * light, clamp(crumbs.y * in.color.a, 0.0, 1.0));
+    }
     let over_ground = select(1.0, smoothstep(0.0, in.ground.y, in.ground.x), in.ground.y > 0.0);
     return vec4<f32>(in.color.rgb * t.rgb * light, clamp(t.a * in.color.a * over_ground, 0.0, 1.0));
 }

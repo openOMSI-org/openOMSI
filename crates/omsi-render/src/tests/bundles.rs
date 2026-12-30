@@ -436,3 +436,131 @@ fn cab_bundle_tracks_material_replacement_and_leaving_the_cab() {
     picture(&mut r, &mut w, &camera, &lighting);
     assert!(!r.history.main_bundles.borrow().as_ref().unwrap().has_cab());
 }
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn meshes_with_long_and_short_indices_draw_side_by_side() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = renderer(&instance);
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 90.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    // two quads side by side; `skipped` unused vertices ahead of the second
+    let mut shot = |skipped: usize| {
+        let mut scene = r.new_scene();
+        let mut quad = |x: f32, skipped: usize| {
+            let n = skipped as u32;
+            let mut positions = vec![Vec3::Y * 5.0; skipped];
+            positions.extend([
+                Vec3::new(x - 1.0, 5.0, -1.0),
+                Vec3::new(x + 1.0, 5.0, -1.0),
+                Vec3::new(x + 1.0, 5.0, 1.0),
+                Vec3::new(x - 1.0, 5.0, 1.0),
+            ]);
+            let mesh = MeshData {
+                normals: vec![-Vec3::Y; positions.len()],
+                uvs: vec![glam::Vec2::ZERO; positions.len()],
+                positions,
+                ranges: vec![(0, 3, 0), (3, 3, 0)],
+                indices: vec![n, n + 1, n + 2, n, n + 2, n + 3],
+                one_sided: false,
+            };
+            let m = r.add_material(&mut scene, None, AlphaMode::Opaque, [1.0; 4], true);
+            let id = r.add_mesh(&mut scene, &mesh);
+            r.add_instance(&mut scene, id, DVec3::ZERO, Mat4::IDENTITY, vec![m]);
+            scene.meshes[id].index_format
+        };
+        let formats = [quad(-1.5, 0), quad(1.5, skipped), quad(0.0, 3)];
+        let picture = r
+            .render_to_image(&mut scene, SIZE, SIZE, &camera, &lighting)
+            .unwrap();
+        (formats, picture)
+    };
+    let (short, a) = shot(0);
+    let (mixed, b) = shot(70_000);
+    let (u16_, u32_) = (wgpu::IndexFormat::Uint16, wgpu::IndexFormat::Uint32);
+    assert_eq!((short, mixed), ([u16_; 3], [u16_, u32_, u16_]));
+    assert!(a.chunks(4).any(|p| p != &a[..4]) && a == b);
+}
+
+/// The window's frames end on a thread of their own (`behind`): what changes between two of
+/// them must not reach the frame still being sent.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn frames_ended_beside_the_next_one_show_what_frames_ended_in_turn_show() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 90.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let film = |window: bool| -> Vec<Vec<u8>> {
+        let mut r = renderer(&instance);
+        let mut w = wall(&r);
+        let shots: Vec<_> = CASES
+            .iter()
+            .map(|&change| {
+                apply(&mut r, &mut w, change, &camera, &lighting);
+                let shot = r.device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("frame"),
+                    size: wgpu::Extent3d {
+                        width: SIZE,
+                        height: SIZE,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                    view_formats: &[],
+                });
+                let view = shot.create_view(&Default::default());
+                if window {
+                    r.render_window(&mut w.scene, &view, SIZE, SIZE, &camera, &lighting);
+                    assert_eq!(r.end_behind, !gl_backend() && crate::behind::available());
+                } else {
+                    r.render(&mut w.scene, &view, SIZE, SIZE, &camera, &lighting);
+                    assert!(!r.end_behind);
+                }
+                shot
+            })
+            .collect();
+        shots
+            .iter()
+            .map(|t| r.read_texture(t, wgpu::TextureAspect::All).unwrap())
+            .collect()
+    };
+    let (beside, in_turn) = (film(true), film(false));
+    for ((change, a), b) in CASES.iter().zip(&beside).zip(&in_turn) {
+        assert!(
+            a == b,
+            "{change:?}: the frame ended beside the next one differs"
+        );
+    }
+    assert_ne!(
+        in_turn[0],
+        in_turn[CASES.len() - 1],
+        "the changes should show"
+    );
+}

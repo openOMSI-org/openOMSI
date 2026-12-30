@@ -868,8 +868,13 @@ impl State {
     }
 
     pub fn launch(&mut self) {
+        self.launch_duty(self.duty());
+    }
+
+    /// False when it cannot start; the status says why.
+    pub fn launch_duty(&mut self, d: core::Duty) -> bool {
         if !self.save_pending_settings() {
-            return;
+            return false;
         }
         if !omsi_cfg::missing_original_essentials(std::path::Path::new(&self.config.root))
             .is_empty()
@@ -878,11 +883,11 @@ impl State {
                 "A session needs the original OMSI 2: choose its folder under Setup first.",
                 true,
             );
-            return;
+            return false;
         }
-        let d = self.duty();
         self.set_status("Starting the game...", false);
         self.queued_launch = Some(d);
+        true
     }
 
     /// The duty as the backend takes it.
@@ -964,6 +969,7 @@ impl State {
             // The native launcher has no server-fleet consent dialog yet. Never
             // silently authorize a download from this entry point.
             allow_server_fleet: false,
+            take_host_mods: false,
             session_buses: Some(c.session_buses.clone())
                 .filter(|b| c.lan_mode == "host" && !b.trim().is_empty())
                 .map(|b| b.trim().to_string()),
@@ -975,6 +981,8 @@ impl State {
             }),
             tutorial: None,
             situation: None,
+            visit_depot: false,
+            own_clock: false,
             depot: None,
         }
     }
