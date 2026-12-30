@@ -243,3 +243,20 @@ impl Rider {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_hands_and_feet_follow_their_own_parts() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../omsi-cfg/src/builtin");
+        let file = root.join(omsi_sim::ai_traffic::cyclists::BICYCLE.replace('\\', "/"));
+        let ty = omsi_sim::VehicleType::load_ai(&root, &file).unwrap();
+        let name = |i: usize| ty.model.meshes[ty.meshes[i].def_index].file.as_str();
+        assert_eq!(
+            [FRONT, PEDAL[0], PEDAL[1]].map(name),
+            ["front.glb", "pedal_l.glb", "pedal_r.glb"]
+        );
+    }
+}

@@ -88,7 +88,7 @@ mod tests {
         let ty = bicycle();
         assert!(ty.program.errors.is_empty(), "{:?}", ty.program.errors);
         assert!(super::super::model::is_bicycle(&ty.def) && is_ours(&ty.def));
-        assert_eq!(ty.model.meshes.len(), 8);
+        assert_eq!(ty.model.meshes.len(), 9);
         assert_eq!(ty.paint_schemes.len(), 4);
         for (mesh, var, top) in [
             (2, "Wheel_Rotation_0_L", Vec3::new(0.0, 0.5645, 0.67)),
