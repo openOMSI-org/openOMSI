@@ -243,12 +243,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
   out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
   stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.
-- **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
-  under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
-  leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
-  a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
-  crowns thin out. It is part of *Detailed trees* and *Windy trees*. The crown fills out leaf by leaf
-  while the tree is still far off, so it keeps its shape as you drive up to it.
+- **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk under a
+  full crown of leaves, made from the map's own tree pictures. The leaves barely stir on an ordinary
+  day and move more in a strong wind. In autumn they come off one by one and fall to the ground, and
+  in winter the last crowns thin out. It is part of *Detailed trees* and *Windy trees*. The crown
+  fills out leaf by leaf while the tree is still far off, so it keeps its shape as you drive up to
+  it.
 - **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
   stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
   on *Moving tree shadows* (off by default).
@@ -996,6 +996,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Shrubs and hedges no longer change as the bus passes them** with *Detailed trees* on: leaves came
+  out of them from 22 m on, so each bush looked as if it were there twice.
+- **The broken glass on the road stays in sight as you zoom out** in the outside view: the road covered it.
 - **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
   at its last simulation step under the time of the frame. It now tells where the car is at that time.
 - **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the
