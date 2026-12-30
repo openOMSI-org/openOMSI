@@ -171,22 +171,38 @@ pub(super) fn driver_seat(v: &VehicleInstance, cabin: Option<&Cabin>) -> Vec3 {
 }
 
 impl PeopleSim {
-    /// Put avatar `key` where `cmd` says (made on its first call, of figure `kind`).
-    pub fn avatar(&mut self, key: u32, world: &dyn World, cmd: AvatarCmd, kind: u64) {
-        let known = self
-            .avatars
-            .get(&key)
-            .copied()
-            .filter(|id| self.people.iter().any(|p| p.id == *id));
+    /// Put avatar `key` where `cmd` says, made on its first call and when `figure` changes.
+    /// None: a passenger's figure, the same for the same key.
+    pub fn avatar(
+        &mut self,
+        key: u32,
+        world: &dyn World,
+        cmd: AvatarCmd,
+        figure: Option<&Arc<HumanType>>,
+    ) {
+        let known = self.avatars.get(&key).copied().filter(|id| {
+            self.people
+                .iter()
+                .any(|p| p.id == *id && figure.is_none_or(|f| p.ty.def.path == f.def.path))
+        });
+        if known.is_none() && self.avatars.contains_key(&key) {
+            self.avatar_remove(key);
+        }
         if known.is_none() {
-            let state = State::Idle;
-            let n = self.types.len().max(1) as u64;
-            let Some(i) = self.spawn_as(
+            // (the map's own people first: they move the figures along the list, and an index
+            // taken before was somebody else's afterwards)
+            self.use_map_humans(world);
+            let kind = match figure {
+                Some(ty) => self.type_index(ty.clone()),
+                None => key as usize * 13 + 5,
+            };
+            let Some(i) = self.spawn_dressed(
                 world,
                 cmd.pos,
                 cmd.heading,
-                state,
-                Some((kind % n) as usize),
+                State::Idle,
+                Some(kind),
+                spawn::Dress::Player,
             ) else {
                 return;
             };
@@ -416,7 +432,7 @@ impl PeopleSim {
     }
 
     /// Put `ty` among the figures (once) and give its index: the player's own figure.
-    pub fn type_index(&mut self, ty: Arc<HumanType>) -> usize {
+    fn type_index(&mut self, ty: Arc<HumanType>) -> usize {
         if let Some(i) = self
             .types
             .iter()

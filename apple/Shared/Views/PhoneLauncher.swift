@@ -255,7 +255,7 @@ struct PhoneDrive: View {
                 PhoneSegmented(items: [("line", "Timetable"), ("free", "Free drive")], selection: c.free ? "free" : "line") { store.act("free", ["on": $0 == "free"]) }
                 PhoneGroup {
                     if !c.free {
-                        PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.line?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))
+                        PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.pickedLine?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))
                         PhoneRow(icon: "calendar", label: "Tour", value: store.tour.map { "\($0.number) - \($0.days)" } ?? "-", divider: true, action: open(.tour))
                         PhoneRow(icon: "clock.arrow.circlepath", label: "First trip", value: store.startTrip.map { "\(hhmm($0.departure)) \($0.from)" } ?? "-", sub: store.startTrip.flatMap { $0.km > 0 ? String(format: "%.1f km", $0.km) : nil }, divider: true, action: open(.trip))
                     }
@@ -410,7 +410,7 @@ struct PhoneSheetView: View {
         case .map: list { mapTiles }
         case .bus: list { busList }
         case .paint: list { paints }
-        case .line: list { lines }
+        case .line: split { lines } map: { LineNetworkPanel(chosen: close) }
         case .tour: list { tours }
         case .trip: split { trips } map: { RouteMapPanel() }
         case .entry: split { entries } map: { RouteMapPanel() }
@@ -543,15 +543,15 @@ struct PhoneSheetView: View {
 
     @ViewBuilder
     private var lines: some View {
-        let all = store.lines.filter { $0.user_allowed && !$0.tours.isEmpty }
-        NextDepartures(lines: all, big: true) { close() }
+        let all = store.drivable
+        NextDepartures(lines: store.lineLists.map, big: true) { close() }
             .padding(.bottom, 6)
         LineList(lines: all, big: true) { close() }
     }
 
     @ViewBuilder
     private var tours: some View {
-        if let line = store.line {
+        if let line = store.pickedLine {
             if let t = store.tour { TourBuses(tour: t).padding(.bottom, 6) }
             TourList(line: line, big: true) { close() }
         }
@@ -714,11 +714,11 @@ struct PhoneMore: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("More").font(.inter(22, .bold)).padding(.horizontal, 4).padding(.bottom, 2)
                     DriverChip { store.show(.profile) }
-                    ForEach(Page.groups.indices, id: \.self) { i in
+                    ForEach(store.groups.indices, id: \.self) { i in
                         // (the tab bar has the others)
-                        let pages = Page.groups[i].pages.filter { p in p != .home && !PhoneLauncher.tabs.contains { $0.id == p.rawValue } }
+                        let pages = store.groups[i].pages.filter { p in p != .home && !PhoneLauncher.tabs.contains { $0.id == p.rawValue } }
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(Page.groups[i].title).font(.inter(12.5, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
+                            Text(store.groups[i].title).font(.inter(12.5, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
                                 .accessibilityAddTraits(.isHeader)
                             PhoneGroup {
                                 ForEach(pages) { p in
@@ -739,6 +739,7 @@ struct PhoneMore: View {
     private func value(_ p: Page) -> String {
         let n = switch p {
         case .games: store.snapshot.instances.filter { $0.running != false }.count
+        case .friends: store.friends?.list?.asks.count ?? 0
         case .troubleshoot: store.problems.count
         default: 0
         }

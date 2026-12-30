@@ -330,6 +330,7 @@ impl PeopleSim {
             ty: saved.person.ty.clone(),
             variant: saved.person.variant,
             position: saved.person.position,
+            player: false,
         });
         self.people.push(saved.person);
         true
@@ -604,10 +605,13 @@ impl PeopleSim {
         self.mirror_cleanup(bus);
     }
 
-    /// The host's people waiting at the stop our bus stands at (client): ask for them.
-    /// Only while the bus is stopped in that stop's box with an entry door open: claiming
-    /// from up to 60 m away, rolling past, took over everybody at every nearby platform,
-    /// and whoever did not board then waited (and was ticked) for the rest of the session.
+    /// The host's people waiting at the stop our bus comes to (client): ask for them. Only
+    /// once the bus stands in that stop's box with a door open (`Arrival`), or on its way
+    /// there where the host takes back who does not get in (`handed_from`): claiming from up
+    /// to 60 m away, rolling past, took over everybody at every nearby platform, and whoever
+    /// did not board then waited (and was ticked) for the rest of the session.
+    /// Whoever is not handed over is asked for again after a second, then ever less often: the
+    /// host may not have heard yet that the bus is there, or the word was lost.
     /// At most as many as the pool has room for are asked for at once. Only those our bus takes
     /// where they want to go: the others left the host's world too and then stood here, while
     /// the host put new people in their places - twice the people at every busy stop.
@@ -616,27 +620,24 @@ impl PeopleSim {
             return;
         }
         let now = self.time;
-        self.claimed.retain(|_, t| now - *t < 10.0);
-        let at: Vec<i64> = self
-            .stops
-            .iter()
-            .filter(|(_, s)| {
-                s.buses
-                    .iter()
-                    .any(|(id, in_box)| *id == BusId::Player && *in_box)
-            })
-            .map(|(id, _)| *id)
-            .collect();
+        let Some(bus) = bus_ix.get(&BusId::Player).map(|k| &buses[*k]) else {
+            return;
+        };
+        let at = self.stops_taken_on(bus);
         if at.is_empty() {
+            self.claimed.clear();
             return;
         }
+        let asked = |c: &(f64, f64)| now - c.0 < c.1;
         let mut room = bounded_people_limit(self.max_people)
             .saturating_sub(self.pool_used())
-            .saturating_sub(self.claimed.len());
+            .saturating_sub(self.claimed.values().filter(|c| asked(c)).count());
         let mut here: Vec<(u32, i64)> = self
             .mirror_wait
             .iter()
-            .filter(|(id, (stop, _))| at.contains(stop) && !self.claimed.contains_key(*id))
+            .filter(|(id, (stop, _))| {
+                at.contains(stop) && !self.claimed.get(*id).is_some_and(asked)
+            })
             .map(|(id, (stop, _))| (*id, *stop))
             .collect();
         here.sort_unstable();
@@ -661,7 +662,8 @@ impl PeopleSim {
             };
             let taken = self.bus_taking(&who, stop, buses, bus_ix);
             if taken.is_some_and(|(bus, _)| bus == BusId::Player) {
-                self.claimed.insert(id, now);
+                let again = self.claimed.get(&id).map_or(1.0, |c| (c.1 * 2.0).min(10.0));
+                self.claimed.insert(id, (now, again));
                 self.claims_out.push(id);
                 room -= 1;
             }
