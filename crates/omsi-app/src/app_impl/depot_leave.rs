@@ -125,7 +125,8 @@ impl App {
         };
         crate::game_panels::take_control::as_it_is(&mut next, &p.vehicle);
         next.same_bus = true;
-        // (a save of the yard loaded later goes on with the shift again)
+        next.paint = (p.vehicle.host.paint_scheme.flatten()).map(|i| i.to_string());
+        // (a save of the yard loaded later in this game goes on with the shift again)
         next.shift = self.args.shift.clone();
         next.exit_after = self.args.exit_after;
         next.root = self.args.root.clone();

@@ -814,6 +814,7 @@ pub(crate) fn placement_args(
         situation_cars: Vec::new(),
         situation_odometer_km: None,
         situation_others: Vec::new(),
+        dirt: args.dirt.filter(|_| !args.same_bus),
         line: None,
         tour: None,
         trip: None,

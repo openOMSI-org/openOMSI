@@ -562,7 +562,9 @@ fn a_shift_from_the_depot_counts_from_its_gate() {
     let mut app = app();
     app.args.shift = Some(r#"["--map","maps/Gone/global.cfg","--depot","first"]"#.into());
     app.args.depot = Some("first".into());
+    app.args.paint = Some("the launcher's".into());
     app.player = Some(first);
+    app.player.as_mut().unwrap().vehicle.host.paint_scheme = Some(Some(3));
     app.follow_depot_bus();
     app.session.autosave.at = 900.0;
     app.session.career.metres = 3000.0;
@@ -578,6 +580,21 @@ fn a_shift_from_the_depot_counts_from_its_gate() {
     app.args = job.join().unwrap();
     assert!(app.args.same_bus && app.args.is_resuming());
     assert!(app.args.shift.is_some() && !app.args.on_foot);
+    assert_eq!(app.args.paint.as_deref(), Some("3"), "painted in the yard");
+
+    let fresh =
+        |a| crate::app_impl::vehicles::placement_args(a, "b".into(), "0,0,0".into(), None, None);
+    assert!(app.args.dirt.is_some() && fresh(&app.args).dirt.is_none());
+    let mut in_a_room = app.args.clone();
+    crate::app_impl::rooms::forget_the_bus(&mut in_a_room);
+    assert!(!in_a_room.is_resuming() && !in_a_room.same_bus && in_a_room.dirt.is_none());
+    in_a_room.dirt = Some(0.5);
+    crate::app_impl::rooms::forget_the_bus(&mut in_a_room);
+    assert_eq!(
+        fresh(&in_a_room).dirt,
+        Some(0.5),
+        "--dirt of the command line"
+    );
 
     // (shorter than the yard: it counts whole all the same)
     app.player = Some(crate::spawn::cabin_input_tests::player());
