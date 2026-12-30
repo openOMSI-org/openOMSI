@@ -9,12 +9,16 @@ use crate::tick::{BodyPose, poses_of};
 use hashbrown::HashMap;
 use std::collections::VecDeque;
 
+pub mod file;
+
 /// How far back it goes (s).
 pub const LENGTH: f64 = 180.0;
 /// The time between two shots (s).
 pub const EVERY: f64 = 0.1;
 /// The traffic within this distance of the bus is kept (m).
 const NEAR: f64 = 400.0;
+/// The cars remembered before those of no shot any more are forgotten.
+const MOST_SEEN: usize = 2_000;
 
 /// One moment of the drive.
 #[derive(Default)]
@@ -40,11 +44,14 @@ pub struct Recorder {
     shots: VecDeque<Shot>,
     /// Whose drive it is (the player's vehicle's number).
     of: u64,
+    /// What the cars are, by id: one may have left the road by the time it is saved.
+    seen: HashMap<u64, file::Car>,
 }
 
 impl Recorder {
     pub fn clear(&mut self) {
         self.shots.clear();
+        self.seen.clear();
     }
 
     /// The first and the last moment kept.
@@ -58,7 +65,7 @@ impl Recorder {
         let last = self.shots.back().map(|s| (s.t, s.vars.len()));
         let vars = &bus.state.vars;
         if of != self.of || last.is_some_and(|(at, n)| t < at || n != vars.len()) {
-            self.shots.clear();
+            self.clear();
             self.of = of;
         } else if last.is_some_and(|(at, _)| t < at + EVERY - 1e-6) {
             return;
@@ -86,8 +93,15 @@ impl Recorder {
             shot.parts
                 .extend(trailers.map(|t| (t.position, t.heading, t.pitch, t.bank)));
             shot.cars.push((c.id, from, shot.parts.len()));
+            self.seen.entry(c.id).or_insert_with(|| car_of(v));
         }
         self.shots.push_back(shot);
+        if self.seen.len() > MOST_SEEN {
+            let shots = &self.shots;
+            let kept: hashbrown::HashSet<u64> =
+                (shots.iter().flat_map(|s| &s.cars)).map(|c| c.0).collect();
+            self.seen.retain(|id, _| kept.contains(id));
+        }
     }
 
     /// The moment `t`: the vehicles between the shots before and after it, the variables of
@@ -126,6 +140,24 @@ impl Recorder {
             vars: a.vars.clone(),
             cars,
         })
+    }
+}
+
+/// A vehicle's file from its `Vehicles` folder on, as another installation finds it.
+pub fn file_of(v: &VehicleInstance) -> String {
+    let path = v.ty.def.path.to_string_lossy().replace('\\', "/");
+    match path.to_ascii_lowercase().rfind("/vehicles/") {
+        Some(i) => path[i + 1..].to_string(),
+        None => path,
+    }
+}
+
+fn car_of(v: &VehicleInstance) -> file::Car {
+    let scheme = v.host.paint_scheme.flatten();
+    let paint = scheme.and_then(|k| v.ty.paint_schemes.get(k));
+    file::Car {
+        file: file_of(v),
+        paint: paint.map(|p| p.name.trim().to_string()).unwrap_or_default(),
     }
 }
 

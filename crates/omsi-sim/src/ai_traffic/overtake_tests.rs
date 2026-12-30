@@ -1,7 +1,7 @@
 //! Overtaking a bus on the move (`overtake`, #1575): when it is done, when it is not, and
 //! that nobody touches anybody.
 
-use super::lateral_tests::{Fixture, add_car, car, car_mut, net_of, street, traffic};
+use super::lateral_tests::{Fixture, add_car, car, car_mut, net_of, set_route, street, traffic};
 use super::*;
 
 const DT: f32 = super::fixed_step::SIM_DT;
@@ -129,6 +129,90 @@ fn a_car_overtakes_a_slow_bus_only_when_asked_to() {
     assert!(run.out && run.past, "it stays behind a bus at 20 km/h");
     assert!(run.lateral.abs() < 0.05, "it is not back in its lane");
     assert!(t.overtaking.now.is_empty());
+}
+
+#[test]
+fn a_cyclist_is_gone_past_whatever_the_setting_says() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, road());
+    let rider = add_car(&mut t, &f, 0, 60.0, 0xb1, Some(5.0));
+    let st = &mut car_mut(&mut t, rider).state;
+    (st.is_bicycle, st.cyclist, st.max_speed_kmh) = (true, true, 18.0);
+    let me = add_car(&mut t, &f, 0, 25.0, 0xa1, Some(8.0));
+    let st = &mut car_mut(&mut t, me).state;
+    (st.accel, st.decel, st.lat_accel, st.desire) = (1.8, 2.4, 2.5, 1.0);
+    for _ in 0..(40.0 / DT) as usize {
+        t.tick(DT, None);
+    }
+    let at = |id| car(&t, id).expect("on the road").vehicle.position;
+    assert!(at(me).y > at(rider).y + 20.0, "it stays behind the cyclist");
+    assert!(at(rider).x > 0.5, "the cyclist is not at the kerb");
+    assert!(car(&t, me).unwrap().state.lateral.abs() < 0.05);
+}
+
+#[test]
+fn a_timetable_bus_goes_past_a_cyclist_unless_its_stop_is_near() {
+    let gets_past = |stop_at: f32| {
+        let f = Fixture::new();
+        let mut t = traffic(&f, road());
+        let rider = add_car(&mut t, &f, 0, 60.0, 0xb1, Some(5.0));
+        let st = &mut car_mut(&mut t, rider).state;
+        (st.is_bicycle, st.cyclist, st.max_speed_kmh) = (true, true, 18.0);
+        let me = add_car(&mut t, &f, 0, 25.0, 0xa1, Some(8.0));
+        set_route(&mut t, me, vec![0], 25.0);
+        let stop = bus_service::Stop {
+            ri: 0,
+            s: stop_at,
+            bay: 0.0,
+            depart: t.day_time + 600.0,
+            id: 1,
+            side: 0.0,
+        };
+        car_mut(&mut t, me).bus = Some(Box::new(bus_service::BusService::new(vec![stop])));
+        for _ in 0..(40.0 / DT) as usize {
+            t.tick(DT, None);
+        }
+        let at = |id| car(&t, id).expect("on the road").vehicle.position.y;
+        at(me) > at(rider) + 10.0
+    };
+    assert!(gets_past(1400.0), "it stays behind the cyclist");
+    assert!(!gets_past(110.0), "it goes past just before its stop");
+}
+
+#[test]
+fn an_articulated_bus_goes_back_in_only_with_its_rear_past_the_cyclist() {
+    let mut f = Fixture::new();
+    std::fs::write(f.dir.join("model.cfg"), "").unwrap();
+    let couplings = "[coupling_front]\n0\n4\n0.3\n\n[coupling_back]\n0\n-5\n0.3\n";
+    let bus = format!(
+        "[model]\nmodel.cfg\n[mass]\n7\n[boundingbox]\n2.5\n10\n3\n0\n0\n1.5\n\n{couplings}"
+    );
+    std::fs::write(f.dir.join("bus.bus"), bus).unwrap();
+    let small = f.ty.clone();
+    f.ty = Arc::new(VehicleType::load_ai(&f.dir, &f.dir.join("bus.bus")).unwrap());
+    let mut t = traffic(&f, road());
+    let me = add_car(&mut t, &f, 0, 25.0, 0xa1, Some(8.0));
+    let long = f.ty.clone();
+    f.ty = small;
+    let rider = add_car(&mut t, &f, 0, 70.0, 0xb1, Some(5.0));
+    let st = &mut car_mut(&mut t, rider).state;
+    (st.is_bicycle, st.cyclist, st.max_speed_kmh) = (true, true, 18.0);
+    let bus = car_mut(&mut t, me);
+    bus.vehicle.attach_trailer(long);
+    bus.bus = Some(Box::new(bus_service::BusService::new(Vec::new())));
+    let (mut out, mut back) = (false, None);
+    for _ in 0..(60.0 / DT) as usize {
+        t.tick(DT, None);
+        let (c, r) = (car(&t, me).unwrap(), car(&t, rider).unwrap());
+        let target = c.state.lateral_ramp.1.abs();
+        out |= target > 1.0;
+        if out && target < 1e-3 && back.is_none() {
+            assert!(c.tail > c.state.rear + 5.0, "it has no rear section");
+            let ahead = (c.vehicle.position.y - r.vehicle.position.y) as f32;
+            back = Some(ahead - c.tail - r.state.front);
+        }
+    }
+    assert!(back.is_some_and(|room| room > 1.0), "{back:?}");
 }
 
 #[test]

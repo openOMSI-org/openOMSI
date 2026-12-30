@@ -16,9 +16,12 @@ mod extend;
 mod lane;
 mod lights;
 mod network;
+mod quiet;
 mod rail_points;
 mod sight;
 mod stop_signs;
+pub use quiet::on_quiet_way;
+use quiet::quiet_ways;
 pub use rail_points::{next_branch, settable_branches};
 pub use stop_signs::{is_stop_sign, mark_stop_signs};
 #[cfg(test)]
