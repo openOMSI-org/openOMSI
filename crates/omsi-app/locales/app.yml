@@ -1447,6 +1447,30 @@ _version: 2
   en: "Let go of everything"
 "Line and tour...":
   en: "Line and tour..."
+"Driving exercises...":
+  en: "Driving exercises..."
+"Driving exercise":
+  en: "Driving exercise"
+"Repeat the driving exercise":
+  en: "Repeat the driving exercise"
+"Stop at the kerb":
+  en: "Stop at the kerb"
+"Pull away and brake gently":
+  en: "Pull away and brake gently"
+"Round a tight corner":
+  en: "Round a tight corner"
+"Reverse into a bay":
+  en: "Reverse into a bay"
+"{ahead} m from the mark, {aside} m from the kerb":
+  en: "{ahead} m from the mark, {aside} m from the kerb"
+"Strongest jolt {jolt} m/s², {ahead} m from the mark":
+  en: "Strongest jolt {jolt} m/s², {ahead} m from the mark"
+"{seconds} s, {hits} collisions":
+  en: "{seconds} s, {hits} collisions"
+"{ahead} m from the end, {aside} m from the middle, {askew}° askew":
+  en: "{ahead} m from the end, {aside} m from the middle, {askew}° askew"
+"{points} of 100 points (best: {best})":
+  en: "{points} of 100 points (best: {best})"
 "Line and tour":
   en: "Line and tour"
 "Lines":
