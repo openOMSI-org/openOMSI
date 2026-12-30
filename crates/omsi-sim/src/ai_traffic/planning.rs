@@ -23,279 +23,46 @@ pub fn pass_time(dist: f32, creep: f32, st: &AiState, v_cap: f32) -> f32 {
     wait + arrival_time(first, st.speed, a0, v_cap) + arrival_time(dist - first, v1, accel, v_cap)
 }
 
-/// Seconds a car stands at a joint where two lanes become one before it takes its turn.
-pub const ZIP_WAIT: f32 = 3.0;
-
-/// Is car `c`, its front `dist` metres short of a joint, standing there waiting for its
-/// turn? `clear`: where it waits for the other lane's cars (`merge_clearance`).
-pub fn zip_waiting(c: &AiCar, dist: f32, clear: f32) -> bool {
-    c.state.speed < 0.5 && dist < clear + c.state.min_gap + 2.5 && c.stopped > ZIP_WAIT
-}
-
-/// How far before the joint where lane `b` runs into the lane `a` runs into a car on `b`
-/// (half width `hb`) keeps its front to be out of the way of a car on `a` (half width
-/// `ha`): where `b` has come within the two half widths and a margin of `a` (m, at least
-/// one). Waiting a metre short of the joint, a car at a merge of 45 degrees still stood
-/// with its nose in the other lane: the car it let go first could not get past it, and
-/// the two lanes took turns at a car every quarter of a minute.
-pub fn merge_clearance(net: &Network, b: usize, a: usize, ha: f32, hb: f32) -> f32 {
-    let (lb, la) = (&net.lanes[b], &net.lanes[a]);
-    let need = (ha + hb + 0.3) as f64;
-    let mut x = 1.0f32;
-    while x < 12.0 && x < lb.length() {
-        let (p, _) = lb.at(lb.length() - x);
-        if la.nearest_point(p).is_none_or(|(_, d)| d > need) {
-            return x;
+/// Work back along both approaches to where the cars still fit side by
+/// side. A shallow taper can span several splines before the common exit.
+fn taper_clearance(net: &Network, a: &AiState, b: &AiState, exit: usize, width: f32) -> f32 {
+    let approach = |st: &AiState| {
+        std::iter::once(st.lane)
+            .chain(st.upcoming())
+            .take_while(|&l| l != exit)
+            .collect::<Vec<_>>()
+    };
+    let (mut left, mut right) = (approach(a), approach(b));
+    let sample = |path: &mut Vec<usize>, end: &mut f32, back: f32| {
+        while let Some(&i) = path.last() {
+            let lane = &net.lanes[i];
+            let s = lane.length() - (back - *end);
+            if s >= 0.0 {
+                return Some(lane.at(s).0);
+            }
+            *end += lane.length();
+            path.pop();
         }
-        x += 0.5;
+        None
+    };
+    let mut ends = [0.0; 2];
+    let mut back = 1.0;
+    while back < 60.0 {
+        let Some(p) = sample(&mut left, &mut ends[0], back) else {
+            break;
+        };
+        let Some(q) = sample(&mut right, &mut ends[1], back) else {
+            break;
+        };
+        if p.distance_squared(q) > f64::from(width + 0.3).powi(2) {
+            break;
+        }
+        back += 0.5;
     }
-    x.min(12.0)
+    back
 }
 
 impl TrafficSim {
-    /// Nearest vehicle ahead of position `s` on `lane` (following the lanes `plan` has
-    /// chosen after it, else the first `next`, for up to `look` m): (distance from `s` to
-    /// its rear, its speed along the lane, its index). A vehicle beside the lane's middle
-    /// far enough to be passed (a bus in its bay) does not count; one coming the other way
-    /// round an obstacle does, standing.
-    pub fn obstacle_from(
-        &self,
-        i: usize,
-        lane: usize,
-        s: f32,
-        plan: Option<&[usize]>,
-        look: f32,
-        by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
-    ) -> Option<(f32, f32, usize)> {
-        let me = &self.cars[i];
-        let mut best: Option<(f32, f32, usize)> = None;
-        let mut lane = lane;
-        let mut offset = 0.0f32;
-        let mut s_from = s;
-        let mut upcoming = plan.map(|p| p.iter().copied());
-        // (as many lanes as fit into `look`: a junction is a string of short ones, and four
-        // of them hid a bus standing just behind it)
-        for _ in 0..10 {
-            if let Some(list) = by_lane.get(&lane) {
-                for &(j, os, lat, foreign) in list {
-                    if j == i || os <= s_from {
-                        continue;
-                    }
-                    let o = &self.cars[j];
-                    // Two that overlap (a car that ended up beside or in a bus) each found the
-                    // other ahead - one's front past the other's rear - and each waited for the
-                    // other for good. One that follows this car already and whose middle is
-                    // behind this one's is not its lead: the front one drives off.
-                    if o.lead_car == Some(me.id) {
-                        let h = me.vehicle.heading.to_radians();
-                        let fwd = DVec2::new(h.sin(), h.cos());
-                        if (o.vehicle.position - me.vehicle.position)
-                            .truncate()
-                            .dot(fwd)
-                            < 0.0
-                        {
-                            continue;
-                        }
-                    }
-                    // (the lateral place this car will have when it gets there: pulling out
-                    // round a standing bus, it is clear of it before it arrives)
-                    let mine = me.state.lateral_ahead(offset + (os - s_from));
-                    let width = me.half_width + o.half_width + 0.3;
-                    if !foreign && (lat - mine).abs() > width {
-                        let rear_gap = offset + (os - s_from) - o.state.rear - me.state.front;
-                        if !bay::returning(o, rear_gap, mine, width) {
-                            continue;
-                        }
-                    }
-                    let (d, v) = if foreign {
-                        (offset + (os - s_from) - o.state.front, 0.0)
-                    } else {
-                        (
-                            offset + (os - s_from) - o.state.rear,
-                            o.state.signed_speed(),
-                        )
-                    };
-                    if best.map(|b| d < b.0).unwrap_or(true) {
-                        best = Some((d.max(0.0), v, j));
-                    }
-                }
-            }
-            let l = &self.net.lanes[lane];
-            offset += l.length() - s_from;
-            if offset > look || best.is_some() {
-                break;
-            }
-            let next = match upcoming.as_mut() {
-                Some(u) => u.next(),
-                None => l.next.first().copied(),
-            };
-            match next {
-                Some(n) => {
-                    lane = n;
-                    s_from = 0.0;
-                }
-                None => break,
-            }
-        }
-        best.filter(|d| d.0 < look)
-    }
-
-    /// The vehicle car `i` follows: (gap from its front bumper, its speed, its index) along
-    /// its lane chain (up to `look` m); during a lane change the target lane counts too.
-    pub fn obstacle_ahead(
-        &self,
-        i: usize,
-        look: f32,
-        by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
-    ) -> Option<(Lead, usize)> {
-        let me = &self.cars[i].state;
-        // once well over into the new lane, what stands in the old one no longer matters
-        // (that is the whole point of pulling out round it)
-        let committed = me
-            .change
-            .map(|c| c.t > 0.4 || (c.bypass && c.wait <= 0.0))
-            .unwrap_or(false);
-        let plan: Vec<usize> = me.upcoming().collect();
-        let mut best = if committed {
-            None
-        } else {
-            self.obstacle_from(i, me.lane, me.s, Some(&plan), look, by_lane)
-        };
-        if let Some(c) = me.change {
-            // along the way it has chosen from the new lane
-            if let Some(o) =
-                self.obstacle_from(i, c.to, c.s_to, Some(&me.change_plan), look, by_lane)
-            {
-                if best.map(|b| o.0 < b.0).unwrap_or(true) {
-                    best = Some(o);
-                }
-            }
-        }
-        // Merging: a car on another lane that leads into the same lane as the next one of
-        // ours, and is nearer to that joint, goes first; this car keeps behind it as if it
-        // were already ahead in its own lane. (A left turn and the straight lane beside it
-        // end in the same exit; taking the turn at a sensible speed, a car used to be run
-        // through by the one going straight.)
-        if !committed {
-            let mut before = self.net.lanes[me.lane].length() - me.s;
-            let mut from = me.lane;
-            for next in me.upcoming().take(2) {
-                if before > look {
-                    break;
-                }
-                for &f in self.net.prev.get(next).map(|v| v.as_slice()).unwrap_or(&[]) {
-                    // (two paths of one junction meeting: `junction_stop` sorts that out)
-                    if f == from
-                        || self.net.crossings[from]
-                            .iter()
-                            .any(|c| c.other == f && c.merge)
-                    {
-                        continue;
-                    }
-                    if before - me.front < 0.5 {
-                        continue; // this car is at the joint already
-                    }
-                    for &(j, os, _, foreign) in by_lane.get(&f).map(|v| v.as_slice()).unwrap_or(&[])
-                    {
-                        let other = &self.cars[j];
-                        if j == i
-                            || foreign
-                            || other.state.lane != f
-                            || other.state.planned_next != Some(next)
-                        {
-                            continue;
-                        }
-                        let theirs = self.net.lanes[f].length() - os;
-                        if theirs < -2.0 {
-                            continue;
-                        }
-                        // who reaches the joint first goes first; a near tie goes to the one
-                        // already let in (the order is kept, it does not flip frame by frame)
-                        let t_me = (before - me.front).max(0.0) / me.speed.max(1.0);
-                        let dist_them = (theirs - other.state.front).max(0.0);
-                        let t_them = if other.yielding || other.light_hold {
-                            f32::MAX
-                        } else if other.state.speed < 0.5 {
-                            time_to(dist_them, 0.0, other.state.accel) + other.state.reaction
-                        } else {
-                            dist_them / other.state.speed
-                        };
-                        let kept = self.cars[i].merge_after == Some(other.id);
-                        // Taking turns (the zip): a car that has stood at the joint for a
-                        // few seconds goes next, unless the other can no longer stop gently.
-                        // By arrival alone the one standing there never came first while
-                        // the other lane's queue kept rolling, and stood for minutes, the
-                        // lanes behind it and the junctions they come out of filling up.
-                        let my_dist = (before - me.front).max(0.0);
-                        let my_clear = merge_clearance(
-                            &self.net,
-                            from,
-                            f,
-                            other.half_width,
-                            self.cars[i].half_width,
-                        );
-                        let their_clear = merge_clearance(
-                            &self.net,
-                            f,
-                            from,
-                            self.cars[i].half_width,
-                            other.half_width,
-                        );
-                        let me_zip = zip_waiting(&self.cars[i], my_dist, my_clear);
-                        let them_zip = zip_waiting(other, dist_them, their_clear)
-                            && !other.yielding
-                            && !other.light_hold;
-                        let can_stop = |st: &AiState, d: f32| {
-                            d > st.speed * st.speed / (2.0 * st.decel.max(1.0)) + 0.5
-                        };
-                        let first = if me_zip && them_zip {
-                            other.stopped > self.cars[i].stopped + 0.1
-                                || ((other.stopped - self.cars[i].stopped).abs() <= 0.1
-                                    && other.id < self.cars[i].id)
-                        } else if them_zip && can_stop(me, my_dist) {
-                            true
-                        } else if me_zip && can_stop(&other.state, dist_them) {
-                            false
-                        } else {
-                            t_them < t_me - 0.4
-                                || (kept && t_them < t_me + 1.0)
-                                || ((t_them - t_me).abs() <= 0.4
-                                    && !kept
-                                    && other.merge_after != Some(self.cars[i].id)
-                                    && other.id < self.cars[i].id)
-                        };
-                        if first {
-                            // behind it at the joint; while it is not past yet, wait short of
-                            // the joint, out of its way, rather than behind a car that is
-                            // still beside
-                            let d = (before - theirs) - other.state.rear;
-                            let (d, v) = if d >= 0.0 {
-                                (d, other.state.speed)
-                            } else {
-                                ((before - my_clear).max(0.0), 0.0)
-                            };
-                            if best.map(|b| d < b.0).unwrap_or(true) {
-                                best = Some((d, v, j));
-                            }
-                        }
-                    }
-                }
-                before += self.net.lanes[next].length();
-                from = next;
-            }
-        }
-        best.map(|(d, v, j)| {
-            (
-                Lead {
-                    gap: d - me.front,
-                    speed: v,
-                    acc: if v > 0.1 { self.cars[j].state.acc } else { 0.0 },
-                },
-                j,
-            )
-        })
-    }
-
     /// Is the stretch `s - back .. s + ahead` of `lane` free of cars (other than `i`)?
     pub fn lane_clear(
         &self,
@@ -420,35 +187,48 @@ impl TrafficSim {
         let me = &self.cars[i].state;
         // the cars on the lane, and those about to come onto it from the lanes before it (a
         // bus changing lanes just after a joint cut in front of a car still on the lane
-        // before, which the target lane alone did not show)
-        let on = by_lane
-            .get(&lane)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
-            .iter()
-            .copied();
-        let before = self
-            .net
-            .prev
-            .get(lane)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
-            .iter()
-            .flat_map(|&p| {
-                let len = self.net.lanes[p].length();
-                let single = self.net.lanes[p].next.len() == 1;
-                by_lane
-                    .get(&p)
-                    .map(|v| v.as_slice())
-                    .unwrap_or(&[])
-                    .iter()
-                    .filter(move |e| {
-                        !e.3 && (single || self.cars[e.0].state.planned_next == Some(lane))
-                            && e.1 > len - 80.0
-                    })
-                    .map(move |&(j, os, lat, f)| (j, os - len, lat, f))
-            });
-        on.chain(before).all(|(j, os, _, foreign)| {
+        // before, which the target lane alone did not show); on a fast road, whose pieces can
+        // be shorter than a car needs to brake, from as far back as that, and those ahead too
+        let fast = on_fast_road(&self.net, lane);
+        let at = if fast { s } else { 0.0 };
+        let back = if fast { FAST_LOOK_BACK } else { 0.0 };
+        let from = if fast { s - back } else { -80.0 };
+        let comes = |j: usize, p: usize, to: usize| {
+            self.net.lanes[p].next.len() == 1
+                || self.cars[j].state.planned_next == Some(to)
+                || fast && self.only_next(p) == Some(to)
+        };
+        let cars = |l: usize| by_lane.get(&l).into_iter().flatten().copied();
+        let mut around: Vec<(usize, f32, f32, bool)> = cars(lane).collect();
+        for (p, off, to) in self.net.upstream(lane, at, back, 32) {
+            let Some(to) = to else { continue };
+            let behind = cars(p).map(|(j, os, lat, f)| (j, os + off, lat, f));
+            around.extend(behind.filter(|e| !e.3 && e.1 > from && comes(e.0, p, to)));
+        }
+        if fast {
+            let (mut l, mut off) = (lane, self.net.lanes[lane].length());
+            while let Some(n) = self.only_next(l).filter(|_| off < s + FAST_LOOK_AHEAD) {
+                let ahead = cars(n).filter(|e| !e.3);
+                around.extend(ahead.map(|(j, os, lat, f)| (j, os + off, lat, f)));
+                off += self.net.lanes[n].length().max(1.0);
+                l = n;
+            }
+        }
+        // A gap that fits the bodies can still force a sharp stop. Leave
+        // room for the faster driver to react and shed the speed difference
+        // before reaching the slower driver's usual following gap.
+        let room = |back: &AiState, front: &AiState| {
+            if fast {
+                return 0.0;
+            }
+            let closing = (back.speed - front.speed).max(0.0);
+            let braking = closing * closing / (2.0 * back.decel.max(1.0));
+            back.min_gap
+                + closing * back.reaction
+                + braking
+                + back.headway * closing.min(back.speed)
+        };
+        around.into_iter().all(|(j, os, _, foreign)| {
             if j == i {
                 return true;
             }
@@ -459,7 +239,7 @@ impl TrafficSim {
             if os >= s {
                 // ahead: room for this car, and it must not be much slower
                 let gap = os - s - o.rear - me.front;
-                gap > 2.0 + (me.speed - o.speed).max(0.0) * 1.5
+                gap > (2.0 + (me.speed - o.speed).max(0.0) * 1.5).max(room(me, o))
             } else {
                 // behind and standing for this car already (it keeps behind it): it lets it
                 // in. Counted as in the way, the bus waiting at the end of its lane to move
@@ -476,9 +256,11 @@ impl TrafficSim {
                     return true;
                 }
                 // behind: the other driver keeps a time gap and brakes gently
-                gap > 2.0
-                    + o.speed * 0.8
-                    + (o.speed - me.speed).max(0.0).powi(2) / (2.0 * o.decel.max(1.0))
+                gap > room(o, me)
+                    && gap
+                        > 2.0
+                            + o.speed * 0.8
+                            + (o.speed - me.speed).max(0.0).powi(2) / (2.0 * o.decel.max(1.0))
             }
         })
     }
@@ -1536,7 +1318,8 @@ impl TrafficSim {
         let Some(l) = self.net.lanes.get(lane) else {
             return false;
         };
-        lane_open_to(l, &self.cars[i].state)
+        (self.cars[i].is_bus() || !self.net.leads_to_visible_end(lane))
+            && lane_open_to(l, &self.cars[i].state)
     }
 }
 
@@ -1586,3 +1369,5 @@ fn long_stopped_car_can_be_passed(
 mod bay;
 #[cfg(test)]
 mod standing_obstacle_tests;
+
+mod obstacles;

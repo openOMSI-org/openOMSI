@@ -107,7 +107,7 @@ struct FirstStart: View {
                     .font(.inter(14.5)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
                 incomplete
                 way("folder.fill", "I already have it: choose the folder", "Or drop the folder onto this window.", action: choose)
-                way("arrow.down.circle.fill", "Download from Steam", "Your own copy, from your Steam account") { steam.toggle() }
+                way(nil, "Download from Steam", "Your own copy, from your Steam account") { steam.toggle() }
                 if steam { SteamCard() }
                 way("arrow.up.right.square", "I do not have OMSI 2 yet", "It is sold on Steam. Install it, then come back here: it is found by itself.") {
                     Platform.openURL("https://store.steampowered.com/app/252530/")
@@ -127,10 +127,10 @@ struct FirstStart: View {
         }
     }
 
-    private func way(_ icon: String, _ title: LocalizedStringKey, _ help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func way(_ icon: String?, _ title: LocalizedStringKey, _ help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 20)).frame(width: 28).foregroundStyle(Theme.text2)
+                Group { if let icon { Image(systemName: icon).font(.system(size: 20)) } else { SteamLogo(size: 20) } }.frame(width: 28).foregroundStyle(Theme.text2)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.inter(14, .semibold))
                     Text(help).font(.inter(12.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)

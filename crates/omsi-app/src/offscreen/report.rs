@@ -180,7 +180,7 @@ impl Offscreen<'_> {
                 1.0 / 30.0,
                 self.settings.driver,
                 args.view == "driver",
-                false,
+                self.settings.hands_in_cab,
                 self.settings.driver_like_omsi,
             );
             self.player_ref = Some(player);

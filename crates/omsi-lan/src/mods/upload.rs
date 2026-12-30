@@ -1,3 +1,5 @@
+//! (None of this runs before the player, or the server's owner, agreed to it: `agree`.)
+//!
 //! Players' buses for everybody: a player whose bus the server does not have sends the
 //! server the files that bus uses, the server keeps them sealed and passes them on with its
 //! own mods (see the parent module), and nobody in the session sees a stand-in for it.
@@ -12,8 +14,7 @@
 //! and every file against the list (`vehicles::want`). A player who announced another bus's
 //! fingerprint is drawn as that other bus - its own doing; no file goes unchecked.
 //!
-//! The player can keep their bus to themselves (`set_sharing`, the setting `share_my_bus`, on
-//! by default), and a bus with protected (payware) models or an author's `noshare` marker is
+//! A bus with protected (payware) models or an author's `noshare` marker is
 //! never sent, nor kept by a server (`guard`). The server takes what it lacks
 //! (`accept_uploads` of `server.cfg`): it checks every file as a joining player checks the
 //! host's (`refuse_path`, size, hash, no program) and keeps the bus by its content
@@ -33,6 +34,7 @@
 //! OFFER <len>          + JSON VehicleManifest            → OK <len> + JSON [wanted indices] | ERR
 //! PUT <index> <len>    + the bytes                      → OK | ERR
 //! DONE                                                  → OK <files that came> | ERR
+//! STAYS <fp>                                            → OK
 //! MANIFEST <fp>                                         → OK <len> + JSON VehicleManifest | ERR
 //! BLOB <sha256>                                         → OK <len> + the bytes | ERR
 //! ```
@@ -49,11 +51,16 @@ use std::time::{Duration, Instant};
 
 #[cfg(test)]
 mod kept_back_tests;
+#[cfg(test)]
+pub(in crate::mods) use kept_back_tests::server as test_server;
 mod notices;
 mod own_bus;
 mod requests;
 mod sending;
 mod server;
+#[cfg(test)]
+mod stay_tests;
+mod stays;
 #[cfg(test)]
 mod tests;
 

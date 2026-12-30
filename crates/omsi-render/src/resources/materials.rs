@@ -25,8 +25,8 @@ pub(crate) struct MaterialUniform {
     /// a texture that is a season's snow picture (no snow laid over it), 2 the map's water,
     /// -1 a slot without a texture
     pub(crate) ambient: [f32; 4],
-    /// `MaterialExtra::sway`: x 1 for foliage the wind moves, y its pivot's and z its top's
-    /// height (mesh units), w how much it gives to the wind
+    /// `MaterialExtra::sway`: x 1 for foliage the wind moves (2 `tufted`, 3
+    /// `one_way_leaves`), y its pivot's and z its top's height (mesh units), w how much it gives to the wind
     pub(crate) sway: [f32; 4],
     /// Window mask: mesh X/Z origin and inverse size; zero disables it.
     pub(crate) wipe_bounds: [f32; 4],
@@ -400,6 +400,9 @@ pub struct MaterialExtra {
     /// crown leaves the trunk (nothing below it moves), of the crown's top, and how much the
     /// tree gives to the wind (1 a broadleaf). `None`: not foliage.
     pub sway: Option<[f32; 3]>,
+    /// Foliage whose pictures mostly stand one way (a row of bushes, a hedge): no other one
+    /// stands in for those seen side-on, so *Detailed trees* does not thin them out (#4940).
+    pub one_way_leaves: bool,
     /// A shrub or hedge whose mesh has tufts as its near ranges (needs `sway`).
     pub tufted: bool,
     /// `[matl_glow] <texture> <value>` (an openOMSI extension): the material is its own
@@ -432,6 +435,17 @@ pub struct MaterialExtra {
     /// A road wheel, which turns under the dirt laid out on the body: it takes the rain's
     /// film of it alone (`params2.w` bit 128).
     pub wheel: bool,
+}
+
+impl MaterialExtra {
+    /// `MaterialUniform::sway`'s x of foliage: which leaves *Detailed trees* thins out, and how.
+    fn foliage_kind(&self) -> f32 {
+        match (self.tufted, self.one_way_leaves) {
+            (true, _) => 2.0,
+            (false, true) => 3.0,
+            (false, false) => 1.0,
+        }
+    }
 }
 
 /// The textures a material's bind group samples.
@@ -1121,7 +1135,7 @@ impl Renderer {
                         0.0
                     },
                 ],
-                |s| [if extra.tufted { 2.0 } else { 1.0 }, s[0], s[1], s[2]],
+                |s| [extra.foliage_kind(), s[0], s[1], s[2]],
             ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)
             // (y: an LED panel's share of its glow, see `MaterialExtra::led_glow`)

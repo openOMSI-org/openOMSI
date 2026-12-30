@@ -32,27 +32,6 @@ fn program_enabled(def: &SceneryObject, map_has_signals: bool) -> bool {
     !def.traffic_lights.is_empty() && (def.is_traffic_light || map_has_signals)
 }
 
-fn controller(def: &SceneryObject) -> TrafficLightController {
-    let phases = def
-        .traffic_lights
-        .iter()
-        .map(|light| {
-            (
-                light.phases.iter().map(|p| (p.state, p.duration)).collect(),
-                light.approach_dist,
-            )
-        })
-        .collect();
-    let mut c = TrafficLightController::from_program(
-        phases,
-        def.traffic_lights_group,
-        &def.traffic_light_stop,
-        &def.traffic_light_jump,
-    );
-    c.set_askers(def.traffic_lights.iter().map(|l| l.askers).collect());
-    c
-}
-
 type MapSignal = ((i32, i32), i64);
 type LaneBindings = HashMap<MapSignal, (usize, Vec<i32>)>;
 
@@ -129,7 +108,9 @@ impl HostWorld {
                     continue;
                 }
                 let slot = output.controllers.len();
-                output.controllers.push(controller(&def));
+                output
+                    .controllers
+                    .push(TrafficLightController::of_object(&def));
                 output.controller_of_object.insert(obj.id, slot);
                 binding.insert((key, obj.id), (slot, def.path_traffic_light.clone()));
             }

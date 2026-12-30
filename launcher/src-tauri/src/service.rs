@@ -48,6 +48,28 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 static LOOK: Mutex<Option<Value>> = Mutex::new(None);
 static PLAYING: AtomicBool = AtomicBool::new(false);
 static RELEASED: Mutex<Option<Instant>> = Mutex::new(None);
+/// When a map was last asked for; none once the service has let go of it.
+static MAP_USED: Mutex<Option<Instant>> = Mutex::new(None);
+/// The service forgets a map nobody has asked for this long: the page keeps its last picture
+/// of it, and the service reads it again for the next.
+const FORGET_MAP_AFTER: Duration = Duration::from_secs(90);
+
+/// Let the service's map go once it has stood unused (`FORGET_MAP_AFTER`).
+pub fn forget_unused_map() {
+    let mut s = SERVICE.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(r) = s.as_mut() else { return };
+    let mut used = MAP_USED.lock().unwrap_or_else(|e| e.into_inner());
+    let answered = r
+        .pending
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_empty();
+    if answered && used.is_some_and(|t| t.elapsed() >= FORGET_MAP_AFTER) {
+        let _ = writeln!(r.stdin, "{}", json!({ "cmd": "forget_map", "id": 0 }));
+        let _ = r.stdin.flush();
+        *used = None;
+    }
+}
 
 fn start() -> Result<Running, String> {
     let game = omsi_launcher_lib::game_binary().ok_or("the game program was not found")?;
@@ -155,6 +177,12 @@ pub fn ask(mut req: Value, wait: Duration) -> Result<(Value, Vec<u8>), String> {
             *LOOK.lock().unwrap_or_else(|e| e.into_inner()) = Some(req.clone());
         }
         let r = s.as_mut().unwrap();
+        if matches!(
+            req.get("cmd").and_then(Value::as_str),
+            Some("map" | "map_ground")
+        ) {
+            *MAP_USED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        }
         r.pending
             .lock()
             .unwrap_or_else(|e| e.into_inner())

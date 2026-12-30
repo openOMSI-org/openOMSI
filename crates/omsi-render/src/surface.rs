@@ -101,6 +101,7 @@ fn own_swap_chain(
 
 impl Drop for SurfaceState<'_> {
     fn drop(&mut self) {
+        wgpu::behind::wait();
         // After a lost device the frame it was drawing never finishes, and its swapchain
         // image with it: letting the surface go (or configuring it again) then tears the
         // swapchain down under that image - "Trying to destroy a SwapchainAcquireSemaphore

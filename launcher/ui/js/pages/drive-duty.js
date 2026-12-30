@@ -281,7 +281,7 @@ export function Roadbook({ tour, trips, current, now }) {
           <${TripEnds} trip=${x} stack />
         </span>
       </button>
-      ${i === current && x.stops?.length > 0 && html`<${TripStops} stops=${x.stops} />`}`)}
+      ${i === current && x.stops?.length > 0 && html`<${TripStops} stops=${x.stops.filter((st) => !st.passed)} />`}`)}
     </div>
     <${Ibis} trip=${trips[current]} />
   </aside>`;
@@ -306,7 +306,7 @@ export function DutyStage() {
   return html`<div class="duty-stage">
     ${trip
       ? html`<${RouteMap} network=${network} map=${c.map} date=${c.date} trip=${network ? '' : trip.name} color=${dutyColor()} entry=${c.entry} height=${0}
-          stops=${network ? [] : trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name }))} onEntry=${(entry) => choose({ entry })} />`
+          stops=${network ? [] : trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name, passed: x.passed }))} onEntry=${(entry) => choose({ entry })} />`
       : html`<div class="stage-empty"><${Icon} name="route" size=${40} /></div>`}
     <${Roadbook} tour=${tour} trips=${trips} current=${current} now=${now} />
   </div>`;
