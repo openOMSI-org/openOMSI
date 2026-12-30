@@ -628,6 +628,7 @@ impl App {
             "players" => self.open_list(crate::game_lists::ListKind::PlayerList),
             "duty" => self.open_list(crate::game_lists::ListKind::Lines),
             "streets" => self.open_list(crate::game_lists::ListKind::Streets),
+            "exercises" => self.open_list(crate::game_lists::ListKind::Exercises),
             "map" => {
                 self.close_game_menu();
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -930,6 +931,10 @@ impl crate::App {
         }
         if !self.session.duty.as_ref().is_some_and(|d| d.stop_to_skip()) {
             v.retain(|x| x.0 != "skipstop");
+        }
+        if self.has_exercises() {
+            let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);
+            v.insert(after, ("exercises", "Driving exercises...".into(), None));
         }
         if self.menus.navigator.is_none() {
             v.retain(|x| x.0 != "map");

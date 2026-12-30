@@ -1,3 +1,10 @@
+const PARKING_AID: [(&str, &str); 4] = [
+    ("off", "Off"),
+    ("sensors", "Sensors behind"),
+    ("camera", "Sensors and camera behind"),
+    ("both", "Behind, and sensors in front"),
+];
+
 const TRAFFIC_CURVE_OPTIONS: [(&str, &str); 13] = [
     ("0", "0%"),
     ("25", "25%"),
@@ -274,6 +281,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("50", "50%"),
             ("100", "Always"),
         ],
+        "parking_aid" => PARKING_AID.to_vec(),
         "time_format" => vec![("24h", "24-hour"), ("12h", "12-hour (AM/PM)")],
         "colour_vision" => COLOUR_VISION.to_vec(),
         "units" => vec![

@@ -14,6 +14,7 @@
 mod admin;
 mod admin_panel;
 mod cab_wheel_shake;
+mod parking_aid;
 mod player_list;
 mod voice_chat;
 use omsi_platform::discord;

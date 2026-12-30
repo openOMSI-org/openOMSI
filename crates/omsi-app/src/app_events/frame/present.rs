@@ -189,6 +189,7 @@ impl App {
                     .is_some_and(|(_, p)| Some(p) == period);
             if early {
                 self.frame_mirrors(time.raw_dt, lighting);
+                self.parking_aid(time.raw_dt, lighting);
             }
             let (frame, view, shown_nothing) = self.frame_acquire(&mut reconfigure);
             let presented = frame.is_some();
@@ -443,6 +444,7 @@ impl App {
         let shell_screens = self.shell_takes_mouse();
         if let Some(dt) = mirror_dt.filter(|_| !photo) {
             self.frame_mirrors(dt, lighting);
+            self.parking_aid(dt, lighting);
         }
         let (Some(s), Some(r), Some(scene), Some(cam), Some(win)) = (
             self.gfx.surface.as_ref(),
