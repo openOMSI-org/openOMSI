@@ -232,6 +232,7 @@ impl PeopleSim {
             lost: Default::default(),
             loud: Default::default(),
             school: Default::default(),
+            questions: Default::default(),
             exact_fare: true,
             payment: None,
             card_sale: false,

@@ -28,6 +28,7 @@ pub(crate) mod loud;
 pub(crate) mod overlay_panel;
 #[cfg(test)]
 mod preview;
+pub(crate) mod question;
 pub(crate) mod quick_menu;
 pub(crate) mod remote_panel;
 pub(crate) mod remove_car;
@@ -86,6 +87,8 @@ pub(crate) struct GamePanels {
     pub(crate) loud: bool,
     /// A loud passenger waits for the card to open once the bus stands.
     pub(crate) loud_pending: bool,
+    /// A passenger's question is on the screen.
+    pub(crate) question: bool,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
     /// Playback buttons while a replay is shown (`Some(playing)`).
@@ -111,6 +114,7 @@ impl GamePanels {
             || self.take.is_some()
             || self.give.is_some()
             || self.loud
+            || self.question
             || self.remove.is_some()
             || self.replay.is_some()
             || self.remote.is_some()
@@ -327,6 +331,7 @@ impl crate::App {
                 "take" => take_control::click(self, el),
                 "give" => hand_over::click(self, el),
                 "loud" => loud::click(self, el),
+                "question" => question::click(self, el),
                 "remove" => remove_car::click(self, el),
                 "replay" => replay_panel::click(self, el),
                 "radio" => radio_panel::click(self, el),
@@ -377,7 +382,11 @@ impl crate::App {
             self.menus.game_panels.give = None;
         }
         loud::step(self);
+        question::close_if_moving(self);
+        let question = question::open(self);
+        self.menus.game_panels.question = question.is_some();
         let panels: Vec<(&str, Option<Panel>)> = vec![
+            ("question", question.map(|q| question::panel(&q, pal))),
             (
                 "loud",
                 self.menus.game_panels.loud.then(|| loud::panel(pal)),
