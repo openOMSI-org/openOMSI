@@ -816,7 +816,10 @@ impl AiState {
     }
 
     fn bend_reach(&self) -> f32 {
-        (self.speed * self.speed / (2.0 * BEND_DECEL) + 12.0).min(280.0)
+        let gently = self.speed * self.speed / (2.0 * BEND_DECEL);
+        let stop =
+            gently.min(FAR_BEND) + (gently - FAR_BEND).max(0.0) * BEND_DECEL / FAR_BEND_DECEL;
+        (stop + 12.0).min(280.0)
     }
 
     fn bend_lat(&self) -> f32 {
@@ -1454,3 +1457,20 @@ pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
 
 #[cfg(test)]
 mod power_tests;
+
+#[cfg(test)]
+mod bend_tests {
+    use super::*;
+
+    /// A bend just out of its reach never asks for less than the speed the car has.
+    #[test]
+    fn a_car_looks_as_far_for_bends_as_it_needs_to_brake() {
+        for kmh in 20..=130 {
+            let mut car = AiState::new(0, 0.0, 7);
+            car.speed = kmh as f32 / 3.6;
+            let reach = car.bend_reach();
+            assert!(bend_approach(2.5, reach - 2.5) >= car.speed || reach == 280.0);
+            assert!(bend_approach(2.5, 280.0) >= car.speed * 0.95, "{kmh} km/h");
+        }
+    }
+}
