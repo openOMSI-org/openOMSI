@@ -1061,9 +1061,10 @@ impl Renderer {
         let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
         let no_picture = leave_out_enhanced || passes::only_the_sky(&options);
+        let picture = if no_picture { format } else { hdr_format };
         let ssao = ssao::ssao(&device, !gl && options.ssao, !leave_out_enhanced);
         let fog_lamps = ssao::fog_lamps(&device, &scene, hdr_format, gl || no_picture);
-        let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced);
+        let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced, picture);
         // (the prepass with motion vectors: only when temporal upscaling is asked for)
         let temporal_pipes =
             pipelines::temporal::build(&device, &scene, options.temporal.map(|t| t.upscaler));
@@ -1261,6 +1262,7 @@ impl Renderer {
             frame_generation: None,
             temporal_pending: None,
             prepass_msaa_pipelines: prepass.msaa_pipelines,
+            plain_prefill: no_picture && scene::plain_prefill(),
             prepass_eye_pipelines: prepass.eye_pipelines,
             pane_mask: prepass.pane_mask,
             pane_depth: None,
