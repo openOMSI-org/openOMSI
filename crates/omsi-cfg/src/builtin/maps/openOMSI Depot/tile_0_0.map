@@ -1062,7 +1062,7 @@ Object Nr. 68
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 74
-309
+302
 63.8
 0
 50.008849
@@ -1076,7 +1076,7 @@ Object Nr. 69
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 75
-292
+254
 63.8
 0
 314.063115
@@ -1090,7 +1090,7 @@ Object Nr. 70
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 76
-258
+206
 63.8
 0
 17.188008
@@ -1104,7 +1104,7 @@ Object Nr. 71
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 77
-241
+182
 63.8
 0
 202.604031
@@ -1118,7 +1118,7 @@ Object Nr. 72
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 78
-207
+158
 63.8
 0
 201.456421
@@ -1132,7 +1132,7 @@ Object Nr. 73
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 79
-190
+134
 63.8
 0
 254.145137
@@ -1146,7 +1146,7 @@ Object Nr. 74
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 80
-173
+62
 63.8
 0
 64.94399
@@ -1160,7 +1160,7 @@ Object Nr. 75
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 81
-156
+14
 63.8
 0
 333.93323
@@ -1174,7 +1174,7 @@ Object Nr. 76
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 82
-139
+-10
 63.8
 0
 293.092981
@@ -1188,7 +1188,7 @@ Object Nr. 77
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 83
-54
+-34
 63.8
 0
 30.802271
@@ -1200,12 +1200,12 @@ Object Nr. 78
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 84
-20
-63.8
+320
+81.8
+0.25
 0
-343.146375
 0
 0
 0
@@ -1214,12 +1214,12 @@ Object Nr. 79
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 85
-3
-63.8
+280
+81.8
+0.25
 0
-287.916119
 0
 0
 0
@@ -1228,12 +1228,12 @@ Object Nr. 80
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 86
--14
-63.8
+240
+81.8
+0.25
 0
-105.976613
 0
 0
 0
@@ -1242,12 +1242,12 @@ Object Nr. 81
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 87
--31
-63.8
+200
+81.8
+0.25
 0
-71.637996
 0
 0
 0
@@ -1258,7 +1258,7 @@ Object Nr. 82
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 88
-320
+160
 81.8
 0.25
 0
@@ -1272,7 +1272,7 @@ Object Nr. 83
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 89
-280
+120
 81.8
 0.25
 0
@@ -1286,7 +1286,7 @@ Object Nr. 84
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 90
-240
+80
 81.8
 0.25
 0
@@ -1300,7 +1300,7 @@ Object Nr. 85
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 91
-200
+40
 81.8
 0.25
 0
@@ -1314,7 +1314,7 @@ Object Nr. 86
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 92
-160
+0
 81.8
 0.25
 0
@@ -1326,64 +1326,8 @@ Object Nr. 87
 
 [object]
 0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-93
-120
-81.8
-0.25
-0
-0
-0
-0
-
-Object Nr. 88
-
-[object]
-0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-94
-80
-81.8
-0.25
-0
-0
-0
-0
-
-Object Nr. 89
-
-[object]
-0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-95
-40
-81.8
-0.25
-0
-0
-0
-0
-
-Object Nr. 90
-
-[object]
-0
-Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-96
-0
-81.8
-0.25
-0
-0
-0
-0
-
-Object Nr. 91
-
-[object]
-0
 Sceneryobjects\Generic\entrypoint_bus.sco
-97
+93
 124
 168
 0.1
@@ -1392,5 +1336,5 @@ Sceneryobjects\Generic\entrypoint_bus.sco
 0
 0
 
-Object Nr. 92
+Object Nr. 88
 

@@ -25,7 +25,7 @@ CARS += [(190.4 + 3.1 * i, 246.0, 180) for i in (0, 1, 2, 8, 9)]
 CARS += [(229.4, 112 + 2.8 * i, 90) for i in (0, 2, 3, 6, 9, 14, 15, 19)]
 CARS += [(79.4, 120 + 2.8 * i, 270) for i in (1, 2, 5, 11, 12)]
 # trees of their own: beside the street, on the lawns, along the fence, in the meadow
-AVENUE = [x for x in range(-26, 340, 17) if not (176 < x < 236 or 16 < x < 34 or 62 < x < 84 or 258 < x < 278)]
+AVENUE = [x for x in range(-26, 340, 24) if not (176 < x < 236 or 16 < x < 34 or 62 < x < 84 or 258 < x < 278)]
 LAWN = [(100, 247), (173, 249), (240, 250), (253, 206), (224.5, 92), (224.5, 146), (85, 90), (86, 150), (30, 208), (14, 205), (52, 209)]
 MEADOW = [(20, 60), (76, 62), (118, 36), (171, 41), (236, 38), (301, 45)]
 # (x, y, heading, length, radius: right above nought) of the street's pieces
@@ -93,11 +93,11 @@ def solid(hit, rect, z=6.0):
 
 def trailer(m, hit, x, y, colour):
     """A trailer backed up to a loading bay, its nose to the south."""
-    m.box(x - 1.27, y - 13.4, 1.15, x + 1.27, y, 3.95, f"paint:{colour}", 0.04)
+    m.box(x - 1.27, y - 13.4, 1.15, x + 1.27, y, 3.95, f"paint:{colour}")
     m.box(x - 1.1, y - 13.2, 0.95, x + 1.1, y - 0.2, 1.15, "paint:dark", skip="u")
     for a in (-4.6, -3.3, -2.0):
         for s in (-1, 1):
-            m.tube([(x + s * 0.82, y + a, 0.52), (x + s * 1.2, y + a, 0.52)], 0.5, "paint:black", 12)
+            m.tube([(x + s * 0.82, y + a, 0.52), (x + s * 1.2, y + a, 0.52)], 0.5, "paint:black", 9)
     for s in (-1, 1):
         m.box(x + s * 0.8 - 0.06, y - 10.6, 0.06, x + s * 0.8 + 0.06, y - 10.4, 1.0, "paint:dgrey", skip="du")
     solid(hit, (x - 1.3, y - 13.4, x + 1.3, y), 3)
@@ -175,7 +175,8 @@ def _car(m, hit, x, y, heading, k):
             m.poly(colour, [(s * (r[1] + 0.012), r[0] + e * w[1], r[2] + e * w[2]) for r, e in ((a, -1), (b, -1), (b, 1), (a, 1))], (s, 0, 0.2))
         for w in (-1.32, 1.36):
             m.poly("paint:black", [(s * 0.862, w + 0.37 * math.cos(t), 0.31 + 0.37 * math.sin(t)) for t in (math.pi * i / 6 for i in range(7))], (s, 0, 0))
-            m.tube([(s * 0.68, w, 0.31), (s * 0.872, w, 0.31)], 0.31, "paint:rubber", 10)
+            m.tube([(s * 0.68, w, 0.31), (s * 0.872, w, 0.31)], 0.31, "paint:rubber", 9, caps=False)
+            m.poly("paint:rubber", [(s * 0.872, w + 0.31 * math.cos(t), 0.31 + 0.31 * math.sin(t)) for t in (2 * math.pi * i / 9 for i in range(9))], (s, 0, 0))
             m.poly("paint:galv", [(s * 0.876, w + 0.2 * math.cos(t), 0.31 + 0.2 * math.sin(t)) for t in (2 * math.pi * i / 8 for i in range(8))], (s, 0, 0))
         m.box(s * 0.62 - 0.14, 2.0, 0.52, s * 0.62 + 0.06, 2.1, 0.64, "paint:white", skip="sd")
         m.box(s * 0.65 - 0.09, -2.125, 0.62, s * 0.65 + 0.09, -2.04, 0.74, "paint:red", skip="nd")
