@@ -566,6 +566,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **More frames in Vanilla on Android**: what a house or your bus hides is no longer worked out. A phone with a
+  Mali-G57 and light mode off draws 5 % more frames in Berlin-Spandau, at the wheel and from outside.
+- **Faster sun shadows on Android**: they are read once instead of four times, as on the iPhone. Their edges
+  are sharper and a little jagged. At the wheel in Berlin-Spandau in Vanilla, the same phone draws about 9 %
+  more frames with it.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
   frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
   Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
@@ -875,14 +880,23 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Discord Rich Presence*; it then stays off.
 - **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
   stops stay as they are.
+- **Realistic road model (development only): the joint of an articulated bus is damped**, as by a real
+  one's hydraulic cylinders, where the rear section drives the bus: it sways less after a jerk at the
+  wheel at high speed. A bus's script that declares `articulation_<n>_damping` sets its own. OMSI 2's
+  road physics are unchanged.
 
 ### Fixes
 
+- **No more squares of light at night (Enhanced)**: the light that lit surfaces throw back on walls and
+  roads near them stood there in small squares and as a faint grid, coarsest with *Lightweight ambient
+  occlusion*. It fades out softly again (#5511).
 - **Two buses of one model in your depot no longer mix up their kilometres**: swapping the depot bus you
   drive for another vehicle, taking a second one or handing one to the AI could write the kilometres and
   the wear of one into the other.
 - **Career**: an event or a regular passenger of a shift no longer names a stop the bus drives past without
   serving it.
+- **Without passengers you stay in the bus you give to the AI**: with passengers off, *Give the bus to the AI*
+  put you on the pavement and the bus left without you, so the same button could not give you the wheel back.
 - **AI cars use the motorway lanes of added maps as they should**: where the map's author laid an extra
   invisible road over a lane, as on Grande Porto 2022, cars never went back from the fast lane to the
   normal one, and stayed on the slip road to its very end. They now move back over, and join the
@@ -1023,6 +1037,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).
 - **Rain on the windows costs less**: the drops the wipers sweep are drawn by the graphics card, no longer
   painted by the processor and sent to it, and they move in every frame at every rain quality.
+- **Street lamps light the ground beneath them (Enhanced)**: many lamps, such as those of Thüringer Wald
+  and the gas lights of Spandau, stood in their own way: a black disc with stepped edges lay at their
+  foot, or no light reached the street at all (#5511).
 - **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
   handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
   screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.

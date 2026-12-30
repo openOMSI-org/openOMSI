@@ -160,7 +160,30 @@ impl TrafficSim {
         let (mine, theirs) = (car.half_width, other.half_width);
         let my_clear = merge_clearance(&self.net, from, f, theirs, mine);
         let their_clear = merge_clearance(&self.net, f, from, mine, theirs);
-        let held = other.yielding || other.light_hold;
+        if !fast {
+            // A line beyond the taper still takes both cars through the same gap.
+            let stops_before = |line: Option<f32>| {
+                line.is_none_or(|d| {
+                    d - crate::traffic::STOP_LINE_GAP <= dist_them + them.front - their_clear
+                })
+            };
+            if (other.light_hold && stops_before(other.light_at))
+                || (other.yielding && stops_before(other.wait_at))
+            {
+                return (false, my_clear);
+            }
+            // A queue can stop inside the taper. Once a whole car is ahead,
+            // a longer wait behind it cannot reverse the order.
+            if my_dist < my_clear && my_dist + me.front + car.tail.max(me.rear) < dist_them {
+                return (false, my_clear);
+            }
+            if dist_them < their_clear
+                && dist_them + them.front + other.tail.max(them.rear) < my_dist
+            {
+                return (true, my_clear);
+            }
+        }
+        let held = fast && (other.yielding || other.light_hold);
         let t_me = joint_time(me, my_dist);
         let t_them = if held {
             f32::MAX

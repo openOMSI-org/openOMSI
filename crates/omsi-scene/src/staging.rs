@@ -74,8 +74,8 @@ pub struct ObjectType {
     pub camera: std::sync::OnceLock<crate::camera_arm::BlockerShape>,
     /// The collision mesh as the vehicles meet it (built on first use).
     pub collision_shape: std::sync::OnceLock<Arc<omsi_sim::collision::MeshShape>>,
-    /// Per `[maplight]`: whether it is its own pole fixture's bulb (worked out on first
-    /// use, see `place::embedded_pole_light`): its lamp's shadow map leaves the fixture out.
+    /// Per `[maplight]`: whether it is its own fixture's bulb (worked out on first use, see
+    /// `place::own_lights`): its lamp's shadow map leaves the fixture out.
     pub embedded_lights: std::sync::OnceLock<Vec<bool>>,
     /// A sphere round each LOD 0 mesh in its own frame, parallel to `meshes` (worked out on
     /// first use, see [`ObjectType::mesh_spheres`]).
