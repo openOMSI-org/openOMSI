@@ -44,7 +44,13 @@ impl App {
         if let Some(p) = self.menus.pending_placement.as_mut().filter(|_| idle) {
             p.args.number = Some(identity.0);
             p.args.plate = Some(identity.1);
+            p.args.depot = self.args.depot.clone();
             p.reload = true;
+            if let Some(sw) = self.session.depot_prev.as_mut() {
+                sw.next = self.args.depot.clone().map(|id| (id, bus));
+                sw.record = None;
+                sw.base = self.session.depot_base.clone();
+            }
         }
     }
 
@@ -56,17 +62,7 @@ impl App {
             return;
         };
         let swapped_in = self.menus.swapped_in;
-        let now = self.player.as_ref().map(|p| {
-            (
-                p.uid,
-                swapped_in == Some(p.uid)
-                    && self
-                        .args
-                        .bus
-                        .as_deref()
-                        .is_some_and(|b| crate::depot_bus::is_this_bus(&p.vehicle, b)),
-            )
-        });
+        let now = (self.player.as_ref()).map(|p| (p.uid, swapped_in == Some(p.uid)));
         let Some(landed) = crate::depot_bus::switch_landed(
             self.menus.pending_placement.is_some(),
             Some(sw.old_uid),
@@ -74,22 +70,45 @@ impl App {
         ) else {
             return;
         };
-        let Some(sw) = self.session.depot_prev.take() else {
+        let Some(sw) = self.session.depot_prev.take().filter(|_| landed) else {
             return;
         };
-        if landed {
-            if let Some((old, outing, wear)) = sw.record {
-                crate::depot_bus::record_wear(&old, &outing, wear);
-            }
-            self.session.depot_base = sw.base;
-        } else {
-            log::warn!(
-                "depot bus {:?}: not driven, back to {:?}",
-                self.args.depot,
-                sw.prev.0
-            );
-            (self.args.depot, self.args.bus) = sw.prev;
+        if let Some((old, outing, wear)) = sw.record {
+            crate::depot_bus::record_wear(&old, &outing, wear);
         }
+        self.session.depot_base = sw.base;
+        self.session.depot_ids.driven = swapped_in;
+        let (id, bus) = sw.next.unzip();
+        self.args.depot = id;
+        self.args.bus = bus.or(self.args.bus.take());
+    }
+
+    /// A vehicle is about to be loaded, in the place of the one driven or not (`swap`).
+    pub(crate) fn begin_depot_switch(&mut self, swap: bool) {
+        self.settle_depot_switch(false);
+        self.follow_depot_bus();
+        self.menus.swapped_in = None;
+        let Some(p) = self.player.as_ref().filter(|_| swap) else {
+            return;
+        };
+        let (career, base) = (&self.session.career, &self.session.depot_base);
+        let record = (self.args.depot.clone())
+            .filter(|id| {
+                crate::depot_bus::drives(
+                    &p.vehicle.ty.def.path.to_string_lossy(),
+                    crate::depot_bus::bus_of(id).as_deref(),
+                )
+            })
+            .map(|id| {
+                let outing = crate::depot_bus::outing_since(career, &self.args, base);
+                (id, outing, crate::depot_bus::wear(&p.vehicle))
+            });
+        self.session.depot_prev = Some(crate::depot_bus::DepotSwitch {
+            next: None,
+            old_uid: p.uid,
+            record,
+            base: crate::depot_bus::base_now(career),
+        });
     }
 
     /// Another bus is driven than at the last call: the one left standing is written into the
@@ -104,12 +123,20 @@ impl App {
             .retain(|s| Some(s.0) == now || placed.iter().any(|q| q.uid == s.0));
         ids.given
             .retain(|g| traffic.is_some_and(|t| t.cars.iter().any(|c| c.id == g.0)));
-        if now == self.session.depot_ids.driven {
+        if self.menus.pending_placement.is_none()
+            && let (Some(id), Some(uid)) = (ids.parking.take(), self.menus.swapped_in)
+            && (Some(uid) == now || placed.iter().any(|q| q.uid == uid))
+        {
+            ids.standing.push((uid, id));
+        }
+        if now == ids.driven {
             return;
         }
-        let left = std::mem::replace(&mut self.session.depot_ids.driven, now)
-            .and_then(|uid| self.session.placed.iter().find(|q| q.uid == uid));
-        if let Some((q, id)) = left.and_then(|q| Some((q, self.args.depot.take()?))) {
+        let before = std::mem::replace(&mut ids.driven, now);
+        // (its id goes with the bus left, also when that one is gone from the world)
+        let id = before.and_then(|_| self.args.depot.take());
+        let left = placed.iter().find(|q| Some(q.uid) == before);
+        if let (Some(q), Some(id)) = (left, id) {
             let (career, base) = (&self.session.career, &self.session.depot_base);
             let outing = crate::depot_bus::outing_since(career, &self.args, base);
             crate::depot_bus::record(&q.vehicle, &id, &outing);
@@ -125,6 +152,7 @@ impl App {
     /// The depot bus driven, written into the depot as it is now; its next outing counts from
     /// here.
     pub(crate) fn record_depot_bus(&mut self) {
+        self.follow_depot_bus();
         if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
             let (career, base) = (&self.session.career, &self.session.depot_base);
             let outing = crate::depot_bus::outing_since(career, &self.args, base);
@@ -213,60 +241,27 @@ impl App {
     }
 
     pub(crate) fn take_depot_bus(&mut self, id: &str) {
-        self.settle_depot_switch(false);
         let Some(b) = crate::depot_bus::listed().into_iter().find(|b| b.id == id) else {
             self.service_msg = Some(("That bus is no longer in the depot".into(), 3.0));
             return;
         };
-        let before = (self.args.depot.clone(), self.args.bus.clone());
-        let driven = self.player.as_ref().map(|p| p.uid);
-        let record = match (before.0.clone(), self.player.as_ref()) {
-            (Some(old), Some(p))
-                if crate::depot_bus::drives(
-                    &p.vehicle.ty.def.path.to_string_lossy(),
-                    crate::depot_bus::bus_of(&old).as_deref(),
-                ) =>
-            {
-                Some((
-                    old,
-                    crate::depot_bus::outing_since(
-                        &self.session.career,
-                        &self.args,
-                        &self.session.depot_base,
-                    ),
-                    crate::depot_bus::wear(&p.vehicle),
-                ))
-            }
-            _ => None,
-        };
-        self.args.depot = Some(b.id.clone());
-        self.args.bus = Some(b.bus.clone());
         let idle = self.menus.pending_placement.is_none();
-        if idle {
-            self.menus.swapped_in = None;
-        }
-        self.menus.swap_pending = driven.is_some();
+        self.menus.swap_pending = self.player.is_some();
         self.place_vehicle(
             &b.bus,
             Some(b.paint.clone()).filter(|p| !p.trim().is_empty()),
             None,
         );
-        if let Some(pending) = self.menus.pending_placement.as_mut().filter(|_| idle) {
-            pending.args.number = Some(b.number.clone()).filter(|n| !n.trim().is_empty());
-            pending.args.plate = Some(b.plate.clone()).filter(|n| !n.trim().is_empty());
-        }
-        let started = idle && self.menus.pending_placement.is_some();
-        let Some(old_uid) = driven.filter(|_| started) else {
-            (self.args.depot, self.args.bus) = (before.0, before.1);
+        let Some(pending) = self.menus.pending_placement.as_mut().filter(|_| idle) else {
             return;
         };
-        let base = crate::depot_bus::base_now(&self.session.career);
-        self.session.depot_prev = Some(crate::depot_bus::DepotSwitch {
-            prev: (before.0, before.1),
-            old_uid,
-            record,
-            base,
-        });
+        pending.args.number = Some(b.number.clone()).filter(|n| !n.trim().is_empty());
+        pending.args.plate = Some(b.plate.clone()).filter(|n| !n.trim().is_empty());
+        pending.args.depot = Some(b.id.clone());
+        match self.session.depot_prev.as_mut() {
+            Some(sw) => sw.next = Some((b.id, b.bus)),
+            None => self.session.depot_ids.parking = Some(b.id),
+        }
     }
 
     /// The vehicle is read and its meshes and textures made on a worker thread; the next
@@ -380,6 +375,7 @@ impl App {
                         ""
                     }
                 );
+                self.begin_depot_switch(swap);
                 self.menus.pending_placement = Some(crate::spawn::PendingPlacement {
                     receiver,
                     world: w,
@@ -694,6 +690,7 @@ pub(crate) fn placement(mut cx: PlacementCx) {
         }
         Ok(Some(q)) => {
             let uid = q.uid;
+            cx.menus.menus.swapped_in = Some(uid);
             cx.player.placed.push(q);
             if let Some(id) = pending.taken {
                 cx.menus
@@ -784,6 +781,7 @@ pub(crate) fn placement_args(
         spawn: Some(spawn),
         number: None,
         plate: None,
+        depot: None,
         // a bus placed now is a new one, also in a session started from a situation
         // (a full tank if wanted, none of the situation's script pictures)
         situation: None,
@@ -843,7 +841,10 @@ mod identity_tests {
                 placed.plate, None,
                 "a new instance uses its own registration rules"
             );
-            assert_eq!(placed.depot, args.depot);
+            assert_eq!(
+                placed.depot, None,
+                "the depot bus driven keeps its wear to itself"
+            );
             assert!(!placed.is_resuming());
             assert!(placed.situation_strvars.is_empty());
             assert!(placed.situation_vars.is_empty());

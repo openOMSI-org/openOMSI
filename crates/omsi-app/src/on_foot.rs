@@ -844,6 +844,7 @@ impl App {
         self.record_depot_bus();
         let mut p = self.player.take()?;
         self.args.depot = None;
+        self.session.depot_ids.driven = None;
         if self.session.on_foot.take().is_some() {
             if let Some(h) = self.session.humans.as_mut() {
                 h.avatar_remove(AVATAR_KEY);

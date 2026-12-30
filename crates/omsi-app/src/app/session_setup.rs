@@ -415,6 +415,9 @@ impl SessionSetup {
     pub(super) fn install(self, app: &mut App, world: Arc<World>) {
         app.perf.texture_cut_at = self.texture_cut_at;
         app.player = self.player;
+        if app.player.is_none() {
+            app.args.depot = None;
+        }
         app.camera = self.camera;
         app.service_msg = self.service_msg;
         app.sound.audio = self.audio;

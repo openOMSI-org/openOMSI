@@ -79,20 +79,29 @@ pub(crate) struct DepotIds {
     /// Those still to be parked on the depot's own map (`depot_visit`), each with whether it is
     /// out of order; None: not looked at.
     pub(crate) to_park: Option<std::collections::VecDeque<(depot::DepotBus, bool)>>,
-    pub(crate) parking: Option<depot::DepotBus>,
+    /// The one that is loading, to stand in the world.
+    pub(crate) parking: Option<String>,
 }
 
 impl DepotIds {
+    /// The AI's car `car` stands in the world again as the vehicle `uid`.
+    pub(crate) fn taken_back(&mut self, car: u64, uid: u64) {
+        if let Some(k) = self.given.iter().position(|g| g.0 == car) {
+            self.standing.push((uid, self.given.swap_remove(k).1));
+        }
+    }
+
     /// The depot buses in the world but the one driven.
     pub(crate) fn here(&self) -> impl Iterator<Item = &str> {
         (self.standing.iter().chain(&self.given))
             .map(|s| s.1.as_str())
-            .chain(self.parking.as_ref().map(|b| b.id.as_str()))
+            .chain(self.parking.as_deref())
     }
 }
 
 pub(crate) struct DepotSwitch {
-    pub(crate) prev: (Option<String>, Option<String>),
+    /// The depot bus that comes, and its file; none: another vehicle.
+    pub(crate) next: Option<(String, String)>,
     pub(crate) old_uid: u64,
     pub(crate) record: Option<(String, depot::Outing, Vec<(String, f32)>)>,
     pub(crate) base: depot::Outing,

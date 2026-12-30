@@ -52,14 +52,7 @@ impl App {
         if self.args.on_foot || self.menus.pending_placement.is_some() {
             return;
         }
-        let ids = &mut self.session.depot_ids;
-        if let (Some(b), Some(q)) = (ids.parking.take(), self.session.placed.last()) {
-            let known = ids.standing.iter().any(|s| s.0 == q.uid);
-            if !known && crate::depot_bus::is_this_bus(&q.vehicle, &b.bus) {
-                ids.standing.push((q.uid, b.id));
-            }
-        }
-        let Some(queue) = ids.to_park.as_mut() else {
+        let Some(queue) = self.session.depot_ids.to_park.as_mut() else {
             let mut buses = self.depot_buses_missing();
             let all = crate::depot_bus::listed().len();
             let here = all - buses.len();
@@ -105,7 +98,7 @@ impl App {
             pending.args.plate = Some(b.plate.clone()).filter(|n| !n.trim().is_empty());
             pending.args.depot = Some(b.id.clone());
             pending.bays = bays;
-            self.session.depot_ids.parking = Some(b);
+            self.session.depot_ids.parking = Some(b.id);
         }
     }
 }
