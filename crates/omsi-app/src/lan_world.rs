@@ -3,7 +3,7 @@
 //! for the whole session, around every player (`Traffic::lan_centers`,
 //! `Humans::lan_centers`, the tile streamer). A client simulates none of that: it draws
 //! what the host sends - the cars from the traffic table (`omsi_net::traffic_table`, which
-//! the traffic writes after each step: `Traffic::write_table`), the people and the lights
+//! the traffic writes for each: `Traffic::write_table`), the people and the lights
 //! from the world frames (`omsi_net::world`) - a little in the past so that it can glide
 //! between two frames, and simulates only its own bus and the people who board it.
 //!
@@ -584,6 +584,9 @@ impl LanWorld {
         let vehicle_positions = &self.host_vehicle_positions;
         let centers: Vec<DVec3> = players.iter().map(|p| p.1).collect();
         if let Some(t) = traffic.as_deref_mut() {
+            if self.trace.is_some() || lan.traffic_due(players.iter().map(|p| p.0), dt) {
+                t.write_table();
+            }
             t.lan_centers = centers.clone();
             // and what they see: no car may come or go there in front of them either
             // (the list is kept: no allocation a frame)
