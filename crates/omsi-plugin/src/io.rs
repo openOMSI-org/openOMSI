@@ -579,6 +579,10 @@ pub trait PluginIo {
     fn object_set_visible(&mut self, _id: i64, _mesh: &str, _v: Option<bool>) -> bool {
         false
     }
+    /// Whether the object's walls stop vehicles and people (a door that opens).
+    fn object_set_solid(&mut self, _id: i64, _solid: bool) -> bool {
+        false
+    }
 
     // ---- the game's insides: every object, the bus's geometry (`scene.*`, `bus.mesh_*`)
     /// The scenery objects within `r` m of x, y, with their files where the game knows them.

@@ -865,11 +865,10 @@ fn interface_size_is_read_within_its_range() {
 }
 
 #[test]
-fn discord_settings_round_trip_and_default_off() {
-    // (Discord's status tells friends the map, bus, line and multiplayer: only when asked)
-    assert!(!Settings::default().discord_status);
+fn discord_settings_round_trip_and_default_on() {
+    assert!(Settings::default().discord_status);
     let settings = Settings {
-        discord_status: true,
+        discord_status: false,
         discord_app_id: "123456".into(),
         ..Default::default()
     };
@@ -911,7 +910,10 @@ fn remote_cockpit_round_trips_and_is_off_by_default() {
 fn stream_overlay_round_trips_and_is_off_by_default() {
     let off = Settings::default();
     assert!(!off.stream_overlay && !off.streamer_mode);
-    let s = Settings::from_text("stream_overlay=1\nstream_overlay_port=9100\nstreamer_mode=1\n");
+    let s = Settings::from_text(
+        "stream_overlay=1\nstream_overlay_port=9100\nstream_overlay_offered=1\nstreamer_mode=1\n",
+    );
+    assert!(s.stream_overlay_offered && !off.stream_overlay_offered);
     assert!(s.stream_overlay && s.streamer_mode && s.stream_overlay_port == 9100);
     assert_eq!(Settings::from_text(&s.to_text()), s);
 }

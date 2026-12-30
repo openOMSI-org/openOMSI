@@ -321,6 +321,7 @@ impl App {
             pad + self.input.touch.stick_r + 10.0 * u,
             h - pad - self.input.touch.stick_r - 10.0 * u,
         );
+        let at_a_cab = self.input.touch.at_a_cab;
         if let Some(f) = self
             .session
             .on_foot
@@ -328,13 +329,13 @@ impl App {
             .filter(|f| f.cam == crate::on_foot::FootCam::First && f.seat.is_none())
         {
             let kr = 26.0 * u;
-            if f.can_touch_sit() {
+            if f.can_touch_sit() || at_a_cab {
                 push(
                     b,
                     Btn::Sit,
                     rb(w - pad - kr, h - pad - kr * 3.0 - 12.0 * u, kr),
                     "airline_seat_recline_normal",
-                    "Sit down",
+                    if at_a_cab { "Drive" } else { "Sit down" },
                     false,
                     true,
                 );

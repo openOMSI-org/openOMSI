@@ -43,24 +43,39 @@ pub struct InterestUpdate {
 /// graphical host until the vehicle's exact model is available server-side.
 
 pub(crate) fn client_position(pose: &Pose) -> Option<DVec3> {
-    let (position, heading) = if pose.has_vehicle() {
-        (DVec3::new(pose.x, pose.y, pose.z), pose.heading)
-    } else {
-        // On-foot peers publish their world position in Walker, not Pose.
-        let walker = pose.walker?;
-        (DVec3::new(walker.x, walker.y, walker.z), walker.heading)
-    };
+    client_view(pose).map(|(at, _)| at)
+}
+
+/// Where a player is and which way they face, as the graphical host has it (`peer_view`): the
+/// person's own place first. On foot, or riding in another player's bus, they may be far from
+/// the bus of their own they left standing - which got the traffic, and they saw none.
+fn client_view(pose: &Pose) -> Option<(DVec3, f32)> {
+    let walker = pose
+        .walker
+        .and_then(|w| usable(DVec3::new(w.x, w.y, w.z), w.heading));
+    walker.or_else(|| vehicle_view(pose))
+}
+
+/// Where the player's own vehicle stands, whether they are in it or not.
+pub(crate) fn vehicle_position(pose: &Pose) -> Option<DVec3> {
+    vehicle_view(pose).map(|(at, _)| at)
+}
+
+fn vehicle_view(pose: &Pose) -> Option<(DVec3, f32)> {
+    pose.has_vehicle()
+        .then(|| usable(DVec3::new(pose.x, pose.y, pose.z), pose.heading))
+        .flatten()
+}
+
+fn usable(position: DVec3, heading: f32) -> Option<(DVec3, f32)> {
     (position.is_finite()
         && heading.is_finite()
         && position.to_array().iter().all(|v| v.abs() <= 1.0e8))
-    .then_some(position)
+    .then_some((position, heading))
 }
 
 fn vehicle_box(pose: &Pose) -> Option<(DVec3, PlayerBox)> {
-    if !pose.has_vehicle() {
-        return None;
-    }
-    let position = client_position(pose)?;
+    let position = vehicle_position(pose)?;
     let width = if pose.width.is_finite() && pose.width > 0.1 {
         pose.width.clamp(1.0, 5.0)
     } else {
@@ -126,16 +141,11 @@ pub(crate) fn update_host_interest_with_dispatch(
         if !peer.has_pose || !peer.has_info {
             continue;
         }
-        let Some(position) = client_position(&peer.pose) else {
+        let Some((position, heading)) = client_view(&peer.pose) else {
             continue;
         };
         summary.visible_players += 1;
         traffic.lan_centers.push(position);
-        let heading = peer
-            .pose
-            .walker
-            .filter(|_| !peer.pose.has_vehicle())
-            .map_or(peer.pose.heading, |walker| walker.heading);
         traffic
             .lan_eyes
             .push(Viewer::lan_player(position, f64::from(heading)));
@@ -178,8 +188,8 @@ pub(crate) fn update_host_interest_with_dispatch(
     // No allocation or ID/peer scan on ordinary 60 Hz ticks without claims.
     let buses: HashMap<u32, DVec3> = lan
         .peers()
-        .filter(|peer| peer.has_pose && peer.has_info && peer.pose.has_vehicle())
-        .filter_map(|peer| client_position(&peer.pose).map(|pos| (peer.pose.id, pos)))
+        .filter(|peer| peer.has_pose && peer.has_info)
+        .filter_map(|peer| vehicle_position(&peer.pose).map(|pos| (peer.pose.id, pos)))
         .collect();
     let mut passenger_positions: HashMap<u32, DVec3> =
         people.people.iter().map(|p| (p.id, p.position)).collect();
@@ -447,6 +457,41 @@ mod tests {
         assert!(traffic.others.is_empty() && people.remote_at.is_empty());
         assert!((people.lan_centers[0].x - 4_000.0).abs() < 0.01);
         assert_eq!(client_position(&pose).unwrap().x, 4_000.0);
+    }
+
+    /// A player who rides in another's bus (or walked away) while their own stands parked sees
+    /// the world where they are; the parked bus stays the obstacle, and the one that boards.
+    #[test]
+    fn a_player_away_from_their_parked_bus_sees_the_traffic_where_they_are() {
+        let mut pose = Pose {
+            bus: "Vehicles/Test/test.bus".into(),
+            flags: omsi_net::FLAG_VEHICLE,
+            x: 100.0,
+            y: 200.0,
+            heading: 10.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            client_view(&pose),
+            Some((DVec3::new(100.0, 200.0, 0.0), 10.0))
+        );
+        pose.walker = Some(omsi_net::Walker {
+            x: 4_000.0,
+            y: 20.0,
+            heading: 90.0,
+            seated: true,
+            ..Default::default()
+        });
+        assert_eq!(
+            client_view(&pose),
+            Some((DVec3::new(4_000.0, 20.0, 0.0), 90.0))
+        );
+        let parked = DVec3::new(100.0, 200.0, 0.0);
+        assert_eq!(vehicle_position(&pose), Some(parked));
+        assert_eq!(vehicle_box(&pose).unwrap().0, parked);
+        // a walker nobody can place: the bus it is
+        pose.walker.as_mut().unwrap().x = f64::NAN;
+        assert_eq!(client_position(&pose), Some(parked));
     }
 
     #[test]

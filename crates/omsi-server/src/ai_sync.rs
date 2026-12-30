@@ -38,7 +38,7 @@ fn car_meta(v: &VehicleInstance) -> Meta {
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
     if let Some(h) = v.host.hof.as_ref().filter(|_| !hof.is_empty()) {
-        omsi_lan::mods::hofs::offer(&hof, &h.path);
+        omsi_lan::mods::hofs::offer(&hof, &h.path, &v.ty.def.path);
     }
     let mut line = text("SetLineTo");
     if line.is_empty() && v.host.schedule_active > 0.5 {
@@ -149,6 +149,7 @@ impl HeadlessTrafficSync {
             })
             .collect();
         let bytes = lan.traffic_publish(&self.table, &viewers, dt, TRAFFIC_BYTES_PER_SECOND);
+        omsi_lan::mods::line::follow(lan);
         self.sent_bytes += bytes as u64;
         bytes
     }

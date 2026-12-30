@@ -57,6 +57,17 @@ func depotMapName(_ m: String) -> String {
     m.replacingOccurrences(of: "\\", with: "/").replacingOccurrences(of: "/global.cfg", with: "").replacingOccurrences(of: "maps/", with: "")
 }
 
+struct VisitDepotButton: View {
+    var empty: Bool
+    @Environment(LauncherStore.self) private var store
+
+    var body: some View {
+        Button { _ = store.start(duty: ["visit_depot": true]) } label: { Label("Visit the depot", systemImage: "figure.walk") }
+            .disabled(empty || store.starting)
+            .help("Walk among your buses, get in and drive round the yard")
+    }
+}
+
 struct DepotPage: View {
     @Environment(LauncherStore.self) private var store
     @Environment(\.compactLayout) private var compact
@@ -104,6 +115,7 @@ struct DepotPage: View {
             }
         } else {
             PageScroll("Depot", subtitle: "Your own buses: each keeps its number plate, its kilometres and the state you left it in.", maxWidth: 1200) {
+                if compact { VisitDepotButton(empty: buses.isEmpty).labelStyle(.iconOnly).buttonStyle(.ghost) } else { VisitDepotButton(empty: buses.isEmpty).buttonStyle(.ghost) }
                 Button { adding = true } label: { Label("Add a bus", systemImage: "plus") }
                     .buttonStyle(.primary).disabled(store.lists.vehicles.isEmpty)
             } content: {
