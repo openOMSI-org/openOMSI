@@ -10100,6 +10100,10 @@ _version: 2
   en: "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does":
   en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
+"Cyclists in the traffic":
+  en: "Cyclists in the traffic"
+"On quiet streets some of the random traffic rides a bicycle, on maps that bring no bicycles of their own":
+  en: "On quiet streets some of the random traffic rides a bicycle, on maps that bring no bicycles of their own"
 "Quiet and busy days":
   en: "Quiet and busy days"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":

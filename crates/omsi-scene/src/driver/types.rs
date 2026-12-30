@@ -13,7 +13,7 @@ pub fn driver_type(world: &crate::World, pick: u64) -> Option<Arc<HumanType>> {
 }
 
 /// The same without the world, for the worker that reads a figure ahead.
-pub(super) fn type_in(
+pub(crate) fn type_in(
     map_dir: &std::path::Path,
     root: &std::path::Path,
     pick: u64,
