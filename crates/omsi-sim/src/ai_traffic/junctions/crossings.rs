@@ -157,9 +157,11 @@ impl TrafficSim {
                     continue;
                 };
                 // (from further off: only for whoever joins from a slip road, `seen_coming`)
-                let far = |d: f32| d > c.other_at + WAY_SEEN;
+                let far = |(j, d, _): (usize, f32, bool)| {
+                    d > c.other_at + way_seen(self.cars[j].state.speed)
+                };
                 for toward in vehicles_toward(on_lane, coming, mt.m, c.other_at) {
-                    if far(toward.1) && !(c.merge && self.alongside(l, mt.m)) {
+                    if far(toward) && !(c.merge && self.alongside(l, mt.m)) {
                         continue;
                     }
                     // Look beyond the usual 25 m here. At city speeds we need
