@@ -602,6 +602,17 @@ mod tests {
         assert_eq!(g.entry_points[0].name, "Middle");
     }
 
+    #[test]
+    fn the_built_in_depot_has_bays_and_a_way_out() {
+        let text = include_str!("../../omsi-cfg/src/builtin/maps/openOMSI Depot/global.cfg");
+        let g = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str("global.cfg", text));
+        assert!(g.unknown_keywords.is_empty(), "{:?}", g.unknown_keywords);
+        let [x, y, near] = g.exit.unwrap();
+        assert!(!g.bays.is_empty() && near > 0.0);
+        let clear = |b: &Bay| (b.pos[0] - x).hypot(b.pos[1] - y) > near + b.length;
+        assert!(g.bays.iter().all(clear), "a parked bus stands at the gate");
+    }
+
     /// The test track: every tile it lists is there, and so is every file of openOMSI's own
     /// that a tile names.
     #[test]

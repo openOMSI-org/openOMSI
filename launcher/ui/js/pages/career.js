@@ -157,7 +157,7 @@ function ShiftBus({ c, bus, setBus }) {
     ${picking && html`<${BusPicker} onTake=${(b) => (choose(b), act('favourite', { bus: b.bus }))} onClose=${() => setPicking(false)} />`}`;
 }
 
-/** Take the bus of a shift: one of the company's, or the chosen model. False: there is none. */
+/** Take the bus of a shift: one of the company's, or the chosen model. Its part of the duty; null: there is none. */
 function takeBus(c, id) {
   const owned = c.firm?.buses.find((b) => b.id === id);
   const kept = owned && S.depot?.find((d) => d.id === owned.depot_bus);
@@ -165,12 +165,12 @@ function takeBus(c, id) {
   const v = S.vehicles?.find((x) => busFile(x.file) === busFile(file || ''));
   if (!v || (id && !kept)) {
     toast(t(S.vehicles ? 'Choose a bus' : 'Reading the buses…'), S.vehicles ? 'error' : 'info');
-    return false;
+    return null;
   }
   // (a bus lent by the town is none of the depot's)
   const lent = c.firm ? { paint: '', plate: '', number: '' } : {};
   choose({ bus: v.file, hof_manual: false, ...(kept ? { paint: kept.paint, plate: kept.plate, number: kept.number } : lent) });
-  return true;
+  return kept ? { depot: kept.id } : {};
 }
 
 async function drive(shift, day, done, own = {}) {
@@ -183,14 +183,16 @@ async function drive(shift, day, done, own = {}) {
 }
 
 async function driveShift(c, shift, bus, own) {
-  if (!takeBus(c, bus)) return;
+  const taken = takeBus(c, bus);
+  if (!taken) return;
   if ((await act('go', { bus })) === undefined) return;
-  if (!(await drive(shift, c.date, 0, own))) await act('stand_down');
+  if (!(await drive(shift, c.date, 0, { ...taken, ...own }))) await act('stand_down');
 }
 
 /** Back into the game after a break: from the first trip of the shift that is still to drive. */
 async function resume(c, shift) {
-  if (takeBus(c, c.active.bus)) await drive(shift, c.date, Math.min(c.active.trips.length, shift.leaves.length - 1));
+  const taken = takeBus(c, c.active.bus);
+  if (taken) await drive(shift, c.date, Math.min(c.active.trips.length, shift.leaves.length - 1), taken);
 }
 
 function Incident({ incident, cast }) {

@@ -122,7 +122,7 @@ fn shift_text(shift: &crate::cli::Args) -> String {
         "Your shift: line {line} at {time}. Take {bus}: G at its driver's door, then out through the gate",
     ))
     .replace("{line}", shift.line.as_deref().unwrap_or_default())
-    .replace("{time}", &shift.time)
+    .replace("{time}", shift.departs.as_ref().unwrap_or(&shift.time))
     .replace("{bus}", &told(shift.depot.as_deref().unwrap_or_default()))
 }
 

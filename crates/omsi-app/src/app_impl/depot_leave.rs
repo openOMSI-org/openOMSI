@@ -7,6 +7,8 @@ use std::thread::JoinHandle;
 const FADE: f32 = 0.7;
 
 pub(crate) enum Leaving {
+    /// Told why it cannot go on, until the bus is away from the gate again.
+    Refused,
     /// The picture goes dark, for so many seconds now.
     Dark(f32),
     /// The place on the shift's map is looked for.
@@ -50,6 +52,8 @@ impl App {
                 self.look_for_the_exit();
                 return true;
             }
+            Some(Refused) if self.at_the_exit() => Refused,
+            Some(Refused) => return true,
             Some(Dark(t)) if t < FADE => Dark(t + dt),
             Some(Dark(_)) => return !self.leave_for_the_shift(),
             Some(Placing(job)) if !job.is_finished() => {
@@ -81,40 +85,41 @@ impl App {
         true
     }
 
-    fn look_for_the_exit(&mut self) {
+    fn at_the_exit(&self) -> bool {
         if self.args.shift.is_none() || self.session.on_foot.is_some() {
-            return;
+            return false;
         }
         let (Some(w), Some(p)) = (self.world.as_ref(), self.player.as_ref()) else {
-            return;
+            return false;
         };
-        if !is_at(w.global.exit, p.vehicle.position.x, p.vehicle.position.y) {
+        is_at(w.global.exit, p.vehicle.position.x, p.vehicle.position.y)
+    }
+
+    fn look_for_the_exit(&mut self) {
+        if !self.at_the_exit() {
             return;
         }
         let Some(shift) = self.args.next_shift() else {
             return;
         };
-        if shift.depot == self.args.depot {
-            if map_opens(&self.args.root, &shift.map) {
-                self.session.depot_ids.leaving = Some(Leaving::Dark(0.0));
-            } else if self.service_msg.is_none() {
-                let text = format!("{}: {}", omsi_ui::tr("No map found"), shift.map);
-                self.service_msg = Some((text, 6.0));
-            }
-        } else if self.service_msg.is_none() {
+        let refusal = if shift.depot != self.args.depot {
             let bus = shift.depot.map(|id| crate::depot_visit::told(&id));
-            self.service_msg = Some((
-                omsi_ui::i18n::tr_fill(
-                    "Your shift is driven with {bus}",
-                    &[("{bus}", &bus.unwrap_or_default())],
-                ),
-                4.0,
-            ));
-        }
+            omsi_ui::i18n::tr_fill(
+                "Your shift is driven with {bus}",
+                &[("{bus}", &bus.unwrap_or_default())],
+            )
+        } else if !map_opens(&self.args.root, &shift.map) {
+            format!("{}: {}", omsi_ui::tr("No map found"), shift.map)
+        } else {
+            self.session.depot_ids.leaving = Some(Leaving::Dark(0.0));
+            return;
+        };
+        self.service_msg = Some((refusal, 6.0));
+        self.session.depot_ids.leaving = Some(Leaving::Refused);
     }
 
     /// Whether the depot is left: its world is gone and the shift's is on its way.
-    fn leave_for_the_shift(&mut self) -> bool {
+    pub(super) fn leave_for_the_shift(&mut self) -> bool {
         let (Some(mut next), Some(p)) = (self.args.next_shift(), self.player.as_ref()) else {
             return false;
         };
@@ -122,9 +127,19 @@ impl App {
         next.same_bus = true;
         next.exit_after = self.args.exit_after;
         next.root = self.args.root.clone();
+        let cycle = (self.session.weather_cycle.take())
+            .filter(|_| crate::weather_cycle::is_cycle(next.weather.as_deref()));
+        if cycle.is_some() {
+            next.weather = self.args.weather.clone();
+        }
         self.settle_depot_switch(true);
+        self.save_career();
+        self.save_session();
         self.record_depot_bus();
+        self.session.career = Default::default();
+        self.session.depot_base = Default::default();
         self.clear_room_world();
+        self.session.weather_cycle = cycle;
         self.args.depot = None;
         let placing = std::thread::spawn(move || {
             crate::start_on_duty(&mut next);

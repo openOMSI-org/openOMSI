@@ -983,6 +983,7 @@ impl State {
             situation: None,
             visit_depot: false,
             from_depot: false,
+            departs: None,
             own_clock: false,
             depot: None,
         }

@@ -52,12 +52,13 @@ test('a shift starts with its own trip, a few minutes early and never the day be
   assert.deepEqual([choice.time, choice.start_trip, extra.tour, extra.trip], [475, ['5', 'id', 4], '3', '4']);
   assert.equal(dutyOf({ ...shift, start: 60 }, '1989-05-30').choice.time, 0);
   assert.deepEqual([extra.date, extra.time, extra.own_clock], ['1989-05-30', '07:55', true]);
+  assert.equal(extra.departs, '08:00');
 });
 
 test('a break is gone on from the next trip, after midnight on the next day', () => {
   const shift = { map: 'm', line: '5', tour: 'id', number: '3', first: 4, start: 85800, leaves: [85800, 87000] };
   const { choice, extra } = dutyOf(shift, '1989-12-31', 1);
-  assert.deepEqual([choice.date, choice.time, extra.time, extra.trip], ['1990-01-01', 5, '00:05', '5']);
+  assert.deepEqual([choice.date, choice.time, extra.time, extra.departs, extra.trip], ['1990-01-01', 5, '00:05', '00:10', '5']);
 });
 
 test('the weeks go from the oldest to the newest, a loss below zero', () => {

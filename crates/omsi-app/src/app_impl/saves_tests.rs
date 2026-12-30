@@ -536,3 +536,54 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     app.release_player();
     assert_eq!(km(), [5.0, 1.0]);
 }
+
+#[test]
+fn a_shift_from_the_depot_counts_from_its_gate() {
+    if !in_its_own_process("a_shift_from_the_depot_counts_from_its_gate") {
+        return;
+    }
+    use crate::app_impl::depot_leave::Leaving;
+    use omsi_launcher_lib::depot;
+    let dir = PathBuf::from(std::env::var_os("OMSI_USER_DIR").unwrap());
+    let first = crate::spawn::cabin_input_tests::player();
+    depot::save(&depot::Depot {
+        buses: vec![depot::DepotBus {
+            id: "first".into(),
+            bus: first.vehicle.ty.def.path.to_string_lossy().into_owned(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    })
+    .unwrap();
+    let mine = || {
+        let b = depot::load().unwrap().buses.remove(0);
+        (b.metres, b.sessions)
+    };
+    let mut app = app();
+    app.args.shift = Some(r#"["--map","maps/Gone/global.cfg","--depot","first"]"#.into());
+    app.args.depot = Some("first".into());
+    app.player = Some(first);
+    app.follow_depot_bus();
+    app.session.autosave.at = 900.0;
+    app.session.career.metres = 3000.0;
+    app.session.career.seconds = 900.0;
+    assert!(app.leave_for_the_shift());
+    assert_eq!(mine(), (3000.0, 1));
+    assert_eq!(std::fs::read_dir(dir.join("sessions")).unwrap().count(), 1);
+    assert_eq!(app.session.autosave.at, 0.0);
+
+    let Some(Leaving::Placing(job)) = app.session.depot_ids.leaving.take() else {
+        panic!("the shift is not on its way");
+    };
+    app.args = job.join().unwrap();
+    assert!(app.args.same_bus && app.args.is_resuming());
+    assert!(app.args.shift.is_none() && !app.args.on_foot);
+
+    // (shorter than the yard: it counts whole all the same)
+    app.player = Some(crate::spawn::cabin_input_tests::player());
+    app.session.career.metres += 1000.0;
+    app.session.career.seconds += 60.0;
+    app.finish_session();
+    assert_eq!(mine(), (4000.0, 2));
+    assert_eq!(std::fs::read_dir(dir.join("sessions")).unwrap().count(), 2);
+}

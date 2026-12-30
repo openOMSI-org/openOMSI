@@ -51,7 +51,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   at night.
 - **Begin a shift at your depot** (*From the depot*, on the Career page): you stand in the yard on foot. Walk
   to the bus of your shift, get in and drive out of the gate. The picture goes dark, the map of the shift
-  loads, and the same bus stands at its start, as you left the yard with it. *Start the shift* goes straight
+  loads, and the same bus stands at its start, with its engine, doors and dirt as they were; dents do not come along. *Start the shift* goes straight
   there as before.
 - **The sun over your depot keeps summer time**: on a summer day it stood an hour too high there.
 - **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,

@@ -144,7 +144,7 @@ TicketPacks\\Berlin_1\\Berlin_1.otp
         + "\n".join("\n".join(e) for e in entries)
         + f"\n\n[openomsi_bays]\n{len(bays)}\n"
         + "\n".join(f"{num(x)}\n{num(y)}\n{num(Z)}\n{turn}\n{num(length)}\n{kind}" for x, y, turn, length, kind in bays)
-        + "\n\n[openomsi_exit]\n" + "\n".join(map(num, (*sunny(206, 212, 0)[:2], 7)))
+        + "\n\n[openomsi_exit]\n" + "\n".join(map(num, (*sunny(206, 213, 0)[:2], 10)))
         + "\n\n[map]\n0\n0\ntile_0_0.map\n\n[openomsi_flat]\n4\nflat.map\n"
     )
 print(len(objects), "objects", len(bays), "bays")

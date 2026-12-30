@@ -184,6 +184,7 @@ impl App {
         self.session.on_foot = None;
         self.session.safe_pose = None;
         self.session.journey = None;
+        self.session.autosave = Default::default();
         self.session.pumping = None;
         self.session.world_day = None;
         self.session.first_populate = true;

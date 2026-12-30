@@ -84,6 +84,9 @@ pub struct Duty {
     /// bus drives out of the gate.
     #[serde(default)]
     pub from_depot: bool,
+    /// When the shift leaves (hh:mm), a few minutes after `time`.
+    #[serde(default)]
+    pub departs: Option<String>,
     /// The date and the time are the duty's, whatever the settings ask of the computer's clock
     /// (a shift of a career).
     #[serde(default)]
@@ -146,11 +149,15 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         };
         let duty = Duty {
             from_depot: false,
+            on_foot: Some(false),
             ..d.clone()
         };
         let mut a = duty_args_with_settings(&there, root, st)?;
-        let shift = serde_json::to_string(&duty_args_with_settings(&duty, root, st)?)?;
-        a.extend(["--shift".into(), shift]);
+        let mut shift = duty_args_with_settings(&duty, root, st)?;
+        if let Some(t) = &d.departs {
+            shift.extend(["--departs".into(), t.clone()]);
+        }
+        a.extend(["--shift".into(), serde_json::to_string(&shift)?]);
         return Ok(a);
     }
     let mut start = vec![
@@ -429,6 +436,9 @@ mod tests {
         let args = |d: &Duty| duty_args_with_settings(d, Path::new("root"), &json!({})).unwrap();
         let fetched = Duty {
             from_depot: true,
+            departs: Some("06:17".into()),
+            // (left over from the Drive page)
+            on_foot: Some(true),
             ..duty.clone()
         };
         let a = args(&fetched);
@@ -438,7 +448,9 @@ mod tests {
             (DEPOT_MAP, "06:12")
         );
         let shift: Vec<String> = serde_json::from_str(after("--shift")).unwrap();
-        assert_eq!(shift, args(&duty));
+        let mut own = args(&duty);
+        own.extend(["--departs".into(), "06:17".into()]);
+        assert_eq!(shift, own);
         let none = Duty {
             depot: None,
             ..fetched

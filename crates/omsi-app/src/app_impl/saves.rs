@@ -216,6 +216,9 @@ impl App {
         if let Some(d) = &self.args.driver {
             cmd.arg("--driver").arg(d);
         }
+        if let Some(shift) = &self.args.shift {
+            cmd.arg("--shift").arg(shift);
+        }
     }
 
     /// The graphics device was lost (the driver reset the card: it ran out of memory, or a
