@@ -725,10 +725,61 @@ jobs:
           name: android
           path: out/*.apk
 
+  # Opt in once with the repository variable SIGN_MAC_RELEASES=true. Use the
+  # same approval and protected secrets as apple.yml, on release runs only.
+  approve-mac-signing:
+    needs: version
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.only == 'all' || inputs.only == 'macos') && vars.SIGN_MAC_RELEASES == 'true' }}
+    runs-on: ubuntu-latest
+    environment: app-store-approval
+    permissions: {}
+    steps:
+      - run: echo "Approved Mac release signing"
+
+  sign-macos:
+    needs: [version, macos, approve-mac-signing]
+    # The macos job is skipped when find-build.sh found this build on main.
+    if: ${{ !cancelled() && !failure() && needs.approve-mac-signing.result == 'success' && (needs.macos.result == 'success' || needs.version.outputs.built) }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    environment: app-store
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-${{ matrix.arch }}
+          path: in
+          run-id: ${{ needs.version.outputs.built || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Sign, notarize and staple the Mac app and disk image
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.version.outputs.version }}
+          DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          MAC_P12_PASSWORD: ${{ secrets.APPLE_MAC_P12_PASSWORD }}
+          ASC_KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: scripts/macos/sign-release.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-mac-${{ matrix.arch }}
+          path: signed/*
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     # (the platforms not asked for, or built by the push already, are skipped, not failed)
     if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: [version, windows, windows-tests-release, macos, linux, linux-tests-release, android]
+    needs: [version, windows, windows-tests-release, macos, linux, linux-tests-release, android, sign-macos]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -747,6 +798,26 @@ jobs:
           merge-multiple: true
           run-id: ${{ needs.version.outputs.built || github.run_id }}
           github-token: ${{ github.token }}
+      - name: Require signed Mac files when signing is enabled
+        if: ${{ (inputs.only == 'all' || inputs.only == 'macos') && vars.SIGN_MAC_RELEASES == 'true' }}
+        env:
+          SIGNED: ${{ needs.sign-macos.result }}
+        run: |
+          test "$SIGNED" = success
+          rm -f out/*-macos-*.zip out/*-macos-*.dmg
+      - uses: actions/download-artifact@v8
+        if: needs.sign-macos.result == 'success'
+        with:
+          pattern: signed-mac-*
+          path: out
+          merge-multiple: true
+      - name: Check both signed Mac downloads before signing the manifest
+        if: needs.sign-macos.result == 'success'
+        run: |
+          for arch in arm64 x64; do
+            test -s "out/openOMSI-$VERSION-macos-$arch.zip"
+            test -s "out/openOMSI-$VERSION-macos-$arch.dmg"
+          done
       # The signed manifest (crates/omsi-platform/src/updater/signed.rs): every file's size
       # and SHA-256 and every archive's files, signed with the project's Ed25519 key. The
       # updater installs no newer release without it, so a release is not made without it.
