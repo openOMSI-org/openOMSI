@@ -28,11 +28,12 @@ impl Category {
     pub fn of(id: &str) -> Option<Self> {
         Some(match id {
             "resume" | "quit" => return None,
-            "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" | "ai" | "police" => {
-                Self::Driving
-            }
+            "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" | "ai" | "police"
+            | "exercises" => Self::Driving,
+            "events" => Self::Driving,
+            "check" => Self::Driving,
             "vehicle" | "world" => Self::World,
-            "save" | "saveslot" | "load" => Self::Saves,
+            "save" | "saveslot" | "load" | "replays" => Self::Saves,
             "shot" | "photo" => Self::Capture,
             "multiplayer" | "players" | "copycode" | "admin" => Self::Online,
             "plugin" => Self::Plugins,
@@ -171,11 +172,15 @@ mod tests {
             ("endduty", Category::Driving),
             ("ai", Category::Driving),
             ("police", Category::Driving),
+            ("exercises", Category::Driving),
+            ("events", Category::Driving),
+            ("check", Category::Driving),
             ("vehicle", Category::World),
             ("world", Category::World),
             ("save", Category::Saves),
             ("saveslot", Category::Saves),
             ("load", Category::Saves),
+            ("replays", Category::Saves),
             ("shot", Category::Capture),
             ("photo", Category::Capture),
             ("options", Category::Settings),

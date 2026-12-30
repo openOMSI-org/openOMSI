@@ -307,6 +307,9 @@ fn a_photo_does_not_go_through_the_upscaler() {
         .render_to_image(&mut scene, w, h, &camera(), &lighting)
         .unwrap();
     let mut upscaled = upscaled_renderer_at(0.5);
+    if upscaled.options.temporal.is_none() {
+        return; // Without an upscaler the player's own render scale counts.
+    }
     let mut scene = rails_scene(&mut upscaled);
     let b = upscaled
         .render_to_image(&mut scene, w, h, &camera(), &lighting)

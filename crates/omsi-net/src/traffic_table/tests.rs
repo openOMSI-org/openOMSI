@@ -2,6 +2,7 @@ use super::client::{ClientTable, Event, SILENT_PURGE};
 use super::ids::{REUSE_DELAY, TrafficId};
 use super::loopback::{Link, Loopback};
 use super::row::{Kind, Look, Meta, Row};
+use super::server::ClientSync;
 use super::table::TrafficTable;
 use super::wire::{self, Anchor, Packet, RowUpdate, Spawn};
 
@@ -676,4 +677,32 @@ fn the_wire_survives_garbage() {
         c.on_packet(&data, 0.0);
         let _ = wire::decode_ack(&data, crate::PROTOCOL as u8);
     }
+}
+
+#[test]
+fn many_players_are_told_on_two_beats_ten_times_a_second_each() {
+    let mut players: Vec<ClientSync> = Vec::new();
+    let table = TrafficTable::default();
+    let (mut busy, mut told, mut most) = (0, vec![0; 8], 0);
+    for f in 0..1200 {
+        if players.len() < 8 && f % 37 == 0 {
+            let mut new = ClientSync::new(1);
+            new.share_beat(players.iter());
+            players.push(new);
+        }
+        let dt = [0.008, 0.025, 0.017][f % 3];
+        let mut due = 0;
+        for (i, p) in players.iter_mut().enumerate() {
+            let is = p.due(dt);
+            p.publish(&table, CENTRE, dt, 0, f as f64 * 0.0167);
+            if is && f >= 600 {
+                due += 1;
+                told[i] += 1;
+            }
+        }
+        busy += usize::from(due > 0);
+        most = most.max(due);
+    }
+    assert!(told.iter().all(|n| (99..=101).contains(n)), "{told:?}");
+    assert!(busy <= 202 && most == 4, "{busy} writes, {most} at once");
 }
