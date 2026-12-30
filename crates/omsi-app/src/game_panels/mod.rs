@@ -73,6 +73,8 @@ pub(crate) struct GamePanels {
     pub(crate) give: Option<hand_over::Offer>,
     /// What to do about a loud passenger is asked.
     pub(crate) loud: bool,
+    /// A loud passenger waits for the card to open once the bus stands.
+    pub(crate) loud_pending: bool,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.
@@ -685,6 +687,7 @@ impl crate::App {
             || gp.remote.take().is_some()
             || std::mem::take(&mut gp.overlay)
             || gp.setvars.take().is_some()
+            || std::mem::take(&mut gp.loud)
         {
             return true;
         }

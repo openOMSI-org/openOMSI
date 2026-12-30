@@ -1,7 +1,7 @@
-//! What to do about a loud passenger (#5341, `omsi_sim::people::loud`): the card, opened when
-//! one gets loud and again from the pause menu, and what comes of it.
+//! What to do about a loud passenger (#5341, `omsi_sim::people::loud`): the card, opened once
+//! the bus stands or from the pause menu, and what comes of it.
 
-use super::{button, card, grow_row, note, title};
+use super::{button, card, grow_row, note, overlay_offer, title};
 use omsi_plugin::ui::{Anchor, Panel};
 use omsi_sim::people::loud::{News, Step};
 use omsi_ui::theme::Palette;
@@ -12,15 +12,31 @@ pub(crate) fn waiting(app: &crate::App) -> bool {
     (app.session.humans.as_ref()).is_some_and(|h| h.loud.open())
 }
 
-/// Once a frame: what has happened is told, and the card opened or shut.
+/// Once a frame: what has happened is told, and the card is opened once the bus stands (or
+/// shut once the passenger can no longer be spoken to).
 pub(crate) fn step(app: &mut crate::App) {
+    let standing = overlay_offer::standing(app);
+    let busy = app.menu_or_map_open() || app.vr_active() || app.menus.game_panels.any();
     let Some(h) = app.session.humans.as_mut() else {
+        app.menus.game_panels.loud = false;
+        app.menus.game_panels.loud_pending = false;
         return;
     };
     let news = h.loud.take_news();
     let open = h.loud.open();
-    let card = &mut app.menus.game_panels.loud;
-    *card = open && (*card || matches!(news, Some(News::Loud | News::Refused)));
+    let gp = &mut app.menus.game_panels;
+    if !open {
+        gp.loud = false;
+        gp.loud_pending = false;
+    } else if gp.loud {
+        gp.loud_pending = false;
+    } else if matches!(news, Some(News::Loud | News::Refused)) {
+        gp.loud_pending = true;
+    }
+    if gp.loud_pending && standing && !busy {
+        gp.loud = true;
+        gp.loud_pending = false;
+    }
     let text = match news {
         None => return,
         Some(News::Loud) => tr("A passenger is being loud and bothers the others"),
@@ -48,11 +64,13 @@ pub(crate) fn panel(pal: Palette) -> Panel {
             button("no", &tr("Close"), Some("close")),
         ]),
     ];
-    card(Anchor::Bottom, 0.0, 120.0, 420.0, 236, pal, rows)
+    // Raised above y = 120 so it does not cover another bottom-center passenger question card.
+    card(Anchor::Bottom, 0.0, 320.0, 420.0, 236, pal, rows)
 }
 
 pub(crate) fn click(app: &mut crate::App, el: &str) {
     app.menus.game_panels.loud = false;
+    app.menus.game_panels.loud_pending = false;
     let step = match el {
         "quiet" => Step::Quiet,
         "leave" => Step::Leave,

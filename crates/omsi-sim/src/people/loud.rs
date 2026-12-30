@@ -94,6 +94,13 @@ impl LoudPassengers {
         self.now.as_ref().is_some_and(|l| l.state == State::Loud)
     }
 
+    /// True once the police have arrived for passenger `id` and are waiting for the doors.
+    pub fn police_here(&self, id: u32) -> bool {
+        self.now
+            .as_ref()
+            .is_some_and(|l| l.who == id && matches!(l.state, State::Police(t) if t >= POLICE))
+    }
+
     pub fn take_news(&mut self) -> Option<News> {
         (!self.news.is_empty()).then(|| self.news.remove(0))
     }
@@ -299,5 +306,64 @@ mod tests {
         l.end(News::TakenOff, 100.0);
         assert_eq!((l.take_news(), l.take_news()), (Some(News::TakenOff), None));
         assert_eq!(l.next_look, 100.0 + CALM);
+    }
+
+    #[test]
+    fn police_let_a_loud_passenger_off_between_stops() {
+        let ty = super::super::ticket_hook_tests::human_type("loud-police");
+        let bus = super::super::ticket_hook_tests::player_bus("loud-police");
+        let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+        h.people = vec![super::super::ticket_hook_tests::boarding(
+            &ty,
+            1,
+            Task::InBusToExit,
+        )];
+        let p = h.pax_mut(0).unwrap();
+        p.inside = Some(BusId::Player);
+        p.pos = DVec3::new(1.1, -3.0, 0.4);
+        p.pt = Some(3);
+        p.pt_target = Some(3);
+        p.door = Some(0);
+        p.st = 7;
+        h.loud = LoudPassengers {
+            on: true,
+            now: Some(Loud {
+                who: 1,
+                state: State::Police(POLICE - 1.0),
+                bothers: 0.0,
+                bothered: Vec::new(),
+            }),
+            ..Default::default()
+        };
+        assert!(!h.loud.police_here(1));
+        let bus_ix = [(BusId::Player, 0)].into_iter().collect();
+        let at_stops = HashMap::new();
+        let world = crate::world_data::WorldData::default();
+        h.task_to_exit(
+            0,
+            std::slice::from_ref(&bus),
+            &bus_ix,
+            &at_stops,
+            &world,
+            &mut Vec::new(),
+        );
+        assert!(
+            h.pax(0).is_some_and(|p| p.inside == Some(BusId::Player)),
+            "stays on until the police arrive"
+        );
+        h.loud.now.as_mut().unwrap().state = State::Police(POLICE);
+        assert!(h.loud.police_here(1) && !h.loud.police_here(2));
+        h.task_to_exit(
+            0,
+            std::slice::from_ref(&bus),
+            &bus_ix,
+            &at_stops,
+            &world,
+            &mut Vec::new(),
+        );
+        assert!(
+            h.pax(0).is_none_or(|p| p.inside.is_none()),
+            "gets off between stops once the police are here"
+        );
     }
 }

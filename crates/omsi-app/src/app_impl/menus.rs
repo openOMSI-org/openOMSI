@@ -808,6 +808,7 @@ impl App {
             "loud" => {
                 self.close_game_menu();
                 self.menus.game_panels.loud = true;
+                self.menus.game_panels.loud_pending = false;
             }
             "police" => {
                 self.close_game_menu();
