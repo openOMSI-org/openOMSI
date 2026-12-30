@@ -878,6 +878,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Two buses of one model in your depot no longer mix up their kilometres**: swapping the depot bus you
+  drive for another vehicle, taking a second one or handing one to the AI could write the kilometres and
+  the wear of one into the other.
 - **Career**: an event or a regular passenger of a shift no longer names a stop the bus drives past without
   serving it.
 - **AI cars use the motorway lanes of added maps as they should**: where the map's author laid an extra
