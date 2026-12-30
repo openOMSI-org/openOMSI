@@ -63,10 +63,22 @@ struct Asked {
     question: Question,
     since: f64,
     answer: Option<usize>,
+    closed: bool,
 }
 
-/// A stop of the trip under way: its name, its time (s) and whether it lies ahead.
-type Call = (String, f64, bool);
+/// Where a stop of the trip lies relative to `next_stop`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Where {
+    /// Already left behind (`k < next_stop`).
+    Behind,
+    /// The stop the bus stands at (`k == next_stop`).
+    Here,
+    /// Still to come (`k > next_stop`).
+    Ahead,
+}
+
+/// A stop of the trip under way: its name, its time (s) and where it lies.
+type Call = (String, f64, Where);
 
 #[derive(Clone, Debug, Default)]
 pub struct Questions {
@@ -85,12 +97,16 @@ impl Questions {
     /// The question waiting for an answer at `time`.
     pub fn open(&self, time: f64) -> Option<&Question> {
         let q = self.now.as_ref()?;
-        (q.answer.is_none() && time < q.since + PATIENCE).then_some(&q.question)
+        (q.answer.is_none() && !q.closed && time < q.since + PATIENCE).then_some(&q.question)
     }
 
-    /// The driver answers; false when nobody asked or there is no such answer.
+    /// The driver answers; false when nobody asked, it was closed, or there is no such answer.
     pub fn answer(&mut self, k: usize) -> bool {
-        let Some(q) = self.now.as_mut().filter(|q| q.answer.is_none()) else {
+        let Some(q) = self
+            .now
+            .as_mut()
+            .filter(|q| q.answer.is_none() && !q.closed)
+        else {
             return false;
         };
         if k >= q.question.answers() {
@@ -99,6 +115,13 @@ impl Questions {
         q.answer = Some(k);
         self.judged = Some(k == q.question.right);
         true
+    }
+
+    /// Close an unanswered question (e.g. when the bus pulls away).
+    pub fn dismiss(&mut self) {
+        if let Some(q) = self.now.as_mut().filter(|q| q.answer.is_none()) {
+            q.closed = true;
+        }
     }
 
     pub fn take_judged(&mut self) -> Option<bool> {
@@ -121,7 +144,14 @@ impl Questions {
             self.read = read;
             let calls = d.trip().stops.iter().enumerate().filter(|(_, s)| s.calls());
             self.route = calls
-                .map(|(k, s)| (s.name.trim().to_string(), s.arr, k > d.next_stop))
+                .map(|(k, s)| {
+                    let pos = match k.cmp(&d.next_stop) {
+                        std::cmp::Ordering::Less => Where::Behind,
+                        std::cmp::Ordering::Equal => Where::Here,
+                        std::cmp::Ordering::Greater => Where::Ahead,
+                    };
+                    (s.name.trim().to_string(), s.arr, pos)
+                })
                 .collect();
         }
     }
@@ -135,12 +165,12 @@ fn question(
     dest: Option<&str>,
     r: [u64; 3],
 ) -> Option<Question> {
-    let ahead: Vec<&Call> = route.iter().filter(|c| c.2).collect();
+    let ahead: Vec<&Call> = route.iter().filter(|c| c.2 == Where::Ahead).collect();
     let any = ahead.get(r[1] as usize % ahead.len().max(1))?;
     let theirs = dest.and_then(|d| ahead.iter().find(|c| c.0.eq_ignore_ascii_case(d.trim())));
     let to = *theirs.unwrap_or(any);
     // (some have got it wrong: the bus has been there and does not come by again)
-    let been = |c: &&Call| !c.2 && ahead.iter().all(|a| a.0 != c.0);
+    let been = |c: &&Call| c.2 == Where::Behind && ahead.iter().all(|a| a.0 != c.0);
     let behind: Vec<&Call> = route.iter().filter(been).collect();
     let wrong = (r[2] % 3 == 0)
         .then(|| behind.get(r[1] as usize % behind.len().max(1)))
@@ -195,7 +225,7 @@ impl PeopleSim {
         };
         match self.questions.now.clone() {
             Some(q) if q.who == who => {
-                if q.answer.is_none() && self.time < q.since + PATIENCE {
+                if q.answer.is_none() && !q.closed && self.time < q.since + PATIENCE {
                     return None;
                 }
                 out = q.question.outcome(q.answer);
@@ -240,6 +270,7 @@ impl PeopleSim {
             question,
             since,
             answer: None,
+            closed: false,
         });
         self.questions.now.is_some()
     }
@@ -250,12 +281,40 @@ mod tests {
     use super::*;
 
     fn route() -> Vec<Call> {
-        let call = |n: &str, t: f64, ahead| (n.to_string(), t, ahead);
+        let call = |n: &str, t: f64, pos| (n.to_string(), t, pos);
         vec![
-            call("Depot", 0.0, false),
-            call("Market", 600.0, true),
-            call("Station", 1800.0, true),
+            call("Depot", 0.0, Where::Behind),
+            call("Market", 600.0, Where::Ahead),
+            call("Station", 1800.0, Where::Ahead),
         ]
+    }
+
+    fn duty(next_stop: usize) -> PlayerDuty {
+        let stop = |name: &str, arr: f64| crate::timetable_run::PlannedStop {
+            object_id: 0,
+            name: name.to_string(),
+            arr,
+            dep: arr,
+            position: None,
+            dir: crate::timetable_run::StopDir::default(),
+            stops: true,
+            closed: None,
+        };
+        let trip = crate::timetable_run::PlannedTrip {
+            name: "T".to_string(),
+            line: "1".to_string(),
+            terminus: "Station".to_string(),
+            departure: 0.0,
+            end: 1800.0,
+            stops: vec![
+                stop("Depot", 0.0),
+                stop("Market", 600.0),
+                stop("Station", 1800.0),
+            ],
+        };
+        let mut d = PlayerDuty::new("1".to_string(), "1".to_string(), vec![trip], 0, 0, false);
+        d.next_stop = next_stop;
+        d
     }
 
     #[test]
@@ -299,8 +358,50 @@ mod tests {
     #[test]
     fn nobody_asks_where_nothing_lies_ahead() {
         let mut r = route();
-        r.iter_mut().for_each(|c| c.2 = false);
+        r.iter_mut().for_each(|c| c.2 = Where::Behind);
         assert_eq!(question(&r, 0.0, 0.0, None, [0, 1, 2]), None);
+    }
+
+    #[test]
+    fn first_stop_is_never_asked_as_left_behind() {
+        let mut q = Questions {
+            on: true,
+            ..Default::default()
+        };
+        q.follow(Some(&duty(0)), 0.0, 0.0);
+        assert_eq!(
+            q.route.iter().map(|c| c.2).collect::<Vec<_>>(),
+            vec![Where::Here, Where::Ahead, Where::Ahead]
+        );
+        for kind in [1, 2] {
+            for r1 in 0..4 {
+                let asked = question(&q.route, 0.0, 0.0, Some("Market"), [kind, r1, 0]).unwrap();
+                assert_ne!(asked.stop, "Depot");
+                assert_eq!(asked.right, YES);
+            }
+        }
+    }
+
+    #[test]
+    fn wrong_stops_come_only_from_before_next_stop() {
+        let mut q = Questions {
+            on: true,
+            ..Default::default()
+        };
+        q.follow(Some(&duty(1)), 0.0, 0.0);
+        assert_eq!(
+            q.route.iter().map(|c| c.2).collect::<Vec<_>>(),
+            vec![Where::Behind, Where::Here, Where::Ahead]
+        );
+        for kind in [1, 2] {
+            for r1 in 0..4 {
+                let wrong = question(&q.route, 0.0, 0.0, Some("Station"), [kind, r1, 0]).unwrap();
+                assert_eq!((wrong.stop.as_str(), wrong.right), ("Depot", NO));
+                let ahead = question(&q.route, 0.0, 0.0, Some("Market"), [kind, r1, 1]).unwrap();
+                assert_ne!(ahead.stop, "Market");
+                assert_eq!(ahead.right, YES);
+            }
+        }
     }
 
     #[test]
@@ -312,10 +413,28 @@ mod tests {
             question: question(&route(), 0.0, 0.0, None, [1, 0, 1]).unwrap(),
             since: 5.0,
             answer: None,
+            closed: false,
         });
         assert!(q.open(6.0).is_some() && q.open(5.0 + PATIENCE).is_none());
         assert!(!q.answer(2));
         assert!(q.answer(0) && !q.answer(1));
+        q.dismiss();
         assert_eq!((q.take_judged(), q.take_judged()), (Some(true), None));
+    }
+
+    #[test]
+    fn dismiss_closes_an_unanswered_question() {
+        let mut q = Questions::default();
+        q.now = Some(Asked {
+            who: 1,
+            question: question(&route(), 0.0, 0.0, None, [1, 0, 1]).unwrap(),
+            since: 5.0,
+            answer: None,
+            closed: false,
+        });
+        q.dismiss();
+        assert!(q.open(6.0).is_none());
+        assert!(!q.answer(0));
+        assert_eq!(q.take_judged(), None);
     }
 }

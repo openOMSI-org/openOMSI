@@ -8,10 +8,23 @@ use omsi_ui::i18n::tr_fill;
 use omsi_ui::theme::Palette;
 use omsi_ui::tr;
 
-/// The question open now, if any.
+/// The question open now, if any (closed once the bus pulls away).
 pub(crate) fn open(app: &crate::App) -> Option<Question> {
+    if !super::overlay_offer::standing(app) {
+        return None;
+    }
     let h = app.session.humans.as_ref()?;
     h.questions.open(h.time).cloned()
+}
+
+/// Put an open question away once the bus pulls away, so it does not keep the mouse.
+pub(crate) fn close_if_moving(app: &mut crate::App) {
+    if super::overlay_offer::standing(app) {
+        return;
+    }
+    if let Some(h) = app.session.humans.as_mut() {
+        h.questions.dismiss();
+    }
 }
 
 pub(crate) fn panel(q: &Question, pal: Palette) -> Panel {

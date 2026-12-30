@@ -358,6 +358,7 @@ impl crate::App {
         if self.player.is_none() {
             self.menus.game_panels.give = None;
         }
+        question::close_if_moving(self);
         let question = question::open(self);
         self.menus.game_panels.question = question.is_some();
         let panels: Vec<(&str, Option<Panel>)> = vec![
