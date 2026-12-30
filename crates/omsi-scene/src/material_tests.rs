@@ -263,17 +263,29 @@ fn material_extra_from_commands() {
 }
 
 #[test]
-fn scenery_freetex_name_resolution() {
-    let ov1 = MaterialDef {
-        freetex: Some(("placeholder.bmp".into(), "Textur".into())),
-        ..Default::default()
-    };
-    let ov2 = MaterialDef {
-        freetex: Some(("placeholder2.bmp".into(), "Textur2".into())),
-        ..Default::default()
-    };
-    let overrides = vec![ov1.clone(), ov2.clone()];
+fn a_scenery_night_map_has_a_free_texture_of_its_own() {
+    let model = omsi_model::Model::parse(&omsi_cfg::CfgFile::from_str(
+        "sign.cfg",
+        "[mesh]\nsign.o3d\n[matl]\nday.bmp\n0\n[matl_nightmap]\nnight.bmp\n\
+         [matl_freetex]\nday.bmp\npicture\n[matl_freetex]\nNight.bmp\npicture_n\n\
+         [matl]\nother.bmp\n0\n[matl_freetex]\nother.bmp\nthird\n",
+    ));
+    let mats = &model.meshes[0].materials;
+    let found: Vec<_> = scenery_freetexes(mats)
+        .map(|(order, at, key, var)| (order, var, scenery_freetex_stages(&mats[at], key)))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (0, "picture", (true, false)),
+            (1, "picture_n", (false, true)),
+            (2, "third", (true, false)),
+        ]
+    );
+}
 
+#[test]
+fn scenery_freetex_name_resolution() {
     // 1. Script variable takes precedence when available
     let mut prog = omsi_script::Program::default();
     prog.declare_str_var("Textur");
@@ -284,31 +296,22 @@ fn scenery_freetex_name_resolution() {
         &["from_script.bmp".into()],
     );
     let from_strings = vec!["from_strings.bmp".to_string()];
-    let name = resolve_scenery_freetex_name(
-        "Textur",
-        &ov1,
-        &overrides,
-        Some(&script),
-        None,
-        &from_strings,
-    );
+    let name = resolve_scenery_freetex_name("Textur", 0, Some(&script), None, &from_strings);
     assert_eq!(name, Some("from_script.bmp"));
 
     // 2. Fallback to strings by explicit numeric index (e.g. var = "1")
     let strings = vec!["zero.bmp".to_string(), "\"quoted_one.bmp\"".to_string()];
-    let name = resolve_scenery_freetex_name("1", &ov1, &overrides, None, None, &strings);
+    let name = resolve_scenery_freetex_name("1", 0, None, None, &strings);
     assert_eq!(name, Some("quoted_one.bmp"));
 
     // 3. Fallback to strings by freetex declaration order
-    let name_first =
-        resolve_scenery_freetex_name("Textur", &overrides[0], &overrides, None, None, &strings);
+    let name_first = resolve_scenery_freetex_name("Textur", 0, None, None, &strings);
     assert_eq!(name_first, Some("zero.bmp"));
-    let name_second =
-        resolve_scenery_freetex_name("Textur2", &overrides[1], &overrides, None, None, &strings);
+    let name_second = resolve_scenery_freetex_name("Textur2", 1, None, None, &strings);
     assert_eq!(name_second, Some("quoted_one.bmp"));
 
     // 4. Returns None when no matching string exists
-    let name_empty = resolve_scenery_freetex_name("Missing", &ov1, &overrides, None, None, &[]);
+    let name_empty = resolve_scenery_freetex_name("Missing", 0, None, None, &[]);
     assert_eq!(name_empty, None);
 
     // 5. A string variable the object declares owns the slot: an empty one means the
@@ -324,26 +327,12 @@ fn scenery_freetex_name_resolution() {
         &[String::new()],
     );
     assert_eq!(
-        resolve_scenery_freetex_name(
-            "Textur",
-            &ov1,
-            &overrides,
-            Some(&empty_script),
-            None,
-            &strings
-        ),
+        resolve_scenery_freetex_name("Textur", 0, Some(&empty_script), None, &strings),
         None
     );
     // a variable the object does not declare keeps the positional fallback
     assert_eq!(
-        resolve_scenery_freetex_name(
-            "Textur2",
-            &ov1,
-            &overrides,
-            Some(&empty_script),
-            None,
-            &strings
-        ),
+        resolve_scenery_freetex_name("Textur2", 0, Some(&empty_script), None, &strings),
         Some("zero.bmp")
     );
 }

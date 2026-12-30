@@ -551,13 +551,16 @@ struct EmptyState: View {
     }
 }
 
-/// A line number as the stops' signs show it: dark figures on light.
+/// A line number as the stops' signs show it: dark figures on light, or in the colour of the
+/// line at `place` of its list.
 struct LineBadge: View {
     var line: String
+    var place: Int?
     var body: some View {
-        Text(line).font(.inter(13, .bold).monospacedDigit()).foregroundStyle(Theme.bg).lineLimit(1)
+        let look = place.map { LineColors.at($0) } ?? (ground: Theme.text, text: Theme.bg)
+        Text(line).font(.inter(13, .bold).monospacedDigit()).foregroundStyle(look.text).lineLimit(1)
             .padding(.horizontal, 7).frame(minWidth: 34, minHeight: 24)
-            .background(Theme.text, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .background(look.ground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 }
 
@@ -635,11 +638,12 @@ struct StatTile: View {
 /// A thin progress bar in orange.
 struct ProgressBar: View {
     var value: Double
+    var color = Theme.accent
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.surface3)
-                Capsule().fill(Theme.accent).frame(width: g.size.width * min(1, max(0, value)))
+                Capsule().fill(color).frame(width: g.size.width * min(1, max(0, value)))
             }
         }
         .frame(height: 6)

@@ -9,6 +9,24 @@ use omsi_vehicle::Vehicle;
 /// 0x7de770.
 const FLANGE_PLAY: f32 = 0.009;
 
+/// The variables a bogie turns by: two in degrees, the rest in radians.
+const BOGIE_TURN_VARS: [[&str; 5]; 2] = [
+    [
+        "boogie_0_rot",
+        "rot_boogie_0",
+        "boogie_0_rot_rad",
+        "Axle_Steering_0_L",
+        "Axle_Steering_0_R",
+    ],
+    [
+        "boogie_1_rot",
+        "rot_boogie_1",
+        "boogie_1_rot_rad",
+        "Axle_Steering_1_L",
+        "Axle_Steering_1_R",
+    ],
+];
+
 /// The track under one bogie.
 #[derive(Debug, Clone, Copy)]
 pub struct BogieGround<'a> {
@@ -120,6 +138,18 @@ fn track_vars(def: &Vehicle, at: &[BogieGround; 2], put: &mut dyn FnMut(&str, f3
 }
 
 impl VehicleInstance {
+    /// Turn the leading car's bogies as the track lies under them (`bogie_turn`).
+    pub fn show_bogie_turn(&mut self) {
+        let Some(turn) = self.bogie_turn else { return };
+        for (deg, names) in turn.into_iter().zip(BOGIE_TURN_VARS) {
+            self.set_var(names[0], deg);
+            self.set_var(names[1], deg);
+            for name in &names[2..] {
+                self.set_var(name, deg.to_radians());
+            }
+        }
+    }
+
     /// Tell the leading car what its bogies stand on.
     pub fn feel_track(&mut self, at: &[BogieGround; 2]) {
         let ty = self.ty.clone();

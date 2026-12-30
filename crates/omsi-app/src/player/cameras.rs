@@ -43,20 +43,7 @@ impl Player {
         start.elapsed().as_secs_f64()
     }
 
-    /// Pose and place the driver at the wheel; `show` false hides the figure (the `driver`
-    /// setting off), `mirror_only` keeps it to the mirrors (the cab view).
-    pub(crate) fn sync_driver(
-        &mut self,
-        renderer: &Renderer,
-        scene: &mut Scene,
-        dt: f32,
-        show: bool,
-        mirror_only: bool,
-    ) {
-        self.sync_driver_hands(renderer, scene, dt, show, mirror_only, false, false);
-    }
-
-    /// As [`Player::sync_driver`], with the driver's hands shown in the cab view or not
+    /// Pose the driver at the wheel, with the hands shown in the cab view or not
     /// (Settings → "Driver's hands in the cab view").
     /// `like_omsi` sits him as OMSI 2 does, back on the seat with his hands off the wheel (Settings →
     /// "Driver sits as in OMSI 2").
@@ -70,12 +57,20 @@ impl Player {
         hands: bool,
         like_omsi: bool,
     ) {
+        let def = &self.vehicle.ty.def;
+        let slot = def.camera_std;
+        let usual = def
+            .cameras_driver
+            .get(slot)
+            .map(|c| self.own_views.view(ViewId::Driver(slot), c));
+        let eye = usual.map(|c| Vec3::from(c.pos) + self.seat + EYE_NUDGE);
         let Some(d) = self.driver.as_mut() else {
             return;
         };
         d.show_hands_in_cab = hands;
         d.set_original_pose(like_omsi && !(mirror_only && hands));
         let cab = self.vehicle.driving_cab();
+        d.eye = eye.filter(|_| cab.is_none());
         if cab != d.cab {
             let seated = match cab {
                 Some(k) => d.attach(&crate::driver::PartCar {
@@ -383,6 +378,17 @@ impl Player {
         look: (f32, f32),
         dist: f32,
     ) -> Camera {
+        self.tracked_camera_look(view, fallback, look, dist, Vec3::ZERO)
+    }
+
+    pub(crate) fn tracked_camera_look(
+        &self,
+        view: &str,
+        fallback: &Camera,
+        look: (f32, f32),
+        dist: f32,
+        passenger_offset: Vec3,
+    ) -> Camera {
         let def = &self.vehicle.ty.def;
         // `mirror<n>`: what the n-th mirror's camera sees, as it is drawn into the mirror's
         // picture (a check of the mirrors against OMSI's own `reflexion<n>.bmp`)
@@ -441,7 +447,17 @@ impl Player {
             }
             "pax" => {
                 // (an articulated bus's rear section brings its own in its `.bus`)
-                match self.pax_camera() {
+                let mut seat = self.pax_camera();
+                if let Some((_, c)) = &mut seat
+                    && passenger_offset != Vec3::ZERO
+                {
+                    // Lean relative to the seat, before looking around. Pitch aims the
+                    // view, not the seat. The owning body supplies its pitch and bank.
+                    let offset =
+                        glam::Quat::from_rotation_z(-c.yaw.to_radians()) * passenger_offset;
+                    c.pos = (Vec3::from_array(c.pos) + offset).to_array();
+                }
+                match seat {
                     Some((part @ 1.., c)) if part <= self.vehicle.trailers.len() => {
                         // (on the part's body like the front's: `dist`, pitch and roll)
                         let fov_deg = c.fov;
@@ -738,3 +754,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod passenger_tracking_tests;

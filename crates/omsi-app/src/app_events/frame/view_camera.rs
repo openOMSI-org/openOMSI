@@ -150,10 +150,13 @@ impl App {
                     )
                 };
                 let mut tracked_rot = None;
+                let mut passenger_offset = glam::Vec3::ZERO;
                 if let Some(t) = tracked {
                     let t = self.head_track_adjust(t);
                     tracked_rot = Some(t.rot);
-                    if let Some(p) = self.player.as_mut() {
+                    if self.view == "pax" {
+                        passenger_offset = t.seat_offset();
+                    } else if let Some(p) = self.player.as_mut() {
                         p.seat += t.seat_offset();
                     }
                 }
@@ -266,8 +269,13 @@ impl App {
                     let part = p.trailer_driver_seat().map(|s| s.0);
                     p.vehicle.follow_driver_camera(part);
                 }
-                let mut cam =
-                    p.camera_look(&self.view, &base, head_look, self.cam.orbit_dist(Some(p)));
+                let mut cam = p.tracked_camera_look(
+                    &self.view,
+                    &base,
+                    head_look,
+                    self.cam.orbit_dist(Some(p)),
+                    passenger_offset,
+                );
                 finish(&mut cam);
                 // Smooth cockpit camera switch (arrow keys): the camera left comes closer to the one
                 // taken in the bus's own frame each frame, as in Omsi.exe (`cam_approach`); the bus's

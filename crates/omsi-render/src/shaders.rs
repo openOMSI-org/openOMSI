@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (179824, 3178034266388503522)
+            (180621, 17755953331803902263)
         );
     }
 
@@ -424,6 +424,31 @@ mod tests {
         );
     }
 
+    /// OpenGL reserves `gl_`, and a second `gl` in a shader is written `gl_1`: NVIDIA's driver
+    /// refused the Enhanced picture for it.
+    #[test]
+    fn no_shader_has_a_name_opengl_reserves() {
+        let mut folders = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let mut read = 0;
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "wgsl") {
+                    read += 1;
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    let code = text.lines().map(|l| l.split("//").next().unwrap_or(""));
+                    let name = code
+                        .flat_map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_'))
+                        .find(|w| *w == "gl" || w.starts_with("gl_"));
+                    assert_eq!(name, None, "{}", path.display());
+                }
+            }
+        }
+        assert!(read > 40, "{read} shaders read");
+    }
+
     /// The assembled modules are byte for byte the single files they were cut from (sizes
     /// and hashes taken of `shader.wgsl` and `enhanced.wgsl` before the cut, updated for
     /// 0.2.30's capped surface pull and the Vanilla/transparency fixes in both modules,
@@ -516,20 +541,26 @@ mod tests {
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
+    /// And no thinning out of a row of bushes or a hedge seen side-on (#4940).
+    /// And paint that mirrors as much as the daylight on it lets it.
     /// And the trees' tufts and falling leaves, and the hedges' tufts.
     /// And a van's bonnet lit as its outside (#5468).
     /// And the saloon fill kept off exterior panels (#5464).
     /// And the trees' shadows still, unless asked to sway.
+    /// And no variable named `gl`, which OpenGL reserves once numbered.
+    /// And the tufts leaf by leaf at their own place, from farther off.
+    /// And no dark lines from the edges behind a part left out of the depth prepass.
+    /// And the close shadow map beside a near one, the atlas no wider than the two.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (219978, 2084632950505198874));
+        assert_eq!((scene.len(), fnv1a(&scene)), (221373, 1632700131821313665));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (179824, 3178034266388503522)
+            (180621, 17755953331803902263)
         );
     }
 
