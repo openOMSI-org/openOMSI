@@ -3795,6 +3795,32 @@ _version: 2
   en: "Installed mods"
 "Search mods...":
   en: "Search mods..."
+"Mod sets":
+  en: "Mod sets"
+"The mods that are on now, saved under a name: one click brings them back and switches the others off.":
+  en: "The mods that are on now, saved under a name: one click brings them back and switches the others off."
+"Save as a set":
+  en: "Save as a set"
+"All mods":
+  en: "All mods"
+"Switched on: {mods}":
+  en: "Switched on: {mods}"
+"Switched off: {mods}":
+  en: "Switched off: {mods}"
+"No longer installed: {mods}":
+  en: "No longer installed: {mods}"
+"There is a set of this name already.":
+  en: "There is a set of this name already."
+"Offer it with the map":
+  en: "Offer it with the map"
+"Take the mods that are on now":
+  en: "Take the mods that are on now"
+"Delete this set? The mods themselves stay as they are.":
+  en: "Delete this set? The mods themselves stay as they are."
+"The mod set {name} goes with this map.":
+  en: "The mod set {name} goes with this map."
+"Mod sets for maps that are switched off:":
+  en: "Mod sets for maps that are switched off:"
 "Reading the content folder...":
   en: "Reading the content folder..."
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.":
