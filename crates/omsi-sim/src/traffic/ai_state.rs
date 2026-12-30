@@ -13,6 +13,12 @@ pub use laid_way::Way;
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
 /// time and for the steering to look beyond the junction.
 const PLAN_AHEAD: f32 = 90.0;
+
+/// How much further ahead (m) a car over 50 km/h plans its way and is seen coming at a
+/// junction: a lorry takes 10 s to get across.
+pub fn fast_reach(speed: f32) -> f32 {
+    (speed - 50.0 / 3.6).max(0.0) * 12.0
+}
 /// At most this many lanes are planned ahead (junction pieces can be a few metres long).
 const PLAN_LANES: usize = 10;
 /// Linked lanes may end up to 1.5 m apart; over this many metres on either side of a joint
@@ -319,6 +325,16 @@ const BRAKE_LIGHT_MIN: f32 = 0.6;
 /// How hard a driver slows for a bend ahead (m/s²): early and gently. At 2 m/s² the car ran
 /// up to the bend's speed profile and then braked at once, a jolt before every turn.
 const BEND_DECEL: f32 = 1.2;
+/// Further than this from the bend (m) a fast driver slows harder (m/s²).
+const FAR_BEND: f32 = 130.0;
+const FAR_BEND_DECEL: f32 = 3.0;
+
+/// The speed `d` metres before a bend taken at `v`.
+fn bend_approach(v: f32, d: f32) -> f32 {
+    let (near, far) = (d.clamp(0.0, FAR_BEND), (d - FAR_BEND).max(0.0));
+    (v * v + 2.0 * (BEND_DECEL * near + FAR_BEND_DECEL * far)).sqrt()
+}
+
 /// Braking gentler than this (m/s²) is put on at `BRAKE_JERK`, not in one step.
 const GENTLE_BRAKE: f32 = 2.5;
 const BRAKE_JERK: f32 = 5.0;
@@ -629,7 +645,7 @@ impl AiState {
         let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
         let rest = net.lanes[self.lane].length() - self.s;
         if self.planned_next.is_some()
-            && (rest + planned >= PLAN_AHEAD || self.ahead.len() >= PLAN_LANES)
+            && (rest + planned >= self.plan_reach() || self.ahead.len() >= PLAN_LANES)
         {
             return;
         }
@@ -645,7 +661,7 @@ impl AiState {
         self.plan_next(net);
         let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
         let rest = net.lanes[self.lane].length() - self.s;
-        rest + planned < PLAN_AHEAD && self.ahead.len() < PLAN_LANES
+        rest + planned < self.plan_reach() && self.ahead.len() < PLAN_LANES
     }
 
     /// It stands where its road ends, without a route any more.
@@ -658,11 +674,15 @@ impl AiState {
         (self.speed, self.acc) = (0.0, 0.0);
     }
 
+    fn plan_reach(&self) -> f32 {
+        PLAN_AHEAD + fast_reach(self.speed)
+    }
+
     /// Choose lanes after `from` (which has `rest` metres left) until `plan` covers
-    /// `PLAN_AHEAD` metres.
+    /// `plan_reach` metres.
     fn extend_plan(&mut self, net: &Network, from: usize, rest: f32, plan: &mut Vec<usize>) {
         let mut dist = rest + plan.iter().map(|&l| net.lanes[l].length()).sum::<f32>();
-        while dist < PLAN_AHEAD && plan.len() <= PLAN_LANES {
+        while dist < self.plan_reach() && plan.len() <= PLAN_LANES {
             let last = plan.last().copied().unwrap_or(from);
             match self.choose_after(net, last, plan) {
                 Some(n) => {
@@ -814,7 +834,10 @@ impl AiState {
     }
 
     fn bend_reach(&self) -> f32 {
-        (self.speed * self.speed / (2.0 * BEND_DECEL) + 12.0).min(130.0)
+        let gently = self.speed * self.speed / (2.0 * BEND_DECEL);
+        let stop =
+            gently.min(FAR_BEND) + (gently - FAR_BEND).max(0.0) * BEND_DECEL / FAR_BEND_DECEL;
+        (stop + 12.0).min(280.0)
     }
 
     fn bend_lat(&self) -> f32 {
@@ -871,7 +894,7 @@ impl AiState {
                 break;
             }
             if let Some(v) = v {
-                best = best.min((v * v + 2.0 * BEND_DECEL * (d - 2.5).max(0.0)).sqrt());
+                best = best.min(bend_approach(v, d - 2.5));
             }
         }
         best
@@ -893,7 +916,7 @@ impl AiState {
                 // (a bend may begin anywhere up to a sample's spacing before the sample
                 // that finds it: the speed is taken from there, or the car met the start of
                 // a tight turn half a metre after its profile had allowed 1 m/s more)
-                best = best.min((v * v + 2.0 * BEND_DECEL * (d - 2.5).max(0.0)).sqrt());
+                best = best.min(bend_approach(v, d - 2.5));
             }
             d = next;
             next += 2.5;
@@ -1455,3 +1478,20 @@ pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
 
 #[cfg(test)]
 mod power_tests;
+
+#[cfg(test)]
+mod bend_tests {
+    use super::*;
+
+    /// A bend just out of its reach never asks for less than the speed the car has.
+    #[test]
+    fn a_car_looks_as_far_for_bends_as_it_needs_to_brake() {
+        for kmh in 20..=130 {
+            let mut car = AiState::new(0, 0.0, 7, &TrafficLaws::default());
+            car.speed = kmh as f32 / 3.6;
+            let reach = car.bend_reach();
+            assert!(bend_approach(2.5, reach - 2.5) >= car.speed || reach == 280.0);
+            assert!(bend_approach(2.5, 280.0) >= car.speed * 0.95, "{kmh} km/h");
+        }
+    }
+}

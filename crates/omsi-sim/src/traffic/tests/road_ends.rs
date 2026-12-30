@@ -30,7 +30,7 @@ fn a_driver_with_a_choice_keeps_out_of_a_dead_end() {
     assert_eq!(net.lanes[0].next.len(), 2);
     assert!(net.reach[1] < DEAD_END && net.reach[0] >= DEAD_END && net.reach[2] >= DEAD_END);
     for seed in 1..40 {
-        let mut car = AiState::new(0, 0.0, seed);
+        let mut car = AiState::new(0, 0.0, seed, &LAWS);
         car.plan_next(&net);
         assert_eq!(car.planned_next, Some(2), "seed {seed}");
     }
@@ -90,18 +90,24 @@ fn two_short_exits_keep_an_unseen_way_out_and_reopen_when_the_camera_moves() {
     assert_eq!(net.visible_end, [false, true, true, false]);
     for seed in 1..20 {
         assert_eq!(
-            AiState::new(0, 0., seed).choose_after(&net, 0, &[]),
+            AiState::new(0, 0., seed, &LAWS).choose_after(&net, 0, &[]),
             Some(3)
         );
     }
     // A car already beyond the fork may still proceed and a bus may
     // still take its scheduled turn.
-    assert_eq!(AiState::new(1, 0., 5).choose_after(&net, 1, &[]), Some(2));
+    assert_eq!(
+        AiState::new(1, 0., 5, &LAWS).choose_after(&net, 1, &[]),
+        Some(2)
+    );
     assert_eq!(net.lanes[0].next.len(), 2);
     net.mark_visible_ends(|_| true);
     assert!(net.leads_to_visible_end(0));
     net.mark_visible_ends(|p| p.x < 0.);
     assert_eq!(net.visible_end, [false, false, false, true]);
-    assert_eq!(AiState::new(0, 0., 5).choose_after(&net, 0, &[]), Some(1));
+    assert_eq!(
+        AiState::new(0, 0., 5, &LAWS).choose_after(&net, 0, &[]),
+        Some(1)
+    );
     assert_eq!(net.reach, reach);
 }

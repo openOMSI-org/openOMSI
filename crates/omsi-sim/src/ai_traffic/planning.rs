@@ -1,10 +1,20 @@
 //! A car's plans: what stands ahead of it, lane changes, going round what stands in
 //! the way on the other half of the road.
 
+use crate::ai_traffic::laws::TrafficLaws;
+
 use super::*;
 
 /// The fastest a car goes round a standing obstacle (m/s).
 pub(super) const PASS_SPEED: f32 = 14.0;
+
+/// How far along the oncoming lane a driver looks before going out on it (m).
+pub(super) const ONCOMING_SEEN: f32 = 500.0;
+
+/// The fastest anybody may come along lane `opp` (m/s).
+pub(super) fn oncoming_speed(net: &Network, opp: usize, laws: &TrafficLaws) -> f32 {
+    (net.lanes[opp].nominal_speed_limit_kmh(laws) * FASTEST_HABIT).clamp(28.8, MAX_CAR_KMH) / 3.6
+}
 
 /// Seconds a car at `st` needs to drive `dist` metres out on the other half of the road:
 /// the first `creep` metres edging out, the rest speeding up to `v_cap` (a driver standing
@@ -1025,8 +1035,8 @@ impl TrafficSim {
         strict: bool,
         by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
     ) -> Option<(u64, f32)> {
-        let limit = self.net.lanes[opp].adjusted_speed_limit_kmh(&self.laws) / 3.6;
-        let look = (limit.clamp(8.0, 20.0) * (t_need + 1.0) + 20.0).min(300.0);
+        let look =
+            (oncoming_speed(&self.net, opp, &self.laws) * (t_need + 1.0) + 20.0).min(ONCOMING_SEEN);
         let lanes = self.net.upstream(opp, from, look, 48);
         for &(l, off, into) in &lanes {
             let Some(list) = by_lane.get(&l) else {
