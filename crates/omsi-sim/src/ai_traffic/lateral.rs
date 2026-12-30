@@ -638,7 +638,9 @@ impl TrafficSim {
                 let left = self.closing_ahead(i).unwrap_or(f32::MAX);
                 if let Some(c) = hyp.change.as_mut() {
                     // Keep the time spent signalling while the next driver opened a gap.
-                    c.wait = (c.wait - car.sideways.signalled).max(0.0);
+                    if !self.fast_joint(st.lane, to) {
+                        c.wait = (c.wait - car.sideways.signalled).max(0.0);
+                    }
                     c.length = c.length.min((left - c.wait * hyp.speed) * 0.85).max(8.0);
                 }
             }
@@ -809,21 +811,21 @@ impl TrafficSim {
         } else {
             (lane.left, lane.right, 1, 2)
         };
-        // Do not choose an overtaking or curb lane that ends while our
-        // own lane continues beyond it.
+        let fast = on_fast_road(&self.net, st.lane);
         let continues = |&side: &usize| {
+            if !self.open_to(i, side) {
+                return false;
+            }
+            // Motorways already check for an exit or a slip road below.
+            if fast {
+                return true;
+            }
             let remaining = |l, s| self.net.reach_from(l, s).unwrap_or(f32::MAX);
             let run = remaining(side, self.net.beside_s(st.lane, side, st.s));
-            self.open_to(i, side) && (run >= CLOSING_LOOK || remaining(st.lane, st.s) < run + 30.0)
+            run >= CLOSING_LOOK || remaining(st.lane, st.s) < run + 30.0
         };
-        let fast = on_fast_road(&self.net, st.lane);
         let (worth, look) = if fast {
-            // Braking for a slower car must not put it out of sight again.
-            // Compare both lanes over the same stretch of road.
-            (
-                FAST_WORTH_PASSING,
-                (st.speed.max(limit) * 4.0).clamp(45.0, 120.0),
-            )
+            (FAST_WORTH_PASSING, (st.speed * 4.0).clamp(45.0, 120.0))
         } else {
             (0.7, 45.0)
         };

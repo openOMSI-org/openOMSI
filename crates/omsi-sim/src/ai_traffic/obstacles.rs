@@ -126,6 +126,16 @@ impl TrafficSim {
         None
     }
 
+    pub(super) fn same_motorway_joint(&self, a: usize, b: usize) -> bool {
+        a != b
+            && self.fast_joint(a, b)
+            && self.alongside(a, b)
+            && self.net.lanes[a]
+                .next
+                .iter()
+                .any(|n| self.net.lanes[b].next.contains(n))
+    }
+
     /// Two cars that have each other for their lead - a car that ended up in a bus's body,
     /// each finding the other in its way - wait for each other for good. The one further
     /// along the road (across lane boundaries too) stops taking the other for
@@ -147,6 +157,10 @@ impl TrafficSim {
             let (sa, sb) = (&self.cars[a].state, &self.cars[b].state);
             let a_goes = if sa.lane == sb.lane {
                 sa.s > sb.s
+            } else if self.same_motorway_joint(sa.lane, sb.lane) {
+                // On a slip road the two cars may be side by side for several seconds.
+                // Use the same stable tie-break as the motorway merge.
+                c.id < bid
             } else if sa.upcoming().any(|l| l == sb.lane) {
                 false
             } else if sb.upcoming().any(|l| l == sa.lane) {

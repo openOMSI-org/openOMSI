@@ -218,6 +218,9 @@ impl TrafficSim {
         // room for the faster driver to react and shed the speed difference
         // before reaching the slower driver's usual following gap.
         let room = |back: &AiState, front: &AiState| {
+            if fast {
+                return 0.0;
+            }
             let closing = (back.speed - front.speed).max(0.0);
             let braking = closing * closing / (2.0 * back.decel.max(1.0));
             back.min_gap

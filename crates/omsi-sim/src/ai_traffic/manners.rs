@@ -112,7 +112,8 @@ impl TrafficSim {
                 }
                 // At a lane drop the first pair should make room while moving.
                 // Don't reserve a second place behind a car already moving in.
-                let closing = self.closing_ahead(j).is_some_and(|end| end <= 60.0);
+                let closing = !self.fast_joint(st.lane, side)
+                    && self.closing_ahead(j).is_some_and(|end| end <= 60.0);
                 if !closing && st.desire > LET_IN_HURRY {
                     continue;
                 }

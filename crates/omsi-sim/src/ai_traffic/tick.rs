@@ -762,19 +762,6 @@ impl TrafficSim {
         self.cars[i].merge_after = merging;
         let lead = ahead.map(|(l, j)| (l, Some(j)));
         let (mut lead, player, player_standing, max_body) = self.players_lead(i, lead, ts);
-        // Releasing a mutual wait cancels a lane claim. A body across
-        // the planned path must still stop the driver, even during release.
-        self.cars[i].ignoring = false;
-        if let Some((l, Some(j))) = lead {
-            if j < self.cars.len()
-                && self.cars[i]
-                    .ignore_lead
-                    .is_some_and(|(id, until)| id == self.cars[j].id && (self.time as f64) < until)
-            {
-                self.cars[i].ignoring = l.gap < obstacles::IGNORE_CLOSE;
-                lead = None;
-            }
-        }
         // other vehicles' bodies in the way off the lanes
         if let Some((l, j)) = self.body_in_way(i, feet, by_lane) {
             self.cars[i].geo_block = Some(self.cars[j].id);
@@ -794,6 +781,21 @@ impl TrafficSim {
                     );
                 }
                 lead = Some((l, Some(j)));
+            }
+        }
+        // A driver can creep out of a mutual wait alongside a slip road,
+        // but a vehicle across a turning path must still stop it.
+        self.cars[i].ignoring = false;
+        if let Some((l, Some(j))) = lead {
+            if j < self.cars.len()
+                && (self.cars[i].geo_block != Some(self.cars[j].id)
+                    || self.same_motorway_joint(self.cars[i].state.lane, self.cars[j].state.lane))
+                && self.cars[i]
+                    .ignore_lead
+                    .is_some_and(|(id, until)| id == self.cars[j].id && (self.time as f64) < until)
+            {
+                self.cars[i].ignoring = l.gap < obstacles::IGNORE_CLOSE;
+                lead = None;
             }
         }
         (lead, player, player_standing, max_body)
