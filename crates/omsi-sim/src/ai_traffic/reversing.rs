@@ -146,6 +146,7 @@ impl TrafficSim {
                 .get(state.lane)
                 .is_some_and(|l| l.kind == LaneKind::Street);
         can_try
+            && !self.behind_player_at_stop(car)
             && (parting || !self.in_a_queue(lead))
             && self.reverse_clear(i, ts, REVERSE_DISTANCE + REVERSE_STOPPING_ROOM)
     }
@@ -164,12 +165,24 @@ impl TrafficSim {
             // (`why` is the last step's: the light that has just let it go)
             // (nor has it moved since it stood at red behind the player's bus)
             let at_light = c.light_hold || c.since_player_at_light < c.stopped;
-            if sets_off || at_light || c.why.0 == "light" || c.yielding {
+            if sets_off
+                || at_light
+                || c.why.0 == "light"
+                || c.yielding
+                || self.behind_player_at_stop(c)
+            {
                 return true;
             }
             ahead = c.lead_car.and_then(|id| self.car_by_id(id));
         }
         false
+    }
+
+    /// Whether `car` stands behind the player's bus while that serves a stop: the bus goes on
+    /// by itself too. (A car that had come close up to it rolled back four metres after eight
+    /// seconds, at every stop.)
+    fn behind_player_at_stop(&self, car: &AiCar) -> bool {
+        self.player_at_stop && car.horn.behind_player && car.lead_car.is_none()
     }
 
     /// How far behind car `i` is verified clear, up to `distance` m: the scan stops
