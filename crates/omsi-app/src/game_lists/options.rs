@@ -641,6 +641,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "cash_till" => s.cash_till,
         "pax_make_way" => s.pax_make_way,
         "pax_sway" => s.pax_sway,
+        "pax_events" => s.pax_events,
         "pax_ride_back" => s.pax_ride_back,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
@@ -781,6 +782,7 @@ fn toggle_set_gameplay(
         | "pax_need_sign"
         | "pax_make_way"
         | "pax_sway"
+        | "pax_events"
         | "pax_ask_early"
         | "pax_ride_back" => toggle_set_passengers(app, id, on, bit),
         "passenger_full_bus_reaction" => {

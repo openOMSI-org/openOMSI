@@ -629,6 +629,7 @@ impl App {
             "duty" => self.open_list(crate::game_lists::ListKind::Lines),
             "streets" => self.open_list(crate::game_lists::ListKind::Streets),
             "exercises" => self.open_list(crate::game_lists::ListKind::Exercises),
+            "events" => self.open_list(crate::game_lists::ListKind::CrowdEvents),
             "map" => {
                 self.close_game_menu();
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -935,6 +936,10 @@ impl crate::App {
         if self.has_exercises() {
             let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);
             v.insert(after, ("exercises", "Driving exercises...".into(), None));
+        }
+        if !crate::app_impl::events::rows(self).is_empty() {
+            let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);
+            v.insert(after, ("events", "Events at stops...".into(), None));
         }
         if self.menus.navigator.is_none() {
             v.retain(|x| x.0 != "map");

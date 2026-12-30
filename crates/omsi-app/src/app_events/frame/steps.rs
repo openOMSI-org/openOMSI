@@ -261,6 +261,8 @@ pub(crate) fn humans_by_hour(
         let day = omsi_map::extended_dens::day_number(clock.weekday(), k.holiday);
         pax.density(day, k.school_holiday, hour)
     });
+    (h.events.date, h.events.weekday) = (clock.date_code(), clock.weekday());
+    h.events.scale = pax_density;
     h.today = Default::default();
     if extended.is_none() {
         h.today = omsi_sim::day_shape::Today {

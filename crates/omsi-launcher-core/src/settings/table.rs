@@ -708,6 +708,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
     switch("pax_sway", false),
+    switch("pax_events", false),
     switch("pax_ask_early", false),
     switch("cash_till", false),
     switch("pax_ride_back", false),
