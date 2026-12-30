@@ -392,7 +392,7 @@ impl Lane {
     /// Set speed limit, or default for the `laws` if None
     pub fn nominal_speed_limit_kmh(&self, laws: &laws::TrafficLaws) -> f32 {
         match self.kind {
-            LaneKind::Air => self.speed_limit_kmh.unwrap_or(AIR_NO_LIMIT_KMH),  
+            LaneKind::Air => self.speed_limit_kmh.unwrap_or(AIR_NO_LIMIT_KMH),
             _ => self.speed_limit_kmh.unwrap_or(laws.default_speed_limit_kmh),
         }
     }

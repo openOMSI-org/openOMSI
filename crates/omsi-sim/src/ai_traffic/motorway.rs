@@ -270,7 +270,8 @@ impl TrafficSim {
                     let d = joint.start() - p.at((p.length() - 30.0).max(0.0)).0;
                     (d.x * h.cos() - d.y * h.sin()).abs()
                 };
-                return joint.nominal_speed_limit_kmh(&self.laws) >= FAST_KMH && bends(from) > bends(before) + 0.5;
+                return joint.nominal_speed_limit_kmh(&self.laws) >= FAST_KMH
+                    && bends(from) > bends(before) + 0.5;
             }
             from = l;
         }
@@ -700,7 +701,9 @@ mod tests {
             street(3.6, 0.0, 0.0, 560.0),
             over,
         ];
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = Some(100.0));
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         net_of(lanes, &[(0, 2)])
     }
 
@@ -713,7 +716,9 @@ mod tests {
             street(0.0, 80.0, 0.0, 600.0),
             street(3.6, 80.0, 0.0, 600.0),
         ];
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = Some(100.0));
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         let mut t = traffic(&f, net_of(lanes, &[(2, 3)]));
         add_car(&mut t, &f, 3, 10.0, 0x31, Some(8.0));
         add_car(&mut t, &f, 0, 30.0, 0x32, None);
@@ -806,7 +811,9 @@ mod tests {
             3.0,
         ));
         lanes.push(street(3.6, 300.0, 0.0, 88.0));
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = Some(100.0));
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         let mut t = traffic(&f, net_of(lanes, &[]));
         let waits = add_car(&mut t, &f, 12, 83.0, 0x31, Some(0.0));
         let at = 400.0 - off;
@@ -852,7 +859,9 @@ mod tests {
             3.0,
         ));
         lanes.push(street(3.6, 260.0, 0.0, 100.0));
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = Some(100.0));
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         let mut t = traffic(&f, net_of(lanes, &[]));
         for k in 0..6 {
             let at = 125.0 - 7.5 * k as f32;
@@ -922,7 +931,9 @@ mod tests {
             street(3.6, 2000.0, 0.0, 300.0),
         ];
         lanes.push(street(3.6, 2300.0, 0.0, 300.0));
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = Some(100.0));
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         lanes[2].no_cars = true;
         let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
         let me = add_car(&mut t, &f, 1, 280.0, 0x31, Some(0.0));
