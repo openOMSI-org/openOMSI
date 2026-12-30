@@ -113,6 +113,12 @@ pub(crate) struct App {
     pub(crate) pipeline: crate::sim_thread::Pipeline,
 }
 
+#[cfg(not(windows))]
+const _: () = assert!(
+    size_of::<App>() <= 200 << 10,
+    "App is too large for the 1 MB stack of an iPhone's main thread: box one of its large parts"
+);
+
 #[cfg(test)]
 thread_local! {
     pub(crate) static TEST_HEADSET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };

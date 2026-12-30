@@ -1027,3 +1027,46 @@ fn a_side_road_waits_for_a_car_far_over_the_limit() {
     }
     assert!(braked.len() <= 1, "it had to brake hard: {braked:?}");
 }
+
+/// With recklessness off: a vehicle file's calm `[rowdy_factor]` is kept to, an ordinary or bold
+/// one is the least its cars drive at, and some of those go far over the limit too.
+#[test]
+fn a_vehicle_files_own_temper_holds_and_only_calm_ones_never_speed() {
+    let desires = |rowdy: Option<(f32, f32)>| -> Vec<f32> {
+        let mut f = Fixture::new();
+        let def = &mut Arc::get_mut(&mut f.ty).unwrap().def;
+        (def.mass, def.rowdy_factor) = (1.2, rowdy);
+        let mut net = Network {
+            lanes: vec![street(DVec3::ZERO, 0.0, 400.0)],
+            ..Default::default()
+        };
+        net.link(1.5);
+        let mut t = traffic(&f, net);
+        t.recklessness = 0.0;
+        (1..300u64)
+            .map(|k| {
+                let id = add_car(
+                    &mut t,
+                    &f,
+                    0,
+                    100.0,
+                    k.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+                    None,
+                );
+                t.cars.iter().find(|c| c.id == id).unwrap().state.desire
+            })
+            .collect()
+    };
+    let calm = desires(Some((-1.0, -0.5)));
+    assert!(calm.iter().all(|d| *d < 1.1), "a calm one speeds: {calm:?}");
+    let bold = desires(Some((0.3, 0.7)));
+    assert!(
+        bold.iter().all(|d| *d > 1.08),
+        "a bold one dawdles: {bold:?}"
+    );
+    assert!(bold.iter().any(|d| *d > 1.35), "no bold one goes far over");
+    let mixed = desires(Some((-1.0, 1.0)));
+    assert!(mixed.iter().all(|d| *d > 0.8) && mixed.iter().any(|d| *d > 1.35));
+    let none = desires(None);
+    assert!(none.iter().any(|d| *d > 1.35) && none.iter().any(|d| *d < 0.95));
+}

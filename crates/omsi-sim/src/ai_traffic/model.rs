@@ -1135,7 +1135,12 @@ impl TrafficSim {
         let heavy = ty.def.mass > 6.0 || bus.is_some();
         personality(&mut state, seed, heavy, ty.def.rowdy_factor);
         if bus.is_none() && kind == LaneKind::Street && !is_bicycle(&ty.def) {
-            if let Some(habit) = speed_habit(seed).filter(|_| !heavy) {
+            // (a file's calm driver keeps its pace, and none of a file's is slowed further)
+            let suits = |habit: &f32| match ty.def.rowdy_factor {
+                Some((a, b)) => a + b >= 0.0 && *habit > state.desire.max(1.0),
+                None => true,
+            };
+            if let Some(habit) = speed_habit(seed).filter(|h| !heavy && suits(h)) {
                 state.desire = habit;
             } else if random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5) {
                 state.desire *= 1.15;

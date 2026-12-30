@@ -466,7 +466,7 @@ pub fn run() -> Result<()> {
         let _ = proxy.send_event(());
     });
     let mut app = app;
-    let r = event_loop.run_app(&mut app);
+    let r = event_loop.run_app(&mut *app);
     // the host's mods of this session go with it
     lan_mods::clean_up();
     r?;
@@ -600,7 +600,8 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
 
 /// The game for `args`, ready for its window; None when there is no window to open (a
 /// picture or a model was written instead).
-pub(crate) fn make_app(args: Args) -> Result<Option<App>> {
+/// Boxed: moved by value, it fills the 1 MB stack of an iPhone's main thread.
+pub(crate) fn make_app(args: Args) -> Result<Option<Box<App>>> {
     let app = build_app(args);
     // (turned away by a server, or its bus did not come: said to the player, not a crash)
     if !matches!(app, Ok(Some(_))) {
@@ -610,7 +611,7 @@ pub(crate) fn make_app(args: Args) -> Result<Option<App>> {
 }
 
 #[rustfmt::skip]
-fn build_app(mut args: Args) -> Result<Option<App>> {
+fn build_app(mut args: Args) -> Result<Option<Box<App>>> {
     if let (Some(map), Some(to)) = (args.pack_map.clone(), args.pack_to.clone()) {
         omsi_lan::map_pack::run(&map, &to)?;
         return Ok(None);
@@ -724,7 +725,7 @@ fn build_app(mut args: Args) -> Result<Option<App>> {
         lan_mods::clean_up();
         return r.map(|_| None);
     }
-    let mut app = assemble_app(args, settings);
+    let mut app = Box::new(assemble_app(args, settings));
     app.net.lan = lan;
     app.net.mods_server = mods_server;
     app.net.remotes = lan_game;
