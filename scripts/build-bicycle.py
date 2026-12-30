@@ -120,7 +120,7 @@ def join(parts):
     return [np.vstack([p[k] for p in parts]) for k in range(3)] + [np.vstack(faces)]
 
 
-def write(name, part):
+def write(name, part, picture="bicycle_green.jpg"):
     v, n, uv, f = (np.asarray(a) for a in part)
     rows, back = np.unique(np.round(np.hstack([v, n, uv]), 5), axis=0, return_inverse=True)
     f = back.ravel()[f].astype(np.uint16)
@@ -162,7 +162,7 @@ def write(name, part):
         ],
         "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
         "textures": [{"source": 0}],
-        "images": [{"uri": "bicycle_green.jpg"}],
+        "images": [{"uri": picture}],
         "buffers": [{"byteLength": len(blob)}],
         "bufferViews": views,
         "accessors": accessors,
@@ -192,6 +192,21 @@ def paints(picture):
             out[..., 2][green] = np.clip(out[..., 2][green] * light, 0, 1)
         img = Image.fromarray((out * 255).astype(np.uint8), "HSV").convert("RGB").resize((512, 512), Image.LANCZOS)
         img.save(OUT / "Texture" / f"bicycle_{name}.jpg", quality=85)
+
+
+def ground_shadow():
+    """The dark spot under each tyre, as OMSI's cars have one: the sun's shadow starts a few cm off."""
+    wide, long = 0.3, 1.0
+    x, y = np.meshgrid(np.linspace(-wide, wide, 64), np.linspace(-long, long, 256))
+    spot = lambda a, b, at: np.exp(-((x / a) ** 2) - ((abs(y) - at) / b) ** 2)
+    dark = 0.6 * spot(0.065, 0.19, 0.5645) + 0.3 * spot(0.16, 0.33, 0.5)
+    rim = np.clip((1 - abs(x) / wide) * 4, 0, 1) * np.clip((1 - abs(y) / long) * 8, 0, 1)
+    rgba = np.zeros((*x.shape, 4), np.uint8)
+    rgba[..., 3] = np.clip(dark * rim, 0, 1) * 255
+    Image.fromarray(rgba, "RGBA").save(OUT / "Texture" / "bicycle_shadow.png", optimize=True)
+    v = [[-wide, 0, long], [wide, 0, long], [wide, 0, -long], [-wide, 0, -long]]
+    uv = [[0, 0], [1, 0], [1, 1], [0, 1]]
+    write("shadow", [v, [[0, 1, 0]] * 4, uv, [[0, 1, 2], [0, 2, 3]]], "bicycle_shadow.png")
 
 
 def main():
@@ -227,6 +242,7 @@ def main():
     lo, hi = stem[stem[:, 1] < stem[:, 1].min() + 0.02].mean(0), stem[stem[:, 1] > stem[:, 1].max() - 0.02].mean(0)
     print("steering axis", game(lo), game(hi))
     paints(picture)
+    ground_shadow()
 
 
 main()

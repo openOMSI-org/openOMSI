@@ -5,7 +5,7 @@ use crate::driver::SnapshotBus;
 use crate::scene::World;
 use hashbrown::{HashMap, HashSet};
 use omsi_render::{Renderer, Scene};
-use omsi_scene::rider::{self, Reading, Rider};
+use omsi_scene::rider::{self, Helmets, Reading, Rider};
 use omsi_sim::view_events::FrameSnapshot;
 
 /// How many different people are kept before one gets on another bicycle.
@@ -16,6 +16,7 @@ pub(crate) struct Riders {
     on: HashMap<u64, Rider>,
     waiting: Vec<Rider>,
     reading: Option<Reading>,
+    helmets: Option<Helmets>,
 }
 
 impl Riders {
@@ -72,6 +73,7 @@ impl Riders {
         let ty = reading.get()?.clone()?;
         self.reading = None;
         let who = (ty, car.bus.id);
-        Some(Rider::new(world, renderer, scene, car, who))
+        let helmets = (self.helmets).get_or_insert_with(|| Helmets::new(renderer, scene));
+        Some(Rider::new(world, renderer, scene, helmets, car, who))
     }
 }

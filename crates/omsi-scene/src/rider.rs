@@ -1,11 +1,14 @@
 //! Who rides openOMSI's bicycle (`omsi_sim::ai_traffic::cyclists`): one of the map's people,
 //! hands on the bars and feet on the pedals as the bicycle's meshes stand.
 
+mod helmet;
+pub use helmet::Helmets;
+
 use crate::driver::{DriverCar, cached_type, driver_type_in, figure, read_ahead};
 use glam::{Mat4, Vec3};
 use omsi_render::{Renderer, Scene};
 use omsi_sim::human::{
-    Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, skin_from,
+    Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, head_slot, skin_from,
 };
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
@@ -43,6 +46,9 @@ pub struct Rider {
     seed: u32,
     pose: Pose,
     figure: figure::Uploaded,
+    /// The helmet's instance and what brings it to the size of the head.
+    helmet: Option<(usize, Mat4)>,
+    head: Mat4,
     skins: Vec<(Vec<Vec3>, Vec<Vec3>)>,
     /// How far the foot is on the ground (0 … 1).
     waits: f32,
@@ -51,7 +57,7 @@ pub struct Rider {
     shown: bool,
 }
 
-/// The `pick`th of the map's people who is tall enough, else one of its drivers.
+/// The `pick`th of the map's people who is tall enough and can wear a helmet, else a driver.
 fn rider_type(map_dir: &Path, root: &Path, pick: u64) -> Option<Arc<HumanType>> {
     let people = omsi_map::ailists::load_list(&map_dir.join("humans.txt"));
     let n = people.len();
@@ -66,7 +72,7 @@ fn rider_type(map_dir: &Path, root: &Path, pick: u64) -> Option<Arc<HumanType>> 
             };
             cached_type(&omsi_cfg::resolve_path(root, &name))
         })
-        .find(|ty| ty.rig.thigh + ty.rig.shin >= LEGS)
+        .find(|ty| ty.rig.thigh + ty.rig.shin >= LEGS && helmet::fit(ty).is_some())
         .or_else(|| driver_type_in(map_dir, root, pick))
 }
 
@@ -90,6 +96,7 @@ impl Rider {
         world: &crate::World,
         renderer: &Renderer,
         scene: &mut Scene,
+        helmets: &Helmets,
         v: &impl DriverCar,
         (ty, pick): (Arc<HumanType>, u64),
     ) -> Rider {
@@ -100,6 +107,13 @@ impl Rider {
             seed: pick as u32,
             pose: Pose::new(pick as u32),
             figure: figure::upload(world, renderer, scene, &ty, v.position()),
+            helmet: helmet::fit(&ty).map(|fit| {
+                (
+                    helmets.another(renderer, scene, pick as u32, v.position()),
+                    fit,
+                )
+            }),
+            head: Mat4::IDENTITY,
             skins: vec![Default::default(); ty.meshes.len()],
             waits: 0.0,
             owed: 0.0,
@@ -116,8 +130,14 @@ impl Rider {
     }
 
     pub fn hide(&mut self, renderer: &Renderer, scene: &mut Scene) {
-        for (_, inst) in &self.figure.0 {
-            renderer.set_params(scene, *inst, &[], false, &[]);
+        for inst in self
+            .figure
+            .0
+            .iter()
+            .map(|m| m.1)
+            .chain(self.helmet.map(|h| h.0))
+        {
+            renderer.set_params(scene, inst, &[], false, &[]);
         }
         self.shown = false;
     }
@@ -199,10 +219,11 @@ impl Rider {
             self.skin(renderer, scene, v);
         }
         let xf = v.body_rotation();
-        for (_, inst) in &self.figure.0 {
-            renderer.set_transform(scene, *inst, v.position(), xf);
+        let person = self.figure.0.iter().map(|m| (m.1, xf));
+        for (inst, xf) in person.chain(self.helmet.map(|(h, fit)| (h, xf * self.head * fit))) {
+            renderer.set_transform(scene, inst, v.position(), xf);
             if !self.shown {
-                renderer.set_params(scene, *inst, &[], true, &[]);
+                renderer.set_params(scene, inst, &[], true, &[]);
             }
         }
         self.shown = true;
@@ -214,6 +235,7 @@ impl Rider {
             return;
         }
         self.hold_bars(v, &posed.bones, 0.2);
+        self.head = posed.bones[head_slot()].into();
         for (k, m) in self.ty.meshes.iter().enumerate() {
             let (pos, nrm) = &mut self.skins[k];
             skin_from(m, &self.curled[k], &posed.bones, pos, nrm);

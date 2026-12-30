@@ -67,7 +67,7 @@ pub use fingers::{Hold, close_hand, is_hand};
 #[cfg(test)]
 use rig::split_feet;
 pub use rig::{HumanMesh, HumanType, Influence, Joints, Rig};
-pub use skin::{curl_hands, grip_centres, hand_slot, skin, skin_from, slots_from_omsi};
+pub use skin::{curl_hands, grip_centres, hand_slot, head_slot, skin, skin_from, slots_from_omsi};
 pub use tumble::{Tumble, tumble};
 pub use wall::hold_arms_inside;
 

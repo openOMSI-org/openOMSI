@@ -10,7 +10,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Cyclists in the traffic**: on the quiet streets of a map that has no bicycles of its own, some of the
   random traffic now rides a bicycle, at the kerb and at 15 to 21 km/h. The people of the map ride them:
-  they pedal, steer with both hands and put a foot down when they stop.
+  they wear a helmet, pedal, steer with both hands and put a foot down when they stop.
   *Cyclists in the traffic* in the settings turns them off; on a phone they are off until you turn them on.
 - **AI cars no longer all drive at the same speed**: about a third of the cars go over the limit, some of
   them far too fast (up to 1.6 times the limit), most keep to it and a rare one dawdles. A car's top
