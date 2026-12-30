@@ -1230,6 +1230,13 @@ impl Mirror {
             car.state.speed = c.speed as f32;
             car.state.blinker = c.blinker as i32;
             car.state.braking = c.brake;
+            if car.state.is_bicycle {
+                let pedals = c.speed > 0.05 && !c.brake;
+                car.vehicle.set_controls(omsi_sim::Controls {
+                    throttle: if pedals { 0.85 } else { 0.0 },
+                    ..Default::default()
+                });
+            }
             if let Some(b) = car.bus.as_mut() {
                 b.phase = if c.at_station == 1 {
                     crate::bus_service::Phase::Boarding
