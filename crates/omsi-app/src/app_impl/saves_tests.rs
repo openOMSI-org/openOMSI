@@ -587,3 +587,38 @@ fn a_shift_from_the_depot_counts_from_its_gate() {
     assert_eq!(mine(), (4000.0, 2));
     assert_eq!(std::fs::read_dir(dir.join("sessions")).unwrap().count(), 2);
 }
+
+#[test]
+fn a_save_knows_its_depot_bus_on_the_depots_map_only() {
+    let root = temp("depot-bus");
+    for (map, bays) in [
+        ("yard", "[openomsi_bays]\n1\n0\n0\n0\n0\n12\n0\n"),
+        ("town", ""),
+    ] {
+        let dir = root.join("maps").join(map);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("global.cfg"), format!("[name]\n{map}\n\n{bays}")).unwrap();
+    }
+    let load = |map: &str, saved: Option<&str>| {
+        let mut args =
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi", "--depot", "given"]);
+        args.root = root.clone();
+        crate::situation::apply_situation_parsed(
+            &omsi_content::Situation {
+                map: format!("maps\\{map}\\global.cfg"),
+                vehicles: vec![omsi_content::situation::SituationVehicle {
+                    is_my_vehicle: true,
+                    depot: saved.map(Into::into),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            &mut args,
+        );
+        args.depot
+    };
+    assert_eq!(load("yard", Some("b7")).as_deref(), Some("b7"));
+    assert_eq!(load("yard", None), None, "another bus");
+    assert_eq!(load("town", Some("b7")).as_deref(), Some("given"));
+    std::fs::remove_dir_all(root).unwrap();
+}

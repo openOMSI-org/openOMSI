@@ -592,40 +592,6 @@ mod tests {
     }
 
     #[test]
-    fn a_save_knows_its_depot_bus_on_the_depots_map_only() {
-        let root = std::env::temp_dir().join(format!("omsi_depot_save_{}", std::process::id()));
-        for (map, bays) in [
-            ("yard", "[openomsi_bays]\n1\n0\n0\n0\n0\n12\n0\n"),
-            ("town", ""),
-        ] {
-            let dir = root.join("maps").join(map);
-            std::fs::create_dir_all(&dir).unwrap();
-            std::fs::write(dir.join("global.cfg"), format!("[name]\n{map}\n\n{bays}")).unwrap();
-        }
-        let load = |map: &str, saved: Option<&str>| {
-            let mut args = Args::parse_from(["openomsi", "--depot", "given"]);
-            args.root = root.clone();
-            apply_situation_parsed(
-                &omsi_content::Situation {
-                    map: format!("maps\\{map}\\global.cfg"),
-                    vehicles: vec![omsi_content::situation::SituationVehicle {
-                        is_my_vehicle: true,
-                        depot: saved.map(Into::into),
-                        ..Default::default()
-                    }],
-                    ..Default::default()
-                },
-                &mut args,
-            );
-            args.depot
-        };
-        assert_eq!(load("yard", Some("b7")).as_deref(), Some("b7"));
-        assert_eq!(load("yard", None), None, "another bus");
-        assert_eq!(load("town", Some("b7")).as_deref(), Some("given"));
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn saved_odometer_prefers_the_header_and_recovers_legacy_variables() {
         use omsi_content::situation::SituationVehicle;
         let mut v = SituationVehicle {
