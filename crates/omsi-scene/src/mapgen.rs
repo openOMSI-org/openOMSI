@@ -1030,7 +1030,7 @@ fn generate_until(
         .map(|g| land_class(&g.texture, &dirs))
         .collect();
     let base_class = ground.first().copied().unwrap_or(layers::LAND_GRASS);
-    // (the pictures' paint is read once for this generation, and let go of with it)
+    // (the pictures' paint is read once, and released after the last type lookup)
     let paints = crate::road_paint::PaintCache::default();
     let publisher_texture_dirs = mounts.texture_dirs();
     type Once<T> = Arc<OnceLock<Option<Arc<T>>>>;
@@ -1174,6 +1174,9 @@ fn generate_until(
     if stop() {
         return None;
     }
+    // The parallel collection has joined; these are no longer read.
+    drop(slis);
+    drop(ground);
     let mut out = Layers::empty(origin);
     let mut carriageways: Vec<Vec2> = Vec::new();
     // the models of the buildings, once each, and where they stand - once each too: an object
@@ -1181,7 +1184,7 @@ fn generate_until(
     let mut model_of: HashMap<String, u32> = HashMap::new();
     let mut seen_at: HashMap<(String, i32, i32, i32), u32> = HashMap::new();
     for p in &mut parts {
-        carriageways.extend_from_slice(&p.carriageways);
+        carriageways.extend(std::mem::take(&mut p.carriageways));
         let mut global: Vec<u32> = Vec::with_capacity(p.instances.len());
         for (key, at, heading) in p.instances.drain(..) {
             let spot = (
@@ -1217,6 +1220,13 @@ fn generate_until(
             }
         }
     }
+    // All model/type lookups are finished. Keep the diagnostic count only.
+    let type_count = types.lock().len();
+    drop(types);
+    drop(paints);
+    drop(publisher_texture_dirs);
+    drop(model_of);
+    drop(seen_at);
     for p in parts {
         out.tiles.push(p.tile);
         for (k, l) in p.land.into_iter().enumerate() {
@@ -1234,6 +1244,7 @@ fn generate_until(
     }
     dedupe_buildings(&mut out.buildings);
     open_roofs_over_roads(&mut out.buildings, &carriageways);
+    drop(carriageways);
     out.paved[layers::PAVE_INNER] = inner_streets(&out, stop);
     if stop() {
         return None;
@@ -1250,7 +1261,7 @@ fn generate_until(
         out.paved.iter().map(|p| p.len() / 3).sum::<usize>(),
         out.land.iter().map(|p| p.len() / 3).sum::<usize>(),
         out.lines.len(),
-        types.lock().len(),
+        type_count,
         t0.elapsed().as_secs_f64()
     );
     Some(out)
@@ -1846,8 +1857,12 @@ pub fn cached_until(
         .filter(|_| omsi_cfg::vfs::protected_reads() == reads && omsi_map::grid_changes() == grid)
     {
         let _ = std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")));
-        let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
-        if std::fs::write(&tmp, l.to_bytes(key)).is_ok() && std::fs::rename(&tmp, &p).is_ok() {
+        // Two requests for the same map can finish in the same process.
+        // Each writer must finish its own file before publishing it.
+        static NEXT_WRITE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let id = NEXT_WRITE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = p.with_extension(format!("{}.{id}.tmp", std::process::id()));
+        if l.write_cache(&tmp, key).is_ok() && std::fs::rename(&tmp, &p).is_ok() {
             if let Some(mapped) = Layers::open(&p, key) {
                 return Some(mapped);
             }
