@@ -801,16 +801,21 @@ impl App {
         ));
     }
 
-    /// On the ground by the driver's door of the own bus, else beside its cab; and the bus's
-    /// heading.
-    pub(crate) fn beside_driver_door(&mut self) -> Option<(DVec3, f64)> {
-        let p = self.player.as_ref()?;
-        let v = &p.vehicle;
+    /// The people's animation carries the walker: without passengers, a crowd of one.
+    pub(crate) fn load_walker(&mut self) {
         if self.session.humans.is_none() {
             let mut h = crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
             h.avatar_only = true;
             self.session.humans = Some(h);
         }
+    }
+
+    /// On the ground by the driver's door of the own bus, else beside its cab; and the bus's
+    /// heading.
+    pub(crate) fn beside_driver_door(&mut self) -> Option<(DVec3, f64)> {
+        self.load_walker();
+        let p = self.player.as_ref()?;
+        let v = &p.vehicle;
         let door = self
             .session
             .humans
@@ -875,11 +880,7 @@ impl App {
     /// On foot at `pos` without a bus of one's own (the vehicle removed, or the session
     /// started as a pedestrian).
     pub(crate) fn start_on_foot(&mut self, pos: DVec3, heading: f64) {
-        if self.session.humans.is_none() {
-            let mut h = crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
-            h.avatar_only = true;
-            self.session.humans = Some(h);
-        }
+        self.load_walker();
         let figure = Self::own_figure(self.world.as_deref(), None);
         self.session.on_foot = Some(OnFoot {
             pos,
@@ -1633,7 +1634,8 @@ fn leave_gone_bus(f: &mut OnFoot, humans: Option<&Humans>, own_bus: bool) {
     if let (Some((bus, _)), Some(h)) = (f.inside, humans) {
         // (the own bus is there while there is one: the people's list of buses is
         // filled at their next tick, not yet in the frame the player got up)
-        if !h.bus_here(bus) && !(bus == BusId::Player && own_bus) {
+        let own = bus == BusId::Player && own_bus;
+        if h.time > 0.0 && !h.bus_here(bus) && !own {
             f.inside = None;
         }
     }
