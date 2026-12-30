@@ -165,6 +165,8 @@ fn each_style_sets_its_own_world() {
     };
     assert_eq!(of(Relaxed), [true, true, false, false, false, false, true]);
     assert_eq!(of(Omsi), [false; 7]);
+    assert_eq!(Omsi.settings()["ai_cyclists"], false);
+    assert_eq!(Realistic.settings()["ai_cyclists"], true);
     assert_eq!(of(Realistic), [false, true, true, true, true, true, true]);
 }
 

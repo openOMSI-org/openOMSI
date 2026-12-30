@@ -898,6 +898,19 @@ fn gpu_skinning_allowed(
     enhanced_poses && device_type == wgpu::DeviceType::DiscreteGpu
 }
 
+/// `gpu_skinning_allowed` on this graphics card (it is cloned for its type: ask once).
+pub(super) fn skins_on_gpu(renderer: &Renderer, enhanced_poses: bool) -> bool {
+    let device_type = renderer
+        .adapter()
+        .map_or(wgpu::DeviceType::Other, |a| a.get_info().device_type);
+    gpu_skinning_allowed(
+        device_type,
+        enhanced_poses,
+        omsi_cfg::flags::OMSI_SKIN_CPU.is_set(),
+        omsi_cfg::flags::OMSI_SKIN_GPU.is_set(),
+    )
+}
+
 impl PeopleView {
     /// The people who came before the avatars were loaded: drawn as theirs now (their
     /// meshes given back as those of somebody gone).
@@ -1041,23 +1054,7 @@ impl PeopleView {
         }
         let n_due = due.iter().filter(|d| **d).count();
         let enhanced = self.enhanced_poses;
-        let gpu_skin = match self.gpu_skin {
-            Some(allowed) => allowed,
-            None => {
-                // (the adapter is cloned for its type only: once a session)
-                let device_type = renderer
-                    .adapter()
-                    .map_or(wgpu::DeviceType::Other, |a| a.get_info().device_type);
-                let allowed = gpu_skinning_allowed(
-                    device_type,
-                    enhanced,
-                    omsi_cfg::flags::OMSI_SKIN_CPU.is_set(),
-                    omsi_cfg::flags::OMSI_SKIN_GPU.is_set(),
-                );
-                self.gpu_skin = Some(allowed);
-                allowed
-            }
-        };
+        let gpu_skin = *(self.gpu_skin).get_or_insert_with(|| skins_on_gpu(renderer, enhanced));
         let buses: HashMap<_, _> = if enhanced {
             frame.buses.iter().map(|b| (b.id, b)).collect()
         } else {
@@ -1240,14 +1237,7 @@ impl PeopleView {
                                 continue;
                             };
                             if !st.skin_ready[k] {
-                                let skin: Vec<omsi_render::SkinVertex> = m
-                                    .skin
-                                    .iter()
-                                    .map(|i| omsi_render::SkinVertex {
-                                        bones: i.slot,
-                                        weights: i.weight,
-                                    })
-                                    .collect();
+                                let skin = omsi_scene::driver::skin_vertices(m);
                                 st.skin_ready[k] =
                                     renderer.set_mesh_skin(scene, *id, &m.data, &skin);
                             }
