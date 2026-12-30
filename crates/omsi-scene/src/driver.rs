@@ -53,15 +53,18 @@ mod cab_fold;
 mod cab_hands;
 mod car;
 pub mod character;
+pub(crate) mod figure;
+pub use figure::skin_vertices;
 mod lap;
 mod own_hands;
 mod person_frame;
-mod read_ahead;
+pub(crate) mod read_ahead;
 mod rig;
 mod types;
 mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
 pub use own_hands::wait_for_hands;
+pub(crate) use types::type_in as driver_type_in;
 use types::type_in;
 pub use types::{cached_type, driver_type, named_type, player_type};
 
@@ -510,40 +513,7 @@ impl DriverFigure {
         ty: Arc<HumanType>,
     ) -> Option<DriverFigure> {
         let seat = seat_of(v)?;
-        let mut meshes = Vec::new();
-        let mut own = (Vec::new(), Vec::new());
-        let dirs = ty.texture_dirs(&world.root);
-        for hm in &ty.meshes {
-            let mut mats = Vec::new();
-            for (k, m) in hm.materials.iter().enumerate() {
-                let look: Vec<&std::path::Path> = dirs.iter().map(|p| p.as_path()).collect();
-                let tex = omsi_texture::find_texture(&m.texture, &look).and_then(|path| {
-                    if let Some(img) = character::picture(&path) {
-                        return Some(renderer.add_texture_data(scene, &img));
-                    }
-                    let t = world
-                        .textures
-                        .get_gpu_fast(&path)
-                        .map(|(img, _)| renderer.add_texture_data(scene, &img));
-                    world.textures.release(&path);
-                    t
-                });
-                own.0.extend(tex);
-                let alpha = match hm.alpha.get(k).copied().unwrap_or(0) {
-                    1 => AlphaMode::Test,
-                    2 => AlphaMode::Blend,
-                    _ => AlphaMode::Opaque,
-                };
-                mats.push(renderer.add_material(scene, tex, alpha, [1.0; 4], false));
-            }
-            own.1.extend_from_slice(&mats);
-            let id = renderer.add_mesh(scene, &hm.data);
-            let inst = renderer.add_instance(scene, id, v.position(), Mat4::IDENTITY, mats);
-            // (hidden until `update` has posed and placed it: drawn as loaded, the figure
-            // stood in the file's T-pose at the bus's origin, in the middle of the aisle)
-            renderer.set_params(scene, inst, &[], false, &[]);
-            meshes.push((id, inst));
-        }
+        let (meshes, own) = figure::upload(world, renderer, scene, &ty, v.position());
         let curled = curl_hands(&ty, GRIP_RADIUS);
         let knuckles = (ty.joints.finger - ty.joints.hand)
             .length()

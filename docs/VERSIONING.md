@@ -13,7 +13,7 @@ A version is `MAJOR.MINOR.PATCH`, for example `1.2.17`.
 | `MINOR` | Second number in `VERSION`, changed by hand |
 | `PATCH` | Counted automatically: one more than the last release tagged `v<MAJOR.MINOR>.*`, or `0` if there is none |
 
-- Releases have no gaps. After `1.2.16` the next release is `1.2.17`, however many commits lie between.
+- Releases normally have no gaps. After `1.2.16` the next release is `1.2.17`, however many commits lie between. Patch `67` is reserved and skipped: `1.2.66` is followed by `1.2.68`.
 - A commit that already has a release keeps its version.
 - `PATCH` restarts at `0` when `VERSION` changes: after `1.1.23`, the first release with `VERSION` set to `1.2` is `1.2.0`.
 - A build of a commit without a release shows the number the next release will get.

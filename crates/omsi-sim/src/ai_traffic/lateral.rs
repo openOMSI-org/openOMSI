@@ -369,8 +369,8 @@ impl TrafficSim {
 
     /// Where car `i`'s way closes to it within `CLOSING_LOOK`: the distance from its origin
     /// to the end of the last lane it may drive, where every way on is closed to its kind
-    /// of vehicle (a lane that goes on as a bus lane). The end of the network is no such
-    /// place: the cars leave the map there.
+    /// of vehicle. A lane that ends beside a continuing lane also calls for a merge.
+    /// Where both lanes end at the map boundary the driver stays in lane.
     pub fn closing_ahead(&self, i: usize) -> Option<f32> {
         let st = &self.cars[i].state;
         let mut d = self.net.lanes[st.lane].length() - st.s;
@@ -390,12 +390,13 @@ impl TrafficSim {
             return None;
         }
         let lane = &self.net.lanes[last];
-        (!lane.next.is_empty()
-            && lane
-                .next
-                .iter()
-                .all(|&n| !lane_open_to(&self.net.lanes[n], st)))
-        .then_some(d)
+        if lane.next.is_empty() {
+            return self.open_neighbour(i, d).map(|_| d);
+        }
+        lane.next
+            .iter()
+            .all(|&n| !lane_open_to(&self.net.lanes[n], st))
+            .then_some(d)
     }
 
     /// The lane beside car `i` that stays open to it well past `end` (where its own way
@@ -416,6 +417,11 @@ impl TrafficSim {
                 continue;
             };
             let s_l = self.net.beside_s(st.lane, l, st.s);
+            // open_run treats the edge of the network as open road. Check
+            // actual reach too, or two lanes ending together trade places.
+            if self.net.reach_from(l, s_l).is_some_and(|run| run < need) {
+                continue;
+            }
             let run = self.open_run(st, l, s_l, need + 50.0);
             if run >= need && best.is_none_or(|b| run > b.2 + 1.0) {
                 best = Some((l, dir, run));
@@ -631,6 +637,10 @@ impl TrafficSim {
                 hyp.start_change(&self.net, to, dir);
                 let left = self.closing_ahead(i).unwrap_or(f32::MAX);
                 if let Some(c) = hyp.change.as_mut() {
+                    // Keep the time spent signalling while the next driver opened a gap.
+                    if !self.fast_joint(st.lane, to) {
+                        c.wait = (c.wait - car.sideways.signalled).max(0.0);
+                    }
                     c.length = c.length.min((left - c.wait * hyp.speed) * 0.85).max(8.0);
                 }
             }
@@ -802,6 +812,18 @@ impl TrafficSim {
             (lane.left, lane.right, 1, 2)
         };
         let fast = on_fast_road(&self.net, st.lane);
+        let continues = |&side: &usize| {
+            if !self.open_to(i, side) {
+                return false;
+            }
+            // Motorways already check for an exit or a slip road below.
+            if fast {
+                return true;
+            }
+            let remaining = |l, s| self.net.reach_from(l, s).unwrap_or(f32::MAX);
+            let run = remaining(side, self.net.beside_s(st.lane, side, st.s));
+            run >= CLOSING_LOOK || remaining(st.lane, st.s) < run + 30.0
+        };
         let (worth, look) = if fast {
             (FAST_WORTH_PASSING, (st.speed * 4.0).clamp(45.0, 120.0))
         } else {
@@ -809,7 +831,7 @@ impl TrafficSim {
         };
         // (asked last, it walks the whole way of the move)
         let line = |l: Option<usize>| fast && self.solid_line(st, l, need);
-        if let Some(side) = pass_side.filter(|&l| self.open_to(i, l)) {
+        if let Some(side) = pass_side.filter(continues) {
             let plan: Vec<usize> = st.upcoming().collect();
             let s_side = self.net.beside_s(st.lane, side, st.s);
             let room = (5.5 * st.speed + 10.0).max(40.0);
@@ -850,7 +872,7 @@ impl TrafficSim {
         // keep to its side when that lane is free and goes on (not into a parking lane: the
         // outer lanes of Spandau's six-lane roads carry `[rule] trafficdensity 0` and the
         // parked cars; not into a lane that closes ahead to the car, #125)
-        let side = keep_side.filter(|&l| self.open_to(i, l))?;
+        let side = keep_side.filter(continues)?;
         let s_side = self.net.beside_s(st.lane, side, st.s);
         // (nor, on a fast road, into an exit or a slip road, or behind the next car it would pass)
         // (nor where somebody comes into that lane, or its own)
@@ -865,13 +887,70 @@ impl TrafficSim {
         let room = if fast {
             self.room_to_go_back(i, (side, s_side), (limit * worth, look), by_lane)
         } else {
-            self.lane_clear(i, side, s_side, 30.0, 70.0, by_lane)
-                && self.net.lanes[side].length() - s_side > 40.0
+            self.clear_keep_lane(i, side, s_side, by_lane)
         };
         (room
             && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK
             && !(fast && self.slip_road(side, st.lane, s_side)))
         .then_some((side, keep_dir, false))
+    }
+
+    /// A short spline need not be the end of the free lane. Follow only the
+    /// same pair of lanes across a joint, checking the next piece for traffic
+    /// and parked cars too. A fork or turn lane ends the available room.
+    fn clear_keep_lane(&self, i: usize, mut side: usize, mut s: f32, by_lane: &ByLane) -> bool {
+        let st = &self.cars[i].state;
+        let mut own = st.lane;
+        for _ in 0..16 {
+            // Keep the full sight distance for queues, parked cars and buses.
+            // A car moving away at our speed can be followed at a normal gap.
+            if !parked_lane_clear(
+                self.parked.get(&side).map(Vec::as_slice).unwrap_or(&[]),
+                s,
+                30.0,
+                70.0,
+                self.cars[i].half_width,
+            ) {
+                return false;
+            }
+            if let Some(traffic) = by_lane.get(&side) {
+                for &(j, at, _, changing) in traffic {
+                    if j == i || at <= s - 30.0 || at >= s + 70.0 {
+                        continue;
+                    }
+                    let gap = at - s - st.front - self.cars[j].state.rear;
+                    if changing
+                        || self.cars[j].is_bus()
+                        || self.cars[j].state.speed < st.speed
+                        || gap < (st.speed * 2.5).max(20.0)
+                    {
+                        return false;
+                    }
+                }
+            }
+            let lane = &self.net.lanes[side];
+            let room = lane.length() - s;
+            if room >= 70.0 {
+                return true;
+            }
+            let ([next], [beside]) = (self.net.lanes[own].next.as_slice(), lane.next.as_slice())
+            else {
+                return room > 40.0;
+            };
+            let other = &self.net.lanes[*beside];
+            let neighbour = if self.net.left_hand {
+                other.right
+            } else {
+                other.left
+            };
+            if neighbour != Some(*next) || other.turn != 0 || !self.open_to(i, *beside) {
+                return room > 40.0;
+            }
+            s = -room;
+            side = *beside;
+            own = *next;
+        }
+        false
     }
 
     /// How far car state `st` can drive on along its way before the next junction (or the
@@ -1032,6 +1111,7 @@ impl TrafficSim {
         let target = if let Some(target) = kerb_swerve {
             target
         } else if self.recklessness > 0.0
+            && !car.state.cyclist
             && self.net.lanes[car.state.lane].kind == LaneKind::Street
             && car.state.change.is_none()
         {
@@ -1040,6 +1120,9 @@ impl TrafficSim {
             let room = weave_room(self.net.lanes[car.state.lane].width, car.half_width);
             let desired = weave_target(car.seed, phase, self.recklessness).clamp(-room, room);
             stable_weave_target(car.state.lateral, car.state.lateral_ramp.1, desired)
+        } else if car.state.cyclist {
+            let parked = self.parked.get(&car.state.lane).map_or(&[][..], |p| p);
+            cyclists::kerb_side(&self.net, car.state.lane, car.state.s, parked)
         } else {
             0.0
         };

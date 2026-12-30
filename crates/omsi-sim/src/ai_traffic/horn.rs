@@ -12,7 +12,8 @@
 //!    last honk - but only while a flag (TPathInfo+0x108) is set that its look-ahead clears
 //!    at its start (0x716b27) and nothing ever sets, so in 2.3.004 the AI never honks.
 //!    Taken as it is, it would sound behind every leader at an ordinary following
-//!    distance; here it needs the leader to be closing in fast or braking hard.
+//!    distance. Check that the gap can actually close before the driver can
+//!    match the leader's speed under normal braking.
 //! 2. He has stood a long time behind a vehicle that does not move with nothing lawful to
 //!    explain it - no red light, no right of way it waits for, no queue that moves or
 //!    stands at a light or junction further on, no bus at its stop: a car or a bus that
@@ -43,6 +44,8 @@ pub struct Horn {
     pub honks: u32,
     /// Seconds stuck behind a vehicle that just stands.
     pub stuck: f32,
+    /// The lead is the local bus or one of its trailers.
+    pub behind_player: bool,
     /// When the next honk at it is due (sim time), once the first has sounded.
     pub again: f32,
     /// A sharp stop ahead was seen the step before (one honk per stop).
@@ -58,6 +61,7 @@ impl Default for Horn {
             last: f32::MIN,
             honks: 0,
             stuck: 0.0,
+            behind_player: false,
             again: f32::MAX,
             sharp: false,
             reply_at: None,
@@ -79,7 +83,33 @@ pub fn sharp_stop(v: f32, a: f32, acc: f32, gap: f32, lead_v: f32, lead_acc: f32
         return false;
     }
     let close = gap < HORN_SHARE * braking_distance(v, a) && (v - lead_v > 2.0 || lead_acc < -3.0);
-    close || (acc < -HORN_EMERGENCY && gap < 30.0)
+    if !(close || acc < -HORN_EMERGENCY && gap < 30.0) {
+        return false;
+    }
+
+    // The nearest car need not be the reason for braking. Give the driver
+    // the same second to react as above, while the leader brakes to at
+    // most a standstill. Then compare the distance each will still cover.
+    let brake = a.max(0.5);
+    let lead_brake = (-lead_acc).max(0.0);
+    let lead_v = lead_v.max(0.0);
+    let reaction = if lead_brake > lead_v {
+        lead_v / lead_brake
+    } else {
+        1.0
+    };
+    let ahead = (lead_v - lead_brake).max(0.0);
+    let room = gap + reaction * (lead_v + ahead) * 0.5 - v;
+    if room <= 0.0 {
+        return true;
+    }
+    if brake > lead_brake && ahead * brake >= v * lead_brake {
+        // We match speeds before either stops. This is the closest approach.
+        (v - ahead).max(0.0).powi(2) > 2.0 * (brake - lead_brake) * room
+    } else {
+        // The leader stops first.
+        v * v / (2.0 * brake) > room + ahead * ahead / (2.0 * lead_brake)
+    }
 }
 
 /// Seconds a driver (`seed`) stands stuck before he honks the first time.
@@ -112,8 +142,20 @@ impl TrafficSim {
         if c.state.speed > 0.3 || c.why.1 > 12.0 {
             return None;
         }
+        // A stopped bus leaves extra room for passing. The stop point then
+        // reads "keep_back" even though the same bus still heads the queue.
+        let behind_player = |o: &AiCar| {
+            o.horn.behind_player
+                && o.lead_car.is_none()
+                && matches!(o.why.0, "player" | "keep_back")
+        };
+        let blocking = |o: &AiCar| {
+            player_standing > 3.0 && !self.player_at_stop && o.since_player_at_light > 0.0
+        };
+        if behind_player(c) {
+            return blocking(c).then_some(super::stats::WAITS_ON_PLAYER);
+        }
         match c.why.0 {
-            "player" => return (player_standing > 3.0).then_some(super::stats::WAITS_ON_PLAYER),
             // (behind one that has stood long it keeps back, to be able to go round it)
             "lead" | "keep_back" => {}
             _ => return None,
@@ -143,9 +185,12 @@ impl TrafficSim {
             if lawful {
                 return None;
             }
+            if behind_player(o) && o.why.1 < 12.0 {
+                return blocking(o).then_some(first);
+            }
             match (o.why.0, o.lead_car) {
                 ("lead" | "keep_back", Some(next)) if o.why.1 < 12.0 => at = next,
-                ("player", _) if o.why.1 < 12.0 => return (player_standing > 3.0).then_some(first),
+                ("player", _) => return None,
                 // it stands with nothing before it that a driver behind could see
                 _ => return Some(first),
             }
@@ -232,17 +277,27 @@ impl TrafficSim {
                 self.honked.remove(0);
             }
             if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
+                let c = &self.cars[i];
+                let pos = c.vehicle.position;
                 log::info!(
-                    "t={:.1}: car {} honks{}",
+                    "t={:.1}: car {} honks{} at ({:.1}, {:.1}), {:.1} m/s, {:.2} m/s², {} {:?}, gap {:.1} m, ahead {:?}",
                     now,
-                    self.cars[i].id,
+                    c.id,
                     if sharp {
                         " (a sharp stop ahead)"
                     } else if at_whom.is_some() {
                         " (stuck behind a vehicle that just stands)"
                     } else {
                         " back"
-                    }
+                    },
+                    pos.x,
+                    pos.y,
+                    c.state.speed,
+                    c.state.acc,
+                    c.why.0,
+                    c.lead_car,
+                    c.why.1,
+                    ahead.map(|(_, speed, acc)| (speed, acc)),
                 );
             }
             // the one honked at may answer, if something blocks him in turn
@@ -279,8 +334,21 @@ mod tests {
         assert!(!sharp_stop(12.0, 3.0, 0.0, 25.0, 0.0, -6.0));
         // under 10 km/h nobody honks
         assert!(!sharp_stop(2.5, 3.0, -6.0, 3.0, 0.0, -6.0));
-        // an emergency stop for the vehicle ahead
-        assert!(sharp_stop(8.0, 3.0, -6.0, 20.0, 7.0, 0.0));
+        // An emergency stop for a vehicle that has stopped ahead.
+        assert!(sharp_stop(8.0, 3.0, -6.0, 10.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn a_driver_with_room_to_match_a_moving_leader_stays_quiet() {
+        // A slower car, a leader beginning to brake and a driver braking
+        // for something else while the vehicle ahead pulls away.
+        assert!(!sharp_stop(15.0, 2.5, -0.1, 27.9, 12.62, -0.91));
+        assert!(!sharp_stop(14.8, 2.4, -0.48, 31.4, 14.9, -3.11));
+        assert!(!sharp_stop(13.8, 3.0, -5.56, 29.9, 14.67, 0.03));
+        assert!(!sharp_stop(8.0, 3.0, -6.0, 20.0, 7.0, 0.0));
+        // A small gap can close before either car comes to rest.
+        assert!(sharp_stop(12.0, 3.0, 0.0, 4.0, 9.0, 0.0));
+        assert!(sharp_stop(12.0, 3.0, 0.0, 15.0, 12.0, -6.0));
     }
 
     #[test]
@@ -390,6 +458,19 @@ mod tests {
     #[test]
     fn a_queue_at_a_red_light_does_not_honk() {
         let f = Fixture::new();
+        let mut t = red_road(&f);
+        let ids: Vec<u64> = (0..4)
+            .map(|k| put(&mut t, &f, 130.0 - 9.0 * k as f32, 0x20 + k, 6.0))
+            .collect();
+        for _ in 0..(120.0 / super::super::fixed_step::SIM_DT) as usize {
+            t.tick(super::super::fixed_step::SIM_DT, None);
+        }
+        for id in ids {
+            assert_eq!(horn(&t, id).honks, 0, "car {id} honked in the queue at red");
+        }
+    }
+
+    fn red_road(f: &Fixture) -> TrafficSim {
         let mut lanes = vec![
             street(DVec3::ZERO, 0.0, 150.0),
             street(DVec3::new(0.0, 150.0, 0.0), 0.0, 300.0),
@@ -410,7 +491,7 @@ mod tests {
             uvg_defaults: Vec::new(),
         };
         let red = TrafficLightController::new(vec![vec![(0, 1000.0)]], 0.0);
-        let mut t = TrafficSim::assemble(
+        TrafficSim::assemble(
             &f.dir,
             net,
             random,
@@ -420,15 +501,64 @@ mod tests {
             Vec::new(),
             (1.0, 0),
             0,
-        );
-        let ids: Vec<u64> = (0..4)
-            .map(|k| put(&mut t, &f, 130.0 - 9.0 * k as f32, 0x20 + k, 6.0))
-            .collect();
-        for _ in 0..(120.0 / super::super::fixed_step::SIM_DT) as usize {
-            t.tick(super::super::fixed_step::SIM_DT, None);
+        )
+    }
+
+    #[test]
+    fn a_queue_approaching_red_at_road_speed_slows_without_a_scare() {
+        let f = Fixture::new();
+        for seed in 1..=8 {
+            let mut t = red_road(&f);
+            for k in 0..4 {
+                put(&mut t, &f, 100.0 - 30.0 * k as f32, seed * 4 + k, 14.0);
+            }
+            for _ in 0..1000 {
+                t.tick(super::super::fixed_step::SIM_DT, None);
+                for c in &t.cars {
+                    assert!(
+                        !c.state.emergency,
+                        "seed {seed}, car {} at {}",
+                        c.id, t.time
+                    );
+                    assert_eq!(c.horn.honks, 0, "seed {seed}, car {} at {}", c.id, t.time);
+                }
+            }
+            assert!(t.cars.iter().all(|c| c.state.speed < 0.3));
         }
-        for id in ids {
-            assert_eq!(horn(&t, id).honks, 0, "car {id} honked in the queue at red");
+    }
+
+    #[test]
+    fn a_player_waiting_at_red_explains_the_whole_queue() {
+        let f = Fixture::new();
+        let mut t = red_road(&f);
+        let bus = (DVec3::new(0.0, 142.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+        let first = put(&mut t, &f, 130.0, 22, 0.0);
+        let next = put(&mut t, &f, 121.0, 23, 0.0);
+        for _ in 0..4500 {
+            t.tick(super::super::fixed_step::SIM_DT, Some(bus));
+        }
+        assert!(t.cars[0].horn.behind_player);
+        assert_eq!(t.cars[0].since_player_at_light, 0.0);
+        assert_eq!(horn(&t, first).honks, 0);
+        assert_eq!(horn(&t, next).honks, 0);
+    }
+
+    #[test]
+    fn a_stop_explains_the_players_trailer_but_a_blockage_does_not() {
+        let f = Fixture::new();
+        let mut t = road(&f);
+        let front = (DVec3::new(0.0, 154.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+        let rear = (DVec3::new(0.0, 142.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+        t.others.push((0xffff_0001, rear));
+        let first = put(&mut t, &f, 130.0, 22, 0.0);
+        let next = put(&mut t, &f, 121.0, 23, 0.0);
+        for serving in [true, false] {
+            t.player_at_stop = serving;
+            for _ in 0..4500 {
+                t.tick(super::super::fixed_step::SIM_DT, Some(front));
+            }
+            assert_eq!(horn(&t, first).honks == 0, serving);
+            assert_eq!(horn(&t, next).honks == 0, serving);
         }
     }
 
