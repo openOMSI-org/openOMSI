@@ -559,6 +559,7 @@ comparing the two.
 | `OMSI_NO_ENHANCED` | flag | Enhanced settings drawn with the plain path. |
 | `OMSI_NO_ENVMAP` | flag | No environment maps. |
 | `OMSI_NO_FAR_TEXTURES` | flag | Far tiles' textures go up whole, without holding back the levels nobody sees from there (A/B). |
+| `OMSI_NO_FRAME_THREAD` | flag | The end of a frame (commands finished, submitted, shown) stays on the game's own thread. |
 | `OMSI_NO_FSR_MIP_BIAS` | flag | FSR 1 without its textures' mip bias (to compare). |
 | `OMSI_NO_FXAA` | flag | No FXAA. |
 | `OMSI_NO_GLARE` | flag | No sun glare. |
@@ -589,6 +590,7 @@ comparing the two.
 | `OMSI_NO_RT_FRAME` | flag | Ray queries kept but nothing traced. |
 | `OMSI_NO_RT_GRADE` | flag | Real-Time Ray Tracing without its colour grade. |
 | `OMSI_NO_SHADOWS` | flag | No shadows. |
+| `OMSI_NO_SHADOW_SWEEP` | flag | The near and close shadow maps take what stands all round the camera, not only what can shade the picture (A/B). |
 | `OMSI_NO_SMOKE` | flag | No smoke. |
 | `OMSI_NO_SNOWFALL` | flag | No snowfall. |
 | `OMSI_NO_SPLINE_BATCHING` | flag | No spline batching. |

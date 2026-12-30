@@ -4488,7 +4488,7 @@
 "Delete this mod (asks first; switch it off instead to keep it)": "このモッドを削除する (最初に尋ねる;代わりにそれをオフに保存する)"
 "Delete this mod?": "このモッドを削除する?"
 "Deleted \"{name}\".": "\"{name}\"が削除されました"
-"Depot": "倉庫"
+"Depot": "車庫"
 "Depot file (HOF)": "貯蔵庫ファイル (HOF)"
 "Depot file: {e}": "倉庫ファイル: {e}"
 "Depot file: {}": "倉庫ファイル: {}"

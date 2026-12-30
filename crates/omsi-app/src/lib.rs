@@ -127,6 +127,7 @@ mod shell;
 mod photo;
 #[rustfmt::skip]
 mod depot_bus;
+mod depot_visit;
 #[rustfmt::skip]
 mod devtools;
 #[rustfmt::skip]
@@ -849,7 +850,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             career: Default::default(),
             depot_base: Default::default(),
             depot_prev: None,
-            depot_given: None,
+            depot_ids: Default::default(),
             journey: None,
             wetness: 0.0,
             cloud_drift: [0.0; 4],
@@ -922,7 +923,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             streets_seen: 0,
             menu_search: String::new(),
             swap_pending: false,
-            swapped_in: None,
+            swapped: Default::default(),
             parked_transfer: None,
             pending_placement: None,
             menu_drag: None,

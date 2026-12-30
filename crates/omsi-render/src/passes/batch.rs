@@ -426,7 +426,7 @@ impl Renderer {
             by_phase[effective_render_phase(inst) as usize].push(entry);
         }
         let deferred = has_presurface && f.enhanced;
-        let pool = self.encoding_pool.as_ref();
+        let pool = self.encoding_pool.as_deref();
         // Both depth and colour consume the same view's depth bands. Build them
         // only if a pass actually needs them, once even with parallel planning.
         let depth_bands = std::sync::OnceLock::new();
@@ -1040,7 +1040,7 @@ impl Renderer {
             }
             let mut recorded = record_bundles(
                 &self.device,
-                self.encoding_pool.as_ref(),
+                self.encoding_pool.as_deref(),
                 scene,
                 &pending,
                 pp,

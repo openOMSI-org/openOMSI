@@ -249,6 +249,7 @@ impl App {
         let (tx, receiver) = std::sync::mpsc::channel();
         let _ = tx.send(Ok(prepared));
         let replace = self.player.as_ref().map(|p| p.uid);
+        self.begin_depot_switch(true);
         self.menus.pending_placement = Some(crate::spawn::PendingPlacement {
             receiver,
             world: w,
@@ -258,6 +259,7 @@ impl App {
             reload: false,
             heading,
             taken: Some(id),
+            bays: Vec::new(),
         });
         true
     }

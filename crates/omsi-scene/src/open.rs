@@ -247,6 +247,7 @@ impl World {
             help_arrows: Mutex::new(HashMap::new()),
             help_stops: Mutex::new(HashMap::new()),
             help_arrows_shown: std::sync::atomic::AtomicBool::new(false),
+            company: Mutex::new(String::new()),
             over_road: std::sync::atomic::AtomicUsize::new(0),
             over_road_at: std::sync::Mutex::new(Vec::new()),
             departed: Mutex::new(std::collections::HashSet::new()),
