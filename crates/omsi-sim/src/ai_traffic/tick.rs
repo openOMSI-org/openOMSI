@@ -783,16 +783,17 @@ impl TrafficSim {
                 lead = Some((l, Some(j)));
             }
         }
-        // A driver can creep out of a mutual wait alongside a slip road,
-        // but a vehicle across a turning path must still stop it.
+        // Keep the walking-speed release on the same lane and at a slip road.
+        // A body across a turning path still takes precedence.
         self.cars[i].ignoring = false;
         if let Some((l, Some(j))) = lead {
             if j < self.cars.len()
-                && (self.cars[i].geo_block != Some(self.cars[j].id)
-                    || self.same_motorway_joint(self.cars[i].state.lane, self.cars[j].state.lane))
                 && self.cars[i]
                     .ignore_lead
                     .is_some_and(|(id, until)| id == self.cars[j].id && (self.time as f64) < until)
+                && (self.cars[i].geo_block != Some(self.cars[j].id)
+                    || self.cars[i].state.lane == self.cars[j].state.lane
+                    || self.same_motorway_joint(self.cars[i].state.lane, self.cars[j].state.lane))
             {
                 self.cars[i].ignoring = l.gap < obstacles::IGNORE_CLOSE;
                 lead = None;
