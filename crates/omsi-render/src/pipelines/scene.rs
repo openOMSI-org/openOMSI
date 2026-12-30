@@ -126,6 +126,22 @@ pub(crate) fn details_trees(options: &RenderOptions) -> bool {
     options.detailed_trees && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// The scene shader as this backend takes it. `wide`: room for the classic varyings unpacked.
+fn scene_source(adapter_name: &str, wide: bool) -> String {
+    // DX12 expands the shared vertex helper while retaining the packed interface.
+    if adapter_name.ends_with(" (Dx12)") {
+        log::info!("renderer: DX12 direct optimized scene vertex path");
+        scene_shader_dx12(array_path())
+    } else if adapter_name.ends_with(" (Vulkan)") && wide {
+        // Packing unrelated classic varyings is a suspected Vulkan regression.
+        // Restore the previous interface; retain the optimized Enhanced path.
+        log::info!("renderer: Vulkan original classic varying interface");
+        classic_unpacked_varyings(scene_shader_for(false, array_path()))
+    } else {
+        scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
 impl SceneBase {
     /// `omit_enhanced`: the camera group without the enhanced path's textures (see
     /// `camera_layout_entries`).
@@ -135,21 +151,9 @@ impl SceneBase {
         adapter_name: &str,
         options: &RenderOptions,
     ) -> SceneBase {
-        // DX12 expands the shared vertex helper while retaining the packed interface.
         log::info!("renderer: compiling the scene shaders");
-        let source = if adapter_name.ends_with(" (Dx12)") {
-            log::info!("renderer: DX12 direct optimized scene vertex path");
-            scene_shader_dx12(array_path())
-        } else if adapter_name.ends_with(" (Vulkan)")
-            && device.limits().max_inter_stage_shader_variables >= 10
-        {
-            // Packing unrelated classic varyings is a suspected Vulkan regression.
-            // Restore the previous interface; retain the optimized Enhanced path.
-            log::info!("renderer: Vulkan original classic varying interface");
-            classic_unpacked_varyings(scene_shader_for(false, array_path()))
-        } else {
-            scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
-        };
+        let wide = device.limits().max_inter_stage_shader_variables >= 10;
+        let source = scene_source(adapter_name, wide);
         // No architecture picks the conservative form by itself: it has not been measured
         // faster anywhere, and it does more work in the common case.
         let conservative = matches!(

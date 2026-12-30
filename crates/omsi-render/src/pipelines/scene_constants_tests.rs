@@ -65,3 +65,44 @@ fn conservative_scene_branches_apply_to_every_native_source() {
         .unwrap_or_else(|e| panic!("{name}: {e:?}"));
     }
 }
+
+/// The phones' filter reads each sun shadow map once, on Android's Vulkan as on Metal.
+#[test]
+fn every_backend_of_a_phone_takes_the_phones_shadow_filter() {
+    const CHILD: &str = "PHONE_SHADOWS_TEST_CHILD";
+    let child = std::env::var_os(CHILD).is_some();
+    if !child {
+        let name = "every_backend_of_a_phone_takes_the_phones_shadow_filter";
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([name, "--nocapture"])
+            .env(CHILD, "1")
+            .env("OMSI_PHONE_SHADOWS", "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+    let phone = child || omsi_cfg::flags::OMSI_PHONE_SHADOWS.is_set();
+    for (adapter, wide) in [
+        ("Mali-G57 MC2 (Vulkan)", true),
+        ("Mali-G57 MC2 (Vulkan)", false),
+        ("Apple A18 Pro GPU (Metal)", true),
+    ] {
+        let source = scene_source(adapter, wide).replace("\r\n", "\n");
+        for name in ["fn shadow_tent_near(", "fn shadow_tent_far("] {
+            let body = source
+                .split_once(name)
+                .unwrap()
+                .1
+                .split_once("\n}")
+                .unwrap()
+                .0;
+            let reads = body.matches("textureSampleCompareLevel(").count();
+            assert_eq!(reads, if phone { 1 } else { 4 }, "{adapter} {name}");
+            assert_eq!(
+                body.contains("shadow_tent_place"),
+                !phone,
+                "{adapter} {name}"
+            );
+        }
+    }
+}
