@@ -82,7 +82,7 @@ impl ScheduleSim {
                         position,
                         dir: StopDir::default(),
                         stops: times.stops[i],
-                        closed: None,
+                        closed: self.closed_stops.get(id).cloned(),
                     }
                 })
                 .collect();
@@ -965,6 +965,47 @@ mod tests {
             "a missing HOF must still allow a train"
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The cars of the day's trips are read with the map, and are there when one is due (#5433).
+    #[test]
+    fn a_pool_is_read_ahead_of_its_trip() {
+        let dir = std::env::temp_dir().join(format!("omsi_pool_ahead_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("model.cfg"), "").unwrap();
+        std::fs::write(dir.join("car.bus"), "[type]\n2\n[model]\nmodel.cfg\n").unwrap();
+        let mut ai = omsi_map::AiLists::default();
+        ai.groups.push(omsi_map::ailists::AiGroup {
+            name: "U-Bahn".into(),
+            vehicles: vec![omsi_map::ailists::AiVehicleEntry {
+                file: "car.bus".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let w = World {
+            path: dir.clone(),
+            ai,
+            positions: Default::default(),
+        };
+        let mut s = ScheduleSim::new(&dir, &w, &crate::SimClock::default());
+        s.departures.push(Departure {
+            time: 0.0,
+            trip: 0,
+            profile: 0,
+            line: "U1".into(),
+            ai_group: "u-bahn".into(),
+            tour: "1".into(),
+            mask: 1023,
+            spawned: false,
+            one_off: false,
+            yesterday: false,
+        });
+        s.load_pools(&w);
+        assert_eq!(s.pools["u-bahn"].len(), 1);
+        // (nothing is read from the disk any more when the trip is due)
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(s.choose(0, &w).is_some());
     }
 
     #[test]

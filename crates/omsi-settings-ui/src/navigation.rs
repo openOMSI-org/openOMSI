@@ -31,7 +31,7 @@ impl Category {
             "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" | "ai" | "police"
             | "exercises" => Self::Driving,
             "vehicle" | "world" => Self::World,
-            "save" | "saveslot" | "load" => Self::Saves,
+            "save" | "saveslot" | "load" | "replays" => Self::Saves,
             "shot" | "photo" => Self::Capture,
             "multiplayer" | "players" | "copycode" | "admin" => Self::Online,
             "plugin" => Self::Plugins,
@@ -176,6 +176,7 @@ mod tests {
             ("save", Category::Saves),
             ("saveslot", Category::Saves),
             ("load", Category::Saves),
+            ("replays", Category::Saves),
             ("shot", Category::Capture),
             ("photo", Category::Capture),
             ("options", Category::Settings),

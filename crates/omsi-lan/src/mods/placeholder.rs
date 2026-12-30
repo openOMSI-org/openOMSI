@@ -5,6 +5,9 @@
 //! data folder, and loaded as the game loads every bus - so the traffic, the people and the
 //! collisions take its real size, which its player's INFO says (`length`, `width`,
 //! `box_offset`, `height`).
+//!
+//! A vehicle of the host's AI traffic that is not here is such a box too, a green one (`green`):
+//! what is grey has a player in it.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -17,13 +20,32 @@ const HEIGHT: f32 = 3.0;
 
 static MADE: Mutex<Option<HashMap<String, Arc<omsi_sim::VehicleType>>>> = Mutex::new(None);
 
-/// The box for a bus of that size (m; `offset`: how far its centre lies ahead of its origin).
+/// The colours of the boxes (red, green, blue).
+const GREY: [u8; 3] = [118, 124, 132];
+const GREEN: [u8; 3] = [46, 184, 76];
+
+/// The box for a player's bus of that size (m; `offset`: how far its centre lies ahead of its
+/// origin).
 pub(crate) fn of_size(
     root: &Path,
     length: f32,
     width: f32,
     height: f32,
     offset: f32,
+) -> Option<Arc<omsi_sim::VehicleType>> {
+    coloured(root, [length, width, height, offset], GREY)
+}
+
+/// The box for a vehicle of the traffic, `size` long, wide and high (m).
+pub fn green(root: &Path, size: [f32; 3]) -> Option<Arc<omsi_sim::VehicleType>> {
+    let [length, width, height] = size;
+    coloured(root, [length, width, height, 0.0], GREEN)
+}
+
+fn coloured(
+    root: &Path,
+    [length, width, height, offset]: [f32; 4],
+    colour: [u8; 3],
 ) -> Option<Arc<omsi_sim::VehicleType>> {
     let sane = |v: f32, lo: f32, hi: f32, d: f32| {
         if v.is_finite() && v >= lo && v <= hi {
@@ -39,7 +61,8 @@ pub(crate) fn of_size(
     );
     let o = sane(offset, -40.0, 40.0, 0.0);
     // (to a decimetre: one box for every bus of about that size)
-    let key = format!("{:.1}x{:.1}x{:.1}{:+.1}", l, w, h, o);
+    let green = if colour == GREY { "" } else { "g" };
+    let key = format!("{:.1}x{:.1}x{:.1}{:+.1}{green}", l, w, h, o);
     if let Some(t) = MADE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -51,7 +74,7 @@ pub(crate) fn of_size(
     let dir = super::sandbox_base()?
         .with_file_name("placeholders")
         .join(&key);
-    let bus = match write(&dir, l, w, h, o) {
+    let bus = match write(&dir, l, w, h, o, colour) {
         Ok(b) => b,
         Err(e) => {
             log::warn!("placeholder {key}: {e}");
@@ -73,8 +96,8 @@ pub(crate) fn of_size(
 }
 
 /// The placeholder's files in `dir`: its `.bus` (returned), `model/model.cfg`, the box mesh
-/// and its grey texture.
-fn write(dir: &Path, l: f32, w: f32, h: f32, o: f32) -> std::io::Result<PathBuf> {
+/// and its texture of one `colour`.
+fn write(dir: &Path, l: f32, w: f32, h: f32, o: f32, colour: [u8; 3]) -> std::io::Result<PathBuf> {
     let model = dir.join("model");
     std::fs::create_dir_all(&model)?;
     let bus = dir.join("placeholder.bus");
@@ -90,7 +113,7 @@ fn write(dir: &Path, l: f32, w: f32, h: f32, o: f32) -> std::io::Result<PathBuf>
         "[mesh]\nbox.x\n\n[matl]\nbox.bmp\n0\n",
     )?;
     std::fs::write(model.join("box.x"), box_x(l, w, h, o))?;
-    std::fs::write(model.join("box.bmp"), grey_bmp())?;
+    std::fs::write(model.join("box.bmp"), bmp_of(colour))?;
     Ok(bus)
 }
 
@@ -145,8 +168,8 @@ fn box_x(l: f32, w: f32, h: f32, o: f32) -> String {
     )
 }
 
-/// An 8×8 grey bitmap (24-bit BMP): a colour that says "not here yet", no livery.
-fn grey_bmp() -> Vec<u8> {
+/// An 8×8 bitmap of one colour (24-bit BMP): one that says "not here yet", no livery.
+fn bmp_of([red, green, blue]: [u8; 3]) -> Vec<u8> {
     let (w, h) = (8u32, 8u32);
     let row = (w * 3).div_ceil(4) * 4;
     let size = 54 + row * h;
@@ -163,8 +186,7 @@ fn grey_bmp() -> Vec<u8> {
     b.extend_from_slice(&[0; 24]);
     for _ in 0..h {
         for _ in 0..w {
-            // (blue, green, red)
-            b.extend_from_slice(&[132, 124, 118]);
+            b.extend_from_slice(&[blue, green, red]);
         }
         b.resize(b.len() + (row - w * 3) as usize, 0);
     }
@@ -182,9 +204,11 @@ mod tests {
         assert_eq!(mesh.triangles.len(), 24);
         let xs: Vec<f32> = mesh.vertices.iter().map(|v| v.position.x).collect();
         assert!(xs.iter().all(|x| (x.abs() - 1.25).abs() < 1e-3));
-        let img = image::load_from_memory(&grey_bmp()).unwrap().to_rgb8();
-        assert_eq!((img.width(), img.height()), (8, 8));
-        assert_eq!(img.get_pixel(3, 3).0, [118, 124, 132]);
+        for colour in [GREY, GREEN] {
+            let img = image::load_from_memory(&bmp_of(colour)).unwrap().to_rgb8();
+            assert_eq!((img.width(), img.height()), (8, 8));
+            assert_eq!(img.get_pixel(3, 3).0, colour);
+        }
     }
 
     /// Loaded as every bus is (`OMSI_ROOT`, for the game's variable lists): a bus with no

@@ -7,19 +7,25 @@
 
 mod addons;
 mod auto_setup;
+mod career;
+mod companies;
 mod folders;
+mod friends;
 mod game_choices;
 pub mod i18n;
 mod lines;
+mod mod_sets;
 mod photos;
 mod plugin_catalog;
 mod profiles;
+mod session_mods;
 mod steam;
 mod timetable;
 mod updates;
 mod versions;
 mod weather;
 
+pub use friends::end as friends_end;
 pub use versions::installing;
 
 use omsi_launcher_lib as core;
@@ -462,6 +468,11 @@ fn mod_install(path: String, mode: String) -> Answer {
     )
 }
 
+fn mods_clear_finished() -> Answer {
+    core::install::clear_finished();
+    Ok(json!(true))
+}
+
 // --- games -----------------------------------------------------------------------------
 
 /// What the page asks every few seconds: the content's stamp (a new one: the lists are read
@@ -839,21 +850,6 @@ fn preview_frame(
 }
 
 /// The map with the trip's route over it (see `mapview::export` in the launcher crate).
-fn route_map(
-    p: &dyn Platform,
-    map: String,
-    date: String,
-    trip: String,
-    surface: Option<bool>,
-    editor: Option<bool>,
-    route_only: Option<bool>,
-) -> Answer {
-    serde_json::from_slice(&route_map_bytes(
-        p, map, date, trip, surface, editor, route_only, None,
-    )?)
-    .map_err(err)
-}
-
 /// `editor`: the timetable editor's map, which carries every stop of the timetable too;
 /// `route_only`: the trip's route alone; `network`: every route of the timetable. A `trip` of
 /// `@stops:<id>,<id>,...` is the route a list of stops would drive.
@@ -991,7 +987,11 @@ fn list_dir(path: Option<String>, archives: bool) -> Answer {
     files.sort_by_key(|n| n.to_lowercase());
     Ok(json!({
         "path": dir.to_string_lossy(),
-        "parent": dir.parent().map(|p| p.to_string_lossy().to_string()),
+        // (none where the phone lets nobody look, as `Android/data`)
+        "parent": dir
+            .parent()
+            .filter(|p| std::fs::read_dir(p).is_ok())
+            .map(|p| p.to_string_lossy().to_string()),
         "dirs": dirs,
         "files": files,
     }))
@@ -1003,7 +1003,10 @@ fn layer(args: &Value) -> Result<String, String> {
 }
 
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
-    answer(cmd, args, p).map_err(|e| core::i18n::tr(&e))
+    career::dispatch(cmd, args)
+        .or_else(|| companies::dispatch(cmd, args))
+        .unwrap_or_else(|| answer(cmd, args, p))
+        .map_err(|e| core::i18n::tr(&e))
 }
 
 fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
@@ -1012,19 +1015,8 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "translations" => translations(arg::<String>(args, "lang")?),
         "config_save" => config_save(arg::<String>(args, "root")?, arg::<String>(args, "game")?),
         "folders_save" => folders::save(args),
-        "steam_status" => steam::status(),
-        "steam_login" => steam::login(),
-        "steam_login_password" => steam::login_password(args),
-        "steam_login_code" => steam::login_code(arg(args, "code")?),
-        "steam_login_cancel" => steam::login_cancel(),
-        "steam_logout" => steam::logout(),
-        "steam_library" => steam::library(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false)),
-        "steam_download" => steam::download(
-            arg::<Option<String>>(args, "folder")?.unwrap_or_default(),
-            arg::<String>(args, "language")?,
-            arg::<Option<Vec<u32>>>(args, "dlc")?.unwrap_or_default(),
-        ),
-        "steam_cancel" => steam::cancel(),
+        c if c.starts_with("friends_") => friends::answer(&c[8..], args),
+        c if c.starts_with("steam_") => steam::answer(&c[6..], args),
         "maps" => maps(),
         "list_dir" => list_dir(
             arg::<Option<String>>(args, "path")?,
@@ -1214,16 +1206,15 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "add_hofs" => add_hofs(arg::<Vec<String>>(args, "files")?),
         "share_map_hofs" => share_map_hofs(arg::<String>(args, "map")?),
         "mod_set_enabled" => mod_set_enabled(arg::<String>(args, "id")?, arg::<bool>(args, "on")?),
+        "mod_sets_get" => mod_sets::get(),
+        "mod_sets_save" => mod_sets::save(arg(args, "sets")?),
         "mod_remove" => mod_remove(arg::<String>(args, "id")?),
         "mod_remove_preview" => mod_remove_preview(arg::<String>(args, "id")?),
         "map_owner" => map_owner(arg::<String>(args, "file")?),
         "mod_inspect" => mod_inspect(arg::<String>(args, "path")?),
         "mod_install" => mod_install(arg::<String>(args, "path")?, arg::<String>(args, "mode")?),
         "mod_cancel" => Ok(json!(core::install::cancel(arg::<u64>(args, "id")?))),
-        "mods_clear_finished" => {
-            core::install::clear_finished();
-            Ok(json!(true))
-        }
+        "mods_clear_finished" => mods_clear_finished(),
         "poll" => poll(),
         "stop_game" => stop_game(arg::<u32>(args, "pid")?),
         "game_log" => game_log(
@@ -1276,15 +1267,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<String>(args, "date")?,
         ),
         "preview_warm" => preview_warm(p),
-        "route_map" => route_map(
-            p,
-            arg::<String>(args, "map")?,
-            arg::<String>(args, "date")?,
-            arg::<String>(args, "trip")?,
-            arg(args, "surface")?,
-            arg(args, "editor")?,
-            arg(args, "route_only")?,
-        ),
+        "route_map" => serde_json::from_slice(&call_bytes(cmd, args, p)?).map_err(err),
         "keyboard_actions" => keyboard_actions(
             p,
             json!({ "lang": arg::<Option<String>>(args, "lang")?, "actions": arg::<Option<Vec<String>>>(args, "actions")?, "vehicles": arg::<Option<Vec<String>>>(args, "vehicles")?, "catalog": arg::<Option<bool>>(args, "catalog")?, "scan": arg::<Option<bool>>(args, "scan")?, "have": arg::<Option<String>>(args, "have")? }),
@@ -1325,7 +1308,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             std::thread::spawn(omsi_net::tunnel::ensure_cloudflared);
             Ok(Value::Null)
         }
-        _ => Err(format!("unknown command {cmd}")),
+        _ => session_mods::answer(cmd, args),
     }
 }
 
@@ -1349,7 +1332,9 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
         "map_ground" => {
             let mut req = args.clone();
             req["cmd"] = json!("map_ground");
-            let (_, body) = p.renderer(req, Duration::from_secs(120))?;
+            // (a big map's first time is minutes on a slow computer; given up on, it was asked
+            // for again beside itself)
+            let (_, body) = p.renderer(req, Duration::from_secs(900))?;
             Ok(body)
         }
         "preview_frame" => preview_frame(
@@ -1531,6 +1516,26 @@ mod support_package_tests {
                 Path::new("/storage/emulated/0/openOMSI").join(suggested.file_name().unwrap())
             ))
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_nobody_may_list_is_not_offered_as_parent() {
+        use std::os::unix::fs::PermissionsExt;
+        let closed = std::env::temp_dir().join(format!("omsi-closed-{}", std::process::id()));
+        let own = closed.join("own");
+        std::fs::create_dir_all(own.join("files")).unwrap();
+        let mode = |m| std::fs::set_permissions(&closed, PermissionsExt::from_mode(m)).unwrap();
+        let parent =
+            |p: &Path| list_dir(Some(p.to_string_lossy().into()), true).unwrap()["parent"].clone();
+        mode(0o711);
+        // (root lists it all the same)
+        let refused = std::fs::read_dir(&closed).is_err();
+        assert_eq!(parent(&own).is_null(), refused);
+        assert_eq!(parent(&own.join("files")), json!(own.to_string_lossy()));
+        mode(0o755);
+        assert_eq!(parent(&own), json!(closed.to_string_lossy()));
+        std::fs::remove_dir_all(&closed).unwrap();
     }
 
     #[test]

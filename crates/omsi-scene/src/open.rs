@@ -52,8 +52,9 @@ impl World {
         let first = driven.is_some() || omsi_map::configure_grid_aside(&global);
         // a map from OMSI 1 lists no entry points: the entry objects of its tiles are its
         // entry points, as Omsi.exe adds them when it opens a map (only then: the launcher's
-        // list shows the same ones, and a map that lists its own opens no slower)
-        if global.entry_points.is_empty() {
+        // list shows the same ones, and a map that lists its own opens no slower; a preview
+        // needs none)
+        if driven.is_some() && global.entry_points.is_empty() {
             let added = global.add_object_entry_points();
             log::info!("entry points: {added} from the tiles' entry objects");
         }
@@ -161,6 +162,11 @@ impl World {
                     ailists,
                     date,
                     chrono_dirs,
+                    closures: omsi_sim::road_closures::RoadClosures::load(
+                        &map_dir,
+                        date,
+                        &global.raw_tiles,
+                    ),
                 }),
                 ..Default::default()
             },
@@ -246,6 +252,7 @@ impl World {
             help_arrows: Mutex::new(HashMap::new()),
             help_stops: Mutex::new(HashMap::new()),
             help_arrows_shown: std::sync::atomic::AtomicBool::new(false),
+            company: Mutex::new(String::new()),
             over_road: std::sync::atomic::AtomicUsize::new(0),
             over_road_at: std::sync::Mutex::new(Vec::new()),
             departed: Mutex::new(std::collections::HashSet::new()),
@@ -372,15 +379,7 @@ impl World {
             if !model.lods.is_empty() {
                 let start = model.lods[0].first_mesh;
                 for (i, md) in model.lod_meshes(0).iter().enumerate() {
-                    let mesh_path = omsi_cfg::resolve_path(
-                        &omsi_cfg::resolve_path(&model_dir, "model"),
-                        &md.file,
-                    );
-                    let mesh_path = if omsi_cfg::vfs::is_file(&mesh_path) {
-                        mesh_path
-                    } else {
-                        omsi_cfg::resolve_path(&model_dir, &md.file)
-                    };
+                    let mesh_path = object_mesh_path(&model_dir, &md.file);
                     match omsi_o3d::load_mesh(&mesh_path) {
                         Ok(m) => {
                             meshes.push((
@@ -396,25 +395,35 @@ impl World {
                     }
                 }
             }
-            // lower detail levels
+            let has_mouse_events = mesh_def_index.iter().any(|d| {
+                model
+                    .meshes
+                    .get(*d)
+                    .and_then(|m| m.mouse_event.as_ref())
+                    .is_some()
+            });
+            let program =
+                object_program(&self.root, &sco, &model, &mesh_def_index, has_mouse_events);
+            // Placement keeps the first level at every distance for ground and scripted
+            // objects. Keep the whole definition (lights can follow the last mesh), but
+            // don't read, stage or upload geometry that can never have an instance.
+            // A lamp belongs to one placement, so it cannot exclude other uses of this type.
             let mut lower_lods = Vec::new();
-            for l in 1..model.lods.len() {
-                let mut list = Vec::new();
-                for md in model.lod_meshes(l) {
-                    let mesh_path = omsi_cfg::resolve_path(
-                        &omsi_cfg::resolve_path(&model_dir, "model"),
-                        &md.file,
-                    );
-                    let mesh_path = if omsi_cfg::vfs::is_file(&mesh_path) {
-                        mesh_path
-                    } else {
-                        omsi_cfg::resolve_path(&model_dir, &md.file)
-                    };
-                    if let Ok(m) = omsi_o3d::load_mesh(&mesh_path) {
-                        list.push((mesh_from_o3d(&m), m.materials.clone(), md.materials.clone()));
+            if !sco.surface && !sco.render_type.is_ground_layer() && program.is_none() {
+                for l in 1..model.lods.len() {
+                    let mut list = Vec::new();
+                    for md in model.lod_meshes(l) {
+                        let mesh_path = object_mesh_path(&model_dir, &md.file);
+                        if let Ok(m) = omsi_o3d::load_mesh(&mesh_path) {
+                            list.push((
+                                mesh_from_o3d(&m),
+                                m.materials.clone(),
+                                md.materials.clone(),
+                            ));
+                        }
                     }
+                    lower_lods.push((model.lods[l].min_size, list));
                 }
-                lower_lods.push((model.lods[l].min_size, list));
             }
             let lod0_min = model.lods.first().map(|l| l.min_size).unwrap_or(0.0);
             // [CTC] paint schemes (.cti items): retain their texture keys and folders so
@@ -512,15 +521,6 @@ impl World {
                 }
             }
             let paint_scheme_count = paint_schemes.len();
-            let has_mouse_events = mesh_def_index.iter().any(|d| {
-                model
-                    .meshes
-                    .get(*d)
-                    .and_then(|m| m.mouse_event.as_ref())
-                    .is_some()
-            });
-            let program =
-                object_program(&self.root, &sco, &model, &mesh_def_index, has_mouse_events);
             let mesh_shadow = mesh_def_index
                 .iter()
                 .map(|d| model.meshes[*d].is_shadow)
@@ -713,13 +713,15 @@ impl World {
             .into_iter()
             .map(|(_, x, y, p)| (x, y, p))
             .collect();
-        navigation_map_scoped(
+        let mut map = navigation_map_scoped(
             &self.root,
             &self.map_dir,
             &self._publisher_mounts,
             &tiles,
             &self.chrono_dirs(),
-        )
+        );
+        self.data.peek().map.closures.mark(&mut map.lanes);
+        map
     }
 }
 
@@ -1319,6 +1321,15 @@ pub(super) fn is_street_sign(file: &str) -> bool {
     ]
     .iter()
     .any(|k| name.contains(k))
+}
+
+fn object_mesh_path(model_dir: &Path, file: &str) -> PathBuf {
+    let path = omsi_cfg::resolve_path(&omsi_cfg::resolve_path(model_dir, "model"), file);
+    if omsi_cfg::vfs::is_file(&path) {
+        path
+    } else {
+        omsi_cfg::resolve_path(model_dir, file)
+    }
 }
 
 fn object_program(

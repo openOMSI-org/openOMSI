@@ -16,9 +16,12 @@ mod extend;
 mod lane;
 mod lights;
 mod network;
+mod quiet;
 mod rail_points;
 mod sight;
 mod stop_signs;
+pub use quiet::on_quiet_way;
+use quiet::quiet_ways;
 pub use rail_points::{next_branch, settable_branches};
 pub use stop_signs::{is_stop_sign, mark_stop_signs};
 #[cfg(test)]
@@ -31,7 +34,7 @@ use ai_state::smooth01;
 pub use ai_state::{
     AiState, BODY_MAX_LEAD, BODY_SLACK, BodyLink, EMERGENCY_LIMIT_FACTOR, EMERGENCY_LIMIT_PLUS,
     Envelope, JERK, LaneChange, Lead, MAX_BRAKE, ORDINARY_BRAKE, SIGNAL_BEFORE_CHANGE,
-    STOP_LINE_GAP, Way, arrival_time, ramp_progress_for,
+    STOP_LINE_GAP, Way, arrival_time, fast_reach, ramp_progress_for,
 };
 pub use chain_load::{LaneLoad, NO_DENSITY_FILL, load_group};
 pub use extend::LINK_TOLERANCE;
@@ -66,6 +69,10 @@ pub struct Network {
     /// Lanes by the cell containing their start. Population only needs lane starts near
     /// a viewer; the geometry grid above can contain the same long lane in many cells.
     pub start_grid: HashMap<(i32, i32), Vec<usize>>,
+    /// Closed lanes with an open spline laid on their start whose end is not loaded yet, and the
+    /// lanes loaded before that the last `extend` opened or closed (see `open_covered_lanes`).
+    pub half_covered: Vec<usize>,
+    pub reopened: Vec<usize>,
     /// Per street lane: where the other street and rail lanes of its junction object cross
     /// it or run into its end (`conflicts` with the places).
     pub crossings: Vec<Vec<Crossing>>,
@@ -75,6 +82,9 @@ pub struct Network {
     /// Per lane: how far a vehicle can drive from its start before the network ends (m, at
     /// most `REACH_MAX`; lanes closed to cars do not count as a way on).
     pub reach: Vec<f32>,
+    /// An ambient car taking this lane can only end up at a road end in view.
+    /// Rebuilt at population time, independently of timetable routes and reach.
+    pub visible_end: Vec<bool>,
     /// The map drives on the left (`global.cfg` `[lht]`): priority to the left, the
     /// oncoming lane on the right, turning right across the oncoming traffic.
     pub left_hand: bool,

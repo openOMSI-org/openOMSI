@@ -101,13 +101,11 @@ fn apply_optional_bus_visual(
     st: &mut PersonView,
     ty: &HumanType,
     bones: &mut [glam::Affine3A; omsi_sim::human::SLOTS],
-    enhanced: bool,
     camera: DVec3,
     dt: f32,
 ) {
     if p.hail_target.is_some() || st.hail_strength > 0.001 || st.full_look_strength > 0.001 {
-        let eligible = enhanced
-            && !p.puppet
+        let eligible = !p.puppet
             && p.hidden.is_none()
             && matches!(p.place, Place::Ground)
             && p.hail_target.is_some()
@@ -132,13 +130,9 @@ fn apply_optional_bus_visual(
             ((signalling as u8 as f32) - st.hail_strength).clamp(-dt * 2.8, dt * 2.8);
         st.full_look_strength +=
             ((reacting as u8 as f32) - st.full_look_strength).clamp(-dt * 2.8, dt * 2.8);
-        if !enhanced {
-            st.hail_strength = 0.0;
-            st.full_look_strength = 0.0;
-        }
         let wave = st.hail_wrist.advance(st.hail_strength > 0.001, dt, p.id);
         let looking = st.hail_strength.max(st.full_look_strength);
-        if looking > 0.001 && enhanced && !p.puppet {
+        if looking > 0.001 && !p.puppet {
             let target = p
                 .hail_target
                 .and_then(|bus| omsi_sim::human::hail_look_target(p.position, p.heading, bus));
@@ -392,9 +386,10 @@ impl Humans {
                     ty,
                     variant,
                     position,
+                    player,
                 } => {
                     // (drawn as an avatar of the same kind when the player wants them)
-                    let picked = if view.avatars {
+                    let picked = if view.avatars && !player {
                         avatars::pool().and_then(|p| p.pick(id, &ty, &view.own))
                     } else {
                         None
@@ -436,8 +431,9 @@ impl Humans {
                     st.seat_known = false;
                     st.seat_want = 0.0;
                     // (somebody who came before the avatars were loaded gets one later, see `pose`)
-                    st.avatar_checked = (!view.avatars || avatars::pool().is_some())
-                        && picked.is_none() == avatar.is_none();
+                    st.avatar_checked = player
+                        || (!view.avatars || avatars::pool().is_some())
+                            && picked.is_none() == avatar.is_none();
                     st.made_as = (Arc::as_ptr(&ty) as usize, variant);
                     st.avatar = avatar;
                 }
@@ -902,6 +898,19 @@ fn gpu_skinning_allowed(
     enhanced_poses && device_type == wgpu::DeviceType::DiscreteGpu
 }
 
+/// `gpu_skinning_allowed` on this graphics card (it is cloned for its type: ask once).
+pub(super) fn skins_on_gpu(renderer: &Renderer, enhanced_poses: bool) -> bool {
+    let device_type = renderer
+        .adapter()
+        .map_or(wgpu::DeviceType::Other, |a| a.get_info().device_type);
+    gpu_skinning_allowed(
+        device_type,
+        enhanced_poses,
+        omsi_cfg::flags::OMSI_SKIN_CPU.is_set(),
+        omsi_cfg::flags::OMSI_SKIN_GPU.is_set(),
+    )
+}
+
 impl PeopleView {
     /// The people who came before the avatars were loaded: drawn as theirs now (their
     /// meshes given back as those of somebody gone).
@@ -1045,23 +1054,7 @@ impl PeopleView {
         }
         let n_due = due.iter().filter(|d| **d).count();
         let enhanced = self.enhanced_poses;
-        let gpu_skin = match self.gpu_skin {
-            Some(allowed) => allowed,
-            None => {
-                // (the adapter is cloned for its type only: once a session)
-                let device_type = renderer
-                    .adapter()
-                    .map_or(wgpu::DeviceType::Other, |a| a.get_info().device_type);
-                let allowed = gpu_skinning_allowed(
-                    device_type,
-                    enhanced,
-                    omsi_cfg::flags::OMSI_SKIN_CPU.is_set(),
-                    omsi_cfg::flags::OMSI_SKIN_GPU.is_set(),
-                );
-                self.gpu_skin = Some(allowed);
-                allowed
-            }
-        };
+        let gpu_skin = *(self.gpu_skin).get_or_insert_with(|| skins_on_gpu(renderer, enhanced));
         let buses: HashMap<_, _> = if enhanced {
             frame.buses.iter().map(|b| (b.id, b)).collect()
         } else {
@@ -1098,7 +1091,7 @@ impl PeopleView {
                 animation::keep_seated_arms_inside(p, &ty, st.glide, &frame.buses, &mut bones);
                 bones
             };
-            apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
+            apply_optional_bus_visual(p, st, &ty, &mut bones, camera, dt);
             belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, fits, dt);
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);
             let held = &mut st.worn.things.held;
@@ -1244,14 +1237,7 @@ impl PeopleView {
                                 continue;
                             };
                             if !st.skin_ready[k] {
-                                let skin: Vec<omsi_render::SkinVertex> = m
-                                    .skin
-                                    .iter()
-                                    .map(|i| omsi_render::SkinVertex {
-                                        bones: i.slot,
-                                        weights: i.weight,
-                                    })
-                                    .collect();
+                                let skin = omsi_scene::driver::skin_vertices(m);
                                 st.skin_ready[k] =
                                     renderer.set_mesh_skin(scene, *id, &m.data, &skin);
                             }

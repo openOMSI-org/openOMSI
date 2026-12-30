@@ -18,6 +18,8 @@ mod follow_vehicle;
 pub(crate) mod hand_over;
 mod move_here;
 mod multiplayer;
+pub(crate) mod online_rules;
+mod overlay_offer;
 pub(crate) mod radio_panel;
 pub(crate) mod take_control;
 pub(crate) use dest_form::open as open_dest_form;
@@ -28,6 +30,7 @@ mod preview;
 pub(crate) mod quick_menu;
 pub(crate) mod remote_panel;
 pub(crate) mod remove_car;
+mod replay_panel;
 pub(crate) mod setvar_editor;
 pub(crate) mod trip_summary;
 pub(crate) mod view_editor;
@@ -58,6 +61,8 @@ pub(crate) struct GamePanels {
     pub(crate) radio: Option<radio_panel::RadioPanel>,
     pub(crate) remote: Option<remote_panel::RemotePanel>,
     pub(crate) overlay: bool,
+    pub(crate) overlay_offer: overlay_offer::OverlayOffer,
+    pub(crate) online_rules: online_rules::OnlineRules,
     pub(crate) setvars: Option<setvar_editor::SetvarEditor>,
     pub(crate) device: Option<omsi_launcher_model::bus_devices::Editor>,
     /// The bus last read again without its equipment, for a session.
@@ -67,8 +72,12 @@ pub(crate) struct GamePanels {
     pub(crate) take: Option<u64>,
     /// The bus driven is to go to the AI: what it would do with it.
     pub(crate) give: Option<hand_over::Offer>,
+    /// The barriers of closed roads (#5336).
+    pub(crate) barriers: crate::app_impl::road_closures::Barriers,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
+    /// Playback buttons while a replay is shown (`Some(playing)`).
+    pub(crate) replay: Option<bool>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.
     keyboard: bool,
 }
@@ -76,6 +85,10 @@ pub(crate) struct GamePanels {
 impl GamePanels {
     /// Whether any panel is open.
     pub(crate) fn any(&self) -> bool {
+        self.overlay_offer.shown || self.online_rules.shown || self.any_asked_for()
+    }
+
+    fn any_asked_for(&self) -> bool {
         self.multiplayer.is_some()
             || self.quick.is_some()
             || self.trip.is_some()
@@ -86,10 +99,20 @@ impl GamePanels {
             || self.take.is_some()
             || self.give.is_some()
             || self.remove.is_some()
+            || self.replay.is_some()
             || self.remote.is_some()
             || self.overlay
             || self.setvars.is_some()
             || self.device.is_some()
+    }
+
+    /// For the photo mode, which draws no panels and needs the mouse.
+    pub(crate) fn put_offer_away(&mut self) {
+        self.overlay_offer.shown = false;
+        self.online_rules.shown = false;
+        if !self.any() {
+            self.ui.set_focus(GAME, false);
+        }
     }
 
     /// Whether the panels have the mouse.
@@ -291,9 +314,12 @@ impl crate::App {
                 "take" => take_control::click(self, el),
                 "give" => hand_over::click(self, el),
                 "remove" => remove_car::click(self, el),
+                "replay" => replay_panel::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
                 "overlay" => overlay_panel::click(self, el),
+                "overlay_offer" => overlay_offer::click(self, el),
+                "online_rules" => online_rules::click(self, el),
                 "setvars" => setvar_editor::click(self, el),
                 "device" => device_editor::click(self, el),
                 _ => {}
@@ -310,6 +336,9 @@ impl crate::App {
             }
         }
         self.trip_report_opens(dt);
+        online_rules::frame(self);
+        overlay_offer::frame(self, dt);
+        self.menus.game_panels.replay = self.replay_playing();
         let pal = crate::themes::palette(self.settings.is_light_theme());
         // (the quick menu's tile under the mouse is the one chosen, its name shown)
         let gp = &mut self.menus.game_panels;
@@ -389,6 +418,13 @@ impl crate::App {
                     .map(|(n, id)| remove_car::panel(&n, follow_vehicle::row(self, id), pal)),
             ),
             (
+                "replay",
+                self.menus
+                    .game_panels
+                    .replay
+                    .map(|playing| replay_panel::panel(playing, pal)),
+            ),
+            (
                 "radio",
                 self.menus
                     .game_panels
@@ -410,6 +446,22 @@ impl crate::App {
                     .game_panels
                     .overlay
                     .then(|| overlay_panel::panel(self, pal)),
+            ),
+            (
+                "overlay_offer",
+                self.menus
+                    .game_panels
+                    .overlay_offer
+                    .shown
+                    .then(|| overlay_offer::panel(overlay_offer::top(self), pal)),
+            ),
+            (
+                "online_rules",
+                self.menus
+                    .game_panels
+                    .online_rules
+                    .shown
+                    .then(|| online_rules::panel(overlay_offer::top(self), pal)),
             ),
             (
                 "setvars",
@@ -646,7 +698,14 @@ impl crate::App {
             view_editor::close(self, false);
             return true;
         }
-        device_editor::close(self)
+        if device_editor::close(self) || online_rules::close(self) || overlay_offer::close(self) {
+            return true;
+        }
+        if self.menus.game_panels.replay.take().is_some() {
+            self.end_replay();
+            return true;
+        }
+        false
     }
 
     /// Alt pressed and let go with nothing else between: OMSI 2's quick menu opens (or

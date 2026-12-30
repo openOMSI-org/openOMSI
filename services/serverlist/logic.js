@@ -22,7 +22,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/;
 export function cleanText(v, max, blocked = []) {
   if (typeof v !== "string") return "";
   if (CONTROL.test(v)) return null;
-  const t = v.split(/\s+/).filter(Boolean).join(" ").slice(0, max);
+  const t = v.split(/\s+/).filter(Boolean).join(" ").slice(0, max).toWellFormed(); // (the launcher refuses JSON with half an emoji)
   const low = t.toLowerCase();
   if (/(https?:|www\.|discord\.gg|t\.me\/|\.com\b|\.gg\b)/.test(low)) return null;
   if (blocked.some((b) => b && low.includes(b))) return null;
@@ -109,7 +109,7 @@ export function checkIcon(b64) {
 // A text as a listing keeps it: spaces folded, cut to size (what `cleanText` does before it
 // looks for anything else).
 export function foldText(v, max) {
-  return typeof v === "string" ? v.split(/\s+/).filter(Boolean).join(" ").slice(0, max) : "";
+  return typeof v === "string" ? v.split(/\s+/).filter(Boolean).join(" ").slice(0, max).toWellFormed() : "";
 }
 
 // What the status page of a server must say for it to be listed: the challenge, and the name

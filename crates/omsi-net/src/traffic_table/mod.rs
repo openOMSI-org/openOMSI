@@ -9,6 +9,8 @@
 //!   changes of the rows it acknowledged (`wire`).
 //! * [`ClientTable`] (a client): the rows it was told of with their last poses, and where
 //!   each is between them (`ClientTable::sample`).
+//! * [`HostTime`] and [`Glide`] (a client): which moment of them is drawn, and a vehicle that
+//!   does not hop when a guess was wrong.
 //!
 //! `docs/TRAFFIC_TABLE.md` has the format and the reasons for it. Nothing here knows of the
 //! game: the host's game writes the table from its traffic simulation (`omsi-app`'s
@@ -17,9 +19,11 @@
 pub mod client;
 pub mod ids;
 pub mod loopback;
+pub mod playback;
 pub mod row;
 pub mod server;
 pub mod table;
+pub mod trip;
 pub mod wire;
 
 #[cfg(test)]
@@ -27,6 +31,7 @@ mod tests;
 
 pub use client::{ClientTable, Event, Pose};
 pub use ids::{REUSE_DELAY, TrafficId};
+pub use playback::{Glide, HostTime};
 pub use row::{Kind, Look, Meta, Row};
 pub use server::ClientSync;
 pub use table::TrafficTable;

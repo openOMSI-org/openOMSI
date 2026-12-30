@@ -15,7 +15,7 @@ impl App {
             None => {}
         }
     }
-    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32, bool)> {
+    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<crate::ui::NameTag> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();
         };
@@ -108,6 +108,7 @@ impl App {
         }
         // the photo mode: the photo and its panel, none of the game's interface
         if self.photo.is_some() {
+            self.menus.game_panels.put_offer_away();
             if let (Some(scene), Some(r)) = (self.scene.as_mut(), self.renderer.as_ref()) {
                 scene.overlays.clear();
                 if let Some(ui) = self.ui.as_mut() {
@@ -158,6 +159,7 @@ impl App {
         self.frame_plugin_panels(dt, hud);
         // the game's own panels (the quick menu, the forms, ...: `game_panels`)
         self.step_exercises(dt);
+        self.step_barriers();
         self.frame_game_panels(dt, hud);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes
         // and the menus - drawn after them, they covered the pause menu (#1880)
@@ -422,6 +424,21 @@ impl App {
                     text,
                     left,
                     total: left,
+                },
+            );
+        }
+        for (player, bus) in self.net.remotes.another_bus.notes.drain(..) {
+            let text = omsi_ui::i18n::tr_fill(
+                "{player} drives {bus}, which you do not have: another bus is shown in its place",
+                &[("{player}", &player), ("{bus}", &bus)],
+            );
+            crate::ui::push_notice(
+                &mut self.menus.notices,
+                crate::ui::Notice {
+                    kind: crate::ui::NoticeKind::Info,
+                    text,
+                    left: 10.0,
+                    total: 10.0,
                 },
             );
         }

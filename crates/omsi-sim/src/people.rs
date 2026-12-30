@@ -70,6 +70,7 @@ pub mod spawn;
 pub mod populate;
 #[rustfmt::skip]
 pub mod buses;
+pub mod sway;
 #[rustfmt::skip]
 pub mod door_requests;
 #[rustfmt::skip]
@@ -113,6 +114,7 @@ pub(crate) mod ticket_inspection;
 #[rustfmt::skip]
 pub mod bodies;
 mod boarding_order;
+mod bus_comes;
 #[rustfmt::skip]
 pub mod entry_doors;
 #[rustfmt::skip]
@@ -133,11 +135,14 @@ mod seat_change;
 mod stop_share;
 mod tip_up;
 pub use access::AccessPhase;
+pub use bus_comes::Arrival;
+pub use floor_feel::FloorFeel;
 #[rustfmt::skip]
 pub mod money;
 pub mod aisle_room;
 pub mod card_payment;
 mod fall;
+mod floor_feel;
 mod floor_room;
 pub mod make_room;
 mod near_stop;
@@ -199,6 +204,8 @@ mod day_mood_tests;
 mod board_when_stopped_tests;
 #[cfg(test)]
 mod boarding_queue_tests;
+#[cfg(test)]
+mod bogie_frame_tests;
 #[cfg(test)]
 mod door_complaints_tests;
 #[cfg(test)]

@@ -253,8 +253,9 @@ pub fn route_arrows_from_text(text: &str) -> (bool, bool) {
 }
 
 /// A phone's defaults where they are not a computer's.
-fn phone_defaults() -> [(&'static str, Value); 14] {
+fn phone_defaults() -> [(&'static str, Value); 15] {
     [
+        ("ai_cyclists", json!(false)),
         ("anisotropy", json!(4)),
         ("ssao", json!(false)),
         ("shadow_size", json!(1024)),
@@ -392,12 +393,16 @@ fn migrate(v: &mut Value, version: i64, phone: bool) {
             v["audio_headphones"] = json!("auto");
         }
     }
+    // before version 10 the launcher wrote its default `discord_status=0` for everybody
+    if version < 10 {
+        v["discord_status"] = json!(true);
+    }
 }
 
 /// The `settings.cfg` text for the page's values `v`; the lines of the `old` file that the
 /// page does not manage (keys of newer games, hand-written switches) are kept.
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
-    let mut text = "# openOMSI settings (written by the launcher)\nversion=9\n".to_string();
+    let mut text = "# openOMSI settings (written by the launcher)\nversion=10\n".to_string();
     for setting in SETTINGS {
         let _ = writeln!(text, "{}={}", setting.key, setting.write(v));
     }

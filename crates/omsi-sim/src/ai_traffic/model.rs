@@ -73,7 +73,7 @@ pub struct AiCar {
     /// A car it does not take for its lead until the time given: two that had each other
     /// for their lead (see `Traffic::break_lead_pairs`).
     pub ignore_lead: Option<(u64, f64)>,
-    /// It drives on through `ignore_lead` close ahead this step: at walking pace only
+    /// It has been released from a nearby lane conflict and may only creep
     /// (`IGNORE_CREEP`), as OMSI lets the one of a blockade go first at 5 km/h.
     pub ignoring: bool,
     /// The lane beyond a red light it has come to a halt at, to turn on red there
@@ -127,6 +127,8 @@ pub struct AiCar {
     pub fresh: f32,
     /// The car it lets go first at the next merge (by id).
     pub merge_after: Option<u64>,
+    /// Its odometer where it last stood for `ZIP_WAIT` s: its turn at a joint lasts from there.
+    pub turn_from: f32,
     /// The AI bus it lets out of its bay (by id, `TrafficSim::let_ai_bus_out`): once it has
     /// begun to, it keeps braking for it though the gap falls below a comfortable stop.
     pub letting_bus: Option<u64>,
@@ -332,10 +334,14 @@ pub struct Footprint {
 
 /// A car's own footprint, grown forward by `ahead` metres.
 pub fn car_foot(c: &AiCar, ahead: f32) -> Footprint {
+    car_foot_at(c, c.vehicle.position, c.vehicle.heading, ahead)
+}
+
+pub(super) fn car_foot_at(c: &AiCar, pos: DVec3, heading: f64, ahead: f32) -> Footprint {
     let st = &c.state;
-    let h = c.vehicle.heading.to_radians();
+    let h = heading.to_radians();
     let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));
-    let center = c.vehicle.position.truncate() + fwd * ((st.front + ahead - st.rear) * 0.5) as f64;
+    let center = pos.truncate() + fwd * ((st.front + ahead - st.rear) * 0.5) as f64;
     Footprint {
         car: usize::MAX,
         center,
@@ -344,7 +350,7 @@ pub fn car_foot(c: &AiCar, ahead: f32) -> Footprint {
         half_len: ((st.front + ahead + st.rear) * 0.5) as f64,
         half_w: c.half_width as f64,
         speed: st.signed_speed(),
-        z: c.vehicle.position.z,
+        z: pos.z,
     }
 }
 
@@ -584,24 +590,9 @@ pub fn rail_track_behind(
             if s >= 0.0 {
                 break;
             }
-            let start = net.lanes[lane].headings.first().copied().unwrap_or(0.0);
-            let before = net
-                .prev
-                .get(lane)
-                .into_iter()
-                .flatten()
-                .copied()
-                .filter(|&p| net.lanes[p].kind == LaneKind::Rail)
-                .min_by(|&a, &b| {
-                    let turn = |p: usize| {
-                        crate::traffic::wrap_deg(
-                            start - net.lanes[p].headings.last().copied().unwrap_or(start),
-                        )
-                        .abs()
-                    };
-                    turn(a).total_cmp(&turn(b))
-                });
-            let Some(p) = before else { break 'walk };
+            let Some(p) = net.rail_before(lane) else {
+                break 'walk;
+            };
             s += net.lanes[p].length();
             lane = p;
         }
@@ -671,6 +662,25 @@ pub fn scale_reaction(reaction: f32, factor: f32) -> f32 {
     }
     let floor = crate::ai_motion::PULL_OUT_WAIT.min(reaction);
     (reaction * factor).max(floor)
+}
+
+/// The top speed of a random car (km/h).
+pub const MAX_CAR_KMH: f32 = 130.0;
+
+/// The most a random car's driver makes of the limit, whatever its file says.
+pub const FASTEST_HABIT: f32 = 1.6;
+
+/// How fast, relative to the limit, a driver out of the ordinary goes. None: an ordinary one.
+fn speed_habit(seed: u64) -> Option<f32> {
+    let kind = random::draw(seed, 0x4841_4249_5400);
+    let (lo, hi) = match kind {
+        // (rare: each one leads a queue behind him, #4978)
+        k if k < 0.03 => (0.75, 0.9),
+        k if k < 0.25 => (1.15, 1.35),
+        k if k < 0.33 => (1.35, FASTEST_HABIT),
+        _ => return None,
+    };
+    Some(lo + (hi - lo) * random::draw(seed, 0x4841_4249_5401))
 }
 
 /// The driver of a random car: how fast, how close, how patient (see `AiState`).
@@ -987,8 +997,20 @@ mod pedal_tests {
 
 #[cfg(test)]
 mod personality_tests {
-    use super::personality;
+    use super::{FASTEST_HABIT, personality, speed_habit};
     use crate::traffic::AiState;
+
+    #[test]
+    fn many_drivers_speed_and_few_dawdle() {
+        let n = 20_000u64;
+        let habits: Vec<f32> = (0..n).filter_map(speed_habit).collect();
+        let share =
+            |of: &dyn Fn(f32) -> bool| habits.iter().filter(|h| of(**h)).count() as f32 / n as f32;
+        assert!((share(&|h| h < 1.0) - 0.03).abs() < 0.01);
+        assert!((share(&|h| h > 1.0) - 0.30).abs() < 0.02);
+        assert!((share(&|h| h > 1.35) - 0.08).abs() < 0.01);
+        assert!(habits.iter().all(|h| (0.75..=FASTEST_HABIT).contains(h)));
+    }
 
     #[test]
     fn no_ordinary_driver_leads_a_queue_well_under_the_limit() {
@@ -1116,12 +1138,19 @@ impl TrafficSim {
         // heavy vehicles (trucks, vans) cruise slower, which is what gets them overtaken
         let heavy = ty.def.mass > 6.0 || bus.is_some();
         personality(&mut state, seed, heavy, ty.def.rowdy_factor);
-        if bus.is_none()
-            && kind == LaneKind::Street
-            && !is_bicycle(&ty.def)
-            && random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5)
-        {
-            state.desire *= 1.15;
+        if bus.is_none() && kind == LaneKind::Street && !is_bicycle(&ty.def) {
+            // (a file's calm driver keeps its pace, and none of a file's is slowed further)
+            let suits = |habit: &f32| match ty.def.rowdy_factor {
+                Some((a, b)) => a + b >= 0.0 && *habit > state.desire.max(1.0),
+                None => true,
+            };
+            if let Some(habit) = speed_habit(seed).filter(|h| !heavy && suits(h)) {
+                state.desire = habit;
+            } else if random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5) {
+                state.desire *= 1.15;
+            }
+            // (who overtakes counts on nobody faster coming the other way: `oncoming_speed`)
+            state.desire = state.desire.min(FASTEST_HABIT);
         }
         state.reaction = scale_reaction(state.reaction, self.reaction_factor);
         state.max_speed_kmh = if kind == LaneKind::Air {
@@ -1136,10 +1165,11 @@ impl TrafficSim {
             80.0 + (seed % 10) as f32
         } else if kind == LaneKind::Street && is_bicycle(&ty.def) {
             state.is_bicycle = true;
+            state.cyclist = super::cyclists::is_ours(&ty.def);
             // Stock bicycles stay at 15-21 km/h (#327), without capping light motorbikes (#2959).
             15.0 + (seed % 7) as f32
         } else {
-            100.0
+            MAX_CAR_KMH
         };
         // (with the realistic physics a tram or a train pulls as its class does: the pull falls
         // with speed at the class's power; its brakes and its jerk stay the traffic's)
@@ -1269,6 +1299,7 @@ impl TrafficSim {
             given: false,
             fresh: 1.5,
             merge_after: None,
+            turn_from: f32::NEG_INFINITY,
             letting_bus: None,
             letting_in: None,
             holding: None,

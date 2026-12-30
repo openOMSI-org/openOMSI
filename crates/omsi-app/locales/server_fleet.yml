@@ -33,6 +33,7 @@ _version: 2
   ms: "Muat turun kenderaan pelayan"
   tl: "I-download ang sasakyan mula sa server"
 
+  bg: "Скачане на сървъра"
 "Download and join":
   es: "Descargar y entrar"
   zh-tw: "下載並加入"
@@ -64,6 +65,7 @@ _version: 2
   ms: "Muat turun dan sertai"
   tl: "I-download at sumali"
 
+  bg: "Изтеглете и се присъединете"
 "The selected bus or repaint may need files from this server. Matching local files are reused; other files are checked and cached for this session without replacing your installed mods. Continue?":
   es: "El autobús o la pintura seleccionados pueden necesitar archivos de este servidor. Se reutilizarán los archivos locales idénticos; los demás se verificarán y guardarán en la caché de esta sesión sin sustituir los mods instalados. ¿Continuar?"
   zh-tw: "所選巴士或塗裝可能需要從此伺服器下載檔案。相同的本機檔案會重複使用；其他檔案會經過驗證並暫存於本次連線，不會取代已安裝的模組。要繼續嗎？"
@@ -95,6 +97,7 @@ _version: 2
   ms: "Bas atau corak yang dipilih mungkin memerlukan fail daripada pelayan ini. Fail setempat yang sepadan digunakan semula; fail lain disahkan dan disimpan dalam cache sesi ini tanpa menggantikan mod yang dipasang. Teruskan?"
   tl: "Maaaring mangailangan ng mga file mula sa server ang napiling bus o pintura. Gagamitin muli ang magkatugmang lokal na file; susuriin at ika-cache ang iba para sa sesyong ito nang hindi pinapalitan ang naka-install na mods. Magpatuloy?"
 
+  bg: "Възможно е избраният автобус или репейнт да се нуждае от файлове от този сървър. Съответните локални файлове се използват повторно; други файлове се проверяват и съхраняват в кеш за тази сесия, без да се заменят инсталираните модове."
 "Preview available after the server bus is downloaded":
   es: "La vista previa estará disponible después de descargar el autobús del servidor"
   zh-tw: "下載伺服器巴士後即可預覽"
@@ -126,6 +129,7 @@ _version: 2
   ms: "Pratonton tersedia selepas bas dimuat turun daripada pelayan"
   tl: "Magiging available ang preview pagkatapos ma-download ang bus mula sa server"
 
+  bg: "Предварително преглеждане е налично след сваляне на сървърния автобус"
 "This bus and its selected paint will be checked against the server and downloaded when needed.":
   es: "Este autobús y la pintura seleccionada se verificarán con el servidor y se descargarán cuando sea necesario."
   zh-tw: "此巴士及所選塗裝會與伺服器核對，並在需要時下載。"
@@ -157,6 +161,7 @@ _version: 2
   ms: "Bas dan corak yang dipilih akan diperiksa dengan pelayan dan dimuat turun jika perlu."
   tl: "Susuriin sa server ang bus at napiling pintura at ida-download kung kailangan."
 
+  bg: "Този автобус и избраната от него боя ще бъдат проверени срещу сървъра и свалени при необходимост."
 "Confirm the server download before joining.":
   es: "Confirma la descarga del servidor antes de entrar."
   zh-tw: "加入前請確認下載伺服器檔案。"
@@ -188,6 +193,7 @@ _version: 2
   ms: "Sahkan muat turun daripada pelayan sebelum menyertai."
   tl: "Kumpirmahin ang pag-download mula sa server bago sumali."
 
+  bg: "Потвърдете свалянето на сървъра, преди да се присъедините."
 "The server has not announced a downloadable version of this bus. Choose another bus or contact the server owner.":
   es: "El servidor no ha anunciado una versión descargable de este autobús. Elige otro autobús o contacta con el administrador del servidor."
   zh-tw: "伺服器未提供可下載的此巴士版本。請選擇其他巴士或聯絡伺服器管理員。"
@@ -219,6 +225,7 @@ _version: 2
   ms: "Pelayan belum menawarkan versi bas ini untuk dimuat turun. Pilih bas lain atau hubungi pentadbir pelayan."
   tl: "Walang inialok na nada-download na bersyon ng bus na ito ang server. Pumili ng ibang bus o makipag-ugnayan sa administrator ng server."
 
+  bg: "Сервърът не е обявил изтегляема версия на този автобус. Изберете друг автобус или се свържете с собственика на сървъра."
 "Offered by the joined server; its verified version is downloaded for this session.":
   es: "Ofrecido por el servidor conectado; su versión verificada se descarga para esta sesión."
   zh-tw: "由已加入的伺服器提供；經驗證的版本會下載供本次連線使用。"
@@ -250,6 +257,7 @@ _version: 2
   ms: "Ditawarkan oleh pelayan yang disertai; versi yang disahkan dimuat turun untuk sesi ini."
   tl: "Inaalok ng sinalihang server; ida-download ang na-verify na bersyon para sa sesyong ito."
 
+  bg: "Предлага се от присъединен сървър; неговата верифицирана версия се изтегля за тази сесия."
 "Server bus: preview is available after verified download":
   be: "Аўтобус сервера: прагляд будзе даступны пасля правераннага спампоўвання"
   ca: "Autobús del servidor: la previsualització estarà disponible després de la descàrrega verificada"
@@ -281,6 +289,7 @@ _version: 2
   zh: "服务器巴士：经验证下载后可预览"
   zh-tw: "伺服器巴士：經驗證下載後可預覽"
 
+  bg: "Серверен автобус: предварителната версия е достъпна след потвърден изтегляне"
 "Server vehicle: downloaded on start":
   be: "Транспарт сервера: спампоўваецца пры запуску"
   ca: "Vehicle del servidor: es descarrega en començar"
@@ -312,6 +321,7 @@ _version: 2
   zh: "服务器车辆：开始时下载"
   zh-tw: "伺服器車輛：開始時下載"
 
+  bg: "Серверно средство: свалено при старт"
 "Server-only bus: required files will be verified and fetched for this session when you start.":
   be: "Аўтобус толькі на серверы: патрэбныя файлы будуць правераны і спампаваны для гэтага сеанса пры запуску."
   ca: "Autobús només del servidor: els fitxers necessaris es verificaran i es descarregaran per a aquesta sessió quan comencis."
@@ -343,6 +353,7 @@ _version: 2
   zh: "仅服务器提供的巴士：开始时将为本次会话验证并获取所需文件。"
   zh-tw: "僅伺服器提供的巴士：開始時將為本次工作階段驗證並取得所需檔案。"
 
+  bg: "Автобус само за сървър: необходимите файлове ще бъдат проверени и извлечени за тази сесия, когато започнете."
 "The server has no available vehicles":
   be: "На серверы няма даступнага транспарту"
   ca: "El servidor no té cap vehicle disponible"
@@ -373,3 +384,4 @@ _version: 2
   vi: "Máy chủ không có phương tiện nào khả dụng"
   zh: "服务器没有可用的车辆"
   zh-tw: "伺服器沒有可用的車輛"
+  bg: "Сервърът няма налични превозни средства"

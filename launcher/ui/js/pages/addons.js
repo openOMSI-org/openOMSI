@@ -38,12 +38,12 @@ export function AddonsPage() {
       </div>
     </${Notice}>`}
     ${list == null && !error && html`<div class="row muted"><${Spinner} /></div>`}
-    ${list?.length === 0 && html`<${Card}><${Empty} icon="globe" title="No add-on yet" /></${Card}>`}
+    ${list?.length === 0 && html`<${Card}><${Empty} icon="box" title="No add-on yet" /></${Card}>`}
     <div class="grid-2">
       ${(list || []).map((a) => html`<${Card} key=${a.id}>
         <div class="stack">
           <div class="row">
-            <${Picture} src=${a.icon?.startsWith('data:image/') ? a.icon : null} icon="globe" class="addon-icon" />
+            <${Picture} src=${a.icon?.startsWith('data:image/') ? a.icon : null} icon="box" class="addon-icon" />
             <div class="grow"><b>${a.name}</b><div class="muted small">${t('by {author}', { author: a.author })}</div></div>
           </div>
           <p class="dim">${a.translations?.[language()] || a.description}</p>

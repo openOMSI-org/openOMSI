@@ -304,7 +304,6 @@ impl VehicleInstance {
         swap(&mut self.damage, &mut t.damage);
         swap(&mut self.marks, &mut t.marks);
         swap(&mut self.broken_glass, &mut t.broken_glass);
-        swap(&mut self.glass_broken, &mut t.glass_broken);
     }
 
     /// Run `f`, the damage code, on every coupled part.
@@ -316,32 +315,48 @@ impl VehicleInstance {
         self.trailers = parts;
     }
 
+    /// The frame is over: the glass its blows reached breaks at the next step.
+    pub fn frame_drawn(&mut self) {
+        self.damage.frame_drawn();
+        (self.trailers.iter_mut()).for_each(|t| t.damage.frame_drawn());
+    }
+
     /// The oldest broken pane the view has not drawn, taken off its list: the part it is on
-    /// (0: the vehicle itself, then its coupled parts) and the pane, its point in the mesh's
-    /// frame.
+    /// (0: the vehicle itself, then its coupled parts) and the pane.
     pub fn next_broken_glass(&mut self) -> Option<(usize, BrokenGlass)> {
-        let parts = self
-            .trailers
-            .iter_mut()
-            .map(|t| (&mut t.broken_glass, &t.mesh_transforms));
-        std::iter::once((&mut self.broken_glass, &self.mesh_transforms))
-            .chain(parts)
+        self.frame_drawn();
+        std::iter::once(&mut self.broken_glass)
+            .chain(self.trailers.iter_mut().map(|t| &mut t.broken_glass))
             .enumerate()
-            .find_map(|(part, (panes, transforms))| {
-                std::iter::from_fn(|| panes.pop_front()).find_map(|g| {
-                    let point = transforms.get(g.mesh)?.inverse().transform_point3(g.point);
-                    Some((part, BrokenGlass { point, ..g }))
-                })
-            })
+            .find_map(|(part, panes)| Some((part, panes.pop_front()?)))
     }
 
     /// The oldest dent, scratch or fallen pane the view has not drawn, taken off its list,
     /// with its part as [`Self::next_broken_glass`] gives it.
     pub fn next_body_mark(&mut self) -> Option<(usize, BodyMark)> {
+        // (none goes ahead of the glass the same blow breaks)
+        if self.damage.looks_for_glass() || self.trailers.iter().any(|t| t.damage.looks_for_glass())
+        {
+            return None;
+        }
         std::iter::once(&mut self.marks)
             .chain(self.trailers.iter_mut().map(|t| &mut t.marks))
             .enumerate()
             .find_map(|(part, marks)| Some((part, marks.pop_front()?)))
+    }
+
+    /// The damage the view draws in one frame, off the lists: one pane at most, for its cracks
+    /// or its fall take a few milliseconds. No mark goes ahead of a pane broken before it.
+    pub fn next_damage(&mut self) -> (Option<(usize, BrokenGlass)>, Vec<(usize, BodyMark)>) {
+        let glass = self.next_broken_glass();
+        let mut marks = Vec::new();
+        while glass.is_none()
+            && !matches!(marks.last(), Some((_, BodyMark::PaneLost { .. })))
+            && let Some(mark) = self.next_body_mark()
+        {
+            marks.push(mark);
+        }
+        (glass, marks)
     }
 
     /// The type and the position of part `part` (0: the vehicle itself).

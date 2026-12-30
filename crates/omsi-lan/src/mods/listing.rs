@@ -1,4 +1,4 @@
-//! The host's list of its session's files (`collect`) as the player's `share_my_bus` has it
+//! The host's list of its session's files (`collect`) as the player's `upload::sharing` has it
 //! now, not as it was when the session was opened: turned off while hosting, the next `LIST`
 //! has nothing of the host's bus, and a file of a list a player fetched before is served only
 //! if the list without the bus has it too.
@@ -185,12 +185,13 @@ mod tests {
                         sha256: "0".repeat(64),
                     })
                     .collect(),
+                allowed_only: true,
             },
             files.iter().map(PathBuf::from).collect(),
         )
     }
 
-    /// Greptile on #4942: turning `share_my_bus` off while hosting withdraws the host's bus -
+    /// Greptile on #4942: turning `upload::sharing` off while hosting withdraws the host's bus -
     /// the list asked for after it has none of it, and a file of the list fetched before is no
     /// longer served; the map's files still are. Turned on again, the bus is listed again.
     #[test]

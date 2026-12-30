@@ -6,6 +6,7 @@ fn session() -> View {
         my_id: 1,
         rights: Some(Role::Admin),
         voice: true,
+        rules_wait: false,
         time: 21600.0,
         speed: 1.0,
         traffic: Some(120),
@@ -36,6 +37,7 @@ fn session() -> View {
                 aboard: None,
                 online_secs: 60,
                 voice_muted: false,
+                ping_ms: None,
                 admin: (i == 0).then_some(Role::Admin),
             })
             .collect(),
@@ -424,4 +426,41 @@ fn online_write_preview() {
             .unwrap();
         });
     }
+    let tr = |t: &str| omsi_ui::tr(t).into_owned();
+    let page: [&[&str]; 2] = [
+        &[
+            "Voice chat: audible. Mute them",
+            "Block: no chat and no voice from them",
+            "Report this player...",
+        ],
+        &["Reason", "Write the report as an e-mail", "Cancel"],
+    ];
+    for (name, lang, stage, lines) in [
+        ("manage-en", "en", None, page[0]),
+        ("manage-fr", "fr", None, page[0]),
+        ("report-en", "en", Some("report"), page[1]),
+        ("report-fr", "fr", Some("report"), page[1]),
+        ("rules-wait-fr", "fr", None, &[][..]),
+    ] {
+        omsi_ui::i18n::set_language(lang);
+        let mut sh = Shell::new();
+        sh.pause_hidden = false;
+        sh.pause_category = navigation::Category::Online;
+        let mut v = view(&rail);
+        v.online.rules_wait = lines.is_empty();
+        if !lines.is_empty() {
+            let player = v.online.players[1].clone();
+            let stage = stage.map(str::to_string);
+            sh.pause_online.management = Some((player.target(), stage));
+            let rows = lines.iter().map(|l| (tr(l), "noop".to_string()));
+            v.online.management = Some((player, rows.collect()));
+        }
+        sh.begin(1440.0, 900.0, 1.0, 0.016);
+        super::super::draw(&mut sh, &v);
+        sh.finish();
+        let pixels = sh.picture_for_shot(&renderer, 1440, 900).unwrap();
+        let file = out.join(format!("online-{name}.png"));
+        image::save_buffer(file, &pixels, 1440, 900, image::ColorType::Rgba8).unwrap();
+    }
+    omsi_ui::i18n::set_language("en");
 }

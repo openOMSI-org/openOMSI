@@ -27,6 +27,7 @@ pub(crate) enum ListKind {
     PlayerPage(omsi_admin::Target),
     PlayerDo(String, omsi_admin::Target),
     BanList,
+    OnlineRules,
     /// The options of the game, on this page of the settings window.
     Options(usize),
     /// A switch for each kind of message, opened from the options.
@@ -80,6 +81,8 @@ pub(crate) enum ListKind {
     /// Where to save the situation: a new slot, or one of the map's slots to save over (#2556).
     SaveSlots,
     LoadSaves,
+    /// The replays kept in files (#5346).
+    Replays,
 }
 
 /// The lists with a search line on top: the vehicles to place, the depot files and the
@@ -693,7 +696,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         ListKind::PlayerList
         | ListKind::PlayerPage(_)
         | ListKind::PlayerDo(..)
-        | ListKind::BanList => return crate::player_list::items(app, kind),
+        | ListKind::BanList
+        | ListKind::OnlineRules => return crate::player_list::items(app, kind),
         ListKind::Options(_) | ListKind::Vehicle(_) | ListKind::World(_) => {
             let Some((mut pages, tab)) = pages_of(app, kind) else {
                 return out;
@@ -726,6 +730,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         ListKind::RouteNumbers => out = list_rows::routes(app),
         ListKind::SaveSlots => out = list_rows::save_slots(app),
         ListKind::LoadSaves => out = load_rows(app.quicksave_file(), app.save_slots()),
+        ListKind::Replays => out = crate::app_impl::replay_files::rows(app),
         ListKind::Hofs => out = list_rows::depot_files(app),
         ListKind::Spots => out = list_rows::spots(app),
         ListKind::Exercises => out = crate::app_impl::exercises::rows(app),
@@ -1033,6 +1038,7 @@ pub(crate) fn menu_extras(
         ListKind::SaveSlots => (MenuKind::List, head("Save to a slot..."), None),
         ListKind::LoadSaves => (MenuKind::List, head("Load a situation..."), None),
         ListKind::Exercises => (MenuKind::List, head("Driving exercises..."), None),
+        ListKind::Replays => (MenuKind::List, head("Saved replays..."), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),
         ListKind::PlaceMaker
         | ListKind::PlaceLivery(_)
@@ -1050,7 +1056,8 @@ pub(crate) fn menu_extras(
         ListKind::PlayerList
         | ListKind::PlayerPage(_)
         | ListKind::PlayerDo(..)
-        | ListKind::BanList => (
+        | ListKind::BanList
+        | ListKind::OnlineRules => (
             MenuKind::List,
             Some((tr("Player list"), String::new())),
             None,
@@ -1093,7 +1100,8 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         ListKind::PlayerList
         | ListKind::PlayerPage(_)
         | ListKind::PlayerDo(..)
-        | ListKind::BanList => crate::player_list::run(app, kind, action),
+        | ListKind::BanList
+        | ListKind::OnlineRules => crate::player_list::run(app, kind, action),
         ListKind::Admin
         | ListKind::AdminPlayers
         | ListKind::AdminPlayer(_)
@@ -1156,7 +1164,9 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             switch_driver(app, arg);
             Some(ListKind::Drivers)
         }
-        ListKind::SaveSlots | ListKind::LoadSaves => run_saves(app, kind, verb, arg),
+        ListKind::SaveSlots | ListKind::LoadSaves | ListKind::Replays => {
+            run_saves(app, kind, verb, arg)
+        }
         ListKind::Hofs => {
             list_actions::take_depot_file(app, arg);
             None

@@ -175,6 +175,11 @@ impl HostWorld {
                 ailists,
                 date,
                 chrono_dirs: chrono_dirs.clone(),
+                closures: omsi_sim::road_closures::RoadClosures::load(
+                    &map_dir,
+                    date,
+                    &global.raw_tiles,
+                ),
             }),
             tile_files: Some(Arc::new(
                 files
@@ -186,6 +191,7 @@ impl HostWorld {
             ..Default::default()
         };
         let objects = Arc::make_mut(&mut data.objects);
+        objects.keep_stops(index.beside_stop.clone());
         objects.add_index(
             index
                 .objects
@@ -398,6 +404,7 @@ impl HostWorld {
             crate::lanes::place_object_paths(&mut made, place, object.rot, field.as_deref());
             lanes.extend(made);
         }
+        self.data.snapshot().map.closures.mark(&mut lanes);
         Some(lanes)
     }
 

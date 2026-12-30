@@ -15,6 +15,26 @@ This page is for players. To run a server that is always on, see [Dedicated serv
 
 Windows, macOS and Linux players play together. Every player needs the same version of openOMSI: a game of another network protocol version is turned away with a message saying so.
 
+## Friends list
+
+The launcher's **Friends** page shows which of your friends are online and on which map. It is optional. iPhone, iPad and the App Store version for Mac do not have it yet.
+
+1. Press **Sign in through Steam** and sign in on the Steam page that opens in your browser. OMSI 2 from a box or another shop was activated on Steam too: use that account.
+2. Give your **friend code** to a friend, or type theirs and press **Send a request**.
+3. To let friends join the sessions you host, turn on **Friends can join the sessions I host**. They then see **Join** beside your name.
+
+In a session or on a server, a friend has a green icon beside their name, and is green on the Minimap and the city map; the other players are purple. Both of you need the launcher open and to be signed in.
+
+> **Note:** Your friends recognise you in a session under any name you play with, and can find out on which public server you are. To play unrecognised, sign out on the **Friends** page first.
+
+Friends see your name, your map and whether you can be joined, never your Steam account. Somebody who sends you a request with your code sees only your name and your badge. **New code** replaces your friend code; the old one stops working.
+
+> **Note:** **Friends can join the sessions I host** is off until you turn it on. Like any ordinary session code, it leads all your friends to your internet address. A session in [streamer mode](#streamer-mode) does not.
+
+A player you **block** no longer sees whether you are online, cannot reach you, and is not told. **Delete account** erases your friends list from the service at once; the hosting company's backups keep it for up to 30 days more.
+
+The badge *Owns OMSI 2* means that Steam confirmed it. If yours is missing, start Steam with the same account and press **Check my copy**. On a phone or an ARM computer, sign in to Steam under **Setup** first.
+
 ## Host a session
 
 The host's game runs the world for everybody: the traffic, the timetable buses, the people and the clock.
@@ -156,7 +176,14 @@ If you are the host, leaving or switching closes your room for all other players
 | **V** | Show or hide the chat. |
 
 Both keys can be changed in **Controls** (*Multiplayer: write in the chat*, *Multiplayer: show / hide the chat*).
-Joining and leaving are announced in the chat. Bad words are starred out.
+Joining and leaving are announced in the chat. Insults and slurs are starred out; mild swearing is not.
+
+### Rules of online chat
+
+Be respectful. No insults, hate, threats, sexual content or spam, written or spoken.
+The first time you play online the game shows these rules. Until you accept them you cannot write in the chat, and voice chat stays off. *Not now* closes the card; opening the chat line or pressing a talk key brings it back, while you steer with the mouse only once the bus stands. You can also read and accept them in `Esc` → **Player list...** → **Rules of online chat**.
+
+Anyone can block or report a player who breaks them: see [Player list and moderation](#player-list-and-moderation). Contact: contact@openomsi.org.
 
 Chat commands:
 
@@ -179,10 +206,12 @@ Everything about it is in [Voice chat](VOICE.md).
 
 ## Player list and moderation
 
-`Esc` → **Player list...** shows every player by name and number, what they drive or do, and their role.
+`Esc` → **Player list...** shows every player by name and number, their ping, what they drive or do, and their role. The ping is how long their game takes to answer the host, in milliseconds. The host itself has none.
 Pick a player to open their page:
 
 - **Voice chat: audible. Mute them** / **Voice chat: muted. Hear them again** mutes that player for you only. Everybody can do this.
+- **Block: no chat and no voice from them** / **Blocked. Read and hear them again** hides that player's chat lines and voice, for you only. A block is by name and is kept between sessions in `blocked_players.txt` beside `settings.cfg`. A player who changes their name is no longer blocked. To unblock somebody who is not in the session, delete their name from the file.
+- **Report this player...** opens an e-mail to contact@openomsi.org in your mail program. It holds the player's name, the reason you pick, the session you joined (not in streamer mode), the game's version and that player's last chat lines. You read it, complete it and send it yourself. Somebody who has left the session is no longer in the list: write to the same address with their name.
 
 The host of a session, and an admin or moderator of a server, also get:
 
@@ -214,13 +243,13 @@ The host (or the server) owns the world. Each player owns their own bus.
 
 How it works in play:
 
-- **One world.** A joining game simulates no traffic and no people. It draws the host's world 160 ms in the past, so it moves smoothly between the host's updates.
-- **Passengers.** When your bus stands at a stop with a door open, your game asks the host for the people waiting there. Nobody is ever on two buses.
+- **One world.** A joining game simulates no traffic and no people. It draws the host's world 160 ms in the past (up to 450 ms on an uneven connection), so it moves smoothly between the host's updates.
+- **Passengers.** When your bus stands at a stop with a door open, your game asks the host for the people waiting there. On a dedicated server they are yours from 50 km/h and 55 m before the stop, to get up and signal; whoever does not get in goes back to the server. Nobody is ever on two buses.
   Everybody sees the passengers in everybody's bus.
 - **Timetable tours.** The host's timetable leaves the tour you drive to you. Its AI bus comes back from the next departure when you leave.
 - **Other players' buses** are drawn and heard where they stand, and the AI traffic treats them as obstacles.
   Their doors, wipers, needles, displays, script sounds and script variables follow their owner's game.
-- **A bus you do not have.** If the server accepts players' buses, you get the real bus ([see below](#other-players-buses)). Otherwise a stand-in of your own type is drawn.
+- **A bus you do not have.** You see another bus in its place, as a rule the one you drive yourself, and a message says who drives what when you meet that player ([see below](#other-players-buses)).
 
 A player on foot can ride in another player's bus. To ask for a door, stand within 3.2 m of an entry point outside a bus (or an exit point inside the bus you ride) and press `Ctrl+Alt+S`. The request goes to the bus's owner, or to the host for an AI bus. The key is **Passenger: request entry / exit** in **Controls**.
 
@@ -232,15 +261,11 @@ A game without this encryption cannot join, and is told to update.
 
 ### The host's mods
 
-**A game you host never sends its map.** Every player installs the map before joining; the HUD says which map is missing.
+**A game you host sends no files.** Every player installs the map and what it uses (objects, splines, vehicles) before joining; the HUD says which map is missing. What a player lacks is not drawn in their game.
 
-A player who has the map and lacks a few things it uses (objects, splines, AI vehicles, people from the host's content folder or archives) gets them from the host:
+A dedicated server passes its map and what the map uses on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map). A joining game then downloads what it lacks before it loads the map, checks each file against a SHA-256 hash, and keeps it for next time.
 
-- At most 50 MB, the smallest folders first. What does not fit is left out, and the game asks to install the whole map.
-- A joining game downloads them before it loads the map, and keeps them for next time.
-- Each file is checked against a SHA-256 hash.
-- A dedicated server passes its map on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map).
-- A big add-on map takes the host a while to list after it starts. A joining game waits for it.
+A green box drives in the place of an AI vehicle that you do not have, of its kind's size, so nobody runs into a car they cannot see. (A grey box is a player.)
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
@@ -253,15 +278,11 @@ A server can suggest plugins of the openOMSI plugin catalog. When you select it 
 
 ### Other players' buses
 
-A server with `accept_uploads = 1` (the default) takes the bus of a player who joins with one it lacks, and passes it on to everybody.
-A session a player hosts does the same.
-To keep your bus to yourself, turn off **Share my bus with other players** (launcher: Settings, Online; in the game: the options list). The others then see a stand-in, or their own copy if they have the same bus.
-
-- Only what your game actually loaded for that bus is sent: the variant and paint you drive, the shared folders it points into, the fonts of its displays.
-- Stock OMSI 2 content is never sent. Programs, libraries and plugins are refused.
-- You send it under the loading screen (*Getting your bus to the server*). After three minutes the rest goes on in the background.
-- Other players fetch it when your bus first comes into view (*Downloading another player's bus: 40%*). Meanwhile they see a grey box of its size.
-- Nothing is written into anybody's `Vehicles` folder.
+- If you have the same bus installed, you see your own copy, whatever its version.
+  Its doors, lights, displays and script variables follow its driver's game, with or without mod sharing: sharing only decides whether a bus you lack may be downloaded.
+- If not, you see another bus in its place, as a rule the one you drive yourself. The first time that player comes near, a message names them and their bus, so that you can install it.
+- On a dedicated server that passes mods on, you get the bus itself for the session, when you, its player and its author allow it and an admin approved it ([Sharing and paid content](#sharing-and-paid-content)). Otherwise buses stay with their players.
+- A dedicated server can still offer the buses of its own list ([Buses from the server](#buses-from-the-server)).
 
 ### Collisions between players
 
@@ -289,19 +310,51 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** When you play together, the other players need your bus to see it, and sometimes a few objects of the host's map. openOMSI passes those files on for the session (the map itself only from a dedicated server with `share_maps = 1`): encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
+**Off until you turn it on.** No mod leaves your computer and none is downloaded before you have read and accepted the terms: launcher, *Settings > General > Online > Share mods with other players*. This holds for everybody, also with settings of an earlier version. If the terms change, you are asked again. A dedicated server has `mod_sharing` for it ([Server](SERVER.md#passing-mods-on)). While it is off, players see another bus in place of one they do not have.
 
-**What is never shared.** A vehicle or map is kept back as a whole when:
+There is one exception: a server's own bus that you choose to drive yourself. The launcher asks **Download server vehicle** for it, and your **Download and join** counts for that bus alone. The buses of the other players, the server's own among them, still need the terms.
+
+**What is shared.** Only mods whose author allows it, with the file described below. Being free to download is no permission. With sharing on, that is:
+
+- on a dedicated server, your bus to the players who lack it, and theirs to you, each once an admin of that server has approved it;
+- a dedicated server's own buses that their authors allow, and its map with `share_maps = 1`;
+- the depot files (`.hof`) a dedicated server's AI buses use, so that you see its destination signs. You keep them in memory only.
+
+**A game a player hosts shares nothing.** It takes no mod in and passes none on, and there is no option for it. Only dedicated servers do.
+
+What goes is encrypted on the way, sealed on the disk, and never written into anybody's `Vehicles` or `maps` folder.
+
+**Who can read the files.** The server's key is on the server machine and openOMSI is open source: whoever runs the server can read what its players send.
+
+**What is never shared,** whatever that file says. A folder is kept back as a whole when:
 
 - one of its models is a protected OMSI 2 mesh (`.o3d` version 7 with the protection flags), the form payware ships in;
+- it holds a file of a paid add-on (DLC) from Steam. The game knows them from Steam's own notes on that computer, or from its own download from Steam, by the file's path, and a model also by its content, so a renamed copy is found too. When a DLC is installed but its files are not known, nothing of that OMSI 2 folder is shared. The same holds for an OMSI 2 without Steam (a copy, the box edition, most servers): nothing there tells a DLC from the rest. Mods in a content folder of their own are not affected;
+- it is a vehicle, map, object or spline pack of OMSI 2 itself. The game knows them from the same notes, by their folder; the two original maps and the MAN buses are known everywhere, also on a server without Steam. A mod that has such a folder's files in it, copied under another name, is not found out;
 - its author put a marker file named `openomsi-noshare.txt` (or `noshare`, `noshare.txt`) in its folder;
 - it comes from an openOMSI publisher pack that is protected, or that says it may not be passed on.
 
-Then the other players see a stand-in, or their own copy if they bought the same add-on, and the map's players are told which map to install. A server removes such buses it kept before.
+**Before you join.** When you choose a session, the launcher shows its mods: the players' buses, the map, the map's objects and splines, and its AI traffic. For each one you lack it says what happens: another bus or a green box is shown, you install it yourself (with a link to its page, where the author gave one), or it is downloaded for this session. Nothing is downloaded unless you choose it there. Sessions of earlier versions have no such list, and nothing is downloaded from them.
 
-**For authors and publishers.** To keep an add-on out of multiplayer sharing, ship its models protected, or put an empty `openomsi-noshare.txt` in the vehicle's or map's folder.
+**For authors: allowing it.** Put a text file named `openomsi-share.txt` in the folder of the vehicle, map, object or spline:
 
-**What this does not stop.** Payware that is not protected and has no marker looks like freeware to openOMSI and is shared; add the marker to keep it out. The server's operator can read the files players send, because the key is on the server machine. A modified open-source client can always save what it is given to render, and no open-source game can fully prevent that.
+```text
+share  = yes
+author = Jane Doe
+link   = https://example.org/my-bus
+also   = Fonts/MyBus.oft
+also   = Sounds/MyBus/
+```
+
+- `share = yes` allows it. Without the file, or with anything else, the mod is not passed on.
+- `author` and `link` are optional. Players who lack the mod see them, also when `share` is `no`.
+- `also` names what the mod keeps outside its folder, a file or a folder ending in `/`. It cannot speak for another vehicle, map, object or spline: each needs its own author's file.
+- A signed publisher pack that allows sharing needs no such file where the pack is installed. A server that takes your bus must have the pack too: without it, it cannot tell that the bus is from the pack, and refuses it. Put the file in as well to do without.
+- A depot file in the shared `HOFs` folder goes with `also = HOFs/MyTown.hof` of the bus that uses it.
+
+**For players and hosts.** You answer for what leaves your computer or server. Never add the file to a mod that is not yours.
+
+**Its limits.** The file is its author's statement, not a lock: the game cannot tell who wrote it. Only protected models, OMSI 2's own content, Steam's paid add-ons and signed packs are a technical barrier, and Steam's add-ons only on a computer that has them: a server without them cannot recognise them. A modified client can save what it is given to render.
 
 ## Connections and firewall
 
@@ -321,7 +374,7 @@ If nothing answers within 10 seconds, the joining game gives up and says why tha
 | Port | Protocol | Used for |
 |---|---|---|
 | 27015 | UDP | The session. A host on a busy machine takes the next free port up to 27024. |
-| 27015 | TCP | The host's mods and the players' buses. |
+| 27015 | TCP | The files a dedicated server shares. |
 | 27025 | TCP | A dedicated server's web port (status, WebSocket players). |
 
 The host's firewall must let the game receive UDP on its port. On Windows, allow it for public networks too: Windows treats a Hamachi network as public.
@@ -344,10 +397,10 @@ The full list of flags is in [Command line](COMMAND_LINE.md).
 - The host's firewall must allow UDP 27015-27024. On Windows, allow it for public networks too.
 - Some mobile and carrier networks change the port for every connection. Two such networks cannot be connected directly. The host can forward UDP 27015 on the router, both players can use a VPN, or you can play on a dedicated server.
 
-**"Host's mods could not be downloaded" (the other players' buses and the host's AI buses are missing)**
-- A joining game reaches the host's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
+**"Host's mods could not be downloaded" (a dedicated server that shares its map or buses)**
+- A joining game reaches the server's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
 - Without that, the mods go through the host's tunnel or a dedicated server's web port. A tunnel whose host side is gone is passed over, and the log says so (`LAN mods: the host's tunnel … does not answer`).
-- Buses and AI vehicles that are not installed on the joining game are left out of its world.
+- AI vehicles that are not installed on the joining game are left out of its world: install them with the map.
 
 **"both players need the same version"**
 The host and the joining game have different network protocol versions. Update both to the same openOMSI version.
@@ -385,5 +438,6 @@ Another program may use the port, or a firewall or antivirus blocks it. Close th
 - Matrix displays and other script textures come from the bus's owner. Both games need the same bus with the same texture slots. Free textures are covered in [Freetex images](FREETEX_SYNC.md).
 - `(T.L.name)` and `(T.F.name)` script sounds come from the bus's owner (the host for AI vehicles), once each and in order. Your game plays its own installed sound file. Sound files are never transferred.
 - AI vehicles' scripts read the game date, time, weather and sun through `L.S.*` from their initialization. A joining game's copies of the AI buses get the host's timetable state before their scripts start.
+- A change of the weather travels with the seconds it takes, so the sky and the light change alike in every game. Traffic lights the host has not told of for 10 seconds run by themselves in your game.
 - How the AI traffic travels to joining games is described in [The traffic table](TRAFFIC_TABLE.md).
 - **Settings → General → Discord: multiplayer and the number of players** shows your session in Discord.

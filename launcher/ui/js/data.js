@@ -263,6 +263,15 @@ export const serverJoined = (answer) => ({
   },
 });
 
+/** Out of the session selected, back to what was chosen before it. */
+export function cancelJoin() {
+  const previous = S.driveBeforeJoin;
+  set({ driveBeforeJoin: null });
+  choose({ lan_mode: 'off', take_host_mods: false, lan_addr: '', lan_ws_fallback: null, lan_map: '', lan_server: null, ...previous });
+  // Undo must preserve a deliberately out-of-era date or empty fleet number.
+  if (previous) choose({ date: previous.date, number: previous.number });
+}
+
 /** Refresh once when opening the picker: saved server status can predate the
  * fleet catalogue, even when the game server is now running the latest build. */
 export async function askJoined({ refresh = false } = {}) {
@@ -407,7 +416,7 @@ export function unpackLines(packed) {
   let i = 0;
   for (const trip of lines.flatMap((l) => l.tours).flatMap((tour) => tour.trips)) {
     const stops = patterns[runs[i++]];
-    const get = () => stops.map(([name, after]) => ({ name, arr: trip.departure + after, dep: trip.departure + after }));
+    const get = () => stops.map(([name, after, passed]) => ({ name, arr: trip.departure + after, dep: trip.departure + after, passed: !!passed }));
     Object.defineProperty(trip, 'stops', { get, enumerable: true });
   }
   return lines;
@@ -460,6 +469,14 @@ export async function loadIbis(trip = ibisTrip) {
   if (ibisAsked !== key) return;
   if ('error' in ibis) ibisAsked = '';
   set({ ibis });
+}
+
+export async function loadCompanies() {
+  try {
+    set({ companies: await call('companies_get'), errors: { ...S.errors, companies: null } });
+  } catch (e) {
+    set({ companies: [], errors: { ...S.errors, companies: e.message } });
+  }
 }
 
 export async function loadDepot() {
@@ -651,6 +668,7 @@ export async function duty(extra = {}) {
     lan: c.lan_mode === 'host' ? 'host' : c.lan_mode === 'join' ? `join:${c.lan_addr.trim()}` : 'off',
     lan_name: null,
     lan_ws_fallback: c.lan_mode === 'join' ? c.lan_ws_fallback || null : null,
+    take_host_mods: c.lan_mode === 'join' && !!c.take_host_mods,
     session_buses: c.lan_mode === 'host' ? c.session_buses?.trim() || null : null,
     season: seasonWord || null,
     tutorial: null,
@@ -673,7 +691,7 @@ export async function start(extra) {
     // UI-only consent: do not serialize this ephemeral flag into the launch duty.
     const { __fleetApproved: _consent, ...dutyExtra } = extra || {};
     const d = await duty(dutyExtra);
-    if (serverBuses() && S.choice?.lan_server?.fleet_version === 1 && !serverFleetSelection()) {
+    if (!d.visit_depot && serverBuses() && S.choice?.lan_server?.fleet_version === 1 && !serverFleetSelection()) {
       // Only the new authoritative catalogue requires a verified LISTBUS offer.
       // Older player-hosted and dedicated sessions still use their original
       // map-only LIST protocol and must remain joinable with local vehicles.
@@ -681,14 +699,14 @@ export async function start(extra) {
       toast(t('The server has not announced a downloadable version of this bus. Choose another bus or contact the server owner.'), 'error');
       return null;
     }
-    if (serverFleetSelection() && !approved) {
+    if (!d.visit_depot && serverFleetSelection() && !approved) {
       toast(t('Confirm the server download before joining.'), 'error');
       return null;
     }
     d.allow_server_fleet = approved && serverFleetSelection();
     const r = await call('launch', { duty: d });
     set({ gameStarted: true });
-    if (d.lan !== 'off' && d.lan !== 'host' && !d.tutorial) set({ page: 'games' });
+    if (d.lan !== 'off' && d.lan !== 'host' && !d.tutorial && !d.visit_depot) set({ page: 'games' });
     toast(r.others ? t('The game is starting ({n} already running)', { n: r.others }) : t('The game is starting…'), 'ok');
     pollNow();
     return r;

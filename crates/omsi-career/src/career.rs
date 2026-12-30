@@ -70,6 +70,7 @@ pub struct Career {
     last_pos: Option<DVec3>,
     last_used: Used,
     last_v: f32,
+    eco: crate::eco::Watch,
     last_heading: f64,
     /// The accelerations along and across, smoothed over a fixed time (not per frame).
     smooth: (f32, f32),
@@ -92,6 +93,8 @@ pub struct Career {
     trips: Vec<(u64, serde_json::Value)>,
     /// The session's file, chosen at its first write: a later one replaces it.
     session_file: Option<PathBuf>,
+    /// A trip ended since that file was written.
+    pub trip_unsaved: bool,
     taken_over: TakenOver,
 }
 
@@ -174,6 +177,7 @@ impl Default for Career {
             last_pos: None,
             last_used: Used::default(),
             last_v: 0.0,
+            eco: Default::default(),
             last_heading: 0.0,
             smooth: (0.0, 0.0),
             harsh_cool: 0.0,
@@ -185,6 +189,7 @@ impl Default for Career {
             bus_metres: Vec::new(),
             trips: Vec::new(),
             session_file: None,
+            trip_unsaved: false,
             taken_over: TakenOver::default(),
         }
     }
@@ -318,6 +323,10 @@ impl Career {
         self.harsh_cool = (self.harsh_cool - dt).max(0.0);
         if !bus.blameless() {
             self.record_jolt(along, across, v, riders);
+            let engine = bus.var("engine_on").is_some_and(|x| x > 0.5)
+                || bus.var("engine_n").is_some_and(|n| n > 400.0);
+            let forward = if v < 0.0 { -along } else { along };
+            self.eco.step(dt, v, forward, engine, &mut self.counted);
         }
         // see-sawing between throttle and brake
         let c = bus.physics.controls;
@@ -505,8 +514,11 @@ impl Career {
         }
         let score = trip.score();
         let [punctuality, smoothness, safety, passengers, tickets] = score.parts.map(|p| p.1);
+        // (one ended a second time stays the trip it was)
+        let before = self.trips.iter().find(|(r, _)| *r == run);
+        let time = before.and_then(|(_, t)| t["time"].as_u64());
         let v = serde_json::json!({
-            "time": unix_now(),
+            "time": time.unwrap_or_else(unix_now),
             "line": line,
             "tour": tour,
             "terminus": trip.terminus,
@@ -526,6 +538,7 @@ impl Career {
         });
         self.trips.retain(|(r, _)| *r != run);
         self.trips.push((run, v));
+        self.trip_unsaved = true;
     }
 
     /// A timetable stop the bus arrived at `arrival` seconds after its time and left
@@ -824,6 +837,7 @@ impl Career {
                 .unwrap_or_default()
         });
         omsi_cfg::write_whole(path, &serde_json::to_vec_pretty(&v)?)?;
+        self.trip_unsaved = false;
         log::info!("session written to {}", path.display());
         Ok(())
     }
@@ -1052,8 +1066,10 @@ mod tests {
         });
         let mut c = Career::default();
         c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 20.0));
+        assert!(c.trip_unsaved);
         c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
             .unwrap();
+        assert!(!c.trip_unsaved);
         c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 100.0));
         c.log_trip(2, "5", "1", "Vehicles/A/A.bus", &trip(None, 100.0));
         c.log_trip(3, "7", "2", "Vehicles/B/B.bus", &trip(driven, 0.0));

@@ -48,6 +48,32 @@ fn riders_go_with_the_bus() {
     assert!(bend.x > 0.04 && bend.x < 0.2, "{bend:?}");
 }
 
+/// On a rough road, the bus rocking on its springs and shaking, riders keep their necks: the
+/// trunk does not nod under the head (#5399).
+#[test]
+fn a_rough_road_does_not_nod_the_riders() {
+    let r = rig();
+    for seat in [false, true] {
+        let (mut p, mut still) = (Pose::new(4), Pose::new(4));
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for i in 0..20 * 60 {
+            let t = i as f32 * DT;
+            let rocks = 0.35 * (TAU * 1.3 * t).sin() + 0.2 * (TAU * 4.0 * t).sin();
+            p.advance(&r, &rides(Vec2::new(0.3 * rocks, rocks), seat), DT);
+            still.advance(&r, &rides(Vec2::ZERO, seat), DT);
+            let off = p.bones(&r).neck - still.bones(&r).neck;
+            if t > 2.0 {
+                (lo, hi) = (lo.min(off.y), hi.max(off.y));
+            }
+        }
+        assert!(
+            hi - lo < 0.004,
+            "seat {seat}: the neck goes {:.4} m",
+            hi - lo
+        );
+    }
+}
+
 /// Emergency braking, and a figure posed four times a second: nobody swings up or lets the
 /// feet go.
 #[test]
@@ -368,5 +394,42 @@ fn in_chair(r: &Rig) -> PoseInput<'static> {
         seat_pelvis: Some(Vec3::new(0.0, 0.0, seat + super::carried::CHAIR_HIPS)),
         footrest: Some(super::carried::footrest()),
         ..rides(Vec2::ZERO, r.scale > 0.0)
+    }
+}
+
+/// Whoever rides, the ball of each foot is on its pedal all the way round.
+#[test]
+fn the_feet_stay_on_the_pedals() {
+    let rig = &rig();
+    let mut pose = Pose::new(3);
+    for step in 0..160 {
+        let a = (step as f32 * 9.0).to_radians();
+        let pedals = [1.0, -1.0].map(|s: f32| {
+            Vec3::new(
+                -0.14 * s,
+                -0.1 + 0.146 * a.sin() * s,
+                0.31 + 0.146 * a.cos() * s,
+            )
+        });
+        let input = PoseInput {
+            activity: Activity::Sit,
+            frame: 1,
+            seat: Some(Vec3::new(0.0, -0.3, 0.96)),
+            seat_pelvis: Some(Vec3::new(0.0, -0.3, 0.96)),
+            pedals: Some(pedals),
+            ..Default::default()
+        };
+        pose.advance(rig, &input, 1.0 / 30.0);
+        if step < 60 {
+            continue;
+        }
+        let posed = pose.bones(rig);
+        for side in 0..2 {
+            let ball = rig.ball_joint(side) - Vec3::Z * rig.ball_h;
+            let at = posed.bones[FOOT[side]].transform_point3(ball);
+            let off = (at - pedals[side]).length();
+            assert!(off < 0.03, "{off} m off, {:.0} deg", a.to_degrees());
+            assert!(posed.knee[side].z > posed.ankle[side].z);
+        }
     }
 }

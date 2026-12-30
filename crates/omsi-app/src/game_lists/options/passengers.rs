@@ -12,7 +12,7 @@ pub(super) fn toggle_set_passengers(
         "passenger_hailing" => {
             app.settings.passenger_hailing = on;
             if let Some(h) = app.session.humans.as_mut() {
-                h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
+                h.visual_hailing = on;
             }
             Some(("passenger_hailing", bit))
         }
@@ -39,6 +39,13 @@ pub(super) fn toggle_set_passengers(
             app.settings.cash_till = on;
             (app.session.humans.iter_mut()).for_each(|h| h.cash_till = on);
             Some(("cash_till", bit))
+        }
+        "pax_sway" => {
+            app.settings.pax_sway = on;
+            // (the natural animations have their own)
+            let own = app.settings.passenger_animation == "enhanced";
+            (app.session.humans.iter_mut()).for_each(|h| h.sway.on = on && !own);
+            Some(("pax_sway", bit))
         }
         "pax_make_way" => {
             app.settings.pax_make_way = on;

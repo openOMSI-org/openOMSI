@@ -294,7 +294,7 @@ impl Shell {
         };
         crate::apple::game_started();
         app.create_window(event_loop, Some(window));
-        self.game = Some(Box::new(app));
+        self.game = Some(app);
     }
 }
 

@@ -10,7 +10,7 @@ The menu on the left groups the pages:
 
 | Group | Pages |
 | --- | --- |
-| **Play** | Drive, Depot, Servers, Running games |
+| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
 | **Content** | Mods, Plugins, Timetable, Add-ons |
 | **Options** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
@@ -101,15 +101,83 @@ to the next.
 1. Press **Add a bus**, choose the bus, its livery, a name and a number plate.
 2. Group buses into depots with **New depot**, **Rename the depot** and **Delete the depot**.
 3. **Drive this bus** takes it to the Drive page.
+4. **Visit the depot** opens a depot in the game: you stand in the yard on foot and your buses are parked
+   under the solar roof, the last driven first; those out of order are in the workshop. A click opens the
+   workshop's doors, and so does a bus that stops before one. The building carries your company's name. `G` at a driver's door gets in and drives the bus round the yard,
+   and its kilometres count. *Refuel* and *Wash* in the game menu work in the wash hall. As many buses stand
+   there as the graphics memory holds (*Parked buses on a server* in the settings changes it). A career's Office has
+   the same button.
 
 Each bus shows its dirt and its faults, with **Refuel**, **Wash**, **Repair** and **Repair all**,
 and its **Recent runs**. Parts never wear out with **Maintenance** set to *Infinite* (the
 default): choose *Normal* in **Settings → Gameplay** so that bulbs blow and doors wear as in OMSI.
 
+## Career
+
+A driver's own story on one of your maps, alone and offline, saved in `career.json` in the openOMSI
+data folder. You begin as a trainee, get to know the lines, and may found a company; you may also
+stay at the wheel to the end.
+
+- **Begin a career** asks for your name, a map with a timetable, how demanding the career is, how
+  long a shift is to be, and whether you begin as a trainee or with a company of your own.
+- **The roster** is cut out of the map's real timetable, week by week: early, day, late and night
+  shifts and two days of rest. Click a day still to come to swap it, or to work on a day of rest.
+- **Start the shift** starts the game on that line, tour and trip. You may leave the game after any
+  trip: every trip the game has marked since the start appears on the page, and **End the day**
+  brings the report with your pay, your reputation on the line and a word from someone. A trip that
+  went wrong through no fault of yours can be left out of the count.
+- **About one shift in three brings an incident** (a missed connection, a sick colleague, a door
+  that sticks, the first snow) with a choice to make. What you choose changes your pay, your
+  reputation or how the day's trips are marked. It does not change the traffic or the roads in the game.
+- **Six chapters** lead from the first day to a whole network. Three endings are open, and the
+  career goes on after each.
+- **The office** opens with your company: accounts and loan, buses (bought, used or leased), drivers,
+  line contracts, tenders and depots. The company is one of the [Companies](#companies) page. A bus you buy
+  goes to your [Depot](#depot) with its own plate and keeps its wear. Hired drivers work when you end
+  your day; you do not see them drive on the map.
+- **Journal** keeps your days and your figures. There you can also take the last day back (not in a
+  demanding career), move to another map, or end the career. The file of a career you end is kept as
+  `career-previous.json`.
+
+The author of a map can add people and events of their own: see
+[A map's own career events](MODDING.md#a-maps-own-career-events). On a phone the Career and
+Companies pages are under **More**.
+
+## Companies
+
+Your own bus companies, saved on this computer (`companies.json` in the openOMSI data folder). A
+company is made here, before any multiplayer: playing together still needs one player to host a
+session, as before.
+
+- **New company** asks for a name (48 characters at most). Each company has:
+  - a **picture** (the logo): any picture file; the launcher shrinks it to a small square PNG,
+    and **Remove the picture** takes it away,
+  - a **colour** and a **description**,
+  - a **fleet**: **Add a bus** picks a bus the way the Depot does. Each bus has its livery, a
+    fleet number (one of the numbers the bus offers, or typed when it offers none; two buses of
+    a company never share one) and a name of the company's own. A bus you do not have installed
+    stays in the fleet and says *not installed*,
+  - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
+    the first and last departure. A last departure before the first runs past midnight.
+- **Export the company...** writes the company as a `.omsicompany` file into a folder you
+  choose. **Import...** reads one back as a new company, so a company can be kept, moved to
+  another computer or sent to a friend. The file is checked as it is read: a picture that is not
+  a small PNG, a bus path that leaves the game folder or a company of a newer openOMSI is refused.
+  The Android app has no file dialogs, so it can neither import, export nor choose a picture.
+- **Delete the company** removes it from this computer only.
+
+This page is the first part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072). A [career](#career) can run a company; members,
+invitation codes and putting a company to use in a multiplayer session are not part of it yet.
+
 ## Servers
 
 Dedicated servers and friends' sessions: saved servers, public servers, joining by address or by
 session code. See [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
+
+## Friends
+
+Who of your friends is online and on which map, with a button to join their session; signing in goes
+through Steam. See [Friends list](MULTIPLAYER.md#friends-list).
 
 ## Running games
 
@@ -457,7 +525,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Brake pedal strength (`pedal_brake`) | 50–200 % | Normal |
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
 | Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
-| The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
+| The view stays after looking aside (`arrow_look_stays`) | off: the view returns to the road when a look left/right key or button, or an arrow with a wheel, is let go | on |
 | Keep driving in the background (`ctrl_background`) | controllers work and the frame rate stays full while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
@@ -598,7 +666,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
-| Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
+| Passengers signal approaching buses (`passenger_hailing`) | one of those waiting raises a hand, with either animation | off |
 | Signal only at request stops (`passenger_hailing_requests`) | not where the timetable has the bus stop anyway | off |
 | Passengers react to full buses (`passenger_full_bus_reaction`) | | off |
 | Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
@@ -644,6 +712,7 @@ three models of each in the game; more of them, or others in their place, go int
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
 | AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
 | AI bus drivers flash their headlights (`ai_greet_flash`) | on: they flash their high beam at you, and at each other near you, though not every driver does | off |
+| Cyclists in the traffic (`ai_cyclists`) | on: on the quiet streets of a map without bicycles of its own, up to 10 of the random vehicles are cyclists; off: none | on, off on a phone |
 | Quiet and busy days (`ai_varied_days`) | on: each start of the game draws a day with 80 to 100 % of the random traffic you chose and 85 to 115 % of the people at the stops; while rain or snow falls 10 % fewer cars and 10 % more people; Saturdays, Sundays and holidays have fewer cars and people, school holidays a thinner rush hour, and a Friday afternoon runs up to an hour ahead, unless the map has its own curves by day of the week; off: as in OMSI 2 | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 
@@ -692,7 +761,7 @@ openOMSI starts the first time.
 | Language (`language`) | the interface's language | English |
 | Translate the remaining texts automatically (`machine_translation`) | offline, downloads 620 MB once | off |
 | The launcher rests while a game runs (`launcher_rest`) | gives the graphics card to the game | on |
-| Discord Rich Presence (`discord_status`) | your status in Discord, with the version on the logo (Discord must run on this computer) | off |
+| Discord Rich Presence (`discord_status`) | your status in Discord, with the version on the logo (Discord must run on this computer) | on |
 | Discord: the map / bus / line / next stop / multiplayer / buttons | what Discord shows | on |
 | Disable plugins (`disable_plugins`) | next game without Lua or OMSI plugins | on (new installs) |
 | WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
@@ -760,6 +829,7 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 | Tell me about a new version during a session (`update_notify`) | | on |
 | Count me in the website's "playing now" (`presence`) | anonymous | on |
 | Send crash reports (`crash_reports`) | asked once, see below | not sent until you say yes |
+| Share mods with other players (`mod_sharing`) | only what authors allow, after you accept the terms ([more](MULTIPLAYER.md#sharing-and-paid-content)) | off |
 | Send servers an identifier for bans (`hardware_id`) | different for each server owner | on |
 
 - The version line, **Check now**, and **Choose a version…** (see [Updates](#updates)).
@@ -838,6 +908,7 @@ menus.
 | `pause_quick_actions` | the quick menu's actions | `default` |
 | `remote_cockpit_port` | the remote cockpit's port | 8642 |
 | `stream_overlay_port` | the stream overlay's port | 8643 |
+| `stream_overlay_offered` | the game has said once that there is an overlay, a streaming program being open | off |
 | `version` | the file's version | |
 
 ## Updates

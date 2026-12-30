@@ -1,0 +1,10 @@
+The driver's hands in the cab view
+==================================
+
+hand.glb and skin.jpg are made by scripts/build-hands.py from the realistic hands of Godot XR Tools
+(https://github.com/GodotVR/godot-xr-tools, addons/godot-xr-tools/hands), by Miodrag Sejic
+(DigitalN8m4r3), made with MakeHuman and published under CC0 1.0 Universal
+(https://creativecommons.org/publicdomain/zero/1.0/).
+
+Changed for openOMSI: one hand only (the game mirrors it), a stub of forearm in place of the closed
+wrist, 17 bones, and the relief and the shade in the folds painted into the skin's picture.
