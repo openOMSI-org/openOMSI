@@ -405,7 +405,7 @@ impl TrafficSim {
         let near = |p: &DVec3| (*p - here).length() < 2.0 * LET_JOIN_LOOK as f64;
         if (kept.is_none() && self.joiners.is_empty())
             || st.change.is_some()
-            || !on_fast_road(&self.net, st.lane)
+            || !on_fast_road(&self.net, st.lane, self.laws.default_speed_limit_kmh)
             || (kept.is_none() && !self.joiners.iter().any(near))
         {
             return None;
@@ -1024,7 +1024,7 @@ mod tests {
             piece((2.7, 2512.0), (1.4, 2526.0), 3),
             piece((1.4, 2526.0), (0.0, 2540.0), 4),
         ];
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = Some(100.0));
         let net = net_of(lanes, &[(3, 0), (4, 1), (5, 2)]);
         let mut beside = net.crossings[8].iter();
         assert!(beside.any(|c| c.other == 1 && !c.merge && c.joins));
