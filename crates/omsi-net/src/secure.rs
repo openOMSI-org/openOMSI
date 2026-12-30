@@ -42,6 +42,8 @@ const ASK_AGAIN: Duration = Duration::from_secs(10);
 /// Agreements a second, all together and for one address.
 const AGREEMENTS: u32 = 200;
 const AGREEMENTS_PER_SOURCE: u32 = 20;
+/// Games of another version told so a second: the answer is longer than what asks for it.
+const REFUSALS: u32 = 20;
 
 struct KeyPair {
     private: EphemeralPrivateKey,
@@ -208,6 +210,7 @@ pub(crate) struct Secure {
     /// The key of the host a joining game last agreed with.
     met: Option<Vec<u8>>,
     second: (Instant, u32, HashMap<IpAddr, u32>),
+    refused: (Instant, u32),
 }
 
 impl Secure {
@@ -217,6 +220,7 @@ impl Secure {
             asked: Vec::new(),
             met: None,
             second: (Instant::now(), 0, HashMap::new()),
+            refused: (Instant::now(), 0),
         }
     }
 
@@ -368,6 +372,16 @@ impl Secure {
             link: Link::new(out, into),
         });
         Some(answer)
+    }
+
+    /// Host: whether one more game of another version is answered in this second.
+    pub fn may_refuse(&mut self) -> bool {
+        let (since, n) = &mut self.refused;
+        if since.elapsed() >= Duration::from_secs(1) {
+            (*since, *n) = (Instant::now(), 0);
+        }
+        *n += 1;
+        *n <= REFUSALS
     }
 
     fn may_agree(&mut self, from: SocketAddr) -> bool {

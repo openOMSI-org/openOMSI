@@ -110,3 +110,15 @@ fn asks_are_limited_and_not_too_short() {
     }
     assert!(answered < 50 && answered >= AGREEMENTS_PER_SOURCE);
 }
+
+#[test]
+fn a_flood_of_old_hellos_gets_few_answers() {
+    let mut h = Secure::new();
+    let answered = (0..1000).filter(|_| h.may_refuse()).count();
+    assert!(
+        (1..=2 * REFUSALS as usize).contains(&answered),
+        "{answered}"
+    );
+    h.refused.0 = Instant::now() - Duration::from_secs(2);
+    assert!(h.may_refuse(), "again in the next second");
+}

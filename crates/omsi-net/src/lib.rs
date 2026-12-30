@@ -2887,7 +2887,9 @@ impl LanSession {
         let ours = field(&parts, 1).parse() == Ok(PROTOCOL);
         match (parts[0], self.role) {
             ("DISCOVER", Role::Host) => Some(d.to_vec()),
-            ("HELLO", Role::Host) if !ours => Some(d.to_vec()),
+            ("HELLO", Role::Host) if !ours => {
+                self.secure.get_mut().may_refuse().then(|| d.to_vec())
+            }
             ("HELLO", Role::Host) if field(&parts, 2) == "KEYS" => {
                 let key = self.host_key.as_ref()?;
                 let answer = self.secure.get_mut().on_keys(&parts, n, from, key)?;
