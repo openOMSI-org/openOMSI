@@ -77,7 +77,13 @@ function reconcileTheme(settings) {
   if (remembered('theme') !== 'system' || resolvedTheme() !== gameTheme) remember('theme', gameTheme);
 }
 
+/** The colours for colour-blind players (`colour_vision`), as styles.css has them. */
+export function applyVision() {
+  document.documentElement.dataset.vision = S.settings?.colour_vision || 'off';
+}
+
 export function applyTheme() {
+  applyVision();
   const resolved = resolvedTheme();
   document.documentElement.dataset.theme = resolved;
   document.documentElement.dataset.skin = launcherSkin();
@@ -612,6 +618,7 @@ export async function saveSettings(patch, whole = false) {
     }
   });
   await settingsSaved;
+  applyVision();
   if (!ok) return false;
   if (!whole && 'language' in patch) await applyLanguage();
   return true;

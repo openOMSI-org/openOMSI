@@ -264,6 +264,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "mirror_particles", "Smoke and spray in the mirrors", "The mirrors show exhaust and the spray of the wheels, as OMSI 2 does without its \"No PS in reflections\""),
         switch_row(app, "mirror_hud_every_frame", "Mirror panels every frame", "The mirror panels in the cab (Ctrl+M) are drawn every frame, as in ETS2, instead of taking turns with the other mirrors"),
         switch_row(app, "mirror_hud_blinkers", "Mirror panels with the indicators", "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"),
+        pick("parking_aid", "Parking aid", "Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on"),
         pick("video_memory", "Video memory", later),
         switch_row(app, "force_minimum_loading", "Force minimum loading (9 tiles)", "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start"),
         switch_row(app, "texture_vram_saver", "Lower texture quality to save video memory", "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full."),
@@ -391,6 +392,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let interface: Vec<(String, String)> = vec![
         pick("language", "Language", "The language of the game's interface"),
         pick("ui_theme", "Interface theme", "The colours used by the game's interface, map and pause menu"),
+        pick("colour_vision", "Colours for colour-blind players", "Late, early, warnings and traffic in colours told apart, with a sign as well; the world keeps its own"),
         pick("units", "Units", "Speeds, distances and temperatures in the game's own texts"),
         pick("time_format", "Time format", ""),
         pick("ui_theme_pack", "Theme pack", "The look of the menus, the panels and the loading screen: openOMSI's own, or one a mod or plugin brings"),

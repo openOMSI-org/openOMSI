@@ -110,6 +110,13 @@ pub(super) fn line_color(i: usize) -> Color {
         0xe83f9b, 0x17b8c4, 0xff8a1f, 0xff4d4d, 0x8bd13f, 0xd46bff, 0x1fd1a0, 0xff6fb5, 0xf2c14e,
         0x4da3ff,
     ];
+    // (the launcher's hues, which stay apart for colour-blind eyes: `network.js`)
+    const APART: [u32; 8] = [
+        0x338ced, 0xe76624, 0x00a888, 0xd28e05, 0xe24d8b, 0x0aac23, 0x9887ef, 0xeb6263,
+    ];
+    if omsi_ui::vision::signs() {
+        return Color::hex(APART[i % APART.len()]);
+    }
     Color::hex(P[i % P.len()])
 }
 

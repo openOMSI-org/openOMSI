@@ -660,6 +660,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("force_minimum_loading", false),
     switch("mirror_hud_every_frame", false),
     switch("mirror_hud_blinkers", false),
+    one_of("parking_aid", "off", &["sensors", "camera", "both"]),
     switch("mirror_shadows", false),
     switch("mirror_particles", false),
     whole("mirror_hud", 0, 0, 7, |x| {
@@ -761,6 +762,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     ),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),
+    one_of("colour_vision", "off", &["red_green", "blue_yellow"]),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)
     word("head_tracking_source", "auto", head_tracking_source),
     own(
