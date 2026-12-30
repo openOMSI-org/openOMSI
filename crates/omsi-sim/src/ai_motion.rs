@@ -165,6 +165,8 @@ struct Wheel {
     /// Body frame: right and forward (m).
     lat: f32,
     long: f32,
+    /// Where across the body its ground is: in the middle for a two-wheeler.
+    stands: f32,
     /// Spring (N/m) and damper (Ns/m) of this wheel.
     k: f32,
     c: f32,
@@ -277,6 +279,8 @@ impl AiBody {
         let mut wheels = Vec::new();
         for (i, a) in def.axles.iter().enumerate() {
             let half = (a.max_width * 0.5).max(0.4);
+            // (0 is a file that says nothing, not a two-wheeler)
+            let two_wheeler = a.max_width > 0.0 && a.max_width < 0.5;
             for (side, lat) in [(0, -half), (1, half)] {
                 // `achse_feder` / `achse_daempfer`: kN/m and kNs/m per side
                 wheels.push(Wheel {
@@ -284,6 +288,7 @@ impl AiBody {
                     side,
                     lat,
                     long: a.long,
+                    stands: if two_wheeler { 0.0 } else { lat },
                     k: a.spring.max(0.0) * 1000.0,
                     c: a.damper.max(0.0) * 1000.0,
                 });
@@ -696,7 +701,7 @@ impl AiBody {
                 axle_z[w.axle] = way(w.long).z;
             }
             let path_z = axle_z[w.axle];
-            let p = origin + right * w.lat as f64 + fwd * w.long as f64;
+            let p = origin + right * w.stands as f64 + fwd * w.long as f64;
             let last = self.contact_z[k];
             let from = if last.is_finite() && (last - path_z).abs() < AI_RAY_UP {
                 last.max(path_z)

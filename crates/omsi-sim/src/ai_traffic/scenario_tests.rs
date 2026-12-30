@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::ai_traffic::setup::RandomTypes;
-use crate::traffic::{LaneBuilder, LaneKey};
+use crate::traffic::{LaneBuilder, LaneKey, TrafficLightController};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A vehicle type with no model and no scripts, in a folder of its own.
@@ -1116,4 +1116,169 @@ fn a_car_closing_in_on_the_car_it_ignores_brakes_to_a_creep_within_its_brakes() 
         "it never slowed to a creep ({:.1} km/h)",
         slowest * 3.6
     );
+}
+
+/// At the top speed of a car (130 km/h) a driver still sees a standing car, a bend and a red
+/// light in time to brake for it as one ordinarily does.
+#[test]
+fn a_car_at_top_speed_still_brakes_gently_for_what_is_ahead() {
+    let f = Fixture::new();
+    for what in ["car", "bend", "light"] {
+        let mut lanes = vec![street(DVec3::ZERO, 0.0, 1500.0)];
+        lanes[0].speed_limit_kmh = MAX_CAR_KMH;
+        if what == "bend" {
+            let from = DVec3::new(0.0, 1500.0, 0.0);
+            let mut arc = LaneBuilder::arc(from, 0.0, 80.0, 60.0, 0.0, LaneKind::Street, 3.0);
+            arc.speed_limit_kmh = MAX_CAR_KMH;
+            lanes.push(arc);
+        }
+        if what == "light" {
+            let mut line = street(DVec3::new(0.0, 1500.0, 0.0), 0.0, 400.0);
+            line.traffic_light = Some((0, 0));
+            line.speed_limit_kmh = MAX_CAR_KMH;
+            lanes.push(line);
+        }
+        let mut net = Network {
+            lanes,
+            ..Default::default()
+        };
+        net.link(1.5);
+        let mut t = traffic(&f, net);
+        t.lights = vec![TrafficLightController::new(vec![vec![(0, 1000.0)]], 0.0)];
+        let idx = |t: &TrafficSim, id: u64| t.cars.iter().position(|c| c.id == id);
+        let other = (what == "car").then(|| add_car(&mut t, &f, 0, 1200.0, 1, Some(0.0)));
+        let me = add_car(&mut t, &f, 0, 700.0, 2, Some(MAX_CAR_KMH / 3.6));
+        let m = idx(&t, me).unwrap();
+        let st = &mut t.cars[m].state;
+        // (the fixture weighs seven tonnes and is driven as a lorry: an ordinary car's driver)
+        (st.accel, st.decel, st.lat_accel, st.desire) = (1.8, 2.4, 2.5, 1.0);
+        (st.max_speed_kmh, st.speed) = (MAX_CAR_KMH, MAX_CAR_KMH / 3.6);
+        let (mut hardest, mut fastest, mut in_bend) = (0.0f32, 0.0f32, 0.0f32);
+        for _ in 0..(40.0 / SIM_DT_TEST) as usize {
+            t.advance(SIM_DT_TEST, None);
+            if let Some(o) = other.and_then(|id| idx(&t, id)) {
+                (t.cars[o].state.s, t.cars[o].state.speed) = (1200.0, 0.0);
+            }
+            let Some(c) = idx(&t, me).map(|i| &t.cars[i]) else {
+                break;
+            };
+            hardest = hardest.min(c.state.acc / c.state.ordinary_brake);
+            fastest = fastest.max(c.state.speed);
+            if c.state.lane == 1 {
+                in_bend = in_bend.max(c.state.speed);
+            }
+        }
+        assert!(fastest > 34.0, "it never drove fast ({fastest:.1} m/s)");
+        assert!(
+            hardest >= -1.01,
+            "{what}: {hardest:.2} times its ordinary braking"
+        );
+        if what == "light" {
+            let c = &t.cars[idx(&t, me).unwrap()].state;
+            assert!(
+                c.lane == 0 && c.speed < 0.1 && c.s + c.front < 1500.0,
+                "it ran the light"
+            );
+        } else if let Some(o) = other {
+            let (o, c) = (idx(&t, o).unwrap(), idx(&t, me).unwrap());
+            let (o, c) = (&t.cars[o].state, &t.cars[c].state);
+            assert!(
+                c.speed < 0.1 && c.s + c.front < o.s - o.rear,
+                "it ran into it"
+            );
+        } else {
+            assert!(in_bend > 0.0, "it never came to the bend");
+            assert!(
+                in_bend < (2.5f32 * 60.0).sqrt() + 1.0,
+                "{in_bend:.1} m/s in the bend"
+            );
+        }
+    }
+}
+
+/// A side road's car does not go in front of one that comes at far over the limit
+/// (1.6 times 70 km/h). (Seen from 100 m only, it did for 5 of these distances. One is left where
+/// the slow lorry has begun to cross, as before a car at the limit.)
+#[test]
+fn a_side_road_waits_for_a_car_far_over_the_limit() {
+    let f = Fixture::new();
+    let v = 70.0 * FASTEST_HABIT / 3.6;
+    let mut braked = Vec::new();
+    for off in (60..=580).step_by(20) {
+        for (s, rolling) in [(85.0, 0.0), (40.0, 8.0)] {
+            let mut net = side_road();
+            let next = std::mem::take(&mut net.lanes[0].next);
+            net.lanes[0] = street(DVec3::new(-610.0, 0.0, 0.0), 90.0, 600.0);
+            net.lanes[0].next = next;
+            for l in 0..3 {
+                net.lanes[l].speed_limit_kmh = 70.0;
+            }
+            let mut t = traffic(&f, net);
+            let side = add_car(&mut t, &f, 3, s, 0x71, Some(rolling));
+            let main = add_car(&mut t, &f, 0, 600.0 - off as f32, 0x72, Some(v));
+            let st = &mut t.cars.iter_mut().find(|c| c.id == main).unwrap().state;
+            // (the fixture weighs seven tonnes and is driven as a lorry: a car's driver)
+            (st.accel, st.decel, st.desire) = (1.8, 2.4, FASTEST_HABIT);
+            (st.max_speed_kmh, st.speed) = (MAX_CAR_KMH, v);
+            let (mut hardest, mut through) = (0.0f32, false);
+            for _ in 0..(45.0 / SIM_DT_TEST) as usize {
+                t.advance(SIM_DT_TEST, None);
+                if let Some(c) = t.cars.iter().find(|c| c.id == main) {
+                    if c.state.lane < 2 {
+                        hardest = hardest.min(c.state.acc);
+                    }
+                }
+                let side = t.cars.iter().find(|c| c.id == side);
+                through |= side.is_none_or(|c| c.state.lane == 5);
+            }
+            if hardest < -2.5 {
+                braked.push((off, rolling, hardest));
+            }
+            assert!(through, "{off} m off: the side road's car never went");
+        }
+    }
+    assert!(braked.len() <= 1, "it had to brake hard: {braked:?}");
+}
+
+/// With recklessness off: a vehicle file's calm `[rowdy_factor]` is kept to, an ordinary or bold
+/// one is the least its cars drive at, and some of those go far over the limit too.
+#[test]
+fn a_vehicle_files_own_temper_holds_and_only_calm_ones_never_speed() {
+    let desires = |rowdy: Option<(f32, f32)>| -> Vec<f32> {
+        let mut f = Fixture::new();
+        let def = &mut Arc::get_mut(&mut f.ty).unwrap().def;
+        (def.mass, def.rowdy_factor) = (1.2, rowdy);
+        let mut net = Network {
+            lanes: vec![street(DVec3::ZERO, 0.0, 400.0)],
+            ..Default::default()
+        };
+        net.link(1.5);
+        let mut t = traffic(&f, net);
+        t.recklessness = 0.0;
+        (1..300u64)
+            .map(|k| {
+                let id = add_car(
+                    &mut t,
+                    &f,
+                    0,
+                    100.0,
+                    k.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+                    None,
+                );
+                t.cars.iter().find(|c| c.id == id).unwrap().state.desire
+            })
+            .collect()
+    };
+    let calm = desires(Some((-1.0, -0.5)));
+    assert!(calm.iter().all(|d| *d < 1.1), "a calm one speeds: {calm:?}");
+    let bold = desires(Some((0.3, 0.7)));
+    assert!(
+        bold.iter().all(|d| *d > 1.08),
+        "a bold one dawdles: {bold:?}"
+    );
+    assert!(bold.iter().any(|d| *d > 1.35), "no bold one goes far over");
+    let mixed = desires(Some((-1.0, 1.0)));
+    assert!(mixed.iter().all(|d| *d > 0.8) && mixed.iter().any(|d| *d > 1.35));
+    let none = desires(None);
+    assert!(none.iter().any(|d| *d > 1.35) && none.iter().any(|d| *d < 0.95));
 }

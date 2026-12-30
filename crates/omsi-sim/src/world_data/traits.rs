@@ -78,6 +78,9 @@ impl TimetableWorld for WorldData {
     fn date(&self) -> i32 {
         self.map.date
     }
+    fn road_closures(&self) -> crate::road_closures::RoadClosures {
+        self.map.closures.clone()
+    }
     fn object_positions(&self) -> &ObjectPlaces {
         &self.objects
     }

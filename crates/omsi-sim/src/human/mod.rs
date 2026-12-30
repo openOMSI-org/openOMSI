@@ -27,6 +27,7 @@ use omsi_model::Model;
 use std::f32::consts::{PI, TAU};
 use std::path::{Path, PathBuf};
 
+mod pedal;
 mod support;
 
 #[cfg(test)]
@@ -66,7 +67,7 @@ pub use fingers::{Hold, close_hand, is_hand};
 #[cfg(test)]
 use rig::split_feet;
 pub use rig::{HumanMesh, HumanType, Influence, Joints, Rig};
-pub use skin::{curl_hands, grip_centres, hand_slot, skin, skin_from, slots_from_omsi};
+pub use skin::{curl_hands, grip_centres, hand_slot, head_slot, skin, skin_from, slots_from_omsi};
 pub use tumble::{Tumble, tumble};
 pub use wall::hold_arms_inside;
 
@@ -168,6 +169,8 @@ pub struct PoseInput<'a> {
     /// While sitting in a wheelchair: its footrest, how far in front of the hips and how
     /// high (m).
     pub footrest: Option<Vec2>,
+    /// While riding a bicycle: where the ball of each foot rests (left, right; model frame).
+    pub pedals: Option<[Vec3; 2]>,
     /// Something to look at.
     pub look: Option<Vec3>,
     /// Where the right hand reaches (the cash desk).
@@ -216,6 +219,7 @@ impl Default for PoseInput<'_> {
             seat: None,
             seat_pelvis: None,
             footrest: None,
+            pedals: None,
             look: None,
             reach: None,
             grips: None,
@@ -323,6 +327,7 @@ pub struct Pose {
     seat: Vec3,
     seat_pelvis: Option<Vec3>,
     footrest: Option<Vec2>,
+    pedals: Option<[Vec3; 2]>,
     reach: f32,
     reach_at: Vec3,
     /// Both hands on a steering wheel: how far (0 … 1) and where.

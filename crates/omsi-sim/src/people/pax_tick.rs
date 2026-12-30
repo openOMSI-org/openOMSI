@@ -322,6 +322,7 @@ impl PeopleSim {
         // where the person is drawn
         let world_pose = self.pax(i).and_then(|p| self.pax_world(p, buses, bus_ix));
         if let Some((w, h)) = world_pose {
+            let sway = inside.map_or(Mat4::IDENTITY, |b| self.sways(i, b));
             let person = &mut self.people[i];
             person.position = w;
             person.heading = h;
@@ -330,7 +331,7 @@ impl PeopleSim {
                     person.place = Place::Bus(b, pos.as_vec3());
                     person.lheading = yaw.to_degrees();
                     if let Some(bn) = bus_ix.get(&b).map(|k| &buses[*k]) {
-                        person.tilt = bn.tilt_at(pos.as_vec3());
+                        person.tilt = sway * bn.tilt_at(pos.as_vec3());
                         person.interior = bn.interior;
                     }
                 }

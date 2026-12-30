@@ -55,6 +55,7 @@ pub(crate) struct TrafficView {
     driver_pool: Vec<crate::driver::DriverFigure>,
     /// The bus whose driver is being read by a worker, and whether it is done.
     driver_read: Option<(u64, Arc<AtomicBool>)>,
+    riders: super::riders::Riders,
     /// The player's driver just waved, from here, driving this way (#1920).
     pub(crate) waved: Option<(glam::DVec3, glam::DVec2)>,
     /// The buses near whose driver has had the player to greet (`TrafficSim::drivers_greet`).
@@ -428,7 +429,8 @@ impl Traffic {
                 .collect();
             waving = greet_each_other(&mut view.met, &drawn);
         }
-        for bus in snap.driver_buses() {
+        view.riders.sync(snap, world, renderer, scene);
+        for bus in snap.driver_buses().iter().filter(|b| !b.cyclist) {
             let car = crate::driver::SnapshotBus { snap, bus };
             keep.insert(bus.id);
             if !view.drivers.contains_key(&bus.id) {
