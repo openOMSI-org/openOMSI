@@ -898,6 +898,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
+  at its last simulation step under the time of the frame. It now tells where the car is at that time.
+- **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the
+  pedals of any bicycle stood still.
+- **The navigator knows the junctions a map sets along its roads**: it left them out, said *Off route* on the
+  right road and could then follow the way back of the trip, as on MarLines M1 of Grande Porto.
 - **No more squares of light at night (Enhanced)**: the light that lit surfaces throw back on walls and
   roads near them stood there in small squares and as a faint grid, coarsest with *Lightweight ambient
   occlusion*. It fades out softly again (#5511).
