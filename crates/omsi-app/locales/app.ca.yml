@@ -1892,6 +1892,7 @@
 "Take the mods that are on now": "Agafa els mods activats ara"
 "Delete this set? The mods themselves stay as they are.": "Voleu suprimir aquest conjunt? Els mods es queden com estan."
 "The mod set {name} goes with this map.": "El conjunt de mods {name} va amb aquest mapa."
+"Mod sets for maps that are switched off:": "Conjunts de mods per a mapes desactivats:"
 "Reading the content folder...": "S'està llegint la carpeta de contingut..."
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Encara no hi ha mods. Tria una carpeta o un arxiu a la dreta, o arrossega'n un a la finestra."
 "found in the content folder": "trobat a la carpeta de contingut"

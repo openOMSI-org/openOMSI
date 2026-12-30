@@ -1315,6 +1315,7 @@
 "Take the mods that are on now": "A most bekapcsolt modok átvétele"
 "Delete this set? The mods themselves stay as they are.": "Törlöd ezt a készletet? Maguk a modok maradnak, ahogy vannak."
 "The mod set {name} goes with this map.": "Ehhez a térképhez a(z) {name} modkészlet tartozik."
+"Mod sets for maps that are switched off:": "Kikapcsolt térképek modkészletei:"
 "found in the content folder": "a tartalommappában található"
 "No mod matches.": "Nincs megfelelő mod."
 "Archives": "Archívumok"

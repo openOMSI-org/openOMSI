@@ -881,6 +881,7 @@
 "Take the mods that are on now": "Вземане на включените сега модове"
 "Delete this set? The mods themselves stay as they are.": "Да се изтрие ли този набор? Самите модове остават както са."
 "The mod set {name} goes with this map.": "Наборът модове {name} е за тази карта."
+"Mod sets for maps that are switched off:": "Набори модове за изключени карти:"
 "No mod matches.": "Няма подходящ мод."
 "Archives": "Архиви"
 "Free space: {n}": "Свободно място: {n}"

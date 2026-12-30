@@ -7,7 +7,7 @@ import { S, useStore, set, toast } from '../store.js';
 import { t } from '../i18n.js';
 import { call } from '../api.js';
 import { Button, Card, Dialog, Field, Input, Notice, Select, Spinner, useConfirm } from '../ui.js';
-import { cached, rereadUntil, loadContent } from '../data.js';
+import { cached, choose, rereadUntil, loadContent } from '../data.js';
 
 const low = (x) => (x || '').replace(/\\/g, '/').toLowerCase();
 
@@ -54,7 +54,7 @@ async function keep(sets) {
 
 /** Switch the mods of `plan`, the ones to go first: one may have put its files in the place of
  * another's. What cannot be switched is said and the rest goes on. */
-async function apply(plan) {
+async function apply(plan, selectMap) {
   const all = [...plan.off.map((m) => [m, false]), ...plan.on.map((m) => [m, true])];
   set({ pendingMods: { ...S.pendingMods, ...Object.fromEntries(all.map(([m, on]) => [m.id, { on }])) } });
   for (const [m, on] of all) {
@@ -64,7 +64,11 @@ async function apply(plan) {
       toast(`${m.name}: ${t(e.message)}`, 'error');
     }
   }
-  loadContent();
+  await loadContent();
+  if (selectMap) {
+    const found = (S.maps || []).find((m) => low(m.file) === low(selectMap));
+    if (found && low(S.choice?.map) !== low(found.file)) choose({ map: found.file, entry: -1, start_trip: null });
+  }
   await rereadUntil('mods', 'mods_status');
   const rest = { ...S.pendingMods };
   for (const [m] of all) delete rest[m.id];
@@ -76,7 +80,7 @@ const names = (list) => list.map((m) => m.name).join(', ');
 /** Ask with what will change, then switch. */
 function useSwitch() {
   const [ask, confirm] = useConfirm();
-  const go = async (chosen) => {
+  const go = async (chosen, selectMap) => {
     const installed = S.cache.mods?.installed || [];
     const plan = planOf(chosen, installed);
     const gone = plan.missing.length > 0 && t('No longer installed: {mods}', { mods: plan.missing.join(', ') });
@@ -89,10 +93,15 @@ function useSwitch() {
       plan.off.length > 0 && t('Switched off: {mods}', { mods: names(plan.off) }),
       gone,
     ].filter(Boolean);
-    if (await ask({ title: chosen ? chosen.name : 'All mods', text, yes: 'Switch' })) await apply(plan);
+    if (await ask({ title: chosen ? chosen.name : 'All mods', text, yes: 'Switch' })) await apply(plan, selectMap);
   };
   return [go, confirm];
 }
+
+const mapLabel = (map) => {
+  const parts = String(map || '').split(/[\\/]/).filter(Boolean);
+  return parts.length > 1 && /global\.cfg$/i.test(parts[parts.length - 1]) ? parts[parts.length - 2] : parts[parts.length - 1] || map;
+};
 
 function SaveDialog({ sets, was, installed, onClose }) {
   const s = useStore();
@@ -106,7 +115,7 @@ function SaveDialog({ sets, was, installed, onClose }) {
   const now = () => installed.filter((m) => m.enabled).map(member);
   const maps = (s.maps || []).map((m) => [m.file, m.friendly || m.name]);
   // (its map may be switched off just now: the set keeps it)
-  if (map && !maps.some(([f]) => f === map)) maps.unshift([map, map.split(/[\\/]/).slice(-2)[0] || map]);
+  if (map && !maps.some(([f]) => f === map)) maps.unshift([map, mapLabel(map)]);
   return html`<${Dialog} title=${was ? was.name : 'Save as a set'} onClose=${onClose} footer=${html`
       <${Button} label="Cancel" onClick=${onClose} />
       ${was && html`<${Button} label="Take the mods that are on now" disabled=${!own || taken} onClick=${() => save(now())} />`}
@@ -153,8 +162,52 @@ export function ModSets({ installed }) {
 }
 
 const declined = new Set();
+const offerKey = (map, name) => `${low(map)}|${low(name)}`;
 
-/** On the Drive page: the set that goes with the chosen map, while its mods are not the ones on. */
+/** Whether `mod` owns `map` (its folder or file, never a bare top-level folder like `maps`). */
+const mapCovers = (mod, map) => {
+  const file = low(map).replace(/\/+$/, '');
+  const dir = file.endsWith('/global.cfg') ? file.slice(0, -'/global.cfg'.length) : file.replace(/\/[^/]*$/, '');
+  return (mod.paths || []).some((p) => {
+    const lp = low(p).replace(/\/+$/, '');
+    if (!lp || !lp.includes('/')) return false;
+    return lp === file || lp === dir || file.startsWith(`${lp}/`);
+  });
+};
+
+/** What the Drive page offers: `own` for the chosen map (none when any set linked to it is
+ * already on), and `offMaps` for sets that would switch a disabled map mod back on. */
+export function offerState({ sets, map, installed, maps, declined: skip = new Set() }) {
+  if (!Array.isArray(sets) || !Array.isArray(installed)) return { own: null, offMaps: [] };
+  const chosen = low(map);
+  const hasActive = (list) => list.some((x) => !changes(planOf(x, installed)));
+  const linked = chosen ? sets.filter((x) => low(x.map) === chosen) : [];
+  const own = linked.length && !hasActive(linked)
+    ? linked.find((x) => !skip.has(offerKey(chosen, x.name))) || null
+    : null;
+  const offMaps = [];
+  if (Array.isArray(maps)) {
+    const available = new Set(maps.map((m) => low(m.file)));
+    const byMap = new Map();
+    for (const x of sets) {
+      const m = low(x.map);
+      if (!m || m === chosen || available.has(m)) continue;
+      if (!byMap.has(m)) byMap.set(m, []);
+      byMap.get(m).push(x);
+    }
+    for (const [m, list] of byMap) {
+      if (hasActive(list)) continue;
+      for (const x of list) {
+        if (skip.has(offerKey(m, x.name))) continue;
+        if (planOf(x, installed).on.some((mod) => mapCovers(mod, x.map))) offMaps.push(x);
+      }
+    }
+  }
+  return { own, offMaps };
+}
+
+/** On the Drive page: the set that goes with the chosen map, and sets that bring back maps
+ * currently switched off as mods. */
 export function ModSetOffer() {
   const s = useStore();
   const [, again] = useState(0);
@@ -163,14 +216,34 @@ export function ModSetOffer() {
     readSets();
     cached('mods', 'mods_status');
   }, []);
-  const map = s.choice?.lan_mode === 'join' ? '' : low(s.choice?.map);
-  const installed = s.cache.mods?.installed;
-  const own = map && installed && Array.isArray(s.cache.modSets) && s.cache.modSets.find((x) => low(x.map) === map && !declined.has(`${map}|${low(x.name)}`));
+  if (s.choice?.lan_mode === 'join') return switching;
+  const { own, offMaps } = offerState({
+    sets: s.cache.modSets,
+    map: s.choice?.map,
+    installed: s.cache.mods?.installed,
+    maps: s.maps,
+    declined,
+  });
   const busy = Object.keys(s.pendingMods ?? {}).length > 0;
-  if (!own || (!busy && !changes(planOf(own, installed)))) return switching;
-  return html`<${Notice}><div class="row wrap">
-    <span class="grow">${t('The mod set {name} goes with this map.', { name: own.name })}</span>
-    ${busy ? html`<${Spinner} />` : html`<${Button} small kind="primary" label="Switch" onClick=${() => go(own)} />
-    <${Button} small label="Not now" onClick=${() => (declined.add(`${map}|${low(own.name)}`), again((n) => n + 1))} />`}
+  if (!own && !offMaps.length) return switching;
+  const decline = (list) => {
+    for (const x of list) declined.add(offerKey(x.map, x.name));
+    again((n) => n + 1);
+  };
+  const offLabel = (x) => {
+    const label = mapLabel(x.map);
+    return low(x.name) === low(label) ? x.name : `${x.name} (${label})`;
+  };
+  return html`<${Notice}><div class="stack" style="gap:8px">
+    ${own && html`<div class="row wrap">
+      <span class="grow">${t('The mod set {name} goes with this map.', { name: own.name })}</span>
+      ${busy ? html`<${Spinner} />` : html`<${Button} small kind="primary" label="Switch" onClick=${() => go(own)} />
+      <${Button} small label="Not now" onClick=${() => decline([own])} />`}
+    </div>`}
+    ${offMaps.length > 0 && html`<div class="row wrap" style="gap:6px;align-items:center">
+      <span class="grow">${t('Mod sets for maps that are switched off:')}</span>
+      ${busy ? html`<${Spinner} />` : html`${offMaps.map((x) => html`<${Button} key=${offerKey(x.map, x.name)} small icon="map" onClick=${() => go(x, x.map)}>${offLabel(x)}</${Button}>`)}
+      <${Button} small label="Not now" onClick=${() => decline(offMaps)} />`}
+    </div>`}
   </div></${Notice}>${switching}`;
 }

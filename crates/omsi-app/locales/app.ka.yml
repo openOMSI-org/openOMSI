@@ -1890,6 +1890,7 @@
 "Take the mods that are on now": "ახლა ჩართული მოდების აღება"
 "Delete this set? The mods themselves stay as they are.": "წაიშალოს ეს ნაკრები? თავად მოდები ისევე დარჩება."
 "The mod set {name} goes with this map.": "ამ რუკას ახლავს მოდების ნაკრები {name}."
+"Mod sets for maps that are switched off:": "გამორთული რუკების მოდების ნაკრებები:"
 "Reading the content folder...": "კონტენტის საქაღალდის წაკითხვა..."
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "მოდები ჯერ არ არის. აირჩიეთ საქაღალდე ან არქივი მარჯვნივ, ან ჩააგდეთ ფანჯარაში."
 "found in the content folder": "ნაპოვნია კონტენტის საქაღალდეში"

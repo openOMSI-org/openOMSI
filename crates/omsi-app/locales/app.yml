@@ -3815,6 +3815,8 @@ _version: 2
   en: "Delete this set? The mods themselves stay as they are."
 "The mod set {name} goes with this map.":
   en: "The mod set {name} goes with this map."
+"Mod sets for maps that are switched off:":
+  en: "Mod sets for maps that are switched off:"
 "Reading the content folder...":
   en: "Reading the content folder..."
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.":

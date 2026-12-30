@@ -1346,6 +1346,7 @@
 "Take the mods that are on now": "Узяти ввімкнені зараз моди"
 "Delete this set? The mods themselves stay as they are.": "Видалити цей набір? Самі моди залишаться як є."
 "The mod set {name} goes with this map.": "До цієї карти належить набір модів {name}."
+"Mod sets for maps that are switched off:": "Набори модів для вимкнених мап:"
 "found in the content folder": "знайдено в теці вмісту"
 "No mod matches.": "Немає відповідних модів."
 "Archives": "Архіви"

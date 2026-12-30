@@ -1884,6 +1884,7 @@
 "Take the mods that are on now": "Ta moddarna som är på nu"
 "Delete this set? The mods themselves stay as they are.": "Ta bort uppsättningen? Själva moddarna blir kvar som de är."
 "The mod set {name} goes with this map.": "Moduppsättningen {name} hör till den här kartan."
+"Mod sets for maps that are switched off:": "Moduppsättningar för avstängda kartor:"
 "Reading the content folder...": "Läser in innehållsmappen..."
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Inga moddar ännu. Välj en mapp eller ett arkiv till höger eller släpp ett i fönstret."
 "found in the content folder": "hittad i innehållsmappen"

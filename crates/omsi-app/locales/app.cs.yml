@@ -1318,6 +1318,7 @@
 "Take the mods that are on now": "Převzít právě zapnuté mody"
 "Delete this set? The mods themselves stay as they are.": "Smazat tuto sadu? Samotné mody zůstanou, jak jsou."
 "The mod set {name} goes with this map.": "K této mapě patří sada modů {name}."
+"Mod sets for maps that are switched off:": "Sady modů pro vypnuté mapy:"
 "found in the content folder": "nalezeno ve složce obsahu"
 "No mod matches.": "Žádný mód neodpovídá."
 "Archives": "Archivy"

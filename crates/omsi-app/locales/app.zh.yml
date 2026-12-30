@@ -1891,6 +1891,7 @@
 "Take the mods that are on now": "采用当前开启的模组"
 "Delete this set? The mods themselves stay as they are.": "要删除此组合吗？模组本身保持不变。"
 "The mod set {name} goes with this map.": "模组组合 {name} 搭配此地图使用。"
+"Mod sets for maps that are switched off:": "已关闭地图的模组组合："
 "Reading the content folder...": "正在读取内容文件夹…"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "还没有模组。在右边选一个文件夹或压缩包，或者直接拖进窗口。"
 "found in the content folder": "在内容文件夹中找到"

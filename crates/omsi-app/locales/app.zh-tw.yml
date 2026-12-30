@@ -1890,6 +1890,7 @@
 "Take the mods that are on now": "採用目前開啟的模組"
 "Delete this set? The mods themselves stay as they are.": "要刪除此組合嗎？模組本身保持不變。"
 "The mod set {name} goes with this map.": "模組組合 {name} 搭配此地圖使用。"
+"Mod sets for maps that are switched off:": "已關閉地圖的模組組合："
 "Reading the content folder...": "正在讀取內容資料夾……"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "尚未安裝模組。在右側選擇資料夾或壓縮檔，或將它拖放至視窗。"
 "found in the content folder": "在內容資料夾中找到"
