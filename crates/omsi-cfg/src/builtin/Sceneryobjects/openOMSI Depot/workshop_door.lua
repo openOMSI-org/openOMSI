@@ -40,7 +40,7 @@ omsi.on("object_frame", function(id, dt)
     local hx, hy = math.sin(math.rad(heading)), math.cos(math.rad(heading))
     local dx, dy = bx + 5.5 * hx - s.x, by + 5.5 * hy - s.y
     local ahead, straight = dx * s.fx + dy * s.fy, hx * s.fx + hy * s.fy
-    if math.abs(straight) > 0.6 and ahead > -15 and ahead < 11 then
+    if math.abs(straight) > 0.6 and ahead > -28 and ahead < 11 then
       local aside = dx * s.fy - dy * s.fx - ahead / straight * (hx * s.fy - hy * s.fx)
       if math.abs(aside) < 2.2 then s.want = TRAVEL end
     end
