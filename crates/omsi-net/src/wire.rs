@@ -441,6 +441,13 @@ fn put_tail(w: &mut BitWriter, pose: &Pose) {
         w.put(k.crouch as u64, 1);
         let lift = if k.lift.is_finite() { k.lift } else { 0.0 };
         w.put((lift.clamp(0.0, 2.55) * 100.0).round() as u64, 8);
+    } else if pose.waving {
+        // (no walker; an older game stops here)
+        w.put(0, 1);
+    }
+    // later still, and only then: the driver waves
+    if pose.waving {
+        w.put(1, 1);
     }
 }
 
@@ -533,16 +540,13 @@ fn get_tail(r: &mut BitReader, p: &mut Pose) {
     let Some(more) = more else { return };
     p.rear.extend(more);
     p.collisions = r.get(2) == Some(0b11);
-    // (an older game's state ends here)
-    if r.get(1).unwrap_or(0) == 0 {
-        return;
-    }
-    if let Some(w) = p.walker.as_mut() {
-        if let (Some(crouch), Some(lift)) = (r.get(1), r.get(8)) {
+    if r.get(1).unwrap_or(0) == 1 {
+        if let (Some(crouch), Some(lift), Some(w)) = (r.get(1), r.get(8), p.walker.as_mut()) {
             w.crouch = crouch == 1;
             w.lift = lift as f32 / 100.0;
         }
     }
+    p.waving = r.get(1).unwrap_or(0) == 1;
 }
 
 fn put_walker(w: &mut BitWriter, walker: Option<Walker>) {
@@ -830,6 +834,27 @@ mod tests {
         let (_, _, old) = decode_state(&data[..data.len() - 2], 3).unwrap();
         let w = old.walker.unwrap();
         assert!(!w.crouch && w.lift == 0.0 && (w.z - 3.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_wave_comes_through_and_an_older_state_has_none() {
+        for walker in [None, Some(Walker::default())] {
+            let mut p = bus();
+            (p.walker, p.waving) = (walker, true);
+            let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
+            assert!(q.waving && q.walker.is_some() == walker.is_some());
+            // (without one the state is what an older game sends: not a bit more)
+            let bits = |p: &Pose| {
+                let mut w = BitWriter::with_header(&[]);
+                put_tail(&mut w, p);
+                w.buf.len() * 8 + w.n as usize
+            };
+            let with = bits(&p);
+            p.waving = false;
+            assert_eq!(with - bits(&p), if walker.is_some() { 1 } else { 2 });
+            let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
+            assert!(!q.waving);
+        }
     }
 
     /// The knee and the jump come after the two bits for the collisions, and a game without

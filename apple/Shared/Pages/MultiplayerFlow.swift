@@ -110,7 +110,7 @@ struct JoinByCode: View {
         let full = host.map { $0.max_players > 0 && $0.players >= $0.max_players } ?? false
         let ready = host != nil || (current?.validated == true && current?.busy == false)
         let mapFile = host?.map.replacingOccurrences(of: "\\", with: "/") ?? ""
-        let installed = store.lists.maps.first { $0.file.lowercased() == mapFile.lowercased() }
+        let installed = store.installedMap(mapFile)
         VStack(spacing: 16) {
             Card(padded: false) {
                 FlowSteps(labels: ["Enter session code", "Confirm session", "Choose a bus and start"], current: ready ? 2 : 0)
@@ -233,11 +233,7 @@ struct JoinByCode: View {
     private func join(_ c: Result, map: String?) {
         request += 1
         result = nil
-        if let map { store.act("select_map", ["file": map]) }
-        store.act("lan", ["mode": "join", "addr": c.code])
-        if c.code.contains(".") || c.code.contains(":") { store.act("server_ask", ["address": c.code, "every": 10]) }
-        store.page = .drive
-        store.phoneTab = "drive"
+        store.joinSession(c.code, map: map)
     }
 }
 

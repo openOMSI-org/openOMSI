@@ -61,28 +61,15 @@ pub(crate) fn remote_walkers(cx: &mut OnFootCx, dt: f32) {
             .or_insert_with(|| omsi_lan::walkers::Glide::new(&wk));
         let wk = glide.advance(&wk, dt as f64);
         let going = omsi_lan::walkers::velocity(&wk);
-        // the figure they are drawn as at their wheel: their own, as their game draws
-        // them, or the one of the map's drivers that stands in for it here - not a
-        // passenger picked by their id, who got off the bus in someone else's clothes
-        let kind = at_wheel
-            .or_else(|| {
-                omsi_net::human_path(&figure)
-                    .and_then(|rel| crate::driver::named_type(&cx.common.args.root, &rel))
-            })
+        // the figure their game names, where this computer has it (the one at their wheel may
+        // still be the stand-in it had before their INFO came), else the one of the map's
+        // drivers that stands in for it - not a passenger picked by their id, who got off the
+        // bus in someone else's clothes
+        let figure = omsi_net::human_path(&figure)
+            .and_then(|rel| crate::driver::named_type(&cx.common.args.root, &rel))
+            .or(at_wheel)
             // (on foot with no bus: the map's driver their bus would get here)
-            .or_else(|| crate::driver::driver_type(w, 1000 + id as u64))
-            .map(|t| h.type_index(t) as u64)
-            .unwrap_or(id as u64 * 13 + 5);
-        // (the figure is chosen when the avatar is made: one that changed - their INFO
-        // naming theirs after the first steps - makes it again)
-        if cx
-            .net
-            .remote_walkers
-            .iter()
-            .any(|&(i, k)| i == id && k != kind)
-        {
-            h.avatar_remove(REMOTE_KEY + id);
-        }
+            .or_else(|| crate::driver::driver_type(w, 1000 + id as u64));
         // aboard a player's bus (ours, or a third player's): in that bus's frame as it
         // is drawn here, on its seat or its floor
         let aboard = wk.aboard.and_then(|a| {
@@ -124,24 +111,22 @@ pub(crate) fn remote_walkers(cx: &mut OnFootCx, dt: f32) {
                 }
             }
         };
-        h.avatar(REMOTE_KEY + id, w, cmd, kind);
+        h.avatar(REMOTE_KEY + id, w, cmd, figure.as_ref());
         crate::view_sync::apply_people(h, &mut cx.gfx.gfx.sim_view.people, w, r, scene);
-        if !cx.net.remote_walkers.iter().any(|&(i, _)| i == id) {
+        if !cx.net.remote_walkers.contains(&id) {
             log::info!(
                 "LAN: player {id} got up and walks at ({:.1}, {:.1})",
                 wk.x,
                 wk.y
             );
         }
-        now.push((id, kind));
+        now.push(id);
     }
-    for (id, _) in std::mem::take(&mut cx.net.remote_walkers) {
-        if !now.iter().any(|&(i, _)| i == id) {
+    for id in std::mem::take(&mut cx.net.remote_walkers) {
+        if !now.contains(&id) {
             h.avatar_remove(REMOTE_KEY + id);
         }
     }
-    cx.net
-        .walker_glides
-        .retain(|id, _| now.iter().any(|(i, _)| i == id));
+    cx.net.walker_glides.retain(|id, _| now.contains(id));
     cx.net.remote_walkers = now;
 }

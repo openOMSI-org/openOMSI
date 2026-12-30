@@ -45,3 +45,18 @@ fn preparation_keeps_the_chosen_clock_and_trip() {
         assert!(a.iter().any(|arg| arg == "--keep-time"));
     }
 }
+
+/// A station the profile marks "none" is left out of the lists (#5540); a depot run, which
+/// passes every station, keeps its own.
+#[test]
+fn stations_driven_by_are_marked_as_passed() {
+    let profile = |other_stopping: Vec<(i32, i32)>| omsi_timetable::TripProfile {
+        other_stopping,
+        ..Default::default()
+    };
+    let p = profile(vec![(1, 2), (2, 1), (9, 2), (-1, 2)]);
+    assert_eq!(passed_stations(Some(&p), 4), [false, true, false, false]);
+    let depot_run = profile(vec![(0, 2), (1, 2), (2, 2)]);
+    assert_eq!(passed_stations(Some(&depot_run), 3), [false; 3]);
+    assert_eq!(passed_stations(None, 2), [false; 2]);
+}

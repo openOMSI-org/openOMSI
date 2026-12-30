@@ -11,6 +11,10 @@ pub static TABLES: &str = concat!(
     include_str!("../../omsi-app/locales/graphics.yml"),
     "\n",
     include_str!("../../omsi-app/locales/server_fleet.yml"),
+    "\n",
+    include_str!("../../omsi-app/locales/companies.yml"),
+    "\n",
+    include_str!("../../omsi-app/locales/career.yml"),
 );
 
 macro_rules! languages {
@@ -188,7 +192,7 @@ mod tests {
         let langs = "ca ru de fr uk be kk pl cs hu es pt pt-pt it nl tr ja zh hi zh-tw ko th vi id ms tl sv sr ka";
         let texts = [
             "Passengers react to full buses",
-            "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations",
+            "People at a stop show that they saw it when their bus comes in full",
         ];
         for lang in langs.split(' ') {
             let table = super::language_table(lang);

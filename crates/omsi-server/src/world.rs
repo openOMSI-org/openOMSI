@@ -186,6 +186,7 @@ impl HostWorld {
             ..Default::default()
         };
         let objects = Arc::make_mut(&mut data.objects);
+        objects.keep_stops(index.beside_stop.clone());
         objects.add_index(
             index
                 .objects

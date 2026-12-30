@@ -133,6 +133,18 @@ pub struct SmokeParticle {
     /// World z of the ground under it (the road its vehicle stands on): it fades out
     /// towards it, and one wholly under it is left out. `None`: drawn as it is.
     pub ground: Option<f64>,
+    pub glass: Glass,
+}
+
+/// Whether a particle is broken glass: a handful of crumbs, drawn by the shader itself.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Glass {
+    #[default]
+    No,
+    /// Facing the viewer.
+    Falling,
+    /// Flat on the road.
+    Lying,
 }
 
 /// How high over its ground a smoke puff of half width `size` fades out into it (m): a fifth
@@ -146,8 +158,8 @@ pub(crate) fn smoke_ground_fade(size: f32) -> f32 {
 /// The corona shader's sprite for a smoke particle (`extra.w` 3: the smoke branch of
 /// `vs_main`): `dir` the cosine and sine of its spin, `up` its ground (relative to the
 /// render origin `ro`, `up.y` 1 when it has one), its z offset and how high the fade into
-/// the ground reaches. `None` for a puff too faint or small to draw, or wholly under its
-/// ground.
+/// the ground reaches, `extra.y` its `Glass`. `None` for a puff too faint or small to draw,
+/// or wholly under its ground.
 pub(crate) fn smoke_sprite(p: &SmokeParticle, ro: DVec3) -> Option<GpuCorona> {
     if !(p.alpha > 0.002 && p.size > 0.0) {
         return None;
@@ -171,7 +183,7 @@ pub(crate) fn smoke_sprite(p: &SmokeParticle, ro: DVec3) -> Option<GpuCorona> {
             p.z_offset.max(0.0),
             smoke_ground_fade(p.size),
         ],
-        extra: [-2.0, 0.0, 0.0, 3.0],
+        extra: [-2.0, p.glass as u8 as f32, 0.0, 3.0],
     })
 }
 
@@ -1002,6 +1014,10 @@ impl Renderer {
         sprites.clear();
         sprites.extend(scene.smoke.iter().filter_map(|p| {
             let d2 = (p.position - eye).length_squared();
+            // (faded out by then, see corona.wgsl)
+            if p.glass != Glass::No && d2 > 90.0 * 90.0 {
+                return None;
+            }
             if sides.is_some_and(|s| !puff_in_picture(&s, (p.position - ro).as_vec3(), p.size, d2))
             {
                 return None;

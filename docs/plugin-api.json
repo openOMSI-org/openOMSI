@@ -3443,6 +3443,27 @@
       "permission": null
     },
     {
+      "name": "object.set_solid",
+      "group": "object",
+      "since": "unreleased",
+      "doc": "Whether an object stops vehicles and people: false lets them through its collision box or `[collision_mesh]` (a door that is open), true closes it again unless a person or a vehicle is in the way. Whether the object is now as asked: false when somebody is in the way or it has no collision.",
+      "params": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "solid",
+          "type": "bool",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "object.set_str",
       "group": "object",
       "since": "0.2.22",
