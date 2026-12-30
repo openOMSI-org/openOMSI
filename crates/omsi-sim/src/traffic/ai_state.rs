@@ -1150,7 +1150,7 @@ impl AiState {
             if lane.kind == LaneKind::Street
                 && lane
                     .speed_limit_kmh
-                    .map_or_default(|v| v < crate::ai_traffic::motorway::FAST_KMH)
+                    .map_or(true, |v| v < crate::ai_traffic::motorway::FAST_KMH)
                 && !self.priority_drive
                 && (closing > 0.0 || al < 0.0)
             {
