@@ -12,8 +12,15 @@ impl Settings {
     /// ... in a session of Enhanced graphics or of another mode: TAA belongs to Enhanced, the
     /// Vanilla modes take FXAA for it.
     pub fn temporal_in(&self, enhanced: bool) -> Option<omsi_render::Temporal> {
-        let taa = enhanced && self.post_aa == "taa" && self.upscaler != "fsr1" && !crate::platform::MOBILE && !self.vr_requested() && !self.triple.enabled && !omsi_launcher_lib::anti_aliasing::api_without_taa(&self.graphics_api);
-        self.temporal_upscaling().or(taa.then_some(omsi_render::Temporal::TAA))
+        let taa = enhanced
+            && self.post_aa == "taa"
+            && self.upscaler != "fsr1"
+            && !crate::platform::MOBILE
+            && !self.vr_requested()
+            && !self.triple.enabled
+            && !omsi_launcher_lib::anti_aliasing::api_without_taa(&self.graphics_api);
+        self.temporal_upscaling()
+            .or(taa.then_some(omsi_render::Temporal::TAA))
     }
 
     /// FXAA in the place of TAA, for the safe graphics settings.
@@ -51,7 +58,10 @@ mod tests {
             let plain = Settings::from_text(&format!("graphics={mode}\npost_aa=taa\n"));
             let o = plain.render_options();
             assert_eq!((o.temporal, o.fxaa), (None, true), "{mode}");
-            let asked = crate::startup::SessionSettings { enhanced: true, ..Default::default() };
+            let asked = crate::startup::SessionSettings {
+                enhanced: true,
+                ..Default::default()
+            };
             assert_eq!(asked.render_options(&plain).temporal, taa);
         }
         let vanilla = crate::startup::SessionSettings::default();
