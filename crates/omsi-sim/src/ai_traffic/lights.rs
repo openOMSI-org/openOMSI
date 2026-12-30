@@ -217,12 +217,15 @@ impl TrafficSim {
     /// lane the car is on does
     /// not hold it (the search's first segment, 0x716970 `local_1b1`).
     pub fn light_stop(&mut self, i: usize, way: &[(usize, f32)]) -> Option<f32> {
-        let front = self.cars[i].state.front;
+        let (front, reach) = {
+            let st = &self.cars[i].state;
+            (st.front, stop_reach(st.speed))
+        };
         let mut stop = None;
         // (the light it went over on yellow, for the red-run count of `stats`)
         let mut amber = self.cars[i].amber;
         for (k, &(_, d)) in way.iter().enumerate().skip(1) {
-            if d > 150.0 {
+            if d > reach {
                 break;
             }
             let Some((c, li)) = self.light_at_entry(way, k) else {

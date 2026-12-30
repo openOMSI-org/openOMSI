@@ -10,6 +10,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Drive a company line**: each line on the *Companies* page has a **Drive** button. It starts the
   game on the line's next departure, with a bus of the company.
+- **Cyclists in the traffic**: on the quiet streets of a map that has no bicycles of its own, some of the
+  random traffic now rides a bicycle, at the kerb and at 15 to 21 km/h. The people of the map ride them:
+  they wear a helmet, pedal, steer with both hands and put a foot down when they stop. In the dark they
+  have a small white lamp in front and a red one behind. Cars go past them when the other side
+  of the road is free; on a road with several lanes a timetable bus stays behind.
+  *Cyclists in the traffic* in the settings turns them off; on a phone they are off until you turn them on.
 - **You decide about mods between players**: no mod goes to or comes from other players until you
   have read and accepted the terms in the settings (*Share mods with other players*, off for
   everybody). Even then, only mods go whose author allows it with a file in the mod's folder
@@ -28,6 +34,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The mods of a session, before you join**: its players' buses, the map, the map's objects and
   splines, and the AI traffic, what you lack of them and what happens with each. You choose there
   whether to download what authors allow.
+- **AI cars no longer all drive at the same speed**: about a third of the cars go over the limit, some of
+  them far too fast (up to 1.6 times the limit), most keep to it and a rare one dawdles. A car's top
+  speed is now 130 km/h instead of 100. Lorries, buses and bicycles drive as before, and so
+  do the cars whose file asks for a calm driver (`rowdy_factor`). It also applies with *AI driver recklessness* off;
+  that setting still adds late lights and forgotten indicators.
 - **Walk about in your own depot** (*Visit the depot*, on the Depot page and in the career's Office): a depot
   of its own opens and you stand in the yard, on foot. The name of your company is on the building. The
   buses of your depot come to their places under the solar roof with their paint, number and plate, and
@@ -882,9 +893,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Discord Rich Presence*; it then stays off.
 - **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
   stops stay as they are.
+- **Realistic road model (development only): the joint of an articulated bus is damped**, as by a real
+  one's hydraulic cylinders, where the rear section drives the bus: it sways less after a jerk at the
+  wheel at high speed. A bus's script that declares `articulation_<n>_damping` sets its own. OMSI 2's
+  road physics are unchanged.
 
 ### Fixes
 
+- **No more squares of light at night (Enhanced)**: the light that lit surfaces throw back on walls and
+  roads near them stood there in small squares and as a faint grid, coarsest with *Lightweight ambient
+  occlusion*. It fades out softly again (#5511).
 - **Two buses of one model in your depot no longer mix up their kilometres**: swapping the depot bus you
   drive for another vehicle, taking a second one or handing one to the AI could write the kilometres and
   the wear of one into the other.
@@ -1032,6 +1050,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).
 - **Rain on the windows costs less**: the drops the wipers sweep are drawn by the graphics card, no longer
   painted by the processor and sent to it, and they move in every frame at every rain quality.
+- **Street lamps light the ground beneath them (Enhanced)**: many lamps, such as those of Thüringer Wald
+  and the gas lights of Spandau, stood in their own way: a black disc with stepped edges lay at their
+  foot, or no light reached the street at all (#5511).
 - **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
   handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
   screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.
