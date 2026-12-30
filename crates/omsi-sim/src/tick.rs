@@ -396,6 +396,11 @@ impl SimTicks {
         (1.0 - self.alpha) * self.step.dt()
     }
 
+    /// `behind`, and under 0 while whole ticks are still to be made up.
+    pub fn behind_time(&self) -> f32 {
+        self.step.dt() - self.step.accum as f32
+    }
+
     /// The daylight the frame takes: its last tick's, else the one kept from before.
     pub fn daylight(&self) -> Option<crate::Daylight> {
         self.daylight

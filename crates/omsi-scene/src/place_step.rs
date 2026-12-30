@@ -1064,6 +1064,9 @@ impl World {
             renderer.set_omsi_caster(scene, i, ot.mesh_casts.get(mi).copied().unwrap_or(false));
             i
         };
+        if ot.sco.no_sun_shadow {
+            renderer.set_casts_shadow(scene, inst, false);
+        }
         if let Some(inst) = scene.instances.get_mut(inst) {
             inst.render_phase = render_phase;
             if surface {

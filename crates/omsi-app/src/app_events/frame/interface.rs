@@ -159,6 +159,10 @@ impl App {
         self.frame_plugin_panels(dt, hud);
         // the game's own panels (the quick menu, the forms, ...: `game_panels`)
         self.step_exercises(dt);
+        self.step_directions(dt);
+        self.step_events();
+        self.step_departure_check(dt);
+        self.step_breakdown(dt);
         self.step_barriers();
         self.frame_game_panels(dt, hud);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes

@@ -261,6 +261,8 @@ pub(crate) fn humans_by_hour(
         let day = omsi_map::extended_dens::day_number(clock.weekday(), k.holiday);
         pax.density(day, k.school_holiday, hour)
     });
+    (h.events.date, h.events.weekday) = (clock.date_code(), clock.weekday());
+    h.events.scale = pax_density;
     h.today = Default::default();
     if extended.is_none() {
         h.today = omsi_sim::day_shape::Today {
@@ -554,7 +556,9 @@ pub(crate) fn duty_step(
     }
     let ended = d.take_finished();
     if let Some((arrival, departure)) = served {
-        career.stop_served(arrival, departure);
+        // (what a breakdown cost is not the driver's lateness)
+        let excused = |j: &crate::journey::Journey| j.own_lateness(due, arrival);
+        career.stop_served(journey.as_ref().map_or(arrival, excused), departure);
     }
     {
         let clock = game_clock.unwrap_or(&p.vehicle.host.clock);

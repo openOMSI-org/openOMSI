@@ -127,6 +127,7 @@ timetable, depot and AI files.
 | `Chrono\<folder>\` | Timetable changes over time (below) |
 | `Holidays.txt` | `[holidays]` ranges and `[holiday]` single days, each with a name |
 | `timezone.txt` | `[timezone]`, `[DST]`, `[location]` |
+| `events.txt` | openOMSI's own, optional: events near a stop (setting "Events at stops"). Per event an `[event]`, then its name, its stops (`;` between them), when it begins and ends (`20:00`, `22:15`), how many people come (at most 400) and its days: `1` to `7` for Monday to Sunday (`67`: at the weekend), a date `20270514`, or an empty line for every day |
 | `humans.txt` | The people the map's pedestrians and passengers are drawn from, one `Humans\<group>\<file>.hum` per line |
 | `parklist_p.txt`, `parklist_p_<n>.txt` | Parked-car objects (see [Parking spaces](#parking-spaces)) |
 | `ailists.cfg` | AI vehicle groups and depots |
@@ -391,6 +392,7 @@ or names a separate one with `[model]`.
 | `[LightMapMapping]`, `[nomaplighting]`, `[NightMapMode]` | Light map behaviour |
 | `[fixed]`, `[absheight]` | Not movable; z is absolute |
 | `[collision_mesh]`, `[nocollision]` | Collision |
+| `[openomsi_no_shadow]` | openOMSI: the sun draws no shadow of the object (what stands under a roof, woods far off) |
 | `[crossing_heightdeformation]` | Junction plate meets the ground (see [Maps](#terrain-holes-and-crossings)) |
 | `[terrainhole]` | Terrain cutter mesh |
 | `[surface]` | The object is a road surface |
@@ -549,8 +551,9 @@ A numeric first label on a parking object or spline attachment picks an indexed 
 draws text from the object's labels (`[object]` type flag 1). Text is centred and squeezed to
 fit. A `[texttexture]` whose variable is one of the script's string variables (the stock
 departure displays) is redrawn whenever the script calls `Refresh_Strings`. openOMSI: the variable
-`openomsi_company` shows the name of the player's company (their career's, else "openOMSI"), in the
-interface's own letters when the line of the font is left empty.
+`openomsi_company` shows the name of the player's company (their career's, else the one changed last,
+else "openOMSI"), in the interface's own letters when the line of the font is left empty. A long
+name is broken into two lines on a sign high enough for them.
 
 `[helparrow]` objects show when **Map-placed route arrows** is on, independent of the arrows the
 game makes from the driven route.

@@ -188,6 +188,7 @@ impl PeopleSim {
         self.sway_tick(dt, bus);
         self.ride_comfort(dt, bus, buses, &bus_ix, world);
         if !self.avatar_only {
+            self.events_tick(world);
             self.stops_tick(dt, world);
             if let Some(n) = net {
                 self.runners_tick(world, n, &buses, &bus_ix);

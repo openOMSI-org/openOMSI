@@ -3,12 +3,14 @@
 pub mod ai_motion;
 pub mod ai_traffic;
 pub mod anim;
+pub mod breakdown;
 pub mod clock;
 pub mod collision;
 pub mod crowd;
 pub mod day_mood;
 pub mod day_shape;
 pub mod daylight;
+pub mod departure_check;
 pub mod door_keys;
 pub mod exercise;
 pub mod ground_gap;
