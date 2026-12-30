@@ -16,7 +16,7 @@ Models:
   wooden_crate_02
 
 Trees:
-  fir_sapling_medium, jacaranda_tree, shrub_03, tree_small_02
+  fir_sapling_medium, jacaranda_tree, tree_small_02
 
 Textures:
   brushed_concrete, clean_asphalt, corrugated_iron_02, factory_brick, gravel_floor_02,

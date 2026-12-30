@@ -607,11 +607,24 @@
   jpg("night/d_walls.jpg", walls(true), 0.8);
   await surface("d_gravel", "gravel_floor_02", 512, [150, 141, 124], 0.8);
 
-  // ---- the woods: trees.py's eight pictures, 4 x 2
+  // ---- the woods: trees.py's seven pictures and a bush of the third one's crown, 4 x 2
   for (const [folder, look] of [["", null], ["Fall/", "fall"], ["Winter/", "winter"]]) {
     seed = 9;
     const [c, g] = canvas(1024, 512);
-    for (let k = 0; k < 8; k++) g.drawImage(await load(`tree_${k}.png`), (k % 4) * 256 + 2, (k >> 2) * 256 + 2, 252, 252);
+    for (let k = 0; k < 7; k++) {
+      g.filter = k < 2 ? "brightness(1.45)" : "none";
+      g.drawImage(await load(`tree_${k}.png`), (k % 4) * 256 + 2, (k >> 2) * 256 + 2, 252, 252);
+    }
+    g.save();
+    g.beginPath();
+    g.rect(770, 258, 252, 252);
+    g.clip();
+    for (let k = 0; k < 26; k++) {
+      const [w, up] = [110 + 50 * rnd(), k < 9 ? 0.75 : rnd() * 0.6];
+      g.filter = `brightness(${0.6 + 0.022 * k})`;
+      g.drawImage(await load("tree_2.png"), 60, 0, 431, 400, 770 + (252 - w) * rnd(), 510 - w * 0.93 - up * 150 + 40, w, w * 0.93);
+    }
+    g.restore();
     const d = g.getImageData(0, 0, 1024, 512);
     for (let i = 0; i < d.data.length; i += 4) {
       const [x, y] = [(i / 4) % 1024, i / 4 / 1024];
@@ -619,7 +632,7 @@
       let [r, v, b, a] = d.data.slice(i, i + 4);
       const l = 0.3 * r + 0.59 * v + 0.11 * b;
       const leaf = v > r * 0.98 && v > b;
-      if (look === "fall" && !fir && leaf) [r, v, b] = [l * 1.5, l * 0.95, l * 0.3];
+      if (look === "fall" && !fir && leaf) [r, v, b] = [l * 1.3, l * 0.92, l * 0.42];
       if (look === "winter" && !fir) {
         if (leaf && rnd() < 0.55) a = 0;
         [r, v, b] = [l * 0.95, l * 0.86, l * 0.74];

@@ -350,6 +350,7 @@ def woods(write, places, sizes):
     """A belt of trees round it all, and behind it the country: fields, hedgerows, a town, hills."""
     rnd = random.Random(11)
     near = Mesh()
+    bush = [None] * 7 + [(1.7, 1)]
     spots = {}
     step = 6.4
     for i in range(-32, 78):
@@ -368,6 +369,8 @@ def woods(write, places, sizes):
         h = rnd.uniform(11, 17) if fir else rnd.uniform(9, 14)
         # (what is behind the first rows shows its crown only)
         tree(near, k, x, y, h, rnd.uniform(0, 180), sizes, cross=off < 16)
+        if off < 9:
+            tree(near, 7, x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2), rnd.uniform(2.2, 3.8), rnd.uniform(0, 180), bush)
     # (their floor: cells of the same net, so that no grass shows between the trunks)
     floor = {(i + a, j + b) for i, j in spots for a in (0, 1) for b in (0, 1)}
     for i, j in floor:

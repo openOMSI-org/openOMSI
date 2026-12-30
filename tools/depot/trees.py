@@ -24,7 +24,6 @@ TREES = [
     ("fir_sapling_medium", 0, 0),
     ("fir_sapling_medium", 0, 1),
     ("fir_sapling_medium", 0, 2),
-    ("shrub_03", 0, 0),
 ]
 
 
