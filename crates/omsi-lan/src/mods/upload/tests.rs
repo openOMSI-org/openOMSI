@@ -22,7 +22,7 @@ fn entry(path: &str, data: &[u8]) -> Entry {
 }
 
 /// OFFER → the indices wanted (or the host's refusal).
-fn offer(
+pub(super) fn offer(
     host: SocketAddr,
     session: u64,
     m: &VehicleManifest,
@@ -64,7 +64,7 @@ fn upload(
 }
 
 /// One request on the mods connection, its answer's bytes.
-fn ask(host: SocketAddr, session: u64, request: &str) -> Result<Vec<u8>, String> {
+pub(super) fn ask(host: SocketAddr, session: u64, request: &str) -> Result<Vec<u8>, String> {
     let (raw, mut out, mut input) = super::super::open(host, session).unwrap();
     writeln!(out, "{request}").unwrap();
     out.flush().unwrap();
@@ -88,11 +88,10 @@ fn offer2(
     ((raw, out, input), plan)
 }
 
-/// A player's game hosting a session keeps its own bus in its store as a server keeps one
-/// sent to it - by the fingerprint its player announces, so the joining players fetch it
-/// by that; a file refused for what it is is withheld, as ever.
+/// A bus is kept by the fingerprint its player announces, so the others fetch it by that; a
+/// file refused for what it is is withheld.
 #[test]
-fn a_hosting_game_keeps_its_own_bus_for_the_others() {
+fn a_bus_is_kept_by_the_fingerprint_its_player_announces() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
@@ -158,6 +157,7 @@ fn an_upload_that_broke_off_goes_on_where_it_stopped() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let key = std::sync::Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
     let session = key.session();
     let store_dir = temp("resume-up-store");
@@ -280,6 +280,7 @@ fn a_file_the_bus_has_twice_never_ends_the_upload() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let key = std::sync::Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
     let session = key.session();
     let store_dir = temp("twice-store");
@@ -399,6 +400,7 @@ fn two_versions_of_a_bus_are_kept_side_by_side_by_their_content() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let key = std::sync::Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
     let session = key.session();
     let store_dir = temp("store");
@@ -918,6 +920,7 @@ fn an_offer_and_its_plan_are_held_against_the_memory_budget() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("budget-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -988,6 +991,7 @@ fn a_connection_keeping_its_offer_still_sends_its_files_whole() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("kept-offer-put");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -1042,6 +1046,7 @@ fn a_manifest_answer_is_held_against_the_transfers_budget() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("manifest-budget");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -1066,7 +1071,7 @@ fn a_manifest_answer_is_held_against_the_transfers_budget() {
     let mut out = Vec::new();
     send_manifest(&mut out, &fp).unwrap();
     let nl = out.iter().position(|b| *b == b'\n').unwrap();
-    let want = serde_json::to_vec(&m).unwrap();
+    let want = serde_json::to_vec(&crate::mods::leave::Checked::new(&m)).unwrap();
     assert_eq!(
         String::from_utf8_lossy(&out[..nl]),
         format!("OK {}", want.len())

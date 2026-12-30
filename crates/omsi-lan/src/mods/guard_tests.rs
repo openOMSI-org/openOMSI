@@ -28,6 +28,14 @@ fn write(dir: &Path, files: &[(&str, &[u8])]) -> Vec<(String, PathBuf, String)> 
         .collect()
 }
 
+/// No author's word is asked for: what is kept back whatever they say.
+fn free() -> Packs {
+    Packs {
+        no_word_needed: true,
+        ..Default::default()
+    }
+}
+
 fn judge(files: &[(String, PathBuf, String)], packs: &Packs) -> HashMap<String, Kept> {
     kept(
         files.iter().map(|(rel, source, sha)| File {
@@ -74,7 +82,7 @@ fn one_protected_mesh_keeps_the_whole_vehicle_back() {
             ("Vehicles/Free/model/body.o3d", FREE_MESH),
         ],
     );
-    let kept = judge(&files, &Packs::default());
+    let kept = judge(&files, &free());
     assert_eq!(
         kept.get("vehicles/pay"),
         Some(&Kept::Protected("Vehicles/Pay/model/body.o3d".into()))
@@ -96,11 +104,11 @@ fn an_authors_marker_keeps_the_folder_back() {
         ],
     );
     std::fs::write(dir.join("Vehicles/Mine/OpenOMSI-NoShare.txt"), b"").unwrap();
-    let kept = judge(&files, &Packs::default());
+    let kept = judge(&files, &free());
     assert!(matches!(kept.get("vehicles/mine"), Some(Kept::NoShare(_))));
     assert!(!kept.contains_key("vehicles/other"));
     // a file of a pack that is protected or may not be passed on keeps its folder back too
-    let mut packs = Packs::default();
+    let mut packs = free();
     packs.restrict(&files[2].2);
     files.truncate(3);
     assert!(matches!(
@@ -137,7 +145,7 @@ fn a_protected_map_is_not_passed_on_and_protected_vehicles_stay_here() {
         "maps\\Free\\global.cfg",
         entries.clone(),
         sources.clone(),
-        &Packs::default(),
+        &free(),
     );
     assert_eq!(
         e.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
@@ -154,8 +162,7 @@ fn a_protected_map_is_not_passed_on_and_protected_vehicles_stay_here() {
         sha256: more[0].2.clone(),
     });
     sources.push(more[0].1.clone());
-    let (e, s) =
-        crate::mods::not_kept_back("maps/Free/global.cfg", entries, sources, &Packs::default());
+    let (e, s) = crate::mods::not_kept_back("maps/Free/global.cfg", entries, sources, &free());
     assert!(e.is_empty() && s.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -179,31 +186,24 @@ fn a_bus_that_came_is_judged_by_its_meshes() {
         .map(|d| (crate::mods::sha256_of(d), d.to_vec()))
         .collect();
     let read = |e: &Entry| data.get(&e.sha256).cloned();
-    assert!(
-        came_kept(
-            &m(&[("Vehicles/X/a.o3d", FREE_MESH)]),
-            &Packs::default(),
-            read
-        )
-        .is_none()
-    );
+    assert!(came_kept(&m(&[("Vehicles/X/a.o3d", FREE_MESH)]), &free(), read).is_none());
     assert_eq!(
         came_kept(
             &m(&[
                 ("Vehicles/X/a.o3d", FREE_MESH),
                 ("Vehicles/X/b.o3d", PROTECTED)
             ]),
-            &Packs::default(),
+            &free(),
             read
         ),
         Some(Kept::Protected("Vehicles/X/b.o3d".into()))
     );
     assert!(matches!(
-        came_kept(&m(&[("Vehicles/X/noshare", b"")]), &Packs::default(), read),
+        came_kept(&m(&[("Vehicles/X/noshare", b"")]), &free(), read),
         Some(Kept::NoShare(_))
     ));
     // a plain file of a restricted pack: kept back by its SHA-256, whatever it is
-    let mut packs = Packs::default();
+    let mut packs = free();
     packs.restrict(&crate::mods::sha256_of(FREE_MESH));
     assert_eq!(
         came_kept(&m(&[("Vehicles/X/a.o3d", FREE_MESH)]), &packs, read),
@@ -231,7 +231,7 @@ fn a_protected_object_keeps_its_textures_and_sco_back() {
         ],
     );
     std::fs::write(dir.join("Sceneryobjects/Marked/model/noshare"), b"").unwrap();
-    let kept = judge(&files, &Packs::default());
+    let kept = judge(&files, &free());
     for f in [
         "Sceneryobjects/Pay/house.sco",
         "Sceneryobjects/Pay/texture/house.dds",
@@ -266,7 +266,7 @@ fn a_bus_from_an_encrypted_pack_is_never_sent() {
             source: &source,
             sha256: &sha,
         }],
-        &Packs::default(),
+        &free(),
     );
     assert!(matches!(held.values().next(), Some(Kept::Pack(_))));
     for m in &mounts {
@@ -274,4 +274,190 @@ fn a_bus_from_an_encrypted_pack_is_never_sent() {
         omsi_cfg::vfs::unmount_sealed(m);
     }
     std::fs::remove_dir_all(content).unwrap();
+}
+
+/// Free to download is not free to pass on: without its author's yes a mod stays here, and
+/// with it the whole folder goes, its own files elsewhere too.
+#[test]
+fn only_what_its_author_allows_goes() {
+    let dir = temp("word");
+    let mut files = write(
+        &dir,
+        &[
+            ("Vehicles/Yes/y.bus", b"[friendlyname]\nyes\n"),
+            ("Vehicles/Yes/model/body.o3d", FREE_MESH),
+            ("Fonts/Yes.oft", b"font"),
+            ("Vehicles/Silent/s.bus", b"[friendlyname]\nsilent\n"),
+            ("Vehicles/No/n.bus", b"[friendlyname]\nno\n"),
+            ("Vehicles/Pay/p.bus", b"[friendlyname]\npay\n"),
+            ("Vehicles/Pay/model/body.o3d", PROTECTED),
+        ],
+    );
+    let say = |bus: &str, text: &str| {
+        std::fs::write(dir.join(bus).join("OpenOMSI-Share.txt"), text).unwrap();
+    };
+    say("Vehicles/Yes", "share = yes\nalso = Fonts/Yes.oft\n");
+    say("Vehicles/No", "share = no\nlink = https://example.org/no\n");
+    say("Vehicles/Pay", "share = yes\n");
+    let strict = Packs::default();
+    let kept = judge(&files, &strict);
+    assert!(!kept.contains_key("vehicles/yes") && !kept.contains_key("fonts"));
+    for g in ["vehicles/silent", "vehicles/no"] {
+        assert!(matches!(kept.get(g), Some(Kept::NotAllowed(_))), "{g}");
+    }
+    assert!(matches!(kept.get("vehicles/pay"), Some(Kept::Protected(_))));
+    // a paid add-on from Steam, by its path or as a renamed copy of its model (the SHA-1 of
+    // `FREE_MESH`), whatever the author's file says; what is not part of it still goes
+    let sha1 = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, FREE_MESH);
+    let sha1: String = sha1.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    let size = FREE_MESH.len() as u64;
+    for (paid, by) in [
+        (("Vehicles\\Yes\\y.bus", 1, "00"), "Vehicles/Yes/y.bus"),
+        (
+            ("Vehicles/Dlc/d.o3d", size, sha1.as_str()),
+            "Vehicles/Yes/model/body.o3d",
+        ),
+    ] {
+        let mut dlc = omsi_cfg::steam_dlc::Paid::default();
+        dlc.add((paid.0.into(), paid.1, paid.2.into()));
+        let packs = Packs {
+            dlc: dlc.into(),
+            ..Default::default()
+        };
+        let why = Kept::Paid(by.into());
+        assert_eq!(judge(&files, &packs).get("vehicles/yes"), Some(&why));
+        let entries = files[..2].iter().map(|(p, at, sha)| Entry {
+            path: p.clone(),
+            size: std::fs::metadata(at).unwrap().len(),
+            sha256: sha.clone(),
+        });
+        let came = crate::mods::identity::VehicleManifest {
+            bus: files[0].0.clone(),
+            entries: entries.collect(),
+        };
+        let read = |e: &Entry| std::fs::read(dir.join(&e.path)).ok();
+        assert_eq!(came_kept(&came, &packs, read), Some(why));
+    }
+    // another file in the shared folder: nobody spoke for it
+    files.extend(write(&dir, &[("Fonts/Other.oft", b"other")]));
+    assert_eq!(
+        judge(&files, &strict).get("fonts"),
+        Some(&Kept::NotAllowed("Fonts/Other.oft".into()))
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// OMSI 2's own vehicles and maps are nobody's to allow, whoever puts an author's file in their
+/// folder; a mod that has a base game file in its list by its own word, or a pack's, still goes.
+#[test]
+fn what_came_with_omsi_2_never_goes() {
+    let _one = crate::mods::vehicles::TEST_LOCK.lock();
+    let dir = temp("base");
+    let files = write(
+        &dir,
+        &[
+            ("Vehicles/MAN_SD200/MAN_SD77.bus", b"[friendlyname]\nsd\n"),
+            ("Vehicles/MAN_SD200/OpenOMSI-Share.txt", b"share = yes\n"),
+            ("Vehicles/Mod/m.bus", b"[friendlyname]\nmod\n"),
+            (
+                "Vehicles/Mod/OpenOMSI-Share.txt",
+                b"share = yes\nalso = Fonts/Base.oft\n",
+            ),
+            ("Fonts/Base.oft", b"font"),
+        ],
+    );
+    let packs = Packs::default();
+    let kept = judge(&files, &packs);
+    assert_eq!(kept.keys().collect::<Vec<_>>(), ["vehicles/man_sd200"]);
+    let came = |files: &[(String, PathBuf, String)], packs: &Packs| {
+        let entries = files.iter().map(|(p, at, sha)| Entry {
+            path: p.clone(),
+            size: std::fs::metadata(at).unwrap().len(),
+            sha256: sha.clone(),
+        });
+        let list = crate::mods::identity::VehicleManifest {
+            bus: files[0].0.clone(),
+            entries: entries.collect(),
+        };
+        came_kept(&list, packs, |e| std::fs::read(dir.join(&e.path)).ok())
+    };
+    // (a server refuses it too, with no Steam there)
+    assert!(came(&files[..2], &packs).is_some());
+    assert_eq!(came(&files[2..], &packs), None);
+    // (the player is told of the bus itself, not of the font that comes first in the list)
+    let mut list: Vec<_> = files.iter().map(|f| (f.0.clone(), f.1.clone())).collect();
+    list.retain(|f| !f.0.contains("Mod/"));
+    list.sort();
+    let m = crate::mods::identity::VehicleManifest {
+        bus: files[0].0.clone(),
+        entries: Vec::new(),
+    };
+    let word = needs_word_for_test();
+    let why = bus_kept(&list, &m);
+    drop(word);
+    assert_eq!(why, Some(Kept::Base(files[0].0.clone())));
+    // a publisher's pack for a base bus (a repaint) that may be passed on
+    let mut packs = Packs::default();
+    for f in &files[..2] {
+        packs.restricted.insert(f.2.to_ascii_lowercase(), false);
+    }
+    assert!(judge(&files, &packs).is_empty());
+    assert_eq!(came(&files[..2], &packs), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The author's file goes with the bus, and who is sent the bus reads the same word in it.
+#[test]
+fn the_word_travels_with_the_bus() {
+    let dir = temp("word-travels");
+    let files = write(
+        &dir,
+        &[
+            ("Vehicles/Yes/y.bus", b"bus"),
+            ("Vehicles/Yes/openomsi-share.txt", b"share = yes\n"),
+        ],
+    );
+    let bus = [(files[0].0.clone(), files[0].1.clone())];
+    let word = statements_of(&bus);
+    assert_eq!(
+        word,
+        [(
+            "Vehicles/Yes/openomsi-share.txt".to_string(),
+            files[1].1.clone()
+        )]
+    );
+    let list = |files: &[(&str, &[u8])]| crate::mods::identity::VehicleManifest {
+        bus: "Vehicles/Yes/y.bus".into(),
+        entries: files
+            .iter()
+            .map(|(p, d)| Entry {
+                path: p.to_string(),
+                size: d.len() as u64,
+                sha256: crate::mods::sha256_of(d),
+            })
+            .collect(),
+    };
+    let texts: [&[u8]; 3] = [b"bus", b"share = yes\n", b"share = no\n"];
+    let read = |e: &Entry| {
+        texts
+            .iter()
+            .find(|d| crate::mods::sha256_of(d) == e.sha256)
+            .map(|d| d.to_vec())
+    };
+    let strict = Packs::default();
+    let bus = ("Vehicles/Yes/y.bus", texts[0]);
+    let judge = |files: &[(&str, &[u8])]| came_kept(&list(files), &strict, read);
+    assert_eq!(
+        judge(&[bus, ("Vehicles/Yes/openomsi-share.txt", texts[1])]),
+        None
+    );
+    for no in [
+        vec![bus],
+        vec![bus, ("Vehicles/Yes/openomsi-share.txt", texts[2])],
+        vec![bus, ("Vehicles/Yes/texture/openomsi-share.txt", texts[1])],
+        vec![bus, ("Vehicles/Other/openomsi-share.txt", texts[1])],
+    ] {
+        assert!(matches!(judge(&no), Some(Kept::NotAllowed(_))), "{no:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

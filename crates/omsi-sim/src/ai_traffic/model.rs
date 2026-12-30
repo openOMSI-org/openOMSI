@@ -665,7 +665,7 @@ pub fn scale_reaction(reaction: f32, factor: f32) -> f32 {
 /// The top speed of a random car (km/h).
 pub const MAX_CAR_KMH: f32 = 130.0;
 
-/// The most a random car's driver makes of the limit (`speed_habit`).
+/// The most a random car's driver makes of the limit, whatever its file says.
 pub const FASTEST_HABIT: f32 = 1.6;
 
 /// How fast, relative to the limit, a driver out of the ordinary goes. None: an ordinary one.
@@ -1137,11 +1137,18 @@ impl TrafficSim {
         let heavy = ty.def.mass > 6.0 || bus.is_some();
         personality(&mut state, seed, heavy, ty.def.rowdy_factor);
         if bus.is_none() && kind == LaneKind::Street && !is_bicycle(&ty.def) {
-            if let Some(habit) = speed_habit(seed).filter(|_| !heavy) {
+            // (a file's calm driver keeps its pace, and none of a file's is slowed further)
+            let suits = |habit: &f32| match ty.def.rowdy_factor {
+                Some((a, b)) => a + b >= 0.0 && *habit > state.desire.max(1.0),
+                None => true,
+            };
+            if let Some(habit) = speed_habit(seed).filter(|h| !heavy && suits(h)) {
                 state.desire = habit;
             } else if random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5) {
                 state.desire *= 1.15;
             }
+            // (who overtakes counts on nobody faster coming the other way: `oncoming_speed`)
+            state.desire = state.desire.min(FASTEST_HABIT);
         }
         state.reaction = scale_reaction(state.reaction, self.reaction_factor);
         state.max_speed_kmh = if kind == LaneKind::Air {

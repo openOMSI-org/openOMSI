@@ -8,10 +8,29 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **You decide about mods between players**: no mod goes to or comes from other players until you
+  have read and accepted the terms in the settings (*Share mods with other players*, off for
+  everybody). Even then, only mods go whose author allows it with a file in the mod's folder
+  (`openomsi-share.txt`). A dedicated server has `mod_sharing`, off as well. OMSI 2's own vehicles
+  and maps and paid add-ons (DLC) from Steam never go, whatever that file says, a renamed copy of one of their models included.
+  From an OMSI 2 without Steam nothing goes, as its add-ons cannot be told apart. From a
+  server of an earlier version, which does not ask the authors, no bus is downloaded.
+- **An admin approves each mod on a dedicated server**: a bus the server lacks goes to nobody
+  before. In the server's launcher and web panel (**Mods**), or `mods`, `approve` and `refuse`.
+  A game a player hosts takes no mods in and passes none on. Whoever runs a server can read the
+  buses sent to it; the terms say so.
+- **No grey box for a bus that never comes**: when its player's game does not send a bus, or an admin
+  refused it, the others see another one at once. Before, they saw a box for up to three minutes.
+- **Depot files follow the same rules**: a server's `.hof` goes to its players only with sharing on
+  and its author's word, and stays in memory.
+- **The mods of a session, before you join**: its players' buses, the map, the map's objects and
+  splines, and the AI traffic, what you lack of them and what happens with each. You choose there
+  whether to download what authors allow.
 - **AI cars no longer all drive at the same speed**: about a third of the cars go over the limit, some of
   them far too fast (up to 1.6 times the limit), most keep to it and a rare one dawdles. A car's top
-  speed is now 130 km/h instead of 100. Lorries, buses and bicycles drive as before. It also
-  applies with *AI driver recklessness* off; that setting still adds late lights and forgotten indicators.
+  speed is now 130 km/h instead of 100. Lorries, buses and bicycles drive as before, and so
+  do the cars whose file asks for a calm driver (`rowdy_factor`). It also applies with *AI driver recklessness* off;
+  that setting still adds late lights and forgotten indicators.
 - **Glass breaks more like glass** (realistic damage on): a windscreen gets a dense web of fine cracks,
   crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
   the whole pane, land on the road and lie there for about two minutes, and a ragged rim stays in the
@@ -144,9 +163,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   computed sound.
 - **Recorded sounds for the trolleybus's gear**: the shoes on the wire, the arcs, the contactors,
   the frogs and the pole's hook are recordings now. No sound of the game is computed any more.
-- **A game you host no longer sends its map**: players install the map themselves, and the game says
-  which one is missing. A player who has the map still gets the few objects they lack, up to 50 MB.
-  A dedicated server sends its map only with `share_maps = 1`, as before.
+- **A game you host sends no files any more**: players install the map and what it uses themselves, and
+  the game says which map is missing. A dedicated server sends its map only with `share_maps = 1`, as before.
 - **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
   then throws somebody who is on their feet off balance. They cry out, go down on their hands and
   knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
@@ -706,12 +724,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
   forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
-- **Paid add-ons are no longer passed on in multiplayer**: a bus or map with protected (payware)
-  models, with an author's `openomsi-noshare.txt` in its folder, or from a protected publisher
-  pack is no longer sent to the server, kept by it, or passed on to other players. Servers remove
-  such buses they kept before when they start. A new setting, *Share my bus with other players*
-  (on by default), lets you keep your own bus to yourself. See
-  [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **Buses stay with their players in multiplayer** unless everybody agreed to share: a player's bus
+  goes to others only over a dedicated server with mod sharing on (see *You decide about mods
+  between players* in this list).
+  If you have the same bus you see your own copy, whatever its version; if not, you see another
+  bus in its place at once, and a message names the player and the bus the first time you meet.
+  The setting *Share my bus with other players* is gone, and so are the server's `parked_buses`.
+  A server still offers the buses of its own `vehicles` list. A map or bus with protected models,
+  or with its author's `openomsi-noshare.txt` in its folder, is not passed on by a host or a
+  server either. See [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
 - **Vanilla and Vanilla+ draw faster**: the painted ground (roads and pavements painted on the
   tiles) no longer shades the parts its paint leaves empty. The picture is the same; on an
   RX 7900 XT a frame takes 5-20 % less time than in 0.3.62, most on graphics-bound machines.

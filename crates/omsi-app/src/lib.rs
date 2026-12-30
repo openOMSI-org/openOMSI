@@ -466,7 +466,7 @@ pub fn run() -> Result<()> {
         let _ = proxy.send_event(());
     });
     let mut app = app;
-    let r = event_loop.run_app(&mut app);
+    let r = event_loop.run_app(&mut *app);
     // the host's mods of this session go with it
     lan_mods::clean_up();
     r?;
@@ -507,8 +507,6 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     units::Units::from_setting(&settings::Settings::load().units).set();
     units::ClockFormat::from_setting(&settings::Settings::load().time_format).set();
     mt::enable(settings::Settings::load().machine_translation);
-    // whether our bus goes to the servers we join (`share_my_bus`), for every way the game runs
-    omsi_lan::mods::upload::set_sharing(settings::Settings::load().share_my_bus);
     // the dedicated server is a program of its own (`openomsi-server`, kept running by
     // `openomsi-server-launcher`); the game hosts a session from its own menu only
     if let Some(config) = args.server.as_deref() {
@@ -602,7 +600,8 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
 
 /// The game for `args`, ready for its window; None when there is no window to open (a
 /// picture or a model was written instead).
-pub(crate) fn make_app(args: Args) -> Result<Option<App>> {
+/// Boxed: moved by value, it fills the 1 MB stack of an iPhone's main thread.
+pub(crate) fn make_app(args: Args) -> Result<Option<Box<App>>> {
     let app = build_app(args);
     // (turned away by a server, or its bus did not come: said to the player, not a crash)
     if !matches!(app, Ok(Some(_))) {
@@ -612,7 +611,7 @@ pub(crate) fn make_app(args: Args) -> Result<Option<App>> {
 }
 
 #[rustfmt::skip]
-fn build_app(mut args: Args) -> Result<Option<App>> {
+fn build_app(mut args: Args) -> Result<Option<Box<App>>> {
     if let (Some(map), Some(to)) = (args.pack_map.clone(), args.pack_to.clone()) {
         omsi_lan::map_pack::run(&map, &to)?;
         return Ok(None);
@@ -672,7 +671,9 @@ fn build_app(mut args: Args) -> Result<Option<App>> {
     // the LAN session (offscreen too, so that one game's view of another can be rendered);
     // a joining player's world is the host's (taken over again when the window loads it)
     let settings_text = std::fs::read_to_string(omsi_launcher_lib::data_dir().join("settings.cfg")).ok();
-    omsi_lan::bans::allow_hardware_id(omsi_launcher_lib::settings_from_text(settings_text.as_deref()).get("hardware_id").and_then(|v| v.as_bool()).unwrap_or(true));
+    let kept = omsi_launcher_lib::settings_from_text(settings_text.as_deref());
+    omsi_lan::bans::allow_hardware_id(kept.get("hardware_id").and_then(|v| v.as_bool()).unwrap_or(true));
+    omsi_lan::mods::upload::agree(kept.get("mod_sharing").and_then(|v| v.as_u64()).unwrap_or(0) as u32);
     let mut lan = if args.export_glb.is_none() {
         let hide_address = settings.streamer_mode && !platform::MOBILE;
         let config = omsi_lan::config::LanConfig { hide_address, ..args.lan_config() };
@@ -724,7 +725,7 @@ fn build_app(mut args: Args) -> Result<Option<App>> {
         lan_mods::clean_up();
         return r.map(|_| None);
     }
-    let mut app = assemble_app(args, settings);
+    let mut app = Box::new(assemble_app(args, settings));
     app.net.lan = lan;
     app.net.mods_server = mods_server;
     app.net.remotes = lan_game;
