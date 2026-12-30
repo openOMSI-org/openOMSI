@@ -517,6 +517,8 @@ pub struct PeopleSim {
     /// Set by the app for this frame: other periodic heavy work ran in it (the traffic
     /// putting out vehicles): the filling of the stops and pavements due now waits a frame.
     pub defer_populate: bool,
+    /// Riders sway with the bus.
+    pub sway: super::sway::Sway,
     /// A loud passenger on a late trip.
     pub loud: super::loud::LoudPassengers,
     /// Passengers pay the exact fare: no change is ever due.

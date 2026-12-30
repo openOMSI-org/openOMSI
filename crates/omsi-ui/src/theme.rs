@@ -222,6 +222,21 @@ impl Palette {
     }
 }
 
+impl Palette {
+    /// With the colours that say something in those of the player's `colour_vision` setting.
+    pub fn seen_with(mut self, vision: crate::vision::Vision) -> Palette {
+        for c in [
+            &mut self.danger,
+            &mut self.danger_2,
+            &mut self.ok,
+            &mut self.warn,
+        ] {
+            *c = vision.shown(*c);
+        }
+        self
+    }
+}
+
 /// openOMSI's own look, light or dark.
 pub fn palette(light: bool) -> Palette {
     if light {

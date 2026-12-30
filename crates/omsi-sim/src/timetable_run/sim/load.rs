@@ -59,10 +59,14 @@ impl ScheduleSim {
                 }
             })
             .collect();
+        let closures = world.road_closures();
+        let closed_stops = crate::road_closures::closed_stops(&closures, &data);
         let mut visits: HashMap<i64, Vec<(usize, usize)>> = HashMap::new();
         for (ti, t) in data.trips.iter().enumerate() {
             for (k, sid) in trip_stations(t).iter().enumerate() {
-                visits.entry(*sid).or_default().push((ti, k));
+                if !closed_stops.contains_key(sid) {
+                    visits.entry(*sid).or_default().push((ti, k));
+                }
             }
         }
         let date = clock.date_code();
@@ -284,6 +288,8 @@ impl ScheduleSim {
             departures,
             depots,
             tile_coords,
+            closures,
+            closed_stops,
             trains,
             pools: HashMap::new(),
             pool_hofs: HashMap::new(),
@@ -674,6 +680,15 @@ impl ScheduleSim {
     pub(super) fn times_of(&self, i: usize) -> &TripTimes {
         let d = &self.departures[i];
         &self.times[d.trip][d.profile]
+    }
+
+    /// `times_of` for a bus on the road: it drives past the closed stops.
+    pub(super) fn calls_of(&self, i: usize, stations: &[i64]) -> TripTimes {
+        let mut t = self.times_of(i).clone();
+        for (calls, id) in t.stops.iter_mut().zip(stations) {
+            *calls &= !self.closed_stops.contains_key(id);
+        }
+        t
     }
 
     /// A 64-bit hash of a departure's tour (its group, line and tour number).

@@ -659,6 +659,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("force_minimum_loading", false),
     switch("mirror_hud_every_frame", false),
     switch("mirror_hud_blinkers", false),
+    one_of("parking_aid", "off", &["sensors", "camera", "both"]),
     switch("mirror_shadows", false),
     switch("mirror_particles", false),
     whole("mirror_hud", 0, 0, 7, |x| {
@@ -689,6 +690,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     // the drivers of timetable buses wave first (#1074)
     switch("ai_greet", false),
     switch("ai_greet_flash", false),
+    switch("ai_cyclists", true),
     // each session its own busy or quiet day, and what rain and snow change
     switch("ai_varied_days", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
@@ -704,6 +706,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
+    switch("pax_sway", false),
     switch("pax_loud", false),
     switch("pax_ask_early", false),
     switch("cash_till", false),
@@ -759,6 +762,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     ),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),
+    one_of("colour_vision", "off", &["red_green", "blue_yellow"]),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)
     word("head_tracking_source", "auto", head_tracking_source),
     own(

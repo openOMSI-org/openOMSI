@@ -422,7 +422,10 @@ With the flag, everything comes from the vehicle's own file and the map:
   is held at the front by a ball joint that acts on both sections alike, its roll the front's and
   its angles within `[coupling_front_character]`. (Omsi.exe sets the rear section at the coupling
   after its own step and hands the front the force one simulation step late, which makes the bus
-  shake under full braking.)
+  shake under full braking.) In a bus pushed by its rear section the joint
+  is damped as by a real one's hydraulic cylinders: 25 kN·m·s/rad at a standstill, rising to 75 at
+  100 km/h, derived from a maker's simulated damper and not measured. A script that declares
+  `articulation_<n>_damping` has the word on it instead.
 
 For rail vehicles the same setting turns on the pantograph contact and the body on its springs
 (see [Pantographs](#with-realistic-road-physics)).
