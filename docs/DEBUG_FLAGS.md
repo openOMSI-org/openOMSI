@@ -591,6 +591,7 @@ comparing the two.
 | `OMSI_NO_RT_FRAME` | flag | Ray queries kept but nothing traced. |
 | `OMSI_NO_RT_GRADE` | flag | Real-Time Ray Tracing without its colour grade. |
 | `OMSI_NO_SHADOWS` | flag | No shadows. |
+| `OMSI_NO_SHADOW_SWEEP` | flag | The near and close shadow maps take what stands all round the camera, not only what can shade the picture (A/B). |
 | `OMSI_NO_SMOKE` | flag | No smoke. |
 | `OMSI_NO_SNOWFALL` | flag | No snowfall. |
 | `OMSI_NO_SPLINE_BATCHING` | flag | No spline batching. |

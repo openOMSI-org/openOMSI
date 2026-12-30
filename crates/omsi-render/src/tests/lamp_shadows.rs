@@ -1,6 +1,7 @@
 use super::*;
 
 mod shadow_sizes;
+mod shadow_sweep;
 
 pub(super) fn lamp_shadows_renderer() -> Renderer {
     renderer()
