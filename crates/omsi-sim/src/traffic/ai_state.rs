@@ -1122,7 +1122,9 @@ impl AiState {
             // does not propagate a second brake demand down the queue.
             let closing = v - vl;
             if lane.kind == LaneKind::Street
-                && lane.speed_limit_kmh.map_or_default(|v| v < crate::ai_traffic::motorway::FAST_KMH)
+                && lane
+                    .speed_limit_kmh
+                    .map_or_default(|v| v < crate::ai_traffic::motorway::FAST_KMH)
                 && !self.priority_drive
                 && (closing > 0.0 || al < 0.0)
             {
