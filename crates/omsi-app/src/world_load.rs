@@ -54,6 +54,7 @@ pub(crate) fn open_world(args: &Args) -> Result<(World, Camera, DVec3)> {
         None => World::open(&args.root, &map_cfg, date)?,
     };
     *world.start_clock.lock() = start_clock(args);
+    *world.company.lock() = omsi_launcher_lib::campaign::company_name();
     // the session's settings the world's loading reads, and whether its weather lies as snow
     // (the panes of the vehicles that go onto the GPU wear it)
     args.session_settings.apply_to(&world);

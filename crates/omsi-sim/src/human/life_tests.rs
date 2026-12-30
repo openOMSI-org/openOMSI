@@ -48,6 +48,32 @@ fn riders_go_with_the_bus() {
     assert!(bend.x > 0.04 && bend.x < 0.2, "{bend:?}");
 }
 
+/// On a rough road, the bus rocking on its springs and shaking, riders keep their necks: the
+/// trunk does not nod under the head (#5399).
+#[test]
+fn a_rough_road_does_not_nod_the_riders() {
+    let r = rig();
+    for seat in [false, true] {
+        let (mut p, mut still) = (Pose::new(4), Pose::new(4));
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for i in 0..20 * 60 {
+            let t = i as f32 * DT;
+            let rocks = 0.35 * (TAU * 1.3 * t).sin() + 0.2 * (TAU * 4.0 * t).sin();
+            p.advance(&r, &rides(Vec2::new(0.3 * rocks, rocks), seat), DT);
+            still.advance(&r, &rides(Vec2::ZERO, seat), DT);
+            let off = p.bones(&r).neck - still.bones(&r).neck;
+            if t > 2.0 {
+                (lo, hi) = (lo.min(off.y), hi.max(off.y));
+            }
+        }
+        assert!(
+            hi - lo < 0.004,
+            "seat {seat}: the neck goes {:.4} m",
+            hi - lo
+        );
+    }
+}
+
 /// Emergency braking, and a figure posed four times a second: nobody swings up or lets the
 /// feet go.
 #[test]

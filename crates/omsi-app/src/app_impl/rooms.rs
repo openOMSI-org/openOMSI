@@ -299,7 +299,7 @@ impl App {
             );
         }
         if let Some(h) = self.session.humans.as_mut() {
-            for (id, _) in self.net.remote_walkers.drain(..) {
+            for id in self.net.remote_walkers.drain(..) {
                 h.avatar_remove(crate::on_foot::REMOTE_KEY + id);
             }
         }

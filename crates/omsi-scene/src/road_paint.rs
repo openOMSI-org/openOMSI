@@ -313,14 +313,28 @@ impl TexturePaint {
 #[derive(Default)]
 pub struct PaintCache {
     memo: Mutex<HashMap<std::path::PathBuf, Option<Arc<TexturePaint>>>>,
+    /// Where each name was found from each set of folders: a lookup asks the disk about every
+    /// folder, and a map asks for the same few textures once per piece of its streets.
+    found: Mutex<HashMap<LookedUp, Option<std::path::PathBuf>>>,
 }
+
+type LookedUp = (String, Vec<std::path::PathBuf>);
 
 impl PaintCache {
     /// The paint of a texture looked up by name in `dirs`. None: no such texture, or no paint on
     /// it. The summer picture is read whatever season the game shows: snow would be white paint,
     /// and the layers are kept for good.
     pub fn get(&self, texture: &str, dirs: &[&Path]) -> Option<Arc<TexturePaint>> {
-        let found = omsi_texture::find_texture_in_look(texture, dirs, None)?;
+        let key = (
+            texture.to_string(),
+            dirs.iter().map(|d| d.to_path_buf()).collect(),
+        );
+        let known = self.found.lock().get(&key).cloned();
+        let found = known.unwrap_or_else(|| {
+            let found = omsi_texture::find_texture_in_look(texture, dirs, None);
+            self.found.lock().insert(key, found.clone());
+            found
+        })?;
         if let Some(hit) = self.memo.lock().get(&found) {
             return hit.clone();
         }

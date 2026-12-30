@@ -54,6 +54,11 @@ const TRAM_TEXT: Color = Color::rgba(255, 130, 120, 1.0);
 
 /// The other players of a LAN session or server: an arrow the way they face, with their name.
 const PLAYER: Color = Color::rgba(190, 96, 255, 1.0);
+const FRIEND: Color = Color::rgba(22, 132, 72, 1.0);
+
+fn player_color(p: &NavPlayer) -> Color {
+    if p.friend { FRIEND } else { PLAYER }
+}
 
 /// An aircraft of the timetable (Spandau's approaches into Tegel run as line `TXL` on the
 /// map's air paths): no vehicle of the streets, left off the maps.

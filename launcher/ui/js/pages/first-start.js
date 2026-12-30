@@ -108,7 +108,7 @@ function FindOmsi() {
   return html`<p class="ob-lead">${t('openOMSI plays the content of your own copy of OMSI 2 (Steam or another copy): the game itself is not included.')}</p>
     ${problem}
     <${Way} icon="folder" title="I already have it: choose the folder" help="Or drop the folder onto this window." onClick=${browse} />
-    <${Way} icon="download" title="Download from Steam" help="Your own copy, from your Steam account" open=${steam} onClick=${() => setSteam(!steam)}><${SteamCard} /></${Way}>
+    <${Way} icon="steam" title="Download from Steam" help="Your own copy, from your Steam account" open=${steam} onClick=${() => setSteam(!steam)}><${SteamCard} /></${Way}>
     <${Way} icon="external" title="I do not have OMSI 2 yet" help="It is sold on Steam. Install it, then come back here: it is found by itself." onClick=${() => call('open_url', { url: STORE }).catch((e) => toast(t(e.message), 'error'))} />
     <div class="row muted small">${look.busy && html`<${Spinner} />`}<${Button} small kind="ghost" icon="search" label="Check again" disabled=${look.busy} onClick=${() => takeRoot()} /></div>`;
 }

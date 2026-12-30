@@ -465,7 +465,7 @@ impl Shell {
         };
         let window = self.spare.take();
         app.create_window(event_loop, window);
-        self.game = Some(Box::new(app));
+        self.game = Some(app);
         crate::android_launcher::launched();
     }
 }
@@ -485,7 +485,7 @@ impl ApplicationHandler for Shell {
         // (the system may end an app in the background without a word: see
         // `previous_run_crash`, and the bus whose preview is being read)
         log::info!("app in the background");
-        crate::launcher::showroom::clear_placing_mark();
+        crate::launcher::placing::clear_placing_mark();
         if let Some(g) = self.game.as_mut() {
             g.suspended(event_loop);
         }

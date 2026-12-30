@@ -16,6 +16,8 @@ pub const GHOST_CLEARANCE: f64 = 0.2;
 
 /// How far ahead a car looks for other vehicles at least (m).
 pub const LOOK_AHEAD: f32 = 70.0;
+/// Metres of its way ahead on which a car counts as coming for those at a junction.
+pub const WAY_SEEN: f32 = LOOK_AHEAD + 30.0;
 /// ... and at most, when it is fast.
 pub const LOOK_AHEAD_MAX: f32 = 150.0;
 
@@ -690,7 +692,9 @@ impl TrafficSim {
         {
             ahead = half_len as f64;
         }
-        let inside = |p: DVec3| {
+        let own_way = std::cell::OnceCell::new();
+        let inside = |d: f32| {
+            let p = way.point(d);
             in_player_box(p, bus, fwd, right, touching, body, body)
                 || in_player_sweep(
                     p,
@@ -702,15 +706,25 @@ impl TrafficSim {
                     ahead + margin,
                     behind + margin,
                     turn,
-                )
+                ) && !(widen == 0.0
+                    && speed > 0.0
+                    && meets_beside(
+                        &self.net,
+                        own_way.get_or_init(|| {
+                            let turn = own.then_some(self.player_turn);
+                            way_kept(&self.net, player, ahead as f32 + 10.0, turn)
+                        }),
+                        p,
+                        (way.point(d + 1.0) - p).truncate().normalize_or_zero(),
+                        touching,
+                    ))
         };
         let look = (st.speed * st.speed / (2.0 * st.decel) + st.speed * 2.0 + 15.0)
             .clamp(15.0, look_ahead(st.speed));
         let mut d = 0.0f32;
         let mut step = 1.5f32;
         while d <= st.front + look {
-            let p = way.point(d.max(0.0));
-            if inside(p) {
+            if inside(d.max(0.0)) {
                 // where between the samples the way enters the box: the gap to a standing bus
                 // used to come in steps of a metre and a half (and up to that much too long,
                 // so that cars stopped closer than they meant to)
@@ -718,7 +732,7 @@ impl TrafficSim {
                 if d > 0.0 {
                     for _ in 0..5 {
                         let mid = 0.5 * (lo + hi);
-                        if inside(way.point(mid)) {
+                        if inside(mid) {
                             hi = mid;
                         } else {
                             lo = mid;
@@ -740,6 +754,96 @@ impl TrafficSim {
         }
         None
     }
+}
+
+/// The road a vehicle keeps to: its lanes from the one it is on up to the next junction, how
+/// far beside that lane it drives, and how much tighter than the lane it turns (1/m, positive
+/// to the right, 0 within what a driver corrects).
+pub struct WayKept {
+    lanes: Vec<usize>,
+    off: f64,
+    swerve: f64,
+}
+
+/// The way `b` keeps to for `reach` metres (lanes of splines only), turning by `turn` where
+/// that is known. None when it is leaving the lane, or in a junction.
+pub fn way_kept(net: &Network, b: &PlayerBox, reach: f32, turn: Option<f64>) -> Option<WayKept> {
+    let (lane, s, off) = net.lane_along(b.0, b.1, LaneKind::Street, 1.5, 10.0)?;
+    let road = |l: usize| net.lanes[l].source == 1 && net.lanes[l].kind == LaneKind::Street;
+    if !road(lane) {
+        return None;
+    }
+    let mut lanes = vec![lane];
+    let mut left = reach - (net.lanes[lane].length() - s);
+    while left > 0.0 {
+        match net.lanes[lanes[lanes.len() - 1]].next[..] {
+            [n] if road(n) && !lanes.contains(&n) => {
+                lanes.push(n);
+                left -= net.lanes[n].length();
+            }
+            _ => break,
+        }
+    }
+    let swerve = turn.map_or(0.0, |turn| {
+        let before = net.prev.get(lane).into_iter().flatten().find(|&&p| road(p));
+        let heading = |d: f32| {
+            let (mut l, mut d) = (lane, s + d);
+            match before {
+                Some(&p) if d < 0.0 => (l, d) = (p, d + net.lanes[p].length()),
+                _ => {
+                    for &next in &lanes[1..] {
+                        if d <= net.lanes[l].length() {
+                            break;
+                        }
+                        d -= net.lanes[l].length();
+                        l = next;
+                    }
+                }
+            }
+            net.lanes[l].at(d.max(0.0)).1 as f64
+        };
+        // (a driver turns a little before the bend does, and out of it a little after)
+        let bends = [-15.0, -10.0, -5.0, 0.0, 5.0].map(|d| {
+            let by = heading(d + 10.0) - heading(d);
+            ((by + 540.0).rem_euclid(360.0) - 180.0).to_radians() / 10.0
+        });
+        let least = bends.into_iter().fold(f64::MAX, f64::min) - CORRECTS;
+        let most = bends.into_iter().fold(f64::MIN, f64::max) + CORRECTS;
+        turn - turn.clamp(least, most)
+    });
+    Some(WayKept { lanes, off, swerve })
+}
+
+/// How much tighter than its lane (1/m) a driver turns who only corrects the course.
+const CORRECTS: f64 = 0.015;
+
+/// Does a car at `p`, driving towards `dir`, meet a vehicle on the road `kept` (`way_kept`)
+/// with room for both, their middles more than `touching` apart (#5528)?
+pub fn meets_beside(
+    net: &Network,
+    kept: &Option<WayKept>,
+    p: DVec3,
+    dir: DVec2,
+    touching: f64,
+) -> bool {
+    let Some(WayKept { lanes, off, swerve }) = kept else {
+        return false;
+    };
+    let near = lanes
+        .iter()
+        .filter_map(|&l| net.lanes[l].nearest_point(p).map(|(s, d)| (l, s, d)))
+        .min_by(|a, b| a.2.total_cmp(&b.2));
+    near.is_some_and(|(l, s, d)| {
+        let (at, h) = net.lanes[l].at(s);
+        let (sin, cos) = (h as f64).to_radians().sin_cos();
+        let to_the_right = (p - at).truncate().dot(DVec2::new(cos, -sin));
+        // (past the end of the way it is not known which way the vehicle goes on)
+        let past = lanes.last() == Some(&l) && s >= net.lanes[l].length() - 0.1;
+        d - off > touching
+            && dir.dot(DVec2::new(sin, cos)) < -0.8
+            && swerve * to_the_right <= 0.0
+            && !past
+    })
 }
 
 /// `in_player_box` with the stretch ahead of the bus bent along the arc it is turning on

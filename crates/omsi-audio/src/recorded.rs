@@ -1,5 +1,5 @@
 //! The game's own recordings: the AI vehicles' horns, the knocking on a bus door, a trolleybus's
-//! gear and the bodywork scraping along something (where they come from: `data/sounds/CREDITS.txt`).
+//! gear, the bodywork scraping along something and glass cracking (where they come from: `data/sounds/CREDITS.txt`).
 
 use crate::Clip;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -27,10 +27,12 @@ pub enum Sound {
     TrolleyFrog,
     /// The pole latching on its hook, or the hook letting go.
     TrolleyHook,
+    /// A pane cracking where it was hit.
+    Glass,
 }
 
 /// In the order of `Sound`. (The loops are FLAC: an MP3 adds silence at its ends.)
-const FILES: [&[&[u8]]; 10] = [
+const FILES: [&[&[u8]]; 11] = [
     sounds!["horn-1.mp3", "horn-2.mp3", "horn-3.mp3", "horn-4.mp3"],
     sounds!["heavy-1.mp3", "heavy-2.mp3"],
     sounds![
@@ -47,6 +49,16 @@ const FILES: [&[&[u8]]; 10] = [
     sounds!["trolley-contactor-1.mp3", "trolley-contactor-2.mp3"],
     sounds!["trolley-frog-1.mp3", "trolley-frog-2.mp3"],
     sounds!["trolley-hook-1.mp3", "trolley-hook-2.mp3"],
+    sounds![
+        "glass-1.mp3",
+        "glass-2.mp3",
+        "glass-3.mp3",
+        "glass-4.mp3",
+        "glass-5.mp3",
+        "glass-6.mp3",
+        "glass-7.mp3",
+        "glass-8.mp3"
+    ],
 ];
 
 /// Reads the recordings on a thread of its own, so that the first one does not hold up the picture.

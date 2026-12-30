@@ -6,7 +6,7 @@ use omsi_geometry::damage::Scuff;
 
 /// The arc drawn at once (rad), and the most arcs a wheel takes.
 const ARC: f32 = 1.1;
-const MOST: u32 = 14;
+const MOST: u32 = 4;
 
 /// A scuff on one wheel's mesh (in the mesh's own frame).
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -141,7 +141,7 @@ function ActiveSteamCard() {
       <form class="stack" style="gap:10px" onSubmit=${signInHere}>
         <${Field} label="Steam account name (not your e-mail address)"><${Input} value=${name} onInput=${setName} autocomplete="username" autocapitalize="none" /></${Field}>
         <${Field} label="Password"><${Input} type="password" value=${password} onInput=${setPassword} autocomplete="current-password" /></${Field}>
-        <div><${Button} type="submit" kind="primary" icon="download" label="Sign in to Steam" disabled=${!name.trim() || !password} /></div>
+        <div><${Button} type="submit" kind="primary" icon="steam" label="Sign in to Steam" disabled=${!name.trim() || !password} /></div>
       </form>
       <div><${Button} small label="Scan a QR code from another phone instead" onClick=${signIn} /></div>
     </div>`;
@@ -149,7 +149,7 @@ function ActiveSteamCard() {
     body = html`<div class="stack">
       <div>${t('Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI.')}</div>
       ${st.login === 'failed' && html`<${Notice} kind="danger">${st.login_error}</${Notice}>`}
-      <div><${Button} kind="primary" icon="download" label="Sign in with a QR code" onClick=${signIn} /></div>
+      <div><${Button} kind="primary" icon="steam" label="Sign in with a QR code" onClick=${signIn} /></div>
     </div>`;
   } else {
     body = html`<div class="stack">

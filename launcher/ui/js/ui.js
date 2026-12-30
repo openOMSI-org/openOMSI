@@ -9,9 +9,9 @@ import { matching } from './pick-list.js';
 
 export { html };
 
-export function Button({ kind = '', icon, children, label, onClick, disabled, title, type = 'button', big, wide, small }) {
+export function Button({ kind = '', icon, children, label, onClick, disabled, title, aria, type = 'button', big, wide, small }) {
   const cls = ['btn', kind, big && 'big', wide && 'wide', small && 'small', icon && !children && !label && 'icon'].filter(Boolean).join(' ');
-  return html`<button type=${type} class=${cls} onClick=${onClick} disabled=${disabled} title=${title ? t(title) : undefined}>
+  return html`<button type=${type} class=${cls} onClick=${onClick} disabled=${disabled} title=${title ? t(title) : undefined} aria-label=${aria}>
     ${icon && html`<${Icon} name=${icon} />`}${label ? t(label) : children}
   </button>`;
 }
@@ -29,7 +29,7 @@ export function Field({ label, help, children }) {
 
 /** A select of `options`: [value, label] pairs (labels translated unless `raw`);
  * `found`: more pairs, listed only by what is typed. */
-export function Select({ value, options, found, onChange, disabled, raw, placeholder, always }) {
+export function Select({ value, options, found, onChange, disabled, raw, placeholder, always, aria }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
   const [place, setPlace] = useState(null);
@@ -125,7 +125,7 @@ export function Select({ value, options, found, onChange, disabled, raw, placeho
   };
   const label = items.find(([v]) => v === now)?.[1] ?? '';
   return html`<div class="dropdown" ref=${box}>
-    <button type="button" class=${'select' + (open ? ' open' : '')} disabled=${disabled} title=${label} aria-haspopup="listbox" aria-expanded=${open}
+    <button type="button" class=${'select' + (open ? ' open' : '')} disabled=${disabled} title=${label} aria-label=${aria && `${aria}: ${label}`} aria-haspopup="listbox" aria-expanded=${open}
       onClick=${() => setOpen(!open)} onKeyDown=${key}><span>${label}</span></button>
     ${open && place && html`<div class="dropdown-list" role="listbox" ref=${list}
       style=${(place.left != null ? `left:${place.left}px;` : `right:${place.right}px;`) + `min-width:${place.width}px;width:max-content;max-width:${place.widest}px;max-height:${place.max}px;` + (place.top != null ? `top:${place.top}px` : `bottom:${place.bottom}px`)}>
