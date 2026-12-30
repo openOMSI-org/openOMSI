@@ -30,6 +30,18 @@ struct MainTargets<'t> {
 }
 
 impl Renderer {
+    /// The main pass lays the scenery's depth before its colours, where it has none to share.
+    pub(crate) fn prefills(&self, f: &FrameCtx) -> bool {
+        if f.enhanced {
+            return f.prepass_on;
+        }
+        f.with_overlays
+            && self.plain_prefill
+            && !f.masked_frame
+            && (self.options.msaa > 1 || !f.prepass_on)
+            && !f.env.no_msaa_prepass
+    }
+
     pub(crate) fn shares_prepass_depth(&self, f: &FrameCtx, plan: &DrawPlan) -> bool {
         f.prepass_on
             && self.options.msaa <= 1
