@@ -75,8 +75,8 @@ impl Riders {
         self.reading = None;
         let who = (ty, car.bus.id);
         let helmets = (self.helmets).get_or_insert_with(|| Helmets::new(renderer, scene));
-        let gpu = *(self.gpu_skin)
-            .get_or_insert_with(|| super::people::skins_on_gpu(renderer, true));
+        let gpu =
+            *(self.gpu_skin).get_or_insert_with(|| super::people::skins_on_gpu(renderer, true));
         Some(Rider::new(world, renderer, scene, helmets, car, who, gpu))
     }
 }

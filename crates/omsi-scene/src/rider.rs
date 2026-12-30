@@ -8,7 +8,8 @@ use crate::driver::{DriverCar, cached_type, driver_type_in, figure, read_ahead, 
 use glam::{Mat4, Vec3};
 use omsi_render::{Renderer, Scene};
 use omsi_sim::human::{
-    Activity, BODY_SLOTS, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, head_slot, skin_from,
+    Activity, BODY_SLOTS, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot,
+    head_slot, skin_from,
 };
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
