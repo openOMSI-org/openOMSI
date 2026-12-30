@@ -24,6 +24,7 @@ pub(crate) use vehicles::{PlacementCx, placement, placement_args};
 mod accident;
 pub(crate) mod autopilot;
 pub(crate) mod lan_tick;
+pub(crate) mod lost_property;
 mod menu_lists;
 mod menus;
 mod mouse;

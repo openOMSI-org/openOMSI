@@ -521,6 +521,8 @@ pub struct PeopleSim {
     pub sway: super::sway::Sway,
     /// Events near a stop.
     pub events: super::events::Events,
+    /// What was left behind in the player's bus.
+    pub lost: super::lost_property::LostProperty,
     /// Passengers pay the exact fare: no change is ever due.
     pub exact_fare: bool,
     /// What the fares are paid with (#3466); None: as the ticket pack says.

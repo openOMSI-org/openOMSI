@@ -49,6 +49,7 @@ pub(crate) struct GamePanels {
     pub(crate) accident_open: bool,
     pub(crate) exercises: crate::app_impl::exercises::Exercises,
     pub(crate) departure_check: crate::app_impl::departure_check::DepartureCheck,
+    pub(crate) lost: crate::app_impl::lost_property::LostDrawn,
     ui: UiState,
     draw: crate::plugin_ui::PluginPanels,
     /// A slider the left button holds: its panel, id and track on the window (physical

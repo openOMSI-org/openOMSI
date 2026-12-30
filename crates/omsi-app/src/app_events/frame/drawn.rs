@@ -104,6 +104,7 @@ impl App {
                 );
             }
         }
+        self.lost_property_frame();
         self.player_back_to_sim_pose(sim);
         self.walker_to_drawn(aboard);
     }

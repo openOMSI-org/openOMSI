@@ -366,10 +366,10 @@ impl PeopleSim {
         let Some(bn) = bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
             return;
         };
-        // the stop button: the player's bus gets it here, a timetable bus its own
-        // request (the app presses `int_haltewunsch` on it). A wheelchair user
-        // presses the wheelchair stop button where the bus has one
-        // (`*_pcd_request`, which asks for the stop itself)
+        self.may_leave_something(i, bn);
+        // the stop button: the player's bus gets it here, a timetable bus its own request (the
+        // app presses `int_haltewunsch` on it). A wheelchair user presses the wheelchair stop
+        // button where the bus has one (`*_pcd_request`, which asks for the stop itself)
         let pcd = &bn.cabin.access_signals.pcd_triggers;
         if self.wheelchair(i) && !pcd.is_empty() {
             let pcd = pcd.clone();
