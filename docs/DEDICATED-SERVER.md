@@ -57,7 +57,7 @@ own, as the desktop launcher does for the game. Put it beside the launcher: it s
 `openomsi-server-launcher --app`, which serves the panel on this machine only (`127.0.0.1`)
 and keeps the server. The panel is in English and
 Portuguese (chosen by the system's language, and at its top), works with the keyboard alone and
-with a screen reader, and has five pages:
+with a screen reader, and has six pages:
 
 - **Server**: what is still missing before the first start (the OMSI 2 folder, the map, the admin
   password), each with a button that goes there; start, restart and stop; the join code and the
@@ -68,6 +68,9 @@ with a screen reader, and has five pages:
   voice, kick, and a ban until the restart, for 1, 7 or 30 days or for good, on this server or on
   every one of yours. Below, the bans, each with unban, and what the admins did, with what came
   of it.
+- **Mods**: the buses players brought that the server lacks, with their author, size and who
+  drives them. Nobody else gets one before you approve it; a refused one is deleted. The tab
+  counts those that wait. Only with [`mod_sharing = 1`](SERVER.md#passing-mods-on).
 - **Chat**: what the players write (the last 300 lines, kept in memory only) and a line to write
   to all of them. A name opens that player. The tab counts the lines not read yet.
 - **Settings**: every key of `server.cfg`, by topic, each with what it does and when it counts. A

@@ -128,6 +128,13 @@ pub(crate) fn fallback_load(name: &str, rt: bool) -> Option<(u32, bool, bool)> {
     Some((e.1, e.2, e.3 == game_version() && e.5 == rt))
 }
 
+/// [`fallback_store`], but the preview (`RenderOptions::studio`) leaves what the game found.
+pub(crate) fn fallback_note(name: &str, what: Option<(u32, bool)>, options: &crate::RenderOptions) {
+    if !options.studio || fallback_load(name, options.ray_tracing).is_none() {
+        fallback_store(name, what, options.ray_tracing);
+    }
+}
+
 /// Remember (`Some`) or forget (`None`) the reduced renderer for adapter `name`, found with the
 /// ray tracing on or off (`rt`).
 pub(crate) fn fallback_store(name: &str, what: Option<(u32, bool)>, rt: bool) {

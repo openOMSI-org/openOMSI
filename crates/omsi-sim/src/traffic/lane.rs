@@ -73,6 +73,8 @@ pub struct Lane {
     /// without one takes its default there (Berlin-Spandau's GDR cars only drive where
     /// the Falkensee paths ask for them).
     pub group_density: Vec<(u16, f32)>,
+    /// A road's lane that took over the traffic of a spline laid on it (`open_covered_lanes`).
+    pub took_over: bool,
     /// `[rule] no_cars`: cars keep off this lane.
     pub no_cars: bool,
     /// Shut for works by the map (`road_closures`): no way leads over it.
@@ -492,6 +494,7 @@ impl LaneBuilder {
             invisible: false,
             density: 1.0,
             group_density: Vec::new(),
+            took_over: false,
             no_cars: false,
             closed: false,
             rule_bus: false,

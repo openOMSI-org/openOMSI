@@ -42,13 +42,10 @@ impl Yard<'_> {
         let mut host = host;
         host.paint_scheme = Some(scheme);
         let mut v = VehicleInstance::new(cars[0].0.clone(), host);
-        // (an aircraft keeps the height of its flight path; only a road's wheels ask what they
-        // stand on, a rail vehicle rides its track)
+        // (an aircraft keeps the height of its flight path; a rail vehicle rides its track, but
+        // its scripts look for the wire)
         if kind != LaneKind::Air {
             attach_cpu_ground(&mut v, self.world);
-        }
-        if kind != LaneKind::Street {
-            v.contact = None;
         }
         v.apply_paint_vars(scheme);
         for (ty, reversed) in &cars[1..] {
@@ -125,7 +122,10 @@ pub(crate) fn put_out(
         return Placed::Wait;
     }
     let heading = f64::from(heading);
-    if traffic.blocked(&ty, at, heading) || !traffic.spawn_clear(&ty, at, heading) {
+    if traffic.bus_over_light(&ty, &section, start, s)
+        || traffic.blocked(&ty, at, heading)
+        || !traffic.spawn_clear(&ty, at, heading)
+    {
         return Placed::Busy;
     }
     let first_stop = stops

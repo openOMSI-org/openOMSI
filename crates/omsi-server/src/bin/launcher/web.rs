@@ -214,11 +214,13 @@ impl Web {
         match api.get(&reach, "/api/admin/state").and_then(|state| {
             let players = api.get(&reach, "/api/admin/players")?;
             let bans = api.get(&reach, "/api/admin/bans")?;
+            let mods = api.get(&reach, "/api/admin/mods")?;
             Ok(json!({
                 "running": true,
                 "server": state["server"],
                 "players": players["players"],
                 "bans": bans["bans"],
+                "mods": mods["mods"],
             }))
         }) {
             Ok(v) => v,

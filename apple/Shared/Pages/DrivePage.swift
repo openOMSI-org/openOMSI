@@ -319,21 +319,21 @@ struct DutyCard: View {
         }
     }
 
-    private var lines: [LineInfo] { store.lines.filter { $0.user_allowed && !$0.tours.isEmpty } }
+    private var lines: [LineInfo] { store.drivable }
     private var now: Double { Double(store.choice.time * 60) }
 
     @ViewBuilder
     private var timetable: some View {
         if compact {
             LineList(lines: lines)
-            if let l = store.line { TourList(line: l) }
+            if let l = store.pickedLine { TourList(line: l) }
         } else {
             HStack(alignment: .top, spacing: 16) {
                 LineList(lines: lines).frame(maxWidth: .infinity)
-                Group { if let l = store.line { TourList(line: l) } else { Color.clear } }.frame(maxWidth: .infinity)
+                Group { if let l = store.pickedLine { TourList(line: l) } else { Color.clear } }.frame(maxWidth: .infinity)
             }
         }
-        DutyExtras(lines: lines)
+        DutyExtras(lines: store.lineLists.map)
         if let t = store.tour {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -464,7 +464,7 @@ struct StopsList: View {
     var body: some View {
         DisclosureGroup(isExpanded: $open) {
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(trip.stops.enumerated()), id: \.offset) { _, s in
+                ForEach(Array(trip.served.enumerated()), id: \.offset) { _, s in
                     HStack(spacing: 12) {
                         Text(hhmm(s.dep > 0 ? s.dep : s.arr)).font(.inter(13, .semibold).monospacedDigit()).foregroundStyle(Theme.text2).frame(width: 46, alignment: .leading)
                         Text(s.name).font(.inter(13)).lineLimit(1)
@@ -473,7 +473,7 @@ struct StopsList: View {
             }
             .padding(.top, 8)
         } label: {
-            Text(tr("Stops of the trip ({n})", ["n": "\(trip.stops.count)"])).font(.inter(12.5, .medium)).foregroundStyle(Theme.text2)
+            Text(tr("Stops of the trip ({n})", ["n": "\(trip.served.count)"])).font(.inter(12.5, .medium)).foregroundStyle(Theme.text2)
         }
         .tint(Theme.muted)
     }
@@ -546,9 +546,11 @@ struct IbisBox: View {
 
 /// The map of the duty in its card.
 struct RouteMapView: View {
+    @Environment(LauncherStore.self) private var store
     @Environment(\.compactLayout) private var compact
     var body: some View {
-        MapCanvas()
+        NetworkToggle()
+        MapCanvas(network: store.shownNetwork)
             .frame(height: compact ? 240 : 300)
     }
 }
@@ -932,6 +934,7 @@ struct MapPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
     @State private var which = "all"
+    @State private var look: MapInfo?
 
     var body: some View {
         let all = store.lists.maps
@@ -941,44 +944,53 @@ struct MapPicker: View {
             .filter { search.isEmpty || "\($0.friendly) \($0.name) \($0.file)".localizedCaseInsensitiveContains(search) }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         PickerFrame(title: "Choose a map") {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 10) {
-                    SearchField(prompt: "Search maps", text: $search).frame(maxWidth: 360)
-                    if mods > 0 {
-                        Segmented(items: [("all", "All"), ("stock", "OMSI 2"), ("mods", "Mods")], selection: which) { which = $0 }
-                    }
-                }
-                .padding(.horizontal, 20)
-                if maps.isEmpty { EmptyState(icon: "map", title: "No map found") }
-                Scroll {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
-                        ForEach(maps) { m in
-                            let on = m.file == store.choice.map
-                            Button {
-                                store.act("select_map", ["file": m.file])
-                                dismiss()
-                            } label: {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    MapPictureView(url: store.mapPicture(m.file), radius: 0).frame(height: 124)
-                                    HStack(alignment: .top) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(m.title).font(.inter(14, .semibold)).lineLimit(1)
-                                            Text("\(m.installed == true ? String(localized: "Mod") : "OMSI 2") - " + tr("{n} entry points", ["n": "\(m.entry_points.count)"])).font(.inter(12.5)).foregroundStyle(Theme.muted)
-                                        }
-                                        Spacer(minLength: 4)
-                                        if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }
-                                    }
-                                    .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
-                                }
-                                .background(on ? Theme.accentSoft : Theme.surface2)
-                                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.padPlain)
+            if let look {
+                NetworkPreview(map: look, back: { self.look = nil }, chosen: { dismiss() })
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 10) {
+                        SearchField(prompt: "Search maps", text: $search).frame(maxWidth: 360)
+                        if mods > 0 {
+                            Segmented(items: [("all", "All"), ("stock", "OMSI 2"), ("mods", "Mods")], selection: which) { which = $0 }
                         }
                     }
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 8)
+                    if maps.isEmpty { EmptyState(icon: "map", title: "No map found") }
+                    Scroll {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
+                            ForEach(maps) { m in
+                                let on = m.file == store.choice.map
+                                Button {
+                                    if !on { store.chooseMap(m.file) }
+                                    dismiss()
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        MapPictureView(url: store.mapPicture(m.file), radius: 0).frame(height: 124)
+                                        HStack(alignment: .top) {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(m.title).font(.inter(14, .semibold)).lineLimit(1)
+                                                Text("\(m.installed == true ? String(localized: "Mod") : "OMSI 2") - " + tr("{n} entry points", ["n": "\(m.entry_points.count)"])).font(.inter(12.5)).foregroundStyle(Theme.muted)
+                                            }
+                                            Spacer(minLength: 4)
+                                            if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }
+                                        }
+                                        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
+                                    }
+                                    .background(on ? Theme.accentSoft : Theme.surface2)
+                                    .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.padPlain)
+                                .overlay(alignment: .topTrailing) {
+                                    Button { look = m } label: { Image(systemName: "point.topleft.down.to.point.bottomright.curvepath.fill") }
+                                        .buttonStyle(.launcher(.plain, small: true)).padding(8)
+                                        .help("Show every line on the map").accessibilityLabel(Text("Show every line on the map"))
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 8)
+                    }
                 }
             }
         } foot: {

@@ -44,7 +44,7 @@ function TripMap({ inset }) {
   const network = driveNetwork();
   const on = !network && !c.free && trip;
   return html`<${RouteMap} network=${network} map=${c.map} date=${c.date} trip=${on ? trip.name : ''} color=${dutyColor()} entry=${c.entry} height=${0} inset=${inset}
-    stops=${on ? trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name })) : []} onEntry=${(entry) => choose({ entry })} />`;
+    stops=${on ? trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name, passed: x.passed })) : []} onEntry=${(entry) => choose({ entry })} />`;
 }
 
 function Book() {

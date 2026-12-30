@@ -191,7 +191,6 @@ pub struct TrailerPart {
     pub(super) damage: DamageState,
     pub(super) marks: std::collections::VecDeque<BodyMark>,
     pub(super) broken_glass: std::collections::VecDeque<BrokenGlass>,
-    pub(super) glass_broken: Vec<bool>,
     /// Obstacles it was put down inside (see `RigidBody::spawned_inside`).
     pub(super) spawned_inside: Option<Vec<i64>>,
 }
@@ -699,7 +698,6 @@ impl TrailerPart {
             damage: DamageState::default(),
             marks: Default::default(),
             broken_glass: Default::default(),
-            glass_broken: vec![false; n],
             spawned_inside: None,
             ty,
         }

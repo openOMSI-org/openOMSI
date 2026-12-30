@@ -811,7 +811,7 @@ impl PlayerDuty {
         };
     }
 
-    pub(crate) fn doors_open(bus: &crate::VehicleInstance) -> bool {
+    pub fn doors_open(bus: &crate::VehicleInstance) -> bool {
         let mut reports_passenger_doors = false;
         let mut passenger_door_open = false;
         for i in 0..16 {

@@ -150,6 +150,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
 | `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de` and `gb` (cars let a bus indicating out of its stop pull out); see `ai_traffic/laws.rs` |
+| `[openomsi_bays] count` | openOMSI: the map is a depot, and the buses of the player's own depot come to stand in it. Per place six lines: x, y, height (world metres), heading, the longest vehicle it holds (m), and `1` for a place at the workshop (the buses out of order) or `0` |
 | `[openomsi_flat] reach file` | openOMSI: a square of tiles, `reach` of them from tile (0, 0) in every direction (60 at most), all read from the one tile file `file`; a tile `[map]` lists before it keeps its own. The empty map openOMSI brings itself is made this way. OMSI 2 does not know the keyword |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
@@ -547,7 +548,9 @@ A numeric first label on a parking object or spline attachment picks an indexed 
 `[texttexture] string-index font w h fullcolor r g b` + `[useTextTexture] n` on a `[matl]`
 draws text from the object's labels (`[object]` type flag 1). Text is centred and squeezed to
 fit. A `[texttexture]` whose variable is one of the script's string variables (the stock
-departure displays) is redrawn whenever the script calls `Refresh_Strings`.
+departure displays) is redrawn whenever the script calls `Refresh_Strings`. openOMSI: the variable
+`openomsi_company` shows the name of the player's company (their career's, else "openOMSI"), in the
+interface's own letters when the line of the font is left empty.
 
 `[helparrow]` objects show when **Map-placed route arrows** is on, independent of the arrows the
 game makes from the driven route.
@@ -1765,4 +1768,4 @@ as UTF-16 with a byte-order mark.
 
 ### Replacement for missing vehicle fonts
 
-In single player, Vehicle options → Display and driver → Missing font replacement lets the driver select an installed OMSI bitmap font by its internal name. Existing working fonts take priority. The choice is stored locally per vehicle file and can be reset to Original. Text textures refresh on the next update, including on coupled sections. Script textures may need the vehicle reloaded if the script cached a missing font index at initialization; the adjacent Reload control applies the saved choice before the script initializes. Explicitly sized matrix fonts prefer a matching size in the selected family and otherwise adapt the replacement to the requested cell size. Rescan installed fonts discovers new `.oft` files in nested Fonts folders and clears cached missing-font results, while keeping working decoded fonts shared. Scanning happens on request, never every frame. No original content is changed.
+Vehicle options → Display and driver → Missing font replacement lets the driver select an installed OMSI bitmap font by its internal name. Existing working fonts take priority. The choice is stored locally per vehicle file and can be reset to Original. Text textures refresh on the next update, including on coupled sections. Script textures may need the vehicle reloaded if the script cached a missing font index at initialization; the adjacent Reload control applies the saved choice before the script initializes. Explicitly sized matrix fonts prefer a matching size in the selected family and otherwise adapt the replacement to the requested cell size. Rescan installed fonts discovers new `.oft` files in nested Fonts folders and clears cached missing-font results, while keeping working decoded fonts shared. Scanning happens on request, never every frame. No original content is changed. In multiplayer the choice holds for the driver's own game: the others' games write the displays with their own fonts and are not told of it. Only the pictures of script textures (dot-matrix displays), which always come from the owner, show the replacement to them too.
