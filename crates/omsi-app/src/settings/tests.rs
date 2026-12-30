@@ -865,11 +865,10 @@ fn interface_size_is_read_within_its_range() {
 }
 
 #[test]
-fn discord_settings_round_trip_and_default_off() {
-    // (Discord's status tells friends the map, bus, line and multiplayer: only when asked)
-    assert!(!Settings::default().discord_status);
+fn discord_settings_round_trip_and_default_on() {
+    assert!(Settings::default().discord_status);
     let settings = Settings {
-        discord_status: true,
+        discord_status: false,
         discord_app_id: "123456".into(),
         ..Default::default()
     };
@@ -911,7 +910,10 @@ fn remote_cockpit_round_trips_and_is_off_by_default() {
 fn stream_overlay_round_trips_and_is_off_by_default() {
     let off = Settings::default();
     assert!(!off.stream_overlay && !off.streamer_mode);
-    let s = Settings::from_text("stream_overlay=1\nstream_overlay_port=9100\nstreamer_mode=1\n");
+    let s = Settings::from_text(
+        "stream_overlay=1\nstream_overlay_port=9100\nstream_overlay_offered=1\nstreamer_mode=1\n",
+    );
+    assert!(s.stream_overlay_offered && !off.stream_overlay_offered);
     assert!(s.stream_overlay && s.streamer_mode && s.stream_overlay_port == 9100);
     assert_eq!(Settings::from_text(&s.to_text()), s);
 }
@@ -1129,7 +1131,7 @@ fn lamp_shadows_on_by_default_and_round_trip_through_the_launcher() {
 }
 
 /// The cab wheel's rotation: the bus's own (0) at first and in a file from before it; under 90
-/// Automatic, else rounded within 180..=1800, as the launcher reads it; kept through both
+/// Automatic, else rounded within 180..=2700, as the launcher reads it; kept through both
 /// writers.
 #[test]
 fn cab_wheel_rotation_defaults_to_the_bus_and_is_clamped() {
@@ -1149,8 +1151,8 @@ fn cab_wheel_rotation_defaults_to_the_bus_and_is_clamped() {
         ("120", 180),
         ("180", 180),
         ("900.4", 900),
-        ("1800", 1800),
-        ("5000", 1800),
+        ("2700", 2700),
+        ("5000", 2700),
     ] {
         assert_eq!(
             Settings::from_text(&format!("cab_wheel_rotation={text}\n")).cab_wheel_rotation,
@@ -1299,7 +1301,9 @@ fn the_note_kinds_go_round_the_file() {
         s.notes_tickets,
         s.notes_tickets_right,
     ) = (false, true, false, true, true);
+    s.note_topics[omsi_hud::notes::Topic::View as usize] = false;
     let back = Settings::from_text(&s.to_text());
+    assert_eq!(back.note_topics, s.note_topics);
     assert_eq!(
         (
             back.notes_driving,

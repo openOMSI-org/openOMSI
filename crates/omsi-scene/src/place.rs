@@ -549,20 +549,7 @@ impl World {
             let mut numbers = self.controller_of_object.lock();
             let known = numbers.get(&o.id).copied();
             Some(known.unwrap_or_else(|| {
-                let program = ot.sco.traffic_lights.iter().map(|l| (l.phases.iter().map(|p| (p.state, p.duration)).collect(), l.approach_dist)).collect();
-                let mut c = TrafficLightController::from_program(program, ot.sco.traffic_lights_group, &ot.sco.traffic_light_stop, &ot.sco.traffic_light_jump);
-                c.set_askers(ot.sco.traffic_lights.iter().map(|l| l.askers).collect());
-                // The other times of day (`[traffic_light_time]`, openOMSI's own line): the
-                // object runs each of these programs in its window, the file's own otherwise.
-                if !ot.sco.traffic_light_times.is_empty() {
-                    let times = ot.sco.traffic_light_times.iter().map(|t| {
-                        let program = t.lights.iter().map(|l| (l.phases.iter().map(|p| (p.state, p.duration)).collect(), l.approach_dist)).collect();
-                        let mut program = omsi_sim::traffic::LightProgram::from_parts(program, t.group, &t.stop, &t.jump);
-                        program.askers = t.lights.iter().map(|l| l.askers).collect();
-                        omsi_sim::traffic::TimedProgram { from: f64::from(t.from), to: f64::from(t.to), program }
-                    }).collect();
-                    c.set_time_programs(times);
-                }
+                let c = TrafficLightController::of_object(&ot.sco);
                 // (one program per owning object: the next number is the count so far; handed
                 // over under the lock, so the programs arrive in the order of their numbers)
                 let idx = numbers.len();
@@ -1538,6 +1525,7 @@ mod embedded_light_tests {
             lod0_min: 0.0,
             paint_scheme_count: 0,
             flats: Default::default(),
+            house: Default::default(),
             dynamic_textures: Vec::new(),
             holes: Vec::new(),
             deform: None,
@@ -1854,33 +1842,7 @@ mod hidden_script_tests {
                 sound: sound.then(|| "bell.cfg".to_string()),
                 ..Default::default()
             },
-            model: Model::default(),
-            meshes: Vec::new(),
-            mesh_def_index: Vec::new(),
-            sound_path: Default::default(),
-            model_dir: Default::default(),
-            mesh_visible: Vec::new(),
-            mesh_pivots: Vec::new(),
-            mesh_shadow: Vec::new(),
-            mesh_casts: Vec::new(),
-            has_mouse_events: false,
-            program: None,
-            lower_lods: Vec::new(),
-            lod0_min: 0.0,
-            paint_scheme_count: 0,
-            flats: Default::default(),
-            dynamic_textures: Vec::new(),
-            holes: Vec::new(),
-            deform: None,
-            collision: None,
-            collision_materials: Vec::new(),
-            paint: false,
-            camera: Default::default(),
-            collision_shape: Default::default(),
-            embedded_lights: Default::default(),
-            mesh_spheres: Default::default(),
-            crash_box: Default::default(),
-            crossing_meshes: Default::default(),
+            ..Default::default()
         })
     }
 
@@ -1985,6 +1947,7 @@ mod script_lamp_tests {
             lod0_min: 0.0,
             paint_scheme_count: 0,
             flats: Default::default(),
+            house: Default::default(),
             dynamic_textures: Vec::new(),
             holes: Vec::new(),
             deform: None,

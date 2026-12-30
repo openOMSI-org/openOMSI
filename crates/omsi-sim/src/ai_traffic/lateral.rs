@@ -211,12 +211,14 @@ impl TrafficSim {
             "pass"
         } else if car.park.is_some() {
             "park"
-        } else if car.pull_out > 0.0 {
+        } else if car.pull_out > 0.0 || (car.leaving_space && car.stopped < LEAVING_PATIENCE) {
             "pull_out"
         } else {
             ""
         };
-        let settled = why.is_empty();
+        // (one half out of its parking space keeps its checked curve: the siren lets it go once
+        // it has stood behind it, `STUCK_RELEASE`)
+        let settled = why.is_empty() && !car.leaving_space;
         // (the way of an emergency vehicle comes before anything the car wants itself)
         if settled {
             if let Some(stop) = self.emergency_way(i, ts, sc) {
@@ -292,7 +294,11 @@ impl TrafficSim {
         }
         // (aside for an emergency vehicle, or in its corridor, the place across the lane is
         // that move's)
-        if why != "emergency" && why != "corridor" && why != "horn_room" {
+        let aside = matches!(why, "emergency" | "corridor" | "horn_room");
+        if aside || self.cars[i].passing.is_some() {
+            self.cars[i].leaving_space = false;
+        }
+        if !aside {
             self.set_in_lane(i, sc.kerb_swerve, ts.debug);
         }
         self.cars[i].sideways.why = if why.is_empty() { "lane" } else { why };
@@ -339,6 +345,13 @@ impl TrafficSim {
         }
         if self.net.lanes[st.lane].kind != LaneKind::Street {
             return None;
+        }
+        if let Some(to) = self.escape_lane(i) {
+            return Some(Required {
+                need: Need::Closing,
+                to: Some(to),
+                end: (self.net.lanes[st.lane].length() - st.s).min(65.0),
+            });
         }
         if let Some(end) = self.closing_ahead(i) {
             return Some(Required {
@@ -399,7 +412,7 @@ impl TrafficSim {
         let need = end + 30.0;
         let mut best: Option<(usize, i32, f32)> = None;
         for (side, dir) in sides {
-            let Some(l) = side.filter(|&l| self.open_to(i, l)) else {
+            let Some(l) = side.filter(|&l| !self.lane_closed(l) && self.open_to(i, l)) else {
                 continue;
             };
             let s_l = self.net.beside_s(st.lane, l, st.s);
@@ -587,6 +600,13 @@ impl TrafficSim {
     ) -> bool {
         let car = &self.cars[i];
         let st = &car.state;
+        if self.lane_closed(to)
+            && !matches!(kind, ChangeKind::Required(Need::Route))
+            && !(matches!(kind, ChangeKind::Required(Need::Closing))
+                && self.escape_lane(i) == Some((to, dir)))
+        {
+            return false;
+        }
         let id = car.id;
         let s_to = self.net.beside_s(st.lane, to, st.s);
         let required = matches!(kind, ChangeKind::Required(_));
@@ -787,16 +807,31 @@ impl TrafficSim {
         } else {
             (0.7, 45.0)
         };
+        // (asked last, it walks the whole way of the move)
+        let line = |l: Option<usize>| fast && self.solid_line(st, l, need);
         if let Some(side) = pass_side.filter(|&l| self.open_to(i, l)) {
             let plan: Vec<usize> = st.upcoming().collect();
             let s_side = self.net.beside_s(st.lane, side, st.s);
             let room = (5.5 * st.speed + 10.0).max(40.0);
-            let free = || {
-                self.lane_clear(i, side, s_side, 20.0, 50.0, by_lane)
+            let free = |back: f32, ahead: f32| {
+                self.lane_clear(i, side, s_side, back, ahead, by_lane)
                     && self.open_run(st, side, s_side, room) >= room
             };
-            if fast && self.somebody_joins(i, by_lane) && free() {
-                return Some((side, pass_dir, false));
+            // (all of the moves below need at least that much room)
+            let slip = fast && self.slip_road(st.lane, side, st.s) && free(10.0, 12.0);
+            // (a car that stops behind a queue halfway over blocks both lanes)
+            if slip
+                && self
+                    .obstacle_from(i, st.lane, st.s, Some(&plan), room, by_lane)
+                    .is_some_and(|(d, v, _)| d + v * 5.5 < room)
+            {
+                return None;
+            }
+            // (from a slip road into any gap, `try_change` sees to the speeds)
+            if slip || fast && self.somebody_joins(i, by_lane) && free(20.0, 50.0) {
+                // (the rule of the road it joins is for those who are on it)
+                let beside = (!slip).then_some(side);
+                return (!line(beside)).then_some((side, pass_dir, false));
             }
             if let Some((d, v, _)) =
                 self.obstacle_from(i, st.lane, st.s, Some(&plan), look, by_lane)
@@ -804,8 +839,9 @@ impl TrafficSim {
                 if v < limit * worth
                     && v < st.speed + 1.0
                     && d > 8.0
-                    && free()
+                    && free(20.0, 50.0)
                     && (!fast || self.faster_beside(i, (side, s_side), (v, look), by_lane))
+                    && !line(Some(side))
                 {
                     return Some((side, pass_dir, true));
                 }
@@ -815,7 +851,8 @@ impl TrafficSim {
         // outer lanes of Spandau's six-lane roads carry `[rule] trafficdensity 0` and the
         // parked cars; not into a lane that closes ahead to the car, #125)
         let side = keep_side.filter(|&l| self.open_to(i, l))?;
-        // (nor, on a fast road, into an exit, or behind the next car it would pass)
+        let s_side = self.net.beside_s(st.lane, side, st.s);
+        // (nor, on a fast road, into an exit or a slip road, or behind the next car it would pass)
         // (nor where somebody comes into that lane, or its own)
         if fast
             && (!self.runs_on_beside(st, side)
@@ -824,7 +861,6 @@ impl TrafficSim {
         {
             return None;
         }
-        let s_side = self.net.beside_s(st.lane, side, st.s);
         // (a fast road is known to run on: `runs_on_beside`)
         let room = if fast {
             self.room_to_go_back(i, (side, s_side), (limit * worth, look), by_lane)
@@ -832,8 +868,10 @@ impl TrafficSim {
             self.lane_clear(i, side, s_side, 30.0, 70.0, by_lane)
                 && self.net.lanes[side].length() - s_side > 40.0
         };
-        (room && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK)
-            .then_some((side, keep_dir, false))
+        (room
+            && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK
+            && !(fast && self.slip_road(side, st.lane, s_side)))
+        .then_some((side, keep_dir, false))
     }
 
     /// How far car state `st` can drive on along its way before the next junction (or the
@@ -915,6 +953,9 @@ impl TrafficSim {
         let clear = left > 0.0 || self.traffic_lets_in(i, st.lane, st.s, &ts.by_lane);
         let car = &mut self.cars[i];
         car.pull_out = if clear { left.max(0.0) } else { ts.dt };
+        if car.pull_out <= 0.0 {
+            car.stopped = 0.0;
+        }
         if !clear {
             car.state.signal = 1;
             car.state.signal_time = car.state.signal_time.max(0.5);
@@ -983,6 +1024,11 @@ impl TrafficSim {
         if car.is_bus() || car.passing.is_some() || car.park.is_some() {
             return;
         }
+        // (a new target would start another curve, through the car parked in front)
+        car.leaving_space &= (car.state.lateral - car.state.lateral_ramp.1).abs() > 0.01;
+        if car.leaving_space {
+            return;
+        }
         let target = if let Some(target) = kerb_swerve {
             target
         } else if self.recklessness > 0.0
@@ -1009,6 +1055,10 @@ impl TrafficSim {
         car.state.lateral_target = target;
     }
 }
+
+/// Seconds a car held up on its way out of a parking space stands before it may do anything
+/// else than finish its curve (less than a siren waits behind it, `STUCK_RELEASE`).
+const LEAVING_PATIENCE: f32 = 6.0;
 
 /// How far a weave may take a vehicle `half_width` wide from the middle of a lane `width`
 /// wide (m; an unknown width counts as 3 m): its side stays `WEAVE_MARGIN` inside the lane.

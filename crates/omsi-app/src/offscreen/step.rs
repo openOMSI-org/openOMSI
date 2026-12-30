@@ -70,6 +70,7 @@ impl Offscreen<'_> {
         if let Some(t) = traffic.as_mut() {
             // the camera the snapshots are taken with is the player's eye for the traffic
             let view_cam = eye_camera(args, Some(&*t), player.as_ref(), camera);
+            follow_obstacles(player.as_mut(), world);
             traffic_inputs(
                 t,
                 Some(&view_cam),
@@ -297,6 +298,7 @@ impl Offscreen<'_> {
         if let Some(spec) = omsi_cfg::flags::OMSI_TROLLEY_HANDS.var() {
             crate::trolley_hands::scripted(&mut player.vehicle, spec, t_s as f64);
         }
+        player.vehicle.frame_drawn();
         player.vehicle.update(dt);
         if let Some(tv) = player.trolley_view.as_mut() {
             tv.update(&self.renderer, &mut self.scene, dt, &mut player.vehicle);
@@ -614,7 +616,15 @@ impl Offscreen<'_> {
         // the driver's hands follow the wheel frame by frame (as in the window), so
         // that the snapshots show them where the hand-over-hand has got to
         if settings.driver && !snapshot_times.is_empty() {
-            player.sync_driver(renderer, scene, dt, true, false);
+            player.sync_driver_hands(
+                renderer,
+                scene,
+                dt,
+                true,
+                self.args.view == "driver",
+                settings.hands_in_cab,
+                settings.driver_like_omsi,
+            );
         }
         // OMSI_SUSP_TRACE=<csv>: every frame, the body's height and vertical speed and
         // each wheel's travel, load and the ground under it (bumps and hops)
@@ -901,6 +911,7 @@ impl Offscreen<'_> {
                 inside_of: None,
                 radio_keyed: false,
                 collisions: settings.player_collisions,
+                waving: false,
                 figure: player
                     .as_ref()
                     .and_then(|p| p.driver.as_ref())

@@ -681,7 +681,7 @@ fn particle_sprites_filtered(
     smoke_enabled: bool,
 ) {
     for (p, def) in set.particles() {
-        if !smoke_enabled && !def.emissive {
+        if !smoke_enabled && !def.emissive && !def.glass {
             continue;
         }
         let alpha = p.alpha();
@@ -706,9 +706,14 @@ fn particle_sprites_filtered(
                 color: p.color,
                 alpha,
                 spin: p.spin,
-                z_offset: SMOKE_Z_OFFSET,
+                z_offset: if def.glass { 0.03 } else { SMOKE_Z_OFFSET },
                 // (to fade into, where Omsi.exe lets the road cut it off)
-                ground: p.ground.is_finite().then_some(p.ground),
+                ground: (p.ground.is_finite() && !def.glass).then_some(p.ground),
+                glass: match (def.glass, p.lying) {
+                    (false, _) => omsi_render::Glass::No,
+                    (true, false) => omsi_render::Glass::Falling,
+                    (true, true) => omsi_render::Glass::Lying,
+                },
             });
         }
     }

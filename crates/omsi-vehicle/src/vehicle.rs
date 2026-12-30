@@ -176,6 +176,21 @@ pub struct ScriptSet {
     pub constfiles: Vec<PathBuf>,
 }
 
+/// A device (a ticket printer, a validator) fitted into a vehicle when it was read.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct FittedDevice {
+    pub def: Vehicle,
+    /// Its place in the list the player fitted.
+    pub number: usize,
+    /// Where its `[texttexture]`s and `[scripttexture]`s begin among the vehicle's.
+    pub first_text_texture: usize,
+    pub first_script_texture: usize,
+    /// The same device is fitted before it: the two share one set of scripts and displays.
+    pub again: bool,
+    /// The vehicle's parts taken out for it, by their files.
+    pub hidden: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Coupling {
     pub pos: [f32; 3],
@@ -189,6 +204,10 @@ pub struct ControlCable {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Vehicle {
     pub path: PathBuf,
+    /// Not in the file: see [`FittedDevice`].
+    pub devices: Vec<FittedDevice>,
+    /// `[device_kind]` of a `.device` file: `printer`, `validator`, `computer` or `display`.
+    pub device_kind: String,
     pub kind: VehicleKind,
     pub manufacturer: String,
     pub type_name: String,
@@ -592,6 +611,7 @@ impl Vehicle {
                     v.type_name = r.str().to_string();
                     v.default_paint = r.str().to_string();
                 }
+                "device_kind" => v.device_kind = r.str().to_string(),
                 "friendlyname_inv" => {
                     v.friendly_name_inv = (0..3).map(|_| r.str().to_string()).collect()
                 }

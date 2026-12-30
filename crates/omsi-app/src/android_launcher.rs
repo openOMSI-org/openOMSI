@@ -66,6 +66,7 @@ pub(crate) fn launched() {
 
 /// The session ended: the launcher page comes back (and hears that no game runs any more).
 pub(crate) fn session_ended() {
+    omsi_launcher_lib::instances::ended_here();
     bridge("sessionEnded", &[]);
 }
 

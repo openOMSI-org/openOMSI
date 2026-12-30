@@ -880,6 +880,7 @@ impl World {
         // (the model's box per type: the same house stands many times)
         let mut boxes: HashMap<*const ObjectType, Option<(glam::Vec3, glam::Vec3)>> =
             HashMap::new();
+        let mut houses = Vec::new();
         for o in &p.objects {
             let kind = catalog::classify(&o.ot.sco);
             if let Some(k) = kind {
@@ -888,6 +889,11 @@ impl World {
                     pos: local(o.pos),
                     id: o.map_id,
                 });
+            }
+            let columns = o.ot.house.get_or_init(|| house_of(&o.ot));
+            if !columns.is_empty() {
+                let at = Mat4::from_translation(glam::Vec3::from(local(o.pos))) * o.xf;
+                houses.push((&columns[..], at));
             }
             let Some((lo, hi)) = *boxes
                 .entry(Arc::as_ptr(&o.ot))
@@ -914,6 +920,7 @@ impl World {
                 g.buildings.push([l[0], l[1], size.z]);
             }
         }
+        g.houses = omsi_geometry::Houses::new(tile_size() as f32, houses.iter().copied());
         if let Some(q) = q {
             for (kind, speed, points) in &q.sound_lines {
                 g.lines.push(omsi_geometry::SoundLine {
@@ -1027,6 +1034,15 @@ mod buried_hole_tests {
             &nowhere
         ));
     }
+}
+
+/// An object type's shape when it is a house, in its own frame.
+fn house_of(ot: &ObjectType) -> Vec<omsi_geometry::Column> {
+    omsi_geometry::house_columns(ot.meshes.iter().map(|m| &m.0), |mesh, slot| {
+        let shadow = ot.mesh_shadow.get(mesh).is_some_and(|s| *s);
+        let (_, materials, overrides) = &ot.meshes[mesh];
+        !shadow && material_alpha(materials, slot as usize, overrides) == AlphaMode::Opaque
+    })
 }
 
 /// The box of an object type's model (its first level of detail), in its own frame.

@@ -113,15 +113,39 @@ pub(crate) struct App {
     pub(crate) pipeline: crate::sim_thread::Pipeline,
 }
 
+#[cfg(not(windows))]
+const _: () = assert!(
+    size_of::<App>() <= 200 << 10,
+    "App is too large for the 1 MB stack of an iPhone's main thread: box one of its large parts"
+);
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_HEADSET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(windows)]
+pub(crate) fn could_not_start_vr(e: &anyhow::Error) -> String {
+    omsi_ui::i18n::tr_fill_words("Could not start VR ({e})", &[("{e}", e)])
+}
+
 #[rustfmt::skip]
 impl App {
     #[cfg(windows)]
     pub(crate) fn vr_active(&self) -> bool {
+        #[cfg(test)]
+        if TEST_HEADSET.get() {
+            return true;
+        }
         self.xr.vr.is_some()
     }
 
     #[cfg(not(windows))]
     pub(crate) fn vr_active(&self) -> bool {
+        #[cfg(test)]
+        if TEST_HEADSET.get() {
+            return true;
+        }
         false
     }
 
@@ -558,7 +582,10 @@ impl App {
                 self.settings.vr_desktop_mirror,
             ) {
                 Ok(vr) => self.xr.vr = Some(vr),
-                Err(e) => log::error!("OpenXR could not start: {e:#}"),
+                Err(e) => {
+                    log::error!("OpenXR could not start: {e:#}");
+                    self.service_msg = Some((could_not_start_vr(&e), 15.0));
+                }
             }
         }
         let upload = renderer.upload_speed_mb_s();
@@ -737,6 +764,11 @@ impl App {
             let r = c.rand();
             self.args.weather = crate::weather_cycle::pick(&all, &clear, "", month, r);
             log::info!("weather cycle: starting with {:?}", self.args.weather);
+            // (the others are told which one it is: told "cycle", each picked its own)
+            if let Some(l) = self.net.lan.as_mut().filter(|l| l.role == omsi_net::Role::Host) {
+                let file = self.args.weather.as_deref().unwrap_or_default();
+                l.set_weather_over(&omsi_content::own_weather::told(file), 1.0);
+            }
             self.session.weather_cycle = Some(c);
         }
         let (weather, model) = load_weather_run(&self.args);

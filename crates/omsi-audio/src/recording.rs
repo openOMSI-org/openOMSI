@@ -223,7 +223,7 @@ mod tests {
             within("played to its end", || {
                 assert!(r.buf.waiting() < RING);
                 tap.sync(&r.buf);
-                while let Some((a, _)) = tap.pair() {
+                while let Some([_, a, ..]) = tap.around() {
                     let want = (heard / 4) as f32 / 32768.0;
                     assert!((a[0] - want).abs() < 1e-4 && a[0] == a[1], "frame {heard}");
                     tap.advance();
@@ -247,7 +247,7 @@ mod tests {
         assert!(r.seconds() > Some(0.0));
         let mut tap = r.buf.take_tap().unwrap();
         tap.sync(&r.buf);
-        let (first, _) = tap.pair().unwrap();
+        let [_, first, ..] = tap.around().unwrap();
         for (heard, want) in first.iter().zip(&clip.samples) {
             assert!((heard * 32768.0 - *want as f32).abs() < 1.0, "{first:?}");
         }

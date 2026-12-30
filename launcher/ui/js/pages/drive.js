@@ -6,7 +6,7 @@ import { S, set, useStore, toast } from '../store.js';
 import { t, hhmm, clockTime, language } from '../i18n.js';
 import { call, contentUrl } from '../api.js';
 import { Button, Dialog } from '../ui.js';
-import { tourId, choose, realTime, realDate, launcherLayout } from '../data.js';
+import { tourId, choose, realTime, realDate, launcherLayout, curTour } from '../data.js';
 import { depotRun, tripAt, findTours, mapLine } from './tour-lists.js';
 import { DriveMode } from './drive-mode.js';
 import { OptimiseSuggestion } from './optimise.js';
@@ -53,7 +53,11 @@ export function tourRoute(tour) {
   return from || to ? `${from} → ${to}` : '';
 }
 
+/** The map goes from the whole network to the route of what was chosen. */
+const leaveNetwork = () => S.network && set({ network: false, networkHover: -1 });
+
 export function chooseLine(l) {
+  leaveNetwork();
   if (l.shows) {
     const next = findTours(l, S.choice.time * 60, '', true).shown[0];
     set({ shownLine: l.name });
@@ -66,6 +70,7 @@ export function chooseLine(l) {
 
 /** Take a tour of `line` (one of the map when left out), at `trip` when given. */
 export function chooseTour(x, trip, line) {
+  leaveNetwork();
   const name = mapLine(x, line);
   if (tourId(x) === S.choice.tour && name === S.choice.line && !trip) return;
   const patch = { line: name, tour: tourId(x), start_trip: null };
@@ -203,12 +208,32 @@ export function DateInput({ value, onChange, disabled }) {
   return html`<input class="input num" value=${text} disabled=${disabled} maxlength="10" placeholder="1989-05-30" onWheel=${wheel} onInput=${(e) => setText(e.currentTarget.value)} onBlur=${commit} onKeyDown=${(e) => e.key === 'Enter' && e.currentTarget.blur()} />`;
 }
 
-/** Start the tour at this trip: at its departure (or at the real time: the bus waits). */
+// Anchor the calculation to the date the trip list belongs to, never the last start.
 export function pickTrip(x) {
+  leaveNetwork();
   const c = S.choice;
-  // (a trip after midnight of a night tour, 24:30, starts at 00:30)
-  const time = realTime() ? c.time : Math.floor(x.departure / 60) % (24 * 60);
-  choose({ time, start_trip: [c.line, c.tour, x.index, time] });
+  const tour = curTour();
+  if (realTime() || S.settings?.time_sync || c.lan_mode === 'join') {
+    choose({ start_trip: [c.line, c.tour, x.index, c.time] });
+    return;
+  }
+  const setting = S.settings?.trip_prep_minutes;
+  const prep = Number.isInteger(setting) ? Math.min(30, Math.max(0, setting)) : 2;
+  const day = c.prep_day || c.date;
+  const departure = Math.floor(x.departure / 60);
+  const minute = departure % 1440;
+  // A 24:xx trip may be yesterday's continuation or run only tonight.
+  let offset = prep > 0 && departure >= 1440 && tour?.from_yesterday === false && !realDate() ? 1 : 0;
+  let time = minute - prep;
+  const shortened = time < 0 && (realDate() || (!offset && tour?.prep_previous === false));
+  if (shortened) time = 0;
+  if (time < 0) { time += 1440; offset--; }
+  const date = offset ? new Date(Date.parse(day) + offset * 86400000).toISOString().slice(0, 10) : day;
+  choose({ time, date, prep_day: day, start_trip: [c.line, c.tour, x.index, time] });
+  if (shortened) {
+    toast(t(realDate() ? 'Preparation shortened to {n} min to keep the real date.' :
+      'Preparation shortened to {n} min because the previous day has a different timetable.', { n: minute }), 'info', 10000, 'trip');
+  }
 }
 
 export const SEASONS = [['auto', 'By date'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']];

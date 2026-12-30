@@ -51,45 +51,7 @@ pub struct Notice {
     pub total: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum NoticeKind {
-    Info,
-    Warn,
-    Alert,
-    /// A new openOMSI version (`update_watch`).
-    Update,
-    /// Something the driver has to do (release the parking brake, start the engine, give
-    /// the change): in the accent.
-    Action,
-    /// Something done (the trip's end, a setting saved).
-    Success,
-}
-
-impl NoticeKind {
-    /// The kind's colour (the launcher's: neutral for information, the accent for what to
-    /// do, red for an alert, green for done, blue for an update) and its Material icon.
-    pub fn look(self) -> ([u8; 3], &'static str) {
-        match self {
-            NoticeKind::Info => ([142, 142, 147], "info"),
-            NoticeKind::Warn => ([235, 170, 60], "warning"),
-            NoticeKind::Alert => ([255, 69, 58], "error"),
-            NoticeKind::Update => ([47, 124, 246], "system_update"),
-            NoticeKind::Action => ([235, 170, 60], "touch_app"),
-            NoticeKind::Success => ([47, 168, 79], "check_circle"),
-        }
-    }
-
-    /// How long a card of this kind stays when the game shows it on its own (seconds): what
-    /// to do and an alert a little longer, to be read while driving.
-    pub fn secs(self) -> f32 {
-        match self {
-            NoticeKind::Action => 7.0,
-            NoticeKind::Alert => 8.0,
-            NoticeKind::Warn => 6.0,
-            _ => 5.0,
-        }
-    }
-}
+pub use omsi_hud::notes::NoticeKind;
 
 /// How many notifications show at once (the newest; an older one fades to make room).
 pub const NOTICES_SHOWN: usize = 4;
@@ -347,6 +309,16 @@ pub struct TimetableRow {
 
 pub use omsi_settings_ui::menu::Dropdown as DropdownView;
 
+/// Another player's name over their bus: screen position, name, second line, opacity, and which
+/// of the `TAG_MARKS` stand beside it.
+pub type NameTag = ((f32, f32), String, String, f32, [bool; 2]);
+
+/// The marks of a name tag: a verified player, a friend.
+const TAG_MARKS: [(&str, [u8; 4]); 2] = [
+    ("check_circle", [65, 156, 255, 220]),
+    ("group", [84, 214, 132, 235]),
+];
+
 /// Everything the interface draws in a frame.
 pub struct Frame<'a> {
     /// Physical pixels per logical one.
@@ -421,8 +393,7 @@ pub struct Frame<'a> {
     pub tutorial: Option<(&'a str, &'a str, Option<&'a std::path::Path>, usize, usize)>,
     /// Only the page's buttons are shown (touch screens).
     pub tutorial_folded: bool,
-    /// Name tags: screen position, name, second line, opacity and verified-player badge.
-    pub tags: Vec<((f32, f32), String, String, f32, bool)>,
+    pub tags: Vec<NameTag>,
     /// The server's notifications, oldest first.
     pub notices: &'a [Notice],
     /// Where the navigator is on the screen (the notifications stand over it, or under it
@@ -645,13 +616,17 @@ impl Ui {
         })
     }
 
-    /// The verified-player badge of a name tag, `px` square with its top left at `at`: a
-    /// separate coloured texture, never part of a nickname.
-    fn verified_badge(&mut self, r: &Renderer, scene: &mut Scene, (bx, by): (f32, f32), px: u32) {
-        if let Some(t) = self
-            .text
-            .icon(r, scene, "check_circle", px, [65, 156, 255, 220])
-        {
+    /// A mark beside a name tag, `px` square with its top left at `at`: a separate coloured
+    /// texture, never part of a nickname.
+    fn tag_mark(
+        &mut self,
+        r: &Renderer,
+        scene: &mut Scene,
+        (icon, color): (&str, [u8; 4]),
+        (bx, by): (f32, f32),
+        px: u32,
+    ) {
+        if let Some(t) = self.text.icon(r, scene, icon, px, color) {
             scene
                 .overlays
                 .push((t, [bx, by, bx + px as f32, by + px as f32]));
@@ -727,30 +702,28 @@ impl Ui {
 
     /// Name tags above the other players' buses.
     fn draw_name_tags(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32) {
-        for ((x, y), name, sub, alpha, verified) in &f.tags {
+        for ((x, y), name, sub, alpha, marks) in &f.tags {
             let a = (alpha.clamp(0.0, 1.0) * 255.0) as u8;
             let l = self
                 .text
                 .label(r, scene, name, (19.0 * s) as u32, [255, 255, 255, 220]);
             let badge_px = (16.0 * s).round().max(8.0) as u32;
-            let extra = if *verified {
-                badge_px as f32 + 2.0 * s
-            } else {
-                0.0
-            };
+            let step = badge_px as f32 + 2.0 * s;
+            let shown = TAG_MARKS.iter().zip(marks).filter(|(_, on)| **on);
+            let extra = shown.clone().count() as f32 * step;
             let x0 = x - (l.w as f32 + extra) * 0.5;
             let y0 = y - l.h as f32;
             if a > 0 {
                 scene
                     .overlays
                     .push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
-                if *verified {
-                    // (drawn only while the name is: a > 0)
+                // (drawn only while the name is: a > 0)
+                for (i, (mark, _)) in shown.enumerate() {
                     let at = (
-                        x0 + l.w as f32 + 2.0 * s,
+                        x0 + l.w as f32 + 2.0 * s + i as f32 * step,
                         y0 + (l.h as f32 - badge_px as f32) * 0.5,
                     );
-                    self.verified_badge(r, scene, at, badge_px);
+                    self.tag_mark(r, scene, *mark, at, badge_px);
                 }
                 if !sub.is_empty() {
                     let m = self
@@ -911,6 +884,17 @@ impl Ui {
         scene
             .overlays
             .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
+    }
+
+    /// The photo mode's frame, which has none of the interface: a headset keeps its pointer.
+    pub fn only_headset_pointer(&mut self, r: &Renderer, scene: &mut Scene, vr: bool) {
+        self.menu_overlay_range = 0..0;
+        self.vr_tooltip_overlay = None;
+        self.vr_cursor_overlay = vr.then_some(scene.overlays.len());
+        if vr {
+            let pointer = self.text.vr_pointer(r, scene);
+            scene.overlays.push((pointer, [0.0, 0.0, 7.0, 7.0]));
+        }
     }
 
     /// The mouse steering's cross, and the pointer of a headset.
@@ -1114,6 +1098,18 @@ fn clip_left(tc: &TextCache, text: &str, px: f32, width: f32) -> String {
 /// A chat line with its bad words starred out (see `omsi_lan::game::filter_chat`).
 pub fn filter_chat(text: &str) -> String {
     omsi_lan::game::filter_chat(text)
+}
+
+/// The overlays a headset shows as flat panels, of the frame's `total`: an open menu and what is
+/// drawn after it, else all but `own`, those with places of their own (the pointer, the navigator).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn headset_panels(
+    total: usize,
+    menu: std::ops::Range<usize>,
+    own: [Option<usize>; 3],
+) -> Vec<usize> {
+    let from = if menu.is_empty() { 0 } else { menu.start };
+    (from..total).filter(|i| !own.contains(&Some(*i))).collect()
 }
 
 /// Fit all VR page buttons above the separately reserved Back button.

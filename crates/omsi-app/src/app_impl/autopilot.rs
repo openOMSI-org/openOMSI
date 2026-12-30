@@ -49,7 +49,7 @@ impl App {
             }
             "Autopilot on"
         };
-        self.service_msg = Some((omsi_ui::tr(text).into_owned(), 3.0));
+        self.service_msg = Some((omsi_ui::i18n::tr_fill(text, &[]), 3.0));
     }
 
     /// The driver has the bus again: the wheel is where the autopilot had it.
@@ -71,7 +71,7 @@ impl App {
         }
         if let Err(text) = self.autopilot_drive(dt) {
             self.autopilot_off();
-            self.service_msg = Some((omsi_ui::tr(text).into_owned(), 5.0));
+            self.service_msg = Some((omsi_ui::i18n::tr_fill(text, &[]), 5.0));
         }
     }
 
@@ -117,7 +117,7 @@ impl App {
         if ramp_out && !busy && !a.ramp_told {
             a.ramp_told = true;
             let text = "The autopilot waits until the ramp is back in";
-            self.service_msg = Some((omsi_ui::tr(text).into_owned(), 6.0));
+            self.service_msg = Some((omsi_ui::i18n::tr_fill(text, &[]), 6.0));
         }
         let ending = a.due.and_then(|s| s.ending(d.trip_index, busy));
         if ending.is_some() && !a.pilot.at_a_stop() {

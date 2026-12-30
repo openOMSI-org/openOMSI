@@ -48,6 +48,26 @@ fn look_for_avatars(wanted: bool) -> bool {
     wanted && omsi_platform::avatars::fetching() && !SAID.swap(true, Ordering::Relaxed)
 }
 
+/// The character `id` before a picture's bus is made; the avatars are not downloaded for it.
+pub(crate) fn choose_for_picture(id: &str) {
+    crate::driver::wait_for_hands();
+    if id.is_empty() {
+        return;
+    }
+    look_for_avatars(false);
+    let late = Instant::now() + Duration::from_secs(20);
+    while !character::known() && Instant::now() < late {
+        std::thread::sleep(Duration::from_millis(20));
+        if omsi_platform::avatars::find_dir().is_none() {
+            return;
+        }
+    }
+    character::choose(id);
+    while character::reading_mine() && Instant::now() < late {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 impl App {
     /// Once a frame.
     pub(crate) fn frame_character(&mut self) {
@@ -58,7 +78,7 @@ impl App {
         if (wanted || self.net.lan.is_some()) && look_for_avatars(wanted) {
             let text =
                 "Downloading the characters (about 250 MB): yours appears when they are here";
-            self.service_msg = Some((omsi_ui::tr(text).into_owned(), 8.0));
+            self.service_msg = Some((omsi_ui::i18n::tr_fill(text, &[]), 8.0));
         }
         let now = character::generation();
         // (while the new one is read, the old one stays)

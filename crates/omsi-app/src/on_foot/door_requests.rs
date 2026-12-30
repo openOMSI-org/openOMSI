@@ -38,10 +38,10 @@ impl App {
             });
         let Some(target) = target else {
             self.service_msg = Some((
-                omsi_ui::tr(
+                omsi_ui::i18n::tr_fill(
                     "Stand near a bus entry outside, or an exit inside, to request the door",
-                )
-                .into_owned(),
+                    &[],
+                ),
                 3.0,
             ));
             return;
@@ -51,12 +51,14 @@ impl App {
             f.door_request_send = 0.0;
         }
         self.service_msg = Some((
-            omsi_ui::tr(if target.exit {
-                "Exit requested at door {}"
-            } else {
-                "Entry requested at door {}"
-            })
-            .replacen("{}", &(target.index + 1).to_string(), 1),
+            omsi_ui::i18n::tr_fill(
+                if target.exit {
+                    "Exit requested at door {}"
+                } else {
+                    "Entry requested at door {}"
+                },
+                &[("{}", &(target.index + 1))],
+            ),
             3.0,
         ));
     }

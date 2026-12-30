@@ -23,8 +23,11 @@ pub use crate::clock::host_time_now;
 use crate::clock::{clock_gap, host_clock_now};
 use crate::script_texture::{script_texture_subscription_table, script_texture_table};
 use crate::variable_schema;
+pub mod another_bus;
 mod buses;
 mod car_sync;
+mod chat_filter;
+pub use chat_filter::filter_chat;
 pub mod points;
 mod sound_sync;
 use crate::animation_sync;
@@ -32,7 +35,7 @@ use crate::config::LanConfig;
 use crate::host::LanHost;
 use crate::remote::lan_now;
 use glam::DVec3;
-use omsi_net::{Footprint, LanEvent, LanSession, PartPose, Pose, Role};
+use omsi_net::{Footprint, LanSession, PartPose, Pose, Role};
 use omsi_script::VarId;
 use omsi_sim::traffic::Network;
 use std::path::{Path, PathBuf};
@@ -55,13 +58,6 @@ const CHAT_LINES: usize = 6;
 /// Chat lines kept (the chat window scrolls back through them).
 pub const CHAT_KEEP: usize = 200;
 
-/// A chat line with its bad words starred out (rustrict: profanity, slurs and the usual
-/// ways of writing around a filter, without a word list to keep).
-pub fn filter_chat(text: &str) -> String {
-    use rustrict::CensorStr;
-    text.censor()
-}
-
 /// Another player of the session as the maps show them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavPlayer {
@@ -70,6 +66,7 @@ pub struct NavPlayer {
     /// Compass heading (degrees, 0 = +y, clockwise).
     pub heading: f64,
     pub name: String,
+    pub friend: bool,
 }
 
 /// Stable random seed shared by all processes in one LAN room.
@@ -86,11 +83,12 @@ pub use crate::sync::{SyncTable, VarTable};
 pub use crate::spawn::footprint_of;
 use crate::spawn::{BUS_BOX, CAR_BOX};
 
-/// The sync table of a vehicle type (worked out once per type).
+/// The sync table of a vehicle type (worked out once per type; one with fitted devices has
+/// other variables than its file).
 fn sync_table(game: &mut LanGame, v: &omsi_sim::VehicleInstance) -> Arc<SyncTable> {
     let ty = &v.ty;
     game.tables
-        .entry(ty.def.path.clone())
+        .entry(ty.made_of())
         .or_insert_with(|| {
             let parts: Vec<Arc<omsi_sim::VehicleType>> =
                 v.trailers.iter().map(|t| t.ty.clone()).collect();
@@ -148,8 +146,8 @@ pub struct RemoteVehicle {
     /// `omsi_cfg::content_generation` when it was made: a stand-in is made again once new
     /// content came (the player's bus, sent through the server: `mods::upload`).
     made_gen: u64,
-    /// Was its bus here already when it was made? A box made so is not made again for it.
-    made_ready: bool,
+    /// What was known of its bus when it was made: a box is made again once that changes.
+    made_known: remote_type::Known,
     /// A box made while its bus was being read off the frame (`remote_load`): the count of
     /// buses read then, and that bus (file, paint). It is made again when a bus is done and
     /// its own is among them, or its turn to be read has come (`remote_load::due`).
@@ -276,6 +274,10 @@ pub struct Chat {
     pub hidden: bool,
     /// The chat is switched off in the settings: no box, no keys.
     pub disabled: bool,
+    /// The rules of online chat are not accepted yet: the line stays shut.
+    pub locked: bool,
+    /// The line was to be opened while it was `locked`.
+    pub asked: bool,
     /// What was typed when the line lost the focus (a click elsewhere): back when it opens.
     draft: String,
     /// Keys pressed while typing: their release is the chat's too.
@@ -303,7 +305,9 @@ impl Chat {
 
     /// Open the input box (a click on the chat, the '/' key).
     pub fn open(&mut self) {
-        if !self.disabled && self.typing.is_none() {
+        if self.locked {
+            self.asked |= !self.disabled;
+        } else if !self.disabled && self.typing.is_none() {
             self.hidden = false;
             self.typing = Some(std::mem::take(&mut self.draft));
         }
@@ -330,8 +334,8 @@ pub enum WorldUpdate {
     },
     /// Move the clock on (or back) by this many seconds.
     Slew(f64),
-    /// Use this weather file (None: the map's default).
-    Weather(Option<String>),
+    /// Go over to this weather file (None: the map's default) in so many seconds of the day.
+    Weather(Option<String>, f32),
     /// Host: the timetable tours the other players drive (line, tour; lower case).
     Tours(hashbrown::HashSet<(String, String)>),
 }
@@ -341,10 +345,14 @@ pub enum WorldUpdate {
 #[derive(Default)]
 pub struct LanGame {
     pub remotes: hashbrown::HashMap<u32, RemoteVehicle>,
+    /// The players who are friends (`omsi_net::friend_seat`), looked up every two seconds.
+    pub friends: hashbrown::HashSet<u32>,
     pending_sounds: Vec<(omsi_net::sounds::Incoming, f32)>,
     /// What the last tick did to them that the view has to follow (taken by it).
     pub drawn: RemoteChanges,
     pub chat: Chat,
+    /// The players this player blocked, in lower case: their chat lines are dropped.
+    pub blocked: hashbrown::HashSet<String>,
     /// The chat's lines (name, text) not yet handed to the plugins (`lan_chat`).
     pub plugin_chat: Vec<(String, String)>,
     /// The `/`-lines the player typed, for the plugins (`chat_command`, #2536).
@@ -375,6 +383,8 @@ pub struct LanGame {
     /// tried: tried again only after a while (every frame, a server read a big add-on bus
     /// it could not load over and over and stood still for everybody).
     failed: hashbrown::HashMap<(u32, String), std::time::Instant>,
+    /// Who drives a bus that is not installed here, as cards for the player.
+    pub another_bus: another_bus::Told,
     /// Our vehicle's variable table (by its program), for `omsi_net::vars`.
     my_vars: Option<(usize, Arc<VarTable>)>,
     my_var_schema: Option<String>,
@@ -409,6 +419,8 @@ pub struct LanInput<'a> {
     pub radio_keyed: bool,
     /// Our bus may collide with the other players' (`player_collisions`, not while paused).
     pub collisions: bool,
+    /// Our driver waves to another.
+    pub waving: bool,
     /// Our driver figure's human file (sent as the figure the others draw at our wheel).
     pub figure: Option<PathBuf>,
     /// There is a world to draw the others' vehicles in (a map loaded, with a view): they
@@ -431,6 +443,7 @@ pub use crate::gateway::{
     update_server_direct, update_server_fleet, update_server_info, update_server_players,
     update_server_world,
 };
+mod friends;
 mod session;
 use session::{adopt_at_runtime, date_of, runtime_weather_changed};
 pub use session::{
@@ -487,6 +500,7 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
         "trying": (lan.role == Role::Client && lan.host.is_none()).then(|| lan.candidates.iter().map(|a| a.to_string()).collect::<Vec<_>>()),
         "port": lan.local_addr().map(|a| a.port()),
         "session": omsi_net::session_hex(lan.session),
+        "seat": lan.connected.then(|| lan.friend_seat(lan.my_id)).flatten(),
         "tunnel": tunnel_url(),
         // (the way in from the internet as it is: starting, verifying, online, unverified,
         // recovering, unavailable; the code and LAN work all along)
@@ -526,6 +540,7 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
                     if std::fs::write(&tmp, bytes).is_ok() {
                         let _ = std::fs::rename(&tmp, &p);
                     }
+                    friends::read();
                 }
             })
             .ok()
@@ -595,14 +610,15 @@ pub fn nav_players(game: &LanGame, lan: &LanSession) -> Vec<NavPlayer> {
                 &r.name,
                 (r.vehicle.position, r.vehicle.heading),
                 my_id,
+                game.friends.contains(&r.last.id),
                 bus_of,
             )
         })
         .collect();
-    out.extend(
-        walkers_without_remote(game, lan)
-            .filter_map(|pose| nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, bus_of)),
-    );
+    out.extend(walkers_without_remote(game, lan).filter_map(|pose| {
+        let friend = game.friends.contains(&pose.id);
+        nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, friend, bus_of)
+    }));
     // (always in the same order: the tags of two players close together do not swap)
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
@@ -616,6 +632,7 @@ fn nav_player(
     name: &str,
     bus: (DVec3, f64),
     my_id: u32,
+    friend: bool,
     bus_of: impl Fn(u32) -> Option<(DVec3, f64)>,
 ) -> Option<NavPlayer> {
     let (position, heading) = match pose.walker {
@@ -635,6 +652,7 @@ fn nav_player(
         position,
         heading,
         name,
+        friend,
     })
 }
 
@@ -869,14 +887,20 @@ pub fn my_pose(
     let bus = content_relative(&v.ty.def.path, &args.root);
     let paint = current_paint(args, v);
     // what the bus is, by its content (worked out in the background: empty until then)
-    let content = crate::mods::upload::own_fingerprint(&bus, &paint);
+    let (content, core) = crate::mods::upload::own_fingerprint(&bus, &paint);
     Pose {
         id: 0,
         name: String::new(),
         bus,
         paint,
         content,
+        core,
         height: bb[2],
+        bus_name: another_bus::spoken_name(
+            &v.ty.def.manufacturer,
+            &v.ty.def.type_name,
+            &v.ty.def.path,
+        ),
         line,
         destination,
         tour: String::new(),
@@ -927,6 +951,7 @@ pub fn my_pose(
         sent_ms: 0,
         radio_keyed: false,
         collisions: false,
+        waving: false,
     }
 }
 
@@ -1127,7 +1152,7 @@ fn new_remote(
     lan_host: &dyn LanHost,
     clock: Option<&omsi_sim::SimClock>,
 ) -> Option<RemoteVehicle> {
-    let made_ready = crate::mods::vehicles::ready(&pose.content);
+    let made_known = remote_type::Known::of(&pose.content);
     let t0 = Instant::now();
     let read_before = crate::remote_load::generation();
     let RemoteType {
@@ -1253,7 +1278,7 @@ fn new_remote(
         fallback,
         read_failed,
         made_gen: omsi_cfg::content_generation(),
-        made_ready,
+        made_known,
         made_reading,
         last: pose.clone(),
         made_as: (pose.bus.clone(), pose.paint.clone(), pose.content.clone()),
@@ -1894,6 +1919,7 @@ pub fn tick_send(
     }
     // (only while driving: on foot or as a passenger the radio key does nothing)
     mine.radio_keyed = frame.radio_keyed && frame.walker.is_none() && mine.has_vehicle();
+    mine.waving = frame.waving && frame.walker.is_none();
     mine.collisions = game
         .collisions
         .guard(frame.collisions, player.as_deref(), lan.welcomes, dt)
@@ -1949,6 +1975,9 @@ pub fn tick_receive(
     frame: &LanInput,
 ) -> Vec<WorldUpdate> {
     let Sent { mut updates, gone } = sent;
+    if lan.role == Role::Client {
+        crate::mods::line::follow(lan);
+    }
     let world = host.world();
     // the host's world: taken over at a late welcome, the clock kept in step
     if let (Role::Client, Some(clock)) = (lan.role, frame.clock) {
@@ -1971,7 +2000,7 @@ pub fn tick_receive(
                         h.world.weather.as_str()
                     };
                     log::info!("LAN: the host's weather is now {shown}");
-                    updates.push(WorldUpdate::Weather(wt));
+                    updates.push(WorldUpdate::Weather(wt, h.weather_secs));
                 }
             }
             if let Some(hc) = host_clock_now(&h) {
@@ -2037,20 +2066,12 @@ pub fn tick_receive(
         }
     }
     for e in lan.take_events() {
-        if let LanEvent::Chat { name, text, .. } = &e {
-            // (for the plugins' `lan_chat`, a few kept while nobody takes them)
-            if game.plugin_chat.len() < 32 {
-                game.plugin_chat.push((name.clone(), filter_chat(text)));
-            }
-        }
-        game.chat.push(match e {
-            LanEvent::Chat { name, text, .. } => format!("{name}: {}", filter_chat(&text)),
-            LanEvent::Notice(n) => format!("* {n}"),
-        });
+        chat::hear(game, e);
     }
     game.status_t -= dt;
     if game.status_t <= 0.0 {
         write_status(lan, game, player.as_deref());
+        game.friends = friends::among_players(lan);
         game.status_t = 2.0;
     }
     // (the others' vehicles are kept only while there is a world to draw them in)
@@ -2102,7 +2123,7 @@ pub fn tick_receive(
             crate::mods::vehicles::want(
                 &args.root,
                 pose.id,
-                &pose.content,
+                [&pose.content, &pose.core],
                 &pose.bus,
                 &pose.paint,
                 args.allow_server_fleet,
@@ -2121,9 +2142,9 @@ pub fn tick_receive(
                     // (a bus that could not be had, when it is time to ask again: else only
                     // another bus coming asked for it once more, and the box stayed)
                     || rv.stand_in && crate::mods::vehicles::retry_due(&pose.content)
-                    // (a box while its bus is here already: made as a box in the moment
-                    // between the bus's mount and the fetch saying it is done)
-                    || rv.stand_in && !rv.made_ready && crate::mods::vehicles::ready(&pose.content)
+                    // (a box made in the moment before its bus was here, or was known not to
+                    // be had)
+                    || rv.stand_in && rv.made_known.box_is_over(remote_type::Known::of(&pose.content))
                     // (a box while its bus was read off the frame, when a bus is done)
                     || rv.made_reading.as_ref().is_some_and(|(g, path, paint)| *g != crate::remote_load::generation() && crate::remote_load::due(path, paint))
                     // (another bus standing in for theirs, once theirs is here)
@@ -2160,6 +2181,7 @@ pub fn tick_receive(
         let Some(rv) = game.remotes.get_mut(&pose.id) else {
             continue;
         };
+        game.another_bus.met(rv, &pose, player.as_deref());
         // line and destination on the displays
         let want = (pose.line.clone(), pose.destination.clone());
         if want != rv.shown && !want.1.is_empty() {
@@ -2188,13 +2210,7 @@ pub fn tick_receive(
         match rv.interpolated() {
             Some(mut ip) => {
                 // (who they are, what their bus shows: the newest state's)
-                ip.name = pose.name.clone();
-                ip.bus = pose.bus.clone();
-                ip.table = pose.table;
-                ip.line = pose.line.clone();
-                ip.destination = pose.destination.clone();
-                ip.texts = pose.texts.clone();
-                ip.freetex = pose.freetex.clone();
+                ip.set_info(&pose);
                 drive_remote(rv, &ip, dt, true, every);
             }
             None => drive_remote(rv, &pose, dt, false, every),

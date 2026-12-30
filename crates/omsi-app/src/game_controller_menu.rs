@@ -585,10 +585,10 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                     crate::game_lists::slider_row(app, "ctrl_deadzone", "Dead zone", "Ignore movement around the centre or at pedal rest", &|v| format!("{:.0} %", v * 100.0)),
                     zone_row(app, "steer", "Steering dead zone"),
                     crate::game_lists::switch_row(app, "arrows_switch_cams", "Arrows switch the cameras", "With a wheel, Left/Right change the interior camera as without one, instead of turning the head"),
-                    crate::game_lists::switch_row(app, "arrow_look_stays", "The arrows' view stays", "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road").filter(|_| !app.settings.arrows_switch_cams),
+                    crate::game_lists::switch_row(app, "arrow_look_stays", "The view stays after looking aside", "Off: let go of a \"look left\" or \"look right\" key or button, or of the arrows with a wheel, and the view comes back to the road"),
                     crate::game_lists::switch_row(app, "ctrl_background", "Keep driving in the background", "The wheel, the pedals and the buttons go on working while another window has the focus"),
-                    crate::game_lists::slider_row(app, "wheel_range", "Wheel rotation", "Your wheel's rotation from lock to lock", &|v| format!("{v:.0}°")),
-                    crate::game_lists::slider_row(app, "wheel_lock", "Full lock at", "Rotation for the bus's full lock", &crate::game_lists::wheel_lock_label),
+                    crate::game_lists::slider_row(app, "wheel_range", "Wheel rotation", "How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.", &|v| format!("{v:.0}°")),
+                    crate::game_lists::slider_row(app, "wheel_lock", "Full lock at", "How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.", &crate::game_lists::wheel_lock_label),
                 ].into_iter().flatten());
                 out.push(("Pedals".into(), HEADING.into()));
                 out.extend(
@@ -636,6 +636,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                     .into_iter()
                     .flatten(),
                 );
+                out.push(("Vibration".into(), HEADING.into()));
+                out.extend(crate::game_lists::vibration_rows(app));
                 out.push((crate::game_lists::row("Device strengths", 'i', "", "Select a device and open its Force feedback tab to adjust force, vibration and direction", None), "noop".into()));
             }
         },

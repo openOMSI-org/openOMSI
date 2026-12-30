@@ -162,6 +162,7 @@ const graphics = {
         { type: 'toggle', key: 'window_frost', label: 'Frosted windows', help: 'In freezing weather the bus\'s panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again' },
         { type: 'toggle', key: 'rain_lights', label: 'Lights on in a downpour', help: "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on" },
         { type: 'toggle', key: 'windy_trees', label: 'Windy trees' },
+        { type: 'toggle', key: 'moving_tree_shadows', label: 'Moving tree shadows', help: "With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus", when: (s) => !!s.shadows && !!s.windy_trees },
         { type: 'toggle', key: 'stars_twinkle', label: 'Twinkling stars', help: 'On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)' },
         { type: 'toggle', key: 'enhanced_sky', label: 'Enhanced sky', help: 'Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)', when: (s) => mode(s) === 'vanilla_plus' },
         { type: 'toggle', key: 'sun_glow', label: 'Sun glow', help: 'Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2', when: (s) => !enhanced(s) },
@@ -259,15 +260,15 @@ const driving = {
         { type: 'section', title: 'Wheel and pedals' },
         // the wheel's own rotation, and how much of it is the bus's full lock (a real bus:
         // about two and a half turns)
-        { type: 'slider', key: 'wheel_range', label: 'Wheel rotation', min: 180, max: 1800, step: 30, def: 900, format: deg, store: round },
-        { type: 'slider', key: 'wheel_lock', label: 'Full lock at', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 1 ? t('OMSI') : v < 45 ? '1:1' : deg(v)), store: (v) => (v < 1 ? 0 : v < 45 ? 1 : Math.round(v)) },
+        { type: 'slider', key: 'wheel_range', label: 'Wheel rotation', min: 180, max: 2700, step: 30, def: 900, format: deg, store: round, help: 'How far your own wheel turns from lock to lock, as set in its own software. It counts when "Full lock at" is 1:1 or an angle.' },
+        { type: 'slider', key: 'wheel_lock', label: 'Full lock at', min: 0, max: 2700, step: 30, def: 0, format: (v) => (v < 1 ? t('OMSI') : v < 45 ? '1:1' : deg(v)), store: (v) => (v < 1 ? 0 : v < 45 ? 1 : Math.round(v)), help: 'How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus\'s cab, so both turn alike. Or choose an angle.' },
         // how far the cab's own steering wheel model turns (0: as the bus's animation)
-        { type: 'slider', key: 'cab_wheel_rotation', label: 'Cab wheel rotation', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 90 ? t('Automatic') : deg(v)), store: (v) => (v < 90 ? 0 : Math.round(v)), help: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation." },
+        { type: 'slider', key: 'cab_wheel_rotation', label: 'Cab wheel rotation', min: 0, max: 2700, step: 30, def: 0, format: (v) => (v < 90 ? t('Automatic') : deg(v)), store: (v) => (v < 90 ? 0 : Math.round(v)), help: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation." },
         { type: 'slider', key: 'pedal_throttle', label: 'Throttle pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
         { type: 'slider', key: 'pedal_brake', label: 'Brake pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
         { type: 'toggle', key: 'momentary_gears', label: 'H-pattern shifter: return to neutral when the gear is released' },
         { type: 'toggle', key: 'arrows_switch_cams', label: 'Arrow keys switch the cameras with a wheel too (no glance)' },
-        { type: 'toggle', key: 'arrow_look_stays', label: 'The arrows\' view stays', help: 'With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road', when: (s) => !s.arrows_switch_cams },
+        { type: 'toggle', key: 'arrow_look_stays', label: 'The view stays after looking aside', help: 'Off: let go of a "look left" or "look right" key or button, or of the arrows with a wheel, and the view comes back to the road' },
         { type: 'toggle', key: 'ctrl_background', label: 'Keep driving in the background' },
         { type: 'section', title: 'Gamepad' },
         { type: 'select', key: 'pad_type', label: 'Gamepad type', options: [['auto', 'Automatic'], ['xbox', 'Xbox'], ['ps4', 'PlayStation 4'], ['ps5', 'PlayStation 5']] },
@@ -278,7 +279,7 @@ const driving = {
         { type: 'toggle', key: 'pad_steer_linear', label: 'Stick steers like a wheel (a wheel seen as a gamepad)' },
         { type: 'section', title: 'Force feedback' },
         { type: 'toggle', key: 'ff_enabled', label: 'Force feedback and vibration', help: "Off: the game sends the wheel no forces; any resistance left comes from the wheel's own driver software (for example the centre spring in Logitech G HUB)" },
-        { type: 'toggle', key: 'ff_invert', label: 'Invert force feedback by default' },
+        { type: 'toggle', key: 'ff_invert', label: 'Invert force feedback by default', help: 'Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.' },
         { type: 'note', text: 'Wheels with a saved direction use their own setting under Controls → Game controllers.' },
         // what the wheel feels all the time: the road's grain, the engine's buzz, and how
         // long a jolt eases away
@@ -411,7 +412,7 @@ const sound = {
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         vol('vol_traction', 'Traction', 1),
-        { type: 'toggle', key: 'audio_headphones', label: '3D sound for headphones', help: 'On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output' },
+        { type: 'select', key: 'audio_headphones', label: '3D sound for headphones', options: [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], help: 'On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output' },
         { type: 'toggle', key: 'audio_acoustics', label: 'Buildings and echoes', help: 'Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo' },
         { type: 'toggle', key: 'audio_surround', label: "5.1 sound (five speakers)", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off" },
         { type: 'toggle', key: 'doppler', label: 'Doppler effect' },
@@ -486,9 +487,9 @@ const gameplay = {
         { type: 'slider', key: 'passenger_transfer_percent', label: 'Connection chance', min: 0, max: 100, step: 5, def: 20, format: (v) => `${v}%`, when: (s) => !!s.passenger_connections },
         { type: 'toggle', key: 'passenger_mass', label: 'Passengers add weight to the bus', help: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty" },
         { type: 'slider', key: 'passenger_weight_kg', label: 'Passenger weight', help: 'Used for passengers who come without a weight of their own. Normally 75 kg', min: 40, max: 120, step: 5, def: 75, format: (v) => `${v} kg`, when: (s) => !!s.passenger_mass },
-        { type: 'toggle', key: 'passenger_hailing', label: 'Passengers signal approaching buses', help: 'People at a stop raise a hand when their bus comes. Needs the natural passenger animations' },
+        { type: 'toggle', key: 'passenger_hailing', label: 'Passengers signal approaching buses', help: 'People at a stop raise a hand when their bus comes' },
         { type: 'toggle', key: 'passenger_hailing_requests', label: 'Signal only at request stops', help: 'Nobody signals at a stop where the bus stops anyway: the first and last of its trip, and those the timetable has it always serve', when: (s) => !!s.passenger_hailing },
-        { type: 'toggle', key: 'passenger_full_bus_reaction', label: 'Passengers react to full buses', help: 'People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations' },
+        { type: 'toggle', key: 'passenger_full_bus_reaction', label: 'Passengers react to full buses', help: 'People at a stop show that they saw it when their bus comes in full' },
         { type: 'toggle', key: 'pax_belongings', label: 'Passengers with luggage and mobility aids', help: 'Some people carry bags, backpacks, briefcases or suitcases, walk with a cane or a rollator, push a pram or use a wheelchair; they walk at their own pace, and with a pram or a wheelchair they stand by a door and press the pram button' },
         { type: 'toggle', key: 'pax_short_rides_stand', label: 'Short rides stand by a door', help: 'Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat' },
         { type: 'toggle', key: 'ibis_auto_stop', label: 'IBIS stop follows the duty' },
@@ -551,6 +552,7 @@ const gameplay = {
         { type: 'toggle', key: 'damage_lamps', label: 'Lamps that fail', help: 'A blow close to a headlamp, an indicator or a tail lamp makes it flicker or go out until the bus is repaired', when: (s) => !!s.realistic_damage },
         { type: 'toggle', key: 'damage_steering', label: 'Steering damage', help: 'A hard blow at the front makes the steering pull to one side, turn slower and less far, and jam when it is wrecked, until the bus is repaired', when: (s) => !!s.realistic_damage },
         { type: 'toggle', key: 'damage_engine', label: 'Engine damage', help: 'A blow near the engine makes it smoke black, stumble and lose power, and give no drive once it is wrecked, until the bus is repaired', when: (s) => !!s.realistic_damage },
+        { type: 'slider', key: 'trip_prep_minutes', label: 'Preparation time before departure', help: 'Start the simulation this many minutes before the selected trip departs, giving you time to prepare the vehicle and drive to the first stop.', min: 0, max: 30, step: 1, def: 2, format: (v) => `${v} min`, store: round },
         { type: 'toggle', key: 'use_real_time', label: 'Start at the real time' },
         { type: 'toggle', key: 'use_real_date', label: "Start on today's date" },
         { type: 'toggle', key: 'use_real_year', label: "Keep today's year, even outside the map's years", when: (s) => s.use_real_date },
@@ -618,6 +620,17 @@ const general = {
         { type: 'toggle', key: 'notes_tickets', label: 'Notes: tickets and change', when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_change', label: 'Notes: work out the change', help: 'Show the change due in the notes; off: only the ticket asked for and the money paid', when: (s) => s.notes !== false && s.notes_tickets !== false },
         { type: 'toggle', key: 'notes_tickets_right', label: 'Notes: tickets and change on the right', help: 'Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)', when: (s) => s.notes !== false && s.notes_tickets !== false },
+        { type: 'toggle', key: 'notes_weather', label: 'Notes: weather and time', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_view', label: 'Notes: cameras and mirrors', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_controls', label: "Notes: the bus's controls", help: 'Lights, gears, cruise control, radio, autopilot, fuel and washing', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_passengers', label: 'Notes: what passengers say', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_accidents', label: 'Notes: accidents and the police', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_online', label: 'Notes: online play', help: 'The other players, the voice chat and what the host does', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_alerts', label: 'Notes: errors and warnings', help: 'What went wrong or is not allowed', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_howto', label: 'Notes: what to do next', help: 'The key to press or the next step, when you place a vehicle or walk for instance', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_other', label: 'Notes: all other messages', help: 'Saves, settings, vehicles and the rest', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_plugins', label: 'Notifications from plugins' },
+        { type: 'toggle', key: 'notes_server', label: 'Notifications from the server' },
         { type: 'toggle', key: 'chat', label: 'Chat in online games' },
         // (on top of the interface's size; Ctrl + the wheel over it in the game)
         { type: 'slider', key: 'chat_size', label: 'Chat size', min: 0.5, max: 3, step: 0.1, def: 1, format: pct, store: r1 },
@@ -650,10 +663,9 @@ const general = {
         { type: 'toggle', key: 'presence', label: 'Count me in the website\'s "playing now" (anonymous)' },
         { type: 'custom', id: 'crash_reports', label: 'Send crash reports' },
         { type: 'toggle', key: 'hardware_id', label: 'Send servers an identifier for bans', help: "Made from this computer's ID, different for each server owner, so servers cannot match you with each other. Some servers turn away players without it." },
+        { type: 'custom', id: 'mod_sharing', label: 'Share mods with other players' },
         { type: 'toggle', key: 'player_collisions', label: 'Collisions with other players', help: 'Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.' },
-        // our bus to the servers we join (on unless turned off; protected payware never goes)
         { type: 'toggle', key: 'lan_player_teleport', label: 'Others can move their own bus', help: 'In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles' },
-        { type: 'toggle', key: 'share_my_bus', label: 'Share my bus with other players', help: 'Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent' },
         { type: 'custom', id: 'version' },
         // every setting at once: at the end, not the first control one sees
         { type: 'section', title: 'Reset' },
@@ -674,6 +686,6 @@ export const SETTINGS_TABS = [graphics, driving, camera, sound, gameplay, genera
 
 /** The settings a saved graphics profile holds (`GRAPHICS_PROFILE_KEYS`). */
 export const GRAPHICS_PROFILE_KEYS = [
-  'graphics', 'msaa', 'render_scale', 'upscaler', 'upscale_quality', 'frame_generation', 'fsr_quality', 'fsr_sharpness', 'dlss_sharpness', 'anisotropy', 'shadow_size', 'ssao', 'ssao_cheap', 'shadows', 'shadow_casters', 'shadow_distance', 'detail_textures', 'ground_bump', 'colour_grade', 'colour_saturation', 'colour_contrast', 'tone_mapping', 'brightness', 'night_brightness', 'nightmap_glow', 'led_glow', 'led_mips', 'shadow_blobs', 'lamp_shadows', 'reflections', 'road_glare', 'traffic_headlights', 'clouds', 'cloud_quality', 'street_light', 'rain_quality', 'vehicle_smoke', 'puddles', 'windy_trees', 'window_frost', 'detailed_trees', 'sun_glow', 'enhanced_sky', 'road_snow', 'procedural_dirt', 'ray_tracing', 'rt_gi', 'light_shadows', 'cloud_shadows', 'light_glow', 'volumetric_fog',
+  'graphics', 'msaa', 'render_scale', 'upscaler', 'upscale_quality', 'frame_generation', 'fsr_quality', 'fsr_sharpness', 'dlss_sharpness', 'anisotropy', 'shadow_size', 'ssao', 'ssao_cheap', 'shadows', 'shadow_casters', 'shadow_distance', 'detail_textures', 'ground_bump', 'colour_grade', 'colour_saturation', 'colour_contrast', 'tone_mapping', 'brightness', 'night_brightness', 'nightmap_glow', 'led_glow', 'led_mips', 'shadow_blobs', 'lamp_shadows', 'reflections', 'road_glare', 'traffic_headlights', 'clouds', 'cloud_quality', 'street_light', 'rain_quality', 'vehicle_smoke', 'puddles', 'windy_trees', 'moving_tree_shadows', 'stars_twinkle', 'rain_lights', 'window_frost', 'detailed_trees', 'sun_glow', 'enhanced_sky', 'road_snow', 'procedural_dirt', 'ray_tracing', 'rt_gi', 'light_shadows', 'cloud_shadows', 'light_glow', 'volumetric_fog',
   'vsync', 'max_fps', 'min_fps', 'view_distance', 'max_obj_dist', 'min_obj_size', 'object_complexity', 'mirror_size', 'mirror_refresh', 'mirror_quality', 'mirror_hud_every_frame', 'mirror_hud_blinkers', 'video_memory', 'texture_compression', 'gpu_texture_compression',
 ];

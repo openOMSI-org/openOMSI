@@ -351,6 +351,28 @@ pub(super) fn object_lanes(
     out
 }
 
+/// Every `[matl_freetex]` of a mesh's plain materials in the order of the file: (its place in
+/// that order, the material's place in `overrides`, the texture it replaces, its variable).
+pub fn scenery_freetexes(
+    overrides: &[MaterialDef],
+) -> impl Iterator<Item = (usize, usize, &str, &str)> {
+    overrides
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| !o.item)
+        .flat_map(|(at, o)| o.freetexes.iter().map(move |f| (at, f)))
+        .enumerate()
+        .map(|(order, (at, (key, var)))| (order, at, key.as_str(), var.as_str()))
+}
+
+/// Which stages of `material` a free texture in place of `key` fills: (picture, night map).
+/// One that names the material's `[matl_nightmap]` leaves the picture alone (#5490).
+pub fn scenery_freetex_stages(material: &MaterialDef, key: &str) -> (bool, bool) {
+    let same = |name: &str| name.trim().eq_ignore_ascii_case(key.trim());
+    let night = material.nightmap.as_deref().is_some_and(same);
+    (!night || same(&material.texture), night)
+}
+
 /// Resolve the texture name for a scenery object's `[matl_freetex]` slot.
 /// Tries the object's script variable first, then freetex probe, and falls back to
 /// tile placement strings (by explicit numeric index or by freetex declaration order).
@@ -361,10 +383,11 @@ pub(super) fn object_lanes(
 /// strings of another variable instead put a bus stop sign's route number (`72`, `A47X`)
 /// or a stop name in a `[matl_freetex]` slot, which Omsi.exe never does; those are the
 /// `[texttexture]` sizes of the sign, not files (#1756).
+///
+/// `order`: the slot's place among the mesh's `[matl_freetex]`s (see [`scenery_freetexes`]).
 pub fn resolve_scenery_freetex_name<'a>(
     var: &str,
-    override_: &MaterialDef,
-    overrides: &[MaterialDef],
+    order: usize,
     object_script: Option<&'a omsi_sim::scenery::SceneryInstance>,
     freetex_probe: Option<&'a omsi_sim::scenery::SceneryInstance>,
     strings: &'a [String],
@@ -394,12 +417,7 @@ pub fn resolve_scenery_freetex_name<'a>(
         .and_then(|idx| strings.get(idx))
         .map(|s| s.trim())
         .unwrap_or("");
-    let freetex_idx = overrides
-        .iter()
-        .filter(|o| !o.item && o.freetex.is_some())
-        .position(|o| std::ptr::eq(o, override_))
-        .unwrap_or(0);
-    let string_by_order = strings.get(freetex_idx).map(|s| s.trim()).unwrap_or("");
+    let string_by_order = strings.get(order).map(|s| s.trim()).unwrap_or("");
     let name = if !string_by_idx.is_empty() {
         string_by_idx
     } else if !string_by_order.is_empty() {

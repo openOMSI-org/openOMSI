@@ -222,7 +222,7 @@ end)
 
 **F10** gives the panels the mouse, and a click on the button sounds the horn. The full example is [`trip_panel.lua`](examples/plugins/trip_panel.lua).
 
-Panels belong to their plugin. One plugin cannot change or remove another's. When the plugin stops or reloads, its panels go (its notifications run out their time). Panels show over the picture and the navigator, under the game's own text, menus and windows. They are hidden while the game menu, one of its lists or the city map is open, and in VR.
+Panels belong to their plugin. One plugin cannot change or remove another's. When the plugin stops or reloads, its panels go (its notifications run out their time). Panels show over the picture and the navigator, under the game's own text, menus and windows. They are hidden while the game menu, one of its lists or the city map is open. In VR they show on a flat panel in front of the player, and a `grab` panel takes clicks only while a panel has the mouse: the pointer is on the cab otherwise.
 
 Panel texts are shown as they are. They are not translated into the game's language.
 

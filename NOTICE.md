@@ -25,12 +25,14 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | ONNX Runtime (Windows x64 release) | [MIT](https://github.com/microsoft/onnxruntime/blob/main/LICENSE); `LICENSE-ONNXRuntime.txt` and `THIRD-PARTY-ONNXRuntime.txt` in the release |
 | Inter fonts | [Game](assets/fonts/Inter-LICENSE.txt), [Apple](apple/Resources/Fonts/Inter-LICENSE.txt), [launcher](launcher/ui/fonts/Inter-LICENSE.txt), [website](https://github.com/openOMSI-org/openOMSI-Website/blob/main/static/fonts/Inter-LICENSE.txt) |
 | Head filters for headphones | Derived from the [SADIE II database](https://www.york.ac.uk/sadie-project/database.html), subject D1, copyright University of York; [Apache-2.0 license](crates/omsi-audio/data/hrtf-LICENSE.txt); changed by [build_table.py](tools/hrtf/build_table.py) |
-| Horns, knocking, scraping and trolleybus gear (`crates/omsi-audio/data/sounds`) | [CC0 recordings](crates/omsi-audio/data/sounds/CREDITS.txt) from BigSoundBank and the USC Red Library |
+| Horns, knocking, scraping, cracking glass and trolleybus gear (`crates/omsi-audio/data/sounds`) | [CC0 recordings](crates/omsi-audio/data/sounds/CREDITS.txt) from BigSoundBank, the USC Red Library and the SSE Library |
 | Google Material Symbols | [Apache-2.0 notice](assets/icons/material/LICENSE.txt) |
 | Patched GLib | [License](launcher/patches/glib/LICENSE), [copyright](launcher/patches/glib/COPYRIGHT), [patch provenance](launcher/patches/README.md) |
 | HTM | [Apache-2.0 license](launcher/ui/vendor/htm-LICENSE.txt) |
 | Portraits of the driver's characters (`launcher/ui/characters.webp`) | Rendered from the [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), [MIT notice](launcher/ui/characters-LICENSE.txt) |
 | Models of what passengers carry (`assets/props`) | [Made for openOMSI](assets/props/CREDITS.txt), from code, without anybody else's models or textures |
+| Tools, plants, furniture and floors of the depot (`crates/omsi-cfg/src/builtin/Sceneryobjects/openOMSI Depot`) | [CC0 1.0](<crates/omsi-cfg/src/builtin/Sceneryobjects/openOMSI Depot/CREDITS.txt>), from Poly Haven |
+| The driver's hands in the cab view (`assets/hands`) | [CC0 1.0](assets/hands/CREDITS.txt), from the hands of Godot XR Tools |
 | Passengers crying out (`crates/omsi-audio/data/cries`) | Recordings from Freesound, [CC0 1.0, with their authors](crates/omsi-audio/data/cries/CREDITS.txt) |
 | jpeg-encoder | This software is based in part on the work of the Independent JPEG Group. |
 

@@ -48,6 +48,28 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 static LOOK: Mutex<Option<Value>> = Mutex::new(None);
 static PLAYING: AtomicBool = AtomicBool::new(false);
 static RELEASED: Mutex<Option<Instant>> = Mutex::new(None);
+/// When a map was last asked for; none once the service has let go of it.
+static MAP_USED: Mutex<Option<Instant>> = Mutex::new(None);
+/// The service forgets a map nobody has asked for this long: the page keeps its last picture
+/// of it, and the service reads it again for the next.
+const FORGET_MAP_AFTER: Duration = Duration::from_secs(90);
+
+/// Let the service's map go once it has stood unused (`FORGET_MAP_AFTER`).
+pub fn forget_unused_map() {
+    let mut s = SERVICE.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(r) = s.as_mut() else { return };
+    let mut used = MAP_USED.lock().unwrap_or_else(|e| e.into_inner());
+    let answered = r
+        .pending
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_empty();
+    if answered && used.is_some_and(|t| t.elapsed() >= FORGET_MAP_AFTER) {
+        let _ = writeln!(r.stdin, "{}", json!({ "cmd": "forget_map", "id": 0 }));
+        let _ = r.stdin.flush();
+        *used = None;
+    }
+}
 
 fn start() -> Result<Running, String> {
     let game = omsi_launcher_lib::game_binary().ok_or("the game program was not found")?;
@@ -109,6 +131,12 @@ fn start() -> Result<Running, String> {
     })
 }
 
+/// Controllers nobody holds need no service to let them go, and a look at them that is only
+/// for an idle launcher (`idle`) leaves them to the game that has started meanwhile.
+fn pads_can_wait(req: &Value, running: bool, playing: bool) -> bool {
+    req["cmd"] == "pads" && (req["op"] == "release" && !running || req["idle"] == true && playing)
+}
+
 /// Ask the service; its answer and the bytes after it.
 pub fn ask(mut req: Value, wait: Duration) -> Result<(Value, Vec<u8>), String> {
     let look = req.get("cmd").and_then(Value::as_str) == Some("look");
@@ -135,6 +163,9 @@ pub fn ask(mut req: Value, wait: Duration) -> Result<(Value, Vec<u8>), String> {
         {
             *s = None;
         }
+        if pads_can_wait(&req, s.is_some(), PLAYING.load(Ordering::Relaxed)) {
+            return Ok((json!({ "ok": true, "connected": [] }), Vec::new()));
+        }
         if s.is_none() {
             let mut r = start()?;
             if let Some(last) = LOOK.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
@@ -146,6 +177,12 @@ pub fn ask(mut req: Value, wait: Duration) -> Result<(Value, Vec<u8>), String> {
             *LOOK.lock().unwrap_or_else(|e| e.into_inner()) = Some(req.clone());
         }
         let r = s.as_mut().unwrap();
+        if matches!(
+            req.get("cmd").and_then(Value::as_str),
+            Some("map" | "map_ground")
+        ) {
+            *MAP_USED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        }
         r.pending
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -243,6 +280,19 @@ pub fn release() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_look_at_the_controllers_leaves_them_to_the_game() {
+        let look = json!({ "cmd": "pads", "op": "state", "off": [], "idle": true });
+        assert!(pads_can_wait(&look, false, true) && pads_can_wait(&look, true, true));
+        assert!(!pads_can_wait(&look, false, false));
+        // (the Controls page reads them while a game runs too)
+        let page = json!({ "cmd": "pads", "op": "state", "off": [], "idle": false });
+        assert!(!pads_can_wait(&page, false, true));
+        let release = json!({ "cmd": "pads", "op": "release" });
+        assert!(pads_can_wait(&release, false, true));
+        assert!(!pads_can_wait(&release, true, true));
+    }
 
     #[test]
     fn expired_preview_request_does_not_keep_pending_sender() {

@@ -83,7 +83,7 @@ impl crate::App {
             return false;
         };
         let (w, h) = (surface.config.width, surface.config.height);
-        let area = self.settings.shell_area((w, h));
+        let area = self.shell_area((w, h));
         if self.shell.process_prompt != Some(prompt.id) {
             self.shell.process_dialog = Default::default();
             self.shell.process_prompt = Some(prompt.id);

@@ -61,6 +61,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
                 "setvars",
             ));
         }
+        if !server && app.net.lan.is_none() {
+            display.push(button(
+                "Bus equipment",
+                "Edit",
+                "Fit other ticket printers, validators, on-board computers and displays into this bus",
+                "bus_equipment",
+            ));
+        }
         display.push((
             row(
                 "Custom fleet number",
@@ -291,9 +299,6 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
 }
 
 fn font_rows(app: &App) -> Vec<(String, String)> {
-    if app.net.lan.is_some() || crate::input_script::on_server(&app.args) {
-        return Vec::new();
-    }
     let mut rows = Vec::new();
     let value = app
         .player
@@ -317,12 +322,15 @@ fn font_rows(app: &App) -> Vec<(String, String)> {
         "Rescan installed fonts",
         "bus_font_refresh",
     ));
-    rows.push(button(
-        "Reload this vehicle",
-        "Reload",
-        "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
-        "reload",
-    ));
+    // (alone only: it puts the bus down anew)
+    if app.net.lan.is_none() && !crate::input_script::on_server(&app.args) {
+        rows.push(button(
+            "Reload this vehicle",
+            "Reload",
+            "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
+            "reload",
+        ));
+    }
     rows
 }
 

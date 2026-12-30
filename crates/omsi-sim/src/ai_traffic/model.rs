@@ -127,6 +127,8 @@ pub struct AiCar {
     pub fresh: f32,
     /// The car it lets go first at the next merge (by id).
     pub merge_after: Option<u64>,
+    /// Its odometer where it last stood for `ZIP_WAIT` s: its turn at a joint lasts from there.
+    pub turn_from: f32,
     /// The AI bus it lets out of its bay (by id, `TrafficSim::let_ai_bus_out`): once it has
     /// begun to, it keeps braking for it though the gap falls below a comfortable stop.
     pub letting_bus: Option<u64>,
@@ -164,6 +166,8 @@ pub struct AiCar {
     /// A car that was parked at the kerb: seconds it still stands there, indicating, before
     /// it pulls out (see `Traffic::pull_out_parked`).
     pub pull_out: f32,
+    /// It is on its way out of that space, along the curve found clear (`way_out_of_space`).
+    pub leaving_space: bool,
     /// Parking: the free space it drives into (see `Traffic::park_in`).
     pub park: Option<ParkPlan>,
     /// A rail vehicle: the track it has come along, (odometer, point), oldest first -
@@ -582,24 +586,9 @@ pub fn rail_track_behind(
             if s >= 0.0 {
                 break;
             }
-            let start = net.lanes[lane].headings.first().copied().unwrap_or(0.0);
-            let before = net
-                .prev
-                .get(lane)
-                .into_iter()
-                .flatten()
-                .copied()
-                .filter(|&p| net.lanes[p].kind == LaneKind::Rail)
-                .min_by(|&a, &b| {
-                    let turn = |p: usize| {
-                        crate::traffic::wrap_deg(
-                            start - net.lanes[p].headings.last().copied().unwrap_or(start),
-                        )
-                        .abs()
-                    };
-                    turn(a).total_cmp(&turn(b))
-                });
-            let Some(p) = before else { break 'walk };
+            let Some(p) = net.rail_before(lane) else {
+                break 'walk;
+            };
             s += net.lanes[p].length();
             lane = p;
         }
@@ -1063,6 +1052,15 @@ mod personality_tests {
 }
 
 impl TrafficSim {
+    /// The pool whose load decides at a fork for a random car of type `ty`.
+    pub(super) fn traffic_pool(&self, ty: &VehicleType) -> Option<(usize, Arc<Vec<i32>>)> {
+        self.types
+            .iter()
+            .find(|t| std::ptr::eq(Arc::as_ptr(&t.0), ty))
+            .and_then(|t| self.group_uvg[t.3])
+            .map(|pool| (pool, self.uvg_defaults.clone()))
+    }
+
     /// Put `vehicle` (a random car of type `ty`, or a timetable bus with `bus`) on the road
     /// on `lane` at `s` metres into it and return its id (see `Traffic::create_car`, which
     /// makes the vehicle and its picture): its driver, its way, its body. `id` Some = that
@@ -1093,12 +1091,7 @@ impl TrafficSim {
             ty.def.ai_veh_type
         };
         if bus.is_none() {
-            state.traffic_pool = self
-                .types
-                .iter()
-                .find(|t| Arc::ptr_eq(&t.0, &ty))
-                .and_then(|t| self.group_uvg[t.3])
-                .map(|pool| (pool, self.uvg_defaults.clone()));
+            state.traffic_pool = self.traffic_pool(&ty);
         }
         state.plan_next(&self.net);
         if bus.is_none() {
@@ -1263,6 +1256,7 @@ impl TrafficSim {
             given: false,
             fresh: 1.5,
             merge_after: None,
+            turn_from: f32::NEG_INFINITY,
             letting_bus: None,
             letting_in: None,
             holding: None,
@@ -1277,6 +1271,7 @@ impl TrafficSim {
             pass_retry: 0.0,
             light_at: None,
             pull_out: 0.0,
+            leaving_space: false,
             rail_trail: Default::default(),
             ai_secs: 0.0,
             script_owed: 0.0,

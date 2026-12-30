@@ -13,7 +13,7 @@ impl State {
         } else {
             self.choice.line.as_deref()
         };
-        core::default_hof(self.map(), self.bus(), &self.choice.date, line)
+        core::default_hof(self.map(), self.bus(), self.timetable_date(), line)
     }
 
     /// Pick once when the bus changes; both launcher layouts use this stored choice.

@@ -699,6 +699,9 @@ impl Traffic {
                 Vec::new()
             };
             let admitted = admission.pass_for(Some(class), now, host, &mut budgets, |r| {
+                if self.sim.lane_closed(r.lane) {
+                    return Verdict::Deny(Denial::NoPath);
+                }
                 // nobody may see it appear (the first population is the world as it loads)
                 if kind == LaneKind::Street
                     && !initial
@@ -819,6 +822,9 @@ impl Traffic {
             // (a woken car is counted on its lane already: the lane may be full, not over)
             let populations = self.sim.lane_populations();
             let verdicts = decide_batch(&requests, &mut budgets, |r| {
+                if self.sim.lane_closed(r.lane) {
+                    return Verdict::Deny(Denial::NoPath);
+                }
                 let p = r.pos;
                 if !world.has_ground(p.x, p.y) {
                     return Verdict::Deny(Denial::NoGround);
@@ -931,9 +937,10 @@ impl Traffic {
         };
         // and what its wheels stand on, asked as the player's are (see `AiBody::settle`); a
         // coupled part (an articulated bus's rear, a lorry's trailer) asks it too, with the
-        // height it is at - the plain sampler gave it the deck of a bridge over its road
+        // height it is at - the plain sampler gave it the deck of a bridge over its road.
+        // A rail vehicle rides its track, but its scripts look for the wire with it.
         // (`OMSI_AI_WAY_ONLY=1`: on the way and the plain sampler, as before - A/B runs)
-        vehicle.contact = (kind == LaneKind::Street && !omsi_cfg::flags::OMSI_AI_WAY_ONLY.is_set())
+        vehicle.contact = (kind != LaneKind::Air && !omsi_cfg::flags::OMSI_AI_WAY_ONLY.is_set())
             .then(|| {
                 std::sync::Arc::new(crate::scene::LiveGround(world.data.clone()))
                     as std::sync::Arc<dyn omsi_sim::rigid::Ground>
@@ -1304,6 +1311,9 @@ impl Traffic {
         let (lane, s, _) = self
             .net
             .nearest_lane(at, omsi_sim::traffic::LaneKind::Street)?;
+        if self.sim.lane_closed(lane) {
+            return None;
+        }
         let sets = self.random_sets();
         let pick = match model {
             Some(m) => {

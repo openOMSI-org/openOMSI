@@ -56,6 +56,20 @@ fn listed(app: &App, kind: ListKind) -> String {
         .join("\n")
 }
 
+/// Missing display fonts are replaced in multiplayer as alone.
+#[test]
+fn the_font_replacement_is_offered_in_multiplayer() {
+    let mut app = bus_with_termini();
+    let rows = |app: &App| {
+        let page = listed(app, ListKind::Vehicle(0));
+        ["= bus_font_fallback", "= bus_font_refresh", "= reload"].map(|a| page.contains(a))
+    };
+    assert_eq!(rows(&app), [true; 3]);
+    app.net.lan = joined_client().net.lan;
+    // (reading the whole bus again puts it down anew: alone only)
+    assert_eq!(rows(&app), [true, true, false]);
+}
+
 #[test]
 fn the_world_pages_follow_who_sets_the_clock_and_the_weather() {
     const CLOCK: &str = "#|time_sync|time_edit|hour|minute|#|clock_shift -3600|clock_shift -600|clock_shift -60|clock_shift -1|clock_shift 1|clock_shift 60|clock_shift 600|clock_shift 3600|#|clock_set 21600|clock_set 43200|clock_set 64800|clock_set 82800|#|date|";
@@ -152,6 +166,9 @@ fn a_line_leads_to_the_next_list() {
             Some(ListKind::ControllerDevices(0)),
         ),
         (ListKind::Keyboard(1), "key_events", Some(ListKind::Events)),
+        (ListKind::Options(0), "notes_page", Some(ListKind::Notes)),
+        (ListKind::Notes, "notes_view", Some(ListKind::Notes)),
+        (ListKind::Notes, "back", Some(ListKind::Options(6))),
         (ListKind::Keyboard(1), "back", Some(ListKind::Controls)),
         (ListKind::Events, "back", Some(ListKind::Keyboard(0))),
         (

@@ -5,6 +5,7 @@
 use super::echo::{Echo, cabin};
 use super::hrtf::{Ears, Table, work_len};
 use super::render::{Cmd, Voice, mix_voice};
+use super::walls::Walls;
 use super::{AudioEngine, Clip, Listener, distance_gain, pan_gains, surround_gains};
 use glam::{Quat, Vec3};
 use std::sync::Arc;
@@ -46,6 +47,9 @@ const ECHO_LEVEL: [f32; 2] = [0.45, 0.16];
 pub(super) struct VoiceSpace {
     hidden: f32,
     hidden_now: Option<f32>,
+    /// The corner of the building it comes round, and how far that turns its direction now.
+    corner: Option<Vec3>,
+    turned: Vec3,
     low: [f32; 2],
     alpha: Option<f32>,
     ears: Option<u8>,
@@ -59,8 +63,9 @@ pub(super) struct VoiceSpace {
 }
 
 impl VoiceSpace {
-    pub(super) fn hide(&mut self, hidden: f32) {
+    pub(super) fn hide(&mut self, hidden: f32, corner: Option<Vec3>) {
         self.hidden = hidden.clamp(0.0, 1.0);
+        self.corner = corner;
     }
 }
 
@@ -80,6 +85,7 @@ pub(super) struct Space {
     pub(super) echo: Option<Box<Echo<2>>>,
     cabin: Echo<1>,
     cabin_send: Vec<f32>,
+    walls: Walls,
     through: [f32; 2],
     through_gain: f32,
 }
@@ -101,6 +107,7 @@ impl Space {
             echo: None,
             cabin: Echo::new([&cabin()], rate),
             cabin_send: vec![0.0; LONGEST_BLOCK],
+            walls: Walls::ready(rate, LONGEST_BLOCK),
             through: [0.0; 2],
             through_gain: 0.0,
         }
@@ -124,6 +131,7 @@ impl Space {
         }
         self.send[..frames].fill(0.0);
         self.cabin_send[..frames].fill(0.0);
+        self.walls.heard(frames).fill(0.0);
         self.taken = [false; ALL_EARS];
         for v in voices.iter().filter(|v| !v.finished) {
             for e in [v.space.ears, v.space.twin].into_iter().flatten() {
@@ -149,6 +157,31 @@ impl Space {
         true
     }
 
+    /// The switches were turned: nothing from before is heard after.
+    pub(super) fn start_over(&mut self, voices: &mut [Voice]) {
+        for v in voices {
+            v.space = VoiceSpace {
+                hidden: v.space.hidden,
+                corner: v.space.corner,
+                ..Default::default()
+            };
+        }
+        self.walls.start_over();
+        self.cabin.start_over();
+        if let Some(e) = &mut self.echo {
+            e.start_over();
+        }
+        (self.through, self.through_gain) = ([0.0; 2], 0.0);
+    }
+
+    /// A voice went silent: its ears are free, and what it kept of the way to it is old.
+    pub(super) fn leave(&mut self, s: &mut VoiceSpace) {
+        for e in [s.ears.take(), s.twin.take()].into_iter().flatten() {
+            self.taken[e as usize] = false;
+        }
+        (s.hidden_now, s.alpha, s.low) = (None, None, [0.0; 2]);
+    }
+
     /// A voice with a place, mixed into `out`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn mix(
@@ -164,7 +197,7 @@ impl Space {
         let Some(at) = v.params.position.filter(|p| p.is_finite()) else {
             return mix_voice(v, out, ch, frames, rate, l, stereo);
         };
-        let d = at - l.position;
+        let mut d = at - l.position;
         let distance = d.length();
         let fresh = v.cur_gain == 0.0;
         let buf = &mut self.voice[..frames * 2];
@@ -194,8 +227,15 @@ impl Space {
             }
         }
         if l.acoustics && !v.params.indoors {
-            let from = s.hidden_now.unwrap_or(s.hidden);
             let ease = 1.0 - (-(frames as f32) / rate as f32 / 0.2).exp();
+            let straight = d.normalize_or_zero();
+            let turn = s.corner.map_or(Vec3::ZERO, |c| {
+                ((c - l.position).normalize_or(straight) - straight) * (1.0 - inside)
+            });
+            let ease_turn = if s.hidden_now.is_none() { 1.0 } else { ease };
+            s.turned += (turn - s.turned) * ease_turn;
+            d = (straight + s.turned).normalize_or(straight) * distance;
+            let from = s.hidden_now.unwrap_or(s.hidden);
             let to = from + (s.hidden * (1.0 - inside) - from) * ease;
             s.hidden_now = Some(to);
             let gain = |h: f32| 1.0 + (HIDDEN_GAIN - 1.0) * h;
@@ -206,6 +246,7 @@ impl Space {
                 1.0 - (-std::f32::consts::TAU * hz / rate as f32).exp()
             };
             let last = s.alpha.replace(alpha).unwrap_or(alpha);
+            let thrown = self.walls.heard(frames);
             for f in 0..frames {
                 let t = f as f32 * step;
                 let g = gain(from + (to - from) * t);
@@ -214,7 +255,9 @@ impl Space {
                     s.low[c] += (buf[f * 2 + c] - s.low[c]) * a;
                     buf[f * 2 + c] = s.low[c] * g;
                 }
-                self.send[f] += (buf[f * 2] + buf[f * 2 + 1]) * sent;
+                let both = buf[f * 2] + buf[f * 2 + 1];
+                self.send[f] += both * sent;
+                thrown[f] += both * 0.5;
             }
         }
 
@@ -321,11 +364,29 @@ impl Space {
 
     /// The place's echo of the block, into `out`. False without a recording of one: OMSI's
     /// own reverb (`Reverb`) stands in then.
-    pub(super) fn echo(&mut self, out: &mut [f32], ch: usize, frames: usize, l: &Listener) -> bool {
+    pub(super) fn echo(
+        &mut self,
+        out: &mut [f32],
+        ch: usize,
+        frames: usize,
+        l: &Listener,
+        stereo: f32,
+    ) -> bool {
         let rate = self.rate;
+        let open = l.open.clamp(0.0, 1.0);
+        let hz = crate::soundset::cab_lowpass_hz(open);
+        let alpha = if hz > 0.0 {
+            1.0 - (-std::f32::consts::TAU * hz / rate as f32).exp()
+        } else {
+            1.0
+        };
+        let gain = 0.25 + 0.75 * open;
         if l.acoustics {
             let sent = &self.cabin_send[..frames];
             self.cabin.process(sent, out, ch, [CABIN_LEVEL], |y| y);
+            let room = (&mut self.mono[..], &mut self.work[..]);
+            self.walls
+                .throw_back(out, ch, frames, l, stereo, (gain, alpha), &self.table, room);
         }
         let Some(echo) = self.echo.as_mut().filter(|e| e.fits(rate)) else {
             return false;
@@ -336,14 +397,6 @@ impl Space {
         // (a map's own `[triggerbox_setreverb]` is a tunnel or a bridge)
         let tunnel = l.echo[0].max(l.reverb_mix).clamp(0.0, 1.0);
         let street = l.echo[1].clamp(0.0, 1.0) * (1.0 - tunnel);
-        let open = l.open.clamp(0.0, 1.0);
-        let hz = crate::soundset::cab_lowpass_hz(open);
-        let alpha = if hz > 0.0 {
-            1.0 - (-std::f32::consts::TAU * hz / rate as f32).exp()
-        } else {
-            1.0
-        };
-        let gain = 0.25 + 0.75 * open;
         let (low, now) = (&mut self.through, &mut self.through_gain);
         echo.process(
             &self.send[..frames],
@@ -397,9 +450,9 @@ impl AudioEngine {
     }
 
     /// Once a frame with the acoustics on: which sounds are behind buildings (`hidden` says
-    /// how much of the way from the listener to a place is, 0..1), a few of them a frame, the
-    /// new ones first; and the echo made for the device's rate.
-    pub fn look_around(&self, hidden: impl Fn(Vec3, Vec3) -> f32) {
+    /// how much of the way from the listener to a place is, 0..1, and the corner the sound comes
+    /// round), a few of them a frame, the new ones first; and the echo made for the device's rate.
+    pub fn look_around(&self, hidden: impl Fn(Vec3, Vec3) -> (f32, Option<Vec3>)) {
         self.make_echo();
         let mut due = [(u64::MAX, 0, Vec3::ZERO); LOOKS];
         let (at, look) = {
@@ -426,16 +479,16 @@ impl AudioEngine {
             let h = if (LOOK_FROM..LOOK_TO).contains(&far) {
                 hidden(at, place)
             } else {
-                0.0
+                (0.0, None)
             };
             let mut g = self.game.lock();
             let Some(v) = g.live.get_mut(&id) else {
                 continue;
             };
             v.looked = look;
-            if v.hidden.unwrap_or(0.0) != h {
+            if v.hidden.unwrap_or((0.0, None)) != h {
                 v.hidden = Some(h);
-                self.send(&mut g, Cmd::Hidden(id, h));
+                self.send(&mut g, Cmd::Hidden(id, h.0, h.1));
             }
         }
     }

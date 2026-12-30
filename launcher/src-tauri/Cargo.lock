@@ -3035,6 +3035,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-campaign"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "omsi-cfg"
 version = "0.1.0"
 dependencies = [
@@ -3050,6 +3059,16 @@ dependencies = [
  "thiserror 2.0.21",
  "unicode-normalization",
  "windows",
+]
+
+[[package]]
+name = "omsi-company"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "png 0.18.1",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3078,7 +3097,11 @@ name = "omsi-launcher-api"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
+ "getrandom 0.3.4",
+ "omsi-campaign",
  "omsi-cfg",
+ "omsi-company",
  "omsi-launcher-core",
  "omsi-net",
  "omsi-photos",
@@ -3090,6 +3113,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "tungstenite",
+ "ureq",
  "url",
 ]
 
@@ -3100,7 +3125,9 @@ dependencies = [
  "anyhow",
  "libc",
  "mlua",
+ "omsi-campaign",
  "omsi-cfg",
+ "omsi-company",
  "omsi-content",
  "omsi-map",
  "omsi-model",
@@ -3331,6 +3358,7 @@ dependencies = [
  "log",
  "omsi-cfg",
  "omsi-transit",
+ "rayon",
 ]
 
 [[package]]

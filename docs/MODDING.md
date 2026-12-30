@@ -110,7 +110,37 @@ Each keyword is described in a section below or on its own page.
 | `openomsi_climate.cfg` | Monthly climate for natural weather | [Climate](#climate-of-a-map) |
 | `trolley.txt` | The overhead wire | [Trolleybuses](TROLLEYBUS.md) |
 | `openomsi-realmap/` | A pre-built map picture for the navigator and city map | [Map packages](MAP_PACKAGE.md) |
+| `openomsi-career.json` | People and events of the map's own for careers | [Career events](#a-maps-own-career-events) |
 | `dependencies.json` | Signed publisher packs the map needs | [Publisher packs](PUBLISHER_PACKS.md) |
+
+### A map's own career events
+
+A map can bring people and events to the [careers](LAUNCHER.md#career) made on it, in a file
+`openomsi-career.json` beside its `global.cfg` (UTF-8, 512 KB at most). Every part may be left out:
+
+```json
+{
+  "people": { "tutor": "Hanna Krause", "dispatcher": "Jo Weber", "trainee": "Mika Lange", "rival": "Kai Blitz" },
+  "regulars": ["Olga from the bakery", "Professor Stein"],
+  "events": [
+    {
+      "who": "Olga from the bakery",
+      "line": "5",
+      "text": "The oven is broken and I have forty rolls to deliver. Can I put them beside you?",
+      "answers": [
+        { "text": "Of course", "reply": "The whole bus smells of rolls.", "reputation": 3, "money": -5 },
+        { "text": "Sorry, no", "reply": "Then I will walk.", "reputation": -2 }
+      ]
+    }
+  ]
+}
+```
+
+- `line` limits an event to one line; without it the event can come on any.
+- An answer may change `money` (-300 to 300), `reputation` (-10 to 10) and `trust`, the dispatcher's
+  (-10 to 10); larger numbers are brought back to these. An event has one to three answers.
+- The texts are shown as they are written, in the map's own language.
+- The file is read when a career begins on the map or moves to it.
 
 ### Script variables and callbacks
 
@@ -366,9 +396,14 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   spot. Wheels (meshes turned by `Wheel_Rotation_*`) take none.
 - **Glass.** A windscreen is laminated: it cracks in a web round a crushed spot and stays in
   its frame. A side or rear window is tempered: it crumbles into small cubes over the whole
-  pane, and most of the time it falls out a moment later, its crumbs dropping to the road.
+  pane, and most of the time it falls out a moment later: its crumbs lie on the road for about
+  two minutes, and a ragged rim stays in the frame.
   openOMSI takes a pane named like a windscreen, or one facing forward at the front, for a
-  windscreen, and any other pane for tempered glass.
+  windscreen, and any other pane for tempered glass. Every window near the blow breaks; the
+  partitions inside do not, unless `[damage_glass]` names them. In a
+  mesh with several textures (a door), the faces whose texture is named like glass (`glass`,
+  `Fenster`, `Scheibe`, `window`) are the pane, and the rest is its frame. The door glass of a
+  traffic vehicle does not break.
 - **Engine.** Where the engine's place is known, a blow near it damages it. A damaged engine
   gives less drive, stumbles, loses its power for a second or two now and then, and smokes out of the engine bay, grey at first,
   then thick and black, and so does its exhaust (a `[smoke]` whose rate is an `auspuff...` or
@@ -1158,6 +1193,79 @@ When a ticket is stamped at validator *N*:
 
 OMSI 2 still uses the last block and fires only `ev_Stamper`. A bus that gives each validator its
 own sound can mute the `ev_Stamper` sound with a variable that the `PAX_Stamper_Used` trigger sets.
+
+### Equipment for any bus: ticket printers, validators, on-board computers, displays
+
+A pack can hold equipment that players fit into the bus they drive: *Esc → Vehicle → Bus equipment*.
+The player adds a device, clicks the bus's old one to take it out, and moves the new one into place. A
+bus can have several, also the same one twice (a validator at each door). openOMSI keeps the choice for
+that bus. Equipment is fitted offline only: in a multiplayer session every bus is as its files have it.
+
+Put a text file with the ending `.device` into the pack's folder under `Vehicles`, beside its `Model`,
+`Script`, `Sound` and `Texture` folders. It has the keywords of a `.bus`, and `[device_kind]`:
+
+```
+[friendlyname]
+ACME
+Printer 200
+
+[device_kind]
+printer
+
+[model]
+Model\model.cfg
+
+[sound]
+Sound\sound.cfg
+
+[varnamelist]
+1
+Script\printer_varlist.txt
+
+[stringvarnamelist]
+1
+Script\printer_stringvarlist.txt
+
+[constfile]
+1
+Script\printer_const.txt
+
+[script]
+1
+Script\printer.osc
+```
+
+- **Kind**: `printer`, `validator`, `computer` (an on-board computer, IBIS) or `display` (for the
+  passengers). Without `[device_kind]` the device is listed as other equipment.
+- **Model**: only the first `[LOD]` is used. Meshes, `[texttexture]`, `[scripttexture]`,
+  `[mouseevent]` and animations work as in a bus, and the numbers of the textures count from 0. The
+  model may stand anywhere: openOMSI places it by its middle. `[htmltexture]`, `[navigatortexture]`,
+  `[smoke]`, `[spotlight]` and `[interiorlight]` are not read.
+- **Scripts**: the device's `{init}` and `{frame}` run after the bus's. If your script only has
+  macros that a bus's main script calls, add a small `.osc` that calls them:
+
+  ```
+  {init}
+      (M.L.printer_init)
+  {end}
+
+  {frame}
+      (M.L.printer_frame)
+  {end}
+  ```
+
+- **Names**: a macro belongs to the device it is in. Variables are shared with the bus, so a
+  printer can read `Velocity` or `GivenTicket`. Put every variable your script uses into your own
+  lists: another bus may not have it. A trigger of the device replaces the bus's trigger of
+  the same name, and the bus's constants and textures come first when names are the same: start your own
+  names with the device's.
+- **Validators**: passengers stamp at the bus's own `[stamper]` points. The game then fires
+  `PAX_Stamper_Used` and `PAX_StamperN_Used` (or `..._Rejected`), which your script can have as
+  triggers, and the `ev_Stamper` sounds.
+- **On-board computers and displays**: the bus's own scripts keep running, also those of a part taken
+  out. Read what they work out (`IBIS_Route`, the next stop) and send keys to them, instead of setting
+  the same variables twice.
+- **The same device twice** runs once: both show and do the same.
 
 ## Scripts and plugins
 

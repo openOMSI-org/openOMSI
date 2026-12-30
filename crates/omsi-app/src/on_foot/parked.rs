@@ -123,11 +123,7 @@ impl App {
             .iter()
             .filter(|(id, rv)| omsi_net::is_parked(**id) && !rv.stand_in && !rv.fallback)
         {
-            let v = rv.vehicle();
-            let door = h
-                .vehicle_driver_door(v)
-                .unwrap_or_else(|| h.driver_place(v));
-            let dist = (door - pos).truncate().length();
+            let dist = super::cab::entrance(h, rv.vehicle(), pos);
             if dist < DOOR_REACH + 0.6 && best.is_none_or(|b| dist < b.1) {
                 best = Some((*id, dist));
             }
@@ -147,7 +143,7 @@ impl App {
             .is_some_and(ParkedTransfer::holds)
         {
             self.service_msg = Some((
-                omsi_ui::tr("The server is still confirming the bus you took").into_owned(),
+                omsi_ui::i18n::tr_fill("The server is still confirming the bus you took", &[]),
                 4.0,
             ));
             return;
@@ -200,7 +196,7 @@ impl App {
             Heard::Deny => {
                 self.menus.parked_transfer = None;
                 self.service_msg = Some((
-                    omsi_ui::tr("Somebody else has just taken this bus").into_owned(),
+                    omsi_ui::i18n::tr_fill("Somebody else has just taken this bus", &[]),
                     4.0,
                 ));
                 return true;
@@ -253,6 +249,7 @@ impl App {
         let (tx, receiver) = std::sync::mpsc::channel();
         let _ = tx.send(Ok(prepared));
         let replace = self.player.as_ref().map(|p| p.uid);
+        self.begin_depot_switch(true);
         self.menus.pending_placement = Some(crate::spawn::PendingPlacement {
             receiver,
             world: w,
@@ -262,6 +259,7 @@ impl App {
             reload: false,
             heading,
             taken: Some(id),
+            bays: Vec::new(),
         });
         true
     }

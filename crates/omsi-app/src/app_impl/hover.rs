@@ -2,9 +2,46 @@
 
 use super::*;
 
+/// A still cursor over a still view is looked under this often.
+const HOVER_EVERY: std::time::Duration = std::time::Duration::from_millis(200);
+
+/// The cursor's place and the view's direction; None without a camera.
+type HoverKey = Option<(i32, i32, i32, i32)>;
+
+/// What the cursor was last looked under for, and when.
+#[derive(Default)]
+pub(crate) struct HoverLook {
+    key: HoverKey,
+    at: Option<Instant>,
+}
+
+impl HoverLook {
+    /// Whether to look under the cursor now: it moved, the view turned, or it is time again.
+    pub(crate) fn due(&mut self, key: HoverKey, frame: u32, now: Instant) -> bool {
+        let cursor = |k: HoverKey| k.map(|k| (k.0, k.1));
+        // (the cab sways with the suspension: a view that only turned waits a few frames)
+        let due = cursor(key) != cursor(self.key)
+            || (key != self.key && frame % 6 == 0)
+            || self.at.is_none_or(|at| now - at >= HOVER_EVERY);
+        if due {
+            *self = Self { key, at: Some(now) };
+        }
+        due
+    }
+}
+
 impl App {
     pub(crate) fn hud_size(&self) -> (f32, f32) {
         hud_size(&self.settings, &self.gfx)
+    }
+
+    /// Where the interface lies in the window; an open menu has all of it, in a headset as well.
+    pub(crate) fn hud_viewport(&self, size: (u32, u32)) -> [f32; 4] {
+        if self.vr_active() && self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
+            settings::headset_viewport(size)
+        } else {
+            self.settings.hud_viewport(size)
+        }
     }
 
     pub(crate) fn hud_cursor(&self) -> (f32, f32) {
@@ -77,6 +114,7 @@ impl App {
         if self.xr.vr_nav_edit.is_some()
             || self.input.cursor_hidden.is_some()
             || self.trip_report_shown()
+            || self.vr_cab_covered()
         {
             self.menus.hover = None;
             self.menus.hover_part = None;
@@ -84,13 +122,7 @@ impl App {
             return;
         }
         #[cfg(windows)]
-        if !self.input.mouse_drive
-            && self.xr.vr.as_ref().is_some_and(|vr| {
-                vr.needs_cursor_surface(
-                    self.menus.game_menu.is_some() || self.menus.chooser.is_some(),
-                )
-            })
-        {
+        if !self.input.mouse_drive && self.xr.vr.is_some() {
             let surface = self
                 .player
                 .as_ref()
@@ -341,7 +373,8 @@ pub(crate) fn hud_size(settings: &settings::Settings, gfx: &GfxState) -> (f32, f
     hud_size_in_viewport(v)
 }
 
-/// The cursor in the HUD's frame (`App::hud_cursor`).
+/// The cursor in the HUD's frame (`App::hud_cursor`): the window's, not `App::hud_viewport` of a
+/// headset, where what asks for it (the arranging, the mirror panels) is off.
 pub(crate) fn hud_cursor(
     settings: &settings::Settings,
     gfx: &GfxState,
@@ -358,6 +391,27 @@ pub(crate) fn hud_cursor(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_still_cursor_is_looked_under_at_its_pace_in_and_out_of_the_cab() {
+        let start = Instant::now();
+        let at = |ms| start + std::time::Duration::from_millis(ms);
+        let mut look = HoverLook::default();
+        let cab = Some((10, 20, 0, 0));
+        assert!(look.due(cab, 1, at(0)), "the first time");
+        assert!(!look.due(cab, 2, at(1)));
+        assert!(look.due(Some((11, 20, 0, 0)), 3, at(2)), "the cursor moved");
+        let turned = Some((11, 20, 5, 0));
+        assert!(!look.due(turned, 5, at(3)), "a turned view waits");
+        assert!(look.due(turned, 6, at(4)));
+        // no camera: once at the change, then five times a second, not at every frame
+        assert!(look.due(None, 7, at(5)));
+        assert!((8..200).all(|n| !look.due(None, n, at(n.into()))));
+        assert!(look.due(None, 200, at(205)));
+        assert!(!look.due(None, 201, at(206)));
+        assert!(look.due(turned, 202, at(207)), "back in the cab");
+        assert!(!look.due(turned, 203, at(208)));
+    }
 
     #[test]
     fn hud_cursor_matches_the_drawn_ultrawide_viewport() {

@@ -9,8 +9,10 @@ use omsi_scenery::Spline;
 pub mod damage;
 mod ground_sound;
 mod hole_rims;
+mod houses;
 pub use ground_sound::{GroundSound, LineKind, SoundLine, SoundSpot};
 pub use hole_rims::{inset_rim, rims_above_ground};
+pub use houses::{Column, Houses, HousesAround, house_columns};
 mod terrain_flat;
 pub use terrain_flat::merge_flat_ground;
 mod terrain_slopes;
@@ -1131,23 +1133,14 @@ pub fn terrain_height(t: &Terrain, x: f32, y: f32) -> f32 {
 }
 
 /// Rotation of a map object: heading (Z), pitch (X), bank (Y). The position is kept apart
-/// as the instance origin (f64). Pitched first, then banked, then turned, as Omsi.exe puts
-/// an object down (sub_79cb18: RotationX(pitch) · RotationZ(bank) · RotationY(heading)) - a
-/// rock both pitched and banked a good deal leant otherwise with the bank taken first.
+/// as the instance origin (f64). Banked first, then pitched, then turned, as Omsi.exe puts
+/// everything down: an object (0x79e5f4..0x79e6d6: it makes RotationX(pitch) before
+/// RotationZ(bank), but multiplies bank x pitch x heading), a spline attachment row
+/// (0x79dd20..0x79de02), an object hung on another (`QuaternionRotationYawPitchRoll`,
+/// 0x79d65f) and what stands tangential on a spline (0x5ab57c). With the pitch taken first
+/// an object turned about two of its axes stood askew (#2701).
 pub fn object_rotation(rot_deg: [f64; 3]) -> Mat4 {
     let heading = (-rot_deg[0]).to_radians() as f32; // clockwise heading → counter-clockwise rotation about +z
-    let pitch = rot_deg[1].to_radians() as f32;
-    let bank = rot_deg[2].to_radians() as f32;
-    let q =
-        Quat::from_rotation_z(heading) * Quat::from_rotation_y(bank) * Quat::from_rotation_x(pitch);
-    Mat4::from_quat(q)
-}
-
-/// The same angles in the order D3DX's `QuaternionRotationYawPitchRoll` applies them (the
-/// bank first, then the pitch, then the heading), which is how Omsi.exe turns an attached
-/// object by its own angles (0x79d547).
-pub fn object_rotation_ypr(rot_deg: [f64; 3]) -> Mat4 {
-    let heading = (-rot_deg[0]).to_radians() as f32;
     let pitch = rot_deg[1].to_radians() as f32;
     let bank = rot_deg[2].to_radians() as f32;
     Mat4::from_quat(

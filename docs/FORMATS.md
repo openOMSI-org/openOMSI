@@ -150,6 +150,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
 | `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de` and `gb` (cars let a bus indicating out of its stop pull out); see `ai_traffic/laws.rs` |
+| `[openomsi_bays] count` | openOMSI: the map is a depot, and the buses of the player's own depot come to stand in it. Per place six lines: x, y, height (world metres), heading, the longest vehicle it holds (m), and `1` for a place at the workshop (the buses out of order) or `0` |
 | `[openomsi_flat] reach file` | openOMSI: a square of tiles, `reach` of them from tile (0, 0) in every direction (60 at most), all read from the one tile file `file`; a tile `[map]` lists before it keeps its own. The empty map openOMSI brings itself is made this way. OMSI 2 does not know the keyword |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
@@ -547,7 +548,9 @@ A numeric first label on a parking object or spline attachment picks an indexed 
 `[texttexture] string-index font w h fullcolor r g b` + `[useTextTexture] n` on a `[matl]`
 draws text from the object's labels (`[object]` type flag 1). Text is centred and squeezed to
 fit. A `[texttexture]` whose variable is one of the script's string variables (the stock
-departure displays) is redrawn whenever the script calls `Refresh_Strings`.
+departure displays) is redrawn whenever the script calls `Refresh_Strings`. openOMSI: the variable
+`openomsi_company` shows the name of the player's company (their career's, else "openOMSI"), in the
+interface's own letters when the line of the font is left empty.
 
 `[helparrow]` objects show when **Map-placed route arrows** is on, independent of the arrows the
 game makes from the driven route.
@@ -1423,7 +1426,8 @@ How an entry plays:
   The sub-woofer gets nothing of it: the receiver's bass management feeds it. Off (the
   default, and on two speakers whatever the option), `[sound_stereo]` pans the sound
   across the pair as OMSI 2 does.
-* With *3D sound for headphones* on (`audio_headphones=1`, two channels), the loudest `[3d]`
+* With *3D sound for headphones* on (`audio_headphones=on`, or `auto` and a
+  headset is what the system plays on; two channels), the loudest `[3d]`
   sounds (32; 10 on phones) are heard through a head's own filters for their direction and the
   delay between the ears instead of `[sound_stereo]`'s pan. A sound without `[3d]` has no place
   and stays as it is. From inside the bus, the two channels of a stereo recording of its own are
@@ -1431,10 +1435,12 @@ How an entry plays:
   to 6 dB of treble: the engine is heard at the back. A door's sound (`door`, `tuer` or `tür` in
   its file, trigger or curve variable) placed on the bus's middle line, as in the stock MANs, comes
   from the nearest `[entry]` or `[exit]` of the player's bus instead, as loud as before.
-* With *Buildings and echoes* on (`audio_acoustics=1`), a `[3d]` sound behind a building is
-  quieter and duller, one far off loses its treble, and a tunnel, a street of houses or a
-  `[triggerbox_setreverb]` echoes it. An entry heard only from the cab (`[viewpoint]` with 2 and
-  without 1) is left alone. The inside of the bus answers the bus's own `[3d]` sounds with a short
+* With *Buildings and echoes* on (`audio_acoustics=1`, as it is on computers), a `[3d]` sound behind
+  a building is quieter and duller and heard from the corner it comes round, one far off loses its
+  treble, and a tunnel, a street of houses (less under snow) or a `[triggerbox_setreverb]` echoes
+  it. The nearest wall on each side, up to 30 m away, throws it back from there. Buildings are the
+  map's objects whose model is as big as a house, with a collision box or without. An entry heard
+  only from the cab (`[viewpoint]` with 2 and without 1) is left alone. The inside of the bus answers the bus's own `[3d]` sounds with a short
   echo of its own. The tunnel's and street's echoes come from the ambience's recordings; without them only
   tunnels and trigger boxes echo.
 
@@ -1722,4 +1728,4 @@ as UTF-16 with a byte-order mark.
 
 ### Replacement for missing vehicle fonts
 
-In single player, Vehicle options → Display and driver → Missing font replacement lets the driver select an installed OMSI bitmap font by its internal name. Existing working fonts take priority. The choice is stored locally per vehicle file and can be reset to Original. Text textures refresh on the next update, including on coupled sections. Script textures may need the vehicle reloaded if the script cached a missing font index at initialization; the adjacent Reload control applies the saved choice before the script initializes. Explicitly sized matrix fonts prefer a matching size in the selected family and otherwise adapt the replacement to the requested cell size. Rescan installed fonts discovers new `.oft` files in nested Fonts folders and clears cached missing-font results, while keeping working decoded fonts shared. Scanning happens on request, never every frame. No original content is changed.
+Vehicle options → Display and driver → Missing font replacement lets the driver select an installed OMSI bitmap font by its internal name. Existing working fonts take priority. The choice is stored locally per vehicle file and can be reset to Original. Text textures refresh on the next update, including on coupled sections. Script textures may need the vehicle reloaded if the script cached a missing font index at initialization; the adjacent Reload control applies the saved choice before the script initializes. Explicitly sized matrix fonts prefer a matching size in the selected family and otherwise adapt the replacement to the requested cell size. Rescan installed fonts discovers new `.oft` files in nested Fonts folders and clears cached missing-font results, while keeping working decoded fonts shared. Scanning happens on request, never every frame. No original content is changed. In multiplayer the choice holds for the driver's own game: the others' games write the displays with their own fonts and are not told of it. Only the pictures of script textures (dot-matrix displays), which always come from the owner, show the replacement to them too.

@@ -63,9 +63,9 @@ export function tourTrip(tour, now, q, own = () => true) {
   const has = (s) => (s || '').toLowerCase().includes(q);
   if (!q || has(tour.number)) return { ended, at: first };
   const from = ended ? 0 : Math.max(first, 0);
-  const at = tour.trips.findIndex((x, i) => i >= from && own(x) && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.stops?.some((st) => has(st.name))));
+  const at = tour.trips.findIndex((x, i) => i >= from && own(x) && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.stops?.some((st) => !st.passed && has(st.name))));
   const hit = tour.trips[at];
-  const via = hit && !has(hit.line) && !has(hit.from) && !has(hit.terminus) ? hit.stops?.find((st) => has(st.name))?.name : null;
+  const via = hit && !has(hit.line) && !has(hit.from) && !has(hit.terminus) ? hit.stops?.find((st) => !st.passed && has(st.name))?.name : null;
   return { ended, at, via };
 }
 
@@ -86,19 +86,26 @@ export const isChosen = (tour, line) => tourId(tour) === S.choice.tour && mapLin
 /** The map's line that `tour` belongs to, listed under `line`. */
 export const mapLine = (tour, line) => line?.of?.get(tour) ?? line?.name ?? S.choice.line;
 
-let lists = {};
-/** The lines to choose from, as the map lists them or as the buses show them, and the chosen
- *  one. `tabs`: the two differ, so there is a choice between them. */
-export function lineChoice() {
-  const list = S.lines.list;
-  if (lists.of !== list) {
-    const map = (list || []).filter((l) => l.user_allowed && l.tours.length);
+const lists = new WeakMap();
+const NONE = [];
+/** The lines to choose from in a timetable's `list`, as the map lists them or as the buses show
+ * them. `tabs`: the two differ, so there is a choice between them. */
+export function linesOf(list) {
+  const key = list || NONE;
+  if (!lists.has(key)) {
+    const map = key.filter((l) => l.user_allowed && l.tours.length);
     const shown = shownLines(map);
-    lists = { of: list, map, shown, tabs: listsDiffer(map, shown) };
+    lists.set(key, { map, shown, tabs: listsDiffer(map, shown) });
   }
-  const { map, shown, tabs } = lists;
+  const { map, shown, tabs } = lists.get(key);
   const tab = tabs ? S.lineTab || remembered('line_tab', 'map') : 'map';
-  if (tab !== 'shown') return { tabs, tab, lines: map, line: curLine() };
+  return { tabs, tab, lines: tab === 'shown' ? shown : map };
+}
+
+/** `linesOf` the chosen map, and the chosen line. */
+export function lineChoice() {
+  const { tabs, tab, lines: shown } = linesOf(S.lines.list);
+  if (tab !== 'shown') return { tabs, tab, lines: shown, line: curLine() };
   // the line picked, while the duty has it; else the one the duty's next trip shows
   const tour = curTour();
   const its = shown.filter((l) => l.of.has(tour));
@@ -109,5 +116,5 @@ export function lineChoice() {
 
 export function setLineTab(tab) {
   remember('line_tab', tab);
-  set({ lineTab: tab });
+  set({ lineTab: tab, networkHover: -1 });
 }

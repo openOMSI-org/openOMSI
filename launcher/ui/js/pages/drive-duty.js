@@ -1,13 +1,14 @@
 import { html, useState, useEffect, useRef, useMemo } from '../../vendor/preact-htm.js';
-import { useStore } from '../store.js';
+import { set, useStore } from '../store.js';
 import { t, clockTime, longDate } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { Button, Field, Select, Toggle, Segmented, Picture, Notice, Spinner, Search } from '../ui.js';
 import { tourId, choose, curMap, curTour, pickedTrip, mapName, duty, busFile, realDate, loadIbis } from '../data.js';
 import { call } from '../api.js';
-import { RouteMap } from '../routemap.js';
+import { LineBadge, RouteMap } from '../routemap.js';
 import { lineChoice, setLineTab, isChosen } from './tour-lists.js';
 import { MapPicker } from './map-picker.js';
+import { driveNetwork, dutyColor } from './network-view.js';
 import { hms, mapPicture, depotRun, tripAt, lineMatches, findTours, tourRoute, chooseLine, chooseTour, pickTrip, Notes, tripLength, tripTime, TripEnds, entryName } from './drive.js';
 
 export function MapRow() {
@@ -68,8 +69,8 @@ export function Lines({ choice }) {
     ${lines.length > 8 && html`<${Search} value=${q} onInput=${setQ} placeholder="Filter lines..." />`}
     <div class="pick-list" ref=${ref} role="listbox">
       ${found.length === 0 && html`<p class="muted small" style="padding:8px">${t('No line matches.')}</p>`}
-      ${found.map((l) => html`<button type="button" role="option" aria-selected=${l === line} class=${'line-row' + (l === line ? ' on' : '')} onClick=${() => l !== line && chooseLine(l)} title=${[l.name, ...l.termini].join(' - ')}>
-        <span class="line-badge ellipsis">${l.name}</span>
+      ${found.map((l) => html`<button type="button" role="option" aria-selected=${l === line} class=${'line-row' + (l === line ? ' on' : '')} onClick=${() => (l !== line || s.network) && chooseLine(l)} onMouseEnter=${() => s.network && set({ networkHover: lines.indexOf(l) })} onMouseLeave=${() => s.network && set({ networkHover: -1 })} title=${[l.name, ...l.termini].join(' - ')}>
+        <${LineBadge} line=${l} place=${lines.indexOf(l)} />
         <span class="grow ellipsis muted">${l.termini.join(' - ')}</span>
         <span class="muted small row count" title=${t('Tours of this line on the chosen day')}><${Icon} name="calendar" size=${13} />${l.tours.filter((x) => x.runs).length}</span>
       </button>`)}
@@ -194,6 +195,7 @@ export function DutyStep() {
   }
   return html`<${MapRow} />
     ${m && c.lan_mode !== 'join' && html`<${Notes} kind="map" file=${m.file} />`}
+    ${m && html`<${Toggle} checked=${s.network} onChange=${(network) => set({ network, networkHover: -1 })} label="Show every line on the map" />`}
     <${Segmented} full value=${c.free ? 'free' : 'line'} options=${[['line', 'Timetable'], ['free', 'Free drive']]} onChange=${(v) => choose({ free: v === 'free' })} />
     ${body}
     ${m && html`<${Field} label="Start at"><${Select} value=${c.entry} options=${entries} onChange=${(v) => choose({ entry: Number(v) })} /></${Field}>`}
@@ -276,7 +278,7 @@ export function Roadbook({ tour, trips, current, now }) {
           <${TripEnds} trip=${x} stack />
         </span>
       </button>
-      ${i === current && x.stops?.length > 0 && html`<${TripStops} stops=${x.stops} />`}`)}
+      ${i === current && x.stops?.length > 0 && html`<${TripStops} stops=${x.stops.filter((st) => !st.passed)} />`}`)}
     </div>
     <${Ibis} trip=${trips[current]} />
   </aside>`;
@@ -288,9 +290,10 @@ export function DutyStage() {
   const tour = curTour();
   const now = c.time * 60;
   if (!c.map) return html`<div class="stage-empty"><${Icon} name="map" size=${40} /></div>`;
+  const network = driveNetwork();
   if (c.free || !tour) {
     return html`<div class="duty-stage alone">
-      <${RouteMap} map=${c.map} date=${c.date} trip="" entry=${c.entry} height=${0} onEntry=${(entry) => choose({ entry })} />
+      <${RouteMap} network=${network} map=${c.map} date=${c.date} trip="" entry=${c.entry} height=${0} onEntry=${(entry) => choose({ entry })} />
     </div>`;
   }
   const trips = tour.trips || [];
@@ -299,8 +302,8 @@ export function DutyStage() {
   const trip = trips[current];
   return html`<div class="duty-stage">
     ${trip
-      ? html`<${RouteMap} map=${c.map} date=${c.date} trip=${trip.name} entry=${c.entry} height=${0}
-          stops=${trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name }))} onEntry=${(entry) => choose({ entry })} />`
+      ? html`<${RouteMap} network=${network} map=${c.map} date=${c.date} trip=${network ? '' : trip.name} color=${dutyColor()} entry=${c.entry} height=${0}
+          stops=${network ? [] : trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name, passed: x.passed }))} onEntry=${(entry) => choose({ entry })} />`
       : html`<div class="stage-empty"><${Icon} name="route" size=${40} /></div>`}
     <${Roadbook} tour=${tour} trips=${trips} current=${current} now=${now} />
   </div>`;

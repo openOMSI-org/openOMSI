@@ -150,6 +150,7 @@ openomsi --offscreen shot.png --bus Vehicles/MAN_SD200/MAN_SD80.bus --drive 10 -
 | --- | --- |
 | `openomsi --check <file or folder> [--root <folder>] [--deep]` | load content as the game does and print every warning as JSON (see below) |
 | `openomsi --probe` | measure this computer in about a second (processor, memory, graphics card, screen) and print it as one JSON line; the launcher's *Set up my game* uses it |
+| `openomsi --steam-ticket` | print Steam's signed statement that you own OMSI 2 (Steam must be running); the launcher's *Friends* page uses it for the badge |
 | `openomsi --export-diagnostics <file.zip>` | write a support package and end, without starting the game |
 | `openomsi --pbr-map <map>` | make PBR maps for a map's textures into `Mods/PBR - <map>`, and end (see [PBR](PBR.md#making-maps-for-a-map-or-a-bus)) |
 | `openomsi --pbr-vehicle <folder or .bus>` | the same for a vehicle: roughness, no relief |

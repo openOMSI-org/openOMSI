@@ -280,15 +280,15 @@ fn finish_graphics_apply(app: &mut App) {
     sync_live(app);
     app.menus.list_dirty = true;
     app.service_msg = Some((
-        omsi_ui::tr(
+        omsi_ui::i18n::tr_fill(
             "Graphics settings applied. Restart to change renderer mode or device formats.",
-        )
-        .into_owned(),
+            &[],
+        ),
         6.0,
     ));
     if !switch_frame_generation(app) {
         app.service_msg = Some((
-            omsi_ui::tr("Frame generation could not start; the log says why").into_owned(),
+            omsi_ui::i18n::tr_fill("Frame generation could not start; the log says why", &[]),
             8.0,
         ));
     }
@@ -353,7 +353,10 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
         app.picture_to_settings(false);
     }
     app.menus.list_dirty = true;
-    app.service_msg = Some((omsi_ui::tr("Graphics changes cancelled.").into_owned(), 4.0));
+    app.service_msg = Some((
+        omsi_ui::i18n::tr_fill("Graphics changes cancelled.", &[]),
+        4.0,
+    ));
 }
 
 // Restore only graphical runtime values; optimiser changes made before editing
@@ -404,6 +407,7 @@ pub(super) fn restore_runtime_graphics(
     target.vehicle_smoke = source.vehicle_smoke.clone();
     target.puddles = source.puddles.clone();
     target.windy_trees = source.windy_trees.clone();
+    target.moving_tree_shadows = source.moving_tree_shadows;
     target.stars_twinkle = source.stars_twinkle;
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;

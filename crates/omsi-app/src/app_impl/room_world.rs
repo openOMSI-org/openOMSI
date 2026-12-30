@@ -13,7 +13,6 @@ impl App {
         {
             return Err(reason.clone());
         }
-        let next_weather = room.args.weather.clone();
         if let Some(opened) = room.opened.take() {
             let Some(renderer) = self.renderer.as_ref() else {
                 return Err("The renderer is not ready for a new map".into());
@@ -118,7 +117,8 @@ impl App {
                 day_of_year: clock.day_of_year,
                 time: clock.time,
             });
-            self.change_weather(next_weather, false, 240.0);
+            // (the room has this weather already)
+            self.change_weather(self.args.weather.clone(), false, 1.0);
             self.enable_room_population();
         }
         self.paused = false;
@@ -173,6 +173,7 @@ impl App {
         self.player = None;
         self.camera = None;
         self.session.placed.clear();
+        self.session.depot_ids = Default::default();
         self.session.traffic = None;
         self.session.humans = None;
         self.session.scenery = Default::default();
@@ -215,6 +216,7 @@ impl App {
         self.gfx.sim_view = Default::default();
         self.gfx.frozen_mirrors = None;
         self.gfx.route_arrows = Default::default();
+        self.shell.headset = None;
         self.menus.editor = None;
         self.menus.navigator = None;
         self.menus.pending_placement = None;

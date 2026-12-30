@@ -11,6 +11,7 @@ import { BusPicker } from './bus-picker.js';
 import { DayStep } from './drive-day.js';
 import { DutyStep, Roadbook } from './drive-duty.js';
 import { StartBar, BusStage } from './drive-classic.js';
+import { driveNetwork, dutyColor } from './network-view.js';
 import { usePhoto, PhotoLayer, PhotoCredit } from '../backdrop.js';
 import { hms, tripAt, TimeInput, DateInput, localNow, seasonOf, weatherFits } from './drive.js';
 
@@ -40,9 +41,10 @@ function useDuty() {
 function TripMap({ inset }) {
   const { c, trip } = useDuty();
   if (!c.map) return html`<div class="stage-empty"><${Icon} name="map" size=${40} /></div>`;
-  const on = !c.free && trip;
-  return html`<${RouteMap} map=${c.map} date=${c.date} trip=${on ? trip.name : ''} entry=${c.entry} height=${0} inset=${inset}
-    stops=${on ? trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name })) : []} onEntry=${(entry) => choose({ entry })} />`;
+  const network = driveNetwork();
+  const on = !network && !c.free && trip;
+  return html`<${RouteMap} network=${network} map=${c.map} date=${c.date} trip=${on ? trip.name : ''} color=${dutyColor()} entry=${c.entry} height=${0} inset=${inset}
+    stops=${on ? trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name, passed: x.passed })) : []} onEntry=${(entry) => choose({ entry })} />`;
 }
 
 function Book() {

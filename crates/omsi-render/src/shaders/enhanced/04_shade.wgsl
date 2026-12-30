@@ -392,7 +392,16 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // the paint matte beside its sharp windows.)
         let masked = (u32(material.params2.w + 0.5) & 1u) != 0u;
         let metal_ok = (u32(material.params2.w + 0.5) & 4u) != 0u;
-        metal = select(0.0, smoothstep(0.3, 0.85, refl), masked || metal_ok);
+        // Omsi.exe weighs the share by the light the vehicle stands in (`g`, the vanilla
+        // picture's environment stage): at night it lays no sphere map on, and the lamps light
+        // the paint. The share in full made a body with an alpha near 1 a mirror of the dark,
+        // black beside its own wheels. (By the daylight alone: the probe is as dark as the
+        // night under a lamp too, where the original's photo lights up with it.)
+        let day = clamp(dot(camera.sun_color.rgb, vec3<f32>(1.0 / 3.0)), 0.0, 1.0);
+        // (a part under a [matl_transmap] is paint, whose alpha says how much it mirrors: a
+        // body's flat side panel passes for a trim, see `metal_ok`, and was chrome by day)
+        let authored = masked || material.params.z > 0.5;
+        metal = select(0.0, smoothstep(0.3, 0.85, refl) * min(day * 2.0, 1.0), masked || (metal_ok && !authored));
         // The coat is as smooth as lets it mirror, averaged over the angles, the share
         // Omsi.exe lays over it: a polished 4 % coat mirrors 8.7 % on average (Fresnel's
         // rise at grazing), a rough one less (2.5 % at 0.8, its grazing light scattered and
@@ -416,8 +425,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // and rises towards grazing as a real coat does. (A plain 4 % coat left those
         // bodies far fainter than in the vanilla picture.) A body with neither keeps the
         // lacquer's 4 %: there Omsi.exe's lerp by the factor alone made every Golf a mirror.
-        let authored = masked || material.params.z > 0.5;
-        let coat = select(0.04, clamp((refl - 1.0 / 21.0) * 21.0 / 20.0, 0.04, 0.95), authored);
+        let coat = select(0.04, clamp((refl * day - 1.0 / 21.0) * 21.0 / 20.0, 0.04, 0.95), authored);
         f0 = mix(vec3<f32>(coat), mix(albedo, vec3<f32>(1.0), 0.4) * refl, metal);
         rough = mix(coat_rough, 0.14, metal);
         if (window > 0.0) {
@@ -917,7 +925,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     env = mix(surround, env, mix(open, 1.0, select(0.25, 0.5, reflective_env && !((glass || window > 0.5) && probe_only))));
     // the cabin reflects the cabin, not the sky - and so does the bus's own glass seen
     // from the driver's seat
-    let near_own_cab = near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz);
+    let near_body = near_player_vehicle(in.world);
+    let near_own_cab = near_body * inside_vehicle(camera.cam_pos.xyz);
     let cab_view = max(in_cab, near_own_cab);
     // From inside the player bus the pane is near the cabin, but it must still show the
     // outside sky/street. Using the opaque-surface cabin weight here made every window a
@@ -1168,7 +1177,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         if (outside < 0.5 && camera.lamp_atlas.w > 0.5 && (lamp_code > 0.0 || display_lightmap)) {
             cabin_vis = cabin_visibility(in.world, n);
         }
-        cabin_light = interior_lamps_area(in.world, n, lamp_code) * cabin_vis;
+        // Only the player's sections have boxes to tell the skin from the saloon.
+        let skin = lamp_code >= 1.0 && in.params2.w < -500.0 && in_cab < 0.5
+            && (near_body > 0.5 || (camera.inside2_c.w > 0.5
+                && all(abs(rear_box_local(in.world)) < camera.inside2_b.yzw + vec3<f32>(0.25))));
+        cabin_light = interior_lamps_area(in.world, n, lamp_code, skin) * cabin_vis;
     }
     let cabin = sf_lit.albedo * cabin_light * mix(1.0, ao, 0.85);
     var rgb = (lit + lamps) * pre + cabin;

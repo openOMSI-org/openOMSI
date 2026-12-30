@@ -4,6 +4,7 @@ pub mod stop_labels;
 pub mod transit;
 
 use omsi_cfg::CfgFile;
+use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -730,48 +731,45 @@ impl TimetableData {
             .map(|(i, l)| (l.name.to_ascii_lowercase(), i))
             .collect();
 
-        for p in names {
-            let ext = p
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            let stem = p
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let res = match ext.as_str() {
-                "ttp" => Trip::load(&p).map(|t| {
-                    let key = t.name.to_ascii_lowercase();
-                    if let Some(&idx) = trip_map.get(&key) {
-                        d.trips[idx] = t;
-                    } else {
-                        trip_map.insert(key, d.trips.len());
-                        d.trips.push(t);
-                    }
-                }),
-                "ttr" => Track::load(&p).map(|t| {
-                    let key = stem.to_ascii_lowercase();
-                    if let Some(&idx) = track_map.get(&key) {
-                        d.tracks[idx] = t;
-                    } else {
-                        track_map.insert(key, d.tracks.len());
-                        d.tracks.push(t);
-                    }
-                }),
-                "ttl" if lines => Line::load(&p).map(|t| {
-                    let key = t.name.to_ascii_lowercase();
-                    if let Some(&idx) = line_map.get(&key) {
-                        d.lines[idx] = t;
-                    } else {
-                        line_map.insert(key, d.lines.len());
-                        d.lines.push(t);
-                    }
-                }),
-                _ => Ok(()),
-            };
-            if let Err(e) = res {
-                d.errors.push(e.to_string());
+        enum Read {
+            Trip(Trip),
+            Track(String, Track),
+            Line(Line),
+        }
+        // (a big map has thousands of these files, and opening one is slow on Windows)
+        let read: Vec<Result<Read, omsi_cfg::CfgError>> = names
+            .par_iter()
+            .filter_map(|p| {
+                let ext = p.extension()?.to_str()?.to_ascii_lowercase();
+                Some(match ext.as_str() {
+                    "ttp" => Trip::load(p).map(Read::Trip),
+                    "ttr" => Track::load(p).map(|t| {
+                        let stem = p.file_stem().unwrap_or_default().to_string_lossy();
+                        Read::Track(stem.to_ascii_lowercase(), t)
+                    }),
+                    "ttl" if lines => Line::load(p).map(Read::Line),
+                    _ => return None,
+                })
+            })
+            .collect();
+        fn put<T>(list: &mut Vec<T>, at: &mut HashMap<String, usize>, key: String, item: T) {
+            if let Some(&idx) = at.get(&key) {
+                list[idx] = item;
+            } else {
+                at.insert(key, list.len());
+                list.push(item);
+            }
+        }
+        for r in read {
+            match r {
+                Ok(Read::Trip(t)) => {
+                    put(&mut d.trips, &mut trip_map, t.name.to_ascii_lowercase(), t)
+                }
+                Ok(Read::Track(key, t)) => put(&mut d.tracks, &mut track_map, key, t),
+                Ok(Read::Line(l)) => {
+                    put(&mut d.lines, &mut line_map, l.name.to_ascii_lowercase(), l)
+                }
+                Err(e) => d.errors.push(e.to_string()),
             }
         }
     }

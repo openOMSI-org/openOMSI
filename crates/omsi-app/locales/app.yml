@@ -753,6 +753,14 @@ _version: 2
   en: "At most 100"
 "At most 250":
   en: "At most 250"
+"Preparation time before departure":
+  en: "Preparation time before departure"
+"Start the simulation this many minutes before the selected trip departs, giving you time to prepare the vehicle and drive to the first stop.":
+  en: "Start the simulation this many minutes before the selected trip departs, giving you time to prepare the vehicle and drive to the first stop."
+"Preparation shortened to {n} min to keep the real date.":
+  en: "Preparation shortened to {n} min to keep the real date."
+"Preparation shortened to {n} min because the previous day has a different timetable.":
+  en: "Preparation shortened to {n} min because the previous day has a different timetable."
 "Start at the real time":
   en: "Start at the real time"
 "Start on today's date":
@@ -2297,10 +2305,6 @@ _version: 2
   en: "Enable force feedback for the steering wheel and vibration for controllers"
 "For wheels without a saved direction":
   en: "For wheels without a saved direction"
-"The steering wheel's own rotation, lock to lock":
-  en: "The steering wheel's own rotation, lock to lock"
-"How far the wheel turns for the vehicle's full lock":
-  en: "How far the wheel turns for the vehicle's full lock"
 "Adjust how strongly pedal input affects the throttle":
   en: "Adjust how strongly pedal input affects the throttle"
 "Adjust how strongly pedal input affects the brake":
@@ -2827,6 +2831,10 @@ _version: 2
   en: "8x MSAA"
 "Windy trees":
   en: "Windy trees"
+"Moving tree shadows":
+  en: "Moving tree shadows"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus":
+  en: "With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus"
 "Detailed trees":
   en: "Detailed trees"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn":
@@ -2941,10 +2949,6 @@ _version: 2
   en: "Stick steering smoothing"
 "Evens out a gamepad stick's small shakes (off: the stick as it reads)":
   en: "Evens out a gamepad stick's small shakes (off: the stick as it reads)"
-"Your wheel's rotation from lock to lock":
-  en: "Your wheel's rotation from lock to lock"
-"Rotation for the bus's full lock":
-  en: "Rotation for the bus's full lock"
 "Pedal response":
   en: "Pedal response"
 "Enable steering forces and gamepad rumble":
@@ -4863,6 +4867,42 @@ _version: 2
   en: "Notes: tickets and change"
 "Notes: tickets and change on the right":
   en: "Notes: tickets and change on the right"
+"Messages on the screen":
+  en: "Messages on the screen"
+"Choose which messages appear while you drive":
+  en: "Choose which messages appear while you drive"
+"Notes: weather and time":
+  en: "Notes: weather and time"
+"Notes: cameras and mirrors":
+  en: "Notes: cameras and mirrors"
+"Notes: the bus's controls":
+  en: "Notes: the bus's controls"
+"Notes: what passengers say":
+  en: "Notes: what passengers say"
+"Notes: accidents and the police":
+  en: "Notes: accidents and the police"
+"Notes: online play":
+  en: "Notes: online play"
+"Notes: errors and warnings":
+  en: "Notes: errors and warnings"
+"Notes: what to do next":
+  en: "Notes: what to do next"
+"Notes: all other messages":
+  en: "Notes: all other messages"
+"Notifications from plugins":
+  en: "Notifications from plugins"
+"Notifications from the server":
+  en: "Notifications from the server"
+"Lights, gears, cruise control, radio, autopilot, fuel and washing":
+  en: "Lights, gears, cruise control, radio, autopilot, fuel and washing"
+"The other players, the voice chat and what the host does":
+  en: "The other players, the voice chat and what the host does"
+"What went wrong or is not allowed":
+  en: "What went wrong or is not allowed"
+"The key to press or the next step, when you place a vehicle or walk for instance":
+  en: "The key to press or the next step, when you place a vehicle or walk for instance"
+"Saves, settings, vehicles and the rest":
+  en: "Saves, settings, vehicles and the rest"
 "The handbrake, the engine, a door: what keeps the bus standing":
   en: "The handbrake, the engine, a door: what keeps the bus standing"
 "What the bus's scripts write on the screen, the announcements among them":
@@ -7447,8 +7487,8 @@ _version: 2
   en: "nothing to save"
 "The preview loader stopped before the bus was ready":
   en: "The preview loader stopped before the bus was ready"
-"The 3D preview of this bus stopped the launcher once, so it is left out":
-  en: "The 3D preview of this bus stopped the launcher once, so it is left out"
+"The 3D preview of this bus stopped the launcher twice, so it is left out":
+  en: "The 3D preview of this bus stopped the launcher twice, so it is left out"
 "TILT":
   en: "TILT"
 "CLUTCH":
@@ -8797,8 +8837,8 @@ _version: 2
   en: "Passenger connections between lines"
 "How many of the passengers who could change to another line do so. Normally 20%":
   en: "How many of the passengers who could change to another line do so. Normally 20%"
-"People at a stop raise a hand when their bus comes. Needs the natural passenger animations":
-  en: "People at a stop raise a hand when their bus comes. Needs the natural passenger animations"
+"People at a stop raise a hand when their bus comes":
+  en: "People at a stop raise a hand when their bus comes"
 "Passengers signal approaching buses":
   en: "Passengers signal approaching buses"
 "Signal only at request stops":
@@ -8871,8 +8911,8 @@ _version: 2
   en: "The room's map could not be loaded:"
 "This room does not allow your current vehicle. Joining may disconnect you.":
   en: "This room does not allow your current vehicle. Joining may disconnect you."
-"People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations":
-  en: "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations"
+"People at a stop show that they saw it when their bus comes in full":
+  en: "People at a stop show that they saw it when their bus comes in full"
 "Short rides stand by a door":
   en: "Short rides stand by a door"
 "Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat":
@@ -9622,10 +9662,8 @@ _version: 2
   en: "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear."
 "Collisions with other players are on":
   en: "Collisions with other players are on"
-"Share my bus with other players":
-  en: "Share my bus with other players"
-"Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":
-  en: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"
+"{player} drives {bus}, which you do not have: another bus is shown in its place":
+  en: "{player} drives {bus}, which you do not have: another bus is shown in its place"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place":
   en: "Your bus is not sent to the other players ({why}): they see a stand-in in its place"
 "WebSocket host 1":
@@ -9838,10 +9876,10 @@ _version: 2
   en: "Twinkling stars"
 "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)":
   en: "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)"
-"The arrows' view stays":
-  en: "The arrows' view stays"
-"With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road":
-  en: "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road"
+"The view stays after looking aside":
+  en: "The view stays after looking aside"
+"Off: let go of a \"look left\" or \"look right\" key or button, or of the arrows with a wheel, and the view comes back to the road":
+  en: "Off: let go of a \"look left\" or \"look right\" key or button, or of the arrows with a wheel, and the view comes back to the road"
 "Drag to turn the mobile camera":
   en: "Drag to turn the mobile camera"
 "Mobile camera arrows":
@@ -10794,3 +10832,305 @@ _version: 2
   en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.":
+  en: "The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher."
+"Strength of jolts from potholes and kerbs, independent of road texture":
+  en: "Strength of jolts from potholes and kerbs, independent of road texture"
+"Show every line on the map":
+  en: "Show every line on the map"
+"Click a line to drive it.":
+  en: "Click a line to drive it."
+"Choose this map":
+  en: "Choose this map"
+"This map has no line to draw.":
+  en: "This map has no line to draw."
+"How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.":
+  en: "How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle."
+"How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.":
+  en: "How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle."
+"{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.":
+  en: "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it."
+"The direction is right":
+  en: "The direction is right"
+"Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
+  en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."
+"A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows":
+  en: "A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows"
+"All graphics modes: enables/disables the sun's shadows, drawn or ray-traced":
+  en: "All graphics modes: enables/disables the sun's shadows, drawn or ray-traced"
+"All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights":
+  en: "All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights"
+"Classic 2D navigator":
+  en: "Classic 2D navigator"
+"Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance.":
+  en: "Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance."
+"GPU texture compression (BC/ASTC/ETC2)":
+  en: "GPU texture compression (BC/ASTC/ETC2)"
+"Light mode for slower phones":
+  en: "Light mode for slower phones"
+"Lightweight ambient occlusion (SSAO)":
+  en: "Lightweight ambient occlusion (SSAO)"
+"Smaller smallest picture, cheaper blended surfaces, no sun shadows, objects within 600 m and the simulation on its own thread; Auto turns it on once the phone cannot keep up (from the next start)":
+  en: "Smaller smallest picture, cheaper blended surfaces, no sun shadows, objects within 600 m and the simulation on its own thread; Auto turns it on once the phone cannot keep up (from the next start)"
+"Traffic headlight brightness":
+  en: "Traffic headlight brightness"
+"Classic 2D navigator (lightweight)":
+  en: "Classic 2D navigator (lightweight)"
+"Ray-traced global illumination (experimental)":
+  en: "Ray-traced global illumination (experimental)"
+"With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion":
+  en: "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion"
+"Ticket printer":
+  en: "Ticket printer"
+"Bus equipment":
+  en: "Bus equipment"
+"Validator":
+  en: "Validator"
+"On-board computer":
+  en: "On-board computer"
+"Passenger display":
+  en: "Passenger display"
+"Other equipment":
+  en: "Other equipment"
+"Fit other ticket printers, validators, on-board computers and displays into this bus":
+  en: "Fit other ticket printers, validators, on-board computers and displays into this bus"
+"Not installed: {names}. A pack has its equipment in .device files.":
+  en: "Not installed: {names}. A pack has its equipment in .device files."
+"Click the parts to take out: the new one stands in their place.":
+  en: "Click the parts to take out: the new one stands in their place."
+"Position left / right":
+  en: "Position left / right"
+"Fit and reload the bus":
+  en: "Fit and reload the bus"
+"Take out a part":
+  en: "Take out a part"
+"Parts taken out: {n}":
+  en: "Parts taken out: {n}"
+"That part belongs to the bus itself and stays in.":
+  en: "That part belongs to the bus itself and stays in."
+"Are you streaming? An overlay is ready for you":
+  en: "Are you streaming? An overlay is ready for you"
+"Block: no chat and no voice from them":
+  en: "Block: no chat and no voice from them"
+"Blocked. Read and hear them again":
+  en: "Blocked. Read and hear them again"
+"blocked":
+  en: "blocked"
+"Report this player...":
+  en: "Report this player..."
+"Report {who} to openOMSI":
+  en: "Report {who} to openOMSI"
+"Write the report as an e-mail":
+  en: "Write the report as an e-mail"
+"Your mail program opens with the report. Nothing opened? Write to {address}":
+  en: "Your mail program opens with the report. Nothing opened? Write to {address}"
+"Rules of online chat":
+  en: "Rules of online chat"
+"Be respectful. No insults, hate, threats, sexual content or spam, written or spoken.":
+  en: "Be respectful. No insults, hate, threats, sexual content or spam, written or spoken."
+"Anyone can block or report a player who breaks the rules. Contact: {address}":
+  en: "Anyone can block or report a player who breaks the rules. Contact: {address}"
+"I accept":
+  en: "I accept"
+"Accept the rules of online chat first: game menu, Player list":
+  en: "Accept the rules of online chat first: game menu, Player list"
+"Accept":
+  en: "Accept"
+"Add a friend":
+  en: "Add a friend"
+"Block":
+  en: "Block"
+"Block {name}?":
+  en: "Block {name}?"
+"Blocked players":
+  en: "Blocked players"
+"Check my copy":
+  en: "Check my copy"
+"Connecting to the friends service...":
+  en: "Connecting to the friends service..."
+"Decline":
+  en: "Decline"
+"Delete account":
+  en: "Delete account"
+"Delete your account?":
+  en: "Delete your account?"
+"Driving on {map}":
+  en: "Driving on {map}"
+"Friend requests":
+  en: "Friend requests"
+"Friends":
+  en: "Friends"
+"Friends can join the sessions I host":
+  en: "Friends can join the sessions I host"
+"Name your friends see":
+  en: "Name your friends see"
+"No connection to the friends service. It is tried again by itself.":
+  en: "No connection to the friends service. It is tried again by itself."
+"Nobody has this code.":
+  en: "Nobody has this code."
+"Nobody here yet. Give your friend code to a friend, or type theirs.":
+  en: "Nobody here yet. Give your friend code to a friend, or type theirs."
+"Nobody signed in. Try again.":
+  en: "Nobody signed in. Try again."
+"OMSI 2 from a box or another shop was activated on Steam too: sign in with that Steam account.":
+  en: "OMSI 2 from a box or another shop was activated on Steam too: sign in with that Steam account."
+"Offline":
+  en: "Offline"
+"Open the page again":
+  en: "Open the page again"
+"Owns OMSI 2":
+  en: "Owns OMSI 2"
+"Remove {name} from your friends?":
+  en: "Remove {name} from your friends?"
+"Rename":
+  en: "Rename"
+"See who is online and join their session with one click.":
+  en: "See who is online and join their session with one click."
+"Send a request":
+  en: "Send a request"
+"Session codes and servers work without signing in.":
+  en: "Session codes and servers work without signing in."
+"Show your friends that you own OMSI 2: Steam confirms it.":
+  en: "Show your friends that you own OMSI 2: Steam confirms it."
+"Sign in again.":
+  en: "Sign in again."
+"Sign in on the Steam page that opened in your browser.":
+  en: "Sign in on the Steam page that opened in your browser."
+"Sign in through Steam":
+  en: "Sign in through Steam"
+"Start Steam with the same account, then check again.":
+  en: "Start Steam with the same account, then check again."
+"Steam confirmed that this player owns OMSI 2.":
+  en: "Steam confirmed that this player owns OMSI 2."
+"Steam did not confirm that this account owns OMSI 2.":
+  en: "Steam did not confirm that this account owns OMSI 2."
+"The friends service does not answer. Try again later.":
+  en: "The friends service does not answer. Try again later."
+"They no longer see you and cannot send you requests. They are not told.":
+  en: "They no longer see you and cannot send you requests. They are not told."
+"This copy of OMSI 2 belongs to another Steam account.":
+  en: "This copy of OMSI 2 belongs to another Steam account."
+"This is your own code.":
+  en: "This is your own code."
+"This name is not allowed.":
+  en: "This name is not allowed."
+"This player is not in your list.":
+  en: "This player is not in your list."
+"This player's friends list is full.":
+  en: "This player's friends list is full."
+"This request is gone.":
+  en: "This request is gone."
+"Too many of your requests are waiting for an answer.":
+  en: "Too many of your requests are waiting for an answer."
+"Too many requests. Try again later.":
+  en: "Too many requests. Try again later."
+"Unblock":
+  en: "Unblock"
+"Waiting for an answer":
+  en: "Waiting for an answer"
+"You also disappear from their list.":
+  en: "You also disappear from their list."
+"Close this page and go back to openOMSI.":
+  en: "Close this page and go back to openOMSI."
+"Your account":
+  en: "Your account"
+"Your friend code":
+  en: "Your friend code"
+"Your friend's code":
+  en: "Your friend's code"
+"Your friends list is erased from the service at once. This cannot be undone.":
+  en: "Your friends list is erased from the service at once. This cannot be undone."
+"Your friends list is full.":
+  en: "Your friends list is full."
+"Your password is typed on Steam's own page. openOMSI only learns which Steam account is yours, and your friends never see it.":
+  en: "Your password is typed on Steam's own page. openOMSI only learns which Steam account is yours, and your friends never see it."
+"New code":
+  en: "New code"
+"Get a new friend code?":
+  en: "Get a new friend code?"
+"The old code stops working. Your friends stay.":
+  en: "The old code stops working. Your friends stay."
+"They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not.":
+  en: "They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not."
+"Sign in to Steam under Setup with the same account, then check again.":
+  en: "Sign in to Steam under Setup with the same account, then check again."
+"Mods of this session":
+  en: "Mods of this session"
+"What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here.":
+  en: "What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here."
+"Buses of the players":
+  en: "Buses of the players"
+"Nobody drives a bus yet.":
+  en: "Nobody drives a bus yet."
+"Objects and splines of the map":
+  en: "Objects and splines of the map"
+"AI traffic":
+  en: "AI traffic"
+"Shown as another bus":
+  en: "Shown as another bus"
+"Shown as a green box":
+  en: "Shown as a green box"
+"Install it before you join":
+  en: "Install it before you join"
+"Not shown until you install it":
+  en: "Not shown until you install it"
+"Downloaded for this session":
+  en: "Downloaded for this session"
+"Mod page":
+  en: "Mod page"
+"{n} of {all} missing":
+  en: "{n} of {all} missing"
+"All {all} installed":
+  en: "All {all} installed"
+"and {n} more":
+  en: "and {n} more"
+"The host could not say what its map uses.":
+  en: "The host could not say what its map uses."
+"Looking up what the map uses...":
+  en: "Looking up what the map uses..."
+"Download what the authors allow ({n}, {size})":
+  en: "Download what the authors allow ({n}, {size})"
+"Kept apart from your own mods, for multiplayer only.":
+  en: "Kept apart from your own mods, for multiplayer only."
+"Download what the authors allow":
+  en: "Download what the authors allow"
+"Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it.":
+  en: "Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it."
+"In this launcher their buses are not downloaded yet: one you lack is shown as another bus.":
+  en: "In this launcher their buses are not downloaded yet: one you lack is shown as another bus."
+"This host passes no mods on.":
+  en: "This host passes no mods on."
+"Download and continue":
+  en: "Download and continue"
+"Share mods with other players":
+  en: "Share mods with other players"
+"Off: your bus stays on this computer and nothing is downloaded. On: only mods whose author allows it go from player to player. Applies from the next start of the game.":
+  en: "Off: your bus stays on this computer and nothing is downloaded. On: only mods whose author allows it go from player to player. Applies from the next start of the game."
+"Your bus {bus}: its author allows sharing it.":
+  en: "Your bus {bus}: its author allows sharing it."
+"Your bus {bus}: its author has not allowed sharing it, so it stays here.":
+  en: "Your bus {bus}: its author has not allowed sharing it, so it stays here."
+"Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.":
+  en: "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go."
+"Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.":
+  en: "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours."
+"A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.":
+  en: "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.":
+  en: "Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files."
+"What comes from others is checked, kept apart from your own mods and never replaces them.":
+  en: "What comes from others is checked, kept apart from your own mods and never replaces them."
+"You can turn this off at any time. If these terms change, you are asked again.":
+  en: "You can turn this off at any time. If these terms change, you are asked again."
+"Turn on sharing":
+  en: "Turn on sharing"
+"How authors allow it":
+  en: "How authors allow it"
+"I have read this and agree":
+  en: "I have read this and agree"
+"Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.":
+  en: "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared."
+"The server has your bus ({name}): the others see it once an admin there approves it":
+  en: "The server has your bus ({name}): the others see it once an admin there approves it"
+"An admin of this server refused your bus ({name}): the others see another one in its place":
+  en: "An admin of this server refused your bus ({name}): the others see another one in its place"

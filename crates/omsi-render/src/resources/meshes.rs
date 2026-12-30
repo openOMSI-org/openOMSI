@@ -11,6 +11,7 @@ pub struct GpuMesh {
     pub(crate) page: u32,
     pub(crate) base_vertex: i32,
     pub(crate) first_index: u32,
+    pub(crate) index_format: wgpu::IndexFormat,
     pub(crate) vertex_offset: u64,
     /// Where the mesh lies in its page's vertex buffer while `skin` draws it from its own
     /// posed buffer (`vertex_offset` is 0 then).
@@ -165,6 +166,9 @@ pub fn no_device(device: &wgpu::Device) -> bool {
 pub(crate) struct MeshPage {
     pub(crate) vertex: wgpu::Buffer,
     pub(crate) index: wgpu::Buffer,
+    /// 16 bits but for a mesh of more vertices than they count, and for the ray tracer,
+    /// whose shaders read 32.
+    pub(crate) index_format: wgpu::IndexFormat,
     /// The pages' room (their buffers' sizes, but on no device: those are a token there).
     pub(crate) vertex_cap: u64,
     pub(crate) index_cap: u64,
@@ -177,7 +181,7 @@ pub(crate) struct MeshPage {
 }
 
 pub(crate) const MESH_PAGE_VERTEX_BYTES: u64 = 32 << 20;
-pub(crate) const MESH_PAGE_INDEX_BYTES: u64 = 16 << 20;
+pub(crate) const MESH_PAGE_INDICES: u64 = 4 << 20;
 
 /// First fit of `len` bytes in `free` (offset, length) or at `top` under `cap`.
 pub(crate) fn page_take(
@@ -292,6 +296,7 @@ impl MeshPage {
         device: &wgpu::Device,
         vertex_bytes: u64,
         index_bytes: u64,
+        index_format: wgpu::IndexFormat,
     ) -> Option<MeshPage> {
         // The device guards auxiliary uploads; the flag also honors runtime RT fallback.
         let blas = mesh_blas_usage(device.features());
@@ -319,6 +324,7 @@ impl MeshPage {
         Some(MeshPage {
             vertex: buffer(vertex_bytes, wgpu::BufferUsages::VERTEX)?,
             index: buffer(index_bytes, wgpu::BufferUsages::INDEX)?,
+            index_format,
             vertex_cap: vertex_bytes.max(32),
             index_cap: index_bytes.max(32),
             real,
@@ -366,7 +372,7 @@ impl MeshPage {
         page_give(
             &mut self.index_free,
             &mut self.index_top,
-            m.first_index as u64 * 4,
+            m.index_offset(),
             m.index_bytes,
         );
     }
@@ -380,10 +386,17 @@ impl MeshPage {
         at: (u64, u64),
     ) -> GpuMesh {
         let verts = mesh_vertices(data);
-        let (vb, ib): (&[u8], &[u8]) = (
-            bytemuck::cast_slice(&verts),
-            bytemuck::cast_slice(&data.indices),
-        );
+        let short: Vec<u16>;
+        let vb: &[u8] = bytemuck::cast_slice(&verts);
+        let ib: &[u8] = if self.index_format == wgpu::IndexFormat::Uint16 {
+            // (padded to a whole word, which a write must be)
+            let pad = data.indices.len() % 2;
+            let all = data.indices.iter().map(|i| *i as u16);
+            short = all.chain(std::iter::repeat_n(0, pad)).collect();
+            bytemuck::cast_slice(&short)
+        } else {
+            bytemuck::cast_slice(&data.indices)
+        };
         if !vb.is_empty() && self.real {
             queue.write_buffer(&self.vertex, at.0, vb);
         }
@@ -398,7 +411,8 @@ impl MeshPage {
             index_buf: self.index.clone(),
             page,
             base_vertex: (at.0 / std::mem::size_of::<Vertex>() as u64) as i32,
-            first_index: (at.1 / 4) as u32,
+            first_index: (at.1 / self.index_format.byte_size() as u64) as u32,
+            index_format: self.index_format,
             vertex_offset: at.0,
             skin_offset: 0,
             vertex_bytes: vb.len() as u64,
@@ -422,6 +436,10 @@ impl MeshPage {
 }
 
 impl GpuMesh {
+    pub(crate) fn index_offset(&self) -> u64 {
+        self.first_index as u64 * self.index_format.byte_size() as u64
+    }
+
     /// The ranges seen from everywhere: what shadows, rays and the roof map take.
     pub(crate) fn far_ranges(&self) -> &[(u32, u32, u32)] {
         &self.ranges[..self
@@ -436,6 +454,7 @@ impl GpuMesh {
             page: u32::MAX,
             base_vertex: 0,
             first_index: 0,
+            index_format: wgpu::IndexFormat::Uint32,
             vertex_offset: 0,
             skin_offset: 0,
             vertex_bytes: 0,
@@ -471,7 +490,18 @@ pub(crate) fn mesh_vertices(data: &MeshData) -> Vec<Vertex> {
         .collect()
 }
 
-pub(crate) fn mesh_page_bytes(data: &MeshData) -> (u64, u64) {
+/// The indices `data` can be drawn with on `device`.
+pub(crate) fn index_format(device: &wgpu::Device, data: &MeshData) -> wgpu::IndexFormat {
+    let wide = !mesh_blas_usage(device.features()).is_empty()
+        || data.indices.iter().any(|i| *i >= u16::MAX as u32);
+    if wide {
+        wgpu::IndexFormat::Uint32
+    } else {
+        wgpu::IndexFormat::Uint16
+    }
+}
+
+pub(crate) fn mesh_page_bytes(data: &MeshData, index: wgpu::IndexFormat) -> (u64, u64) {
     let v = data
         .positions
         .len()
@@ -479,7 +509,7 @@ pub(crate) fn mesh_page_bytes(data: &MeshData) -> (u64, u64) {
         .min(data.uvs.len());
     (
         (v * std::mem::size_of::<Vertex>()) as u64,
-        (data.indices.len() * 4) as u64,
+        (data.indices.len() * index.byte_size()).next_multiple_of(4) as u64,
     )
 }
 
@@ -518,11 +548,15 @@ pub(crate) fn make_meshes(
             })
             .collect();
     }
-    let sizes: Vec<(u64, u64)> = data.iter().map(|d| mesh_page_bytes(d)).collect();
+    let mut formats = data.iter().map(|d| index_format(device, d));
+    let format =
+        (formats.find(|f| *f == wgpu::IndexFormat::Uint32)).unwrap_or(wgpu::IndexFormat::Uint16);
+    let sizes: Vec<(u64, u64)> = data.iter().map(|d| mesh_page_bytes(d, format)).collect();
     let Some(page) = MeshPage::new(
         device,
         sizes.iter().map(|s| s.0).sum(),
         sizes.iter().map(|s| s.1).sum(),
+        format,
     ) else {
         if data.len() > 1 {
             return data
@@ -983,11 +1017,10 @@ impl Renderer {
     }
 
     pub fn add_mesh(&self, scene: &mut Scene, data: &MeshData) -> MeshId {
-        let (vb, ib) = mesh_page_bytes(data);
-        let mesh = if vb > MESH_PAGE_VERTEX_BYTES / 4
-            || ib > MESH_PAGE_INDEX_BYTES / 4
-            || !self.mesh_pages
-        {
+        let format = index_format(&self.device, data);
+        let (vb, ib) = mesh_page_bytes(data, format);
+        let page_indices = MESH_PAGE_INDICES * format.byte_size() as u64;
+        let mesh = if vb > MESH_PAGE_VERTEX_BYTES / 4 || ib > page_indices / 4 || !self.mesh_pages {
             make_meshes(&self.device, &self.queue, &[data], true)
                 .pop()
                 .expect("one mesh")
@@ -996,10 +1029,11 @@ impl Renderer {
                 .mesh_pages
                 .iter_mut()
                 .enumerate()
+                .filter(|(_, p)| p.index_format == format)
                 .find_map(|(k, p)| p.take(vb, ib).map(|at| (k, at)));
             let placed = found.or_else(|| {
                 let mut page =
-                    MeshPage::new(&self.device, MESH_PAGE_VERTEX_BYTES, MESH_PAGE_INDEX_BYTES)?;
+                    MeshPage::new(&self.device, MESH_PAGE_VERTEX_BYTES, page_indices, format)?;
                 let at = page
                     .take(vb, ib)
                     .expect("a new page holds a mesh a quarter its size");

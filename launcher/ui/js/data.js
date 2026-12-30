@@ -23,7 +23,9 @@ export async function boot() {
   // (a server joined in an earlier session is not joined again by itself)
   if (choice.lan_mode === 'join') Object.assign(choice, { lan_mode: 'off', lan_ws_fallback: null });
   if (choice.version < 2) Object.assign(choice, { entry: -1, version: 2 });
-  Object.assign(choice, clockPatch(choice, b.settings));
+  const clock = clockPatch(choice, b.settings);
+  if (clock.date) choice.prep_day = null;
+  Object.assign(choice, clock);
   set({ boot: b, settings: b.settings, config: b.config, choice, favourites: b.favourites || [], ready: true, page: b.root ? 'home' : 'setup', onboarding: onPhone ? !b.root && !remembered('onboarded') : !!newcomer?.new_player && !newcomer.done });
   if (b.crash) set({ crash: b.crash });
   reconcileTheme(b.settings);
@@ -261,6 +263,15 @@ export const serverJoined = (answer) => ({
   },
 });
 
+/** Out of the session selected, back to what was chosen before it. */
+export function cancelJoin() {
+  const previous = S.driveBeforeJoin;
+  set({ driveBeforeJoin: null });
+  choose({ lan_mode: 'off', take_host_mods: false, lan_addr: '', lan_ws_fallback: null, lan_map: '', lan_server: null, ...previous });
+  // Undo must preserve a deliberately out-of-era date or empty fleet number.
+  if (previous) choose({ date: previous.date, number: previous.number });
+}
+
 /** Refresh once when opening the picker: saved server status can predate the
  * fleet catalogue, even when the game server is now running the latest build. */
 export async function askJoined({ refresh = false } = {}) {
@@ -368,6 +379,8 @@ function randomFleetNumber(vehicle) {
 export function choose(patch) {
   const before = S.choice;
   const c = { ...before, ...patch };
+  // Only picking a trip can move the spawn date without changing the timetable.
+  if (!patch.prep_day && (c.map !== before.map || 'date' in patch || c.free)) c.prep_day = null;
   // (a map's [years] only move the date when another map is chosen: a date the player
   // picked or typed stays as it is, even outside them)
   if (c.map !== before.map) c.date = fitDateToMap(c.date, c.map);
@@ -378,10 +391,16 @@ export function choose(patch) {
   if (c.bus !== before.bus && !('plate' in patch) && depotBusOf(before)) c.plate = '';
   // (nor with the variables picked for it: its onboard computer is its own)
   if (c.bus !== before.bus && !('setvars' in patch)) c.setvars = {};
+  // A preparation notice only describes the start just selected.
+  if (S.toasts.some(x => x.scope === 'trip') &&
+      ['map', 'line', 'tour', 'free', 'start_trip', 'date', 'time'].some(key => key in patch)) {
+    set({ toasts: S.toasts.filter(x => x.scope !== 'trip') });
+  }
   set({ choice: c });
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => call('choice_save', { choice: S.choice }).catch(() => {}), 400);
-  if (c.map !== before.map || c.date !== before.date) {
+  if (patch.prep_day) return;
+  if (c.map !== before.map || (c.prep_day || c.date) !== (before.prep_day || before.date)) {
     loadLines();
   }
   if (c.map !== before.map) loadSituations();
@@ -397,7 +416,7 @@ export function unpackLines(packed) {
   let i = 0;
   for (const trip of lines.flatMap((l) => l.tours).flatMap((tour) => tour.trips)) {
     const stops = patterns[runs[i++]];
-    const get = () => stops.map(([name, after]) => ({ name, arr: trip.departure + after, dep: trip.departure + after }));
+    const get = () => stops.map(([name, after, passed]) => ({ name, arr: trip.departure + after, dep: trip.departure + after, passed: !!passed }));
     Object.defineProperty(trip, 'stops', { get, enumerable: true });
   }
   return lines;
@@ -406,11 +425,12 @@ export function unpackLines(packed) {
 export async function loadLines() {
   const c = S.choice;
   if (!c?.map) return;
-  const key = `${c.map}|${c.date}`;
+  const date = c.prep_day || c.date;
+  const key = `${c.map}|${date}`;
   if (S.lines.key === key && (S.lines.list || S.lines.loading)) return;
   set({ lines: { key, list: S.lines.key.split('|')[0] === c.map ? S.lines.list : null, loading: true, error: null } });
   try {
-    const list = unpackLines(await call('lines', { map: c.map, date: c.date }));
+    const list = unpackLines(await call('lines', { map: c.map, date }));
     if (S.lines.key !== key) return;
     set({ lines: { key, list, loading: false, error: null } });
     // a line or tour that is not there on this date gives way to the first one
@@ -424,7 +444,7 @@ export async function loadLines() {
 
 export async function updateHof() {
   const c = S.choice;
-  const hof = await call('default_hof', { map: curMap() || null, bus: curBus() || null, date: c.date, line: c.free ? null : c.line }).catch(() => '');
+  const hof = await call('default_hof', { map: curMap() || null, bus: curBus() || null, date: c.prep_day || c.date, line: c.free ? null : c.line }).catch(() => '');
   set({ hof });
   loadIbis();
 }
@@ -449,6 +469,14 @@ export async function loadIbis(trip = ibisTrip) {
   if (ibisAsked !== key) return;
   if ('error' in ibis) ibisAsked = '';
   set({ ibis });
+}
+
+export async function loadCompanies() {
+  try {
+    set({ companies: await call('companies_get'), errors: { ...S.errors, companies: null } });
+  } catch (e) {
+    set({ companies: [], errors: { ...S.errors, companies: e.message } });
+  }
 }
 
 export async function loadDepot() {
@@ -640,6 +668,7 @@ export async function duty(extra = {}) {
     lan: c.lan_mode === 'host' ? 'host' : c.lan_mode === 'join' ? `join:${c.lan_addr.trim()}` : 'off',
     lan_name: null,
     lan_ws_fallback: c.lan_mode === 'join' ? c.lan_ws_fallback || null : null,
+    take_host_mods: c.lan_mode === 'join' && !!c.take_host_mods,
     session_buses: c.lan_mode === 'host' ? c.session_buses?.trim() || null : null,
     season: seasonWord || null,
     tutorial: null,
@@ -662,7 +691,7 @@ export async function start(extra) {
     // UI-only consent: do not serialize this ephemeral flag into the launch duty.
     const { __fleetApproved: _consent, ...dutyExtra } = extra || {};
     const d = await duty(dutyExtra);
-    if (serverBuses() && S.choice?.lan_server?.fleet_version === 1 && !serverFleetSelection()) {
+    if (!d.visit_depot && serverBuses() && S.choice?.lan_server?.fleet_version === 1 && !serverFleetSelection()) {
       // Only the new authoritative catalogue requires a verified LISTBUS offer.
       // Older player-hosted and dedicated sessions still use their original
       // map-only LIST protocol and must remain joinable with local vehicles.
@@ -670,14 +699,14 @@ export async function start(extra) {
       toast(t('The server has not announced a downloadable version of this bus. Choose another bus or contact the server owner.'), 'error');
       return null;
     }
-    if (serverFleetSelection() && !approved) {
+    if (!d.visit_depot && serverFleetSelection() && !approved) {
       toast(t('Confirm the server download before joining.'), 'error');
       return null;
     }
     d.allow_server_fleet = approved && serverFleetSelection();
     const r = await call('launch', { duty: d });
     set({ gameStarted: true });
-    if (d.lan !== 'off' && d.lan !== 'host' && !d.tutorial) set({ page: 'games' });
+    if (d.lan !== 'off' && d.lan !== 'host' && !d.tutorial && !d.visit_depot) set({ page: 'games' });
     toast(r.others ? t('The game is starting ({n} already running)', { n: r.others }) : t('The game is starting…'), 'ok');
     pollNow();
     return r;

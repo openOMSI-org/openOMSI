@@ -6,6 +6,8 @@ impl App {
     /// The LAN session (a stage of its own: a joining player's bus is loaded here, and that
     /// frame was counted as the people's).
     pub(super) fn frame_lan(&mut self, dt: f32) {
+        // (before anything is received: the first lines of a session come at once)
+        crate::player_list::mark_blocked(self);
         self.tick_lan(dt);
     }
 
@@ -15,6 +17,8 @@ impl App {
         if self.session.depot_prev.is_some() {
             self.settle_depot_switch(false);
         }
+        self.follow_depot_bus();
+        self.park_depot_buses();
         if self.session.duty.is_none() {
             self.session.career.no_trip();
         }
@@ -40,7 +44,8 @@ impl App {
             );
             // (#3281) a bus whose announcements the game cannot press on says so once a trip,
             // where the player is looking, rather than only in `game.log`
-            if let Some(text) = note {
+            if let Some(text) = note.filter(|_| self.settings.tells(omsi_hud::notes::Topic::Other))
+            {
                 crate::ui::push_notice(
                     &mut self.menus.notices,
                     crate::ui::Notice {
@@ -129,11 +134,17 @@ impl App {
                 let yaw = c.yaw as f64;
                 self.start_on_foot(glam::DVec3::new(p.x, p.y, z), yaw);
             }
-            self.service_msg = Some((
+            if self
+                .world
+                .as_ref()
+                .is_some_and(|w| w.global.bays.is_empty())
+            {
+                self.service_msg = Some((
                 "On foot: Esc menu, Place a vehicle..., then G at its driver's door to drive it"
                     .into(),
                 8.0,
             ));
+            }
         }
     }
 }
@@ -333,10 +344,11 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             );
         }
         if let Some(m) = h.take_message() {
-            *cx.ui.service_msg = Some((omsi_ui::tr(&m).into_owned(), 6.0));
+            let said = omsi_ui::i18n::tr_fill(&m, &[]);
+            *cx.ui.service_msg = Some((omsi_hud::notes::from_passenger(said), 6.0));
         }
         if let Some(t) = h.take_dialog().and_then(|n| passenger_dialog(&n)) {
-            *cx.ui.service_msg = Some((t, 5.0));
+            *cx.ui.service_msg = Some((omsi_hud::notes::from_passenger(t), 5.0));
         }
         if let Some(p) = cx.player.player.as_mut() {
             if took {

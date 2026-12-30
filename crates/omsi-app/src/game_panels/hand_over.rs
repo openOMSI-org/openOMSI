@@ -126,7 +126,7 @@ pub(crate) fn road_ended(app: &mut crate::App) {
     let traffic = app.session.traffic.as_mut();
     let bus = traffic.and_then(|t| t.sim.road_ended.take());
     if bus.is_some() && bus == ridden(app) {
-        app.service_msg = Some((omsi_ui::tr(NO_WAY_ON).into_owned(), 8.0));
+        app.service_msg = Some((omsi_ui::i18n::tr_fill(NO_WAY_ON, &[]), 8.0));
     }
 }
 
@@ -209,15 +209,18 @@ fn give(app: &mut crate::App) -> Option<()> {
     if app.session.depot_prev.is_some() {
         app.settle_depot_switch(true);
     }
-    app.session.depot_given = app.args.depot.clone().map(|depot| (id, depot));
+    app.follow_depot_bus();
+    (app.session.depot_ids.given).extend(app.args.depot.clone().map(|depot| (id, depot)));
     app.release_player();
     app.start_on_foot(at, heading);
     if let Some(f) = app.session.on_foot.as_mut() {
         f.inside = inside.map(|l| (BusId::Ai(id), l));
     }
     app.service_msg = Some((
-        omsi_ui::tr("The AI drives now. To take the wheel back, use the AI driver button again")
-            .into_owned(),
+        omsi_ui::i18n::tr_fill(
+            "The AI drives now. To take the wheel back, use the AI driver button again",
+            &[],
+        ),
         6.0,
     ));
     Some(())
