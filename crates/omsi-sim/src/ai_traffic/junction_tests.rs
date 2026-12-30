@@ -1580,6 +1580,11 @@ fn a_driver_standing_at_his_line_can_still_stop() {
     assert!(!stops_before(0.0, 0.2));
     assert!(!stops_before(3.0, 0.6));
     assert!(stops_before(3.0, 10.0));
+    // rolling up to where he waits, he does not set off for being close to it
+    assert!(!stops_before(2.0, 1.5));
+    assert!(keeps_waiting(true, 2.0, 1.5));
+    assert!(!keeps_waiting(false, 2.0, 1.5));
+    assert!(!keeps_waiting(true, 8.0, 3.0), "too fast to stop there");
     // of two close in time, the one standing at its line does not go first for it
     assert!(goes_first((1.0, 8.0, 4.0, 9), (1.4, 0.6, 0.0, 1)));
 }

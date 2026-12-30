@@ -52,7 +52,7 @@ struct CompaniesPage: View {
             }
         } content: {
             if m.companies.isEmpty {
-                Block { EmptyState(icon: "person.3.fill", text: "Your companies show up here once created.") }
+                Block { EmptyState(icon: "building.2.fill", text: "Your companies show up here once created.") }
             } else if compact {
                 list(c)
                 if let c { CompanyDetail(c: c).id(c.id) }

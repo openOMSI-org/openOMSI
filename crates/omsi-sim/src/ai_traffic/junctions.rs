@@ -99,6 +99,12 @@ pub fn stops_before(v: f32, room: f32) -> bool {
     room > firm_stop(v) || (v < STANDING && room > 0.3)
 }
 
+/// Does a driver who gives way already still stop `room` m further on, at the meeting place?
+/// (`firm_stop` keeps metres in hand: rolling up to it he set off in front of the others.)
+pub fn keeps_waiting(yielding: bool, v: f32, room: f32) -> bool {
+    yielding && room > 0.3 && v * v / (2.0 * MAX_BRAKE * 0.7) < room - 0.3
+}
+
 /// Below this speed (m/s) a driver counts as standing for `stops_before`.
 const STANDING: f32 = 0.3;
 
