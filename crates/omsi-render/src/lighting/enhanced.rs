@@ -1042,7 +1042,7 @@ impl Renderer {
                     flash.bolt * flash.channel,
                 ]
             },
-            flash3: [flash.seed, 0.0, 0.0, 0.0],
+            flash3: [flash.seed, (-night_lift(log_exposure)).exp2(), 0.0, 0.0],
             cloud_f1,
             cloud_f2,
             pane_tilt: lighting.pane_tilt,

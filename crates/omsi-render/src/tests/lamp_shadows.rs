@@ -151,6 +151,76 @@ fn the_players_vehicle_keeps_a_lamp_behind_it_off_the_street_ahead() {
     }
 }
 
+/// The night is lifted for the street alone: a wall in the player's own unlit saloon takes a
+/// street lamp's light as the eye sees it, by some 1.4 stops less than the same wall outside
+/// (#5508: a grey haze over the seats and the floor).
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_night_lift_stays_out_of_the_own_saloon() {
+    let adapter = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut renderer = pollster::block_on(Renderer::new_with(
+        &adapter,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            shadow_size: 1024,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    let mut scene = renderer.new_scene();
+    let grey = renderer.add_material(
+        &mut scene,
+        None,
+        AlphaMode::Opaque,
+        [0.5, 0.5, 0.5, 1.0],
+        false,
+    );
+    let mesh = renderer.add_mesh(
+        &mut scene,
+        &quad(Vec3::new(0.0, 4.0, 0.0), 1, Vec3::splat(4.0)),
+    );
+    renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![grey]);
+    // (inside the box, as nothing of the bus stands in its light)
+    scene.lights = vec![PointLight {
+        position: DVec3::new(0.0, 8.0, 0.0),
+        radius: 30.0,
+        intensity: 0.3,
+        core: 4.0,
+        ..Default::default()
+    }];
+    let camera = Camera {
+        position: DVec3::new(0.0, 7.0, 0.0),
+        yaw: 180.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    let mut level = |inside| {
+        let lighting = Lighting { inside, ..night() };
+        let rgba = renderer
+            .render_to_image(&mut scene, 64, 64, &camera, &lighting)
+            .unwrap();
+        rgba[(32 * 64 + 32) * 4..][..3]
+            .iter()
+            .map(|&c| c as f32 / 3.0)
+            .sum::<f32>()
+    };
+    let street = level(None);
+    let saloon = level(Some((DVec3::ZERO, 0.0, [12.0, 24.0, 12.0, 0.0, 0.0, 0.0])));
+    println!("street {street}, saloon {saloon}");
+    assert!(
+        street > 20.0 && saloon < 0.8 * street && saloon > 0.3 * street,
+        "in the saloon {saloon}, on the street {street}"
+    );
+}
+
 /// A square of `half` metres a side standing in the plane `normal` is the axis of, centred
 /// at `at`, as a mesh.
 fn quad(at: Vec3, axis: usize, half: Vec3) -> MeshData {

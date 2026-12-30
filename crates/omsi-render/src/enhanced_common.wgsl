@@ -57,7 +57,8 @@ struct Enhanced {
     flash: vec4<f32>,
     // xyz towards the flash (unit vector), w how bright its channel is
     flash2: vec4<f32>,
-    // x a number the channel's shape is drawn from
+    // x a number the channel's shape is drawn from; y what takes the night's lift
+    // (enhanced.rs `night_lift`) back off the street's light in the player's saloon
     flash3: vec4<f32>,
     // the clouds' shadow field (cloud_field.rs): xy its middle in cloud space, z one over its
     // width, w 1 when there is one
