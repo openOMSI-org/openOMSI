@@ -94,6 +94,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     level("vol_radio", 1.0, f64::MIN, f64::MAX).unset(),
     level("vol_wet_road", 1.0, 0.0, 1.0).unset(),
     level("vol_passengers", 1.0, f64::MIN, f64::MAX).unset(),
+    number("vol_directions", 0.0, 0.0, 1.0),
     own(
         "mirror_size",
         || json!(256),
@@ -149,6 +150,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("use_real_date", false),
     switch("use_real_year", false),
     switch("extra_bus", false),
+    switch("departure_check", false),
+    switch("breakdown_help", false),
     switch("collision_vehicles", true),
     switch("collision_objects", true),
     switch("collision_pedestrians", true),
@@ -659,6 +662,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("force_minimum_loading", false),
     switch("mirror_hud_every_frame", false),
     switch("mirror_hud_blinkers", false),
+    one_of("parking_aid", "off", &["sensors", "camera", "both"]),
     switch("mirror_shadows", false),
     switch("mirror_particles", false),
     whole("mirror_hud", 0, 0, 7, |x| {
@@ -706,6 +710,11 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
     switch("pax_sway", false),
+    switch("pax_events", false),
+    switch("pax_lost_property", false),
+    switch("pax_loud", false),
+    switch("pax_school", false),
+    switch("pax_questions", false),
     switch("pax_ask_early", false),
     switch("cash_till", false),
     switch("pax_ride_back", false),
@@ -760,6 +769,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     ),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),
+    one_of("colour_vision", "off", &["red_green", "blue_yellow"]),
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)
     word("head_tracking_source", "auto", head_tracking_source),
     own(

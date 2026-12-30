@@ -85,6 +85,8 @@ impl Traffic {
         state.front = front;
         state.rear = rear;
         state.length = front + rear;
+        state.is_bicycle = omsi_sim::ai_traffic::model::is_bicycle(&ty.def);
+        state.cyclist = omsi_sim::ai_traffic::cyclists::is_ours(&ty.def);
         let body = AiBody::new(&ty.def, MotionKind::Road);
         self.sim.cars.push(AiCar {
             id,

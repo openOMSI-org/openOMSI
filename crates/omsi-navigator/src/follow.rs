@@ -215,7 +215,8 @@ impl Navigator {
             Some((path, k + 1))
         })
             .or_else(|| {
-                let (i, k) = keep?;
+                // (the road to a stop may only be missing from the map: the bus is soon on it again)
+                let (i, k) = keep.filter(|_| !r.joined || r.off_for >= SKIP_STOP_AFTER)?;
                 let far = (k + 120).min(r.lanes.len());
                 let next = next_on_route(net, &r.lanes, k + 1, &f.stops, i + 1)
                     .map_or(far, |n| n.1 + 1);

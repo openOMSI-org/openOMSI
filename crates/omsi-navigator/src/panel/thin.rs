@@ -52,7 +52,7 @@ impl Navigator {
         let mut delay = None;
         let (name, note, color) = if let Some(d) = self.destination.as_ref() {
             let color = if d.status == destination::DestinationStatus::Unreachable {
-                WARN
+                shown(WARN)
             } else {
                 dim
             };
@@ -166,9 +166,9 @@ impl Navigator {
                     + self.laws.speeding_tolerance_kmh
         });
         let color = if over {
-            style::TRAFFIC[2].lighten(if self.light { 0.0 } else { 0.25 })
+            style::traffic(2).lighten(if self.light { 0.0 } else { 0.25 })
         } else if warning {
-            style::TRAFFIC[1].lighten(if self.light { 0.0 } else { 0.25 })
+            style::traffic(1).lighten(if self.light { 0.0 } else { 0.25 })
         } else {
             ink
         };

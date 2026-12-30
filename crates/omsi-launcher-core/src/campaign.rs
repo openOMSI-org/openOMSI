@@ -325,15 +325,20 @@ pub fn service(bus: &Bus, what: &str) -> Result<()> {
     })
 }
 
-/// What the signs of the player's depot say: their company of the career, else openOMSI.
+/// What the signs of the player's depot say: the company of their career, else the one they
+/// changed last, else openOMSI.
 pub fn company_name() -> String {
     let firm = load().ok().flatten().and_then(|c| c.firm);
-    firm.and_then(|f| {
-        let all = company::load().ok()?.companies;
-        Some(all.into_iter().find(|c| c.id == f.company)?.name)
-    })
-    .filter(|n| !n.trim().is_empty())
-    .unwrap_or_else(|| "openOMSI".into())
+    let all = company::load().map(|s| s.companies).unwrap_or_default();
+    sign_name(firm.map(|f| f.company).as_deref(), &all)
+}
+
+fn sign_name(career: Option<&str>, all: &[company::Company]) -> String {
+    let named = || all.iter().filter(|c| !c.name.trim().is_empty());
+    // (`rev`: of two of the same time the first counts)
+    (named().find(|c| Some(c.id.as_str()) == career))
+        .or_else(|| named().rev().max_by_key(|c| c.updated))
+        .map_or_else(|| "openOMSI".into(), |c| c.name.clone())
 }
 
 /// The depot's buses to show, the last driven first, each with whether it is out of order;
@@ -402,6 +407,27 @@ mod tests {
         c.fleet.retain(|f| f.id != bought);
         assert_eq!((c.fleet.len(), c.fleet[0].id.as_str()), (1, own.as_str()));
         assert_eq!(free_number(&c.fleet, &[]), "2", "free again");
+    }
+
+    #[test]
+    fn the_depots_signs_name_the_players_own_company() {
+        let firm = |id: &str, name: &str, updated| company::Company {
+            id: id.into(),
+            name: name.into(),
+            updated,
+            ..Default::default()
+        };
+        let all = [
+            firm("a", "Älvdal Buss", 5),
+            firm("b", "Havel Bus", 9),
+            firm("c", " ", 20),
+        ];
+        assert_eq!(sign_name(Some("a"), &all), "Älvdal Buss", "the career's");
+        assert_eq!(sign_name(None, &all), "Havel Bus", "changed last");
+        assert_eq!(sign_name(Some("gone"), &all[..1]), "Älvdal Buss");
+        let same = [firm("a", "First", 0), firm("b", "Second", 0)];
+        assert_eq!(sign_name(None, &same), "First");
+        assert_eq!(sign_name(None, &all[2..]), "openOMSI", "none with a name");
     }
 
     #[test]
