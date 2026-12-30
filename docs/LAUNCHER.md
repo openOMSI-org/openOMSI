@@ -712,6 +712,7 @@ three models of each in the game; more of them, or others in their place, go int
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
 | AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
 | AI bus drivers flash their headlights (`ai_greet_flash`) | on: they flash their high beam at you, and at each other near you, though not every driver does | off |
+| Cyclists in the traffic (`ai_cyclists`) | on: on the quiet streets of a map without bicycles of its own, up to 10 of the random vehicles are cyclists; off: none | on, off on a phone |
 | Quiet and busy days (`ai_varied_days`) | on: each start of the game draws a day with 80 to 100 % of the random traffic you chose and 85 to 115 % of the people at the stops; while rain or snow falls 10 % fewer cars and 10 % more people; Saturdays, Sundays and holidays have fewer cars and people, school holidays a thinner rush hour, and a Friday afternoon runs up to an hour ahead, unless the map has its own curves by day of the week; off: as in OMSI 2 | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 

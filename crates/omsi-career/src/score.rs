@@ -28,6 +28,10 @@ pub struct Tally {
     pub metres: f64,
     pub fuel_litres: f64,
     pub energy_kwh: f64,
+    /// What costs fuel (`eco`): hard starts, late brakings, and idling past a minute.
+    pub eager_starts: i32,
+    pub late_braking: i32,
+    pub idle_seconds: f64,
 }
 
 impl Tally {
@@ -50,6 +54,9 @@ impl Tally {
             metres: self.metres - start.metres,
             fuel_litres: self.fuel_litres - start.fuel_litres,
             energy_kwh: self.energy_kwh - start.energy_kwh,
+            eager_starts: self.eager_starts - start.eager_starts,
+            late_braking: self.late_braking - start.late_braking,
+            idle_seconds: self.idle_seconds - start.idle_seconds,
         }
     }
 
