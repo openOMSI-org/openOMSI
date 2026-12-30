@@ -159,6 +159,8 @@ session, as before.
     stays in the fleet and says *not installed*,
   - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
     the first and last departure. A last departure before the first runs past midnight.
+    **Drive** starts the game on the line's first departure of the next day it runs, looking two
+    weeks ahead from the date on the Drive page, with the bus of the fleet chosen above the lines.
 - **Export the company...** writes the company as a `.omsicompany` file into a folder you
   choose. **Import...** reads one back as a new company, so a company can be kept, moved to
   another computer or sent to a friend. The file is checked as it is read: a picture that is not
@@ -620,6 +622,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | --- | --- | --- |
 | Volume (`volume`) | master volume | 60 % |
 | Passengers (`vol_passengers`) | what the passengers say | 100 % |
+| Spoken directions (`vol_directions`) | the navigator's directions, by Windows' voices; 0 % is off | 0 % |
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
@@ -663,6 +666,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers ask for their stop early (`pax_ask_early`) | on: everybody rings in the first half of the way to the stop; off: anywhere along it, the last ones 100 m before | off |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
+| Loud passengers at night (`pax_loud`) | now and then somebody gets loud on a late trip and bothers those near them; ask them to be quiet or to leave, or call the police; single player and LAN host only | off |
 | Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
@@ -712,6 +716,7 @@ three models of each in the game; more of them, or others in their place, go int
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
 | AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
 | AI bus drivers flash their headlights (`ai_greet_flash`) | on: they flash their high beam at you, and at each other near you, though not every driver does | off |
+| Cyclists in the traffic (`ai_cyclists`) | on: on the quiet streets of a map without bicycles of its own, up to 10 of the random vehicles are cyclists; off: none | on, off on a phone |
 | Quiet and busy days (`ai_varied_days`) | on: each start of the game draws a day with 80 to 100 % of the random traffic you chose and 85 to 115 % of the people at the stops; while rain or snow falls 10 % fewer cars and 10 % more people; Saturdays, Sundays and holidays have fewer cars and people, school holidays a thinner rush hour, and a Friday afternoon runs up to an hour ahead, unless the map has its own curves by day of the week; off: as in OMSI 2 | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 

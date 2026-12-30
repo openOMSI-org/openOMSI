@@ -301,6 +301,8 @@ fn track_safe_prefill(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{AlphaMode, MeshData, RenderOptions, Renderer};
+    use glam::{DVec3, Mat4, Vec3};
 
     #[test]
     fn safe_subset_is_allocated_only_when_coverage_differs() {
@@ -322,5 +324,41 @@ mod tests {
         track_safe_prefill(&mut subset, &[first, excluded], last, true);
         let entries: Vec<_> = subset.unwrap().iter().map(|d| d.entry).collect();
         assert_eq!(entries, [0, 2]);
+    }
+
+    /// A blended body can lose to a pane drawn before it: its depth, laid beneath an excavation's
+    /// view, left a hole of the sky's colour in a window (Thüringer Wald's pool).
+    #[test]
+    fn a_blended_body_lays_no_depth_beside_an_excavation() {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        let instance = wgpu::Instance::new(descriptor);
+        let renderer = pollster::block_on(Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            RenderOptions::default(),
+        ))
+        .expect("noop renderer");
+        let mut scene = renderer.new_scene();
+        let wall = renderer.add_material(&mut scene, None, AlphaMode::Opaque, [1.0; 4], true);
+        let framed = renderer.add_material(&mut scene, None, AlphaMode::Blend, [1.0; 4], true);
+        scene.materials[framed].transmap = Some((0, false));
+        let data = MeshData {
+            positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
+            normals: vec![Vec3::Z; 3],
+            uvs: vec![glam::Vec2::ZERO; 3],
+            indices: vec![0, 1, 2],
+            ranges: vec![(0, 3, 0)],
+            ..Default::default()
+        };
+        let mesh = renderer.add_mesh(&mut scene, &data);
+        let [a, b] = [wall, framed]
+            .map(|m| renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![m]));
+        let visible = [(a, 1.0, false), (b, 1.0, false)];
+        let bands = order::DepthBands::new(&scene, &visible);
+        let (_, all, _, safe, _) = prepass_items(None, &scene, &visible, true, ALL, &bands);
+        assert_eq!((all.len(), safe.len()), (2, 1));
     }
 }

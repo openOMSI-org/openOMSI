@@ -37,6 +37,8 @@ pub struct AiState {
     pub veh_type: i32,
     /// Set once at placement so the script pedals need no vehicle path lookup per tick.
     pub is_bicycle: bool,
+    /// One of openOMSI's own cyclists: rides at the kerb of quiet streets (`cyclists`).
+    pub cyclist: bool,
     pub lane: usize,
     pub s: f32,
     pub speed: f32,
@@ -370,6 +372,7 @@ impl AiState {
             traffic_pool: None,
             veh_type: 0,
             is_bicycle: false,
+            cyclist: false,
             lane,
             s,
             speed: 0.0,
@@ -577,6 +580,9 @@ impl AiState {
                 choices = wished;
                 self.turn_wish = 0;
             }
+        }
+        if self.cyclist {
+            choices = super::quiet_ways(net, choices);
         }
         if l.kind == LaneKind::Street {
             choices = self.not_driven(choices, plan); // (before the detours: a ring's exit may be one)

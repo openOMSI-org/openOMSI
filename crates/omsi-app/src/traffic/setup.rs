@@ -190,6 +190,7 @@ impl Traffic {
             group_uvg,
             uvg_defaults,
         };
+        let bicycle = own_bicycle(root, &random);
         let mut sim = TrafficSim::assemble(
             root,
             net,
@@ -206,6 +207,7 @@ impl Traffic {
         sim.laws =
             omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
         sim.extended = extended;
+        sim.cyclists.bicycle = bicycle;
         let mut traffic = Traffic::with_sim(sim, root);
         traffic.sim.police.available = traffic.has_police();
         Ok(traffic)
@@ -273,6 +275,7 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.overtaking.on = settings.ai_overtake_buses;
     sim.drivers_greet = settings.ai_greet;
     sim.greeting_flash.on = settings.ai_greet_flash;
+    sim.cyclists.on = settings.ai_cyclists;
     sim.varied_days = settings.ai_varied_days;
     sim.drive_through_parked = settings.ai_drive_through_parked;
     sim.reaction_factor = settings.ai_reaction;
@@ -327,6 +330,19 @@ pub(super) fn take_from_tiles(
             ))
     });
     (new, parked, parked_anew, tiles, lights)
+}
+
+/// openOMSI's bicycle, for a map whose traffic has none of its own.
+fn own_bicycle(root: &Path, random: &RandomTypes) -> Option<Arc<VehicleType>> {
+    use omsi_sim::ai_traffic::{cyclists, model::is_bicycle};
+    if random.types.iter().any(|t| is_bicycle(&t.0.def)) {
+        return None;
+    }
+    let path = omsi_cfg::resolve_path(root, cyclists::BICYCLE);
+    VehicleType::load_ai(root, &path)
+        .map_err(|e| log::warn!("cyclists: {}: {e:#}", path.display()))
+        .ok()
+        .map(Arc::new)
 }
 
 /// Load the AI car types of the map's `ailists.cfg` that make its random traffic.

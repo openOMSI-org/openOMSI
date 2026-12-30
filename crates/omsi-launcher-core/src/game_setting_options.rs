@@ -1,3 +1,10 @@
+const PARKING_AID: [(&str, &str); 4] = [
+    ("off", "Off"),
+    ("sensors", "Sensors behind"),
+    ("camera", "Sensors and camera behind"),
+    ("both", "Behind, and sensors in front"),
+];
+
 const TRAFFIC_CURVE_OPTIONS: [(&str, &str); 13] = [
     ("0", "0%"),
     ("25", "25%"),
@@ -65,6 +72,12 @@ const TRIPLE_LAYOUTS: [(&str, &str); 3] = [
     ("right", "Main screen and right screen"),
 ];
 
+const COLOUR_VISION: [(&str, &str); 3] = [
+    ("off", "Off"),
+    ("red_green", "Red and green"),
+    ("blue_yellow", "Blue and yellow"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
@@ -93,15 +106,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("street", "Street lamps and vehicles"),
             ("all", "Every light"),
         ],
-        // (`msaa` and `post_aa` as one choice, see `anti_aliasing`)
-        "msaa" => vec![
-            ("off", "Off"),
-            ("fxaa", "FXAA"),
-            ("2", "2x MSAA"),
-            ("4", "4x MSAA"),
-            ("8", "8x MSAA"),
-            ("taa", "TAA"),
-        ],
+        "msaa" => crate::anti_aliasing::CHOICES.to_vec(),
         "render_scale" => {
             let phone = cfg!(any(target_os = "android", target_os = "ios"));
             let over = |o: &(&str, &str)| matches!(o.0, "2" | "1.5");
@@ -271,7 +276,9 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("50", "50%"),
             ("100", "Always"),
         ],
+        "parking_aid" => PARKING_AID.to_vec(),
         "time_format" => vec![("24h", "24-hour"), ("12h", "12-hour (AM/PM)")],
+        "colour_vision" => COLOUR_VISION.to_vec(),
         "units" => vec![
             ("metric", "Metric (km/h, km, °C)"),
             ("uk", "British (mph, miles, yards, °C)"),

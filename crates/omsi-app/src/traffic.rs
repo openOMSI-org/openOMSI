@@ -116,7 +116,7 @@ pub struct Traffic {
     /// frames counted, and the seconds each far lamp's script is owed, by script.
     pub(crate) lamp_turn: u32,
     pub(crate) lamp_owed: HashMap<usize, f32>,
-    /// Every car as a row under an id of its own, written after each step (`write_table`):
+    /// Every car as a row under an id of its own, written before it is told (`write_table`):
     /// what the LAN host tells its clients.
     pub(crate) table: omsi_net::traffic_table::TrafficTable,
     /// The content folder the table names vehicle files by.
@@ -125,6 +125,8 @@ pub struct Traffic {
     pub(crate) table_on: bool,
     /// The traffic time the buses' line and destination were last written to the table.
     pub(crate) table_meta_t: f32,
+    /// How far the frame's time is behind the last tick (s; see `show_on_time`).
+    pub(crate) behind: f32,
 }
 
 impl std::ops::Deref for Traffic {
@@ -166,6 +168,7 @@ impl Traffic {
             table_root: root.to_path_buf(),
             table_on: false,
             table_meta_t: f32::NEG_INFINITY,
+            behind: 0.0,
         }
     }
 
@@ -186,7 +189,9 @@ impl Traffic {
             self.orphan_sounds.extend(self.sounds.remove(&id));
             self.events.push(TrafficEvent::Retired { id });
         }
-        self.write_table();
+        if self.sim.mirror || !self.table_on {
+            self.table.clear();
+        }
     }
 
     /// Refresh shared script inputs even while paused, and keep them for new vehicles.

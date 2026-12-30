@@ -20,7 +20,7 @@ Every further result counts, a failure as much as a success.
 TAA (**Anti-aliasing** in **Settings → Graphics**) needs no files and runs with Enhanced only. It has been
 compared with FXAA and DLSS *Native* on one computer only (RTX 4060 Ti, DirectX 12, Enhanced,
 1920×1080): wires, trees, rain on the windscreen, displays, traffic and night lights. Moving wipers, the
-mirrors, the other graphics APIs and other cards are still to be tried. The median frame time there, one
+mirrors and other cards are still to be tried; Vulkan has only been started once. The median frame time there, one
 run each of a parked bus in Thüringer Wald, no frame limit, with the wait for the graphics card counted
 in every frame:
 
@@ -32,8 +32,9 @@ in every frame:
 | DLSS *Native* | 20.6 ms | 37.0 ms |
 | MSAA 4× | 18.2 ms | 27.7 ms |
 
-(MSAA is quicker there than nothing at all: with it the main pass takes another way through the depth
-buffer, 14.0 ms instead of 18.2 ms at 3840×2160.)
+(These are from before NVIDIA cards laid the depth first without MSAA as well, which was why MSAA was
+quicker there than nothing at all. Since then, at 1920×1080 with ray tracing off: 230 fps with TAA and
+236 with MSAA 2×.)
 
 With **Upscaling** on *Standard*, drive in Enhanced on each graphics API the
 computer has, and look at:

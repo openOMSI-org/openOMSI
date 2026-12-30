@@ -139,7 +139,7 @@ impl TrafficSim {
     pub(super) fn same_motorway_joint(&self, a: usize, b: usize) -> bool {
         a != b
             && self.fast_joint(a, b)
-            && self.alongside(a, b)
+            && self.net.alongside(a, b)
             && self.net.lanes[a]
                 .next
                 .iter()

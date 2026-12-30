@@ -1064,7 +1064,6 @@ impl Renderer {
         let picture = if no_picture { format } else { hdr_format };
         let ssao = ssao::ssao(&device, !gl && options.ssao, !leave_out_enhanced);
         let fog_lamps = ssao::fog_lamps(&device, &scene, hdr_format, gl || no_picture);
-        let single_prefill = scene::single_prefill(device.adapter_info().vendor);
         let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced, picture);
         // (the prepass with motion vectors: only when temporal upscaling is asked for)
         let temporal_pipes =
@@ -1264,7 +1263,7 @@ impl Renderer {
             temporal_pending: None,
             prepass_msaa_pipelines: prepass.msaa_pipelines,
             plain_prefill: no_picture && scene::plain_prefill(),
-            single_prefill,
+            single_prefill: prepass.single_prefill,
             prepass_eye_pipelines: prepass.eye_pipelines,
             pane_mask: prepass.pane_mask,
             pane_depth: None,

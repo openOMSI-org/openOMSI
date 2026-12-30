@@ -9,6 +9,16 @@ pub const HELP: &str = "FXAA is fast; MSAA keeps the picture sharper. TAA blends
 /// The row's value while DLSS, FSR 3 or 4 or MetalFX smooths the edges.
 pub const UPSCALER: &str = "Handled by the upscaler";
 
+/// The row's choices: `msaa` and `post_aa` as one.
+pub const CHOICES: [(&str, &str); 6] = [
+    ("off", "Off"),
+    ("fxaa", "FXAA"),
+    ("2", "2x MSAA"),
+    ("4", "4x MSAA"),
+    ("8", "8x MSAA"),
+    ("taa", "TAA"),
+];
+
 /// Whether TAA can run with these settings, were it chosen.
 pub fn taa_offered(s: &Value) -> bool {
     let set = |key: &str| s.get(key).and_then(Value::as_bool).unwrap_or(false);

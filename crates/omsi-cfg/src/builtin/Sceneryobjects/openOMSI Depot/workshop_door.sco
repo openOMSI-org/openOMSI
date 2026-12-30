@@ -256,9 +256,6 @@ d_paint.png
 d_sheet.jpg
 0
 
-[matl_nightmap]
-d_sheet.jpg
-
 [mesh]
 door_red.o3d
 

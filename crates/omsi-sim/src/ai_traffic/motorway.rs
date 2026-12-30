@@ -35,8 +35,18 @@ pub(super) const FAST_LOOK_BACK: f32 = 180.0;
 pub(super) const FAST_LOOK_AHEAD: f32 = 60.0;
 /// How long before a joint a driver looks out for somebody joining (s), and how close in
 /// time the two must get there (s).
-const JOINERS_LOOK: f32 = 8.0;
+const JOINERS_LOOK: f32 = 12.0;
 const JOINERS_CLOSE: f32 = 3.0;
+/// A car that has waited this long to join (s) is let in: the next one that can slow down for
+/// it this gently (m/s²), from this far off (m), comes at this speed (m/s) to so many metres
+/// before it.
+const LET_JOIN_AFTER: f32 = 6.0;
+const LET_JOIN_DECEL: f32 = 1.5;
+const LET_JOIN_LOOK: f32 = 200.0;
+const LET_JOIN_SPEED: f32 = 5.0;
+const LET_JOIN_ROOM: f32 = 35.0;
+/// It goes on once so much (m) of that room is gone and the other one has not left.
+const LET_JOIN_GIVES: f32 = 20.0;
 /// Back to its own side: the gap a car wants there to one ahead that is no slower (s, and m
 /// on top), and for how long it must not want to pass a slower one (s).
 const BACK_GAP: (f32, f32) = (1.5, 5.0);
@@ -88,6 +98,10 @@ pub fn overtaking_lane(net: &Network, l: usize) -> bool {
     })
 }
 
+fn waits_to_join(o: &AiCar, after: f32) -> bool {
+    o.yielding && o.state.speed < 1.0 && o.state.yield_time >= after
+}
+
 impl TrafficSim {
     /// Fewer random cars appear in lane `l` if it is one for overtaking: the lanes of a fast
     /// road are one road, which each of them filled as if it were a road of its own.
@@ -117,21 +131,11 @@ impl TrafficSim {
         }
     }
 
-    /// The lane after `l` where only one leads on (of several, only one open to the traffic).
-    pub(super) fn only_next(&self, l: usize) -> Option<usize> {
-        let next = &self.net.lanes[l].next;
-        if let [next] = next[..] {
-            return Some(next);
-        }
-        let mut open = next.iter().filter(|&&n| self.net.lanes[n].density > 0.0);
-        open.next().copied().filter(|_| open.next().is_none())
-    }
-
     /// The lanes ahead of a car: those it has planned, and on from there as long as only one
     /// leads on. (A plan reaches 90 m, three seconds at a motorway's speed.)
     pub(super) fn way_ahead(&self, st: &AiState) -> impl Iterator<Item = usize> {
         let last = st.upcoming().last().unwrap_or(st.lane);
-        let on = std::iter::successors(self.only_next(last), |&l| self.only_next(l));
+        let on = std::iter::successors(self.net.only_next(last), |&l| self.net.only_next(l));
         st.upcoming().chain(on.take(FOLLOWED_ON))
     }
 
@@ -145,7 +149,7 @@ impl TrafficSim {
         let reach = st.speed * SEEN_COMING;
         let on = move |&(l, d): &(usize, f32)| {
             let d = d + self.net.lanes[l].length();
-            let next = self.only_next(l).filter(|_| d < reach)?;
+            let next = self.net.only_next(l).filter(|_| d < reach)?;
             Some((next, d))
         };
         let last = way.last().filter(|_| st.speed * 3.6 >= FAST_KMH);
@@ -187,7 +191,7 @@ impl TrafficSim {
             });
             coming.map(move |&(j, s, ..)| (j, s + off))
         };
-        let back = (far && self.only_next(f) == Some(next)).then(|| {
+        let back = (far && self.net.only_next(f) == Some(next)).then(|| {
             let end = self.net.lanes[f].length();
             self.net.upstream(f, end, FAST_LOOK_BACK, 16)
         });
@@ -195,13 +199,6 @@ impl TrafficSim {
         on(f, 0.0, next).chain(
             before.flat_map(move |(l, off, to)| to.into_iter().flat_map(move |to| on(l, off, to))),
         )
-    }
-
-    /// Does lane `l` come in beside lane `m`, as a slip road does (and no turn at a junction)?
-    pub(super) fn alongside(&self, l: usize, m: usize) -> bool {
-        let heading = |l: usize| self.net.lanes[l].start_heading();
-        let turn = (heading(l) - heading(m) + 540.0).rem_euclid(360.0) - 180.0;
-        turn.abs() < 30.0
     }
 
     /// Does a solid line (`[rule] overtaking_prohib`) keep the car in its lane somewhere on the
@@ -243,7 +240,7 @@ impl TrafficSim {
     /// (#5545). Seen from `s` on it: a lane that only ends far ahead is one of the road's own.
     pub(super) fn slip_road(&self, slip: usize, road: usize, s: f32) -> bool {
         let on =
-            |l: usize| std::iter::successors(Some(l), |&l| self.only_next(l)).take(FOLLOWED_ON);
+            |l: usize| std::iter::successors(Some(l), |&l| self.net.only_next(l)).take(FOLLOWED_ON);
         let mut from = slip;
         let mut left = SLIP_ROAD + s;
         for l in on(slip).skip(1) {
@@ -365,6 +362,78 @@ impl TrafficSim {
         self.runs_in((side, s, st.speed.max(1.0)), way, by_lane)
     }
 
+    /// Who stands and gives way on lane `f` (or shortly before it), for `after` s or more, to
+    /// join `next`, and how far before the joint (m). `kept`: the one let in already, moving too.
+    fn waits_at(
+        &self,
+        (f, next): (usize, usize),
+        after: f32,
+        kept: Option<u64>,
+        by_lane: &ByLane,
+    ) -> Option<(u64, f32)> {
+        self.coming_to(f, next, true, by_lane).find_map(|(j, s)| {
+            let o = &self.cars[j];
+            (waits_to_join(o, after) || kept == Some(o.id))
+                .then(|| (o.id, self.net.lanes[f].length() - s - o.state.front))
+        })
+    }
+
+    /// The cars `joiner_cap` may find: mostly none, and then no car has to look along its way.
+    pub(super) fn find_joiners(&mut self) {
+        let waiting = self
+            .cars
+            .iter()
+            .filter(|c| waits_to_join(c, LET_JOIN_AFTER));
+        self.joiners.clear();
+        self.joiners.extend(waiting.map(|c| c.vehicle.position));
+    }
+
+    /// The speed car `i` comes at on a fast road, for a car that has waited long to join it
+    /// ahead, and that car's id. (None: nobody waits, it is too close to slow down gently, or
+    /// the other one does not go.)
+    pub(super) fn joiner_cap(&self, i: usize, by_lane: &ByLane) -> Option<(f32, u64)> {
+        let st = &self.cars[i].state;
+        let kept = self.cars[i].letting_join;
+        let here = self.cars[i].vehicle.position;
+        let near = |p: &DVec3| (*p - here).length() < 2.0 * LET_JOIN_LOOK as f64;
+        if (kept.is_none() && self.joiners.is_empty())
+            || st.change.is_some()
+            || !on_fast_road(&self.net, st.lane)
+            || (kept.is_none() && !self.joiners.iter().any(near))
+        {
+            return None;
+        }
+        let mut from = st.lane;
+        let mut before = self.net.lanes[from].length() - st.s - st.front;
+        for next in self.way_ahead(st) {
+            if before > LET_JOIN_LOOK {
+                break;
+            }
+            let mut beside = self.net.prev.get(next).into_iter().flatten();
+            let waits = beside.find_map(|&f| {
+                (f != from && !self.net.must_yield(from, f))
+                    .then(|| self.waits_at((f, next), LET_JOIN_AFTER, kept, by_lane))
+                    .flatten()
+            });
+            if let Some((id, there)) = waits {
+                let room = before - there - LET_JOIN_ROOM;
+                let least = if kept == Some(id) {
+                    -LET_JOIN_GIVES
+                } else {
+                    0.0
+                };
+                if room <= least {
+                    return None;
+                }
+                let cap = (LET_JOIN_SPEED.powi(2) + 2.0 * LET_JOIN_DECEL * room.max(0.0)).sqrt();
+                return (kept == Some(id) || st.speed < cap + 1.0).then_some((cap, id));
+            }
+            before += self.net.lanes[next].length();
+            from = next;
+        }
+        None
+    }
+
     /// Does somebody come to a joint of `way` from another lane at about the time a car `s` m
     /// along `lane` at `speed` gets there?
     fn runs_in(
@@ -389,13 +458,14 @@ impl TrafficSim {
                 let cars = by_lane.get(&f).into_iter().flatten();
                 let joins = cars.filter(|e| !e.3).any(|&(j, s, ..)| {
                     let o = &self.cars[j].state;
-                    let goes = o.planned_next.or_else(|| self.only_next(f));
+                    let goes = o.planned_next.or_else(|| self.net.only_next(f));
                     goes == Some(next) && close(len - s, o.speed)
-                }) || self.way_users.iter().any(|u| {
-                    u.lanes
-                        .iter()
-                        .any(|&(l, d)| l == f && close(d + len, u.speed))
-                });
+                }) || self.waits_at((f, next), 0.0, None, by_lane).is_some()
+                    || self.way_users.iter().any(|u| {
+                        u.lanes
+                            .iter()
+                            .any(|&(l, d)| l == f && close(d + len, u.speed))
+                    });
                 if joins {
                     return true;
                 }
@@ -905,6 +975,108 @@ mod tests {
                 "{kmh} km/h, {apart} m apart: {joined} got in, {road} went by, {hardest:.1} m/s²"
             );
         }
+    }
+
+    /// A motorway (lanes 0 to 2, and 3 to 5 beside them) that a slip road (6) joins in a junction
+    /// object, in three pieces (7 to 9).
+    fn joint_of_pieces() -> Network {
+        let object = |mut lane: crate::traffic::Lane, path: u16, priority: f32| {
+            (lane.source, lane.priority) = (2, priority);
+            lane.key = Some(crate::traffic::LaneKey {
+                tile: (0, 0),
+                id: 3,
+                path,
+            });
+            lane
+        };
+        let piece = |a: (f64, f64), b: (f64, f64), path: u16| {
+            let ends = vec![DVec3::new(a.0, a.1, 0.0), DVec3::new(b.0, b.1, 0.0)];
+            object(
+                LaneBuilder::polyline(ends, LaneKind::Street, 3.0),
+                path,
+                64.0,
+            )
+        };
+        let mut lanes = vec![
+            street(0.0, 0.0, 0.0, 2500.0),
+            object(street(0.0, 2500.0, 0.0, 40.0), 0, 192.0),
+            street(0.0, 2540.0, 0.0, 900.0),
+            street(-3.5, 0.0, 0.0, 2500.0),
+            object(street(-3.5, 2500.0, 0.0, 40.0), 2, 192.0),
+            street(-3.5, 2540.0, 0.0, 900.0),
+            street(3.6, 2300.0, 0.0, 200.0),
+            piece((3.6, 2500.0), (2.7, 2512.0), 1),
+            piece((2.7, 2512.0), (1.4, 2526.0), 3),
+            piece((1.4, 2526.0), (0.0, 2540.0), 4),
+        ];
+        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        let net = net_of(lanes, &[(3, 0), (4, 1), (5, 2)]);
+        let mut beside = net.crossings[8].iter();
+        assert!(beside.any(|c| c.other == 1 && !c.merge && c.joins));
+        net
+    }
+
+    /// A car comes by every 70 m at 72 km/h in both lanes of the motorway, and eight wait on the
+    /// slip road: how many get in within two minutes, and the hardest braking (m/s²).
+    fn joint_beside_a_stream() -> (usize, f32) {
+        let f = Fixture::new();
+        let mut t = traffic(&f, joint_of_pieces());
+        for k in 0..8 {
+            add_car(&mut t, &f, 6, 190.0 - 8.0 * k as f32, 0x31 + k, Some(0.0));
+        }
+        for k in 0..70 {
+            let at = 2450.0 - 70.0 * (k / 2) as f32;
+            add_car(&mut t, &f, 3 * (k % 2) as usize, at, 0x50 + k, Some(20.0));
+        }
+        t.cars.iter_mut().for_each(|c| c.state.max_speed_kmh = 72.0);
+        let mut hardest = 0.0f32;
+        let mut joined = std::collections::HashSet::new();
+        let slip: Vec<u64> = t.cars[..8].iter().map(|c| c.id).collect();
+        for _ in 0..2400 {
+            t.tick(0.05, None);
+            for c in &t.cars {
+                if c.state.speed > 2.0 {
+                    hardest = hardest.min(c.state.acc);
+                }
+                if slip.contains(&c.id) && [2, 5].contains(&c.state.lane) {
+                    joined.insert(c.id);
+                }
+            }
+        }
+        (joined.len(), hardest)
+    }
+
+    #[test]
+    fn cars_that_wait_to_join_a_motorway_are_let_in() {
+        let (joined, hardest) = joint_beside_a_stream();
+        assert!(joined >= 5, "only {joined} of 8 got in");
+        assert!(hardest > -4.0, "braked at {hardest:.1} m/s²");
+    }
+
+    /// A car comes to the joint at the same time as one on the motorway, 155 ways: in the few
+    /// where it cannot go ahead nor stop in time any more, that one brakes hard. (22 when the
+    /// pieces were crossings, 26 when a car beside the motorway always went on.)
+    #[test]
+    fn a_car_that_comes_to_a_joint_of_pieces_seldom_makes_anybody_brake_hard() {
+        let f = Fixture::new();
+        let mut hard = Vec::new();
+        for kmh in [30.0, 36.0, 45.0, 54.0, 70.0] {
+            for back in (0..31).map(|k| k as f32 * 5.0) {
+                let mut t = traffic(&f, joint_of_pieces());
+                add_car(&mut t, &f, 6, 150.0, 0x31, Some(kmh / 3.6));
+                let road = add_car(&mut t, &f, 0, 2450.0 - back, 0x50, Some(15.0));
+                t.cars[0].state.max_speed_kmh = kmh;
+                t.cars[1].state.max_speed_kmh = 67.0;
+                let brakes = (0..600).any(|_| {
+                    t.tick(0.05, None);
+                    t.cars.iter().any(|c| c.id == road && c.state.acc < -4.5)
+                });
+                if brakes {
+                    hard.push((kmh, back));
+                }
+            }
+        }
+        assert!(hard.len() <= 4, "(km/h, m behind): {hard:?}");
     }
 
     /// A lane that ends beside a road on which a car comes by every `apart` m at 90 km/h: how

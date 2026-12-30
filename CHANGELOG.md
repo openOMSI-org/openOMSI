@@ -8,6 +8,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Drive a company line**: each line on the *Companies* page has a **Drive** button. It starts the
+  game on the line's next departure, with a bus of the company.
+- **Cyclists in the traffic**: on the quiet streets of a map that has no bicycles of its own, some of the
+  random traffic now rides a bicycle, at the kerb and at 15 to 21 km/h. The people of the map ride them:
+  they wear a helmet, pedal, steer with both hands and put a foot down when they stop. In the dark they
+  have a small white lamp in front and a red one behind. Cars go past them when the other side
+  of the road is free; on a road with several lanes a timetable bus stays behind.
+  *Cyclists in the traffic* in the settings turns them off; on a phone they are off until you turn them on.
 - **You decide about mods between players**: no mod goes to or comes from other players until you
   have read and accepted the terms in the settings (*Share mods with other players*, off for
   everybody). Even then, only mods go whose author allows it with a file in the mod's folder
@@ -41,6 +49,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
   brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
   at night.
+- **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
+  avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
+  and a builders' store, beside the yard a brick factory and a works with silos. Behind them come woods, a
+  meadow with a path, fields, a town whose windows light up at night, and hills.
+- **The depot's signs name your own company** without a career too: the one of the *Companies* page you
+  changed last. A long name is written in two lines where that makes it easier to read.
 - **Scripts of objects can let one through**: `omsi.object.set_solid(id, false)` opens the way through a door
   for people and vehicles, `true` closes it.
 - **The test track's bus wash works**: *Refuel* and *Wash* in the game menu can be used inside it.
@@ -905,6 +919,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **No more holes with the sky in some windows (Enhanced)**: with an excavation in view, a bit of sky could
   show in a building's window, as at the swimming hall in Thüringer Wald.
+- **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
+  at its last simulation step under the time of the frame. It now tells where the car is at that time.
+- **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the
+  pedals of any bicycle stood still.
+- **The navigator knows the junctions a map sets along its roads**: it left them out, said *Off route* on the
+  right road and could then follow the way back of the trip, as on MarLines M1 of Grande Porto.
 - **No more squares of light at night (Enhanced)**: the light that lit surfaces throw back on walls and
   roads near them stood there in small squares and as a faint grid, coarsest with *Lightweight ambient
   occlusion*. It fades out softly again (#5511).
@@ -920,6 +940,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   normal one, and stayed on the slip road to its very end. They now move back over, and join the
   motorway as soon as there is room (#5544, #5545). Where a lane laid as a spline runs into another,
   a car that has to stop at its end takes its turn with a slow queue and keeps it once it has set off.
+- **AI cars get onto a motorway from a slip road made of several pieces**: they stopped at its end as at a
+  crossing and set off and stopped again, as at Arroteia on Grande Porto 2022. They now look for room to
+  join, and a car on the motorway slows down gently for one that has waited more than six seconds (#5623).
 - **Oncoming cars no longer brake hard for your bus in a bend** while you keep to your own lane. They
   still do when the bus leaves its lane or turns across their way (#5528).
 - **The view can come back after the look left and look right keys**, and after the same controller

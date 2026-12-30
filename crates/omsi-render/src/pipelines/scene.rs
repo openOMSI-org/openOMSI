@@ -658,6 +658,8 @@ pub(crate) struct Prepass {
     pub msaa_pipelines: Option<[wgpu::RenderPipeline; 6]>,
     pub eye_pipelines: Option<[wgpu::RenderPipeline; 6]>,
     pub pane_mask: Option<PaneMaskPipelines>,
+    /// (see `single_prefill`)
+    pub single_prefill: bool,
 }
 
 pub(crate) const PANE_MASK_TEXTURES: u32 = 17;
@@ -742,6 +744,7 @@ pub(crate) fn prepass(
         msaa_pipelines,
         eye_pipelines,
         pane_mask,
+        single_prefill: single_prefill(device.adapter_info().vendor),
     }
 }
 

@@ -29,9 +29,9 @@ d_name.png
 2
 
 [matl_emissive]
-0.7
-0.7
-0.7
+0.9
+0.9
+0.9
 1
 
 [NightMapMode]

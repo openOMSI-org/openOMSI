@@ -19,8 +19,10 @@ fn a_replay_of_another_map_or_bus_is_not_shown() {
 
 #[test]
 fn empty_row_tells_when_the_replay_shortcut_is_unbound() {
-    assert_eq!(empty_row(false), "No saved replays yet");
-    assert!(empty_row(true).contains("App shortcuts"));
+    crate::with_test_language("ENG", || {
+        assert_eq!(empty_row(false), "No saved replays yet");
+        assert!(empty_row(true).contains("App shortcuts"));
+    });
 }
 
 #[test]

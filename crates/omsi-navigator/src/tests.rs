@@ -204,7 +204,7 @@ fn a_way_back_joins_the_route_ahead() {
 /// The way back of a bus that missed the first of `stops`: the route goes round a loop (lanes
 /// 1 to 3) and on north (4), lane 5 is the short cut past the loop. The bus is on lane 6, which
 /// leads into `on`.
-fn way_after_a_missed_stop(on: &[usize], stops: &[(f64, f64)]) -> Vec<usize> {
+fn way_after_a_missed_stop(on: &[usize], stops: &[(f64, f64)], off_for: f32) -> Vec<usize> {
     let mut net = Network {
         lanes: vec![
             straight((0.0, 0.0), (0.0, 100.0)),
@@ -231,7 +231,7 @@ fn way_after_a_missed_stop(on: &[usize], stops: &[(f64, f64)]) -> Vec<usize> {
     n.global = Some(std::sync::Arc::new(net));
     n.set_route("trip", vec![0, 1, 2, 3, 4], true, 1);
     n.route.joined = true;
-    n.route.off_for = OFF_ROUTE_AFTER;
+    n.route.off_for = off_for;
     let mut f = destination_tests::frame(DVec3::new(-50.0, 100.0, 0.0));
     f.heading = 90.0;
     f.stops = stops
@@ -253,7 +253,7 @@ fn a_way_back_keeps_the_stops_after_a_missed_one() {
     let on_the_loop = (303.0, 250.0);
     for missed in [(3.0, -300.0), (3.0, 500.0)] {
         assert_eq!(
-            way_after_a_missed_stop(&[1, 5], &[missed, on_the_loop]),
+            way_after_a_missed_stop(&[1, 5], &[missed, on_the_loop], OFF_ROUTE_AFTER),
             [6, 1, 2, 3, 4],
             "missed at {missed:?}: behind the bus, or passed again after the loop"
         );
@@ -266,9 +266,14 @@ fn a_way_back_goes_past_a_stop_that_cannot_be_reached() {
     for cut_off in [&[(303.0, 390.0)][..], &[(303.0, 250.0), (150.0, 403.0)]] {
         let stops = [&[(3.0, -300.0)], cut_off].concat();
         assert_eq!(
-            way_after_a_missed_stop(&[5], &stops),
+            way_after_a_missed_stop(&[5], &stops, SKIP_STOP_AFTER),
             [6, 5, 4],
             "{stops:?}"
+        );
+        assert_eq!(
+            way_after_a_missed_stop(&[5], &stops, OFF_ROUTE_AFTER),
+            [0, 1, 2, 3, 4],
+            "too soon to give up a stop: {stops:?}"
         );
     }
 }
