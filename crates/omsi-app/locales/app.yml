@@ -657,6 +657,10 @@ _version: 2
   en: "Passengers are switched off. Turn them on in the launcher, under Day & weather"
 "Passengers board by the destination sign only":
   en: "Passengers board by the destination sign only"
+"Passengers sway with the bus":
+  en: "Passengers sway with the bus"
+"People in your bus lean forwards when you brake and outwards in a bend, each a little differently; those who sit only slightly. Harder driving shows more. The natural passenger animations sway in any case":
+  en: "People in your bus lean forwards when you brake and outwards in a bend, each a little differently; those who sit only slightly. Harder driving shows more. The natural passenger animations sway in any case"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
   en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
 "Riders in the aisle make way":
@@ -10018,6 +10022,28 @@ _version: 2
   en: "Replay"
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)":
   en: "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)"
+"Saved replays...":
+  en: "Saved replays..."
+"No saved replays yet":
+  en: "No saved replays yet"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record":
+  en: "No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record"
+"Watch a drive you saved again":
+  en: "Watch a drive you saved again"
+"S: save this replay":
+  en: "S: save this replay"
+"Replay saved: {name}":
+  en: "Replay saved: {name}"
+"The replay could not be saved: {error}":
+  en: "The replay could not be saved: {error}"
+"The replay cannot be read (saved by openOMSI {version})":
+  en: "The replay cannot be read (saved by openOMSI {version})"
+"Not installed here: {name}":
+  en: "Not installed here: {name}"
+"This replay was made on the map {name}: start a drive there first":
+  en: "This replay was made on the map {name}: start a drive there first"
+"This replay needs the bus {name}: take it and open the replay again":
+  en: "This replay needs the bus {name}: take it and open the replay again"
 "Nothing recorded yet":
   en: "Nothing recorded yet"
 "The replay needs a bus with you at the wheel":
@@ -10074,6 +10100,10 @@ _version: 2
   en: "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does":
   en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
+"Cyclists in the traffic":
+  en: "Cyclists in the traffic"
+"On quiet streets some of the random traffic rides a bicycle, on maps that bring no bicycles of their own":
+  en: "On quiet streets some of the random traffic rides a bicycle, on maps that bring no bicycles of their own"
 "Quiet and busy days":
   en: "Quiet and busy days"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":

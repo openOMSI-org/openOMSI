@@ -32,7 +32,9 @@ impl Traffic {
     /// Build the network from the lanes collected by `World::build_scene` and load the AI
     /// car types of the map's `ailists.cfg` (the `[aigroup_2]` groups that are not depots).
     pub fn new(root: &Path, world: &World, target: usize) -> Result<Traffic> {
-        let (lanes, parked_cars, _, lane_tiles, new_lights) = take_from_tiles(&world.traffic_inbox);
+        let (mut lanes, parked_cars, _, lane_tiles, new_lights) =
+            take_from_tiles(&world.traffic_inbox);
+        world.data().map.closures.mark(&mut lanes);
         let mut net = Network {
             lanes,
             // (`[lht]`: priority to the left, passing on the right, keeping left)
@@ -188,6 +190,7 @@ impl Traffic {
             group_uvg,
             uvg_defaults,
         };
+        let bicycle = own_bicycle(root, &random);
         let mut sim = TrafficSim::assemble(
             root,
             net,
@@ -204,6 +207,7 @@ impl Traffic {
         sim.laws =
             omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
         sim.extended = extended;
+        sim.cyclists.bicycle = bicycle;
         let mut traffic = Traffic::with_sim(sim, root);
         traffic.sim.police.available = traffic.has_police();
         Ok(traffic)
@@ -212,8 +216,10 @@ impl Traffic {
     /// Take in what the tiles loaded since the last call handed over (`inbox`): their lanes
     /// (linked into the network, whose existing indices stay valid), their parked cars
     /// (sorted onto the lanes once those are in) and the light programs of their crossings.
-    pub fn add_tiles(&mut self, inbox: &Inbox<TrafficArrival>) -> usize {
-        let (new, parked_cars, parked_anew, tiles, new_lights) = take_from_tiles(inbox);
+    pub fn add_tiles(&mut self, world: &World) -> usize {
+        let inbox = &world.traffic_inbox;
+        let (mut new, parked_cars, parked_anew, tiles, new_lights) = take_from_tiles(inbox);
+        world.data().map.closures.mark(&mut new);
         let n = new.len();
         let mut added = self.sim.net.lanes.len()..self.sim.net.lanes.len();
         if n > 0 {
@@ -269,6 +275,7 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.overtaking.on = settings.ai_overtake_buses;
     sim.drivers_greet = settings.ai_greet;
     sim.greeting_flash.on = settings.ai_greet_flash;
+    sim.cyclists.on = settings.ai_cyclists;
     sim.varied_days = settings.ai_varied_days;
     sim.drive_through_parked = settings.ai_drive_through_parked;
     sim.reaction_factor = settings.ai_reaction;
@@ -323,6 +330,19 @@ pub(super) fn take_from_tiles(
             ))
     });
     (new, parked, parked_anew, tiles, lights)
+}
+
+/// openOMSI's bicycle, for a map whose traffic has none of its own.
+fn own_bicycle(root: &Path, random: &RandomTypes) -> Option<Arc<VehicleType>> {
+    use omsi_sim::ai_traffic::{cyclists, model::is_bicycle};
+    if random.types.iter().any(|t| is_bicycle(&t.0.def)) {
+        return None;
+    }
+    let path = omsi_cfg::resolve_path(root, cyclists::BICYCLE);
+    VehicleType::load_ai(root, &path)
+        .map_err(|e| log::warn!("cyclists: {}: {e:#}", path.display()))
+        .ok()
+        .map(Arc::new)
 }
 
 /// Load the AI car types of the map's `ailists.cfg` that make its random traffic.
