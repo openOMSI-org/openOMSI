@@ -164,7 +164,7 @@ impl TrafficSim {
     pub(super) fn fast_joint(&self, a: usize, b: usize) -> bool {
         [a, b]
             .iter()
-            .any(|&l| self.net.lanes[l].speed_limit_or_default_kmh(&self.laws) >= FAST_KMH)
+            .any(|&l| self.net.lanes[l].nominal_speed_limit_kmh(&self.laws) >= FAST_KMH)
     }
 
     /// The cars on lane `f` that go on into `next`, each with its place on `f`; `far`: also
@@ -270,7 +270,7 @@ impl TrafficSim {
                     let d = joint.start() - p.at((p.length() - 30.0).max(0.0)).0;
                     (d.x * h.cos() - d.y * h.sin()).abs()
                 };
-                return joint.speed_limit_or_default_kmh(&self.laws) >= FAST_KMH && bends(from) > bends(before) + 0.5;
+                return joint.nominal_speed_limit_kmh(&self.laws) >= FAST_KMH && bends(from) > bends(before) + 0.5;
             }
             from = l;
         }
@@ -282,7 +282,7 @@ impl TrafficSim {
     fn fast_road_over(&self, way: impl Iterator<Item = usize>) -> bool {
         let mut d = 0.0;
         for lane in way.map(|l| &self.net.lanes[l]) {
-            if lane.speed_limit_or_default_kmh(&self.laws) < FAST_KMH {
+            if lane.nominal_speed_limit_kmh(&self.laws) < FAST_KMH {
                 return true;
             }
             d += lane.length();

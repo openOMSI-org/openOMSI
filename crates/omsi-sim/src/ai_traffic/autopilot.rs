@@ -703,7 +703,7 @@ fn places(net: &Network, way: &Way, laws: &TrafficLaws) -> Vec<Place> {
             at = from.lerp(at, w * w * (3.0 - 2.0 * w));
         }
         let limit = if lane.adjusted_speed_limit_kmh(laws) > 0.0 {
-            lane.speed_limit_or_default_kmh(laws).min(TOP)
+            lane.nominal_speed_limit_kmh(laws).min(TOP)
         } else {
             NO_LIMIT
         };
