@@ -65,8 +65,10 @@ impl crate::vehicle::PaintScheme {
 impl crate::VehicleType {
     /// The paint schemes a bus of the traffic draws from.
     pub fn traffic_schemes(&self) -> Vec<usize> {
+        // (openOMSI's own bicycle has no other paints)
+        let ours = omsi_cfg::builtin::is_ours(&self.def.path);
         (0..self.paint_schemes.len())
-            .filter(|i| !self.paint_schemes[*i].only_when_named())
+            .filter(|i| ours || !self.paint_schemes[*i].only_when_named())
             .collect()
     }
 

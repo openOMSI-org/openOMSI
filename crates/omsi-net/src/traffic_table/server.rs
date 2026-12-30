@@ -295,6 +295,26 @@ impl ClientSync {
         }
     }
 
+    /// Take one of two beats half a `SNAP_INTERVAL` apart, the one fewer of the `others` keep:
+    /// the table is then written twice an interval, however many the players.
+    pub fn share_beat<'a>(&mut self, others: impl Iterator<Item = &'a ClientSync>) {
+        let mut first = None;
+        let mut kept = [0; 2];
+        for o in others {
+            let off = (o.acc - *first.get_or_insert(o.acc)).rem_euclid(SNAP_INTERVAL);
+            kept[((off / SNAP_INTERVAL * 2.0).round() as usize) % 2] += 1;
+        }
+        if let Some(acc) = first {
+            let late = if kept[1] < kept[0] { 0.5 } else { 0.0 };
+            self.acc = (acc + late * SNAP_INTERVAL) % SNAP_INTERVAL;
+        }
+    }
+
+    /// Whether the next `publish`, `dt` later, tells anything.
+    pub fn due(&self, dt: f32) -> bool {
+        self.acc + dt + 1.0e-4 >= SNAP_INTERVAL
+    }
+
     /// The datagrams of this moment for a client at `viewer`: none while it is not time for
     /// a snapshot (`SNAP_HZ`). `now` is the table's clock (s), `host_ms` the stamp.
     pub fn publish(
@@ -305,8 +325,9 @@ impl ClientSync {
         host_ms: u32,
         now: f64,
     ) -> Vec<Vec<u8>> {
+        let due = self.due(dt);
         self.acc += dt;
-        if self.acc + 1.0e-4 < SNAP_INTERVAL {
+        if !due {
             return Vec::new();
         }
         self.acc = (self.acc - SNAP_INTERVAL).clamp(0.0, SNAP_INTERVAL);

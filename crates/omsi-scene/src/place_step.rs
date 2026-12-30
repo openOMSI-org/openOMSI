@@ -786,10 +786,9 @@ impl World {
                 || ot.model.no_distance_check
                 || ot.model.meshes.iter().any(|m| m.no_distance_check);
             let near_only = stand_in_area(&ot, &xf, pos, (p.tx, p.ty));
+            let own_light = crate::place::own_lights(&ot).contains(&true);
             for inst in all_instances.iter().chain(&lod_instances) {
-                scene.instances[*inst].shadow_owner = (ot.sco.crash_mode_pole.is_some()
-                    || ot.sco.is_petrol_station)
-                    .then_some(collision_key);
+                scene.instances[*inst].shadow_owner = own_light.then_some(collision_key);
                 scene.instances[*inst].presurface =
                     ot.sco.render_type == omsi_scenery::sco::RenderType::PreSurface;
                 renderer.set_object_culling(scene, *inst, radius, detail, any_distance);
@@ -1065,6 +1064,9 @@ impl World {
             renderer.set_omsi_caster(scene, i, ot.mesh_casts.get(mi).copied().unwrap_or(false));
             i
         };
+        if ot.sco.no_sun_shadow {
+            renderer.set_casts_shadow(scene, inst, false);
+        }
         if let Some(inst) = scene.instances.get_mut(inst) {
             inst.render_phase = render_phase;
             if surface {

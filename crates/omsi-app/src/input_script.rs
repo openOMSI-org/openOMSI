@@ -936,6 +936,9 @@ impl App {
             let (cabin, wave) = (bound!("cabin_temperature"), bound!("wave"));
             let (replay, autopilot) = (bound!("replay"), bound!("autopilot"));
             self.shortcut_services(change, cabin, wave, replay, autopilot);
+            if bound!("exercise_again") {
+                self.exercise_again();
+            }
             let said = [bound!("answer_1"), bound!("answer_2"), bound!("answer_3")];
             if let Some(k) = said.iter().position(|s| *s) {
                 crate::game_panels::question::answer(self, k);

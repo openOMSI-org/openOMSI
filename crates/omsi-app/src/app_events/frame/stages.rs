@@ -170,7 +170,7 @@ impl frame_stages::Stage for WindowStage {
             Duty => stage("duty", P::Sim, Role::Duty, &[G::Duty, G::Player, G::People, G::Clock, G::World, G::Net, G::Input, G::Menus, G::Traffic, G::Sound, G::View, G::Gfx], &[G::Duty, G::Player, G::Integrations, G::Ui, G::Net], Profile::Key(K::Duty)),
             Integrations => stage("integrations", P::Sim, Role::Own, &[G::Integrations, G::Player, G::Duty, G::World, G::Net, G::Input, G::Clock, G::Weather, G::Traffic, G::People, G::Sound, G::View, G::Ui, G::Gfx, G::Perf], &[G::Integrations, G::Player, G::Menus, G::Duty], Profile::Key(K::Integrations)),
             ViewKeys => stage("view_keys", P::Input, Role::Own, super::view_keys::ViewKeysCx::READS, super::view_keys::ViewKeysCx::WRITES, Profile::Key(K::ViewKeys)),
-            Drawn => stage("drawn", P::Present, Role::Own, &[G::Clock, G::Net, G::World, G::People, G::Traffic, G::Player, G::View, G::Gfx, G::Integrations], &[G::Player, G::Traffic, G::People, G::View, G::Gfx, G::Integrations], Profile::Key(K::Player)),
+            Drawn => stage("drawn", P::Present, Role::Own, &[G::Clock, G::Net, G::World, G::People, G::Traffic, G::Player, G::View, G::Gfx, G::Integrations, G::Menus, G::Duty, G::Ui], &[G::Player, G::Traffic, G::People, G::View, G::Gfx, G::Integrations], Profile::Key(K::Player)),
             Weather => StageInfo { gives: &[Carry::Daylight], ..stage("weather", P::Sim, Role::Clock, &[G::Clock, G::Weather, G::World, G::Net, G::Ui, G::Perf], &[G::Clock, G::Weather, G::Traffic, G::Player, G::Gfx], Profile::Key(K::Weather)) },
             Lights => StageInfo { takes: &[Carry::Time, Carry::Daylight], ..stage("lights", P::Present, Role::Surroundings, super::surroundings::LightsCx::READS, super::surroundings::LightsCx::WRITES, Profile::Key(K::LightsAndRain)) },
             Scripted => StageInfo { takes: &[Carry::Time, Carry::Daylight], ..stage("scripted", P::Present, Role::Own, super::surroundings::ScriptedCx::READS, super::surroundings::ScriptedCx::WRITES, Profile::Key(K::Scripted)) },
@@ -179,7 +179,7 @@ impl frame_stages::Stage for WindowStage {
             Ui => StageInfo { gives: &[Carry::VrNavDisplay], ..stage("ui", P::Ui, Role::Own, &[G::Menus, G::Player, G::Duty, G::People, G::Integrations, G::Input, G::World, G::Clock, G::Weather, G::Traffic, G::Net, G::Sound, G::View, G::Perf], &[G::Ui, G::Gfx, G::Menus], Profile::Inner) },
             Lighting => StageInfo { takes: &[Carry::Time, Carry::Daylight], gives: &[Carry::Lighting], ..stage("lighting", P::Output, Role::Own, &[G::Net, G::World, G::Clock, G::View], super::present::LightingCx::WRITES, Profile::Key(K::Lighting)) },
             TraceLook => StageInfo { takes: &[], ..stage("trace_look", P::Output, Role::Own, super::TraceLookCx::READS, super::TraceLookCx::WRITES, Profile::None) },
-            Render => StageInfo { takes: &[Carry::Time, Carry::Lighting, Carry::VrNavDisplay], ..stage("render", P::Output, Role::Picture, &[G::Gfx, G::View, G::Ui, G::Input, G::Menus, G::Clock, G::World, G::Traffic, G::People, G::Duty, G::Net], &[G::Gfx, G::Perf, G::Integrations, G::Player], Profile::Inner) },
+            Render => StageInfo { takes: &[Carry::Time, Carry::Lighting, Carry::VrNavDisplay], ..stage("render", P::Output, Role::Picture, &[G::Gfx, G::View, G::Ui, G::Input, G::Menus, G::Clock, G::World, G::Traffic, G::People, G::Sound, G::Duty, G::Net], &[G::Gfx, G::Perf, G::Integrations, G::Player], Profile::Inner) },
         }
     }
 }

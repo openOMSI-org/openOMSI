@@ -107,6 +107,8 @@ pub(crate) struct Panel {
 
 #[derive(Default)]
 pub(crate) struct MirrorHud {
+    /// The beeps and the reversing camera (the `parking_aid` setting).
+    pub(crate) parking: crate::parking_aid::ParkingAid,
     pub enabled: bool,
     pub panels: Vec<Panel>,
     /// The editor is on: the mouse and a few keys work on the panels.

@@ -70,6 +70,9 @@ impl App {
         if pressed && self.press_ride_button() {
             return;
         }
+        if pressed && self.pick_up_lost_property() {
+            return;
+        }
         // a page (`[htmltexture]`) on a scenery object: pressed and released like the bus's own
         if self.html_object_click(pressed) {
             return;

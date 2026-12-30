@@ -21,6 +21,13 @@ pub(crate) fn load_rows(
 }
 
 pub(super) fn run_saves(app: &mut App, kind: &ListKind, verb: &str, arg: &str) -> Option<ListKind> {
+    if matches!(kind, ListKind::Replays) {
+        if verb == "replay" && !arg.is_empty() {
+            app.close_game_menu();
+            app.open_replay(std::path::Path::new(arg));
+        }
+        return None;
+    }
     if matches!(kind, ListKind::LoadSaves) {
         if verb == "load" && !arg.is_empty() {
             app.close_game_menu();

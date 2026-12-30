@@ -4,6 +4,7 @@
 //! time the bus reaches or leaves a stop, so it is there however the session ends.
 
 use crate::career::{EARLY_DEPARTURE, LATE_ARRIVAL};
+use crate::eco::Eco;
 use crate::score::{Part, Score, Tally, stop_mark};
 use omsi_sim::timetable_run::{PlannedTrip, PlayerDuty};
 use std::path::{Path, PathBuf};
@@ -25,6 +26,13 @@ struct Row {
     last: bool,
     /// The bus's odometer when it came to the stop (km).
     odo: Option<f64>,
+    /// How much of its delay a breakdown on the way excuses (s).
+    excused: f64,
+}
+
+/// `late` s without what a breakdown excuses of it; what was early stays so.
+fn own_late(late: f64, excused: f64) -> f64 {
+    (late - excused).max(late.min(0.0))
 }
 
 impl Row {
@@ -45,7 +53,7 @@ impl Row {
         let late = !self.first
             && self
                 .arrived
-                .is_some_and(|a| (a - self.plan.0).round() > LATE_ARRIVAL);
+                .is_some_and(|a| own_late(a - self.plan.0, self.excused).round() > LATE_ARRIVAL);
         let early = !self.last
             && self
                 .left
@@ -61,7 +69,7 @@ impl Row {
         let late = self.arrived.filter(|_| !self.first);
         let early = self.left.filter(|_| !self.last);
         stop_mark(
-            late.map_or(0.0, |a| a - self.plan.0),
+            late.map_or(0.0, |a| own_late(a - self.plan.0, self.excused)),
             early.map_or(0.0, |l| self.plan.1 - l),
         )
     }
@@ -95,6 +103,8 @@ pub struct TripSummary {
     pub punctuality: f64,
     /// How late the bus came to the stops it served, on average (s; negative: early).
     pub delay: Option<f64>,
+    /// The most a breakdown delayed the bus at one of the stops (s): not the driver's doing.
+    pub breakdown: f64,
     pub driven: Option<f64>,
     /// What was counted on the way; none for a trip the bus was not driven on.
     pub tally: Option<Tally>,
@@ -176,6 +186,11 @@ impl TripSummary {
                 letters.as_str()
             ));
         }
+        if let Some(eco) = self.tally.as_ref().and_then(Eco::of) {
+            for (label, value) in eco.rows() {
+                out.push_str(&format!("\n{}: {value}", tr(label)));
+            }
+        }
         out.push_str("\n\n");
         let score = self.score();
         for (part, mark) in score.parts {
@@ -217,6 +232,10 @@ impl TripSummary {
             (Part::Punctuality, _) => {
                 let mut out = vec![("On time", format!("{}/{all}", self.on_time))];
                 out.extend(some((all - served) as i32, "Not served"));
+                if self.breakdown >= 30.0 {
+                    let minutes = (self.breakdown / 60.0).ceil();
+                    out.push(("Delayed by a breakdown", format!("{minutes:.0} min")));
+                }
                 out
             }
             (Part::Smoothness, Some(t)) if t.ridden_metres > 0.0 => or_none(
@@ -314,6 +333,8 @@ pub struct Journey {
     /// Where the duty was taken up (trip, stop): the stops of that trip before it were never
     /// the driver's to serve.
     taken_at: Option<(usize, usize)>,
+    /// What a breakdown has cost and the bus has not made up yet (s).
+    excused: f64,
 }
 
 impl Journey {
@@ -353,6 +374,7 @@ impl Journey {
                     first: k == 0,
                     last: k + 1 == n,
                     odo: None,
+                    excused: 0.0,
                 });
             }
         }
@@ -370,6 +392,7 @@ impl Journey {
             still: 0.0,
             resume: None,
             taken_at: None,
+            excused: 0.0,
         }
     }
 
@@ -392,10 +415,17 @@ impl Journey {
                     "arrived": r.arrived,
                     "left": r.left,
                     "odometer": r.odo,
+                    "excused": r.excused,
                 })
             })
             .collect();
-        serde_json::json!({ "line": self.key.0, "tour": self.key.1, "stops": stops }).to_string()
+        serde_json::json!({
+            "line": self.key.0,
+            "tour": self.key.1,
+            "stops": stops,
+            "excused": self.excused,
+        })
+        .to_string()
     }
 
     /// A saved game's log (`saved_text`), waiting to be taken up by the duty it was saved on.
@@ -416,6 +446,7 @@ impl Journey {
             still: 0.0,
             resume: Some(text.to_string()),
             taken_at: None,
+            excused: 0.0,
         })
     }
 
@@ -430,6 +461,7 @@ impl Journey {
         {
             return 0;
         }
+        self.excused = v["excused"].as_f64().unwrap_or(0.0);
         let mut n = 0;
         for s in v["stops"].as_array().into_iter().flatten() {
             let (Some(trip), Some(stop)) = (s["trip"].as_u64(), s["stop"].as_u64()) else {
@@ -443,6 +475,7 @@ impl Journey {
                 r.arrived = s["arrived"].as_f64();
                 r.left = s["left"].as_f64();
                 r.odo = s["odometer"].as_f64();
+                r.excused = s["excused"].as_f64().unwrap_or(0.0);
                 n += 1;
             }
         }
@@ -521,6 +554,9 @@ impl Journey {
             .filter_map(|r| Some(r.arrived? - r.plan.0))
             .collect();
         let delay = (!delays.is_empty()).then(|| delays.iter().sum::<f64>() / delays.len() as f64);
+        let breakdown = (rows.iter())
+            .filter_map(|r| Some((r.arrived? - r.plan.0).min(r.excused)))
+            .fold(0.0, f64::max);
         let name = self.trips.get(t).cloned().unwrap_or_default();
         let s = TripSummary {
             title: name.title,
@@ -533,6 +569,7 @@ impl Journey {
             on_time,
             punctuality,
             delay,
+            breakdown,
             driven,
             tally,
             stem,
@@ -571,8 +608,10 @@ impl Journey {
     /// The bus arrived at stop `at` (trip, stop) `late` s after its time (negative: early).
     /// True when that is news.
     fn arrived(&mut self, at: (usize, usize), late: f64) -> bool {
+        let excused = self.excused;
         match self.row(at) {
             Some(r) if r.arrived.is_none() => {
+                r.excused = excused;
                 r.arrived = Some(r.plan.0 + late);
                 true
             }
@@ -582,10 +621,28 @@ impl Journey {
 
     /// The bus left stop `at`, having arrived and left `late` s after its times.
     fn left(&mut self, at: (usize, usize), late: (f64, f64)) -> bool {
+        let excused = self.excused;
+        // (what the bus has made up by now excuses nothing further on)
+        self.excused = excused.min(late.1.max(0.0));
         let Some(r) = self.row(at) else { return false };
-        r.arrived.get_or_insert(r.plan.0 + late.0);
+        if r.arrived.is_none() {
+            r.arrived = Some(r.plan.0 + late.0);
+            r.excused = excused;
+        }
         r.left = Some(r.plan.1 + late.1);
         true
+    }
+
+    /// The bus stood `seconds` broken down: the stops from here on are excused as much.
+    pub fn broken_down(&mut self, seconds: f64) {
+        self.excused += seconds.max(0.0);
+    }
+
+    /// `late` s at stop `at` (trip, stop) without what a breakdown excuses of it.
+    pub fn own_lateness(&self, at: (usize, usize), late: f64) -> f64 {
+        let row = (self.rows.iter()).find(|r| r.trip == at.0 && r.stop == at.1);
+        let there = row.filter(|r| r.arrived.is_some());
+        own_late(late, there.map_or(self.excused, |r| r.excused))
     }
 
     fn row(&mut self, (trip, stop): (usize, usize)) -> Option<&mut Row> {
@@ -1231,5 +1288,59 @@ mod tests {
             assert_eq!(s.served, (1, 2), "line {line} tour {tour}");
         }
         assert!(Journey::from_saved("not a log").is_none());
+    }
+
+    /// A breakdown's delay is told in the summary and costs no punctuality; what the bus is
+    /// late beyond it does, and what it makes up excuses nothing later on.
+    #[test]
+    fn a_breakdown_excuses_its_delay_and_no_more() {
+        let row = |stop: usize| Row {
+            trip: 0,
+            stop,
+            name: format!("S{stop}"),
+            plan: (stop as f64 * 300.0, stop as f64 * 300.0),
+            arrived: None,
+            left: None,
+            first: stop == 0,
+            last: stop == 4,
+            odo: None,
+            excused: 0.0,
+        };
+        let mut j = Journey {
+            key: ("5".into(), "1".into(), 0),
+            head: String::new(),
+            trips: vec![TripName::default()],
+            rows: (0..5).map(row).collect(),
+            dir: std::env::temp_dir(),
+            path: None,
+            ready: None,
+            last: None,
+            still: 0.0,
+            resume: None,
+            taken_at: None,
+            excused: 0.0,
+        };
+        j.left((0, 0), (0.0, 0.0));
+        j.broken_down(900.0);
+        assert!(j.arrived((0, 1), 900.0));
+        assert_eq!(j.own_lateness((0, 1), 900.0), 0.0);
+        j.left((0, 1), (900.0, 900.0));
+        j.arrived((0, 2), 1500.0);
+        assert_eq!(j.own_lateness((0, 2), 1500.0), 600.0);
+        // (made up at a long stand, then late anew)
+        j.left((0, 2), (1500.0, 0.0));
+        j.arrived((0, 3), 400.0);
+        assert_eq!(j.own_lateness((0, 3), 400.0), 400.0);
+        j.left((0, 3), (400.0, 0.0));
+        j.arrived((0, 4), 0.0);
+        let s = j
+            .trip_ended(0, None, |_| false, |km| km.to_string())
+            .unwrap();
+        assert_eq!((s.breakdown, s.on_time), (900.0, 3));
+        let note = s.note(Part::Punctuality);
+        assert!(
+            note.contains(&("Delayed by a breakdown", "15 min".to_string())),
+            "{note:?}"
+        );
     }
 }

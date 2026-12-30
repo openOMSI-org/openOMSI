@@ -11,6 +11,12 @@ pub use laid_way::Way;
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
 /// time and for the steering to look beyond the junction.
 const PLAN_AHEAD: f32 = 90.0;
+
+/// How much further ahead (m) a car over 50 km/h plans its way and is seen coming at a
+/// junction: a lorry takes 10 s to get across.
+pub fn fast_reach(speed: f32) -> f32 {
+    (speed - 50.0 / 3.6).max(0.0) * 12.0
+}
 /// At most this many lanes are planned ahead (junction pieces can be a few metres long).
 const PLAN_LANES: usize = 10;
 /// Linked lanes may end up to 1.5 m apart; over this many metres on either side of a joint
@@ -31,6 +37,8 @@ pub struct AiState {
     pub veh_type: i32,
     /// Set once at placement so the script pedals need no vehicle path lookup per tick.
     pub is_bicycle: bool,
+    /// One of openOMSI's own cyclists: rides at the kerb of quiet streets (`cyclists`).
+    pub cyclist: bool,
     pub lane: usize,
     pub s: f32,
     pub speed: f32,
@@ -315,6 +323,16 @@ const BRAKE_LIGHT_MIN: f32 = 0.6;
 /// How hard a driver slows for a bend ahead (m/s²): early and gently. At 2 m/s² the car ran
 /// up to the bend's speed profile and then braked at once, a jolt before every turn.
 const BEND_DECEL: f32 = 1.2;
+/// Further than this from the bend (m) a fast driver slows harder (m/s²).
+const FAR_BEND: f32 = 130.0;
+const FAR_BEND_DECEL: f32 = 3.0;
+
+/// The speed `d` metres before a bend taken at `v`.
+fn bend_approach(v: f32, d: f32) -> f32 {
+    let (near, far) = (d.clamp(0.0, FAR_BEND), (d - FAR_BEND).max(0.0));
+    (v * v + 2.0 * (BEND_DECEL * near + FAR_BEND_DECEL * far)).sqrt()
+}
+
 /// Braking gentler than this (m/s²) is put on at `BRAKE_JERK`, not in one step.
 const GENTLE_BRAKE: f32 = 2.5;
 const BRAKE_JERK: f32 = 5.0;
@@ -354,6 +372,7 @@ impl AiState {
             traffic_pool: None,
             veh_type: 0,
             is_bicycle: false,
+            cyclist: false,
             lane,
             s,
             speed: 0.0,
@@ -506,19 +525,6 @@ impl AiState {
         if !way_on.is_empty() {
             choices = way_on;
         }
-        // and a way that goes on rather than into the end of the network, where there is
-        // the choice (the map's edge is where OMSI takes its cars away; a village like
-        // Grundorf had a queue of twenty growing at the end of its one outbound road)
-        if l.kind == LaneKind::Street && net.reach.len() == net.lanes.len() {
-            let through: Vec<usize> = choices
-                .iter()
-                .copied()
-                .filter(|&n| net.reach[n] >= DEAD_END)
-                .collect();
-            if !through.is_empty() {
-                choices = through;
-            }
-        }
         // Nothing open on but lanes of density 0 (a junction whose paths the map gives no
         // traffic of their own, as Berlin-Spandau's): Omsi.exe's `[rule] trafficdensity` is
         // where and how often it puts cars on the road, not where they may drive, so a car
@@ -551,6 +557,19 @@ impl AiState {
                 })
                 .collect();
         }
+        // Zero-density turns can also lead to a visible road end. Check them
+        // after restoring the legal choices, before picking a turn at random.
+        if choices.len() > 1 && choices.iter().any(|&n| !net.leads_to_visible_end(n)) {
+            choices.retain(|&n| !net.leads_to_visible_end(n));
+        }
+        // Prefer a through road even before the camera marks visible ends.
+        if choices.len() > 1
+            && l.kind == LaneKind::Street
+            && net.reach.len() == net.lanes.len()
+            && choices.iter().any(|&n| net.reach[n] >= DEAD_END)
+        {
+            choices.retain(|&n| net.reach[n] >= DEAD_END);
+        }
         if self.turn_wish != 0 {
             let wished: Vec<usize> = choices
                 .iter()
@@ -561,6 +580,9 @@ impl AiState {
                 choices = wished;
                 self.turn_wish = 0;
             }
+        }
+        if self.cyclist {
+            choices = super::quiet_ways(net, choices);
         }
         if l.kind == LaneKind::Street {
             choices = self.not_driven(choices, plan); // (before the detours: a ring's exit may be one)
@@ -611,7 +633,7 @@ impl AiState {
         let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
         let rest = net.lanes[self.lane].length() - self.s;
         if self.planned_next.is_some()
-            && (rest + planned >= PLAN_AHEAD || self.ahead.len() >= PLAN_LANES)
+            && (rest + planned >= self.plan_reach() || self.ahead.len() >= PLAN_LANES)
         {
             return;
         }
@@ -627,7 +649,7 @@ impl AiState {
         self.plan_next(net);
         let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
         let rest = net.lanes[self.lane].length() - self.s;
-        rest + planned < PLAN_AHEAD && self.ahead.len() < PLAN_LANES
+        rest + planned < self.plan_reach() && self.ahead.len() < PLAN_LANES
     }
 
     /// It stands where its road ends, without a route any more.
@@ -640,11 +662,15 @@ impl AiState {
         (self.speed, self.acc) = (0.0, 0.0);
     }
 
+    fn plan_reach(&self) -> f32 {
+        PLAN_AHEAD + fast_reach(self.speed)
+    }
+
     /// Choose lanes after `from` (which has `rest` metres left) until `plan` covers
-    /// `PLAN_AHEAD` metres.
+    /// `plan_reach` metres.
     fn extend_plan(&mut self, net: &Network, from: usize, rest: f32, plan: &mut Vec<usize>) {
         let mut dist = rest + plan.iter().map(|&l| net.lanes[l].length()).sum::<f32>();
-        while dist < PLAN_AHEAD && plan.len() <= PLAN_LANES {
+        while dist < self.plan_reach() && plan.len() <= PLAN_LANES {
             let last = plan.last().copied().unwrap_or(from);
             match self.choose_after(net, last, plan) {
                 Some(n) => {
@@ -796,7 +822,10 @@ impl AiState {
     }
 
     fn bend_reach(&self) -> f32 {
-        (self.speed * self.speed / (2.0 * BEND_DECEL) + 12.0).min(130.0)
+        let gently = self.speed * self.speed / (2.0 * BEND_DECEL);
+        let stop =
+            gently.min(FAR_BEND) + (gently - FAR_BEND).max(0.0) * BEND_DECEL / FAR_BEND_DECEL;
+        (stop + 12.0).min(280.0)
     }
 
     fn bend_lat(&self) -> f32 {
@@ -853,7 +882,7 @@ impl AiState {
                 break;
             }
             if let Some(v) = v {
-                best = best.min((v * v + 2.0 * BEND_DECEL * (d - 2.5).max(0.0)).sqrt());
+                best = best.min(bend_approach(v, d - 2.5));
             }
         }
         best
@@ -875,7 +904,7 @@ impl AiState {
                 // (a bend may begin anywhere up to a sample's spacing before the sample
                 // that finds it: the speed is taken from there, or the car met the start of
                 // a tight turn half a metre after its profile had allowed 1 m/s more)
-                best = best.min((v * v + 2.0 * BEND_DECEL * (d - 2.5).max(0.0)).sqrt());
+                best = best.min(bend_approach(v, d - 2.5));
             }
             d = next;
             next += 2.5;
@@ -1097,6 +1126,27 @@ impl AiState {
                 0.01 * idm + 0.99 * (cah + b * ((idm - cah) / b).tanh())
             };
             out = out.min(acc_lead);
+            // In a city queue, react to brake lights before the gap closes.
+            // At fast joins the lead can switch between the two approaches.
+            // Keep the normal following model there so a change of lead
+            // does not propagate a second brake demand down the queue.
+            let closing = v - vl;
+            if lane.kind == LaneKind::Street
+                && lane.speed_limit_kmh < crate::ai_traffic::motorway::FAST_KMH
+                && !self.priority_drive
+                && (closing > 0.0 || al < 0.0)
+            {
+                let braking = v * v / (2.0 * b);
+                let reaction = (v * self.reaction).max(0.1);
+                let near = ((braking + reaction + self.min_gap - s) / reaction).clamp(0.0, 1.0);
+                // Blend back to the driver's own time gap as speeds match.
+                let gain =
+                    near * ((closing - al * self.reaction) / self.headway.max(0.5)).clamp(0.0, 1.0);
+                let follow = (al - closing / self.headway.max(0.5)).max(-b);
+                if gain > 0.0 && follow < 0.0 {
+                    out = out.min(acc + (follow - acc) * gain);
+                }
+            }
         }
         if let Some(d) = stop {
             // A stop line: far away the model's braking term (without a time gap, the line
@@ -1413,3 +1463,20 @@ pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
 
 #[cfg(test)]
 mod power_tests;
+
+#[cfg(test)]
+mod bend_tests {
+    use super::*;
+
+    /// A bend just out of its reach never asks for less than the speed the car has.
+    #[test]
+    fn a_car_looks_as_far_for_bends_as_it_needs_to_brake() {
+        for kmh in 20..=130 {
+            let mut car = AiState::new(0, 0.0, 7);
+            car.speed = kmh as f32 / 3.6;
+            let reach = car.bend_reach();
+            assert!(bend_approach(2.5, reach - 2.5) >= car.speed || reach == 280.0);
+            assert!(bend_approach(2.5, 280.0) >= car.speed * 0.95, "{kmh} km/h");
+        }
+    }
+}

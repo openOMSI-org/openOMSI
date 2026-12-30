@@ -55,6 +55,10 @@ pub trait TimetableWorld {
     fn has_tile(&self, key: (i32, i32)) -> bool;
     /// The map's date (yyyymmdd).
     fn date(&self) -> i32;
+    /// The roads closed for works on that date.
+    fn road_closures(&self) -> crate::road_closures::RoadClosures {
+        Default::default()
+    }
     /// World position and rotation of every loaded map object by id.
     fn object_positions(&self) -> &crate::world_data::ObjectPlaces;
     /// The side stop object `id`'s platform lies on: 0 = right, 1 = the other, 2 = both.
@@ -263,6 +267,9 @@ pub struct ScheduleSim {
     /// Depot vehicles per AI group: (type, its fleet from the ailists, depot file).
     depots: HashMap<String, Vec<DepotVehicle>>,
     tile_coords: Vec<(i32, i32)>,
+    /// The roads closed for works, and the stops nobody calls at (the closure's name).
+    pub(super) closures: crate::road_closures::RoadClosures,
+    pub(super) closed_stops: std::collections::HashMap<i64, String>,
     /// Trains per AI group: list of (car type, reversed), first car leads.
     trains: HashMap<String, Vec<TrainCars>>,
     /// Plain `[aigroup_2]` vehicle pools, loaded the first time a trip asks for one

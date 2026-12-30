@@ -49,6 +49,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "replay", label: "Replay", default: "" },
     // (#1027) the bus drives its trip by itself: no key at first
     Shortcut { id: "autopilot", label: "Autopilot", default: "" },
+    // (#5334) the driving exercise driven last again from its start
+    Shortcut { id: "exercise_again", label: "Repeat the driving exercise", default: "Ctrl+Shift+R" },
     // (#5338) the answers to a passenger's question, from the left
     Shortcut { id: "answer_1", label: "Answer a passenger: first answer", default: "Ctrl+1" },
     Shortcut { id: "answer_2", label: "Answer a passenger: second answer", default: "Ctrl+2" },

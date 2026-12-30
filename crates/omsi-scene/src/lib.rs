@@ -30,6 +30,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub mod arc_fx;
+pub mod barriers;
 pub mod camera_arm;
 mod crossing;
 pub mod driver;
@@ -46,6 +47,7 @@ pub mod plugin_meshes;
 pub mod plugin_rays;
 pub mod puddles;
 pub mod rain;
+pub mod rider;
 pub mod road_dirt;
 pub mod road_paint;
 pub mod road_snow;
@@ -128,6 +130,9 @@ mod surf_map_tests;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod sign_tests;
 
 #[cfg(test)]
 mod material_tests;
