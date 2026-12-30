@@ -577,7 +577,7 @@ fn a_shift_from_the_depot_counts_from_its_gate() {
     };
     app.args = job.join().unwrap();
     assert!(app.args.same_bus && app.args.is_resuming());
-    assert!(app.args.shift.is_none() && !app.args.on_foot);
+    assert!(app.args.shift.is_some() && !app.args.on_foot);
 
     // (shorter than the yard: it counts whole all the same)
     app.player = Some(crate::spawn::cabin_input_tests::player());

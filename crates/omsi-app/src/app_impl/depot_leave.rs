@@ -7,8 +7,8 @@ use std::thread::JoinHandle;
 const FADE: f32 = 0.7;
 
 pub(crate) enum Leaving {
-    /// Told why it cannot go on, until the bus is away from the gate again.
-    Refused,
+    /// Told why it cannot go on, until this depot bus is away from the gate again.
+    Refused(Option<String>),
     /// The picture goes dark, for so many seconds now.
     Dark(f32),
     /// The place on the shift's map is looked for.
@@ -52,8 +52,8 @@ impl App {
                 self.look_for_the_exit();
                 return true;
             }
-            Some(Refused) if self.at_the_exit() => Refused,
-            Some(Refused) => return true,
+            Some(Refused(bus)) if bus == self.args.depot && self.at_the_exit() => Refused(bus),
+            Some(Refused(_)) => return true,
             Some(Dark(t)) if t < FADE => Dark(t + dt),
             Some(Dark(_)) => return !self.leave_for_the_shift(),
             Some(Placing(job)) if !job.is_finished() => {
@@ -115,7 +115,7 @@ impl App {
             return;
         };
         self.service_msg = Some((refusal, 6.0));
-        self.session.depot_ids.leaving = Some(Leaving::Refused);
+        self.session.depot_ids.leaving = Some(Leaving::Refused(self.args.depot.clone()));
     }
 
     /// Whether the depot is left: its world is gone and the shift's is on its way.
@@ -125,6 +125,8 @@ impl App {
         };
         crate::game_panels::take_control::as_it_is(&mut next, &p.vehicle);
         next.same_bus = true;
+        // (a save of the yard loaded later goes on with the shift again)
+        next.shift = self.args.shift.clone();
         next.exit_after = self.args.exit_after;
         next.root = self.args.root.clone();
         let cycle = (self.session.weather_cycle.take())

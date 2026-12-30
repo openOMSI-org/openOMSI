@@ -225,10 +225,16 @@ pub(crate) fn apply_situation_parsed(sit: &omsi_content::situation::Situation, a
     // the map's tile grid first: a position is a tile and a place in it, and a
     // `[worldcoordinates]` map's tiles are ~372 m and scaled onto the grid
     let global_path = omsi_cfg::resolve_path(&args.root, &args.map);
-    match omsi_map::GlobalCfg::load(&global_path) {
-        Ok(g) => omsi_map::configure_grid(&g),
-        Err(e) => log::warn!("situation: map {}: {e}", global_path.display()),
-    }
+    let in_the_depot = match omsi_map::GlobalCfg::load(&global_path) {
+        Ok(g) => {
+            omsi_map::configure_grid(&g);
+            !g.bays.is_empty()
+        }
+        Err(e) => {
+            log::warn!("situation: map {}: {e}", global_path.display());
+            false
+        }
+    };
     if let Some(i) = mine {
         let v = &sit.vehicles[i];
         args.bus = Some(content_relative(&v.file.replace('\\', "/"), "vehicles"));
@@ -245,6 +251,9 @@ pub(crate) fn apply_situation_parsed(sit: &omsi_content::situation::Situation, a
         }
         if args.riders == 0 {
             args.riders = v.riders;
+        }
+        if in_the_depot {
+            args.depot = v.depot.clone();
         }
         args.situation_next_stop = None;
         if v.timetable.len() >= 2 {
@@ -428,6 +437,7 @@ pub(crate) fn build_situation(
             } else {
                 0
             },
+            depot: args.depot.clone().filter(|_| mine),
             cars: v.car_states(),
         }
     };
@@ -579,6 +589,40 @@ mod tests {
             &mut args,
         );
         assert_eq!(args.hof.as_deref(), Some("HOF2"));
+    }
+
+    #[test]
+    fn a_save_knows_its_depot_bus_on_the_depots_map_only() {
+        let root = std::env::temp_dir().join(format!("omsi_depot_save_{}", std::process::id()));
+        for (map, bays) in [
+            ("yard", "[openomsi_bays]\n1\n0\n0\n0\n0\n12\n0\n"),
+            ("town", ""),
+        ] {
+            let dir = root.join("maps").join(map);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("global.cfg"), format!("[name]\n{map}\n\n{bays}")).unwrap();
+        }
+        let load = |map: &str, saved: Option<&str>| {
+            let mut args = Args::parse_from(["openomsi", "--depot", "given"]);
+            args.root = root.clone();
+            apply_situation_parsed(
+                &omsi_content::Situation {
+                    map: format!("maps\\{map}\\global.cfg"),
+                    vehicles: vec![omsi_content::situation::SituationVehicle {
+                        is_my_vehicle: true,
+                        depot: saved.map(Into::into),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+                &mut args,
+            );
+            args.depot
+        };
+        assert_eq!(load("yard", Some("b7")).as_deref(), Some("b7"));
+        assert_eq!(load("yard", None), None, "another bus");
+        assert_eq!(load("town", Some("b7")).as_deref(), Some("given"));
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

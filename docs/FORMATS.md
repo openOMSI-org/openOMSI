@@ -1729,7 +1729,8 @@ A saved game, UTF-16 LE with a BOM and CR LF:
 | `[myvehicle]`, `[view]` | Player's vehicle and view |
 
 openOMSI adds `[openOMSI_name_chosen]` (the player named the save), `[openOMSI_riders]` (number
-of passengers aboard) and `[openOMSI_car]` (the variables of a coupled car with scripts of its
+of passengers aboard), `[openOMSI_depot]` (the id of the bus in the player's depot; read back on the
+depot's own map only) and `[openOMSI_car]` (the variables of a coupled car with scripts of its
 own, such as a tram's rear cab; OMSI keeps one set per train).
 
 ### Drivers (.odr)
