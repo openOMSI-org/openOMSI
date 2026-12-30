@@ -403,6 +403,34 @@ fn blended_items(
     }
 }
 
+fn commit_surface_depth(
+    scene: &Scene,
+    by_phase: &[Vec<(usize, f32, bool)>; RenderPhase::COUNT],
+    exclude_texture: Option<TextureId>,
+    range_view: Option<&RangeView>,
+    items: &mut Vec<DrawItem>,
+    list: &mut Vec<u32>,
+    main_batches: &mut Vec<Batch>,
+) {
+    // Commit surface depth before `BeforeNormal`, otherwise cutout bushes
+    // below a bridge repaint its asphalt.
+    items.clear();
+    for v in &by_phase[..RenderPhase::BeforeNormal as usize] {
+        surface_depth_items(scene, v, exclude_texture, range_view, items);
+    }
+    batch_items(scene, items, true, list, main_batches);
+}
+
+fn panes_dry_flags(f: &FrameCtx, weather: Weather) -> [bool; 2] {
+    // (only these sets have the panes' own shading, `simple_pane`)
+    let own_panes = f.enhanced || matches!(weather, Weather::Dry | Weather::Rain);
+    if own_panes {
+        panes_dry(f.lighting.wetness, f.lighting.condensation)
+    } else {
+        [false; 2]
+    }
+}
+
 impl Renderer {
     /// The batches of the depth prepass and of the main pass, appended to the draw list.
     pub(crate) fn batch_draws(
@@ -421,12 +449,7 @@ impl Renderer {
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt = &DirtReach::new(&self.vehicle_dirt.list.borrow(), f.lighting.wetness > 0.0);
         let main_set = self.main_pass(f);
-        // (only these sets have the panes' own shading, `simple_pane`)
-        let own_panes = f.enhanced || matches!(main_set.weather, Weather::Dry | Weather::Rain);
-        let panes_dry = match own_panes {
-            true => panes_dry(f.lighting.wetness, f.lighting.condensation),
-            false => [false; 2],
-        };
+        let panes_dry = panes_dry_flags(f, main_set.weather);
         let own = f.lighting.inside.map(|v| v.0);
         let dry_panes = |inst: &Instance, mat: &Material| {
             panes_dry[(own != Some(inst.origin)) as usize]
@@ -511,20 +534,15 @@ impl Renderer {
                     presurface = main_batches.len();
                 }
                 if phase == RenderPhase::BeforeNormal {
-                    // Commit surface depth before `BeforeNormal`, otherwise cutout bushes
-                    // below a bridge repaint its asphalt.
-                    let surface = &by_phase[..RenderPhase::BeforeNormal as usize];
-                    items.clear();
-                    for v in surface {
-                        surface_depth_items(
-                            scene,
-                            v,
-                            exclude_texture,
-                            range_view.as_ref(),
-                            &mut items,
-                        );
-                    }
-                    batch_items(scene, &mut items, true, list, main_batches);
+                    commit_surface_depth(
+                        scene,
+                        &by_phase,
+                        exclude_texture,
+                        range_view.as_ref(),
+                        &mut items,
+                        list,
+                        main_batches,
+                    );
                 }
                 let visible = &by_phase[phase as usize];
                 let opaque_from = main_batches.len();
