@@ -20,9 +20,6 @@ d_paint.png
 d_walls.jpg
 0
 
-[matl_nightmap]
-d_walls.jpg
-
 [collision_mesh]
 around_east_hit.o3d
 

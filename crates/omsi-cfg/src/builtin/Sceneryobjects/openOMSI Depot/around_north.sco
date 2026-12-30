@@ -30,9 +30,6 @@ d_paint.png
 d_walls.jpg
 0
 
-[matl_nightmap]
-d_walls.jpg
-
 [matl]
 d_wood.jpg
 0

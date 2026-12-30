@@ -612,7 +612,7 @@
     seed = 9;
     const [c, g] = canvas(1024, 512);
     for (let k = 0; k < 7; k++) {
-      g.filter = k < 2 ? "brightness(1.45)" : "none";
+      g.filter = k < 2 ? "brightness(1.5) saturate(1.7)" : "saturate(1.4)";
       g.drawImage(await load(`tree_${k}.png`), (k % 4) * 256 + 2, (k >> 2) * 256 + 2, 252, 252);
     }
     g.save();
@@ -621,7 +621,7 @@
     g.clip();
     for (let k = 0; k < 26; k++) {
       const [w, up] = [110 + 50 * rnd(), k < 9 ? 0.75 : rnd() * 0.6];
-      g.filter = `brightness(${0.6 + 0.022 * k})`;
+      g.filter = `brightness(${0.6 + 0.022 * k}) saturate(1.4)`;
       g.drawImage(await load("tree_2.png"), 60, 0, 431, 400, 770 + (252 - w) * rnd(), 510 - w * 0.93 - up * 150 + 40, w, w * 0.93);
     }
     g.restore();

@@ -39,9 +39,6 @@ d_paint.png
 d_sheet.jpg
 0
 
-[matl_nightmap]
-d_sheet.jpg
-
 [matl]
 d_tiles.jpg
 0
@@ -103,9 +100,6 @@ d_paint.png
 [matl]
 d_sheet.jpg
 0
-
-[matl_nightmap]
-d_sheet.jpg
 
 [matl]
 d_tiles.jpg

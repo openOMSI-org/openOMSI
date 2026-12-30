@@ -21,20 +21,19 @@ PITS = BAYS[:3]
 PLACES = []
 NORTH, SOUTH, EAST, WEST, UP, DOWN = (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)
 
+# (sheet, windows and walls name no night picture: the game takes the one in `night` by itself)
 LOOKS = {
     "d_metal.png": "[matl_metallic]\n0.85\n\n[matl_roughness]\n0.42\n",
     "d_lamp.png": "[matl_nightmap]\nd_lamp.png\n\n[matl_emissive]\n1\n0.96\n0.88\n1.6\n",
-    "d_sheet.jpg": "[matl_nightmap]\nd_sheet.jpg\n",
-    "d_windows.jpg": "[matl_nightmap]\nd_windows.jpg\n\n[matl_roughness]\n0.12\n",
+    "d_windows.jpg": "[matl_roughness]\n0.12\n",
     "d_solarpanel.jpg": "[matl_roughness]\n0.15\n",
     "d_decal.png": "[matl_alpha]\n2\n\n[matl_noZwrite]\n",
     "d_glass.png": "[matl_alpha]\n2\n\n[matl_noZwrite]\n\n[matl_roughness]\n0.05\n",
     "d_ice.png": "[matl_alpha]\n2\n\n[matl_noZwrite]\n\n[matl_roughness]\n0.5\n",
-    "d_name.png": "[useTextTexture]\n0\n\n[matl_alpha]\n2\n\n[matl_emissive]\n0.7\n0.7\n0.7\n1\n",
+    "d_name.png": "[useTextTexture]\n0\n\n[matl_alpha]\n2\n\n[matl_emissive]\n0.9\n0.9\n0.9\n1\n",
     "d_mesh.png": "[matl_alpha]\n1\n",
     "d_leaf.png": "[matl_alpha]\n1\n",
     "d_woods.png": "[matl_alpha]\n1\n",
-    "d_walls.jpg": "[matl_nightmap]\nd_walls.jpg\n",
 }
 
 
@@ -1194,7 +1193,7 @@ def names():
     its name where `openomsi_company` stands."""
     for file, w, h, places in (
         ("name_front", 22.0, 2.0, [(HALL[0] - 8, HALL[1] + 0.13, 7.0, 0)]),
-        ("name_lobby", 6.4, 0.8, [(HALL[0] + 29, HALL[1] - 11.9, 2.35, 0)]),
+        ("name_lobby", 6.4, 0.8, [(HALL[0] + 29, HALL[1] - 11.9, 1.68, 0)]),
         ("name_sign", 2.8, 0.7, [(215.6 + 0.24, 208.0, 2.5, -90), (215.6 - 0.24, 208.0, 2.5, 90)]),
     ):
         m = Mesh()

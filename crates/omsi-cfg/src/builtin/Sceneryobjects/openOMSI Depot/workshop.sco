@@ -169,9 +169,6 @@ d_paint.png
 d_sheet.jpg
 0
 
-[matl_nightmap]
-d_sheet.jpg
-
 [matl]
 d_solarpanel.jpg
 0
@@ -225,9 +222,6 @@ d_paint.png
 [matl]
 d_sheet.jpg
 0
-
-[matl_nightmap]
-d_sheet.jpg
 
 [matl]
 d_solarpanel.jpg
@@ -283,15 +277,9 @@ d_paint.png
 d_sheet.jpg
 0
 
-[matl_nightmap]
-d_sheet.jpg
-
 [matl]
 d_windows.jpg
 0
-
-[matl_nightmap]
-d_windows.jpg
 
 [matl_roughness]
 0.12

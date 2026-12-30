@@ -383,6 +383,11 @@ def woods(write, places, sizes):
     cx, cy = MIDDLE
     size = 190.0
     kinds = ("meadow", "meadow", "crop", "soil", "meadow", "meadow")
+    # (the game lays its own grass to some 900 m only)
+    for i in range(36):
+        a, b = 2 * math.pi * i / 36, 2 * math.pi * (i + 1) / 36
+        for r, q in ((640, 880), (880, 1165)):
+            m.poly("meadow", [(cx + d * math.cos(t), cy + d * math.sin(t), 0.03) for t, d in ((a, r), (a, q), (b, q), (b, r))], UP)
     # (a net of crooked fields: its knots are moved at random)
     knots = {(i, j): (cx + i * size + rnd.uniform(-52, 52), cy + j * size + rnd.uniform(-52, 52)) for i in range(-6, 7) for j in range(-6, 7)}
     for i in range(-6, 6):
