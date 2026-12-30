@@ -1027,3 +1027,40 @@ fn a_side_road_waits_for_a_car_far_over_the_limit() {
     }
     assert!(braked.len() <= 1, "it had to brake hard: {braked:?}");
 }
+
+/// A vehicle file's own `[rowdy_factor]` sets how fast its drivers go, with recklessness off
+/// too; the other cars' habits (`speed_habit`) are not for them.
+#[test]
+fn a_vehicle_files_own_temper_sets_its_speed() {
+    let desires = |rowdy: Option<(f32, f32)>| -> Vec<f32> {
+        let mut f = Fixture::new();
+        let def = &mut Arc::get_mut(&mut f.ty).unwrap().def;
+        (def.mass, def.rowdy_factor) = (1.2, rowdy);
+        let mut net = Network {
+            lanes: vec![street(DVec3::ZERO, 0.0, 400.0)],
+            ..Default::default()
+        };
+        net.link(1.5);
+        let mut t = traffic(&f, net);
+        t.recklessness = 0.0;
+        (1..300u64)
+            .map(|k| {
+                let id = add_car(
+                    &mut t,
+                    &f,
+                    0,
+                    100.0,
+                    k.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+                    None,
+                );
+                t.cars.iter().find(|c| c.id == id).unwrap().state.desire
+            })
+            .collect()
+    };
+    let calm = desires(Some((-1.0, -0.5)));
+    assert!(calm.iter().all(|d| *d < 1.1), "a calm one speeds: {calm:?}");
+    let bold = desires(Some((0.5, 1.0)));
+    assert!(bold.iter().all(|d| (1.1..1.45).contains(d)), "{bold:?}");
+    let none = desires(None);
+    assert!(none.iter().any(|d| *d > 1.35) && none.iter().any(|d| *d < 0.95));
+}
