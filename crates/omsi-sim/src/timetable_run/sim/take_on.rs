@@ -43,6 +43,14 @@ fn boarding_free(traffic: &TrafficSim, ci: usize, first: i64, departure: f64) ->
 }
 
 impl ScheduleSim {
+    fn hold_bus(&mut self, traffic: &mut TrafficSim, ci: usize, until: f64) -> Placed {
+        self.tour_hold.insert(traffic.cars[ci].id, until);
+        if self.layover_service_trip {
+            traffic.show_service_trip(ci);
+        }
+        Placed::Early
+    }
+
     /// The tour's bus `ci` (in `traffic`), at the end of its previous trip, takes departure `i`
     /// on, placed by `p` (`ScheduleSim::place_departure`), by `way` (`tour_way`). `seen`: a
     /// player would see it jump to a `TourWay::Hop` (the game tells, as only it knows what
@@ -86,9 +94,7 @@ impl ScheduleSim {
             // look away rather than jump before their eyes; still seen at the departure, it
             // goes as before (#3955 review)
             TourWay::Hop(..) if seen && day_time < departure => {
-                self.tour_hold
-                    .insert(traffic.cars[ci].id, day_time + HOP_RETRY);
-                return Placed::Early;
+                return self.hold_bus(traffic, ci, day_time + HOP_RETRY);
             }
             TourWay::Hop(t, _) if !seen && traffic.hop(ci, section[t], 0.0) => {
                 s0 = 0.0;
@@ -168,8 +174,7 @@ impl ScheduleSim {
                 // A shared unloading lane must clear for arriving buses. The
                 // next trip still waits at its first stop until departure.
                 if !queued_bus(traffic, id) || !boarding_free(traffic, ci, stops[0].4, departure) {
-                    self.tour_hold.insert(id, leave_at);
-                    return Placed::Early;
+                    return self.hold_bus(traffic, ci, leave_at);
                 }
             }
         }
@@ -451,10 +456,11 @@ mod tests {
     }
 
     #[test]
-    fn only_release_changes_the_sign_to_the_service_destination() {
+    fn the_map_controls_the_layover_sign_but_not_boarding_or_release() {
         let f = Fixture::new();
-        for visible_hop in [false, true] {
+        for (visible_hop, service) in [(false, false), (true, false), (false, true), (true, true)] {
             let (mut traffic, mut sim) = (road(&f), tour_sim());
+            sim.layover_service_trip = service;
             let at = if visible_hop { 1495.0 } else { SET_DOWN };
             let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, at);
             let mut v = crate::timetable_run::tests::script_test_vehicle(
@@ -498,9 +504,20 @@ mod tests {
             let car = &traffic.cars[ci];
             assert!(car.trip_done());
             assert!(!car.at_station(), "a finished trip must not board");
-            assert_eq!(car.vehicle.str_var("Linie"), "7");
-            assert_eq!(car.vehicle.str_var("SetLineTo"), "7");
-            assert_eq!(car.vehicle.var("shown"), Some(0.0));
+            let line = if service { "" } else { "7" };
+            assert_eq!(car.vehicle.str_var("Linie"), line);
+            assert_eq!(car.vehicle.str_var("SetLineTo"), line);
+            assert_eq!(
+                car.vehicle.var("shown"),
+                Some(if service { 1.0 } else { 0.0 })
+            );
+            let until = if visible_hop {
+                now + HOP_RETRY
+            } else {
+                LEAVE_AT
+            };
+            assert!(sim.tour_held(car.id, until - 0.1));
+            assert!(!sim.tour_held(car.id, until));
 
             traffic.release(ci);
             let v = &traffic.cars[ci].vehicle;
@@ -514,8 +531,15 @@ mod tests {
     /// for the trip meanwhile, and then it takes the trip on, once.
     #[test]
     fn a_tour_bus_waits_where_it_set_down_then_takes_its_trip_once() {
+        for service in [false, true] {
+            check_trip_handover(service);
+        }
+    }
+
+    fn check_trip_handover(service: bool) {
         let f = Fixture::new();
         let (world, mut traffic, mut sim) = (no_world(), road(&f), tour_sim());
+        sim.layover_service_trip = service;
         let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
         let t = DEPART - 900.0;
         assert!(matches!(

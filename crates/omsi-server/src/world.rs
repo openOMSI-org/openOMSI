@@ -167,6 +167,7 @@ impl HostWorld {
                 root: root.to_path_buf(),
                 map_dir: map_dir.clone(),
                 raw_tiles: global.raw_tiles.clone(),
+                layover_service_trip: global.layover_service_trip,
                 tiles: global
                     .tiles
                     .iter()

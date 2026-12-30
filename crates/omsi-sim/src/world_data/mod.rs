@@ -50,6 +50,7 @@ pub struct MapFacts {
     pub map_dir: PathBuf,
     /// The tiles of `global.cfg` in the order the timetable's tile indices count them.
     pub raw_tiles: Vec<(i32, i32)>,
+    pub layover_service_trip: bool,
     /// global.cfg's `[map]` tiles with their files (relative to `map_dir`).
     pub tiles: Vec<((i32, i32), String)>,
     /// The map's `ailists.cfg`, its date (yyyymmdd) and the chrono folders in force on it.

@@ -249,8 +249,8 @@ impl TrafficSim {
         true
     }
 
-    /// A scheduled hold keeps the last sign. Only release ends the duty.
-    fn show_service_trip(&mut self, ci: usize) {
+    /// Use the depot's service destination without changing the bus's duty.
+    pub(crate) fn show_service_trip(&mut self, ci: usize) {
         let car = &mut self.cars[ci];
         if !car.is_bus() || car.is_rail() {
             return;
