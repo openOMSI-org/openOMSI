@@ -559,6 +559,7 @@ fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         slider_row(app, "vol_radio", "Radio", "How loud the bus radio is, whatever the own bus slider says", &pct),
         slider_row(app, "vol_wet_road", "Wet road noise", "How loud the tyres' hiss on a wet road is", &pct),
         slider_row(app, "vol_passengers", "Passengers", "How loud the passengers speak", &pct),
+        slider_row(app, "vol_directions", "Spoken directions", "How loud the navigator tells you where to turn, at which roundabout exit to leave and on which side your stop is; 0 is off. With Windows' own voices, in the game's language", &pct).filter(|_| cfg!(windows)),
         slider_row(app, "vol_ai", "Traffic", "How loud the other vehicles are", &pct),
         switch_row(app, "ambient", "Ambience", "The place, the weather, the birds of the season and the town's life, from real recordings"),
         slider_row(app, "vol_ambient", "Ambience volume", "How loud the ambience is", &pct),

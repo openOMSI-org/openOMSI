@@ -10620,6 +10620,32 @@ _version: 2
   en: "Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start"
 "How loud the passengers speak":
   en: "How loud the passengers speak"
+"Spoken directions":
+  en: "Spoken directions"
+"How loud the navigator tells you where to turn, at which roundabout exit to leave and on which side your stop is; 0 is off. With Windows' own voices, in the game's language":
+  en: "How loud the navigator tells you where to turn, at which roundabout exit to leave and on which side your stop is; 0 is off. With Windows' own voices, in the game's language"
+"Your stop is on the right":
+  en: "Your stop is on the right"
+"Your stop is on the left":
+  en: "Your stop is on the left"
+"In {distance}, take exit {number} at the roundabout":
+  en: "In {distance}, take exit {number} at the roundabout"
+"At the roundabout, take exit {number}":
+  en: "At the roundabout, take exit {number}"
+"In {distance}, turn left":
+  en: "In {distance}, turn left"
+"In {distance}, turn right":
+  en: "In {distance}, turn right"
+"In {distance}, turn round":
+  en: "In {distance}, turn round"
+"Turn left now":
+  en: "Turn left now"
+"Turn right now":
+  en: "Turn right now"
+"Turn round now":
+  en: "Turn round now"
+"Windows has no voice for this language: no spoken directions":
+  en: "Windows has no voice for this language: no spoken directions"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.":
   en: "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you."
 "The autopilot waits until the ramp is back in":
