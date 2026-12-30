@@ -298,6 +298,7 @@ impl Offscreen<'_> {
         if let Some(spec) = omsi_cfg::flags::OMSI_TROLLEY_HANDS.var() {
             crate::trolley_hands::scripted(&mut player.vehicle, spec, t_s as f64);
         }
+        player.vehicle.frame_drawn();
         player.vehicle.update(dt);
         if let Some(tv) = player.trolley_view.as_mut() {
             tv.update(&self.renderer, &mut self.scene, dt, &mut player.vehicle);

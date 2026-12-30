@@ -19,6 +19,46 @@ pub(super) struct Falling {
     pub pane: Bounds,
 }
 
+/// A blow hard enough to break glass.
+#[derive(Debug)]
+struct Blow {
+    point: Vec3,
+    energy: f32,
+    radius: f32,
+    /// See `VehicleInstance::windows_span`.
+    span: (f32, f32),
+    /// The damage's count of blows, for the look of the cracks.
+    seq: u32,
+}
+
+/// A mesh with glass in it that a blow reaches.
+#[derive(Debug, Clone)]
+struct Reached {
+    mesh: usize,
+    /// Where the blow lands (the mesh's frame).
+    local: Vec3,
+    /// Its materials that are glass (None: all of them).
+    slots: Option<Vec<u32>>,
+    panes: Vec<StruckPane>,
+}
+
+/// The panes of a blow being looked for on a thread: too long for a frame on a phone.
+#[derive(Debug)]
+pub(super) struct GlassSearch {
+    blow: Blow,
+    found: std::thread::JoinHandle<Vec<Reached>>,
+    /// The view has drawn the frame of the blow.
+    pub drawn: bool,
+}
+
+fn look_for_panes(ty: &VehicleType, near: &mut [Reached], radius: f32) {
+    for r in near.iter_mut().filter(|r| !ty.mesh_dropped(r.mesh)) {
+        if let Some(data) = ty.mesh_data(r.mesh) {
+            r.panes = panes_near(&data, r.slots.as_deref(), r.local, radius);
+        }
+    }
+}
+
 /// A pane a blow reaches.
 struct Struck {
     mesh: usize,
@@ -169,14 +209,21 @@ impl VehicleInstance {
     /// Where the vehicle's windows end behind and in front (a car's are not where its body
     /// ends).
     fn windows_span(&self) -> (f32, f32) {
+        // (whether it is glass last: that goes through its names, too slow for every mesh)
+        let (mut rear, mut front) = (f32::MAX, f32::MIN);
+        for i in 0..self.ty.meshes.len() {
+            let Some((lo, hi)) = posed_box(self, i) else {
+                continue;
+            };
+            if hi.z - lo.z >= 0.35 && (lo.y < rear || hi.y > front) && self.is_glass(i) {
+                (rear, front) = (rear.min(lo.y), front.max(hi.y));
+            }
+        }
+        if rear <= front {
+            return (rear, front);
+        }
         let bb = self.damage_box();
-        (0..self.ty.meshes.len())
-            .filter(|&i| self.is_glass(i))
-            .filter_map(|i| posed_box(self, i))
-            .filter(|(lo, hi)| hi.z - lo.z >= 0.35)
-            .map(|(lo, hi)| (lo.y, hi.y))
-            .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
-            .unwrap_or((bb[4] - bb[1] * 0.5, bb[4] + bb[1] * 0.5))
+        (bb[4] - bb[1] * 0.5, bb[4] + bb[1] * 0.5)
     }
 
     /// Whether a pane is a window in the vehicle's outside, not a partition inside it.
@@ -191,8 +238,24 @@ impl VehicleInstance {
         beside || door_swung_out || above || at_an_end
     }
 
-    /// The panes of mesh `i` a blow at `point` reaches.
-    fn panes_struck(&self, i: usize, point: Vec3, radius: f32, span: (f32, f32)) -> Vec<Struck> {
+    /// Mesh `i`, if a blow reaches it and there is glass in it.
+    fn reached(&self, i: usize, point: Vec3, radius: f32) -> Option<Reached> {
+        let (lo, hi) = posed_box(self, i)?;
+        if point.distance(point.clamp(lo, hi)) > radius {
+            return None;
+        }
+        let slots = self.ty.glass_slots(i);
+        (slots.is_some() || self.is_glass(i)).then(|| Reached {
+            mesh: i,
+            local: self.mesh_transforms[i].inverse().transform_point3(point),
+            slots,
+            panes: Vec::new(),
+        })
+    }
+
+    /// The panes of a mesh a blow reaches.
+    fn panes_struck(&self, reached: Reached, blow: &Blow) -> Vec<Struck> {
+        let i = reached.mesh;
         let struck = |pane, bounds, glass| Struck {
             mesh: i,
             pane,
@@ -203,11 +266,6 @@ impl VehicleInstance {
         else {
             return Vec::new();
         };
-        let nearest = point.clamp(lo, hi);
-        if point.distance(nearest) > radius {
-            return Vec::new();
-        }
-        let local = transform.inverse().transform_point3(point);
         let named = self.glass_of(i, None);
         let names = mesh_names(&self.ty, i);
         let asked = self.ty.def.damage.glass_kind(&names_of(&names)) != GlassKind::Auto;
@@ -216,32 +274,26 @@ impl VehicleInstance {
         if self.ty.mesh_dropped(i) {
             // (all its windows may be one mesh, as wide and long as the body)
             let all_round = hi.x - lo.x > self.damage_box()[0] * 0.7 && hi.y - lo.y > 1.5;
-            if !(asked || all_round || self.is_outside((lo, hi), span)) {
+            if !(asked || all_round || self.is_outside((lo, hi), blow.span)) {
                 return Vec::new();
             }
+            let nearest = blow.point.clamp(lo, hi);
             let around = ((nearest - 0.5).max(lo), (nearest + 0.5).min(hi));
             let pane = StruckPane {
-                point: local,
+                point: reached.local,
                 bounds: moved(&transform.inverse(), around),
             };
             return (named.into_iter())
                 .map(|glass| struck(pane, around, glass))
                 .collect();
         }
-        let slots = self.ty.glass_slots(i);
-        if named.is_none() && slots.is_none() {
-            return Vec::new();
-        }
-        let Some(data) = self.ty.mesh_data(i) else {
-            return Vec::new();
-        };
-        (panes_near(&data, slots.as_deref(), local, radius).into_iter())
+        (reached.panes.into_iter())
             .filter_map(|pane| {
                 let bounds = moved(transform, pane.bounds);
                 // (of a mesh that is not named glass, no small pane: it may cover a gauge)
                 let size = (bounds.1 - bounds.0).to_array();
                 let small = size.iter().filter(|s| **s >= 0.35).count() < 2;
-                if (named.is_none() && small) || !(asked || self.is_outside(bounds, span)) {
+                if (named.is_none() && small) || !(asked || self.is_outside(bounds, blow.span)) {
                     return None;
                 }
                 Some(struck(pane, bounds, self.glass_of(i, Some(bounds))?))
@@ -260,9 +312,62 @@ impl VehicleInstance {
         }
         self.damage.glass_blow = Some((point, energy));
         let radius = (0.45 + (energy / 100_000.0).sqrt() * 0.45).clamp(0.6, 1.5);
-        let span = self.windows_span();
-        let struck: Vec<Struck> = (0..self.ty.meshes.len())
-            .flat_map(|i| self.panes_struck(i, point, radius, span))
+        let blow = Blow {
+            point,
+            energy,
+            radius,
+            span: self.windows_span(),
+            seq: self.damage.seq,
+        };
+        let mut near: Vec<Reached> = (0..self.ty.meshes.len())
+            .filter_map(|i| self.reached(i, point, radius))
+            .collect();
+        if near.iter().all(|r| self.ty.mesh_dropped(r.mesh)) {
+            return self.break_panes(&blow, near);
+        }
+        let (ty, mut sought) = (self.ty.clone(), near.clone());
+        let search = std::thread::Builder::new()
+            .name("broken glass".into())
+            .spawn(move || {
+                look_for_panes(&ty, &mut sought, radius);
+                sought
+            });
+        match search {
+            Ok(found) => self.damage.searches.push(GlassSearch {
+                blow,
+                found,
+                drawn: false,
+            }),
+            Err(_) => {
+                look_for_panes(&self.ty, &mut near, radius);
+                self.break_panes(&blow, near);
+            }
+        }
+    }
+
+    /// The panes found since the last frame break. Always in the frame after the blow's (one
+    /// may take several steps), so that a drive plays back alike.
+    pub(super) fn break_found_panes(&mut self) {
+        for search in std::mem::take(&mut self.damage.searches) {
+            if search.drawn {
+                let near = search.found.join().unwrap_or_default();
+                self.break_panes(&search.blow, near);
+            } else {
+                self.damage.searches.push(search);
+            }
+        }
+    }
+
+    fn break_panes(&mut self, blow: &Blow, near: Vec<Reached>) {
+        let &Blow {
+            point,
+            energy,
+            radius,
+            seq,
+            ..
+        } = blow;
+        let struck: Vec<Struck> = (near.into_iter())
+            .flat_map(|r| self.panes_struck(r, blow))
             .collect();
         // (a pane's inner and outer faces are often two meshes: they break alike, and fall
         // together or stay)
@@ -288,7 +393,7 @@ impl VehicleInstance {
             let (_, seed, falls) = same.copied().unwrap_or_else(|| {
                 let falls = self.damage.rand() < 0.7;
                 let delay = 0.25 + 0.9 * self.damage.rand();
-                let seed = (panes.len() as u32 + 1).wrapping_mul(0x9e37_79b9) ^ self.damage.seq;
+                let seed = (panes.len() as u32 + 1).wrapping_mul(0x9e37_79b9) ^ seq;
                 panes.push((middle, seed, falls.then_some(delay)));
                 panes[panes.len() - 1]
             });
@@ -327,6 +432,8 @@ impl VehicleInstance {
 
     /// Take the glass panes broken by an accident for per-instance visual shattering.
     pub fn take_broken_glass(&mut self) -> Vec<BrokenGlass> {
+        self.damage.frame_drawn();
+        self.break_found_panes();
         std::mem::take(&mut self.broken_glass).into()
     }
 }
