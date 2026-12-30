@@ -64,6 +64,7 @@ struct CarTrack {
     strs: Vec<String>,
     displays_far: bool,
     display_tick: u64,
+    page_tick: Option<u64>,
     skin_keys: Vec<(u32, usize, Vec<Mat4>)>,
 }
 
@@ -131,10 +132,15 @@ impl FrameSnapshot {
     }
 }
 
+/// How often the display pages of a bus nobody operates are brought up to date.
+const PAGES_PER_SECOND: f64 = 8.0;
+
 impl crate::ai_traffic::TrafficSim {
     /// The looks of every car in view into `out` (whose cars, taken by `snapshot_into`, are
     /// these cars in this order), doing the simulation's side of drawing them as the view
-    /// sync did it: their pages and text textures run, the uploads taken.
+    /// sync did it: their pages and text textures run, the uploads taken. Nothing is taken of
+    /// a car that is not `shown`: a picture is handed out once, and what nobody puts on the
+    /// car is lost to it until its sign changes.
     pub fn snapshot_looks(
         &mut self,
         out: &mut FrameSnapshot,
@@ -151,11 +157,18 @@ impl crate::ai_traffic::TrafficSim {
         for (c, frame) in self.cars.iter_mut().zip(out.cars.iter_mut()) {
             debug_assert_eq!(c.id, frame.id);
             frame.looks = None;
+            let v = &mut c.vehicle;
+            // A hidden car can wait indefinitely for its next display update. Release
+            // the old pixels without drawing again or taking the next upload.
+            if !v.html_textures.is_empty() && !v.host.remote_script_textures {
+                for page in &mut v.html_textures {
+                    page.collect_picture(&mut v.host.script_textures);
+                }
+            }
             if !frame.shown || frame.waits {
                 continue;
             }
             let t = tracker.cars.entry(c.id).or_default();
-            let v = &mut c.vehicle;
             if let Some(cam) = camera {
                 let far = (v.position - cam).length() > limits.displays_far;
                 let due = t.display_tick != tick;
@@ -165,7 +178,14 @@ impl crate::ai_traffic::TrafficSim {
                 }
             }
             // the body's pages, its interior lamps, its text textures, its scripts' pictures
-            v.update_html_textures();
+            // (the pages of a bus nobody operates: a few times a second, the buses in turns)
+            if !t.displays_far && !v.html_textures.is_empty() {
+                let page_tick = (self.time as f64 * PAGES_PER_SECOND + c.id as f64 * 0.37) as u64;
+                if t.page_tick != Some(page_tick) {
+                    t.page_tick = Some(page_tick);
+                    v.update_html_textures_in_background();
+                }
+            }
             let mut lamps = vec![lamps_on(&v.ty, |n| v.var(n), &mut out.lamps)];
             let mut text_uploads = Vec::new();
             for i in v.update_text_textures() {
@@ -202,11 +222,10 @@ impl crate::ai_traffic::TrafficSim {
                 });
             }
             // the glass it cracked and the dents it took
-            let mut cracks = Vec::new();
-            while let Some((part, glass)) = v.next_broken_glass() {
-                cracks.push((part, glass, v.part_mesh_transform(part, glass.mesh)));
-            }
-            let marks = std::iter::from_fn(|| v.next_body_mark()).collect();
+            let (glass, marks) = v.next_damage();
+            let cracks = (glass.into_iter())
+                .map(|(part, glass)| (part, glass, v.part_mesh_transform(part, glass.mesh)))
+                .collect();
             // its coupled parts: their interior lamps by its variables, their text textures
             let mut trailers = std::mem::take(&mut v.trailers);
             for (k, part) in trailers.iter_mut().enumerate() {
@@ -297,34 +316,5 @@ impl crate::ai_traffic::TrafficSim {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ai_traffic::service_tests::{Fixture, add_car, road};
-
-    /// A bus whose renders are not made yet keeps what its sign shows: taken then, it was
-    /// lost, and the bus drove with a blank sign until its text changed (#5465).
-    #[test]
-    fn a_car_keeps_its_looks_until_it_can_be_drawn() {
-        let f = Fixture::new();
-        let mut t = road(&f);
-        add_car(&mut t, &f, 1, 100.0, 5.0);
-        t.cars[0].vehicle.state.str_vars = vec!["Hauptbahnhof".into()];
-        let limits = LookLimits {
-            displays_far: 100.0,
-            skin_distance: 100.0,
-            upload_budget: 1 << 20,
-        };
-        let (mut out, mut tracker) = (FrameSnapshot::default(), LookTracker::default());
-        let mut sent = |shown: bool, waits: bool| {
-            t.snapshot_into(&mut out);
-            (out.cars[0].shown, out.cars[0].waits) = (shown, waits);
-            t.snapshot_looks(&mut out, &mut tracker, &limits);
-            let looks = out.looks(&out.cars[0]);
-            looks.map(|l| l.str_changes.clone())
-        };
-        assert_eq!(sent(true, true), None);
-        assert_eq!(sent(false, false), None);
-        assert_eq!(sent(true, false), Some(vec![(0, "Hauptbahnhof".into())]));
-        assert_eq!(sent(true, false), Some(Vec::new()));
-    }
-}
+#[path = "looks_tests.rs"]
+mod tests;

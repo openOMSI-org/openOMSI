@@ -269,6 +269,16 @@ fn vr_settings_sidebar_keeps_back_clear() {
 }
 
 #[test]
+fn a_headset_shows_every_panel_once() {
+    // navigator 0, a message 1, the pointer's name 2, the pointer 3, the trip's report 4
+    let own = [Some(3), Some(2), Some(0)];
+    assert_eq!(headset_panels(5, 0..0, own), [1, 4]);
+    // the menu from 1 to 2, and the question drawn over it
+    assert_eq!(headset_panels(5, 1..3, [Some(4), None, Some(0)]), [1, 2, 3]);
+    assert!(headset_panels(0, 7..7, own).is_empty());
+}
+
+#[test]
 fn text_renders_with_an_outline() {
     let f = FontVec::try_from_vec(INTER.to_vec()).unwrap();
     let img = render_text(&f, "Savva: hi", 20.0, [255, 255, 255, 220]);

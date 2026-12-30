@@ -44,15 +44,15 @@ fn smith_view(nv: f32, a2: f32) -> f32 {
 
 fn v_smith_prepared(nv: f32, nl: f32, a2: f32, view_root: f32) -> f32 {
     let gv = nl * view_root;
-    let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
-    return 0.5 / max(gv + gl, 1e-5);
+    let g_light = nv * sqrt(nl * nl * (1.0 - a2) + a2);
+    return 0.5 / max(gv + g_light, 1e-5);
 }
 
 fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
     let a2 = a * a;
     let gv = nl * sqrt(nv * nv * (1.0 - a2) + a2);
-    let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
-    return 0.5 / max(gv + gl, 1e-5);
+    let g_light = nv * sqrt(nl * nl * (1.0 - a2) + a2);
+    return 0.5 / max(gv + g_light, 1e-5);
 }
 
 // A diffuse surface's albedo under a film of water (n = 1.33; Lekner and Dorf 1988): the
@@ -274,15 +274,15 @@ fn sun_shadow_hard(world: vec3<f32>, n: vec3<f32>) -> f32 {
         let lp = camera.light_view_proj_close * vec4<f32>(world + shadow_push_close(n, ndl), 1.0);
         let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
         if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) < 0.48 && lp.z >= 0.0 && lp.z <= 1.0) {
-            let scale = select(1.0, camera.post.w, camera.post.w > 0.0);
-            let a = vec2<f32>(uv.x * 0.5 * scale + 0.5, uv.y * scale);
+            let share = shadow_close_share();
+            let a = vec2<f32>((uv.x * share + 1.0) / (1.0 + share), uv.y * share);
             return textureSampleCompareLevel(t_shadow, s_shadow, a, lp.z - SHADOW_BIAS_CLOSE / SHADOW_DEPTH_RANGE);
         }
     }
     let lp = camera.light_view_proj * vec4<f32>(world + shadow_push_near(n, ndl), 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
     if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) < 0.48 && lp.z >= 0.0 && lp.z <= 1.0) {
-        return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(uv.x * 0.5, uv.y), lp.z - SHADOW_BIAS_NEAR / SHADOW_DEPTH_RANGE);
+        return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(uv.x / (1.0 + shadow_close_share()), uv.y), lp.z - SHADOW_BIAS_NEAR / SHADOW_DEPTH_RANGE);
     }
     return 1.0;
 }

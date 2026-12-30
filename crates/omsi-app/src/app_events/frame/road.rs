@@ -5,7 +5,7 @@ use super::*;
 crate::app::stage_ctx!(
     /// The AI traffic's part of the game.
     TrafficCx {
-        reads: [view, clock, weather, people, net, sound],
+        reads: [view, clock, weather, people, net, sound, duty],
         writes: [traffic, world, player, gfx, perf]
     }
 );
@@ -68,6 +68,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             .as_ref()
             .map(|w| w.fog.0 as f64)
             .unwrap_or(50000.0);
+        follow_obstacles(cx.player.player.as_mut(), w);
         traffic_inputs(
             t,
             cx.view.camera.as_ref(),
@@ -231,6 +232,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             step_dt,
             *cx.clock.paused,
             cx.player.player.as_ref(),
+            cx.duty.duty.as_ref(),
             &cx.net.remotes,
             &cx.player.placed,
             rail,

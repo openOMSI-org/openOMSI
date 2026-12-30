@@ -7,9 +7,15 @@
 #
 # The scene: Berlin-Spandau at 08:00, the MAN EN92 started (--autostart), traffic 30, the
 # passengers and the timetable, the driver's view at 1280x720; at 44 s the parking brake
-# is let go and the bus driven off on full throttle (it runs into the scenery a little
-# later and stands there). The run ends after <seconds> (110 by default; the warm-up of
+# is let go and the bus driven off on full throttle, at 48.5 s the driver brakes and holds
+# the brake: it pulls away from the stop and stands again before the kerb. The run ends after <seconds> (110 by default; the warm-up of
 # the summary is the first 15 s of play). Writes <out prefix>.log and <out prefix>.json.
+#
+# The bus stops there on purpose. Until #4854 it was driven on with nobody steering, and where
+# it ended up depended on how the build takes the kerb: one build stood at a sign pole among
+# the houses, another facing an open field, 12-14 % apart in frame rate though neither was
+# slower. Keep the drive short enough that a change to the physics cannot move the camera to
+# another view; figures taken with the old drive do not compare with these.
 #
 # BENCH_STILL=1: the bus is never driven off (no input at all): the camera stands still the
 # whole run, so whatever makes the frame uneven is the game's own periodic work, not the drive.
@@ -40,7 +46,7 @@ trap 'rm -rf "$home"' EXIT
 mkdir -p "$home/.openomsi"
 # (the swaying trees move with the wall clock)
 printf 'version=8\nmin_fps=0\nwindy_trees=0\nvolume=0\nvol_ai=0\nvol_ambient=0\nambient=0\nvsync=0' >"$home/.openomsi/settings.cfg"
-drive="t=44 key .; t=45 keydown W"
+drive="t=44 key .; t=45 keydown W; t=48.5 keyup W; t=48.5 keydown S"
 [ "${BENCH_STILL:-0}" = 1 ] && drive="t=99999 key ."
 env HOME="$home" OMSI_SEED=1 OMSI_HIDDEN_WINDOW=1 OMSI_NO_UPDATE=1 OMSI_MAX_FPS="${BENCH_FPS:-1000}" \
   OMSI_PROFILE=1 OMSI_PROFILE_JSON="$out.json" \

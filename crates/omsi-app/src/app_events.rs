@@ -455,6 +455,7 @@ impl App {
     /// The window's size in pixels, while the mirror panels can be worked (in the cab, no menu).
     pub(crate) fn mirror_hud_size(&self) -> Option<(f32, f32)> {
         mirror_hud_size(&self.settings, &self.cam, &self.menus, &self.gfx)
+            .filter(|_| !self.vr_active())
     }
 
     /// The mouse wheel (or a pinch of two fingers): `amount` notches, up positive.
@@ -539,6 +540,9 @@ impl App {
                 ui.chat.wheel(self.net.remotes.chat.lines.len(), amount);
                 return;
             }
+        }
+        if self.vr_cab_covered() {
+            return;
         }
         // The wheel over a cockpit switch turns it: the same <event>_drag the
         // original fires while the mouse is dragged, with the notch as the
@@ -1063,6 +1067,9 @@ fn thin_info_bar(data: InfoLineData, navigator: bool) -> crate::ui::InfoBar {
             .join(", ")
         }),
         data.distance,
+        // (by its name: two distances side by side)
+        data.odometer
+            .map(|km| format!("{} {km}", omsi_ui::tr("Odometer"))),
     ]
     .into_iter()
     .flatten()
@@ -1283,6 +1290,7 @@ mod info_tests {
             next_stop: Some("Market".into()),
             delay: Some("+2:14".into()),
             distance: Some("12.3 km".into()),
+            odometer: Some("75556.6 km".into()),
             temperatures: Some(("15 °C".into(), "20 °C".into())),
             passengers: Some(("Passengers", "4/65".into())),
             fuel: Some(0.8),
@@ -1305,6 +1313,7 @@ mod info_tests {
                     "80 % fuel",
                     "15 °C outside, 20 °C on board",
                     "12.3 km",
+                    "Odometer 75556.6 km",
                 ]
             );
         });

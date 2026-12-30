@@ -396,7 +396,16 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // the paint matte beside its sharp windows.)
         let masked = (u32(material.params2.w + 0.5) & 1u) != 0u;
         let metal_ok = (u32(material.params2.w + 0.5) & 4u) != 0u;
-        metal = select(0.0, smoothstep(0.3, 0.85, refl), masked || metal_ok);
+        // Omsi.exe weighs the share by the light the vehicle stands in (`g`, the vanilla
+        // picture's environment stage): at night it lays no sphere map on, and the lamps light
+        // the paint. The share in full made a body with an alpha near 1 a mirror of the dark,
+        // black beside its own wheels. (By the daylight alone: the probe is as dark as the
+        // night under a lamp too, where the original's photo lights up with it.)
+        let day = clamp(dot(camera.sun_color.rgb, vec3<f32>(1.0 / 3.0)), 0.0, 1.0);
+        // (a part under a [matl_transmap] is paint, whose alpha says how much it mirrors: a
+        // body's flat side panel passes for a trim, see `metal_ok`, and was chrome by day)
+        let authored = masked || material.params.z > 0.5;
+        metal = select(0.0, smoothstep(0.3, 0.85, refl) * min(day * 2.0, 1.0), masked || (metal_ok && !authored));
         // The coat is as smooth as lets it mirror, averaged over the angles, the share
         // Omsi.exe lays over it: a polished 4 % coat mirrors 8.7 % on average (Fresnel's
         // rise at grazing), a rough one less (2.5 % at 0.8, its grazing light scattered and
@@ -420,8 +429,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // and rises towards grazing as a real coat does. (A plain 4 % coat left those
         // bodies far fainter than in the vanilla picture.) A body with neither keeps the
         // lacquer's 4 %: there Omsi.exe's lerp by the factor alone made every Golf a mirror.
-        let authored = masked || material.params.z > 0.5;
-        let coat = select(0.04, clamp((refl - 1.0 / 21.0) * 21.0 / 20.0, 0.04, 0.95), authored);
+        let coat = select(0.04, clamp((refl * day - 1.0 / 21.0) * 21.0 / 20.0, 0.04, 0.95), authored);
         f0 = mix(vec3<f32>(coat), mix(albedo, vec3<f32>(1.0), 0.4) * refl, metal);
         rough = mix(coat_rough, 0.14, metal);
         if (window > 0.0) {

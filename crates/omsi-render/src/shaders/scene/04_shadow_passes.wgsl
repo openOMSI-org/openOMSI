@@ -10,6 +10,14 @@ fn shadow_caster_pos(e: u32, wp: vec4<f32>) -> vec4<f32> {
     return wp;
 }
 
+// On an ordinary day a tree sways by less than a texel: its shadow trembled instead of gliding.
+fn shadow_sway(local: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
+    if (camera.ground.z < 0.5) {
+        return vec3<f32>(0.0);
+    }
+    return tree_sway(local, m);
+}
+
 @vertex
 fn vs_shadow(in: VsIn) -> ShadowOut {
     let e = draw_list[in.inst];
@@ -20,7 +28,7 @@ fn vs_shadow(in: VsIn) -> ShadowOut {
         return out;
     }
     let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(shadow_sway(in.pos, m), 0.0));
     out.clip = camera.light_view_proj * wp;
     out.uv = in.uv + pr.zw;
     out.uv_shift = pr.zw;
@@ -38,7 +46,7 @@ fn vs_shadow_close(in: VsIn) -> ShadowOut {
         return out;
     }
     let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(shadow_sway(in.pos, m), 0.0));
     out.clip = camera.light_view_proj_close * wp;
     out.uv = in.uv + pr.zw;
     out.uv_shift = pr.zw;
@@ -56,7 +64,7 @@ fn vs_shadow_far(in: VsIn) -> ShadowOut {
         return out;
     }
     let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(shadow_sway(in.pos, m), 0.0));
     out.clip = camera.light_view_proj_far * wp;
     out.uv = in.uv + pr.zw;
     out.uv_shift = pr.zw;
@@ -81,7 +89,7 @@ fn vs_shadow_lamp(in: VsIn) -> ShadowOut {
         return out;
     }
     let m = model_matrix(e);
-    let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
+    let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(shadow_sway(in.pos, m), 0.0);
     out.clip = camera.lamp_view_proj[k] * wp;
     out.uv = in.uv + pr.zw;
     out.uv_shift = pr.zw;

@@ -52,6 +52,7 @@ struct Camera {
     spot: array<vec4<f32>, 4>,
     // x: the `ground_bump` graphics option - fine relief from the surface texture where no
     // normal map is supplied (Enhanced only)
+    // z: 1 where the trees' shadows sway with them (`Lighting::moving_tree_shadows`)
     ground: vec4<f32>,
 };
 

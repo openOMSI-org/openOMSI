@@ -219,7 +219,12 @@ impl Renderer {
                 return None;
             }
             let m = &scene.meshes[inst.mesh];
-            if m.ranges.is_empty() || !inst.visible || (inst.mirror_only && main_view) {
+            let elsewhere = if main_view {
+                inst.mirror_only
+            } else {
+                inst.window_only
+            };
+            if m.ranges.is_empty() || !inst.visible || elsewhere {
                 return None;
             }
             if let Some([x0, y0, x1, y1]) = inst.near_only {
@@ -351,7 +356,7 @@ impl Renderer {
         let parts = if f.secondary() {
             1
         } else {
-            instance_parts(f.pool(self.encoding_pool.as_ref()), n)
+            instance_parts(f.pool(self.encoding_pool.as_deref()), n)
         };
         let chunk = n.div_ceil(parts).div_ceil(CULL_BLOCK) * CULL_BLOCK;
         let blocks = Self::cull_blocks(scene);
@@ -371,7 +376,7 @@ impl Renderer {
                 || v.y.abs() > z * tan_y + r * sec_y)
         };
         let mut visible = Vec::with_capacity(n / 6);
-        for (v, sizes) in run_parts(f.pool(self.encoding_pool.as_ref()), parts, |p| {
+        for (v, sizes) in run_parts(f.pool(self.encoding_pool.as_deref()), parts, |p| {
             let mut sizes = Vec::with_capacity(sizes_before.len() / parts);
             let mut v = Vec::with_capacity(chunk / 6);
             let end = ((p + 1) * chunk).min(n);

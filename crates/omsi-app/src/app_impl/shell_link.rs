@@ -31,6 +31,28 @@ impl App {
             || self.trip_report_shown()
     }
 
+    /// Where the launcher toolkit's screens lie in the window.
+    pub(crate) fn shell_area(&self, size: (u32, u32)) -> [f32; 4] {
+        if self.vr_active() {
+            crate::settings::headset_viewport(size)
+        } else {
+            self.settings.shell_area(size)
+        }
+    }
+
+    /// In a headset the mouse works a panel before the eyes, not the cab.
+    pub(crate) fn vr_panels_mouse(&self) -> bool {
+        self.menu_or_map_open()
+            || self.game_panels_mouse()
+            || self.integrations.plugin_focus()
+            || self.shell_takes_mouse()
+    }
+
+    /// A headset is on and its mouse works a panel: the cab behind gets nothing of it.
+    pub(crate) fn vr_cab_covered(&self) -> bool {
+        self.vr_active() && self.vr_panels_mouse()
+    }
+
     /// A phone's menu fills the screen: the panels under it showed through its title.
     pub(crate) fn panels_covered(&self) -> bool {
         self.input.touch.enabled && self.shell_takes_mouse()
@@ -93,7 +115,7 @@ impl App {
             return;
         }
         let window = s.config.width as f32;
-        let area = self.settings.shell_area((s.config.width, s.config.height));
+        let area = self.shell_area((s.config.width, s.config.height));
         let scale = self.shell_scale(area[2], area[3]);
         self.fix_pause_focus();
         if self.menus.chooser.is_some()
@@ -645,6 +667,7 @@ mod online_action_tests {
             crate::player_list::players(app).len() == 2
         });
         assert_eq!(app.net.lan.as_ref().unwrap().role, Role::Host);
+        app.sound.blocked = Default::default();
         let target = crate::player_list::players(&app)
             .into_iter()
             .find(|p| p.name == "Alex")
@@ -669,6 +692,16 @@ mod online_action_tests {
                 all.iter().any(|c| c.starts_with(command)),
                 "{line}: {all:?}"
             );
+        }
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.1 == format!("do report {}", target.tag()))
+        );
+        for (verb, blocked) in [("block", true), ("unblock", false)] {
+            app.apply_online_action(0, &format!("{verb} {}", target.tag()));
+            crate::player_list::mark_blocked(&mut app);
+            assert_eq!(app.net.remotes.blocked.contains("alex"), blocked);
         }
         // (offered to a rider of the host's bus only)
         for (what, command) in [

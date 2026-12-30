@@ -8,6 +8,48 @@ func tripAt(_ tour: TourInfo, _ time: Double) -> Int {
     return n - 1
 }
 
+/// The lines to choose from, as the map lists them or by the number the buses show
+/// (`launcher/ui/js/pages/tour-lists.js`).
+struct LineLists: Sendable {
+    var map: [LineInfo] = []
+    var shown: [LineInfo] = []
+    /// The two differ, so there is a choice between them.
+    var differ = false
+
+    init(_ lines: [LineInfo] = []) {
+        map = lines.filter { $0.user_allowed && !$0.tours.isEmpty }
+        shown = Self.shown(map)
+        let names = Set(map.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) })
+        differ = !shown.isEmpty && (shown.count != map.count || shown.contains { !names.contains($0.name) })
+    }
+
+    func lines(_ tab: String) -> [LineInfo] { usesShown(tab) ? shown : map }
+    func usesShown(_ tab: String) -> Bool { differ && tab == "shown" }
+
+    private static func shown(_ lines: [LineInfo]) -> [LineInfo] {
+        var found: [String: LineInfo] = [:]
+        var longest: [String: Double] = [:]
+        for l in lines {
+            for tour in l.tours {
+                var seen = Set<String>()
+                for trip in tour.trips where !isDepotRun(trip) {
+                    let name = trip.shown
+                    if seen.insert(name).inserted {
+                        var own = tour
+                        own.owner = l.name
+                        found[name, default: LineInfo(name: name, user_allowed: true, termini: [], tours: [], shows: name)].tours.append(own)
+                    }
+                    if trip.km > longest[name] ?? -1 {
+                        longest[name] = trip.km
+                        found[name]?.termini = [trip.from, trip.terminus]
+                    }
+                }
+            }
+        }
+        return found.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
 struct TourHit {
     var tour: TourInfo
     var ended: Bool
@@ -16,33 +58,35 @@ struct TourHit {
     var trip: TripInfo? { tour.trips.indices.contains(at) ? tour.trips[at] : nil }
 }
 
-func tourTrip(_ tour: TourInfo, _ now: Double, _ q: String) -> TourHit {
-    let ended = tour.runs && tour.trips.allSatisfy { $0.departure < now - 120 }
-    let first = tour.trips.isEmpty ? -1 : tripAt(tour, now)
+/// The trip a tour is listed with: its next one that counts for the line, or the next that `q` finds.
+func tourTrip(_ tour: TourInfo, _ now: Double, _ q: String, _ own: (TripInfo) -> Bool = { _ in true }) -> TourHit {
+    let ended = tour.runs && tour.trips.allSatisfy { !own($0) || $0.departure < now - 120 }
+    let next = tour.trips.isEmpty ? -1 : tripAt(tour, now)
+    let first = tour.trips.indices.first { $0 >= next && own(tour.trips[$0]) } ?? tour.trips.lastIndex(where: own) ?? -1
     let has = { (s: String) in s.lowercased().contains(q) }
     if q.isEmpty || has(tour.number) { return TourHit(tour: tour, ended: ended, at: first) }
     let from = ended ? 0 : max(first, 0)
     let at = tour.trips.indices.first { i in
         let x = tour.trips[i]
-        return i >= from && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.stops.contains { has($0.name) })
+        return i >= from && own(x) && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.served.contains { has($0.name) })
     } ?? -1
     var via: String?
     if at >= 0 {
         let hit = tour.trips[at]
-        if !has(hit.line) && !has(hit.from) && !has(hit.terminus) { via = hit.stops.first { has($0.name) }?.name }
+        if !has(hit.line) && !has(hit.from) && !has(hit.terminus) { via = hit.served.first { has($0.name) }?.name }
     }
     return TourHit(tour: tour, ended: ended, at: at, via: via)
 }
 
 func findTours(_ line: LineInfo?, now: Double, q: String, showEnded: Bool, keep: String?) -> (shown: [TourHit], ended: Int) {
-    let all = (line?.tours ?? []).map { tourTrip($0, now, q) }.filter { $0.at >= 0 || ($0.tour.trips.isEmpty && (q.isEmpty || $0.tour.number.lowercased().contains(q))) }
+    let all = (line?.tours ?? []).map { tourTrip($0, now, q, { line?.counts($0) ?? true }) }.filter { $0.at >= 0 || ($0.tour.trips.isEmpty && (q.isEmpty || $0.tour.number.lowercased().contains(q))) }
     let dep = { (x: TourHit) in x.trip?.departure ?? .infinity }
     let shown = all
         .filter { showEnded || !$0.ended || (q.isEmpty && $0.tour.id == keep) }
         .sorted { a, b in
             if a.tour.runs != b.tour.runs { return a.tour.runs }
             if a.ended != b.ended { return !a.ended }
-            if !q.isEmpty && dep(a) != dep(b) { return dep(a) < dep(b) }
+            if !q.isEmpty || line?.shows != nil, dep(a) != dep(b) { return dep(a) < dep(b) }
             return a.tour.number.localizedStandardCompare(b.tour.number) == .orderedAscending
         }
     return (shown, all.filter(\.ended).count)
@@ -115,8 +159,9 @@ struct LineList: View {
     @State private var q = ""
 
     var body: some View {
+        let chosen = store.pickedLine?.name
         let lq = q.trimmingCharacters(in: .whitespaces).lowercased()
-        let found = lines.filter { lq.isEmpty || "\($0.name) \($0.termini.joined(separator: " "))".lowercased().contains(lq) }
+        let found = lines.enumerated().filter { lq.isEmpty || "\($0.element.name) \($0.element.termini.joined(separator: " "))".lowercased().contains(lq) }
         VStack(alignment: .leading, spacing: 8) {
             if !big {
                 HStack {
@@ -125,12 +170,13 @@ struct LineList: View {
                     Text(lq.isEmpty ? "\(lines.count)" : "\(found.count) / \(lines.count)").font(.inter(12.5).monospacedDigit()).foregroundStyle(Theme.muted)
                 }
             }
+            LineTabs()
             if lines.count > 8 { SearchField(prompt: "Filter lines...", text: $q) }
             if found.isEmpty { Text("No line matches.").font(.inter(13)).foregroundStyle(Theme.muted).padding(8) }
-            PickList(big: big, chosen: store.choice.line) {
-                ForEach(found) { l in
-                    DutyPickRow(on: l.name == store.choice.line, big: big, action: { choose(l) }) {
-                        LineBadge(line: l.name)
+            PickList(big: big, chosen: chosen) {
+                ForEach(found, id: \.element.name) { place, l in
+                    DutyPickRow(on: l.name == chosen, big: big, action: { choose(l) }) {
+                        LineBadge(line: l.name, place: place)
                         Text(l.termini.joined(separator: " - ")).font(.inter(big ? 14 : 13.5)).foregroundStyle(Theme.text2).lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         HStack(spacing: 3) {
@@ -141,21 +187,29 @@ struct LineList: View {
                         .help("Tours of this line on the chosen day")
                     }
                     .id(l.name)
+                    .onHover { store.shownNetwork?.lit = $0 ? place : nil }
                 }
             }
         }
         .onChange(of: store.choice.map) { q = "" }
+        .onChange(of: store.lineTab) { q = "" }
     }
 
     private func choose(_ l: LineInfo) {
-        if l.name != store.choice.line {
-            store.act("line", ["line": l.name])
-            let now = Double(store.choice.time * 60)
-            if let t = findTours(l, now: now, q: "", showEnded: false, keep: nil).shown.first?.tour ?? l.tours.first(where: \.runs) ?? l.tours.first, t.runs {
-                store.act("tour", ["tour": t.id])
-            }
-        }
+        if l.name != store.pickedLine?.name { store.chooseLine(l.name) }
+        store.showNetwork = false
         onPick()
+    }
+}
+
+/// The two ways to list the lines, where they differ.
+struct LineTabs: View {
+    @Environment(LauncherStore.self) private var store
+    var differ: Bool?
+    var body: some View {
+        if differ ?? store.lineLists.differ {
+            Segmented(items: [("map", "Map lines"), ("shown", "Line number")], selection: store.lineTab, full: true) { store.lineTab = $0 }
+        }
     }
 }
 
@@ -184,12 +238,15 @@ struct TourList: View {
                 Text(LocalizedStringKey(tq.isEmpty ? "No tour left at this time: show the ended tours, or start earlier." : "No tour has a trip still to come that matches."))
                     .font(.inter(13)).foregroundStyle(Theme.muted).padding(8).fixedSize(horizontal: false, vertical: true)
             }
-            PickList(big: big, chosen: store.choice.tour) {
-                ForEach(r.shown, id: \.tour.id) { h in row(h, tq).id(h.tour.id) }
+            PickList(big: big, chosen: r.shown.first { chosen($0.tour) }?.tour.key) {
+                ForEach(r.shown, id: \.tour.key) { h in row(h, tq).id(h.tour.key) }
             }
         }
-        .onChange(of: store.choice.line) { q = "" }
+        .onChange(of: line.name) { q = "" }
     }
+
+    /// (a tour's id is its own only in its line)
+    private func chosen(_ x: TourInfo) -> Bool { x.id == store.choice.tour && (x.owner ?? line.name) == store.choice.line }
 
     private func row(_ h: TourHit, _ tq: String) -> some View {
         let x = h.tour
@@ -199,11 +256,13 @@ struct TourList: View {
         let days = !x.runs ? (x.next_run.map { tr("runs {date}", ["date": longDate($0)]) } ?? String(localized: "never within a year")) : h.ended ? String(localized: "ended") : x.days
         let length = tripLength(x)
         var sub = tourRoute(x)
-        if hit, let trip {
+        // (a tour of a line picked by its number starts with its trip on that line)
+        let start = hit || (line.shows != nil && h.at != tripAt(x, Double(store.choice.time * 60)))
+        if hit || (line.shows != nil && live), let trip {
             sub = "\(trip.line.isEmpty ? "" : "\(trip.line) | ")\(trip.from) → \(trip.terminus)\(h.via.map { " | \(tr("via {stop}", ["stop": $0]))" } ?? "")"
         }
         let facts = "\(tr("{n} trips", ["n": "\(x.trips.count)"])) - \(days)\(length.isEmpty ? "" : " - \(tr("{time} per trip", ["time": length]))")"
-        return DutyPickRow(on: x.id == store.choice.tour, dim: !live, big: big, action: { choose(x, hit ? trip : nil) }) {
+        return DutyPickRow(on: chosen(x), dim: !live, big: big, action: { choose(x, start ? trip : nil) }) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(x.number).font(.inter(14.5, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
@@ -220,10 +279,8 @@ struct TourList: View {
     }
 
     private func choose(_ x: TourInfo, _ trip: TripInfo?) {
-        if x.id != store.choice.tour || trip != nil {
-            store.act("tour", ["tour": x.id])
-            if let trip { store.act("pick_trip", ["index": trip.index, "departure": trip.departure]) }
-        }
+        if !chosen(x) || trip != nil { store.chooseTour(x, trip, of: line) }
+        store.showNetwork = false
         onPick()
     }
 }

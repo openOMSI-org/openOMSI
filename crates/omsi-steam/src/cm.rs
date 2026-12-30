@@ -25,6 +25,7 @@ pub mod emsg {
     pub const CLIENT_LOG_ON_RESPONSE: u32 = 751;
     pub const CLIENT_LOGGED_OFF: u32 = 757;
     pub const CLIENT_LICENSE_LIST: u32 = 780;
+    pub const CLIENT_GET_APP_OWNERSHIP_TICKET: u32 = 857;
     pub const CLIENT_GET_DEPOT_DECRYPTION_KEY: u32 = 5438;
     pub const CLIENT_LOGON: u32 = 5514;
     pub const CLIENT_PICS_PRODUCT_INFO_REQUEST: u32 = 8903;

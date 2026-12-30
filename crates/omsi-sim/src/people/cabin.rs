@@ -3,8 +3,11 @@
 
 use super::*;
 
+#[path = "cabin_air.rs"]
+mod cabin_air;
 #[path = "drawn_bus.rs"]
 mod drawn_bus;
+pub use cabin_air::CabinAir;
 pub use drawn_bus::DrawnBus;
 
 /// An `[entry]` or `[exit]` of a cabin, in the bus frame.
@@ -380,6 +383,9 @@ pub(super) fn cabin_seats(
 
 /// What passengers need to know about one vehicle type's cabin.
 pub struct Cabin {
+    /// A tram's or a train's: people get into those as soon as they roll slowly, all along
+    /// the platform (see `ON_RAILS_SLOW`).
+    pub rail: bool,
     /// This bus takes a wheelchair user on: the mod declares it accessible
     /// (`[accessible]` in the `.bus` file of one of its sections), or its
     /// accessibility system is complete and working and was recognised with
@@ -664,7 +670,9 @@ impl Cabin {
     }
 
     /// The cabin of a train of vehicles (see [`train_parts`]): the front one's, with the
-    /// sections behind joined on as far as they have a cabin and a path network.
+    /// sections behind joined on that have a cabin and a path network. A part without them
+    /// between two cars (a bogie frame) is passed over: the cars behind it are entered by
+    /// their own doors.
     pub fn load_train(parts: &[TrainPart<'_>]) -> Option<Cabin> {
         let (lead, _, _, _) = parts.first()?;
         let load_cabin = |def: &omsi_vehicle::Vehicle| -> Option<PassengerCabin> {
@@ -697,6 +705,8 @@ impl Cabin {
         // (the script seat numbers of the sections in front)
         let mut seat_base = 0usize;
         let mut cabin_parts: Vec<CabinPart> = Vec::new();
+        // the parts passed over (`cabin_parts` counts as the train's vehicles do)
+        let mut passed: Vec<usize> = Vec::new();
         let mut stampers: Vec<(Option<usize>, Vec3)> = Vec::new();
         // the point of the section in front that leads on to the next one, and that one as
         // its cabin gives it (`[linkToPrevVeh]`)
@@ -710,7 +720,16 @@ impl Cabin {
             } else {
                 load_cabin(def)
             };
-            let Some(cab) = cab else { break };
+            let Some(cab) = cab else {
+                passed.push(k);
+                cabin_parts.push(CabinPart {
+                    offset: *offset,
+                    joint_y: *joint_y,
+                    turned,
+                });
+                (rear_link, rear_declared) = (None, None);
+                continue;
+            };
             let (own, own_links, own_steps, own_packs, own_rooms): (
                 Vec<Vec3>,
                 Vec<(i32, i32, bool)>,
@@ -764,7 +783,16 @@ impl Cabin {
                     // of by its own doors and ride in (#718; it stayed empty)
                     _ if !own.is_empty() => group += 1,
                     // nowhere to walk in it
-                    _ => break,
+                    _ => {
+                        passed.push(k);
+                        cabin_parts.push(CabinPart {
+                            offset: *offset,
+                            joint_y: *joint_y,
+                            turned,
+                        });
+                        (rear_link, rear_declared) = (None, None);
+                        continue;
+                    }
                 }
             }
             points.extend(own.iter().copied());
@@ -849,6 +877,15 @@ impl Cabin {
                 joint_y: *joint_y,
                 turned,
             });
+        }
+        // (nobody is ever in a part passed over: the car in front of it reaches to the one
+        // behind it, and those at the end of the train are left out)
+        while passed.last() == Some(&(cabin_parts.len() - 1)) {
+            passed.pop();
+            cabin_parts.pop();
+        }
+        for &k in passed.iter().rev() {
+            cabin_parts[k].joint_y = cabin_parts[k + 1].joint_y;
         }
         let graph = PathGraph::new(points.clone(), &links);
         // (the side of the road the stops are on: where a door's own point does not tell)
@@ -953,6 +990,7 @@ impl Cabin {
             .map(|m| (Vec3::from(m.pos), m.var, m.parent.clone()));
         let change_point = data.change_points.last().map(|m| Vec3::from(m.pos));
         Some(Cabin {
+            rail: lead.is_rail(),
             accessible: accessible_declared(parts.iter().map(|(def, ..)| &def.accessible)),
             ramp_mode,
             platform_mesh,
@@ -1282,34 +1320,6 @@ pub struct BusNow {
     pub served: Option<i64>,
     /// The IBIS route it is set to (the player's bus; None: no route, or not known).
     pub route: Option<Arc<SetRoute>>,
-}
-
-/// What passengers feel stepping into a bus (OMSI reads the same fields: the vehicle's
-/// `Cabinair_Temp` and `Cabinair_relHum`, the weather's temperature and the daylight).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CabinAir {
-    /// °C, when the bus keeps its cabin air (every bus does: its script or the engine).
-    pub temp: Option<f32>,
-    /// Relative humidity, a fraction.
-    pub rel_hum: f32,
-    /// The temperature outside (°C).
-    pub outside: f32,
-    /// `Envir_Brightness`: the daylight, 0 dark .. 1.
-    pub brightness: f32,
-}
-
-impl CabinAir {
-    pub fn of(v: &VehicleInstance) -> CabinAir {
-        CabinAir {
-            temp: v.var("Cabinair_Temp").filter(|t| t.is_finite()),
-            rel_hum: v
-                .var("Cabinair_relHum")
-                .filter(|h| h.is_finite())
-                .unwrap_or(0.0),
-            outside: v.host.temperature,
-            brightness: v.var("Envir_Brightness").unwrap_or(1.0),
-        }
-    }
 }
 
 /// Where a rear section of a bus is this frame, with its place in the cabin.

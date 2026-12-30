@@ -95,25 +95,23 @@ pub(crate) fn attach(p: &mut Player, net: &Network, reach: f64) -> Option<RailDr
         body: omsi_sim::rail::Body::new(lane as u64 + 7),
         last_heading: None,
     };
-    // the track behind it, for its coupled parts: walked backwards from where it stands
-    let mut back = r.probe();
-    let mut points = Vec::new();
-    let step_dist = 0.5;
-    let steps = (TRAIL / step_dist).round() as i32;
-    for k in 1..=steps {
-        back.step(net, None, -step_dist as f32, 0);
-        let (pos, _) = net.lanes[back.lane].at(back.s);
-        points.push((-step_dist * k as f64, pos, back.spot()));
+    // the train moves up until its last car is on the track too: at the end of a line (the
+    // Zurich Cobra at Auzelg) its cars all stood in one place, at the buffer (#4421)
+    let reach = p.vehicle.rail_reach() + 0.5;
+    if let Some((short, _)) = r.track_missing(net, reach) {
+        r.step(net, None, short as f32, 0);
+        r.u = 0.0;
+        log::info!("rail: the track ends behind it, the train stands {short:.1} m further on");
     }
-    let (here, _) = net.lanes[lane].at(s);
-    points.reverse();
-    points.push((0.0, here, r.spot()));
-    r.trail = Trail::laid(points, 60.0);
+    r.lay_trail(net);
+    let (here, _) = net.lanes[r.lane].at(r.s);
     log::info!(
-        "rail: {} stands on rail lane {lane} at {s:.1} m ({dist:.1} m away) at ({:.1}, {:.1})",
+        "rail: {} stands on rail lane {} at {:.1} m ({dist:.1} m away) at ({:.1}, {:.1})",
         p.vehicle.ty.def.path.display(),
-        net.lanes[lane].at(s).0.x,
-        net.lanes[lane].at(s).0.y
+        r.lane,
+        r.s,
+        here.x,
+        here.y
     );
     Some(r)
 }
@@ -209,6 +207,58 @@ impl RailDrive {
             u: self.u,
             ..RailDrive::at(self.spot())
         }
+    }
+
+    /// How many metres of the `reach` behind it have no track, and where that ends.
+    fn track_missing(&self, net: &Network, reach: f64) -> Option<(f64, DVec3)> {
+        let mut back = self.probe();
+        back.u = 0.0;
+        // (a step goes over 16 lanes at most)
+        while back.u > -reach {
+            let ds = (reach + back.u).min(5.0);
+            if !back.step(net, None, -ds as f32, 0) {
+                let end = net.lanes[back.lane].at(back.s).0;
+                return Some((reach + back.u, end)).filter(|m| m.0 > 0.01);
+            }
+        }
+        None
+    }
+
+    /// The track behind it, for its coupled parts: walked backwards from where it stands, and
+    /// straight on from where the track ends.
+    fn lay_trail(&mut self, net: &Network) {
+        let step_dist = 0.5;
+        let steps = (TRAIL / step_dist).round() as i32;
+        let mut back = self.probe();
+        let mut points = Vec::new();
+        let mut off: Option<(DVec3, DVec3)> = None;
+        for k in 1..=steps {
+            let pos = match &mut off {
+                Some((at, on)) => {
+                    *at += *on;
+                    *at
+                }
+                None => {
+                    let before = back.u;
+                    let more = back.step(net, None, -step_dist as f32, 0);
+                    let (end, h) = net.lanes[back.lane].at(back.s);
+                    if more {
+                        end
+                    } else {
+                        let h = (h as f64).to_radians();
+                        let way = if back.along { -1.0 } else { 1.0 };
+                        let on = DVec3::new(h.sin(), h.cos(), 0.0) * way;
+                        let at = end + on * (step_dist - (before - back.u));
+                        off = Some((at, on * step_dist));
+                        at
+                    }
+                }
+            };
+            points.push((-step_dist * k as f64, pos, back.spot()));
+        }
+        points.reverse();
+        points.push((0.0, net.lanes[self.lane].at(self.s).0, self.spot()));
+        self.trail = Trail::laid(points, 60.0);
     }
 
     /// Where on the rails it is.
@@ -466,20 +516,8 @@ impl RailDrive {
 
             let bogie_0_deg = angle_diff(h_track_f, h) as f32;
             let bogie_1_deg = angle_diff(h_track_r, h) as f32;
-            let bogie_0_rad = bogie_0_deg.to_radians();
-            let bogie_1_rad = bogie_1_deg.to_radians();
-
-            let v = &mut p.vehicle;
-            v.set_var("boogie_0_rot", bogie_0_deg);
-            v.set_var("boogie_1_rot", bogie_1_deg);
-            v.set_var("rot_boogie_0", bogie_0_deg);
-            v.set_var("rot_boogie_1", bogie_1_deg);
-            v.set_var("boogie_0_rot_rad", bogie_0_rad);
-            v.set_var("boogie_1_rot_rad", bogie_1_rad);
-            v.set_var("Axle_Steering_0_L", bogie_0_rad);
-            v.set_var("Axle_Steering_0_R", bogie_0_rad);
-            v.set_var("Axle_Steering_1_L", bogie_1_rad);
-            v.set_var("Axle_Steering_1_R", bogie_1_rad);
+            p.vehicle.bogie_turn = Some([bogie_0_deg, bogie_1_deg]);
+            p.vehicle.show_bogie_turn();
 
             let bogie_midpoint = (pos_f + pos_r) * 0.5;
             let car_pos = if center_y.abs() > 0.001 {
@@ -939,6 +977,7 @@ fn attach_or_off(p: &mut Player, net: &Network) -> Option<RailDrive> {
 /// Whether a tile that is still to bring its tracks (`unread`) lies nearer to the vehicle than
 /// the nearest track read so far: moved across the map, a tram went onto the tracks of the
 /// place it came from (#5038).
+/// So does the track under its last cars.
 fn waits_for_track(p: &Player, net: &Network, unread: impl Fn((i32, i32)) -> bool) -> bool {
     let at = p.vehicle.position;
     let found = track_for(
@@ -948,9 +987,20 @@ fn waits_for_track(p: &Player, net: &Network, unread: impl Fn((i32, i32)) -> boo
         REACH,
     );
     let d = found.map_or(NEAR_TRACK, |f| f.2.min(NEAR_TRACK));
-    [(-d, -d), (-d, d), (d, -d), (d, d)]
-        .iter()
-        .any(|(dx, dy)| unread(omsi_sim::world_data::tile_key(at.x + dx, at.y + dy)))
+    let near = |at: DVec3, d: f64| {
+        [(-d, -d), (-d, d), (d, -d), (d, d)]
+            .iter()
+            .any(|(dx, dy)| unread(omsi_sim::world_data::tile_key(at.x + dx, at.y + dy)))
+    };
+    if near(at, d) {
+        return true;
+    }
+    let behind = found.and_then(|(lane, s, _)| {
+        let diff = angle_diff(net.lanes[lane].at(s).1 as f64, p.vehicle.heading);
+        let r = RailDrive::at((lane, s, diff.abs() <= 90.0));
+        r.track_missing(net, p.vehicle.rail_reach())
+    });
+    behind.is_some_and(|(_, end)| near(end, 2.0))
 }
 
 /// One frame of a rail-bound player vehicle after its own update: onto the track (first),

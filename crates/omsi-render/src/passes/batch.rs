@@ -11,7 +11,7 @@ mod depth_plan;
 mod order;
 mod range_clip;
 
-use depth_plan::prepass_items;
+use depth_plan::{Depth, prepass_items};
 use order::sort_blended_draws;
 use range_clip::{RangeClip, RangeView};
 
@@ -49,10 +49,10 @@ impl DrawPlan {
     pub(crate) fn msaa_prepass(&self, renderer: &Renderer, f: &FrameCtx) -> bool {
         let single = renderer.options.msaa <= 1;
         if renderer.prepass_msaa_pipelines.is_none()
-            || !f.enhanced
+            || !renderer.prefills(f)
+            || (self.has_presurface && !f.enhanced)
             || !(f.with_overlays || f.xr_view)
-            || (single && !(self.has_presurface && cfg!(target_vendor = "apple")))
-            || !f.prepass_on
+            || (single && f.enhanced && !(self.has_presurface && cfg!(target_vendor = "apple")))
             || f.env.no_msaa_prepass
         {
             return false;
@@ -415,7 +415,7 @@ impl Renderer {
         let range_view = RangeClip::view(f);
         let list = &mut draw_list;
         list.reserve(visible.len() * 3);
-        let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
+        let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on || self.prefills(f));
         // Match the camera uniform's Vanilla flag, including fallback rendering.
         let look = Look::of(f.lighting, f.enhanced);
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
@@ -447,15 +447,16 @@ impl Renderer {
             by_phase[effective_render_phase(inst) as usize].push(entry);
         }
         let deferred = has_presurface && f.enhanced;
-        let pool = f.pool(self.encoding_pool.as_ref());
+        let pool = f.pool(self.encoding_pool.as_deref());
         // Both depth and colour consume the same view's depth bands. Build them
         // only if a pass actually needs them, once even with parallel planning.
         let depth_bands = std::sync::OnceLock::new();
         let bands = || depth_bands.get_or_init(|| order::DepthBands::new(scene, visible));
         let inside = dashboard::Inside::of(self, scene, f, visible);
+        let depth = Depth::of(self, f);
         let prepass_job = || {
             let visible = inside.as_ref().map_or(visible, |v| &v.prepass);
-            prepass_items(pool, scene, visible, deferred, f.prepass_reach, bands())
+            prepass_items(pool, scene, visible, deferred, depth, bands())
         };
         // The main pass follows the authored world phases. Each phase keeps its
         // opaque/cutout draws followed by its blended draws, far to near. Transparent
@@ -902,7 +903,7 @@ impl Renderer {
             }
             let mut recorded = record_bundles(
                 &self.device,
-                (!f.secondary()).then_some(self.encoding_pool.as_ref()),
+                (!f.secondary()).then_some(self.encoding_pool.as_deref()),
                 scene,
                 &pending,
                 pp,
@@ -1070,7 +1071,7 @@ impl BatchResources {
 
 #[cfg(test)]
 mod tests {
-    use super::{DirtReach, prepass_items, sort_blended_draws};
+    use super::{DirtReach, depth_plan::ALL, prepass_items, sort_blended_draws};
     use crate::{AlphaMode, MeshData, RenderOptions, Renderer};
     use glam::{DVec3, Mat4, Vec3};
 
@@ -1262,20 +1263,18 @@ mod tests {
             ..Default::default()
         };
         let mesh = renderer.add_mesh(&mut scene, &data);
-        let first =
-            renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![pane]);
-        let later =
-            renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![body]);
+        let [first, later] = [pane, body]
+            .map(|m| renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![m]));
         let visible = [(first, 1.0, false), (later, 1.0, false)];
         let bands = super::order::DepthBands::new(&scene, &visible);
-        let (_, _, _, _, masked) = prepass_items(None, &scene, &visible, false, 1e9, &bands);
+        let (_, _, _, _, masked) = prepass_items(None, &scene, &visible, false, ALL, &bands);
         assert!(masked.is_none());
         for i in [first, later] {
             renderer.set_ordered(&mut scene, i, true);
         }
         let bands = super::order::DepthBands::new(&scene, &visible);
-        let plan = prepass_items(None, &scene, &visible, false, 1e9, &bands);
-        let (_, all, prefill, _, masked) = plan;
+        let (_, all, prefill, _, masked) =
+            prepass_items(None, &scene, &visible, false, ALL, &bands);
         let (panes, cut) = masked.expect("masked prefill");
         assert_eq!(
             (all.len(), prefill.map(|p| p.len()), panes.len(), cut.len()),
@@ -1364,8 +1363,8 @@ mod tests {
         );
         let bands = super::order::DepthBands::new(&scene, &visible);
         assert!(
-            prepass_items(None, &scene, &visible, true, 1e9, &bands)
-                == prepass_items(Some(&pool), &scene, &visible, true, 1e9, &bands)
+            prepass_items(None, &scene, &visible, true, ALL, &bands)
+                == prepass_items(Some(&pool), &scene, &visible, true, ALL, &bands)
         );
     }
 }

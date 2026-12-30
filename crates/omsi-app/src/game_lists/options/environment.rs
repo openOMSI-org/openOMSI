@@ -338,6 +338,10 @@ pub(super) fn toggle_set_more(
             app.settings.window_frost = on;
             Some(("window_frost", bit))
         }
+        "moving_tree_shadows" => {
+            app.settings.moving_tree_shadows = on;
+            Some(("moving_tree_shadows", bit))
+        }
         "stars_twinkle" => {
             app.settings.stars_twinkle = on;
             Some(("stars_twinkle", bit))

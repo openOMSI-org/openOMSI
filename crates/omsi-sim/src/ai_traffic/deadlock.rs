@@ -304,6 +304,12 @@ impl TrafficSim {
                     }
                 }
                 Circle::Courtesy => {
+                    // The waiting driver still sees cars following the one
+                    // braking to let it in. Give them time to slow down too.
+                    // A blocked exit needs the queue to move on immediately.
+                    if !standing && !inside.contains(&Hold::Exit) {
+                        continue;
+                    }
                     // Letting somebody in is a favour, never owed: a driver who lets in a
                     // car that waits, round the circle, for him takes his right of way back
                     // (the queue behind him held the room on the exit the other car waited
