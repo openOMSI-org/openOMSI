@@ -47,6 +47,7 @@ pub mod plugin_meshes;
 pub mod plugin_rays;
 pub mod puddles;
 pub mod rain;
+pub mod rider;
 pub mod road_dirt;
 pub mod road_paint;
 pub mod road_snow;
