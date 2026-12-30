@@ -218,11 +218,7 @@ impl Traffic {
         let mut added = self.sim.net.lanes.len()..self.sim.net.lanes.len();
         if n > 0 {
             added = self.sim.net.extend(new, omsi_sim::traffic::LINK_TOLERANCE);
-            self.sim.set_spawn_densities(added.clone());
-            self.sim.street_weight += self.sim.net.lanes[added.clone()]
-                .iter()
-                .filter_map(street_lane_weight)
-                .sum::<f64>();
+            self.sim.lanes_added(added.clone());
             log::debug!(
                 "traffic: {} lanes added ({} in all)",
                 added.len(),

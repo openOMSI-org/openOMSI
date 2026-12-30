@@ -11,10 +11,15 @@
 
 use glam::DVec3;
 use omsi_net::{LanSession, Pose};
-use omsi_sim::people::{HandedPerson, PeopleSim};
+use omsi_sim::people::{Arrival, HandedPerson, PeopleSim};
 use std::collections::{HashMap, HashSet};
 
 const SAME_STOP_RADIUS: f64 = 60.0;
+/// The speed (km/h) from which on the people at a stop go over to the bus that comes to it, to
+/// get up and signal; whoever does not get in comes back (`PAXRETURN`).
+pub(crate) const HANDS_OVER_FROM: f32 = 50.0;
+/// What the server allows over the limits of the player's own game (`Arrival::step`).
+const SLACK: f64 = 1.3;
 const SAME_STOP_VERTICAL: f64 = 10.0;
 const MAX_WAITING_PER_TICK: usize = 64;
 const MAX_ESCROW_PER_PLAYER: usize = 96;
@@ -70,14 +75,16 @@ struct Driver {
     alighted: u64,
     stopped: bool,
     doors_open: bool,
+    /// m/s; when that was; and whether it comes to a stop to take people on.
+    speed: f64,
+    seen: std::time::Instant,
+    arrival: Arrival,
+    comes: bool,
 }
 
 impl Driver {
     fn from_pose(id: u32, connection: u64, pose: &Pose) -> Option<Self> {
-        if !pose.has_vehicle() {
-            return None;
-        }
-        let position = crate::interest::client_position(pose)?;
+        let position = crate::interest::vehicle_position(pose)?;
         Some(Self {
             id,
             connection,
@@ -94,7 +101,27 @@ impl Driver {
                     .doors
                     .iter()
                     .any(|door| door.is_finite() && *door > 0.1),
+            speed: f64::from(pose.speed_kmh) / 3.6,
+            seen: std::time::Instant::now(),
+            arrival: Arrival::default(),
+            comes: false,
         })
+    }
+
+    /// Goes on from how the bus was at the last look (`before`).
+    fn arrive(&mut self, before: Arrival, dt: f64) {
+        self.arrival = before;
+        let from = f64::from(HANDS_OVER_FROM) / 3.6;
+        self.comes = (self.arrival).step(self.speed, self.doors_open, dt, from, SLACK);
+    }
+
+    /// On its way to the people at `stop`, or there and about to open its doors.
+    fn coming_to(&self, stop: DVec3) -> bool {
+        let to = stop - self.position;
+        let (s, c) = f64::from(self.heading).to_radians().sin_cos();
+        // (slow, it may stand a little past the pole)
+        let there = self.speed.abs() < 4.0;
+        self.comes && self.near(stop) && (there || to.x * s + to.y * c > 0.0)
     }
 
     fn near(&self, stop: DVec3) -> bool {
@@ -104,9 +131,10 @@ impl Driver {
 
     /// A bus driving through a stop (or parked with shut doors) cannot
     /// pre-claim its waiting people. Empty door lists are legacy/unknown;
-    /// they may claim only while stopped, never while driving through.
+    /// they may claim only while stopped, never while driving through. One that comes to
+    /// the stop may (`coming_to`), when it can give back who does not get in.
     fn boarding_at(&self, stop: DVec3) -> bool {
-        self.near(stop) && self.stopped && self.doors_open
+        self.near(stop) && self.stopped && self.doors_open || self.coming_to(stop)
     }
 
     fn same_direction(&self, other: &Self) -> bool {
@@ -256,6 +284,8 @@ impl PassengerDispatch {
             if let Some(previous) = old.get(&driver.id).filter(|previous| {
                 previous.connection == driver.connection && previous.bus == driver.bus
             }) {
+                let dt = driver.seen.duration_since(previous.seen).as_secs_f64();
+                driver.arrive(previous.arrival, dt);
                 driver.boarded = previous
                     .boarded
                     .saturating_add(u64::from(driver.onboard.saturating_sub(previous.onboard)));
@@ -338,9 +368,6 @@ impl PassengerDispatch {
         let Some(driver) = self.drivers.get(&player) else {
             return Vec::new();
         };
-        if !driver.stopped || !driver.doors_open {
-            return Vec::new();
-        }
         let Some(holding) = self.escrow.get(&player) else {
             return Vec::new();
         };
@@ -392,8 +419,9 @@ impl PassengerDispatch {
             return Vec::new();
         };
         // Even without a usable stop ID, a moving bus must not pre-claim
-        // people and make them vanish before the next service arrives.
-        if !owner.stopped || !owner.doors_open {
+        // people and make them vanish before the next service arrives - but
+        // one that comes to its stop and gives back who stayed behind.
+        if !(owner.stopped && owner.doors_open || escrow && owner.comes) {
             return Vec::new();
         }
         let service = owner.service.clone();
@@ -643,6 +671,10 @@ mod tests {
             alighted: 0,
             stopped: true,
             doors_open: true,
+            speed: 0.0,
+            seen: std::time::Instant::now(),
+            arrival: Arrival::default(),
+            comes: false,
         }
     }
 
@@ -901,6 +933,36 @@ mod tests {
         let mut doors_shut = owner.clone();
         doors_shut.doors_open = false;
         assert!(!check(&doors_shut, 7, "Vehicles/7.bus", Some(70)));
+    }
+
+    /// A bus that comes to its stop gets the people while it still rolls, when it can give back
+    /// who does not get in; one that drives away from it, or stands shut for long, does not.
+    #[test]
+    fn a_bus_coming_to_its_stop_gets_the_people_there() {
+        let (waiting, counts, stops) = sample();
+        let all: Vec<_> = (1..=10).collect();
+        let bus = |y: f64, speed: f64| {
+            let mut bus = driver(1, 0, "terminal");
+            bus.position = DVec3::new(0.0, y, 0.0);
+            (bus.speed, bus.stopped, bus.doors_open) = (speed, speed < 1.4, false);
+            bus
+        };
+        let mut dispatch = PassengerDispatch::default();
+        let mut asks = |y: f64, speed: f64, escrow: bool| {
+            dispatch.update(vec![bus(y, speed)]);
+            dispatch.choose_with_escrow(1, &all, &waiting, &counts, &stops, escrow)
+        };
+        assert!(asks(-90.0, 13.0, true).is_empty(), "first seen");
+        assert!(asks(-80.0, 13.0, true).is_empty(), "too far");
+        assert_eq!(asks(-50.0, 13.0, true), all);
+        assert!(asks(-50.0, 13.0, false).is_empty(), "never to come back");
+        assert_eq!(asks(1.0, 2.0, true), all, "a little past the pole");
+        assert_eq!(asks(1.5, 0.0, true), all, "about to open");
+        assert!(asks(20.0, 9.0, true).is_empty(), "driving on");
+        assert!(asks(-50.0, 25.0, true).is_empty(), "rushing by");
+        let mut parked = bus(0.0, 0.0);
+        parked.arrive(Arrival::default(), 60.0);
+        assert!(!parked.boarding_at(DVec3::ZERO));
     }
 
     #[test]

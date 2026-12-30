@@ -101,6 +101,12 @@ pub enum Op {
     },
     /// A hardware ban lifted (its id from the bans' list).
     Unban(String),
+    /// A mod a player sent goes to the others from now on, or is refused (its id from the
+    /// list of mods).
+    Mod {
+        id: String,
+        ok: bool,
+    },
     /// A chat line to everybody.
     Say(String),
     /// A word for one player only.
@@ -174,6 +180,17 @@ pub fn weather_file_ok(file: &str) -> bool {
         && f.matches('/').count() == 1
 }
 
+/// A mod's id as an operation names it: its fingerprint, or at least the first 8 digits.
+pub fn mod_id(text: &str) -> Option<String> {
+    let id = text.trim().to_ascii_lowercase();
+    let digits = id
+        .strip_prefix("v2-")
+        .or(id.strip_prefix("v1-"))
+        .unwrap_or(&id);
+    let ok = (8..=64).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_hexdigit());
+    ok.then_some(id)
+}
+
 /// A text as an operation keeps it: no control characters (a line break is no second
 /// command, a tab no column), runs of spaces as one, at most `max` characters.
 pub fn clean(text: &str, max: usize) -> String {
@@ -201,7 +218,8 @@ impl Op {
                 scope: BanScope::Owner,
                 ..
             }
-            | Op::Unban(_) => Perm::World,
+            | Op::Unban(_)
+            | Op::Mod { .. } => Perm::World,
             Op::Kick { .. } | Op::Ban { .. } | Op::HwBan { .. } => Perm::Moderate,
             Op::Say(_) | Op::Tell { .. } | Op::Duty { .. } | Op::DutyOff(_) => Perm::Dispatch,
             Op::Clock(_)
@@ -220,6 +238,7 @@ impl Op {
             Op::Ban { .. } => "ban",
             Op::HwBan { .. } => "hwban",
             Op::Unban(_) => "unban",
+            Op::Mod { .. } => "mod",
             Op::Say(_) => "say",
             Op::Tell { .. } => "tell",
             Op::Duty { .. } => "duty",
@@ -270,6 +289,7 @@ impl Op {
                 why(reason)
             ),
             Op::Unban(id) => format!("lift ban {id}"),
+            Op::Mod { id, ok } => format!("{} mod {id}", if *ok { "approve" } else { "refuse" }),
             Op::Say(t) => format!("say: {t}"),
             Op::Tell { target, text } => format!("tell player {}: {text}", target.id),
             Op::Duty {
@@ -391,6 +411,17 @@ impl Op {
                     })
                     .ok_or("\"id\": the ban's id (from the bans' list)")?,
             ),
+            "mod" => Op::Mod {
+                id: v
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .and_then(mod_id)
+                    .ok_or("\"id\": the mod's id (from the list of mods)")?,
+                ok: v
+                    .get("ok")
+                    .and_then(Value::as_bool)
+                    .ok_or("\"ok\": true to approve it, false to refuse it")?,
+            },
             "say" => Op::Say(text("text", MAX_TEXT).ok_or("\"text\": nothing to say")?),
             "tell" => Op::Tell {
                 target: target()?,
@@ -629,8 +660,18 @@ mod tests {
             Ok(Op::Unban("0badf00d".into()))
         );
         assert_eq!(Op::Unban("0badf00d".into()).perm(), Perm::World);
+        let id = "v2-0badf00d".to_string();
+        let approve = Op::Mod { id, ok: true };
+        assert_eq!(approve.perm(), Perm::World);
+        assert_eq!(
+            op(json!({"op": "mod", "id": "v2-0BADF00D", "ok": true})),
+            Ok(approve)
+        );
         for bad in [
             json!({"op": "unban"}),
+            json!({"op": "mod", "id": "v2-0badf00d"}),
+            json!({"op": "mod", "id": "0bad", "ok": true}),
+            json!({"op": "mod", "id": "0badf00d; kick 3", "ok": true}),
             json!({"op": "unban", "id": "x y"}),
             json!({"op": "unban", "id": "; kick 3"}),
             json!({"op": "hwban", "target": {"id": 3, "conn": 1}, "scope": "world"}),

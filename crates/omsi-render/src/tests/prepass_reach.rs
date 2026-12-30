@@ -1,5 +1,7 @@
 use super::*;
 
+mod occlusion_edges;
+
 fn quad(renderer: &mut Renderer, scene: &mut Scene, y: f32, half: f32) -> MeshId {
     renderer.add_mesh(
         scene,

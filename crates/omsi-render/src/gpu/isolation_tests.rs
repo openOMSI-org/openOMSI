@@ -186,7 +186,8 @@ fn mesh_pages_use_their_device_not_another_renderers_rt_state() {
                 .spawn(move || {
                     with_auxiliary_context(context, || {
                         assert!(
-                            crate::MeshPage::new(&device, 4096, 4096).is_some(),
+                            crate::MeshPage::new(&device, 4096, 4096, wgpu::IndexFormat::Uint16)
+                                .is_some(),
                             "a non-RT preview device must not request BLAS input buffers"
                         );
                     })
@@ -241,4 +242,57 @@ fn masked_prefill_budget_accounts_for_the_gi_camera_binding() {
         assert_eq!(traced, crate::pipelines::scene::pane_mask_textures(true));
         assert_eq!(traced, plain + 1);
     });
+}
+
+#[test]
+fn the_studio_leaves_the_games_fallback_as_it_is() {
+    const CHILD: &str = "STUDIO_FALLBACK_TEST_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let dir =
+            std::env::temp_dir().join(format!("openomsi-studio-fallback-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "gpu::isolation_tests::the_studio_leaves_the_games_fallback_as_it_is",
+            ])
+            .env(CHILD, "1")
+            .env("OMSI_USER_DIR", &dir)
+            .status()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(status.success());
+        return;
+    }
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::NOOP;
+    descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+    let instance = wgpu::Instance::new(descriptor);
+    let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+    let info = adapter.get_info();
+    let name = format!("{} ({:?})", info.name, info.backend);
+    for line in [format!("{name}|1|0@0.0.1\n"), format!("{name}|1|0\n")] {
+        std::fs::write(fallback_path().unwrap(), &line).unwrap();
+        let renderer = pollster::block_on(Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            RenderOptions {
+                msaa: 4,
+                studio: true,
+                ..Default::default()
+            },
+        ))
+        .unwrap();
+        assert_eq!(renderer.options.msaa, 1);
+        assert_eq!(
+            std::fs::read_to_string(fallback_path().unwrap()).unwrap(),
+            line
+        );
+        fallback_note(&name, Some((1, true)), &renderer.options);
+        assert_eq!(
+            std::fs::read_to_string(fallback_path().unwrap()).unwrap(),
+            line
+        );
+    }
 }

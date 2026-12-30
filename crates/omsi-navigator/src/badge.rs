@@ -4,7 +4,7 @@
 
 use super::panel::puck;
 use super::roads::rects_overlap;
-use super::{NavPlayer, Navigator, PLAYER};
+use super::{NavPlayer, Navigator, player_color};
 use glam::Vec2;
 use omsi_ui::paint::Align;
 use omsi_ui::{Atlas, Color, Fonts, Painter, Rect, Weight};
@@ -17,6 +17,7 @@ struct Badge<'a> {
     /// The way it heads on the screen: radians, clockwise from up.
     angle: f32,
     own: bool,
+    fill: Color,
     scale: f32,
 }
 
@@ -51,10 +52,12 @@ impl Badge<'_> {
     fn draw(&self, ui: &mut Painter, atlas: &mut Atlas, fonts: &Fonts, at: Vec2) {
         let s = self.scale;
         let r = self.rect(fonts, at);
-        let fill = if self.own { OWN } else { PLAYER };
         ui.shadow(r, 7.0 * s, 5.0 * s, Color::rgba(0, 0, 0, 0.25));
         // (a white edge round the tag and its point, so that it stands out on every ground)
-        for (r, edge, c) in [(r.inset(-1.5 * s), 2.0 * s, Color::WHITE), (r, 0.0, fill)] {
+        for (r, edge, c) in [
+            (r.inset(-1.5 * s), 2.0 * s, Color::WHITE),
+            (r, 0.0, self.fill),
+        ] {
             let [tip, a, b] = point(r, self.angle, s, edge);
             ui.tri(tip, a, b, c, c, c);
             ui.rounded(r, 6.0 * s, c);
@@ -92,6 +95,7 @@ impl Navigator {
             text: self.badge.as_deref()?,
             angle: 0.0,
             own: true,
+            fill: OWN,
             scale: s,
         };
         Some(badge.rect(&self.fonts, at))
@@ -114,6 +118,7 @@ impl Navigator {
             text,
             angle,
             own: true,
+            fill: OWN,
             scale: s,
         };
         badge.draw(ui, &mut self.atlas, &self.fonts, at);
@@ -134,6 +139,7 @@ impl Navigator {
             text: &player.name,
             angle,
             own: false,
+            fill: player_color(player),
             scale: s,
         };
         let r = badge.rect(&self.fonts, at);

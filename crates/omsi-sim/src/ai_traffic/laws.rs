@@ -244,8 +244,10 @@ impl TrafficSim {
                     let Some(o) = self.cars.get(j).filter(|_| j != i) else {
                         continue;
                     };
-                    if dj + c.other_after < -o.tail - 0.3 {
-                        continue; // through
+                    if dj + c.other_after < -o.tail - 0.3
+                        || dj > c.other_at + super::obstacles::WAY_SEEN
+                    {
+                        continue; // through, or far off
                     }
                     let theirs = dj - c.other_before - o.state.front;
                     if o.light_hold

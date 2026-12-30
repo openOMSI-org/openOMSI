@@ -46,7 +46,11 @@ MainActor.assumeIsolated {
     for p in pages {
         let parts = p.split(separator: ":")
         guard let page = Page(rawValue: String(parts[0])) else { continue }
-        store.page = page
+        store.show(page)
+        if page == .career {
+            CareerModel.shared.open(parts.dropFirst().map(String.init))
+            Task { await CareerModel.shared.load(store) }
+        }
         store.picker = parts.count > 1 ? DrivePicker(rawValue: String(parts[1])) : nil
         for _ in 0 ..< 8 { RunLoop.main.run(until: Date().addingTimeInterval(0.25)) }
         shot(store, p)
