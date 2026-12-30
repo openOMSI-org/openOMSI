@@ -11,7 +11,7 @@ const SKIP: f64 = 5.0;
 
 #[derive(Default)]
 pub(crate) struct Replay {
-    recorder: Recorder,
+    pub(super) recorder: Recorder,
     pub(crate) showing: Option<Showing>,
 }
 
@@ -24,6 +24,8 @@ pub(crate) struct Showing {
     /// What it was before: the game paused, the view.
     was_paused: bool,
     was_view: String,
+    /// Another drive's recording, from a file, and its cars' ids (#5346).
+    saved: Option<(Recorder, Vec<u64>)>,
     /// Its line on the screen.
     said: String,
     pub(crate) view: View,
@@ -32,33 +34,69 @@ pub(crate) struct Showing {
 impl App {
     /// The replay's key: the drive from its recorded beginning on.
     pub(crate) fn start_replay(&mut self) {
-        let text = if self.net.lan.is_some() {
-            "A LAN session cannot be paused"
-        } else if self.player.is_none() || self.session.on_foot.is_some() {
-            "The replay needs a bus with you at the wheel"
-        } else if let Some((from, _)) = self.cam.replay.recorder.span() {
-            self.release_vehicle_keys();
-            let was_view = self.view.clone();
-            if was_view == "driver" {
-                self.view = "outside".into();
-            }
-            self.cam.replay.showing = Some(Showing {
-                at: from,
-                playing: true,
-                moved: std::time::Instant::now(),
-                was_paused: std::mem::replace(&mut self.paused, true),
-                was_view,
-                said: String::new(),
-                view: View::default(),
-            });
-            return;
+        let text = if let Some(why) = self.no_replay() {
+            why
+        } else if self.cam.replay.recorder.span().is_some() {
+            return self.show_replay(None, true);
         } else {
             "Nothing recorded yet"
         };
         self.service_msg = Some((omsi_ui::i18n::tr_fill(text, &[]), 3.0));
     }
 
-    fn end_replay(&mut self) {
+    /// Why nothing can be shown again now.
+    pub(super) fn no_replay(&self) -> Option<&'static str> {
+        if self.net.lan.is_some() {
+            Some("A LAN session cannot be paused")
+        } else if self.player.is_none() || self.session.on_foot.is_some() {
+            Some("The replay needs a bus with you at the wheel")
+        } else {
+            None
+        }
+    }
+
+    /// Shows the drive's recording, or a `saved` one, from its beginning.
+    pub(super) fn show_replay(&mut self, saved: Option<(Recorder, Vec<u64>)>, playing: bool) {
+        self.end_replay();
+        let shown = saved.as_ref().map_or(&self.cam.replay.recorder, |s| &s.0);
+        let Some((from, _)) = shown.span() else {
+            return;
+        };
+        self.release_vehicle_keys();
+        let was_view = self.view.clone();
+        if was_view == "driver" {
+            self.view = "outside".into();
+        }
+        if let Some(t) = self.session.traffic.as_mut() {
+            t.sim.replayed_only = saved.is_some();
+        }
+        self.cam.replay.showing = Some(Showing {
+            at: from,
+            playing,
+            moved: std::time::Instant::now(),
+            was_paused: std::mem::replace(&mut self.paused, true),
+            was_view,
+            saved,
+            said: String::new(),
+            view: View::default(),
+        });
+    }
+
+    /// Whether a replay is currently shown (`Some(playing)`).
+    pub(crate) fn replay_playing(&self) -> Option<bool> {
+        self.cam.replay.showing.as_ref().map(|s| s.playing)
+    }
+
+    /// Holds or resumes the replay currently shown.
+    pub(crate) fn toggle_replay_playing(&mut self) {
+        if let Some(s) = self.cam.replay.showing.as_mut() {
+            s.playing = !s.playing;
+            s.moved = std::time::Instant::now();
+        }
+    }
+
+    pub(crate) fn end_replay(&mut self) {
+        self.menus.game_panels.replay = None;
         let Some(s) = self.cam.replay.showing.take() else {
             return;
         };
@@ -68,10 +106,13 @@ impl App {
         if let Some(t) = self.session.traffic.as_mut() {
             t.sim.replayed.clear();
         }
+        if let Some((_, cars)) = s.saved {
+            self.take_replay_cars(&cars);
+        }
     }
 
-    /// The replay has the keys: Esc ends it, Space holds it, the arrows go back and on. The
-    /// view keys stay the game's.
+    /// The replay has the keys: Esc ends it, Space holds it, the arrows go back and on,
+    /// S saves it. The view keys stay the game's.
     pub(crate) fn replay_key(&mut self, code: KeyCode, pressed: bool, repeat: bool) -> bool {
         let Some(s) = self.cam.replay.showing.as_mut() else {
             return false;
@@ -93,7 +134,11 @@ impl App {
             _ if !pressed => {}
             KeyCode::ArrowLeft => s.at -= SKIP,
             KeyCode::ArrowRight => s.at += SKIP,
-            KeyCode::Space if !repeat => s.playing = !s.playing,
+            KeyCode::Space if !repeat => {
+                s.playing = !s.playing;
+                s.moved = std::time::Instant::now();
+            }
+            KeyCode::KeyS if !repeat && s.saved.is_none() => self.save_replay(),
             KeyCode::Escape if !repeat => self.end_replay(),
             _ => {}
         }
@@ -125,12 +170,13 @@ impl App {
         if s.playing {
             s.at += passed;
         }
-        let Some((from, to)) = replay.recorder.span() else {
+        let shown = s.saved.as_ref().map_or(&replay.recorder, |s| &s.0);
+        let Some((from, to)) = shown.span() else {
             self.end_replay();
             return;
         };
         s.at = s.at.clamp(from, to);
-        let Some(view) = replay.recorder.at(s.at) else {
+        let Some(view) = shown.at(s.at) else {
             return;
         };
         s.view = view;
@@ -139,10 +185,13 @@ impl App {
         }
         let ago = (to - s.at).round() as i64;
         let ago = format!("{}:{:02}", ago / 60, ago % 60);
-        let text = omsi_ui::i18n::tr_fill(
+        let mut text = omsi_ui::i18n::tr_fill(
             "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)",
             &[("{time}", &ago)],
         );
+        if s.saved.is_none() {
+            text = format!("{text}  |  {}", omsi_ui::tr("S: save this replay"));
+        }
         // (one line that counts, not a new one every second)
         let notices = &mut self.menus.notices;
         if let Some(n) = notices.iter_mut().find(|n| n.text == s.said) {
@@ -159,49 +208,5 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn app_with_a_recording() -> App {
-        let mut app = crate::assemble_app(
-            <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
-            Default::default(),
-        );
-        let vehicle = crate::schedule::tests::script_test_vehicle("{end}\n", "hits\n", "");
-        let p = crate::spawn::test_player(vehicle, Vec::new());
-        for t in [0.0, 10.0] {
-            app.cam.replay.recorder.take(t, p.uid, &p.vehicle, None);
-        }
-        app.player = Some(p);
-        app
-    }
-
-    #[test]
-    fn the_keys_that_started_it_are_let_go() {
-        let mut app = app_with_a_recording();
-        for k in [KeyCode::ControlLeft, KeyCode::ShiftLeft, KeyCode::KeyR] {
-            app.input.keys.insert(k);
-        }
-        app.start_replay();
-        for k in [KeyCode::KeyR, KeyCode::ShiftLeft, KeyCode::ControlLeft] {
-            assert!(app.replay_key(k, false, false));
-        }
-        assert!(app.input.keys.is_empty());
-        assert!(!app.replay_key(KeyCode::F1, true, false));
-    }
-
-    #[test]
-    fn its_line_counts_and_goes_with_it() {
-        let mut app = app_with_a_recording();
-        app.start_replay();
-        app.frame_replay();
-        assert!(app.paused && app.menus.notices[0].text.contains("0:10"));
-        app.replay_key(KeyCode::Space, true, false);
-        app.replay_key(KeyCode::ArrowRight, true, false);
-        app.frame_replay();
-        assert_eq!(app.menus.notices.len(), 1);
-        assert!(app.menus.notices[0].text.contains("0:05"));
-        app.replay_key(KeyCode::Escape, true, false);
-        assert!(!app.paused && app.menus.notices.is_empty());
-    }
-}
+#[path = "replay_tests.rs"]
+pub(super) mod tests;

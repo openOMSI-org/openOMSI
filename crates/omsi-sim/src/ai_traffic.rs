@@ -494,6 +494,8 @@ pub struct TrafficSim {
     pub poses: fixed_step::StepPoses,
     /// Where a replay shows the cars, by id (#902); empty: where they stand.
     pub replayed: HashMap<u64, Vec<fixed_step::PartPose>>,
+    /// The replay is another drive's (#5346): the cars it does not have are not shown.
+    pub replayed_only: bool,
     /// The lane changes the cars' ways require and those begun this step (see
     /// `lateral::ChangeClaim`).
     pub change_claims: Vec<lateral::ChangeClaim>,
