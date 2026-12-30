@@ -84,10 +84,10 @@ impl App {
             radio_keyed,
             collisions: self.settings.player_collisions && !self.paused,
             waving: driver.is_some_and(|d| d.waving()),
-            figure: driver
-                .map(|d| d.human_type())
-                .or_else(crate::driver::character::mine)
-                .map(|t| t.def.path.clone()),
+            // (the character they chose from the first moment on, not the map's driver who sits
+            // there while it is read)
+            figure: crate::driver::character::told()
+                .or_else(|| driver.map(|d| d.human_type().def.path.clone())),
             drawn: self.world.is_some() && self.renderer.is_some() && self.scene.is_some(),
             struggling: self.gfx.sim_view.lan.struggling(),
         };
@@ -588,14 +588,14 @@ impl App {
                     t.day_time += s;
                 }
             }
-            lan::WorldUpdate::Weather(w) => {
+            lan::WorldUpdate::Weather(w, secs) => {
                 log::info!(
                     "LAN: the host's weather: {}",
                     w.as_deref().unwrap_or("the map's default")
                 );
-                // (coming over to it as the host does, not at a stroke - the streets stay
-                // as wet as they are and dry or wet with it)
-                self.change_weather(w, false, 240.0);
+                // (coming over to it as the host does and in the same time: the same sky and
+                // sunlight for everybody)
+                self.change_weather(w, false, secs);
             }
             lan::WorldUpdate::Tours(tours) => {
                 if let Some(s) = self.session.schedule.as_mut() {
@@ -647,6 +647,7 @@ impl crate::Args {
             lan_join: self.lan_join.clone(),
             lan_ws_fallback: self.lan_ws_fallback.clone(),
             allow_server_fleet: self.allow_server_fleet,
+            take_host_mods: self.take_host_mods,
             server: false,
             mod_fetch_error: None,
             entry: self.entry,

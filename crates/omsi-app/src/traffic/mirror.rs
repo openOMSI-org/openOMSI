@@ -117,6 +117,7 @@ impl Traffic {
             given: false,
             fresh: 0.0,
             merge_after: None,
+            turn_from: f32::NEG_INFINITY,
             letting_bus: None,
             letting_in: None,
             holding: None,

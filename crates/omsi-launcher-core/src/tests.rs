@@ -49,7 +49,6 @@ fn the_games_options_survive_a_save() {
         ("stream_overlay_offered", json!(true)),
         ("streamer_mode", json!(true)),
         ("voice_enabled", json!(true)),
-        ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
         ("voice_range", json!(120)),
         ("voice_mic_gain", json!(2.0)),
@@ -105,7 +104,6 @@ fn the_games_options_survive_a_save() {
         "remote_cockpit",
         "remote_cockpit_port",
         "voice_enabled",
-        "share_my_bus",
         "voice_mode",
         "voice_range",
         "voice_mic_gain",
@@ -138,26 +136,29 @@ fn the_games_options_survive_a_save() {
         assert_eq!(back[k], v[k], "{k}");
     }
     assert!(
-        !settings_from_text(None)["discord_status"]
+        settings_from_text(None)["discord_status"]
             .as_bool()
             .unwrap()
     );
-    // (a player who switched it on keeps it)
+    // (an older file has it on once; switched off after that, it stays off)
     assert!(
-        settings_from_text(Some("discord_status=1\n"))["discord_status"]
+        settings_from_text(Some("version=9\ndiscord_status=0\n"))["discord_status"]
+            .as_bool()
+            .unwrap()
+    );
+    assert!(
+        !settings_from_text(Some("version=10\ndiscord_status=0\n"))["discord_status"]
             .as_bool()
             .unwrap()
     );
     assert!(settings_from_text(None)["launcher_rest"].as_bool().unwrap());
     // voice chat is off until switched on
     assert!(!settings_from_text(None)["voice_enabled"].as_bool().unwrap());
-    // our bus is shared unless the player turns it off
-    assert!(settings_from_text(None)["share_my_bus"].as_bool().unwrap());
     assert_eq!(
         settings_from_text(Some("voice_chat=1\n"))["voice_enabled"],
         json!(false)
     );
-    let prior = settings_from_text(Some("discord_status=1\ndiscord_status=0\n"));
+    let prior = settings_from_text(Some("version=10\ndiscord_status=1\ndiscord_status=0\n"));
     assert!(!prior["discord_status"].as_bool().unwrap());
     let mut enabled = prior;
     enabled["discord_status"] = json!(true);
@@ -1075,6 +1076,16 @@ fn todays_year_is_kept_when_the_player_asks_for_it() {
         year(serde_json::json!({"use_real_date": true, "use_real_year": true})),
         format!("{y:04}")
     );
+    // a career's shift is of its own day
+    later.own_clock = true;
+    let on =
+        serde_json::json!({"use_real_date": true, "use_real_year": true, "use_real_time": true});
+    let a = duty_args_with_settings(&later, &dir, &on).unwrap();
+    let after = |k: &str| a[a.iter().position(|x| x == k).unwrap() + 1].clone();
+    assert_eq!(
+        (after("--date").as_str(), after("--time").as_str()),
+        ("2021-01-01", "09:00")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1460,7 +1471,6 @@ fn the_added_switches_keep_their_defaults_and_read_as_switches() {
     let d = settings_from_text(None);
     let defaults = [
         ("ssao_cheap", false),
-        ("share_my_bus", true),
         ("sun_glow", true),
         ("enhanced_sky", false),
         ("bench_log", false),

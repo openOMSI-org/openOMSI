@@ -445,7 +445,7 @@ impl Navigator {
             if self.player_badge(ui, pl, p, a, 1.1 * s, taken) {
                 continue;
             }
-            puck(ui, p, a, 8.5 * s, PLAYER);
+            puck(ui, p, a, 8.5 * s, player_color(pl));
             let px = 11.0 * s;
             let name = self.fonts.fit(&pl.name, px, Weight::Bold, 140.0 * s);
             let tw = self.fonts.width(&name, px, Weight::Bold) + 12.0 * s;
@@ -454,7 +454,7 @@ impl Navigator {
                 continue;
             }
             taken.push(r);
-            ui.rounded(r, 8.0 * s, PLAYER);
+            ui.rounded(r, 8.0 * s, player_color(pl));
             ui.text_in(
                 &mut self.atlas,
                 &self.fonts,

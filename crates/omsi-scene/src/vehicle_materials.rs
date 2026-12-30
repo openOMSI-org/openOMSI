@@ -196,6 +196,7 @@ pub(super) fn material_extra(
         no_map_lights: false,
         tree: false,
         sway: None,
+        one_way_leaves: false,
         tufted: false,
         moisture: 0.0,
         wet_opt_in: false,
@@ -452,6 +453,11 @@ pub fn material_alpha(
         .iter()
         .filter(|o| !o.item && omsi_sim::vehicle::override_slot(materials, o) == Some(slot))
         .collect();
+    resolved_alpha(&mine)
+}
+
+/// Alpha of the base overrides of a single, already resolved material slot.
+pub(super) fn resolved_alpha(mine: &[&MaterialDef]) -> AlphaMode {
     let plain = || mine.iter().filter(|o| o.change.is_none());
     plain()
         .rev()

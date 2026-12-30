@@ -101,13 +101,11 @@ fn apply_optional_bus_visual(
     st: &mut PersonView,
     ty: &HumanType,
     bones: &mut [glam::Affine3A; omsi_sim::human::SLOTS],
-    enhanced: bool,
     camera: DVec3,
     dt: f32,
 ) {
     if p.hail_target.is_some() || st.hail_strength > 0.001 || st.full_look_strength > 0.001 {
-        let eligible = enhanced
-            && !p.puppet
+        let eligible = !p.puppet
             && p.hidden.is_none()
             && matches!(p.place, Place::Ground)
             && p.hail_target.is_some()
@@ -132,13 +130,9 @@ fn apply_optional_bus_visual(
             ((signalling as u8 as f32) - st.hail_strength).clamp(-dt * 2.8, dt * 2.8);
         st.full_look_strength +=
             ((reacting as u8 as f32) - st.full_look_strength).clamp(-dt * 2.8, dt * 2.8);
-        if !enhanced {
-            st.hail_strength = 0.0;
-            st.full_look_strength = 0.0;
-        }
         let wave = st.hail_wrist.advance(st.hail_strength > 0.001, dt, p.id);
         let looking = st.hail_strength.max(st.full_look_strength);
-        if looking > 0.001 && enhanced && !p.puppet {
+        if looking > 0.001 && !p.puppet {
             let target = p
                 .hail_target
                 .and_then(|bus| omsi_sim::human::hail_look_target(p.position, p.heading, bus));
@@ -392,9 +386,10 @@ impl Humans {
                     ty,
                     variant,
                     position,
+                    player,
                 } => {
                     // (drawn as an avatar of the same kind when the player wants them)
-                    let picked = if view.avatars {
+                    let picked = if view.avatars && !player {
                         avatars::pool().and_then(|p| p.pick(id, &ty, &view.own))
                     } else {
                         None
@@ -436,8 +431,9 @@ impl Humans {
                     st.seat_known = false;
                     st.seat_want = 0.0;
                     // (somebody who came before the avatars were loaded gets one later, see `pose`)
-                    st.avatar_checked = (!view.avatars || avatars::pool().is_some())
-                        && picked.is_none() == avatar.is_none();
+                    st.avatar_checked = player
+                        || (!view.avatars || avatars::pool().is_some())
+                            && picked.is_none() == avatar.is_none();
                     st.made_as = (Arc::as_ptr(&ty) as usize, variant);
                     st.avatar = avatar;
                 }
@@ -1098,7 +1094,7 @@ impl PeopleView {
                 animation::keep_seated_arms_inside(p, &ty, st.glide, &frame.buses, &mut bones);
                 bones
             };
-            apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
+            apply_optional_bus_visual(p, st, &ty, &mut bones, camera, dt);
             belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, fits, dt);
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);
             let held = &mut st.worn.things.held;

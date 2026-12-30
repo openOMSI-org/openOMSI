@@ -1,0 +1,72 @@
+# The AI models of the PBR map generator (pull request 5425) as the release pbrify-onnx-1 of this
+# project, when a maintainer runs it from main (Actions -> PBR models -> Run workflow): Kim2091's
+# PBRify models (CC0), converted by scripts/pbr-models.py from the author's files at a pinned
+# commit. Nothing is published unless the archive has the SHA-256 recorded here. The Python
+# packages run in `build`, which can only read; `publish` runs none of them.
+name: PBR models
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+env:
+  PBRIFY_COMMIT: 190db5378909749bdbad0f951b5724ba066ea32d
+  ARCHIVE_SHA256: 730149568f307ce05625eb557d702f17dd98544873e51344ad98481a85f884de
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: The author's files
+        run: |
+          git clone -q -c core.autocrlf=false https://github.com/Kim2091/PBRify_Remix pbrify
+          git -C pbrify checkout -q "$PBRIFY_COMMIT"
+      - name: Convert
+        run: |
+          pip install -q torch==2.9.1 spandrel==0.4.2 onnx==1.19.1 onnxruntime==1.23.2
+          python scripts/pbr-models.py pbrify out
+          echo "$ARCHIVE_SHA256 *out/pbrify-onnx.zip" | sha256sum -c
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pbrify-onnx
+          path: out/pbrify-onnx.zip
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pbrify-onnx
+      - name: Check and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "$ARCHIVE_SHA256  pbrify-onnx.zip" | sha256sum -c
+          cat > notes.md <<END
+          Kim2091's PBRify models (CC0-1.0) as ONNX files, for openOMSI's PBR map generator.
+
+          - Source: https://github.com/Kim2091/PBRify_Remix/tree/$PBRIFY_COMMIT
+          - Converted by \`scripts/pbr-models.py\` in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          - \`LICENSE-PBRify.txt\` in the archive is the author's licence, unchanged.
+          - SHA-256: \`$ARCHIVE_SHA256\`
+          END
+          gh release create pbrify-onnx-1 pbrify-onnx.zip --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "PBR models (PBRify, ONNX)" --notes-file notes.md

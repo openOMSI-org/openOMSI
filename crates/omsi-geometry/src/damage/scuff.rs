@@ -94,17 +94,17 @@ fn draw(wheel: &MeshData, s: &Scuff, under: &[Vec<[u32; 3]>]) -> MeshData {
     // (off the radius, width, slot)
     let mut lines: Vec<(f32, f32, u32)> = Vec::new();
     if s.rim {
-        for k in 0..5 {
-            let slot = if k == 3 { SLOT_DARK } else { SLOT_BRIGHT };
+        for k in 0..3 {
+            let slot = if k == 1 { SLOT_DARK } else { SLOT_BRIGHT };
             lines.push((0.007 * rng.s(), 0.0008 + 0.0014 * rng.f(), slot));
         }
         lines.push((0.003 * rng.s(), 0.009, SLOT_FROST));
         // (the tyre beside it took the edge first)
-        for _ in 0..7 {
+        for _ in 0..3 {
             lines.push((0.015 + 0.05 * rng.f(), 0.0006 + 0.002 * rng.f(), SLOT_FROST));
         }
     } else {
-        for _ in 0..14 {
+        for _ in 0..6 {
             lines.push((0.025 * rng.s(), 0.0006 + 0.0024 * rng.f(), SLOT_FROST));
         }
     }

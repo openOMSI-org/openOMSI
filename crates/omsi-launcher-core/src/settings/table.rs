@@ -384,8 +384,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| page_vr(page, "vr_mirror_rate", 16.0, -1.0, 360.0),
     ),
     switch("vr_desktop_mirror", true),
-    // it tells friends the map, bus and line: only when asked
-    switch("discord_status", false),
+    switch("discord_status", true),
     switch("discord_map", true),
     switch("discord_bus", true),
     switch("discord_line", true),
@@ -480,9 +479,10 @@ pub(super) static SETTINGS: &[Setting] = &[
     }),
     switch("voice_talker_list", true),
     switch("voice_all_off", false),
-    // our bus to the servers we join, unless the player turns it off
-    switch("share_my_bus", true),
     switch("player_collisions", false),
+    // (the version of the terms of sharing mods the player agreed to; 0: none, see
+    // `omsi_lan::mods::upload::TERMS`)
+    whole("mod_sharing", 0, 0, 1000, |x| x.parse().unwrap_or(0)),
     own(
         "pause_quick_actions",
         || json!("default"),

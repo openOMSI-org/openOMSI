@@ -15,7 +15,7 @@ impl App {
             None => {}
         }
     }
-    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32, bool)> {
+    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<crate::ui::NameTag> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();
         };
@@ -422,6 +422,21 @@ impl App {
                     text,
                     left,
                     total: left,
+                },
+            );
+        }
+        for (player, bus) in self.net.remotes.another_bus.notes.drain(..) {
+            let text = omsi_ui::i18n::tr_fill(
+                "{player} drives {bus}, which you do not have: another bus is shown in its place",
+                &[("{player}", &player), ("{bus}", &bus)],
+            );
+            crate::ui::push_notice(
+                &mut self.menus.notices,
+                crate::ui::Notice {
+                    kind: crate::ui::NoticeKind::Info,
+                    text,
+                    left: 10.0,
+                    total: 10.0,
                 },
             );
         }
