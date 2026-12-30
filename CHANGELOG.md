@@ -880,6 +880,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Discord Rich Presence*; it then stays off.
 - **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
   stops stay as they are.
+- **Realistic road model (development only): the joint of an articulated bus is damped**, as by a real
+  one's hydraulic cylinders, where the rear section drives the bus: it sways less after a jerk at the
+  wheel at high speed. A bus's script that declares `articulation_<n>_damping` sets its own. OMSI 2's
+  road physics are unchanged.
 
 ### Fixes
 
