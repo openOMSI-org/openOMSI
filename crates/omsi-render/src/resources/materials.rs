@@ -25,7 +25,7 @@ pub(crate) struct MaterialUniform {
     /// a texture that is a season's snow picture (no snow laid over it), 2 the map's water,
     /// -1 a slot without a texture
     pub(crate) ambient: [f32; 4],
-    /// `MaterialExtra::sway`: x 1 for foliage the wind moves (2 `tufted`, 3
+    /// `MaterialExtra::sway`: x 1 for foliage the wind moves (3
     /// `one_way_leaves`), y its pivot's and z its top's height (mesh units), w how much it gives to the wind
     pub(crate) sway: [f32; 4],
     /// Window mask: mesh X/Z origin and inverse size; zero disables it.
@@ -403,8 +403,6 @@ pub struct MaterialExtra {
     /// Foliage whose pictures mostly stand one way (a row of bushes, a hedge): no other one
     /// stands in for those seen side-on, so *Detailed trees* does not thin them out (#4940).
     pub one_way_leaves: bool,
-    /// A shrub or hedge whose mesh has tufts as its near ranges (needs `sway`).
-    pub tufted: bool,
     /// `[matl_glow] <texture> <value>` (an openOMSI extension): the material is its own
     /// light. The named picture - a greyscale mask of how much shines where - is bound in
     /// the light map's slot (the shaders sample it as `t_light`) and the light is the
@@ -440,11 +438,7 @@ pub struct MaterialExtra {
 impl MaterialExtra {
     /// `MaterialUniform::sway`'s x of foliage: which leaves *Detailed trees* thins out, and how.
     fn foliage_kind(&self) -> f32 {
-        match (self.tufted, self.one_way_leaves) {
-            (true, _) => 2.0,
-            (false, true) => 3.0,
-            (false, false) => 1.0,
-        }
+        if self.one_way_leaves { 3.0 } else { 1.0 }
     }
 }
 
