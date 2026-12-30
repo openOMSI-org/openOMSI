@@ -246,9 +246,11 @@ impl Schedule {
         // not into a vehicle that happens to be there (the player's bus at its stop, a car),
         // nor just in front of one driving up to that place: try again in a moment
         let at_heading = traffic.net.lanes[section[start_index]].at(s).1 as f64;
-        if traffic.blocked(&ty, at_pos, at_heading) || !traffic.spawn_clear(&ty, at_pos, at_heading)
+        if traffic.bus_over_light(&lead_ty, &section, start_index, s)
+            || traffic.blocked(&ty, at_pos, at_heading)
+            || !traffic.spawn_clear(&ty, at_pos, at_heading)
         {
-            log::debug!("trip {trip_name}: a vehicle stands where the bus would appear");
+            log::debug!("trip {trip_name}: a light or vehicle prevents the bus from appearing");
             return Placed::Busy;
         }
         // A bus on its layover waits at the stand only when no other bus stands there;

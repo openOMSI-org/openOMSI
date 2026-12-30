@@ -24,6 +24,7 @@ pub(crate) fn traffic_tick(
     dt: f32,
     paused: bool,
     player: Option<&Player>,
+    duty: Option<&schedule::PlayerDuty>,
     remotes: &lan::LanGame,
     placed: &[Player],
     player_rail: Option<(usize, bool)>,
@@ -33,6 +34,23 @@ pub(crate) fn traffic_tick(
     t.others.extend(own_outlines(player, placed));
     t.other_blinkers = outline_indicators(remotes, player, placed);
     if !paused {
+        // A duty includes the wait for departure. In free drive the doors
+        // and the stop together distinguish boarding from a blocked road.
+        t.player_at_stop = player.is_some_and(|p| {
+            let v = &p.vehicle;
+            v.physics.speed.abs() < 0.3
+                && (duty.is_some_and(|d| d.at_stop())
+                    || (schedule::PlayerDuty::doors_open(v)
+                        && world
+                            .data
+                            .peek()
+                            .lists
+                            .bus_stops
+                            .iter()
+                            .any(|(_, pos, _, _)| {
+                                v.position.distance(*pos) < omsi_sim::timetable_run::AT_STOP
+                            })))
+        });
         t.player_priority = player
             .and_then(|p| p.vehicle.var("TrafficPriority"))
             .is_some_and(|v| v > 0.5);

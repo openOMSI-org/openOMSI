@@ -1051,6 +1051,7 @@ pub(super) fn game_menu_icon(id: &str) -> &'static str {
         "save" => "save",
         "saveslot" => "add",
         "load" => "history",
+        "replays" => "play_arrow",
         "shot" => "photo_camera",
         "admin" => "key",
         "quit" => "logout",

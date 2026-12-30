@@ -30,6 +30,7 @@ mod preview;
 pub(crate) mod quick_menu;
 pub(crate) mod remote_panel;
 pub(crate) mod remove_car;
+mod replay_panel;
 pub(crate) mod setvar_editor;
 pub(crate) mod trip_summary;
 pub(crate) mod view_editor;
@@ -73,6 +74,8 @@ pub(crate) struct GamePanels {
     pub(crate) give: Option<hand_over::Offer>,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
+    /// Playback buttons while a replay is shown (`Some(playing)`).
+    pub(crate) replay: Option<bool>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.
     keyboard: bool,
 }
@@ -94,6 +97,7 @@ impl GamePanels {
             || self.take.is_some()
             || self.give.is_some()
             || self.remove.is_some()
+            || self.replay.is_some()
             || self.remote.is_some()
             || self.overlay
             || self.setvars.is_some()
@@ -308,6 +312,7 @@ impl crate::App {
                 "take" => take_control::click(self, el),
                 "give" => hand_over::click(self, el),
                 "remove" => remove_car::click(self, el),
+                "replay" => replay_panel::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
                 "overlay" => overlay_panel::click(self, el),
@@ -331,6 +336,7 @@ impl crate::App {
         self.trip_report_opens(dt);
         online_rules::frame(self);
         overlay_offer::frame(self, dt);
+        self.menus.game_panels.replay = self.replay_playing();
         let pal = crate::themes::palette(self.settings.is_light_theme());
         // (the quick menu's tile under the mouse is the one chosen, its name shown)
         let gp = &mut self.menus.game_panels;
@@ -408,6 +414,13 @@ impl crate::App {
                     .remove
                     .and_then(|id| Some((remove_car::name_of(self, id)?, id)))
                     .map(|(n, id)| remove_car::panel(&n, follow_vehicle::row(self, id), pal)),
+            ),
+            (
+                "replay",
+                self.menus
+                    .game_panels
+                    .replay
+                    .map(|playing| replay_panel::panel(playing, pal)),
             ),
             (
                 "radio",
@@ -683,7 +696,14 @@ impl crate::App {
             view_editor::close(self, false);
             return true;
         }
-        device_editor::close(self) || online_rules::close(self) || overlay_offer::close(self)
+        if device_editor::close(self) || online_rules::close(self) || overlay_offer::close(self) {
+            return true;
+        }
+        if self.menus.game_panels.replay.take().is_some() {
+            self.end_replay();
+            return true;
+        }
+        false
     }
 
     /// Alt pressed and let go with nothing else between: OMSI 2's quick menu opens (or

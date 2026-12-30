@@ -71,6 +71,7 @@ pub mod populate;
 #[rustfmt::skip]
 pub mod buses;
 mod changeover;
+pub mod sway;
 #[rustfmt::skip]
 pub mod door_requests;
 #[rustfmt::skip]

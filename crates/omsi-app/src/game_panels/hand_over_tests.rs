@@ -56,6 +56,40 @@ fn a_question_with_no_bus_left_is_answered_without_harm() {
     assert!(a.service_msg.is_some(), "it says why nothing happened");
 }
 
+/// No passengers and not a step on foot yet: nobody is loaded, and the driver still stays in
+/// the bus given away.
+#[test]
+fn without_passengers_the_driver_stays_aboard() {
+    let dir = std::env::temp_dir().join(format!("omsi-give-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("cabin.cfg"), "").unwrap();
+    std::fs::write(dir.join("paths.cfg"), "[pathpnt]\n0\n4\n0.4\n").unwrap();
+    let mut v = crate::schedule::tests::script_test_vehicle("", "", "");
+    let def = &mut std::sync::Arc::make_mut(&mut v.ty).def;
+    def.path = dir.join("bus.bus");
+    def.passenger_cabin = Some("cabin.cfg".into());
+    def.paths = Some("paths.cfg".into());
+
+    let mut a = app();
+    a.player = Some(crate::spawn::test_player(v, vec![]));
+    assert!(a.session.humans.is_none());
+    let (at, heading, inside) = stands(&mut a).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(inside.is_some());
+
+    a.player = None;
+    a.start_on_foot(at, heading);
+    let f = a.session.on_foot.as_mut().unwrap();
+    f.inside = inside.map(|l| (BusId::Ai(5), l));
+    let aboard = |a: &mut crate::App| {
+        crate::on_foot::tick(&mut crate::on_foot::OnFootCx::of(&mut a.parts()), 0.1);
+        a.session.on_foot.as_ref().unwrap().bus_aboard()
+    };
+    assert_eq!(aboard(&mut a), Some(5), "the people have not looked yet");
+    a.session.humans.as_mut().unwrap().time = 1.0;
+    assert_eq!(aboard(&mut a), None, "they have, and the bus is gone");
+}
+
 /// Another player's figure is in the bus of player `owner`.
 fn with_rider(a: &mut crate::App, owner: u32) -> omsi_net::LanSession {
     use omsi_net::{Aboard, LanSession, Pose, Walker};
