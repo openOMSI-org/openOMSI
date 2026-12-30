@@ -43,6 +43,8 @@ pub fn minutes(help: Help, travel: f32, work: Option<f32>) -> f32 {
 #[derive(Clone, Copy, Debug)]
 pub struct Call {
     pub help: Help,
+    /// The bus that broke down (`Player::uid`).
+    pub uid: u64,
     /// Seconds until the help is done, and since the call.
     left: f32,
     pub waited: f32,
@@ -60,9 +62,10 @@ pub enum News {
 }
 
 impl Call {
-    pub fn new(help: Help, minutes: f32) -> Call {
+    pub fn new(help: Help, uid: u64, minutes: f32) -> Call {
         Call {
             help,
+            uid,
             left: minutes * 60.0,
             waited: 0.0,
             grumble: PATIENCE,
@@ -105,7 +108,7 @@ mod tests {
 
     #[test]
     fn the_help_comes_when_its_time_is_up_and_the_bus_stands() {
-        let mut c = Call::new(Help::Workshop, 1.0);
+        let mut c = Call::new(Help::Workshop, 1, 1.0);
         assert_eq!(c.step(59.0, true), None);
         assert_eq!(c.minutes_left(), 1);
         assert_eq!(c.step(2.0, false), None);
@@ -115,7 +118,7 @@ mod tests {
 
     #[test]
     fn the_passengers_speak_now_and_then() {
-        let mut c = Call::new(Help::Replacement, 10.0);
+        let mut c = Call::new(Help::Replacement, 1, 10.0);
         let words = (0..540).filter(|_| c.step(1.0, true) == Some(News::Grumble));
         assert_eq!(words.count(), 3);
     }

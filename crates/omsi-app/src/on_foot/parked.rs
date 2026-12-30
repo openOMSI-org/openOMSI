@@ -257,6 +257,7 @@ impl App {
             name: bus,
             replace,
             reload: false,
+            change_over: false,
             heading,
             taken: Some(id),
             bays: Vec::new(),
