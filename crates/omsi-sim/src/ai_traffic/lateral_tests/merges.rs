@@ -546,3 +546,46 @@ fn the_inside_bus_waits_for_a_turning_trailer_but_not_a_parallel_one() {
         assert_eq!(block.map(|(_, j)| j), (radius != 0.).then_some(1));
     }
 }
+
+#[test]
+fn a_car_and_a_released_bus_take_the_through_road_across_zero_density_turns() {
+    let f = Fixture::new();
+    let mut lanes = vec![
+        street(0., 0., 0., 60.),
+        street(0., 60., 15., 240.),
+        street(0., 60., -15., 20.),
+    ];
+    let end = lanes[2].end();
+    lanes.push(street(end.x, end.y, -15., 900.));
+    // Neither turn spawns cars. Both are legal ways out of the junction.
+    lanes[1].density = 0.;
+    lanes[2].density = 0.;
+    for seed in 1..=8 {
+        let mut t = traffic(&f, net_of(lanes.clone(), &[]));
+        t.viewer = Some(Viewer::lan_player(DVec3::ZERO, 0.));
+        // The first route choice can precede the first camera update.
+        if seed % 2 == 0 {
+            t.net.mark_visible_ends(|p| p.x > 0.);
+            assert!(t.net.leads_to_visible_end(1));
+        }
+        let car_id = add_car(&mut t, &f, 0, 40., seed, Some(6.));
+        let bus_id = add_car(&mut t, &f, 0, 10., seed, Some(5.));
+        t.cars[1].bus = Some(Box::new(BusService::new(Vec::new())));
+        t.cars[1].state.veh_type = -1;
+        set_route(&mut t, bus_id, vec![0, 1], 10.);
+        assert_eq!(t.cars[1].state.planned_next, Some(1));
+        t.release(1);
+        for _ in 0..(220. / DT) as usize {
+            t.tick(DT, None);
+            if t.cars.iter().all(|c| c.state.lane == 3) {
+                break;
+            }
+        }
+        let position = |id| {
+            let c = car(&t, id).expect("vehicle disappeared in view");
+            (c.state.lane, c.why.0, c.stopped)
+        };
+        let (a, b) = (position(car_id), position(bus_id));
+        assert_eq!((a.0, b.0), (3, 3), "seed {seed}, car {a:?}, bus {b:?}");
+    }
+}
