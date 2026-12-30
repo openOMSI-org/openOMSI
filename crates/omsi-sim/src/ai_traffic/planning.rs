@@ -13,10 +13,7 @@ pub(super) const ONCOMING_SEEN: f32 = 500.0;
 
 /// The fastest anybody may come along lane `opp` (m/s).
 pub(super) fn oncoming_speed(net: &Network, opp: usize, laws: &TrafficLaws) -> f32 {
-    (net.lanes[opp].nominal_speed_limit_kmh(laws) * FASTEST_HABIT)
-        .min(net.lanes[opp].adjusted_speed_limit_kmh(laws))
-        .clamp(28.8, MAX_CAR_KMH)
-        / 3.6
+    (net.lanes[opp].nominal_speed_limit_kmh(laws) * FASTEST_HABIT).clamp(28.8, MAX_CAR_KMH) / 3.6
 }
 
 /// Seconds a car at `st` needs to drive `dist` metres out on the other half of the road:

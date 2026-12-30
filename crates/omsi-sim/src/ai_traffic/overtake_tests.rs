@@ -543,3 +543,20 @@ fn a_bus_is_not_overtaken_in_thick_fog() {
     assert!(overtakes_seeing(f32::INFINITY), "clear");
     assert!(!overtakes_seeing(15.0), "fog");
 }
+
+#[test]
+fn oncoming_speed_is_corrent_for_capped_and_uncapped() {
+    let uncapped_laws = TrafficLaws::default();
+    let capped_laws = TrafficLaws::of_country("ru").unwrap();
+    let f = Fixture::new();
+    let t = traffic(&f, road());
+
+    assert_eq!(
+        planning::oncoming_speed(&t.net, 1, &uncapped_laws),
+        80.0 / 3.6
+    );
+    assert_eq!(
+        planning::oncoming_speed(&t.net, 1, &capped_laws),
+        96.0 / 3.6
+    );
+}
