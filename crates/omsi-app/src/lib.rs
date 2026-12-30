@@ -923,7 +923,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             streets_seen: 0,
             menu_search: String::new(),
             swap_pending: false,
-            swapped_in: None,
+            swapped: Default::default(),
             parked_transfer: None,
             pending_placement: None,
             menu_drag: None,

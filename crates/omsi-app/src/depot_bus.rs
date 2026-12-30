@@ -99,12 +99,20 @@ impl DepotIds {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct Swapped {
+    /// The vehicle the last placement put into the world (`Player::uid`).
+    pub(crate) uid: Option<u64>,
+    /// The wear of the one it took the place of, as it was then.
+    pub(crate) out: Vec<(String, f32)>,
+}
+
 pub(crate) struct DepotSwitch {
     /// The depot bus that comes, and its file; none: another vehicle.
     pub(crate) next: Option<(String, String)>,
     pub(crate) old_uid: u64,
-    pub(crate) record: Option<(String, depot::Outing, Vec<(String, f32)>)>,
-    pub(crate) base: depot::Outing,
+    /// The depot bus that goes.
+    pub(crate) record: Option<String>,
 }
 
 pub(crate) fn record_wear(id: &str, outing: &depot::Outing, wear: Vec<(String, f32)>) {

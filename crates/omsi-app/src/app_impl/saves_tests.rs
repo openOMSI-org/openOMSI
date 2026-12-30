@@ -483,13 +483,19 @@ fn a_depot_id_never_goes_to_another_vehicle() {
         drive(&mut app, 1.0);
         app.begin_depot_switch(true);
         app.session.depot_prev.as_mut().unwrap().next = next;
+        // (driven on while the new one loads)
+        drive(&mut app, 1.0);
         let new = player();
-        app.menus.swapped_in = Some(new.uid);
+        app.menus.swapped.uid = Some(new.uid);
+        app.menus.swapped.out = vec![("engine_wear".into(), 7.0)];
         app.player = Some(new);
         app.settle_depot_switch(false);
         app.follow_depot_bus();
         assert_eq!(app.args.depot.as_deref(), id);
-        assert_eq!(km(), [3.0, 0.0]);
+        assert_eq!(km(), [4.0, 0.0]);
+        let buses = depot::load().unwrap().buses;
+        assert_eq!(buses[0].wear, [("engine_wear".to_string(), 7.0)]);
+        assert!(buses[1].wear.is_empty());
     }
 
     // The depot bus is left standing, or removed, and an unrelated one driven.
@@ -497,7 +503,7 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     let left = app.player.replace(player()).unwrap();
     app.session.placed = vec![left];
     app.follow_depot_bus();
-    assert_eq!((app.args.depot.as_deref(), km()), (None, [3.0, 1.0]));
+    assert_eq!((app.args.depot.as_deref(), km()), (None, [4.0, 1.0]));
     drive(&mut app, 1.0);
     let other = app.player.replace(app.session.placed.remove(0)).unwrap();
     app.session.placed.push(other);
@@ -508,7 +514,7 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     app.follow_depot_bus();
     drive(&mut app, 1.0);
     app.record_depot_bus();
-    assert_eq!((app.args.depot.as_deref(), km()), (None, [3.0, 1.0]));
+    assert_eq!((app.args.depot.as_deref(), km()), (None, [4.0, 1.0]));
 
     // The AI drives the first, the player an unrelated one, then the first again.
     app.release_player();
@@ -524,9 +530,9 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     app.follow_depot_bus();
     assert_eq!(
         (app.args.depot.as_deref(), km()),
-        (Some("first"), [3.0, 1.0])
+        (Some("first"), [4.0, 1.0])
     );
     drive(&mut app, 1.0);
     app.release_player();
-    assert_eq!(km(), [4.0, 1.0]);
+    assert_eq!(km(), [5.0, 1.0]);
 }

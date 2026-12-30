@@ -665,8 +665,7 @@ pub(crate) struct MenuState {
     /// The vehicle being chosen in "Place a vehicle" takes the place of the one driven
     /// (the game menu's "Swap for another vehicle", #728).
     pub(crate) swap_pending: bool,
-    /// The vehicle the last placement put into the world (`Player::uid`).
-    pub(crate) swapped_in: Option<u64>,
+    pub(crate) swapped: crate::depot_bus::Swapped,
     /// The taking of a server's parked bus under way (`on_foot::parked`).
     pub(crate) parked_transfer: Option<crate::on_foot::ParkedTransfer>,
     /// The vehicle chosen being read on a worker thread (see `App::place_vehicle`).

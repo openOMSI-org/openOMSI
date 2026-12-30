@@ -49,7 +49,6 @@ impl App {
             if let Some(sw) = self.session.depot_prev.as_mut() {
                 sw.next = self.args.depot.clone().map(|id| (id, bus));
                 sw.record = None;
-                sw.base = self.session.depot_base.clone();
             }
         }
     }
@@ -61,7 +60,7 @@ impl App {
         let Some(sw) = &self.session.depot_prev else {
             return;
         };
-        let swapped_in = self.menus.swapped_in;
+        let swapped_in = self.menus.swapped.uid;
         let now = (self.player.as_ref()).map(|p| (p.uid, swapped_in == Some(p.uid)));
         let Some(landed) = crate::depot_bus::switch_landed(
             self.menus.pending_placement.is_some(),
@@ -73,12 +72,18 @@ impl App {
         let Some(sw) = self.session.depot_prev.take().filter(|_| landed) else {
             return;
         };
-        if let Some((old, outing, wear)) = sw.record {
+        let (career, base) = (&self.session.career, &self.session.depot_base);
+        if let Some(old) = sw.record {
+            let outing = crate::depot_bus::outing_since(career, &self.args, base);
+            let wear = std::mem::take(&mut self.menus.swapped.out);
             crate::depot_bus::record_wear(&old, &outing, wear);
         }
-        self.session.depot_base = sw.base;
-        self.session.depot_ids.driven = swapped_in;
         let (id, bus) = sw.next.unzip();
+        // (the same bus read again goes on with its outing)
+        if id != self.args.depot {
+            self.session.depot_base = crate::depot_bus::base_now(career);
+        }
+        self.session.depot_ids.driven = swapped_in;
         self.args.depot = id;
         self.args.bus = bus.or(self.args.bus.take());
     }
@@ -87,27 +92,20 @@ impl App {
     pub(crate) fn begin_depot_switch(&mut self, swap: bool) {
         self.settle_depot_switch(false);
         self.follow_depot_bus();
-        self.menus.swapped_in = None;
+        self.menus.swapped.uid = None;
         let Some(p) = self.player.as_ref().filter(|_| swap) else {
             return;
         };
-        let (career, base) = (&self.session.career, &self.session.depot_base);
-        let record = (self.args.depot.clone())
-            .filter(|id| {
-                crate::depot_bus::drives(
-                    &p.vehicle.ty.def.path.to_string_lossy(),
-                    crate::depot_bus::bus_of(id).as_deref(),
-                )
-            })
-            .map(|id| {
-                let outing = crate::depot_bus::outing_since(career, &self.args, base);
-                (id, outing, crate::depot_bus::wear(&p.vehicle))
-            });
+        let record = self.args.depot.clone().filter(|id| {
+            crate::depot_bus::drives(
+                &p.vehicle.ty.def.path.to_string_lossy(),
+                crate::depot_bus::bus_of(id).as_deref(),
+            )
+        });
         self.session.depot_prev = Some(crate::depot_bus::DepotSwitch {
             next: None,
             old_uid: p.uid,
             record,
-            base: crate::depot_bus::base_now(career),
         });
     }
 
@@ -124,7 +122,7 @@ impl App {
         ids.given
             .retain(|g| traffic.is_some_and(|t| t.cars.iter().any(|c| c.id == g.0)));
         if self.menus.pending_placement.is_none()
-            && let (Some(id), Some(uid)) = (ids.parking.take(), self.menus.swapped_in)
+            && let (Some(id), Some(uid)) = (ids.parking.take(), self.menus.swapped.uid)
             && (Some(uid) == now || placed.iter().any(|q| q.uid == uid))
         {
             ids.standing.push((uid, id));
@@ -577,6 +575,7 @@ fn replace_driven_vehicle(q: Player, cx: &mut PlacementCx) {
     let Some(mut old) = cx.player.placed.pop() else {
         return;
     };
+    cx.menus.menus.swapped.out = crate::depot_bus::wear(&old.vehicle);
     if let (Some(a), Some(mut ss)) = (cx.sound.audio.as_ref(), old.sounds.take()) {
         ss.stop_all(a);
     }
@@ -672,7 +671,7 @@ pub(crate) fn placement(mut cx: PlacementCx) {
                 "{} {}",
                 q.vehicle.ty.def.manufacturer, q.vehicle.ty.def.type_name
             );
-            cx.menus.menus.swapped_in = Some(q.uid);
+            cx.menus.menus.swapped.uid = Some(q.uid);
             replace_driven_vehicle(q, &mut cx);
             if let Some(id) = pending.taken {
                 cx.menus
@@ -690,7 +689,7 @@ pub(crate) fn placement(mut cx: PlacementCx) {
         }
         Ok(Some(q)) => {
             let uid = q.uid;
-            cx.menus.menus.swapped_in = Some(uid);
+            cx.menus.menus.swapped.uid = Some(uid);
             cx.player.placed.push(q);
             if let Some(id) = pending.taken {
                 cx.menus
