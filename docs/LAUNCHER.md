@@ -159,6 +159,8 @@ session, as before.
     stays in the fleet and says *not installed*,
   - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
     the first and last departure. A last departure before the first runs past midnight.
+    **Drive** starts the game on the line's first departure of the next day it runs, looking two
+    weeks ahead from the date on the Drive page, with the bus of the fleet chosen above the lines.
 - **Export the company...** writes the company as a `.omsicompany` file into a folder you
   choose. **Import...** reads one back as a new company, so a company can be kept, moved to
   another computer or sent to a friend. The file is checked as it is read: a picture that is not
