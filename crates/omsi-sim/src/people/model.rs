@@ -487,7 +487,7 @@ pub struct PeopleSim {
     /// (`Schedule::stop_target_objects`): whose exit weight a destination has.
     pub stop_target_objects: Option<HashMap<i64, HashMap<String, Vec<i64>>>>,
     /// How many of `types` (the first) people are drawn from at random: the figures put
-    /// after them (`type_index`: the player's figure on foot - the map's driver -, other
+    /// after them (`avatar`: the player's figure on foot, other
     /// players' figures) are nobody's to wear but theirs.
     pub pool_types: usize,
     /// What a passenger of the player's bus has just said (the voice's name, `TooCold_1`):
@@ -605,8 +605,8 @@ pub struct PeopleSim {
     /// Where the time of this tick went (stage, ms since the one before), for the slow
     /// ticks OMSI_PROFILE reports.
     pub tick_stages: Vec<(&'static str, f64)>,
-    /// Speed, heading and floor acceleration of each bus last frame (for the riders' balance).
-    pub bus_motion: HashMap<BusId, (f64, f64, DVec2)>,
+    /// How the floor of each bus accelerates (for the riders' balance).
+    pub bus_motion: HashMap<BusId, FloorFeel>,
     /// `types` has been cut down to the map's `humans.txt`.
     pub map_humans_done: bool,
     /// Those of them the map brings with it, and who keeps them among the avatars.
@@ -631,9 +631,14 @@ pub struct PeopleSim {
     /// LAN play (client): waiting people our bus could take, to ask the host for, and when
     /// each was last asked for.
     pub claims_out: Vec<u32>,
-    pub claimed: HashMap<u32, f64>,
-    /// The player's bus stands with an entry door open (`register_buses`).
+    /// (when, and how long until they are asked for again: s)
+    pub claimed: HashMap<u32, (f64, f64)>,
+    /// The player's bus takes people on (`register_buses`), as it comes to the stops.
     pub player_takes_on: bool,
+    pub player_arrival: Arrival,
+    /// The speed (m/s) from which on the host hands its people to a bus that comes; 0: once
+    /// it is in the stop's box.
+    pub handed_from: f64,
     /// The host's people waiting at a stop (client): (stop, waiting place).
     pub mirror_wait: HashMap<u32, (i64, usize)>,
     /// Where those people want to go (client): drawn once, when our bus first stands at

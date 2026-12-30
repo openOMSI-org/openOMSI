@@ -19,7 +19,7 @@ pub(crate) fn scene_shader_source(gl: bool) -> String {
         let s = stub_body(
             &source,
             "fn shadow_tent_near(uv: vec2<f32>, size: f32, origin: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {",
-            "let dims = vec2<f32>(2.0, 1.0) * shadow_map_size();\n    return textureSampleCompareLevel(t_shadow, s_shadow, (origin + uv * size) / dims, z - bias);",
+            "let dims = shadow_near_dims();\n    return textureSampleCompareLevel(t_shadow, s_shadow, (origin + uv * size) / dims, z - bias);",
         );
         stub_body(
             &s,

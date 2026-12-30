@@ -45,9 +45,6 @@ fn remember(bus: &Path, font: Option<&str>) {
 }
 
 pub(super) fn choices(app: &App, current: &mut Option<usize>) -> Option<Vec<(String, String)>> {
-    if app.net.lan.is_some() {
-        return None;
-    }
     let v = &app.player.as_ref()?.vehicle;
     let lib = v.host.font_lib.as_ref()?;
     let names = lib.lock().available_names();
@@ -67,9 +64,6 @@ pub(super) fn choices(app: &App, current: &mut Option<usize>) -> Option<Vec<(Str
 }
 
 pub(super) fn apply(app: &mut App, name: &str) {
-    if app.net.lan.is_some() {
-        return;
-    }
     let Some(p) = app.player.as_mut() else { return };
     let name = name.trim();
     let fallback = (!name.is_empty()).then(|| name.to_owned());
@@ -86,9 +80,6 @@ pub(super) fn apply(app: &mut App, name: &str) {
 }
 
 pub(super) fn refresh(app: &mut App) {
-    if app.net.lan.is_some() {
-        return;
-    }
     if let Some(lib) = app
         .player
         .as_ref()

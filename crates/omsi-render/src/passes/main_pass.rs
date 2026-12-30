@@ -101,7 +101,7 @@ impl Renderer {
                 && plan.main_batches.len() >= if f.with_overlays { 2000 } else { 700 }
                 && self
                     .encoding_pool
-                    .as_ref()
+                    .as_deref()
                     .is_some_and(|p| p.current_num_threads() >= 4)
             {
                 let info = self.device.adapter_info();
