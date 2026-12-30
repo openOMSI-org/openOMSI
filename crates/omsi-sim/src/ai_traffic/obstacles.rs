@@ -461,7 +461,13 @@ impl TrafficSim {
         // before either centre line reaches the crossing. Recheck each
         // step as the two headings change. Leave stopped queues to the
         // normal lead and right-of-way rules.
-        if st.speed > 0.5 && matches!(self.net.lanes[st.lane].turn, 1 | 2) && !car.is_rail() {
+        // The oncoming driver already yields to an articulated vehicle's
+        // predicted sweep. Do not make the articulated vehicle yield back.
+        if st.speed > 0.5
+            && matches!(self.net.lanes[st.lane].turn, 1 | 2)
+            && !car.is_rail()
+            && car.vehicle.trailers.is_empty()
+        {
             let now = car_foot(car, 0.0);
             for &f in &near {
                 if f.speed <= 0.0
