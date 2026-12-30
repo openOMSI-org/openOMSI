@@ -281,7 +281,8 @@ impl Company {
     /// Makes the lines follow the career's `contracts` (none: the company is not the career's):
     /// a line is added for each new one, round the clock on every day, and goes with its
     /// contract. Lines the player added stay as they are, and one of them on the same map and
-    /// line stands for the contract. True when something changed.
+    /// line stands for the contract. A contract whose line name a company cannot hold gets no
+    /// line. True when something changed.
     pub fn follow_contracts(&mut self, contracts: &[Contracted]) -> bool {
         let before = self.lines.len();
         self.lines
@@ -289,7 +290,12 @@ impl Company {
         let mut changed = self.lines.len() != before;
         for c in contracts {
             let map = game_path(&c.map);
-            let name = c.line.trim().to_lowercase();
+            // (a timetable's file name has no limit of its own; a line that `sanitize` refuses
+            // would leave the whole store unreadable)
+            let (Ok(line), Ok(contract)) = (short_text(&c.line, 48), short_text(&c.id, 64)) else {
+                continue;
+            };
+            let name = line.to_lowercase();
             let there = self.lines.iter().any(|l| {
                 l.contract == c.id
                     || (l.map.eq_ignore_ascii_case(&map) && l.line.to_lowercase() == name)
@@ -300,12 +306,12 @@ impl Company {
             self.lines.push(LineRule {
                 id: id::new(),
                 map,
-                line: c.line.trim().into(),
+                line,
                 tour: String::new(),
                 days: 0x7f,
                 start: 0,
                 end: 1439,
-                contract: c.id.clone(),
+                contract,
             });
             changed = true;
         }

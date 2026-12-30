@@ -391,6 +391,22 @@ fn lines_follow_the_contracts_of_a_career() {
 }
 
 #[test]
+fn a_contract_with_a_line_name_too_long_to_hold_gets_no_line() {
+    let mut c = Company::new("Havel Bus").unwrap();
+    let contract = |line: String| Contracted {
+        id: "a".into(),
+        map: "maps/Grundorf/global.cfg".into(),
+        line,
+    };
+    assert!(!c.follow_contracts(&[contract("x".repeat(49))]));
+    assert!(c.lines.is_empty());
+    assert!(c.follow_contracts(&[contract("x".repeat(48))]));
+    // (what was added still passes the check every load makes)
+    c.sanitize().unwrap();
+    assert_eq!(c.lines.len(), 1);
+}
+
+#[test]
 fn an_imported_company_keeps_the_lines_as_its_own() {
     let mut c = Company::new("Havel Bus").unwrap();
     c.follow_contracts(&[Contracted {
