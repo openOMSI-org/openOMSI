@@ -70,6 +70,7 @@ mod place;
 mod place_step;
 mod props;
 mod scripted;
+mod solid;
 mod sound_probe;
 mod spline_layers;
 mod stage;

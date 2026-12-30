@@ -109,6 +109,8 @@ fn the_lining_past_the_box_is_lit_as_the_cabin() {
             enhanced: true,
             shadows: false,
             fog_density: 0.0,
+            // (in the sun the cabin's windows light it nearly as the street is)
+            sun_intensity: 0.0,
             inside: Some((DVec3::ZERO, 0.0, [width, 8.0, 4.0, 0.0, 0.0, 0.0])),
             ..Default::default()
         };

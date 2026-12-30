@@ -1061,9 +1061,10 @@ impl Renderer {
         let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
         let no_picture = leave_out_enhanced || passes::only_the_sky(&options);
+        let picture = if no_picture { format } else { hdr_format };
         let ssao = ssao::ssao(&device, !gl && options.ssao, !leave_out_enhanced);
         let fog_lamps = ssao::fog_lamps(&device, &scene, hdr_format, gl || no_picture);
-        let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced);
+        let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced, picture);
         // (the prepass with motion vectors: only when temporal upscaling is asked for)
         let temporal_pipes =
             pipelines::temporal::build(&device, &scene, options.temporal.map(|t| t.upscaler));
@@ -1252,6 +1253,7 @@ impl Renderer {
             temporal: None,
             temporal_failed: false,
             temporal_window: false,
+            end_behind: false,
             vulkan_for_fsr4: false,
             nightmap_glow: 0.0,
             temporal_kept: None,
@@ -1260,6 +1262,7 @@ impl Renderer {
             frame_generation: None,
             temporal_pending: None,
             prepass_msaa_pipelines: prepass.msaa_pipelines,
+            plain_prefill: no_picture && scene::plain_prefill(),
             prepass_eye_pipelines: prepass.eye_pipelines,
             pane_mask: prepass.pane_mask,
             pane_depth: None,
@@ -1304,7 +1307,8 @@ impl Renderer {
             frame_draws: (0, 0),
             profiling: omsi_cfg::flags::OMSI_PROFILE.is_set(),
             draw_audit_at: std::time::Instant::now(),
-            encoding_pool: build_encoding_pool(worker_limit),
+            encoding_pool: build_encoding_pool(worker_limit).map(std::sync::Arc::new),
+            behind_times: Default::default(),
             cull_restrict: None,
             pending_meshes: Default::default(),
             pending_skin: Default::default(),
@@ -1368,6 +1372,7 @@ fn shadow_resources(
     ShadowRes {
         shadow_far_cache: std::cell::Cell::new((Mat4::IDENTITY, 0, DVec3::ZERO, Vec3::ZERO)),
         shadow_near_cache: std::cell::Cell::new((Mat4::IDENTITY, 0, DVec3::ZERO, Vec3::ZERO)),
+        shadow_near_sweep: Default::default(),
         shadow_close_cache: std::cell::Cell::new((Mat4::IDENTITY, DVec3::ZERO, Vec3::ZERO)),
         held_sun: Default::default(),
         xr_shadow_cache: std::cell::Cell::new(None),
