@@ -13,7 +13,7 @@ use std::path::PathBuf;
 #[derive(Default)]
 pub(crate) struct Exercises {
     /// The map they were read for, and its exercises.
-    map: String,
+    map: Option<PathBuf>,
     all: Vec<Exercise>,
     run: Option<Run>,
     /// The one driven last, for the key that starts it again.
@@ -124,14 +124,27 @@ impl App {
     /// One frame of it: a new map's exercises are read, the one under way is judged.
     pub(crate) fn step_exercises(&mut self, dt: f32) {
         let state = &mut self.menus.game_panels.exercises;
-        if state.map != self.args.map {
-            let file = std::path::Path::new(&self.args.map);
-            let folder = file.parent().unwrap_or(file);
+        if let Some(world) = self.world.as_ref()
+            && state.map.as_deref() != Some(world.map_dir.as_path())
+        {
             let content = crate::startup::content_dir().unwrap_or_else(|| self.args.root.clone());
-            let own = self.args.root.join(folder).join("Exercises");
-            let map = folder.file_name().unwrap_or_default().to_string_lossy();
-            state.all = Exercise::of_map(&map, &[content.join("Exercises"), own]);
-            state.map = self.args.map.clone();
+            let mut folders = vec![content.join("Exercises")];
+            folders.extend(
+                omsi_cfg::mirrored_dirs(&world.map_dir)
+                    .into_iter()
+                    .map(|d| d.join("Exercises")),
+            );
+            let map = world
+                .map_dir
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy();
+            let mut seen = std::collections::HashSet::new();
+            state.all = Exercise::of_map(&map, &folders)
+                .into_iter()
+                .filter(|e| seen.insert(e.id.clone()))
+                .collect();
+            state.map = Some(world.map_dir.clone());
             state.run = None;
             state.last = None;
         }
@@ -169,26 +182,38 @@ impl App {
             return;
         }
         let repaint = std::mem::take(&mut state.repaint);
+        let mut missing = false;
         let (last, world) = (&state.last, self.world.as_ref());
         let changes = |all: bool| -> Vec<(MeshKey, Option<Mesh>)> {
             if !all && !repaint {
                 return Vec::new();
             }
             let lines = last.as_ref().map(exercise::painted).unwrap_or_default();
-            (0..3)
-                .map(|i| {
-                    let ground = |p: glam::DVec2| world.and_then(|w| w.walk_height(p.x, p.y));
-                    let mesh = lines.get(i).and_then(|c| line(c, ground));
-                    ((0, format!("mark {i}")), mesh)
-                })
-                .collect()
+            let mut out = Vec::with_capacity(3);
+            for i in 0..3 {
+                let mesh = lines.get(i).and_then(|c| {
+                    line(c, |p| {
+                        let z = world.and_then(|w| w.walk_height(p.x, p.y));
+                        missing |= z.is_none();
+                        z
+                    })
+                });
+                out.push(((0, format!("mark {i}")), mesh));
+            }
+            out
         };
         state.paint.sync(changes, None, r, scene);
+        if missing {
+            state.repaint = true;
+        }
     }
 }
 
 /// One line of the mark just over the ground.
-fn line(corners: &[glam::DVec2; 4], ground: impl Fn(glam::DVec2) -> Option<f64>) -> Option<Mesh> {
+fn line(
+    corners: &[glam::DVec2; 4],
+    mut ground: impl FnMut(glam::DVec2) -> Option<f64>,
+) -> Option<Mesh> {
     let at = corners[0].extend(ground(corners[0])?);
     let positions = corners.map(|c| {
         let z = ground(c).unwrap_or(at.z) + 0.03;
