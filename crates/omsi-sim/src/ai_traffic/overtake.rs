@@ -9,7 +9,7 @@
 //! takes it further than the road and the oncoming traffic allow, it drops back behind the
 //! bus.
 
-use super::planning::{PASS_SPEED, divided_carriageway, pass_time};
+use super::planning::{ONCOMING_SEEN, PASS_SPEED, divided_carriageway, oncoming_speed, pass_time};
 use super::*;
 
 /// The slowest and fastest bus that is overtaken (m/s). One slower is about to stand.
@@ -20,8 +20,6 @@ const WORTH_IT: f32 = 4.0;
 const GAP: (f32, f32) = (2.5, 30.0);
 /// The longest a car is out on the oncoming half (s).
 const LONGEST: f32 = 16.0;
-/// How far ahead `oncoming_block` looks for oncoming traffic at the most (m).
-const SEEN: f32 = 300.0;
 /// Room left between the two when the car goes back in (m).
 const PAST: f32 = 4.0;
 /// The road turns by no more than this over the whole stretch (degrees): one sees along it.
@@ -385,8 +383,8 @@ impl TrafficSim {
         };
         let clear_d = pass.clear_at(car.half_width) - st.odometer;
         let t_need = t + (clear_d - until).max(0.0) / v_max.max(1.0) + 2.0;
-        let coming = (self.net.lanes[opp].speed_limit_kmh / 3.6).clamp(8.0, 20.0);
-        if coming * (t_need + 1.0) + 20.0 > SEEN {
+        let coming = oncoming_speed(&self.net, opp);
+        if coming * (t_need + 1.0) + 20.0 > ONCOMING_SEEN {
             return no("it does not see far enough");
         }
         let stretch = until + back + st.front;
