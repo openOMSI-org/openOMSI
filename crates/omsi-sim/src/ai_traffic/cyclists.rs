@@ -62,11 +62,21 @@ impl TrafficSim {
         }
         Some(bicycle)
     }
+
+    /// A cyclist who had to turn onto a bigger road rides on there only until nobody looks.
+    pub fn end_rides(&mut self) {
+        for i in 0..self.cars.len() {
+            let st = &self.cars[i].state;
+            if st.cyclist && !crate::traffic::on_quiet_way(&self.net, st.lane) && !self.kept(i) {
+                self.cars[i].gone = true;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::lateral_tests::{Fixture, net_of, street, traffic};
+    use super::super::lateral_tests::{Fixture, add_car, car, car_mut, net_of, street, traffic};
     use super::*;
     use crate::traffic::LaneBuilder;
     use glam::{Mat4, Vec3};
@@ -123,6 +133,34 @@ mod tests {
         assert_eq!(coming, MOST);
         t.cyclists.on = false;
         assert!((0..100).all(|_| t.pick_cyclist(0, 0).is_none()));
+    }
+
+    #[test]
+    fn the_ride_is_over_on_an_avenue() {
+        let f = Fixture::new();
+        let mut net = net_of(
+            vec![
+                street(0.0, 0.0, 0.0, 60.0),
+                street(0.0, 60.0, 0.0, 300.0),
+                street(3.0, 60.0, 0.0, 300.0),
+            ],
+            &[(1, 2)],
+        );
+        net.lanes[0].speed_limit_kmh = 50.0;
+        let mut t = traffic(&f, net);
+        let rider = add_car(&mut t, &f, 0, 30.0, 0xb1, Some(5.0));
+        car_mut(&mut t, rider).state.cyclist = true;
+        let driver = add_car(&mut t, &f, 0, 10.0, 0xa1, Some(5.0));
+        for _ in 0..(20.0 / fixed_step::SIM_DT) as usize {
+            let quiet = car(&t, rider).unwrap().state.lane == 0;
+            t.end_rides();
+            t.tick(fixed_step::SIM_DT, None);
+            assert!(!quiet || !car(&t, rider).unwrap().gone);
+        }
+        let (rider, driver) = (car(&t, rider).unwrap(), car(&t, driver).unwrap());
+        assert!(rider.state.lane != 0 && rider.gone);
+        assert!(rider.state.speed > 2.0, "it stops to wait for that");
+        assert!(driver.state.lane != 0 && !driver.gone);
     }
 
     #[test]

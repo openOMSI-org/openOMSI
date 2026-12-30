@@ -267,6 +267,7 @@ impl Traffic {
         let far = self.sim.spawn_radius * DESPAWN_FACTOR;
         self.send_police(world);
         self.advance_dormant();
+        self.sim.end_rides();
         // the cars somebody stands behind
         let queued: std::collections::HashSet<u64> = self
             .sim
