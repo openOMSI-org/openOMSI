@@ -33,6 +33,7 @@ pub mod arc_fx;
 pub mod camera_arm;
 mod crossing;
 pub mod driver;
+pub mod rider;
 pub mod lights;
 pub mod mapgen;
 pub mod memory_recovery;
