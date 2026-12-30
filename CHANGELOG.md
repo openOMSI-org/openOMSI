@@ -568,6 +568,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
 - **More frames in Vanilla on Android**: what a house or your bus hides is no longer worked out. A phone with a
   Mali-G57 and light mode off draws 5 % more frames in Berlin-Spandau, at the wheel and from outside.
+- **Lighter sun shadows on Android**: they are read once instead of four times, as on the iPhone. Their edges
+  are a little harder. At the wheel in Berlin-Spandau the same phone draws about 9 % more frames with it.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
   frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
   Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
