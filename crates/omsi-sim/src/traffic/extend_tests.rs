@@ -511,7 +511,7 @@ fn a_closed_lane_with_an_open_spline_laid_on_it_takes_the_traffic_back() {
         l.key.as_mut().unwrap().path = path;
         l.offset = x as f32;
         l.density = density;
-        l.speed_limit_kmh = if density > 0.0 { 90.0 } else { 50.0 };
+        l.speed_limit_kmh = if density > 0.0 { Some(90.0) } else { Some(50.0) };
         l
     };
     let mut road = Vec::new();
@@ -547,7 +547,7 @@ fn a_closed_lane_with_an_open_spline_laid_on_it_takes_the_traffic_back() {
         let density = |id: i64, path: u16| {
             let is = |l: &&Lane| l.key.is_some_and(|k| (k.id, k.path) == (id, path));
             let l = net.lanes.iter().find(is).unwrap();
-            assert_eq!(l.speed_limit_kmh > 60.0, l.density > 0.0 || id > 9);
+            assert_eq!(l.speed_limit_kmh.map_or_default(|v| v > 60.0), l.density > 0.0 || id > 9);
             l.density
         };
         assert_eq!(

@@ -339,7 +339,7 @@ impl TrafficSim {
         // bus changing lanes just after a joint cut in front of a car still on the lane
         // before, which the target lane alone did not show); on a fast road, whose pieces can
         // be shorter than a car needs to brake, from as far back as that, and those ahead too
-        let fast = on_fast_road(&self.net, lane);
+        let fast = on_fast_road(&self.net, lane, self.laws.default_speed_limit_kmh);
         let at = if fast { s } else { 0.0 };
         let back = if fast { FAST_LOOK_BACK } else { 0.0 };
         let from = if fast { s - back } else { -80.0 };
