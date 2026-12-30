@@ -142,6 +142,13 @@ pub fn choose(id: &str) {
     }
 }
 
+/// The figure the other players are told: the player's pick, here already or not (None: the
+/// map's driver).
+pub fn told() -> Option<PathBuf> {
+    let c = characters();
+    (!c.mine.is_empty()).then(|| figure(&c.mine).into())
+}
+
 /// The player's own character, once it is read.
 pub fn mine() -> Option<Arc<HumanType>> {
     let id = characters().mine.clone();

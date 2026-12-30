@@ -659,6 +659,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "light_glow" => s.light_glow,
         "volumetric_fog" => s.volumetric_fog,
         "windy_trees" => s.windy_trees,
+        "moving_tree_shadows" => s.moving_tree_shadows,
         "stars_twinkle" => s.stars_twinkle,
         "rain_lights" => s.rain_lights,
         "detailed_trees" => s.detailed_trees,
@@ -717,7 +718,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "voice_enabled" => s.voice_enabled,
         "voice_all_off" => s.voice_all_off,
         "voice_talker_list" => s.voice_talker_list,
-        "share_my_bus" => s.share_my_bus,
         _ => return environment::toggle_now_more(app, id),
     })
 }
@@ -784,7 +784,7 @@ fn toggle_set_gameplay(
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
             if let Some(h) = app.session.humans.as_mut() {
-                h.visual_full_bus_reaction = on && app.settings.passenger_animation == "enhanced";
+                h.visual_full_bus_reaction = on;
             }
             Some(("passenger_full_bus_reaction", bit))
         }
@@ -1396,11 +1396,6 @@ fn toggle_set_graphics_and_controls(
         "voice_talker_list" => {
             app.settings.voice_talker_list = on;
             Some(("voice_talker_list", bit))
-        }
-        "share_my_bus" => {
-            app.settings.share_my_bus = on;
-            omsi_lan::mods::upload::set_sharing(on);
-            Some(("share_my_bus", bit))
         }
         _ => environment::toggle_set_more(app, id, on, bit),
     }

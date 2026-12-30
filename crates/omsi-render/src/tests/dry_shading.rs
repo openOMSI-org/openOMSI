@@ -76,9 +76,7 @@ fn only_snow_without_rain_takes_the_snows_shading() {
     assert_eq!(snowy_frame(&classic, false), None);
 }
 
-/// The test scene, and whether draws took the second set (asked for with `second`).
-fn picture(look: Look, wetness: f32, snow: f32, second: bool) -> (Vec<u8>, bool) {
-    let enhanced = look == Look::Enhanced;
+fn renderer() -> Renderer {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let mut renderer = pollster::block_on(Renderer::new_with(
         &instance,
@@ -96,6 +94,18 @@ fn picture(look: Look, wetness: f32, snow: f32, second: bool) -> (Vec<u8>, bool)
     ))
     .expect("test renderer");
     renderer.instant_exposure = true;
+    renderer
+}
+
+/// The test scene, and whether draws took the second set (asked for with `second`).
+fn picture(
+    renderer: &mut Renderer,
+    look: Look,
+    wetness: f32,
+    snow: f32,
+    second: bool,
+) -> (Vec<u8>, bool) {
+    let enhanced = look == Look::Enhanced;
     let mut scene = renderer.new_scene();
     let texels: Vec<u8> = (0..64u32)
         .flat_map(|i| {
@@ -299,24 +309,43 @@ fn picture(look: Look, wetness: f32, snow: f32, second: bool) -> (Vec<u8>, bool)
 
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
-fn dry_shading_draws_the_full_shadings_picture() {
-    for (look, wetness, snow) in [
-        (Look::Classic, 0.0, 0.0),
-        (Look::Plain, 0.0, 0.0),
-        (Look::Enhanced, 0.0, 0.0),
-        (Look::Classic, 0.7, 0.0),
-        (Look::Plain, 0.7, 0.0),
-        (Look::Classic, 0.9, 0.0),
-        (Look::Plain, 0.9, 0.0),
-        (Look::Enhanced, 0.7, 0.0),
-        (Look::Enhanced, 0.0, 0.6),
-        (Look::Enhanced, 0.7, 1.0),
-        (Look::Plain, 0.0, 0.6),
-        (Look::Plain, 0.7, 1.0),
-    ] {
-        let (full, was_dry) = picture(look, wetness, snow, false);
-        assert!(!was_dry);
-        let (dry, was_dry) = picture(look, wetness, snow, true);
+fn dry_shading_draws_the_full_shadings_classic_picture() {
+    draws_the_full_picture(Look::Classic, &[(0.0, 0.0), (0.7, 0.0), (0.9, 0.0)]);
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn dry_shading_draws_the_full_shadings_plain_picture() {
+    let weathers = [(0.0, 0.0), (0.7, 0.0), (0.9, 0.0), (0.0, 0.6), (0.7, 1.0)];
+    draws_the_full_picture(Look::Plain, &weathers);
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn dry_shading_draws_the_full_shadings_enhanced_picture() {
+    let weathers = [(0.0, 0.0), (0.7, 0.0), (0.0, 0.6), (0.7, 1.0)];
+    draws_the_full_picture(Look::Enhanced, &weathers);
+}
+
+fn draws_the_full_picture(look: Look, weathers: &[(f32, f32)]) {
+    let series = |second: bool| {
+        let mut kept = None;
+        let draw = |&(wetness, snow): &(f32, f32)| {
+            if look == Look::Enhanced {
+                kept = None; // The time since the picture before shows in an enhanced one.
+            }
+            let renderer = kept.get_or_insert_with(renderer);
+            if !second {
+                renderer.dry_shading = None;
+            }
+            picture(renderer, look, wetness, snow, second)
+        };
+        weathers.iter().map(draw).collect::<Vec<_>>()
+    };
+    let pictures = series(false).into_iter().zip(series(true));
+    for (&(wetness, snow), ((full, full_was_dry), (dry, was_dry))) in weathers.iter().zip(pictures)
+    {
+        assert!(!full_was_dry);
         assert!(
             was_dry,
             "the dry set drew nothing ({look:?}, {wetness}, {snow})"

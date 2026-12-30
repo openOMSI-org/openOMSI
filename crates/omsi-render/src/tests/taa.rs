@@ -176,14 +176,6 @@ fn averaged(r: &mut Renderer, scene: &mut Scene, times: u32, yaw: f32) -> Vec<u8
     out
 }
 
-/// With OMSI_TAA_TEST_PICTURES=<folder> the pictures compared are written there.
-fn keep(name: &str, picture: &[u8]) {
-    if let Some(dir) = std::env::var_os("OMSI_TAA_TEST_PICTURES") {
-        let at = std::path::Path::new(&dir).join(format!("{name}.png"));
-        image::save_buffer(at, picture, SIZE.0, SIZE.1, image::ColorType::Rgba8).unwrap();
-    }
-}
-
 fn difference(a: &[u8], b: &[u8]) -> f64 {
     assert_eq!(a.len(), b.len());
     let sum: f64 = a.iter().zip(b).map(|(x, y)| x.abs_diff(*y) as f64).sum();
@@ -244,9 +236,6 @@ fn taa_settles_on_the_supersampled_picture() {
         flicker = flicker.max(difference(&last, &next));
         last = next;
     }
-    keep("still_aim", &aim);
-    keep("still_without", &start);
-    keep("still_taa", &last);
     println!("TAA {taa:.3}, without {none:.3}, from frame to frame {flicker:.3}");
     let (wire, wanted) = (wire(&last), wire(&aim));
     println!("the wire {wire:.2} of {wanted:.2}");
@@ -272,9 +261,6 @@ fn taa_smooths_a_turning_view() {
     let yaw = 39.0 * step;
     let [aim, start] = plain(yaw);
     let (taa, none) = (difference(&aim, &turned), difference(&aim, &start));
-    keep("turning_aim", &aim);
-    keep("turning_without", &start);
-    keep("turning_taa", &turned);
     println!("turning: TAA {taa:.3}, without {none:.3}");
     assert!(taa < 0.9 * none, "TAA {taa}, without {none}");
 }
@@ -308,7 +294,6 @@ fn taa_keeps_a_wire_whole_in_a_turning_view() {
             whole += unbroken(&last, &aim) / 8.0;
             strength += wire(&last) / wire(&aim) / 8.0;
             off += difference(&aim, &last) / 8.0;
-            keep(&format!("wire_{step}"), &last);
         }
         println!(
             "{step} degrees a frame: whole {whole:.2} (without {without:.2}), strength {strength:.2}, off {off:.3}"
@@ -354,7 +339,6 @@ fn taa_leaves_no_ghost_behind_what_is_driven_past() {
             aside.position.x = -0.6 + i as f64 * step;
             picture = w.seen_by(&aside);
         }
-        keep(&format!("past_{step}"), &picture);
         // (the board's right edge: x = -0.9 at 4 m)
         let focal = SIZE.1 as f64 / 2.0 / 30f64.to_radians().tan();
         let edge = SIZE.0 as f64 / 2.0 + (-0.9 - aside.position.x) / 4.0 * focal;

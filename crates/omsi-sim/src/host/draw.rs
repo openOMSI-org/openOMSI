@@ -65,6 +65,10 @@ fn st_load(path: &std::path::Path) -> STImage {
 }
 
 impl VehicleHost {
+    fn texture_arg(&self, stacks: &mut Stacks) -> usize {
+        arg_idx(stacks.pop()).saturating_add(self.first_texture)
+    }
+
     /// A drawing callback (see [`VehicleHost::callback`], which hands only those here).
     pub(super) fn draw_callback(&mut self, cb: Option<Cb>, stacks: &mut Stacks) {
         let draw_script_textures = !self.remote_script_textures;
@@ -119,7 +123,7 @@ impl VehicleHost {
             }
             // --- script textures (matrix displays)
             Some(Cb::StNewTex) => {
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 if let Some(t) = self
                     .script_textures
                     .get_mut(i)
@@ -129,7 +133,7 @@ impl VehicleHost {
                 }
             }
             Some(Cb::StLock) => {
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 if let Some(t) = self
                     .script_textures
                     .get_mut(i)
@@ -139,7 +143,7 @@ impl VehicleHost {
                 }
             }
             Some(Cb::StUnlock) => {
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 if let Some(t) = self
                     .script_textures
                     .get_mut(i)
@@ -152,7 +156,7 @@ impl VehicleHost {
                 // OMSI creates the mip chain only when the script asks it to, normally
                 // immediately after STUnlock. Remember that request for the renderer; it
                 // must also refresh the chain when this matrix changes again.
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 if let Some(t) = self
                     .script_textures
                     .get_mut(i)
@@ -169,7 +173,7 @@ impl VehicleHost {
                 let g = stacks.pop();
                 let r = stacks.pop();
                 let a = stacks.pop();
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 if let Some(t) = self
                     .script_textures
                     .get_mut(i)
@@ -181,7 +185,7 @@ impl VehicleHost {
             Some(Cb::StDrawPixel) => {
                 let y = arg_i32(stacks.pop());
                 let x = arg_i32(stacks.pop());
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 if let Some(t) = self
                     .script_textures
                     .get_mut(i)
@@ -196,7 +200,7 @@ impl VehicleHost {
                 let x2 = arg_i32(stacks.pop());
                 let y1 = arg_i32(stacks.pop());
                 let x1 = arg_i32(stacks.pop());
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 if let Some(t) = self
                     .script_textures
                     .get_mut(i)
@@ -212,7 +216,7 @@ impl VehicleHost {
                 let font = arg_i32(stacks.pop());
                 let y = arg_i32(stacks.pop());
                 let x = arg_i32(stacks.pop());
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 if !draw_script_textures {
                     return;
                 }
@@ -242,7 +246,7 @@ impl VehicleHost {
             Some(Cb::StReadPixel) => {
                 let y = arg_i32(stacks.pop());
                 let x = arg_i32(stacks.pop());
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 // `STReadPixel` makes the selected texture's current ST colour the
                 // pixel it read.  RHLib then asks `STGet*` of either that source texture
                 // or a different target texture: the latter must retain its own draw
@@ -253,7 +257,7 @@ impl VehicleHost {
                 }
             }
             Some(Cb::StGetR) | Some(Cb::StGetG) | Some(Cb::StGetB) | Some(Cb::StGetA) => {
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 let k = match cb {
                     Some(Cb::StGetR) => 0,
                     Some(Cb::StGetG) => 1,
@@ -269,8 +273,8 @@ impl VehicleHost {
             }
             Some(Cb::StCopyColor) => {
                 // colour of texture a → texture b
-                let b = arg_idx(stacks.pop());
-                let a = arg_idx(stacks.pop());
+                let b = self.texture_arg(stacks);
+                let a = self.texture_arg(stacks);
                 if let Some(c) = self.script_textures.get(a).map(|t| t.color) {
                     if let Some(t) = self
                         .script_textures
@@ -282,7 +286,7 @@ impl VehicleHost {
                 }
             }
             Some(Cb::StLoadTex) => {
-                let i = arg_idx(stacks.pop());
+                let i = self.texture_arg(stacks);
                 let path = stacks.pop_str();
                 if !draw_script_textures {
                     return;

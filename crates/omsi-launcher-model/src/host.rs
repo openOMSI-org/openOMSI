@@ -36,13 +36,15 @@ pub trait Host: Send + Sync {
         CityMap::default()
     }
     /// The map's own layers (ground, water, paved surfaces, houses: `omsi_scene::mapgen`), read
-    /// the way the navigator reads them, from the game's cache when it has them.
+    /// the way the navigator reads them, from the game's cache when it has them. Making them
+    /// ends with nothing once `_stop` says that nobody wants them any more.
     fn map_layers(
         &self,
         _root: &Path,
         _map_dir: &Path,
         _tiles: &[(i32, i32, PathBuf)],
         _chrono: &[PathBuf],
+        _stop: &(dyn Fn() -> bool + Sync),
     ) -> Option<omsi_map::layers::Layers> {
         None
     }

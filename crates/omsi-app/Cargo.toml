@@ -108,7 +108,7 @@ mimalloc = { version = "0.1.52", default-features = false, features = ["v2"] }
 # Steam's rich presence: only where `assets/steam_redist` has the library (the build script
 # sets `cfg(steam)` for the same targets and puts the library beside the binary)
 [target.'cfg(any(all(windows, target_arch = "x86_64"), all(target_os = "linux", target_arch = "x86_64"), target_os = "macos"))'.dependencies]
-steamworks = "0.13.1"
+steamworks = { version = "0.13.1", features = ["raw-bindings"] }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

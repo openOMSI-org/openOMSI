@@ -40,6 +40,11 @@ pub struct VehicleRender {
     /// The scratch layers among `glass_cracks`: (instance, its CPU geometry, which each
     /// new scratch on the mesh adds to).
     pub scratch_layers: Vec<(usize, omsi_geometry::MeshData)>,
+    /// The broken panes among `glass_cracks`: (instance, where in the mesh it was hit, what
+    /// stays in the frame once it falls, if made already).
+    pub broken_panes: Vec<(usize, glam::Vec3, Option<omsi_render::PreparedMesh>)>,
+    /// The cracks still being made on threads of their own, blow by blow.
+    pub breaking: Vec<std::sync::mpsc::Receiver<BreakingPane>>,
     /// The wheels a kerb has marked, as their files have them: (mesh, geometry).
     pub wheels: Vec<(usize, omsi_geometry::MeshData)>,
     /// An AI vehicle out of sight: its instances are hidden and not updated (see
@@ -51,6 +56,14 @@ pub struct VehicleRender {
     /// The runs of lamp slots and which of the vehicle's lamps each holds.
     pub interior_blocks: std::cell::OnceCell<Vec<(u32, Vec<usize>)>>,
     pub own_set: Option<VehicleSet>,
+}
+
+/// A pane broken aside from the frame, ready to draw.
+pub struct BreakingPane {
+    pub glass: omsi_sim::vehicle::BrokenGlass,
+    pub cracks: omsi_render::PreparedMesh,
+    /// What stays in the frame of a tempered pane once it falls.
+    pub rim: Option<omsi_render::PreparedMesh>,
 }
 
 /// A material slot whose texture is generated per vehicle (text or script texture).
@@ -788,7 +801,7 @@ impl VehiclePrefetch {
         }
         let mut todo = Vec::new();
         for i in 0..vt.meshes.len() {
-            let key = (vt.def.path.clone(), i, vt.meshes[i].stamp);
+            let key = (vt.made_of(), i, vt.meshes[i].stamp);
             if self.meshes_on_gpu.lock().contains_key(&key)
                 || self.ready.lock().meshes.contains_key(&key)
             {

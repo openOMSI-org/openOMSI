@@ -234,11 +234,19 @@ impl LanSession {
                     .filter(|v| v.is_finite() && *v > 0.0 && *v <= 1000.0)
                     .unwrap_or(1.0);
                 self.clock_speed = speed;
+                let from = field(&parts, 8).parse::<f32>().ok();
+                self.hands_over_from = from.filter(|v| (0.0..=100.0).contains(v)).unwrap_or(0.0);
+                let weather_secs = field(&parts, 7)
+                    .parse::<f32>()
+                    .ok()
+                    .filter(|v| (0.0..=3600.0).contains(v))
+                    .unwrap_or(WEATHER_CHANGE_SECS);
                 if !world.date.is_empty() {
                     self.host_clock = Some(HostClock {
                         world,
                         at: Instant::now(),
                         speed,
+                        weather_secs,
                     });
                 }
             }
@@ -333,6 +341,7 @@ impl LanSession {
                     });
                 }
             }
+            ("PING", Role::Client) => self.on_pings(field(&parts, 1), field(&parts, 2)),
             ("NOTE", Role::Client) => {
                 let text = clean_text(field(&parts, 1), 200);
                 if !text.is_empty() {

@@ -134,6 +134,10 @@ impl App {
             };
             self.autosave_last_situation();
             self.save_career();
+            // (a crash later on does not lose the trips driven)
+            if self.session.career.trip_unsaved {
+                self.save_session();
+            }
         }
     }
 
@@ -167,7 +171,7 @@ impl App {
                 &self.clock,
                 self.args.weather.as_deref(),
                 Some(p),
-                &self.session.placed,
+                &self.placed_to_save(),
                 cam,
                 self.session.duty.as_ref(),
                 "Last situation",
@@ -300,7 +304,7 @@ impl App {
             &self.clock,
             self.args.weather.as_deref(),
             self.player.as_ref(),
-            &self.session.placed,
+            &self.placed_to_save(),
             cam,
             self.session.duty.as_ref(),
             "Quicksave",
@@ -417,7 +421,7 @@ impl App {
             &self.clock,
             self.args.weather.as_deref(),
             self.player.as_ref(),
-            &self.session.placed,
+            &self.placed_to_save(),
             cam,
             self.session.duty.as_ref(),
             &name,

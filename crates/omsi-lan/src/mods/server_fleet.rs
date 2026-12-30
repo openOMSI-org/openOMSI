@@ -232,6 +232,7 @@ fn finish_package(
             map: base.0.map.clone(),
             bus,
             entries,
+            allowed_only: true,
         },
         sources,
     ))
@@ -443,6 +444,7 @@ pub(super) fn exact(
             map: String::new(),
             bus,
             entries: m.entries,
+            allowed_only: true,
         },
         sources,
     ))

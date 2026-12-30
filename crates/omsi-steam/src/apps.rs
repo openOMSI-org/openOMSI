@@ -256,6 +256,23 @@ pub fn depot_key(cm: &mut Cm, app_id: u32, depot_id: u32) -> Result<[u8; 32]> {
         .map_err(|_| anyhow!("depot {depot_id}: the key is not 32 bytes"))
 }
 
+/// Steam's signed statement that the account owns an app, for somebody else to check.
+pub fn ownership_ticket(cm: &mut Cm, app_id: u32) -> Result<Vec<u8>> {
+    let mut w = Writer::new();
+    // (CMsgClientGetAppOwnershipTicket: 1 app_id; reply 1 eresult, 2 app_id, 3 ticket)
+    w.uint(1, app_id as u64);
+    let p = cm.call(emsg::CLIENT_GET_APP_OWNERSHIP_TICKET, None, &w.0)?;
+    let m = p.msg()?;
+    let r = m.i32_or(1, 2);
+    if r != 1 {
+        bail!(
+            "Steam gave no ownership ticket ({})",
+            crate::eresult_name(r)
+        );
+    }
+    Ok(m.bytes(3).to_vec())
+}
+
 /// The code a manifest download needs (changes every few minutes).
 pub fn manifest_request_code(
     cm: &mut Cm,

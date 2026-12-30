@@ -7,7 +7,12 @@ impl DriverFigure {
     /// seat's heading), and back.
     pub(super) fn to_person(&self, q: Vec3) -> Vec3 {
         let h = self.heading.to_radians();
-        let d = q - (self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide);
+        self.turn_to_person(q - (self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide))
+    }
+
+    /// A direction of the model's frame in the person's.
+    pub(super) fn turn_to_person(&self, d: Vec3) -> Vec3 {
+        let h = self.heading.to_radians();
         Vec3::new(
             d.x * h.cos() - d.y * h.sin(),
             d.x * h.sin() + d.y * h.cos(),

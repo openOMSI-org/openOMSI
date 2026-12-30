@@ -246,6 +246,7 @@ impl World {
         // objects on Ahlheim took 30 MB in each)
         let objects = std::mem::take(&mut built.objects);
         let dups = std::mem::take(&mut built.duplicates);
+        let beside = std::mem::take(&mut built.beside_stop);
         if !dups.is_empty() {
             log::info!(
                 "map index: {} objects share their id with an object of another tile",
@@ -281,7 +282,9 @@ impl World {
         // (published together: the stops' facts and where the objects stand. A rebuilt index
         // - new chrono folders - adds the objects it did not know)
         self.data.update(|d| {
-            Arc::make_mut(&mut d.objects).add_index(
+            let places = Arc::make_mut(&mut d.objects);
+            places.keep_stops(beside);
+            places.add_index(
                 objects
                     .into_iter()
                     .map(|(id, (_, pos, rot))| (id, (pos, rot))),
