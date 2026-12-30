@@ -8,6 +8,7 @@ mod click;
 mod clock;
 mod coupling;
 mod depot;
+pub(crate) mod directions;
 mod editor_ops;
 pub(crate) mod exercises;
 mod hover;
