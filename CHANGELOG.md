@@ -883,6 +883,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No more squares of light at night (Enhanced)**: the light that lit surfaces throw back on walls and
+  roads near them stood there in small squares and as a faint grid, coarsest with *Lightweight ambient
+  occlusion*. It fades out softly again (#5511).
 - **Two buses of one model in your depot no longer mix up their kilometres**: swapping the depot bus you
   drive for another vehicle, taking a second one or handing one to the AI could write the kilometres and
   the wear of one into the other.
