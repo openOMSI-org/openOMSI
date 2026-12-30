@@ -82,8 +82,8 @@ for x in range(20, 300, 40):
 for i, x in enumerate((30, 75, 120, 165, 210, 255)):
     obj(stock(("haus01a.sco", "haus01e.sco", "haus02c.sco")[i % 3]), x, 250, 0, 0)
 
-obj(stock("entrypoint_bus.sco"), 176, 132, Z, 215)
-START = sunny(176, 132, 215)
+obj(stock("entrypoint_bus.sco"), 176, 132, Z, 218)
+START = sunny(176, 132, 218)
 half = math.radians(START[2]) / 2
 entries.append(
     [str(len(objects) - 1), objects[-1][3], "0", num(START[0]), num(Z), num(START[1]), "0", num(math.sin(half)), "0", num(math.cos(half)), "0", "Depot yard"]

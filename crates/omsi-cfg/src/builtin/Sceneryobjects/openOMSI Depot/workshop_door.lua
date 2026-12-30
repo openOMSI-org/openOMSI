@@ -34,12 +34,16 @@ end)
 omsi.on("object_frame", function(id, dt)
   local s = state[id]
   if not s then return end
-  -- a driver who stops before it, inside or outside: the eye is higher than a walker's
-  local cx, cy, cz = omsi.camera.position()
-  if cx and cz - s.z > 1.95 and cz - s.z < 3 then
-    local dx, dy = cx - s.x, cy - s.y
-    local ahead, aside = dx * s.fx + dy * s.fy, dx * s.fy - dy * s.fx
-    if math.abs(aside) < 2.2 and ahead > -9 and ahead < 11 then s.want = TRAVEL end
+  -- the bus the player drives opens the door its nose points at, or its tail on the way out
+  local bx, by, _, heading = omsi.position()
+  if bx then
+    local hx, hy = math.sin(math.rad(heading)), math.cos(math.rad(heading))
+    local dx, dy = bx + 5.5 * hx - s.x, by + 5.5 * hy - s.y
+    local ahead, straight = dx * s.fx + dy * s.fy, hx * s.fx + hy * s.fy
+    if math.abs(straight) > 0.6 and ahead > -15 and ahead < 11 then
+      local aside = dx * s.fy - dy * s.fx - ahead / straight * (hx * s.fy - hy * s.fx)
+      if math.abs(aside) < 2.2 then s.want = TRAVEL end
+    end
   end
   local moving = math.abs(s.want - s.at) > 0.001
   s.blink = (s.blink + dt) % 1
