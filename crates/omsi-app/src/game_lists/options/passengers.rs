@@ -62,6 +62,11 @@ pub(super) fn toggle_set_passengers(
             });
             Some(("pax_lost_property", bit))
         }
+        "pax_loud" => {
+            app.settings.pax_loud = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.loud.on = on);
+            Some(("pax_loud", bit))
+        }
         "pax_make_way" => {
             app.settings.pax_make_way = on;
             (app.session.humans.iter_mut()).for_each(|h| h.aisle_room = on);

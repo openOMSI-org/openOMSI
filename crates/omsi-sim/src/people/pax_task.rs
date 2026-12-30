@@ -1128,8 +1128,11 @@ impl PeopleSim {
                 door.is_some_and(|d| d.point == Some(busy))
             })
             && !self.leaves_before(i, bn);
-        let may_leave =
-            door_open && system_ready && (reg.next.is_some() || p.complaint == 3) && !at_busy_door;
+        let police_here = bn.id == BusId::Player && self.loud.police_here(self.people[i].id);
+        let may_leave = door_open
+            && system_ready
+            && (reg.next.is_some() || p.complaint == 3 || police_here)
+            && !at_busy_door;
         self.pax_mut(i).unwrap().short = !may_leave;
         let out = p.st == 7 && bn.speed.abs() < 1.0 && may_leave;
         if !out {
@@ -1137,7 +1140,7 @@ impl PeopleSim {
             if bn.speed.abs() < 1.0 {
                 self.press_pram_button(i, b);
             }
-            if reg.next.is_none() {
+            if reg.next.is_none() && !police_here {
                 if bn.id == BusId::Player {
                     self.stop_request = true;
                 }

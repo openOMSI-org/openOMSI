@@ -24,6 +24,7 @@ pub(crate) mod radio_panel;
 pub(crate) mod take_control;
 pub(crate) use dest_form::open as open_dest_form;
 pub(crate) use move_here::ask as ask_move;
+pub(crate) mod loud;
 pub(crate) mod overlay_panel;
 #[cfg(test)]
 mod preview;
@@ -81,6 +82,10 @@ pub(crate) struct GamePanels {
     pub(crate) directions: crate::app_impl::directions::SpokenDirections,
     /// The barriers of closed roads (#5336).
     pub(crate) barriers: crate::app_impl::road_closures::Barriers,
+    /// What to do about a loud passenger is asked.
+    pub(crate) loud: bool,
+    /// A loud passenger waits for the card to open once the bus stands.
+    pub(crate) loud_pending: bool,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
     /// Playback buttons while a replay is shown (`Some(playing)`).
@@ -105,6 +110,7 @@ impl GamePanels {
             || self.move_to.is_some()
             || self.take.is_some()
             || self.give.is_some()
+            || self.loud
             || self.remove.is_some()
             || self.replay.is_some()
             || self.remote.is_some()
@@ -320,6 +326,7 @@ impl crate::App {
                 "move" => move_here::click(self, el),
                 "take" => take_control::click(self, el),
                 "give" => hand_over::click(self, el),
+                "loud" => loud::click(self, el),
                 "remove" => remove_car::click(self, el),
                 "replay" => replay_panel::click(self, el),
                 "radio" => radio_panel::click(self, el),
@@ -369,7 +376,12 @@ impl crate::App {
         if self.player.is_none() {
             self.menus.game_panels.give = None;
         }
+        loud::step(self);
         let panels: Vec<(&str, Option<Panel>)> = vec![
+            (
+                "loud",
+                self.menus.game_panels.loud.then(|| loud::panel(pal)),
+            ),
             (
                 "view",
                 self.menus
@@ -698,6 +710,7 @@ impl crate::App {
             || gp.remote.take().is_some()
             || std::mem::take(&mut gp.overlay)
             || gp.setvars.take().is_some()
+            || std::mem::take(&mut gp.loud)
         {
             return true;
         }
