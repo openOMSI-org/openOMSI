@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Drive a company line**: each line on the *Companies* page has a **Drive** button. It starts the
+  game on the line's next departure, with a bus of the company.
 - **You decide about mods between players**: no mod goes to or comes from other players until you
   have read and accepted the terms in the settings (*Share mods with other players*, off for
   everybody). Even then, only mods go whose author allows it with a file in the mod's folder
