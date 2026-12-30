@@ -1,5 +1,5 @@
 // Render scale: the 3D picture, drawn smaller than the window, scaled up to it. A
-// Catmull-Rom filter (nine bilinear taps) keeps edges and texture detail far better than a
+// Catmull-Rom filter (eight taps, `scaled`) keeps edges and texture detail far better than a
 // plain bilinear stretch; its overshoot is clamped to the neighbouring texels so that
 // edges do not ring, and a contrast-adaptive sharpening pass (after AMD's CAS) brings back
 // what the smaller picture lost, most where the picture is flat and least on hard edges.
@@ -52,32 +52,52 @@ fn motion_blur(uv: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
     return sum / 15.0;
 }
 
-fn catmull_rom(uv: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
+// The render scale's filter from eight taps: the four texels round the point and one bilinear
+// tap beyond them on each side. The middle of the Catmull-Rom filter and the sharpening's four
+// neighbours are mixed from those. (The outer taps lie at the point's own fraction, not at the
+// middle taps' `k`: at most a 0.003rd of the local contrast.)
+fn scaled(uv: vec2<f32>, size: vec2<f32>, sharpening: f32) -> vec3<f32> {
+    let px = 1.0 / size;
     let pos = uv * size;
     let t1 = floor(pos - 0.5) + 0.5;
     let f = pos - t1;
+    let base = t1 * px;
+    let a = tap(base);
+    let b = tap(base + vec2<f32>(px.x, 0.0));
+    let c = tap(base + vec2<f32>(0.0, px.y));
+    let d = tap(base + px);
+    let up = tap(vec2<f32>(uv.x, base.y - px.y));
+    let down = tap(vec2<f32>(uv.x, base.y + 2.0 * px.y));
+    let left = tap(vec2<f32>(base.x - px.x, uv.y));
+    let right = tap(vec2<f32>(base.x + 2.0 * px.x, uv.y));
     let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
     let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
     let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
     let w3 = f * f * (-0.5 + 0.5 * f);
-    // the two middle taps become one bilinear tap between them
     let w12 = w1 + w2;
-    let p0 = (t1 - 1.0) / size;
-    let p3 = (t1 + 2.0) / size;
-    let p12 = (t1 + w2 / w12) / size;
-    // five taps: the four corners' weights (at most 0.0055 each) left out and the rest
-    // renormalised - the corners were four of the pass's thirteen reads at the screen's size
+    let k = w2 / w12;
+    // (the four corners' weights, at most 0.0055 each, left out and the rest renormalised)
     let wc = w12.x * w12.y;
     let wn = w12.x * w0.y;
     let ws = w12.x * w3.y;
     let ww = w0.x * w12.y;
     let we = w3.x * w12.y;
-    let c = tap(p12) * wc
-        + tap(vec2<f32>(p12.x, p0.y)) * wn
-        + tap(vec2<f32>(p12.x, p3.y)) * ws
-        + tap(vec2<f32>(p0.x, p12.y)) * ww
-        + tap(vec2<f32>(p3.x, p12.y)) * we;
-    return c / (wc + wn + ws + ww + we);
+    let sum = mix(mix(a, b, k.x), mix(c, d, k.x), k.y) * wc + up * wn + down * ws + left * ww + right * we;
+    // the four texels around the point bound the filtered value (no ringing)
+    let col = clamp(sum / (wc + wn + ws + ww + we), min(min(a, b), min(c, d)), max(max(a, b), max(c, d)));
+    if (sharpening <= 0.0) {
+        return col;
+    }
+    // contrast-adaptive sharpening on the source's texel grid
+    let n = mix(up, mix(a, b, f.x), f.y);
+    let s = mix(mix(c, d, f.x), down, f.y);
+    let w = mix(left, mix(a, c, f.y), f.x);
+    let e = mix(mix(b, d, f.y), right, f.x);
+    let mn = min(col, min(min(n, s), min(w, e)));
+    let mx = max(col, max(max(n, s), max(w, e)));
+    let amp = sqrt(clamp(min(mn, vec3<f32>(1.0) - mx) / max(mx, vec3<f32>(1e-4)), vec3<f32>(0.0), vec3<f32>(1.0)));
+    let wgt = amp * (-1.0 / mix(8.0, 5.0, sharpening));
+    return clamp((col + (n + s + w + e) * wgt) / (vec3<f32>(1.0) + 4.0 * wgt), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 // FXAA as the Enhanced post pass does it (after Lottes' FXAA 3.11), on a picture with
@@ -217,30 +237,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     if (p.src.w > 0.5) {
         return vec4<f32>(motion_blur(in.uv, fxaa(in.uv, 1.0 / size)), 1.0);
     }
-    let px = 1.0 / size;
-    // the four texels around the point bound the filtered value (no ringing)
-    let base = (floor(in.uv * size - 0.5) + 0.5) * px;
-    let a = tap(base);
-    let b = tap(base + vec2<f32>(px.x, 0.0));
-    let c = tap(base + vec2<f32>(0.0, px.y));
-    let d = tap(base + px);
-    let lo = min(min(a, b), min(c, d));
-    let hi = max(max(a, b), max(c, d));
-    var col = clamp(catmull_rom(in.uv, size), lo, hi);
-    // contrast-adaptive sharpening on the source's texel grid
-    if (p.src.z > 0.0) {
-        let n = tap(in.uv - vec2<f32>(0.0, px.y));
-        let s = tap(in.uv + vec2<f32>(0.0, px.y));
-        let w = tap(in.uv - vec2<f32>(px.x, 0.0));
-        let e = tap(in.uv + vec2<f32>(px.x, 0.0));
-        let mn = min(col, min(min(n, s), min(w, e)));
-        let mx = max(col, max(max(n, s), max(w, e)));
-        let amp = sqrt(clamp(min(mn, vec3<f32>(1.0) - mx) / max(mx, vec3<f32>(1e-4)), vec3<f32>(0.0), vec3<f32>(1.0)));
-        let peak = -1.0 / mix(8.0, 5.0, p.src.z);
-        let wgt = amp * peak;
-        col = clamp((col + (n + s + w + e) * wgt) / (vec3<f32>(1.0) + 4.0 * wgt), vec3<f32>(0.0), vec3<f32>(1.0));
-    }
-    return vec4<f32>(motion_blur(in.uv, col), 1.0);
+    return vec4<f32>(motion_blur(in.uv, scaled(in.uv, size, p.src.z)), 1.0);
 }
 
 @fragment
