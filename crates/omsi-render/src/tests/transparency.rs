@@ -442,7 +442,7 @@ fn glass_on_the_road_stays_as_the_camera_draws_back() {
         fog_density: 0.0,
         ..Default::default()
     };
-    for pitch in [-15.0f64, -40.0, -80.0] {
+    for pitch in [-5.0f64, -15.0, -60.0] {
         for distance in [4.0f64, 12.0, 25.0, 55.0] {
             let (up, along) = (-pitch).to_radians().sin_cos();
             let camera = Camera {
