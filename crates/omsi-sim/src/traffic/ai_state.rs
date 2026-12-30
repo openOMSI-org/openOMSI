@@ -170,6 +170,8 @@ pub struct AiState {
     pub bend: BendCache,
     /// Traffic laws that the AI vehicle is driving under
     pub laws: TrafficLaws,
+    /// If the driver has non-ordinary speed habit
+    pub has_speed_habit: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -436,6 +438,7 @@ impl AiState {
             rail_power: None,
             bend: BendCache::default(),
             laws: laws.clone(),
+            has_speed_habit: crate::ai_traffic::model::speed_habit(seed).is_some(),
         }
     }
 
@@ -453,7 +456,7 @@ impl AiState {
         if self.priority_drive {
             (lane.nominal_speed_limit_kmh(&self.laws) * EMERGENCY_LIMIT_FACTOR)
                 .min(lane.nominal_speed_limit_kmh(&self.laws) + EMERGENCY_LIMIT_PLUS)
-        } else if self.laws.uncapped {
+        } else if self.laws.uncapped || self.has_speed_habit {
             lane.nominal_speed_limit_kmh(&self.laws) * self.desire.max(self.pace)
         } else {
             (lane.nominal_speed_limit_kmh(&self.laws) * self.desire.max(self.pace))

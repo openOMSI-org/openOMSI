@@ -671,7 +671,7 @@ pub const MAX_CAR_KMH: f32 = 130.0;
 pub const FASTEST_HABIT: f32 = 1.6;
 
 /// How fast, relative to the limit, a driver out of the ordinary goes. None: an ordinary one.
-fn speed_habit(seed: u64) -> Option<f32> {
+pub fn speed_habit(seed: u64) -> Option<f32> {
     let kind = random::draw(seed, 0x4841_4249_5400);
     let (lo, hi) = match kind {
         // (rare: each one leads a queue behind him, #4978)
