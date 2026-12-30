@@ -29,8 +29,6 @@ struct Meeting<'a> {
     l: usize,
     m: usize,
     c: &'a Crossing,
-    /// The two run into one lane here, or side by side a little further on.
-    joins: bool,
     /// From the car's origin to where the two centre lines cross, and to where the bodies
     /// begin to meet.
     point: f32,
@@ -167,7 +165,7 @@ impl TrafficSim {
                     d > c.other_at + way_seen(self.cars[j].state.speed)
                 };
                 for toward in vehicles_toward(on_lane, coming, mt.m, c.other_at) {
-                    if far(toward) && !(mt.joins && self.alongside(l, mt.m)) {
+                    if far(toward) && !(mt.c.joins && self.net.alongside(l, mt.m)) {
                         continue;
                     }
                     if let Some(rival) = self.rival(&ap, &mt, toward) {
@@ -212,7 +210,6 @@ impl TrafficSim {
             return None; // passed already
         }
         let (oncoming, must_yield, equals, signed) = self.crossing_rank(l, m);
-        let joins = c.merge || self.becomes_one(l, m);
         let meet = point - c.before;
         let my_room = meet - st.front;
         // A driver who gives way by a sign and can still stop has not taken the way
@@ -230,7 +227,6 @@ impl TrafficSim {
             l,
             m,
             c,
-            joins,
             point,
             meet,
             my_room,
@@ -359,7 +355,7 @@ impl TrafficSim {
         // Where the two run into one lane, one that goes in well ahead is followed, and
         // needs no more than that of the other either (see `joining`).
         let (mine, other) = ((ap.i, l, mt.my_room), (j, m, theirs));
-        if mt.joins && (claimed || is_on) && !waits_short && self.follows_in(mine, other) {
+        if mt.c.joins && (claimed || is_on) && !waits_short && self.follows_in(mine, other) {
             return;
         }
         if is_on && theirs <= 0.3 {
@@ -381,11 +377,11 @@ impl TrafficSim {
             return;
         }
         // (let in, or in there already with the other one still behind: it goes on)
-        if mt.joins && (o.letting_join == Some(me_id) || (!mt.c.merge && mt.my_room < 0.0)) {
+        if mt.c.joins && (o.letting_join == Some(me_id) || (!mt.c.merge && mt.my_room < 0.0)) {
             return;
         }
         let o_prio = self.emergency.is_siren(o.id);
-        if mt.joins && !o_prio && self.joins_ahead(mine, other) {
+        if mt.c.joins && !o_prio && self.joins_ahead(mine, other) {
             return;
         }
         // (see `too_close_to_pull_out`)
@@ -509,7 +505,7 @@ impl TrafficSim {
         // follow this car in: it need not be clear of the joint first, it must be
         // there well ahead of the other - the gap a driver takes to turn into a
         // road's traffic, not the one to cross it)
-        let gap = if mt.joins {
+        let gap = if mt.c.joins {
             st.accept_gap.max(t_mine + 3.0)
         } else {
             (st.accept_gap + 2.0).max(t_clear + 1.0)
@@ -553,14 +549,14 @@ impl TrafficSim {
             // (where the two run into one lane: ahead of it with the room an AI car gets)
             let theirs = dm + mt.c.other_at - mt.c.other_before - u.half_len;
             let ahead = || self.joins_ahead_of((ap.i, l, mt.my_room), (m, theirs, u.speed));
-            if verdict == Verdict::Ruled && mt.joins && !u.prio && ahead() {
+            if verdict == Verdict::Ruled && mt.c.joins && !u.prio && ahead() {
                 continue;
             }
             // (one on a long slip road went in before it looked at who comes along the road)
             let runs_in = verdict == Verdict::Free
                 && ap.jn.inside
                 && !ap.prio
-                && mt.joins
+                && mt.c.joins
                 && t_j < f32::MAX
                 && self.runs_in_front((ap.i, l, mt.my_room), m, (u.speed, t_j, t_clear))
                 && !ahead();

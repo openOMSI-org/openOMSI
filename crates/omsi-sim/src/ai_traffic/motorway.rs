@@ -98,6 +98,10 @@ pub fn overtaking_lane(net: &Network, l: usize) -> bool {
     })
 }
 
+fn waits_to_join(o: &AiCar, after: f32) -> bool {
+    o.yielding && o.state.speed < 1.0 && o.state.yield_time >= after
+}
+
 impl TrafficSim {
     /// Fewer random cars appear in lane `l` if it is one for overtaking: the lanes of a fast
     /// road are one road, which each of them filled as if it were a road of its own.
@@ -127,21 +131,11 @@ impl TrafficSim {
         }
     }
 
-    /// The lane after `l` where only one leads on (of several, only one open to the traffic).
-    pub(super) fn only_next(&self, l: usize) -> Option<usize> {
-        let next = &self.net.lanes[l].next;
-        if let [next] = next[..] {
-            return Some(next);
-        }
-        let mut open = next.iter().filter(|&&n| self.net.lanes[n].density > 0.0);
-        open.next().copied().filter(|_| open.next().is_none())
-    }
-
     /// The lanes ahead of a car: those it has planned, and on from there as long as only one
     /// leads on. (A plan reaches 90 m, three seconds at a motorway's speed.)
     pub(super) fn way_ahead(&self, st: &AiState) -> impl Iterator<Item = usize> {
         let last = st.upcoming().last().unwrap_or(st.lane);
-        let on = std::iter::successors(self.only_next(last), |&l| self.only_next(l));
+        let on = std::iter::successors(self.net.only_next(last), |&l| self.net.only_next(l));
         st.upcoming().chain(on.take(FOLLOWED_ON))
     }
 
@@ -155,7 +149,7 @@ impl TrafficSim {
         let reach = st.speed * SEEN_COMING;
         let on = move |&(l, d): &(usize, f32)| {
             let d = d + self.net.lanes[l].length();
-            let next = self.only_next(l).filter(|_| d < reach)?;
+            let next = self.net.only_next(l).filter(|_| d < reach)?;
             Some((next, d))
         };
         let last = way.last().filter(|_| st.speed * 3.6 >= FAST_KMH);
@@ -197,7 +191,7 @@ impl TrafficSim {
             });
             coming.map(move |&(j, s, ..)| (j, s + off))
         };
-        let back = (far && self.only_next(f) == Some(next)).then(|| {
+        let back = (far && self.net.only_next(f) == Some(next)).then(|| {
             let end = self.net.lanes[f].length();
             self.net.upstream(f, end, FAST_LOOK_BACK, 16)
         });
@@ -205,13 +199,6 @@ impl TrafficSim {
         on(f, 0.0, next).chain(
             before.flat_map(move |(l, off, to)| to.into_iter().flat_map(move |to| on(l, off, to))),
         )
-    }
-
-    /// Does lane `l` come in beside lane `m`, as a slip road does (and no turn at a junction)?
-    pub(super) fn alongside(&self, l: usize, m: usize) -> bool {
-        let heading = |l: usize| self.net.lanes[l].start_heading();
-        let turn = (heading(l) - heading(m) + 540.0).rem_euclid(360.0) - 180.0;
-        turn.abs() < 30.0
     }
 
     /// Does a solid line (`[rule] overtaking_prohib`) keep the car in its lane somewhere on the
@@ -253,7 +240,7 @@ impl TrafficSim {
     /// (#5545). Seen from `s` on it: a lane that only ends far ahead is one of the road's own.
     pub(super) fn slip_road(&self, slip: usize, road: usize, s: f32) -> bool {
         let on =
-            |l: usize| std::iter::successors(Some(l), |&l| self.only_next(l)).take(FOLLOWED_ON);
+            |l: usize| std::iter::successors(Some(l), |&l| self.net.only_next(l)).take(FOLLOWED_ON);
         let mut from = slip;
         let mut left = SLIP_ROAD + s;
         for l in on(slip).skip(1) {
@@ -386,10 +373,19 @@ impl TrafficSim {
     ) -> Option<(u64, f32)> {
         self.coming_to(f, next, true, by_lane).find_map(|(j, s)| {
             let o = &self.cars[j];
-            let waits = o.yielding && o.state.speed < 1.0 && o.state.yield_time >= after;
-            (waits || kept == Some(o.id))
+            (waits_to_join(o, after) || kept == Some(o.id))
                 .then(|| (o.id, self.net.lanes[f].length() - s - o.state.front))
         })
+    }
+
+    /// The cars `joiner_cap` may find: mostly none, and then no car has to look along its way.
+    pub(super) fn find_joiners(&mut self) {
+        let waiting = self
+            .cars
+            .iter()
+            .filter(|c| waits_to_join(c, LET_JOIN_AFTER));
+        self.joiners.clear();
+        self.joiners.extend(waiting.map(|c| c.vehicle.position));
     }
 
     /// The speed car `i` comes at on a fast road, for a car that has waited long to join it
@@ -397,10 +393,15 @@ impl TrafficSim {
     /// the other one does not go.)
     pub(super) fn joiner_cap(&self, i: usize, by_lane: &ByLane) -> Option<(f32, u64)> {
         let st = &self.cars[i].state;
-        if !on_fast_road(&self.net, st.lane) || st.change.is_some() {
+        let kept = self.cars[i].letting_join;
+        let here = self.cars[i].vehicle.position;
+        let near = |p: &DVec3| (*p - here).length() < 2.0 * LET_JOIN_LOOK as f64;
+        if (kept.is_none() && !self.joiners.iter().any(near))
+            || !on_fast_road(&self.net, st.lane)
+            || st.change.is_some()
+        {
             return None;
         }
-        let kept = self.cars[i].letting_join;
         let mut from = st.lane;
         let mut before = self.net.lanes[from].length() - st.s - st.front;
         for next in self.way_ahead(st) {
@@ -456,7 +457,7 @@ impl TrafficSim {
                 let cars = by_lane.get(&f).into_iter().flatten();
                 let joins = cars.filter(|e| !e.3).any(|&(j, s, ..)| {
                     let o = &self.cars[j].state;
-                    let goes = o.planned_next.or_else(|| self.only_next(f));
+                    let goes = o.planned_next.or_else(|| self.net.only_next(f));
                     goes == Some(next) && close(len - s, o.speed)
                 }) || self.waits_at((f, next), 0.0, None, by_lane).is_some()
                     || self.way_users.iter().any(|u| {
@@ -1011,7 +1012,11 @@ mod tests {
         ];
         lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
         let mut t = traffic(&f, net_of(lanes, &[(3, 0), (4, 1), (5, 2)]));
-        assert!(t.net.crossings[8].iter().any(|c| c.other == 1 && !c.merge));
+        assert!(
+            t.net.crossings[8]
+                .iter()
+                .any(|c| c.other == 1 && !c.merge && c.joins)
+        );
         for k in 0..8 {
             add_car(&mut t, &f, 6, 190.0 - 8.0 * k as f32, 0x31 + k, Some(0.0));
         }

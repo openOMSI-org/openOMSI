@@ -178,9 +178,8 @@ impl TrafficSim {
         self.police_step(dt);
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
         self.stats_before();
-        for c in self.cars.iter_mut() {
-            c.tail = body_tail(c);
-        }
+        self.cars.iter_mut().for_each(|c| c.tail = body_tail(c));
+        self.find_joiners();
         self.update_lane_closures();
         self.berths_begin_step();
         self.greeting_flashes(dt);
