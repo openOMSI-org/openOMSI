@@ -82,7 +82,7 @@ impl ScheduleSim {
                         position,
                         dir: StopDir::default(),
                         stops: times.stops[i],
-                        closed: None,
+                        closed: self.closed_stops.get(id).cloned(),
                     }
                 })
                 .collect();

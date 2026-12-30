@@ -1549,6 +1549,48 @@ and runs on the track its `[trip]` names ("1 Klisa-Liman I" → `1_Klisa-Liman1.
 A `[station_typ2]` trip that names no track goes by its station links, even where a `.ttr` of
 its own name was left in the folder; that file counts only where a leg has no link.
 
+### Closed roads (closures.txt)
+
+openOMSI's own file, in the map's folder: roads closed for works, and the way round them.
+
+| Keyword | Contents |
+| --- | --- |
+| `[closure] name from to` | A closure, with its first and last day (`YYYYMMDD`, 0: no limit). What follows belongs to it |
+| `[road] track` | A closed road: the name of a `.ttr` in `TTData` (without the ending) recorded along it, in one direction |
+| `[way_round] track` | The way round the road before it: a `.ttr` that begins on a path the trips drive on before the closed road and ends on one they drive on after it |
+| `[closed_stop] name` | A stop nobody calls at, by its name in the timetable |
+
+Each value stands on a line of its own. A road closed in both directions has two `[road]`s, each
+with its `[way_round]`:
+
+```text
+[closure]
+Main Street
+20240301
+20240430
+
+[road]
+MainStreet_north
+[way_round]
+MainStreet_north_round
+
+[road]
+MainStreet_south
+[way_round]
+MainStreet_south_round
+
+[closed_stop]
+Town Hall
+```
+
+Random traffic keeps off the closed paths, so close a road from junction to junction. The trips
+of the timetable and the player's duty are led round; one that begins or ends in the closed road,
+passes only one end of the way round, or would leave out more than two steps outside `road` (or
+more than `road`'s lanes plus two), keeps its route. Every stop bypassed on the closed or skipped
+part has to be listed in `[closed_stop]`; otherwise it keeps its call with no step. The
+timetable's times stay. Barriers stand at both ends of every `[road]`. Which closures are in
+force is settled by the date when the map is loaded.
+
 ### Tracks, lines and car use
 
 - `.ttr`: `[track_entry] id path-index tile-index internal-path-no length 0`. `id` is the spline

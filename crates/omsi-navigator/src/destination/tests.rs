@@ -500,5 +500,36 @@ fn destination_drawing_keeps_the_target_lane_when_the_neighbour_has_a_different_
     assert!(p.verts.iter().all(|v| v.pos[1] <= 151.0));
 }
 
+#[test]
+fn destination_routes_around_closed_lanes_and_skips_closed_goals() {
+    let mut n = Network {
+        lanes: vec![
+            road((0.0, 0.0), (0.0, 100.0)),
+            road((0.0, 100.0), (0.0, 200.0)),
+            road((0.0, 200.0), (0.0, 300.0)),
+            road((0.0, 100.0), (50.0, 150.0)),
+            road((50.0, 150.0), (0.0, 200.0)),
+        ],
+        ..Default::default()
+    };
+    n.lanes[0].next = vec![1, 3];
+    n.lanes[1].next = vec![2];
+    n.lanes[1].closed = true;
+    n.lanes[3].next = vec![4];
+    n.lanes[4].next = vec![2];
+    n.build_grid();
+    let p =
+        route_to_destination(&n, DVec3::new(0.0, 10.0, 0.0), 0.0, DVec2::new(0.0, 250.0)).unwrap();
+    assert_eq!(p.lanes, vec![0, 3, 4, 2]);
+    let on_closed =
+        route_to_destination(&n, DVec3::new(0.0, 10.0, 0.0), 0.0, DVec2::new(0.0, 150.0));
+    assert!(on_closed.is_none_or(|p| !p.lanes.contains(&1)));
+    // without a detour the closed lane makes the open road beyond it unreachable
+    n.lanes[0].next = vec![1];
+    assert!(
+        route_to_destination(&n, DVec3::new(0.0, 10.0, 0.0), 0.0, DVec2::new(0.0, 250.0)).is_none()
+    );
+}
+
 #[path = "waypoints_tests.rs"]
 mod waypoints;

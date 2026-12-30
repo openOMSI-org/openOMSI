@@ -32,7 +32,9 @@ impl Traffic {
     /// Build the network from the lanes collected by `World::build_scene` and load the AI
     /// car types of the map's `ailists.cfg` (the `[aigroup_2]` groups that are not depots).
     pub fn new(root: &Path, world: &World, target: usize) -> Result<Traffic> {
-        let (lanes, parked_cars, _, lane_tiles, new_lights) = take_from_tiles(&world.traffic_inbox);
+        let (mut lanes, parked_cars, _, lane_tiles, new_lights) =
+            take_from_tiles(&world.traffic_inbox);
+        world.data().map.closures.mark(&mut lanes);
         let mut net = Network {
             lanes,
             // (`[lht]`: priority to the left, passing on the right, keeping left)
@@ -214,8 +216,10 @@ impl Traffic {
     /// Take in what the tiles loaded since the last call handed over (`inbox`): their lanes
     /// (linked into the network, whose existing indices stay valid), their parked cars
     /// (sorted onto the lanes once those are in) and the light programs of their crossings.
-    pub fn add_tiles(&mut self, inbox: &Inbox<TrafficArrival>) -> usize {
-        let (new, parked_cars, parked_anew, tiles, new_lights) = take_from_tiles(inbox);
+    pub fn add_tiles(&mut self, world: &World) -> usize {
+        let inbox = &world.traffic_inbox;
+        let (mut new, parked_cars, parked_anew, tiles, new_lights) = take_from_tiles(inbox);
+        world.data().map.closures.mark(&mut new);
         let n = new.len();
         let mut added = self.sim.net.lanes.len()..self.sim.net.lanes.len();
         if n > 0 {
