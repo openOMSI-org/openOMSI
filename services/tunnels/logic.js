@@ -19,14 +19,14 @@ const sha256 = async (text) => hex(new Uint8Array(await crypto.subtle.digest("SH
 export async function readCapped(request, max) {
   if (!request.body) return "";
   const reader = request.body.getReader();
-  const bytes = new Uint8Array(max);
+  const parts = [];
   let n = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) return new TextDecoder().decode(bytes.subarray(0, n));
-    if (n + value.length > max) { await reader.cancel().catch(() => {}); return null; }
-    bytes.set(value, n);
+    if (done) return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
     n += value.length;
+    if (n > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
   }
 }
 
