@@ -457,6 +457,35 @@ impl TrafficSim {
             return None;
         }
         let mut swept: Option<(Lead, usize)> = None;
+        // A turn can put a front corner in the path of through traffic
+        // before either centre line reaches the crossing. Recheck each
+        // step as the two headings change. Leave stopped queues to the
+        // normal lead and right-of-way rules.
+        if st.speed > 0.5 && matches!(self.net.lanes[st.lane].turn, 1 | 2) && !car.is_rail() {
+            let now = car_foot(car, 0.0);
+            for &f in &near {
+                if f.speed <= 0.0
+                    || (f.z - now.z).abs() > BODY_LEVEL
+                    || (f.center - now.center).dot(now.fwd) <= 0.0
+                    || now.fwd.dot(f.fwd) > 0.5
+                    || self.net.lanes[self.cars[f.car].state.lane].turn != 0
+                {
+                    continue;
+                }
+                if let Some(t) = now.contact_in(f, 1.5) {
+                    let gap = st.speed * t as f32;
+                    if swept.is_none_or(|(lead, _)| gap < lead.gap) {
+                        swept = Some((
+                            Lead {
+                                gap,
+                                ..Lead::default()
+                            },
+                            f.car,
+                        ));
+                    }
+                }
+            }
+        }
         if car.is_bus() && !car.is_rail() {
             // The grid returns each vehicle's sections together.
             let mut last = None;

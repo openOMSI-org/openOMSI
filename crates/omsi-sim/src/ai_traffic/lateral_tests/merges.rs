@@ -589,3 +589,45 @@ fn a_car_and_a_released_bus_take_the_through_road_across_zero_density_turns() {
         assert_eq!((a.0, b.0), (3, 3), "seed {seed}, car {a:?}, bus {b:?}");
     }
 }
+
+#[test]
+fn a_turning_driver_sees_the_other_cars_approaching_corner() {
+    let f = Fixture::new();
+    // Relative poses before three contacts. At the same locations a car
+    // that has time to cross before the other arrives can keep going.
+    for (x, y, heading, speed, front, width, other_speed, other_front, other_width) in [
+        (3.84, 16.99, 204.9, 3.0, 2.30, 0.93, 6.77, 2.23, 0.90),
+        (3.37, 9.39, 217.9, 4.37, 2.94, 1.01, 0.63, 3.67, 1.20),
+        (-21.83, 6.29, 85.6, 3.83, 2.79, 1.03, 16.0, 2.79, 1.03),
+    ] {
+        let mut turn = street(0., 0., 0., 40.);
+        turn.turn = 2;
+        let mut t = traffic(&f, net_of(vec![turn, street(x, y, heading, 50.)], &[]));
+        add_car(&mut t, &f, 0, 0., 1, Some(speed));
+        add_car(&mut t, &f, 1, 0., 2, Some(other_speed));
+        // Spawn limits speed to the lane. Replay both measured speeds exactly.
+        t.cars[0].state.speed = speed;
+        t.cars[1].state.speed = other_speed;
+        for (car, len, w) in [(0, front, width), (1, other_front, other_width)] {
+            t.cars[car].state.front = len;
+            t.cars[car].state.rear = len;
+            t.cars[car].half_width = w;
+        }
+        let gap = |t: &TrafficSim| {
+            let feet = foot_grid::Feet::new(t.footprints());
+            t.body_in_way(0, &feet, &HashMap::new()).map(|(l, _)| l.gap)
+        };
+        assert!(
+            gap(&t).is_some_and(|d| d > 0. && d < speed * 1.6),
+            "{x} {:?}",
+            gap(&t)
+        );
+        if x < 0. {
+            t.cars[1].state.speed = 1.;
+            assert!(gap(&t).is_none(), "the other car will arrive later");
+            t.cars[1].state.speed = other_speed;
+            t.cars[1].vehicle.position.z += 6.;
+            assert!(gap(&t).is_none(), "separate road levels");
+        }
+    }
+}
