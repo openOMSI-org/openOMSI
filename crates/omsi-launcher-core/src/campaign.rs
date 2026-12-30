@@ -117,7 +117,9 @@ fn tours_of(map: &str, date: &str, lines: &[LineInfo]) -> Vec<Tour> {
                     start: x.departure,
                     end: x.arrival,
                     km: x.km,
-                    stops: x.stops.iter().map(|s| s.name.clone()).collect(),
+                    stops: (x.stops.iter().filter(|s| !s.passed))
+                        .map(|s| s.name.clone())
+                        .collect(),
                 })
                 .collect(),
         })
@@ -456,6 +458,33 @@ mod tests {
         assert_eq!(service, [false, true, true]);
         let facts = facts_of("m", TODAY, &lines);
         assert_eq!((facts.len(), facts[0].km), (1, 5.0));
+    }
+
+    #[test]
+    fn a_tour_names_only_the_stops_its_bus_serves() {
+        let mut t = trip(1, "5", 3);
+        t.stops[1].name = "Driven by".into();
+        t.stops[1].passed = true;
+        let line = LineInfo {
+            name: "5".into(),
+            user_allowed: true,
+            termini: vec![],
+            tours: vec![TourInfo {
+                prep_previous: false,
+                from_yesterday: false,
+                id: "1".into(),
+                number: "1".into(),
+                ai_group: String::new(),
+                first: 0.0,
+                last: 0.0,
+                days: String::new(),
+                runs: true,
+                next_run: Some("1989-05-30".into()),
+                trips: vec![t],
+            }],
+        };
+        let tours = tours_of("m", "1989-05-30", &[line]);
+        assert_eq!(tours[0].trips[0].stops, ["A", "A"]);
     }
 
     #[test]
