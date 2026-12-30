@@ -2,7 +2,7 @@
 //! LAN spawn) or taken over from its rear section's body: that body never stays behind.
 
 use super::rear_section_body::{
-    frame, front_section, post_where_the_follower_cuts_in, rear_section, tight_front,
+    frame, front_section, post_where_the_rear_section_cuts_in, rear_section, tight_front,
 };
 use super::*;
 
@@ -144,8 +144,8 @@ fn an_articulated_bus_put_down_in_a_bend_keeps_that_bend() {
 /// place, and neither its driver's record nor its scripts are told of one.
 #[test]
 fn a_teleport_away_from_an_obstacle_brings_no_crash_along() {
-    let post = post_where_the_follower_cuts_in(rear_section(true));
     for realistic in [false, true] {
+        let post = post_where_the_rear_section_cuts_in(rear_section(true), realistic);
         let mut bus = bus_on_the_road(tight_front(), realistic);
         let put_post = |bus: &mut VehicleInstance| {
             bus.dynamic_boxes = vec![crate::collision::Obb {

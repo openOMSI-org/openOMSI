@@ -2,7 +2,7 @@
 //! break off, cars are pushed, and the scripts are told.
 
 use super::rear_section_body::{
-    ARTICULATED_VARIABLES, frame, post_where_the_follower_cuts_in, program_of, rear_section,
+    ARTICULATED_VARIABLES, frame, post_where_the_rear_section_cuts_in, program_of, rear_section,
     tight_front,
 };
 use super::*;
@@ -30,7 +30,7 @@ fn drive_the_bend_with(
     realistic: bool,
     obstacle: impl Fn(DVec3) -> Obb,
 ) -> Bend {
-    let place = post_where_the_follower_cuts_in(rear_section(true));
+    let place = post_where_the_rear_section_cuts_in(rear_section(true), realistic);
     let mut bus = VehicleInstance::new(Arc::new(front), VehicleHost::new(Default::default()));
     bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
         below: Some(0.0),
@@ -111,7 +111,7 @@ fn a_standing_car_the_rear_section_swings_into_is_handed_the_push() {
     for realistic in [false, true] {
         let car = |at| post(at).moving(glam::DVec2::ZERO, 1_000.0, 7);
         let hit = drive_the_bend(rear_section(true), realistic, car);
-        let place = post_where_the_follower_cuts_in(rear_section(true));
+        let place = post_where_the_rear_section_cuts_in(rear_section(true), realistic);
         assert!(
             !hit.pushes.is_empty(),
             "realistic {realistic}: the car was never handed the push"

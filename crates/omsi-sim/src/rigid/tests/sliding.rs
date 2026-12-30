@@ -179,12 +179,15 @@ fn a_bus_with_its_rear_axle_locked_on_ice_spins_as_a_single_track_model_does() {
     };
     let (front_load, rear_load) = (axle_load(true), axle_load(false));
     let (front_ahead, rear_ahead) = (axle_ahead(true), axle_ahead(false));
+    // the front axle's cornering stiffness as the model's own law gives it: two sides,
+    // each carrying half the axle's load
+    let front_wheel = body.wheels.iter().find(|wheel| is_front(wheel)).unwrap();
+    let front_cornering = 2.0 * tyre::side_cornering_stiffness(front_load / 2.0, front_wheel);
     let single_track = |motion: PlaneMotion| {
         let (front_across, front_along) = motion.at(0.0, front_ahead);
         let slip_angle = front_across.atan2(front_along.abs().max(0.1));
         let front_limit = ICE * front_load;
-        let front_side =
-            (-tyre::CORNERING * front_load * slip_angle).clamp(-front_limit, front_limit);
+        let front_side = (-front_cornering * slip_angle).clamp(-front_limit, front_limit);
         let (rear_across, rear_along, rear_moment) =
             coulomb_at(motion, 0.0, rear_ahead, ICE * rear_load);
         (
