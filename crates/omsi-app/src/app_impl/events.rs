@@ -45,7 +45,19 @@ fn ahead(app: &App) -> Vec<(String, f64)> {
         .collect()
 }
 
+/// Whether this player is a LAN guest whose stops are mirrored from the host.
+pub(crate) fn lan_guest(app: &App) -> bool {
+    app.net
+        .lan
+        .as_ref()
+        .is_some_and(|l| l.role == omsi_net::Role::Client)
+        || app.session.humans.as_ref().is_some_and(|h| h.mirror)
+}
+
 pub(crate) fn rows(app: &App) -> Vec<(String, String)> {
+    if lan_guest(app) {
+        return Vec::new();
+    }
     let Some(h) = app.session.humans.as_ref() else {
         return Vec::new();
     };
@@ -72,6 +84,9 @@ pub(crate) fn rows(app: &App) -> Vec<(String, String)> {
 }
 
 pub(crate) fn run(app: &mut App, arg: &str) {
+    if lan_guest(app) {
+        return;
+    }
     let size = &mut app.menus.game_panels.events.size;
     if arg == "size" {
         *size = (*size + 1) % SIZES.len();
@@ -94,7 +109,7 @@ pub(crate) fn run(app: &mut App, arg: &str) {
 impl App {
     /// Once a frame: the player is told of today's events.
     pub(crate) fn step_events(&mut self) {
-        if self.service_msg.is_some() {
+        if self.service_msg.is_some() || lan_guest(self) {
             return;
         }
         let Some(h) = self.session.humans.as_mut() else {

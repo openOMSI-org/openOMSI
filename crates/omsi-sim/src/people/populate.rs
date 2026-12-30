@@ -311,10 +311,14 @@ impl PeopleSim {
         // and frame was stops x people every frame). Exact through the loop: a stop's own
         // spawns and departures change its count only, and it is read before them.
         let mut counts: HashMap<i64, usize> = HashMap::with_capacity(ids.len());
+        let mut event_counts: HashMap<i64, usize> = HashMap::with_capacity(ids.len());
         for p in &self.people {
             if let State::Pax(x) = &p.state {
                 if let Some(s) = x.stop {
                     *counts.entry(s).or_default() += 1;
+                    if x.event_stop == Some(s) {
+                        *event_counts.entry(s).or_default() += 1;
+                    }
                 }
             }
         }
@@ -387,6 +391,7 @@ impl PeopleSim {
                     .count()
                     + self.handed.iter().filter(|h| h.0 == id).count()
             );
+            let event_waiting = event_counts.get(&id).copied().unwrap_or(0);
             let want = {
                 let s = &self.stops[&id];
                 let mean = (s.enter_max + s.enter_min) / 2.0;
@@ -427,7 +432,7 @@ impl PeopleSim {
                     .max(0.0) as usize;
                 // (an event's people, where a bus is due to take them)
                 let w = match served * share > 0.0 {
-                    true => w + self.events.crowd(s, self.time_of_day),
+                    true => w + self.events.crowd(s, self.time_of_day, event_waiting),
                     false => w,
                 };
                 forced.unwrap_or(w).min(s.spots.len())
@@ -448,7 +453,8 @@ impl PeopleSim {
                 let r = self.rand_f() as f32;
                 let s = &self.stops[&id];
                 // (a crowd comes together)
-                let crowd = self.events.crowd(s, self.time_of_day) > 4;
+                let more = self.events.crowd(s, self.time_of_day, 0);
+                let crowd = more > 0 && more + event_waiting > 4;
                 let wait = if crowd { 1000.0 } else { r * 5000.0 + 10000.0 };
                 if s.clock_ms <= wait {
                     continue;
@@ -552,21 +558,27 @@ impl PeopleSim {
         let k = self.take_spot(id, Carry::None)?;
         let sp = self.stops[&id].spots[k].clone();
         let (dest, line) = self.draw_dest(id);
-        self.events
-            .came(&self.stops[&id], dest.as_deref(), self.time_of_day);
         let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
         let mut pax = Pax::new(walk, self.rand_f());
         pax.stop = Some(id);
         pax.spot = Some(k);
         pax.pos = sp.pos;
         pax.yaw = sp.face.to_radians();
-        pax.dest = dest;
+        pax.dest = dest.clone();
         pax.line = line;
         pax.st = 0;
         let Some(i) = self.spawn(world, sp.pos, sp.face, State::Pax(Box::new(pax))) else {
             self.free_spot(id, k);
             return None;
         };
+        if self
+            .events
+            .came(&self.stops[&id], dest.as_deref(), self.time_of_day)
+        {
+            if let State::Pax(x) = &mut self.people[i].state {
+                x.event_stop = Some(id);
+            }
+        }
         let dummy_b: Vec<BusNow> = Vec::new();
         let dummy_ix: HashMap<BusId, usize> = HashMap::new();
         self.wheelchair_where_served(i, id);
