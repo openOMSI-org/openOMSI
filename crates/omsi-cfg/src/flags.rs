@@ -322,6 +322,7 @@ flags! {
     OMSI_FORCE_LOD: Bool, Debug, Use, "off", "Draw the lower levels of detail of the AI vehicles at any size (to look at them).";
     OMSI_FORCE_OPAQUE: Bool, Switch, Use, "off", "Draw transmap-masked materials opaque.";
     OMSI_FRAME_ORDER: Bool, Debug, Once, "off", "Log the window's frame and the offscreen run's step as their ordered stages (phase, what each reads and writes, its profile key), once at start.";
+    OMSI_FRIENDS_URL: Text, Setup, Use, "built-in", "Base URL of the friends service.";
     OMSI_FSR1: Text, Switch, Once, "off", "Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views: 1, true or on enables it; off by default; requires restart.";
     OMSI_FSR_RAW_INPUT: Bool, Switch, Use, "off", "FSR 1 reads the scene through a view that is not sRGB: no square roots in EASU (not on OpenGL) - to measure.";
     OMSI_FULL_GPU: Bool, Switch, Use, "off", "Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Real-Time Ray Tracing.";
@@ -411,6 +412,7 @@ flags! {
     OMSI_NO_ENHANCED: Bool, Switch, Frame, "off", "Enhanced settings drawn with the plain path.";
     OMSI_NO_ENVMAP: Bool, Switch, Use, "off", "No environment maps.";
     OMSI_NO_FAR_TEXTURES: Bool, Switch, Use, "off", "Far tiles' textures go up whole, without holding back the levels nobody sees from there (A/B).";
+    OMSI_NO_FRAME_THREAD: Bool, Switch, Use, "off", "The end of a frame (commands finished, submitted, shown) stays on the game's own thread.";
     OMSI_NO_FSR_MIP_BIAS: Bool, Switch, Frame, "off", "FSR 1 without its textures' mip bias (to compare).";
     OMSI_NO_FXAA: Bool, Switch, Frame, "off", "No FXAA.";
     OMSI_NO_GLARE: Bool, Switch, Frame, "off", "No sun glare.";
@@ -423,7 +425,6 @@ flags! {
     OMSI_NO_INTERP: Bool, Switch, Once, "off", "The old way without interpolation, for comparing.";
     OMSI_NO_LAMP_SIGHT: Bool, Switch, Use, "off", "Enhanced by night: every lamp near the line of sight dazzles, hidden or not.";
     OMSI_NO_LAN_MODS: Bool, Switch, Use, "off", "LAN: do not exchange mods.";
-    OMSI_NO_LAN_UPLOADS: Bool, Switch, Use, "off", "LAN: a game hosting a session takes no buses from the players who join.";
     OMSI_NO_LIGHT_MAP: Bool, Switch, Use, "off", "No night light maps on the tiles (A/B).";
     OMSI_NO_MAP_CACHE: Bool, Test, Use, "off", "Read the map's navigator layers (houses, ground, paving) again instead of from the cache.";
     OMSI_NO_MATERIAL_SPLINE_BATCHING: Bool, Switch, Use, "off", "No batching of splines by material.";
@@ -449,6 +450,7 @@ flags! {
     OMSI_NO_RT_FRAME: Bool, Switch, Frame, "off", "Ray queries kept but nothing traced.";
     OMSI_NO_RT_GRADE: Bool, Switch, Frame, "off", "Real-Time Ray Tracing without its colour grade.";
     OMSI_NO_SHADOWS: Bool, Switch, Use, "off", "No shadows.";
+    OMSI_NO_SHADOW_SWEEP: Bool, Switch, Frame, "off", "The near and close shadow maps take what stands all round the camera, not only what can shade the picture (A/B).";
     OMSI_NO_SMOKE: Bool, Switch, Frame, "off", "No smoke.";
     OMSI_NO_SNOWFALL: Bool, Switch, Frame, "off", "No snowfall.";
     OMSI_NO_SPLINE_BATCHING: Bool, Switch, Use, "off", "No spline batching.";

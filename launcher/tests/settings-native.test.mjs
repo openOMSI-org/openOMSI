@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
 // Read as apple/Shared/Model/SharedScript.swift reads it: one script, no imports, no exports.
 const swift = readFileSync(new URL('../../apple/Shared/Model/SharedScript.swift', import.meta.url), 'utf8');
 const filesOf = (group) => swift.match(new RegExp(`static let ${group} = \\[([^\\]]+)\\]`))[1].match(/"([^"]+)"/g).map((name) => name.slice(1, -1));
+const pathOf = (name) => (existsSync(new URL(`../ui/js/pages/${name}.js`, import.meta.url)) ? `ui/js/pages/${name}.js` : `ui/js/${name}.js`);
 const load = (group) => {
   const context = vm.createContext({ t: (text) => text });
-  vm.runInContext(filesOf(group).map((name) => readFileSync(new URL(`../ui/js/pages/${name}.js`, import.meta.url), 'utf8')).join('\n').replace(/^import .*$/gm, '').replace(/^export /gm, ''), context);
+  vm.runInContext(filesOf(group).map((name) => readFileSync(new URL(`../${pathOf(name)}`, import.meta.url), 'utf8')).join('\n').replace(/^import .*$/gm, '').replace(/^export /gm, ''), context);
   return (code) => vm.runInContext(code, context);
 };
 const project = readFileSync(new URL('../../apple/project.yml', import.meta.url), 'utf8');
@@ -24,7 +25,7 @@ const everything = (settings, env) => page(settings, env).tabs.flatMap((tab) => 
 });
 
 test('both apps carry the files', () => {
-  for (const name of ['settings', 'controllers'].flatMap(filesOf)) assert.equal(project.split(`../launcher/ui/js/pages/${name}.js`).length, 3, name);
+  for (const name of ['settings', 'controllers', 'network'].flatMap(filesOf)) assert.equal(project.split(`../launcher/${pathOf(name)}`).length, 3, name);
 });
 
 test('every row of every tab can be drawn', () => {
@@ -99,4 +100,16 @@ test('a controller is set up and its buttons given as on the web page', () => {
   assert.deepEqual([done.buttons[2], done.more, done.latching], [['horn', '0'], [[2, 'wave']], [2]]);
   assert.deepEqual(plain(js(`unbindButton(d, 2, 'horn')`)).buttons[2], ['wave', '0']);
   assert.ok(js('KNOWN.horn') && js('PAD_ACTION_GROUPS.length') > 3 && js('zoneOf(withZone("", "brake", 0.1), "brake")') === 0.1);
+});
+
+test('the lines of a map and the wheel to test work outside a page', () => {
+  const run = load('network');
+  const lines = [{ tours: [{ trips: [{ name: 'A', line: '1', terminus: '' }] }] }];
+  const strands = run('strandsOf')({ ways: [['A']], pieces: [{ p: [0, 0, 100, 0], w: [0] }] }, lines);
+  assert.equal(run('strandAt')(strands, 50, 12, 1), -1);
+  assert.equal(run('strandAt')(strands, 50, 12, 1, 16), 0);
+  assert.deepEqual(plain(run('shownLines')(lines).map((l) => l.name)), ['1']);
+  assert.match(run('lineColor')(0).color, /^#[0-9a-f]{6}$/);
+  const found = load('controllers')('wheelToTest')([{ name: 'Wheel', guid: 'AB', ff: true, gamepad: false }], [], {}, []);
+  assert.deepEqual(plain(found), { name: 'Wheel', key: 'Wheel\0ab' });
 });

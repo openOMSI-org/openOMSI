@@ -32,6 +32,13 @@ test('a tour is listed with its next trip on the line, and ended with its last',
   assert.deepEqual(at(7, true), [[late, 0, false], [early, 1, true]]);
 });
 
+test('a tour is not found by a station its trip drives past', () => {
+  const stops = [{ name: 'Depot', passed: true }, { name: 'Market' }];
+  const line = { tours: [{ number: '1', trips: [{ name: 'a', line: '10', departure: 0, stops }] }] };
+  assert.equal(findTours(line, 0, 'depot', true).shown.length, 0);
+  assert.equal(findTours(line, 0, 'market', true).shown[0].via, 'Market');
+});
+
 test('the chosen line and tour, where two tours share an id', () => {
   S.choice = { ...CHOICE_DEFAULTS, line: 'Mon-Fri', tour: 'a', time: 7 * 60 };
   S.lines = { key: '', list: days, loading: false, error: null };

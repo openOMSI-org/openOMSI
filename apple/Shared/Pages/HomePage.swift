@@ -7,6 +7,11 @@ struct HomePage: View {
     @State private var releases = Releases.shared
     @State private var news = false
     @State private var setup = false
+    #if os(macOS)
+    @State private var wheel: Pads.UntestedWheel?
+    // (a key holds a NUL, which a preference may not keep: a tab there)
+    @AppStorage("wheel-direction-later") private var later = ""
+    #endif
 
     private static let links: [(Page, LocalizedStringKey)] = [
         (.depot, "Your own buses: each keeps its number plate, its kilometres and the state you left it in."),
@@ -21,6 +26,9 @@ struct HomePage: View {
         GeometryReader { geo in
             Scroll {
                 VStack(spacing: 16) {
+                    #if os(macOS)
+                    if let wheel { offer(wheel) }
+                    #endif
                     HomeHero().frame(minHeight: min(440, max(260, geo.size.height * 0.42)))
                     if geo.size.width > 900 {
                         HStack(alignment: .top, spacing: 16) {
@@ -36,9 +44,26 @@ struct HomePage: View {
             }
         }
         .task { if !store.storeBuild { try? await releases.load() } }
+        #if os(macOS)
+        .task(id: store.snapshot.root_ok) { wheel = await Pads.shared.untestedWheel(store, later: later.split(separator: "|").map { $0.replacingOccurrences(of: "\t", with: "\0") }) }
+        #endif
         .sheet(isPresented: $news) { Changelog().launcherSheet(store) }
         .sheet(isPresented: $setup) { AutoSetupSheet { setup = false }.launcherSheet(store) }
     }
+
+    #if os(macOS)
+    private func offer(_ w: Pads.UntestedWheel) -> some View {
+        HStack(spacing: 10) {
+            Text(wheelDirectionText(w.name)).font(.inter(13)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button { store.padShown = w.key; store.controlsTab = "devices"; store.page = .controls } label: { Label("Test the direction", systemImage: "steeringwheel") }
+                .buttonStyle(.launcher(.primary, small: true))
+            Button("Not now") { later += "|" + w.key.replacingOccurrences(of: "\0", with: "\t"); wheel = nil }.buttonStyle(.launcher(.ghost, small: true))
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .surface()
+    }
+    #endif
 
     private var main: some View {
         VStack(spacing: 16) {

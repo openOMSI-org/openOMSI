@@ -155,6 +155,22 @@ ahead, unless the signal's own program says otherwise.
 The map's `switches.cfg` can add rest positions, manual or interlocked points and diverging
 speed limits (see [switches.cfg](TRANSPORT_FORMATS.md#switchescfg)).
 
+## Placing and boarding
+
+A train put down where the track ends behind it, as at a terminus, moves up until all its cars
+stand on the track. On a line shorter than the train its last cars stand on straight behind it.
+
+Stops work as in OMSI 2 for `[type] 2`: people stay where they wait until the vehicle rolls slower
+than 3 m/s, then each goes to the nearest open door of any car. It serves a stop with any part of
+its length beside it, on a track up to 10 m from the pole. A part without a `[passengercabin]`
+between two cars, such as a bogie frame, is passed over.
+
+A cab needs no passenger door: the driver gets in and out beside it (**G**).
+
+AI vehicles run the same track variables as yours, for each coupled car: the bogies' turn
+(`boogie_N_rot`, `Axle_Steering_N_L`), curve and contact shoe variables, and
+`GetHeightAbovePoint` for a scripted pantograph.
+
 ## Pantographs
 
 A rail vehicle with a pantograph moves only with it raised. Without current there is no drive in
@@ -425,7 +441,7 @@ What a full tram, light rail and train simulation needs, and where openOMSI stan
 | --- | --- | --- |
 | Track position | A rail vehicle runs on a rail lane of the map's paths. Plugins read it with `omsi.bus.track()` | Routes as chains of lanes with kilometre posts, also for AI trains |
 | Switches | Set by the driver, by AI routes, and by `switches.cfg` rules | Interlockings that lock routes |
-| Signals and blocks | Blocks of `signals.cfg` hold AI trains; their signals show it | Aspects; blocks for the player's train in a train protection system |
+| Signals and blocks | Blocks of `signals.cfg` hold AI trains; their signals show it. A route is taken until the train's last car has left it | Aspects; blocks for the player's train in a train protection system |
 | Train protection | - | A plugin API first, then PZB/LZB-like systems as vehicle blocks |
 | Catenary | Live and dead sections and breaks; pantographs that touch the wire | Voltage drop with distance and load; AI vehicles on the line |
 | Vehicle physics | Traction, brakes and couplings per vehicle; adhesion; body on its springs | - |

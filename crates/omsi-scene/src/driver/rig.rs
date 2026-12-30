@@ -2,6 +2,9 @@
 //! axis, centre and rim) and the gear lever (its knob and foot).
 
 use super::*;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
 
 /// The foot of the lever and where a hand holds its knob: the knob is the far end of the mesh
 /// from `pivot` (the lever's turning axis; without one, the lowest part of the mesh), a little
@@ -239,11 +242,45 @@ pub(super) fn find_shifter(v: &impl DriverCar, hip: Vec3, heading: f32) -> Optio
     })
 }
 
+/// How far from `axis` through `centre` the outermost vertices are, a few stray ones left out.
+fn outer_radius(positions: &[Vec3], centre: Vec3, axis: Vec3) -> f32 {
+    let mut radii: Vec<f32> = positions
+        .iter()
+        .map(|p| {
+            (*p - centre)
+                .reject_from(axis.normalize_or(Vec3::Z))
+                .length()
+        })
+        .collect();
+    radii.sort_by(f32::total_cmp);
+    radii
+        .get((radii.len() as f32 * 0.93) as usize)
+        .copied()
+        .unwrap_or(0.0)
+}
+
+/// Which of the meshes `files` that turn with a wheel is its rim: `find` says so the first time
+/// they are asked for together (every bus of the traffic would read them all from the disk).
+fn pick_once(files: Vec<PathBuf>, find: impl FnOnce() -> usize) -> usize {
+    static PICKS: Mutex<BTreeMap<Vec<PathBuf>, usize>> = Mutex::new(BTreeMap::new());
+    if files.len() < 2 {
+        return 0;
+    }
+    let known = PICKS.lock().ok().and_then(|p| p.get(&files).copied());
+    known.unwrap_or_else(|| {
+        let pick = find().min(files.len() - 1);
+        if let Ok(mut p) = PICKS.lock() {
+            p.insert(files, pick);
+        }
+        pick
+    })
+}
+
 /// The steering wheel: the mesh turned by `Axle_Steering_*` with the largest factor (a
 /// road wheel turns by the steering angle itself, a steering wheel by 15-20 times it) that
 /// lies within arm's reach of the seat.
 pub(super) fn find_wheel(v: &impl DriverCar, hip: Vec3) -> Option<Wheel> {
-    let mut best: Option<(f32, usize, usize, Mat4, String, f32)> = None;
+    let mut found: Vec<(usize, usize, Mat4, String, f32)> = Vec::new();
     for (i, vm) in v.ty().meshes.iter().enumerate() {
         let def = &v.ty().model.meshes[vm.def_index];
         for (j, a) in def.animations.iter().enumerate() {
@@ -255,15 +292,47 @@ pub(super) fn find_wheel(v: &impl DriverCar, hip: Vec3) -> Option<Wheel> {
             }
             let origin = omsi_sim::anim::origin_matrix(&a.origins, vm.pivot);
             let c = origin.transform_point3(Vec3::ZERO);
-            if (c - hip).length() > 1.2 {
-                continue;
-            }
-            if best.as_ref().map(|b| a.factor.abs() > b.0).unwrap_or(true) {
-                best = Some((a.factor.abs(), i, j, origin, a.variable.clone(), a.factor));
+            if (c - hip).length() <= 1.2 {
+                found.push((i, j, origin, a.variable.clone(), a.factor));
             }
         }
     }
-    let (_, mesh, anim, origin, var, factor) = best?;
+    let most = found.iter().map(|f| f.4.abs()).fold(0.0, f32::max);
+    found.retain(|f| f.4.abs() > most * 0.98);
+    let mesh_points = |i: usize| -> std::borrow::Cow<'_, [Vec3]> {
+        let vm = &v.ty().meshes[i];
+        if vm.data.positions.len() >= 12 {
+            return (&vm.data.positions[..]).into();
+        }
+        omsi_o3d::load_mesh(&vm.file)
+            .ok()
+            .map(|m| omsi_geometry::mesh_from_o3d(&m).positions)
+            .unwrap_or_default()
+            .into()
+    };
+    // (the hub, its badge and a timetable clipped to it turn with the rim: the rim is the
+    // widest of them that a pair of arms could hold)
+    if found.is_empty() {
+        return None;
+    }
+    let files = found.iter().map(|f| v.ty().meshes[f.0].file.clone());
+    let pick = pick_once(files.collect(), || {
+        let widths: Vec<i32> = found
+            .iter()
+            .map(|f| {
+                let (c, axis) = (
+                    f.2.transform_point3(Vec3::ZERO),
+                    f.2.transform_vector3(Vec3::X).normalize_or_zero(),
+                );
+                let r = outer_radius(&mesh_points(f.0), c, axis);
+                if r < 0.4 { (r * 100.0) as i32 } else { 0 }
+            })
+            .collect();
+        let most = widths.iter().copied().max().unwrap_or(0);
+        // (not the simpler copy for far away, a little wider)
+        widths.iter().position(|w| *w + 2 >= most).unwrap_or(0)
+    });
+    let (mesh, anim, origin, var, factor) = found.swap_remove(pick);
     let origin_point = origin.transform_point3(Vec3::ZERO);
     let centre = origin_point;
     let mut axis = origin.transform_vector3(Vec3::X).normalize_or_zero();
@@ -288,28 +357,16 @@ pub(super) fn find_wheel(v: &impl DriverCar, hip: Vec3) -> Option<Wheel> {
     // nearer; a few stray vertices are left out). An AI copy of a bus keeps no vertices on
     // the CPU: its wheel is read from the file (a guessed size left the AI drivers' hands
     // floating over the rim).
-    let vm = &v.ty().meshes[mesh];
-    let loaded;
-    let positions: &[Vec3] = if vm.data.positions.len() >= 12 {
-        &vm.data.positions
-    } else {
-        loaded = omsi_o3d::load_mesh(&vm.file)
-            .ok()
-            .map(|m| omsi_geometry::mesh_from_o3d(&m).positions)
-            .unwrap_or_default();
-        &loaded
-    };
+    let positions = mesh_points(mesh);
     let radius_of = |p: &Vec3| {
         let d = *p - centre;
         (d - axis * axis.dot(d)).length()
     };
-    let mut radii: Vec<f32> = positions.iter().map(radius_of).collect();
-    radii.sort_by(|a, b| a.total_cmp(b));
     // (an AI copy of a bus keeps no vertices on the CPU: a bus wheel's size then)
-    let rim = if radii.len() < 12 {
+    let rim = if positions.len() < 12 {
         0.26
     } else {
-        radii[(radii.len() as f32 * 0.93) as usize]
+        outer_radius(&positions, centre, axis)
     };
     // The rim's cross-section, from the ring of its vertices (a spoke or the hub is nearer
     // the axis): the middle of the tube across and along the axis, and how thick it is. The
@@ -388,5 +445,24 @@ mod grade_tests {
             None
         ));
         assert!(lever_file(Path::new("model/x_hebel.o3d"), Some("x_hebel")));
+    }
+}
+
+#[cfg(test)]
+mod wheel_tests {
+    use super::pick_once;
+
+    #[test]
+    fn buses_that_share_a_hub_each_get_their_own_rim() {
+        let files = |names: &[&str]| {
+            names
+                .iter()
+                .map(|n| format!("wheel_tests/{n}").into())
+                .collect()
+        };
+        assert_eq!(pick_once(files(&["hub", "rim"]), || 1), 1);
+        assert_eq!(pick_once(files(&["hub", "badge", "rim"]), || 2), 2);
+        assert_eq!(pick_once(files(&["hub", "rim"]), || unreachable!()), 1);
+        assert_eq!(pick_once(files(&["rim"]), || unreachable!()), 0);
     }
 }

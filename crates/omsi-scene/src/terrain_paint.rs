@@ -286,6 +286,32 @@ pub(super) fn foliage_sway(
     (hi - pivot > 0.1).then_some([pivot, hi, if height <= 3.0 { 0.5 * give } else { give }])
 }
 
+/// Whether the leaf pictures of a plant's slot mostly stand one way, by the area facing each
+/// way: a hedge, a row of bushes along a road. Crossed cards share it evenly.
+pub(super) fn leaves_stand_one_way(mesh: &MeshData, slot: u32) -> bool {
+    let (mut xx, mut xy, mut yy) = (0.0f32, 0.0f32, 0.0f32);
+    for r in mesh.ranges.iter().filter(|r| r.2 == slot) {
+        let range = r.0 as usize..(r.0 + r.1) as usize;
+        for t in mesh.indices.get(range).unwrap_or(&[]).chunks_exact(3) {
+            let at = |k: usize| mesh.positions.get(t[k] as usize);
+            let (Some(a), Some(b), Some(c)) = (at(0), at(1), at(2)) else {
+                continue;
+            };
+            // (twice the triangle's area long; what lies flat faces no way)
+            let n = (*b - *a).cross(*c - *a);
+            let len = n.length();
+            if len > 1e-9 {
+                xx += n.x * n.x / len;
+                xy += n.x * n.y / len;
+                yy += n.y * n.y / len;
+            }
+        }
+    }
+    let sum = xx + yy;
+    let across = 0.5 * (sum - ((xx - yy).powi(2) + 4.0 * xy * xy).sqrt());
+    sum > 1e-6 && across < 0.25 * sum
+}
+
 /// How much a tree gives to the wind by its kind (windy trees): a conifer's needles and
 /// stiff whorls of branches move less than a broadleaf's crown.
 pub(super) fn vegetation_give(names: &[&str]) -> f32 {
@@ -557,5 +583,46 @@ mod surface_byte_tests {
             "the scripts' id"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Upright cards, each from one ground point to another, 5 m tall.
+    fn cards(ground: &[([f32; 2], [f32; 2])]) -> MeshData {
+        let mut m = MeshData::default();
+        for (a, b) in ground {
+            let i = m.positions.len() as u32;
+            for (p, z) in [(a, 0.0), (b, 0.0), (b, 5.0), (a, 5.0)] {
+                m.positions.push(glam::Vec3::new(p[0], p[1], z));
+            }
+            m.indices.extend([i, i + 1, i + 2, i, i + 2, i + 3]);
+        }
+        m.ranges = vec![(0, m.indices.len() as u32, 0)];
+        m
+    }
+
+    /// A row of bushes stands one way, with short cards across it too; a tree's crossed
+    /// cards, wherever they point, do not (#4940).
+    #[test]
+    fn a_row_of_bushes_stands_one_way_and_crossed_cards_do_not() {
+        let one_way = |g: &[([f32; 2], [f32; 2])]| leaves_stand_one_way(&cards(g), 0);
+        let row = ([0.0, 0.0], [20.0, 0.0]);
+        let across = |x: f32| ([x, -1.0], [x, 1.0]);
+        assert!(one_way(&[row]));
+        assert!(one_way(&[row, across(4.0), across(10.0), across(16.0)]));
+        assert!(one_way(&[([0.0, 0.0], [14.0, 14.0])]));
+        assert!(!one_way(&[
+            ([-2.0, 0.0], [2.0, 0.0]),
+            across(0.0),
+            across(0.5)
+        ]));
+        assert!(!one_way(&[
+            ([-2.0, -2.0], [2.0, 2.0]),
+            ([-2.0, 2.0], [2.0, -2.0])
+        ]));
+        assert!(!leaves_stand_one_way(&cards(&[row]), 1), "another slot");
     }
 }

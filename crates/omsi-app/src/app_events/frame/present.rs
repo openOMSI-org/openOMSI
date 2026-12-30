@@ -606,6 +606,7 @@ impl App {
         // limiter's idle time. Leave synced and generated frames alone.
         let previous = self.perf.present_at.take();
         if let Some(period) = period {
+            wgpu::behind::wait();
             let submitted = Instant::now();
             let at = present_target(
                 previous.filter(|_| !self.perf.short_on_time()),

@@ -130,10 +130,12 @@ def localized(tr):
 
 def main():
     table = read_yml(YML)
-    for name in ("graphics", "server_fleet", "storage", "teleport"):
+    for name in ("graphics", "server_fleet", "storage", "teleport", "career", "companies"):
         for text, tr in read_yml(os.path.join(os.path.dirname(YML), name + ".yml")).items():
             table.setdefault(text, tr)
-    used = swift_texts() | shared_texts() | grade_titles()
+    # (what the career's rules and the companies answer reaches the pages at run time)
+    said = {text for name in ("career", "companies") for text in read_yml(os.path.join(os.path.dirname(YML), name + ".yml"))}
+    used = swift_texts() | shared_texts() | grade_titles() | said
     strings = {}
     for text in sorted(used):
         tr = table.get(text)

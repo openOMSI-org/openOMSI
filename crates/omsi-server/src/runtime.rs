@@ -641,7 +641,7 @@ fn start_verified_parked_buses(
     map: &crate::world::HostWorld,
     sim: &CpuSimulation,
 ) {
-    if cfg.parked_buses == 0 {
+    if cfg.parked_buses == 0 || !omsi_lan::mods::upload::accepting() {
         return;
     }
     let spots: Vec<omsi_lan::parked::Spot> = map
@@ -815,6 +815,7 @@ fn process_console_changes(
             net.session_mut().clock_speed = speed;
             sim.traffic.time_scale = speed;
             omsi_lan::server_cfg::set_server_speed_limit_kmh(next.speed_limit_kmh);
+            net.session_mut().set_ping_limit(next.ping_limit());
             *live_cfg = next;
             log::info!(
                 "server console: /restart completed; CPU world and timetable rebuilt, LAN session, code, mods listener and gateway retained"
@@ -1033,7 +1034,7 @@ fn run(
         map: cfg.map.clone(),
         bus: None,
         weather: None,
-        whole_map: true,
+        passed_on: true,
     };
     let mods_server = omsi_lan::mods::serve(listener, host_key, &mods_source)
         .context("starting authenticated local-only LAN manifest service")?;
