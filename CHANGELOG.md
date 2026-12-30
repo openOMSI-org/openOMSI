@@ -26,6 +26,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The mods of a session, before you join**: its players' buses, the map, the map's objects and
   splines, and the AI traffic, what you lack of them and what happens with each. You choose there
   whether to download what authors allow.
+- **AI cars no longer all drive at the same speed**: about a third of the cars go over the limit, some of
+  them far too fast (up to 1.6 times the limit), most keep to it and a rare one dawdles. A car's top
+  speed is now 130 km/h instead of 100. Lorries, buses and bicycles drive as before, and so
+  do the cars whose file asks for a calm driver (`rowdy_factor`). It also applies with *AI driver recklessness* off;
+  that setting still adds late lights and forgotten indicators.
 - **Walk about in your own depot** (*Visit the depot*, on the Depot page and in the career's Office): a depot
   of its own opens and you stand in the yard, on foot. The name of your company is on the building. The
   buses of your depot come to their places under the solar roof with their paint, number and plate, and
