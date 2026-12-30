@@ -10,7 +10,7 @@ import { Button, Dialog, Field, Select, Toggle } from '../ui.js';
 import { choose, busFile, curMap, realTime, selectableVehicles, transportRefusal } from '../data.js';
 import { favKey, randomBus } from './bus-picker.js';
 import { depotRun } from './tour-lists.js';
-import { chooseTour, hms } from './drive.js';
+import { chooseTour, hms, localNow } from './drive.js';
 
 const DAY = 86400;
 
@@ -70,10 +70,12 @@ function limits() {
 }
 
 let rolls = 0;
-async function roll(wish) {
+export async function roll(wish) {
   // (the clock runs on by itself, or the server's: only a duty of now can be driven on time)
-  const fixed = realTime() || S.choice.lan_mode === 'join';
-  const found = randomDuty(S.lines.list, { ...wish, start: fixed ? 'now' : wish.start, now: S.choice.time * 60 });
+  const sync = !!S.settings?.time_sync;
+  const fixed = realTime() || sync || S.choice.lan_mode === 'join';
+  const now = sync && S.choice.lan_mode !== 'join' ? localNow().time * 60 : S.choice.time * 60;
+  const found = randomDuty(S.lines.list, { ...wish, start: fixed ? 'now' : wish.start, now });
   if (!found) {
     toast(t('No duty of this map fits: allow another time or length.'), 'error');
     return;

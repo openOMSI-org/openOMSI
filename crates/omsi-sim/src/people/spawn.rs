@@ -227,6 +227,8 @@ impl PeopleSim {
             max_people: people_limit,
             stroll_timer: 0.0,
             defer_populate: false,
+            sway: Default::default(),
+            events: Default::default(),
             exact_fare: true,
             payment: None,
             card_sale: false,

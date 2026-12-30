@@ -72,3 +72,30 @@ test('the bus is one the timetable gives the tour, else any the map takes', asyn
   assert.equal(plain(busForDuty([], list, null, null, () => 0)), 'A.bus||');
   assert.equal(busForDuty(given, list, null, []), null, 'no starred bus');
 });
+
+test('time_sync locks the roll to the next hour of local time', async () => {
+  const day = [{ name: '1', user_allowed: true, tours: [tour('1/1', true, trip(0, 6, 7), trip(1, 20.5, 21.5))] }];
+  const runRoll = async (settings, choice, wish, localMinutes = 20 * 60) => {
+    let picked = null;
+    const errors = [];
+    const { roll } = await load({
+      S: { settings, choice: { map: 'm', time: 6 * 60, lan_mode: 'off', ...choice }, lines: { list: day }, favourites: [] },
+      realTime: () => !!settings.use_real_time,
+      localNow: () => ({ time: localMinutes }),
+      selectableVehicles: () => [],
+      chooseTour: (_t, x) => { picked = x.index; },
+      t: (s) => s,
+      toast: (msg, kind) => { if (kind === 'error') errors.push(msg); },
+    });
+    await roll({ start: 'any', length: 'any', starred: false, ...wish });
+    return { picked, errors };
+  };
+
+  assert.deepEqual(await runRoll({ time_sync: true }, {}, { start: 'any' }), { picked: 1, errors: [] });
+  assert.deepEqual(await runRoll({ time_sync: true }, {}, { start: 'early' }), { picked: 1, errors: [] });
+  assert.equal((await runRoll({ time_sync: true }, {}, { start: 'any' }, 12 * 60)).picked, null);
+  assert.equal((await runRoll({ time_sync: true }, {}, { start: 'any' }, 12 * 60)).errors.length, 1);
+  assert.deepEqual(await runRoll({ time_sync: true }, { lan_mode: 'join' }, { start: 'any' }), { picked: 0, errors: [] });
+  assert.deepEqual(await runRoll({ time_sync: false }, {}, { start: 'early' }), { picked: 0, errors: [] });
+  assert.deepEqual(await runRoll({ time_sync: false }, {}, { start: 'now' }), { picked: 0, errors: [] });
+});

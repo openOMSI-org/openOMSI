@@ -1,0 +1,10 @@
+The cyclists' bicycle
+=====================
+
+Model/*.glb and Texture/*.jpg are made by scripts/build-bicycle.py from "Classic Bicycle | LowPoly |
+Game ready" (https://sketchfab.com/3d-models/da6507928c0c4a5c8776008cdb9f747e) by by__Rx
+(https://sketchfab.com/by__Rx), published under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/).
+
+Changed for openOMSI: real size, the wheels centred on their hubs, cut into the parts that turn, fewer
+triangles, a light version for the distance, and three more colours of paint.

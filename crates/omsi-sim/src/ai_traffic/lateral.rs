@@ -1111,6 +1111,7 @@ impl TrafficSim {
         let target = if let Some(target) = kerb_swerve {
             target
         } else if self.recklessness > 0.0
+            && !car.state.cyclist
             && self.net.lanes[car.state.lane].kind == LaneKind::Street
             && car.state.change.is_none()
         {
@@ -1119,6 +1120,9 @@ impl TrafficSim {
             let room = weave_room(self.net.lanes[car.state.lane].width, car.half_width);
             let desired = weave_target(car.seed, phase, self.recklessness).clamp(-room, room);
             stable_weave_target(car.state.lateral, car.state.lateral_ramp.1, desired)
+        } else if car.state.cyclist {
+            let parked = self.parked.get(&car.state.lane).map_or(&[][..], |p| p);
+            cyclists::kerb_side(&self.net, car.state.lane, car.state.s, parked)
         } else {
             0.0
         };

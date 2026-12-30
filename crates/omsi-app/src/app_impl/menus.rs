@@ -628,6 +628,8 @@ impl App {
             "players" => self.open_list(crate::game_lists::ListKind::PlayerList),
             "duty" => self.open_list(crate::game_lists::ListKind::Lines),
             "streets" => self.open_list(crate::game_lists::ListKind::Streets),
+            "exercises" => self.open_list(crate::game_lists::ListKind::Exercises),
+            "events" => self.open_list(crate::game_lists::ListKind::CrowdEvents),
             "map" => {
                 self.close_game_menu();
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -642,6 +644,7 @@ impl App {
             }
             // (a new slot, or one of the map's slots to save over: #2556)
             "saveslot" => self.open_list(crate::game_lists::ListKind::SaveSlots),
+            "replays" => self.open_list(crate::game_lists::ListKind::Replays),
             "shot" => {
                 self.close_game_menu();
                 self.take_screenshot();
@@ -930,6 +933,14 @@ impl crate::App {
         if !self.session.duty.as_ref().is_some_and(|d| d.stop_to_skip()) {
             v.retain(|x| x.0 != "skipstop");
         }
+        if self.has_exercises() {
+            let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);
+            v.insert(after, ("exercises", "Driving exercises...".into(), None));
+        }
+        if !crate::app_impl::events::rows(self).is_empty() {
+            let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);
+            v.insert(after, ("events", "Events at stops...".into(), None));
+        }
         if self.menus.navigator.is_none() {
             v.retain(|x| x.0 != "map");
         }
@@ -1090,7 +1101,7 @@ impl crate::App {
 
 /// The lines of the game menu: (what, label). What can be set is on the pages behind
 /// "Options", "Vehicle options" and "World options" (see `game_lists`).
-pub(crate) const GAME_MENU: [(&str, &str); 17] = [
+pub(crate) const GAME_MENU: [(&str, &str); 18] = [
     ("resume", "Resume"),
     ("options", "Options..."),
     ("controls", "Controls..."),
@@ -1107,6 +1118,7 @@ pub(crate) const GAME_MENU: [(&str, &str); 17] = [
     ("save", "Save the situation"),
     ("saveslot", "Save to a slot..."),
     ("load", "Load a situation..."),
+    ("replays", "Saved replays..."),
     ("shot", "Screenshot"),
     ("photo", "Photo mode"),
     ("quit", "End the session"),
