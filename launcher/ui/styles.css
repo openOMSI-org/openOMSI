@@ -110,13 +110,13 @@ img { -webkit-user-drag: none; }
 #app { height: 100%; }
 .shell { display: flex; height: 100%; }
 /* The window has no title bar: its buttons float in the corner, and its top edge moves it. */
-.framed { --list-room: 286px; }
-.framed .main { padding-top: 26px; }
+.framed { --window-edge: 26px; --list-room: calc(260px + var(--window-edge)); }
+.framed .main { padding-top: var(--window-edge); }
 .framed .main:has(> .page-home) { padding-top: 0; }
 .framed .page-home { padding-top: 0; scrollbar-gutter: auto; }
 .framed .page-home .home-hero { margin: 0 -24px; border-radius: 0; }
 .framed:has(.page-home) .window-drag { height: 12px; }
-.window-drag { position: fixed; inset: 0 0 auto; height: 30px; z-index: 70; }
+.window-drag { position: fixed; inset: 0 0 auto; height: var(--window-edge); z-index: 70; }
 .window-buttons { position: fixed; top: 0; right: 0; z-index: 71; display: flex; gap: 4px; padding: 6px 8px 0 28px; }
 .window-buttons button { display: grid; place-items: center; width: 34px; height: 28px; border-radius: 8px; background: transparent; color: var(--text-2); transition: opacity 0.15s; }
 .window-buttons button:not(.close) { opacity: 0; }
