@@ -1048,6 +1048,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Online: no more freeze when another player's articulated bus appears**: its rear section is read ahead with the rest
   of the bus.
+- **No more freeze at the first accident of a drive**: OMSI 2's police van is read ahead instead of while the picture
+  is drawn.
 - **Phones: a single hitch no longer blurs the picture**: one long frame made the game draw at a lower resolution for
   the next minutes.
 - **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
