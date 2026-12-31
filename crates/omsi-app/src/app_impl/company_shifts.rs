@@ -58,18 +58,12 @@ impl App {
         match news {
             News::Look => {}
             News::Drive(d) => {
+                self.close_list();
                 self.close_game_menu();
                 self.set_clock_for(&d);
                 self.menus.game_panels.company.next = Some((d, DATE_SETTLES));
             }
-            News::Paid(pay) => {
-                crate::game_lists::end_duty(self);
-                let text = tr_fill(
-                    "The company paid you {pay}",
-                    &[("{pay}", &format!("{pay} €"))],
-                );
-                self.service_msg = Some((text, 6.0));
-            }
+            News::Ended => crate::game_lists::end_duty(self),
         }
         if self.menus.game_menu.is_some() && self.menus.list_kind == Some(ListKind::CompanyShifts) {
             self.refresh_list();

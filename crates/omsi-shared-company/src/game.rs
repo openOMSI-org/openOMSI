@@ -33,8 +33,8 @@ pub enum News {
     /// The page has something else to show.
     Look,
     Drive(Drive),
-    /// The shift is over and brought the driver this much.
-    Paid(i64),
+    /// The shift is over.
+    Ended,
 }
 
 #[derive(Default)]
@@ -45,13 +45,14 @@ struct Seen {
     on: Option<(String, usize)>,
 }
 
-type Told = (Option<News>, Seen);
+type Told = (Option<News>, Option<i64>, Seen);
 
 #[derive(Default)]
 pub struct Shifts {
     asked: Option<Receiver<Result<Told, String>>>,
     seen: Seen,
     wrong: Option<String>,
+    paid: Option<i64>,
 }
 
 /// Whether the player is in a company at all.
@@ -60,7 +61,10 @@ pub fn is_member() -> bool {
 }
 
 impl Shifts {
-    fn ask(&mut self, what: impl FnOnce(&Player) -> Result<Option<News>, String> + Send + 'static) {
+    fn ask(
+        &mut self,
+        what: impl FnOnce(&Player) -> Result<(Option<News>, Option<i64>), String> + Send + 'static,
+    ) {
         if self.asked.is_some() {
             return;
         }
@@ -70,26 +74,26 @@ impl Shifts {
             .spawn(move || {
                 let dir = core::data_dir();
                 let told = Player::of(&dir).and_then(|me| {
-                    let news = what(&me)?;
-                    Ok((news, me.shifts()?))
+                    let (news, paid) = what(&me)?;
+                    Ok((news, paid, me.shifts()?))
                 });
                 let _ = tx.send(told);
             });
         match started {
-            Ok(_) => (self.asked, self.wrong) = (Some(rx), None),
+            Ok(_) => (self.asked, self.wrong, self.paid) = (Some(rx), None, None),
             Err(e) => self.wrong = Some(err(e)),
         }
     }
 
     pub fn look(&mut self) {
-        self.ask(|_| Ok(None));
+        self.ask(|_| Ok((None, None)));
     }
 
     /// `action` is one of those `rows` gave.
     pub fn run(&mut self, action: &str) {
         let action = action.trim();
         if action == "end" {
-            return self.ask(|me| me.end().map(|pay| Some(News::Paid(pay))));
+            return self.ask(|me| Ok((Some(News::Ended), Some(me.end()?))));
         }
         let Some((id, duty)) = action.split_once(' ') else {
             return;
@@ -97,7 +101,7 @@ impl Shifts {
         let (id, duty) = (id.to_string(), duty.to_string());
         self.ask(move |me| {
             let told = me.start_duty(&id, &duty)?;
-            Ok(Some(News::Drive(drive_of(&told, &duty)?)))
+            Ok((Some(News::Drive(drive_of(&told, &duty)?)), None))
         });
     }
 
@@ -110,8 +114,8 @@ impl Shifts {
         };
         self.asked = None;
         match told {
-            Ok((news, seen)) => {
-                self.seen = seen;
+            Ok((news, paid, seen)) => {
+                (self.seen, self.paid) = (seen, paid);
                 Some(news.unwrap_or(News::Look))
             }
             Err(why) => {
@@ -130,6 +134,13 @@ impl Shifts {
             return vec![note("Loading")];
         }
         let mut rows: Vec<Row> = self.wrong.iter().map(|e| note(e)).collect();
+        rows.extend(self.paid.map(|n| Row {
+            name: tr(
+                "The company paid you {pay}",
+                &[("{pay}", &format!("{n} €"))],
+            ),
+            ..Default::default()
+        }));
         for (id, company, d) in &self.seen.duties {
             let s = &d.shift;
             let km = s.km.round();
@@ -171,7 +182,7 @@ impl Shifts {
                 }),
             }
         }
-        if rows.is_empty() {
+        if self.seen.duties.is_empty() && self.wrong.is_none() {
             rows.push(note(
                 "Nothing planned. Take a trip on the company's board in the launcher.",
             ));
