@@ -77,6 +77,7 @@ mod spline_layers;
 mod stage;
 mod staging;
 mod terrain_paint;
+mod tile_swap;
 mod tree_shape;
 mod upload;
 mod world;
