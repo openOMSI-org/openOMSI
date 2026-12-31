@@ -787,6 +787,7 @@ mod tests {
         let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
         let mut standing = cabin.seats[1].clone();
         standing.wheelchair = false;
+        standing.pos.x = 0.8;
         cabin.seats.push(standing);
         (h, bus)
     }
@@ -864,6 +865,7 @@ mod tests {
         let mut standing = cabin.seats[0].clone();
         standing.seated = false;
         standing.height = 0.0;
+        standing.pos.x = 0.8;
         cabin.seats.push(standing);
         assert!(!bus.cabin.has_bay());
         // a pram likewise keeps the standing place by a door, no bay to ride in

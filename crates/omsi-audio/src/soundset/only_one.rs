@@ -227,6 +227,7 @@ mod tests {
             muffled: false,
             parts: Vec::new(),
             vars: None,
+            awaited: Vec::new(),
             pack: Default::default(),
         }
     }
