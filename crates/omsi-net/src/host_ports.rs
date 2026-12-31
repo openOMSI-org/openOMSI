@@ -317,12 +317,14 @@ impl LanSession {
         s
     }
 
-    /// A client whose host left or went quiet (not one that was sent away).
+    /// A client whose host left, or stayed silent for `HOST_GRACE` more (not one that was sent away).
     pub fn host_lost(&self) -> bool {
         self.role == Role::Client
             && !self.connected
             && self.welcome.is_some()
-            && self.lost_at.is_some()
+            && self
+                .lost_at
+                .is_some_and(|at| self.host_said_bye || at.elapsed() >= super::HOST_GRACE)
             && self.turned_away.is_none()
     }
 

@@ -72,7 +72,8 @@ knows. Behind it sits an ordinary hosted session, and a change of hands is **a n
 
 1. While everybody plays, each game that agrees keeps a place to host from ready: its own key and port. It tells the
    host, and the host tells all of them who is next in line, a computer before a phone.
-2. The host leaves, or goes silent. The first in line stops mirroring the world and starts simulating it, on the map
+2. The host leaves. (One that goes silent is looked for a little longer first, some thirty seconds in all: the line
+   may be back.) The first in line stops mirroring the world and starts simulating it, on the map
    it already has.
 3. The others already know where to go. They join it by themselves, and go to the second in line if the first does
    not answer.

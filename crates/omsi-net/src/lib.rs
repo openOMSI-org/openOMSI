@@ -187,6 +187,8 @@ pub const TIMEOUT: Duration = Duration::from_secs(15);
 pub const JOIN_TIMEOUT: Duration = Duration::from_secs(10);
 /// A client that lost its host tries to reach it again for this long, then plays on alone.
 pub const RECONNECT_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a silent host is looked for before the room goes on without it: the line may be back.
+pub const HOST_GRACE: Duration = Duration::from_secs(15);
 /// A player who joined but has sent no state yet is loading the map: it may stay silent
 /// this long.
 pub const LOAD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -1386,6 +1388,7 @@ pub struct LanSession {
     /// A server still loading its world: new players wait (`set_starting`).
     starting: bool,
     lost_at: Option<Instant>,
+    host_said_bye: bool,
     /// The client gave up (no answer / host lost) but keeps saying hello now and then: a
     /// welcome brings it back without restarting the game (see `reconnect`).
     timed_out: bool,
@@ -1605,6 +1608,7 @@ impl LanSession {
             waiting_for_slot: false,
             starting: false,
             lost_at: None,
+            host_said_bye: false,
             timed_out: false,
             join_timeout: omsi_cfg::flags::OMSI_LAN_JOIN_TIMEOUT
                 .live_var()
@@ -2714,6 +2718,7 @@ impl LanSession {
         self.refused = 0;
         self.trying = 0.0;
         self.lost_at = Some(Instant::now());
+        self.host_said_bye = false;
         self.hello_acc = 1.0;
         if self.candidates.len() > 1 {
             self.host = None;
@@ -3175,6 +3180,7 @@ impl LanSession {
             // the host ended the session: look for it again (it may restart)
             self.connected = false;
             self.lost_at = Some(Instant::now());
+            self.host_said_bye = true;
             self.events
                 .push(LanEvent::Notice("the host ended the session".into()));
         }
@@ -3507,6 +3513,7 @@ impl LanSession {
         self.badge_welcome(parts, from);
         self.waiting_for_slot = false;
         self.lost_at = None;
+        self.host_said_bye = false;
         if was_timed_out {
             // the host is back after we had given up
             self.timed_out = false;

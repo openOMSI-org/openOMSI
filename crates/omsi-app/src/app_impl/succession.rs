@@ -55,12 +55,16 @@ impl App {
             timetable: self.args.schedule && !self.args.no_timetable_buses,
             passengers: self.args.passengers,
         };
+        let willing = self.heir_score().is_some();
         let state = &mut self.net.succession;
         let Some(lan) = self.net.lan.as_mut() else {
             state.lost = None;
             return;
         };
         state.heirs.tick_host(lan, dt, population);
+        if !willing {
+            state.heirs.withdraw(lan);
+        }
         if !lan.host_lost() {
             state.lost = None;
             return;
@@ -129,6 +133,9 @@ impl App {
 
     fn take_over_room(&mut self) {
         let began = Instant::now();
+        if self.settings.streamer_mode {
+            return;
+        }
         let Some(seat) = self.net.succession.heirs.take_seat() else {
             return;
         };
@@ -183,7 +190,11 @@ impl App {
 
     /// A game that joined has no timetable unless it drives a duty.
     fn read_timetable(&mut self) {
-        let Some(world) = self.world.clone().filter(|_| self.session.schedule.is_none()) else {
+        let Some(world) = self
+            .world
+            .clone()
+            .filter(|_| self.session.schedule.is_none())
+        else {
             return;
         };
         let (root, clock) = (self.args.root.clone(), self.clock.clone());
@@ -221,8 +232,8 @@ mod tests {
     use super::*;
     use clap::Parser;
 
-    #[test]
-    fn a_client_hosts_the_room_with_what_the_host_simulated() {
+    /// A client in line for the room, and the code of the session it is in.
+    fn heir() -> (App, omsi_net::SessionCode) {
         let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
         let host = omsi_net::LanSession::host(0, "host", Default::default(), true).unwrap();
         let code = host.code().unwrap();
@@ -236,9 +247,26 @@ mod tests {
         .unwrap();
         let heirs = &mut app.net.succession.heirs;
         assert!(heirs.on_command(&mut lan, 1, "heir?", Some(2)));
-        assert!(heirs.on_command(&mut lan, 1, "heir-world 25 0 1", Some(2)));
+        assert!(heirs.on_command(&mut lan, 1, "heir-world 25 0 1 1", Some(2)));
         app.net.lan = Some(lan);
         app.args.lan_join = Some(code.encode());
+        (app, code)
+    }
+
+    #[test]
+    fn a_client_in_streamer_mode_does_not_host() {
+        let (mut app, code) = heir();
+        app.settings.streamer_mode = true;
+        app.take_over_room();
+        let lan = app.net.lan.as_ref().unwrap();
+        assert_eq!((lan.role, lan.session), (Role::Client, code.session));
+        assert!(app.args.lan_host.is_none());
+    }
+
+    #[test]
+    fn a_client_hosts_the_room_with_what_the_host_simulated() {
+        let (mut app, code) = heir();
+        app.settings.streamer_mode = false;
         app.take_over_room();
         let lan = app.net.lan.as_ref().unwrap();
         assert_eq!(lan.role, Role::Host);

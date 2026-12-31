@@ -64,15 +64,19 @@ impl Heirs {
             }
             for (rank, heir) in order.iter().enumerate() {
                 let count = order.len();
-                lan.command(id, &format!("heir {rank} {count} {} {}", heir.id, heir.code));
+                lan.command(
+                    id,
+                    &format!("heir {rank} {count} {} {}", heir.id, heir.code),
+                );
             }
             lan.command(
                 id,
                 &format!(
-                    "heir-world {} {} {}",
+                    "heir-world {} {} {} {}",
                     population.traffic,
                     u8::from(population.timetable),
-                    u8::from(population.passengers)
+                    u8::from(population.passengers),
+                    order.len()
                 ),
             );
         }
@@ -100,7 +104,10 @@ impl Heirs {
     ) -> bool {
         let mut words = text.split(' ');
         let word = words.next().unwrap_or_default();
-        if !matches!(word, "heir?" | "heir-offer" | "heir" | "heir-world") {
+        if !matches!(
+            word,
+            "heir?" | "heir-offer" | "heir-no" | "heir" | "heir-world"
+        ) {
             return false;
         }
         match (word, lan.role) {
@@ -111,6 +118,9 @@ impl Heirs {
                     self.offers.insert(from, (score, code.to_string()));
                 }
             }
+            ("heir-no", Role::Host) => {
+                self.offers.remove(&from);
+            }
             ("heir?", Role::Client) if from == 1 => {
                 if let Some(score) = score {
                     self.offer(lan, score);
@@ -118,12 +128,17 @@ impl Heirs {
             }
             ("heir", Role::Client) if from == 1 => {
                 self.hear(words);
+                let named = self.order.iter().flatten().any(|h| h.id == lan.my_id);
+                if named && self.seat.is_none() {
+                    lan.command(1, "heir-no");
+                }
             }
             ("heir-world", Role::Client) if from == 1 => {
                 let mut number = || words.next().and_then(|w| w.parse::<usize>().ok());
-                if let (Some(traffic), Some(timetable), Some(passengers)) =
-                    (number(), number(), number())
+                if let (Some(traffic), Some(timetable), Some(passengers), Some(heirs)) =
+                    (number(), number(), number(), number())
                 {
+                    self.order.truncate(heirs);
                     self.population = Population {
                         traffic: traffic.min(1000),
                         timetable: timetable == 1,
@@ -145,6 +160,13 @@ impl Heirs {
         }
         if let Some(code) = self.seat.as_ref().and_then(HostSeat::code) {
             lan.command(1, &format!("heir-offer {score} {}", code.encode()));
+        }
+    }
+
+    /// This game will not host any more.
+    pub fn withdraw(&mut self, lan: &mut LanSession) {
+        if lan.role == Role::Client && self.seat.take().is_some() {
+            lan.command(1, "heir-no");
         }
     }
 
@@ -256,9 +278,11 @@ mod tests {
         assert_eq!(computer.heirs.population().traffic, 40);
 
         drop(host);
-        until(&mut [&mut phone, &mut computer], "the host is missed", |g| {
-            g.iter().all(|g| g.lan.host_lost())
-        });
+        until(
+            &mut [&mut phone, &mut computer],
+            "the host is missed",
+            |g| g.iter().all(|g| g.lan.host_lost()),
+        );
         let seat = computer.heirs.take_seat().unwrap();
         let next = LanSession::host_on(seat, "computer", WorldInfo::default());
         let code = SessionCode::decode(&order[0].code).unwrap();
@@ -288,6 +312,28 @@ mod tests {
     }
 
     #[test]
+    fn a_game_that_withdraws_leaves_the_line_for_everybody() {
+        let host = LanSession::host(0, "host", WorldInfo::default(), true).unwrap();
+        let code = host.code().unwrap();
+        let mut host = Game::new(host, None);
+        let mut heir = Game::joining(&code, "heir", Some(2));
+        let mut other = Game::joining(&code, "other", None);
+        until(
+            &mut [&mut host, &mut heir, &mut other],
+            "the order is known",
+            |g| g[1..].iter().all(|g| g.heirs.order().len() == 1),
+        );
+        heir.score = None;
+        // (as if the word was lost: the host names it again and is told again)
+        heir.heirs.seat = None;
+        until(
+            &mut [&mut host, &mut heir, &mut other],
+            "nobody is in line",
+            |g| g[1..].iter().all(|g| g.heirs.order().is_empty()),
+        );
+    }
+
+    #[test]
     fn only_the_host_says_the_order() {
         let host = LanSession::host(0, "host", WorldInfo::default(), true).unwrap();
         let code = host.code().unwrap();
@@ -295,8 +341,15 @@ mod tests {
         let line = format!("heir 0 1 3 {}", code.encode());
         assert!(game.heirs.on_command(&mut game.lan, 3, &line, Some(2)));
         assert!(game.heirs.order().is_empty());
-        assert!(game.heirs.on_command(&mut game.lan, 1, "heir 7 9 3 x", Some(2)));
+        assert!(
+            game.heirs
+                .on_command(&mut game.lan, 1, "heir 7 9 3 x", Some(2))
+        );
         assert!(game.heirs.order().is_empty());
-        assert!(!game.heirs.on_command(&mut game.lan, 1, "tp-policy 1", Some(2)));
+        assert!(
+            !game
+                .heirs
+                .on_command(&mut game.lan, 1, "tp-policy 1", Some(2))
+        );
     }
 }
