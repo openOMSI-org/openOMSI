@@ -5677,3 +5677,4 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Администратор на този сървър отказа вашия автобус ({name}): другите виждат друг на негово място"
 "Keep cursor at steering point": "Остави курсора в точката на управление"
 "When mouse steering ends": "При изключване на управлението с мишка"
+"The game is using too much memory. Save and start it again soon.": "Играта използва твърде много памет. Запазете и скоро я стартирайте отново."

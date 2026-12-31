@@ -420,6 +420,14 @@ jobs:
           path: |
             out/*.zip
             out/*.exe
+      # (what turns a memory report's `openomsi.exe+0x…` into the function's name)
+      - uses: actions/upload-artifact@v7
+        with:
+          retention-days: 14
+          name: symbols-windows-${{ matrix.arch }}
+          path: |
+            target/${{ env.TARGET }}/release/openomsi.pdb
+            target/${{ env.TARGET }}/release/openomsi_server.pdb
 
   # Only when the pull request changes the renderer, a crate it is built from, the
   # dependencies or this workflow (which fetches ANGLE).

@@ -5692,3 +5692,4 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "このサーバーの管理者があなたのバス（{name}）を拒否しました。ほかのプレイヤーには代わりのバスが表示されます"
 "Keep cursor at steering point": "カーソルを操舵位置に残す"
 "When mouse steering ends": "マウス操舵を解除したとき"
+"The game is using too much memory. Save and start it again soon.": "ゲームのメモリ使用量が多すぎます。保存して、早めに再起動してください。"

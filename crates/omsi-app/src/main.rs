@@ -25,7 +25,7 @@ pub static AmdPowerXpressRequestHighPerformance: u32 = 1;
 /// block was a call into the kernel. (Not on Android: the game is a library there.)
 #[cfg(not(target_os = "android"))]
 #[global_allocator]
-static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static ALLOCATOR: omsi_heap::Counted<mimalloc::MiMalloc> = omsi_heap::Counted(mimalloc::MiMalloc);
 
 fn main() -> anyhow::Result<()> {
     // Before anything that could break (see omsi-guard): `--self-test`, the start guard's

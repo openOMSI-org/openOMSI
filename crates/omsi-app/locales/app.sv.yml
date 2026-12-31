@@ -5693,3 +5693,4 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "En admin på den här servern nekade din buss ({name}): de andra ser en annan i dess ställe"
 "Keep cursor at steering point": "Låt pekaren stå kvar vid styrpunkten"
 "When mouse steering ends": "När musstyrningen stängs av"
+"The game is using too much memory. Save and start it again soon.": "Spelet använder för mycket minne. Spara och starta om det snart."

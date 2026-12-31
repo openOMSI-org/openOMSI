@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/omsi-cfg",
+    "crates/omsi-heap",
     "crates/omsi-bench",
     "crates/omsi-photos",
     "crates/omsi-pack",

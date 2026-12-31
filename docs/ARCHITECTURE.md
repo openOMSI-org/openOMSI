@@ -87,6 +87,7 @@ Files in, plain data out.
 | `omsi-remote` | The remote cockpit: a page on a phone or tablet that shows and works the bus's switches |
 | `omsi-platform` | Updates and recovery, Discord and presence, the version stamp, quitting on signals (`quit`) |
 | `omsi-guard` | The start guard (see [Start guard](ARCHITECTURE.md#start-guard)) |
+| `omsi-heap` | The allocator's counts and, when the memory only grows, the code that keeps it (see [Memory](ARCHITECTURE.md#memory)) |
 | `omsi-plugin` | OMSI plugins (`.opl` and their DLLs, the 32-bit host) and Lua plugins ([Writing plugins](PLUGINS.md)) |
 
 ### Launcher
@@ -267,6 +268,19 @@ key.
 ## Memory
 
 On a Mac the CPU and the GPU share memory, so both count against one budget.
+
+### The watch
+
+- **Once a minute** (`omsi-app/src/memory_watch.rs`) game.log's status line splits the RAM into what
+  the game uses, what it freed and the allocator still keeps, and what is outside its heap (driver
+  and system). A growth of 400 MB is told by part, with the graphics allocations by name.
+- **A leak is traced by itself** (`omsi-heap`): after five minutes in a row of growth, one
+  allocation per megabyte is noted with its stack for four minutes, then the log tells the code
+  that asked for what is still held. `OMSI_HEAP_WATCH=1` traces all the time. The dedicated server
+  does the same.
+- **The limit** (`OMSI_RAM_LIMIT` in MB, by default three fifths of the machine's RAM and at least
+  6 GB): once a leak is traced, unused sounds, what was read ahead and freed memory go every
+  minute; above the limit also, and the drive is saved once with a message.
 
 ### Textures
 

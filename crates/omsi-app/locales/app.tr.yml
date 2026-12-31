@@ -5693,3 +5693,4 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Bu sunucunun bir yöneticisi otobüsünü ({name}) reddetti: diğerleri yerine başka birini görüyor"
 "Keep cursor at steering point": "İmleci direksiyon noktasında tut"
 "When mouse steering ends": "Fareyle direksiyon kapatıldığında"
+"The game is using too much memory. Save and start it again soon.": "Oyun çok fazla bellek kullanıyor. Kaydedin ve yakında yeniden başlatın."

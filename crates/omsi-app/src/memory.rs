@@ -13,6 +13,7 @@ use mimalloc as _;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 unsafe extern "C" {
     fn mi_collect(force: bool);
+    fn mi_stats_get(stats: *mut Stats) -> bool;
     #[cfg(any(windows, target_os = "macos"))]
     fn mi_process_info(
         elapsed: *mut usize,
@@ -24,6 +25,45 @@ unsafe extern "C" {
         asked_peak: *mut usize,
         faults: *mut usize,
     );
+}
+
+/// `mi_stats_t`, version 4: mimalloc answers only when the size and the version are its own.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[repr(C)]
+struct Stats {
+    size: usize,
+    version: usize,
+    before: [i64; 6],
+    committed: [i64; 3],
+    rest: [i64; 510],
+}
+
+/// Bytes the game's heap holds of the system, in use and free.
+pub(crate) fn heap_committed() -> Option<u64> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let mut s = Stats {
+            size: std::mem::size_of::<Stats>(),
+            version: 4,
+            before: [0; 6],
+            committed: [0; 3],
+            rest: [0; 510],
+        };
+        // SAFETY: a struct of the size told
+        unsafe { mi_stats_get(&mut s) }.then_some(s.committed[2].max(0) as u64)
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        None
+    }
+}
+
+/// More than this and the game lets go of what it can: `OMSI_RAM_LIMIT` (MB), else three
+/// fifths of the machine's memory, at least 6 GB.
+pub(crate) fn ram_limit() -> Option<u64> {
+    let set = omsi_cfg::flags::OMSI_RAM_LIMIT.parse::<u64>();
+    set.map(|mb| mb * 1_000_000)
+        .or_else(|| physical_memory().map(|all| (all / 5 * 3).max(6_000_000_000)))
 }
 
 /// The memory left and the machine's, when little is left.
@@ -276,6 +316,12 @@ pub(crate) fn effective_texture_memory_saver_for(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn the_allocator_tells_what_it_holds() {
+        assert!(super::heap_committed().is_some(), "mi_stats_t has changed");
+    }
+
     #[test]
     fn the_textures_take_half_the_video_memory_of_a_card_of_its_own() {
         use std::sync::atomic::Ordering::Relaxed;

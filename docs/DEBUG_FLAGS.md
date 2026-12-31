@@ -97,6 +97,7 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | --- | --- | --- |
 | `OMSI_MAX_FPS` | number; default: the setting | Frame rate limit for this run. |
 | `OMSI_VIDEO_MEMORY` | MB; default: the setting | How much the game may hold on the graphics card in total (textures, meshes, render targets). |
+| `OMSI_RAM_LIMIT` | MB; default: three fifths of the machine's memory, at least 6000 | Once the game holds more RAM than this it lets go of what it can: files read ahead, sounds nobody hears and freed memory. |
 | `OMSI_TEXTURE_MEMORY` | MB; default: the setting | Texture budget. |
 | `OMSI_SIM_THREAD` | `0`/`false`/`off`/`no`, or anything else; default: the `sim_thread` setting (on; off on phones) | Run the AI traffic, people and scenery scripts on their own thread while the picture is drawn (one frame later). The offscreen run ignores it. |
 | `OMSI_FIXED_SCALE` | flag | Keep the render scale fixed (no dynamic resolution). |
@@ -121,6 +122,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_PROFILE_GPU` | flag | Profile: wait for the GPU so its time shows as a stage of its own. |
 | `OMSI_PROFILE_JSON` | file | With `OMSI_PROFILE`: also write the session summary (after the 15 s warm-up) as JSON into this file. Compare runs with `scripts/compare-performance.py`. |
 | `OMSI_GPU_TEXTURES` | flag | Log every GPU texture the renderer makes (label, size, format, bytes): created, not net of frees. Sum them with `grep "gpu texture"`. |
+| `OMSI_HEAP_WATCH` | flag | Note all the time which code asks for memory and keeps it, and log it every four minutes (game and dedicated server). Without it this happens only while the memory grows minute after minute. |
 | `OMSI_GPU_TIMERS` | flag | Measure GPU time per pass with timestamp queries. |
 | `OMSI_GPU_TIMERS_RAW` | flag | With `OMSI_GPU_TIMERS`: the passes in the order the GPU finished them. |
 | `OMSI_GPU_TIMERS_SECTIONS` | flag | With `OMSI_GPU_TIMERS`: time Main Pass sections (may perturb GPU scheduling). |

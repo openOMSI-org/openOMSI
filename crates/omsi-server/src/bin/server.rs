@@ -7,6 +7,9 @@ use omsi_server::{runtime, startup};
 use std::io::Write;
 use std::path::PathBuf;
 
+#[global_allocator]
+static ALLOCATOR: omsi_heap::Counted<std::alloc::System> = omsi_heap::Counted(std::alloc::System);
+
 struct ConsoleLogger;
 static LOGGER: ConsoleLogger = ConsoleLogger;
 
