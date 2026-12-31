@@ -384,6 +384,7 @@ impl TrafficSim {
         self.accident.clients.clear();
         self.accident.online.clear();
         self.accident.host = Host::default();
+        self.police.mirrored.clear();
     }
 
     /// Host: client `player` left the session. Its accidents end with it (its cars go back

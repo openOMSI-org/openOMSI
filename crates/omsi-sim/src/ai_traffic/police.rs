@@ -44,6 +44,8 @@ pub struct Police {
     pub available: bool,
     calls: Vec<Call>,
     arrived: bool,
+    /// LAN client: the host's police cars on a call, and whether each still drives there.
+    pub mirrored: Vec<(u64, bool)>,
 }
 
 impl Police {
@@ -68,7 +70,20 @@ impl Police {
 
     /// The police are on their way to this game's player.
     pub fn coming(&self) -> bool {
-        self.calls.iter().any(|c| c.local && !c.there)
+        self.calls.iter().any(|c| c.local && !c.there) || self.mirrored.iter().any(|c| c.1)
+    }
+
+    /// The police cars on a call, and whether each still drives there.
+    pub fn on_duty(&self) -> impl Iterator<Item = (u64, bool)> + '_ {
+        let ours = self
+            .calls
+            .iter()
+            .filter_map(|c| Some((c.police?, !c.there)));
+        ours.chain(self.mirrored.iter().copied())
+    }
+
+    pub(super) fn drives_to_call(&self, car: u64) -> bool {
+        self.on_duty().any(|c| c == (car, true))
     }
 
     /// The police have arrived at an accident of this game's player since the last call, or

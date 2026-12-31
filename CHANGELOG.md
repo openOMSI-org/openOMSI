@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
+  at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
+  its own blue lights or siren uses those. In a shared session the other players see and hear it too.
+- **Call the police from the Alt menu**: after an accident the call is a wide blue button over the tiles, chosen as
+  the menu opens (mouse, arrow keys and Enter, or gamepad). It then says that the police are on their way.
 - **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
   is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
   button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.

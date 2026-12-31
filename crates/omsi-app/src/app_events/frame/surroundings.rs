@@ -262,7 +262,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             cx.player.player.is_some(),
             cx.common.settings.traffic_headlights,
         );
-        drop(vehicles);
+        traffic::signals::blue_lights(cx.traffic.traffic.as_mut(), scene, daylight.night);
         if cx.view.cam.flashlight {
             match cx.view.cam.flashlight_aim {
                 Some(d) => lights::flashlight_toward(scene, cam, d),

@@ -14,6 +14,7 @@ mod parked;
 mod police;
 mod population;
 mod setup;
+pub(crate) mod signals;
 #[cfg(test)]
 pub(crate) use setup::apply_settings;
 pub(crate) use setup::drive_through_parked;
@@ -128,6 +129,7 @@ pub struct Traffic {
     pub(crate) table_meta_t: f32,
     /// How far the frame's time is behind the last tick (s; see `show_on_time`).
     pub(crate) behind: f32,
+    pub(crate) signals: signals::Signals,
 }
 
 impl std::ops::Deref for Traffic {
@@ -170,6 +172,7 @@ impl Traffic {
             table_on: false,
             table_meta_t: f32::NEG_INFINITY,
             behind: 0.0,
+            signals: Default::default(),
         }
     }
 

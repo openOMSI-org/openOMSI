@@ -18,8 +18,10 @@ impl crate::App {
         }
         let Some(t) = self.session.traffic.as_mut() else {
             self.menus.game_panels.accident_open = false;
+            self.menus.game_panels.police_coming = false;
             return;
         };
+        self.menus.game_panels.police_coming = t.police.coming();
         let (new, fled) = (t.take_accidents(), t.take_fled());
         self.menus.game_panels.accident_open = t.accident_open();
         let msg = if fled > 0 {
