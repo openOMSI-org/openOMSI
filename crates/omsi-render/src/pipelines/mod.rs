@@ -8,6 +8,7 @@ pub(crate) mod dry;
 pub(crate) mod enhanced;
 pub(crate) mod errors;
 pub(crate) mod mip;
+pub(crate) mod others;
 pub(crate) mod overlays;
 pub(crate) mod parallel;
 pub(crate) mod passes;

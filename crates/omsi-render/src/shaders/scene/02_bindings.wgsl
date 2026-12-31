@@ -30,6 +30,13 @@ override SNOW: bool = true;
 override WET: bool = true;
 // false: an Enhanced surface no lamp reaches (`Renderer::reached`), its registers left out.
 override LAMPS: bool = true;
+// false: light mode, which never has the sun's shadows.
+override SUN_SHADOWS: bool = true;
+// false: a renderer without ambient occlusion.
+override AO: bool = true;
+// true: a plain draw that shows no light but the day's (`unlit_draw`): the lamps', the night
+// map's, the light map's and the glow's code left out.
+override SIMPLE: bool = false;
 // true: the classic picture; false in the full shading leaves it to the camera.
 override CLASSIC: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
@@ -411,7 +418,7 @@ fn sample_nightmap(uv: vec2<f32>) -> vec4<f32> {
 // still owns coverage when the model explicitly supplies one.
 fn night_coverage(alpha: f32, night_alpha: f32) -> f32 {
     return select(alpha, night_alpha,
-        (u32(material.params2.w + 0.5) & 16u) != 0u && material.params.z < 0.5);
+        !SIMPLE && (u32(material.params2.w + 0.5) & 16u) != 0u && material.params.z < 0.5);
 }
 
 // The reflection mask of a [matl_envmap] material: the alpha of its [matl_envmap_mask]

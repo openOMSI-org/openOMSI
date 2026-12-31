@@ -710,6 +710,21 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Faster sun shadows on Android**: they are read once instead of four times, as on the iPhone. Their edges
   are sharper and a little jagged. At the wheel in Berlin-Spandau in Vanilla, the same phone draws about 9 %
   more frames with it.
+- **More frames by day in Vanilla and Vanilla+**: with the headlights off, what no lamp lights is drawn
+  without the code for lamps and lit windows. In Berlin-Spandau, Vanilla draws 16 % more frames at the wheel
+  on a laptop with an RTX 3050 Ti, 13 % more on an iPhone 16 Pro Max and 4 % more on a Radeon 680M. A phone
+  with a Mali-G57 in light mode draws 16 % more.
+- **More frames in Vanilla and Vanilla+ on Windows and Linux**: what stands behind something else is no longer
+  shaded, in pictures of 1280x720 and more. Together with the change above, Berlin-Spandau by day draws 21 to
+  25 % more frames at the wheel on a laptop with an RTX 3050 Ti, and some 10 % in the rain.
+- **No more jerk when the rain starts**: the game no longer stands still for a quarter of a second
+  while it writes its prepared shaders to the disk.
+- **Windows: a shorter first start after an update** with DirectX 12: a shader used in several places is compiled
+  once. On the same laptop the map was ready after 22 seconds instead of 36.
+- **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
+- **No hitch at the first cyclist**: the bicycle is loaded at the start with the other traffic.
+- **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
+  dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
   frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
   Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
