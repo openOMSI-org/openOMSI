@@ -42,6 +42,7 @@ compatibility, performance, then features.
 | Crates, threads, frame loop, memory | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Building on each platform | [docs/BUILDING.md](docs/BUILDING.md) |
 | Refactors, golden pictures, audio traces, benches | [docs/REFACTOR_CHECKS.md](docs/REFACTOR_CHECKS.md) |
+| Performance tests | [docs/PERFORMANCE_TESTING.md](docs/PERFORMANCE_TESTING.md) |
 | File formats | [docs/FORMATS.md](docs/FORMATS.md) |
 | Graphics | [docs/GRAPHICS.md](docs/GRAPHICS.md) |
 | Multiplayer | [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) |
@@ -116,28 +117,20 @@ Many players have weak PCs or play on a phone. Vanilla graphics matter most.
 **When to measure:** every new feature, and every change that can affect a frame, loading or
 memory. A change to texts, documents, the launcher or CI needs no bench; write that instead.
 
-**How to measure**
+**How to measure:** follow [docs/PERFORMANCE_TESTING.md](docs/PERFORMANCE_TESTING.md) step by step. It
+has the commands to copy, how to read the result, how to find the cause of a loss, memory,
+Windows and phones. In short:
 
-1. Build both versions with `--release`: `main` and your branch. Use a separate
-   `CARGO_TARGET_DIR` for each, or cargo may reuse the wrong code.
-2. Use the same machine, map, bus, place, weather, settings and window size. Close other
-   programs. Use the same copy of the bench scripts for both.
-3. Keep the picture size fixed: set `OMSI_FIXED_SCALE=1`, turn the minimum frame rate off
-   (`min_fps=0`, which `bench-window.sh` does) and check that `scene drawn at WxH` is the same in
-   both logs.
-4. Let the shaders finish compiling in a first run, and do not count that run.
-5. Alternate the versions (A B, B A, A B), at least three pairs. Compare medians. If your branch is
-   slower in most pairs, run six more. Slower again means a real loss: find it and fix it.
+1. Release builds of both versions, each in its own `CARGO_TARGET_DIR`.
+2. Same machine, scene and settings, with the picture size fixed (`OMSI_FIXED_SCALE=1`).
+3. One warm-up run each that does not count, then three pairs in alternating order with
+   `scripts/bench-window.sh`.
+4. `scripts/compare-performance.py` for each pair. Slower in most pairs: six more. Slower again: a real
+   loss. Find it and fix it.
+5. Report every valid run and what you did not measure.
 
-```bash
-export OMSI_ROOT="/path/to/OMSI 2" OMSI_FIXED_SCALE=1
-scripts/bench-window.sh /path/to/main/openomsi   /tmp/bench/main-1
-scripts/bench-window.sh /path/to/branch/openomsi /tmp/bench/branch-1
-python3 scripts/compare-performance.py /tmp/bench/main-1.json /tmp/bench/branch-1.json
-```
-
-Add `enhanced` after the output name when the change touches Enhanced graphics. If you cannot run
-the game, leave the figures empty, say that they are not measured and ask for someone to measure.
+If you cannot run the game, leave the figures empty, say that they are not measured and ask for
+someone to measure.
 
 ## Checks before each push
 
