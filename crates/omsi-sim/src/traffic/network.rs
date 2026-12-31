@@ -853,18 +853,31 @@ impl Network {
         Some((lane.length() - s + onward).min(REACH_MAX))
     }
 
-    /// Does another street lane go on beside the end of lane `i`, for 30 m at least and much
-    /// the same way? Where none does, the loaded part of the road ends.
+    /// Does another street lane go on beside the end of lane `i`, for 30 m at least? One that
+    /// turns off counts only where the tile ahead is loaded: elsewhere lane `i` may go on there.
     pub(crate) fn is_dropped(&self, i: usize) -> bool {
         let look = || {
             let l = &self.lanes[i];
-            let near = self.lane_spans_within(l.end(), 6.0);
-            near.into_iter()
-                .any(|(o, _, to)| o != i && self.runs_on(o, to, l.end_heading(), 30.0))
+            let (end, h) = (l.end(), l.end_heading());
+            let near = self.lane_spans_within(end, 6.0);
+            near.into_iter().any(|(o, _, to)| {
+                o != i
+                    && (self.runs_on(o, to, h, 30.0)
+                        || self.runs_on(o, to, h, 1.0)
+                            && self.reach_from(o, to).is_some_and(|run| run >= 30.0)
+                            && self.tile_loaded(end.truncate() + heading_dir(h as f64) * 5.0))
+            })
         };
         self.dropped
             .get(i)
             .map_or_else(look, |d| *d.get_or_init(look))
+    }
+
+    /// Are there lanes of the map tile `p` lies on?
+    fn tile_loaded(&self, p: DVec2) -> bool {
+        let key = |v: f64| (v / omsi_map::tile_size()).floor() as i32;
+        let tile = (key(p.x), key(p.y));
+        (self.lanes.iter()).any(|l| l.key.is_some_and(|k| k.tile == tile))
     }
 
     /// Does a street go on from `s` on lane `i` for `run` m, within 45 degrees of `heading` there?

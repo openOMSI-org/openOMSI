@@ -593,26 +593,43 @@ mod tests {
         assert!(!follows(&t, 0.0), "side by side there is no room");
     }
 
-    /// The room of both counts up to where the two lanes come together, as at the junction.
     #[test]
-    fn a_car_beside_the_road_at_the_end_of_its_lane_is_followed_already() {
+    fn a_car_keeps_following_the_one_it_joined_behind_until_another_is_ahead() {
         let f = Fixture::new();
         let mut t = traffic(&f, slip_road());
-        add_car(&mut t, &f, 4, 10.0, 0x61, Some(9.0));
+        let first = add_car(&mut t, &f, 4, 10.0, 0x61, Some(9.0));
         add_car(&mut t, &f, 1, 0.0, 0x62, Some(9.0));
         let mut meets = t.net.crossings[1].iter();
         let c = meets.find(|c| c.other == 4 && c.merge).unwrap();
-        let (mine, len) = (c.at - c.before, t.net.lanes[4].length());
-        assert!(c.other_before > 10.0, "{:.1} m", c.other_before);
-        let side = &mut t.cars[0].state;
-        (side.speed, side.s) = (13.5, len - 8.0 - side.front);
-        let at = side.s;
+        let (meet, len) = (c.at - c.before, t.net.lanes[4].length());
+        let st = &mut t.cars[0].state;
+        (st.speed, st.s) = (13.5, len - 8.0 - st.front);
+        let by_lane = ByLane::from([(4, vec![(0, st.s, 0.0, false)])]);
         t.cars[0].reserved = vec![4];
-        let main = &mut t.cars[1].state;
-        (main.speed, main.s) = (15.9, mine - 3.0 - main.front);
-        let by_lane = ByLane::from([(4, vec![(0, at, 0.0, false)])]);
-        let lead = t.joining_lead(1, None, &by_lane);
-        assert_eq!(lead.and_then(|l| l.1), Some(0));
+        // (`room` m before the two lanes come together)
+        let follows = |t: &mut TrafficSim, room: f32| {
+            let st = &mut t.cars[1].state;
+            (st.speed, st.s) = (15.9, meet - room - st.front);
+            t.courtesy_lead(1, None, &by_lane).is_some()
+        };
+        let rooms = (-80..80).map(|d| d as f32 * 0.1);
+        let edge = rooms.into_iter().find(|&r| follows(&mut t, r));
+        let edge = edge.expect("8 m are enough");
+        assert!(edge < 3.0, "only with {edge:.1} m of room");
+        assert!(
+            follows(&mut t, edge - 1.0),
+            "it let go of the one it followed"
+        );
+        assert_eq!(t.cars[1].joined, Some(first));
+        let (gap, speed, acc) = (0.1, 9.0, 0.0);
+        let mut joined_with = |lead: Option<usize>| {
+            t.courtesy_lead(1, Some((Lead { gap, speed, acc }, lead)), &by_lane);
+            t.cars[1].joined
+        };
+        assert_eq!(joined_with(Some(0)), Some(first), "in its own lane by now");
+        assert_eq!(joined_with(None), None);
+        assert_eq!(joined_with(Some(0)), None, "ahead, but not joined behind");
+        assert!(!follows(&mut t, edge - 1.0));
     }
 
     // (one that just stands there: `a_car_slows_down_to_squeeze_past_what_stands_close_beside_it`)
