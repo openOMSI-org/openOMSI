@@ -3,6 +3,7 @@
 //! bus has passed there.
 
 use super::*;
+use std::borrow::Cow;
 
 impl ScheduleSim {
     /// [`ScheduleSim::due_trips`] with no bus known to have passed anywhere.
@@ -31,8 +32,14 @@ impl ScheduleSim {
     }
 
     pub(super) fn due_with(&self, day_time: f64, buses: TourBuses) -> DueTrips {
-        let names = self.stop_names();
-        let name_of = |id: i64| names.get(&id).cloned().unwrap_or_else(|| id.to_string());
+        let mut names: HashMap<i64, &str> = HashMap::new();
+        for b in &self.data.bus_stops {
+            names.entry(b.object_id).or_insert_with(|| b.name.trim());
+        }
+        let name_of = |id: i64| match names.get(&id) {
+            Some(name) => Cow::Borrowed(*name),
+            None => Cow::Owned(id.to_string()),
+        };
         let tod = day_time - self.day_base;
         let longest = self
             .times
@@ -53,24 +60,26 @@ impl ScheduleSim {
                 continue;
             }
             let stations = trip_stations(&self.data.trips[d.trip]);
-            let tt = self.calls_of(i, &stations);
-            let tour = self.bus_key(i);
+            let tt = self.times_of(i);
+            let calls = |k: usize| {
+                tt.stops
+                    .get(k)
+                    .is_none_or(|c| *c && !self.closed_stops.contains_key(&stations[k]))
+            };
+            let mut tour = None;
             for (k, sid) in stations.iter().enumerate() {
                 let due = d.time + tt.stations.get(k).map(|s| s.0).unwrap_or(0.0);
-                if !pax_turn_up_for(due, tod) || !tt.stops.get(k).copied().unwrap_or(true) {
+                if !pax_turn_up_for(due, tod) || !calls(k) {
                     continue;
                 }
                 let here = name_of(*sid);
-                let goes_on: HashSet<String> = stations
-                    .iter()
-                    .enumerate()
-                    .skip(k + 1)
-                    .filter(|(j, _)| tt.stops.get(*j).copied().unwrap_or(true))
-                    .map(|(_, to)| name_of(*to))
+                let mut goes_on = (k + 1..stations.len())
+                    .filter(|&j| calls(j))
+                    .map(|j| name_of(stations[j]))
                     .filter(|to| *to != here)
-                    .collect();
+                    .peekable();
                 let visit = DueVisit {
-                    tour,
+                    tour: *tour.get_or_insert_with(|| self.bus_key(i)),
                     departure: i,
                     station: k,
                     share: pax_share(due - tod),
@@ -79,11 +88,15 @@ impl ScheduleSim {
                 // brings nobody any more, 0x61a068: its call is kept, for `share_of` to weigh
                 // against where the buses are as they move on, but not its destinations)
                 let set = out.dests.entry(*sid).or_default();
-                if goes_on.is_empty() {
+                if goes_on.peek().is_none() {
                     continue;
                 }
                 if !buses.passed(&visit) {
-                    set.extend(goes_on);
+                    for to in goes_on {
+                        if !set.contains(to.as_ref()) {
+                            set.insert(to.into_owned());
+                        }
+                    }
                 }
                 out.visits.entry(*sid).or_default().push(visit);
             }
@@ -284,6 +297,31 @@ mod tests {
             due.get(&43).is_some_and(|d| d.is_empty()),
             "nor any destination"
         );
+    }
+
+    #[test]
+    fn a_closed_stop_and_a_stop_of_the_same_name_are_no_destinations() {
+        let mut sim = schedule();
+        three(&mut sim);
+        let stop = |object_id, name: &str| omsi_timetable::BusStopEntry {
+            name: name.to_string(),
+            object_id,
+            ..Default::default()
+        };
+        let stops = vec![
+            stop(42, "Market"),
+            stop(43, " Market "),
+            stop(44, "Harbour"),
+        ];
+        sim.data.bus_stops = stops;
+        let now = sim.day_base + 36_000.0;
+        let due = sim.due_with(now, TourBuses::default());
+        let to = due.get(&42).unwrap();
+        assert_eq!(to.iter().collect::<Vec<_>>(), ["Harbour"]);
+        sim.closed_stops.insert(44, Default::default());
+        let due = sim.due_with(now, TourBuses::default());
+        assert!(due.get(&42).unwrap().is_empty());
+        assert!(!due.visits.contains_key(&42));
     }
 
     /// The buses move on while the stop's trips are worked out once a minute: the share of

@@ -495,7 +495,7 @@ impl Humans {
 
 impl PeopleView {
     /// Person `id` has gone: their meshes hidden and kept for the next person of the type
-    /// (`tkey`) dressed alike (`variant`).
+    /// dressed alike.
     fn retire_meshes(&mut self, id: u32) {
         let mut person = self.people.remove(&id);
         if let Some(p) = person.as_mut() {
