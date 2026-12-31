@@ -91,7 +91,7 @@ fn virtual_tow_leaves_towed_bus_undriven_and_free_jointed() {
     let mut solo = flat_bus(lead_ty.clone());
     let mut towing = flat_bus(lead_ty.clone());
     towing.attach_virtual_trailer(towed_ty.clone());
-    let gap = 12.0 + 2.0 * VIRTUAL_COUPLER_REACH;
+    let gap = f64::from(12.0 + 2.0 * VIRTUAL_COUPLER_REACH);
     towing.trailers[0].set_pose(DVec3::new(0.0, -gap, 0.0), 0.0);
 
     let part = &towing.trailers[0];
