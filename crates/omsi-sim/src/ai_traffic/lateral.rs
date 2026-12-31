@@ -391,7 +391,7 @@ impl TrafficSim {
         }
         let lane = &self.net.lanes[last];
         if lane.next.is_empty() {
-            return self.open_neighbour(i, d).map(|_| d);
+            return (self.net.is_dropped(last) && self.open_neighbour(i, d).is_some()).then_some(d);
         }
         lane.next
             .iter()

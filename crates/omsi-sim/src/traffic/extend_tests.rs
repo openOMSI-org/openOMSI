@@ -597,3 +597,49 @@ fn a_closed_lane_without_a_neighbour_stays_closed() {
         assert_eq!(after, before);
     }
 }
+
+#[test]
+fn a_lane_beside_one_that_turns_off_is_dropped_only_where_the_map_ahead_is_loaded() {
+    let ends_at = |y: f64| {
+        let turns = [(3.5, y - 90.0), (3.5, y + 12.0), (90.0, y + 14.0)];
+        let mut beside = LaneBuilder::polyline(
+            turns.map(|(x, y)| DVec3::new(x, y, 0.0)).to_vec(),
+            LaneKind::Street,
+            3.0,
+        );
+        beside.key = Some(LaneKey {
+            tile: (0, 0),
+            id: 2,
+            path: 0,
+        });
+        let mut net = Network {
+            lanes: vec![straight(0.0, y - 90.0, y, 1, (0, 0)), beside],
+            ..Default::default()
+        };
+        net.link(1.5);
+        net
+    };
+    assert!(ends_at(200.0).is_dropped(0));
+    let mut edge = ends_at(300.0);
+    assert!(!edge.is_dropped(0));
+    edge.extend(vec![straight(200.0, 310.0, 500.0, 3, (0, 1))], 1.5);
+    assert!(edge.is_dropped(0));
+}
+
+#[test]
+fn a_lane_that_ends_is_dropped_once_the_next_tile_brings_one_beside_it() {
+    let mut old = vec![
+        straight(0.0, 0.0, 100.0, 1, (0, 0)),
+        straight(3.5, 0.0, 100.0, 2, (0, 0)),
+    ];
+    // (so many that only what leads into the new tile is worked out again)
+    old.extend((0..10).map(|k| straight(500.0 + 50.0 * k as f64, 0.0, 100.0, 10 + k, (2, 0))));
+    let mut net = Network {
+        lanes: old,
+        ..Default::default()
+    };
+    net.link(1.5);
+    assert!(!net.is_dropped(0));
+    net.extend(vec![straight(3.5, 100.0, 300.0, 3, (0, 1))], 1.5);
+    assert!(net.is_dropped(0));
+}

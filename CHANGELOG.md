@@ -686,6 +686,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Faster sun shadows on Android**: they are read once instead of four times, as on the iPhone. Their edges
   are sharper and a little jagged. At the wheel in Berlin-Spandau in Vanilla, the same phone draws about 9 %
   more frames with it.
+- **More frames by day in Vanilla and Vanilla+**: with the headlights off, what no lamp lights is drawn
+  without the code for lamps and lit windows. In Berlin-Spandau, Vanilla draws 16 % more frames at the wheel
+  on a laptop with an RTX 3050 Ti, 13 % more on an iPhone 16 Pro Max and 4 % more on a Radeon 680M. A phone
+  with a Mali-G57 in light mode draws 16 % more.
+- **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
+  dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
   frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
   Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
@@ -1002,6 +1008,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
+  turning lane at the last moment, and a car behind another that joins from the side follows it instead of
+  braking for the junction again and again.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a

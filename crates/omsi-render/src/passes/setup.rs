@@ -507,6 +507,7 @@ impl Renderer {
             reflection_frame,
             dry: crate::pipelines::dry::dry_frame(lighting, enhanced),
             rainy: crate::pipelines::dry::rainy_frame(lighting, enhanced),
+            simple: !enhanced && simple_frame(lighting, &scene.lights),
             masked_frame,
             grid,
             lamp_shadows,
@@ -1059,6 +1060,16 @@ fn ground_uniform(lighting: &Lighting, eye: DVec3) -> [f32; 4] {
     ]
 }
 
+/// The player's `[spotlight]` while it is on.
+pub(crate) fn player_spot(
+    lights: &[crate::PointLight],
+) -> Option<(&crate::PointLight, crate::D3dSpot)> {
+    lights.iter().find_map(|l| {
+        let s = l.d3d_spot?;
+        (s.player && l.mode == crate::LightMode::Vanilla && l.intensity > 0.0).then_some((l, s))
+    })
+}
+
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot
 /// (the scene gives the player's alone, as Omsi.exe lights the road by it alone, 0x708acc);
 /// none while it is off or in a frame without a player's vehicle.
@@ -1066,11 +1077,7 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
     // Omsi.exe's coarse vertices spread the usual 70 degree cone over the whole road; lit per
     // pixel from a lamp at the bus's face it is a strip narrower than the lane.
     const OUTER_COS_AT_MOST: f32 = 0.6428; // half of 100 degrees
-    let spot = lights.iter().find_map(|l| {
-        let s = l.d3d_spot?;
-        (s.player && l.mode == crate::LightMode::Vanilla && l.intensity > 0.0).then_some((l, s))
-    });
-    let Some((l, s)) = spot else {
+    let Some((l, s)) = player_spot(lights) else {
         return [[0.0; 4]; 4];
     };
     let at = (l.position - ro).as_vec3();

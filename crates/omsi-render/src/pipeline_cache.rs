@@ -6,6 +6,9 @@
 //! Metal uses its own system caches. Data from another driver or GPU is refused by wgpu
 //! (`fallback`), so a driver update only costs one slow start. OMSI_NO_PIPELINE_CACHE=1 leaves it
 //! out.
+//!
+//! A driver never takes a pipeline out of its cache, and all of it stays in memory: `start_over`
+//! drops the file once it holds the shaders of too many versions of the game.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -84,6 +87,58 @@ fn file_name(backend: wgpu::Backend, vendor: u32, device: u32) -> String {
     )
 }
 
+/// How many versions of the game's shaders one file holds before it starts over. An update often
+/// leaves most of them as they were, so the file is not dropped at each one.
+const VERSIONS: usize = 3;
+
+/// Whether the cache at `path` starts from nothing for the shaders `version`. The versions it was
+/// used with are listed beside it; without a list (as before there was one) nobody knows how many.
+fn start_over(path: &Path, version: u64) -> bool {
+    let list = path.with_extension("versions");
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    // (a list that cannot be written would have the file dropped at every start)
+    let writable = std::fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(&list);
+    if let Err(e) = writable {
+        log::warn!("pipeline cache: {}: {e}", list.display());
+        return false;
+    }
+    let version = format!("{version:016x}");
+    let seen = std::fs::read_to_string(&list).unwrap_or_default();
+    let mut seen: Vec<&str> = seen.lines().collect();
+    if seen.contains(&version.as_str()) {
+        return false;
+    }
+    let over = seen.is_empty() || seen.len() >= VERSIONS;
+    if over {
+        // (first the file: a list without it is right, the file with a shorter list is not)
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                log::warn!("pipeline cache: {} stays: {e}", path.display());
+                return false;
+            }
+            _ => seen.clear(),
+        }
+    }
+    seen.push(&version);
+    if let Err(e) = std::fs::write(&list, seen.join("\n")) {
+        log::warn!("pipeline cache: {}: {e}", list.display());
+    }
+    over
+}
+
+/// The version of the large shaders this game is built with.
+fn shaders_version() -> u64 {
+    let mut h = DefaultHasher::new();
+    let cab = include_str!("shaders/scene/10_dashboard.wgsl");
+    (crate::shaders::SCENE, crate::shaders::ENHANCED, cab).hash(&mut h);
+    h.finish()
+}
+
 /// Open the cache of a device made with [`wanted`]'s feature, from last run's file.
 pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool, studio: bool) {
     let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -95,6 +150,9 @@ pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool
     let Some(path) = path(info, studio) else {
         return;
     };
+    if start_over(&path, shaders_version()) {
+        log::info!("pipeline cache: started over, the shaders of older versions are dropped");
+    }
     // (a cache is a few MB; anything far bigger is not ours)
     let data = std::fs::metadata(&path)
         .ok()
@@ -275,6 +333,42 @@ mod tests {
             .collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn the_shaders_of_a_few_versions_are_kept_and_then_dropped() {
+        let d = Dir::new("versions");
+        let file = d.0.join("pipelines-vulkan-0001-0002.bin");
+        let kept = |version: u64| {
+            std::fs::write(&file, b"pipelines").unwrap();
+            let over = start_over(&file, version);
+            assert_eq!(over, !file.exists());
+            !over
+        };
+        assert!(!kept(1), "a file from before the list");
+        assert!(kept(1) && kept(2) && kept(3), "up to `VERSIONS`");
+        assert!(kept(1) && kept(3), "a version seen before");
+        assert!(!kept(4));
+        assert!(kept(4) && kept(5) && kept(6));
+        assert!(!kept(1));
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_written_leaves_the_file() {
+        let d = Dir::new("no-list");
+        let file = d.0.join("pipelines-vulkan-0001-0002.bin");
+        std::fs::write(&file, b"pipelines").unwrap();
+        std::fs::create_dir(file.with_extension("versions")).unwrap();
+        assert!(!start_over(&file, 1));
+        assert!(file.exists());
+    }
+
+    #[test]
+    fn the_first_start_ever_makes_the_list() {
+        let d = Dir::new("first");
+        let file = d.0.join("cache").join("pipelines-vulkan-0001-0002.bin");
+        assert!(start_over(&file, 7));
+        assert!(!start_over(&file, 7));
     }
 
     #[test]

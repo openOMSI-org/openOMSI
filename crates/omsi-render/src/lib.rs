@@ -140,7 +140,8 @@ struct PostPipelines {
 #[derive(Clone)]
 struct PassPipelines {
     weather: pipelines::dry::Weather,
-    /// The same without the lamps' code (`PIPE_UNLIT`), once made.
+    /// The same without the lamps' code (`PIPE_UNLIT`), once made; outside Enhanced the `SIMPLE`
+    /// shading.
     unlit: Vec<wgpu::RenderPipeline>,
     /// The `rain_free_slot`s hold the dry shading (else they share the full one).
     rain_free: bool,
@@ -757,7 +758,7 @@ impl Renderer {
         self.dry_shading
             .as_ref()
             .zip(f.dry)
-            .and_then(|(d, look)| d.get(&self.device, full, look))
+            .and_then(|(d, look)| d.get(&self.device, full, look, f.simple))
             .unwrap_or(full)
     }
 
