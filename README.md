@@ -267,6 +267,9 @@ contributes to the project!
 
 Questions, screenshots and mods are on [Discord](https://discord.gg/openomsi). Report bugs and request features through [GitHub Issues](https://github.com/openOMSI-org/openOMSI/issues).
 
+Curious about what comes next on iPhone, iPad and Mac? The [TestFlight beta](https://testflight.apple.com/join/GVrnzzfd) gets
+updates and new features before everyone else. Expect bugs.
+
 ## Acknowledgements
 
 Some ideas and fixes in openOMSI date back to the public work of
