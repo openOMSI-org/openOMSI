@@ -6,13 +6,19 @@ and is the complete reference of every setting with its default.
 
 ## The window
 
-The menu on the left groups the pages:
+The menu on the left has one entry per subject. An entry with several pages shows them as tabs above
+the page:
 
-| Group | Pages |
+| Entry | Pages |
 | --- | --- |
-| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
-| **Content** | Mods, Plugins, Timetable, Add-ons |
-| **Options** | Settings, Controls, Setup |
+| **Home** | Home |
+| **Drive** | Drive |
+| **Career** | Career |
+| **Depot** | Depot, Companies |
+| **Multiplayer** | Servers, Friends |
+| **Running games** | Running games (only while a game runs, and for half an hour after it) |
+| **Content** | Mods, Plugins, Add-ons, Timetable |
+| **Settings** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
 
 The driver's **Profile** is at the foot of the menu. The arrow at the bottom collapses the menu to

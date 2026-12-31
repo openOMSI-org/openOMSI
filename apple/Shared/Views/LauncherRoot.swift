@@ -96,18 +96,21 @@ struct DesktopLauncher: View {
     var body: some View {
         HStack(spacing: 0) {
             Sidebar(railOnly: railOnly)
-            PageView(page: store.page)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .id(store.page)
-                .background { if ![.home, .drive, .career].contains(store.page) { Backdrop() } }
-                .clipped()
+            VStack(alignment: .leading, spacing: 0) {
+                SectionTabs()
+                PageView(page: store.page)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .id(store.page)
+            }
+            .background { if ![.home, .drive, .career].contains(store.page) { Backdrop() } }
+            .clipped()
         }
         .overlay(alignment: .bottomTrailing) {
             StatusToast().padding(20)
         }
         .animation(.easeOut(duration: 0.16), value: store.status?.text)
         .padTarget(PadActions(tabs: { step in
-            let pages = Page.all.filter { $0 != .friends || store.hasFriends }
+            let pages = store.menu.flatMap(\.pages) + [.profile]
             let i = pages.firstIndex(of: store.page) ?? 0
             store.page = pages[(i + step + pages.count) % pages.count]
         }))
@@ -181,40 +184,29 @@ struct Sidebar: View {
 
     private var pages: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(store.groups.indices, id: \.self) { i in
-                if railOnly {
-                    if i > 0 { Divider().overlay(Theme.surface3).padding(.vertical, 6).padding(.horizontal, 10) }
-                } else {
-                    Text(store.groups[i].title).textCase(.uppercase).font(.inter(10, .bold)).tracking(1.2).foregroundStyle(Color(hex: 0x838589))
-                        .padding(.horizontal, 10).padding(.top, i > 0 ? 12 : 0).padding(.bottom, 2)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                ForEach(store.groups[i].pages) { SidebarItem(page: $0, railOnly: railOnly) }
-            }
+            ForEach(store.menu) { SidebarItem(entry: $0, railOnly: railOnly) }
         }
     }
 }
 
 struct SidebarItem: View {
     @Environment(LauncherStore.self) private var store
-    var page: Page
+    var entry: MenuEntry
     var railOnly = false
 
     var body: some View {
-        let on = store.page == page
-        let count = badge
-        Button { store.page = page } label: {
+        let on = entry.pages.contains(store.page)
+        let count = entry.pages.map(store.count).reduce(0, +)
+        Button { store.page = entry.id } label: {
             HStack(spacing: 12) {
-                Image(systemName: page.icon).font(.system(size: 16, weight: .medium)).frame(width: 20)
+                Image(systemName: entry.icon).font(.system(size: 16, weight: .medium)).frame(width: 20)
                     .foregroundStyle(on ? Theme.accentLight : Theme.text2)
                 if !railOnly {
-                    Text(page.title).font(.inter(13.5, on ? .bold : .medium)).foregroundStyle(on ? Theme.accentLight : Theme.text2).lineLimit(1)
+                    Text(entry.title).font(.inter(13.5, on ? .bold : .medium)).foregroundStyle(on ? Theme.accentLight : Theme.text2).lineLimit(1)
                     Spacer(minLength: 4)
                     if count > 0 {
-                        Text("\(count)").font(.inter(11.5, .bold).monospacedDigit()).foregroundStyle(Theme.accentText)
-                            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
-                            .background(Theme.accent, in: Capsule())
-                    } else if page == .setup && !store.snapshot.root_ok {
+                        CountBadge(count: count)
+                    } else if entry.pages.contains(.setup) && !store.snapshot.root_ok {
                         Circle().fill(Theme.danger).frame(width: 8, height: 8)
                     }
                 }
@@ -225,17 +217,54 @@ struct SidebarItem: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.padPlain)
-        .help(Text(page.title))
+        .help(Text(entry.title))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
+}
 
-    /// Running games, installs under way, problems found.
-    private var badge: Int {
-        switch page {
-        case .games: store.snapshot.instances.filter { $0.running != false }.count
-        case .mods: store.snapshot.jobs.filter { !["done", "failed", "cancelled"].contains($0.state) }.count
-        case .friends: store.friends?.list?.asks.count ?? 0
-        case .troubleshoot: store.problems.count
-        default: 0
+struct CountBadge: View {
+    var count: Int
+
+    var body: some View {
+        Text("\(count)").font(.inter(11.5, .bold).monospacedDigit()).foregroundStyle(Theme.accentText)
+            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
+            .background(Theme.accent, in: Capsule())
+    }
+}
+
+/// The pages of the sidebar's entry in view, when it has more than one.
+struct SectionTabs: View {
+    @Environment(LauncherStore.self) private var store
+
+    var body: some View {
+        if let pages = store.menu.first(where: { $0.pages.contains(store.page) })?.pages, pages.count > 1 {
+            HStack(spacing: 2) {
+                ForEach(pages) { page in
+                    let on = store.page == page
+                    let count = store.count(page)
+                    Button { store.page = page } label: {
+                        HStack(spacing: 8) {
+                            Text(page.title).font(.inter(13.5, .medium)).foregroundStyle(on ? Theme.text : Theme.text2).lineLimit(1)
+                            if count > 0 {
+                                CountBadge(count: count)
+                            } else if page == .setup && !store.snapshot.root_ok {
+                                Circle().fill(Theme.danger).frame(width: 8, height: 8)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 28)
+                        .background(on ? Theme.surface4 : .clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.padPlain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(3)
+            .fieldBackground()
+            .fixedSize()
+            .padding(.top, 16)
+            .padding(.horizontal, 28)
         }
     }
 }

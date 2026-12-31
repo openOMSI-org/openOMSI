@@ -2,19 +2,38 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// The launcher's pages, under the desktop launcher's headings (`launcher/ui/js/app.js`).
+/// An entry of the sidebar; the pages of one share it as tabs.
+struct MenuEntry: Identifiable {
+    let title: LocalizedStringKey
+    let icon: String
+    var pages: [Page]
+    var id: Page { pages[0] }
+}
+
+/// The launcher's pages.
 enum Page: String, CaseIterable, Identifiable {
     case home, drive, career, depot, companies, multiplayer, friends, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
     var id: String { rawValue }
 
+    /// The sidebar's entries, as the desktop launcher's (`launcher/ui/js/app.js`).
+    static let menu: [MenuEntry] = [
+        MenuEntry(title: "Home", icon: Page.home.icon, pages: [.home]),
+        MenuEntry(title: "Drive", icon: Page.drive.icon, pages: [.drive]),
+        MenuEntry(title: "Career", icon: Page.career.icon, pages: [.career]),
+        MenuEntry(title: "Depot", icon: Page.depot.icon, pages: [.depot, .companies]),
+        MenuEntry(title: "Multiplayer", icon: Page.multiplayer.icon, pages: [.multiplayer, .friends]),
+        MenuEntry(title: "Running games", icon: Page.games.icon, pages: [.games]),
+        MenuEntry(title: "Content", icon: Page.mods.icon, pages: [.mods, .plugins, .addons, .timetable]),
+        MenuEntry(title: "Settings", icon: Page.settings.icon, pages: [.settings, .controls, .setup]),
+        MenuEntry(title: "Help", icon: Page.tutorials.icon, pages: [.tutorials, .troubleshoot]),
+    ]
+    /// The headings of the phone's More.
     static let groups: [(title: LocalizedStringKey, pages: [Page])] = [
         ("Play", [.home, .drive, .career, .depot, .companies, .multiplayer, .friends, .games]),
         ("Content", [.mods, .plugins, .timetable, .addons]),
         ("Options", [.settings, .controls, .setup]),
         ("Help", [.tutorials, .troubleshoot]),
     ]
-    /// In the order a gamepad's shoulder buttons go through them.
-    static let all: [Page] = groups.flatMap(\.pages) + [.profile]
 
     var title: LocalizedStringKey {
         switch self {
@@ -99,6 +118,24 @@ final class LauncherStore {
     var hasFriends: Bool { ready && !storeBuild }
     var groups: [(title: LocalizedStringKey, pages: [Page])] {
         Page.groups.map { g in (g.title, g.pages.filter { $0 != .friends || hasFriends }) }
+    }
+    var menu: [MenuEntry] {
+        Page.menu.compactMap { e in
+            if e.id == .games, snapshot.instances.isEmpty, page != .games { return nil }
+            var e = e
+            e.pages.removeAll { $0 == .friends && !hasFriends }
+            return e
+        }
+    }
+    /// What waits on a page: running games, installs under way, friends who ask, problems found.
+    func count(_ page: Page) -> Int {
+        switch page {
+        case .games: snapshot.instances.filter { $0.running != false }.count
+        case .mods: snapshot.jobs.filter { !["done", "failed", "cancelled"].contains($0.state) }.count
+        case .friends: friends?.list?.asks.count ?? 0
+        case .troubleshoot: problems.count
+        default: 0
+        }
     }
     /// The App Store page of a newer version, until the player puts it aside.
     var storeUpdate: URL?

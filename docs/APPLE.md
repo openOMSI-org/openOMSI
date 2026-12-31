@@ -56,13 +56,16 @@ See [Environment variables](DEBUG_FLAGS.md) for the `OMSI_*` switches.
 
 The launcher has the look and the pages of the desktop launcher ([Launcher and settings](LAUNCHER.md)). Its layout depends on the window's size, so Split View, Stage Manager and a folding phone change it as they change.
 
-**Mac, iPad and wide windows.** A sidebar in four groups; your driver at the foot, which opens Profile. Below 1040 points wide, the sidebar shows icons only.
+**Mac, iPad and wide windows.** A sidebar with one entry per subject, the pages of an entry as tabs above the page; your driver at the foot, which opens Profile. Below 1040 points wide, the sidebar shows icons only.
 
-| Group | Pages |
+| Entry | Pages |
 |---|---|
-| Play | Home, Drive, Depot, Multiplayer, Running games |
-| Content | Mods, Plugins, Timetable, Add-ons |
-| Options | Settings, Controls, Setup |
+| Home, Drive, Career | One page each |
+| Depot | Depot, Companies |
+| Multiplayer | Multiplayer, Friends (not in App Store builds) |
+| Running games | Only while there is a game to show |
+| Content | Mods, Plugins, Add-ons, Timetable |
+| Settings | Settings, Controls, Setup |
 | Help | Tutorials, Troubleshooting |
 
 **Home** is the first page: a background photo with the duty as it stands, **Drive**, **Continue** and **Start the duty**, then what is installed, the other pages, what is new (not in App Store builds) and the graphics preset. The photo changes every 20 seconds, on Home and behind the other pages, and stays as it is while a game runs.

@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
+  tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
+  plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
