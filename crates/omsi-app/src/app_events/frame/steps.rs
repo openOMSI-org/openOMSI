@@ -123,6 +123,19 @@ pub(crate) fn blind_spot(t: &traffic::Traffic, player: Option<&mut Player>) {
     p.vehicle.apply_blind_spot(spot);
 }
 
+pub(crate) fn script_traffic_queries(t: &traffic::Traffic, player: Option<&mut Player>) {
+    let Some(p) = player else { return };
+    if p.vehicle.wants_path_info() {
+        let info = t
+            .sim
+            .path_info(p.vehicle.position, p.vehicle.body_heading());
+        p.vehicle.apply_path_info(info);
+    }
+    if p.vehicle.wants_raycast_ai() {
+        p.vehicle.host.extended.ai_boxes = t.sim.ai_boxes_near(p.vehicle.position, 200.0);
+    }
+}
+
 /// The AI vehicles round the player's bus that it collides with (none with `collide` off:
 /// the options' [no_collision_vehToVeh], the bus drives through the traffic).
 pub(crate) fn traffic_boxes(t: &traffic::Traffic, player: Option<&mut Player>, collide: bool) {

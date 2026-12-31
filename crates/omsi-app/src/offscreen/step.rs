@@ -208,6 +208,7 @@ impl Offscreen<'_> {
             );
             steps::traffic_boxes(t, player.as_mut(), settings.collision_vehicles);
             steps::blind_spot(t, player.as_mut());
+            steps::script_traffic_queries(t, player.as_mut());
         }
         Ok(())
     }
@@ -820,6 +821,9 @@ impl Offscreen<'_> {
                     p.vehicle.set_var("GivenTicket", -1.0);
                 }
                 p.vehicle.host.humans_on_path_link = h.path_link_counts();
+                if p.vehicle.wants_path_link_ids() {
+                    p.vehicle.host.extended.humans_id_on_path_link = h.path_link_ids();
+                }
                 p.vehicle.host.humans_on_seat = h.seat_counts();
             }
             if sim_view.people.tracing() {

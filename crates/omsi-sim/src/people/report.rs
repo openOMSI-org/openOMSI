@@ -387,6 +387,25 @@ impl PeopleSim {
         out
     }
 
+    pub fn path_link_ids(&self) -> Vec<u32> {
+        let Some(cabin) = self.player_cabin.as_ref() else {
+            return Vec::new();
+        };
+        let mut out = vec![0u32; cabin.links.len()];
+        for p in &self.people {
+            if let State::Pax(x) = &p.state {
+                if x.inside == Some(BusId::Player) && (x.st == 1 || x.st == 5 || x.st == 9) {
+                    if let Some(id) = x.link.and_then(|l| out.get_mut(l)) {
+                        if *id == 0 {
+                            *id = p.id;
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Where everybody is, for logs.
     pub fn positions(&self) -> Vec<(String, DVec3)> {
         self.people
