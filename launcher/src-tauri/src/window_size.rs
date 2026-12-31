@@ -135,6 +135,7 @@ pub fn save(window: &tauri::Window) {
     if crate::selftest()
         || IN_ASSISTANT.load(Ordering::Relaxed)
         || window.is_minimized().unwrap_or(true)
+        || !window.is_visible().unwrap_or(false)
     {
         return;
     }

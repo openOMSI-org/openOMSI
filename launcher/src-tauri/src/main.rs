@@ -190,6 +190,8 @@ fn game_program() -> Option<std::path::PathBuf> {
 pub(crate) static PAGE_READY: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+static CLOSING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Set on a launcher started again by `webkit::watch_first_frame`.
 const RETRY_ENV: &str = "OPENOMSI_WEBVIEW_RETRY";
 
@@ -363,6 +365,15 @@ fn main() {
                 window_size::save(window);
                 if omsi_launcher_api::installing() {
                     api.prevent_close();
+                } else if !selftest() && !CLOSING.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    // (the page saves a choice or a note up to 0.6 s after it was made)
+                    api.prevent_close();
+                    let _ = window.hide();
+                    let app = window.app_handle().clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                        app.exit(0);
+                    });
                 }
             }
             // the window closed while it rests behind a game: the program ends with it
