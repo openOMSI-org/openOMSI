@@ -46,7 +46,10 @@ test("no path, address or markup gets through", () => {
 test("the same fault is one group in every version", () => {
   assert.equal(titleOf(report()), titleOf(report({ version: "0.3.68", line: 99, os: "linux" })));
   assert.notEqual(titleOf(report()), titleOf(report({ file: "crates/omsi-sim/src/car.rs" })));
-  assert.equal(titleOf(report({ end: "vanished", file: null })), "vanished (0xc0000005) while driving, windows, AMD");
+  assert.equal(titleOf(report({ end: "vanished", file: null })), "vanished (0xc0000005): called `Option::unwrap()` on a `None` value while driving, windows, AMD");
+  const native = report({ message: "access violation", file: null, line: null, stack: ["nvwgf2umx.dll+0x1f2a", "openomsi.exe+0x10"] });
+  assert.ok(checked(native));
+  assert.equal(titleOf(native), "crash (0xc0000005): access violation in nvwgf2umx.dll while driving, windows, AMD");
 });
 
 test("reports are counted, held to the limit and forgotten before they are thirty days old", () => {

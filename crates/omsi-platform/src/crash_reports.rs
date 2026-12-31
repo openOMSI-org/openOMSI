@@ -6,6 +6,7 @@
 use crate::support_bundle::redact_label;
 use serde_json::{Value, json};
 use std::path::Path;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -41,7 +42,51 @@ const MESSAGES: &[&str] = &[
     "not yet implemented",
     "wgpu error: Validation Error",
     "wgpu error: Out of Memory",
+    "access violation",
+    "native exception",
+    "device lost: hung",
+    "device lost: removed",
+    "device lost: reset",
+    "device lost: driver error",
+    "device lost: invalid call",
+    "device lost: out of memory",
+    "device lost: invalid resources",
+    "device lost: unexpected",
+    "device lost: no reason",
 ];
+
+/// Windows' exit codes of a game that ended without an error: by itself, and with the session.
+const HARMLESS_EXITS: [&str; 2] = ["0x00000000", "0x40010004"];
+
+/// How the system says a game ended that shares its process with the launcher (Android).
+pub struct SystemEnd {
+    pub pid: u32,
+    /// Unix seconds.
+    pub ended: u64,
+    /// The player or the system closed the app: no fault of the game.
+    pub harmless: bool,
+    pub signal: Option<i32>,
+    /// Letters and spaces only: it is sent as the report's message.
+    pub why: &'static str,
+}
+
+static SYSTEM_ENDS: OnceLock<Vec<SystemEnd>> = OnceLock::new();
+
+/// Set once, at the start, before anything is sent.
+pub fn set_system_ends(ends: Vec<SystemEnd>) {
+    let _ = SYSTEM_ENDS.set(ends);
+}
+
+fn system_end<'a>(name: &str, ends: &'a [SystemEnd]) -> Option<&'a SystemEnd> {
+    let created = created_at(name);
+    ends.iter()
+        .filter(|e| Some(e.pid) == process_of(name) && e.ended + 5 >= created)
+        .min_by_key(|e| e.ended)
+}
+
+fn system_ends() -> &'static [SystemEnd] {
+    SYSTEM_ENDS.get().map_or(&[], Vec::as_slice)
+}
 
 fn known_message(message: &str) -> Option<&'static str> {
     let mut masked = String::new();
@@ -133,6 +178,9 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
         ("device_lost", _) => "device_lost",
         ("clean", true) => "error",
         ("open", true) => "crash",
+        ("open", false) if exit.as_deref().is_some_and(|e| HARMLESS_EXITS.contains(&e)) => {
+            return None;
+        }
         ("open", false) if record["background"] != true => "vanished",
         _ => return None,
     };
@@ -156,7 +204,7 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
         "exit": exit,
         "phase": if driving { "driving" } else { "loading" },
         "minutes": (frames["seconds"].as_f64().unwrap_or(0.0) / 60.0).round() as u64,
-        "message": error["message"].as_str().and_then(known_message),
+        "message": error["message"].as_str().or(record["device_lost"].as_str()).and_then(known_message),
         "file": source_file(&error["file"]),
         "line": error["line"].as_u64(),
         "stack": stack.filter_map(|s| filter.symbol(s)).take(24).collect::<Vec<_>>(),
@@ -175,16 +223,24 @@ fn process_of(name: &str) -> Option<u32> {
     name.split('-').nth(1)?.parse().ok()
 }
 
-/// How the launcher saw this game end: `Err` when the player stopped it there.
+fn created_at(name: &str) -> u64 {
+    let created = name.split('-').next().and_then(|t| t.parse().ok());
+    created.unwrap_or(0)
+}
+
+/// How the launcher or the system saw this game end: `Err` when it was no fault of the game.
 fn seen_end(
     name: &str,
     games: &[omsi_launcher_lib::instances::Instance],
+    ends: &[SystemEnd],
 ) -> Result<Option<String>, ()> {
-    let created: u64 = name
-        .split('-')
-        .next()
-        .and_then(|t| t.parse().ok())
-        .unwrap_or(0);
+    if let Some(end) = system_end(name, ends) {
+        return match end.harmless {
+            true => Err(()),
+            false => Ok(end.signal.map(|s| format!("signal {s}"))),
+        };
+    }
+    let created = created_at(name);
     let game = games.iter().find(|g| {
         Some(g.pid) == process_of(name)
             && g.started <= created
@@ -219,7 +275,7 @@ fn finished(dir: &Path) -> impl Iterator<Item = (String, Value)> {
 /// how a game ended half an hour later), and every game that ended while the answer was "No".
 fn set_aside(dir: &Path, games: &[omsi_launcher_lib::instances::Instance], refused: bool) {
     for (name, _) in finished(dir) {
-        if refused || seen_end(&name, games).is_err() {
+        if refused || seen_end(&name, games, system_ends()).is_err() {
             let kept = dir.join(name.replace(".json", KEPT));
             if let Err(e) = std::fs::rename(dir.join(&name), kept) {
                 log::warn!("crash reports: {name} cannot be set aside: {e}");
@@ -242,8 +298,13 @@ fn waiting_in(
     finished(dir)
         .filter(|(_, record)| of_epoch(record, epoch))
         .filter_map(|(name, record)| {
-            let exit = seen_end(&name, games).ok()?;
-            Some((name, report(&record, exit, &names)?))
+            let exit = seen_end(&name, games, system_ends()).ok()?;
+            let mut report = report(&record, exit, &names)?;
+            if let (Value::Null, Some(end)) = (&report["message"], system_end(&name, system_ends()))
+            {
+                report["message"] = json!(end.why);
+            }
+            Some((name, report))
         })
         .collect()
 }
@@ -433,6 +494,53 @@ mod tests {
     }
 
     #[test]
+    fn a_game_that_ended_by_itself_or_with_windows_is_not_reported() {
+        let mut vanished = record();
+        vanished["error"] = Value::Null;
+        for (exit, sent) in [
+            ("0x00000000", false),
+            ("0x40010004", false),
+            ("0xcfffffff", true),
+        ] {
+            assert_eq!(report(&vanished, Some(exit.into()), &[]).is_some(), sent);
+            assert!(report(&record(), Some(exit.into()), &[]).is_some());
+        }
+    }
+
+    #[test]
+    fn a_lost_device_says_why() {
+        let mut lost = record();
+        lost["end"] = json!("device_lost");
+        lost["error"] = Value::Null;
+        lost["device_lost"] = json!("device lost: hung");
+        assert_eq!(
+            report(&lost, None, &[]).unwrap()["message"],
+            "device lost: hung"
+        );
+        lost["device_lost"] = json!("Isaac");
+        assert_eq!(report(&lost, None, &[]).unwrap()["message"], Value::Null);
+    }
+
+    #[test]
+    fn the_phone_says_how_a_game_ended() {
+        let end = |ended, harmless| SystemEnd {
+            pid: 42,
+            ended,
+            harmless,
+            signal: Some(9),
+            why: "low memory",
+        };
+        let seen = |ends: &[SystemEnd]| seen_end("150-42-0.json", &[], ends);
+        assert_eq!(seen(&[end(200, false)]), Ok(Some("signal 9".into())));
+        assert_eq!(seen(&[end(200, true)]), Err(()));
+        assert_eq!(seen(&[end(100, true)]), Ok(None), "an earlier process");
+        assert_eq!(
+            seen(&[end(900, true), end(200, false)]),
+            Ok(Some("signal 9".into()))
+        );
+    }
+
+    #[test]
     fn a_message_is_one_of_rusts_own_or_left_out() {
         assert_eq!(
             known_message("index out of bounds: the len is 0 but the index is 11"),
@@ -456,11 +564,11 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            seen_end("150-42-0.json", &[game(false)]),
+            seen_end("150-42-0.json", &[game(false)], &[]),
             Ok(Some("0xc0000005".into()))
         );
-        assert_eq!(seen_end("150-42-0.json", &[game(true)]), Err(()));
-        assert_eq!(seen_end("900-42-0.json", &[game(true)]), Ok(None));
+        assert_eq!(seen_end("150-42-0.json", &[game(true)], &[]), Err(()));
+        assert_eq!(seen_end("900-42-0.json", &[game(true)], &[]), Ok(None));
     }
 
     #[test]

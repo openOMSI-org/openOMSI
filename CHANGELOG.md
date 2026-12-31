@@ -1002,6 +1002,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
+  outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
+  game you closed yourself, or that ended with Windows, no longer sends one.
 - **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
   turning lane at the last moment, and a car behind another that joins from the side follows it instead of
   braking for the junction again and again.
