@@ -38,7 +38,6 @@ pub use ai_state::{
 };
 pub use chain_load::{LaneLoad, NO_DENSITY_FILL, load_group};
 pub use extend::LINK_TOLERANCE;
-#[cfg(test)]
 use lane::heading_dir;
 pub use lane::{
     AIR_NO_LIMIT_KMH, DEFAULT_PRIORITY, Lane, LaneBuilder, LaneKey, LaneKind, arc_point,
