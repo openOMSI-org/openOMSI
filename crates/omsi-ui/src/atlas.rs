@@ -216,6 +216,21 @@ impl Atlas {
 
     /// A PNG built into the game, in its own colours, cached at `w` x `h` pixels.
     pub fn picture(&mut self, name: &'static str, png: &[u8], w: u32, h: u32) -> Option<Sprite> {
+        self.png(name, png, (w, h), false)
+    }
+
+    /// The outline of such a PNG filled white, to be tinted; `name` is not the picture's own.
+    pub fn silhouette(&mut self, name: &'static str, png: &[u8], w: u32, h: u32) -> Option<Sprite> {
+        self.png(name, png, (w, h), true)
+    }
+
+    fn png(
+        &mut self,
+        name: &'static str,
+        png: &[u8],
+        (w, h): (u32, u32),
+        white: bool,
+    ) -> Option<Sprite> {
         let key = Key::Picture(name, w, h);
         if let Some(e) = self.entries.get_mut(&key) {
             e.1 = self.frame;
@@ -229,7 +244,11 @@ impl Atlas {
             image::imageops::FilterType::Triangle,
         )
         .into_raw();
-        bleed(&mut rgba, w, h);
+        if white {
+            rgba.chunks_exact_mut(4).for_each(|p| p[..3].fill(255));
+        } else {
+            bleed(&mut rgba, w, h);
+        }
         Some(self.put_pixels(key, w, h, 0.0, |i| {
             let i = i * 4;
             [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]

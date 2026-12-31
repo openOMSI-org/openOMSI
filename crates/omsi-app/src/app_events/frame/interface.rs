@@ -1009,6 +1009,7 @@ impl App {
                     .touch
                     .info_room
                     .filter(|_| self.input.touch.enabled),
+                notice_room: self.input.touch.notice_room(),
                 tutorial: self
                     .menus
                     .tutorial
