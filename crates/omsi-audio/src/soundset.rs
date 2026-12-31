@@ -208,6 +208,8 @@ pub struct SoundSet {
     /// loops its revolutions and throttle), and every read was a lookup by name. Made at
     /// the first update.
     vars: Option<(Vec<String>, Vec<Option<f32>>)>,
+    /// `(T.F.)` triggers whose file is still read in the background.
+    awaited: Vec<(String, std::path::PathBuf)>,
     /// This set as a sound pack, for `[sound_maxcount]` (see `crate::packs`).
     pack: crate::packs::PackInfo,
 }
@@ -372,6 +374,7 @@ impl SoundSet {
             muffled: false,
             parts: Vec::new(),
             vars: None,
+            awaited: Vec::new(),
             pack: crate::packs::PackInfo::of(&cfg.sounds),
         }
     }
@@ -476,7 +479,9 @@ impl SoundSet {
     /// An announcement of the bus is being heard.
     pub fn announcing(&self, engine: &AudioEngine) -> bool {
         let heard = |s: &RuntimeSound| s.announce && s.voice.is_some_and(|v| engine.is_playing(v));
-        self.sounds.iter().any(heard) || self.parts.iter().any(|p| p.1.announcing(engine))
+        !self.awaited.is_empty()
+            || self.sounds.iter().any(heard)
+            || self.parts.iter().any(|p| p.1.announcing(engine))
     }
 
     pub fn set_announce_gain(&mut self, gain: f32) {
@@ -591,19 +596,65 @@ impl SoundSet {
         {
             return;
         }
-        let loaded = if file.is_empty() {
+        if file.is_empty()
+            && self
+                .awaited
+                .iter()
+                .any(|(t, _)| t.eq_ignore_ascii_case(trigger))
+        {
+            return;
+        }
+        self.awaited
+            .retain(|(t, _)| !t.eq_ignore_ascii_case(trigger));
+        // (blanks only: no file, and nothing to look for on disk)
+        let path = (!file.trim().is_empty())
+            .then(|| omsi_cfg::resolve_path(&self.dir, &file_trigger_name(file)));
+        if let Some(path) = &path
+            && !engine.clips_ready(std::slice::from_ref(path))
+        {
+            self.free_file_trigger_entries(engine, trigger);
+            self.awaited.push((trigger.to_string(), path.clone()));
+            return;
+        }
+        self.play_read_file(engine, trigger, file.is_empty(), path, var, object_to_world);
+    }
+
+    /// Plays what [`SoundSet::play_file_trigger`] left to the background once it is read.
+    fn play_awaited(
+        &mut self,
+        engine: &AudioEngine,
+        var: &dyn Fn(&str) -> Option<f32>,
+        object_to_world: &Mat4,
+    ) {
+        for (trigger, path) in std::mem::take(&mut self.awaited) {
+            if engine.clips_ready(std::slice::from_ref(&path)) {
+                self.play_read_file(engine, &trigger, false, Some(path), var, object_to_world);
+            } else {
+                self.awaited.push((trigger, path));
+            }
+        }
+    }
+
+    /// The entries of `trigger` play the file at `path`, or (`again`) the one they have.
+    fn play_read_file(
+        &mut self,
+        engine: &AudioEngine,
+        trigger: &str,
+        again: bool,
+        path: Option<std::path::PathBuf>,
+        var: &dyn Fn(&str) -> Option<f32>,
+        object_to_world: &Mat4,
+    ) {
+        let loaded = if again {
             None
         } else {
-            // (blanks only: no file, and nothing to look for on disk)
-            let clip = (!file.trim().is_empty())
-                .then(|| omsi_cfg::resolve_path(&self.dir, &file_trigger_name(file)))
-                .and_then(|path| {
-                    let clip = engine.load_clip(&path);
-                    if clip.is_none() {
-                        warn_missing_once(trigger, &path);
-                    }
-                    clip
-                });
+            let clip = path.and_then(|path| {
+                let clip = engine.load_clip(&path);
+                if clip.is_none() {
+                    warn_missing_once(trigger, &path);
+                }
+                clip
+            });
             let Some(clip) = clip else {
                 self.free_file_trigger_entries(engine, trigger);
                 return;
@@ -797,7 +848,11 @@ impl SoundSet {
         }
         // `[sound_maxcount]`: a pack too far is silent and not updated (0x74f224)
         if !self.pack_heard(engine, object_to_world) {
+            self.awaited.clear();
             return;
+        }
+        if !self.awaited.is_empty() {
+            self.play_awaited(engine, var, object_to_world);
         }
         let ctx = self.ctx(engine);
         // (every variable the entries read, once)
@@ -1087,6 +1142,7 @@ impl SoundSet {
     }
 
     pub fn stop_all(&mut self, engine: &AudioEngine) {
+        self.awaited.clear();
         for s in self.sounds.iter_mut() {
             if let Some(id) = s.voice.take() {
                 engine.stop(id);

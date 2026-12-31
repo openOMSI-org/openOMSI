@@ -2194,6 +2194,7 @@ impl Controllers {
             incoming_curb
         };
         f.curb_kick = self.ff_curb_kick;
+        f.lock_at = 1.0 / self.steer_gain.max(0.01);
         f.vib_amp = vib_amp;
         f.vib_period = vib_period;
         f.micro = micro;

@@ -314,7 +314,7 @@ impl Photo {
 
     /// One frame of the camera: the keys and the pad held, smoothed, kept near the bus
     /// and above the ground.
-    fn fly(&mut self, dt: f32, ground: impl Fn(f64, f64) -> Option<f64>) {
+    fn fly(&mut self, dt: f32, ground: impl Fn(DVec3) -> Option<f64>) {
         let keys = self.keys.clone();
         let k = |c: KeyCode| keys.contains(&c);
         let axis = |plus: bool, minus: bool| (plus as i32 - minus as i32) as f32;
@@ -384,7 +384,7 @@ impl Photo {
             self.cam.position = self.anchor + off.normalize() * range as f64;
         }
         // and never under the ground
-        if let Some(g) = ground(self.cam.position.x, self.cam.position.y) {
+        if let Some(g) = ground(self.cam.position) {
             if self.cam.position.z < g + 0.25 {
                 self.cam.position.z = g + 0.25;
                 self.vel.z = self.vel.z.max(0.0);
@@ -676,7 +676,11 @@ pub(crate) fn photo(mut cx: PhotoCx, dt: f32) {
     let world = cx.world.world.clone();
     let Some(ph) = cx.ui.photo.as_mut() else { return };
     ph.touch_move = if cx.input.touch.enabled { let s = cx.input.touch.stick_analog(); glam::Vec2::new(s.x, -s.y) } else { glam::Vec2::ZERO };
-    ph.fly(dt.min(0.1), |x, y| world.as_ref().and_then(|w| w.ground_height(x, y)));
+    // (the floor under the camera: under a roof, not the roof, #5673)
+    ph.fly(dt.min(0.1), |p| {
+        let w = world.as_ref()?;
+        w.camera_ground(p.x, p.y, p.z + 0.5).or_else(|| w.ground_height(p.x, p.y))
+    });
     if let Some(n) = ph.note.as_mut() {
         n.1 -= dt;
     }

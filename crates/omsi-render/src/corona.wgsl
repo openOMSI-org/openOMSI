@@ -325,7 +325,7 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
         // The minimum pixel size is for visibility, not an offset in world space.
         // Large legacy z offsets must not move a light through an unrelated vehicle.
         let housing = select(clamp(own * 0.5, 0.08, 0.75), clamp(own * 0.5, 0.05, 0.35), compact);
-        pull = min(pull, housing);
+        pull = min(pull, min(housing, max(dist * 0.12, 0.03)));
     }
     let wp = in.pos + (right * c.x * stretch.x + upv * c.y * stretch.y) * size + select(view_dir * min(pull, dist * 0.9), vec3<f32>(0.0), streak);
     out.clip = camera.view_proj * vec4<f32>(wp, 1.0);

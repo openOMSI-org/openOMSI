@@ -34,7 +34,22 @@ pub struct FfInput {
     /// The trembling of the tarmac and the engine, worked out here from the four above
     /// (see `Micro`); the caller leaves it at 0.
     pub micro: f32,
+    /// Where on the wheel's axis the bus's full lock lies (1: at the wheel's own end). The
+    /// caller leaves it at 0: no end stop.
+    pub lock_at: f32,
     pub dt: f32,
+}
+
+/// The end stop of a wheel that turns further than the bus's (#5692): from the full lock on
+/// it pushes back, in full some 15 degrees later, and lets go on the way back so that it
+/// does not throw the wheel.
+fn end_stop(lock_at: f32, x: f32, turning_speed: f32) -> f32 {
+    if !(0.01..1.0).contains(&lock_at) || x.abs() <= lock_at {
+        return 0.0;
+    }
+    let over = ((x.abs() / lock_at - 1.0) / 0.04).min(1.0);
+    let back = (-turning_speed * x.signum() * 2.0).clamp(0.0, 1.0);
+    -x.signum() * over * (1.0 - 0.6 * back)
 }
 
 pub(super) fn surface_rumble(surface: Option<u8>) -> f32 {
@@ -604,10 +619,11 @@ pub(super) fn tuned_wheel_force(
     };
     *smoothed = steering;
     let curb = f.curb_kick.clamp(-1.0, 1.0) * 0.65;
-    let steer = if curb == 0.0 {
+    let extra = curb + end_stop(f.lock_at, x, turning_speed);
+    let steer = if extra == 0.0 {
         steering
     } else {
-        steering + curb
+        steering + extra
     };
     let micro = f.micro.clamp(-1.0, 1.0);
     (steer * k_springs.clamp(0.0, 2.0) + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))

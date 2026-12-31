@@ -1014,6 +1014,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and sits down, or waits for the next bus (#5719).
 - **The navigator and the city map no longer hold the picture up when they first open**: their ground is made
   in the background and appears a moment later (#5713).
+- **Announcements no longer make the game stutter** when their sound file is played for the first time: it is
+  read in the background (#5712).
+- **People who run for the bus no longer jump to its door**: at a low frame rate, with the enhanced passenger
+  animation, they were drawn metres behind where they were (#5612).
+- **The free camera of the photo mode goes under roofs and bridges** instead of jumping on top (#5673).
+- **An end stop at the bus's full lock** for force feedback wheels that turn further than the bus's, as with
+  the 1:1 steering (#5692).
+- **The glow of a dashboard lamp no longer shows through the steering wheel** (#5739).
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
