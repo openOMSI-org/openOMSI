@@ -343,9 +343,7 @@ impl World {
         };
         let deformed = ot.deformed_meshes();
         for (mi, (original, o3d_mats, overrides)) in ot.meshes.iter().enumerate() {
-            let plain = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
-            let tufted = self.hedge_mesh(ot, plain, o3d_mats, overrides, &dirs, images);
-            let mesh = tufted.as_ref().unwrap_or(plain);
+            let mesh = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
             let mut mats: Vec<MaterialId> = Vec::new();
             let by_slot = slot_overrides(o3d_mats, overrides);
             for (slot, m) in o3d_mats.iter().enumerate() {
@@ -365,9 +363,6 @@ impl World {
                 ));
             }
             let id = gpu.add_mesh(renderer, scene, mesh);
-            if tufted.is_some() {
-                crate::hedge::set_near(renderer, scene, id, plain.ranges.len());
-            }
             scene.meshes[id].source = Some(ot.sco.path.display().to_string());
             t.meshes.push((
                 id,
@@ -556,8 +551,7 @@ impl World {
         if alpha != AlphaMode::Opaque {
             if let Some(give) = vegetation_give_of(&ot.sco) {
                 extra.sway = foliage_sway(&ot.meshes, mesh, slot as u32, give);
-                extra.tufted = crate::hedge::has_tufts(mesh, slot as u32);
-                extra.one_way_leaves = !extra.tufted && leaves_stand_one_way(mesh, slot as u32);
+                extra.one_way_leaves = leaves_stand_one_way(mesh, slot as u32);
             }
         }
         if tex.is_some() {

@@ -94,6 +94,10 @@ impl Humans {
         self.aisle_room = s.pax_make_way;
         self.sway.on = s.pax_sway && s.passenger_animation != "enhanced";
         self.events.on = s.pax_events;
+        self.lost.on = s.pax_lost_property;
+        self.loud.on = s.pax_loud;
+        self.school.on = s.pax_school;
+        self.questions.on = s.pax_questions;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
         let late_min = map.map_or(s.pax_late_tolerance_min, |g| {
@@ -276,6 +280,7 @@ impl Humans {
     /// The player's duty this frame; None in free drive, where the bus takes whom its terminus
     /// shown takes, as a timetable bus. (Set after `stop_names`: the trip's stops are named by it.)
     pub fn set_duty(&mut self, duty: Option<&crate::schedule::PlayerDuty>) {
+        self.sim.follow_duty(duty);
         let Some(d) = duty else {
             self.sim.duty = None;
             return;

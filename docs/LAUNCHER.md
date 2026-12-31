@@ -159,6 +159,8 @@ session, as before.
     stays in the fleet and says *not installed*,
   - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
     the first and last departure. A last departure before the first runs past midnight.
+    **Drive** starts the game on the line's first departure of the next day it runs, looking two
+    weeks ahead from the date on the Drive page, with the bus of the fleet chosen above the lines.
 - **Export the company...** writes the company as a `.omsicompany` file into a folder you
   choose. **Import...** reads one back as a new company, so a company can be kept, moved to
   another computer or sent to a friend. The file is checked as it is read: a picture that is not
@@ -664,6 +666,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers ask for their stop early (`pax_ask_early`) | on: everybody rings in the first half of the way to the stop; off: anywhere along it, the last ones 100 m before | off |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
+| Loud passengers at night (`pax_loud`) | now and then somebody gets loud on a late trip and bothers those near them; ask them to be quiet or to leave, or call the police; single player and LAN host only | off |
 | Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |

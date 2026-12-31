@@ -51,6 +51,10 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "autopilot", label: "Autopilot", default: "" },
     // (#5334) the driving exercise driven last again from its start
     Shortcut { id: "exercise_again", label: "Repeat the driving exercise", default: "Ctrl+Shift+R" },
+    // (#5338) the answers to a passenger's question, from the left
+    Shortcut { id: "answer_1", label: "Answer a passenger: first answer", default: "Ctrl+1" },
+    Shortcut { id: "answer_2", label: "Answer a passenger: second answer", default: "Ctrl+2" },
+    Shortcut { id: "answer_3", label: "Answer a passenger: third answer", default: "Ctrl+3" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },

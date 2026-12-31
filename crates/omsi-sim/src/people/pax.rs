@@ -181,6 +181,8 @@ pub struct Pax {
     pub plugin: Option<Box<super::ticket_hook::PluginTicket>>,
     /// A generic passenger temporarily used to represent a ticket inspector.
     pub is_inspector: bool,
+    /// On the way to or from school (`school`): has a pass.
+    pub pupil: bool,
     /// Since when (`time`) the plugins have been told about this passenger's ticket and not
     /// yet had their frame: they wait for it in the doorway and at the desk (`TICKET_HOLD`).
     pub ticket_hold: Option<f64>,
@@ -327,6 +329,7 @@ impl Pax {
             taking_ticket: None,
             plugin: None,
             is_inspector: false,
+            pupil: false,
             ticket_hold: None,
             door: None,
             stamper: None,

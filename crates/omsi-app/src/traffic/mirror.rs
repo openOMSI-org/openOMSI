@@ -120,6 +120,7 @@ impl Traffic {
             turn_from: f32::NEG_INFINITY,
             letting_bus: None,
             letting_in: None,
+            letting_join: None,
             holding: None,
             why: ("", 0.0),
             held: false,

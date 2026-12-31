@@ -47,6 +47,8 @@ pub struct Career {
     pub tickets: (i32, f64),
     /// Harsh accelerations (only registered with passengers aboard, #3898).
     pub harsh: i32,
+    /// Things found in the bus and handed in, or given back to their owners.
+    pub lost_found: i32,
     /// Seconds driven with a door open.
     pub door_seconds: f32,
     /// Passengers that reached the cash desk, and those the driver served.
@@ -169,6 +171,7 @@ impl Default for Career {
             content: 0,
             ticket_requests: 0,
             ticket_points: 0,
+            lost_found: 0,
             counted: Tally::default(),
             last_blow: None,
             penalty: 0.0,
@@ -821,6 +824,7 @@ impl Career {
             "cash": self.tickets.1 - before.tickets.1,
             "crashes": self.crashes[0],
             "hurt": self.crashes[1],
+            "lost_property": self.lost_found,
             "jolts": self.harsh,
             "boarded": self.boarded - before.boarded,
             "served": self.served - before.served,

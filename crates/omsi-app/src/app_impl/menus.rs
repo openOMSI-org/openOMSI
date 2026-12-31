@@ -631,6 +631,7 @@ impl App {
             "exercises" => self.open_list(crate::game_lists::ListKind::Exercises),
             "events" => self.open_list(crate::game_lists::ListKind::CrowdEvents),
             "check" => self.open_list(crate::game_lists::ListKind::DepartureCheck),
+            "breakdown" => self.open_help(),
             "map" => {
                 self.close_game_menu();
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -809,6 +810,11 @@ impl App {
                 self.set_info_bar(!self.menus.info_bar);
                 self.close_game_menu();
             }
+            "loud" => {
+                self.close_game_menu();
+                self.menus.game_panels.loud = true;
+                self.menus.game_panels.loud_pending = false;
+            }
             "police" => {
                 self.close_game_menu();
                 self.call_police();
@@ -924,6 +930,14 @@ impl crate::App {
         }
         if self.menus.game_panels.departure_check.now.is_some() {
             v.insert(at, ("check", "Departure check".into(), None));
+            at += 1;
+        }
+        if self.may_call_for_help() {
+            v.insert(at, ("breakdown", "Call the control centre...".into(), None));
+            at += 1;
+        }
+        if crate::game_panels::loud::waiting(self) {
+            v.insert(at, ("loud", "Loud passenger".into(), None));
             at += 1;
         }
         // without a bus of one's own: no line to drive

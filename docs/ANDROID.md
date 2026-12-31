@@ -241,7 +241,7 @@ If a start crashed before the launcher appeared, the next start looks for an upd
 - **Logs:** `game.log` is in the app's private folder; with a computer attached, `adb logcat -s openOMSI` shows the same lines live.
 - **Crashes:** see `openOMSI/crash.log`.
 - **Black picture or grey previews on Adreno 6xx to 8xx chips:** these drivers can corrupt the shader cache. After a run on such a chip, openOMSI throws the cache away and builds the shaders again on the next start. That start takes longer.
-- **Testing switches:** `openOMSI/env.txt` takes the `OMSI_*` switches a computer takes from its environment, one `NAME=value` per line. For example `OMSI_UPDATE_URL=file:///sdcard/…/release.json` tries an update from a local release description. See [Environment variables](DEBUG_FLAGS.md).
+- **Testing switches:** `openOMSI/env.txt` takes the `OMSI_*` switches a computer takes from its environment, one `NAME=value` per line. For example `OMSI_UPDATE_URL=file:///sdcard/…/release.json` tries an update from a local release description. `OMSI_FRIENDS_URL`, `OMSI_USER_DIR`, `OMSI_PLUGIN_FULL_ACCESS_DEV` and `OMSI_PLUGIN_PROCESS_ALLOW` are not taken from it: other apps can write this file. See [Environment variables](DEBUG_FLAGS.md).
 
 For anything else, see [Troubleshooting](TROUBLESHOOTING.md).
 

@@ -26,7 +26,7 @@ use std::path::Path;
 pub const UPDATE_KEY: &str = "78a16bf9041eb6d34c3a99f0ef048aa77df822c09c480c457380a8c1ee177e04";
 
 /// The first release published with a signed manifest.
-const FIRST_SIGNED: &str = "0.3.60";
+pub(super) const FIRST_SIGNED: &str = "0.3.60";
 
 /// The manifest's file name in a release.
 pub fn manifest_name(version: &str) -> String {

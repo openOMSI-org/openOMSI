@@ -675,6 +675,78 @@ _version: 2
   en: "{stop}, {begin} to {end}, {people} people"
 "Events at stops...":
   en: "Events at stops..."
+"Lost property":
+  en: "Lost property"
+"Now and then a passenger leaves an umbrella, a bag or a phone on their seat. Walk through the bus and click it to pick it up; what you found is handed in at the end of the duty":
+  en: "Now and then a passenger leaves an umbrella, a bag or a phone on their seat. Walk through the bus and click it to pick it up; what you found is handed in at the end of the duty"
+"Umbrella":
+  en: "Umbrella"
+"Bag":
+  en: "Bag"
+"Phone":
+  en: "Phone"
+"Found: {thing}":
+  en: "Found: {thing}"
+"Somebody asks for a thing they lost: {thing}":
+  en: "Somebody asks for a thing they lost: {thing}"
+"Its owner has it back: {thing}":
+  en: "Its owner has it back: {thing}"
+"Lost property handed in":
+  en: "Lost property handed in"
+"Loud passengers at night":
+  en: "Loud passengers at night"
+"Now and then somebody gets loud on a late trip and bothers those near them. Ask them to be quiet or to leave, or call the police; mostly they give in. Loud is all they are. Single player and LAN host only":
+  en: "Now and then somebody gets loud on a late trip and bothers those near them. Ask them to be quiet or to leave, or call the police; mostly they give in. Loud is all they are. Single player and LAN host only"
+"Loud passenger":
+  en: "Loud passenger"
+"A passenger is being loud and bothers the others":
+  en: "A passenger is being loud and bothers the others"
+"The loud passenger has calmed down":
+  en: "The loud passenger has calmed down"
+"The loud passenger gets off at the next stop":
+  en: "The loud passenger gets off at the next stop"
+"The loud passenger refuses":
+  en: "The loud passenger refuses"
+"The police are coming: stop and wait":
+  en: "The police are coming: stop and wait"
+"The police are here: open the doors":
+  en: "The police are here: open the doors"
+"The police have taken the loud passenger off the bus":
+  en: "The police have taken the loud passenger off the bus"
+"The loud passenger has got off":
+  en: "The loud passenger has got off"
+"Ask to be quiet":
+  en: "Ask to be quiet"
+"Ask to leave":
+  en: "Ask to leave"
+"Pupils on school days":
+  en: "Pupils on school days"
+"On school days small groups of pupils ride to school in the morning and home after lessons. Not at weekends or in the map's holidays. Needs a map with a school stop and young people among its passengers":
+  en: "On school days small groups of pupils ride to school in the morning and home after lessons. Not at weekends or in the map's holidays. Needs a map with a school stop and young people among its passengers"
+"Passengers ask the driver":
+  en: "Passengers ask the driver"
+"Now and then somebody getting on asks whether the bus stops where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a wrong answer annoys them or leaves them behind":
+  en: "Now and then somebody getting on asks whether the bus stops where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a wrong answer annoys them or leaves them behind"
+"A passenger asks":
+  en: "A passenger asks"
+"Does this bus stop at {stop}?":
+  en: "Does this bus stop at {stop}?"
+"Is this the right direction for {stop}?":
+  en: "Is this the right direction for {stop}?"
+"When do we get to {stop}?":
+  en: "When do we get to {stop}?"
+"In {minutes} min":
+  en: "In {minutes} min"
+"The passenger thanks you":
+  en: "The passenger thanks you"
+"That was wrong: the passenger is annoyed":
+  en: "That was wrong: the passenger is annoyed"
+"Answer a passenger: first answer":
+  en: "Answer a passenger: first answer"
+"Answer a passenger: second answer":
+  en: "Answer a passenger: second answer"
+"Answer a passenger: third answer":
+  en: "Answer a passenger: third answer"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
   en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
 "Riders in the aisle make way":
@@ -10456,6 +10528,24 @@ _version: 2
   en: "Checked. Wash or repair the bus in the pause menu, or leave as it is"
 "The bus is checked. Have a good trip!":
   en: "The bus is checked. Have a good trip!"
+"Wait for help after a breakdown":
+  en: "Wait for help after a breakdown"
+"The game menu gets a line to call the control centre: the workshop or another bus comes after some minutes, and the trip report does not count that delay":
+  en: "The game menu gets a line to call the control centre: the workshop or another bus comes after some minutes, and the trip report does not count that delay"
+"Call the control centre...":
+  en: "Call the control centre..."
+"Help is on its way: about {minutes} min":
+  en: "Help is on its way: about {minutes} min"
+"The workshop comes to the bus: about {minutes} min":
+  en: "The workshop comes to the bus: about {minutes} min"
+"Another bus takes over: about {minutes} min":
+  en: "Another bus takes over: about {minutes} min"
+"Nothing is broken on this bus":
+  en: "Nothing is broken on this bus"
+"The workshop has repaired the bus":
+  en: "The workshop has repaired the bus"
+"Delayed by a breakdown":
+  en: "Delayed by a breakdown"
 "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place":
   en: "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place"
 "Set up my game":

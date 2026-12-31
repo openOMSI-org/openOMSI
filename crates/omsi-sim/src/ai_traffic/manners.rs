@@ -218,6 +218,12 @@ impl TrafficSim {
             let st = &mut self.cars[i].state;
             st.speed_cap = Some(st.speed_cap.map_or(squeeze, |c| c.min(squeeze)));
         }
+        let joiner = self.joiner_cap(i, &ts.by_lane);
+        self.cars[i].letting_join = joiner.map(|j| j.1);
+        if let Some((cap, _)) = joiner {
+            let st = &mut self.cars[i].state;
+            st.speed_cap = Some(st.speed_cap.map_or(cap, |c| c.min(cap)));
+        }
         if let Some(cap) = self.overtaking_cap(i, ts) {
             let st = &mut self.cars[i].state;
             st.speed_cap = Some(st.speed_cap.map_or(cap, |c| c.min(cap)));

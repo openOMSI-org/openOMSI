@@ -3,6 +3,7 @@
 pub mod ai_motion;
 pub mod ai_traffic;
 pub mod anim;
+pub mod breakdown;
 pub mod clock;
 pub mod collision;
 pub mod crowd;

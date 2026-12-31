@@ -135,6 +135,8 @@ pub struct AiCar {
     /// The car it lets move over into its lane (by id, `TrafficSim::let_merger_in`), kept
     /// as `letting_bus` is.
     pub letting_in: Option<u64>,
+    /// The car on a slip road it slows down for (by id), until that one has joined.
+    pub letting_join: Option<u64>,
     /// What holds it (`OMSI_DEBUG_TRAFFIC`, for cars standing for long).
     pub holding: Option<String>,
     /// What held the car back this frame (for OMSI_TRACE_AI): the constraint nearest ahead
@@ -1302,6 +1304,7 @@ impl TrafficSim {
             turn_from: f32::NEG_INFINITY,
             letting_bus: None,
             letting_in: None,
+            letting_join: None,
             holding: None,
             why: ("", 0.0),
             held: false,
