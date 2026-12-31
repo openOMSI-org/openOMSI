@@ -1046,6 +1046,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Online: no more freeze when another player's articulated bus appears**: its rear section is read ahead with the rest
+  of the bus.
+- **Phones: a single hitch no longer blurs the picture**: one long frame made the game draw at a lower resolution for
+  the next minutes.
 - **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
   stop at its start, and snow began and ended as rain. The drops and flakes no longer race sideways while the
   wind changes, and the wind turns the short way round.
