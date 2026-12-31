@@ -62,6 +62,9 @@ impl App {
             }
         }
         self.autopilot_step(dt);
+        if let Some(t) = self.session.traffic.as_mut() {
+            t.sim.passenger_weight = self.settings.passenger_weight();
+        }
         if let Some(p) = self.player.as_mut() {
             let riders = self
                 .session

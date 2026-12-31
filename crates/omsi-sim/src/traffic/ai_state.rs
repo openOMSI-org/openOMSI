@@ -169,6 +169,7 @@ pub struct AiState {
     /// A rail vehicle's traction as power over mass (W/kg): its acceleration falls with speed as
     /// `P / (m v)` once the starting effort is no longer what limits it. None for a road vehicle.
     pub rail_power: Option<f32>,
+    pub load_physics: LoadPhysics,
     pub bend: BendCache,
     /// Traffic laws that the AI vehicle is driving under
     pub laws: TrafficLaws,
@@ -439,6 +440,7 @@ impl AiState {
             priority_drive: false,
             speed_cap: None,
             rail_power: None,
+            load_physics: LoadPhysics::default(),
             bend: BendCache::default(),
             laws: laws.clone(),
             has_speed_habit: false,
@@ -1056,9 +1058,13 @@ impl AiState {
         } else {
             1.0
         };
-        let (a, b) = (self.accel.max(0.1) * eager, self.decel.max(0.5));
+        let (a, b, grade) = self.load_physics.lane_params(
+            lane,
+            self.s,
+            self.accel.max(0.1) * eager,
+            self.decel.max(0.5),
+        );
         let v = self.speed;
-        // a rail vehicle's pull falls with speed at constant power (and its adhesion with it)
         let a = power_limited(a, self.rail_power, v);
         let limit = |l: &Lane| {
             // (the bonus is the driver's whole margin: his own liking for speed on top of it
@@ -1180,6 +1186,7 @@ impl AiState {
             let a_stop = idm + (constant - idm) * k;
             out = out.min(a_stop);
         }
+        out = self.load_physics.apply_climb_cap(lane, grade, v, out);
         out.clamp(-MAX_BRAKE, a)
     }
 
@@ -1220,11 +1227,12 @@ impl AiState {
         };
         let want = self.desired_accel_bend(net, lead, stop, &|| bend);
         let was = self.emergency;
-        let limit = -self.ordinary_brake.max(self.decel);
+        let ratio = self.load_physics.lane_mass_ratio(net.lanes.get(self.lane));
+        let limit = -self.ordinary_brake.max(self.decel) * ratio;
         self.emergency = want < limit || (was && want < limit + EMERGENCY_HYSTERESIS);
         self.emergency_began = self.emergency && !was;
         if self.emergency {
-            return want.max(-self.emergency_brake.max(self.ordinary_brake));
+            return want.max(-self.emergency_brake.max(self.ordinary_brake) * ratio.max(0.75));
         }
         let mut target = want.max(limit);
         let from = if was { want.max(self.cmd) } else { self.cmd };
@@ -1480,21 +1488,6 @@ pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
 }
 
 #[cfg(test)]
-mod power_tests;
-
+mod bend_tests;
 #[cfg(test)]
-mod bend_tests {
-    use super::*;
-
-    /// A bend just out of its reach never asks for less than the speed the car has.
-    #[test]
-    fn a_car_looks_as_far_for_bends_as_it_needs_to_brake() {
-        for kmh in 20..=130 {
-            let mut car = AiState::new(0, 0.0, 7, &TrafficLaws::default());
-            car.speed = kmh as f32 / 3.6;
-            let reach = car.bend_reach();
-            assert!(bend_approach(2.5, reach - 2.5) >= car.speed || reach == 280.0);
-            assert!(bend_approach(2.5, 280.0) >= car.speed * 0.95, "{kmh} km/h");
-        }
-    }
-}
+mod power_tests;
