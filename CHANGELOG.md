@@ -139,6 +139,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
   brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
   at night.
+- **Begin a shift at your depot** (*From the depot*, on the Career page): you stand in the yard on foot. Walk
+  to the bus of your shift, get in and drive out of the gate. The picture goes dark, the map of the shift
+  loads, and the same bus stands at its start, as you left it: engine running or not, doors, dirt. Dents and
+  a damaged engine do not come along. *Start the shift* goes straight there as before. A save made in the
+  yard and opened from the launcher is a plain visit: *Drive on*, on the Career page, takes up the shift.
+- **The sun over your depot keeps summer time**: on a summer day it stood an hour too high there.
 - **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
   avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
   and a builders' store, beside the yard a brick factory and a works with silos. Behind them come woods, a
@@ -1003,6 +1009,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
   eight seconds.
 - **The AI traffic sees walls and buildings with *Collisions with objects* off**: it drove and backed up into them.
+- **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
+  the game never goes back by itself to a release from before the signed ones (0.3.60).
+- **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
+  key that is new at every start: before, its port was enough for any user of the same computer. With
+  `--no-browser` the key is not on a browser's command line either.
 - **Shrubs and hedges no longer change as the bus passes them** with *Detailed trees* on: leaves came
   out of them from 22 m on, so each bush looked as if it were there twice.
 - **The broken glass on the road stays in sight as you zoom out** in the outside view: the road covered it.

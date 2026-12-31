@@ -16,6 +16,10 @@ use std::time::Duration;
 
 const OFFICIAL_RELEASE: &str = "https://api.github.com/repos/openOMSI-org/openOMSI/releases/latest";
 const OFFICIAL_ASSETS: &str = "https://github.com/openOMSI-org/openOMSI/releases/download/";
+/// The key releases are signed with: `omsi_platform::updater::signed::UPDATE_KEY` (a test
+/// compares them), a crate the server does without.
+const UPDATE_KEY: &str = "78a16bf9041eb6d34c3a99f0ef048aa77df822c09c480c457380a8c1ee177e04";
+const MAX_MANIFEST_BYTES: u64 = 4 << 20;
 const MAX_ARCHIVE_BYTES: u64 = 512 * 1024 * 1024;
 /// The folder beside the server for its updates, and what is in it: the update that is ready
 /// (file, SHA-256, version, a line each) and what the launcher is to do once the server ended.
@@ -284,6 +288,7 @@ fn check_and_stage(goal: Goal) -> Result<()> {
     if goal == Goal::Check {
         return Ok(());
     }
+    fetch_signed(&candidate)?;
     let file = stage(&candidate)?;
     if goal == Goal::Install {
         status(format!(
@@ -298,6 +303,60 @@ fn check_and_stage(goal: Goal) -> Result<()> {
         file.display()
     ));
     Ok(())
+}
+
+fn hex_bytes(text: &str) -> Option<Vec<u8>> {
+    let t = text.trim();
+    (t.len() % 2 == 0 && t.bytes().all(|b| b.is_ascii_hexdigit())).then_some(())?;
+    (0..t.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&t[i..i + 2], 16).ok())
+        .collect()
+}
+
+/// The release's manifest (`scripts/release/make-manifest.py`) is signed with `key` and names
+/// this very package.
+fn check_signed(json: &[u8], signature: &str, key: &str, candidate: &Candidate) -> Result<()> {
+    let key = hex_bytes(key).context("invalid update key")?;
+    let signature = hex_bytes(signature).context("the manifest's signature is not hex")?;
+    ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, key)
+        .verify(json, &signature)
+        .ok()
+        .context("the manifest's signature does not match openOMSI's key")?;
+    let manifest: Value = serde_json::from_slice(json).context("parsing the signed manifest")?;
+    ensure!(
+        manifest["format"] == 1 && manifest["version"] == candidate.version.as_str(),
+        "the signed manifest is not the one of {}",
+        candidate.version
+    );
+    let file = &manifest["assets"][candidate.filename.as_str()];
+    ensure!(
+        file["sha256"]
+            .as_str()
+            .is_some_and(|h| h.eq_ignore_ascii_case(&candidate.sha256))
+            && file["size"] == candidate.size,
+        "the signed manifest does not list this {}",
+        candidate.filename
+    );
+    Ok(())
+}
+
+fn fetch_signed(candidate: &Candidate) -> Result<()> {
+    let v = &candidate.version;
+    let url = format!("{OFFICIAL_ASSETS}v{v}/openOMSI-{v}-manifest.json");
+    let get = |url: &str| -> Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        agent()
+            .get(url)
+            .call()
+            .context("fetching the release's signed manifest")?
+            .into_reader()
+            .take(MAX_MANIFEST_BYTES)
+            .read_to_end(&mut bytes)?;
+        Ok(bytes)
+    };
+    let signature = String::from_utf8(get(&format!("{url}.sig"))?)?;
+    check_signed(&get(&url)?, &signature, UPDATE_KEY, candidate)
 }
 
 fn stage(candidate: &Candidate) -> Result<PathBuf> {
@@ -416,6 +475,45 @@ mod tests {
             .unwrap();
         assert!(made.contains(&format!("-server-{os}-${{{{ matrix.arch }}}}.zip")));
         assert!(made.contains(&format!("\"{arch}\"")), "{arch}");
+    }
+
+    #[test]
+    fn only_a_package_the_signed_manifest_lists_is_taken() {
+        use ring::signature::{Ed25519KeyPair, KeyPair};
+        let hex = |b: &[u8]| b.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let pair = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+        let key = hex(pair.public_key().as_ref());
+        let candidate = |sha: &str, size| Candidate {
+            version: "9.9.9".into(),
+            filename: "p.zip".into(),
+            url: String::new(),
+            sha256: sha.repeat(64),
+            size,
+        };
+        let manifest = |version: &str| {
+            let assets = json!({ "p.zip": { "size": 5, "sha256": "a".repeat(64), "files": {} } });
+            json!({ "format": 1, "version": version, "assets": assets }).to_string()
+        };
+        let good = manifest("9.9.9");
+        let sig = hex(pair.sign(good.as_bytes()).as_ref()) + "\n";
+        let check = |json: &str, sig: &str, key: &str, c: &Candidate| {
+            check_signed(json.as_bytes(), sig, key, c)
+        };
+        check(&good, &sig, &key, &candidate("a", 5)).unwrap();
+        assert!(check(&good, &sig, &key, &candidate("b", 5)).is_err());
+        assert!(check(&good, &sig, &key, &candidate("a", 6)).is_err());
+        assert!(check(&good, &sig, UPDATE_KEY, &candidate("a", 5)).is_err());
+        assert!(check(&good, "", &key, &candidate("a", 5)).is_err());
+        let older = manifest("9.9.8");
+        assert!(check(&older, &sig, &key, &candidate("a", 5)).is_err());
+        let sig = hex(pair.sign(older.as_bytes()).as_ref());
+        assert!(check(&older, &sig, &key, &candidate("a", 5)).is_err());
+    }
+
+    #[test]
+    fn the_key_is_the_games() {
+        let game = include_str!("../../omsi-platform/src/updater/signed.rs");
+        assert!(game.contains(&format!("UPDATE_KEY: &str = \"{UPDATE_KEY}\"")));
     }
 
     #[test]

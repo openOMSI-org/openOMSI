@@ -126,6 +126,9 @@ stay at the wheel to the end.
   trip: every trip the game has marked since the start appears on the page, and **End the day**
   brings the report with your pay, your reputation on the line and a word from someone. A trip that
   went wrong through no fault of yours can be left out of the count.
+- **From the depot**, beside it when the shift is driven with a bus of your depot, begins the shift in the
+  yard: walk to the bus, get in and drive out of the gate. The shift's map loads and the same bus stands
+  at its start. The clock there is a few minutes before the departure, however long you took in the yard.
 - **About one shift in three brings an incident** (a missed connection, a sick colleague, a door
   that sticks, the first snow) with a choice to make. What you choose changes your pay, your
   reputation or how the day's trips are marked. It does not change the traffic or the roads in the game.

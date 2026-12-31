@@ -80,6 +80,13 @@ pub struct Duty {
     /// the weather and the season.
     #[serde(default)]
     pub visit_depot: bool,
+    /// The bus is fetched at the player's depot: the visit goes on with this duty when the depot
+    /// bus drives out of the gate.
+    #[serde(default)]
+    pub from_depot: bool,
+    /// When the shift leaves (hh:mm), a few minutes after `time`.
+    #[serde(default)]
+    pub departs: Option<String>,
     /// The date and the time are the duty's, whatever the settings ask of the computer's clock
     /// (a shift of a career).
     #[serde(default)]
@@ -134,6 +141,24 @@ pub(crate) fn duty_args_for_root(d: &Duty, root: &Path) -> Result<Vec<String>> {
 pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Result<Vec<String>> {
     if d.visit_depot {
         return duty_args_with_settings(&d.visit(), root, st);
+    }
+    if d.from_depot && d.depot.as_deref().is_some_and(|id| !id.trim().is_empty()) {
+        let there = Duty {
+            time: d.time.clone(),
+            ..d.visit()
+        };
+        let duty = Duty {
+            from_depot: false,
+            on_foot: Some(false),
+            ..d.clone()
+        };
+        let mut a = duty_args_with_settings(&there, root, st)?;
+        let mut shift = duty_args_with_settings(&duty, root, st)?;
+        if let Some(t) = &d.departs {
+            shift.extend(["--departs".into(), t.clone()]);
+        }
+        a.extend(["--shift".into(), serde_json::to_string(&shift)?]);
+        return Ok(a);
     }
     let mut start = vec![
         "--root".into(),
@@ -396,5 +421,43 @@ mod tests {
         let has = |x: &str| a.iter().any(|y| y == x);
         assert!(has(DEPOT_MAP) && has("--on-foot") && has("2026-05-04"));
         assert!(!has("--bus") && !has("--line") && !has("--lan-join") && !has("--schedule"));
+    }
+
+    #[test]
+    fn a_duty_from_the_depot_begins_there_and_goes_on_with_its_own_arguments() {
+        let duty = Duty {
+            map: "maps/Grundorf".into(),
+            bus: "Vehicles/x/x.bus".into(),
+            line: Some("76".into()),
+            time: "06:12".into(),
+            depot: Some("b7".into()),
+            ..Default::default()
+        };
+        let args = |d: &Duty| duty_args_with_settings(d, Path::new("root"), &json!({})).unwrap();
+        let fetched = Duty {
+            from_depot: true,
+            departs: Some("06:17".into()),
+            // (left over from the Drive page)
+            on_foot: Some(true),
+            ..duty.clone()
+        };
+        let a = args(&fetched);
+        let after = |x: &str| a.iter().skip_while(|y| *y != x).nth(1).unwrap();
+        assert_eq!(
+            (after("--map").as_str(), after("--time").as_str()),
+            (DEPOT_MAP, "06:12")
+        );
+        let shift: Vec<String> = serde_json::from_str(after("--shift")).unwrap();
+        let mut own = args(&duty);
+        own.extend(["--departs".into(), "06:17".into()]);
+        assert_eq!(shift, own);
+        let none = Duty {
+            depot: None,
+            ..fetched
+        };
+        assert!(
+            !args(&none).iter().any(|x| x == "--shift"),
+            "no bus of the depot's"
+        );
     }
 }
