@@ -196,11 +196,13 @@ Each stage is useful by itself and is one pull request, or a few that follow eac
 are still told by whoever keeps the company (`omsi_campaign::Office`).
 
 ### 2. Members and the company service
-- [ ] A small service keeps the companies, built like the friends list (`services/friends`): saved safely, backed
-      up, with an export. The rules of stage 1 are the same code there and in a dedicated server.
+- [x] A small service keeps the companies (`services/companies`), with the rules of stage 1 as they are. Written and
+      tried on one computer; it is not online.
+- [ ] A save of a company as a file, for its director.
 - [ ] Before it opens: what is kept and for how long, how to delete it, limits against abuse, reports of names
       and logos.
-- [ ] A key for each player proves who they are. Steam stays optional.
+- [x] The service knows a player by a key and a signature on every request. Steam is not needed.
+- [ ] The game and the launcher make that key and keep it.
 - [x] The rules (`omsi_campaign::members`): invitation code, application, acceptance, leaving, exclusion, handing over.
 - [x] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
 - [ ] The office from the service, without joining the map: in the launcher and in the game's own menu,

@@ -54,6 +54,23 @@ pub struct Shared {
     done: VecDeque<String>,
 }
 
+pub struct NewShared {
+    pub id: String,
+    pub name: String,
+    pub depot: String,
+    /// The founder's id, and the name they go by.
+    pub founder: String,
+    pub player: String,
+}
+
+fn person_name(text: &str) -> Result<String> {
+    let name = clean(text, NAME_MAX);
+    if name.is_empty() {
+        bail!("A driver needs a name");
+    }
+    Ok(name)
+}
+
 /// One change to a company. `id` is drawn by the sender and stays the same when it is sent
 /// again.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -155,19 +172,47 @@ impl Role {
 }
 
 impl Shared {
-    pub fn found(name: &str, company: &str, depot: &str, today: &str, founder: Member) -> Shared {
-        Shared {
+    /// `seed` is drawn by whoever keeps the company and told to nobody: it decides the market,
+    /// the applicants and the tenders to come.
+    pub fn found(n: NewShared, today: &str, seed: u64) -> Result<Shared> {
+        let (name, depot) = (clean(&n.name, DEPOT_NAME), clean(&n.depot, DEPOT_NAME));
+        if name.is_empty() || depot.is_empty() {
+            bail!("The company and its depot need a name");
+        }
+        Ok(Shared {
             schema: SCHEMA,
-            name: name.into(),
-            firm: Office::found(company, depot, today),
+            name,
+            firm: Office::found(&n.id, &depot, today),
             money: OWNER_SAVINGS,
+            seed,
             members: vec![Member {
+                id: n.founder,
+                name: person_name(&n.player)?,
                 role: Role::Director,
                 since: today.into(),
-                ..founder
             }],
             ..Default::default()
+        })
+    }
+
+    /// The company as one of its members may see it.
+    pub fn seen_by(&self, id: &str) -> Result<Shared> {
+        let Some(me) = self.member(id) else {
+            bail!("You are not a member of this company");
+        };
+        let mut s = self.clone();
+        s.seed = 0;
+        s.done.clear();
+        for t in &mut s.firm.tenders {
+            t.rival = 0.0;
         }
+        if me.role != Role::Director {
+            s.invitation.clear();
+        }
+        if !matches!(me.role, Role::Director | Role::Dispatcher) {
+            s.waiting.clear();
+        }
+        Ok(s)
     }
 
     pub fn member(&self, id: &str) -> Option<&Member> {
@@ -217,6 +262,8 @@ impl Shared {
             Act::Exclude { member } => {
                 self.other(by, member)?;
                 self.members.retain(|m| m.id != *member);
+                // (they know it: they would be back at once)
+                self.invitation.clear();
                 Ok(())
             }
             Act::HandOver { member } => {
@@ -265,15 +312,11 @@ impl Shared {
         if self.member(by).is_some() {
             bail!("You are a member of this company already");
         }
-        let name: String = name.trim().chars().filter(|c| !c.is_control()).collect();
-        if name.is_empty() || name.chars().count() > NAME_MAX {
-            bail!("A name has 1 to 32 characters");
-        }
+        let name = person_name(name)?;
         let invited = !invitation.is_empty() && invitation == self.invitation;
         if !invited && !self.open {
             bail!("This company takes nobody without an invitation");
         }
-        self.waiting.retain(|m| m.id != by);
         let m = Member {
             id: by.into(),
             name,
@@ -281,8 +324,11 @@ impl Shared {
             since: today.into(),
         };
         if invited {
-            return self.enlist(m);
+            self.enlist(m)?;
+            self.waiting.retain(|m| m.id != by);
+            return Ok(());
         }
+        self.waiting.retain(|m| m.id != by);
         if self.waiting.len() >= WAITING_MAX {
             bail!("Too many people wait for an answer of this company");
         }
@@ -372,12 +418,14 @@ mod tests {
     const DAY: &str = "2026-12-31";
 
     fn company() -> Shared {
-        let ann = Member {
-            id: "ann".into(),
-            name: "Ann".into(),
-            ..Default::default()
+        let new = NewShared {
+            id: "company".into(),
+            name: "Town buses".into(),
+            depot: "Depot".into(),
+            founder: "ann".into(),
+            player: "Ann".into(),
         };
-        let mut s = Shared::found("Town buses", "company", "Depot", DAY, ann);
+        let mut s = Shared::found(new, DAY, 7).unwrap();
         s.invitation = "come-and-drive".into();
         s.firm.market.push(Lot {
             id: "lot1".into(),
@@ -493,6 +541,72 @@ mod tests {
         send(&mut s, "ann", "4", Act::Leave).unwrap();
         send(&mut s, "bob", "5", Act::Leave).unwrap();
         assert!(s.is_empty());
+    }
+
+    #[test]
+    fn somebody_excluded_does_not_come_back_with_the_old_invitation() {
+        let mut s = company();
+        join(&mut s, "bob", "come-and-drive").unwrap();
+        let out = Act::Exclude {
+            member: "bob".into(),
+        };
+        send(&mut s, "ann", "1", out).unwrap();
+        let again = Act::Join {
+            name: "Bob".into(),
+            invitation: "come-and-drive".into(),
+        };
+        assert!(send(&mut s, "bob", "2", again).is_err());
+    }
+
+    #[test]
+    fn a_full_company_keeps_those_who_wait() {
+        let mut s = company();
+        s.open = true;
+        join(&mut s, "bob", "").unwrap();
+        s.members.resize(MEMBERS_MAX, s.members[0].clone());
+        let invited = Act::Join {
+            name: "Bob".into(),
+            invitation: "come-and-drive".into(),
+        };
+        assert!(send(&mut s, "bob", "2", invited).is_err());
+        assert_eq!(s.waiting.len(), 1);
+    }
+
+    #[test]
+    fn a_member_sees_what_their_role_may_and_no_secret() {
+        let mut s = company();
+        join(&mut s, "bob", "come-and-drive").unwrap();
+        s.open = true;
+        join(&mut s, "cid", "").unwrap();
+        s.firm.tenders.push(Tender {
+            rival: 61.0,
+            ..Default::default()
+        });
+        for (who, invitation, waiting) in [("ann", "come-and-drive", 1), ("bob", "", 0)] {
+            let seen = s.seen_by(who).unwrap();
+            assert_eq!(
+                (seen.invitation.as_str(), seen.waiting.len()),
+                (invitation, waiting)
+            );
+            assert_eq!((seen.seed, seen.done.len()), (0, 0));
+            assert_eq!(seen.firm.tenders[0].rival, 0.0);
+        }
+        assert!(s.seen_by("cid").is_err());
+    }
+
+    #[test]
+    fn a_name_typed_is_cleaned_before_it_is_in_the_books() {
+        let mut s = company();
+        s.money = 100_000;
+        let act = Act::Build {
+            site: String::new(),
+            what: "depot".into(),
+            name: format!("Nor\nth{}", "x".repeat(5000)),
+        };
+        send(&mut s, "ann", "1", act).unwrap();
+        assert_eq!(s.ledger[0].about.len(), DEPOT_NAME);
+        assert_eq!(s.ledger[0].about, s.firm.depots[1].name);
+        assert!(s.ledger[0].about.starts_with("North"));
     }
 
     #[test]

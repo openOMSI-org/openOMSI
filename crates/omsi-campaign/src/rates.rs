@@ -36,6 +36,7 @@ pub const SECOND_DEPOT: i64 = 20_000;
 pub const DEPOT_RENT: i64 = 90;
 pub const DEPOT_PLACES: u32 = 3;
 pub const DEPOT_MAX: u32 = 20;
+pub const DEPOT_NAME: usize = 48;
 
 pub const TRAINING: i64 = 400;
 pub const LOAN_WEEK: f64 = 0.05;

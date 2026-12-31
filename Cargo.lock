@@ -3757,6 +3757,7 @@ dependencies = [
 name = "omsi-company-wasm"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "omsi-campaign",
  "serde",
  "serde_json",

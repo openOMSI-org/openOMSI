@@ -246,6 +246,12 @@ impl Firm {
     }
 }
 
+/// A text somebody typed, as it is kept: on one line and no longer than `max`.
+pub(crate) fn clean(text: &str, max: usize) -> String {
+    let line: String = text.chars().filter(|c| !c.is_control()).collect();
+    line.trim().chars().take(max).collect()
+}
+
 fn contract_for(d: &mut Dice, id: String, l: &LineFact, today: &str) -> Contract {
     let pay = TRIP_BASE + TRIP_KM * l.km.clamp(1.0, 40.0);
     let aim = if d.chance(50) { "punctual" } else { "comfort" };
@@ -707,6 +713,7 @@ impl Office {
     /// "place", "workshop" or "chargers" for a depot, or a "depot" more.
     pub fn build(&mut self, site: &str, what: &str, name: &str) -> Result<()> {
         let chapter = self.chapter;
+        let name = &clean(name, DEPOT_NAME);
         let f = &mut self.firm;
         let Some(s) = f.depots.iter().find(|s| s.id == site || what == "depot") else {
             bail!("This depot is not there any more");
@@ -719,7 +726,7 @@ impl Office {
             "chargers" if s.chargers => bail!("It is built already"),
             "chargers" => CHARGERS,
             "depot" if chapter < 5 => bail!("A second depot comes with the fifth chapter"),
-            "depot" if name.trim().is_empty() => bail!("The depot needs a name"),
+            "depot" if name.is_empty() => bail!("The depot needs a name"),
             "depot" => SECOND_DEPOT,
             _ => bail!("Nobody builds this"),
         };
@@ -729,7 +736,7 @@ impl Office {
             let id = f.id("depot");
             f.depots.push(Site {
                 id,
-                name: name.trim().chars().take(48).collect(),
+                name: name.clone(),
                 places: DEPOT_PLACES,
                 ..Default::default()
             });
