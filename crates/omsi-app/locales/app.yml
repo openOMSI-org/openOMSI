@@ -11434,3 +11434,7 @@ _version: 2
   en: "Random traffic incidents"
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears":
   en: "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears"
+"Minimise window":
+  en: "Minimise window"
+"Maximise or restore window":
+  en: "Maximise or restore window"

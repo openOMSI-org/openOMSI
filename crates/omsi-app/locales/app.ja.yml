@@ -5694,3 +5694,5 @@
 "When mouse steering ends": "マウス操舵を解除したとき"
 "Random traffic incidents": "ランダムな交通イベント"
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "故障、事故、一時的な車線規制をときどき発生させ、解除されるまで車線をふさぎます"
+"Minimise window": "ウィンドウを最小化"
+"Maximise or restore window": "ウィンドウを最大化または元に戻す"
