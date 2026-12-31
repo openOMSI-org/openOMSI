@@ -1008,6 +1008,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
+  or a stair of the bus, with the natural animations (#5751).
 - **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
   outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
   game you closed yourself, or that ended with Windows, no longer sends one.

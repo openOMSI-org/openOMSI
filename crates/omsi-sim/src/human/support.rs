@@ -25,4 +25,13 @@ impl Pose {
             }
         }
     }
+
+    /// Somebody who sits down straight from a step or a stair takes no more steps: their
+    /// feet come to the floor of the seat meanwhile.
+    pub(super) fn feet_to_seat_floor(&mut self, floor: f64, dt: f32) {
+        let most = 1.5 * dt as f64;
+        for f in self.feet.iter_mut().filter(|f| f.planted) {
+            f.pos.z += (floor - f.pos.z).clamp(-most, most);
+        }
+    }
 }

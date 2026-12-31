@@ -254,3 +254,33 @@ fn mixed_states_board_and_alight_without_stale_floor_support() {
         }
     }
 }
+
+#[test]
+fn feet_come_down_when_somebody_sits_straight_from_a_stair() {
+    let (rig, _) = character(1.0);
+    for stair in [0.3, 0.6, 0.9] {
+        // the stair where they stood, the floor of their seat beside it
+        let floor = move |p: DVec2| Some(if p.x > 0.4 { stair } else { 0.0 });
+        let mut pose = Pose::new(3);
+        let mut input = PoseInput {
+            origin: DVec3::new(1.0, 0.0, stair),
+            floor: Some(&floor),
+            ..PoseInput::default()
+        };
+        for _ in 0..30 {
+            pose.advance(&rig, &input, 1.0 / 30.0);
+        }
+        input.activity = Activity::Sit;
+        input.seat = Some(Vec3::new(0.0, rig.seat_front() - 0.03, 0.45));
+        input.origin.z = 0.0;
+        for k in 0..90 {
+            input.origin.x = (1.0 - k as f64 * 0.04).max(0.0);
+            pose.advance(&rig, &input, 1.0 / 30.0);
+        }
+        let posed = pose.bones(&rig);
+        for side in 0..2 {
+            let up = posed.ankle[side].z - rig.ankle_h;
+            assert!(up < 0.1, "stair {stair}: a sitting foot {up:.2} m up");
+        }
+    }
+}

@@ -377,6 +377,9 @@ impl Pose {
             self.pedals = input.pedals;
         }
         if wants_sit {
+            if self.sit < 1.0 {
+                self.feet_to_seat_floor(input.origin.z, dt);
+            }
             self.sit = approach(self.sit, 1.0, dt / 1.3);
         } else {
             self.sit = approach(self.sit, 0.0, dt / 1.1);
