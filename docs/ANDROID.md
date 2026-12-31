@@ -79,7 +79,7 @@ The on-screen buttons fire the same actions as the keys in `Inputs/keyboard.cfg`
 - **Drag** a control to move it. **Tap** it to choose it: then make it **Smaller** or **Larger**, **Remove** it, or **Reset** it to its own place.
 - **Add a button** puts a removed control back, or any button of the cab panel straight onto the screen.
 - With nothing chosen, **Reset all** (tap twice) puts everything back, the older wheel and pedals included.
-- The indicators and the buttons right of the wheel go with the wheel until you move them on their own. The menu button can be moved but not removed.
+- The indicators and the buttons right of the wheel go with the wheel until you move them on their own, and the kneeling button with the doors. The menu button can be moved but not removed.
 
 The places are kept on this device as a share of its screen. They apply while driving, not on foot or in the free camera.
 

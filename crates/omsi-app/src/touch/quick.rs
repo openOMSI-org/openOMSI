@@ -1,19 +1,19 @@
 //! The buttons beside the wheel (horn, headlight flash, headlights, wipers) and the lever of an
 //! automatic gearbox.
 
-use super::layout::{dot, push, rb};
+use super::layout::{dot, push};
 use super::*;
 use crate::app_impl::{SELECTOR, selector_place};
 use omsi_input::touch_hud::TouchHud;
 
 /// Shown by the game itself, so they leave a spot the player has given to another control.
-const GIVE_WAY: [&str; 4] = ["flash", "headlights", "wipers", "bus_kneel"];
+pub(super) const GIVE_WAY: [&str; 4] = ["flash", "headlights", "wipers", "bus_kneel"];
 
-/// Where a button `w` wide at `x` beside the wheel goes: on the wheel's other side when the
-/// screen ends before it.
-pub(super) fn beside(x: f32, w: f32, wheel: f32, screen: f32) -> f32 {
-    if x + w * 0.25 > screen {
-        2.0 * wheel - x
+/// Where a button `w` wide at `x` beside the control at `middle` goes: on its other side when
+/// the screen ends before it.
+pub(super) fn beside(x: f32, w: f32, middle: f32, screen: f32) -> f32 {
+    if x + w * 0.25 > screen || x < w * 0.25 {
+        2.0 * middle - x
     } else {
         x
     }

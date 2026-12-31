@@ -15,7 +15,11 @@ pub(super) fn pressed(
     let Some(mut shape) = atlas.silhouette(name, png, size.0, size.1) else {
         return;
     };
-    let v = v.clamp(0.0, 1.0);
+    // (made with the pedal, not at the first press while driving)
+    if v <= 0.0 {
+        return;
+    }
+    let v = v.min(1.0);
     shape.uv[1] = shape.uv[3] - (shape.uv[3] - shape.uv[1]) * v;
     let at = Vec2::new(r.x, r.bottom() - r.h * v);
     pt.sprite(shape, at, Vec2::new(r.w, r.h * v), fill);

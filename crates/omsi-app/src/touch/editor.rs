@@ -33,8 +33,11 @@ pub(super) struct Edit {
     was_paused: bool,
 }
 
+/// A control's name in the settings, its icon and its label.
+type Listed = (&'static str, &'static str, &'static str);
+
 /// The controls the game puts on the screen by itself (the cab panel's are `cab_items`).
-pub(super) const STANDARD: [(&str, &str, &str); 23] = [
+pub(super) const STANDARD: [Listed; 23] = [
     ("wheel", "trip_origin", "Steering wheel"),
     ("throttle", "speed", "Throttle"),
     ("brake", "stop_circle", "Brake"),
@@ -70,6 +73,15 @@ const ON_THE_WHEEL: [&str; 7] = [
     "headlights",
     "wipers",
 ];
+
+/// The controls that go with `id`.
+fn company(id: &str) -> &'static [&'static str] {
+    match id {
+        "wheel" => &ON_THE_WHEEL,
+        "doors" => &["bus_kneel"],
+        _ => &[],
+    }
+}
 
 const PEDALS: [&str; 3] = ["throttle", "brake", "clutch"];
 
@@ -221,10 +233,8 @@ impl Touch {
             let k = place.size;
             let to = place.centre(Vec2::new(own.w, own.h) * k, screen);
             self.shift(id, own.center(), to, k);
-            if id != "wheel" {
-                continue;
-            }
-            for with in ON_THE_WHEEL {
+            for with in company(id) {
+                let with = *with;
                 if hud.controls.contains_key(with) {
                     continue;
                 }
@@ -240,6 +250,19 @@ impl Touch {
             }
         }
         self.give_way(hud);
+    }
+
+    /// The game's own controls that are not on the screen and can be put back.
+    pub(super) fn standard_missing(&self, hud: &TouchHud, kneels: bool) -> Vec<Listed> {
+        let gave_way = |id: &str| {
+            quick::GIVE_WAY.contains(&id)
+                && self.box_of(id).is_none()
+                && (kneels || id != "bus_kneel")
+        };
+        STANDARD
+            .into_iter()
+            .filter(|(id, ..)| hud.removed(id) || gave_way(id))
+            .collect()
     }
 
     /// Room for one more button near the middle of the screen, as a share of it.
@@ -348,10 +371,8 @@ impl App {
         };
         if let Some(page) = edit.sheet {
             const PAGE: usize = 18;
-            let mut items: Vec<(&'static str, &'static str, &str)> = STANDARD
-                .into_iter()
-                .filter(|(id, ..)| hud.removed(id))
-                .collect();
+            let kneels = self.player.as_ref().is_some_and(|p| p.kneels);
+            let mut items = t.standard_missing(hud, kneels);
             for (btn, icon, label, _) in extras {
                 if let Some(id) = btn.id().filter(|id| !there(id))
                     && !items.iter().any(|i| i.0 == id)
@@ -492,7 +513,12 @@ impl App {
         let hud = &mut self.settings.touch_hud;
         let size = hud
             .place(id)
-            .or_else(|| hud.place("wheel").filter(|_| ON_THE_WHEEL.contains(&id)))
+            .or_else(|| {
+                let leader = ["wheel", "doors"].into_iter();
+                leader
+                    .filter(|l| company(l).contains(&id))
+                    .find_map(|l| hud.place(l))
+            })
             .map_or(1.0, |p| p.size);
         let place = Place::new(at / Vec2::new(w, h), size + grow);
         hud.controls.insert(id.to_string(), Some(place));

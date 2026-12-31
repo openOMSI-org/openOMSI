@@ -269,6 +269,12 @@ fn a_new_button_leaves_the_spot_the_player_gave_to_another_control() {
     hud.controls.insert("gears".into(), at(0.3, 0.75));
     t.arrange(&hud, screen);
     assert!(t.box_of("flash").is_none());
+    let offered = |t: &super::Touch, kneels| -> Vec<_> {
+        let missing = t.standard_missing(&hud, kneels);
+        missing.into_iter().map(|c| c.0).collect()
+    };
+    assert_eq!(offered(&t, false), ["flash"]);
+    assert_eq!(offered(&t, true), ["flash", "bus_kneel"]);
 
     let mut t = driving();
     super::layout::push(&mut t.buttons, super::Btn::Flash, spot, "", "", false, true);
@@ -281,6 +287,25 @@ fn a_new_button_leaves_the_spot_the_player_gave_to_another_control() {
 fn the_buttons_beside_a_wheel_at_the_right_edge_go_to_its_left() {
     assert_eq!(super::quick::beside(230.0, 38.0, 120.0, 800.0), 230.0);
     assert_eq!(super::quick::beside(830.0, 38.0, 720.0, 800.0), 610.0);
+}
+
+#[test]
+fn the_kneeling_button_goes_with_the_doors() {
+    let screen = glam::Vec2::new(800.0, 400.0);
+    let doors = |to: f32| {
+        let mut t = driving();
+        for (btn, x) in [(super::Btn::BusKneel, 640.0), (super::Btn::Door(1), 700.0)] {
+            let spot = super::layout::rb(x, 120.0, 20.0);
+            super::layout::push(&mut t.buttons, btn, spot, "", "", false, true);
+        }
+        let mut hud = TouchHud::default();
+        let place = Place::new(glam::Vec2::new(to / 800.0, 0.5), 1.0);
+        hud.controls.insert("doors".into(), Some(place));
+        t.arrange(&hud, screen);
+        centre(&t, super::Btn::BusKneel)
+    };
+    assert_eq!(doors(400.0), glam::Vec2::new(340.0, 200.0));
+    assert_eq!(doors(40.0), glam::Vec2::new(100.0, 200.0), "past the edge");
 }
 
 use omsi_input::touch_hud::{Place, TouchHud};

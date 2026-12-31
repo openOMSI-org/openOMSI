@@ -199,9 +199,7 @@ impl App {
                         Color::rgba(255, 255, 255, 0.1),
                     );
                 }
-                if v > 0.0 {
-                    pedals::pressed(pt, atlas, (names.1, png), r, v, fill);
-                }
+                pedals::pressed(pt, atlas, (names.1, png), r, v, fill);
             }
             if let Some(s) = speed {
                 let at = Vec2::new(w * 0.5, h - 20.0 * u);
