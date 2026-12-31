@@ -200,6 +200,7 @@ pub(crate) struct EnhancedUniform {
     pub(crate) dirt_grid: [f32; 4],
     pub(crate) dirt_cells:
         [[u32; 4]; crate::vehicle_dirt::GRID_CELLS * crate::vehicle_dirt::GRID_CELLS / 2],
+    pub(crate) dirt_dir: [[f32; 4]; crate::vehicle_dirt::DIRT_VEHICLES],
 }
 
 #[repr(C)]

@@ -545,6 +545,29 @@ fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
         cx.view.camera.as_ref(),
         cx.gfx.scene.as_mut(),
     ) {
+        let sim_dt = if *cx.clock.paused {
+            0.0
+        } else {
+            dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
+        };
+        let dirt_wind = cx
+            .weather
+            .weather
+            .as_ref()
+            .map_or(Vec3::ZERO, steps::spray_wind);
+        steps::traffic_dirt_step(
+            sim_dt,
+            cx.common.settings.procedural_dirt,
+            cx.world.world.as_deref(),
+            cx.weather.weather.as_ref(),
+            *cx.weather.wetness,
+            dirt_wind,
+            cam.position,
+            cx.player.player.as_mut(),
+            &mut cx.player.placed,
+            cx.traffic.traffic.as_mut(),
+            &cx.net.remotes,
+        );
         let (v, p, view) = (
             omsi_scene::road_snow::vehicles(
                 cx.player.player.as_ref().map(|p| &p.vehicle),
@@ -555,11 +578,7 @@ fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
         );
         omsi_scene::road_snow::frame(
             r,
-            if *cx.clock.paused {
-                0.0
-            } else {
-                dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
-            },
+            sim_dt,
             cx.weather.weather.as_ref(),
             cam.position,
             cx.traffic.traffic.as_ref().map(|t| &t.net),

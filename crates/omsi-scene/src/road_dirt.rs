@@ -58,6 +58,9 @@ fn body(
         spray: dirt.spray,
         film: dirt.film,
         dust: dirt.dust,
+        front: dirt.front,
+        left: dirt.left,
+        right: dirt.right,
         wet: dirt.wet,
         slush: dirt.slush,
         mud: dirt.mud,
@@ -88,7 +91,7 @@ fn wiper_fields(v: &VehicleInstance, body: &mut VehicleDirt) {
     body.wiper_count = n as u32;
 }
 
-/// `OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud,snow]`: the dirt every vehicle carries, for
+/// `OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud,snow[,front,left,right]]`: the dirt every vehicle carries, for
 /// pictures of it without the hour of driving it takes.
 fn forced() -> Option<RoadDirt> {
     let v = omsi_cfg::flags::OMSI_ROAD_DIRT.var()?;
@@ -101,6 +104,9 @@ fn forced() -> Option<RoadDirt> {
         spray: at(0),
         film: at(1),
         dust: at(2),
+        front: at(7),
+        left: at(8),
+        right: at(9),
         wet: at(3),
         slush: at(4),
         mud: at(5),
@@ -127,7 +133,9 @@ fn bodies(v: &VehicleInstance, on: bool) -> impl Iterator<Item = VehicleDirt> + 
     wiper_fields(v, &mut front);
     std::iter::once(front).chain(v.trailers.iter().map(move |t| {
         let def = &t.ty.def;
-        body(def, t.position, t.body_rotation(), &of(def))
+        let mut td = of(def);
+        td.front = 0.0;
+        body(def, t.position, t.body_rotation(), &td)
     }))
 }
 

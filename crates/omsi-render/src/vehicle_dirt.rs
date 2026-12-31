@@ -113,6 +113,9 @@ pub struct VehicleDirt {
     pub spray: f32,
     pub film: f32,
     pub dust: f32,
+    pub front: f32,
+    pub left: f32,
+    pub right: f32,
     pub wet: f32,
     pub slush: f32,
     pub mud: f32,
@@ -171,7 +174,15 @@ impl VehicleDirt {
 
     /// Whether there is anything to draw.
     pub fn any(&self) -> bool {
-        self.spray + self.film + self.dust + self.wet + self.snow > 1e-3
+        self.spray
+            + self.film
+            + self.dust
+            + self.front
+            + self.left
+            + self.right
+            + self.wet
+            + self.snow
+            > 1e-3
     }
 }
 
@@ -216,6 +227,7 @@ pub(crate) struct Packed {
     pub(crate) rows: [[f32; 4]; DIRT_VEHICLES * DIRT_ROWS],
     pub(crate) wipe: [[f32; 4]; WIPE_FIELDS * WIPE_ROWS],
     pub(crate) grid: DirtGrid,
+    pub(crate) dir: [[f32; 4]; DIRT_VEHICLES],
 }
 
 /// Which bodies' boxes reach each cell of a grid laid over all of them (in the plan, relative
@@ -272,6 +284,7 @@ impl DirtGrid {
 pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Packed {
     let mut rows = [[0.0; 4]; DIRT_VEHICLES * DIRT_ROWS];
     let mut wipe = [[0.0; 4]; WIPE_FIELDS * WIPE_ROWS];
+    let mut dir = [[0.0; 4]; DIRT_VEHICLES];
     let mut n = 0;
     let mut fields = 0;
     let mut boxes = Vec::with_capacity(DIRT_VEHICLES);
@@ -292,6 +305,13 @@ pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Pa
         packed[7][2] = first as f32;
         packed[7][3] = (fields - first) as f32;
         rows[n * DIRT_ROWS..(n + 1) * DIRT_ROWS].copy_from_slice(&packed);
+        dir[n] = [v.front, v.left, v.right, 0.0].map(|x| {
+            if x.is_finite() {
+                x.clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        });
         n += 1;
     }
     let [rain, snow, frost] = weather.map(|x| {
@@ -306,6 +326,7 @@ pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Pa
         rows,
         wipe,
         grid: DirtGrid::over(&boxes),
+        dir,
     }
 }
 
@@ -376,6 +397,7 @@ impl Renderer {
         bytes.extend_from_slice(bytemuck::cast_slice(&p.wipe));
         bytes.extend_from_slice(bytemuck::bytes_of(&p.grid.at));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.grid.cells));
+        bytes.extend_from_slice(bytemuck::cast_slice(&p.dir));
         let sent = &self.vehicle_dirt.sent;
         self.write_changed(&self.tone.enh_buf, DIRT_AT as u64, &bytes, sent);
     }
@@ -554,5 +576,19 @@ mod tests {
         assert!(wet_clean.any());
         let p = pack_all(&[wet_clean], DVec3::ZERO, [0.3, 0.0, f32::NAN]);
         assert_eq!(p.n, [1.0, 0.3, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn directional_traffic_dirt_is_packed_and_counted() {
+        let hit = VehicleDirt {
+            front: 0.7,
+            left: 1.4,
+            right: f32::NAN,
+            ..Default::default()
+        };
+        assert!(hit.any());
+        let p = pack_all(&[hit], DVec3::ZERO, [0.0; 3]);
+        assert_eq!(p.n[0], 1.0);
+        assert_eq!(p.dir[0], [0.7, 1.0, 0.0, 0.0]);
     }
 }

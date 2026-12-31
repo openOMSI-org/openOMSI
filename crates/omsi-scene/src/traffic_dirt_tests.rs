@@ -1,0 +1,129 @@
+use glam::{DVec3, Vec3};
+
+use crate::traffic_dirt::{BodyKin, deposit_from, emitter_heavy};
+
+fn bus(key: u64, pos: DVec3, speed: f32) -> BodyKin {
+    BodyKin {
+        key,
+        pos,
+        right: Vec3::X,
+        forward: Vec3::Y,
+        vel: Vec3::Y * speed,
+        speed: speed.abs(),
+        half_w: 1.25,
+        half_l: 6.0,
+        height: 3.0,
+        heavy: emitter_heavy(1.25, 3.0, 12_000.0, false),
+        rate: 1.0,
+        ..Default::default()
+    }
+}
+
+fn car(key: u64, pos: DVec3, speed: f32) -> BodyKin {
+    BodyKin {
+        key,
+        pos,
+        right: Vec3::X,
+        forward: Vec3::Y,
+        vel: Vec3::Y * speed,
+        speed: speed.abs(),
+        half_w: 0.9,
+        half_l: 2.2,
+        height: 1.5,
+        heavy: emitter_heavy(0.9, 1.5, 1_300.0, false),
+        rate: 1.0,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn following_a_truck_dirties_front_more_than_a_car() {
+    let rx = bus(0, DVec3::ZERO, 13.9);
+    let mut lead_car = car(1, DVec3::new(0.0, 18.2, 0.0), 13.9);
+    lead_car.wet_road = 1.0;
+    let mut lead_truck = bus(2, DVec3::new(0.0, 22.0, 0.0), 13.9);
+    lead_truck.wet_road = 1.0;
+    let from_car = deposit_from(&rx, &lead_car, Vec3::ZERO);
+    let from_truck = deposit_from(&rx, &lead_truck, Vec3::ZERO);
+    assert!(from_car.front > 0.0 && from_truck.front > from_car.front);
+    assert!(from_truck.wetting > 0.5);
+}
+
+#[test]
+fn passing_and_oncoming_traffic_splash_only_the_exposed_side() {
+    let rx = bus(0, DVec3::ZERO, 10.0);
+    let mut left_pass = car(1, DVec3::new(-3.2, 0.0, 0.0), 16.0);
+    left_pass.wet_road = 1.0;
+    let hit_l = deposit_from(&rx, &left_pass, Vec3::ZERO);
+    assert!(hit_l.left > 0.0 && hit_l.right == 0.0);
+
+    let mut right_oncoming = car(2, DVec3::new(3.2, 0.0, 0.0), 14.0);
+    right_oncoming.forward = -Vec3::Y;
+    right_oncoming.vel = -Vec3::Y * 14.0;
+    right_oncoming.wet_road = 1.0;
+    let hit_r = deposit_from(&rx, &right_oncoming, Vec3::ZERO);
+    assert!(hit_r.right > 0.0 && hit_r.left == 0.0);
+}
+
+#[test]
+fn stationary_bus_is_splashed_and_puddles_intensify_it() {
+    let rx = bus(0, DVec3::ZERO, 0.0);
+    let mut dry_wet = car(1, DVec3::new(-3.1, 0.0, 0.0), 13.9);
+    dry_wet.wet_road = 1.0;
+    let mut puddle_car = dry_wet;
+    puddle_car.puddle_r = 1.0;
+    let plain = deposit_from(&rx, &dry_wet, Vec3::ZERO);
+    let puddle = deposit_from(&rx, &puddle_car, Vec3::ZERO);
+    assert!(plain.left > 0.0 && plain.right == 0.0);
+    assert!(puddle.left > plain.left * 3.0);
+}
+
+#[test]
+fn winter_mud_and_dry_dust_have_distinct_composition() {
+    let rx = bus(0, DVec3::ZERO, 12.0);
+    let mut em = bus(1, DVec3::new(0.0, 22.0, 0.0), 12.0);
+    em.snowy = 1.0;
+    let slush = deposit_from(&rx, &em, Vec3::ZERO);
+    assert!(slush.front > 0.0 && slush.slush > 0.9 && slush.mud < 0.05);
+
+    em.snowy = 0.0;
+    em.wet_road = 0.6;
+    em.offroad = 1.0;
+    let mud = deposit_from(&rx, &em, Vec3::ZERO);
+    assert!(mud.front > 0.0 && mud.mud > 0.6 && mud.slush < 0.05);
+
+    em.wet_road = 0.0;
+    em.wet_ground = 0.0;
+    em.offroad = 1.0;
+    em.dust = 1.0;
+    let dry_dirt = deposit_from(&rx, &em, Vec3::ZERO);
+    assert!(dry_dirt.dust > 0.0 && dry_dirt.mud == 0.0 && dry_dirt.wetting == 0.0);
+
+    em.offroad = 0.0;
+    em.dust = 0.8;
+    let dust = deposit_from(&rx, &em, Vec3::ZERO);
+    assert!(dust.dust > 0.0 && dust.wetting == 0.0);
+}
+
+#[test]
+fn vertical_gap_and_self_key_and_crosswind_behave_physically() {
+    let rx = bus(0, DVec3::ZERO, 13.9);
+    let mut self_em = bus(0, DVec3::ZERO, 13.9);
+    self_em.wet_road = 1.0;
+    assert!(!deposit_from(&rx, &self_em, Vec3::ZERO).any());
+
+    let mut bridge = car(1, DVec3::new(0.0, 18.0, 6.0), 13.9);
+    bridge.wet_road = 1.0;
+    assert!(!deposit_from(&rx, &bridge, Vec3::ZERO).any());
+
+    let mut offset_em = car(2, DVec3::new(-3.0, 22.0, 0.0), 13.9);
+    offset_em.wet_road = 1.0;
+    let calm = deposit_from(&rx, &offset_em, Vec3::ZERO);
+    let crosswind = deposit_from(&rx, &offset_em, Vec3::X * 2.1);
+    assert!(crosswind.front > calm.front);
+
+    let mut rev_em = car(3, DVec3::new(0.0, -18.2, 0.0), 13.9);
+    rev_em.vel = -Vec3::Y * 13.9;
+    rev_em.wet_road = 1.0;
+    assert!(deposit_from(&rx, &rev_em, Vec3::ZERO).any());
+}
