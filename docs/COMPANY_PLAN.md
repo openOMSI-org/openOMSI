@@ -89,7 +89,9 @@ A first version is in the game for trials, off unless `OMSI_LAN_HANDOVER` is set
 
 Tried with three games on one computer (Grundorf): when the host left, the others were together again within a second;
 when it was killed, after thirty seconds. Buses, clock and weather stayed. The traffic and the people on the pavements
-start anew. Still to try: passengers on board and a duty during the change, two computers, and the internet.
+start anew.
+Tried the same way with a driver on line 76, once as the next host and once as a guest: the duty went on, and the
+people on board stayed and got off at their stops. Still to try: two computers, and the internet.
 
 The address of a game in line is told to the other players, as a host's is today. A player must have agreed to
 that, and a game in streamer mode is never in line.
@@ -249,6 +251,7 @@ The players still meet in a session that one of them hosts, as today.
 
 ### 4. The room without a host
 - [ ] What the trial of stage 0 showed, made solid: choice of the next game, lost connections, players still loading.
+- [x] Whoever is not in line, or joined too late to hear of it, goes on by itself instead of waiting for nobody.
 - [ ] Timetable buses go on with their trips after the change.
 - [ ] A crash is noticed within a few seconds; today a silent host is given up after 15.
 - [ ] Bans and the company's rules hold in every session of the room.
