@@ -264,6 +264,7 @@ fn feet_come_down_when_somebody_sits_straight_from_a_stair() {
         let mut pose = Pose::new(3);
         let mut input = PoseInput {
             origin: DVec3::new(1.0, 0.0, stair),
+            frame: 1,
             floor: Some(&floor),
             ..PoseInput::default()
         };
@@ -280,7 +281,27 @@ fn feet_come_down_when_somebody_sits_straight_from_a_stair() {
         let posed = pose.bones(&rig);
         for side in 0..2 {
             let up = posed.ankle[side].z - rig.ankle_h;
-            assert!(up < 0.1, "stair {stair}: a sitting foot {up:.2} m up");
+            assert!(up.abs() < 0.1, "stair {stair}: a sitting foot {up:.2} m up");
+        }
+    }
+}
+
+#[test]
+fn feet_of_somebody_first_seen_sitting_beside_a_stair_are_on_the_seat_floor() {
+    let (rig, _) = character(1.0);
+    let floor = |_: DVec2| Some(0.3);
+    for (frame, want) in [(1, 0.0), (0, 0.3)] {
+        let mut pose = Pose::new(3);
+        let input = PoseInput {
+            activity: Activity::Sit,
+            seat: Some(Vec3::new(0.0, rig.seat_front() - 0.03, 0.45)),
+            frame,
+            floor: Some(&floor),
+            ..PoseInput::default()
+        };
+        pose.advance(&rig, &input, 1.0 / 30.0);
+        for f in &pose.feet {
+            assert!((f.pos.z - want).abs() < 1e-6, "frame {frame}: {}", f.pos.z);
         }
     }
 }

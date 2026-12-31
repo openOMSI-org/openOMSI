@@ -344,6 +344,7 @@ impl Pose {
             self.reset_feet(rig, input);
             if input.activity == Activity::Sit && input.seat.is_some() {
                 self.sit = 1.0;
+                self.feet_to_seat_floor(input, f64::MAX);
             }
             self.gait = false;
         }
@@ -378,7 +379,7 @@ impl Pose {
         }
         if wants_sit {
             if self.sit < 1.0 {
-                self.feet_to_seat_floor(input.origin.z, dt);
+                self.feet_to_seat_floor(input, 1.5 * dt as f64);
             }
             self.sit = approach(self.sit, 1.0, dt / 1.3);
         } else {
