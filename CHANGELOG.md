@@ -1002,6 +1002,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The glare of a lamp behind a bus no longer shows over the bus** with *Glow of lights* on: with an upscaler or
+  without multisampling, it was drawn over some buses.
 - **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
   turning lane at the last moment, and a car behind another that joins from the side follows it instead of
   braking for the junction again and again.
