@@ -16,7 +16,7 @@ permissions:
   statuses: write
 
 concurrency:
-  group: merge-gate-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  group: merge-gate-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_sha }}
 
 jobs:
   gate:
