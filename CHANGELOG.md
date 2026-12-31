@@ -1041,6 +1041,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Closing the game with the cross or Alt+F4 saves the drive first**, before the plugins are closed, and is never
+  reported as a crash, even when a plugin or the graphics driver fails on the way out.
 - **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
   or a stair of the bus, with the natural animations (#5751).
 - **The wipers clear the windscreen of the Urbanway 18** and of other buses whose files give a body
