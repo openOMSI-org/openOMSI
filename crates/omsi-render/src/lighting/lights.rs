@@ -631,27 +631,6 @@ pub(crate) fn gpu_light(l: &PointLight, p: Vec3) -> GpuPointLight {
     }
 }
 
-/// Corona and cookie pictures decoded away from the frame.
-#[derive(Default)]
-pub struct LightPictures {
-    pub coronas: Vec<(u16, omsi_texture::Image)>,
-    pub cookies: Vec<(u16, omsi_texture::Image)>,
-}
-
-/// What a worker reads for [`LightPictures`]: `taken` is `Renderer::pictures_taken` once
-/// they are handed over.
-pub struct LightPicturesComing {
-    pub coronas: Vec<u16>,
-    pub taken: (usize, usize),
-    pub read: std::sync::Arc<std::sync::OnceLock<LightPictures>>,
-}
-
-impl LightPicturesComing {
-    pub(crate) fn has_corona(&self, id: u16) -> bool {
-        self.coronas.contains(&id)
-    }
-}
-
 impl Renderer {
     /// Upload this frame's point lights into the light grid around the camera. Returns the
     /// grid origin (render-origin relative). `enhanced`: the frame is drawn by the enhanced
@@ -775,6 +754,10 @@ impl Renderer {
                 road_light_end = gpu_lights.len() as u32;
             }
             if !drawn_by(l, enhanced) {
+                continue;
+            }
+            let picture = l.cookie.filter(|_| enhanced).map(|c| c.picture);
+            if picture.is_some_and(|id| self.lights.cookies.waits_for(id)) {
                 continue;
             }
             // The enhanced path's own marks in `pos.w`, which the classic shader reads as a
@@ -1160,7 +1143,7 @@ impl Renderer {
         self.lights.pictures_taken = taken;
     }
 
-    /// The pictures a worker reads for this renderer now; their coronas are not drawn yet.
+    /// The pictures a worker reads for this renderer now.
     pub fn pictures_coming(&self) -> Option<&LightPicturesComing> {
         self.lights.pictures_coming.as_ref()
     }
@@ -1170,8 +1153,12 @@ impl Renderer {
     }
 
     /// A light cookie's picture (`PointLight::cookie`), under the number its lamps name.
-    pub fn set_cookie_picture(&self, id: u16, img: &omsi_texture::Image) {
-        self.lights.cookies.set_picture(id, img);
+    /// None for a file that cannot be read: its lamps shine as plain cones.
+    pub fn set_cookie_picture(&self, id: u16, img: Option<&omsi_texture::Image>) {
+        match img {
+            Some(img) => self.lights.cookies.set_picture(id, img),
+            None => self.lights.cookies.set_unreadable(id),
+        }
     }
 
     /// The picture of a smoke particle: the game's `Texture/rauch.tga` (OMSI's default

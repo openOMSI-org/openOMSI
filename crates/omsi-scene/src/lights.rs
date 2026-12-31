@@ -994,7 +994,6 @@ pub fn upload_corona_textures_when_read(renderer: &mut Renderer) {
         return;
     }
     let coming = LightPicturesComing {
-        coronas: wanted.coronas.iter().map(|c| c.0).collect(),
         taken: wanted.taken,
         read: Default::default(),
     };
@@ -1003,7 +1002,11 @@ pub fn upload_corona_textures_when_read(renderer: &mut Renderer) {
         .name("light pictures".into())
         .spawn(move || {
             omsi_cfg::par::lower_thread_priority();
-            let pictures = std::panic::catch_unwind(|| wanted.decode()).unwrap_or_default();
+            let pictures =
+                std::panic::catch_unwind(|| wanted.decode()).unwrap_or_else(|_| LightPictures {
+                    cookies: wanted.cookies.iter().map(|c| (c.0, None)).collect(),
+                    ..Default::default()
+                });
             let _ = read.set(pictures);
         });
     match worker {
@@ -1017,7 +1020,7 @@ fn hand_over(renderer: &mut Renderer, pictures: &LightPictures, taken: (usize, u
         renderer.set_corona_texture(*id, img);
     }
     for (id, img) in &pictures.cookies {
-        renderer.set_cookie_picture(*id, img);
+        renderer.set_cookie_picture(*id, img.as_ref());
     }
     renderer.set_pictures_taken(taken);
 }
@@ -1070,10 +1073,9 @@ impl WantedPictures {
             }
         }
         for (id, path) in &self.cookies {
-            match omsi_texture::decode_file(path) {
-                Ok(img) => out.cookies.push((*id, img)),
-                Err(e) => log::warn!("spotlight cookie picture {}: {e}", path.display()),
-            }
+            let img = omsi_texture::decode_file(path)
+                .inspect_err(|e| log::warn!("spotlight cookie picture {}: {e}", path.display()));
+            out.cookies.push((*id, img.ok()));
         }
         out
     }
@@ -1216,7 +1218,7 @@ mod scoped_corona_cache_tests {
         };
         let read = wanted.decode();
         assert_eq!(read.coronas.iter().map(|c| c.0).collect::<Vec<_>>(), [2]);
-        assert!(read.cookies.is_empty());
+        assert!(matches!(read.cookies[..], [(2, None)]));
     }
 
     #[test]
