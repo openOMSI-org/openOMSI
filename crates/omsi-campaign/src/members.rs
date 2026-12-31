@@ -71,6 +71,35 @@ fn person_name(text: &str) -> Result<String> {
     Ok(name)
 }
 
+/// Names that look the same to a reader give the same text: no case, spaces or signs, and one
+/// letter for those that are drawn alike in Latin, Cyrillic and Greek.
+fn looks(name: &str) -> String {
+    let drawn = |c: char| match c {
+        '0' | 'о' | 'ο' => 'o',
+        '1' | 'i' | '|' | 'і' | 'ι' | 'ı' | 'ӏ' => 'l',
+        '5' | 'ѕ' => 's',
+        'а' | 'α' => 'a',
+        'в' | 'β' => 'b',
+        'с' | 'ϲ' => 'c',
+        'е' | 'ε' => 'e',
+        'һ' | 'н' | 'η' => 'h',
+        'ј' => 'j',
+        'к' | 'κ' => 'k',
+        'м' | 'μ' => 'm',
+        'ν' => 'v',
+        'р' | 'ρ' => 'p',
+        'т' | 'τ' => 't',
+        'у' | 'υ' => 'y',
+        'х' | 'χ' => 'x',
+        'ζ' => 'z',
+        c => c,
+    };
+    let lower = name.to_lowercase();
+    let letters = |c: &char| c.is_alphanumeric() || *c == '|';
+    let text: String = lower.chars().filter(letters).map(drawn).collect();
+    if text.is_empty() { lower } else { text }
+}
+
 /// One change to a company. `id` is drawn by the sender and stays the same when it is sent
 /// again.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -321,6 +350,11 @@ impl Shared {
             bail!("You are a member of this company already");
         }
         let name = person_name(name)?;
+        let alike = looks(&name);
+        let mut others = self.members.iter().chain(&self.waiting);
+        if others.any(|m| m.id != by && looks(&m.name) == alike) {
+            bail!("Somebody here already has this name or one that looks like it");
+        }
         let invited = !invitation.is_empty() && invitation == self.invitation;
         if !invited && !self.open {
             bail!("This company takes nobody without an invitation");
@@ -579,6 +613,26 @@ mod tests {
         };
         assert!(send(&mut s, "bob", "2", invited).is_err());
         assert_eq!(s.waiting.len(), 1);
+    }
+
+    #[test]
+    fn nobody_joins_under_a_name_that_looks_like_another() {
+        let mut s = company();
+        s.open = true;
+        let mut named = |id: &str, name: &str| {
+            let act = Act::Join {
+                name: name.into(),
+                invitation: String::new(),
+            };
+            send(&mut s, id, name, act).is_ok()
+        };
+        for alike in ["Ann", "ann ", "A.n.n", "\u{410}nn", "An\u{200b}n"] {
+            assert!(!named("bob", alike), "{alike}");
+        }
+        assert!(named("bob", "Bill"));
+        assert!(!named("cid", "B1ll"), "somebody who waits counts too");
+        assert!(named("bob", "Bill"), "one's own name");
+        assert!(named("cid", "★") && !named("dan", "★") && named("dan", "☆"));
     }
 
     #[test]

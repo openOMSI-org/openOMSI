@@ -1,7 +1,7 @@
 //! The companies a player runs together with others, kept by `services/companies`. The player is
 //! a key made here on first use; every request is signed with it.
 
-use super::{Answer, arg, err};
+use super::{Answer, arg, err, friends};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as TEXT;
 use omsi_launcher_lib as core;
@@ -46,11 +46,25 @@ pub(crate) fn dispatch(cmd: &str, args: &Value) -> Option<Answer> {
 
 fn run(what: &str, args: &Value) -> Answer {
     let dir = core::data_dir();
-    if what == "list" {
-        return Ok(json!(joined(&dir)?));
-    }
     let me = Player::of(&dir)?;
     match what {
+        // (as last known, without asking the service)
+        "list" => Ok(json!(joined(&dir)?)),
+        "player" => me.player("", json!({})),
+        "code" => me.player("/code", json!({ "name": device_name() })),
+        "device" => me.player(
+            "/device",
+            json!({ "code": arg::<String>(args, "code")?, "name": device_name() }),
+        ),
+        "steam" => me.player(
+            "/steam",
+            json!({ "token": token()?, "name": device_name() }),
+        ),
+        "remove_device" => me.player(
+            "/remove",
+            json!({ "device": arg::<String>(args, "device")?, "token": friends::token() }),
+        ),
+        "forget" => me.player("/forget", json!({})),
         "found" => me.found(&json!({
             "name": arg::<String>(args, "name")?,
             "depot": arg::<String>(args, "depot")?,
@@ -91,10 +105,20 @@ impl Player<'_> {
     fn found(&self, new: &Value) -> Answer {
         let mut body = new.clone();
         body["nonce"] = json!(number()?);
-        let mut told = done(self.post("/v1/companies", &body)?)?;
+        let told = done(self.post("/v1/companies", &body)?)?;
         let id = told["id"].as_str().unwrap_or_default().to_string();
         self.remember(&id, &told)?;
-        told["me"] = json!(self.id());
+        Ok(told)
+    }
+
+    /// What concerns the player and their devices, not one company.
+    fn player(&self, what: &str, body: Value) -> Answer {
+        let told = done(self.post(&format!("/v1/player{what}"), &body)?)?;
+        if let Some(list) = told.get("companies") {
+            let list: Vec<Joined> = serde_json::from_value(list.clone()).map_err(err)?;
+            let _one = FILES.lock().unwrap_or_else(|e| e.into_inner());
+            save_private(&self.dir.join(JOINED), &list).map_err(err)?;
+        }
         Ok(told)
     }
 
@@ -122,7 +146,6 @@ impl Player<'_> {
         self.remember(id, &told)?;
         told = done(told)?;
         told["id"] = json!(id);
-        told["me"] = json!(self.id());
         Ok(told)
     }
 
@@ -185,6 +208,22 @@ impl Player<'_> {
             return Ok(());
         }
         save_private(&self.dir.join(JOINED), &now).map_err(err)
+    }
+}
+
+fn token() -> Result<String, String> {
+    friends::token().ok_or_else(|| "Sign in through Steam first.".into())
+}
+
+/// What the player sees in the list of their devices.
+fn device_name() -> &'static str {
+    match std::env::consts::OS {
+        "windows" => "Windows",
+        "macos" => "Mac",
+        "linux" => "Linux",
+        "android" => "Android",
+        "ios" => "iPhone / iPad",
+        other => other,
     }
 }
 
@@ -464,7 +503,17 @@ mod tests {
             bob.ask(&id, Some(borrow)).unwrap_err(),
             "Your role does not allow this"
         );
+        let c = folder("phone");
+        let phone = Player::of(&c).unwrap();
+        let code = bob.player("/code", json!({ "name": "PC" })).unwrap();
+        let body = json!({ "code": code["code"], "name": "Phone" });
+        let linked = phone.player("/device", body).unwrap();
+        assert_eq!(linked["me"], json!(bob.id()));
+        assert_eq!(joined(&c).unwrap(), joined(&b).unwrap());
+        assert!(phone.ask(&id, None).unwrap()["company"].is_object());
         bob.ask(&id, Some(json!({ "do": "leave" }))).unwrap();
         assert!(joined(&b).unwrap().is_empty());
+        phone.player("", json!({})).unwrap();
+        assert!(joined(&c).unwrap().is_empty(), "left on the other device");
     }
 }

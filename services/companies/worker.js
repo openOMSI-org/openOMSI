@@ -5,16 +5,23 @@
 //   POST /v1/companies/<id>   {order: {id, act}}            -> {company}, {closed: true} once the last member has left
 //   Refused: {error}, with gone: true when the company does not exist or who asks is not in it
 //
+//   POST /v1/player           {}                            -> {me, steam, devices, companies}
+//   POST /v1/player/code      {name}                        -> {code, until}, to type on another device
+//   POST /v1/player/device    {code, name}, /steam {token, name}, /remove {device, token}, /forget {}
+//     (token: the sign-in of services/friends)
+//
+// A company's answer also has me, the player's id in it, and steam, the ids who signed in through Steam.
 // Every request is signed: X-Key, X-Time, X-Sign (`whoAsks` in logic.js).
 
 import { DurableObject } from "cloudflare:workers";
 import { sourceKey } from "../serverlist/logic.js";
 import { readCapped } from "../tunnels/logic.js";
-import { Counts, KEEP_MS, MAX_BODY, Refused, companyId, dayOf, newSeed, rulesOf, whoAsks } from "./logic.js";
+import { Counts, KEEP_MS, MAX_BODY, Refused, companyId, dayOf, newSeed, oneSpelling, rulesOf, whoAsks } from "./logic.js";
+import { Players } from "./players.js";
 import module from "./rules.wasm";
 
 const DAY_MS = 24 * 3600 * 1000;
-const A_DAY = { found: 5, join: 20 }; // by one address
+const A_DAY = { found: 5, join: 20, code: 20 }; // by one address
 const ask = rulesOf(() => new WebAssembly.Instance(module, {}).exports);
 
 // (an exception loses its class on its way out of the object)
@@ -118,31 +125,96 @@ export class Door extends DurableObject {
   }
 }
 
+// The players and their devices, all in one object.
+export class Everybody extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.players = new Players(ctx.storage.sql);
+    ctx.blockConcurrencyWhile(async () => {
+      if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + DAY_MS);
+    });
+  }
+
+  who(key) { return told(() => this.players.who(key, Date.now())); }
+
+  note(...what) { return this.players.note(...what); }
+
+  async act(key, what, body, account) {
+    const now = Date.now(), p = this.players;
+    try {
+      if (what === "code") return { status: 200, body: await p.code(key, body.name, now) };
+      if (what === "device") await p.useCode(key, body.code, body.name, now);
+      if (what === "steam") p.steam(key, account, body.name, now);
+      if (what === "remove") p.remove(key, body.device, account, now);
+      if (what === "forget") p.forget(key, now);
+    } catch (e) {
+      return told(() => { throw e; });
+    }
+    return told(() => p.view(key, now));
+  }
+
+  async alarm() {
+    this.players.sweep(Date.now());
+    await this.ctx.storage.setAlarm(Date.now() + DAY_MS);
+  }
+}
+
 const answer = ({ status, body }) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-const refused = (status, error) => answer({ status, body: { error } });
+const only = (space, name) => space.get(space.idFromName(name));
+
+async function player(key, what, body, source, env) {
+  const everybody = only(env.PLAYERS, "everybody");
+  if (what === "device" && !(await only(env.DOOR, "door").may("code", source))) throw new Refused(429, "Too many codes tried today.");
+  let account = null;
+  const friends = only(env.FRIENDS, "openomsi");
+  if (["steam", "remove"].includes(what) && typeof body.token === "string") account = await friends.who(body.token);
+  if (what === "steam" && !account) throw new Refused(401, "Sign in through Steam first.");
+  const r = await everybody.act(key, what, body, account);
+  // (whoever has the removed device could sign it in again with what it still holds)
+  if (what === "remove" && account && r.status === 200) await friends.signOutOthers(body.token);
+  return r;
+}
+
+async function company(key, id, body, source, env) {
+  const everybody = only(env.PLAYERS, "everybody"), door = only(env.DOOR, "door");
+  const who = await everybody.who(key);
+  if (who.status !== 200) return who;
+  const by = who.body;
+  let r;
+  if (id) {
+    const act = body.order?.act;
+    if (act?.do === "join") {
+      if (!(await door.may("join", source))) throw new Refused(429, "Too many requests to join today.");
+      act.name = oneSpelling(act.name);
+    }
+    r = await only(env.COMPANY, id).act(by, body.order);
+  } else {
+    id = await companyId(by, body.nonce);
+    if (!(await door.may("found", source))) throw new Refused(429, "Too many companies founded today.");
+    r = await only(env.COMPANY, id).found(id, by, { ...body, player: oneSpelling(body.player) });
+  }
+  const { members = [], waiting = [] } = r.body.company ?? {};
+  const steam = await everybody.note(by, id, r.body, [...members, ...waiting].map((m) => m.id));
+  return { status: r.status, body: { ...r.body, me: by, steam } };
+}
 
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    const at = /^\/v1\/companies(?:\/([0-9a-f]{32}))?$/.exec(pathname);
+    const at = /^\/v1\/(?:(companies)(?:\/([0-9a-f]{32}))?|player(?:\/(code|device|steam|remove|forget))?)$/.exec(pathname);
     if (request.method !== "POST" || !at) return new Response("openOMSI companies\n", { status: pathname === "/" ? 200 : 404 });
     const source = sourceKey(request.headers.get("CF-Connecting-IP") ?? "");
-    if (!(await env.LIMIT.limit({ key: source })).success) return refused(429, "Too many requests. Try again in a minute.");
     try {
+      if (!(await env.LIMIT.limit({ key: source })).success) throw new Refused(429, "Too many requests. Try again in a minute.");
       const text = await readCapped(request, MAX_BODY);
-      if (text === null) return refused(413, "This order is too long.");
-      const by = await whoAsks(request.headers, pathname, text, Date.now());
+      if (text === null) throw new Refused(413, "This order is too long.");
+      const key = await whoAsks(request.headers, pathname, text, Date.now());
       let body = null;
       try { body = JSON.parse(text); } catch {}
-      if (!body || typeof body !== "object") return refused(400, "This order cannot be read");
-      const door = env.DOOR.get(env.DOOR.idFromName("door"));
-      if (at[1] && body.order?.act?.do === "join" && !(await door.may("join", source))) return refused(429, "Too many requests to join today.");
-      if (at[1]) return answer(await env.COMPANY.get(env.COMPANY.idFromName(at[1])).act(by, body.order));
-      const id = await companyId(by, body.nonce);
-      if (!(await door.may("found", source))) return refused(429, "Too many companies founded today.");
-      return answer(await env.COMPANY.get(env.COMPANY.idFromName(id)).found(id, by, body));
+      if (!body || typeof body !== "object") throw new Refused(400, "This order cannot be read");
+      return answer(at[1] ? await company(key, at[2], body, source, env) : await player(key, at[3], body, source, env));
     } catch (e) {
-      if (e instanceof Refused) return refused(e.status, e.message);
+      if (e instanceof Refused) return answer({ status: e.status, body: { error: e.message } });
       throw e;
     }
   },

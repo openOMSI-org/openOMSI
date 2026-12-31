@@ -23,6 +23,16 @@ class_name = "Company"
 name = "DOOR"
 class_name = "Door"
 
+[[durable_objects.bindings]]
+name = "PLAYERS"
+class_name = "Everybody"
+
+# (services/friends: it asks Steam who somebody is)
+[[durable_objects.bindings]]
+name = "FRIENDS"
+class_name = "Book"
+script_name = "openomsi-friends"
+
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["Company", "Door"]
+new_sqlite_classes = ["Company", "Door", "Everybody"]

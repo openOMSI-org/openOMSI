@@ -44,6 +44,9 @@ export const companyId = async (by, nonce) => {
   return (await sha256(`${by}|${nonce}`)).slice(0, 32);
 };
 
+// The same letters can be written in several ways that look alike (an accent of its own, wide letters).
+export const oneSpelling = (name) => (typeof name === "string" ? name.normalize("NFKC") : name);
+
 export const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 
 // 53 bits, the most a JSON number keeps: with fewer, the seed could be found by trying them all.

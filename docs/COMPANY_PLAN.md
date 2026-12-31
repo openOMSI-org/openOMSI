@@ -207,13 +207,14 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [x] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
 - [ ] The office from the service, without joining the map: in the launcher and in the game's own menu,
       from one set of texts and rules.
-- [ ] One player on several devices, before the page is made. The service knows which keys belong to one player:
+- [x] One player on several devices (`services/companies/players.js`; the page for it is not made yet). The service
+      knows which keys belong to one player:
   - with Steam (the sign-in of the friends list): signing in on another device gives the same player back, also when
     the first device is lost;
   - without Steam: a code shown on the first device, good once and for ten minutes, adds the second one;
   - the player sees their devices and can remove one. A key alone cannot change the Steam account of a player;
   - the service keeps the list of a player's companies, so that a new device finds them.
-- [ ] Nobody passes for somebody else: two members of a company cannot have the same name or one that looks the same,
+- [x] Nobody passes for somebody else: two members of a company cannot have the same name or one that looks the same,
       and a player who signed in with Steam has a mark beside the name.
 - [ ] A director can hand the company over.
 

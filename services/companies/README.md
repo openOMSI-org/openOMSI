@@ -8,10 +8,24 @@ company of their own in the career.
 
 ## Who asks
 
-A player is an Ed25519 key made on their own computer. No account, no password, no Steam. Every request carries the public
-key, the time and a signature over the path, the time and the body (`whoAsks` in `logic.js`): it cannot be changed, sent
-to another company, or used after five minutes. The public key is the player's id in the company. Whoever loses the
-key loses the place in the company; a director can let the same person in again.
+A device is an Ed25519 key made on it. No password, and Steam is not needed. Every request carries the public key, the
+time and a signature over the path, the time and the body (`whoAsks` in `logic.js`): it cannot be changed, sent to
+another company, or used after five minutes.
+
+A player is one device or several (`players.js`). Their id in a company is the key of their first device, and stays when
+that device is gone. A second device is added in one of two ways:
+
+* **Steam.** The launcher shows its sign-in of `services/friends`, and this Worker asks that one whose it is. The same Steam
+  account is the same player on every device, also when all others are lost.
+* **A code** from a device the player has: good once, for ten minutes. Whoever gets it becomes this player, so the
+  launcher has to say that it is for nobody else.
+
+A player can remove a device. With a Steam account linked, this needs the Steam sign-in, and it ends the sign-ins of
+the friends service on the other devices: a stolen one cannot come back with what it holds. Without Steam, whoever
+loses their only device loses their place, and a director can let them in again.
+
+Two members of a company cannot have names that look alike (`looks` in `crates/omsi-campaign/src/members.rs`), and
+the answer says which members signed in through Steam. It does not say with which account.
 
 ## The rules
 
@@ -25,6 +39,9 @@ One Durable Object for each company handles its requests one after the other: tw
 
 * **For each company**: its name, depots, buses, hired drivers, contracts, purse, the last 400 entries of its books, its
   members and those who wait (public key, chosen name, role, day of joining), and the numbers of the last 1000 orders.
+* **For each player who linked a device**: the public keys and kinds of their devices with the day of last use, and the friends
+  service's number for their Steam account, not the SteamID. For everybody, the companies they are in. A player in no
+  company can have all of it deleted (`/v1/player/forget`); it goes by itself after two years without use.
 * A company is deleted at once when its last member leaves, and when nobody opened it for a year. Cloudflare can restore
   a Durable Object's database for thirty days more.
 * The books keep the public key of a member who has left, as long as their entries are among the last 400.

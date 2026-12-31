@@ -11,14 +11,26 @@ import { signedText } from "./logic.js";
 const serve = process.argv[2] === "serve"; // stay, for a launcher with OMSI_COMPANIES_URL=http://127.0.0.1:8787
 const kept = mkdtempSync(join(tmpdir(), "companies-"));
 const root = fileURLToPath(new URL("..", import.meta.url));
-const open = () => new Miniflare({
+// (in place of services/friends, which asks Steam: the token "steam-7" is the account "7")
+const friends = `import { DurableObject } from "cloudflare:workers";
+const out = new Set();
+export class Book extends DurableObject {
+  who(token) { return token.startsWith("steam-") && !out.has(token) ? token.split("-")[1] : null; }
+  signOutOthers(token) { out.add(token + "-old"); }
+}
+export default { fetch() { return new Response("friends"); } };`;
+const company = {
+  name: "openomsi-companies",
   modules: true, rootPath: root, modulesRoot: root, scriptPath: "companies/worker.js",
   modulesRules: [{ type: "ESModule", include: ["**/*.js"] }, { type: "CompiledWasm", include: ["**/*.wasm"] }],
   compatibilityDate: "2026-08-01",
-  durableObjects: { COMPANY: { className: "Company", useSQLite: true }, DOOR: { className: "Door", useSQLite: true } },
+  durableObjects: { COMPANY: { className: "Company", useSQLite: true }, DOOR: { className: "Door", useSQLite: true }, PLAYERS: { className: "Everybody", useSQLite: true }, FRIENDS: { className: "Book", scriptName: "openomsi-friends" } },
   ratelimits: { LIMIT: { namespace_id: "5744", simple: { limit: 1000, period: 60 } } },
+};
+const open = () => new Miniflare({
   durableObjectsPersist: kept,
   port: serve ? 8787 : 0,
+  workers: [company, { name: "openomsi-friends", modules: true, script: friends, compatibilityDate: "2026-08-01", durableObjects: { BOOK: "Book" } }],
 });
 let service = open();
 if (serve) {
@@ -36,7 +48,8 @@ async function player() {
     const b = JSON.stringify(body);
     const sign = await crypto.subtle.sign("Ed25519", privateKey, new TextEncoder().encode(await signedText(path, time, b)));
     const r = await service.dispatchFetch("http://x" + path, { method: "POST", body: b, headers: { "X-Key": key, "X-Time": String(time), "X-Sign": text(sign) } });
-    return { status: r.status, ...(await r.json()) };
+    const { me, steam, ...told } = await r.json();
+    return path.startsWith("/v1/player") ? { status: r.status, me, steam, ...told } : { status: r.status, ...told };
   };
   return { key, send, order: (at, act, id = `o${n++}`) => send(at, { order: { id, act } }) };
 }
@@ -64,6 +77,22 @@ assert.deepEqual(await cid.send(at, {}), { status: 200, waiting: true });
 assert.deepEqual(await cid.order(at, { do: "leave" }), { status: 200, waiting: false }, "taken back");
 assert.equal((await cid.order(at, { do: "join", name: "Cid", invitation: "" })).waiting, true);
 assert.match((await ann.order(at, { do: "fly" })).error, /cannot be read/);
+
+assert.match((await cid.order(at, { do: "join", name: "ANN", invitation: "" })).error, /name/, "nobody passes for Ann");
+
+const phone = await player();
+const { code } = await ann.send("/v1/player/code", { name: "PC" });
+assert.equal((await phone.send("/v1/player/device", { code: "AAAAA-AAAAA", name: "Phone" })).status, 409);
+const linked = await phone.send("/v1/player/device", { code, name: "Phone" });
+assert.deepEqual([linked.me, linked.devices.length, linked.companies[0].id], [ann.key, 2, founded.id], "the phone is Ann too");
+assert.equal((await phone.send(at, {})).company.name, "Town buses");
+assert.equal((await ann.send("/v1/player/steam", { token: "nonsense", name: "PC" })).status, 401);
+assert.equal((await ann.send("/v1/player/steam", { token: "steam-7", name: "PC" })).steam, true);
+assert.equal((await phone.send("/v1/player/remove", { device: ann.key })).status, 409, "not without Steam");
+const tablet = await player();
+assert.equal((await tablet.send("/v1/player/steam", { token: "steam-7", name: "Tablet" })).me, ann.key, "Steam gives Ann back");
+assert.equal((await tablet.send("/v1/player/remove", { device: phone.key, token: "steam-7" })).devices.length, 2);
+assert.equal((await phone.send(at, {})).status, 401, "a removed device is out");
 
 const twice = await Promise.all([1, 2, 3].map(() => ann.order(at, { do: "borrow", amount: 1000 }, "same")));
 assert.ok(twice.every((r) => r.status === 200));
