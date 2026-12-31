@@ -103,16 +103,12 @@ pub struct Traffic {
     /// The stop button the player holds down in the bus ridden in (`on_foot::ride_buttons`).
     pub(crate) held_button: Option<crate::on_foot::ride_buttons::HeldButton>,
     /// `[sound_ai]` configurations by file.
-    pub(crate) sound_cfgs: HashMap<std::path::PathBuf, Option<Arc<omsi_vehicle::SoundCfg>>>,
+    pub(crate) sound_cfgs: crate::view_sync::traffic_audio::SoundCfgs,
     /// The depot file of the random traffic's buses, by vehicle folder (`bus_hof`).
     pub(crate) traffic_hofs: HashMap<std::path::PathBuf, Option<Arc<omsi_vehicle::Hof>>>,
     /// Shared script environment for existing AI and for their next `{init}`.
     script_environment: Option<ScriptEnvironment>,
-    /// What each vehicle definition (by its file) is heard with, its paths resolved once:
-    /// a car waiting for its clips looked them all up on the disk again every frame, and a
-    /// car without a usable sound configuration did so as long as it was near.
-    pub(crate) sound_plans:
-        HashMap<std::path::PathBuf, Option<Arc<crate::view_sync::traffic_audio::SoundPlan>>>,
+    pub(crate) sound_plans: crate::view_sync::traffic_audio::SoundPlans,
     /// The traffic light lamps updated in turns far off (see `view_sync::traffic`): the
     /// frames counted, and the seconds each far lamp's script is owed, by script.
     pub(crate) lamp_turn: u32,
@@ -159,10 +155,10 @@ impl Traffic {
             riding_sounds: None,
             held_button: None,
             ridden: None,
-            sound_cfgs: HashMap::new(),
+            sound_cfgs: Default::default(),
             traffic_hofs: HashMap::new(),
             script_environment: None,
-            sound_plans: HashMap::new(),
+            sound_plans: Default::default(),
             lamp_turn: 0,
             lamp_owed: HashMap::new(),
             table: Default::default(),

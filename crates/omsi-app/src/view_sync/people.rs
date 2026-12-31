@@ -86,6 +86,8 @@ pub(crate) struct PeopleView {
     pbr_done: hashbrown::HashSet<PathBuf>,
     /// The avatars' pictures read ahead on the workers (see `avatars::Warm`).
     warm: avatars::Warm,
+    /// Somebody whose pictures are not read yet appears once they are, not in this frame.
+    pub(crate) pictures_later: bool,
     /// `OMSI_TRACE_PAX=<csv>`: every person near the eye, every frame (see `sync`).
     pub(crate) trace: Option<std::io::BufWriter<std::fs::File>>,
     /// The tear-off ticket blocks of the player's bus (`money::TicketBlocks`).
@@ -273,6 +275,7 @@ impl PeopleView {
             due: Vec::new(),
             pbr_done: hashbrown::HashSet::new(),
             warm: avatars::Warm::default(),
+            pictures_later: false,
             trace: omsi_cfg::flags::OMSI_TRACE_PAX
                 .var()
                 .and_then(|f| std::fs::File::create(f).ok())
@@ -404,7 +407,13 @@ impl Humans {
                         view.warm.ready(a, &world.root, renderer.pbr_maps_enabled());
                     }
                     let t_make = std::time::Instant::now();
+                    let waits = view.pictures_later
+                        && view.sync_frame > 0
+                        && !player
+                        && avatar.is_none()
+                        && !view.pictures_read(&ty, variant, &world.root);
                     let meshes = match &avatar {
+                        _ if waits => Vec::new(),
                         Some(a) => view.make_meshes(world, renderer, scene, a, 0, position),
                         None => view.make_meshes(world, renderer, scene, &ty, variant, position),
                     };
@@ -436,6 +445,7 @@ impl Humans {
                             && picked.is_none() == avatar.is_none();
                     st.made_as = (Arc::as_ptr(&ty) as usize, variant);
                     st.avatar = avatar;
+                    st.waits = waits.then_some(ty);
                 }
                 BodyOp::Retire { id, tkey, variant } => view.retire_meshes(id, tkey, variant),
                 BodyOp::Renamed { from, to } => view.rename(from, to),
@@ -831,9 +841,22 @@ pub(crate) struct PersonView {
     made_as: (usize, usize),
     /// What they carry, as drawn.
     worn: belongings::Worn,
+    /// The type whose pictures are still being read; there are no meshes until then.
+    waits: Option<Arc<HumanType>>,
 }
 
 impl PersonView {
+    fn change_meshes(&mut self, meshes: Vec<(MeshId, usize)>) {
+        self.meshes = meshes;
+        self.skins.clear();
+        self.skin_ready.clear();
+        self.skin_bones = None;
+        self.skinned = false;
+        self.gpu_pose = false;
+        self.seat_known = false;
+        self.seat_want = 0.0;
+    }
+
     fn pose_step(&mut self) -> f32 {
         // Between snapshots a person may have walked all the way from the pavement to
         // a seat. If the pose cannot cover the elapsed time, start on the current floor
@@ -973,15 +996,64 @@ impl PeopleView {
             let Some(st) = self.people.get_mut(&id) else {
                 continue;
             };
-            st.meshes = meshes;
             st.avatar = Some(a);
-            st.skins.clear();
-            st.skin_ready.clear();
-            st.skin_bones = None;
-            st.skinned = false;
-            st.gpu_pose = false;
-            st.seat_known = false;
-            st.seat_want = 0.0;
+            st.waits = None;
+            st.change_meshes(meshes);
+        }
+    }
+
+    /// Whether `ty` can be drawn in these clothes without reading a picture; has the missing
+    /// ones read on a worker if not.
+    fn pictures_read(
+        &mut self,
+        ty: &Arc<HumanType>,
+        variant: usize,
+        root: &std::path::Path,
+    ) -> bool {
+        let tkey = Arc::as_ptr(ty) as usize;
+        if self.warm.is_read((tkey, variant)) {
+            return true;
+        }
+        let dirs = ty.texture_dirs(root);
+        let mut missing: Vec<PathBuf> = Vec::new();
+        for (mi, hm) in ty.meshes.iter().enumerate() {
+            if self.gpu_materials.contains_key(&(tkey, variant, mi)) {
+                continue;
+            }
+            for m in &hm.materials {
+                if let Some(path) = avatars::material_texture(ty, &dirs, &m.texture, variant) {
+                    if !self.gpu_textures.contains_key(&path)
+                        && !self.warm.prepared.contains_key(&path)
+                        && !missing.contains(&path)
+                    {
+                        missing.push(path);
+                    }
+                }
+            }
+        }
+        missing.is_empty() || {
+            self.warm.read((tkey, variant), ty.clone(), missing);
+            false
+        }
+    }
+
+    /// Those who waited for their pictures get their meshes, one set of pictures a frame.
+    fn late_figures(&mut self, world: &World, renderer: &Renderer, scene: &mut Scene) {
+        let next = self.frame.people.iter().find_map(|p| {
+            let st = self.people.get(&p.id)?;
+            let ty = st.waits.as_ref()?;
+            let key = (Arc::as_ptr(ty) as usize, st.made_as.1);
+            self.warm
+                .is_read(key)
+                .then(|| (p.id, ty.clone(), key.1, p.position))
+        });
+        let Some((id, ty, variant, position)) = next else {
+            return;
+        };
+        let meshes = self.make_meshes(world, renderer, scene, &ty, variant, position);
+        if let Some(st) = self.people.get_mut(&id) {
+            st.waits = None;
+            st.change_meshes(meshes);
         }
     }
 
@@ -1001,6 +1073,8 @@ impl PeopleView {
         }
         let started = std::time::Instant::now();
         self.sync_frame = self.sync_frame.wrapping_add(1);
+        self.warm.take_done();
+        self.late_figures(world, renderer, scene);
         self.late_avatars(world, renderer, scene);
         let frame = std::mem::take(&mut self.frame);
         let eye = frame.eye;

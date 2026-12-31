@@ -395,6 +395,8 @@ pub(super) type Prepared = (
     Option<omsi_texture::pbr::PbrImages>,
 );
 
+type FigurePictures = ((usize, usize), Vec<(std::path::PathBuf, Prepared)>);
+
 /// The avatars whose textures are read on the workers before anybody is drawn with them.
 /// Read on the frame, an avatar that came into view for the first time cost 25-70 ms
 /// (colour, normal and opacity pictures of up to 2048 pixels decoded), and walking or
@@ -402,12 +404,12 @@ pub(super) type Prepared = (
 /// there, a person is drawn as the content's own human and changes into the avatar then.
 #[derive(Default)]
 pub(crate) struct Warm {
-    /// Avatars (by `Arc` address) whose pictures are read.
-    ready: hashbrown::HashSet<usize>,
-    /// Avatars being read.
-    reading: hashbrown::HashSet<usize>,
-    /// What the workers finished: the avatar and its pictures by file.
-    done: Arc<Mutex<Vec<(usize, Vec<(std::path::PathBuf, Prepared)>)>>>,
+    /// Figures (by `Arc` address and clothes) whose pictures are read.
+    ready: hashbrown::HashSet<(usize, usize)>,
+    /// Figures being read, kept alive so that no other takes their address.
+    reading: hashbrown::HashMap<(usize, usize), Arc<HumanType>>,
+    /// What the workers finished: the figure and its pictures by file.
+    done: Arc<Mutex<Vec<FigurePictures>>>,
     /// Pictures read and not uploaded yet, by file.
     pub(super) prepared: hashbrown::HashMap<std::path::PathBuf, Prepared>,
     /// The map's own figures being read ahead (see `Warm::map_figures`).
@@ -449,16 +451,12 @@ impl Warm {
         root: &std::path::Path,
         pbr_on: bool,
     ) -> bool {
-        for (k, list) in self.done.lock().drain(..) {
-            self.reading.remove(&k);
-            self.ready.insert(k);
-            self.prepared.extend(list);
-        }
-        let key = Arc::as_ptr(a) as usize;
+        self.take_done();
+        let key = (Arc::as_ptr(a) as usize, 0);
         if self.ready.contains(&key) {
             return true;
         }
-        if self.reading.insert(key) {
+        if self.reading.insert(key, a.clone()).is_none() {
             let (a, root, done) = (a.clone(), root.to_path_buf(), self.done.clone());
             omsi_scene::threads::background_pool().spawn(move || {
                 let dirs = a.texture_dirs(&root);
@@ -485,6 +483,41 @@ impl Warm {
             });
         }
         false
+    }
+
+    pub(super) fn take_done(&mut self) {
+        for (key, list) in self.done.lock().drain(..) {
+            self.reading.remove(&key);
+            self.ready.insert(key);
+            self.prepared.extend(list);
+        }
+    }
+
+    pub(super) fn is_read(&self, key: (usize, usize)) -> bool {
+        self.ready.contains(&key)
+    }
+
+    /// Read the pictures `paths` of figure `ty` (`key`: its address and clothes) on a worker.
+    pub(super) fn read(
+        &mut self,
+        key: (usize, usize),
+        ty: Arc<HumanType>,
+        paths: Vec<std::path::PathBuf>,
+    ) {
+        if self.reading.insert(key, ty).is_some() {
+            return;
+        }
+        let done = self.done.clone();
+        figure_pool().spawn(move || {
+            let list = paths
+                .into_iter()
+                .map(|path| {
+                    let data = omsi_texture::gpu::load_gpu(&path).ok();
+                    (path, (data.map(|(t, _)| Arc::new(t)), None))
+                })
+                .collect();
+            done.lock().push((key, list));
+        });
     }
 
     /// Let go of the pictures read ahead that somebody drawn meanwhile brought onto the card.
@@ -543,6 +576,20 @@ impl Warm {
             }
         }
     }
+}
+
+/// Apart from the shared background pool: people wait unseen for these, and that pool may be
+/// busy with textures for seconds.
+fn figure_pool() -> &'static rayon::ThreadPool {
+    static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
+    POOL.get_or_init(|| {
+        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+        rayon::ThreadPoolBuilder::new()
+            .num_threads((cores / 4).clamp(1, 4))
+            .thread_name(|i| format!("figure pictures {i}"))
+            .build()
+            .expect("figure pool")
+    })
 }
 
 /// Multiple read-ahead workers may be active while the figures list is growing.
