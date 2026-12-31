@@ -30,6 +30,7 @@ pub(crate) mod lost_property;
 mod menu_lists;
 mod menus;
 mod mouse;
+pub(crate) use mouse::vehicle_in_reach;
 mod mouse_grab;
 mod quick_actions;
 pub(crate) mod replay;

@@ -579,6 +579,9 @@ impl App {
                     return;
                 }
             }
+            if self.placed_bus_wheel(-amount * 40.0) {
+                return;
+            }
             if let (Some(w), Some((o, d, spread))) = (self.world.as_ref(), self.cursor_ray_now()) {
                 let blocked = self.player.as_ref().and_then(|p| p.opaque_body_hit(o, d));
                 if let Some(hit) = w
