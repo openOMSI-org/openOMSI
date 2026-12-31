@@ -2,11 +2,10 @@
 //! sight tests: the body of a bus that lists its blinds first.
 
 use crate::passes::{DrawPlan, FrameCtx, PassTimers};
-use crate::pipelines::common::*;
 use crate::*;
 
 /// How many times its sprite a lamp's glare quad is drawn (`GLARE_K` in corona.wgsl).
-pub(crate) const GLARE_K: f32 = 8.0;
+const GLARE_K: f32 = 8.0;
 
 impl Renderer {
     pub(crate) fn encode_lamp_sights(
@@ -161,4 +160,13 @@ fn turned_away(c: &GpuCorona, to_eye: Vec3) -> bool {
         0.0
     };
     outer - inner >= 0.0001 && angle >= outer && (angle >= outer + 0.6 || angle >= 1.65)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_glares_size_is_the_shaders() {
+        let scale = format!("const GLARE_K: f32 = {:?};", super::GLARE_K);
+        assert!(include_str!("../corona.wgsl").contains(&scale));
+    }
 }
