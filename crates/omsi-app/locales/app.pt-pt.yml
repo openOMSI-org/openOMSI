@@ -5703,3 +5703,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Um administrador deste servidor recusou o seu autocarro ({name}): os outros veem outro no lugar dele"
 "Keep cursor at steering point": "Manter o cursor no ponto de direção"
 "When mouse steering ends": "Ao desativar a condução com o rato"
+"Windshield imperfections": "Imperfeições do para-brisas"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Adiciona fissuras cosméticas, lascas de pedra e riscos finos ao para-brisas do autocarro do jogador; os limpa-para-brisas não os removem"

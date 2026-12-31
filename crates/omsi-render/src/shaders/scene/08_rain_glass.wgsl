@@ -803,6 +803,134 @@ fn glass_frost_color(amount: f32, lit: vec3<f32>) -> vec3<f32> {
     return mix(vec3<f32>(0.68, 0.76, 0.86), vec3<f32>(0.95, 0.98, 1.0), amount) * lit;
 }
 
+fn imp_hash1(n: f32) -> f32 {
+    return rain_hash4(vec2<f32>(n, n * 0.618 + 13.7)).x;
+}
+
+fn imp_seg_dist(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+    let ab = b - a;
+    let t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
+    return length(p - (a + ab * t));
+}
+
+fn imp_jagged_seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, seed: f32, amp: f32) -> f32 {
+    let ab = b - a;
+    let len_sq = max(dot(ab, ab), 1e-8);
+    let t = clamp(dot(p - a, ab) / len_sq, 0.0, 1.0);
+    let perp = vec2<f32>(-ab.y, ab.x) * inverseSqrt(len_sq);
+    let wobble = (sin(t * 17.3 + seed * 5.7) * 0.6 + sin(t * 41.1 + seed * 11.3) * 0.4) * amp * sin(t * 3.14159265);
+    return length(p - (a + ab * t + perp * wobble));
+}
+
+fn imp_chip(p: vec2<f32>, center: vec2<f32>, radius: f32, seed: f32, px: f32) -> vec2<f32> {
+    let d = p - center;
+    let r = length(d);
+    if (r > radius * 5.5 + px * 2.0) {
+        return vec2<f32>(0.0);
+    }
+    let pit = 1.0 - smoothstep(radius * 0.45, radius * 0.75 + px, r);
+    let ring = (1.0 - smoothstep(0.0, 0.001 + px * 0.9, abs(r - radius * 1.45))) * 0.55;
+    let safe_d = select(d, vec2<f32>(1e-6, 0.0), r < 1e-6);
+    let ang = atan2(safe_d.y, safe_d.x) + seed * 6.2831853;
+    let spokes = 5.0 + floor(imp_hash1(seed + 3.1) * 2.0);
+    let u = (ang / 6.2831853 + 0.5) * spokes;
+    let spoke_h = rain_hash4(vec2<f32>(floor(u), seed * 17.0));
+    let spoke_a = abs(fract(u) - 0.5) * 6.2831853 / spokes * r;
+    let leg_len = radius * (2.6 + 2.5 * spoke_h.x);
+    let leg = (1.0 - smoothstep(0.0003, 0.00075 + px * 0.85, spoke_a)) * (1.0 - smoothstep(leg_len * 0.65, leg_len, r)) * smoothstep(radius * 0.3, radius * 0.9, r);
+    return vec2<f32>(max(pit * 0.78, max(ring, leg * 0.58)), max(pit, leg * 0.75));
+}
+
+fn glass_imperfections_at(in: FsIn) -> vec2<f32> {
+    let raw = camera.glass.w;
+    if (raw <= 0.5) {
+        return vec2<f32>(0.0);
+    }
+    let b = pane_base_d(in.world, in.local, in.normal, false, dpdx(in.world), dpdy(in.world), dpdx(in.local), dpdy(in.local));
+    if (!b.ok || near_player_vehicle(in.world) < 0.5) {
+        return vec2<f32>(0.0);
+    }
+    let an = abs(b.nl);
+    let roof = an.z > max(an.x, an.y) * 2.0;
+    let facing_front = an.y > an.x * 1.1 && !roof;
+    let d_bus = in.world - camera.inside_a.xyz;
+    let bus_y = d_bus.x * camera.inside_a.w + d_bus.y * camera.inside_b.x - camera.inside_c.y;
+    let half_len = max(camera.inside_b.z, 1.0);
+    if (!facing_front || bus_y <= half_len * 0.25) {
+        return vec2<f32>(0.0);
+    }
+    let dist = length(camera.cam_pos.xyz - in.world);
+    let fade = 1.0 - smoothstep(10.0, 28.0, dist);
+    if (fade <= 0.001) {
+        return vec2<f32>(0.0);
+    }
+    let half_w = max(camera.inside_b.y, 0.8);
+    let half_h = max(camera.inside_b.w * 0.65, 0.6);
+    let p = vec2<f32>(b.l.x - camera.inside_c.x, b.l.z - camera.inside_c.z);
+    let px = max(b.px_area, 0.0008);
+    let seed = floor(raw - 0.5);
+    let r0 = rain_hash4(vec2<f32>(seed, 1.0));
+    let r1 = rain_hash4(vec2<f32>(seed, 2.0));
+    let r2 = rain_hash4(vec2<f32>(seed, 3.0));
+    let sx = select(-1.0, 1.0, r0.x > 0.5);
+    let c0 = vec2<f32>(sx * half_w * 0.94, (-0.38 + 0.52 * r0.y) * half_h);
+    let c1 = vec2<f32>(sx * half_w * (0.48 + 0.14 * r0.z), c0.y + (0.08 + 0.2 * r0.w) * half_h);
+    let c2 = vec2<f32>(sx * half_w * (0.12 + 0.16 * r1.x), c1.y + (-0.06 + 0.22 * r1.y) * half_h);
+    let c3 = vec2<f32>(c2.x - sx * (0.14 + 0.14 * r1.z) * half_w, c2.y + (0.05 + 0.16 * r1.w) * half_h);
+    let fork = vec2<f32>(c1.x - sx * (0.1 + 0.12 * r2.x) * half_w, c1.y + (-0.16 - 0.12 * r2.y) * half_h);
+    var crack_d = imp_jagged_seg(p, c0, c1, seed + 1.0, 0.012);
+    crack_d = min(crack_d, imp_jagged_seg(p, c1, c2, seed + 2.0, 0.014));
+    crack_d = min(crack_d, imp_jagged_seg(p, c2, c3, seed + 3.0, 0.01));
+    crack_d = min(crack_d, imp_jagged_seg(p, c1, fork, seed + 4.0, 0.008));
+    let u0 = vec2<f32>(-sx * half_w * (0.35 + 0.35 * r2.z), (0.18 + 0.3 * r2.w) * half_h);
+    let r3 = rain_hash4(vec2<f32>(seed, 4.0));
+    let u1 = u0 + vec2<f32>(sx * (0.22 + 0.16 * r3.x) * half_w, (-0.08 + 0.16 * r3.y) * half_h);
+    crack_d = min(crack_d, imp_jagged_seg(p, u0, u1, seed + 5.0, 0.009));
+    let crack_core = 1.0 - smoothstep(0.00085, 0.00085 + px * 1.15, crack_d);
+    let crack_halo = 1.0 - smoothstep(0.0024, 0.0024 + px * 1.6, crack_d);
+    let crack_a = max(crack_core * 0.72, crack_halo * 0.18);
+    var chip = vec2<f32>(0.0);
+    for (var i = 0; i < 3; i = i + 1) {
+        let fi = f32(i);
+        let ch = rain_hash4(vec2<f32>(seed + fi * 13.0, 10.0 + fi));
+        let pos = vec2<f32>((-0.72 + 1.44 * ch.x) * half_w, (-0.42 + 0.87 * ch.y) * half_h);
+        let rad = 0.0045 + 0.003 * ch.z;
+        let hit = imp_chip(p, pos, rad, seed + fi * 7.3 + ch.w * 5.0, px);
+        chip = max(chip, hit);
+    }
+    var scratch_d = 10.0;
+    for (var j = 0; j < 4; j = j + 1) {
+        let fj = f32(j);
+        let sh = rain_hash4(vec2<f32>(seed + fj * 19.0, 20.0 + fj));
+        let a = vec2<f32>((-0.8 + 1.6 * sh.x) * half_w, (-0.5 + 1.0 * sh.y) * half_h);
+        let ang = sh.z * 3.14159265;
+        let len = 0.12 + 0.2 * sh.w;
+        scratch_d = min(scratch_d, imp_seg_dist(p, a, a + vec2<f32>(cos(ang), sin(ang)) * len));
+    }
+    for (var k = 0; k < 2; k = k + 1) {
+        let fk = f32(k);
+        let ah = rain_hash4(vec2<f32>(seed + fk * 23.0, 30.0 + fk));
+        let pivot = vec2<f32>((-0.55 + 1.1 * fk + (ah.x - 0.5) * 0.2) * half_w, -half_h * 0.92);
+        let dp = p - pivot;
+        let r = length(dp);
+        let rad = (0.62 + 0.3 * ah.y) * half_h;
+        let ang = atan2(dp.y, select(dp.x, 1e-6, r < 1e-6));
+        let a0 = 0.65 + 0.6 * ah.z;
+        let a1 = a0 + 0.45 + 0.4 * ah.w;
+        if (ang > a0 && ang < a1) {
+            scratch_d = min(scratch_d, abs(r - rad));
+        }
+    }
+    let scratch_a = (1.0 - smoothstep(0.00055, 0.00055 + px * 1.1, scratch_d)) * 0.22;
+    let alpha = clamp(max(crack_a, max(chip.x, scratch_a)) * fade, 0.0, 0.88);
+    let core = clamp(max(crack_core, chip.y), 0.0, 1.0);
+    return vec2<f32>(alpha, core);
+}
+
+fn glass_imperfections_color(core: f32, lit: vec3<f32>) -> vec3<f32> {
+    return mix(vec3<f32>(0.74, 0.81, 0.88), vec3<f32>(0.96, 0.98, 1.0), core) * lit;
+}
+
 // Ice `ice` (cover `f`) over the wet glass's `col` (cover `a`): the water weighs by its own
 // cover, or its colour steps in where the last trace of it ends, along the wiped field.
 fn frost_over(col: vec3<f32>, a: f32, ice: vec3<f32>, f: f32) -> vec4<f32> {

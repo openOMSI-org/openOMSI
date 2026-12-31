@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "En admin på den här servern nekade din buss ({name}): de andra ser en annan i dess ställe"
 "Keep cursor at steering point": "Låt pekaren stå kvar vid styrpunkten"
 "When mouse steering ends": "När musstyrningen stängs av"
+"Windshield imperfections": "Skavanker på vindrutan"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Lägger till kosmetiska sprickor, stenskott och fina repor på spelarbussens vindruta; torkarna tar inte bort dem"

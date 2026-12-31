@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin ovog servera je odbio tvoj autobus ({name}): ostali vide drugi umesto njega"
 "Keep cursor at steering point": "Остави курсор на тачки управљања"
 "When mouse steering ends": "При искључивању управљања мишем"
+"Windshield imperfections": "Несавршености ветробрана"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Додаје козметичке пукотине, оштећења од каменчића и фине огреботине на ветробран аутобуса играча; брисачи их не уклањају"

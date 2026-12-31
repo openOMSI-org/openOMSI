@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Een beheerder van deze server heeft je bus ({name}) geweigerd: de anderen zien er een andere voor in de plaats"
 "Keep cursor at steering point": "Cursor op het stuurpunt laten staan"
 "When mouse steering ends": "Bij uitschakelen van muisbesturing"
+"Windshield imperfections": "Onvolkomenheden in de voorruit"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Voegt cosmetische barsten, steenslag en fijne krassen toe aan de voorruit van de spelersbus; de ruitenwissers verwijderen ze niet"

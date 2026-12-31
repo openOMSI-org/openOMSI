@@ -11430,3 +11430,7 @@ _version: 2
   en: "Keep cursor at steering point"
 "When mouse steering ends":
   en: "When mouse steering ends"
+"Windshield imperfections":
+  en: "Windshield imperfections"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them":
+  en: "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them"

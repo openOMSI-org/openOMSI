@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ამ სერვერის ადმინმა უარყო თქვენი ავტობუსი ({name}): სხვები მის ადგილას სხვას ხედავენ"
 "Keep cursor at steering point": "კურსორის დატოვება მართვის წერტილში"
 "When mouse steering ends": "მაუსით მართვის გამორთვისას"
+"Windshield imperfections": "საქარე მინის ნაკლოვანებები"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "მოთამაშის ავტობუსის საქარე მინას ამატებს კოსმეტიკურ ბზარებს, ქვის ნაკაწრებსა და წვრილ ხაზებს; საწმენდები მათ არ აშორებს"

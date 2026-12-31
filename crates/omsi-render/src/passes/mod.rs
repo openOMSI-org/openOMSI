@@ -29,7 +29,7 @@ pub(crate) use headlamp_shadow::{
 #[cfg(test)]
 pub(crate) use prepass::occlusion_reach;
 #[cfg(test)]
-pub(crate) use setup::{glass_picture_needed, skin_out_of_sight};
+pub(crate) use setup::{glass_picture_needed, skin_out_of_sight, windshield_imperfections_uniform};
 pub(crate) use shadow::{CabinMotion, LampTiles};
 pub(crate) use shadow_plan::ShadowPlan;
 pub(crate) use shadow_sweep::SunSweep;

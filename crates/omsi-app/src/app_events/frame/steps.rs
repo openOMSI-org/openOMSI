@@ -774,6 +774,10 @@ pub(crate) fn picture_lighting(
     } else {
         0.0
     };
+    if settings.windshield_imperfections {
+        lighting.windshield_imperfections = 1.0;
+        lighting.windshield_imperfections_seed = driven.map_or(0, |v| v.windshield_seed());
+    }
     lighting.glass_defrost = omsi_weather::condensation::defrost(cabin_air);
     lighting.glass_snow = driven.is_some_and(|v| v.glass_holds_snow());
     lighting.cabin_light = inside.map(|v| v.interior_light()).unwrap_or(0.0);

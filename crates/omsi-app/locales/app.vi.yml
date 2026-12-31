@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Quản trị viên của máy chủ này đã từ chối xe buýt của bạn ({name}): người khác thấy một xe khác thay thế"
 "Keep cursor at steering point": "Giữ con trỏ tại điểm lái"
 "When mouse steering ends": "Khi tắt điều khiển lái bằng chuột"
+"Windshield imperfections": "Khuyết điểm kính chắn gió"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Thêm vết nứt, vết đá văng và vết xước mảnh mang tính thẩm mỹ lên kính chắn gió xe buýt của người chơi; cần gạt nước không xóa được"

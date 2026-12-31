@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Pentadbir pelayan ini menolak bas anda ({name}): pemain lain melihat bas lain di tempatnya"
 "Keep cursor at steering point": "Kekalkan kursor pada titik stereng"
 "When mouse steering ends": "Apabila stereng tetikus dimatikan"
+"Windshield imperfections": "Ketidaksempurnaan cermin depan"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Menambah retakan kosmetik, serpihan batu dan calar halus pada cermin depan bas pemain; pengelap tidak menghilangkannya"

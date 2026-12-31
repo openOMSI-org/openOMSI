@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un administrateur de ce serveur a refusé votre bus ({name}) : les autres en voient un autre à sa place"
 "Keep cursor at steering point": "Garder le curseur au point de braquage"
 "When mouse steering ends": "À la désactivation de la conduite à la souris"
+"Windshield imperfections": "Imperfections du pare-brise"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Ajoute des fissures cosmétiques, des éclats de pierre et de fines rayures sur le pare-brise du bus du joueur; les essuie-glaces ne les enlèvent pas"

@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Адміністратар гэтага сервера адхіліў ваш аўтобус ({name}): іншыя бачаць замест яго другі"
 "Keep cursor at steering point": "Пакідаць курсор у кропцы кіравання"
 "When mouse steering ends": "Пасля выключэння кіравання мышшу"
+"Windshield imperfections": "Дэфекты лабавога шкла"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Дадае касметычныя расколіны, сколы ад камянёў і дробныя драпіны на лабавое шкло аўтобуса гульца; шклоачышчальнікі іх не выдаляюць"

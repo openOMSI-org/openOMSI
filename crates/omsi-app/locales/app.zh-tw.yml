@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "此伺服器的管理員拒絕了你的公車（{name}）：其他人看到的是另一輛"
 "Keep cursor at steering point": "將游標留在轉向位置"
 "When mouse steering ends": "關閉滑鼠轉向時"
+"Windshield imperfections": "擋風玻璃瑕疵"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "為玩家巴士的擋風玻璃加入外觀裂紋、石子撞痕與細微刮痕；雨刷不會將其清除"

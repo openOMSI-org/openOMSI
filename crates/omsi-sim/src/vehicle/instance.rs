@@ -27,6 +27,26 @@ impl VehicleInstance {
             .unwrap_or_default()
     }
 
+    pub fn windshield_seed(&self) -> u32 {
+        let mut h = 0x811c_9dc5u32;
+        for key in ["number", "ident"] {
+            if let Some(s) = self
+                .ty
+                .program
+                .str_var(key)
+                .and_then(|i| self.state.str_vars.get(i as usize))
+            {
+                for b in s.bytes() {
+                    h ^= u32::from(b);
+                    h = h.wrapping_mul(0x0100_0193);
+                }
+            }
+            h ^= 0xff;
+            h = h.wrapping_mul(0x0100_0193);
+        }
+        h
+    }
+
     /// The compression of every sprung wheel of every coupled part, for force feedback (#3745).
     /// The part writes the negative of this into the leading bus's `Axle_Suspension_*` variables
     /// each frame, while its `RigidBody` has no wheels of its own.

@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Осы сервердің әкімшісі автобусыңызды ({name}) қабылдамады: басқалар оның орнына басқасын көреді"
 "Keep cursor at steering point": "Меңзерді басқару нүктесінде қалдыру"
 "When mouse steering ends": "Тінтуірмен басқаруды өшіргенде"
+"Windshield imperfections": "Алдыңғы әйнектің ақаулары"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Ойыншы автобусының алдыңғы әйнегіне сәндік жарықтар, тас іздері мен ұсақ сызаттар қосады; тазалағыштар оларды кетірмейді"

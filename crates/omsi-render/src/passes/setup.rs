@@ -1032,6 +1032,14 @@ impl Renderer {
     }
 }
 
+pub(crate) fn windshield_imperfections_uniform(amount: f32, seed: u32) -> f32 {
+    if amount > 0.001 {
+        1.0 + (seed % 1024) as f32
+    } else {
+        0.0
+    }
+}
+
 /// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
 /// panes, how far its defroster has cleared the windscreen, and whether it holds snow.
 fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
@@ -1040,7 +1048,10 @@ fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
         lighting.glass_frost.clamp(0.0, 1.0),
         lighting.glass_defrost.clamp(0.0, 1.0),
         f32::from(frozen),
-        0.0,
+        windshield_imperfections_uniform(
+            lighting.windshield_imperfections,
+            lighting.windshield_imperfections_seed,
+        ),
     ]
 }
 

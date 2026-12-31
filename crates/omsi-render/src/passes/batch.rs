@@ -281,7 +281,7 @@ fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
     exclude_texture: Option<TextureId>,
-    frost_on: bool,
+    keep_film_on: bool,
     dirt: &DirtReach,
     look: Look,
     unlit: bool,
@@ -316,8 +316,8 @@ fn blended_items(
             // original, whose blend takes it out whole; drawn anyway it ran the full
             // shading over the whole windscreen for nothing - a bus's cab view had
             // three or four such screen-sized layers.
-            let keep_frost = frost_on && inst.ordered && mat.uniform.emissive[3] > 1.5;
-            if !keep_frost
+            let keep_film = keep_film_on && inst.ordered && mat.uniform.emissive[3] > 1.5;
+            if !keep_film
                 && mat.alpha == AlphaMode::Blend
                 && inst
                     .slot_alpha
@@ -556,7 +556,7 @@ impl Renderer {
                     scene,
                     keyed,
                     exclude_texture,
-                    f.with_overlays && f.lighting.glass_frost > 0.001,
+                    f.with_overlays && f.lighting.glass_overlay_on(),
                     dirt,
                     look,
                     unlit_set,

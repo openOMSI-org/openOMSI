@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Správce tohoto serveru odmítl tvůj autobus ({name}): ostatní místo něj vidí jiný"
 "Keep cursor at steering point": "Ponechat kurzor v bodě řízení"
 "When mouse steering ends": "Při vypnutí řízení myší"
+"Windshield imperfections": "Nedokonalosti čelního skla"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Přidává kosmetické praskliny, odštěpky od kamínků a jemné škrábance na čelní sklo autobusu hráče; stěrače je neodstraní"

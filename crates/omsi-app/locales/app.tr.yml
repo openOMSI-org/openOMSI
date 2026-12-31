@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Bu sunucunun bir yöneticisi otobüsünü ({name}) reddetti: diğerleri yerine başka birini görüyor"
 "Keep cursor at steering point": "İmleci direksiyon noktasında tut"
 "When mouse steering ends": "Fareyle direksiyon kapatıldığında"
+"Windshield imperfections": "Ön cam kusurları"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Oyuncu otobüsünün ön camına kozmetik çatlaklar, taş izleri ve ince çizikler ekler; silecekler bunları temizlemez"

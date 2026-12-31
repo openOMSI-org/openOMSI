@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Administrator tego serwera odrzucił twój autobus ({name}): inni widzą w jego miejscu inny"
 "Keep cursor at steering point": "Pozostaw kursor w punkcie sterowania"
 "When mouse steering ends": "Po wyłączeniu sterowania myszą"
+"Windshield imperfections": "Uszkodzenia przedniej szyby"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Dodaje kosmetyczne pęknięcia, odpryski od kamieni i drobne rysy na przedniej szybie autobusu gracza; wycieraczki ich nie usuwają"

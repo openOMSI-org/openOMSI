@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "A szerver egyik adminja elutasította a buszodat ({name}): a többiek egy másikat látnak helyette"
 "Keep cursor at steering point": "A kurzor maradjon a kormányzás helyén"
 "When mouse steering ends": "Az egérkormányzás kikapcsolásakor"
+"Windshield imperfections": "Szélvédő-hibák"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Esztétikai repedéseket, kőfelverődéseket és finom karcokat ad a játékos buszának szélvédőjéhez; az ablaktörlők nem tüntetik el őket"
