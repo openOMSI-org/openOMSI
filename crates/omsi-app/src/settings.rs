@@ -513,7 +513,6 @@ pub struct Settings {
     pub audio_surround: bool,
     /// `[3d]` sounds placed around the head; buildings that hide sounds, and echoes.
     pub audio_headphones: String,
-    /// The selected audio output device ID; empty follows the system default.
     pub audio_output: String, pub audio_acoustics: bool,
     /// OMSI's `[sound_maxcount]`: how many sound entries the sound packs nearest the camera
     /// may have before the farther ones fall silent (see `omsi_audio::packs`); 200 as in

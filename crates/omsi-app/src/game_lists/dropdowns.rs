@@ -161,7 +161,10 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
             v
         }
         "sel audio_output" => {
-            let selected = settings_file()["audio_output"].as_str().unwrap_or("").to_string();
+            let selected = settings_file()["audio_output"]
+                .as_str()
+                .unwrap_or("")
+                .to_string();
             let outputs = omsi_audio::mixer::output_devices();
             let mut items = vec![(tr("System default"), "pick audio_output ".to_string())];
             if !selected.is_empty() && !outputs.iter().any(|(id, _)| id == &selected) {

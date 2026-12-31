@@ -591,7 +591,10 @@ fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
 }
 
 fn audio_output_row(file: &serde_json::Value) -> Option<(String, String)> {
-    let selected = file.get("audio_output").and_then(|v| v.as_str()).unwrap_or("");
+    let selected = file
+        .get("audio_output")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let outputs = omsi_audio::mixer::output_devices();
     let label = if selected.is_empty() {
         "System default"
@@ -602,7 +605,13 @@ fn audio_output_row(file: &serde_json::Value) -> Option<(String, String)> {
             .map_or("Saved output unavailable", |(_, name)| name.as_str())
     };
     Some((
-        row("Audio output", 'o', label, "Where the game plays its sound", None),
+        row(
+            "Audio output",
+            'o',
+            label,
+            "Where the game plays its sound",
+            None,
+        ),
         "sel audio_output".into(),
     ))
 }
