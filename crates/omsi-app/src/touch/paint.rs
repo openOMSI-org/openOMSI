@@ -352,7 +352,7 @@ impl App {
                 }
             }
         }
-        if let Some((note, left)) = t.note.clone() {
+        if let Some((note, left)) = t.note.clone().filter(|_| self.menus.notices.is_empty()) {
             let a = left.clamp(0.0, 0.4) / 0.4;
             let s = omsi_ui::tr(&note).to_string();
             let [x0, x1, y] = room.unwrap_or([0.0, w, 60.0 * u]);
