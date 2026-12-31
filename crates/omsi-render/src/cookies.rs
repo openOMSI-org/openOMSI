@@ -242,8 +242,6 @@ mod tests {
         assert!((corner.z - c.bounding_cos()).abs() < 1e-5);
     }
 
-    /// A frame's layers follow the lights in the buffer, and the fields say where; a frame
-    /// without a picture lit adds nothing.
     #[test]
     fn a_lamp_waits_for_its_picture_until_it_is_there_or_unreadable() {
         let atlas = CookieAtlas::new();
@@ -260,6 +258,8 @@ mod tests {
         assert!(atlas.waits_for(3));
     }
 
+    /// A frame's layers follow the lights in the buffer, and the fields say where; a frame
+    /// without a picture lit adds nothing.
     #[test]
     fn the_layers_ride_after_the_lights() {
         let atlas = CookieAtlas::new();
