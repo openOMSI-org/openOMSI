@@ -7,7 +7,7 @@ final class SharedScript {
     static let settings = ["settings-values", "settings-schema", "settings-layout", "settings-native"]
     static let controllers = ["device-match", "dead-zones", "action-names", "controller-model", "wheel-to-test"]
     static let network = ["tour-lists", "network"]
-    static let career = ["career-text", "career-model", "company-model"]
+    static let career = ["career-text", "career-model", "company-model", "shared-company-model"]
 
     private let context = JSContext()
 

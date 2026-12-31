@@ -1,0 +1,130 @@
+// The board of a company with several players: who drives which trip, and when each can drive.
+
+import { html, useEffect, useState } from '../../vendor/preact-htm.js';
+import { toast, useStore } from '../store.js';
+import { t, clockTime, language } from '../i18n.js';
+import { call } from '../api.js';
+import { Icon } from '../icons.js';
+import { Button, Card, Empty, Field, Notice, Select, Spinner, Tag } from '../ui.js';
+import { busName, choose, curBus, mapName } from '../data.js';
+import { BusPicker } from './bus-picker.js';
+import { LineSign, LENGTHS, cash, drive } from './career.js';
+import { boardRows, daysAfter, openDuties, roleMay, weekdayOf } from '../shared-company-model.js';
+
+const DAYS_SHOWN = 15;
+const STATES = { reserved: ['Reserved'], driving: ['On the road', 'warn'], done: ['Driven', 'ok'], missed: ['Missed', 'danger'] };
+const dayName = (day, weekday = 'long') => new Date(day + 'T12:00:00').toLocaleDateString(language(), { weekday, day: 'numeric', month: 'short' });
+const weekdays = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2024, 0, 1 + i, 12)));
+
+function Trip({ shift, children }) {
+  const format = useStore().settings?.time_format;
+  return html`<div class="list-item" style="flex-wrap:wrap">
+    <${LineSign} line=${shift.line} />
+    <div class="grow" style="min-width:130px">
+      <div class="title ellipsis">${clockTime(shift.start / 60, format)} - ${clockTime(shift.end / 60, format)} | ${shift.from} - ${shift.to}</div>
+      <div class="sub">${t(shift.trips === 1 ? '1 trip, {km} km' : '{n} trips, {km} km', { n: shift.trips, km: Math.round(shift.km) })}</div>
+    </div>
+    ${children}
+  </div>`;
+}
+
+function Mine({ told, act, onTold }) {
+  const s = useStore();
+  const [on, setOn] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const running = s.poll.instances?.length > 0;
+  useEffect(() => {
+    let here = true;
+    call('shared_company_on_duty').then((d) => here && setOn(d), () => {});
+    return () => (here = false);
+  }, [told, running]);
+  const once = (f) => async () => {
+    setBusy(true);
+    await f().catch((e) => toast(t(e.message), 'error'));
+    setBusy(false);
+  };
+  const go = async (duty) => {
+    if (!curBus()) return toast(t('Choose a bus'), 'error');
+    const now = await call('shared_company_start_duty', { id: told.id, duty: duty.id });
+    onTold(now);
+    await drive(duty.shift, now.drive_on, Math.min(now.driven, duty.shift.trips - 1));
+  };
+  const duties = openDuties(told.company.board, told.me);
+  return html`<${Card} title="Your shifts" actions=${duties.length > 0 && html`<${Button} small icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>`}>
+    ${!duties.length ? html`<${Empty} icon="calendar" text="Nothing planned. Take a trip on the board below." />` : html`<div class="list" style="margin:0 -8px">${duties.map((d) => {
+      const here = on?.company === told.id && on.duty === d.id;
+      const driven = here ? on.driven : 0;
+      return html`<${Trip} key=${d.id} shift=${d.shift}>
+        <${Tag}>${dayName(d.date)}</${Tag}>
+        ${d.state === 'driving' && html`<span class="muted small">${driven ? t('{n} of {all} trips driven', { n: driven, all: d.shift.trips }) : t(running ? STATES.driving[0] : 'No trip finished yet.')}</span>`}
+        ${driven > 0 && html`<${Button} small kind="primary" icon="check" label="End the shift" title="The company and you are paid for the trips you have driven" disabled=${busy || running} onClick=${once(async () => onTold(await call('shared_company_end_duty')))} />`}
+        ${driven < d.shift.trips && html`<${Button} small kind=${driven ? '' : 'primary'} icon="play" label=${d.state === 'driving' ? 'Drive on' : 'Drive'} disabled=${busy || running || !s.vehicles} onClick=${once(() => go(d))} />`}
+        ${!driven && html`<${Button} small kind="ghost" label="Put the shift back" disabled=${busy || running} onClick=${() => act({ do: 'drop_duty', duty: d.id })} />`}
+      </${Trip}>`;
+    })}</div>`}
+    ${picking && html`<${BusPicker} onTake=${choose} onClose=${() => setPicking(false)} />`}
+  </${Card}>`;
+}
+
+function Plan({ told, act, role }) {
+  const c = told.company;
+  const plans = roleMay(role, 'plan');
+  const [day, setDay] = useState(told.today);
+  const [key, setKey] = useState('');
+  const [minutes, setMinutes] = useState('60');
+  const [read, setRead] = useState({});
+  const date = day < told.today ? told.today : day;
+  const contract = c.firm.contracts.find((x) => x.id === key) || c.firm.contracts[0];
+  const asked = contract && JSON.stringify([contract.map, contract.line, date, minutes]);
+  useEffect(() => {
+    if (!asked) return;
+    let here = true;
+    const keep = (r) => here && setRead({ asked, ...r });
+    call('shared_company_shifts', { map: contract.map, line: contract.line, date, minutes: Number(minutes) }).then((shifts) => keep({ shifts }), (e) => keep({ shifts: [], error: e.message }));
+    return () => (here = false);
+  }, [asked]);
+  if (!contract) return html`<${Card} title="Who drives what"><${Empty} icon="route" text="The company serves no line yet. A director signs the first one under Lines." /></${Card}>`;
+  const names = Object.fromEntries(c.members.map((m) => [m.id, m.name]));
+  const others = c.members.filter((m) => m.id !== told.me).map((m) => [m.id, m.free?.[weekdayOf(date)] ? t('{name} (free)', { name: m.name }) : m.name]);
+  const take = (shift, member) => act({ do: 'take_duty', member, date, shift });
+  const rows = read.asked === asked && boardRows(read.shifts, c.board, date, contract);
+  return html`<${Card} title="Who drives what"><div class="stack">
+    <div class="grid-3">
+      <${Field} label="Day"><${Select} raw value=${date} options=${Array.from({ length: DAYS_SHOWN }, (_, i) => daysAfter(told.today, i)).map((d) => [d, dayName(d)])} onChange=${setDay} /></${Field}>
+      <${Field} label="Line"><${Select} raw value=${contract.id} options=${c.firm.contracts.map((x) => [x.id, `${x.line} | ${mapName(x.map)}`])} onChange=${setKey} /></${Field}>
+      <${Field} label="Length of a shift"><${Select} value=${minutes} options=${LENGTHS} onChange=${setMinutes} /></${Field}>
+    </div>
+    ${read.asked === asked && read.error && html`<${Notice} kind="warn">${t(read.error)}</${Notice}>`}
+    ${!rows ? html`<${Spinner} />` : !rows.length ? !read.error && html`<${Empty} icon="calendar" text="This line does not run that day." />` : html`<div class="list board-trips">${rows.map(({ shift, duty }) => html`<${Trip} key=${duty?.id || `${shift.tour}|${shift.first}`} shift=${shift}>
+      ${duty
+        ? html`<b class="ellipsis">${names[duty.member] || t('Somebody who has left')}</b>
+            ${duty.pay > 0 && html`<span class="num muted">${cash(duty.pay)}</span>`}
+            <${Tag} kind=${STATES[duty.state][1]}>${t(STATES[duty.state][0])}</${Tag}>
+            ${plans && duty.member !== told.me && ['reserved', 'driving'].includes(duty.state) && html`<${Button} small kind="ghost" label="Take it back" onClick=${() => act({ do: 'drop_duty', duty: duty.id })} />`}`
+        : html`${plans && others.length > 0 && html`<div style="flex:none;width:170px"><${Select} raw value="" options=${[['', t('Give it to…')], ...others]} aria=${t('Give it to…')} onChange=${(m) => m && take(shift, m)} /></div>`}
+            <${Button} small kind="primary" label="Take it" onClick=${() => take(shift, told.me)} />`}
+    </${Trip}>`)}</div>`}
+  </div></${Card}>`;
+}
+
+function Free({ told, act }) {
+  const short = (d) => d.toLocaleDateString(language(), { weekday: 'short', timeZone: 'UTC' });
+  const long = (d) => d.toLocaleDateString(language(), { weekday: 'long', timeZone: 'UTC' });
+  return html`<${Card} title="Who can drive when" hint="Press the days you can drive, so that others can plan with you."><div class="free-days">
+    <span></span>${weekdays.map((d) => html`<span class="muted small">${short(d)}</span>`)}
+    ${told.company.members.map((m) => html`<b class="ellipsis" key=${m.id}>${m.name}</b>${weekdays.map((d, i) => {
+      const free = !!m.free?.[i];
+      const sign = free && html`<${Icon} name="check" size=${16} />`;
+      return m.id === told.me
+        ? html`<button type="button" class=${free ? 'on' : ''} aria-pressed=${free} aria-label=${long(d)} onClick=${() => act({ do: 'free', days: weekdays.map((_, k) => !!m.free?.[k] !== (k === i)) })}>${sign}</button>`
+        : html`<span class=${free ? 'on' : ''} role="img" aria-label=${free ? long(d) : ''}>${sign}</span>`;
+    })}`)}
+  </div></${Card}>`;
+}
+
+export const Board = ({ told, act, onTold, role }) => html`<div class="stack">
+  <${Mine} told=${told} act=${act} onTold=${onTold} />
+  <${Plan} told=${told} act=${act} role=${role} />
+  <${Free} told=${told} act=${act} />
+</div>`;

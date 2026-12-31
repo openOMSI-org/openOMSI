@@ -6,8 +6,12 @@ import { S, toast, useStore } from '../store.js';
 import { t } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
-import { Button, Card, Dialog, Empty, Field, Input, Notice, Select, Spinner, Tag, Toggle, useConfirm } from '../ui.js';
-import { roleChoices, newCode } from '../shared-company-model.js';
+import { Button, Card, Dialog, Empty, Field, Input, Notice, Select, Spinner, Tabs, Tag, Toggle, useConfirm } from '../ui.js';
+import { mapName } from '../data.js';
+import { cash } from './career.js';
+import { OfficePage, TABS } from './career-office.js';
+import { Board } from './shared-board.js';
+import { roleChoices, newCode, officeOpen, orderOf, roleMay } from '../shared-company-model.js';
 
 const ROLES = { director: 'Director', dispatcher: 'Planner', workshop: 'Mechanic', driver: 'Driver', trainee: 'Trainee' };
 const EVERY_MS = 15000;
@@ -52,7 +56,44 @@ function Person({ p, told, children }) {
   </div>`;
 }
 
-function Detail({ told, act }) {
+/** Once a week somebody brings the lines of a map and buses to buy. */
+function OpenOffice({ told, onTold }) {
+  const s = useStore();
+  const c = told.company;
+  const [map, setMap] = useState('');
+  const [busy, setBusy] = useState(false);
+  const maps = (s.maps || []).map((m) => m.file);
+  const usual = c.firm.contracts[0]?.map || c.lines[0]?.map || s.choice?.map;
+  const file = map || maps.find((m) => mapName(m) === mapName(usual)) || maps[0] || '';
+  const open = async () => {
+    setBusy(true);
+    await call('shared_company_open_week', { id: told.id, map: file }).then(onTold, failed);
+    setBusy(false);
+  };
+  return html`<${Card} title="Open the office for this week" hint="The town offers the lines of this map, and dealers offer buses you have."><div class="row wrap">
+    <div class="grow" style="min-width:200px"><${Select} raw value=${file} options=${maps.map((m) => [m, mapName(m)])} onChange=${setMap} aria=${t('Map')} /></div>
+    ${busy && html`<${Spinner} />`}
+    <${Button} kind="primary" icon="check" label="Open the office" disabled=${busy || !file} onClick=${open} />
+  </div></${Card}>`;
+}
+
+function Detail({ told, act, onTold }) {
+  const [tab, setTab] = useState('board');
+  const c = told.company;
+  const role = c.members.find((m) => m.id === told.me)?.role;
+  const desk = { shared: true, may: (op) => roleMay(role, op), act: (op, args) => act(orderOf(op, args)) };
+  const view = { prices: told.prices, career: { firm: c.firm, money: c.money, ledger: c.ledger, date: told.today, map: '', chapter: 6 } };
+  return html`<div class="stack career shared-office">
+    <div class="row wrap"><h2 class="grow ellipsis" style="margin:0">${c.name}</h2><span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></div>
+    ${!officeOpen(c, told.today) && roleMay(role, 'plan') && html`<${OpenOffice} told=${told} onTold=${onTold} />`}
+    <${Tabs} value=${tab} options=${[['board', 'Board'], ['members', 'Members'], ...TABS]} onChange=${setTab} />
+    ${tab === 'board' ? html`<${Board} told=${told} act=${act} onTold=${onTold} role=${role} />`
+      : tab === 'members' ? html`<${Members} told=${told} act=${act} />`
+      : html`<${OfficePage} tab=${tab} view=${view} desk=${desk} />`}
+  </div>`;
+}
+
+function Members({ told, act }) {
   const [ask, confirm] = useConfirm();
   const c = told.company;
   const mine = c.members.find((m) => m.id === told.me)?.role;
@@ -147,11 +188,11 @@ export function SharedCompanies() {
   }, [id]);
   if (!open) return null;
   const pick = (c) => call('shared_company_look', { id: c.id }).then(show, (e) => (failed(e), setTold(null), look()));
-  const act = (order) => call('shared_company_do', { id, act: order }).then(show, (e) => (failed(e), look()));
+  const act = (order) => call('shared_company_do', { id, act: order }).then((a) => show(a).then(() => a), (e) => (failed(e), look(), undefined));
   const name = S.config?.profile || '';
   const you = { id: 'player', label: 'Your name', max: 32, value: name };
   return html`<div class="stack">
-    <${Card} title="Companies with other players" actions=${html`<${Button} small label="Join a company" onClick=${() => setDialog('join')} /><${Button} small kind="primary" icon="plus" label="Found a company" onClick=${() => setDialog('found')} />`}>
+    <${Card} class="shared-list" title="Companies with other players" actions=${html`<${Button} small label="Join a company" onClick=${() => setDialog('join')} /><${Button} small kind="primary" icon="plus" label="Found a company" onClick=${() => setDialog('found')} />`}>
       ${error ? html`<${Notice} kind="warn">${t(error)}</${Notice}>` : !player ? html`<${Spinner} />` : !player.companies.length
         ? html`<${Empty} icon="users" text="Run a company together. It is there when you are not, and nobody has to host." />`
         : html`<div class="list" style="margin:0 -8px">${player.companies.map((c) => html`<div class=${'list-item' + (c.id === id ? ' on' : '')} key=${c.id} role="button" tabindex="0" onClick=${() => pick(c)} onKeyDown=${(e) => e.key === 'Enter' && e.target === e.currentTarget && pick(c)}>
@@ -159,7 +200,7 @@ export function SharedCompanies() {
             ${c.waiting && html`<${Button} small label="Cancel" onClick=${(e) => (e.stopPropagation(), call('shared_company_do', { id: c.id, act: { do: 'leave' } }).then(show, (x) => (failed(x), look())))} />`}
           </div>`)}</div>`}
     </${Card}>
-    ${told && html`<${Detail} key=${id} told=${told} act=${act} />`}
+    ${told && html`<${Detail} key=${id} told=${told} act=${act} onTold=${setTold} />`}
     ${player && html`<${Devices} player=${player} run=${run} />`}
     ${dialog === 'found' && html`<${Ask} title="Found a company" yes="Create" fields=${[{ id: 'name', label: 'Company name', max: 48 }, { id: 'depot', label: 'Depot name', max: 48 }, you]} onSave=${(v) => call('shared_company_found', v).then(show)} onClose=${() => setDialog(null)} />`}
     ${dialog === 'join' && html`<${Ask} title="Join a company" yes="Join" fields=${[{ id: 'invitation', label: 'Invitation', max: 120 }, you]} onSave=${(v) => call('shared_company_join', v).then(show)} onClose=${() => setDialog(null)} />`}

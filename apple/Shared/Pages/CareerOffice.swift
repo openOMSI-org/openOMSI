@@ -30,12 +30,36 @@ struct Office: View {
         }
         .scrollIndicators(.never)
         .task { m.loadCompanies(store) }
-        switch m.office {
-        case "buses": Buses(v: v, f: f)
-        case "staff": Staff(v: v, f: f)
-        case "lines": Lines(v: v, f: f)
-        case "depots": Depots(v: v, f: f)
-        default: Accounts(v: v, f: f)
+        let c = v.career
+        OfficeTab(tab: m.office, desk: OfficeDesk(prices: v.prices, money: c.money, ledger: c.ledger, date: c.date, map: c.map, chapter: c.chapter) { await m.act(store, $0, $1) != nil }, f: f)
+    }
+}
+
+/// What the tabs of an office show, how they do things and what the player may do.
+struct OfficeDesk {
+    var prices: CareerView.Prices
+    var money: Int
+    var ledger: [CareerEntry]
+    var date: String
+    var map: String
+    var chapter: Int
+    var shared = false
+    var may: (String) -> Bool = { _ in true }
+    var act: @MainActor (String, [String: Any]) async -> Bool
+}
+
+struct OfficeTab: View {
+    var tab: String
+    var desk: OfficeDesk
+    var f: Firm
+
+    var body: some View {
+        switch tab {
+        case "buses": Buses(desk: desk, f: f)
+        case "staff": Staff(desk: desk, f: f)
+        case "lines": Lines(desk: desk, f: f)
+        case "depots": Depots(desk: desk, f: f)
+        default: Accounts(desk: desk, f: f)
         }
     }
 }
@@ -106,11 +130,11 @@ private struct Asked: Identifiable {
 
 private struct Asks: ViewModifier {
     @Binding var asked: Asked?
-    @Environment(LauncherStore.self) private var store
+    var desk: OfficeDesk
 
     func body(content: Content) -> some View {
         content.confirm(asked?.title ?? "", item: $asked) { a in
-            Button(a.yes, role: .destructive) { Task { await CareerModel.shared.act(store, a.op, ["id": a.id]) } }
+            Button(a.yes, role: .destructive) { Task { _ = await desk.act(a.op, ["id": a.id]) } }
         } message: { a in
             Text(verbatim: a.text)
         }
@@ -120,13 +144,13 @@ private struct Asks: ViewModifier {
 // --- the accounts ------------------------------------------------------------------------------
 
 private struct Accounts: View {
-    var v: CareerView
+    var desk: OfficeDesk
     var f: Firm
     @Environment(LauncherStore.self) private var store
     @State private var m = CareerModel.shared
 
     var body: some View {
-        let step = min(5000, v.prices.credit)
+        let step = min(5000, desk.prices.credit)
         Columns {
             Block(title: "This week") {
                 side("Income", f.week.income, 1)
@@ -136,13 +160,15 @@ private struct Accounts: View {
         } right: {
             Block(title: "Bank") {
                 line("Loan", f.loan)
-                line("The bank would still lend", v.prices.credit)
-                Actions {
-                    Button(tr("Borrow {money}", ["money": cash(step)])) { Task { await m.act(store, "borrow", ["amount": step]) } }.buttonStyle(.secondary).disabled(step <= 0)
-                    Button("Give back") { Task { await m.act(store, "borrow", ["amount": -min(5000, f.loan)]) } }.buttonStyle(.secondary).disabled(f.loan == 0 || v.career.money <= 0)
+                line("The bank would still lend", desk.prices.credit)
+                if desk.may("borrow") {
+                    Actions {
+                        Button(tr("Borrow {money}", ["money": cash(step)])) { Task { _ = await desk.act("borrow", ["amount": step]) } }.buttonStyle(.secondary).disabled(step <= 0)
+                        Button("Give back") { Task { _ = await desk.act("borrow", ["amount": -min(5000, f.loan)]) } }.buttonStyle(.secondary).disabled(f.loan == 0 || desk.money <= 0)
+                    }
                 }
             }
-            Block(title: "Last entries") { Entries(list: Array(v.career.ledger.prefix(10))) }
+            Block(title: "Last entries") { Entries(list: Array(desk.ledger.prefix(10))) }
         }
     }
 
@@ -185,7 +211,7 @@ private struct Accounts: View {
 // --- the buses ---------------------------------------------------------------------------------
 
 private struct Buses: View {
-    var v: CareerView
+    var desk: OfficeDesk
     var f: Firm
     @Environment(LauncherStore.self) private var store
     @State private var m = CareerModel.shared
@@ -197,8 +223,8 @@ private struct Buses: View {
             if f.buses.isEmpty { EmptyState(icon: "bus.fill", text: "An empty yard and a lot of room. Your first bus is for sale just below.") }
             Rows(items: f.buses) { own($0) }
         }
-        .modifier(Asks(asked: $asked))
-        .sheet(item: $buying) { LiverySheet(lot: $0).launcherSheet(store) }
+        .modifier(Asks(asked: $asked, desk: desk))
+        .sheet(item: $buying) { LiverySheet(desk: desk, lot: $0).launcherSheet(store) }
         Block(title: "For sale this week", hint: String(localized: "New offers every Monday")) {
             if f.market.isEmpty { EmptyState(icon: "bus.fill", text: "No bus for sale this week.") }
             Rows(items: f.market) { l in
@@ -210,8 +236,10 @@ private struct Buses: View {
                 } todo: {
                     HStack(spacing: 12) {
                         Text(verbatim: l.leased ? tr("{money} a week", ["money": cash(l.price)]) : cash(l.price)).font(.inter(17, .bold).monospacedDigit())
-                        Button(l.leased ? "Lease" : "Buy") { buying = l }.buttonStyle(.launcher(.primary, small: true))
-                            .disabled(v.career.money < l.price || f.buses.count >= f.places)
+                        if desk.may("buy") {
+                            Button(l.leased ? "Lease" : "Buy") { buying = l }.buttonStyle(.launcher(.primary, small: true))
+                                .disabled(desk.money < l.price || f.buses.count >= f.places)
+                        }
                     }
                 }
             }
@@ -219,8 +247,8 @@ private struct Buses: View {
     }
 
     private func own(_ b: FirmBus) -> some View {
-        let left = m.model("inspectionLeft", b.plain, v.career.date).int ?? 0
-        let repair = m.model("repairPrice", b.plain, v.prices.repair_point).int ?? 0
+        let left = m.model("inspectionLeft", b.plain, desk.date).int ?? 0
+        let repair = m.model("repairPrice", b.plain, desk.prices.repair_point).int ?? 0
         return OfficeRow {
             Text(verbatim: m.name(b)).font(.inter(14.5, .semibold))
             Small(parts: [kilometres(b.km), m.kept(b)?.plate, f.staff.filter { $0.bus == b.id }.map(\.name).joined(separator: ", "), b.leased ? String(localized: "Leased") : nil])
@@ -231,19 +259,23 @@ private struct Buses: View {
             Gauge(label: "Clean", value: b.clean, low: b.clean < 35)
         } todo: {
             Actions {
-                service(b, "repair", "Repair", "wrench.and.screwdriver.fill", repair).disabled(b.condition > 99 && !b.broken)
-                service(b, "wash", "Wash", "drop.fill", v.prices.wash).disabled(b.clean > 99)
-                service(b, "inspect", "Inspection", "checkmark", v.prices.inspection).disabled(left > 60)
-                Button(b.leased ? "Give back" : "Sell") {
-                    asked = Asked(title: b.leased ? "Give the bus back" : "Sell the bus", text: tr("{name} leaves your depot, with its plate and its history.", ["name": m.name(b)]), yes: b.leased ? "Give back" : "Sell", op: "sell", id: b.id)
+                if desk.may("service") {
+                    service(b, "repair", "Repair", "wrench.and.screwdriver.fill", repair).disabled(b.condition > 99 && !b.broken)
+                    service(b, "wash", "Wash", "drop.fill", desk.prices.wash).disabled(b.clean > 99)
+                    service(b, "inspect", "Inspection", "checkmark", desk.prices.inspection).disabled(left > 60)
                 }
-                .buttonStyle(.launcher(.ghost, small: true))
+                if desk.may("sell") {
+                    Button(b.leased ? "Give back" : "Sell") {
+                        asked = Asked(title: b.leased ? "Give the bus back" : "Sell the bus", text: tr("{name} leaves your depot, with its plate and its history.", ["name": m.name(b)]), yes: b.leased ? "Give back" : "Sell", op: "sell", id: b.id)
+                    }
+                    .buttonStyle(.launcher(.ghost, small: true))
+                }
             }
         }
     }
 
     private func service(_ b: FirmBus, _ what: String, _ title: LocalizedStringKey, _ icon: String, _ price: Int) -> some View {
-        PriceButton(title: title, icon: icon, price: price) { await m.act(store, "service", ["id": b.id, "what": what]) }
+        PriceButton(title: title, icon: icon, price: price) { _ = await desk.act("service", ["id": b.id, "what": what]) }
     }
 }
 
@@ -262,6 +294,7 @@ private struct PriceButton: View {
 }
 
 private struct LiverySheet: View {
+    var desk: OfficeDesk
     var lot: FirmLot
     @Environment(LauncherStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -270,14 +303,18 @@ private struct LiverySheet: View {
 
     var body: some View {
         CareerSheet(title: lot.model.name) {
-            Field("Livery", help: String(localized: "It joins your depot with its own number plate and keeps its kilometres and its wear.")) {
-                SelectField(options: store.liveries(lot.model.bus), selection: paint, onChange: { paint = $0 })
+            if desk.shared {
+                Text(verbatim: "\(kilometres(lot.km)), \(String(localized: "Condition")) \(Int(lot.condition.rounded()))")
+            } else {
+                Field("Livery", help: String(localized: "It joins your depot with its own number plate and keeps its kilometres and its wear.")) {
+                    SelectField(options: store.liveries(lot.model.bus), selection: paint, onChange: { paint = $0 })
+                }
             }
         } foot: {
             Button {
                 busy = true
                 Task {
-                    if await CareerModel.shared.act(store, "buy", ["id": lot.id, "paint": paint]) != nil { dismiss() }
+                    if await desk.act("buy", ["id": lot.id, "paint": paint]) { dismiss() }
                     busy = false
                 }
             } label: { Text(verbatim: "\(String(localized: lot.leased ? "Lease" : "Buy")), \(cash(lot.price))") }.buttonStyle(.primary).disabled(busy)
@@ -298,7 +335,7 @@ extension LauncherStore {
 // --- the drivers -------------------------------------------------------------------------------
 
 private struct Staff: View {
-    var v: CareerView
+    var desk: OfficeDesk
     var f: Firm
     @Environment(LauncherStore.self) private var store
     @State private var m = CareerModel.shared
@@ -309,14 +346,16 @@ private struct Staff: View {
             if f.staff.isEmpty { EmptyState(icon: "person.3.fill", text: "Nobody yet. A driver needs a line and a bus, and brings in money while you drive.") }
             Rows(items: f.staff) { d in person(d) { work(d) } }
         }
-        .modifier(Asks(asked: $asked))
+        .modifier(Asks(asked: $asked, desk: desk))
         Block(title: "Looking for work", hint: String(localized: "New faces every Monday")) {
             if f.applicants.isEmpty { EmptyState(icon: "person.fill", text: "Nobody is looking for work this week.") }
             Rows(items: f.applicants) { d in
                 person(d) {
                     HStack(spacing: 12) {
                         Small(parts: [wish(d)])
-                        Button("Hire") { Task { await m.act(store, "hire", ["id": d.id]) } }.buttonStyle(.launcher(.primary, small: true))
+                        if desk.may("hire") {
+                            Button("Hire") { Task { _ = await desk.act("hire", ["id": d.id]) } }.buttonStyle(.launcher(.primary, small: true))
+                        }
                     }
                 }
             }
@@ -343,36 +382,44 @@ private struct Staff: View {
     }
 
     @ViewBuilder private func work(_ d: FirmDriver) -> some View {
-        HStack(spacing: 8) {
-            SelectField(options: [(value: "", label: String(localized: "No line"))] + f.contracts.map { (value: $0.id, label: "\(String(localized: "Line")) \($0.line)") }, selection: d.contract, onChange: { give(d, contract: $0) })
-                .accessibilityLabel(Text(verbatim: "\(d.name), \(String(localized: "Line"))"))
-            SelectField(options: [(value: "", label: String(localized: "No bus"))] + f.buses.map { (value: $0.id, label: m.name($0)) }, selection: d.bus, onChange: { give(d, bus: $0) })
-                .accessibilityLabel(Text(verbatim: "\(d.name), \(String(localized: "Bus"))"))
-        }
-        Actions {
-            Segmented(items: [("early", "Early"), ("late", "Late")], selection: d.hours) { give(d, hours: $0) }
-            if d.hours != d.wants { Small(parts: [wish(d)], color: Theme.warn) }
-            Button("Dismiss") {
-                asked = Asked(title: "Dismiss", text: tr("{name} leaves with a week of pay, and the others will not like it.", ["name": d.name]), yes: "Dismiss", op: "dismiss", id: d.id)
+        if desk.may("assign") {
+            HStack(spacing: 8) {
+                SelectField(options: [(value: "", label: String(localized: "No line"))] + f.contracts.map { (value: $0.id, label: "\(String(localized: "Line")) \($0.line)") }, selection: d.contract, onChange: { give(d, contract: $0) })
+                    .accessibilityLabel(Text(verbatim: "\(d.name), \(String(localized: "Line"))"))
+                SelectField(options: [(value: "", label: String(localized: "No bus"))] + f.buses.map { (value: $0.id, label: m.name($0)) }, selection: d.bus, onChange: { give(d, bus: $0) })
+                    .accessibilityLabel(Text(verbatim: "\(d.name), \(String(localized: "Bus"))"))
             }
-            .buttonStyle(.launcher(.ghost, small: true))
         }
         Actions {
-            PriceButton(title: "Send on a course", icon: "book.fill", price: v.prices.training) { await m.act(store, "care", ["id": d.id, "what": "train"]) }.disabled(d.skill >= 95)
-            Button { Task { await m.act(store, "care", ["id": d.id, "what": "raise"]) } } label: { Label("Raise", systemImage: "plus") }.buttonStyle(.launcher(.plain, small: true))
-            Button { Task { await m.act(store, "care", ["id": d.id, "what": "leave"]) } } label: { Label("Day off", systemImage: "sun.max.fill") }.buttonStyle(.launcher(.plain, small: true)).disabled(d.morale >= 95)
+            if desk.may("assign") {
+                Segmented(items: [("early", "Early"), ("late", "Late")], selection: d.hours) { give(d, hours: $0) }
+            }
+            if d.hours != d.wants { Small(parts: [wish(d)], color: Theme.warn) }
+            if desk.may("dismiss") {
+                Button("Dismiss") {
+                    asked = Asked(title: "Dismiss", text: tr("{name} leaves with a week of pay, and the others will not like it.", ["name": d.name]), yes: "Dismiss", op: "dismiss", id: d.id)
+                }
+                .buttonStyle(.launcher(.ghost, small: true))
+            }
+        }
+        if desk.may("care") {
+            Actions {
+                PriceButton(title: "Send on a course", icon: "book.fill", price: desk.prices.training) { _ = await desk.act("care", ["id": d.id, "what": "train"]) }.disabled(d.skill >= 95)
+                Button { Task { _ = await desk.act("care", ["id": d.id, "what": "raise"]) } } label: { Label("Raise", systemImage: "plus") }.buttonStyle(.launcher(.plain, small: true))
+                Button { Task { _ = await desk.act("care", ["id": d.id, "what": "leave"]) } } label: { Label("Day off", systemImage: "sun.max.fill") }.buttonStyle(.launcher(.plain, small: true)).disabled(d.morale >= 95)
+            }
         }
     }
 
     private func give(_ d: FirmDriver, contract: String? = nil, bus: String? = nil, hours: String? = nil) {
-        Task { await m.act(store, "assign", ["id": d.id, "contract": contract ?? d.contract, "bus": bus ?? d.bus, "hours": hours ?? d.hours]) }
+        Task { _ = await desk.act("assign", ["id": d.id, "contract": contract ?? d.contract, "bus": bus ?? d.bus, "hours": hours ?? d.hours]) }
     }
 }
 
 // --- the lines ---------------------------------------------------------------------------------
 
 private struct Lines: View {
-    var v: CareerView
+    var desk: OfficeDesk
     var f: Firm
     @Environment(LauncherStore.self) private var store
     @State private var m = CareerModel.shared
@@ -389,22 +436,26 @@ private struct Lines: View {
                 } todo: {
                     HStack(spacing: 12) {
                         Small(parts: [tr("Until {date}", ["date": shortDate(x.until)])])
-                        Button("Give it up") {
-                            asked = Asked(title: "Give it up", text: tr("Line {line} goes back to the town. It costs a penalty and part of your good name.", ["line": x.line]), yes: "Give it up", op: "give_up", id: x.id)
+                        if desk.may("give_up") {
+                            Button("Give it up") {
+                                asked = Asked(title: "Give it up", text: tr("Line {line} goes back to the town. It costs a penalty and part of your good name.", ["line": x.line]), yes: "Give it up", op: "give_up", id: x.id)
+                            }
+                            .buttonStyle(.launcher(.ghost, small: true))
                         }
-                        .buttonStyle(.launcher(.ghost, small: true))
                     }
                 }
             }
         }
-        .modifier(Asks(asked: $asked))
+        .modifier(Asks(asked: $asked, desk: desk))
         Block(title: "On offer this week") {
             if f.offers.isEmpty { EmptyState(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", text: "No line on offer this week.") }
             Rows(items: f.offers) { x in
                 HStack(spacing: 12) {
                     facts(x)
-                    Button("Sign") { Task { await m.act(store, "sign", ["id": x.id]) } }.buttonStyle(.launcher(.primary, small: true))
-                        .disabled(f.buses.isEmpty).help(f.buses.isEmpty ? "A contract needs a bus first" : "")
+                    if desk.may("sign") {
+                        Button("Sign") { Task { _ = await desk.act("sign", ["id": x.id]) } }.buttonStyle(.launcher(.primary, small: true))
+                            .disabled(f.buses.isEmpty).help(f.buses.isEmpty ? "A contract needs a bus first" : "")
+                    }
                 }
             }
         }
@@ -417,8 +468,10 @@ private struct Lines: View {
                     } state: {
                         Text(verbatim: tr("Decided on {date}", ["date": shortDate(x.closes)])).font(.inter(13))
                     } todo: {
-                        Segmented(items: [("", "No bid"), ("low", "Low price"), ("fair", "Fair price"), ("high", "High price")], selection: x.bid) { b in
-                            Task { await m.act(store, "bid", ["id": x.id, "bid": b]) }
+                        if desk.may("bid") {
+                            Segmented(items: [("", "No bid"), ("low", "Low price"), ("fair", "Fair price"), ("high", "High price")], selection: x.bid) { b in
+                                Task { _ = await desk.act("bid", ["id": x.id, "bid": b]) }
+                            }
                         }
                     }
                 }
@@ -433,7 +486,7 @@ private struct Lines: View {
             LineSign(line: x.line)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: tr("{money} a trip", ["money": cash(x.trip_pay)])).font(.inter(14.5, .semibold))
-                Small(parts: [x.map != v.career.map ? store.mapTitle(x.map) : nil, tr("{n} trips a week", ["n": "\(x.trips_week)"])])
+                Small(parts: [x.map != desk.map ? store.mapTitle(x.map) : nil, tr("{n} trips a week", ["n": "\(x.trips_week)"])])
                 Small(parts: [tr("{aim} of at least {n}, for a bonus of {money}", ["aim": x.aim == "punctual" ? String(localized: "Punctuality") : String(localized: "Smoothness"), "n": "\(Int(x.target.rounded()))", "money": cash(x.bonus)])])
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -444,15 +497,15 @@ private struct Lines: View {
 // --- the depots --------------------------------------------------------------------------------
 
 private struct Depots: View {
-    var v: CareerView
+    var desk: OfficeDesk
     var f: Firm
     @Environment(LauncherStore.self) private var store
     @State private var m = CareerModel.shared
     @State private var name = ""
 
     var body: some View {
-        let p = v.prices
-        let money = v.career.money
+        let p = desk.prices
+        let money = desk.money
         ForEach(f.depots) { d in
             let used = f.buses.filter { $0.site == d.id }.count
             Block(title: LocalizedStringKey(stringLiteral: d.name), hint: tr("{n} of {all} places taken", ["n": "\(used)", "all": "\(d.places)"])) {
@@ -464,23 +517,23 @@ private struct Depots: View {
                 }
                 .accessibilityHidden(true)
                 Actions {
-                    VisitDepotButton(empty: f.buses.isEmpty).buttonStyle(.primary)
-                    build(d.id, "place", "One more place", "plus", p.place).disabled(money < p.place || d.places >= 20)
-                    if d.workshop { Tag(text: "Workshop", kind: .ok) } else {
+                    if !desk.shared { VisitDepotButton(empty: f.buses.isEmpty).buttonStyle(.primary) }
+                    if desk.may("build") { build(d.id, "place", "One more place", "plus", p.place).disabled(money < p.place || d.places >= 20) }
+                    if d.workshop { Tag(text: "Workshop", kind: .ok) } else if desk.may("build") {
                         build(d.id, "workshop", "Workshop", "wrench.and.screwdriver.fill", p.workshop).disabled(money < p.workshop).help("Repairs at half the price")
                     }
-                    if d.chargers { Tag(text: "Chargers", kind: .ok) } else {
+                    if d.chargers { Tag(text: "Chargers", kind: .ok) } else if desk.may("build") {
                         build(d.id, "chargers", "Chargers", "bolt.fill", p.chargers).disabled(money < p.chargers).help("Electric buses can move in, and their energy costs less")
                     }
                 }
             }
         }
-        if v.career.chapter >= 5 {
+        if desk.chapter >= 5, desk.may("build") {
             let own = name.trimmingCharacters(in: .whitespaces)
             Block(title: "Another depot") {
                 Field("Depot name") { InputField(prompt: "Grand Paris-Moulon", text: $name) }
                 Button {
-                    Task { if await m.act(store, "build", ["what": "depot", "name": own]) != nil { name = "" } }
+                    Task { if await desk.act("build", ["what": "depot", "name": own]) { name = "" } }
                 } label: { Label { Text(verbatim: "\(String(localized: "Build")), \(cash(p.depot))") } icon: { Image(systemName: "door.garage.closed") } }
                 .buttonStyle(.secondary).disabled(own.isEmpty || money < p.depot)
             }
@@ -488,7 +541,7 @@ private struct Depots: View {
     }
 
     private func build(_ depot: String, _ what: String, _ title: String.LocalizationValue, _ icon: String, _ price: Int) -> some View {
-        Button { Task { await m.act(store, "build", ["id": depot, "what": what]) } } label: {
+        Button { Task { _ = await desk.act("build", ["id": depot, "what": what]) } } label: {
             Label { Text(verbatim: "\(String(localized: title)), \(cash(price))") } icon: { Image(systemName: icon) }
         }
         .buttonStyle(.secondary)

@@ -464,7 +464,7 @@ impl Campaign {
             needs_week: self.needs_week(),
             good: self.difficulty.good(),
             great: self.difficulty.great(),
-            prices: Prices::of(self),
+            prices: Prices::of(self.firm.as_ref()),
         }
     }
 }

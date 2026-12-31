@@ -339,7 +339,8 @@ final class CareerModel {
         script.call("gradeOf", mark, view?.good ?? 0, view?.great ?? 0).string.map { tr($0) } ?? ""
     }
 
-    func model(_ name: String, _ args: Any...) -> JSON { script.call(name, with: args) }
+    func model(_ name: String, _ args: Any...) -> JSON { model(name, with: args) }
+    func model(_ name: String, with args: [Any]) -> JSON { script.call(name, with: args) }
 
     /// The picture cut to a square small enough for a company's file, as a PNG in base64.
     func logo(_ image: CGImage) -> String? {
@@ -417,6 +418,11 @@ final class CareerModel {
     func resume(_ store: LauncherStore) {
         guard let c = view?.career, let a = c.active, let look = look(store, c, a.bus) else { return }
         _ = drive(store, a.shift, c.date, done: min(a.trips.count, a.shift.leaves.count - 1), look)
+    }
+
+    /// A shift of a shared company, with the bus chosen under Drive.
+    func driveShared(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int) {
+        _ = drive(store, shift, day, done: done, Look(file: store.choice.bus, kept: nil, lent: false))
     }
 
     private struct Look { var file: String; var kept: DepotBus?; var lent: Bool }

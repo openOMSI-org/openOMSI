@@ -13,3 +13,43 @@ export function newCode(random = (bytes) => crypto.getRandomValues(bytes)) {
   }
   return code;
 }
+
+const RIGHTS = { service: ['director', 'dispatcher', 'workshop'], assign: ['director', 'dispatcher'], plan: ['director', 'dispatcher'] };
+
+/** What the service lets a role do (`Role::may` in crates/omsi-campaign), so that no button is shown in vain. */
+export const roleMay = (role, what) => (RIGHTS[what] || ['director']).includes(role);
+
+const ORDERS = {
+  buy: ['buy_bus', 'lot'], sell: ['sell_bus', 'bus'], service: ['service', 'bus'], hire: ['hire', 'driver'], dismiss: ['dismiss', 'driver'],
+  assign: ['assign', 'driver'], care: ['care', 'driver'], sign: ['sign', 'offer'], give_up: ['give_up', 'contract'], bid: ['bid', 'tender'], build: ['build', 'site'],
+};
+
+/** What is done in the office of a career, as an order to a shared company. */
+export function orderOf(op, { id = '', paint, ...rest }) {
+  if (!ORDERS[op]) return { do: op, ...rest };
+  const [name, of] = ORDERS[op];
+  return { do: name, ...(op === 'build' && { name: '' }), ...rest, [of]: id };
+}
+
+export const daysAfter = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
+
+/** 0 is Monday. */
+export const weekdayOf = (day) => (new Date(Date.parse(day)).getUTCDay() + 6) % 7;
+
+/** The office opens once a week, from Monday on. */
+export const officeOpen = (company, today) => company.opened === daysAfter(today, -weekdayOf(today));
+
+const plain = (text) => text.replace(/\\/g, '/').trim().toLowerCase();
+export const sameLine = (a, b) => plain(a.map) === plain(b.map) && plain(a.line) === plain(b.line);
+
+/** The board of a line on a day: the trips somebody has, and those of the timetable still free. */
+export function boardRows(shifts, board, date, contract) {
+  const held = board.filter((d) => d.date === date && sameLine(d.shift, contract));
+  const end = (s) => s.first + s.trips;
+  const taken = (s) => held.some(({ state, shift: h }) => state !== 'missed' && h.tour === s.tour.trim() && h.first < end(s) && s.first < end(h));
+  return [...shifts.filter((s) => !taken(s)).map((shift) => ({ shift })), ...held.map((duty) => ({ shift: duty.shift, duty }))].sort((a, b) => a.shift.start - b.shift.start);
+}
+
+/** What a member still has to drive, the next one first. */
+export const openDuties = (board, member) => board.filter((d) => d.member === member && ['reserved', 'driving'].includes(d.state))
+  .sort((a, b) => a.date.localeCompare(b.date) || a.shift.start - b.shift.start);

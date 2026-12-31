@@ -16,7 +16,7 @@ import { words, speaker, initials, money, gradeOf, dutyOf, fitBuses, knownLines,
 
 export const cash = (n) => money(n, language());
 const KINDS = { early: 'Early shift', day: 'Day shift', late: 'Late shift', night: 'Night shift' };
-const LENGTHS = [['30', 'About half an hour'], ['60', 'About an hour'], ['120', 'About two hours'], ['240', 'A real working day']];
+export const LENGTHS = [['30', 'About half an hour'], ['60', 'About an hour'], ['120', 'About two hours'], ['240', 'A real working day']];
 
 export async function loadCareer() {
   try {
@@ -173,7 +173,7 @@ function takeBus(c, id) {
   return kept ? { depot: kept.id } : {};
 }
 
-async function drive(shift, day, done, own = {}) {
+export async function drive(shift, day, done, own = {}) {
   const { choice, extra } = dutyOf(shift, day, done);
   choose(choice);
   // (another map had it fitted to its years; the roster is of the career's own date)

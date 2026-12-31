@@ -179,7 +179,7 @@ pub fn models() -> Vec<Model> {
 pub fn week_lines(map: &str, today: &str) -> Result<Vec<LineFact>> {
     let mut all = Vec::new();
     for k in 0..7 {
-        let date = after(today, k);
+        let date = game_date(map, &after(today, k))?;
         busiest(
             &mut all,
             facts_of(map, &date, &crate::list_lines(map, &date)?),
@@ -202,8 +202,15 @@ fn busiest(all: &mut Vec<LineFact>, day: Vec<LineFact>) {
     }
 }
 
+/// The day a map is driven on when it is `date` for the company: that day in a year the map has.
+pub fn game_date(map: &str, date: &str) -> Result<String> {
+    let global = omsi_map::GlobalCfg::load(&crate::resolve_content(map)?)?;
+    Ok(crate::fit_date_to_years(date, crate::year_span_of(&global)))
+}
+
 /// The shifts of about `minutes` on a line of a map that day.
 pub fn shifts_on(map: &str, date: &str, line: &str, minutes: u32) -> Result<Vec<Shift>> {
+    let date = &game_date(map, date)?;
     let key = line_key(map, line);
     Ok(tours_of(map, date, &crate::list_lines(map, date)?)
         .iter()

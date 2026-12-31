@@ -1,8 +1,8 @@
 import SwiftUI
 
-private let lengths: [(value: String, label: LocalizedStringResource)] = [("30", "About half an hour"), ("60", "About an hour"), ("120", "About two hours"), ("240", "A real working day")]
+let shiftLengths: [(value: String, label: LocalizedStringResource)] = [("30", "About half an hour"), ("60", "About an hour"), ("120", "About two hours"), ("240", "A real working day")]
 
-private var lengthOptions: [(value: String, label: String)] { lengths.map { ($0.value, String(localized: $0.label)) } }
+private var lengthOptions: [(value: String, label: String)] { shiftLengths.map { ($0.value, String(localized: $0.label)) } }
 
 private struct WideKey: EnvironmentKey { static let defaultValue = true }
 
@@ -86,7 +86,7 @@ struct CareerPage: View {
 }
 
 /// The only part of the page that follows the launcher's state, which is new four times a second.
-private struct GameWatch: View {
+struct GameWatch: View {
     @Environment(LauncherStore.self) private var store
     var body: some View {
         let on = store.snapshot.in_game || store.snapshot.instances.contains { $0.running != false }
@@ -94,7 +94,7 @@ private struct GameWatch: View {
     }
 }
 
-private struct ChosenBus: View {
+struct ChosenBus: View {
     @Environment(LauncherStore.self) private var store
     var body: some View { Text(verbatim: store.bus?.name ?? String(localized: "Choose a bus")) }
 }
@@ -961,7 +961,7 @@ private struct Journal: View {
         } right: {
             Block(title: "This career") {
                 Field("Length of a shift", help: String(localized: "From the next roster on.")) {
-                    SelectField(options: lengthOptions, selection: lengths.contains { $0.value == "\(c.minutes)" } ? "\(c.minutes)" : "30", onChange: { x in Task { await m.act(store, "minutes", ["minutes": Int(x) ?? 30]) } })
+                    SelectField(options: lengthOptions, selection: shiftLengths.contains { $0.value == "\(c.minutes)" } ? "\(c.minutes)" : "30", onChange: { x in Task { await m.act(store, "minutes", ["minutes": Int(x) ?? 30]) } })
                 }
                 Field("Work on another map", help: String(localized: "What you learnt here stays with you.")) {
                     HStack(spacing: 8) {

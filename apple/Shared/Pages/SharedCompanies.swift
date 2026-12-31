@@ -18,12 +18,22 @@ struct SharedPlayer: Decodable, Equatable, Sendable {
     var companies: [Joined]
 }
 
-private struct SharedTold: Decodable, Equatable, Sendable {
+struct SharedTold: Decodable, Sendable {
     struct Person: Decodable, Equatable, Identifiable, Sendable {
         var id, name, role: String
+        var free: [Bool]?
     }
 
-    struct Company: Decodable, Equatable, Sendable {
+    struct Line: Decodable, Sendable { var map: String }
+
+    struct Company: Decodable, Sendable {
+        var name: String
+        var money: Int
+        var opened: String
+        var firm: Firm
+        var lines: [Line]
+        var ledger: [CareerEntry]
+        var board: [SharedDuty]
         var members, waiting: [Person]
         var invitation: String
         var open: Bool
@@ -33,6 +43,11 @@ private struct SharedTold: Decodable, Equatable, Sendable {
     var me: String?
     var steam: [String]?
     var company: Company?
+    var prices: CareerView.Prices?
+    var today: String?
+    /// With the start of a duty: the day to drive on, and how many of its trips are done.
+    var drive_on: String?
+    var driven: Int?
 }
 
 private struct SharedList: Decodable, Sendable { var open: Bool }
@@ -63,7 +78,7 @@ struct SharedCompanies: View {
             if open {
                 companies
                 if let told, let c = told.company, let id = told.id {
-                    SharedDetail(id: id, told: told, c: c) { act(id, $0) }.id(id)
+                    SharedDetail(id: id, told: told, c: c, act: { await show("do", ["id": id, "act": $0]) }, onTold: { self.told = $0 }).id(id)
                 }
                 if let player { devices(player) }
             }
@@ -225,6 +240,71 @@ private struct SharedDevice: View {
 }
 
 private struct SharedDetail: View {
+    var id: String
+    var told: SharedTold
+    var c: SharedTold.Company
+    var act: @MainActor ([String: Any]) async -> Bool
+    var onTold: (SharedTold) -> Void
+    @Environment(LauncherStore.self) private var store
+    @State private var m = CareerModel.shared
+    @State private var tab = "board"
+    @State private var map = ""
+    @State private var busy = false
+
+    var body: some View {
+        let role = c.members.first { $0.id == told.me }?.role ?? ""
+        let today = told.today ?? ""
+        HStack(spacing: 8) {
+            Text(verbatim: c.name).font(.inter(20, .bold)).lineLimit(1).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            Text("Money").font(.inter(13)).foregroundStyle(Theme.muted)
+            Text(verbatim: cash(c.money)).font(.inter(15, .bold).monospacedDigit())
+        }
+        if sharedMay(role, "plan"), m.model("officeOpen", ["opened": c.opened], today).bool != true { opening }
+        Scroll(.horizontal) {
+            Segmented(items: [("board", "Board"), ("members", "Members"), ("accounts", "Accounts"), ("buses", "Buses"), ("staff", "Drivers"), ("lines", "Lines"), ("depots", "Depots")], selection: tab) { tab = $0 }
+        }
+        .scrollIndicators(.never)
+        switch tab {
+        case "board": SharedBoard(id: id, told: told, c: c, role: role, act: { send($0) }, onTold: onTold)
+        case "members": SharedMembers(id: id, told: told, c: c) { send($0) }
+        default:
+            if let prices = told.prices {
+                OfficeTab(tab: tab, desk: OfficeDesk(prices: prices, money: c.money, ledger: c.ledger, date: today, map: "", chapter: 6, shared: true, may: { sharedMay(role, $0) }) { op, args in
+                    guard case .object(let order) = m.model("orderOf", op, args) else { return false }
+                    return await act(order.mapValues(\.any))
+                }, f: c.firm)
+            }
+        }
+    }
+
+    private func send(_ order: [String: Any]) {
+        Task { _ = await act(order) }
+    }
+
+    /// Once a week somebody brings the lines of a map and buses to buy.
+    private var opening: some View {
+        let usual = c.firm.contracts.first?.map ?? c.lines.first?.map ?? store.choice.map
+        let maps = store.lists.maps.map(\.file)
+        let file = map.isEmpty ? maps.first { store.mapTitle($0) == store.mapTitle(usual) } ?? maps.first ?? "" : map
+        return Block(title: "Open the office for this week") {
+            Text("The town offers the lines of this map, and dealers offer buses you have.").font(.inter(12.5)).foregroundStyle(Theme.muted)
+            Actions {
+                SelectField(options: store.mapOptions, selection: file, onChange: { map = $0 })
+                Button("Open the office") {
+                    busy = true
+                    Task {
+                        if let now = await store.ask(SharedTold.self, "shared_company_open_week", ["id": id, "map": file]) { onTold(now) }
+                        busy = false
+                    }
+                }.buttonStyle(.primary).disabled(busy || file.isEmpty)
+                if busy { ProgressView().controlSize(.small) }
+            }
+        }
+    }
+}
+
+private struct SharedMembers: View {
     var id: String
     var told: SharedTold
     var c: SharedTold.Company

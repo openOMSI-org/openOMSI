@@ -21,6 +21,20 @@ fn now() -> u64 {
     now_ms() / 1000
 }
 
+/// The day at the company, which is the service's.
+fn today() -> String {
+    campaign::text((now() / 86_400) as i64)
+}
+
+/// What a page needs to show a company and its members do not have to be told.
+pub(super) fn add_facts(told: &mut Value) {
+    if told["company"].is_object() {
+        let firm = Deserialize::deserialize(&told["company"]["firm"]).unwrap_or_default();
+        told["prices"] = json!(campaign::Prices::of(Some(&firm)));
+        told["today"] = json!(today());
+    }
+}
+
 fn on_duty(dir: &Path) -> Result<Option<OnDuty>, String> {
     stored(&dir.join(ON_DUTY))
 }
@@ -75,7 +89,7 @@ impl Player<'_> {
 
     pub(super) fn open_week(&self, id: &str, map: &str) -> Answer {
         let lines =
-            campaign::week_lines(map, &campaign::text((now() / 86_400) as i64)).map_err(err)?;
+            campaign::week_lines(map, &today()).map_err(err)?;
         let mut models = campaign::models();
         // (a big collection: some of everything, not the first makers of the alphabet)
         let step = models.len().div_ceil(MODELS_SENT).max(1);
@@ -84,26 +98,33 @@ impl Player<'_> {
         self.ask(id, Some(act))
     }
 
+    /// Also says the day to drive on and how many trips are done already.
     pub(super) fn start_duty(&self, id: &str, duty: &str) -> Answer {
         if on_duty(self.dir)?.is_some_and(|d| d.duty != duty || d.company != id) {
             return Err("End the shift you are driving first".into());
         }
-        let told = self.ask(id, Some(json!({ "do": "start_duty", "duty": duty })))?;
+        let mut told = self.ask(id, Some(json!({ "do": "start_duty", "duty": duty })))?;
+        let board: Vec<Duty> =
+            serde_json::from_value(told["company"]["board"].clone()).map_err(err)?;
+        let Some(d) = board.into_iter().find(|d| d.id == duty) else {
+            return Err("This trip is not there any more".into());
+        };
         // (back into the game after a break: what was driven before counts)
-        if on_duty(self.dir)?.is_none() {
-            let board: Vec<Duty> =
-                serde_json::from_value(told["company"]["board"].clone()).map_err(err)?;
-            let Some(d) = board.into_iter().find(|d| d.id == duty) else {
-                return Err("This trip is not there any more".into());
-            };
-            let new = OnDuty {
-                company: id.into(),
-                duty: d.id,
-                started: now(),
-                shift: d.shift,
-            };
-            save_private(&self.dir.join(ON_DUTY), &new).map_err(err)?;
-        }
+        let kept = match on_duty(self.dir)? {
+            Some(kept) => kept,
+            None => {
+                let new = OnDuty {
+                    company: id.into(),
+                    duty: d.id,
+                    started: now(),
+                    shift: d.shift,
+                };
+                save_private(&self.dir.join(ON_DUTY), &new).map_err(err)?;
+                new
+            }
+        };
+        told["drive_on"] = json!(campaign::game_date(&kept.shift.map, &d.date).unwrap_or(d.date));
+        told["driven"] = json!(driven(&kept).len());
         Ok(told)
     }
 

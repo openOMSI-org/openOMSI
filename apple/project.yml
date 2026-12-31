@@ -73,6 +73,8 @@ targets:
         buildPhase: resources
       - path: ../launcher/ui/js/company-model.js
         buildPhase: resources
+      - path: ../launcher/ui/js/shared-company-model.js
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: iOS/Info.plist
@@ -130,6 +132,8 @@ targets:
       - path: ../launcher/ui/js/career-model.js
         buildPhase: resources
       - path: ../launcher/ui/js/company-model.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/shared-company-model.js
         buildPhase: resources
     settings:
       base:

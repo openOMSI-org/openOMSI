@@ -118,9 +118,10 @@ impl Player<'_> {
     fn found(&self, new: &Value) -> Answer {
         let mut body = new.clone();
         body["nonce"] = json!(number()?);
-        let told = done(self.post("/v1/companies", &body)?)?;
+        let mut told = done(self.post("/v1/companies", &body)?)?;
         let id = told["id"].as_str().unwrap_or_default().to_string();
         self.remember(&id, &told)?;
+        duties::add_facts(&mut told);
         Ok(told)
     }
 
@@ -160,6 +161,7 @@ impl Player<'_> {
         self.check_duty(id, &told)?;
         told = done(told)?;
         told["id"] = json!(id);
+        duties::add_facts(&mut told);
         Ok(told)
     }
 
