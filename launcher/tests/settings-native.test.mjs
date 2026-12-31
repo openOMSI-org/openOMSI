@@ -53,6 +53,38 @@ test('a phone and a store build leave out what they cannot have', () => {
   assert.deepEqual(rates, ['0', '30', '45', '60', '120']);
 });
 
+test('the anti-aliasing is one row for the MSAA, FXAA and TAA', () => {
+  const see = (settings, env = mac) => {
+    const rows = page({ upscaler: 'default', graphics: 'enhanced', msaa: 1, post_aa: 'fxaa', ...settings }, env, { keys: ['msaa', 'post_aa', 'render_scale'] }).rows;
+    const [aa] = rows;
+    return [rows.map((row) => row.key).join(' '), aa.value, aa.options.map(([value]) => value).join(' ')];
+  };
+  const all = 'off fxaa 2 4 8 taa', plainOnes = 'off fxaa 2 4 8';
+  assert.deepEqual(see({}), ['msaa render_scale', 'fxaa', all]);
+  assert.deepEqual(see({ post_aa: 'off' }), ['msaa render_scale', 'off', all]);
+  // (FXAA smooths only where MSAA is off)
+  assert.deepEqual(see({ msaa: 4 }), ['msaa render_scale', '4', all]);
+  assert.deepEqual(see({ msaa: 4, post_aa: 'taa' }), ['msaa', 'taa', all]);
+  for (const other of [{ graphics: 'vanilla' }, { graphics: 'vanilla_plus' }, { triple_screen: true }, { upscaler: 'fsr1' }]) {
+    assert.deepEqual(see({ post_aa: 'taa', ...other }), ['msaa render_scale', 'fxaa', plainOnes]);
+    assert.deepEqual(see({ msaa: 4, post_aa: 'taa', ...other }), ['msaa render_scale', '4', plainOnes]);
+  }
+  // (OpenGL and DirectX 11 cannot run TAA; a Mac draws with Metal whatever the setting says)
+  const windows = { ...mac, platform: 'windows' };
+  for (const graphics_api of ['gl', 'angle']) {
+    assert.deepEqual(see({ msaa: 2, post_aa: 'taa', graphics_api }, windows), ['msaa render_scale', '2', plainOnes]);
+    assert.deepEqual(see({ msaa: 2, post_aa: 'taa', graphics_api }), ['msaa', 'taa', all]);
+  }
+  for (const graphics_api of ['auto', 'dx12', 'vulkan']) assert.deepEqual(see({ msaa: 2, post_aa: 'taa', graphics_api }, windows), ['msaa', 'taa', all]);
+  assert.deepEqual(see({ post_aa: 'taa' }, ios), ['msaa render_scale', 'fxaa', plainOnes]);
+  assert.deepEqual(see({ msaa: 4, upscaler: 'metalfx', temporal_upscalers: ['metalfx'] }), ['msaa', 'upscaler', 'upscaler']);
+  const row = page({ graphics: 'enhanced' }, mac, { keys: ['msaa'] }).rows[0];
+  const pick = (value) => plain(native.change(row.index, { msaa: 4, post_aa: 'fxaa' }, value));
+  assert.deepEqual([pick('off'), pick('fxaa'), pick('8'), pick('taa')], [{ msaa: 1, post_aa: 'off' }, { msaa: 1, post_aa: 'fxaa' }, { msaa: 8, post_aa: 'fxaa' }, { post_aa: 'taa' }]);
+  assert.deepEqual(plain(native.name('post_aa', 'taa')), { label: 'Anti-aliasing', value: 'TAA' });
+  assert.deepEqual(plain(native.name('msaa', 1)), { label: 'Anti-aliasing', value: 'FXAA' });
+});
+
 test('Swift draws every custom row it is given', () => {
   const source = readFileSync(new URL('../../apple/Shared/Pages/SettingsPage.swift', import.meta.url), 'utf8');
   const custom = source.slice(source.indexOf('private var custom: some View')).split('default: EmptyView()')[0];
@@ -63,7 +95,7 @@ test('Swift draws every custom row it is given', () => {
 test('a change is kept as the web page keeps it', () => {
   const row = (key, settings = {}) => page(settings, mac, { keys: [key] }).rows[0];
   const change = (key, settings, value) => plain(native.change(row(key, settings).index, settings, value));
-  assert.deepEqual(change('msaa', { msaa: 2 }, '4'), { msaa: 4 });
+  assert.deepEqual(change('msaa', { msaa: 2 }, '4'), { msaa: 4, post_aa: 'fxaa' });
   assert.deepEqual(change('time_speed', { time_speed: '1' }, '4'), { time_speed: '4' });
   assert.deepEqual(change('wheel_lock', {}, 30), { wheel_lock: 1 });
   assert.deepEqual(change('triple_distance_mm', { triple_screen: true }, 700), { triple_distance_mm: 700, triple_fov_deg: 0 });

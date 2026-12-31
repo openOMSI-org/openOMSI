@@ -962,6 +962,8 @@ fn post_aa_is_read_and_written() {
     assert_eq!(off.post_aa, "off");
     assert!(!off.render_options().fxaa);
     assert!(Settings::from_text("post_aa=FXAA").render_options().fxaa);
+    assert_eq!(Settings::from_text("post_aa=TAA").post_aa, "taa");
+    assert_eq!(Settings::from_text("post_aa=smaa").post_aa, "fxaa");
     assert_eq!(Settings::from_text(&off.to_text()), off);
 }
 

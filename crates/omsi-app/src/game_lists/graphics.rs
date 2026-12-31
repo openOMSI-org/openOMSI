@@ -368,6 +368,7 @@ pub(super) fn restore_runtime_graphics(
     target.graphics = source.graphics.clone();
     target.enhanced = source.enhanced.clone();
     target.msaa = source.msaa.clone();
+    target.post_aa = source.post_aa.clone();
     target.render_scale = source.render_scale.clone();
     target.upscaler = source.upscaler.clone();
     target.upscale_quality = source.upscale_quality.clone();

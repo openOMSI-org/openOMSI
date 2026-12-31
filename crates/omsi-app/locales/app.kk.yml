@@ -4382,6 +4382,10 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: кері байланыс күші қай жаққа итеретінін бір рет тексеріңіз. Бағыты теріс болса, руль ортаға қайтудың орнына одан алыстайды."
 "The direction is right": "Бағыты дұрыс"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Руль ортаға қайтудың орнына одан алыстаса, осыны қосыңыз. «Басқару → Ойын контроллерлері» бөліміндегі тексеру қай бағыт дұрыс екенін көрсетеді."
+"Handled by the upscaler": "Апскейлер орындайды"
+"FXAA": "FXAA"
+"TAA": "TAA"
+"FXAA is fast; MSAA keeps the picture sharper. TAA blends the last few frames, so fences and trees flicker less; it replaces the render scale, needs Enhanced graphics and does not run with a headset, three screens or FSR 1. Takes effect when the game starts the next time": "FXAA жылдам, MSAA суретті айқынырақ сақтайды. TAA соңғы бірнеше кадрды араластырады, сондықтан қоршаулар мен ағаштар азырақ жыпылықтайды; ол рендер масштабын алмастырады, «Жақсартылған» графикасын қажет етеді және VR-дулығамен, үш экранмен немесе FSR 1-мен жұмыс істемейді. Ойын келесі іске қосылғанда күшіне енеді"
 
 " (outside)": "(шығып)"
 " - tour {} of line {line} does not run that day ({})": "- {} желісі {line} сол күні жүрмейді ({})"

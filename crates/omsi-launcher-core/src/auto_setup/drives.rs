@@ -70,6 +70,7 @@ fn draws_alike(rung: &Rung, settings: &Value) -> bool {
         && settings["upscale_quality"] == "quality";
     (upscaled || settings["upscaler"] == "default")
         && settings["frame_generation"] == "off"
+        && crate::optimise::taa_chosen(&of.clone().into()) == crate::optimise::taa_chosen(settings)
         && [
             "graphics",
             "msaa",

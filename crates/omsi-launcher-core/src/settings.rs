@@ -9,8 +9,8 @@ mod words;
 pub use omsi_options::{OmsiOptions, omsi_options, option_presets};
 pub use words::{
     autosave, graphics_mode, head_tracking_source, head_tracking_value, light_mode,
-    perf_overlay_mode, puddles, resolution_text, shadow_distance, triple_layout, upscaler_word,
-    vehicle_smoke,
+    perf_overlay_mode, post_aa_word, puddles, resolution_text, shadow_distance, triple_layout,
+    upscaler_word, vehicle_smoke,
 };
 
 use crate::{data_dir, find_game, load_config_raw, root};
@@ -222,6 +222,11 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             for k in ["ssao", "detail_textures"] {
                 preset.as_object_mut().map(|o| o.remove(k));
             }
+        }
+        // (TAA costs frames and takes the place of the MSAA and the render scale: a choice of the
+        // player's, never a preset's. Medium is Vanilla+, where it does not run)
+        if low || graphics[i] == "enhanced" {
+            preset["post_aa"] = json!("fxaa");
         }
         (
             ["Low", "Medium", "High", "Extra", "Max", "Ultra"][i],

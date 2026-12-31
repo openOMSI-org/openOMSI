@@ -54,7 +54,7 @@ Enhanced uses high-range lighting with energy-conserving diffuse light and GGX r
   lamps lighting its own haze and clouds;
 - contact-hardening sun shadows, aerial perspective and height fog;
 - automatic exposure like a camera, a glow only real highlights produce, and a photographic tone
-  curve with FXAA (`post_aa`).
+  curve with FXAA, or [TAA](#taa) (`post_aa`).
 
 The bus's own screens (IBIS, ticket and HTML terminals, LCDs) dim at night as a real dashboard's
 do. Gauges and LED destination matrices are left as they are. A mod can mark a material as its
@@ -341,6 +341,37 @@ anti-aliasing and the render scale. Set them with **Upscaling quality** (`upscal
 *Native* (only smooths edges), *Quality*, *Balanced*, *Performance*, *Ultra performance*. They are
 not used with a headset or a triple screen. Where one cannot start, `game.log` says why and the
 picture is drawn without it.
+
+### TAA
+
+TAA is one of the choices of **Settings → Graphics → Anti-aliasing**. It is openOMSI's own and needs no
+upscaler and no vendor's files. The row keeps two settings, `msaa` and `post_aa`:
+
+| Choice | What it does |
+| --- | --- |
+| **Off** (`msaa=1`, `post_aa=off`) | nothing |
+| **FXAA** (`msaa=1`, `post_aa=fxaa`) | smooths the finished picture |
+| **2x**, **4x**, **8x MSAA** (`msaa=2`, `4`, `8`) | smooths the edges of shapes as they are drawn; FXAA does nothing then |
+| **TAA** (`post_aa=taa`) | with Enhanced only: blends the last few frames, from the next start |
+
+TAA also calms what MSAA cannot reach, such as the leaves of trees and fences drawn in a texture. It
+takes the place of the MSAA and the render scale: the picture is always drawn at the window's
+size. A wire thinner than a pixel stays whole while the view stands or turns, but can still break into
+dashes while the bus drives, and falling rain (not the drops on the glass) is fainter than with FXAA. It
+takes about 170 MB of video memory at 4K.
+
+Vanilla and Vanilla+ do not offer TAA. With TAA still chosen from Enhanced they use the MSAA you had
+before it, or FXAA, and TAA is back with Enhanced. While DLSS, FSR 3 or 4 or MetalFX is at work, the row
+only says that the upscaler does it.
+
+DLSS, FSR 1, 3 and 4 and MetalFX go before it when one is chosen. TAA is not used with a headset, a
+triple screen or on a phone, nor on OpenGL and DirectX 11 (ANGLE), which cannot run its motion shaders:
+the row does not offer it there. Should *Automatic* come to OpenGL,
+`game.log` says so and the MSAA is used. The *Low* preset turns it off, as its speed comes from the smaller render scale.
+
+TAA is off until you choose it, and the presets from *High* up turn it off again: it costs frames, 12 to
+23 % against 2x MSAA on a Radeon RX 7900 XT, a GeForce RTX 3050 Ti Laptop and a MacBook Air.
+**Optimise for my PC** turns TAA off on a graphics card that needs a smaller render scale.
 
 ### NVIDIA DLSS
 

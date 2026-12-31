@@ -543,6 +543,22 @@ fn an_upscaler_at_work_leaves_the_msaa_and_the_render_scale_out_of_the_steps() {
             .any(|k| *k == "msaa" || *k == "render_scale"),
         "its DLLs are gone"
     );
+    // (TAA needs no DLL, and gives way to FSR 1 and to three screens)
+    s["post_aa"] = crate::settings_from_text(Some("post_aa=TAA"))["post_aa"].clone();
+    assert_eq!(s["post_aa"], "taa");
+    s["graphics"] = json!("enhanced");
+    let either = |s: &Value| keys(s).iter().any(|k| *k == "msaa" || *k == "render_scale");
+    assert!(!either(&s));
+    s["triple_screen"] = json!(true);
+    assert!(either(&s));
+    s["triple_screen"] = json!(false);
+    // (the Vanilla modes take FXAA for it)
+    s["graphics"] = json!("vanilla_plus");
+    assert!(either(&s));
+    s["graphics"] = json!("enhanced");
+    s["upscaler"] = json!("fsr1");
+    assert!(either(&s));
+    s["post_aa"] = json!("fxaa");
     // (a Mac's MetalFX takes their place as DLSS does)
     s["upscaler"] = json!("metalfx");
     s["temporal_upscalers"] = json!(["metalfx"]);
@@ -1004,4 +1020,24 @@ fn the_launcher_suggests_after_two_slow_sessions() {
         history::suggestion(&[slow(1, 45.0), slow(2, 45.0), short], 0).is_some(),
         "a short drive is no evidence either way"
     );
+}
+
+#[test]
+fn taa_goes_before_the_render_scale_can() {
+    let mut s = pc_1440p();
+    s["graphics"] = json!("enhanced");
+    s["upscaler"] = json!("default");
+    s["post_aa"] = json!("taa");
+    let keys = |s: &Value| -> Vec<&'static str> {
+        lighter_steps(s, Limit::Gpu, &Machine::default())
+            .iter()
+            .map(|x| x.key)
+            .collect()
+    };
+    assert!(keys(&s).contains(&"post_aa") && !keys(&s).contains(&"render_scale"));
+    s["post_aa"] = json!("fxaa");
+    assert!(!keys(&s).contains(&"post_aa") && keys(&s).contains(&"render_scale"));
+    s["post_aa"] = json!("taa");
+    s["upscaler"] = json!("dlss");
+    assert!(!keys(&s).contains(&"post_aa"), "DLSS is at work, not TAA");
 }

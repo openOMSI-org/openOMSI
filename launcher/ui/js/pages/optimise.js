@@ -9,6 +9,12 @@ const TARGETS = [['0', 'Automatic'], ['60', '60 fps'], ['90', '90 fps'], ['120',
 
 export function settingShown(key, v) {
   if (typeof v === 'boolean') return t(v ? 'On' : 'Off');
+  // (the anti-aliasing is one row for two settings: what it shows with this value)
+  if (key === 'msaa' || key === 'post_aa') {
+    const aa = settingRow('msaa');
+    const s = { graphics: 'enhanced', msaa: S.settings?.msaa, post_aa: S.settings?.post_aa === 'off' ? 'off' : 'fxaa', [key]: v };
+    return t(aa.options(s).find(([o]) => o === aa.get(s))?.[1] ?? String(v));
+  }
   const row = settingRow(key);
   const options = row && Array.isArray(row.options) ? row.options : [];
   const match = options.find(([o]) => String(o) === String(v) || (Number(o) === Number(v) && String(v).trim() !== ''));
@@ -17,7 +23,7 @@ export function settingShown(key, v) {
 
 export function settingName(key) {
   if (key === 'mouse_steering') return t('Steering with the mouse'); // no row on the settings page
-  const row = settingRow(key);
+  const row = settingRow(key === 'post_aa' ? 'msaa' : key);
   return row ? t(row.label) : key;
 }
 

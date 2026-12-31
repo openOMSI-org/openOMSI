@@ -409,7 +409,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
 | Set up my game | chooses every setting for this device and the way you drive (see [Graphics](GRAPHICS.md)) | |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
-| Anti-aliasing (`msaa`) | Off, 2x, 4x, 8x MSAA | 2x |
+| Anti-aliasing (`msaa`, `post_aa`) | Off, FXAA, 2x, 4x, 8x MSAA or, with Enhanced, TAA in the place of the render scale too (see [Graphics](GRAPHICS.md#taa)); DLSS, FSR 3 / 4 and MetalFX do it themselves | 2x MSAA |
 | Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 4 / FSR 3 / MetalFX where available | Standard |
 | NVIDIA DLSS runtime | Windows with RTX: installs NVIDIA's DLLs after you accept their terms | |
 | Upscaling quality (`upscale_quality`) | DLSS / FSR 4 / FSR 3 / MetalFX: Native to Ultra performance | Quality |
@@ -904,7 +904,6 @@ menus.
 
 | Key | What it does | Default |
 | --- | --- | --- |
-| `post_aa` | Enhanced's edge smoothing: `fxaa` or `off` | `fxaa` |
 | `lamp_shadows` | Enhanced: street lamp and headlamp shadow maps | on |
 | `rain_lights` | in a downpour some house windows light up by day | on |
 | `units` | units of the game's texts: `metric`, `uk`, `us` | `metric` |

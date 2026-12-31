@@ -994,6 +994,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   no longer get each other's sounds and display texts. The other players' buses are shown with a
   delay that follows the connection. Games and servers of the version before still play together
   with these.
+- **TAA, a calmer picture without an upscaler**: *Settings → Graphics → Anti-aliasing*, in the game and
+  in the launcher. It blends the last few frames, so leaves and fences flicker less, on any graphics
+  card that can run it, with no extra files. It takes the place of the render scale too. Very thin wires
+  can still break up while you drive. It is off until you choose it, as it costs frames: 12 to 23 % against
+  2x MSAA on three of the computers tried. It runs with *Enhanced* only, and not
+  with a headset, a triple screen, OpenGL, DirectX 11 or on phones. The same row now offers FXAA and
+  turning all edge smoothing off, and with DLSS, FSR 3 / 4 or MetalFX it says that the upscaler does it.
+- **More frames with *Enhanced* and TAA, FXAA or no edge smoothing on NVIDIA cards**, where an excavation
+  is in view: what is hidden behind something else is no longer shaded there. On a GeForce RTX 4060 Ti at
+  1080p, TAA in Thüringer Wald went from 111 to 135 fps in dry weather and from 91 to 107 in rain. Places
+  without excavations stay as they were.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
 - **Discord status is on by default**: friends see the map, the bus and the line you drive. This version
@@ -1047,6 +1058,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Shrubs and hedges no longer change as the bus passes them** with *Detailed trees* on: leaves came
   out of them from 22 m on, so each bush looked as if it were there twice.
 - **The broken glass on the road stays in sight as you zoom out** in the outside view: the road covered it.
+- **No more holes with the sky in some windows (Enhanced)**: with an excavation in view, a bit of sky could
+  show in a building's window, as at the swimming hall in Thüringer Wald.
 - **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
   at its last simulation step under the time of the frame. It now tells where the car is at that time.
 - **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the

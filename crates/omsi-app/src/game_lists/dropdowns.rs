@@ -1,7 +1,7 @@
 //! The dropdowns of the settings windows, the settings file they read and write.
 
 use super::*;
-use omsi_launcher_lib::auto_setup;
+use omsi_launcher_lib::{anti_aliasing, auto_setup};
 
 #[path = "font_fallback.rs"]
 mod font_fallback;
@@ -258,8 +258,12 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 if is_graphics_setting(key) {
                     begin_graphics_change(app);
                 }
-                remember_setting(key, value);
-                reload_settings(app);
+                if key == "msaa" {
+                    store_with(app, |v| anti_aliasing::choose(v, value));
+                } else {
+                    remember_setting(key, value);
+                    reload_settings(app);
+                }
                 // The custom fullscreen size rescales the picture without rebuilding it.
                 if cfg!(target_os = "macos") && key == "fullscreen_resolution" {
                     let default_size = app.args.size == crate::cli::DEFAULT_SIZE;
@@ -598,6 +602,33 @@ mod tests {
         sync_live(&mut app);
         assert!(app.menus.navigator.as_ref().is_some_and(|n| !n.light));
     }
+
+    #[test]
+    fn anti_aliasing_is_one_row_with_taa_in_enhanced_only() {
+        let state = |graphics: &str, msaa: i64| {
+            let file = serde_json::json!({"graphics": graphics, "msaa": msaa, "post_aa": "taa"});
+            let (options, at, _) = select_state(&file, "msaa");
+            (options.len(), at.map(|i| options[i].0))
+        };
+        assert_eq!(state("enhanced", 4), (6, Some("taa")));
+        assert_eq!(state("vanilla_plus", 4), (5, Some("4")));
+        assert_eq!(state("vanilla", 1), (5, Some("fxaa")));
+
+        let args = crate::cli::Args::parse_from(["openomsi"]);
+        let mut app = crate::assemble_app(args, crate::settings::Settings::default());
+        let rows = |app: &crate::App| {
+            let pages = crate::game_lists::menu_pages::options_pages(app);
+            let page = pages.into_iter().find(|p| p.0 == "Graphics").unwrap();
+            let rows = page.1.into_iter();
+            rows.filter(|r| r.0.contains("Anti-aliasing") || r.0.contains("FXAA"))
+                .map(|r| r.1)
+                .collect::<Vec<_>>()
+        };
+        for mode in ["vanilla", "vanilla_plus", "enhanced"] {
+            app.settings.graphics = mode.into();
+            assert_eq!(rows(&app), ["sel msaa"], "{mode}");
+        }
+    }
 }
 
 pub(super) fn select_state(
@@ -609,7 +640,19 @@ pub(super) fn select_state(
     if key == "frame_generation" && file.get("upscaler").and_then(|u| u.as_str()) != Some("dlss") {
         options.retain(|o| !o.0.starts_with("dlss"));
     }
-    let cur = value_text(file.get(key).unwrap_or(&serde_json::Value::Null));
+    let mut cur = value_text(file.get(key).unwrap_or(&serde_json::Value::Null));
+    // (one row for `msaa` and `post_aa`, with TAA where it can run)
+    if key == "msaa" {
+        let mut file = file.clone();
+        // ("Automatic" that came to OpenGL)
+        if file.get("graphics_api").is_none_or(|a| a == "auto") && omsi_render::gl_backend() {
+            file["graphics_api"] = "gl".into();
+        }
+        cur = anti_aliasing::chosen(&file);
+        if !anti_aliasing::taa_offered(&file) {
+            options.retain(|o| o.0 != "taa");
+        }
+    }
     let at = options.iter().position(|o| same_value(o.0, &cur));
     (options, at, cur)
 }

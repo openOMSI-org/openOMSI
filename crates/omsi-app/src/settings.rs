@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+mod anti_aliasing;
 mod graphics_values;
 
 /// Version of the settings file (`version=`); files without it are version 1.
@@ -179,7 +180,7 @@ pub struct Settings {
     pub touch_steer_calm: bool,
     pub touch_hide_with_pad: bool,
     pub touch_hud: omsi_input::touch_hud::TouchHud,
-    /// Anti-aliasing of the enhanced picture after tone mapping: `fxaa` (default) or `off`.
+    /// Anti-aliasing of the finished picture: `fxaa` (default), `taa` (see `temporal`) or `off`.
     pub post_aa: String,
     /// OMSI's maintenance condition (`[wear_lifespan]`): 0 infinite (no wear), 1 very bad,
     /// 2 bad, 3 normal, 4 good - the player's bus's `wearlifespan` 1.5e6, 0.01, 0.1, 1, 10
@@ -1242,7 +1243,7 @@ impl Settings {
                 "chat_size" => s.chat_size = bounded_float(v, 0.5, 3.0, s.chat_size),
                 "ui_scale" => s.ui_scale = bounded_float(v, 0.5, 2.0, s.ui_scale),
                 "shadow_casters" => s.shadow_casters = if v.eq_ignore_ascii_case("omsi") { "omsi".into() } else { "all".into() },
-                "post_aa" => s.post_aa = if matches!(v.to_ascii_lowercase().as_str(), "off" | "0" | "none" | "false") { "off".into() } else { "fxaa".into() },
+                "post_aa" => s.post_aa = omsi_launcher_lib::post_aa_word(v).into(),
                 "drive_keys" => s.drive_keys = match v.to_ascii_lowercase().as_str() { "wasd" | "arrows" | "omsi" | "simple" => v.to_ascii_lowercase(), _ => s.drive_keys },
                 "shortcuts" => s.shortcuts = omsi_input::shortcuts::Bindings::parse(v),
                 "touch_pedal_length" => s.touch_pedal_length = bounded_float(v, 0.8, 1.6, s.touch_pedal_length),
@@ -1518,6 +1519,7 @@ impl Settings {
         if omsi_render::TemporalUpscaler::parse(&self.upscaler).is_some() {
             self.upscaler = "default".into();
         }
+        self.leave_taa();
         self.frame_generation = "off".into();
         self.shadow_size = self.shadow_size.min(2048);
         self.mirror_size = self.mirror_size.min(256);
@@ -1582,7 +1584,7 @@ impl Settings {
     pub fn render_options(&self) -> omsi_render::RenderOptions {
         let fsr1 = self.upscaler == "fsr1";
         let render_scale = self.scene_render_scale();
-        omsi_render::RenderOptions { in_window: false, msaa: self.msaa, msaa_fallback: 0, anisotropy: self.anisotropy, shadow_size: self.shadow_size, ssao: self.ssao, ssao_cheap: self.ssao_cheap, render_scale, fsr1, temporal: self.temporal_upscaling(), fsr_sharpness: self.fsr_sharpness, dlss_sharpness: self.dlss_sharpness, xr_scale: 1.0, compress_textures: self.texture_compression, gpu_texture_compression: self.gpu_texture_compression, fxaa: self.post_aa != "off", min_obj_size: self.min_obj_size, max_obj_dist: if self.light() { match self.object_distance() { d if d > 0.0 => d.min(600.0), _ => 600.0 } } else { self.object_distance() }, mirror_enhanced: self.mirror_quality == "enhanced", mirror_shadows: self.mirror_shadows, mirror_particles: self.mirror_particles, omsi_shadow_casters: self.shadow_casters == "omsi", distant_shadows: match self.shadow_distance.as_str() { "far" => 1, "farthest" => 2, _ => 0 }, shadow_blobs: self.shadow_blobs, reflections: self.reflections > 0.0, preview_only: false, studio: false, classic_only: false, no_enhanced: !matches!(graphics_mode(&self.graphics), "enhanced" | "enhanced_plus"), ray_tracing: self.ray_tracing(), rt_gi: self.ray_tracing() && self.rt_gi, light_shadows: match self.light_shadows.as_str() { "off" => 0, "all" => 2, _ => 1 }, cloud_shadows: self.cloud_shadows, light_glow: self.light_glow, volumetric_fog: self.volumetric_fog, street_light: match self.street_light.as_str() { "on" => Some(true), "off" => Some(false), _ => None }, puddle_reflections: true, max_scene: None, detailed_trees: self.detailed_trees, sun_glow: self.sun_glow, enhanced_sky: false, light: self.light() }
+        omsi_render::RenderOptions { in_window: false, msaa: self.msaa, msaa_fallback: 0, anisotropy: self.anisotropy, shadow_size: self.shadow_size, ssao: self.ssao, ssao_cheap: self.ssao_cheap, render_scale, fsr1, temporal: self.temporal(), fsr_sharpness: self.fsr_sharpness, dlss_sharpness: self.dlss_sharpness, xr_scale: 1.0, compress_textures: self.texture_compression, gpu_texture_compression: self.gpu_texture_compression, fxaa: self.post_aa != "off", min_obj_size: self.min_obj_size, max_obj_dist: if self.light() { match self.object_distance() { d if d > 0.0 => d.min(600.0), _ => 600.0 } } else { self.object_distance() }, mirror_enhanced: self.mirror_quality == "enhanced", mirror_shadows: self.mirror_shadows, mirror_particles: self.mirror_particles, omsi_shadow_casters: self.shadow_casters == "omsi", distant_shadows: match self.shadow_distance.as_str() { "far" => 1, "farthest" => 2, _ => 0 }, shadow_blobs: self.shadow_blobs, reflections: self.reflections > 0.0, preview_only: false, studio: false, classic_only: false, no_enhanced: !matches!(graphics_mode(&self.graphics), "enhanced" | "enhanced_plus"), ray_tracing: self.ray_tracing(), rt_gi: self.ray_tracing() && self.rt_gi, light_shadows: match self.light_shadows.as_str() { "off" => 0, "all" => 2, _ => 1 }, cloud_shadows: self.cloud_shadows, light_glow: self.light_glow, volumetric_fog: self.volumetric_fog, street_light: match self.street_light.as_str() { "on" => Some(true), "off" => Some(false), _ => None }, puddle_reflections: true, max_scene: None, detailed_trees: self.detailed_trees, sun_glow: self.sun_glow, enhanced_sky: false, light: self.light() }
     }
 }
 

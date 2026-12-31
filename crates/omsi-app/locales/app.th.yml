@@ -4094,6 +4094,10 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: ตรวจสอบหนึ่งครั้งว่าแรงสะท้อนกลับดันไปทางใด หากกลับทิศ พวงมาลัยจะดึงออกจากจุดกึ่งกลางแทนที่จะกลับเข้ามา"
 "The direction is right": "ทิศทางถูกต้อง"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "เปิดหากพวงมาลัยดึงออกจากจุดกึ่งกลางแทนที่จะกลับเข้ามา การทดสอบในหน้าการควบคุม → คอนโทรลเลอร์เกม จะบอกว่าทิศทางใดถูกต้อง"
+"Handled by the upscaler": "ตัวอัปสเกลจัดการให้"
+"FXAA": "FXAA"
+"TAA": "TAA"
+"FXAA is fast; MSAA keeps the picture sharper. TAA blends the last few frames, so fences and trees flicker less; it replaces the render scale, needs Enhanced graphics and does not run with a headset, three screens or FSR 1. Takes effect when the game starts the next time": "FXAA ทำงานเร็ว ส่วน MSAA ให้ภาพคมกว่า TAA ผสมเฟรมล่าสุดไม่กี่เฟรม รั้วและต้นไม้จึงกะพริบน้อยลง โดยจะแทนที่สเกลการเรนเดอร์ ต้องใช้กราฟิก “ปรับปรุง” และไม่ทำงานกับชุดหูฟัง VR สามจอ หรือ FSR 1 มีผลเมื่อเริ่มเกมครั้งถัดไป"
 
 " (outside)": "(นอก)"
 " - tour {} of line {line} does not run that day ({})": "- ทัวร์ {} ของสาย {line} ไม่ออกในวันนั้น ({})"

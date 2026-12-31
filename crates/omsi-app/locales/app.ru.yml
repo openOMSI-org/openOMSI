@@ -5556,6 +5556,10 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: один раз проверьте, в какую сторону толкает обратная связь. При неверном направлении руль уходит от центра, а не возвращается к нему."
 "The direction is right": "Направление верное"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Включите, если руль уходит от центра, а не возвращается к нему. Проверка в разделе «Управление → Игровые контроллеры» покажет, какое направление верное."
+"Handled by the upscaler": "Выполняет апскейлер"
+"FXAA": "FXAA"
+"TAA": "TAA"
+"FXAA is fast; MSAA keeps the picture sharper. TAA blends the last few frames, so fences and trees flicker less; it replaces the render scale, needs Enhanced graphics and does not run with a headset, three screens or FSR 1. Takes effect when the game starts the next time": "FXAA работает быстро, MSAA сохраняет картинку более чёткой. TAA смешивает несколько последних кадров, поэтому заборы и деревья меньше мерцают; оно заменяет масштаб рендера, требует графики «Улучшенная» и не работает со шлемом, тремя экранами или FSR 1. Вступит в силу при следующем запуске игры"
 
 "Street lamps' shadows": "Тени уличных фонарей"
 "Washing...": "Помыть..."

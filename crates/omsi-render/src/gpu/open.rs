@@ -1263,7 +1263,7 @@ impl Renderer {
             frame_generation: None,
             temporal_pending: None,
             prepass_msaa_pipelines: prepass.msaa_pipelines,
-            plain_prefill: no_picture && scene::plain_prefill(),
+            early_depth: scene::EarlyDepth::new(no_picture, &device),
             prepass_eye_pipelines: prepass.eye_pipelines,
             pane_mask: prepass.pane_mask,
             pane_depth: None,

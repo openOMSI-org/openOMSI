@@ -106,12 +106,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("street", "Street lamps and vehicles"),
             ("all", "Every light"),
         ],
-        "msaa" => vec![
-            ("1", "Off"),
-            ("2", "2x MSAA"),
-            ("4", "4x MSAA"),
-            ("8", "8x MSAA"),
-        ],
+        "msaa" => crate::anti_aliasing::CHOICES.to_vec(),
         "render_scale" => {
             let phone = cfg!(any(target_os = "android", target_os = "ios"));
             let over = |o: &(&str, &str)| matches!(o.0, "2" | "1.5");

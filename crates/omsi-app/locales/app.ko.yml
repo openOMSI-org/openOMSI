@@ -4145,6 +4145,10 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: 포스 피드백이 미는 방향을 한 번 확인하세요. 방향이 반대이면 휠이 중앙으로 돌아오지 않고 중앙에서 멀어집니다."
 "The direction is right": "방향이 맞음"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "휠이 중앙으로 돌아오지 않고 멀어지면 켜세요. 조작 설정 → 게임 컨트롤러의 테스트로 올바른 방향을 알 수 있습니다."
+"Handled by the upscaler": "업스케일러가 처리"
+"FXAA": "FXAA"
+"TAA": "TAA"
+"FXAA is fast; MSAA keeps the picture sharper. TAA blends the last few frames, so fences and trees flicker less; it replaces the render scale, needs Enhanced graphics and does not run with a headset, three screens or FSR 1. Takes effect when the game starts the next time": "FXAA는 빠르고, MSAA는 화면을 더 선명하게 유지합니다. TAA는 최근 몇 프레임을 섞어 울타리와 나무의 깜박임을 줄입니다. 렌더 스케일을 대신하고 “향상” 그래픽이 필요하며, 헤드셋, 화면 세 개 또는 FSR 1과는 작동하지 않습니다. 다음에 게임을 시작할 때 적용됩니다"
 
 " (outside)": "(외쪽)"
 " - tour {} of line {line} does not run that day ({})": "- {} 노선 {line} 이 날 운행되지 않습니다 ({})"

@@ -15,6 +15,47 @@ This is the test plan a tester runs before NVIDIA DLSS, AMD FSR 3, AMD FSR 4 and
 
 Every further result counts, a failure as much as a success.
 
+## TAA, on any system
+
+TAA (**Anti-aliasing** in **Settings → Graphics**) needs no files and runs with Enhanced only. It has been
+compared with FXAA and DLSS *Native* on one computer (RTX 4060 Ti, DirectX 12, Enhanced,
+1920×1080): wires, trees, rain on the windscreen, displays, traffic and night lights. Moving wipers, the
+mirrors, ray tracing, Intel cards and Linux are still to be tried. The median frame time there, one
+run each of a parked bus in Thüringer Wald, no frame limit, with the wait for the graphics card counted
+in every frame:
+
+| Edge smoothing | 2560×1440 | 3840×2160 |
+| --- | --- | --- |
+| Off | 18.4 ms | 30.9 ms |
+| FXAA | 19.1 ms | 31.5 ms |
+| TAA | 19.6 ms | 32.9 ms |
+| DLSS *Native* | 20.6 ms | 37.0 ms |
+| MSAA 4× | 18.2 ms | 27.7 ms |
+
+(These are from before NVIDIA cards laid the depth first without MSAA as well, which was why MSAA was
+quicker there than nothing at all. Since then, at 1920×1080 with ray tracing off: 230 fps with TAA and
+236 with MSAA 2×.)
+
+Others measured TAA against MSAA 2× in a window, ray tracing off:
+
+| Computer | Place | MSAA 2× | TAA |
+| --- | --- | --- | --- |
+| Radeon RX 7900 XT, Vulkan, 1080p | Spandau, driver's seat, detailed trees | 707 fps | 621 fps |
+| the same | Thüringer Wald, outside view, detailed trees | 341 fps | 263 fps |
+| GeForce RTX 3050 Ti Laptop, DirectX 12, 1080p | Spandau, driver's seat | 219 fps | 187 fps |
+| MacBook Air, Metal, 720p | Spandau, driver's seat, parked | 61 fps | 48 fps |
+
+With **Upscaling** on *Standard*, drive in Enhanced on each graphics API the
+computer has, and look at:
+
+- overhead wires, fences and trees, standing still and driving;
+- other traffic and people: no trail behind them;
+- rain on the windscreen, the wipers and the mirrors;
+- the ticket printer, IBIS and destination displays as their text changes;
+- lamps at night, and a change of camera.
+
+`game.log` must say `taa upscaling (native) running`. Report the frame rate with FXAA and with TAA.
+
 ## Windows: DLSS, FSR 3 and FSR 4
 
 ### Before you start

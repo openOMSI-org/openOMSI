@@ -4969,6 +4969,10 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: kontrollera en gång åt vilket håll kraftåterkopplingen trycker. Åt fel håll drar ratten bort från mitten i stället för att gå tillbaka dit."
 "The direction is right": "Riktningen stämmer"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Slå på detta om ratten drar bort från mitten i stället för att gå tillbaka dit. Testet under Kontroller → Spelkontroller visar vilken riktning som är rätt."
+"Handled by the upscaler": "Sköts av uppskalaren"
+"FXAA": "FXAA"
+"TAA": "TAA"
+"FXAA is fast; MSAA keeps the picture sharper. TAA blends the last few frames, so fences and trees flicker less; it replaces the render scale, needs Enhanced graphics and does not run with a headset, three screens or FSR 1. Takes effect when the game starts the next time": "FXAA är snabbt; MSAA håller bilden skarpare. TAA blandar de senaste bilderna, så staket och träd flimrar mindre; det ersätter renderingsskalan, kräver grafiken “Förbättrad” och fungerar inte med ett headset, tre skärmar eller FSR 1. Gäller från nästa gång spelet startas"
 
 " (outside)": "(utomhus)"
 " - tour {} of line {line} does not run that day ({})": "- tur {} av linje {line} inte körs den dagen ({})"

@@ -49,7 +49,7 @@ impl DrawPlan {
             || !renderer.prefills(f)
             || (self.has_presurface && !f.enhanced)
             || !(f.with_overlays || f.xr_view)
-            || (single && f.enhanced && !(self.has_presurface && cfg!(target_vendor = "apple")))
+            || (single && f.enhanced && !(self.has_presurface && renderer.early_depth.single))
             || f.env.no_msaa_prepass
         {
             return false;

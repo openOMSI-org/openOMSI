@@ -30,7 +30,7 @@ function onSystem({ tab, group, row }, s, env) {
 }
 
 function optionsOf(row, s, env) {
-  const options = typeof row.options === 'function' ? row.options(s, { languages: env.languages || [] }) : row.options;
+  const options = typeof row.options === 'function' ? row.options(s, { languages: env.languages || [] }, env.platform) : row.options;
   // (iOS shows at most 120 pictures a second, and only at a display's own steps)
   const kept = row.key === 'max_fps' && env.platform === 'ios' ? options.filter(([v]) => Number(v) <= 120) : options;
   return [...kept.map(([v, label]) => [v, row.raw ? label : t(label)]), ...((row.choices && env.choices?.[row.key]) || [])];
@@ -40,7 +40,7 @@ function describe(entry, s, env) {
   const { tab, group, row, id } = entry;
   const key = keyOf(row, s);
   const out = { index: nativeRows.indexOf(entry), id, type: row.type, key: key || row.id || '', label: t(settingLabel(row) || row.text || ''), help: t(textOf(row.help, s)), path: `${t(tab.label)} / ${t(group.label)}`, icon: row.icon || '', control: isSettingControl(row) };
-  const cur = s[key];
+  const cur = row.type === 'select' && row.get ? row.get(s, env.platform) : s[key];
   if (row.type === 'select') {
     out.options = optionsOf(row, s, env);
     const hit = out.options.find(([v]) => same(cur, v) || String(cur) === String(v));
@@ -93,7 +93,7 @@ function nativeSettingsChange(index, s, v) {
   const { row } = nativeRows[index];
   const key = keyOf(row, s);
   if (row.type === 'button') return row.patch ? row.patch(s) : {};
-  if (row.type === 'select') return { [key]: asStored(s[key], v) };
+  if (row.type === 'select') return row.put ? row.put(v, s) : { [key]: asStored(s[key], v) };
   if (row.type !== 'slider') return { [key]: v };
   return row.put ? row.put(v, s) : { [key]: row.store ? row.store(v) : v, ...(row.also || {}) };
 }
@@ -111,6 +111,12 @@ function nativeSettingsStar(text, id) {
 function nativeSettingsName(key, value) {
   // (the mouse steering has no row: the game's own key switches it)
   const row = key === 'mouse_steering' ? { type: 'toggle', label: 'Steering with the mouse' } : nativeRows.find((e) => e.row.key === key)?.row;
+  // (the anti-aliasing is one row for two settings)
+  if (key === 'msaa' || key === 'post_aa') {
+    const aa = nativeRows.find((e) => e.row.key === 'msaa').row;
+    const s = { graphics: 'enhanced', [key]: value };
+    return { label: t(aa.label), value: value == null ? '' : optionsOf(aa, s, {}).find(([v]) => v === aa.get(s))?.[1] ?? String(value) };
+  }
   if (!row) return { label: key, value: value == null ? '' : String(value) };
   const all = { temporal_upscalers: ['dlss', 'fsr4', 'fsr3', 'metalfx'], frame_generation_choices: ['fsr3', 'metalfx'], upscaler: 'metalfx' };
   const text = value == null ? '' : typeof value === 'boolean' ? t(value ? 'On' : 'Off') : row.type === 'slider' ? row.format(num(value)) : row.type === 'select' ? optionsOf(row, all, {}).find(([v]) => same(value, v) || String(value) === String(v))?.[1] ?? String(value) : String(value);

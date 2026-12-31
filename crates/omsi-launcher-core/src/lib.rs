@@ -12,6 +12,7 @@
 pub mod achievements;
 pub mod ai_list_profiles;
 pub mod ai_lists;
+pub mod anti_aliasing;
 pub mod campaign;
 pub mod company;
 pub mod crash;

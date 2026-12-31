@@ -683,6 +683,31 @@ pub(crate) fn plain_prefill() -> bool {
     cfg!(any(test, target_os = "android")) || omsi_cfg::flags::OMSI_PLAIN_PREPASS.is_set()
 }
 
+/// Whether Enhanced at one sample (TAA, FXAA, no anti-aliasing) lays its depth in the main pass
+/// where an excavation in view keeps it from sharing the prepass's. A GeForce RTX
+/// 4060 Ti gained 1.5 ms a frame at 1080p and Apple's chips gain as well; a Radeon RX 7900 XT and
+/// a 680M paid more on the processor than they saved (#2654). Other makes are not measured.
+pub(crate) fn single_prefill(vendor: u32) -> bool {
+    cfg!(target_vendor = "apple") || vendor == 0x10de
+}
+
+/// Which pictures lay their depth in the main pass although they have one sample.
+pub(crate) struct EarlyDepth {
+    /// The plain picture (see `plain_prefill`), in a renderer without Enhanced.
+    pub plain: bool,
+    /// Enhanced where an excavation is in view (see `single_prefill`).
+    pub single: bool,
+}
+
+impl EarlyDepth {
+    pub fn new(plain_renderer: bool, device: &wgpu::Device) -> Self {
+        Self {
+            plain: plain_renderer && plain_prefill(),
+            single: single_prefill(device.adapter_info().vendor),
+        }
+    }
+}
+
 pub(crate) fn prepass(
     device: &wgpu::Device,
     scene: &SceneBase,

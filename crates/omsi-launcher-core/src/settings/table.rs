@@ -823,6 +823,7 @@ pub(super) static SETTINGS: &[Setting] = &[
             head_tracking_value("head_tracking_dead_zone", value).to_string()
         },
     ),
+    word("post_aa", "fxaa", post_aa_word),
     word("upscaler", "default", upscaler_word),
     word("upscale_quality", "quality", quality_word),
     word("frame_generation", "off", frame_generation_word),

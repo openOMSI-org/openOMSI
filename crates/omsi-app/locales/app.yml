@@ -11146,6 +11146,14 @@ _version: 2
   en: "The direction is right"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
   en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."
+"Handled by the upscaler":
+  en: "Handled by the upscaler"
+"FXAA":
+  en: "FXAA"
+"TAA":
+  en: "TAA"
+"FXAA is fast; MSAA keeps the picture sharper. TAA blends the last few frames, so fences and trees flicker less; it replaces the render scale, needs Enhanced graphics and does not run with a headset, three screens or FSR 1. Takes effect when the game starts the next time":
+  en: "FXAA is fast; MSAA keeps the picture sharper. TAA blends the last few frames, so fences and trees flicker less; it replaces the render scale, needs Enhanced graphics and does not run with a headset, three screens or FSR 1. Takes effect when the game starts the next time"
 "A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows":
   en: "A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows"
 "All graphics modes: enables/disables the sun's shadows, drawn or ray-traced":

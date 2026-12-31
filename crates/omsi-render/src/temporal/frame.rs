@@ -7,7 +7,7 @@
 use super::GenerationInputs;
 use super::{
     FrameConstants, Inputs, TemporalQuality, TemporalUpscaler, fallback_render_size, fidelityfx,
-    metalfx, streamline,
+    metalfx, streamline, taa,
 };
 use crate::passes::FrameCtx;
 use crate::pipelines::common::uniform_buffer;
@@ -16,7 +16,7 @@ use crate::*;
 pub(crate) const TEMPORAL_MOTION_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 /// The window-sized result: a storage texture, and those can't be sRGB. It only ever holds the
 /// sRGB-encoded numbers of the 8 bit picture the upscaler was given.
-const TEMPORAL_OUTPUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+pub(super) const TEMPORAL_OUTPUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Where glass, its reflections and the rain on it lie (see `vs_mask`). Not R8: Streamline's
 /// Vulkan layer cannot read VK_FORMAT_R8_UNORM back (`getFormat`), and logged four errors a frame.
 pub(crate) const TEMPORAL_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
@@ -42,6 +42,10 @@ const METALFX_SHARPEN: f32 = 0.4;
 /// Upscaling"): -1.58 at Quality. Without it the result was softer than the picture drawn at
 /// the window's size (bark, the gauges' numbers, grass).
 const METALFX_MIP_BIAS: f32 = -1.0;
+
+/// How much `upscale.wgsl` sharpens our own anti-aliasing's result, softened a little by its
+/// filter and by every fetch of the moving history: as DLSS's.
+const TAA_SHARPEN: f32 = DLSS_SHARPEN;
 
 pub(crate) struct TemporalPipelines {
     pub(crate) prepass: [wgpu::RenderPipeline; 6],
@@ -87,6 +91,7 @@ pub(crate) enum Runtime {
     Dlss(streamline::Runtime),
     Fsr(fidelityfx::Upscaler),
     MetalFx(metalfx::Upscaler),
+    Taa(taa::Taa),
 }
 
 pub(crate) struct TemporalState {
@@ -262,6 +267,8 @@ impl Renderer {
             Runtime::Dlss(r) => r.wait(),
             Runtime::Fsr(r) => r.wait(),
             Runtime::MetalFx(r) => r.wait(),
+            // (wgpu's own work: it keeps what its commands still use)
+            Runtime::Taa(_) => {}
         }
         Some(d.runtime)
     }
@@ -350,7 +357,8 @@ impl Renderer {
         }
         let loaded = match (asked.upscaler, self.temporal_kept.take()) {
             (TemporalUpscaler::Dlss, Some(r @ Runtime::Dlss(_)))
-            | (TemporalUpscaler::MetalFx, Some(r @ Runtime::MetalFx(_))) => Ok(r),
+            | (TemporalUpscaler::MetalFx, Some(r @ Runtime::MetalFx(_)))
+            | (TemporalUpscaler::Taa, Some(r @ Runtime::Taa(_))) => Ok(r),
             (u, Some(Runtime::Fsr(r))) if u.is_fsr() && r.newest() == fsr4 => Ok(Runtime::Fsr(r)),
             (TemporalUpscaler::Dlss, _) => {
                 streamline::Runtime::load(&self.device).map(Runtime::Dlss)
@@ -361,6 +369,7 @@ impl Renderer {
             (TemporalUpscaler::MetalFx, _) => {
                 metalfx::Upscaler::load(&self.device).map(Runtime::MetalFx)
             }
+            (TemporalUpscaler::Taa, _) => taa::Taa::load(&self.device).map(Runtime::Taa),
         };
         match loaded {
             Ok(runtime) => {
@@ -517,6 +526,11 @@ impl Renderer {
             TEMPORAL_MASK_FORMAT,
             targets,
         );
+        // (our own anti-aliasing draws into it: a storage texture is more than OpenGL has to give)
+        let written = match self.temporal.as_ref().map(|d| &d.runtime) {
+            Some(Runtime::Taa(_)) => wgpu::TextureUsages::empty(),
+            _ => wgpu::TextureUsages::STORAGE_BINDING,
+        };
         // Quality changes resize only the scene. The full-resolution storage texture is
         // still the right size and all writes to it are ordered on the same queue.
         let output_tex = self
@@ -530,7 +544,7 @@ impl Renderer {
                     "temporal output",
                     output,
                     TEMPORAL_OUTPUT_FORMAT,
-                    targets | wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
+                    targets | written | wgpu::TextureUsages::COPY_SRC,
                 )
             });
         let color_view = color.create_view(&wgpu::TextureViewDescriptor {
@@ -727,6 +741,10 @@ impl Renderer {
             d.prev_epoch = scene.model_epoch;
             d.prev_entries = (bytes / 64) as u32;
         }
+        // (wgpu sees to the textures' states for a pass of its own)
+        if matches!(d.runtime, Runtime::Taa(_)) {
+            return;
+        }
         let (Some(t), Some(ao)) = (d.targets.as_ref(), self.targets.ao.as_ref()) else {
             return;
         };
@@ -843,6 +861,7 @@ impl Renderer {
             Runtime::Dlss(r) => r.evaluate(&self.queue, quality, &inputs, &constants),
             Runtime::Fsr(r) => r.upscale(&self.queue, &inputs, &constants),
             Runtime::MetalFx(r) => r.upscale(&self.queue, &inputs, &constants),
+            Runtime::Taa(r) => r.resolve(&self.queue, &inputs, &constants),
         };
         let upscaled = clock.elapsed();
         let ok = match result {
@@ -877,6 +896,7 @@ impl Renderer {
         let sharpen = match d.runtime {
             Runtime::Dlss(_) => self.options.dlss_sharpness.clamp(0.0, 1.0),
             Runtime::MetalFx(_) => METALFX_SHARPEN,
+            Runtime::Taa(_) => TAA_SHARPEN,
             Runtime::Fsr(_) => 0.0,
         };
         self.queue.write_buffer(
