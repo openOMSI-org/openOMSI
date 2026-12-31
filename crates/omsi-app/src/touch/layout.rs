@@ -226,7 +226,16 @@ impl App {
             } else {
                 3.0
             };
-        let fit = ((w - 2.0 * pad - 8.0 * u) / (count * 52.0 * u))
+        // (the navigator has the top right corner: the right group sits left of it)
+        let nav_w = self
+            .menus
+            .navigator
+            .as_ref()
+            .filter(|n| n.enabled)
+            .map(|n| n.panel_width())
+            .filter(|nw| *nw > 0.0)
+            .map_or(0.0, |nw| nw + 8.0 * u);
+        let fit = ((w - nav_w - 2.0 * pad - 8.0 * u) / (count * 52.0 * u))
             .clamp(if arrows { 0.35 } else { 0.72 }, 1.0);
         let r = 21.0 * u * fit;
         let y = pad + r;
@@ -258,15 +267,6 @@ impl App {
             }
         }
         let left_end = x - step + r;
-        // (the navigator has the top right corner: the right group sits left of it)
-        let nav_w = self
-            .menus
-            .navigator
-            .as_ref()
-            .filter(|n| n.enabled)
-            .map(|n| n.panel_width())
-            .filter(|nw| *nw > 0.0)
-            .map_or(0.0, |nw| nw + 8.0 * u);
         // (open to the right: the navigator's corner is the whole screen's, past the safe area)
         self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         let mut x = w - pad - r - nav_w;
