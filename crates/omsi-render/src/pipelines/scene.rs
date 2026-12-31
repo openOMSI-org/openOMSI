@@ -23,12 +23,15 @@ pub(crate) struct SceneBase {
     /// setting (`road_mip_bias`).
     road_mip_bias: f64,
     light: bool,
+    ao: bool,
     /// The shading without the weather's code (`DRY`, see `dry.rs`).
     pub(crate) dry: Option<super::dry::Look>,
     /// The shading of a rainy frame without snow (`SNOW` off).
     pub(crate) rain: Option<super::dry::Look>,
     /// The shading of a snowy frame without rain (`WET` off).
     pub(crate) snow: Option<super::dry::Look>,
+    /// The shading of simple draws (`SIMPLE`, `unlit_draw`).
+    pub(crate) simple: bool,
     pub(crate) trees: &'static [(&'static str, f64)],
 }
 
@@ -283,6 +286,7 @@ impl SceneBase {
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
             light: options.light,
+            ao: options.ssao,
             dry: options.studio.then_some(if options.classic_only {
                 super::dry::Look::Classic
             } else {
@@ -290,6 +294,7 @@ impl SceneBase {
             }),
             rain: None,
             snow: None,
+            simple: false,
             trees: if details_trees(options) {
                 &[("DETAILED_TREES", 1.0)]
             } else {
@@ -363,6 +368,9 @@ impl SceneBase {
                 .contains(&Some(super::dry::Look::Unlit))
                 .then_some(("LAMPS", 0.0)),
         )
+        .chain((self.light && !crate::gl_backend()).then_some(("SUN_SHADOWS", 0.0)))
+        .chain((!self.ao && !crate::gl_backend()).then_some(("AO", 0.0)))
+        .chain(self.simple.then_some(("SIMPLE", 1.0)))
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {
@@ -443,15 +451,17 @@ impl SceneBase {
     }
 
     /// The inside of the bus (10_dashboard.wgsl) by `dashboard_pipe`; none outside the light mode.
+    /// Without `lights` only those that draw colours, `CAB_LIGHTS` left out.
     pub(crate) fn dashboard_pipelines(
         &self,
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
+        lights: bool,
     ) -> Vec<wgpu::RenderPipeline> {
         if !self.light || crate::gl_backend() {
             return Vec::new();
         }
-        (0..24u8)
+        (0..if lights { 24u8 } else { 16 })
             .map(|i| {
                 let (cull, surface, depth_only) = (i & 2 != 0, i & 1 != 0, i >= 16);
                 let kind = i % 16 / 4;
@@ -500,6 +510,7 @@ impl SceneBase {
                                 constants: &[
                                     ("ALPHA_TEST", flag(kind == PIPE_ALPHA_TEST)),
                                     ("OPAQUE_SCENE", flag(kind == PIPE_OPAQUE)),
+                                    ("CAB_LIGHTS", flag(lights)),
                                 ],
                                 ..Default::default()
                             },
@@ -677,10 +688,10 @@ pub(crate) struct PaneMaskPipelines {
 
 const PREPASS_SOLID: u8 = 3;
 
-/// Whether the plain pictures lay their depth first: a Mali gains, a computer lost in a small
-/// window.
+/// Whether the plain pictures lay their depth first (Apple's own hidden-surface removal does it
+/// better).
 pub(crate) fn plain_prefill() -> bool {
-    cfg!(any(test, target_os = "android")) || omsi_cfg::flags::OMSI_PLAIN_PREPASS.is_set()
+    cfg!(any(test, not(target_vendor = "apple"))) || omsi_cfg::flags::OMSI_PLAIN_PREPASS.is_set()
 }
 
 pub(crate) fn prepass(
@@ -710,17 +721,8 @@ pub(crate) fn prepass(
     // (Only these: the prefill is drawn inside the main pass, with its colour targets.)
     // Excavations need a depth refill even at 1x, after their floors and covers.
     // The depth-only pass's pipelines cannot bind the main pass's colour targets.
-    let msaa_pipelines = (msaa > 1 || enhanced || plain_prefill()).then(|| {
-        [
-            (0, false),
-            (0, true),
-            (1, false),
-            (1, true),
-            (2, false),
-            (2, true),
-        ]
-        .map(|(kind, cull)| make_prepass_samples(kind, cull, msaa, Some(picture), rt_gbuf()))
-    });
+    let msaa_pipelines =
+        (msaa > 1 || enhanced || plain_prefill()).then(|| prefill(device, scene, msaa, picture));
     let eye_pipelines = None;
     let need = pane_mask_textures(crate::gi_binding());
     let pane_mask = (msaa > 1
@@ -735,6 +737,35 @@ pub(crate) fn prepass(
         eye_pipelines,
         pane_mask,
     }
+}
+
+/// The depth laid inside a main pass that draws into `picture`.
+pub(crate) fn prefill(
+    device: &wgpu::Device,
+    scene: &SceneBase,
+    msaa: u32,
+    picture: wgpu::TextureFormat,
+) -> [wgpu::RenderPipeline; 6] {
+    prefill_into(device, scene, msaa, picture, rt_gbuf())
+}
+
+fn prefill_into(
+    device: &wgpu::Device,
+    scene: &SceneBase,
+    msaa: u32,
+    picture: wgpu::TextureFormat,
+    surfaces: bool,
+) -> [wgpu::RenderPipeline; 6] {
+    let make = prepass_builder(device, scene);
+    [
+        (0, false),
+        (0, true),
+        (1, false),
+        (1, true),
+        (2, false),
+        (2, true),
+    ]
+    .map(|(kind, cull)| make(kind, cull, msaa, Some(picture), surfaces))
 }
 
 fn pane_mask(device: &wgpu::Device, scene: &SceneBase, msaa: u32) -> PaneMaskPipelines {
@@ -806,16 +837,7 @@ pub(crate) fn eye_prepass(
     scene: &SceneBase,
     msaa: u32,
 ) -> [wgpu::RenderPipeline; 6] {
-    let make = prepass_builder(device, scene);
-    [
-        (0, false),
-        (0, true),
-        (1, false),
-        (1, true),
-        (2, false),
-        (2, true),
-    ]
-    .map(|(kind, cull)| make(kind, cull, msaa, Some(HDR_FORMAT), false))
+    prefill_into(device, scene, msaa, HDR_FORMAT, false)
 }
 
 fn prepass_builder<'a>(

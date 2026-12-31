@@ -239,6 +239,8 @@ pub struct Material {
     pub(crate) look: u32,
     /// Per picture (`Look`): is it shaded without the PBR and glass code (`plain_material`)?
     pub(crate) plain: [bool; 3],
+    /// `simple_material`.
+    pub(crate) simple: bool,
     pub texture: Option<TextureId>,
     pub color: [f32; 4],
     pub unlit: bool,
@@ -782,6 +784,7 @@ impl Renderer {
             bind_group,
             look,
             plain: plain_looks(&uniform),
+            simple: simple_material(&uniform),
         });
         Some(scene.materials.len() - 1)
     }
@@ -1214,6 +1217,7 @@ impl Renderer {
             bind_group,
             look,
             plain: plain_looks(&uniform),
+            simple: simple_material(&uniform),
         });
         scene.materials.len() - 1
     }

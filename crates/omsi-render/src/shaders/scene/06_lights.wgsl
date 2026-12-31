@@ -10,7 +10,7 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     let cell = camera.light_grid.z;
     let side = u32(camera.light_grid.w);
-    if (cell <= 0.0 || side == 0u) {
+    if (SIMPLE || cell <= 0.0 || side == 0u) {
         return sum;
     }
     let f = (p.xy - camera.light_grid.xy) / cell;
@@ -87,6 +87,9 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
 // 1 / (d² / core²) with `core` the lamp's [interiorlight] range, no cut-off short of 100 m,
 // times N·L; the sum saturates, as Direct3D's vertex colour does.
 fn interior_lamps(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
+    if (SIMPLE) {
+        return vec3<f32>(0.0);
+    }
     if (code < 1.0) {
         return vec3<f32>(1.0, 0.96, 0.84) * clamp(code, 0.0, 1.0);
     }
