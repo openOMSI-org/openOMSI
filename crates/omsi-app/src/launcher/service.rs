@@ -694,7 +694,7 @@ fn read_pixels(r: &Renderer, tex: &wgpu::Texture) -> Option<Picture> {
     let slice = buf.slice(..);
     slice.map_async(wgpu::MapMode::Read, |_| {});
     omsi_render::wait_gpu(&r.device, None).ok()?;
-    let data = slice.get_mapped_range();
+    let data = omsi_render::mapped(slice)?;
     let bgra = matches!(
         tex.format(),
         wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb

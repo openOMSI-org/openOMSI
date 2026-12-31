@@ -1046,6 +1046,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The game starts again by itself after the graphics driver gave up**, as it was meant to: when the driver
+  reset the card in the middle of a frame, the game often crashed instead, before the drive was saved
+  ("Error in Device::poll: Validation Error").
 - **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
   stop at its start, and snow began and ended as rain. The drops and flakes no longer race sideways while the
   wind changes, and the wind turns the short way round.

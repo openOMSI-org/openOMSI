@@ -137,8 +137,7 @@ impl LampSight {
         }
         match self.state.swap(0, Ordering::Relaxed) {
             1 => {
-                {
-                    let bytes = self.readback.slice(..).get_mapped_range();
+                if let Some(bytes) = crate::mapped(self.readback.slice(..)) {
                     self.seen = lamps
                         .iter()
                         .enumerate()

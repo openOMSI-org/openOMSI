@@ -86,8 +86,7 @@ impl SunSight {
             self.waiting = false;
         }
         if self.waiting && self.ready.swap(false, Relaxed) {
-            {
-                let view = self.read.slice(0..16).get_mapped_range();
+            if let Some(view) = crate::mapped(self.read.slice(0..16)) {
                 let counts: &[u64] = bytemuck::cast_slice(&view[..16]);
                 if counts[1] > 0 {
                     self.seen = (counts[0] as f32 / counts[1] as f32).clamp(0.0, 1.0);
