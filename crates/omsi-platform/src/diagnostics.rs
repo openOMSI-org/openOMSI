@@ -280,6 +280,10 @@ mod native {
 
     /// `nvwgf2umx.dll+0x1f2a`: the file's name only, never its folder.
     pub(super) fn place(address: *mut c_void) -> String {
+        // (a call through a null pointer: Windows would answer with the program itself)
+        if address.is_null() {
+            return "unknown".into();
+        }
         let mut module = HMODULE::default();
         let mut path = [0u16; 512];
         let flags =
@@ -293,7 +297,10 @@ mod native {
         let n = unsafe { GetModuleFileNameW(Some(module), &mut path) } as usize;
         let path = String::from_utf16_lossy(&path[..n]);
         let name = path.rsplit(['\\', '/']).next().unwrap_or_default();
-        format!("{name}+{:#x}", address as usize - module.0 as usize)
+        format!(
+            "{name}+{:#x}",
+            (address as usize).wrapping_sub(module.0 as usize)
+        )
     }
 }
 

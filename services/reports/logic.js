@@ -48,7 +48,7 @@ export function checked(body) {
 export function titleOf(r) {
   if (r.file) return `${r.end}: ${r.message ?? "error"} in ${r.file}`;
   const gpu = (r.gpu ?? "unknown").split(" ")[0];
-  const module = /^([\w.\-]+)\+0x/.exec(r.stack?.[0] ?? "")?.[1];
+  const module = r.stack?.map((s) => /^([\w.\-]+)\+0x/.exec(s)?.[1]).find(Boolean);
   const where = `${r.message ? `: ${r.message}` : ""}${module ? ` in ${module}` : ""}`;
   return `${r.end}${r.exit ? ` (${r.exit})` : ""}${where} while ${r.phase}, ${r.os}, ${gpu}`;
 }

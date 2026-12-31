@@ -50,6 +50,7 @@ test("the same fault is one group in every version", () => {
   const native = report({ message: "access violation", file: null, line: null, stack: ["nvwgf2umx.dll+0x1f2a", "openomsi.exe+0x10"] });
   assert.ok(checked(native));
   assert.equal(titleOf(native), "crash (0xc0000005): access violation in nvwgf2umx.dll while driving, windows, AMD");
+  assert.equal(titleOf({ ...native, stack: ["unknown", ...native.stack] }), titleOf(native));
 });
 
 test("reports are counted, held to the limit and forgotten before they are thirty days old", () => {

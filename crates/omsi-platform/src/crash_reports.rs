@@ -231,12 +231,15 @@ fn created_at(name: &str) -> u64 {
 /// How the launcher or the system saw this game end: `Err` when it was no fault of the game.
 fn seen_end(
     name: &str,
+    record: &Value,
     games: &[omsi_launcher_lib::instances::Instance],
     ends: &[SystemEnd],
 ) -> Result<Option<String>, ()> {
     if let Some(end) = system_end(name, ends) {
+        let faultless = record["end"] == "open" && !record["error"].is_object();
         return match end.harmless {
-            true => Err(()),
+            true if faultless => Err(()),
+            true => Ok(None),
             false => Ok(end.signal.map(|s| format!("signal {s}"))),
         };
     }
@@ -274,8 +277,8 @@ fn finished(dir: &Path) -> impl Iterator<Item = (String, Value)> {
 /// Set aside for good what must never be sent: the games the player stopped (the launcher forgets
 /// how a game ended half an hour later), and every game that ended while the answer was "No".
 fn set_aside(dir: &Path, games: &[omsi_launcher_lib::instances::Instance], refused: bool) {
-    for (name, _) in finished(dir) {
-        if refused || seen_end(&name, games, system_ends()).is_err() {
+    for (name, record) in finished(dir) {
+        if refused || seen_end(&name, &record, games, system_ends()).is_err() {
             let kept = dir.join(name.replace(".json", KEPT));
             if let Err(e) = std::fs::rename(dir.join(&name), kept) {
                 log::warn!("crash reports: {name} cannot be set aside: {e}");
@@ -298,11 +301,10 @@ fn waiting_in(
     finished(dir)
         .filter(|(_, record)| of_epoch(record, epoch))
         .filter_map(|(name, record)| {
-            let exit = seen_end(&name, games, system_ends()).ok()?;
+            let exit = seen_end(&name, &record, games, system_ends()).ok()?;
             let mut report = report(&record, exit, &names)?;
-            if let (Value::Null, Some(end)) = (&report["message"], system_end(&name, system_ends()))
-            {
-                report["message"] = json!(end.why);
+            if report["end"] == "vanished" {
+                report["message"] = json!(system_end(&name, system_ends()).map(|e| e.why));
             }
             Some((name, report))
         })
@@ -530,7 +532,9 @@ mod tests {
             signal: Some(9),
             why: "low memory",
         };
-        let seen = |ends: &[SystemEnd]| seen_end("150-42-0.json", &[], ends);
+        let mut silent = record();
+        silent["error"] = Value::Null;
+        let seen = |ends: &[SystemEnd]| seen_end("150-42-0.json", &silent, &[], ends);
         assert_eq!(seen(&[end(200, false)]), Ok(Some("signal 9".into())));
         assert_eq!(seen(&[end(200, true)]), Err(()));
         assert_eq!(seen(&[end(100, true)]), Ok(None), "an earlier process");
@@ -538,6 +542,15 @@ mod tests {
             seen(&[end(900, true), end(200, false)]),
             Ok(Some("signal 9".into()))
         );
+        let mut lost = silent.clone();
+        lost["end"] = json!("device_lost");
+        let mut caught = record();
+        caught["end"] = json!("clean");
+        for fault in [record(), lost, caught] {
+            let exit = seen_end("150-42-0.json", &fault, &[], &[end(200, true)]);
+            assert_eq!(exit, Ok(None), "closed after its fault");
+            assert!(report(&fault, exit.unwrap(), &[]).is_some());
+        }
     }
 
     #[test]
@@ -564,11 +577,17 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            seen_end("150-42-0.json", &[game(false)], &[]),
+            seen_end("150-42-0.json", &record(), &[game(false)], &[]),
             Ok(Some("0xc0000005".into()))
         );
-        assert_eq!(seen_end("150-42-0.json", &[game(true)], &[]), Err(()));
-        assert_eq!(seen_end("900-42-0.json", &[game(true)], &[]), Ok(None));
+        assert_eq!(
+            seen_end("150-42-0.json", &record(), &[game(true)], &[]),
+            Err(())
+        );
+        assert_eq!(
+            seen_end("900-42-0.json", &record(), &[game(true)], &[]),
+            Ok(None)
+        );
     }
 
     #[test]
