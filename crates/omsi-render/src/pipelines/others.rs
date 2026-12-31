@@ -7,7 +7,7 @@ use crate::*;
 pub(crate) struct Others {
     pub overlays: overlays::Overlays,
     pub ssao: ssao::Ssao,
-    pub fog_lamps: Option<FogLamps>,
+    pub fog_lamps: Option<ssao::FogLamps>,
     pub prepass: scene::Prepass,
     pub temporal_pipes: Option<TemporalPipelines>,
     pub ground_pipelines: Option<[wgpu::RenderPipeline; 8]>,
