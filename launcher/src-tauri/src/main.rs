@@ -372,6 +372,9 @@ fn main() {
                     let app = window.app_handle().clone();
                     std::thread::spawn(move || {
                         std::thread::sleep(std::time::Duration::from_millis(1500));
+                        while omsi_launcher_api::installing() {
+                            std::thread::sleep(std::time::Duration::from_millis(200));
+                        }
                         app.exit(0);
                     });
                 }
