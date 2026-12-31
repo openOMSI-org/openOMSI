@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin ovog servera je odbio tvoj autobus ({name}): ostali vide drugi umesto njega"
 "Keep cursor at steering point": "Остави курсор на тачки управљања"
 "When mouse steering ends": "При искључивању управљања мишем"
+"Minimise window": "Umanji prozor"
+"Maximise or restore window": "Uvećaj ili vrati prozor"

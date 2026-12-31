@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Bu sunucunun bir yöneticisi otobüsünü ({name}) reddetti: diğerleri yerine başka birini görüyor"
 "Keep cursor at steering point": "İmleci direksiyon noktasında tut"
 "When mouse steering ends": "Fareyle direksiyon kapatıldığında"
+"Minimise window": "Pencereyi simge durumuna küçült"
+"Maximise or restore window": "Pencereyi büyüt veya geri yükle"
