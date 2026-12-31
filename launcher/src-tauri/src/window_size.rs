@@ -6,6 +6,8 @@ const MIN: LogicalSize<f64> = LogicalSize::new(960.0, 620.0);
 const ASSISTANT: LogicalSize<f64> = LogicalSize::new(830.0, 650.0);
 
 const SYSTEM_FRAME: bool = cfg!(target_os = "macos");
+// (GTK applies a change of it later: a window maximised right after it stayed out of place)
+const ASSISTANT_RESIZABLE: bool = cfg!(target_os = "linux");
 
 static IN_ASSISTANT: AtomicBool = AtomicBool::new(false);
 
@@ -71,7 +73,7 @@ pub fn shape<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     if assistant {
         return builder
             .inner_size(ASSISTANT.width, ASSISTANT.height)
-            .resizable(false)
+            .resizable(ASSISTANT_RESIZABLE)
             .decorations(false);
     }
     let size = load_from(&path());
@@ -94,7 +96,7 @@ pub fn set_assistant(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<(
         window.set_fullscreen(false)?;
         window.unmaximize()?;
         window.set_min_size(None::<LogicalSize<f64>>)?;
-        window.set_resizable(false)?;
+        window.set_resizable(ASSISTANT_RESIZABLE)?;
         window.set_decorations(false)?;
         window.set_size(ASSISTANT)?;
         return window.center();
