@@ -13,6 +13,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.
 - **Buttons that are on stay see-through on the phone's screen**: a coloured icon and edge instead of a solid
   block of colour.
+- **Messages keep out of the way on the phone's screen**: they stand at the very top, between the buttons, smaller
+  and see-through, instead of over the road.
 - **The headlight flash ends when you let go**: with the headlights on, some buses stayed at high beam.
 - **Automatic gearbox as a small lever on the phone's screen**: slide it or tap R, N or D. It takes less room
   than the three buttons and shows the gear the bus is really in.

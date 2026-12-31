@@ -238,6 +238,22 @@ fn the_horn_shows_its_picture_only_away_from_the_wheels_middle() {
 }
 
 #[test]
+fn messages_stand_between_the_buttons_at_the_top_or_under_them() {
+    let mut t = driving();
+    t.enabled = true;
+    t.size = (800.0, 400.0);
+    t.info_room = Some([10.0, 790.0, 60.0]);
+    t.top_gap = Some([250.0, f32::MAX, 52.0]);
+    let spot = super::layout::rb(540.0, 32.0, 20.0);
+    super::layout::push(&mut t.buttons, super::Btn::Map, spot, "", "", false, true);
+    assert_eq!(t.notice_room(), Some([250.0, 520.0 - 6.0 * t.u, 12.0]));
+    t.top_gap = Some([400.0, f32::MAX, 52.0]);
+    assert_eq!(t.notice_room(), t.info_room);
+    t.enabled = false;
+    assert_eq!(t.notice_room(), None);
+}
+
+#[test]
 fn the_lever_takes_the_gear_nearest_to_the_finger() {
     use super::Btn;
     let mut t = super::Touch::new();

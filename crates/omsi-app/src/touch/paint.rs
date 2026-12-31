@@ -112,7 +112,7 @@ impl App {
             return;
         }
         let editing = t.editing();
-        let hub = t.plain_hub();
+        let (hub, room) = (t.plain_hub(), t.notice_room());
         let boxes = if editing { t.boxes() } else { Vec::new() };
         let lever = t.box_of("gears").filter(|_| t.lever);
         let fonts = t.fonts.get_or_insert_with(Fonts::new);
@@ -355,23 +355,20 @@ impl App {
         if let Some((note, left)) = t.note.clone() {
             let a = left.clamp(0.0, 0.4) / 0.4;
             let s = omsi_ui::tr(&note).to_string();
-            let tw = fonts.width(&s, 15.0 * u, Weight::Medium);
-            let at = Vec2::new(w * 0.5, h * 0.42);
+            let [x0, x1, y] = room.unwrap_or([0.0, w, 60.0 * u]);
+            let s = fonts.fit(&s, 13.0 * u, Weight::Medium, x1 - x0 - 24.0 * u);
+            let tw = fonts.width(&s, 13.0 * u, Weight::Medium);
+            let at = Vec2::new((x0 + x1) * 0.5, y + 19.0 * u);
             pt.rounded(
-                Rect::new(
-                    at.x - tw * 0.5 - 16.0 * u,
-                    at.y - 24.0 * u,
-                    tw + 32.0 * u,
-                    36.0 * u,
-                ),
-                12.0 * u,
-                Color::rgba(10, 12, 16, 0.8 * a),
+                Rect::new(at.x - tw * 0.5 - 12.0 * u, y, tw + 24.0 * u, 28.0 * u),
+                10.0 * u,
+                Color::rgba(10, 12, 16, 0.4 * a),
             );
             pt.text(
                 atlas,
                 fonts,
                 &s,
-                15.0 * u,
+                13.0 * u,
                 Weight::Medium,
                 at,
                 Align::Center,

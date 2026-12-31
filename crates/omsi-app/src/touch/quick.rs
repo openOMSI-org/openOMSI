@@ -19,6 +19,29 @@ pub(super) fn beside(x: f32, w: f32, middle: f32, screen: f32) -> f32 {
 }
 
 impl Touch {
+    /// Where messages go: between the buttons along the top, or under them when too narrow.
+    pub(crate) fn notice_room(&self) -> Option<[f32; 3]> {
+        const NARROWEST: f32 = 200.0;
+        let under = self.info_room.filter(|_| self.enabled)?;
+        let Some([left, _, bottom]) = self.top_gap else {
+            return Some(under);
+        };
+        let (right, top) = self
+            .buttons
+            .iter()
+            .map(|b| b.rect)
+            .filter(|r| r.x > left && r.y < bottom)
+            .fold((self.size.0 * 0.75, bottom), |(x, y), r| {
+                (r.x.min(x), r.y.min(y))
+            });
+        let right = right - 6.0 * self.u;
+        if right - left >= NARROWEST * self.u && top < bottom {
+            Some([left, right, top])
+        } else {
+            Some(under)
+        }
+    }
+
     /// The horn in the middle of the wheel needs no picture; anywhere else it has one.
     pub(super) fn plain_hub(&self) -> Option<usize> {
         if self.editing() || self.tilt || self.wheel_r <= 0.0 {
