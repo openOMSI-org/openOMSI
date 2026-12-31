@@ -29,6 +29,12 @@ struct MainTargets<'t> {
     bundles: &'t [wgpu::RenderBundle],
 }
 
+/// Whether shading less makes up for drawing the depth first: not in a small picture, where a
+/// computer waits for its processor.
+fn prefill_pays(width: u32, height: u32) -> bool {
+    cfg!(any(test, target_os = "android")) || width * height >= 1280 * 720
+}
+
 impl Renderer {
     /// The main pass lays the scenery's depth before its colours, where it has none to share.
     pub(crate) fn prefills(&self, f: &FrameCtx) -> bool {
@@ -37,6 +43,7 @@ impl Renderer {
         }
         f.with_overlays
             && self.plain_prefill
+            && prefill_pays(f.width, f.height)
             && !f.masked_frame
             && (self.options.msaa > 1 || !f.prepass_on)
             && !f.env.no_msaa_prepass
