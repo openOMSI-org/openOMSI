@@ -147,7 +147,8 @@ fn turn(a: f32, b: f32, k: f32) -> f32 {
 }
 
 /// `[precip]` `k` of the way from `a` to `b`. Its first number is a kind (0 none, 1 rain,
-/// 2 snow), which has nothing in between: only the strength grows or dies down.
+/// 2 snow), which has nothing in between: only the strength grows or dies down, and is nil where rain
+/// turns to snow.
 fn blend_precip(a: &[f32], b: &[f32], k: f32) -> Vec<f32> {
     if k <= 0.0 {
         return a.to_vec();
@@ -170,10 +171,13 @@ fn blend_precip(a: &[f32], b: &[f32], k: f32) -> Vec<f32> {
             at(v, 1)
         }
     };
+    let turns = from > 0.0 && to > 0.0 && from != to;
     (0..a.len().max(b.len()))
         .map(|i| {
             let (x, y) = match i {
                 0 => return kind,
+                1 if turns && k < 0.5 => return at(a, 1) * (1.0 - 2.0 * k),
+                1 if turns => return at(b, 1) * (2.0 * k - 1.0),
                 1 => (strength(a, from), strength(b, to)),
                 _ => (at(a, i), at(b, i)),
             };
@@ -395,8 +399,10 @@ mod tests {
             assert_eq!(at(&dry, wet, 1.0), (kind, full));
             assert_eq!(at(wet, &dry, 1.0), (0, 0.0));
         }
-        assert_eq!(at(&rain, &snow, 0.4), (1, 160.0));
-        assert_eq!(at(&rain, &snow, 0.6), (2, 140.0));
+        assert_eq!(at(&rain, &snow, 0.4), (1, 40.0));
+        assert_eq!(at(&rain, &snow, 0.5), (2, 0.0));
+        assert_eq!(at(&rain, &snow, 0.6), (2, 20.0));
+        assert_eq!(at(&rain, &falls(1.0, 100.0), 0.5), (1, 150.0));
     }
 
     #[test]
