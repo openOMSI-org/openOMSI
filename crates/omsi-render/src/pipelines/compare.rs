@@ -61,7 +61,7 @@ fn asked(device: &wgpu::Device, queue: &wgpu::Queue) -> Option<bool> {
         })
     };
     // (waiting for a device that is lost panics)
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).ok()??
+    crate::catch(ask)??
 }
 
 pub(crate) fn shader_source(source: Cow<'_, str>) -> Cow<'_, str> {
