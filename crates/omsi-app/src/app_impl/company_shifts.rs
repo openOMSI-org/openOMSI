@@ -1,7 +1,7 @@
 //! The game menu's page of the shifts the player has in their companies (`omsi_shared_company`).
 
 use super::*;
-use crate::game_lists::ListKind;
+use crate::game_lists::{ListKind, button, row};
 use omsi_shared_company::game::{self, Drive, News, Shifts};
 use omsi_ui::i18n::tr_fill;
 
@@ -18,7 +18,13 @@ pub(crate) struct CompanyShifts {
 pub(crate) fn rows(app: &App) -> Vec<(String, String)> {
     let clock = crate::units::ClockFormat::now();
     let page = &app.menus.game_panels.company.shifts;
-    page.rows(&app.args.map, tr_fill, |s| clock.time(s, false))
+    let rows = page.rows(&app.args.map, tr_fill, |s| clock.time(s, false));
+    rows.into_iter()
+        .map(|r| match r.button {
+            Some((text, action)) => button(&r.name, &text, &r.detail, &action),
+            None => (row(&r.name, 'i', "", &r.detail, None), String::new()),
+        })
+        .collect()
 }
 
 pub(crate) fn run(app: &mut App, arg: &str) {
@@ -65,7 +71,7 @@ impl App {
                 self.service_msg = Some((text, 6.0));
             }
         }
-        if self.menus.list_kind == Some(ListKind::CompanyShifts) {
+        if self.menus.game_menu.is_some() && self.menus.list_kind == Some(ListKind::CompanyShifts) {
             self.refresh_list();
         }
     }

@@ -1052,7 +1052,7 @@ pub(crate) fn menu_extras(
         ListKind::Exercises => (MenuKind::List, head("Driving exercises..."), None),
         ListKind::DepartureCheck => (MenuKind::List, head("Departure check"), None),
         ListKind::Breakdown => (MenuKind::List, head("Call the control centre..."), None),
-        ListKind::CompanyShifts => (MenuKind::List, head("Company shifts..."), None),
+        ListKind::CompanyShifts => (MenuKind::Options, head("Company shifts..."), None),
         ListKind::Replays => (MenuKind::List, head("Saved replays..."), None),
         ListKind::CrowdEvents => (MenuKind::List, head("Events at stops..."), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),

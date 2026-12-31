@@ -20,6 +20,15 @@ pub struct Drive {
     pub date: String,
 }
 
+/// A line of the page.
+#[derive(Default)]
+pub struct Row {
+    pub name: String,
+    pub detail: String,
+    /// What its button says and does.
+    pub button: Option<(String, String)>,
+}
+
 pub enum News {
     /// The page has something else to show.
     Look,
@@ -112,57 +121,60 @@ impl Shifts {
         }
     }
 
-    /// The page's lines, each with what choosing it does (nothing when empty).
-    pub fn rows(&self, map: &str, tr: Fill, time: impl Fn(f64) -> String) -> Vec<(String, String)> {
+    pub fn rows(&self, map: &str, tr: Fill, time: impl Fn(f64) -> String) -> Vec<Row> {
+        let note = |key: &str| Row {
+            name: tr(key, &[]),
+            ..Default::default()
+        };
         if self.asked.is_some() {
-            return vec![(tr("Loading", &[]), String::new())];
+            return vec![note("Loading")];
         }
-        let mut rows: Vec<_> = (self.wrong.iter().map(|e| (tr(e, &[]), String::new()))).collect();
+        let mut rows: Vec<Row> = self.wrong.iter().map(|e| note(e)).collect();
         for (id, company, d) in &self.seen.duties {
             let s = &d.shift;
             let km = s.km.round();
-            let text = format!(
-                "{}  {}  {} {}  {} – {}  ({})  ·  {company}",
-                d.date,
-                time(s.start),
-                tr("Line", &[]),
-                s.line,
-                s.from,
-                s.to,
-                match s.trips {
-                    1 => tr("1 trip, {km} km", &[("{km}", &km)]),
-                    _ => tr("{n} trips, {km} km", &[("{n}", &s.trips), ("{km}", &km)]),
-                },
-            );
+            let trips = match s.trips {
+                1 => tr("1 trip, {km} km", &[("{km}", &km)]),
+                n => tr("{n} trips, {km} km", &[("{n}", &n), ("{km}", &km)]),
+            };
             let on = self.seen.on.as_ref();
-            let here = map_key(&s.map) == map_key(map);
-            match on.filter(|(on, _)| *on == d.id) {
-                Some((_, 0)) => {
-                    rows.push((text, String::new()));
-                    rows.push((tr("No trip finished yet.", &[]), String::new()));
-                    if here {
-                        rows.push((tr("Drive on", &[]), format!("shift {id} {}", d.id)));
-                    }
-                }
-                Some((_, n)) => {
-                    let done = tr(
+            let mine = on.filter(|(on, _)| *on == d.id).map(|(_, done)| *done);
+            // (one at a time, and the map stays the one that is loaded)
+            let ready = map_key(&s.map) == map_key(map)
+                && mine.map_or(on.is_none(), |done| done < s.trips as usize);
+            let drive = tr(if mine.is_some() { "Drive on" } else { "Drive" }, &[]);
+            rows.push(Row {
+                name: format!(
+                    "{}   {} {}   {} – {}",
+                    time(s.start),
+                    tr("Line", &[]),
+                    s.line,
+                    s.from,
+                    s.to
+                ),
+                detail: format!("{}, {trips}, {company}", d.date),
+                button: ready.then(|| (drive, format!("shift {id} {}", d.id))),
+            });
+            match mine {
+                None => {}
+                Some(0) => rows.push(note("No trip finished yet.")),
+                Some(n) => rows.push(Row {
+                    name: tr(
                         "{n} of {all} trips driven",
-                        &[("{n}", n), ("{all}", &s.trips)],
-                    );
-                    rows.push((format!("{text}  ·  {done}"), String::new()));
-                    if here && *n < s.trips as usize {
-                        rows.push((tr("Drive on", &[]), format!("shift {id} {}", d.id)));
-                    }
-                    rows.push((tr("End the shift", &[]), "shift end".into()));
-                }
-                // (one at a time, and the map stays the one that is loaded)
-                None if on.is_some() || !here => rows.push((text, String::new())),
-                None => rows.push((text, format!("shift {id} {}", d.id))),
+                        &[("{n}", &n), ("{all}", &s.trips)],
+                    ),
+                    detail: tr(
+                        "The company and you are paid for the trips you have driven",
+                        &[],
+                    ),
+                    button: Some((tr("End the shift", &[]), "shift end".into())),
+                }),
             }
         }
         if rows.is_empty() {
-            let none = "Nothing planned. Take a trip on the company's board in the launcher.";
-            rows.push((tr(none, &[]), String::new()));
+            rows.push(note(
+                "Nothing planned. Take a trip on the company's board in the launcher.",
+            ));
         }
         rows
     }
@@ -253,10 +265,7 @@ mod tests {
             ..Default::default()
         };
         let rows = shifts.rows("Maps\\town\\global.cfg", tr, |s| s.to_string());
-        rows.into_iter()
-            .map(|r| r.1)
-            .filter(|a| !a.is_empty())
-            .collect()
+        rows.into_iter().filter_map(|r| Some(r.button?.1)).collect()
     }
 
     #[test]
