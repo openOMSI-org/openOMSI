@@ -424,6 +424,7 @@ fn snapshot(s: &mut State) -> Value {
         "mod_busy": s.mod_busy,
         "mod_info": mod_info,
         "instances": s.instances,
+        "ended": s.ended,
         "in_game": in_game,
         "crash": s.crash.as_ref().map(|(why, log)| json!({ "why": why, "log": log })),
         "disconnected": s.disconnected,

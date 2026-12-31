@@ -267,6 +267,10 @@ fn last_lines(path: &Path, n: usize, max_bytes: u64) -> Vec<String> {
     lines
 }
 
+fn still_listed(ended: Option<u64>, now: u64) -> bool {
+    now.saturating_sub(ended.unwrap_or(0)) <= KEEP_ENDED
+}
+
 /// Every game started by a launcher, running ones first, newest first.
 pub fn list() -> Vec<Instance> {
     reap();
@@ -294,7 +298,7 @@ pub fn list() -> Vec<Instance> {
             write(&inst);
         }
         inst.running = alive;
-        if !alive && now_secs().saturating_sub(inst.ended.unwrap_or(0)) > KEEP_ENDED {
+        if !alive && !still_listed(inst.ended, now_secs()) {
             let _ = std::fs::remove_file(&p);
             continue;
         }
@@ -653,6 +657,15 @@ mod tests {
         assert_eq!(game.map, "maps/Grundorf/global.cfg");
         ended_here();
         assert!(here().is_none());
+    }
+
+    #[test]
+    fn an_ended_game_is_listed_for_half_an_hour() {
+        let now = 1_000_000;
+        assert!(still_listed(Some(now), now));
+        assert!(still_listed(Some(now - 1800), now));
+        assert!(!still_listed(Some(now - 1801), now));
+        assert!(!still_listed(None, now));
     }
 
     #[cfg(any(target_os = "macos", target_os = "linux"))]
