@@ -167,3 +167,39 @@ fn incident_skips_player_vicinity_and_plugin_closures() {
     assert!(t.lane_closed(1), "plugin closure must stay active");
     assert!(!t.lane_closed(2));
 }
+
+#[test]
+fn cars_get_past_an_incident_however_late_they_move_over() {
+    let starts = [
+        (20.0, 14.0),
+        (50.0, 10.0),
+        (70.0, 8.0),
+        (80.0, 5.0),
+        (88.0, 0.0),
+    ];
+    for (s, speed) in starts {
+        let f = Fixture::new();
+        let mut a = street(0.0, 0.0, 0.0, 200.0);
+        a.key = Some(key(1));
+        let mut b = street(3.6, 0.0, 0.0, 200.0);
+        b.key = Some(key(2));
+        let mut t = traffic(&f, net_of(vec![a, b], &[(0, 1)]));
+        t.set_incidents_frequency(Frequency::High);
+        wait_for_incident(&mut t);
+        let closed_lane = if t.lane_closed(0) { 0 } else { 1 };
+        let id = add_car(&mut t, &f, closed_lane, s, 0x303, Some(speed));
+        let dt = fixed_step::SIM_DT;
+        let mut at = (closed_lane, s);
+        for _ in 0..(40.0 / dt) as usize {
+            t.tick(dt, None);
+            let Some(c) = car(&t, id) else { break };
+            at = (c.state.lane, c.state.s);
+        }
+        assert!(
+            at.0 != closed_lane && at.1 > 120.0,
+            "started at {s} m with {speed} m/s, ended in lane {} at {} m",
+            at.0,
+            at.1
+        );
+    }
+}

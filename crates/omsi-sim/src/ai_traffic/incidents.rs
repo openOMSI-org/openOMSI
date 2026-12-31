@@ -11,7 +11,7 @@ const MIN_LANE_LEN: f32 = 40.0;
 const PLAYER_CLEAR_M: f64 = 40.0;
 const CAR_CLEAR_M: f64 = 12.0;
 const INCIDENT_LOOK: f32 = 120.0;
-const INCIDENT_CLEARANCE: f32 = 2.0;
+const INCIDENT_CLEARANCE: f32 = 8.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlacedIncident {
@@ -222,52 +222,62 @@ impl TrafficSim {
         out
     }
 
+    /// Once a car is well over into another lane, what stands in the old one no longer holds it.
+    fn incident_ahead(&self, i: usize) -> Option<f32> {
+        if self.incidents.placed.is_empty() {
+            return None;
+        }
+        let car = &self.cars[i];
+        let st = &car.state;
+        if car.is_rail() || self.net.lanes[st.lane].kind != LaneKind::Street {
+            return None;
+        }
+        let over = st
+            .change
+            .filter(|c| c.t > 0.4 || (c.bypass && c.wait <= 0.0));
+        let (first, s) = over.map_or((st.lane, st.s), |c| (c.to, c.s_to));
+        let planned = st.change_plan.iter().copied().filter(|_| over.is_some());
+        let own = st.upcoming().filter(|_| over.is_none());
+        let mut start = -s;
+        for l in std::iter::once(first).chain(planned).chain(own) {
+            if start > INCIDENT_LOOK {
+                return None;
+            }
+            let lane = self.net.lanes.get(l)?;
+            let nearest = self
+                .incidents
+                .placed
+                .iter()
+                .filter(|inc| lane.key == Some(inc.lane_key))
+                .map(|inc| start + inc.s)
+                .filter(|&d| d > 0.0)
+                .min_by(f32::total_cmp);
+            if nearest.is_some() {
+                return nearest;
+            }
+            start += lane.length();
+        }
+        None
+    }
+
     pub(super) fn incident_stop(
         &self,
         i: usize,
         (stop_at, why): (Option<f32>, (&'static str, f32)),
     ) -> (Option<f32>, (&'static str, f32)) {
-        if self.incidents.placed.is_empty() {
-            return (stop_at, why);
-        }
-        let car = &self.cars[i];
-        if car.is_rail() || self.net.lanes[car.state.lane].kind != LaneKind::Street {
-            return (stop_at, why);
-        }
-        let mut nearest: Option<f32> = None;
-        if let Some(key) = self.net.lanes[car.state.lane].key {
-            for inc in &self.incidents.placed {
-                if inc.lane_key == key && inc.s > car.state.s {
-                    let dist = inc.s - car.state.s;
-                    nearest = Some(nearest.map_or(dist, |x| x.min(dist)));
-                }
-            }
-        }
-        let mut ahead = self.net.lanes[car.state.lane].length() - car.state.s;
-        for l in car.state.upcoming() {
-            if ahead > INCIDENT_LOOK {
-                break;
-            }
-            let Some(lane) = self.net.lanes.get(l) else {
-                break;
-            };
-            if let Some(key) = lane.key {
-                for inc in &self.incidents.placed {
-                    if inc.lane_key == key {
-                        let dist = ahead + inc.s;
-                        nearest = Some(nearest.map_or(dist, |x| x.min(dist)));
-                    }
-                }
-            }
-            ahead += lane.length();
-        }
-        let Some(dist) = nearest else {
+        let Some(room) = self.incident_room(i) else {
             return (stop_at, why);
         };
-        let at = (dist - (car.state.length * 0.5 + INCIDENT_CLEARANCE)).max(0.0) + car.state.front;
+        let at = room.max(0.0) + self.cars[i].state.front;
         (
             Some(stop_at.map_or(at, |x| x.min(at))),
             if at < why.1 { ("incident", at) } else { why },
         )
+    }
+
+    pub(super) fn incident_room(&self, i: usize) -> Option<f32> {
+        let half = self.cars[i].state.length * 0.5;
+        self.incident_ahead(i)
+            .map(|d| d - half - INCIDENT_CLEARANCE)
     }
 }
