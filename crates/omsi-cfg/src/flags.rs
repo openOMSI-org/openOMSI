@@ -280,6 +280,7 @@ flags! {
     OMSI_DEBUG_STUCK: Bool, Debug, Use, "off", "Log the report of stuck AI cars (also explains junction waits).";
     OMSI_DEBUG_SURFACES: Bool, Debug, Use, "off", "Log the painted ground layers per tile.";
     OMSI_DEBUG_SWITCHES: Bool, Debug, Use, "off", "Log railway switches thrown for a train.";
+    OMSI_DEBUG_TUNNELS: Bool, Debug, Use, "off", "Log the points of the tunnel tubes near the camera (every few seconds).";
     OMSI_DEBUG_TEXT: Bool, Debug, Once, "off", "Log the scripts' string variable operations.";
     OMSI_DEBUG_TEXTURES: Bool, Debug, Use, "off", "Log all textures by size and format.";
     OMSI_DEBUG_TRAFFIC: Bool, Debug, Use, "off", "Log traffic light programs, cars standing for long and hard bends.";
@@ -461,6 +462,8 @@ flags! {
     OMSI_NO_TEXCOMPRESS: Bool, Switch, Use, "off", "No runtime texture compression.";
     OMSI_NO_TEXTURE_CACHE: Bool, Switch, Once, "off", "Compress every texture at each start (no ~/.openomsi/cache/textures).";
     OMSI_NO_TUNNEL: Bool, Switch, Use, "off", "LAN: no tunnel.";
+    OMSI_NO_TUNNEL_DARK: Bool, Switch, Frame, "off", "A tunnel (`[tunnel]` in a `.sco` or a `.sli`) keeps the sky's light as it is (not dimmed).";
+    OMSI_NO_TUNNEL_ROOFCHECK: Bool, Switch, Frame, "off", "The track-high pieces of a tunnel's tube are dark wherever they lie, also in the open cutting before a portal with no roof tube (as before the roof check).";
     OMSI_NO_UPDATE: Bool, Switch, Use, "off", "No update check.";
     OMSI_NO_VAR_SYNC: Bool, Switch, Use, "off", "LAN: no variable sync.";
     OMSI_NO_WHEEL_SLIP: Bool, Switch, Use, "off", "Every wheel grips, as before wheels turned on their own (A/B).";
@@ -500,6 +503,10 @@ flags! {
     OMSI_PROPS_DIR: Text, Setup, Use, "props in the user folder", "Folder of the models of what people carry (<piece>.glb).";
     OMSI_PUDDLE_F0: Num, Tuning, Use, "0.08", "Puddle reflectance at normal incidence (0.02 to 0.2).";
     OMSI_PUDDLE_THICKNESS: Num, Tuning, Use, "0.12", "Puddle water film thickness.";
+    OMSI_RAIL_BRAKE: Num, Tuning, Use, "1.6", "Rail vehicles: factor on the grip the brakes have on the rails (the magnetic track brake and the sand of a tram; 1 = the same grip as the driving wheels, held to 0.35).";
+    OMSI_RAIL_CURVE: Num, Tuning, Use, "1", "Rail vehicles: factor on the curve resistance (0 = none, 1 = the full value). Applies on curves and switch branches.";
+    OMSI_RAIL_ROLLING: Num, Tuning, Use, "2", "Rail vehicles: factor on the rolling resistance of the wheels on the rails (0 = none, 2 = double).";
+    OMSI_RAIL_SLIP: Num, Tuning, Use, "1.5", "Rail vehicles: how much grip rain and snow take from the rails (1 = the textbook figures, 1.5 = a wet rail holds 0.55 of the dry grip, 2 = slipperier still).";
     OMSI_REALISTIC_ROAD: Bool, Switch, Use, "off", "Developer only: drive with the withdrawn realistic road model (slip-angle tyres, surfaces, road roughness, wind) instead of OMSI 2's; not supported for play.";
     OMSI_RECORD: Num, Test, Use, "-", "Offscreen --drive: a picture every 1/this second into <out>_frames/ and the run's mixed sound into <out>.wav (films with sound).";
     OMSI_RECORD_FROM: Num, Test, Use, "0", "With OMSI_RECORD: start the film this many seconds into the drive.";

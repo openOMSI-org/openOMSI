@@ -581,6 +581,9 @@ pub struct CabinPart {
     /// Its model faces the other way from the front section's (a car coupled turned round):
     /// its own points are turned about its origin into the cabin.
     pub turned: bool,
+    /// A rail car with a saloon of its own: its people are carried by it alone, up to the
+    /// joint, with no blending into the car in front (see [`behind`]).
+    pub step: bool,
 }
 
 /// One vehicle of a coupled train as a cabin is put together from it: its definition, its
@@ -629,12 +632,32 @@ pub fn train_parts(v: &VehicleInstance) -> Vec<TrainPart<'_>> {
     let lead_turn = crate::vehicle::body_reversed(&v.ty.def, false);
     let mut out: Vec<TrainPart<'_>> = vec![(&v.ty.def, Vec3::ZERO, f32::INFINITY, false)];
     let (mut origin, mut prev_turned) = (Vec3::ZERO, false);
+    // where the body in front ends at the back (unfolded y), by its bounding box
+    let mut rear_edge = body_edges(&v.ty.def, origin, prev_turned).map(|e| e.0);
     for t in &v.trailers {
         let turned = crate::vehicle::body_reversed(&t.ty.def, t.reversed) != lead_turn;
         let (back, front) = t.couplings();
         let joint = origin + turn_point(back, prev_turned);
         origin = joint - turn_point(front, turned);
-        out.push((&t.ty.def, origin, joint.y, turned));
+        let edges = body_edges(&t.ty.def, origin, turned);
+        // Cars joined along the track (a tram's) have their couplings at their middles, and a
+        // joint there would put the front half of the rear car in the front one's frame: the
+        // joint of their saloons is where their bodies meet. (The same where a rail car's
+        // joint lies inside the car in front: the couplings of a rail train are distances
+        // along the track - the KT8C5's front car declares its rear coupling at its front
+        // bogie, 3.29 m ahead of its middle - and a joint there carried the whole front car's
+        // people in the frame of the car behind, which swings out of the front car's in a bend.)
+        let joint_y = match (rear_edge, edges) {
+            (Some(rear), Some((_, front_edge)))
+                if joint.y < front_edge - 0.5
+                    || (t.ty.def.is_rail() && joint.y > rear + 0.5) =>
+            {
+                (rear + front_edge) * 0.5
+            }
+            _ => joint.y,
+        };
+        rear_edge = edges.map(|e| e.0);
+        out.push((&t.ty.def, origin, joint_y, turned));
         prev_turned = turned;
     }
     out
@@ -652,6 +675,13 @@ pub fn door_points(v: &VehicleInstance) -> Vec<Vec<Vec3>> {
         .iter()
         .map(|(_, offset, _, turned)| doors().map(|d| turn_point(d - *offset, *turned)).collect())
         .collect()
+}
+
+/// The back and front ends (unfolded y) of a body by its bounding box, `None` without one.
+fn body_edges(def: &omsi_vehicle::Vehicle, origin: Vec3, turned: bool) -> Option<(f32, f32)> {
+    let bb = def.bounding_box?;
+    let centre = origin.y + if turned { -bb[4] } else { bb[4] };
+    Some((centre - bb[1] * 0.5, centre + bb[1] * 0.5))
 }
 
 impl Cabin {
@@ -707,6 +737,11 @@ impl Cabin {
         let mut cabin_parts: Vec<CabinPart> = Vec::new();
         // the parts passed over (`cabin_parts` counts as the train's vehicles do)
         let mut passed: Vec<usize> = Vec::new();
+        // (per section: a rail car with a saloon of its own, see below)
+        let mut rail_own: Vec<bool> = Vec::new();
+        // (the rearmost and the foremost unfolded y of what each section has: its path points
+        // and places)
+        let mut extents: Vec<Option<(f32, f32)>> = Vec::new();
         let mut stampers: Vec<(Option<usize>, Vec3)> = Vec::new();
         // the point of the section in front that leads on to the next one, and that one as
         // its cabin gives it (`[linkToPrevVeh]`)
@@ -726,10 +761,27 @@ impl Cabin {
                     offset: *offset,
                     joint_y: *joint_y,
                     turned,
+                    step: false,
                 });
+                extents.push(None);
+                rail_own.push(false);
                 (rear_link, rear_declared) = (None, None);
                 continue;
             };
+            // a part nobody gets into, sits in or walks through (a tram's bogie, listed behind
+            // its car with the stub cabin `passengercabin_other.cfg`) ends the train's
+            // saloons: its frame would otherwise carry the people near it. (A joint section
+            // with no doors or seats but its `[linkToPrevVeh]` / `[linkToNextVeh]`, the CAF
+            // Urbos's, is walked through.)
+            let walkable = cab.link_to_next_veh.is_some() || cab.link_to_prev_veh.is_some();
+            if k > 0
+                && !walkable
+                && cab.entries.is_empty()
+                && cab.exits.is_empty()
+                && cab.pass_positions.is_empty()
+            {
+                break;
+            }
             let (own, own_links, own_steps, own_packs, own_rooms): (
                 Vec<Vec3>,
                 Vec<(i32, i32, bool)>,
@@ -760,6 +812,7 @@ impl Cabin {
                     })
                     .map(|i| base + i)
             };
+            let mut step = false;
             if k > 0 {
                 // through the joint: from the front section's [linkToPrevVeh] point to this
                 // one's [linkToNextVeh] point (the frontmost aisle point when it has none). A
@@ -767,8 +820,11 @@ impl Cabin {
                 // no bellows: walked through only where both cabins give those points, as
                 // Omsi.exe joins coupled cabins (0x7d172c) - joined at the aisle's ends, the
                 // passengers of a bus walked through its back wall into the trailer behind
-                // (two cars back to back: walked between only where both cabins give a link)
-                let hitch = turned || def.coupling_front_character.is_some_and(|c| c[3] == 0.0);
+                // (two cars back to back: walked between only where both cabins give a link;
+                // a rail car is no bellows either: the T5C5's two cars have separate saloons)
+                let hitch = turned
+                    || def.is_rail()
+                    || def.coupling_front_character.is_some_and(|c| c[3] == 0.0);
                 let front = front_and_rear(&cab, turned)
                     .0
                     .and_then(valid)
@@ -781,7 +837,10 @@ impl Cabin {
                     }
                     // no way through: a section of its own, which people get into and out
                     // of by its own doors and ride in (#718; it stayed empty)
-                    _ if !own.is_empty() => group += 1,
+                    _ if !own.is_empty() => {
+                        group += 1;
+                        step = def.is_rail();
+                    }
                     // nowhere to walk in it
                     _ => {
                         passed.push(k);
@@ -789,12 +848,24 @@ impl Cabin {
                             offset: *offset,
                             joint_y: *joint_y,
                             turned,
+                            step: false,
                         });
+                        extents.push(None);
+                        rail_own.push(false);
                         (rear_link, rear_declared) = (None, None);
                         continue;
                     }
                 }
             }
+            // A rail car with a saloon of its own carries its people alone, linked to the car in
+            // front by a walkway or not (the KT8C5's modules are linked, the T5C5's cars are
+            // not): its people stay in its frame up to the joint, and never ride in the frame
+            // of the neighbouring car, which swings out of it in a bend.
+            let own_saloon = k > 0 && def.is_rail() && !own.is_empty();
+            if own_saloon {
+                step = true;
+            }
+            rail_own.push(own_saloon);
             points.extend(own.iter().copied());
             point_group.extend(std::iter::repeat_n(group, own.len()));
             links.extend(
@@ -872,10 +943,23 @@ impl Cabin {
                     .map(|st| (valid(st.path_point), place(Vec3::from(st.pos)))),
             );
             seat_base += cab.pass_positions.len() + cab.driver_positions.len();
+            extents.push(
+                own.iter()
+                    .map(|p| p.y)
+                    .chain(
+                        cab.pass_positions
+                            .iter()
+                            .map(|p| place(Vec3::from(p.pos)).y),
+                    )
+                    .fold(None, |e: Option<(f32, f32)>, y| {
+                        Some(e.map_or((y, y), |(lo, hi)| (lo.min(y), hi.max(y))))
+                    }),
+            );
             cabin_parts.push(CabinPart {
                 offset: *offset,
                 joint_y: *joint_y,
                 turned,
+                step,
             });
         }
         // (nobody is ever in a part passed over: the car in front of it reaches to the one
@@ -883,9 +967,28 @@ impl Cabin {
         while passed.last() == Some(&(cabin_parts.len() - 1)) {
             passed.pop();
             cabin_parts.pop();
+            extents.pop();
+            rail_own.pop();
         }
         for &k in passed.iter().rev() {
             cabin_parts[k].joint_y = cabin_parts[k + 1].joint_y;
+        }
+        // The saloon of a rail car with one of its own ends where the saloon is, not where a
+        // bounding box says: the T5c5k_2.bus carries the bogie's (2.8 m long), which put the
+        // joint 3 m inside the rear car and had the people at its door nearest the front car
+        // ride along with the front car. Halfway between the last point of the saloon in front
+        // and the first of this one, where they leave a gap.
+        for j in 1..cabin_parts.len() {
+            if !cabin_parts[j].step {
+                continue;
+            }
+            if let (Some((rear, _)), Some((_, front))) = (extents[j - 1], extents[j]) {
+                // (a saloon joined to the one in front by a walkway too: the joint lies
+                // between the two saloons whether a gap is left or not)
+                if rear > front || rail_own[j] {
+                    cabin_parts[j].joint_y = (rear + front) * 0.5;
+                }
+            }
         }
         let graph = PathGraph::new(points.clone(), &links);
         // (the side of the road the stops are on: where a door's own point does not tell)
@@ -1330,6 +1433,8 @@ pub struct PartFrame {
     pub heading: f64,
     pub offset: Vec3,
     pub joint_y: f32,
+    /// The section carries only what lies behind its joint (`CabinPart::step`).
+    pub step: bool,
     /// Half extents across / along and the centre of its bounding box (own frame).
     pub half: DVec2,
     pub centre: DVec2,
@@ -1358,6 +1463,7 @@ pub fn part_frames(v: &VehicleInstance, cabin: &Cabin) -> Vec<PartFrame> {
                 heading: t.heading,
                 offset: cp.offset,
                 joint_y: cp.joint_y,
+                step: cp.step,
                 half: DVec2::new(bb[0] as f64 * 0.5, bb[1] as f64 * 0.5),
                 centre: DVec2::new(bb[3] as f64, bb[4] as f64) * turn,
             }
@@ -1368,6 +1474,9 @@ pub fn part_frames(v: &VehicleInstance, cabin: &Cabin) -> Vec<PartFrame> {
 /// How far into the frame of the section behind joint `t` a cabin point `y` lies: 0 in
 /// front of the joint's blend, 1 behind it.
 pub fn behind(t: &PartFrame, y: f32) -> f32 {
+    if t.step {
+        return if y <= t.joint_y { 1.0 } else { 0.0 };
+    }
     ((JOINT_BLEND - (y - t.joint_y)) / (2.0 * JOINT_BLEND)).clamp(0.0, 1.0)
 }
 

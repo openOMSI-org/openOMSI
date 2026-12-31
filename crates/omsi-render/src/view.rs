@@ -86,6 +86,30 @@ impl Camera {
     }
 }
 
+/// A straight piece of a tunnel's tube: the sun and the sky's light do not reach a surface that
+/// lies inside it - within `half_width` metres of the line from `a` to `b` (seen from above), no
+/// higher than `height` over it - on the side that faces the tube's inside (the outside of its
+/// roof and walls stay in the sun). `a` and `b` lie at the height of the tube's floor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TunnelSeg {
+    pub a: glam::DVec3,
+    pub b: glam::DVec3,
+    pub half_width: f32,
+    pub height: f32,
+}
+
+impl Lighting {
+    /// What the picture as a whole is dimmed by (`open_sky_share` of it): the place's
+    /// enclosure, unless the shaders dim by the tubes about (`Lighting::tunnels`).
+    pub(crate) fn global_enclosed(&self) -> f32 {
+        if self.tunnels.is_empty() {
+            self.enclosed
+        } else {
+            0.0
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Lighting {
     /// Objects smaller on the screen than this are not drawn: the original's
@@ -131,6 +155,14 @@ pub struct Lighting {
     /// By day in a downpour, the share of the windows round the street lit from inside (0..1,
     /// `omsi_scene::lights::apply_weather`; 0 with the setting `rain_lights` off).
     pub rain_lights: f32,
+    /// How much of the sky the place the vehicle is in keeps from it (0 in the open .. 1 deep in
+    /// a tunnel): the sun and the sky's light are dimmed by it, the lamps are not.
+    pub enclosed: f32,
+    /// The tubes of the tunnels about the camera (the nearest `TUNNEL_SEGS` of them): the sun
+    /// and the sky's light are kept from a surface by the shader where it lies inside one, and
+    /// not from the whole picture by `enclosed`. None where the map has no tunnel in reach: the
+    /// whole picture is dimmed by `enclosed` as it was.
+    pub tunnels: Vec<TunnelSeg>,
     /// Snow cover on the ground and the roads (0..1).
     pub snow: f32,
     /// The roads are kept clear of the snow (the weather's "snow on road" off): no cover is
@@ -353,6 +385,8 @@ impl Default for Lighting {
             wetness: 0.0,
             air_temp: 12.0,
             rain_lights: 0.0,
+            enclosed: 0.0,
+            tunnels: Vec::new(),
             snow: 0.0,
             roads_clear: false,
             road_snow: None,

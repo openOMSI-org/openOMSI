@@ -718,6 +718,7 @@ impl World {
                     Some((
                         kind,
                         l.speed_limit_kmh,
+                        [0.0; 2],
                         (0..=n)
                             .map(|k| l.at(l.length() * k as f32 / n as f32).0)
                             .collect(),
@@ -778,16 +779,28 @@ impl World {
             // tunnels sound along their length
             let line = if !st.def.only_editor && st.def.paths.is_empty() && overhead_only(&st.def) {
                 Some(omsi_geometry::LineKind::Wire)
-            } else if s.file.to_ascii_lowercase().contains("tunnel") {
+            } else if st.def.tunnel || s.file.to_ascii_lowercase().contains("tunnel") {
                 Some(omsi_geometry::LineKind::Tunnel)
             } else {
                 None
             };
             if let Some(kind) = line {
                 let n = (curve.length / SOUND_LINE_STEP as f64).ceil().max(1.0) as usize;
+                // (a tunnel's tube as its profiles are wide and high: the light is kept out of
+                // what lies in it)
+                let half = if kind == omsi_geometry::LineKind::Tunnel {
+                    let points = || st.def.profiles.iter().flat_map(|p| p.points.iter());
+                    [
+                        points().map(|p| p.x.abs()).fold(0.0, f32::max),
+                        points().map(|p| p.z).fold(0.0, f32::max),
+                    ]
+                } else {
+                    [0.0; 2]
+                };
                 out.sound_lines.push((
                     kind,
                     Some(0.0),
+                    half,
                     (0..=n)
                         .map(|k| curve.point_at(curve.length * k as f64 / n as f64))
                         .collect(),
@@ -1113,6 +1126,24 @@ impl World {
                     rot: omsi_geometry::map_rotation(o.rot),
                 }
             };
+            // an object that says `[tunnel]` is a tube along its own Y axis, for the light and the
+            // ambience (its height is above the ground: the light adds the ground's, see
+            // `World::tunnel_tubes`)
+            if let Some(t) = ot.sco.tunnel {
+                let turn = omsi_geometry::object_rotation(omsi_geometry::map_rotation(o.rot));
+                let along = turn.transform_vector3(glam::Vec3::Y).as_dvec3();
+                let n = (t.length / SOUND_LINE_STEP).ceil().max(1.0) as usize;
+                let centre = DVec3::new(x, y, o.pos[2]);
+                let points = (0..=n)
+                    .map(|k| centre + along * (f64::from(t.length) * (k as f64 / n as f64 - 0.5)))
+                    .collect();
+                out.sound_lines.push((
+                    omsi_geometry::LineKind::Tunnel,
+                    Some(-t.half_width),
+                    [t.half_width, t.height],
+                    points,
+                ));
+            }
             out.objects.push(StagedObject {
                 ot,
                 id: o.id,

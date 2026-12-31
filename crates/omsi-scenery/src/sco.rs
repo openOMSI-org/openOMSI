@@ -165,12 +165,37 @@ pub struct ScriptSet {
     pub lua_rate: f32,
 }
 
+/// What `[tunnel]` of a scenery object says (openOMSI's own keyword):
+///
+/// ```text
+/// [tunnel]
+/// 60      length (m) along the object's own Y axis, centred on its origin (default 20)
+/// 9       half width (m) of the tube, how far to the side it is inside (default 7)
+/// 6.5     height (m) of the tube over the object's origin, the floor (default: the half width)
+/// ```
+///
+/// All the lines may be left out. Inside, the sun and sky light is kept out and the ambience
+/// sounds as in a tunnel.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Tunnel {
+    pub length: f32,
+    pub half_width: f32,
+    pub height: f32,
+}
+
+impl Tunnel {
+    pub const DEFAULT_LENGTH: f32 = 20.0;
+    pub const DEFAULT_HALF_WIDTH: f32 = 7.0;
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SceneryObject {
     pub path: PathBuf,
     pub friendly_name: String,
     pub groups: Vec<String>,
     pub only_editor: bool,
+    /// `[tunnel]` (openOMSI): the object is (a part of) a tunnel - see [`Tunnel`].
+    pub tunnel: Option<Tunnel>,
     pub complexity: i32,
     pub render_type: RenderType,
     /// Whether `[rendertype]` appeared in this .sco, which takes precedence over model.cfg.
@@ -239,6 +264,8 @@ pub struct SceneryObject {
     pub crash_mode_pole: Option<(f32, f32)>,
     pub attachments: Vec<Attachment>,
     pub map_lights: Vec<MapLight>,
+    /// `[tunnellight]` (openOMSI): the same as `[maplight]`, and it burns round the clock.
+    pub tunnel_lights: Vec<MapLight>,
     pub rail_enh: Vec<[f32; 8]>,
     /// (the `[path]` before it in the file, the rail)
     pub third_rail: Vec<(usize, [f32; 6])>,
@@ -384,6 +411,31 @@ impl SceneryObject {
                     o.groups = (0..n).map(|_| r.str().to_string()).collect();
                 }
                 "onlyeditor" => o.only_editor = true,
+                "tunnel" => {
+                    // (both numbers are optional: the lines that follow are read only while
+                    // they are numbers, so a bare `[tunnel]` leaves the next keyword alone)
+                    let mut opt = |r: &mut omsi_cfg::CfgReader<'_>| {
+                        let mut peek = r.clone();
+                        let l = peek.line().trim();
+                        if l.parse::<f32>().is_ok() {
+                            Some(r.f32())
+                        } else {
+                            None
+                        }
+                    };
+                    let length = opt(&mut r)
+                        .filter(|v| *v > 0.0)
+                        .unwrap_or(Tunnel::DEFAULT_LENGTH);
+                    let half_width = opt(&mut r)
+                        .filter(|v| *v > 0.0)
+                        .unwrap_or(Tunnel::DEFAULT_HALF_WIDTH);
+                    let height = opt(&mut r).filter(|v| *v > 0.0).unwrap_or(half_width);
+                    o.tunnel = Some(Tunnel {
+                        length,
+                        half_width,
+                        height,
+                    });
+                }
                 "complexity" => o.complexity = r.i32(),
                 "rendertype" => {
                     o.render_type = parse_render_type(r.word());
@@ -540,6 +592,15 @@ impl SceneryObject {
                 "maplight" => {
                     let v = r.f32s::<7>();
                     o.map_lights.push(MapLight {
+                        pos: [v[0], v[1], v[2]],
+                        color: [v[3], v[4], v[5]],
+                        radius: v[6],
+                    });
+                }
+                // (openOMSI's own: a `[maplight]` that burns by day as well, in a tunnel's dark)
+                "tunnellight" => {
+                    let v = r.f32s::<7>();
+                    o.tunnel_lights.push(MapLight {
                         pos: [v[0], v[1], v[2]],
                         color: [v[3], v[4], v[5]],
                         radius: v[6],

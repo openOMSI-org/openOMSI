@@ -104,6 +104,11 @@ impl Network {
         self.prev.resize(end, Vec::new());
         for from in sources {
             let candidates = near(self, self.lanes[from].end());
+            let candidates: Vec<usize> = candidates
+                .into_iter()
+                .filter(|&j| self.can_link(from, j, tol))
+                .collect();
+            let candidates = self.exact_rail_joints(from, candidates);
             let next = self.link_targets(from, candidates, tol);
             let previous = std::mem::replace(&mut self.lanes[from].next, next.clone());
             for to in previous.iter().copied().filter(|to| !next.contains(to)) {

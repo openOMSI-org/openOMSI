@@ -173,13 +173,28 @@ impl ScheduleSim {
     pub fn stop_targets(&self) -> HashMap<i64, Vec<(String, HashSet<String>)>> {
         let names = self.stop_names();
         let name_of = |id: i64| names.get(&id).cloned().unwrap_or_else(|| id.to_string());
-        station_targets(
-            self.data
-                .trips
-                .iter()
-                .map(|t| (trip_stations(t), t.terminus.trim().to_string())),
+        station_targets_two_way(
+            self.data.trips.iter().map(|t| {
+                (
+                    trip_stations(t),
+                    t.terminus.trim().to_string(),
+                    self.runs_on_track(t),
+                )
+            }),
             name_of,
         )
+    }
+
+    /// Whether the trip runs on a track of its own (a tram's, a train's): its stops are served
+    /// from both ends of the vehicle, so also the way back.
+    pub(super) fn runs_on_track(&self, trip: &omsi_timetable::Trip) -> bool {
+        let name = trip.display_name.trim();
+        !name.is_empty()
+            && self.data.tracks.iter().any(|t| {
+                t.path
+                    .file_stem()
+                    .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(name))
+            })
     }
 
     /// Per bus stop object, the stop objects the trips leaving it go on to, by their

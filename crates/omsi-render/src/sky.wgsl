@@ -47,6 +47,8 @@ struct Camera {
     spot: array<vec4<f32>, 4>,
     // (the `ground_bump` option: unread here; kept so this copy stays the full layout)
     ground: vec4<f32>,
+    // (the tunnel tubes about, `CameraUniform::tunnels`: read by the scene shader only)
+    tunnels: array<vec4<f32>, 64>,
 };
 
 // A hash of a lattice point, from its integer bits.

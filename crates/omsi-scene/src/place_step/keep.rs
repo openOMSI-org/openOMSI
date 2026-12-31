@@ -16,6 +16,7 @@ impl World {
             xf,
             script_strings,
             key: tile,
+            map_id,
             ..
         } = *obj;
         let ObjectMade {
@@ -69,7 +70,13 @@ impl World {
             let inbox = self.scripted.lock().inbox.clone();
             let key = inbox.next_key();
             inbox.push(omsi_sim::scenery::SceneryChange::Lamp(
-                omsi_sim::scenery::LampScript { key, tile, inst },
+                omsi_sim::scenery::LampScript {
+                    key,
+                    tile,
+                    inst,
+                    map_id,
+                    switch_dirs: ot.sco.path_switch_dir.clone(),
+                },
             ));
             key
         });

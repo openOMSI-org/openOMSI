@@ -296,6 +296,8 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     if (!(camera.inside_c.w < 1.5)) {
         receiver_local = fn_box_local(p);
     }
+    // (how much of `p` lies in a tunnel tube, found once, at the first lamp that asks)
+    var tube_gate = -1.0;
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
         if (li == 0xffffffffu) {
@@ -357,6 +359,15 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         }
         if (e <= 0.0 || (!(l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, l.pos.xyz))) {
             continue;
+        }
+        if (l.dir.y > 0.5 && l.dir.w < -1.5) {
+            if (tube_gate < 0.0) {
+                tube_gate = tunnel_lamp_gate(p, n);
+            }
+            e = e * tube_gate;
+            if (e <= 0.0) {
+                continue;
+            }
         }
         var irr = l.color.rgb * tint * l.color.w * enh.lights.y * e;
         if (ground_needed) {

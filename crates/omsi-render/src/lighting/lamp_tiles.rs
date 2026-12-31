@@ -18,6 +18,8 @@ pub(crate) struct LightEye<'a> {
     /// Which lights have maps (`RenderOptions::light_shadows`): from 2 the spots and the lamps
     /// that shine every way too.
     pub(crate) level: u8,
+    /// The tunnel tubes about: a housed lamp inside one lights only what lies in it.
+    pub(crate) tunnels: &'a [TunnelSeg],
 }
 
 #[cfg(test)]
@@ -29,6 +31,7 @@ impl LightEye<'_> {
             view_proj: None,
             vehicle: None,
             level: 2,
+            tunnels: &[],
         }
     }
 }
@@ -454,6 +457,7 @@ mod tests {
             view_proj: Some(vp),
             vehicle: None,
             level: 2,
+            tunnels: &[],
         }
     }
 

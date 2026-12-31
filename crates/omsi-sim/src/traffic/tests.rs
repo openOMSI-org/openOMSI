@@ -2501,3 +2501,26 @@ fn zero_tiny_and_invalid_visibility_are_defined() {
         assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 10.0, &LAWS) < 0.0);
     }
 }
+
+#[test]
+fn a_rail_end_joins_the_start_on_it_not_a_near_one_of_a_crossing_track() {
+    // an English switch's crossing: the short piece of one diagonal ends 0.8 m from the start
+    // of the other's exit piece, at about 30 degrees to it
+    let rail = |points| Lane {
+        kind: LaneKind::Rail,
+        ..LaneBuilder::polyline(points, LaneKind::Rail, 1.5)
+    };
+    let a = rail(vec![DVec3::new(0.0, 0.0, 0.0), DVec3::new(-0.5, 2.0, 0.0)]);
+    let a_next = rail(vec![DVec3::new(-0.5, 2.0, 0.0), DVec3::new(-1.0, 4.0, 0.0)]);
+    let b_next = rail(vec![DVec3::new(0.3, 2.0, 0.0), DVec3::new(0.8, 4.0, 0.0)]);
+    let mut net = Network {
+        lanes: vec![a, a_next, b_next],
+        ..Default::default()
+    };
+    net.link(1.5);
+    assert_eq!(net.lanes[0].next, vec![1], "it goes on along its own track");
+    // with no exact joint, the sloppy one still joins
+    net.lanes[1] = rail(vec![DVec3::new(-0.3, 2.0, 0.0), DVec3::new(-0.8, 4.0, 0.0)]);
+    net.link(1.5);
+    assert!(net.lanes[0].next.contains(&1));
+}

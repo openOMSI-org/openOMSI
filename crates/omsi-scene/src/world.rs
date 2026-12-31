@@ -22,6 +22,10 @@ pub struct World {
     pub mirror_textures: Mutex<Vec<Option<TextureId>>>,
     /// Redraw history for the current player bus, kept for the life of this map.
     pub mirror_refresh: Mutex<crate::camera_util::MirrorRefresh>,
+    /// The mirrors of the placed scenery objects (`[add_camera_reflexion]` of a `.sco`), those of
+    /// the loaded tiles, and the render textures their models show, by (object type, camera).
+    pub scenery_mirrors: Mutex<Vec<SceneryMirror>>,
+    pub scenery_mirror_textures: Mutex<HashMap<(usize, usize), TextureId>>,
     /// Width / height of the glass of the player bus mirror N (from the mesh that shows its
     /// picture), 0 when not known: the shape of the panels that copy the mirrors to the screen.
     pub mirror_aspect: Mutex<Vec<f32>>,
@@ -186,6 +190,8 @@ pub struct World {
     /// Light coronas and point lights of placed scenery objects.
     pub static_coronas: Mutex<Vec<StaticCorona>>,
     pub static_lights: Mutex<Vec<omsi_render::PointLight>>,
+    /// The `[tunnellight]`s of the objects (see `TileState::tunnel_lights`): lit by day too.
+    pub static_tunnel_lights: Mutex<Vec<omsi_render::PointLight>>,
     /// Those of them near the camera, gathered again only when it has moved on (see
     /// `lights::collect`).
     pub(crate) near_lights: Mutex<crate::lights::NearLights>,

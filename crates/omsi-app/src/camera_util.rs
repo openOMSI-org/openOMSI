@@ -189,6 +189,100 @@ pub(crate) fn driver_eye(p: &Player) -> DVec3 {
     }
 }
 
+/// How far from the eye the mirrors of the scenery objects are drawn (m).
+const SCENERY_MIRROR_RANGE: f64 = 100.0;
+/// How many of them are redrawn at a call (the rest take their turn at the next ones).
+const SCENERY_MIRRORS_PER_CALL: usize = 2;
+
+/// The scenery mirrors drawn for a view of the picture (`view`: the camera and the aspect; none
+/// for a split or a headset's, where every mirror in range is drawn) from `eye`, with the
+/// window's `lighting` as the mirrors take it. Whoever the camera belongs to - the bus's cab, a
+/// free or an outside camera far from any vehicle: the mirrors do not wait for a bus.
+pub(crate) fn render_scenery_mirrors_from(
+    renderer: &mut Renderer,
+    scene: &mut Scene,
+    world: &scene::World,
+    lighting: &omsi_render::Lighting,
+    eye: DVec3,
+    view: Option<&(Camera, f32)>,
+) -> usize {
+    if world.scenery_mirrors.lock().is_empty() {
+        return 0;
+    }
+    let lit = small_picture(renderer, lighting, world.settings.mirror_size().max(64) as f32);
+    render_scenery_mirrors(renderer, scene, world, &lit, eye, view)
+}
+
+/// Draw the mirrors of the scenery objects (`[add_camera_reflexion]` of a `.sco`) near the
+/// eye: those within `SCENERY_MIRROR_RANGE` and in the picture of `view`, the nearest of each
+/// object type (the type's mirror texture is one), a couple at a call in turn. A mirror's
+/// camera is aimed as a vehicle's is, by the eye's ray reflected in the glass's face. Returns
+/// how many it drew.
+fn render_scenery_mirrors(
+    renderer: &mut Renderer,
+    scene: &mut Scene,
+    world: &scene::World,
+    lighting: &omsi_render::Lighting,
+    eye: DVec3,
+    view: Option<&(Camera, f32)>,
+) -> usize {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static TURN: AtomicUsize = AtomicUsize::new(0);
+    let list = world.scenery_mirrors.lock().clone();
+    let textures = world.scenery_mirror_textures.lock().clone();
+    let mut near: Vec<(f64, &scene::SceneryMirror)> = list
+        .iter()
+        .map(|m| ((m.pos - eye).length(), m))
+        .filter(|(d, m)| *d < SCENERY_MIRROR_RANGE && textures.contains_key(&(m.type_key, m.index)))
+        .collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut taken = std::collections::HashSet::new();
+    let mut ready = Vec::new();
+    for (_, m) in near {
+        if !taken.insert((m.type_key, m.index)) {
+            continue;
+        }
+        let c = mirror_view_in(m.pos, m.xf, &m.camera, eye, [0.0; 2]);
+        let at = camera_in_frame(m.pos, m.xf, &c);
+        if view.is_some_and(|v| {
+            !mirror_in_view(
+                at.0,
+                m.camera.extra.unwrap_or(0.0).max(MIRROR_MIN_RADIUS),
+                v,
+            )
+        }) {
+            continue;
+        }
+        ready.push((m, c, at));
+    }
+    if ready.is_empty() {
+        return 0;
+    }
+    let first = TURN.fetch_add(SCENERY_MIRRORS_PER_CALL, Ordering::Relaxed);
+    let count = SCENERY_MIRRORS_PER_CALL.min(ready.len());
+    for k in 0..count {
+        let (m, c, (pos, yaw, pitch, roll)) = &ready[(first + k) % ready.len()];
+        let Some(tex) = textures.get(&(m.type_key, m.index)) else {
+            continue;
+        };
+        let cam = Camera {
+            position: *pos,
+            yaw: *yaw,
+            pitch: pitch.clamp(-89.0, 89.0),
+            roll: *roll,
+            fov_deg: if c.fov > 1.0 { c.fov } else { 50.0 },
+            near: 0.1,
+            far: if renderer.options.max_obj_dist > 0.0 {
+                renderer.options.max_obj_dist.clamp(450.0, 6000.0)
+            } else {
+                3000.0
+            },
+        };
+        renderer.render_to_texture(scene, *tex, &cam, lighting, MIRROR_ASPECT);
+    }
+    count
+}
+
 /// Which of the vehicle's mirrors [`render_mirrors`] draws.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum MirrorPick<'a> {

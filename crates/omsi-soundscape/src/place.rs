@@ -173,7 +173,12 @@ impl Gather {
                 LineKind::Tunnel => {
                     for p in line.points.iter().map(|p| at(*p)) {
                         let flat = DVec3::new(p.x - ear.x, p.y - ear.y, 0.0).length();
-                        if flat < 7.0 && (p.z - ear.z).abs() < 7.0 {
+                        let reach = if line.speed == 0.0 {
+                            7.0
+                        } else {
+                            f64::from(line.speed.abs())
+                        };
+                        if flat < reach && (line.speed < 0.0 || (p.z - ear.z).abs() < 7.0) {
                             self.place.tunnel = true;
                         }
                     }
@@ -283,6 +288,7 @@ mod tests {
             g.lines.push(SoundLine {
                 kind: LineKind::Road,
                 speed: 120.0,
+                half: [0.0; 2],
                 points: (0..=100)
                     .map(|k| [300.0, -500.0 + k as f32 * 10.0, 0.0])
                     .collect(),

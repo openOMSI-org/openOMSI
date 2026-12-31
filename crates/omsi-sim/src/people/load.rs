@@ -161,11 +161,13 @@ mod tests {
                 offset: Vec3::ZERO,
                 joint_y: f32::INFINITY,
                 turned: false,
+                step: false,
             },
             CabinPart {
                 offset: Vec3::new(0.0, -9.0, 0.0),
                 joint_y: -6.0,
                 turned: false,
+                step: false,
             },
         ];
         assert_eq!(

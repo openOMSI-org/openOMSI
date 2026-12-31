@@ -113,6 +113,11 @@ pub fn adhesion(v: f32, wetness: f32, temperature: f32, sanding: bool) -> f32 {
     } else {
         0.7 - 0.3 * (w - 1.0)
     };
+    // rain and snow take more of the grip than the table says: `OMSI_RAIL_SLIP` scales what
+    // they take (1 = the table, 1.5 = a wet rail holds 0.55, a snowy one 0.25)
+    // (not below a quarter of the dry grip: snow at 0 degrees took it to a thirtieth and the
+    // MFAV, braked, could not start)
+    factor = (1.0 - (1.0 - factor) * slip_factor()).max(0.25_f32.min(factor));
     if temperature <= 0.0 && w > 0.05 {
         factor = factor.min(0.2 + 0.5 * (1.0 - ((0.5 - temperature) / 3.0).clamp(0.0, 1.0)));
     }
@@ -123,6 +128,40 @@ pub fn adhesion(v: f32, wetness: f32, temperature: f32, sanding: bool) -> f32 {
     } else {
         mu
     }
+}
+
+/// A tuning factor of the environment (`OMSI_RAIL_*`), read once.
+fn tuning(flag: &omsi_cfg::flags::Flag, default: f32, max: f32) -> f32 {
+    flag.parse::<f32>()
+        .filter(|v| v.is_finite())
+        .unwrap_or(default)
+        .clamp(0.0, max)
+}
+
+fn slip_factor() -> f32 {
+    static F: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *F.get_or_init(|| tuning(&omsi_cfg::flags::OMSI_RAIL_SLIP, 1.0, 3.0))
+}
+
+fn brake_factor() -> f32 {
+    static F: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *F.get_or_init(|| tuning(&omsi_cfg::flags::OMSI_RAIL_BRAKE, 1.0, 4.0))
+}
+
+/// What the brakes of every wheel hold on the rails: more than the driving wheels do (a
+/// tram's track brake and its sand), but never more than a dry rail gives.
+fn brake_grip(mu: f32) -> f32 {
+    (mu * brake_factor()).min(0.35_f32.max(mu))
+}
+
+fn rolling_factor() -> f32 {
+    static F: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *F.get_or_init(|| tuning(&omsi_cfg::flags::OMSI_RAIL_ROLLING, 1.0, 5.0))
+}
+
+fn curve_factor() -> f32 {
+    static F: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *F.get_or_init(|| tuning(&omsi_cfg::flags::OMSI_RAIL_CURVE, 1.0, 2.0))
 }
 
 /// Curve resistance, as a fraction of the weight (Röckl).
@@ -157,8 +196,9 @@ pub fn resistance(c: &Consist, cond: &Conditions, v: f32) -> f32 {
     // a train that stands needs more to start: the lubricant has been squeezed from the
     // journals, the wheels have settled on the rails
     let start = 1.0 + 0.8 / (1.0 + (v.abs() / 0.6).powi(2));
-    let run = weight * (a + b * v.abs()) * start;
+    let run = weight * (a + b * v.abs()) * start * rolling_factor();
     let curve = weight
+        * curve_factor()
         * if c.class == RailClass::Tram {
             tram_curve_resistance(cond.radius)
         } else {
@@ -195,7 +235,7 @@ pub fn step(c: &Consist, cond: &Conditions, f: &Forces, v0: f32, dt: f32) -> Out
         let mu = adhesion(v, cond.wetness, cond.temperature, cond.sanding);
         // what the driven wheels hold, and what the brakes of every wheel hold
         let traction_limit = mu * weight * c.driven_share.clamp(0.05, 1.0);
-        let brake_limit = 0.9 * mu * weight;
+        let brake_limit = 0.9 * brake_grip(mu) * weight;
         let drive = f.drive.clamp(-traction_limit, traction_limit);
         spinning |= f.drive.abs() > traction_limit * 1.02;
         // wheels that slide hold less than wheels that grip

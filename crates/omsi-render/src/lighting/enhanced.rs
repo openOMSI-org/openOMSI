@@ -909,9 +909,12 @@ impl Renderer {
             Some(z) => (z - ro.z) as f32,
             None => cam_rel.z - 2.0,
         };
+        // (a tunnel or a covered road keeps the sky and the sun from the surfaces: what is left
+        // is what leaks in at the mouths, a few per cent)
+        let open_sky = open_sky_share(lighting.global_enclosed());
         let mut sh = [[0.0f32; 4]; 9];
         for (k, c) in st.sh.iter().enumerate() {
-            sh[k] = c.extend(0.0).to_array();
+            sh[k] = (*c * open_sky).extend(0.0).to_array();
         }
         // the probe is drawn every half second (`PROBE_EVERY`), and for a new sky on the frame
         // after it is taken in (its table upload and the probe's six faces and blurrier
@@ -970,7 +973,7 @@ impl Renderer {
                 pre * WINDOW_RADIANCE,
                 1.6,
             ],
-            sun: (st.sun * cloud_t).extend(SUN_RADIUS).to_array(),
+            sun: (st.sun * cloud_t * open_sky).extend(SUN_RADIUS).to_array(),
             sh,
             ground: st.ground.extend(st.lut_scale).to_array(),
             fog: [weather_fog, FOG_FALLOFF, base, clear_air],
@@ -1207,6 +1210,14 @@ pub(crate) const LAMP_E: f32 = 0.0055;
 pub(crate) const CABIN_E: f32 = 0.03;
 /// A lit window's radiance at night.
 pub(crate) const WINDOW_RADIANCE: f32 = 0.0022;
+/// How much of the sun's and the sky's light a tunnel's tube keeps out (the shaders' `tube_open`
+/// holds the same number): 0.88 leaves an eighth of it, the lamps do the rest.
+pub(crate) const TUNNEL_DARKNESS: f32 = 0.88;
+/// How much of the sky's light reaches a place `enclosed` (0..1, `Lighting::enclosed`) keeps
+/// the sky from: all of it in the open, an eighth deep in a tunnel ([`TUNNEL_DARKNESS`]).
+pub(crate) fn open_sky_share(enclosed: f32) -> f32 {
+    1.0 - TUNNEL_DARKNESS * enclosed.clamp(0.0, 1.0)
+}
 /// The metering (see `meter_tuning`).
 pub(crate) const METER_GAIN: f32 = 0.4;
 pub(crate) const METER_TARGET: f32 = -2.84;
@@ -1304,5 +1315,20 @@ mod mirror_light_tests {
             assert!((shown - 0.461_4).abs() < 2e-3, "{pre}: {shown}");
             assert!(plain_light(Vec3::ZERO, pre, contrast).x.abs() < 1e-6);
         }
+    }
+}
+
+#[cfg(test)]
+mod enclosure_tests {
+    use super::open_sky_share;
+
+    #[test]
+    fn a_tunnel_keeps_the_sky_out_and_the_open_road_does_not() {
+        assert_eq!(open_sky_share(0.0), 1.0);
+        assert!((open_sky_share(1.0) - 0.03).abs() < 1e-6);
+        assert!(open_sky_share(0.7) < open_sky_share(0.3));
+        // out of range values are held to it
+        assert_eq!(open_sky_share(-1.0), 1.0);
+        assert!((open_sky_share(5.0) - 0.03).abs() < 1e-6);
     }
 }

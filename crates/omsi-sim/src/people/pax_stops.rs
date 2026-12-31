@@ -160,9 +160,15 @@ impl PeopleSim {
                     return false;
                 }
                 let d = b.pos - s.pos;
-                if !Self::visual_hail_range(d, forward)
+                // (a tram is driven both ways: ahead is where it goes)
+                let dir = if b.cabin.rail {
+                    b.fwd() * if b.speed < -0.1 { -1.0 } else { 1.0 }
+                } else {
+                    forward
+                };
+                if !Self::visual_hail_range(d, dir)
                     || (b.pos - self.people[i].position).length_squared() > 60.0 * 60.0
-                    || b.fwd().dot(forward) <= 0.0
+                    || (!b.cabin.rail && b.fwd().dot(forward) <= 0.0)
                     || b.served.is_some_and(|id| id != stop)
                 {
                     return false;
@@ -215,7 +221,12 @@ impl PeopleSim {
             // passengers through their existing doors (#4062).
             return None;
         }
-        wanted
+        // (the stop's side is the one of the way it faces; a rail vehicle that stands there
+        // the other way round has the platform on its other hand)
+        let h = s.heading.to_radians();
+        let turned =
+            bn.cabin.rail && s.side < 2 && bn.fwd().dot(DVec2::new(h.sin(), h.cos())) < 0.0;
+        wanted.map(|x| if turned { -x } else { x })
     }
 
     /// The passenger of person `i`, if it is one.
@@ -283,6 +294,7 @@ impl PeopleSim {
                 BusId::Ai(_) => bn.next_stop.as_ref(),
             }
             .map(|stop| stop.id);
+            let mut next_facing = false;
             for id in &ids {
                 let s = &self.stops[id];
                 let d = bn.pos - s.pos;
@@ -298,9 +310,17 @@ impl PeopleSim {
                     DVec2::new(sh.sin(), sh.cos()),
                     DVec2::new(sh.cos(), -sh.sin()),
                 );
-                let same_way = bn.fwd().dot(s_fwd) > 0.0;
+                let facing = bn.fwd().dot(s_fwd) > 0.0;
+                // (a rail vehicle is driven from either end: any stop serves it, the ones it
+                // faces first, and what lies ahead is where it moves)
+                let same_way = facing || bn.cabin.rail;
+                let ahead = if bn.cabin.rail {
+                    bn.fwd() * if bn.speed < -0.1 { -1.0 } else { 1.0 }
+                } else {
+                    s_fwd
+                };
                 // Without a route, use the nearest stop ahead, not the one just left.
-                if wants_request && same_way && d.truncate().dot(s_fwd) <= 25.0 {
+                if wants_request && same_way && d.truncate().dot(ahead) <= 25.0 {
                     request_distance = dist;
                     reg.request_next = Some(RequestStop {
                         id: *id,
@@ -320,8 +340,9 @@ impl PeopleSim {
                     BusId::Player => planned.is_none() || reg.next != planned,
                     BusId::Ai(_) => planned.is_none() || planned == Some(*id),
                 };
-                if same_way && matches_trip {
+                if same_way && matches_trip && (facing || reg.next.is_none() || !next_facing) {
                     reg.next = Some(*id);
+                    next_facing = facing;
                 }
                 // Active timetable service belongs to one platform, not every nearby
                 // stop with the same destination (including the opposite carriageway).

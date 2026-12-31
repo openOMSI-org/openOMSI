@@ -20,6 +20,7 @@ fn walking_can_find_a_biarticulated_bus_at_its_last_section() {
         pos,
         offset,
         joint_y,
+        step: false,
         rot: Mat4::IDENTITY,
         heading: 0.0,
         half: DVec2::new(1.25, 6.0),

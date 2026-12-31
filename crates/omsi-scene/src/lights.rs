@@ -344,6 +344,7 @@ pub fn collect(
     {
         let mut near = world.near_lights.lock();
         let static_lights = world.static_lights.lock();
+        let tunnel_lights = world.static_tunnel_lights.lock();
         let static_coronas = world.static_coronas.lock();
         let generation = world
             .tiles_generation
@@ -353,7 +354,11 @@ pub fn collect(
         let stale = near.generation != generation
             || near.lamps_on != daylight.lamps_on
             || near.lamps_light != lamps_light
-            || near.counts != (static_lights.len(), static_coronas.len())
+            || near.counts
+                != (
+                    static_lights.len() + tunnel_lights.len(),
+                    static_coronas.len(),
+                )
             || (near.centre - camera_pos).length_squared() > NEAR_MARGIN * NEAR_MARGIN;
         if stale {
             *near = NearLights {
@@ -361,11 +366,20 @@ pub fn collect(
                 lamps_on: daylight.lamps_on,
                 lamps_light,
                 centre: camera_pos,
-                counts: (static_lights.len(), static_coronas.len()),
+                counts: (
+                    static_lights.len() + tunnel_lights.len(),
+                    static_coronas.len(),
+                ),
                 lights: Vec::new(),
                 coronas: Vec::new(),
             };
             let light_near_sq = (MAP_LIGHT_RANGE + NEAR_MARGIN) * (MAP_LIGHT_RANGE + NEAR_MARGIN);
+            // (a `[tunnellight]` burns round the clock)
+            near.lights.extend(
+                tunnel_lights
+                    .iter()
+                    .filter(|l| (l.position - camera_pos).length_squared() < light_near_sq),
+            );
             if lamps_light {
                 near.lights.extend(
                     static_lights

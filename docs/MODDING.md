@@ -1267,6 +1267,73 @@ Script\printer.osc
   the same variables twice.
 - **The same device twice** runs once: both show and do the same.
 
+## Mirrors on scenery objects
+
+A scenery object can carry working mirrors (openOMSI; the original has none outside vehicles).
+Declare the cameras in the object's `.sco` as in a `.bus`:
+
+```
+[add_camera_reflexion]
+x  y  z  distance  fov  yaw  pitch
+```
+
+`x y z` is where the glass is in the object's frame, `yaw` and `pitch` which way its face
+points (clockwise from the object's +y; the camera looks along the viewer's ray reflected in
+that face, as a bus mirror does), `fov` the width of the picture (0 gives 50). `[add_camera_reflexion_2]`
+adds an eighth number, the radius the mirror is tested against the picture with. The first
+camera is number 0: the model's glass carries a material whose texture is `reflexion0.bmp`,
+the second `reflexion1.bmp`, and so on (the picture is used as it is: the mesh's texture
+coordinates must already be mirrored). A mirror draws within 100 m of the camera and while it
+is in the picture, two at a time in turn. Objects of one type placed several times share
+a picture: the nearest one draws it.
+
+## Tunnels: dark inside
+
+A tunnel keeps the sun and the sky's light out, and sounds as a tunnel. The game takes a place
+for one only where the map or a mod says so: a spline whose file name has `tunnel` in it, a spline
+with `[tunnel]` in its `.sli`, or a scenery object with `[tunnel]` in its `.sco`. How deep the ground
+lies over the road, or a roof over it, does not make a tunnel: a cutting or a bridge stays as
+bright as the sky makes it.
+
+```
+[tunnel]            in a spline's .sli: the whole spline is a tube
+```
+
+```
+[tunnel]            in an object's .sco: a tube along the object's own Y axis
+60                  length in m, centred on the object's origin (default 20)
+9                   half width in m, how far to the side it is inside (default 7)
+6.5                 height in m over the object's origin, the floor (default: the half width)
+```
+
+All three numbers of the object's may be left out (a bare `[tunnel]` is 20 m long, 14 m wide and
+7 m high). The tube is as wide and high as it is marked: a spline's as its profiles' widest point
+and highest point (from the line, which is the floor), an object's as it says (from the object's
+height above the ground). The sun and the sky's light fall to 3 % on what lies inside it - the
+road, the walls and the ceiling seen from inside, the vehicles - and nowhere else: the outside
+of its roof and walls, the ground and the road in front of the mouth stay in the sun, and so does
+the sky seen through it. A tunnel built on the ground is dark as far as its own profile goes.
+The tubes within 400 m of the camera are kept, the 16 nearest straight pieces of them used. The
+weather stays out too: no rain, snow, fog or wet roads inside. `OMSI_NO_TUNNEL_DARK=1` leaves the
+light as OMSI 2 has it.
+
+The lamps are not switched by where the camera is. A tunnel's own lamps burn round the clock
+where its object says so: a `[tunnellight]` in the `.sco`, next to the `[maplight]`s -
+
+```
+[tunnellight]       the same seven lines as [maplight]: a light that burns by day too
+0                   x
+4.5                 y
+5                   z (height)
+1                   red
+0.9                 green
+0.7                 blue
+12                  radius in m
+```
+
+(a corona of the object's model burns round the clock with the constant `1` for its switch
+variable). The light maps of the vanilla picture bake the `[maplight]`s only.
+
 ## Scripts and plugins
 
 - Script variables and string variables have no count limit.

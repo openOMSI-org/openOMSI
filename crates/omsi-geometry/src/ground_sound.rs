@@ -60,8 +60,13 @@ pub enum LineKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SoundLine {
     pub kind: LineKind,
-    /// The lane's speed limit (km/h; 0 where none is known).
+    /// The lane's speed limit (km/h; 0 where none is known). Of a tunnel: how far to the side of
+    /// the line it is inside (m; 0: 7 m), negated for an object's tube, whose height is above
+    /// the ground, not the world's.
     pub speed: f32,
+    /// Of a tunnel: the tube's half width and height over the line (m; 0: not known), as its
+    /// profile or object says, for the light.
+    pub half: [f32; 2],
     pub points: Vec<[f32; 3]>,
 }
 

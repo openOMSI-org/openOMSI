@@ -64,7 +64,7 @@ const SWITCH_VARS: &[&str] = &[
     "active_path",
 ];
 
-fn switch_var_value(inst: &SceneryInstance) -> Option<f32> {
+pub(super) fn switch_var_value(inst: &SceneryInstance) -> Option<f32> {
     for &name in SWITCH_VARS {
         if let Some(val) = inst.var(name) {
             return Some(val);
@@ -131,7 +131,12 @@ impl SceneryState {
 
     /// Whether switch object `id` is set to its path `path` (None: unknown switch or path).
     pub fn switch_set_to(&self, id: i64, path: u16) -> Option<bool> {
-        let o = self.get(self.find(id)?);
+        // (a switch a crossing's light program drives is a lamp script: the points are where
+        // its script has put them)
+        let Some(i) = self.find(id) else {
+            return self.lamps.switch_set_to(id, path);
+        };
+        let o = self.get(i);
         let direction = *o.switch_dirs.get(path as usize)?;
         let val = switch_value(o)?;
         if let Some(d) = direction {
@@ -469,7 +474,13 @@ mod tests {
                 crate::SimClock::default(),
                 &[],
             );
-            SceneryChange::Lamp(crate::scenery::LampScript { key, tile, inst })
+            SceneryChange::Lamp(crate::scenery::LampScript {
+                key,
+                tile,
+                inst,
+                map_id: 0,
+                switch_dirs: Vec::new(),
+            })
         };
         let (a, b, c) = (inbox.next_key(), inbox.next_key(), inbox.next_key());
         inbox.push(lamp(b, (0, 0)));

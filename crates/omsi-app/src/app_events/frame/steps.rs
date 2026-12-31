@@ -732,6 +732,7 @@ pub(crate) fn picture_lighting(
     settings: &crate::settings::Settings,
     animation_time: f32,
     sky: &crate::weather_setup::SkyState,
+    camera: Option<glam::DVec3>,
 ) -> omsi_render::Lighting {
     // the session's weather for Omsi.exe's daylight (the lamps, `Envir_Brightness`)
     let sky_weather = weather.map(omsi_weather::conditions::daylight_weather);
@@ -759,6 +760,35 @@ pub(crate) fn picture_lighting(
         omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
     );
     dress_lighting(&mut lighting, world, inside, settings);
+    // (where the camera is - in a free or a photo camera outside the vehicle as well - else
+    // where the vehicle is)
+    lighting.enclosed = match (world, camera.or(inside.or(driven).map(|v| v.position))) {
+        (Some(w), Some(p)) if !omsi_cfg::flags::OMSI_NO_TUNNEL_DARK.is_set() => {
+            enclosure(w, p, animation_time)
+        }
+        _ => 0.0,
+    };
+    // (the tubes about the camera: the shaders keep the sun and the sky's light from what lies in
+    // one, so a tunnel is dark where it is and not the whole picture of anyone inside it)
+    lighting.tunnels = match (world, camera.or(inside.or(driven).map(|v| v.position))) {
+        (Some(w), Some(p)) if !omsi_cfg::flags::OMSI_NO_TUNNEL_DARK.is_set() => {
+            tunnel_tubes_near(w, p, animation_time)
+        }
+        _ => Vec::new(),
+    };
+    // Inside a tunnel the weather stays out as well as the sun: no rain or snow falls, the
+    // roads and the roofs are as dry and as bare as the day began, no fog or storm light
+    // comes in. The lamps are not switched by the place: a tunnel's own burn round the clock
+    // where a map says so (`[tunnellight]` of a scenery object, a corona's constant switch).
+    let open = 1.0 - lighting.enclosed;
+    if open < 1.0 {
+        lighting.rain *= open;
+        lighting.snowfall *= open;
+        lighting.wetness *= open;
+        lighting.snow *= open;
+        lighting.fog_density *= open;
+        lighting.storm *= open;
+    }
     // (the air the glass meets: the bus's own speed against the weather's wind)
     lighting.glass_wind = driven
         .map(crate::lights::vehicle_velocity)
@@ -786,6 +816,72 @@ pub(crate) fn picture_lighting(
     lighting.low_clouds = settings.cloud_quality == "low";
     omsi_scene::road_snow::light(&mut lighting, settings.road_snow);
     lighting
+}
+
+thread_local! {
+    // (time of the last look, what it found, the value followed to now, the time of the last call)
+    static ENCLOSURE: std::cell::Cell<(f32, f32, f32, f32)> = const { std::cell::Cell::new((-10.0, 0.0, 0.0, 0.0)) };
+}
+
+/// How much of the sky the place at `p` keeps from it (0 in the open .. 1 in a tunnel), as
+/// the light is dimmed by it (`Lighting::enclosed`). Only what a map or a mod says is a tunnel
+/// counts: a scenery object with `[tunnel]` in its `.sco` (the tube along its own Y axis) and
+/// a spline with `[tunnel]` in its `.sli` (or a tunnel's file name). Neither the depth of the
+/// ground over the road nor a roof over it is taken for one: a cutting, a bridge or a hall
+/// stays as bright as the sky makes it. Looked at five times a second and followed over about
+/// 0.7 s, in and out, so a mouth darkens the picture as the eye meets it and not in a step.
+/// `OMSI_NO_TUNNEL_DARK=1` leaves the light as it was.
+fn enclosure(world: &World, p: glam::DVec3, now: f32) -> f32 {
+    let (mut looked, mut target, mut value, mut last) = ENCLOSURE.get();
+    let dt = now - last;
+    if !(0.0..2.0).contains(&dt) || now < looked {
+        // (a restart, a jump of the clock or a long pause: look at once and take it as it is)
+        looked = -10.0;
+        value = f32::NAN;
+    }
+    if now - looked >= 0.2 {
+        looked = now;
+        target = if world.sound_place(p).tunnel {
+            1.0
+        } else {
+            0.0
+        };
+    }
+    value = if value.is_nan() {
+        target
+    } else {
+        value + (target - value) * (1.0 - (-dt.max(0.0) / 0.7).exp())
+    };
+    last = now;
+    ENCLOSURE.set((looked, target, value, last));
+    value
+}
+
+thread_local! {
+    // (where the tubes were taken, the time, the tubes)
+    static TUBES: std::cell::RefCell<(glam::DVec3, f32, Vec<omsi_render::TunnelSeg>)> =
+        const { std::cell::RefCell::new((glam::DVec3::ZERO, -10.0, Vec::new())) };
+}
+
+/// How far about the camera the tunnel tubes are taken (m), and how far it may move, or how
+/// long (s) pass, before they are taken anew.
+const TUBE_REACH: f64 = 400.0;
+const TUBE_MOVED: f64 = 40.0;
+const TUBE_EVERY: f32 = 2.0;
+
+/// The tunnel tubes within reach of `p` (see `World::tunnel_tubes`), kept for a few seconds
+/// and a few dozen metres of the camera's way.
+fn tunnel_tubes_near(world: &World, p: glam::DVec3, now: f32) -> Vec<omsi_render::TunnelSeg> {
+    TUBES.with_borrow_mut(|(at, when, tubes)| {
+        let stale = !(0.0..TUBE_EVERY).contains(&(now - *when))
+            || (p - *at).truncate().length() > TUBE_MOVED;
+        if stale {
+            *at = p;
+            *when = now;
+            *tubes = world.tunnel_tubes(p, TUBE_REACH + TUBE_MOVED);
+        }
+        tubes.clone()
+    })
 }
 
 /// The pitch and roll `body_rotation` turns the body by, as sin, cos, sin, cos: a body

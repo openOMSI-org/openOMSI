@@ -459,6 +459,7 @@ fn a_car_coupled_turned_round_takes_passengers_at_its_own_doors() {
         heading: 0.0,
         offset: cabin.parts[1].offset,
         joint_y: cabin.parts[1].joint_y,
+        step: false,
         half: DVec2::new(1.2, 7.0),
         centre: DVec2::ZERO,
     };
@@ -557,6 +558,7 @@ fn articulated_cabins_are_joined_through_the_bellows() {
         heading: bent,
         offset,
         joint_y: back.y,
+        step: false,
         half: DVec2::new(1.25, 4.5),
         centre: DVec2::ZERO,
     }];

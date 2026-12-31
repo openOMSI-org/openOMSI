@@ -592,6 +592,22 @@ fn classic_road_light(l: &PointLight) -> bool {
     l.direction.length_squared() > 1e-6 || (l.mode == LightMode::Vanilla && !l.housed)
 }
 
+/// Whether `p` lies inside one of the tunnel tubes (as `tube_open` in the shaders takes them).
+fn in_tube(p: DVec3, tubes: &[TunnelSeg]) -> bool {
+    tubes.iter().any(|t| {
+        let ab = t.b - t.a;
+        let len2 = (ab.x * ab.x + ab.y * ab.y).max(1e-4);
+        let u = ((p.x - t.a.x) * ab.x + (p.y - t.a.y) * ab.y) / len2;
+        if !(-0.05..=1.05).contains(&u) {
+            return false;
+        }
+        let (fx, fy) = (t.a.x + ab.x * u, t.a.y + ab.y * u);
+        let d = ((p.x - fx).powi(2) + (p.y - fy).powi(2)).sqrt();
+        let dz = p.z - (t.a.z + ab.z * u.clamp(0.0, 1.0));
+        d <= t.half_width as f64 + 0.1 && dz > -1.0 && dz < t.height as f64
+    })
+}
+
 /// A light as the shaders read it, at `p` relative to the render origin.
 pub(crate) fn gpu_light(l: &PointLight, p: Vec3) -> GpuPointLight {
     let spot = l.direction.length_squared() > 1e-6;
@@ -749,7 +765,13 @@ impl Renderer {
                 continue;
             }
             let idx = gpu_lights.len() as u32;
-            gpu_lights.push(gpu_light(l, p));
+            let mut g = gpu_light(l, p);
+            if l.housed && l.direction.length_squared() <= 1e-6 && in_tube(l.position, eye.tunnels)
+            {
+                // (a lamp in a tunnel tube: the shaders let it light the tube's inside only)
+                g.dir[1] = 1.0;
+            }
+            gpu_lights.push(g);
             if pos < road_light_inputs {
                 road_light_end = gpu_lights.len() as u32;
             }

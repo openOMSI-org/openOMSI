@@ -42,7 +42,9 @@ impl Renderer {
             m[3],
             m[0],
         );
-        m[3] = brighten;
+        // (the eye does not make a tunnel as bright as the street: the correction that makes
+        // up for a dark place is cut by how enclosed the vehicle is)
+        m[3] = brighten * (1.0 - 0.7 * lighting.enclosed.clamp(0.0, 1.0));
         // (a mirror's is the natural one, 1, which its glass undoes: see `mirror_level`)
         let tone_mapping = match f.exclude_texture {
             Some(_) => 1.0,

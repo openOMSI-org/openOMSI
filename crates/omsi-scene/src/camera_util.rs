@@ -292,6 +292,39 @@ pub fn mirror_view_in(
     }
 }
 
+/// A camera in a frame turned by `rot` and standing at `position` (a scenery object's): its
+/// eye and the yaw, pitch and roll (degrees) of its view in the world. (As
+/// `VehicleInstance::camera_world_full` does for a vehicle's body.)
+pub fn camera_in_frame(
+    position: DVec3,
+    rot: glam::Mat4,
+    cam: &omsi_vehicle::Camera,
+) -> (DVec3, f32, f32, f32) {
+    let (sy, cy) = cam.yaw.to_radians().sin_cos();
+    let (sp, cp) = cam.pitch.to_radians().sin_cos();
+    let f_local = glam::Vec3::new(sy * cp, cy * cp, sp);
+    let r_local = glam::Vec3::new(cy, -sy, 0.0);
+    let f = rot
+        .transform_vector3(f_local)
+        .try_normalize()
+        .unwrap_or(glam::Vec3::Y);
+    let up = rot
+        .transform_vector3(r_local.cross(f_local))
+        .try_normalize()
+        .unwrap_or(glam::Vec3::Z);
+    let local = glam::Vec3::new(cam.pos[0], cam.pos[1], cam.pos[2]);
+    let eye =
+        position + rot.transform_point3(local).as_dvec3() - (f * cam.dist.max(0.0)).as_dvec3();
+    let yaw = f.x.atan2(f.y).to_degrees();
+    let pitch = f.z.clamp(-1.0, 1.0).asin().to_degrees();
+    let r0 = glam::Vec3::new(f.y, -f.x, 0.0)
+        .try_normalize()
+        .unwrap_or(glam::Vec3::X);
+    let u0 = r0.cross(f);
+    let roll = up.dot(r0).atan2(up.dot(u0)).to_degrees();
+    (eye, yaw, pitch, roll)
+}
+
 /// The pitch Omsi.exe gives a mirror camera looking along `r` (0x7efc60, arcsine 0x45a3d4):
 /// the arcsine of the rise over the run on the ground, kept within [-1, 1] - so 30 degrees
 /// down looks 35.26 degrees down, and from 45 degrees down on straight down. (The elevation
@@ -627,6 +660,30 @@ mod tests {
             assert!((pitch(-30.0) + 35.264).abs() < 1e-2);
         }
         assert_eq!(super::mirror_pitch_deg(glam::Vec3::NEG_Z), -90.0);
+    }
+
+    /// A camera in a turned frame: the eye is placed by the frame, the view turned with it.
+    #[test]
+    fn a_camera_in_a_turned_frame_looks_turned() {
+        let c = omsi_vehicle::Camera {
+            pos: [0.0, 2.0, 1.0],
+            yaw: 0.0,
+            pitch: 0.0,
+            ..Default::default()
+        };
+        let (eye, yaw, pitch, _) = super::camera_in_frame(
+            DVec3::new(10.0, 0.0, 0.0),
+            Mat4::from_rotation_z(-std::f32::consts::FRAC_PI_2),
+            &c,
+        );
+        assert!(
+            (eye - DVec3::new(12.0, 0.0, 1.0)).length() < 1e-4,
+            "{eye:?}"
+        );
+        assert!(
+            (yaw - 90.0).abs() < 1e-3 && pitch.abs() < 1e-3,
+            "{yaw} {pitch}"
+        );
     }
 
     /// A mirror's camera looks along the eye's ray reflected in its face; a static one looks

@@ -12,6 +12,11 @@ pub struct LampScript {
     /// The tile it belongs to (it goes when the tile is unloaded).
     pub tile: (i32, i32),
     pub inst: SceneryInstance,
+    /// The map's id of the object, and the `[switchdir]` of each of its paths: a switch that
+    /// a crossing's light program drives (a "Weiche_Ampel") is a lamp script, and the points
+    /// are where its script has put them.
+    pub map_id: i64,
+    pub switch_dirs: Vec<Option<i32>>,
 }
 
 /// The lamps' scripts, by key.
@@ -32,6 +37,28 @@ impl LampScripts {
 
     fn index(&self, key: u64) -> Option<usize> {
         self.list.binary_search_by_key(&key, |l| l.key).ok()
+    }
+
+    /// Whether the switch of map object `id` that its light program drives is set to its path
+    /// `path`: None if no such lamp switch, or the path has no `[switchdir]`.
+    pub fn switch_set_to(&self, id: i64, path: u16) -> Option<bool> {
+        let l = self
+            .list
+            .iter()
+            .find(|l| l.map_id == id && l.switch_dirs.iter().any(|d| d.is_some()))?;
+        let d = (*l.switch_dirs.get(path as usize)?)?;
+        Some(
+            super::handover::switch_var_value(&l.inst)
+                .map(|v| (v - d as f32).abs() < 0.5)
+                .unwrap_or(false),
+        )
+    }
+
+    /// Whether map object `id` is a switch driven by a light program.
+    pub fn drives_switch(&self, id: i64) -> bool {
+        self.list
+            .iter()
+            .any(|l| l.map_id == id && l.switch_dirs.iter().any(|d| d.is_some()))
     }
 
     pub fn get(&self, key: u64) -> Option<&SceneryInstance> {

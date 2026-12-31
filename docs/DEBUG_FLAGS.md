@@ -284,6 +284,7 @@ files, or show a debug view.
 | `OMSI_DEBUG_STUCK` | flag | Log the report of stuck AI cars (also explains junction waits). |
 | `OMSI_DEBUG_SURFACES` | flag | Log the painted ground layers per tile. |
 | `OMSI_DEBUG_SWITCHES` | flag | Log railway switches thrown for a train. |
+| `OMSI_DEBUG_TUNNELS` | flag | Log the points of the tunnel tubes near the camera (every few seconds). |
 | `OMSI_DEBUG_TEXT` | flag | Log the scripts' string variable operations. |
 | `OMSI_DEBUG_TEXTURES` | flag | Log all textures by size and format. |
 | `OMSI_DEBUG_TRAFFIC` | flag | Log traffic light programs, cars standing for long and hard bends. |
@@ -596,6 +597,8 @@ comparing the two.
 | `OMSI_NO_SNOWFALL` | flag | No snowfall. |
 | `OMSI_NO_SPLINE_BATCHING` | flag | No spline batching. |
 | `OMSI_NO_SPRAY` | flag | No tyre spray. |
+| `OMSI_NO_TUNNEL_DARK` | flag | A tunnel (`[tunnel]` in a `.sco` or a `.sli`) keeps the sky's light as it is (not dimmed inside its tube, no weather cut-out). |
+| `OMSI_NO_TUNNEL_ROOFCHECK` | flag | The track-high pieces of a tunnel's tube are dark wherever they lie, also in the open cutting before a portal with no roof tube (as before the roof check). |
 | `OMSI_REPAIR_BODY_DEPTH` | flag | The old guess for [matl_alpha] 2 vehicle bodies (A/B). |
 | `OMSI_RT_REFL_FULL` | flag | Trace reflections at full size (half size by default). |
 | `OMSI_SCENE_BRANCH_MODE` | `conservative`, else the optimized branches | Enhanced scene shader branch strategy for A/B profiling (never on OpenGL). |
@@ -624,6 +627,10 @@ comparing the two.
 | `OMSI_NO_SURF` | flag | Every road as smooth as before (no surface texture) (A/B). |
 | `OMSI_NO_WHEEL_SLIP` | flag | Every wheel grips, as before wheels turned on their own (A/B). |
 | `OMSI_OLD_WORLD_GRID` | flag | Maps with world coordinates take the one tile size of 371.9 m (comparison). |
+| `OMSI_RAIL_BRAKE` | `1` | Rail vehicles: factor on the grip the brakes have on the rails (the magnetic track brake and the sand of a tram; 1 = the same grip as the driving wheels, held to 0.35). |
+| `OMSI_RAIL_CURVE` | `1` | Rail vehicles: factor on the curve resistance (0 = none, 1 = the full value). Applies on curves and switch branches. |
+| `OMSI_RAIL_ROLLING` | `1` | Rail vehicles: factor on the rolling resistance of the wheels on the rails (0 = none, 2 = double). |
+| `OMSI_RAIL_SLIP` | `1` | Rail vehicles: how much grip rain and snow take from the rails (1 = the textbook figures, 1.5 = a wet rail holds 0.55 of the dry grip, 2 = slipperier still). |
 | `OMSI_RELAY` | host:port | An openOMSI relay (`relay.openomsi.net:27000`): a hosted session is reached through it before a Cloudflare tunnel is tried. Over a dedicated server's `relay`. |
 | `OMSI_ROAD_CUT` | flag | Take the ground away under every road surface (Omsi.exe does not). |
 | `OMSI_TERRAIN_ALIGN` | flag | Align the terrain to the splines again at load (A/B; Omsi.exe does not). |

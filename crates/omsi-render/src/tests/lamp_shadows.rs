@@ -393,6 +393,7 @@ fn a_handrail_in_the_players_saloon_shades_the_floor_from_its_lamp() {
             view_proj: None,
             vehicle: lighting.inside.as_ref().map(|b| (b, None)),
             level: 2,
+            tunnels: &[],
         },
         true,
         true,
