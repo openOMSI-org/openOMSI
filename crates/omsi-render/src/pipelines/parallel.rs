@@ -129,18 +129,21 @@ fn compile_on<'a, T: Send>(
                                 ]
                                 .map(|f| device.push_error_scope(f))
                             });
-                            work();
+                            // (a job may compile on threads of its own: theirs are caught too)
+                            let ((), nested) = if scoped {
+                                catching(work)
+                            } else {
+                                (work(), Vec::new())
+                            };
                             scopes.map_or_else(Vec::new, |[internal, memory, validation]| {
-                                pollster::block_on(async {
+                                let own = pollster::block_on(async {
                                     [
                                         validation.pop().await,
                                         memory.pop().await,
                                         internal.pop().await,
                                     ]
-                                })
-                                .into_iter()
-                                .flatten()
-                                .collect()
+                                });
+                                own.into_iter().flatten().chain(nested).collect()
                             })
                         })
                     })
