@@ -1,0 +1,294 @@
+# Career and companies: where we are going
+
+Working plan, written on 2026-12-31. It says what the mode is meant to be, what exists, what is
+missing and in which order to build it. The idea comes from
+[#1072](https://github.com/openOMSI-org/openOMSI/issues/1072). Nothing here is promised for a version.
+
+## The goal
+
+**You work for a bus company, or run one, with real people.** The company has buses that everybody
+shares, lines to serve, money, and a depot where you meet. It goes on living when you are not there.
+
+It is part of the game, not a program beside it: you never leave openOMSI to take a trip, look at the
+company or repair a bus. And it looks and feels like a game of today.
+
+An evening that must work:
+
+1. Ada founds a company in the game, without any server of her own, and gives Ben and Chloé an invitation code.
+2. All three meet on foot in the depot, where the company's buses are parked.
+3. Ada gives Ben the 07:42 on line 5 with bus 204. Chloé picks a free trip herself.
+4. They drive out of the gate and meet on the same map, in the company's livery.
+5. Ben comes back. Bus 204 now has his kilometres, his empty tank and his broken indicator.
+6. The company is paid, Ben is paid, and Chloé takes bus 204 to the workshop.
+7. The next day Ada opens the launcher, sees all this, and buys a bus.
+
+## What makes it good to play
+
+- **Everything where you are.** The board hangs on the depot's wall, the workshop is a place you walk into,
+  and the same board and messages open over the picture while you drive. The launcher shows them too.
+- **No forms.** Taking a trip is one press. The game sets map, bus, line and time by itself.
+- **You see the company live.** Its buses are on the road in its livery, its name is on the depot, its
+  colleagues are on the map, and hired drivers really drive.
+- **Short evenings count.** One trip of twenty minutes brings the company forward. No fine for having a life.
+- **Things happen.** Incidents and characters of the solo career also come to shared companies.
+- **Yours to run.** Alone offline, on your own server, on a computer or a phone.
+
+## Rules for every part
+
+1. **Nobody has to host.** Players open the company's map and find each other there. The company's book is
+   kept by a small online service; a group with its own dedicated server may keep it there instead. Alone, it
+   stays on your computer. The same rules run in all three.
+2. **The home decides.** Money, buses, trips taken and roles are changed by the company's home only.
+   A game asks; it never says "I now have 5000".
+3. **The company is not the session.** A session has one map; a company may serve several. Its office
+   opens without joining one.
+4. **Solo stays offline and complete.** No account, no server, and nothing taken away from it.
+5. **Solo money never enters a shared company.** `career.json` is a file anybody can edit.
+6. **Share the bus, not its files.** See below.
+7. **No lost frames.** Company work stays off the frame's thread and costs nothing when unused.
+8. **Every page also exists on phones and in the Swift launcher.** The visit of the depot may be left
+   out on a device that cannot hold it.
+
+### A room without a host
+
+Two things need a home, and they are not the same:
+
+| | What it is | Where it lives |
+|---|---|---|
+| **The book** | Members, money, buses, trips taken. Small, changes a few times an hour, must never be lost | The company service, always there |
+| **The world** | AI traffic, people at the stops, lights, clock. Heavy, changes all the time, may be lost | In the game of one of the players present, chosen by the game itself |
+
+The first player to open the map runs the world without having to know it. When they leave, another game takes
+over and the drive goes on. Nobody invites, nobody closes the room for the others. The service only tells
+the players of a company where the room is; it carries no positions.
+
+Every game simulating its own part of the world, with no game in charge, is ruled out: players side by side
+would see different cars, and nobody could settle who has a passenger or a trip.
+
+#### How the world changes hands
+
+The network code stays a star: one game in charge, the others joined to it. A *room* is only a name the service
+knows. Behind it sits an ordinary hosted session, and a change of hands is **a new session on the same map**.
+
+1. The service lends the room to one game at a time. It alone says who is in charge, so there are never two.
+2. That game leaves (it says so) or vanishes (its line to the service closes). The service picks the next one:
+   a computer before a phone, a good connection before a poor one.
+3. The next game stops mirroring the world and starts simulating it, on the map it already has.
+4. It opens a session and gives its code to the service, which tells the others. They join it by themselves.
+5. Everybody keeps their bus, their passengers on board and their duty: these already live in each player's own game.
+
+Most of it is there: a game that leaves a session drives on alone without loading the map again
+(`leave_room` in `app_impl/rooms.rs`), and joins another session on the same map without loading either
+(`install_room` in `app_impl/room_world.rs`).
+
+To be written: opening a session in the middle of a drive, starting with the clock, weather and lights last seen;
+joining without a question; the timetable buses put back where they were. Cars and pedestrians in sight may
+vanish in the first version.
+
+A new session has its own key, so nothing secret is passed on. Bans belong to the company and come from the service.
+If the service does not answer, the drive goes on as it is and only the change of hands is missing.
+
+### How the book is kept
+
+- **One object for each company** in a Cloudflare Worker, with its own small database, as `services/friends` has one
+  for all friends lists. Requests of one company are handled one after the other, so two members cannot take the
+  same trip.
+- **The rules are the Rust code of stage 1**, built to WebAssembly for the service and used directly by the solo
+  career and by a dedicated server. If the trial of this fails, the rules are written once more in JavaScript and
+  both are checked against the same examples.
+- **Every change is an order with a number of its own** ("take trip 12"). Sent twice, it counts once.
+- **The game keeps results that could not be sent** and sends them later.
+
+### What "sharing buses" means
+
+Everybody in the company uses **the same bus**: model, livery, number, plate, kilometres, fuel, dirt,
+faults. That is a small record, kept by the company's home. The bus's files are a separate matter:
+
+| The member | What happens |
+|---|---|
+| has the bus installed | Drives it, with the company's record |
+| lacks it, and the server may pass it on | Gets it by the existing way: `mod_sharing = 1`, the author's `openomsi-share.txt`, an admin's approval ([Sharing](MULTIPLAYER.md#sharing-and-paid-content)) |
+| lacks it otherwise | Sees who made it and the link when the author gave one, and is offered another bus of the fleet |
+
+The company adds no new way for files to travel. A game that a player hosts sends none.
+
+## What exists
+
+| Part | State |
+|---|---|
+| Solo career: roster, pay, reputation, incidents, six chapters, endings | Done (#5559), `omsi-campaign` |
+| Solo company: loan, buses new, used or leased, hired drivers, contracts, tenders, depots, inspection | Done (#5559), `omsi-campaign/src/firm.rs` |
+| Company identity: name, logo, colour, fleet, lines, export and import | Done (#4866), `omsi-company` |
+| Drive a company line from its row | Done (#5668), not in the Swift launcher |
+| Each contract is a line of the company | **Open: #5669**, approved, in conflict with `main` |
+| Depot you walk in, with your buses in it, and its surroundings | Done (#5626, #5676), solo only |
+| A shift that begins at the depot | Done (#5685), solo only |
+| Buses that keep their wear, fuel and kilometres | Done, solo only (`depot.json`) |
+| Mark for each trip | Done, computed by the player's own game |
+| Dedicated server, 64 players, web panel, dispatcher role, duty given to a player | Done (#5148, #5259). A duty is given to somebody connected now; it is not kept, reserved or paid |
+| Chat, voice, blocking, reports, friends list | Done |
+| Members, invitation, a company's own session, shifts, visit history | Written by @arthurbritol in #4869, #4870 and #4871, **closed without a merge** on 2026-12-28 |
+
+Two facts in the code shape the work:
+
+- `firm.rs` is written as methods of the solo `Campaign`: one player, one purse. A company with members
+  cannot use it as it is.
+- `depot_visit.rs` parks no company buses when the game is in a multiplayer session.
+
+## What is missing
+
+"Solo" means that it exists for one player only.
+
+| For a company with several players | Us | Stage |
+|---|---|---|
+| Found a company, apply, be accepted, public or private | No | 2 |
+| Roles and rights for each employee | No (server roles only) | 2 |
+| Trips reserved by one driver, given by a dispatcher, or free | No | 3 |
+| Drivers say when they are free; planning by the week | No | 3 |
+| Pay split between driver and company | Solo | 3 |
+| Shared fleet, bus reserved for a trip | Solo | 5 |
+| Damage reported, checked, then repaired in the workshop | Partly solo | 5, 8 |
+| Refuel, clean, repaint, change the plate, inspection | Solo | 5 |
+| Depot where the members see each other | Solo | 6 |
+| Cancel a shift, stand in for somebody | No | 8 |
+| Training and permits | Partly solo | 8 |
+| Loans; insurance, invoices, taxes | Loans solo; the rest no | 8 |
+| Concessions for maps, their price following demand | Contracts and tenders, solo | 8 |
+| Company mailbox, messages between players | Solo mail from the story | 8 |
+| Speed cameras and fines | A plugin shows fines; they do not touch the pay | 8 |
+| Rankings of drivers and companies | No | 9 |
+| Colleagues live on a map | On the session's map | 8 |
+
+## What to build, in order
+
+Each stage is useful by itself and is one pull request, or a few that follow each other.
+
+### 0. Close what is open
+- [ ] Merge #5669 (conflicts in the changelog and `companies.yml`).
+- [ ] **Trial of the change of hands**, before anything is built on it: two computers and a phone on Berlin-Spandau,
+      the first one leaves, then once more with its game killed. Measure how long the picture stops, what
+      vanishes, and whether everybody keeps their bus, passengers and duty.
+- [ ] Trial of the rules in WebAssembly inside a Worker.
+- [ ] Tell @arthurbritol about this plan **before** anybody restarts their work, and agree who does what.
+      Their code is reused with credit.
+
+### 1. A company that does not need the solo career
+- [ ] Take the company's rules out of `Campaign`: every action says who acts, and the company has its
+      own purse, date and journal.
+- [ ] The solo career uses the same code; an existing `career.json` loads unchanged.
+- [ ] Tests: the same actions give the same figures before and after.
+
+*Done when* nothing has changed for the player.
+
+### 2. Members and the company service
+- [ ] A small service keeps the companies, built like the friends list (`services/friends`): saved safely, backed
+      up, with an export. The rules of stage 1 are the same code there and in a dedicated server.
+- [ ] Before it opens: what is kept and for how long, how to delete it, limits against abuse, reports of names
+      and logos.
+- [ ] A key for each player proves who they are (`keys.rs`, `gate.rs`, `member.rs` of #4869 and #4870).
+      Steam stays optional.
+- [ ] Invitation code, application, acceptance, leaving, exclusion.
+- [ ] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
+- [ ] The office from the service, without joining the map: in the launcher and in the game's own menu,
+      from one set of texts and rules.
+- [ ] A key can be saved and moved to another computer. A director can hand the company over.
+
+*Done when* three people on three computers are in one company, and it is still there when all of them have switched off.
+
+### 3. The board: who drives what
+- [ ] Trips come from the timetable of the maps the company serves.
+- [ ] A trip is free, reserved, on the road, done or missed, and only one person can hold it. A game that
+      closes or loses its connection keeps the trip for a while, then frees it.
+- [ ] Take a free trip, or give one to a member who is offline. One press starts it with everything set.
+- [ ] In the game: the board over the picture, the next trip, the pay at the end of a trip, without going back
+      to the launcher.
+- [ ] Members say when they are free; the dispatcher sees the week.
+- [ ] The result goes to the company's home, which pays driver and company once, even if it is sent twice.
+- [ ] A trip driven on a dedicated server is **witnessed**: the server checks time, stops and distance itself.
+      Any other trip counts as **declared**: paid if the company allows it, never in a public ranking.
+- [ ] The company chooses its clock: one for all, or free.
+
+*Done when* the evening above works from step 3 to step 6 without the shared bus and the depot.
+The players still meet in a session that one of them hosts, as today.
+
+### 4. The room without a host
+- [ ] What the trial of stage 0 showed, made solid: choice of the next game, lost connections, players still loading.
+- [ ] Timetable buses go on with their trips after the change.
+- [ ] A crash is noticed within a few seconds; today a silent host is given up after 15.
+- [ ] Bans and the company's rules hold in every session of the room.
+- [ ] *Open the company's map* joins the room when there is one, else opens it.
+
+*Done when* three players drive, the first one leaves, and the other two finish their trips.
+**This is the first version worth announcing.**
+
+### 5. The shared fleet
+- [ ] The record of each bus moves to the company's home, in the format `depot.json` uses.
+- [ ] Taking a bus locks it; bringing it back writes its state. A crash loses one trip at most.
+- [ ] Livery, number and plate are set by the company, not by the driver.
+- [ ] Bus not installed: the table above. The board offers only trips the member can drive.
+- [ ] Refuel, wash, repair, repaint, inspection: paid by the company, with a right for each.
+
+*Done when* two members drive the same bus one after the other and the second finds what the first left.
+
+### 6. The depot together
+- [ ] Try first, in a short test: how players go from the depot to the map and back, since a
+      session runs one map. Either the depot is a small room of its own, or the depot stays a place
+      each player sees with the others added to it.
+- [ ] Company buses parked in it, the same for everybody, as many as each computer can hold.
+- [ ] A board on the wall, a workshop, a wash hall that act on the shared fleet.
+- [ ] Out of the gate and into the session, as #5685 does alone.
+- [ ] The depot grows with the company.
+
+### 7. A company on its own server
+- [ ] A dedicated server keeps the book itself, in its own folder, for groups who want everything at home.
+- [ ] Move a company from the service to a server, and back.
+
+### 8. A deeper game
+Pick by what players ask for. Each is small once stages 1 to 5 stand.
+- [ ] Stand-in for a colleague, cancelling a shift, points that make it fair.
+- [ ] Damage reported by the driver, looked for and repaired by hand in the workshop.
+- [ ] Training and permits by bus and by map, with a test drive.
+- [ ] Weekly targets, tasks, bonuses.
+- [ ] Insurance, invoices, concessions.
+- [ ] Speed cameras and red lights that count in the pay, for everybody alike.
+- [ ] Hired drivers seen on the road, in the company's buses, on trips no member took.
+- [ ] Company mailbox, notes on staff, live map of colleagues.
+- [ ] The same company tools for the solo career where they make sense.
+
+### 9. Public companies
+- [ ] A list of companies with their vacancies, a public page for each.
+- [ ] Rankings, from witnessed trips only.
+- [ ] Rules for names, logos and descriptions; reports; somebody to read them.
+- [ ] What is kept, for how long, and how to delete it: privacy text and store forms first.
+- [ ] Backups that have been restored once as a trial.
+
+## Not in this plan
+- Real money, or anything bought with it.
+- Tax returns and paperwork for their own sake: much work, little fun.
+- An account that everybody needs.
+- A new way to pass on buses or maps.
+- One world map for all companies at once.
+
+## Decisions
+The first column is what the plan assumes until somebody decides otherwise.
+
+| Assumed | Other way | Why |
+|---|---|---|
+| A small company service, no host needed | A dedicated server for each company | A company must be there when its founder sleeps, and few players can run a server |
+| The world runs in one player's game and moves on | True peer to peer | One traffic and one truth for everybody |
+| Board before the common depot | Depot first | The depot is a fine place, but needs something to do in it |
+| One company per player | Several | Simpler pay and planning |
+| Common clock or free time, set by the company | Real time only | Real time alone shuts out people who only play at night |
+| Management on phones from stage 2 | Computers first | The office is only pages |
+| Public companies last | First | Moderation and personal data need people, not only code |
+
+## Risks
+- **Taking over the world** is the hardest part and has never been done here, which is why its trial comes first. If it fails, a session ends
+  with its host as it does today; the company itself is not touched.
+- **The service is ours to run**: cost, faults, personal data. Its free limits must be measured before it opens.
+- **Cheating.** The mark comes from the player's own game, whose code is open. Witnessed trips limit it;
+  they do not end it. Private companies are built on trust, so rankings come last.
+- **Lost companies.** Months of play in one place: backups and export from stage 2.
+- **Different timetables.** Two versions of a map give two boards. The company's version counts, and a
+  member with another one is told before taking a trip.
+- **Too big at once.** #4869 to #4871 waited because each carried the one before. Merge each stage first.
