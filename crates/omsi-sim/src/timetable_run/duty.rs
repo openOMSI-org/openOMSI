@@ -321,6 +321,15 @@ impl PlayerDuty {
         n
     }
 
+    /// Shut the stops the map closes for works, whatever a plugin has made of them.
+    pub fn close_for_works(&mut self, closures: &crate::road_closures::RoadClosures) {
+        for s in self.trips.iter_mut().flat_map(|t| t.stops.iter_mut()) {
+            if s.closed.is_none() {
+                s.closed = closures.stop(&s.name).map(str::to_string);
+            }
+        }
+    }
+
     /// Places of stops the timetable did not know (their tiles were not loaded when the duty
     /// was made): the navigator reads the whole map.
     pub fn learn_places(&mut self, places: &HashMap<i64, glam::DVec3>) {
@@ -802,7 +811,7 @@ impl PlayerDuty {
         };
     }
 
-    pub(crate) fn doors_open(bus: &crate::VehicleInstance) -> bool {
+    pub fn doors_open(bus: &crate::VehicleInstance) -> bool {
         let mut reports_passenger_doors = false;
         let mut passenger_door_open = false;
         for i in 0..16 {

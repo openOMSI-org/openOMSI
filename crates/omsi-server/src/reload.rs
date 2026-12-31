@@ -181,6 +181,7 @@ pub fn restart_required(old: &ServerCfg, next: &ServerCfg) -> Vec<&'static str> 
         share_positions,
         share_ai,
         accept_uploads,
+        mod_sharing,
         uploads_keep_days,
         parked_buses,
         share_maps,

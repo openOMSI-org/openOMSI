@@ -190,6 +190,7 @@ struct SettingRow: View {
         case "version": VersionRow()
         case "reset": ResetRow()
         case "crash_reports": CrashReportsRow()
+        case "mod_sharing": ModSharingRow()
         case "support": SupportRow()
         default: EmptyView()
         }

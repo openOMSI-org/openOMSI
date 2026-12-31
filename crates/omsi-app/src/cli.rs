@@ -106,6 +106,9 @@ pub(crate) struct Args {
     /// Explicitly allow selected server-owned bus/repaint downloads for this run.
     #[arg(long)]
     pub(crate) allow_server_fleet: bool,
+    /// Joining: fetch the mods of the session whose authors let them be passed on.
+    #[arg(long)]
+    pub(crate) take_host_mods: bool,
     /// When you host a session: the buses it drives, separated by `;` (bus files such as
     /// Vehicles/MAN_SD200/MAN_SD77.bus, or their folders). Every other bus is refused and its
     /// player told the list. Empty: every bus, as a session always was. A dedicated server

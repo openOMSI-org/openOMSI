@@ -116,6 +116,18 @@ pub struct EntryPoint {
     pub name: String,
 }
 
+/// A place of `[openomsi_bays]` for one of the player's depot buses.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Bay {
+    /// World metres; the height is the paving's.
+    pub pos: [f64; 3],
+    pub heading: f64,
+    /// The longest vehicle it holds (m).
+    pub length: f64,
+    /// Before the workshop: for the buses with something broken.
+    pub workshop: bool,
+}
+
 /// The furthest `[openomsi_flat]` lays its tiles (121 x 121 of them).
 const MAX_FLAT_REACH: i32 = 60;
 
@@ -155,6 +167,8 @@ pub struct GlobalCfg {
     pub traffic_density_road: Vec<(f32, f32)>,
     pub traffic_density_passenger: Vec<(f32, f32)>,
     pub entry_points: Vec<EntryPoint>,
+    /// Where the buses of the player's depot stand (openOMSI's `[openomsi_bays]`).
+    pub bays: Vec<Bay>,
     pub spline_obj_types: Vec<String>,
     pub scen_obj_list: Vec<String>,
     pub tiles: Vec<MapTileRef>,
@@ -328,6 +342,17 @@ impl GlobalCfg {
                         .any(|t| (t.x == x && t.y == y) || t.file.eq_ignore_ascii_case(&file))
                     {
                         g.tiles.push(MapTileRef { x, y, file, index });
+                    }
+                }
+                "openomsi_bays" => {
+                    for _ in 0..r.i32().clamp(0, 500) {
+                        let [x, y, z, heading, length, kind] = r.f64s();
+                        g.bays.push(Bay {
+                            pos: [x, y, z],
+                            heading,
+                            length,
+                            workshop: kind == 1.0,
+                        });
                     }
                 }
                 "openomsi_flat" => {

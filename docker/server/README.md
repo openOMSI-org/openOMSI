@@ -63,8 +63,7 @@ On the same disk as OMSI the files go in as hard links, taking no space again.
 
 The server **does not hand out maps** to the players (`share_maps = 0` in `server.cfg`, the
 default): a big map is several GB and would eat the server's bandwidth. Every player installs
-the map themselves; whoever joins without it is told which map is missing. The players'
-buses are still passed on by the server.
+the map themselves; whoever joins without it is told which map is missing.
 
 Files the map names that do not exist on your machine are listed in
 `content\openomsi-map-pack-<map>.txt`: neither the server nor the players will have them.
@@ -74,17 +73,11 @@ folder: `openomsi.exe --root "<OMSI 2 folder>" --pack-map "<map name>" --pack-to
 
 ## Players' buses
 
-- A player who joins with a bus the server lacks **sends** it under the loading screen
-  ("Sending your bus to the server", with its progress). Only what the server lacks goes:
-  files it has in its own installation, in the same version, are not sent.
-- The other players see the bus **exactly as its driver has it** (same files, same paint,
-  same `.cti`): from their own copy when it is identical, else fetched from the server.
-  Meanwhile, a **grey box of the bus's size** with "loading the bus: 40%".
-- Nothing is written into anybody's `Vehicles` folders; every player's `.cti` and paints
-  stay their own.
-- The server keeps the buses in the `openomsi-data` volume (`/root/.openomsi/lan-store`),
-  every version. Buses nobody has used for `uploads_keep_days` days (30) go; when the disk
-  runs short, the least used go first. No bus is refused for its size.
+With `mod_sharing = 0`, as in the example `server.cfg`, buses stay with their players: none is
+sent to the server. A player who does not have another player's bus sees a different one in its
+place, and a message names the player and the bus. With `mod_sharing = 1` the server keeps the
+buses whose authors allow it and passes on those you approve; you can read them, so tell your
+players. See [Passing mods on](../../docs/SERVER.md#passing-mods-on).
 
 ## Automatic end-to-end test (Windows)
 

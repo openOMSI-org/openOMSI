@@ -20,6 +20,7 @@ pub mod dds;
 pub mod disk_cache;
 pub mod gpu;
 pub mod ktx;
+mod one_spelling;
 mod paint;
 pub use paint::sources as paint_sources;
 pub mod tga;
@@ -34,6 +35,7 @@ pub const MAX_DIMENSION: usize = 16384;
 
 pub mod pbr;
 pub mod season_mix;
+mod solid;
 pub use gpu::{GpuOptions, PixelFormat, TextureData, gpu_options, set_gpu_options};
 pub use season_mix::{SeasonMix, find_texture_in_look, mixed_look, season_mix, set_season_mix};
 
@@ -546,6 +548,7 @@ fn find_for(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf>
 fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf> {
     // (one look at each folder's time for the whole lookup: its seasons and folders share them)
     in_season(name, dirs, season, &mut omsi_cfg::ListingsSeen::default())
+        .map(one_spelling::one_spelling)
 }
 
 fn in_season(

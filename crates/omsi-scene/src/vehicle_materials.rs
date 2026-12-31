@@ -197,7 +197,6 @@ pub(super) fn material_extra(
         tree: false,
         sway: None,
         one_way_leaves: false,
-        tufted: false,
         moisture: 0.0,
         wet_opt_in: false,
         transmap_declared: ov.iter().any(|o| o.transmap.is_some()),
@@ -453,6 +452,11 @@ pub fn material_alpha(
         .iter()
         .filter(|o| !o.item && omsi_sim::vehicle::override_slot(materials, o) == Some(slot))
         .collect();
+    resolved_alpha(&mine)
+}
+
+/// Alpha of the base overrides of a single, already resolved material slot.
+pub(super) fn resolved_alpha(mine: &[&MaterialDef]) -> AlphaMode {
     let plain = || mine.iter().filter(|o| o.change.is_none());
     plain()
         .rev()
@@ -624,18 +628,26 @@ pub(super) fn helper_text_image(
     static FONTS: std::sync::OnceLock<omsi_ui::Fonts> = std::sync::OnceLock::new();
     let fonts = FONTS.get_or_init(omsi_ui::Fonts::new);
     let (w, h) = (tt.width.max(1) as u32, tt.height.max(1) as u32);
+    let company = tt.variable.trim() == "openomsi_company";
+    let weight = if company {
+        omsi_ui::Weight::Bold
+    } else {
+        omsi_ui::Weight::Medium
+    };
     // `@` starts a new line, as in OMSI's own text textures (#1553, #1482): drawn as a
     // letter, a Polish stop's "622@Sosnowiec@Urząd@Miasta" stood in one line with its
     // at signs, and a Chinese one was squeezed into a sliver. (A text starting with `@`
     // keeps its empty first line.)
     let text = text.trim_end();
+    let broken = company.then(|| in_two_lines(text, w, h)).flatten();
+    let text = broken.as_deref().unwrap_or(text);
     let lines: Vec<&str> = text.split('@').map(str::trim).collect();
     let n = lines.len().max(1) as f32;
     // (the .oft's line height holds its capitals and the gap below them; Inter's capitals
     // are 0.7 of its size, so nearly the line height gives letters of the same height)
     let line = atlas
         .map(|a| a.font.height.max(8) as f32)
-        .unwrap_or(h as f32 * 0.2);
+        .unwrap_or(h as f32 * if company { 0.9 } else { 0.2 });
     // the lines share the texture's height when they would not fit at the font's own
     let mut pitch = line.min(h as f32 / n);
     // A line too long for the texture is made smaller first, letters and all, down to two
@@ -644,11 +656,12 @@ pub(super) fn helper_text_image(
     let widest = lines
         .iter()
         .filter(|l| !l.is_empty())
-        .map(|l| fonts.render(l, pitch * 0.95, omsi_ui::Weight::Medium).w)
+        .map(|l| fonts.render(l, pitch * 0.95, weight).w)
         .max()
         .unwrap_or(0);
     if widest > w {
-        pitch *= (w as f32 / widest as f32).max(2.0 / 3.0);
+        let least = if company { 0.3 } else { 2.0 / 3.0 };
+        pitch *= (w as f32 / widest as f32).max(least);
     }
     let px = pitch * 0.95;
     let top = (h as f32 - pitch * n) * 0.5;
@@ -662,7 +675,7 @@ pub(super) fn helper_text_image(
         if l.is_empty() {
             continue;
         }
-        let bmp = fonts.render(l, px, omsi_ui::Weight::Medium);
+        let bmp = fonts.render(l, px, weight);
         if bmp.w == 0 || bmp.h == 0 {
             continue;
         }
@@ -694,6 +707,25 @@ pub(super) fn helper_text_image(
         rgba,
         has_alpha: true,
     })
+}
+
+/// A company's name broken with `@` at the space nearest its middle, when its letters come out
+/// clearly bigger on a `w` x `h` sign that way.
+fn in_two_lines(name: &str, w: u32, h: u32) -> Option<String> {
+    let chars = name.chars().count();
+    let (_, at) = (name.char_indices().enumerate())
+        .filter(|(_, (_, c))| *c == ' ')
+        .map(|(n, (at, _))| (n.max(chars - n - 1), at))
+        .min()?;
+    let longest = name[..at]
+        .chars()
+        .count()
+        .max(name[at + 1..].chars().count());
+    // (a letter is about 0.55 of its height wide)
+    let size =
+        |letters: usize, lines: f32| (h as f32 / lines).min(w as f32 / (0.55 * letters as f32));
+    (size(longest, 2.0) > 1.2 * size(chars, 1.0))
+        .then(|| format!("{}@{}", &name[..at], &name[at + 1..]))
 }
 
 /// Identify a solid vehicle body material that should participate in the depth buffer.

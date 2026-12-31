@@ -402,3 +402,80 @@ fn broken_glass_is_drawn_as_crumbs_and_nothing_shines_at_night() {
         );
     }
 }
+
+/// The road is drawn nearer the more, the farther off it is: it covered the glass lying on it as
+/// the outside camera drew back.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn glass_on_the_road_stays_as_the_camera_draws_back() {
+    let mut renderer = more::smoke_test_renderer();
+    let mut scene = renderer.new_scene();
+    let square = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+    let mesh = renderer.add_mesh(
+        &mut scene,
+        &MeshData {
+            positions: square
+                .map(|(x, y)| glam::Vec3::new(x * 200.0, y * 200.0, 0.0))
+                .to_vec(),
+            normals: vec![glam::Vec3::Z; 4],
+            uvs: vec![glam::Vec2::ZERO; 4],
+            ranges: vec![(0, 6, 0)],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            one_sided: false,
+        },
+    );
+    let grey = [0.1, 0.1, 0.1, 1.0];
+    let asphalt = renderer.add_material(&mut scene, None, AlphaMode::Opaque, grey, false);
+    // (the road the glass lies on, and one well under it that cannot cover it)
+    let roads = [0.0, -0.2].map(|z| {
+        let still = glam::Mat4::IDENTITY;
+        let at = DVec3::new(0.0, 0.0, z);
+        let road = renderer.add_surface_instance(&mut scene, mesh, at, still, vec![asphalt]);
+        scene.instances[road].render_phase = RenderPhase::Spline;
+        road
+    });
+    scene.smoke = vec![SmokeParticle {
+        size: 1.0,
+        color: [1.0, 0.0, 0.0],
+        alpha: 1.0,
+        z_offset: 0.03,
+        glass: crate::Glass::Lying,
+        ..Default::default()
+    }];
+    let day = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    for pitch in [-5.0f64, -15.0, -60.0] {
+        for distance in [4.0f64, 12.0, 25.0, 55.0] {
+            let (up, along) = (-pitch).to_radians().sin_cos();
+            let camera = Camera {
+                position: DVec3::new(0.0, -along * distance, up * distance),
+                yaw: 0.0,
+                pitch: pitch as f32,
+                roll: 0.0,
+                // (zoomed in on it, so that it is as large in every picture)
+                fov_deg: 2.0 * (1.5 / distance).atan().to_degrees() as f32,
+                near: 0.1,
+                far: 1000.0,
+            };
+            let mut red = |on_road: bool| {
+                scene.instances[roads[0]].visible = on_road;
+                scene.instances[roads[1]].visible = !on_road;
+                scene.dirty = true;
+                let rgba = renderer
+                    .render_to_image(&mut scene, 128, 128, &camera, &day)
+                    .unwrap();
+                rgba.chunks_exact(4)
+                    .filter(|c| c[0] > 110 && c[1] < c[0] / 2 && c[2] < c[0] / 2)
+                    .count()
+            };
+            let (whole, on_road) = (red(false), red(true));
+            assert!(
+                whole > 20 && on_road * 10 > whole * 8,
+                "{distance} m off at {pitch}: {on_road} of {whole}"
+            );
+        }
+    }
+}

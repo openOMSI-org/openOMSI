@@ -35,6 +35,7 @@
   <div class="tabs" role="tablist">
     <button role="tab" id="tab-home" aria-controls="home" data-t="tabHome">Server</button>
     <button role="tab" id="tab-people" aria-controls="people"><span data-t="players">Players</span> <span id="n-players"></span></button>
+    <button role="tab" id="tab-mods" aria-controls="mods"><span data-t="tabMods">Mods</span> <span id="n-mods"></span></button>
     <button role="tab" id="tab-chat" aria-controls="chat"><span data-t="tabChat">Chat</span> <span id="n-chat"></span></button>
     <button role="tab" id="tab-settings" aria-controls="settings" data-t="tabSettings">Settings</button>
     <button role="tab" id="tab-log" aria-controls="log-panel" data-t="tabLog">Console</button>
@@ -86,6 +87,19 @@
     <section class="card">
       <h2 data-t="history">What the admins did</h2>
       <div id="history" class="scroll"></div>
+    </section>
+  </div>
+
+  <div id="mods" role="tabpanel" aria-labelledby="tab-mods" hidden>
+    <section class="card">
+      <h2 data-t="modsWait">Waiting for you</h2>
+      <p class="muted" data-t="modsHelp">Buses players brought that this server does not have. Nobody else gets one before you approve it.</p>
+      <p class="muted" id="mods-note" role="status"></p>
+      <div id="mods-wait" class="scroll"></div>
+    </section>
+    <section class="card">
+      <h2 data-t="modsDone">Approved and refused</h2>
+      <div id="mods-done" class="scroll"></div>
     </section>
   </div>
 

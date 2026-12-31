@@ -647,6 +647,7 @@ impl crate::Args {
             lan_join: self.lan_join.clone(),
             lan_ws_fallback: self.lan_ws_fallback.clone(),
             allow_server_fleet: self.allow_server_fleet,
+            take_host_mods: self.take_host_mods,
             server: false,
             mod_fetch_error: None,
             entry: self.entry,

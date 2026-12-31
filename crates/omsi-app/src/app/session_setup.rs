@@ -415,6 +415,9 @@ impl SessionSetup {
     pub(super) fn install(self, app: &mut App, world: Arc<World>) {
         app.perf.texture_cut_at = self.texture_cut_at;
         app.player = self.player;
+        if app.player.is_none() {
+            app.args.depot = None;
+        }
         app.camera = self.camera;
         app.service_msg = self.service_msg;
         app.sound.audio = self.audio;
@@ -451,7 +454,8 @@ impl SessionSetup {
             log::info!(
                 "people: switched off for this drive (the launcher's Passengers switch, --passengers)"
             );
-            if app.settings.tells(omsi_hud::notes::Topic::Other) {
+            let depot = (app.world.as_ref()).is_some_and(|w| !w.global.bays.is_empty());
+            if !depot && app.settings.tells(omsi_hud::notes::Topic::Other) {
                 crate::ui::push_notice(
                     &mut app.menus.notices,
                     crate::ui::Notice::new(

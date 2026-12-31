@@ -181,7 +181,7 @@ impl Traffic {
                 continue;
             };
             let lane = &self.sim.net.lanes[l];
-            if lane.no_cars || s < 4.0 || s > lane.length() - 4.0 {
+            if !self.sim.net.can_pull_out(l, s) || s < 4.0 || s > lane.length() - 4.0 {
                 continue;
             }
             let (q, h) = lane.at(s);

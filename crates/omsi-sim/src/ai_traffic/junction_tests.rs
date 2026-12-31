@@ -100,6 +100,32 @@ fn over_line(t: &TrafficSim, id: u64) -> f32 {
 }
 
 #[test]
+fn new_timetable_bus_waits_if_its_body_would_straddle_a_closed_line() {
+    let f = Fixture::new();
+    let mut t = with_lights(&f, signalled_stub(2.0), 1);
+    let route = [0, 1, 2, 3];
+    // The bus starts 4.8 m before the line, but its front extends 6 m.
+    for state in [0, 3, 9] {
+        show(&mut t, 0, state);
+        assert!(t.bus_over_light(&f.ty, &route, 0, 145.2));
+        assert!(t.bus_over_light(&f.ty, &route, 0, 144.0));
+        assert!(t.bus_over_light(&f.ty, &route, 1, 0.5));
+        // The centre has passed the 2 m stub, but the rear is still over the line.
+        assert!(t.bus_over_light(&f.ty, &route, 2, 0.5));
+        assert!(!t.bus_over_light(&f.ty, &route, 2, 5.0));
+        assert!(!t.bus_over_light(&f.ty, &route, 0, 143.0));
+        assert!(!t.bus_over_light(&f.ty, &route, 3, 0.0));
+    }
+    // A different movement's light at the far side of the short stub does not hold it.
+    show(&mut t, 0, 6);
+    show(&mut t, 1, 0);
+    assert!(!t.bus_over_light(&f.ty, &route, 0, 147.0));
+    assert!(!t.bus_over_light(&f.ty, &route, 2, 0.5));
+    assert!(!t.bus_over_light(&f.ty, &route, 2, 5.0));
+    assert!(!t.bus_over_light(&f.ty, &route, 2, 7.0));
+}
+
+#[test]
 fn a_car_that_crept_up_to_the_line_stops_at_red() {
     let f = Fixture::new();
     let mut t = with_lights(&f, signalled(false, false), 1);
@@ -523,6 +549,89 @@ fn hold_still(t: &mut TrafficSim, id: u64) {
 fn plain(f: &Fixture, mut net: Network) -> TrafficSim {
     net.build_grid();
     with_lights(f, net, 0)
+}
+
+#[test]
+fn opposing_turns_into_adjacent_lanes_wait_only_if_the_bodies_sweep_across() {
+    let f = Fixture::new();
+    let mut left = object(
+        LaneBuilder::arc(
+            DVec3::new(-10., 0., 0.),
+            90.,
+            10. * std::f64::consts::FRAC_PI_2,
+            -10.,
+            0.,
+            LaneKind::Street,
+            3.4,
+        ),
+        1,
+        0,
+    );
+    let mut right = object(
+        LaneBuilder::arc(
+            DVec3::new(10.4, 3., 0.),
+            270.,
+            7. * std::f64::consts::FRAC_PI_2,
+            7.,
+            0.,
+            LaneKind::Street,
+            3.4,
+        ),
+        1,
+        1,
+    );
+    left.turn = 1;
+    right.turn = 2;
+    let mut net = Network {
+        lanes: vec![
+            street(DVec3::new(40.4, 3., 0.), 270., 30.),
+            street(right.end(), 0., 80.),
+            street(left.end(), 0., 80.),
+            left,
+            right,
+        ],
+        ..Default::default()
+    };
+    net.link(1.5);
+    net.compute_conflicts();
+    assert!(!net.conflicts[3].contains(&4));
+    let mut t = plain(&f, net);
+    car(&mut t, &f, 0, 24., 123, 1.);
+    car(&mut t, &f, 3, 2., 456, 4.);
+    let jn = Junction {
+        lanes: vec![(4, 6.)],
+        exit: Some((1, 17.)),
+        inside: false,
+    };
+    let way = [(0, -24.), (4, 6.), (1, 17.)];
+    t.cars[0].state.front = 2.5;
+    t.cars[0].state.rear = 2.5;
+    t.cars[0].half_width = 0.9;
+    t.cars[1].reserved = vec![3];
+    let mut book = ClaimBook::default();
+    book.claim(1, &[3]);
+    book.promise(1, 2, 14., 14.);
+    let enter = |t: &mut TrafficSim, book: &mut ClaimBook| {
+        t.junction_stop(
+            0,
+            &jn,
+            &way,
+            None,
+            &HashMap::new(),
+            &HashMap::new(),
+            book,
+            &HashMap::new(),
+        )
+    };
+    t.cars[1].state.front = 6.;
+    t.cars[1].state.rear = 6.;
+    t.cars[1].half_width = 1.3;
+    assert_eq!(enter(&mut t, &mut book), Some(6.));
+    assert!(t.cars[0].reserved.is_empty());
+    t.cars[1].state.front = 2.5;
+    t.cars[1].state.rear = 2.5;
+    t.cars[1].half_width = 0.9;
+    assert_eq!(enter(&mut t, &mut book), None);
 }
 
 /// Lane of the crossroads (`crossroads`): 0..4 in, 4..8 the junction's paths (24 m), 8..12
@@ -973,13 +1082,70 @@ fn turners(signal: bool, cars_in: &[(f32, u64)], secs: f32, then: f32) -> Vec<f3
 }
 
 #[test]
-fn a_left_turn_at_a_signal_pulls_into_the_junction() {
-    let best = turners(true, &[(140.0, 0xa1)], 20.0, 0.0);
-    assert!(
-        best[0] >= 3.0 && best[0] < 12.0,
-        "it got {:.1} m past the line",
-        best[0]
+fn a_turn_starts_before_its_first_conflicting_arc() {
+    let f = Fixture::new();
+    let mut net = left_turn(false);
+    let entry = net.lanes.len();
+    net.lanes[0] = street(DVec3::new(1.75, -162.0, 0.0), 0.0, 144.0);
+    net.lanes
+        .push(object(street(DVec3::new(1.75, -18.0, 0.0), 0.0, 6.0), 3, 2));
+    net.link(1.5);
+    let t = plain(&f, net);
+    let way = [(0, -132.0), (entry, 12.0), (1, 18.0), (2, 39.0)];
+    let jn = t.junction_ahead(&way).unwrap();
+    assert_eq!(jn.lanes, way[1..3]);
+    assert_eq!(jn.exit, Some(way[3]));
+    assert!(!jn.inside);
+    assert!(t.junction_ahead(&way[1..]).unwrap().inside);
+}
+
+#[test]
+fn creeping_turner_still_waits_for_the_next_oncoming_car() {
+    let f = Fixture::new();
+    let mut t = plain(&f, left_turn(false));
+    let conflict = t.net.crossings[1].iter().find(|c| c.other == 4).unwrap();
+    let meet = conflict.at - conflict.before;
+    let entry = conflict.other_at - conflict.other_before;
+    let pos = meet - 2.3 - 1.3;
+    let turn = car(&mut t, &f, 1, pos, 101, 0.95);
+    let through = car(&mut t, &f, 3, 180., 202, 13.5);
+    t.cars[0].state.front = 2.3;
+    t.cars[0].reserved = vec![1];
+    t.cars[0].yielding = true;
+    t.cars[0].wait_at = Some(meet - pos);
+    t.cars[1].reserved = vec![4];
+    let way = [(1, -pos), (2, t.net.lanes[1].length() - pos)];
+    let jn = t.junction_ahead(&way).unwrap();
+    let mut book = ClaimBook::default();
+    book.add_car(0, &t.cars[0]);
+    book.add_car(1, &t.cars[1]);
+    let stop = t.junction_stop(
+        0,
+        &jn,
+        &way,
+        None,
+        &HashMap::new(),
+        &HashMap::from([(4, vec![(1, 20.)])]),
+        &mut book,
+        &HashMap::new(),
     );
+    assert!(
+        stop.is_some(),
+        "released with an oncoming car {} m away",
+        entry + 20.
+    );
+    for _ in 0..(12.0 / super::fixed_step::SIM_DT) as usize {
+        t.tick(super::fixed_step::SIM_DT, None);
+        assert!(!car_foot(get(&t, turn), 0.).overlaps(&car_foot(get(&t, through), 0.), 0.));
+    }
+    assert_eq!(get(&t, turn).state.lane, 2);
+    assert_eq!(get(&t, through).state.lane, 5);
+}
+
+#[test]
+fn a_left_turn_at_a_signal_enters_only_when_it_can_clear() {
+    let best = turners(true, &[(140.0, 0xa1)], 20.0, 0.0);
+    assert!(best[0] < 1.0, "it got {:.1} m past the line", best[0]);
     // and it turns once the oncoming traffic has gone
     assert_eq!(turners(true, &[(140.0, 0xa1)], 20.0, 15.0)[0], 100.0);
 }
@@ -994,7 +1160,7 @@ fn a_left_turn_without_a_signal_waits_at_the_line() {
 fn a_second_left_turner_waits_at_the_line() {
     let best = turners(true, &[(140.0, 0xa3), (128.0, 0xa4)], 25.0, 0.0);
     assert!(
-        best[0] >= 3.0,
+        best[0] < 1.0,
         "the first got {:.1} m past the line",
         best[0]
     );
@@ -1385,201 +1551,4 @@ fn a_queue_at_a_red_light_is_no_circle() {
     }
 }
 
-/// Four cars standing at a crossroads, each holding (`kind`) the next, waited `waits` s.
-fn circle_of_four(f: &Fixture, kind: super::deadlock::Hold, waits: [f32; 4]) -> TrafficSim {
-    let mut t = plain(f, crossroads(150.0));
-    let ids: Vec<u64> = (0..4)
-        .map(|k| car(&mut t, f, k, 140.0, 0xf1 + k as u64, 0.0))
-        .collect();
-    t.index_of = t.cars.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
-    for k in 0..4 {
-        let c = t.cars.iter_mut().find(|c| c.id == ids[k]).unwrap();
-        c.holds = vec![(ids[(k + 1) % 4], kind)];
-        c.state.yield_time = waits[k];
-        c.reserved = vec![4 + k];
-    }
-    t
-}
-
-#[test]
-fn a_circle_of_cars_giving_way_lets_the_longest_waiter_go_after_eight_seconds() {
-    use super::deadlock::Hold;
-    let f = Fixture::new();
-    let mut t = circle_of_four(&f, Hold::Rule, [6.0, 7.5, 5.0, 7.0]);
-    t.resolve_waits();
-    assert!(
-        t.cars.iter().all(|c| c.yield_pass == f32::MIN),
-        "let go before eight seconds"
-    );
-    let mut t = circle_of_four(&f, Hold::Rule, [9.0, 12.5, 8.5, 10.0]);
-    t.resolve_waits();
-    let going: Vec<usize> = (0..4).filter(|&k| t.cars[k].yield_pass > t.time).collect();
-    assert_eq!(going, vec![1], "the longest waiter goes, alone");
-    // a body in the circle: nobody is forced
-    let mut t = circle_of_four(&f, Hold::Rule, [20.0; 4]);
-    t.cars[2].holds[0].1 = Hold::Body;
-    t.resolve_waits();
-    assert!(t.cars.iter().all(|c| c.yield_pass == f32::MIN));
-    // a red light in it: congestion as the law wants it
-    let mut t = circle_of_four(&f, Hold::Rule, [20.0; 4]);
-    t.cars[0].light_hold = true;
-    t.cars[0].why = ("light", 1.0);
-    t.resolve_waits();
-    assert!(t.cars.iter().all(|c| c.yield_pass == f32::MIN));
-    let mut t = circle_of_four(&f, Hold::Rule, [9.0, 12.5, 8.5, 10.0]);
-    t.cars[0].light_hold = true;
-    t.resolve_waits();
-    let going: Vec<usize> = (0..4).filter(|&k| t.cars[k].yield_pass > t.time).collect();
-    assert_eq!(going, vec![1]);
-}
-
-#[test]
-fn stale_claims_are_let_go_but_the_longest_waiters() {
-    use super::deadlock::Hold;
-    let f = Fixture::new();
-    let mut t = circle_of_four(&f, Hold::Claim, [3.0, 4.0, 9.0, 1.0]);
-    t.resolve_waits();
-    let claims: Vec<bool> = t.cars.iter().map(|c| !c.reserved.is_empty()).collect();
-    assert_eq!(claims, vec![false, false, true, false]);
-}
-
-#[test]
-fn a_yield_pass_does_not_go_through_a_body() {
-    // the four-car crossroads with every car given a pass: the junction still admits one
-    // movement at a time (the bodies and claims in the way hold)
-    let f = Fixture::new();
-    let mut t = plain(&f, crossroads(150.0));
-    for k in 0..4 {
-        car(&mut t, &f, k, 130.0, 0x181 + k as u64, 5.0);
-    }
-    for _ in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
-        for c in t.cars.iter_mut() {
-            c.yield_pass = t.time + 100.0;
-        }
-        t.tick(super::fixed_step::SIM_DT, None);
-        let middle: Vec<usize> = t
-            .cars
-            .iter()
-            .filter(|c| {
-                (4..8).contains(&c.state.lane)
-                    && c.state.s + c.state.front > 9.0
-                    && c.state.s - c.state.rear < 15.0
-            })
-            .map(|c| c.state.lane - 4)
-            .collect();
-        for a in &middle {
-            for b in &middle {
-                assert!(
-                    a == b || (a + 2) % 4 == *b,
-                    "paths {a} and {b} in the middle at once at {:.1} s",
-                    t.time
-                );
-            }
-        }
-    }
-}
-
-/// Of two decided cars a second apart, the one that can no longer stop firmly goes first,
-/// whatever their numbers; close in time and both able to stop (or neither), the first
-/// there, a tie to the lower number. A car that rolled into its junction gives way to one
-/// with the right of way coming too fast to stop for it, not to one far off, slow or
-/// giving way itself.
-#[test]
-fn the_car_that_cannot_stop_goes_first() {
-    // the main road's car at 13.7 m/s 12 m off (id 354) and one rolling out at 4 m/s 5 m
-    // off (id 254): the main road's goes, from either side
-    assert!(!goes_first((1.1, 5.3, 4.1, 254), (0.8, 11.8, 13.7, 354)));
-    assert!(goes_first((0.8, 11.8, 13.7, 354), (1.1, 5.3, 4.1, 254)));
-    // both able to stop: the tie to the lower number
-    assert!(goes_first((1.0, 20.0, 3.0, 1), (1.1, 20.0, 3.0, 2)));
-    assert!(!goes_first((1.1, 20.0, 3.0, 2), (1.0, 20.0, 3.0, 1)));
-    let mut o = crate::traffic::AiState::new(0, 0.0, 1);
-    o.speed = 14.0;
-    o.decel = 2.4;
-    assert!(too_close_to_pull_out(1.7, 2.6, &o, false, 50.0, 3.0, 4.0));
-    assert!(
-        !too_close_to_pull_out(1.7, 2.6, &o, true, 50.0, 3.0, 4.0),
-        "it gives way itself"
-    );
-    assert!(
-        !too_close_to_pull_out(1.7, 2.6, &o, false, 120.0, 8.0, 4.0),
-        "far off"
-    );
-    assert!(
-        !too_close_to_pull_out(5.0, 1.0, &o, false, 50.0, 3.0, 4.0),
-        "this one cannot stop any more"
-    );
-    o.speed = 2.0;
-    assert!(
-        !too_close_to_pull_out(1.7, 2.6, &o, false, 3.0, 1.0, 4.0),
-        "slow enough to stop"
-    );
-}
-
-#[test]
-fn a_driver_letting_in_a_car_that_waits_for_his_queue_takes_his_right_of_way_back() {
-    use super::deadlock::Hold;
-    // car 0 lets car 1 in, car 1 waits for room on its exit held by car 2, car 2 and
-    // car 3 queue behind car 0: the one letting in goes, nobody else is pushed
-    let f = Fixture::new();
-    let mut t = circle_of_four(&f, Hold::Lead, [3.0; 4]);
-    t.cars[0].holds[0].1 = Hold::Courtesy;
-    t.cars[1].holds[0].1 = Hold::Exit;
-    t.cars[2].holds = vec![(t.cars[3].id, Hold::Lead)];
-    t.cars[3].holds = vec![(t.cars[0].id, Hold::Lead)];
-    t.resolve_waits();
-    let going: Vec<usize> = (0..4).filter(|&k| t.cars[k].yield_pass > t.time).collect();
-    assert_eq!(going, vec![0]);
-}
-
-#[test]
-fn a_circle_held_by_the_rules_and_the_cars_that_follow_is_sorted_out() {
-    use super::deadlock::Hold;
-    // car 0 gives way to car 1 by the rules, car 1 follows car 2, car 2 waits for car 3's
-    // claim, car 3 follows car 0: no body in anybody's way, nobody ever moved on its own
-    let f = Fixture::new();
-    let tangled = |stood: f32| {
-        let mut t = circle_of_four(&f, Hold::Lead, [9.0, 0.0, 6.0, 0.0]);
-        t.cars[0].holds[0].1 = Hold::Rule;
-        t.cars[2].holds[0].1 = Hold::Claim;
-        for c in t.cars.iter_mut() {
-            c.stopped = stood;
-        }
-        t
-    };
-    // not before they have all stood eight seconds
-    let mut t = tangled(5.0);
-    t.resolve_waits();
-    assert!(t.cars.iter().all(|c| c.yield_pass == f32::MIN));
-    let mut t = tangled(10.0);
-    t.resolve_waits();
-    let going: Vec<usize> = (0..4).filter(|&k| t.cars[k].yield_pass > t.time).collect();
-    assert_eq!(
-        going,
-        vec![0],
-        "the longest waiter held by the rules goes, alone"
-    );
-    let claims: Vec<bool> = t.cars.iter().map(|c| !c.reserved.is_empty()).collect();
-    assert_eq!(
-        claims,
-        vec![true, false, false, false],
-        "the others let their claims go"
-    );
-    // one of them waits for a body: nobody is forced
-    let mut t = tangled(10.0);
-    t.cars[1].holds[0].1 = Hold::Body;
-    t.resolve_waits();
-    assert!(t.cars.iter().all(|c| c.yield_pass == f32::MIN));
-}
-
-#[test]
-fn a_driver_standing_at_his_line_can_still_stop() {
-    // standing 60 cm short of the meeting place: he can (his early claim does not take
-    // the right of way), rolling at 3 m/s as close he cannot
-    assert!(stops_before(0.0, 0.6));
-    assert!(!stops_before(0.0, 0.2));
-    assert!(!stops_before(3.0, 0.6));
-    assert!(stops_before(3.0, 10.0));
-    // of two close in time, the one standing at its line does not go first for it
-    assert!(goes_first((1.0, 8.0, 4.0, 9), (1.4, 0.6, 0.0, 1)));
-}
+mod deadlocks;

@@ -18,6 +18,27 @@ pub(super) struct RemoteType {
     pub(super) reads: Vec<std::path::PathBuf>,
 }
 
+/// What was known of a player's bus when it was made here.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Known {
+    ready: bool,
+    hopeless: bool,
+}
+
+impl Known {
+    pub(super) fn of(content: &str) -> Self {
+        Known {
+            ready: crate::mods::vehicles::ready(content),
+            hopeless: crate::mods::vehicles::hopeless(content),
+        }
+    }
+
+    /// The box made then gives way: to the bus itself, or to the one that stands in for it.
+    pub(super) fn box_is_over(self, now: Known) -> bool {
+        now.ready && !self.ready || now.hopeless && !self.hopeless
+    }
+}
+
 /// The players' buses are read and made before a server's parked ones (`tick_receive` takes
 /// them in that order), and one parked bus is made, or let go to be made again, a frame: a
 /// game that comes back to a yard has them read already, and two dozen made in one frame
@@ -29,29 +50,6 @@ pub(super) fn its_turn(game: &LanGame, id: u32) -> bool {
             .events
             .iter()
             .any(|e| matches!(e, RemoteEvent::Made(m) if omsi_net::is_parked(*m)))
-}
-
-/// What is known of a player's bus by its content: (it is here, it is not to be had).
-pub(super) fn known(content: &str) -> (bool, bool) {
-    use crate::mods::vehicles::{hopeless, ready};
-    (ready(content), hopeless(content))
-}
-
-/// Has the bus come, or been given up, since a box was `made` for it? Once each: a box made
-/// knowing it (nothing here to stand in) stays.
-pub(super) fn news(made: (bool, bool), now: (bool, bool)) -> bool {
-    (now.0 && !made.0) || (now.1 && !made.1)
-}
-
-#[cfg(test)]
-#[test]
-fn a_box_is_made_again_once_when_its_bus_comes_or_is_given_up() {
-    let (waiting, here, given_up) = ((false, false), (true, false), (false, true));
-    assert!(news(waiting, here) && news(waiting, given_up) && news(given_up, here));
-    for same in [waiting, here, given_up] {
-        assert!(!news(same, same));
-    }
-    assert!(!news(given_up, waiting), "asked for again: the box stays");
 }
 
 /// The type a remote player drives - as that player has it. While it is on its way here as
@@ -227,5 +225,21 @@ fn fallback_type(
         Some(Ok(ty)) => Fallback::Ready(ty, "the server's first bus"),
         Some(Err(path)) => Fallback::Reading(path),
         None => Fallback::None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_box_gives_way_once_the_bus_is_known_not_to_be_had() {
+        let known = |ready, hopeless| Known { ready, hopeless };
+        let asked = known(false, false);
+        assert!(!asked.box_is_over(asked));
+        assert!(asked.box_is_over(known(true, false)));
+        assert!(asked.box_is_over(known(false, true)));
+        // (nothing here to stand in: the box is not made again every frame)
+        assert!(!known(false, true).box_is_over(known(false, true)));
     }
 }

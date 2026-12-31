@@ -786,10 +786,9 @@ impl World {
                 || ot.model.no_distance_check
                 || ot.model.meshes.iter().any(|m| m.no_distance_check);
             let near_only = stand_in_area(&ot, &xf, pos, (p.tx, p.ty));
+            let own_light = crate::place::own_lights(&ot).contains(&true);
             for inst in all_instances.iter().chain(&lod_instances) {
-                scene.instances[*inst].shadow_owner = (ot.sco.crash_mode_pole.is_some()
-                    || ot.sco.is_petrol_station)
-                    .then_some(collision_key);
+                scene.instances[*inst].shadow_owner = own_light.then_some(collision_key);
                 scene.instances[*inst].presurface =
                     ot.sco.render_type == omsi_scenery::sco::RenderType::PreSurface;
                 renderer.set_object_culling(scene, *inst, radius, detail, any_distance);
@@ -1065,6 +1064,9 @@ impl World {
             renderer.set_omsi_caster(scene, i, ot.mesh_casts.get(mi).copied().unwrap_or(false));
             i
         };
+        if ot.sco.no_sun_shadow {
+            renderer.set_casts_shadow(scene, inst, false);
+        }
         if let Some(inst) = scene.instances.get_mut(inst) {
             inst.render_phase = render_phase;
             if surface {
@@ -1317,14 +1319,15 @@ impl World {
                         }
                         continue;
                     }
-                    let text = tt
-                        .variable
-                        .trim()
-                        .parse::<usize>()
-                        .ok()
-                        .and_then(|k| script_strings.get(k))
-                        .cloned()
-                        .unwrap_or_default();
+                    let company = tt.variable.trim() == "openomsi_company";
+                    let text = if company {
+                        self.company.lock().clone()
+                    } else {
+                        (tt.variable.trim().parse::<usize>().ok())
+                            .and_then(|k| script_strings.get(k))
+                            .cloned()
+                            .unwrap_or_default()
+                    };
                     let alpha = text_alpha(o3d_mats, slot, overrides);
                     let slot_ov: Vec<&MaterialDef> = overrides
                         .iter()
@@ -1355,7 +1358,7 @@ impl World {
                     // read transposed (upside down), the stop name plates are not
                     // (a route arrow's name in letters its font lacks: as on the
                     // game's own arrows)
-                    let helper = if ot.sco.is_help_arrow {
+                    let helper = if ot.sco.is_help_arrow || company {
                         helper_text_image(tt, atlas.as_deref(), &text)
                     } else {
                         None

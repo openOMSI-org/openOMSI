@@ -68,12 +68,9 @@ impl Built {
     }
 
     pub fn made_on(mut self, device: &wgpu::Device) -> Built {
-        self.made = Some(
-            self.verts
-                .each_ref()
-                .map(|v| omsi_ui::Gpu::vertices(device, v)),
-        );
-        self.verts = Default::default();
+        // (each part's vertices go as soon as it is on the GPU)
+        let verts = std::mem::take(&mut self.verts);
+        self.made = Some(verts.map(|v| omsi_ui::Gpu::vertices(device, &v)));
         self
     }
 

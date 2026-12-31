@@ -25,7 +25,7 @@ fn home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-fn is_install(p: &Path) -> bool {
+pub(crate) fn is_install(p: &Path) -> bool {
     p.is_dir() && crate::missing_original_essentials(p).is_empty()
 }
 
@@ -92,6 +92,22 @@ fn wine_drives() -> Vec<PathBuf> {
     v
 }
 
+/// Every Steam folder and library this machine may have.
+pub(crate) fn steam_folders() -> Vec<PathBuf> {
+    let mut steams = steam_roots();
+    for w in wine_drives() {
+        steams.push(w.join("Program Files (x86)/Steam"));
+        steams.push(w.join("Program Files/Steam"));
+    }
+    let mut libs = Vec::new();
+    for s in steams {
+        let vdf = ["steamapps", "config"].map(|d| s.join(d).join("libraryfolders.vdf"));
+        libs.push(s);
+        libs.extend(vdf.iter().flat_map(|v| steam_libraries(v)));
+    }
+    libs
+}
+
 /// Candidate folders, most likely first (without the caller's own).
 pub fn candidates() -> Vec<PathBuf> {
     let mut tried: Vec<PathBuf> = Vec::new();
@@ -126,18 +142,8 @@ pub fn candidates() -> Vec<PathBuf> {
             tried.push(b.join(n));
         }
     }
-    let mut steams = steam_roots();
-    for w in wine_drives() {
-        steams.push(w.join("Program Files (x86)/Steam"));
-        steams.push(w.join("Program Files/Steam"));
-    }
-    for s in &steams {
-        let mut libs = vec![s.clone()];
-        libs.extend(steam_libraries(&s.join("steamapps/libraryfolders.vdf")));
-        libs.extend(steam_libraries(&s.join("config/libraryfolders.vdf")));
-        for l in libs {
-            tried.push(l.join("steamapps/common/OMSI 2"));
-        }
+    for l in steam_folders() {
+        tried.push(l.join("steamapps/common/OMSI 2"));
     }
     for d in windows_drives().into_iter().chain(wine_drives()) {
         for sub in [

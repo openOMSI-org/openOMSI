@@ -8,11 +8,13 @@ import { t, language } from '../i18n.js';
 import { call, onPhone } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Field, Input, Select, Empty, Notice, PageHead, Picture, useConfirm } from '../ui.js';
-import { busName, mapName, loadCompanies } from '../data.js';
+import { busFile, busName, choose, fitDateToMap, mapName, loadCompanies, start, unpackLines, updateHof } from '../data.js';
+import { dutyOf } from '../career-model.js';
 import { BusPicker } from './bus-picker.js';
 import { NameDialog } from './depot.js';
 import {
   WEEK, hasDay, toggleDay, toTime, fromTime, daysSummary, fitLogo, coverCrop, logoUrl, numberOptions, otherNumbers, newLine,
+  nextDeparture,
 } from '../company-model.js';
 
 const FLEET_MAX = 200;
@@ -39,6 +41,32 @@ async function logoOf(file) {
   });
   bitmap.close?.();
   return b64;
+}
+
+/** Starts the game on the line's next departure, with a bus of the company or, when it has
+ * none installed, the bus chosen on the Drive page. */
+async function driveLine(rule, entry) {
+  if (!rule.days) return toast(t('This line runs on no day.'), 'error');
+  const v = vehicleOf(entry?.bus || S.choice.bus || '');
+  if (!v) return toast(t(S.vehicles ? 'Choose a bus' : 'Reading the buses…'), S.vehicles ? 'error' : 'info');
+  let found;
+  try {
+    const linesOn = async (date) => unpackLines(await call('lines', { map: rule.map, date }));
+    found = await nextDeparture(rule, fitDateToMap(S.choice.date, rule.map), linesOn);
+  } catch (e) {
+    return toast(t(e.message), 'error');
+  }
+  if (!found) return toast(t('No departure of this line was found in the next two weeks.'), 'error');
+  const shift = { ...found, start: found.leaves, leaves: [found.leaves] };
+  const { choice, extra } = dutyOf(shift, found.date);
+  const own = entry ? { bus: v.file, paint: entry.paint, number: entry.number, plate: '', hof_manual: false } : {};
+  choose({ ...choice, ...own });
+  // (another bus draws a number of its own where the company's has none)
+  if (entry && S.choice.number !== entry.number) choose({ number: entry.number });
+  // (another map had it fitted to its years; the day is the one found)
+  if (S.choice.date !== choice.date) choose({ date: choice.date });
+  await updateHof();
+  return start(extra);
 }
 
 function replace(c) {
@@ -112,12 +140,18 @@ function FleetRow({ f, fleet, onChange, onRemove }) {
   </div>`;
 }
 
-function LineRow({ l, maps, onChange, onRemove }) {
+function LineRow({ l, maps, onDrive, onChange, onRemove }) {
   const days = weekNames('narrow');
   const long = weekNames('long');
   const [line, setLine] = useState(l.line);
   const [tour, setTour] = useState(l.tour);
   useEffect(() => (setLine(l.line), setTour(l.tour)), [l.id, l.line, l.tour]);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    await onDrive();
+    setBusy(false);
+  };
   const options = [...maps.map((m) => [m.file, m.friendly || m.name]), ...(l.map && !maps.some((m) => m.file === l.map) ? [[l.map, mapName(l.map)]] : [])];
   return html`<div class="company-line-row">
     <${Field} label="Map"><${Select} raw value=${l.map} options=${options} placeholder="Choose a map" onChange=${(map) => onChange({ map })} /></${Field}>
@@ -130,7 +164,10 @@ function LineRow({ l, maps, onChange, onRemove }) {
     </${Field}>
     <${Field} label="First departure"><input class="input" type="time" value=${toTime(l.start)} onChange=${(e) => { const m = fromTime(e.currentTarget.value); if (m != null) onChange({ start: m }); }} /></${Field}>
     <${Field} label="Last departure"><input class="input" type="time" value=${toTime(l.end)} onChange=${(e) => { const m = fromTime(e.currentTarget.value); if (m != null) onChange({ end: m }); }} /></${Field}>
-    <${Button} kind="danger" icon="trash" title="Remove the line" onClick=${onRemove} />
+    <div class="row">
+      <${Button} kind="primary" icon="play" label="Drive" disabled=${busy || !l.map} onClick=${go} />
+      <${Button} kind="danger" icon="trash" title="Remove the line" onClick=${onRemove} />
+    </div>
   </div>`;
 }
 
@@ -139,9 +176,13 @@ function Detail({ c }) {
   const [name, setName] = useState(c.name);
   const [description, setDescription] = useState(c.description);
   const [adding, setAdding] = useState(false);
+  const [driveWith, setDriveWith] = useState('');
   const [ask, confirm] = useConfirm();
   useEffect(() => (setName(c.name), setDescription(c.description)), [c.id, c.name, c.description]);
   const names = weekNames();
+  const installed = c.fleet.filter((f) => vehicleOf(f.bus));
+  // (the bus picked here, else the one chosen on the Drive page when the company has it)
+  const entry = installed.find((f) => f.id === driveWith) || installed.find((f) => busFile(f.bus) === busFile(s.choice?.bus || '')) || installed[0];
   const setFleet = (fleet) => save(c.id, { fleet });
   const setLines = (lines) => save(c.id, { lines });
   const remove = async () => {
@@ -191,7 +232,8 @@ function Detail({ c }) {
     <${Card} title="Lines" hint=${`${c.lines.length} / ${LINES_MAX}`} actions=${html`<${Button} small kind="primary" icon="plus" label="Add a line" disabled=${c.lines.length >= LINES_MAX} onClick=${() => setLines([...c.lines, { ...newLine(s.choice?.map || s.maps?.[0]?.file || ''), line: String(c.lines.length + 1) }])} />`}>
       ${!c.lines.length
         ? html`<${Empty} icon="route" text="The lines the company runs, and the days and hours it runs them." />`
-        : html`<div class="stack">${c.lines.map((l) => html`<${LineRow} key=${l.id} l=${l} maps=${s.maps || []} onChange=${(p) => patchLine(l.id, p)} onRemove=${() => setLines(c.lines.filter((x) => x.id !== l.id))} />`)}</div>
+        : html`<div class="stack">${installed.length > 0 && html`<${Field} label="Bus"><${Select} raw value=${entry.id} options=${installed.map((f) => [f.id, [f.number, f.name || busName(f.bus)].filter(Boolean).join(' ')])} onChange=${setDriveWith} /></${Field}>`}
+          ${c.lines.map((l) => html`<${LineRow} key=${l.id} l=${l} maps=${s.maps || []} onDrive=${() => driveLine(l, entry)} onChange=${(p) => patchLine(l.id, p)} onRemove=${() => setLines(c.lines.filter((x) => x.id !== l.id))} />`)}</div>
           <div class="muted small" style="margin-top:10px">${c.lines.map((l) => `${l.line} (${daysSummary(l.days, names)} ${toTime(l.start)}-${toTime(l.end)})`).join(' · ')}</div>`}
     </${Card}>
     <div class="row wrap">

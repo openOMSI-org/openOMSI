@@ -163,6 +163,7 @@ fn another_version_of_a_bus_is_not_taken_for_it() {
 #[test]
 fn a_copy_alike_is_for_a_driven_bus_only() {
     let _turn = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store = temp("alike-store");
     open_for_test(&store);
     let (root, dir) = free_bus("AlikeBus");

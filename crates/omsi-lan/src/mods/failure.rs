@@ -24,8 +24,16 @@ pub(crate) mod says {
     pub(crate) const WHAT: &str = "what";
     /// A host that takes no buses from its players.
     pub(crate) const TAKES_NO_UPLOADS: &str = "this server takes no uploads";
+    /// Players' buses stay with their players (an older game asks for one).
+    pub(crate) const STAYS: &str = "players' buses are not passed on";
     /// A bus that is protected payware or that its author keeps to themselves (`guard`).
     pub(crate) const KEPT_BACK: &str = "a protected bus is not passed on";
+    /// A bus its player's game does not send (no word of its author, sharing off).
+    pub(crate) const NOT_SENT: &str = "its player's game does not send this bus";
+    /// A bus the server has, but no admin of it has approved yet.
+    pub(crate) const WAITS: &str = "an admin of this server has to approve this bus first";
+    /// A bus an admin of the server refused.
+    pub(crate) const REFUSED: &str = "an admin of this server refused this bus";
 }
 
 /// What a request to the host came to, when it did not get its answer.
@@ -48,6 +56,8 @@ pub(crate) enum Failure {
     OwnBusesOnly,
     /// The host of this session takes no uploads and does not have the bus: it never will.
     NeverFrom(u64),
+    /// A player's bus that is not installed here: another stands in at once (`settled`).
+    NotInstalled,
     /// Our bus is protected payware or its author keeps it back (`guard`): nothing was sent.
     KeptBack(String),
     /// Anything else: a bad answer, a check that failed here.
@@ -59,6 +69,7 @@ const NO_HOST: &str = "no host to ask yet";
 const NOT_DRIVEN: &str = "no longer driven here";
 const NOT_HERE_YET: &str = "no such bus here yet";
 const UNREACHABLE: &str = "cannot reach ";
+const NOT_INSTALLED: &str = "not installed here";
 const OWN_BUSES_ONLY: &str = "this server takes no uploads: its own bus of that path stands in";
 
 impl Failure {
@@ -85,12 +96,24 @@ impl Failure {
     pub(crate) fn coming(&self) -> bool {
         matches!(self, Failure::NotDriven | Failure::NotHereYet)
             || self.host_says(says::NO_SUCH_BUS)
+            || self.held_back()
             || self.unreached()
+    }
+
+    /// Not to be had for now, by somebody's word that may change: another bus stands in at
+    /// once, and it is asked for again now and then.
+    pub(crate) fn held_back(&self) -> bool {
+        [says::WAITS, says::REFUSED, says::NOT_SENT]
+            .iter()
+            .any(|w| self.host_says(w))
     }
 
     /// Settled for the session: never asked for again, and another bus stands in at once.
     pub(crate) fn settled(&self) -> bool {
-        matches!(self, Failure::OwnBusesOnly | Failure::NeverFrom(_))
+        matches!(
+            self,
+            Failure::OwnBusesOnly | Failure::NeverFrom(_) | Failure::NotInstalled
+        )
     }
 
     /// How long to wait before asking again: soon for a bus on its way, a little longer for a
@@ -129,6 +152,7 @@ impl fmt::Display for Failure {
             Failure::NotDriven => f.write_str(NOT_DRIVEN),
             Failure::NotHereYet => f.write_str(NOT_HERE_YET),
             Failure::OwnBusesOnly | Failure::NeverFrom(_) => f.write_str(OWN_BUSES_ONLY),
+            Failure::NotInstalled => f.write_str(NOT_INSTALLED),
             Failure::KeptBack(why) => f.write_str(why),
             Failure::Other(s) => f.write_str(s),
         }
@@ -229,6 +253,12 @@ mod tests {
                 && !Failure::OwnBusesOnly.coming()
                 && !Failure::NoHost.settled()
         );
+        for word in [says::WAITS, says::REFUSED, says::NOT_SENT] {
+            let f = Failure::HostSays(word.into());
+            assert!(f.held_back() && f.coming() && !f.settled(), "{word}");
+            assert_eq!(f.retry_after(minute), minute);
+        }
+        assert!(!Failure::HostSays(says::NO_SUCH_BUS.into()).held_back());
         assert!(Failure::HostSays(says::WHAT.into()).older_host());
         assert_eq!(
             Failure::HostSays(says::NO_SUCH_BUS.into()).retry_after(minute),

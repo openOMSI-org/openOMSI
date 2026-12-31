@@ -17,6 +17,7 @@
 
 pub mod angle;
 pub mod atmosphere;
+mod behind;
 mod cloud_pass;
 pub mod clouds;
 mod cookies;
@@ -204,6 +205,8 @@ pub struct Renderer {
     temporal: Option<TemporalState>,
     temporal_failed: bool,
     temporal_window: bool,
+    /// This frame's end is done on another thread (see `behind`).
+    end_behind: bool,
     /// Belongs to the opened device, even when its pipelines are rebuilt for another upscaler.
     vulkan_for_fsr4: bool,
     /// Strength of the glow around nightmap-lit surfaces, from `Settings::nightmap_glow`. The
@@ -226,6 +229,9 @@ pub struct Renderer {
     /// its own depth laid first (see `encode_prefill`), so that its costly shading runs
     /// once per visible surface.
     prepass_msaa_pipelines: Option<[wgpu::RenderPipeline; 6]>,
+    /// The plain picture lays its depth first (`pipelines::scene::plain_prefill`), and the
+    /// pipelines above are made for its format: a renderer without Enhanced.
+    plain_prefill: bool,
     prepass_eye_pipelines: Option<[wgpu::RenderPipeline; 6]>,
     pane_mask: Option<pipelines::scene::PaneMaskPipelines>,
     pane_depth: Option<((u32, u32), wgpu::TextureView, wgpu::BindGroup)>,
@@ -314,7 +320,9 @@ pub struct Renderer {
     draw_audit_at: std::time::Instant,
     /// Reuse a small set of encoding workers instead of creating OS threads for each
     /// main/mirror picture. Keep these separate from simulation's worker queue.
-    encoding_pool: Option<rayon::ThreadPool>,
+    encoding_pool: Option<std::sync::Arc<rayon::ThreadPool>>,
+    /// The finish times of the frames whose end another thread did (OMSI_PROFILE).
+    behind_times: std::sync::Arc<std::sync::Mutex<[f64; 6]>>,
     /// Instances any of the current mirror batch's cameras could see (see
     /// `Renderer::render_to_textures`): the per-mirror cull then tests only these
     /// instead of the whole scene, once per mirror.

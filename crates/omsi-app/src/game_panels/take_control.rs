@@ -269,11 +269,8 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
         at.y,
         speed * 3.6
     );
+    app.session.depot_ids.taken_back(id, q.uid);
     app.session.placed.push(q);
-    if let Some((_, depot)) = app.session.depot_given.take_if(|g| g.0 == id) {
-        app.record_depot_bus();
-        app.args.depot = Some(depot);
-    }
     app.take_placed(app.session.placed.len() - 1);
     let Some((line, tour, trip)) = tour else {
         app.service_msg = Some((

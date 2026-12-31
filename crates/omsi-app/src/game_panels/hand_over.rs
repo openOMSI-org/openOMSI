@@ -166,20 +166,26 @@ pub(crate) fn click(app: &mut crate::App, el: &str) {
     }
 }
 
+/// Where the player goes on on foot: where they walk already, else beside the seat.
+fn stands(app: &mut crate::App) -> Option<(glam::DVec3, f64, Option<glam::Vec3>)> {
+    if let Some(f) = app.session.on_foot.as_ref() {
+        return Some((f.pos, f.heading, f.inside.map(|i| i.1)));
+    }
+    app.load_walker();
+    let v = &app.player.as_ref()?.vehicle;
+    let h = app.session.humans.as_mut()?;
+    let l = h.driver_stand(v)?;
+    Some((h.vehicle_cabin_world(v, l)?, v.heading, Some(l)))
+}
+
 /// The bus driven goes to the AI as it stands or rolls now.
 fn give(app: &mut crate::App) -> Option<()> {
     let w = app.world.clone()?;
     // (the bus may have rolled on since the question: where it is now counts)
     let offer = offer(app)?;
     let day_time = app.clock.time;
+    let stands = stands(app);
     let v = &app.player.as_ref()?.vehicle;
-    // (where the player goes on on foot: beside the seat, or where they walk already)
-    let walks = app.session.on_foot.as_ref();
-    let was = walks.map(|f| (f.pos, f.heading, f.inside.map(|i| i.1)));
-    let beside = app.session.humans.as_mut().and_then(|h| {
-        let l = h.driver_stand(v)?;
-        Some((h.vehicle_cabin_world(v, l)?, v.heading, Some(l)))
-    });
     let t = app.session.traffic.as_mut()?;
     let id = match (offer, &app.session.duty, app.session.schedule.as_mut()) {
         (Offer::Trip, Some(d), Some(s)) => {
@@ -205,23 +211,27 @@ fn give(app: &mut crate::App) -> Option<()> {
     }
     app.session.duty = None;
     let outside = app.beside_driver_door().map(|(p, h)| (p, h, None));
-    let (at, heading, inside) = was.or(beside).or(outside)?;
+    let (at, heading, inside) = stands.or(outside)?;
     if app.session.depot_prev.is_some() {
         app.settle_depot_switch(true);
     }
-    app.session.depot_given = app.args.depot.clone().map(|depot| (id, depot));
+    app.follow_depot_bus();
+    (app.session.depot_ids.given).extend(app.args.depot.clone().map(|depot| (id, depot)));
     app.release_player();
     app.start_on_foot(at, heading);
     if let Some(f) = app.session.on_foot.as_mut() {
         f.inside = inside.map(|l| (BusId::Ai(id), l));
     }
-    app.service_msg = Some((
-        omsi_ui::i18n::tr_fill(
-            "The AI drives now. To take the wheel back, use the AI driver button again",
-            &[],
-        ),
-        6.0,
-    ));
+    // (the button takes back the bus one rides in)
+    if inside.is_some() {
+        app.service_msg = Some((
+            omsi_ui::i18n::tr_fill(
+                "The AI drives now. To take the wheel back, use the AI driver button again",
+                &[],
+            ),
+            6.0,
+        ));
+    }
     Some(())
 }
 

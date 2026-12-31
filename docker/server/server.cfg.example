@@ -31,13 +31,16 @@ real_time = 0
 metar_sync = 0
 metar_station =
 
-# empty: any bus (a bus the server lacks is sent to it by its player)
+# empty: any bus
 vehicles =
 share_positions = 0
 
-# players' buses: taken without asking, kept by their content
+# pass mods on to players, as far as their authors allow it. 1 = you accept the terms in
+# docs/SERVER.md ("Passing mods on")
+mod_sharing = 0
+
+# players may drive a bus the server does not have
 accept_uploads = 1
-uploads_keep_days = 30
 
 # the map is not passed on to players who join without it (they install it themselves)
 share_maps = 0

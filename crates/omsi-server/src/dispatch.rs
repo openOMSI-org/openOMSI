@@ -122,7 +122,10 @@ pub(crate) fn put_out(
         return Placed::Wait;
     }
     let heading = f64::from(heading);
-    if traffic.blocked(&ty, at, heading) || !traffic.spawn_clear(&ty, at, heading) {
+    if traffic.bus_over_light(&ty, &section, start, s)
+        || traffic.blocked(&ty, at, heading)
+        || !traffic.spawn_clear(&ty, at, heading)
+    {
         return Placed::Busy;
     }
     let first_stop = stops

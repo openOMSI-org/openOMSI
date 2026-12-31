@@ -102,11 +102,6 @@ impl OwnBus {
         }
     }
 
-    #[cfg(test)]
-    pub(in crate::mods) fn fingerprint(&self, bus: &str, paint: &str) -> String {
-        self.fingerprints(bus, paint).0
-    }
-
     pub(in crate::mods) fn identify(
         &'static self,
         root: &Path,
@@ -230,7 +225,7 @@ pub(in crate::mods) fn core_of(
     m: &crate::mods::identity::VehicleManifest,
     own: Vec<PathBuf>,
 ) -> crate::mods::identity::VehicleManifest {
-    let own: HashSet<String> = listed(root, own)
+    let own: HashSet<String> = by_path(root, own)
         .iter()
         .filter_map(|(rel, _)| crate::mods::identity::key(rel))
         .collect();
@@ -275,7 +270,19 @@ pub(super) fn chosen(root: &Path, bus: &str, own: Vec<PathBuf>) -> Vec<(String, 
 /// `own` (absolute) as (path every machine knows it by, where it is), each once, in order -
 /// once by the key the list is checked by (`identity::key`: case and Unicode form aside), so
 /// one file reached by two spellings (NFC and NFD, as macOS may give) is listed once.
+/// The authors' word on passing them on goes with them (`guard::statements_of`).
 pub(crate) fn listed(root: &Path, own: Vec<PathBuf>) -> Vec<(String, PathBuf)> {
+    let mut out = by_path(root, own);
+    for (rel, at) in crate::mods::guard::statements_of(&out) {
+        if !out.iter().any(|(r, _)| r.eq_ignore_ascii_case(&rel)) {
+            out.push((rel, at));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+fn by_path(root: &Path, own: Vec<PathBuf>) -> Vec<(String, PathBuf)> {
     let mut seen = HashSet::new();
     let mut out: Vec<(String, PathBuf)> = Vec::new();
     for p in own {
@@ -287,7 +294,6 @@ pub(crate) fn listed(root: &Path, own: Vec<PathBuf>) -> Vec<(String, PathBuf)> {
             }
         }
     }
-    out.sort_by(|a, b| a.0.cmp(&b.0));
     out
 }
 

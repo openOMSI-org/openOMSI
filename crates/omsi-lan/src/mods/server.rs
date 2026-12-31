@@ -68,13 +68,16 @@ fn serve_with_accept(
     let fleet_cache: Arc<server_fleet::Cache> = Arc::new(Mutex::new(HashMap::new()));
     let fleet_root = args.root.clone();
     upload::open();
+    overview::open(args);
     // (made in the background as before; made again without the host's bus once the player
     // stops sharing it, `listing`)
     let ready = {
         let args = args.clone();
         listing::Listing::new(args.bus.is_some(), move |sharing| {
             if SHARE_MAPS.load(Ordering::Relaxed) {
-                collect(&args, sharing)
+                let list = collect(&args, sharing);
+                overview::passes_on(&list.0);
+                list
             } else {
                 log::info!(
                     "LAN mods: the map is not passed on (share_maps = 0): players need {} installed",
@@ -85,6 +88,7 @@ fn serve_with_accept(
                         map: args.map.replace('\\', "/"),
                         bus: String::new(),
                         entries: Vec::new(),
+                        allowed_only: true,
                     },
                     Vec::new(),
                 )

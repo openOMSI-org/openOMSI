@@ -4,6 +4,7 @@
 
 pub mod ailists;
 pub mod airports;
+pub mod bays;
 pub mod calendar;
 pub mod extended_dens;
 pub mod global;

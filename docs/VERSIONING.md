@@ -13,7 +13,7 @@ A version is `MAJOR.MINOR.PATCH`, for example `1.2.17`.
 | `MINOR` | Second number in `VERSION`, changed by hand |
 | `PATCH` | Counted automatically: one more than the last release tagged `v<MAJOR.MINOR>.*`, or `0` if there is none |
 
-- Releases have no gaps. After `1.2.16` the next release is `1.2.17`, however many commits lie between.
+- Releases normally have no gaps. After `1.2.16` the next release is `1.2.17`, however many commits lie between. Patch `67` is reserved and skipped: `1.2.66` is followed by `1.2.68`.
 - A commit that already has a release keeps its version.
 - `PATCH` restarts at `0` when `VERSION` changes: after `1.1.23`, the first release with `VERSION` set to `1.2` is `1.2.0`.
 - A build of a commit without a release shows the number the next release will get.
@@ -41,7 +41,8 @@ The launcher looks for an update again at once.
 - Back on Stable, an installed beta stays until a newer stable release comes out, or until you
   pick an older one in **Choose a version…**.
 - If your installed version is marked as broken, the updater can offer the current stable
-  release even when it is older. With automatic updates on, it installs when the game is closed.
+  release even when it is older, back to 0.3.60, the first signed one. With automatic updates on,
+  it installs when the game is closed.
 
 The website has a separate Betas download page. When no beta is newer than stable, it links
 back to the stable download instead of offering an older build.
@@ -181,8 +182,9 @@ The updater installs a release from 0.3.60 on (the first signed one) only when:
 Then the files are swapped in as before (the old ones set aside, put back on any failure, the
 new program's self-test first). This holds when the GitHub API cannot be reached too: the
 manifest is then fetched from github.com by its name. It holds as well when going back to an
-older stable release (when the installed one is listed as broken); one made before 0.3.60 has no
-manifest and needs GitHub's SHA-256.
+older stable release (when the installed one is listed as broken). One made before 0.3.60 has no
+manifest: it is never offered, only installed when the player picks it in **Choose a version…**,
+and needs GitHub's SHA-256. The dedicated server's `update` checks the manifest the same way.
 
 To make a new key pair (replacing the key means a release with the new public key first,
 signed with the old one):

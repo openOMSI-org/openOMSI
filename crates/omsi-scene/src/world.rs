@@ -117,6 +117,8 @@ pub struct World {
     pub(super) help_stops: Mutex<HashMap<(i32, i32), Vec<DVec3>>>,
     /// Whether they are drawn now.
     pub(super) help_arrows_shown: std::sync::atomic::AtomicBool,
+    /// The name a sign's `[texttexture]` of the variable `openomsi_company` shows.
+    pub company: Mutex<String>,
     /// `OMSI_CHECK_ROADS`: road points under the ground, and where (over every tile this
     /// world has cut, see [`World::cut_terrain`]).
     pub(super) over_road: std::sync::atomic::AtomicUsize,

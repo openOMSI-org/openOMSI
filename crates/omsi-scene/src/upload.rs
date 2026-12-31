@@ -2,6 +2,21 @@
 use super::*;
 use crate::tree_shape::{TreeShape, tree_mesh_data};
 
+// Resolve each block once per mesh. A slot can have several [matl] blocks
+// and switched items. Both alpha and texture addressing depend on their order.
+fn slot_overrides<'a>(
+    materials: &[omsi_o3d::Material],
+    overrides: &'a [MaterialDef],
+) -> Vec<Vec<&'a MaterialDef>> {
+    let mut by_slot = vec![Vec::new(); materials.len()];
+    for o in overrides {
+        if let Some(i) = omsi_sim::vehicle::override_slot(materials, o) {
+            by_slot[i].push(o);
+        }
+    }
+    by_slot
+}
+
 impl World {
     /// Texture names (with their search folders) a prepared tile will ask for that are not
     /// on the GPU yet.
@@ -328,15 +343,9 @@ impl World {
         };
         let deformed = ot.deformed_meshes();
         for (mi, (original, o3d_mats, overrides)) in ot.meshes.iter().enumerate() {
-            let plain = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
-            let tufted = self.hedge_mesh(ot, plain, o3d_mats, overrides, &dirs, images);
-            let mesh = tufted.as_ref().unwrap_or(plain);
+            let mesh = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
             let mut mats: Vec<MaterialId> = Vec::new();
-            // (once a mesh: asked again for every slot, the 294 slots of a St-Servan crossing took 30 ms)
-            let override_slots: Vec<Option<usize>> = overrides
-                .iter()
-                .map(|o| omsi_sim::vehicle::override_slot(o3d_mats, o))
-                .collect();
+            let by_slot = slot_overrides(o3d_mats, overrides);
             for (slot, m) in o3d_mats.iter().enumerate() {
                 mats.push(Self::type_gpu_slot(
                     renderer,
@@ -348,17 +357,12 @@ impl World {
                     images,
                     &mut t,
                     mesh,
-                    o3d_mats,
-                    overrides,
-                    &override_slots,
+                    &by_slot[slot],
                     slot,
                     m,
                 ));
             }
             let id = gpu.add_mesh(renderer, scene, mesh);
-            if tufted.is_some() {
-                crate::hedge::set_near(renderer, scene, id, plain.ranges.len());
-            }
             scene.meshes[id].source = Some(ot.sco.path.display().to_string());
             t.meshes.push((
                 id,
@@ -393,9 +397,7 @@ impl World {
         images: &HashMap<PathBuf, Arc<TextureData>>,
         mut t: &mut TypeGpu,
         mesh: &MeshData,
-        o3d_mats: &[omsi_o3d::Material],
-        overrides: &[MaterialDef],
-        override_slots: &[Option<usize>],
+        overrides: &[&MaterialDef],
         slot: usize,
         m: &omsi_o3d::Material,
     ) -> MaterialId {
@@ -408,34 +410,21 @@ impl World {
             t.textures.push(path);
             Some(id)
         };
-        let for_slot = |o: &&MaterialDef| {
-            overrides
-                .iter()
-                .zip(override_slots)
-                .any(|(x, s)| std::ptr::eq(x, *o) && *s == Some(slot))
-        };
+        let slot_ov: Vec<_> = overrides.iter().copied().filter(|o| !o.item).collect();
         // a slot fed by [useTextTexture] / [useScriptTexture] gets a generated picture:
         // the name in the mesh is a placeholder (the stop poles' Textfeld_1.bmp, the
         // street signs' StrSchild_Text1.bmp), and looking for it on disk only wrote
         // "Did not find texture file" into the log for every map
-        let generated = overrides
+        let generated = slot_ov
             .iter()
-            .filter(|o| !o.item)
-            .filter(for_slot)
             .any(|o| o.use_text_texture.is_some() || o.use_script_texture.is_some());
         let tex = if is_null_texture(&m.texture) || generated {
             None
         } else {
             tex_of(gpu, scene, &m.texture, &mut t)
         };
-        let base_ov: Vec<MaterialDef> = overrides.iter().filter(|o| !o.item).cloned().collect();
-        let alpha = material_alpha(o3d_mats, slot, &base_ov);
-        let night = match overrides
-            .iter()
-            .filter(|o| !o.item && o.nightmap.is_some())
-            .filter(for_slot)
-            .find_map(|o| o.nightmap.clone())
-        {
+        let alpha = resolved_alpha(&slot_ov);
+        let night = match slot_ov.iter().find_map(|o| o.nightmap.clone()) {
             Some(n) => tex_of(gpu, scene, &n, &mut t),
             // OMSI's own night textures: a copy of the texture in the `night` folder
             // beside it, black but for the lit windows and signs, added at night as
@@ -453,18 +442,11 @@ impl World {
             }
             None => None,
         };
-        let slot_ov: Vec<&MaterialDef> = overrides
-            .iter()
-            .filter(|o| !o.item)
-            .filter(for_slot)
-            .collect();
         let (color, emissive, specular, ambient) =
             d3d_material(m, slot_ov.iter().find_map(|o| o.allcolor), tex.is_some());
         // [matl_transmap]: transparency from a separate map (parked cars: body opaque, windows clear)
-        let transmap = match overrides
+        let transmap = match slot_ov
             .iter()
-            .filter(|o| !o.item)
-            .filter(for_slot)
             .find_map(|o| o.transmap.clone())
             .filter(|t| !t.trim().is_empty() && !t.trim().starts_with("\\S:"))
         {
@@ -569,8 +551,7 @@ impl World {
         if alpha != AlphaMode::Opaque {
             if let Some(give) = vegetation_give_of(&ot.sco) {
                 extra.sway = foliage_sway(&ot.meshes, mesh, slot as u32, give);
-                extra.tufted = crate::hedge::has_tufts(mesh, slot as u32);
-                extra.one_way_leaves = !extra.tufted && leaves_stand_one_way(mesh, slot as u32);
+                extra.one_way_leaves = leaves_stand_one_way(mesh, slot as u32);
             }
         }
         if tex.is_some() {
@@ -581,7 +562,7 @@ impl World {
                 t.terrain_slots.push((0, t.meshes.len(), slot));
             }
         }
-        let address = tex_addressing(overrides.iter().filter(for_slot));
+        let address = tex_addressing(overrides.iter().copied());
         renderer.address_next.set(address);
         renderer.light_map_next.set(ot.sco.light_map_mapping);
         // OMSI_DEBUG_OBJMAT=<part of the object's file name>: how its slots are made
@@ -624,16 +605,10 @@ impl World {
         let base = gpu.material(renderer, scene, base);
         t.materials.push(base);
         // variant of a [matl_change]
-        let change_var = overrides
+        let change_var = slot_ov
             .iter()
-            .filter(|o| !o.item)
-            .filter(for_slot)
             .find_map(|o| o.change.as_ref().map(|c| c.2.clone()));
-        let items: Vec<&MaterialDef> = overrides
-            .iter()
-            .filter(|o| o.item)
-            .filter(for_slot)
-            .collect();
+        let items: Vec<_> = overrides.iter().copied().filter(|o| o.item).collect();
         if let (Some(var), false) = (change_var, items.is_empty()) {
             let it_night = match items.iter().find_map(|o| o.nightmap.clone()) {
                 Some(n) => tex_of(gpu, scene, &n, &mut t).or(night),
@@ -710,14 +685,13 @@ impl World {
             let (lo, upper) = band(k + 1);
             let mut l = Vec::new();
             for (mesh, o3d_mats, overrides) in meshes {
+                let by_slot = slot_overrides(o3d_mats, overrides);
                 let mut mats = Vec::new();
                 for (slot, m) in o3d_mats.iter().enumerate() {
-                    // (a text or script texture slot's name is a placeholder, see above)
-                    let generated = overrides.iter().any(|o| {
-                        !o.item
-                            && omsi_sim::vehicle::override_slot(o3d_mats, o) == Some(slot)
-                            && (o.use_text_texture.is_some() || o.use_script_texture.is_some())
-                    });
+                    let mine: Vec<_> = by_slot[slot].iter().copied().filter(|o| !o.item).collect();
+                    let generated = mine
+                        .iter()
+                        .any(|o| o.use_text_texture.is_some() || o.use_script_texture.is_some());
                     let tex = if is_null_texture(&m.texture) || generated {
                         None
                     } else {
@@ -738,7 +712,7 @@ impl World {
                     let mat = renderer.add_material_night(
                         scene,
                         tex,
-                        material_alpha(o3d_mats, slot, overrides),
+                        resolved_alpha(&mine),
                         [1.0; 4],
                         false,
                         None,
@@ -979,5 +953,43 @@ pub(super) fn night_texture_name(texture: &str) -> String {
     match name.rsplit_once('\\') {
         Some((dir, file)) => format!("{dir}\\night\\{file}"),
         None => format!("night\\{name}"),
+    }
+}
+
+#[cfg(test)]
+mod slot_tests {
+    use super::*;
+
+    #[test]
+    fn scenery_groups_repeated_names_without_losing_item_or_alpha_order() {
+        let mats =
+            ["glass.bmp", "paint.bmp", "GLASS.BMP", "unused.bmp"].map(|name| omsi_o3d::Material {
+                texture: name.into(),
+                ..Default::default()
+            });
+        let block = |name: &str, index, alpha, item| MaterialDef {
+            texture: name.into(),
+            index,
+            alpha,
+            alpha_set: true,
+            item,
+            ..Default::default()
+        };
+        let defs = [
+            block("Glass.bmp", 1, 1, false),
+            block("paint.BMP", -1, 1, false),
+            block("GLASS.bmp", 0, 2, false),
+            block("glass.bmp", 1, 0, false),
+            block("glass.bmp", 1, 2, true),
+            block("missing.bmp", 0, 1, false),
+            block("glass.bmp", 2, 1, false),
+        ];
+        let grouped = slot_overrides(&mats, &defs);
+        assert_eq!(grouped[2], vec![&defs[0], &defs[3], &defs[4]]);
+        assert!(grouped[3].is_empty());
+        for (i, group) in grouped.iter().enumerate() {
+            let base: Vec<_> = group.iter().copied().filter(|o| !o.item).collect();
+            assert_eq!(resolved_alpha(&base), material_alpha(&mats, i, &defs));
+        }
     }
 }

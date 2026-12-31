@@ -44,6 +44,8 @@ pub mod par;
 pub mod profile_keys;
 pub mod publisher;
 pub mod radio;
+pub mod share_permission;
+pub mod steam_dlc;
 pub mod template;
 pub mod transport;
 pub mod upscaler_files;

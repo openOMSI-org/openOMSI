@@ -369,7 +369,7 @@ pub(crate) fn build_situation(
     clock: &omsi_sim::SimClock,
     weather: Option<&str>,
     player: Option<&Player>,
-    placed: &[Player],
+    placed: &[&Player],
     camera: &Camera,
     duty: Option<&crate::schedule::PlayerDuty>,
     name: &str,

@@ -80,6 +80,9 @@ pub(crate) fn set_closed_stops(app: &mut App, stops: &[String], via: &str) -> bo
     };
     let before = closed(d);
     let n = d.set_closed_stops(stops, via);
+    if let Some(w) = app.world.as_ref() {
+        d.close_for_works(&w.data().map.closures);
+    }
     // (a plugin may say the same every frame: the log hears of a change only)
     if closed(d) != before {
         log::info!(

@@ -39,6 +39,11 @@
   color-scheme: dark;
 }
 
+/* (`colour_vision`: what a colour says told apart, as omsi-ui's `vision` does in the game) */
+:root:root[data-vision="red_green"] { --ok: #6fb4ea; --warn: #e8d24a; --danger: #ff8a38; --danger-soft: rgba(255, 138, 56, 0.14); }
+:root:root[data-vision="blue_yellow"] { --ok: #b4b6ba; }
+:root:root[data-vision="red_green"][data-theme="light"] { --ok: #1f66a8; --warn: #6d6200; --danger: #a84400; --danger-soft: rgba(168, 68, 0, 0.1); }
+:root:root[data-vision="blue_yellow"][data-theme="light"] { --ok: #5b5f66; }
 :root[data-theme="light"] {
   --bg: #f4f5f7;
   --sidebar: #ebedf0;
@@ -1218,6 +1223,7 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-dot { position: absolute; top: 6px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .m-main { flex: 1; min-width: 0; overflow: auto; }
 .m-main:not(.m-flush) { padding: 14px 16px 24px; }
+.m-main .page-head, .m-main .page-head .actions { flex-wrap: wrap; flex-shrink: 1; }
 .m-main .page-head h1 { font-size: 22px; }
 .m-main .settings-grid, .m-main .grid-2, .m-main .grid-3 { grid-template-columns: 1fr; }
 .m-main .drive { grid-template-columns: 1fr; }
@@ -1587,6 +1593,17 @@ html.phone .ail-tick { width: 28px; height: 28px; }
 .character.on { box-shadow: 0 0 0 2px var(--accent); }
 .character .character-face { width: 100%; border-radius: 0; margin-bottom: 6px; font-size: 28px; }
 .character b { font-weight: 500; padding: 0 6px; }
+
+/* The mods of a session joined, and the terms of sharing them (session-mods.js). */
+.mod-terms p, .session-mods p { margin: 0; }
+.session-mods-part { display: grid; gap: 8px; }
+.session-mods-part h3 { margin: 0; font-size: 14px; }
+.session-mods-list { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.session-mods-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; }
+.session-mods-list li + li { border-top: 1px solid var(--line); }
+.session-mods .dialog-foot { flex-wrap: wrap; }
+.session-mods-list li > .grow { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+
 
 /* Career: Home's hero over the shift of the day, then the roster, the messages and the people. */
 .career .card { border: 0; }

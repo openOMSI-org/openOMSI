@@ -779,6 +779,8 @@ fn a_dispatcher_gives_a_duty_and_sends_nobody_away() {
     assert_eq!(get(&d, "/api/admin/players").1["total"], 3);
     assert_eq!(get(&d, "/api/admin/bans").0, "403 Forbidden");
     assert_eq!(get(&m, "/api/admin/bans").0, "200 OK");
+    // (the mods players sent are an admin's to judge)
+    assert_eq!(get(&m, "/api/admin/mods").0, "403 Forbidden");
     let (_, ev) = get(&d, "/api/admin/events");
     let ops = ev["ops"].as_array().unwrap();
     assert_eq!(ops.len(), 4, "{ev}");

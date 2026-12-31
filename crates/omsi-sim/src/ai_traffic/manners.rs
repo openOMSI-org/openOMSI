@@ -13,6 +13,7 @@
 use super::TrafficSim;
 use super::junctions::merging_lead;
 use super::model::PlayerBox;
+use super::overtake;
 use super::tick::{ByLane, LeadOf};
 use crate::traffic::LaneKind;
 use crate::traffic::Lead;
@@ -93,7 +94,7 @@ impl TrafficSim {
     ) -> LeadOf {
         let me = &self.cars[i];
         let st = &me.state;
-        if me.is_rail() || st.change.is_some() || st.desire > LET_IN_HURRY {
+        if me.is_rail() || st.change.is_some() {
             return lead;
         }
         let lane = &self.net.lanes[st.lane];
@@ -106,7 +107,17 @@ impl TrafficSim {
                 let waits = o.sideways.waiting.is_some_and(|(to, at)| {
                     to == st.lane && self.time - at < 0.5 && o.state.lane == side
                 });
-                if j == i || foreign || !waits || o.sideways.signalled < LET_IN_AFTER {
+                if j == i || foreign || !waits || o.state.change.is_some() {
+                    continue;
+                }
+                // At a lane drop the first pair should make room while moving.
+                // Don't reserve a second place behind a car already moving in.
+                let closing = !self.fast_joint(st.lane, side)
+                    && self.closing_ahead(j).is_some_and(|end| end <= 60.0);
+                if !closing && st.desire > LET_IN_HURRY {
+                    continue;
+                }
+                if o.sideways.signalled < if closing { 0.5 } else { LET_IN_AFTER } {
                     continue;
                 }
                 // (too far off to be let in: `beside_s` walks the whole lane)
@@ -116,6 +127,15 @@ impl TrafficSim {
                 }
                 let at = self.net.beside_s(side, st.lane, s);
                 let gap = at - o.state.rear - (st.s + st.front);
+                if closing
+                    && lead.is_some_and(|(_, who)| {
+                        who.and_then(|k| self.cars.get(k)).is_some_and(|c| {
+                            c.id != o.id && c.state.change.is_some_and(|ch| ch.to == st.lane)
+                        })
+                    })
+                {
+                    continue;
+                }
                 // (the comfortable stop asked of one it does not let in yet only)
                 if !(1.0..LET_IN_LOOK).contains(&gap)
                     || (gap < comfortable && me.letting_in != Some(o.id))
@@ -158,17 +178,23 @@ impl TrafficSim {
             }
         }
         lead = self.courtesy_lead(i, lead, &ts.by_lane);
+        // A merging vehicle and every player's trailer share the same lead
+        // sentinel. Only this player's own sections share the local duty.
+        let mut local = lead.is_some_and(|(_, who)| who == Some(usize::MAX));
         let merging = merging_lead(&self.net, &self.cars[i].state, &self.way_users);
         if let Some((l, len)) = merging.filter(|(l, _)| nearer(l, lead)) {
+            local = false;
             (lead, body) = (Some((l, Some(usize::MAX))), Some((len, l.speed)));
         }
         for (id, o) in ts.others.iter() {
             if let Some(l) = self.player_in_way(i, o).filter(|l| nearer(l, lead)) {
+                local = overtake::part_of(*id, &ts.others) == overtake::Whom::Player;
                 (lead, body) = (Some((l, Some(usize::MAX))), Some((o.2 * 2.0, o.4)));
                 player = Some(*o);
                 standing = self.others_still.get(id).copied().unwrap_or(0.0);
             }
         }
+        self.cars[i].horn.behind_player = local;
         (lead, player, standing, body)
     }
 
@@ -191,6 +217,12 @@ impl TrafficSim {
         if let Some(squeeze) = self.squeeze_speed(i, way, ts) {
             let st = &mut self.cars[i].state;
             st.speed_cap = Some(st.speed_cap.map_or(squeeze, |c| c.min(squeeze)));
+        }
+        let joiner = self.joiner_cap(i, &ts.by_lane);
+        self.cars[i].letting_join = joiner.map(|j| j.1);
+        if let Some((cap, _)) = joiner {
+            let st = &mut self.cars[i].state;
+            st.speed_cap = Some(st.speed_cap.map_or(cap, |c| c.min(cap)));
         }
         if let Some(cap) = self.overtaking_cap(i, ts) {
             let st = &mut self.cars[i].state;

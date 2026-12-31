@@ -658,9 +658,9 @@ pub fn build_route_to(
     // the traffic flows, amber where it is slow, red where it is heavy, dark red where it stands
     let colour = |lv: usize| match lv {
         0 | 1 => pal.route,
-        2 => style::TRAFFIC[1],
-        3 => style::TRAFFIC[2],
-        _ => style::TRAFFIC[3],
+        2 => style::traffic(1),
+        3 => style::traffic(2),
+        _ => style::traffic(3),
     };
     for (pts, w, _) in &runs {
         p.ribbon(
@@ -673,6 +673,12 @@ pub fn build_route_to(
     }
     for (pts, w, lv) in &runs {
         p.ribbon(pts, w + style.extra_m, style.min_px, colour(*lv), true);
+        // (said by a line down the middle as well, the wider the worse)
+        if *lv >= 2 && omsi_ui::vision::signs() {
+            let k = [0.15, 0.3, 0.5][(*lv - 2).min(2)];
+            let line = omsi_ui::Color::BLACK.alpha(0.75);
+            p.ribbon(pts, (w + style.extra_m) * k, style.min_px * k, line, true);
+        }
     }
     for (q, h, _, w) in arrows {
         let hr = h.to_radians();

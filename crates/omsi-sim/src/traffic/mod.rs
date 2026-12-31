@@ -16,9 +16,12 @@ mod extend;
 mod lane;
 mod lights;
 mod network;
+mod quiet;
 mod rail_points;
 mod sight;
 mod stop_signs;
+pub use quiet::on_quiet_way;
+use quiet::quiet_ways;
 pub use rail_points::{next_branch, settable_branches};
 pub use stop_signs::{is_stop_sign, mark_stop_signs};
 #[cfg(test)]
@@ -31,7 +34,7 @@ use ai_state::smooth01;
 pub use ai_state::{
     AiState, BODY_MAX_LEAD, BODY_SLACK, BodyLink, EMERGENCY_LIMIT_FACTOR, EMERGENCY_LIMIT_PLUS,
     Envelope, JERK, LaneChange, Lead, MAX_BRAKE, ORDINARY_BRAKE, SIGNAL_BEFORE_CHANGE,
-    STOP_LINE_GAP, Way, arrival_time, ramp_progress_for,
+    STOP_LINE_GAP, Way, arrival_time, fast_reach, ramp_progress_for,
 };
 pub use chain_load::{LaneLoad, NO_DENSITY_FILL, load_group};
 pub use extend::LINK_TOLERANCE;
@@ -79,6 +82,9 @@ pub struct Network {
     /// Per lane: how far a vehicle can drive from its start before the network ends (m, at
     /// most `REACH_MAX`; lanes closed to cars do not count as a way on).
     pub reach: Vec<f32>,
+    /// An ambient car taking this lane can only end up at a road end in view.
+    /// Rebuilt at population time, independently of timetable routes and reach.
+    pub visible_end: Vec<bool>,
     /// The map drives on the left (`global.cfg` `[lht]`): priority to the left, the
     /// oncoming lane on the right, turning right across the oncoming traffic.
     pub left_hand: bool,
@@ -101,6 +107,8 @@ pub struct Crossing {
     pub other_at: f32,
     /// Both lanes end in the same place (one road runs into the other) rather than crossing.
     pub merge: bool,
+    /// They run into one lane there, or side by side and into one a little further on.
+    pub joins: bool,
     /// The meeting place: how far before and after `at` this lane's centre line stays
     /// closer than `MEET_DIST` to the other's (where two vehicles on them would touch),
     /// and the same along the other lane. Two paths that cross at a shallow angle, or two

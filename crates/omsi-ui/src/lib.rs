@@ -35,3 +35,4 @@ pub mod performance;
 
 pub mod profile_times;
 pub mod units;
+pub mod vision;

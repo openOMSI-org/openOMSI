@@ -1,0 +1,65 @@
+# The renderer's graphics tests (`#[ignore]`, they need a graphics adapter) on Mesa's lavapipe,
+# software Vulkan, once a week: no other job runs them, and a change that breaks one went unseen.
+name: Graphics tests
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulkan:
+    name: Vulkan (lavapipe), part ${{ matrix.part }} of 8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Mesa
+        run: |
+          sudo add-apt-repository -y ppa:kisak/kisak-mesa
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers pkg-config libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
+      # (some tests hold several renderers, more than the machine's 16 GB)
+      - name: Swap
+        run: |
+          sudo swapoff -a
+          sudo fallocate -l 24G /mnt/more
+          sudo chmod 600 /mnt/more
+          sudo mkswap /mnt/more
+          sudo swapon /mnt/more
+      - name: Tests
+        env:
+          RUST_MIN_STACK: "67108864"
+          MALLOC_ARENA_MAX: "2"
+          RUST_BACKTRACE: "1"
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        # a process for each test: lavapipe frees its compiled shaders only when it ends
+        # (`spv_dump` needs a folder to write to, `xr_diagnostics` needs OMSI_GPU_TIMERS=1)
+        run: |
+          tests="cargo test --release -p omsi-render --lib -- --ignored"
+          $tests --list > all.txt
+          sed -n 's/: test$//p' all.txt | grep -v -e spv_dump -e xr_diagnostics | awk 'NR % 8 == ${{ matrix.part }} % 8' > part.txt
+          [ -s part.txt ]
+          failed=0
+          while read -r t; do
+            started=$SECONDS
+            if timeout 1500 $tests --exact "$t" > log.txt 2>&1 < /dev/null; then
+              echo "ok $((SECONDS - started)) s $t"
+            else
+              failed=1
+              echo "::error::$t failed after $((SECONDS - started)) s"
+              tail -60 log.txt
+            fi
+          done < part.txt
+          exit $failed

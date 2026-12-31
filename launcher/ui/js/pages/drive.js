@@ -16,6 +16,7 @@ import { curBus } from '../data.js';
 import { SetvarStudio } from '../preview-setvars.js';
 import { ClassicDrive } from './drive-classic.js';
 import { LayoutDrive } from './drive-layouts.js';
+import { ModSetOffer } from './mod-sets.js';
 
 export { depotRun, tripAt, findTours };
 
@@ -90,7 +91,7 @@ export function DrivePage() {
   const panel = onPhone ? null : { bus, open, show: () => show(true) };
   const close = () => show(false);
   return html`<${SetvarDialog.Provider} value=${panel}>
-    <${AutoSetupOffer} /><${OptimiseSuggestion} /><${DriveMode} />
+    <${AutoSetupOffer} /><${OptimiseSuggestion} /><${DriveMode} /><${ModSetOffer} />
     ${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}
     ${open && bus && html`<${Dialog} title="Setvars" rawTitle class="sv-expanded" wide modal onClose=${close}>
       <${SetvarStudio} key=${bus.file} bus=${bus} choice=${c} close=${close} preview=${BusPreview} />

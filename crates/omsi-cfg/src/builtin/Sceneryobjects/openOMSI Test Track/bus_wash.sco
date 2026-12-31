@@ -16,3 +16,5 @@ bus_wash.x
 [fixed]
 
 [nocollision]
+
+[petrolstation]

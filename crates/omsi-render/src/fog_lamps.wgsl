@@ -110,12 +110,17 @@ const SHAFT_REACH: f32 = 420.0;
 const SKY_SHAFT_REACH: f32 = 7000.0;
 const SKY_SHAFT_STEPS: u32 = 8u;
 
+// The close map's size over the near map's (see 05_sun_shadow.wgsl).
+fn shadow_close_share() -> f32 {
+    return select(1.0, camera.post.w, camera.post.w > 0.0);
+}
+
 // Whether the sun reaches a point in the air (1) or a house or a crown stands between (0).
 fn sun_reaches(x: vec3<f32>) -> f32 {
     let lp = camera.light_view_proj * vec4<f32>(x, 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
     if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) < 0.48 && lp.z >= 0.0 && lp.z <= 1.0) {
-        return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(uv.x * 0.5, uv.y), lp.z - 0.15 / SHAFT_DEPTH_RANGE);
+        return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(uv.x / (1.0 + shadow_close_share()), uv.y), lp.z - 0.15 / SHAFT_DEPTH_RANGE);
     }
     let fp2 = camera.light_view_proj_far * vec4<f32>(x, 1.0);
     let fuv = vec2<f32>(fp2.x * 0.5 + 0.5, 0.5 - fp2.y * 0.5);
@@ -132,8 +137,8 @@ fn sun_reaches_close(x: vec3<f32>) -> f32 {
     if (camera.flags.w <= 0.0 || max(abs(uv.x - 0.5), abs(uv.y - 0.5)) >= 0.48 || lp.z < 0.0 || lp.z > 1.0) {
         return sun_reaches(x);
     }
-    let s = select(1.0, camera.post.w, camera.post.w > 0.0);
-    return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(0.5 + uv.x * s * 0.5, uv.y * s), lp.z - 0.05 / SHAFT_DEPTH_RANGE);
+    let share = shadow_close_share();
+    return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>((uv.x * share + 1.0) / (1.0 + share), uv.y * share), lp.z - 0.05 / SHAFT_DEPTH_RANGE);
 }
 
 // Shafts of sunlight - crepuscular rays: the air between the camera and what it sees

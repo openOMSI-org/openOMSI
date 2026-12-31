@@ -105,6 +105,7 @@ omsi.on("object_gone", function(id) state[id] = nil end)
 | `omsi.object.meshes(id)` | List of strings | The object's mesh files, numbered from 1 |
 | `omsi.object.set_mesh(id, mesh, transform)` | Boolean | Moves, turns and scales a mesh (below) |
 | `omsi.object.set_visible(id, mesh, visible)` | Boolean | Shows or hides a mesh |
+| `omsi.object.set_solid(id, solid)` | Boolean | Lets vehicles and people through the object's collision (`false`, an open door) or stops them again (`true`). Nothing closes on a person or a vehicle in the way: it answers `false`, ask again later |
 
 The script also has the audio functions (`omsi.audio.*`). It cannot reach the vehicle, the user
 interface or files. The full API is in the [plugin API reference](PLUGIN_API.md).

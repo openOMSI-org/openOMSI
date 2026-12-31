@@ -49,10 +49,14 @@ impl ScheduleSim {
         let trip_name = trip.name.clone();
         let stations = trip_stations(trip);
         let departure = self.dep_time(i);
-        let tt = self.times_of(i).clone();
+        let tt = self.calls_of(i, &stations);
         let leave: Vec<f64> = tt.stations.iter().map(|s| departure + s.1).collect();
-        let (steps, track) = self.steps_of(&trip_name, &stations);
-        let station_steps = trip_station_steps(trip, track, steps.len());
+        let (steps, numbers, track) = self.steps_now(&trip_name, &stations);
+        // (their numbers in the trip as the map has it, whatever way round it is led)
+        let station_steps: Vec<Option<usize>> = trip_station_steps(trip, track, usize::MAX)
+            .into_iter()
+            .map(|n| n.and_then(|n| numbers.iter().position(|k| *k == Some(n))))
+            .collect();
         add_twins(traffic, &steps);
         let slots = self.slots(world, traffic, &steps, None);
         // between which steps the bus should be: those of the way to its next stop

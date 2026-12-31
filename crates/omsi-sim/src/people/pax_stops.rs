@@ -692,6 +692,10 @@ impl PeopleSim {
         let Some(tp) = self.tickets.clone() else {
             return (TICKET_NONE, 0);
         };
+        // (pupils have a pass, but for a few who left it at home)
+        if self.pax(i).is_some_and(|p| p.pupil) && self.rand() % 12 != 0 {
+            return (TICKET_NONE, 0);
+        }
         let mut r = self.rand_f() as f32;
         if !bn.cabin.stampers.is_empty() {
             if r < tp.stamper_prop {

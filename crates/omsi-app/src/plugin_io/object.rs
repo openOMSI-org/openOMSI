@@ -7,6 +7,7 @@ use glam::{Mat4, Vec3};
 use hashbrown::{HashMap, HashSet};
 use omsi_plugin::api::Value;
 use omsi_plugin::{MeshTransform, ObjectInfo, Plugins};
+use omsi_sim::collision::Obb;
 use std::path::PathBuf;
 
 /// What the driver remembers of an object in range.
@@ -262,6 +263,20 @@ pub(crate) fn set_visible(app: &mut App, id: i64, mesh: &str, v: Option<bool>) -
         Some(i) => o.inst.set_mesh_visible(i, v),
         None => false,
     }
+}
+
+/// A door shuts on nobody: not on the walker, nor on any part of a vehicle.
+pub(crate) fn set_solid(app: &App, id: i64, solid: bool) -> bool {
+    let Some(w) = app.world.as_ref() else {
+        return false;
+    };
+    let mut bodies = Vec::new();
+    if solid {
+        bodies = app.vehicle_boxes(glam::DVec2::ZERO, f64::INFINITY);
+        let feet = app.session.on_foot.as_ref().map(|f| f.pos);
+        bodies.extend(feet.map(|p| Obb::point(p + glam::DVec3::Z, crate::on_foot::RADIUS)));
+    }
+    w.set_solid(id, solid, &bodies)
 }
 
 #[cfg(test)]

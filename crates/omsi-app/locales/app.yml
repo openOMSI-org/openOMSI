@@ -657,6 +657,96 @@ _version: 2
   en: "Passengers are switched off. Turn them on in the launcher, under Day & weather"
 "Passengers board by the destination sign only":
   en: "Passengers board by the destination sign only"
+"Passengers sway with the bus":
+  en: "Passengers sway with the bus"
+"People in your bus lean forwards when you brake and outwards in a bend, each a little differently; those who sit only slightly. Harder driving shows more. The natural passenger animations sway in any case":
+  en: "People in your bus lean forwards when you brake and outwards in a bend, each a little differently; those who sit only slightly. Harder driving shows more. The natural passenger animations sway in any case"
+"Events at stops":
+  en: "Events at stops"
+"A match or a concert near a stop: people ride there before it begins and leave together after it ends. From the map's events.txt, or at random on some days; you are told at the start of the drive":
+  en: "A match or a concert near a stop: people ride there before it begins and leave together after it ends. From the map's events.txt, or at random on some days; you are told at the start of the drive"
+"Event today: {event}":
+  en: "Event today: {event}"
+"An event ends at {stop}":
+  en: "An event ends at {stop}"
+"People: {people}":
+  en: "People: {people}"
+"{stop}, {begin} to {end}, {people} people":
+  en: "{stop}, {begin} to {end}, {people} people"
+"Events at stops...":
+  en: "Events at stops..."
+"Lost property":
+  en: "Lost property"
+"Now and then a passenger leaves an umbrella, a bag or a phone on their seat. Walk through the bus and click it to pick it up; what you found is handed in at the end of the duty":
+  en: "Now and then a passenger leaves an umbrella, a bag or a phone on their seat. Walk through the bus and click it to pick it up; what you found is handed in at the end of the duty"
+"Umbrella":
+  en: "Umbrella"
+"Bag":
+  en: "Bag"
+"Phone":
+  en: "Phone"
+"Found: {thing}":
+  en: "Found: {thing}"
+"Somebody asks for a thing they lost: {thing}":
+  en: "Somebody asks for a thing they lost: {thing}"
+"Its owner has it back: {thing}":
+  en: "Its owner has it back: {thing}"
+"Lost property handed in":
+  en: "Lost property handed in"
+"Loud passengers at night":
+  en: "Loud passengers at night"
+"Now and then somebody gets loud on a late trip and bothers those near them. Ask them to be quiet or to leave, or call the police; mostly they give in. Loud is all they are. Single player and LAN host only":
+  en: "Now and then somebody gets loud on a late trip and bothers those near them. Ask them to be quiet or to leave, or call the police; mostly they give in. Loud is all they are. Single player and LAN host only"
+"Loud passenger":
+  en: "Loud passenger"
+"A passenger is being loud and bothers the others":
+  en: "A passenger is being loud and bothers the others"
+"The loud passenger has calmed down":
+  en: "The loud passenger has calmed down"
+"The loud passenger gets off at the next stop":
+  en: "The loud passenger gets off at the next stop"
+"The loud passenger refuses":
+  en: "The loud passenger refuses"
+"The police are coming: stop and wait":
+  en: "The police are coming: stop and wait"
+"The police are here: open the doors":
+  en: "The police are here: open the doors"
+"The police have taken the loud passenger off the bus":
+  en: "The police have taken the loud passenger off the bus"
+"The loud passenger has got off":
+  en: "The loud passenger has got off"
+"Ask to be quiet":
+  en: "Ask to be quiet"
+"Ask to leave":
+  en: "Ask to leave"
+"Pupils on school days":
+  en: "Pupils on school days"
+"On school days small groups of pupils ride to school in the morning and home after lessons. Not at weekends or in the map's holidays. Needs a map with a school stop and young people among its passengers":
+  en: "On school days small groups of pupils ride to school in the morning and home after lessons. Not at weekends or in the map's holidays. Needs a map with a school stop and young people among its passengers"
+"Passengers ask the driver":
+  en: "Passengers ask the driver"
+"Now and then somebody getting on asks whether the bus stops where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a wrong answer annoys them or leaves them behind":
+  en: "Now and then somebody getting on asks whether the bus stops where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a wrong answer annoys them or leaves them behind"
+"A passenger asks":
+  en: "A passenger asks"
+"Does this bus stop at {stop}?":
+  en: "Does this bus stop at {stop}?"
+"Is this the right direction for {stop}?":
+  en: "Is this the right direction for {stop}?"
+"When do we get to {stop}?":
+  en: "When do we get to {stop}?"
+"In {minutes} min":
+  en: "In {minutes} min"
+"The passenger thanks you":
+  en: "The passenger thanks you"
+"That was wrong: the passenger is annoyed":
+  en: "That was wrong: the passenger is annoyed"
+"Answer a passenger: first answer":
+  en: "Answer a passenger: first answer"
+"Answer a passenger: second answer":
+  en: "Answer a passenger: second answer"
+"Answer a passenger: third answer":
+  en: "Answer a passenger: third answer"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
   en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
 "Riders in the aisle make way":
@@ -1443,6 +1533,30 @@ _version: 2
   en: "Let go of everything"
 "Line and tour...":
   en: "Line and tour..."
+"Driving exercises...":
+  en: "Driving exercises..."
+"Driving exercise":
+  en: "Driving exercise"
+"Repeat the driving exercise":
+  en: "Repeat the driving exercise"
+"Stop at the kerb":
+  en: "Stop at the kerb"
+"Pull away and brake gently":
+  en: "Pull away and brake gently"
+"Round a tight corner":
+  en: "Round a tight corner"
+"Reverse into a bay":
+  en: "Reverse into a bay"
+"{ahead} m from the mark, {aside} m from the kerb":
+  en: "{ahead} m from the mark, {aside} m from the kerb"
+"Strongest jolt {jolt} m/s², {ahead} m from the mark":
+  en: "Strongest jolt {jolt} m/s², {ahead} m from the mark"
+"{seconds} s, {hits} collisions":
+  en: "{seconds} s, {hits} collisions"
+"{ahead} m from the end, {aside} m from the middle, {askew}° askew":
+  en: "{ahead} m from the end, {aside} m from the middle, {askew}° askew"
+"{points} of 100 points (best: {best})":
+  en: "{points} of 100 points (best: {best})"
 "Line and tour":
   en: "Line and tour"
 "Lines":
@@ -3791,6 +3905,32 @@ _version: 2
   en: "Installed mods"
 "Search mods...":
   en: "Search mods..."
+"Mod sets":
+  en: "Mod sets"
+"The mods that are on now, saved under a name: one click brings them back and switches the others off.":
+  en: "The mods that are on now, saved under a name: one click brings them back and switches the others off."
+"Save as a set":
+  en: "Save as a set"
+"All mods":
+  en: "All mods"
+"Switched on: {mods}":
+  en: "Switched on: {mods}"
+"Switched off: {mods}":
+  en: "Switched off: {mods}"
+"No longer installed: {mods}":
+  en: "No longer installed: {mods}"
+"There is a set of this name already.":
+  en: "There is a set of this name already."
+"Offer it with the map":
+  en: "Offer it with the map"
+"Take the mods that are on now":
+  en: "Take the mods that are on now"
+"Delete this set? The mods themselves stay as they are.":
+  en: "Delete this set? The mods themselves stay as they are."
+"The mod set {name} goes with this map.":
+  en: "The mod set {name} goes with this map."
+"Mod sets for maps that are switched off:":
+  en: "Mod sets for maps that are switched off:"
 "Reading the content folder...":
   en: "Reading the content folder..."
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.":
@@ -3915,6 +4055,14 @@ _version: 2
   en: "Launcher theme"
 "Interface theme":
   en: "Interface theme"
+"Colours for colour-blind players":
+  en: "Colours for colour-blind players"
+"Late, early, warnings and traffic in colours told apart, with a sign as well; the world keeps its own":
+  en: "Late, early, warnings and traffic in colours told apart, with a sign as well; the world keeps its own"
+"Red and green":
+  en: "Red and green"
+"Blue and yellow":
+  en: "Blue and yellow"
 "The colours used by the game's interface, map and pause menu":
   en: "The colours used by the game's interface, map and pause menu"
 "Dark":
@@ -9662,10 +9810,8 @@ _version: 2
   en: "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear."
 "Collisions with other players are on":
   en: "Collisions with other players are on"
-"Share my bus with other players":
-  en: "Share my bus with other players"
-"Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":
-  en: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"
+"{player} drives {bus}, which you do not have: another bus is shown in its place":
+  en: "{player} drives {bus}, which you do not have: another bus is shown in its place"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place":
   en: "Your bus is not sent to the other players ({why}): they see a stand-in in its place"
 "WebSocket host 1":
@@ -9856,6 +10002,64 @@ _version: 2
   en: "Random bus"
 "A random bus of the ones shown, with one of its paints":
   en: "A random bus of the ones shown, with one of its paints"
+"Random duty":
+  en: "Random duty"
+"Picks a line, a tour, a trip and a bus that suits them":
+  en: "Picks a line, a tour, a trip and a bus that suits them"
+"Limits of the random duty":
+  en: "Limits of the random duty"
+"Any time":
+  en: "Any time"
+"Within the next hour":
+  en: "Within the next hour"
+"Midday":
+  en: "Midday"
+"Length of the duty":
+  en: "Length of the duty"
+"Weekly roster":
+  en: "Weekly roster"
+"A week of shifts from this map's own timetable, from the date of the Drive page on.":
+  en: "A week of shifts from this map's own timetable, from the date of the Drive page on."
+"This free-drive roster is separate from Career's Your roster: skipping or swapping a shift costs nothing.":
+  en: "This free-drive roster is separate from Career's Your roster: skipping or swapping a shift costs nothing."
+"Shifts a week":
+  en: "Shifts a week"
+"Propose a week":
+  en: "Propose a week"
+"Propose a new week in place of this one?":
+  en: "Propose a new week in place of this one?"
+"Early shift":
+  en: "Early shift"
+"Late shift":
+  en: "Late shift"
+"Night shift":
+  en: "Night shift"
+"Day off":
+  en: "Day off"
+"Next shift":
+  en: "Next shift"
+"Set up":
+  en: "Set up"
+"All shifts of this week are done.":
+  en: "All shifts of this week are done."
+"This map has no shifts for this week.":
+  en: "This map has no shifts for this week."
+"This shift is no longer in the timetable: swap it for another.":
+  en: "This shift is no longer in the timetable: swap it for another."
+"Any length":
+  en: "Any length"
+"Up to 1.5 hours":
+  en: "Up to 1.5 hours"
+"1.5 to 4 hours":
+  en: "1.5 to 4 hours"
+"More than 4 hours":
+  en: "More than 4 hours"
+"Starred buses only":
+  en: "Starred buses only"
+"No duty of this map fits: allow another time or length.":
+  en: "No duty of this map fits: allow another time or length."
+"None of these buses can drive on this map: your bus stays.":
+  en: "None of these buses can drive on this map: your bus stays."
 "Announcements":
   en: "Announcements"
 "How loud the stop announcements of the bus you drive are":
@@ -9892,6 +10096,16 @@ _version: 2
   en: "IBIS: line {line}, route {route}"
 "Mirror panels with the indicators":
   en: "Mirror panels with the indicators"
+"Parking aid":
+  en: "Parking aid"
+"Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on":
+  en: "Beeps that get faster the closer something is, and a small picture of the road behind while reversing. A bus with sensors or a camera of its own keeps those. The sensors need collisions with objects or vehicles turned on"
+"Sensors behind":
+  en: "Sensors behind"
+"Sensors and camera behind":
+  en: "Sensors and camera behind"
+"Behind, and sensors in front":
+  en: "Behind, and sensors in front"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them":
   en: "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"
 "No auto announce":
@@ -10020,6 +10234,28 @@ _version: 2
   en: "Replay"
 "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)":
   en: "Replay: {time} ago (Space: hold, arrows: 5 s, Esc: end)"
+"Saved replays...":
+  en: "Saved replays..."
+"No saved replays yet":
+  en: "No saved replays yet"
+"No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record":
+  en: "No saved replays yet: bind Replay under Controls → Keyboard → App shortcuts to record"
+"Watch a drive you saved again":
+  en: "Watch a drive you saved again"
+"S: save this replay":
+  en: "S: save this replay"
+"Replay saved: {name}":
+  en: "Replay saved: {name}"
+"The replay could not be saved: {error}":
+  en: "The replay could not be saved: {error}"
+"The replay cannot be read (saved by openOMSI {version})":
+  en: "The replay cannot be read (saved by openOMSI {version})"
+"Not installed here: {name}":
+  en: "Not installed here: {name}"
+"This replay was made on the map {name}: start a drive there first":
+  en: "This replay was made on the map {name}: start a drive there first"
+"This replay needs the bus {name}: take it and open the replay again":
+  en: "This replay needs the bus {name}: take it and open the replay again"
 "Nothing recorded yet":
   en: "Nothing recorded yet"
 "The replay needs a bus with you at the wheel":
@@ -10076,6 +10312,10 @@ _version: 2
   en: "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does":
   en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
+"Cyclists in the traffic":
+  en: "Cyclists in the traffic"
+"On quiet streets some of the random traffic rides a bicycle, on maps that bring no bicycles of their own":
+  en: "On quiet streets some of the random traffic rides a bicycle, on maps that bring no bicycles of their own"
 "Quiet and busy days":
   en: "Quiet and busy days"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
@@ -10270,6 +10510,42 @@ _version: 2
   en: "Hand the bus over and back, with everybody aboard"
 "Drive as an extra bus":
   en: "Drive as an extra bus"
+"Departure check":
+  en: "Departure check"
+"At the start of a duty a short list of what a driver looks at before leaving: lights, indicators, doors, mirrors, dirt and damage. It can be skipped":
+  en: "At the start of a duty a short list of what a driver looks at before leaving: lights, indicators, doors, mirrors, dirt and damage. It can be skipped"
+"Damage":
+  en: "Damage"
+"Wash the bus":
+  en: "Wash the bus"
+"Repair the bus":
+  en: "Repair the bus"
+"Skip the check":
+  en: "Skip the check"
+"Check the bus before you leave: {n} things to look at (see the pause menu)":
+  en: "Check the bus before you leave: {n} things to look at (see the pause menu)"
+"Checked. Wash or repair the bus in the pause menu, or leave as it is":
+  en: "Checked. Wash or repair the bus in the pause menu, or leave as it is"
+"The bus is checked. Have a good trip!":
+  en: "The bus is checked. Have a good trip!"
+"Wait for help after a breakdown":
+  en: "Wait for help after a breakdown"
+"The game menu gets a line to call the control centre: the workshop or another bus comes after some minutes, and the trip report does not count that delay":
+  en: "The game menu gets a line to call the control centre: the workshop or another bus comes after some minutes, and the trip report does not count that delay"
+"Call the control centre...":
+  en: "Call the control centre..."
+"Help is on its way: about {minutes} min":
+  en: "Help is on its way: about {minutes} min"
+"The workshop comes to the bus: about {minutes} min":
+  en: "The workshop comes to the bus: about {minutes} min"
+"Another bus takes over: about {minutes} min":
+  en: "Another bus takes over: about {minutes} min"
+"Nothing is broken on this bus":
+  en: "Nothing is broken on this bus"
+"The workshop has repaired the bus":
+  en: "The workshop has repaired the bus"
+"Delayed by a breakdown":
+  en: "Delayed by a breakdown"
 "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place":
   en: "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place"
 "Set up my game":
@@ -10346,6 +10622,20 @@ _version: 2
   en: "Next time: keep an eye on the departure times"
 "Next time: brake earlier and take the bends more gently":
   en: "Next time: brake earlier and take the bends more gently"
+"Eco driving":
+  en: "Eco driving"
+"Hard acceleration":
+  en: "Hard acceleration"
+"Late braking":
+  en: "Late braking"
+"Long idling":
+  en: "Long idling"
+"To save fuel: pull away more gently":
+  en: "To save fuel: pull away more gently"
+"To save fuel: let the bus roll up to the stop and brake less":
+  en: "To save fuel: let the bus roll up to the stop and brake less"
+"To save fuel: switch the engine off on a long wait":
+  en: "To save fuel: switch the engine off on a long wait"
 "Next time: keep more distance and close the doors before you go":
   en: "Next time: keep more distance and close the doors before you go"
 "Next time: look after the heating, the saloon lights and a gentle ride":
@@ -10482,6 +10772,32 @@ _version: 2
   en: "Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start"
 "How loud the passengers speak":
   en: "How loud the passengers speak"
+"Spoken directions":
+  en: "Spoken directions"
+"How loud the navigator tells you where to turn, at which roundabout exit to leave and on which side your stop is; 0 is off. With Windows' own voices, in the game's language":
+  en: "How loud the navigator tells you where to turn, at which roundabout exit to leave and on which side your stop is; 0 is off. With Windows' own voices, in the game's language"
+"Your stop is on the right":
+  en: "Your stop is on the right"
+"Your stop is on the left":
+  en: "Your stop is on the left"
+"In {distance}, take exit {number} at the roundabout":
+  en: "In {distance}, take exit {number} at the roundabout"
+"At the roundabout, take exit {number}":
+  en: "At the roundabout, take exit {number}"
+"In {distance}, turn left":
+  en: "In {distance}, turn left"
+"In {distance}, turn right":
+  en: "In {distance}, turn right"
+"In {distance}, turn round":
+  en: "In {distance}, turn round"
+"Turn left now":
+  en: "Turn left now"
+"Turn right now":
+  en: "Turn right now"
+"Turn round now":
+  en: "Turn round now"
+"Windows has no voice for this language: no spoken directions":
+  en: "Windows has no voice for this language: no spoken directions"
 "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you.":
   en: "Autopilot: you stay at the wheel and the bus drives itself, once the engine runs, a gear is in and the parking brake is off. A pedal or the wheel gives it back to you."
 "The autopilot waits until the ramp is back in":
@@ -11076,3 +11392,83 @@ _version: 2
   en: "They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not."
 "Sign in to Steam under Setup with the same account, then check again.":
   en: "Sign in to Steam under Setup with the same account, then check again."
+"Mods of this session":
+  en: "Mods of this session"
+"What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here.":
+  en: "What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here."
+"Buses of the players":
+  en: "Buses of the players"
+"Nobody drives a bus yet.":
+  en: "Nobody drives a bus yet."
+"Objects and splines of the map":
+  en: "Objects and splines of the map"
+"AI traffic":
+  en: "AI traffic"
+"Shown as another bus":
+  en: "Shown as another bus"
+"Shown as a green box":
+  en: "Shown as a green box"
+"Install it before you join":
+  en: "Install it before you join"
+"Not shown until you install it":
+  en: "Not shown until you install it"
+"Downloaded for this session":
+  en: "Downloaded for this session"
+"Mod page":
+  en: "Mod page"
+"{n} of {all} missing":
+  en: "{n} of {all} missing"
+"All {all} installed":
+  en: "All {all} installed"
+"and {n} more":
+  en: "and {n} more"
+"The host could not say what its map uses.":
+  en: "The host could not say what its map uses."
+"Looking up what the map uses...":
+  en: "Looking up what the map uses..."
+"Download what the authors allow ({n}, {size})":
+  en: "Download what the authors allow ({n}, {size})"
+"Kept apart from your own mods, for multiplayer only.":
+  en: "Kept apart from your own mods, for multiplayer only."
+"Download what the authors allow":
+  en: "Download what the authors allow"
+"Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it.":
+  en: "Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it."
+"In this launcher their buses are not downloaded yet: one you lack is shown as another bus.":
+  en: "In this launcher their buses are not downloaded yet: one you lack is shown as another bus."
+"This host passes no mods on.":
+  en: "This host passes no mods on."
+"Download and continue":
+  en: "Download and continue"
+"Share mods with other players":
+  en: "Share mods with other players"
+"Off: your bus stays on this computer and nothing is downloaded. On: only mods whose author allows it go from player to player. Applies from the next start of the game.":
+  en: "Off: your bus stays on this computer and nothing is downloaded. On: only mods whose author allows it go from player to player. Applies from the next start of the game."
+"Your bus {bus}: its author allows sharing it.":
+  en: "Your bus {bus}: its author allows sharing it."
+"Your bus {bus}: its author has not allowed sharing it, so it stays here.":
+  en: "Your bus {bus}: its author has not allowed sharing it, so it stays here."
+"Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.":
+  en: "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go."
+"Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.":
+  en: "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours."
+"A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.":
+  en: "A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first."
+"Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files.":
+  en: "Your bus is encrypted on its way and sealed on the server, but the key is there too: whoever runs that server can read its files."
+"What comes from others is checked, kept apart from your own mods and never replaces them.":
+  en: "What comes from others is checked, kept apart from your own mods and never replaces them."
+"You can turn this off at any time. If these terms change, you are asked again.":
+  en: "You can turn this off at any time. If these terms change, you are asked again."
+"Turn on sharing":
+  en: "Turn on sharing"
+"How authors allow it":
+  en: "How authors allow it"
+"I have read this and agree":
+  en: "I have read this and agree"
+"Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.":
+  en: "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared."
+"The server has your bus ({name}): the others see it once an admin there approves it":
+  en: "The server has your bus ({name}): the others see it once an admin there approves it"
+"An admin of this server refused your bus ({name}): the others see another one in its place":
+  en: "An admin of this server refused your bus ({name}): the others see another one in its place"

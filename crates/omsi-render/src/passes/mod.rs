@@ -18,6 +18,7 @@ mod prepass;
 mod setup;
 mod shadow;
 mod shadow_plan;
+mod shadow_sweep;
 mod submit;
 
 pub(crate) use batch::DrawPlan;
@@ -31,6 +32,7 @@ pub(crate) use prepass::occlusion_reach;
 pub(crate) use setup::{glass_picture_needed, skin_out_of_sight};
 pub(crate) use shadow::{CabinMotion, LampTiles};
 pub(crate) use shadow_plan::ShadowPlan;
+pub(crate) use shadow_sweep::SunSweep;
 
 /// The frame's switches from the environment: read once at the start of every frame
 /// (`omsi_cfg::flags`), not wherever they are tested.
@@ -48,6 +50,7 @@ pub(crate) struct FrameEnv {
     pub no_ao_reach: bool,
     pub shadow_near_every_frame: bool,
     pub shadow_far_every_frame: bool,
+    pub no_shadow_sweep: bool,
     pub lamp_shadows_every_frame: bool,
     pub debug_shadow_far: bool,
     pub debug_view_lamps: bool,
@@ -94,6 +97,7 @@ impl FrameEnv {
             no_ao_reach: omsi_cfg::flags::OMSI_NO_AO_REACH.is_set(),
             shadow_near_every_frame: omsi_cfg::flags::OMSI_SHADOW_NEAR_EVERY_FRAME.is_set(),
             shadow_far_every_frame: omsi_cfg::flags::OMSI_SHADOW_FAR_EVERY_FRAME.is_set(),
+            no_shadow_sweep: omsi_cfg::flags::OMSI_NO_SHADOW_SWEEP.is_set(),
             lamp_shadows_every_frame: omsi_cfg::flags::OMSI_LAMP_SHADOWS_EVERY_FRAME.is_set(),
             debug_shadow_far: omsi_cfg::flags::OMSI_DEBUG_SHADOW_FAR.is_set(),
             debug_view_lamps: omsi_cfg::flags::OMSI_DEBUG_VIEW_LAMPS.is_set(),

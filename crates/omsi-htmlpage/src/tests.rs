@@ -227,6 +227,25 @@ fn a_click_can_press_a_trigger() {
     assert!(r.take_triggers().is_empty());
 }
 
+#[test]
+fn a_background_display_handles_a_click_after_a_pending_frame_in_order() {
+    let html = "<body style='margin:0'><button style='padding:0;width:30px;height:10px' onclick=\"omsi.trigger('door_1'); omsi.setVar('seen', 2)\">Door</button><script>
+        omsi.update = () => omsi.setVar('seen', 1);
+    </script></body>";
+    let mut r = EngineRenderer::new(60, 20, html);
+    r.set_background();
+    r.set_vars(&[("speed".to_owned(), 1.0)], &[]);
+    assert!(r.poll_frame().is_none());
+    click(&mut r, 5.0, 5.0);
+    assert_eq!(r.take_triggers(), ["door_1"]);
+    assert_eq!(
+        r.take_events(),
+        [("seen".into(), 1.0), ("seen".into(), 2.0)]
+    );
+    assert!(r.poll_frame().is_some());
+    assert!(r.take_triggers().is_empty() && r.take_events().is_empty());
+}
+
 fn map(items: Vec<(&str, omsi_sim::vehicle_api::ApiValue)>) -> omsi_sim::vehicle_api::ApiValue {
     omsi_sim::vehicle_api::ApiValue::Map(
         items.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
@@ -1209,4 +1228,48 @@ fn install_decoder() {
             })
             .map_err(|e| e.to_string())
     });
+}
+
+#[test]
+fn collecting_a_finished_picture_preserves_page_events() {
+    let mut page = EngineRenderer::new(
+        8,
+        8,
+        "<script>omsi.update = (u) => omsi.setVar('seen', u.vars.num.speed);</script>",
+    );
+    page.set_background();
+    page.set_vars(&[("speed".into(), 42.0)], &[]);
+    assert!(page.poll_frame().is_none());
+    // A synchronous call waits behind the queued job.
+    page.node_count();
+    assert_eq!(page.take_finished_frame().unwrap().len(), 8 * 8 * 4);
+    assert!(page.take_finished_frame().is_none());
+    assert_eq!(page.take_events(), [("seen".into(), 42.0)]);
+    assert!(page.take_events().is_empty());
+}
+
+/// A page in the background shows and does what it would with the game waiting for it.
+#[test]
+fn a_page_in_the_background_ends_up_the_same() {
+    let html = "<body style='margin:0;background:#000;color:#fff'><p id='a'>0</p><script>
+        omsi.update = (u) => {
+            document.getElementById('a').textContent = String(u.vars.num.speed);
+            omsi.setVar('seen', u.vars.num.speed);
+        };</script></body>";
+    let vars = [("speed".to_string(), 42.0)];
+    let mut waited = EngineRenderer::new(64, 32, html);
+    waited.set_vars(&vars, &[]);
+    let events = waited.take_events();
+    let picture = waited.poll_frame().unwrap();
+
+    let mut page = EngineRenderer::new(64, 32, html);
+    page.set_background();
+    page.set_vars(&vars, &[]);
+    assert!(page.poll_frame().is_none(), "nothing is waited for");
+    while page.busy() {
+        std::thread::yield_now();
+    }
+    assert_eq!(page.take_events(), events);
+    assert_eq!(page.take_events(), []);
+    assert_eq!(page.poll_frame(), Some(picture));
 }

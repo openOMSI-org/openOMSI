@@ -23,10 +23,12 @@ pub mod profiler;
 pub use audit::{Audit, Entry};
 pub use auth::{Auth, AuthCfg, LoginError, Passwords, SessionInfo};
 pub use http::{ProxyHeader, WebCfg, WebMode};
-pub use hub::{Actor, BanView, Hub, Job, OpRecord, Origin, Outcome, ServerState, Snapshot, Status};
+pub use hub::{
+    Actor, BanView, Hub, Job, ModView, OpRecord, Origin, Outcome, ServerState, Snapshot, Status,
+};
 pub use op::{
     BanScope, MAX_BAN_HOURS, Op, PASSENGER_DENSITY_MAX, Target, TrafficOp, WeatherOp, clean,
-    passenger_density, weather_file_ok,
+    mod_id, passenger_density, weather_file_ok,
 };
 pub use perm::{Perm, Role};
 pub use players::{Player, PlayerState, TargetError, resolve, search};

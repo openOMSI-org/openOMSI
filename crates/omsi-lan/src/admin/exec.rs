@@ -61,7 +61,8 @@ pub fn perm_of(a: &Action) -> Perm {
             scope: crate::bans::Scope::Owner,
             ..
         }
-        | Action::Unban(_) => Perm::World,
+        | Action::Unban(_)
+        | Action::Mod { .. } => Perm::World,
         // (moving other players' buses - admins' too - is the admin's)
         Action::Bring(_) | Action::BringAll => Perm::World,
         Action::Duty { .. } | Action::DutyOff(_) | Action::Say(_) | Action::Tell { .. } => {
@@ -96,6 +97,10 @@ pub fn action_of(op: &Op) -> Action {
             why: reason.clone(),
         },
         Op::Unban(id) => Action::Unban(id.clone()),
+        Op::Mod { id, ok } => Action::Mod {
+            id: id.clone(),
+            ok: *ok,
+        },
         Op::Say(t) => Action::Say(t.clone()),
         Op::Tell { target, text } => Action::Tell {
             id: target.id,
@@ -199,8 +204,23 @@ pub fn publish(
         server,
         players,
         bans: super::ban::views(),
+        mods: mods(lan),
         at: Some(std::time::Instant::now()),
     });
+}
+
+/// The mods players sent (`mods::vehicles::mods`), each with who drives it now.
+pub fn mods(lan: &LanSession) -> Vec<omsi_admin::ModView> {
+    let mut all = crate::mods::vehicles::mods();
+    for m in &mut all {
+        let drives = |p: &&omsi_net::Peer| p.pose.content == m.id;
+        m.from = lan
+            .peers()
+            .filter(drives)
+            .map(|p| omsi_admin::clean(&p.pose.name, 64))
+            .collect();
+    }
+    all
 }
 
 /// How the records name a player's game.
@@ -482,6 +502,10 @@ pub fn exec(
             }
         }
         Action::Unban(id) => match super::ban::unban(lan, id) {
+            Ok(m) => Done(Outcome::applied(m)),
+            Err(e) => Done(Outcome::rejected(e)),
+        },
+        Action::Mod { id, ok } => match crate::mods::vehicles::decide(id, *ok, &actor.label) {
             Ok(m) => Done(Outcome::applied(m)),
             Err(e) => Done(Outcome::rejected(e)),
         },

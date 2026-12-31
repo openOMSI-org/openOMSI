@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// The operations the panel may send (`omsi_admin::Op`'s names).
 pub const PANEL_OPS: &[&str] = &[
-    "clock", "weather", "kick", "ban", "hwban", "unban", "say", "tell",
+    "clock", "weather", "kick", "ban", "hwban", "unban", "mod", "say", "tell",
 ];
 
 #[derive(Default)]

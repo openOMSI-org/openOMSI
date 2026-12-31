@@ -173,6 +173,7 @@ impl App {
         self.player = None;
         self.camera = None;
         self.session.placed.clear();
+        self.session.depot_ids = Default::default();
         self.session.traffic = None;
         self.session.humans = None;
         self.session.scenery = Default::default();

@@ -201,6 +201,7 @@ impl Offscreen<'_> {
                 dt,
                 false,
                 player.as_ref(),
+                self.duty.as_ref(),
                 remotes_off,
                 &[],
                 rail,

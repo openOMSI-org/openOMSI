@@ -146,6 +146,14 @@ impl PreparedPlayer {
         })
     }
 
+    /// The whole vehicle's length (m), its coupled parts with it.
+    pub(crate) fn length(&self) -> f64 {
+        std::iter::once(&self.ty)
+            .chain(self.parts.iter().map(|p| &p.0))
+            .map(|t| t.def.bounding_box.map_or(12.0, |b| b[1] as f64))
+            .sum()
+    }
+
     pub(crate) fn of_type(
         root: &Path,
         ty: Arc<omsi_sim::VehicleType>,
@@ -197,9 +205,14 @@ pub(crate) struct PendingPlacement {
     pub(crate) replace: Option<u64>,
     /// The driven vehicle read again from its files (the menu's reload).
     pub(crate) reload: bool,
+    /// Sent in place of a broken-down bus: its passengers change over into it.
+    pub(crate) change_over: bool,
     pub(crate) heading: f64,
     /// A server's parked bus taken over (`on_foot::parked`): its number.
     pub(crate) taken: Option<u32>,
+    /// The free bays of the depot it may be parked in (`depot_visit`); empty: put down with
+    /// the mouse.
+    pub(crate) bays: Vec<omsi_map::global::Bay>,
 }
 
 /// Choose the player's fleet number and registration before the script VM runs `{init}`.

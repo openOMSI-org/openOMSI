@@ -32,6 +32,9 @@ const T = {
     bans: "Banned machines", "bans-hint": "Lifting a ban is for an admin. A ban in \"all my sessions\" is in your account's list (~/.openomsi/bans-owner.json) and holds in every session you host.",
     noBans: "Nobody is banned.", lift: "Lift the ban", scopeSession: "this session", scopeAll: "all sessions", ends: "ends", noName: "unknown name",
     confirmHwban: "Ban the machine of {name} (number {id}, connection {conn}) in {scope}, {span}?", confirmLift: "Lift the ban of {name}?",
+    mods: "Players' mods", "mods-hint": "Buses players brought that this server does not have. Nobody else gets one before you approve it.", noMods: "Nothing is waiting.",
+    approve: "Approve", refuse: "Refuse", waits: "waits for you", approved: "approved", refused: "refused", author: "Author", noAuthor: "not named", drivenBy: "Driven by",
+    confirmRefuse: "Refuse {name}? It is deleted here and not taken again.",
   },
   pt: {
     title: "Administração do servidor", logout: "Sair", login: "Entrar", password: "Senha de admin, moderador ou despachante", enter: "Entrar",
@@ -61,6 +64,9 @@ const T = {
     bans: "Máquinas banidas", "bans-hint": "Só o admin tira um banimento. Um banimento em \"todas as minhas sessões\" fica na lista da sua conta (~/.openomsi/bans-owner.json) e vale em toda sessão que você hospeda.",
     noBans: "Ninguém banido.", lift: "Tirar o banimento", scopeSession: "esta sessão", scopeAll: "todas as sessões", ends: "termina", noName: "nome desconhecido",
     confirmHwban: "Banir a máquina de {name} (número {id}, conexão {conn}) em {scope}, {span}?", confirmLift: "Tirar o banimento de {name}?",
+    mods: "Mods dos jogadores", "mods-hint": "Ônibus que os jogadores trouxeram e este servidor não tem. Ninguém mais recebe nenhum antes de você aprovar.", noMods: "Nada esperando.",
+    approve: "Aprovar", refuse: "Recusar", waits: "espera você", approved: "aprovado", refused: "recusado", author: "Autor", noAuthor: "sem nome", drivenBy: "Quem dirige",
+    confirmRefuse: "Recusar {name}? Ele é apagado daqui e não é aceito de novo.",
   },
 };
 
@@ -72,7 +78,7 @@ const t = (k, vars) => {
   return s;
 };
 
-const S = { token: sessionStorage.getItem("token") || "", session: null, server: null, players: [], bans: [], selected: null, ops: new Map(), audit: 0, timer: 0, failures: 0 };
+const S = { token: sessionStorage.getItem("token") || "", session: null, server: null, players: [], bans: [], mods: [], selected: null, ops: new Map(), audit: 0, timer: 0, failures: 0 };
 
 function translate() {
   document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
@@ -175,11 +181,12 @@ async function refresh() {
   const run = (S.run = (S.run || 0) + 1);
   if (!document.hidden) {
     const q = encodeURIComponent($("search").value.trim());
-    const [st, pl, ev, bn] = await Promise.all([api("GET", "/api/admin/state"), api("GET", "/api/admin/players?q=" + q), api("GET", "/api/admin/events?audit_after=" + S.audit), may("moderate") ? api("GET", "/api/admin/bans") : null]);
+    const [st, pl, ev, bn, md] = await Promise.all([api("GET", "/api/admin/state"), api("GET", "/api/admin/players?q=" + q), api("GET", "/api/admin/events?audit_after=" + S.audit), may("moderate") ? api("GET", "/api/admin/bans") : null, may("world") ? api("GET", "/api/admin/mods") : null]);
     if (!S.token) return;
     if (st && st.status === 200) { S.session = st.data.session; S.server = st.data.server; S.age = st.data.age_ms; }
     if (pl && pl.status === 200) { S.players = pl.data.players; S.total = pl.data.total; }
     if (bn && bn.status === 200) S.bans = bn.data.bans;
+    if (md && md.status === 200) S.mods = md.data.mods;
     // the player picked, when the search does not show them: still here, on the same connection?
     S.selHere = null;
     if (S.selected && !S.players.some((p) => p.id === S.selected.id)) {
@@ -225,6 +232,7 @@ function render() {
   $("weather-lock").hidden = !s.metar;
   $("pax-off").hidden = s.passengers;
   $("bans-card").hidden = !may("moderate");
+  $("mods-card").hidden = !may("world");
   document.querySelectorAll("[data-perm]").forEach((b) => { b.disabled = !may(b.dataset.perm); });
   ["clock-go", "hour-back", "hour-on", "speed-go"].forEach((id) => { if (s.real_time) $(id).disabled = true; });
   ["weather-next", "weather-go"].forEach((id) => { if (s.metar) $(id).disabled = true; });
@@ -237,6 +245,7 @@ function render() {
   if (document.activeElement !== $("clock") && !$("clock").value) $("clock").value = s.time;
   renderPlayers();
   renderBans();
+  renderMods();
   renderEvents();
 }
 
@@ -264,6 +273,45 @@ function renderBans() {
       lift.addEventListener("click", () => confirmThen(t("confirmLift", { name: b.name || t("noName") }), () => op({ op: "unban", id: b.id })));
       li.append(lift);
     }
+    ul.append(li);
+  }
+}
+
+function renderMods() {
+  // (drawn again only when it changed: a button about to be pressed stays where it is)
+  const sign = lang + JSON.stringify(S.mods), ul = $("mods");
+  if (ul.dataset.sign === sign) return;
+  ul.dataset.sign = sign;
+  ul.replaceChildren();
+  const waiting = S.mods.filter((m) => m.ok === null).length;
+  $("mods-count").textContent = String(waiting);
+  if (!S.mods.length) {
+    const li = document.createElement("li");
+    li.textContent = t("noMods");
+    ul.append(li);
+  }
+  for (const m of S.mods) {
+    const li = document.createElement("li");
+    const name = document.createElement("div");
+    name.textContent = m.bus + " [" + t(m.ok === null ? "waits" : m.ok ? "approved" : "refused") + "]";
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = [t("author") + ": " + (m.author || t("noAuthor")), m.link, m.bytes ? Math.max(1, Math.round(m.bytes / 1e6)) + " MB" : "",
+      m.from.length ? t("drivenBy") + ": " + m.from.join(", ") : "", m.by].filter(Boolean).join(" · ");
+    const words = document.createElement("div");
+    words.className = "row";
+    li.append(name, meta, words);
+    const word = (ok) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = t(ok ? "approve" : "refuse");
+      if (!ok) b.className = "danger";
+      const send = () => op({ op: "mod", id: m.id, ok });
+      b.addEventListener("click", ok ? send : () => confirmThen(t("confirmRefuse", { name: m.bus }), send));
+      words.append(b);
+    };
+    if (m.ok !== true) word(true);
+    if (m.ok !== false) word(false);
     ul.append(li);
   }
 }

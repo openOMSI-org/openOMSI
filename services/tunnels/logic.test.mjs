@@ -1,7 +1,7 @@
 // node --test services/tunnels
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Tunnels, GRACE_MS, MAX_OPEN, MAX_PER_SOURCE, OPENS_PER_HOUR, SWEEP_MS, readCapped } from "./logic.js";
+import { Tunnels, GRACE_MS, MAX_OPEN, MAX_PER_SOURCE, OPENS_PER_HOUR, SWEEP_MS, MAX_PAGE, probe, readCapped } from "./logic.js";
 
 // (others run meanwhile, as during a real wait)
 const tick = () => new Promise(setImmediate);
@@ -152,6 +152,19 @@ test("openings and closings during a sweep keep their places and the alarm", asy
   const [, late] = await Promise.all([t.sweep(now + 3600001), t.open("b", now + 3600001)]);
   assert.equal(late.status, 200);
   assert.ok(storage.alarm && (await storage.get("salt")));
+});
+
+test("a server with a large fleet answers the probe", async () => {
+  const at = (status, body) => probe("https://x", async () => new Response(body, { status }));
+  const fleet = Array.from({ length: 256 }, (_, i) => ({ bus: `Vehicles/Bus ${i}/bus.bus`, paints: Array.from({ length: 128 }, (_, p) => `Repaint ${p} of the depot`) }));
+  const page = JSON.stringify({ name: "A server", max_players: 64, fleet });
+  assert.ok(page.length > 800_000 && page.length < MAX_PAGE);
+  assert.equal(await at(200, page), true);
+  assert.equal(await at(200, "x".repeat(MAX_PAGE + 1)), true);
+  assert.equal(await at(200, "<html>"), false);
+  assert.equal(await at(200, '{"name":"x"}'), false);
+  assert.equal(await at(502, page), false);
+  assert.equal(await probe("https://x", async () => { throw new Error("gone"); }), false);
 });
 
 test("a body over the limit is not read to its end", async () => {

@@ -473,6 +473,12 @@ impl SoundSet {
     /// The share of the announcements (the settings' slider, #4402): 1 leaves the file's own
     /// volumes, 0 silences what the scripts announce with `(T.F.)` - and only that. Coupled
     /// parts follow.
+    /// An announcement of the bus is being heard.
+    pub fn announcing(&self, engine: &AudioEngine) -> bool {
+        let heard = |s: &RuntimeSound| s.announce && s.voice.is_some_and(|v| engine.is_playing(v));
+        self.sounds.iter().any(heard) || self.parts.iter().any(|p| p.1.announcing(engine))
+    }
+
     pub fn set_announce_gain(&mut self, gain: f32) {
         self.announce = gain.clamp(0.0, 2.0);
         for (_, p) in &mut self.parts {

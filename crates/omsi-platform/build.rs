@@ -56,7 +56,12 @@ fn version(git: &dyn Fn(&[&str]) -> Option<String>) -> String {
             .max()
     };
     let n = last(&["tag", "-l", "--points-at", "HEAD", &pattern])
-        .or_else(|| last(&["tag", "-l", &pattern]).map(|n| n + 1))
+        .or_else(|| {
+            last(&["tag", "-l", &pattern]).map(|n| match n + 1 {
+                67 => 68,
+                next => next,
+            })
+        })
         .unwrap_or(0);
     format!("{base}.{n}")
 }

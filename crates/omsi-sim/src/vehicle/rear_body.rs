@@ -135,7 +135,14 @@ impl VehicleInstance {
         } else {
             rear.set_load(&part.riders);
         }
-        let joint = self.rear_joint();
+        let mut joint = self.rear_joint();
+        // the joint of a bus pushed by its rear section is damped by hydraulic cylinders; one
+        // pulled by its front section can do without (ATG 2011, "Articulation control systems",
+        // p. 1). A script that declares the damping has the word on it, 0 included
+        let pushed = rear_driven > 0.0;
+        if front.realistic && joint.bus_joint() && pushed && part.v_damping.is_none() {
+            joint.yaw_damping = crate::rigid::joint::hydraulic_damping(front.forward_speed());
+        }
         // (the rear section's turning line, from the front's steering and the joint's angle as
         // they stand, as the follower took it)
         let curvature = part.body_curvature(

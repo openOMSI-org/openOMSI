@@ -10,6 +10,7 @@ import { loadCompanies, loadDepot, mapName } from '../data.js';
 import { logoUrl } from '../company-model.js';
 import { CHARACTERS } from '../career-text.js';
 import { initials, weekBars, inspectionLeft, repairPrice } from '../career-model.js';
+import { VisitDepot } from './depot.js';
 import { act, Bar, cash, Entries, LineSign } from './career.js';
 
 const TABS = [['accounts', 'Accounts'], ['buses', 'Buses'], ['staff', 'Drivers'], ['lines', 'Lines'], ['depots', 'Depots']];
@@ -229,6 +230,7 @@ function Depots({ view }) {
         <div class="stack">
           <div class="yard" aria-hidden="true">${Array.from({ length: d.places }, (_, i) => html`<span class=${i < used ? 'taken' : ''}><${Icon} name="bus" size=${18} /></span>`)}</div>
           <div class="row wrap">
+            <${VisitDepot} kind="primary" />
             <${Button} icon="plus" disabled=${c.money < p.place || d.places >= 20} onClick=${() => build('place')}>${t('One more place')}, ${cash(p.place)}</${Button}>
             ${d.workshop ? html`<${Tag} kind="ok">${t('Workshop')}</${Tag}>` : html`<${Button} icon="repair" title="Repairs at half the price" disabled=${c.money < p.workshop} onClick=${() => build('workshop')}>${t('Workshop')}, ${cash(p.workshop)}</${Button}>`}
             ${d.chargers ? html`<${Tag} kind="ok">${t('Chargers')}</${Tag}>` : html`<${Button} icon="bolt" title="Electric buses can move in, and their energy costs less" disabled=${c.money < p.chargers} onClick=${() => build('chargers')}>${t('Chargers')}, ${cash(p.chargers)}</${Button}>`}

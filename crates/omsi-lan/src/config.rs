@@ -33,6 +33,8 @@ pub struct LanConfig {
     pub lan_ws_fallback: Option<String>,
     /// Per-session authorization to fetch a server-selected vehicle package.
     pub allow_server_fleet: bool,
+    /// The player's answer at this join: fetch what the host may pass on.
+    pub take_host_mods: bool,
     /// A dedicated server (`--server`).
     pub server: bool,
     /// Fatal verification/download error for the selected server vehicle. Never

@@ -29,6 +29,7 @@ import { Onboarding } from './mobile/onboarding.js';
 import { AutoSetupDialog } from './pages/auto-setup.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
 import { CrashReportsQuestion } from './crash-reports.js';
+import { SessionMods } from './session-mods.js';
 import { StoreUpdateDialog, UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
 import { HomePage } from './pages/home.js';
@@ -107,7 +108,7 @@ function App() {
   if (!s.ready) {
     return html`<div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }
-  if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${AutoSetupDialog} /><${GameEndDialogs} /><${CrashReportsQuestion} /><${UpdateDialog} /><${StoreUpdateDialog} /><${Toasts} />`;
+  if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${AutoSetupDialog} /><${GameEndDialogs} /><${CrashReportsQuestion} /><${SessionMods} /><${UpdateDialog} /><${StoreUpdateDialog} /><${Toasts} />`;
   if (s.onboarding) return html`<${FirstStart} /><${Toasts} />`;
   const page = PAGES.find((x) => x && x[0] === s.page) || PAGES[0];
   const Page = page[3];
@@ -123,6 +124,7 @@ function App() {
     <${AutoSetupDialog} />
     <${GameEndDialogs} />
     <${CrashReportsQuestion} />
+    <${SessionMods} />
     <${UpdateDialog} />
     <${ChangelogDialog} />
     <${Toasts} />

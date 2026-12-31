@@ -1279,43 +1279,10 @@ fn a_shallow_crossing_is_a_long_meeting_place() {
     assert!(square.before <= 3.0 && square.after <= 3.0, "{square:?}");
     // at 20° the centre lines stay within 2.6 m for 2.6 / sin 20° ≈ 7.6 m either side
     assert!(shallow.before >= 7.0 && shallow.after >= 7.0, "{shallow:?}");
+    assert!(!square.joins && !shallow.joins);
 }
 
-#[test]
-fn a_driver_with_a_choice_keeps_out_of_a_dead_end() {
-    // a lane that forks: one way ends after 50 m, the other runs round a long loop
-    let a = LaneBuilder::arc(DVec3::ZERO, 0.0, 30.0, 0.0, 0.0, LaneKind::Street, 3.0);
-    let dead = LaneBuilder::arc(
-        DVec3::new(0.0, 30.0, 0.0),
-        10.0,
-        50.0,
-        0.0,
-        0.0,
-        LaneKind::Street,
-        3.0,
-    );
-    let on = LaneBuilder::arc(
-        DVec3::new(0.0, 30.0, 0.0),
-        350.0,
-        700.0,
-        0.0,
-        0.0,
-        LaneKind::Street,
-        3.0,
-    );
-    let mut net = Network {
-        lanes: vec![a, dead, on],
-        ..Default::default()
-    };
-    net.link(1.5);
-    assert_eq!(net.lanes[0].next.len(), 2);
-    assert!(net.reach[1] < DEAD_END && net.reach[0] >= DEAD_END && net.reach[2] >= DEAD_END);
-    for seed in 1..40 {
-        let mut car = AiState::new(0, 0.0, seed);
-        car.plan_next(&net);
-        assert_eq!(car.planned_next, Some(2), "seed {seed}");
-    }
-}
+mod road_ends;
 
 #[test]
 fn rejecting_a_short_return_preserves_reach_and_existing_exit_choices() {

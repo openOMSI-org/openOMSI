@@ -243,7 +243,7 @@ impl App {
             tomorrow,
             depot_base,
             depot_prev: _,
-            depot_given: _,
+            depot_ids: _,
         } = session;
         Parts {
             common: Common {

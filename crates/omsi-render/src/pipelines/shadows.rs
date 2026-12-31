@@ -60,8 +60,8 @@ pub(crate) fn build(
         // drawing every frame with invalid shadow maps)
         let smaller = smaller_shadow_size(size);
         let scope = smaller.map(|_| device.push_error_scope(wgpu::ErrorFilter::OutOfMemory));
-        // near cascade on the left, close cascade on the right
-        let near = depth_map("shadow map", size * 2, size);
+        // near cascade on the left, close cascade on the right, no wider than it is drawn
+        let near = depth_map("shadow map", size + size.min(SHADOW_CLOSE_MAX), size);
         // (and the lamps' tiles under it, see `LampAtlas`)
         let far = depth_map("shadow map far", size, lamp_atlas.height());
         match (scope.map(|scope| pollster::block_on(scope.pop())), smaller) {

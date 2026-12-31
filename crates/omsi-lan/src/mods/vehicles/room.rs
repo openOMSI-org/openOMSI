@@ -131,12 +131,6 @@ pub(in crate::mods) fn vet_in_background() {
     buses().vet_in_background();
 }
 
-/// The bus `fp` taken out of the store, its list and the files no other kept bus uses: our own
-/// bus once the player stops sharing it (`upload::set_sharing`). Nothing of it is served after.
-pub(in crate::mods) fn forget_bus(fp: &str) -> Collected {
-    buses().forget_bus(fp)
-}
-
 /// The files of a bus that was refused, which no kept bus uses, removed.
 pub(in crate::mods) fn drop_files_of(m: &VehicleManifest) {
     buses().drop_files_of(m);
@@ -273,6 +267,7 @@ impl Buses {
     fn remove_list(v: &mut Vehicles, fp: &str) -> Option<VehicleManifest> {
         let k = v.manifests.iter().position(|(f, _)| f == fp)?;
         let (_, m) = v.manifests.remove(k);
+        v.judge_again();
         let _ = std::fs::remove_file(v.dir.join(format!("{fp}.json")));
         if v.withheld_of.remove(fp).is_some() {
             let _ = std::fs::remove_file(v.dir.join(format!("{fp}.withheld.json")));
@@ -448,6 +443,7 @@ impl Buses {
                 continue;
             }
             let (_, m) = v.manifests.remove(k);
+            v.judge_again();
             let _ = std::fs::remove_file(v.dir.join(format!("{fp}.json")));
             if v.withheld_of.remove(&fp).is_some() {
                 let _ = std::fs::remove_file(v.dir.join(format!("{fp}.withheld.json")));

@@ -127,6 +127,8 @@ timetable, depot and AI files.
 | `Chrono\<folder>\` | Timetable changes over time (below) |
 | `Holidays.txt` | `[holidays]` ranges and `[holiday]` single days, each with a name |
 | `timezone.txt` | `[timezone]`, `[DST]`, `[location]` |
+| `events.txt` | openOMSI's own, optional: events near a stop (setting "Events at stops"). Per event an `[event]`, then its name, its stops (`;` between them), when it begins and ends (`20:00`, `22:15`), how many people come (at most 400) and its days: `1` to `7` for Monday to Sunday (`67`: at the weekend), a date `20270514`, or an empty line for every day |
+| `schools.txt` | openOMSI's own, optional: where the setting "Pupils on school days" has pupils ride to. Per school a `[school]`, then the name of its stop, when lessons begin and when they end (`8:00`, `13:15`; a line left empty is that). Without the file a stop named after a school (Schule, Gymnasium, School, ...) is one |
 | `humans.txt` | The people the map's pedestrians and passengers are drawn from, one `Humans\<group>\<file>.hum` per line |
 | `parklist_p.txt`, `parklist_p_<n>.txt` | Parked-car objects (see [Parking spaces](#parking-spaces)) |
 | `ailists.cfg` | AI vehicle groups and depots |
@@ -150,6 +152,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
 | `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de` and `gb` (cars let a bus indicating out of its stop pull out); see `ai_traffic/laws.rs` |
+| `[openomsi_bays] count` | openOMSI: the map is a depot, and the buses of the player's own depot come to stand in it. Per place six lines: x, y, height (world metres), heading, the longest vehicle it holds (m), and `1` for a place at the workshop (the buses out of order) or `0` |
 | `[openomsi_flat] reach file` | openOMSI: a square of tiles, `reach` of them from tile (0, 0) in every direction (60 at most), all read from the one tile file `file`; a tile `[map]` lists before it keeps its own. The empty map openOMSI brings itself is made this way. OMSI 2 does not know the keyword |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
@@ -390,6 +393,7 @@ or names a separate one with `[model]`.
 | `[LightMapMapping]`, `[nomaplighting]`, `[NightMapMode]` | Light map behaviour |
 | `[fixed]`, `[absheight]` | Not movable; z is absolute |
 | `[collision_mesh]`, `[nocollision]` | Collision |
+| `[openomsi_no_shadow]` | openOMSI: the sun draws no shadow of the object (what stands under a roof, woods far off) |
 | `[crossing_heightdeformation]` | Junction plate meets the ground (see [Maps](#terrain-holes-and-crossings)) |
 | `[terrainhole]` | Terrain cutter mesh |
 | `[surface]` | The object is a road surface |
@@ -547,7 +551,10 @@ A numeric first label on a parking object or spline attachment picks an indexed 
 `[texttexture] string-index font w h fullcolor r g b` + `[useTextTexture] n` on a `[matl]`
 draws text from the object's labels (`[object]` type flag 1). Text is centred and squeezed to
 fit. A `[texttexture]` whose variable is one of the script's string variables (the stock
-departure displays) is redrawn whenever the script calls `Refresh_Strings`.
+departure displays) is redrawn whenever the script calls `Refresh_Strings`. openOMSI: the variable
+`openomsi_company` shows the name of the player's company (their career's, else the one changed last,
+else "openOMSI"), in the interface's own letters when the line of the font is left empty. A long
+name is broken into two lines on a sign high enough for them.
 
 `[helparrow]` objects show when **Map-placed route arrows** is on, independent of the arrows the
 game makes from the driven route.
@@ -721,13 +728,20 @@ train. The stock jackknife protection brakes over 47° while reversing. The bell
 `[smoothskin]` meshes whose `[setbone]` ids are **the bone mesh's position in the model's
 first LOD**; the modelled pose is the straight one.
 
-openOMSI reads `articulation_<n>_damping` if the front section's scripts declare it in a varlist and set it: the
-joint's damping of the sections' turning against each other (N·m·s/rad), read once a frame.
-It is 0 by default, as OMSI 2 has no input for a joint's damping. A real joint's hydraulic
-damping grows with the rate and lessens with the angle; a script that follows such a curve sets
-the moment it wants over the joint's rate each frame (we have no measured figure to give). It
-acts where the rear section is a body of its own - the player's bus with a single joint - not
-on AI or remote buses, nor on buses with two joints.
+openOMSI reads `articulation_<n>_damping` if the front section's scripts declare it in a varlist
+and set it: the joint's damping of the sections' turning against each other (N·m·s/rad), read
+once a frame. Declared, it is the script's word, 0 included (0 until the script sets it). Not
+declared, OMSI 2's model has no damping in the joint, as OMSI 2 has no input for one, and the
+[realistic model](RAIL.md#realistic-road-physics) gives the joint of a bus pushed by its rear
+section (`[coupling_front_character]` of a type other than 0, and a driven axle in the rear
+section) that of a real joint's hydraulic cylinders: 25 kN·m·s/rad at a standstill, rising to 75
+at 100 km/h, derived from a maker's simulated damper and not measured. A bus pulled by its front
+section gets none, nor does a rear section without `[coupling_front_character]`, which counts as
+a lorry's trailer. More damping against a sway or near the end stop, as real controls add, is
+left out, so a real joint may swing less. A script that follows a curve of its own sets the
+moment it wants over the joint's rate each frame. It acts where the rear section is a body of
+its own - the player's bus with a single joint - not on AI or remote buses, nor on buses with
+two joints.
 
 ### Passenger cabin
 
@@ -1538,6 +1552,48 @@ A "type 1 (old)" trip (trains, and whole mod maps such as Novi Sad) uses `[stati
 and runs on the track its `[trip]` names ("1 Klisa-Liman I" → `1_Klisa-Liman1.ttr`).
 A `[station_typ2]` trip that names no track goes by its station links, even where a `.ttr` of
 its own name was left in the folder; that file counts only where a leg has no link.
+
+### Closed roads (closures.txt)
+
+openOMSI's own file, in the map's folder: roads closed for works, and the way round them.
+
+| Keyword | Contents |
+| --- | --- |
+| `[closure] name from to` | A closure, with its first and last day (`YYYYMMDD`, 0: no limit). What follows belongs to it |
+| `[road] track` | A closed road: the name of a `.ttr` in `TTData` (without the ending) recorded along it, in one direction |
+| `[way_round] track` | The way round the road before it: a `.ttr` that begins on a path the trips drive on before the closed road and ends on one they drive on after it |
+| `[closed_stop] name` | A stop nobody calls at, by its name in the timetable |
+
+Each value stands on a line of its own. A road closed in both directions has two `[road]`s, each
+with its `[way_round]`:
+
+```text
+[closure]
+Main Street
+20240301
+20240430
+
+[road]
+MainStreet_north
+[way_round]
+MainStreet_north_round
+
+[road]
+MainStreet_south
+[way_round]
+MainStreet_south_round
+
+[closed_stop]
+Town Hall
+```
+
+Random traffic keeps off the closed paths, so close a road from junction to junction. The trips
+of the timetable and the player's duty are led round; one that begins or ends in the closed road,
+passes only one end of the way round, or would leave out more than two steps outside `road` (or
+more than `road`'s lanes plus two), keeps its route. Every stop bypassed on the closed or skipped
+part has to be listed in `[closed_stop]`; otherwise it keeps its call with no step. The
+timetable's times stay. Barriers stand at both ends of every `[road]`. Which closures are in
+force is settled by the date when the map is loaded.
 
 ### Tracks, lines and car use
 

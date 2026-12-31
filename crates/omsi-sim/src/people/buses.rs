@@ -672,6 +672,7 @@ impl PeopleSim {
         let new = BusId::Ai(placed_bus_id(new_uid));
         // (through a free id: Player -> old, new -> Player)
         let tmp = BusId::Ai(u64::MAX);
+        self.lost.new_bus();
         self.remap_bus(BusId::Player, tmp);
         self.remap_bus(new, BusId::Player);
         self.remap_bus(tmp, old);

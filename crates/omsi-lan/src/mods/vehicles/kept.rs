@@ -241,15 +241,18 @@ impl Buses {
         // (marked before the store is seen: a request that finds it open finds it unchecked)
         self.unvetted.store(true, Ordering::SeqCst);
         self.vetting.store(false, Ordering::SeqCst);
-        *self.lock() = Some(Vehicles {
+        let mut opened = Vehicles {
             store,
+            words: approval::Words::read(&vdir),
             dir: vdir,
             manifests: found.into_iter().map(|(_, fp, m)| (fp, m)).collect(),
             sizes,
             mounted: HashSet::new(),
             withheld,
             withheld_of,
-        });
+        };
+        opened.judge_again();
+        *self.lock() = Some(opened);
         // (what nobody has used for longer than buses are kept goes at once)
         self.collect(0, IN_USE);
         if let Some(v) = self.lock().as_ref() {
@@ -610,6 +613,7 @@ impl Buses {
             .and_then(|_| std::fs::rename(&tmp, &file))
             .map_err(|e| format!("{}: {e}", file.display()))?;
         v.manifests.push((fp.clone(), m));
+        v.judge_again();
         write_cache_pins(v);
         drop(g);
         // (whoever waits for a bus hears of it at once: `wait_for`)
@@ -636,6 +640,10 @@ impl Buses {
         loop {
             if self.is_kept(fp) {
                 return true;
+            }
+            // (its player's game said that it does not come)
+            if self.stays_away(fp) {
+                return false;
             }
             // (a moment's grace: the server says its players' buses every second, and a game
             // may ask for one it heard of a moment before that)

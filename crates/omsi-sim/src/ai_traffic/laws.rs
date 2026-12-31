@@ -245,7 +245,7 @@ impl TrafficSim {
                         continue;
                     };
                     if dj + c.other_after < -o.tail - 0.3
-                        || dj > c.other_at + super::obstacles::WAY_SEEN
+                        || dj > c.other_at + super::obstacles::way_seen(o.state.speed)
                     {
                         continue; // through, or far off
                     }

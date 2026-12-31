@@ -734,6 +734,7 @@ pub(super) fn reload_settings(app: &mut App) {
     crate::ui_language(&app.settings.language);
     crate::units::Units::from_setting(&app.settings.units).set();
     crate::units::ClockFormat::from_setting(&app.settings.time_format).set();
+    omsi_ui::vision::Vision::from_setting(&app.settings.colour_vision).set();
     sync_live(app);
     if lowered {
         app.picture_to_settings(false);

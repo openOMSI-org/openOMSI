@@ -105,7 +105,7 @@ impl HtmlTexture {
     }
 
     pub(crate) fn watch_memory_at(&mut self, now: Instant) {
-        if now < self.watch.next {
+        if now < self.watch.next || self.renderer.busy() {
             return;
         }
         self.watch.next = now + EVERY;

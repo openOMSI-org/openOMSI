@@ -44,15 +44,19 @@ impl ScheduleSim {
         let stations = trip_stations(trip);
         // the timetable's times at the stations (see `TripTimes`)
         let departure = self.dep_time(i);
-        let tt = self.times_of(i).clone();
+        let tt = self.calls_of(i, &stations);
         let duration = tt.duration;
         if day_time - departure > duration && onto.is_none() {
             return Err(Placed::Drop); // already arrived
         }
         let arrive: Vec<f64> = tt.stations.iter().map(|s| departure + s.0).collect();
         let leave: Vec<f64> = tt.stations.iter().map(|s| departure + s.1).collect();
-        let (steps, track) = self.steps_of(&trip_name, &stations);
-        let station_steps = trip_station_steps(trip, track, steps.len());
+        let (steps, numbers, track) = self.steps_now(&trip_name, &stations);
+        // (their numbers in the trip as the map has it, whatever way round it is led)
+        let station_steps: Vec<Option<usize>> = trip_station_steps(trip, track, usize::MAX)
+            .into_iter()
+            .map(|n| n.and_then(|n| numbers.iter().position(|k| *k == Some(n))))
+            .collect();
         add_twins(traffic, &steps);
         let slots = self.slots(world, traffic, &steps, None);
         if !slots.iter().any(|s| matches!(s, Slot::Lane(_))) && !slots.contains(&Slot::Waiting) {

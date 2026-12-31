@@ -41,23 +41,80 @@ pub(in crate::mods) struct Sender {
 
 static SENDER: std::sync::LazyLock<Sender> = std::sync::LazyLock::new(Sender::default);
 
-/// Whether the player shares their bus (`share_my_bus` of the settings): on unless turned off.
-static SHARING: AtomicBool = AtomicBool::new(true);
+/// The version of the terms of sharing mods a player or a server's owner agrees to. A new one
+/// here asks everybody again: an older answer counts as none.
+pub const TERMS: u32 = 1;
 
-/// The player's setting: our bus goes to the servers we join (and, hosting, to the players who
-/// join us). Off, nothing of it is listed or sent: the others see a stand-in, or their own copy.
-/// Turned off while hosting, what was listed of it is withdrawn: the host's list is made again
-/// without it (`mods::listing`) and the bus it kept for the others leaves its store
-/// (`Uploads::withdraw_own`).
-pub fn set_sharing(on: bool) {
-    SHARING.store(on, Ordering::SeqCst);
-    if !on {
-        uploads().withdraw_own();
+/// Did who runs this game or server agree to the terms (`TERMS`)? Until then mods stay with
+/// their players: none is sent, taken in, passed on nor fetched.
+static AGREED: AtomicBool = AtomicBool::new(false);
+/// Does this game fetch what the session it joins may pass on? Asked at every join.
+static TAKING: AtomicBool = AtomicBool::new(false);
+
+/// The terms agreed to (their version; 0: none), from the settings or `server.cfg`.
+pub fn agree(terms: u32) {
+    let on = terms >= TERMS;
+    AGREED.store(on, Ordering::SeqCst);
+}
+
+/// The player's answer for the session joined: fetch what its authors let be passed on?
+pub fn take_from_host(on: bool) {
+    TAKING.store(on, Ordering::SeqCst);
+}
+
+/// Does this game or server answer for the buses it keeps? A player's game that hosts does not.
+static PASSES_ON: AtomicBool = AtomicBool::new(true);
+
+/// A session is hosted here: by a dedicated server, which passes mods on, or by a player's game.
+pub(crate) fn passes_on(dedicated: bool) {
+    PASSES_ON.store(dedicated, Ordering::SeqCst);
+    if !dedicated {
+        accept(false);
     }
 }
 
+pub(crate) fn passing_on() -> bool {
+    players_buses_travel() && PASSES_ON.load(Ordering::SeqCst)
+}
+
+pub(crate) fn players_buses_travel() -> bool {
+    AGREED.load(Ordering::SeqCst)
+}
+
+/// May this game fetch from the host (`take_from_host`)?
+pub(crate) fn taking() -> bool {
+    players_buses_travel() && TAKING.load(Ordering::SeqCst)
+}
+
+/// Until it is dropped; taken after `vehicles::TEST_LOCK`, so no other test sees it.
+#[cfg(test)]
+pub(crate) struct BusesTravel;
+
+#[cfg(test)]
+pub(crate) fn let_buses_travel() -> BusesTravel {
+    AGREED.store(true, Ordering::SeqCst);
+    TAKING.store(true, Ordering::SeqCst);
+    BusesTravel
+}
+
+#[cfg(test)]
+impl Drop for BusesTravel {
+    fn drop(&mut self) {
+        AGREED.store(false, Ordering::SeqCst);
+        TAKING.store(false, Ordering::SeqCst);
+    }
+}
+
+static SHARING: AtomicBool = AtomicBool::new(true);
+
+/// Our bus goes to the dedicated servers we join. Off, nothing of it is listed or sent: the
+/// others see a stand-in, or their own copy.
+pub fn set_sharing(on: bool) {
+    SHARING.store(on, Ordering::SeqCst);
+}
+
 pub fn sharing() -> bool {
-    SHARING.load(Ordering::SeqCst)
+    players_buses_travel() && SHARING.load(Ordering::SeqCst)
 }
 
 /// The host's own bus as it goes to joining players (`sharing`: the player's setting): not at
@@ -77,7 +134,7 @@ pub(super) fn send_ours(
     session: u64,
     quiet: bool,
 ) -> Result<usize, Failure> {
-    if let Some(why) = crate::mods::guard::bus_kept(&files, &m.entries) {
+    if let Some(why) = crate::mods::guard::bus_kept(&files, m) {
         return Err(Failure::KeptBack(why.to_string()));
     }
     send_files(bus, files, host, session, quiet)
@@ -165,7 +222,7 @@ impl Sender {
             return;
         };
         if !sharing() {
-            log::info!("uploads: the player does not share their bus: nothing is sent");
+            log::info!("uploads: players' buses stay with their players: nothing is sent");
             return;
         }
         if bus.is_empty()
@@ -192,6 +249,7 @@ impl Sender {
                     Some((m, _, files)) => send_ours(&bus, &m, files, host, session, false),
                     None => Err(Failure::from("its files make no valid list")),
                 };
+                super::stays::tell_unless_sent(&r, &bus, &paint, host, session);
                 self.finish(&bus, r, false);
                 self.set_waiting(None);
             });
@@ -251,6 +309,31 @@ impl Sender {
                     false,
                 );
             }
+            Err(e) if e.host_says(says::WAITS) => {
+                log::info!("uploads: {bus} waits for the server's admin");
+                if !quiet {
+                    show(
+                        format!(
+                            "The server has your bus ({name}): the others see it once an admin there approves it"
+                        ),
+                        0,
+                        0,
+                        false,
+                    );
+                }
+            }
+            Err(e) if e.host_says(says::REFUSED) => {
+                log::info!("uploads: {bus}: the server's admin refused it");
+                self.keep_back(bus);
+                show(
+                    format!(
+                        "An admin of this server refused your bus ({name}): the others see another one in its place"
+                    ),
+                    0,
+                    0,
+                    false,
+                );
+            }
             Err(e) if no_uploads(&e) => {
                 log::info!("uploads: {bus}: {e}");
                 self.refused.store(true, Ordering::Relaxed);
@@ -298,6 +381,11 @@ impl Sender {
         *self.host.lock().unwrap_or_else(|e| e.into_inner()) = Some((host, session));
     }
 
+    #[cfg(test)]
+    pub(in crate::mods) fn forget_host_for_test(&self, host: Option<(SocketAddr, u64)>) {
+        *self.host.lock().unwrap_or_else(|e| e.into_inner()) = host;
+    }
+
     pub(in crate::mods) fn session_host(&self, host: SocketAddr, session: u64) {
         let mut h = self.host.lock().unwrap_or_else(|e| e.into_inner());
         if h.is_none_or(|(_, s)| s != session) {
@@ -324,12 +412,16 @@ impl Sender {
         paint: &str,
         own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
     ) {
-        if bus.is_empty() || !sharing() {
+        if bus.is_empty() {
             return;
         }
         let Some((host, session)) = self.host() else {
             return;
         };
+        if !sharing() || self.kept_back(bus) {
+            super::stays::tell(bus, paint, host, session);
+            return;
+        }
         let key = format!("{bus}|{paint}");
         let mut guard = self.sending.lock().unwrap_or_else(|e| e.into_inner());
         let s = guard.get_or_insert_with(|| Sending {
@@ -338,11 +430,7 @@ impl Sender {
             last: None,
             busy: false,
         });
-        if self.refused.load(Ordering::Relaxed)
-            || self.kept_back(bus)
-            || s.busy
-            || self.waiting_since().is_some()
-        {
+        if self.refused.load(Ordering::Relaxed) || s.busy || self.waiting_since().is_some() {
             return;
         }
         if s.key != key {
@@ -368,6 +456,7 @@ impl Sender {
                     Some((m, _, files)) => send_ours(&bus, &m, files, host, session, true),
                     None => Err(Failure::from("its files make no valid list")),
                 };
+                super::stays::tell_unless_sent(&r, &bus, &paint, host, session);
                 self.finish(&bus, r, true);
                 if let Some(s) = self
                     .sending

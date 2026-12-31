@@ -184,7 +184,6 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_NO_TUNNEL` | flag | LAN: no tunnel. |
 | `OMSI_CLOUDFLARED` | path | The `cloudflared` program for the LAN tunnel. Searched after the game's folder and before the `PATH`. |
 | `OMSI_NO_LAN_MODS` | flag | LAN: do not exchange mods. |
-| `OMSI_NO_LAN_UPLOADS` | flag | LAN: a game hosting a session takes no buses from the players who join. |
 | `OMSI_NO_VAR_SYNC` | flag | LAN: no variable sync. |
 | `OMSI_REMOTE_SCRIPTS_FULL` | flag | LAN: every other player's bus runs its scripts every frame, far from the camera too (A/B). Without it they run every 4 frames from 120 m and every 12 beyond 500 m. |
 | `OMSI_NO_HARDWARE_ID` | flag | LAN: the game sends no hardware identifier (a host can then turn the player away, and cannot ban the machine). |
@@ -560,6 +559,7 @@ comparing the two.
 | `OMSI_NO_ENHANCED` | flag | Enhanced settings drawn with the plain path. |
 | `OMSI_NO_ENVMAP` | flag | No environment maps. |
 | `OMSI_NO_FAR_TEXTURES` | flag | Far tiles' textures go up whole, without holding back the levels nobody sees from there (A/B). |
+| `OMSI_NO_FRAME_THREAD` | flag | The end of a frame (commands finished, submitted, shown) stays on the game's own thread. |
 | `OMSI_NO_FSR_MIP_BIAS` | flag | FSR 1 without its textures' mip bias (to compare). |
 | `OMSI_NO_FXAA` | flag | No FXAA. |
 | `OMSI_NO_GLARE` | flag | No sun glare. |
@@ -572,7 +572,8 @@ comparing the two.
 | `OMSI_NO_MATERIAL_SPLINE_BATCHING` | flag | No batching of splines by material. |
 | `OMSI_NO_MIRROR_OCCLUSION` | flag | Render all requested mirrors without GPU visibility queries for A/B profiling. |
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
-| `OMSI_NO_MSAA_PREPASS` | flag | No depth prepass with multisampling. |
+| `OMSI_NO_MSAA_PREPASS` | flag | No depth prepass with multisampling, and none before the plain picture's colours. |
+| `OMSI_PLAIN_PREPASS` | flag | Vanilla and Vanilla+ lay the scenery's depth before its colours, as on Android (A/B). |
 | `OMSI_NO_NAV_CULL` | flag | The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B). |
 | `OMSI_NO_OPAQUE_DEPTH_SORT` | flag | Force original material batch ordering even when depth sorting is enabled. |
 | `OMSI_OPAQUE_DEPTH_SORT` | flag | Opt into front-to-back opaque batch ordering for controlled GPU-overdraw benchmarks. |
@@ -590,6 +591,7 @@ comparing the two.
 | `OMSI_NO_RT_FRAME` | flag | Ray queries kept but nothing traced. |
 | `OMSI_NO_RT_GRADE` | flag | Real-Time Ray Tracing without its colour grade. |
 | `OMSI_NO_SHADOWS` | flag | No shadows. |
+| `OMSI_NO_SHADOW_SWEEP` | flag | The near and close shadow maps take what stands all round the camera, not only what can shade the picture (A/B). |
 | `OMSI_NO_SMOKE` | flag | No smoke. |
 | `OMSI_NO_SNOWFALL` | flag | No snowfall. |
 | `OMSI_NO_SPLINE_BATCHING` | flag | No spline batching. |

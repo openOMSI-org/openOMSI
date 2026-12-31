@@ -117,8 +117,8 @@ fn a_fast_car_with_weak_brakes_keeps_its_parking_plan_and_signal() {
 
 /// A vehicle type with no model and no scripts, in a folder of its own.
 pub(crate) struct Fixture {
-    dir: std::path::PathBuf,
-    ty: Arc<VehicleType>,
+    pub(crate) dir: std::path::PathBuf,
+    pub(crate) ty: Arc<VehicleType>,
 }
 
 impl Fixture {
@@ -238,7 +238,7 @@ pub(super) fn car_mut(t: &mut TrafficSim, id: u64) -> &mut AiCar {
     t.cars.iter_mut().find(|c| c.id == id).unwrap()
 }
 
-fn set_route(t: &mut TrafficSim, id: u64, route: Vec<usize>, s: f32) {
+pub(crate) fn set_route(t: &mut TrafficSim, id: u64, route: Vec<usize>, s: f32) {
     let TrafficSim { net, cars, .. } = t;
     cars.iter_mut()
         .find(|c| c.id == id)
@@ -288,127 +288,7 @@ fn closing_outer_lanes() -> Network {
     net_of(lanes, &[(0, 1), (1, 2)])
 }
 
-#[test]
-fn two_cars_whose_lanes_close_move_into_the_middle_one_at_a_time() {
-    // both outer lanes close; both cars have to move into the middle one at the same
-    // place and the same moment. One goes first, the other after it, and neither drives
-    // into a bus lane.
-    let f = Fixture::new();
-    let mut t = traffic(&f, closing_outer_lanes());
-    let a = add_car(&mut t, &f, 0, 30.0, 0x101, Some(8.0));
-    let b = add_car(&mut t, &f, 2, 30.0, 0x202, Some(8.0));
-    let mut both_moving_over = 0;
-    for _ in 0..(40.0 / DT) as usize {
-        t.tick(DT, None);
-        let into_middle: Vec<f32> = t
-            .cars
-            .iter()
-            .filter_map(|c| {
-                c.state
-                    .change
-                    .filter(|ch| ch.to == 1 || ch.to == 4)
-                    .map(|ch| ch.s_to)
-            })
-            .collect();
-        if into_middle.len() == 2 && (into_middle[0] - into_middle[1]).abs() < 15.0 {
-            both_moving_over += 1;
-        }
-        assert_eq!(
-            any_overlap(&t, 0.1),
-            None,
-            "bodies overlap at t={:.2}",
-            t.time
-        );
-        for c in &t.cars {
-            assert!(
-                c.state.lane != 3 && c.state.lane != 5,
-                "car {} drove into the bus lane",
-                c.id
-            );
-        }
-    }
-    assert_eq!(
-        both_moving_over, 0,
-        "two cars moved into the middle lane beside each other"
-    );
-    for id in [a, b] {
-        let c = car(&t, id).expect("still on the road");
-        assert_eq!(
-            c.state.lane, 4,
-            "car {id} is on lane {} at s {:.1}",
-            c.state.lane, c.state.s
-        );
-    }
-}
-
-#[test]
-fn a_car_whose_lane_closes_with_no_way_on_leaves_instead_of_entering_it() {
-    let f = Fixture::new();
-    let net = net_of(
-        vec![
-            street(0.0, 0.0, 0.0, 120.0),
-            bus_lane(street(0.0, 120.0, 0.0, 300.0)),
-        ],
-        &[],
-    );
-    let mut t = traffic(&f, net);
-    let id = add_car(&mut t, &f, 0, 20.0, 0x303, Some(8.0));
-    let mut gone = false;
-    for _ in 0..(30.0 / DT) as usize {
-        t.tick(DT, None);
-        match car(&t, id) {
-            Some(c) => {
-                assert_eq!(c.state.lane, 0, "it drove into the bus lane");
-                gone |= c.gone;
-            }
-            None => break,
-        }
-    }
-    assert!(
-        gone || car(&t, id).is_none(),
-        "the car stays on the road for good"
-    );
-}
-
-#[test]
-fn a_car_does_not_keep_right_into_a_lane_that_closes() {
-    // the right lane is free, but it goes on as a bus lane after 120 m
-    let f = Fixture::new();
-    let lanes = vec![
-        street(0.0, 0.0, 0.0, 120.0),
-        street(3.5, 0.0, 0.0, 120.0),
-        street(0.0, 120.0, 0.0, 600.0),
-        bus_lane(street(3.5, 120.0, 0.0, 600.0)),
-    ];
-    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
-    let id = add_car(&mut t, &f, 0, 5.0, 0x404, Some(10.0));
-    for _ in 0..(25.0 / DT) as usize {
-        t.tick(DT, None);
-        let c = car(&t, id).expect("on the road");
-        assert!(
-            c.state.lane != 1 && c.state.lane != 3 && c.state.change.is_none(),
-            "it moved over to lane {} (change {:?})",
-            c.state.lane,
-            c.state.change.map(|c| c.to)
-        );
-    }
-    // (and with the right lane open all the way it does keep right)
-    let lanes = vec![
-        street(0.0, 0.0, 0.0, 120.0),
-        street(3.5, 0.0, 0.0, 120.0),
-        street(0.0, 120.0, 0.0, 600.0),
-        street(3.5, 120.0, 0.0, 600.0),
-    ];
-    let mut t = traffic(&f, net_of(lanes, &[(0, 1), (2, 3)]));
-    let id = add_car(&mut t, &f, 0, 5.0, 0x404, Some(10.0));
-    let mut kept_right = false;
-    for _ in 0..(25.0 / DT) as usize {
-        t.tick(DT, None);
-        let c = car(&t, id).expect("on the road");
-        kept_right |= c.state.lane == 1 || c.state.lane == 3;
-    }
-    assert!(kept_right, "with the lane open it keeps right");
-}
+mod merges;
 
 #[test]
 fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
@@ -532,6 +412,55 @@ fn an_early_yield_out_move_is_not_a_bypass_of_the_car_in_front() {
         c.state.change.is_none(),
         "the gap to the moving car ahead is not a reason to move over"
     );
+}
+
+#[test]
+fn a_driver_can_follow_moving_traffic_in_the_curb_lane() {
+    let f = Fixture::new();
+    for (speed, expect) in [(0.0, false), (10.0, true)] {
+        let lanes = vec![street(-3.5, 0.0, 0.0, 600.0), street(0.0, 0.0, 0.0, 600.0)];
+        let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+        let me = add_car(&mut t, &f, 0, 60.0, 0x101, Some(8.0));
+        car_mut(&mut t, me).state.change_cooldown = 0.0;
+        add_car(&mut t, &f, 1, 110.0, 0x202, Some(speed));
+        t.tick(DT, None);
+        assert_eq!(car(&t, me).unwrap().sideways.wish.is_some(), expect);
+    }
+}
+
+#[test]
+fn a_car_can_keep_right_across_short_pieces_but_not_into_a_queue() {
+    let f = Fixture::new();
+    for queue in [false, true] {
+        let mut lanes = Vec::new();
+        for k in 0..40 {
+            lanes.push(street(-3.5, k as f64 * 20.0, 0.0, 20.0));
+            lanes.push(street(0.0, k as f64 * 20.0, 0.0, 20.0));
+        }
+        let pairs: Vec<_> = (0..40).map(|k| (2 * k, 2 * k + 1)).collect();
+        let mut t = traffic(&f, net_of(lanes, &pairs));
+        let me = add_car(&mut t, &f, 0, 6.0, 0x101, Some(8.0));
+        car_mut(&mut t, me).state.change_cooldown = 0.0;
+        let slow = queue.then(|| add_car(&mut t, &f, 5, 10.0, 0x202, Some(0.0)));
+        let mut indicated = false;
+        let mut moved = false;
+        for _ in 0..(10.0 / DT) as usize {
+            if let Some(id) = slow {
+                car_mut(&mut t, id).state.max_speed_kmh = 0.0;
+            }
+            t.tick(DT, None);
+            let c = car(&t, me).unwrap();
+            if c.vehicle.position.y < 45.0 {
+                indicated |= c.sideways.wish.is_some();
+            }
+            moved |= c.state.lane % 2 == 1;
+            assert_eq!(any_overlap(&t, 0.1), None);
+        }
+        assert_eq!(indicated, !queue);
+        if !queue {
+            assert!(moved);
+        }
+    }
 }
 
 #[test]
@@ -1267,6 +1196,67 @@ fn no_pass_over_a_solid_centre_line_but_round_a_parked_car() {
     assert!(
         passes_parked(&mut t, me, 30.0),
         "it does not go round the parked car"
+    );
+}
+
+#[test]
+fn a_dropped_lane_merges_before_the_network_ends() {
+    let f = Fixture::new();
+    let net = net_of(
+        vec![
+            street(0.0, 0.0, 0.0, 106.0),
+            street(3.5, 0.0, 0.0, 106.0),
+            street(0.0, 106.0, 0.0, 6.0),
+            street(3.5, 106.0, 0.0, 500.0),
+        ],
+        &[(0, 1)],
+    );
+    let mut t = traffic(&f, net);
+    let id = add_car(&mut t, &f, 0, 6.0, 0x1234, Some(10.0));
+    for _ in 0..(22.0 / DT) as usize {
+        t.tick(DT, None);
+        let c = car(&t, id).expect("disappeared at the lane drop");
+        if c.state.lane == 3 {
+            return;
+        }
+    }
+    panic!("never reached the continuing lane");
+}
+
+#[test]
+fn a_visible_road_end_keeps_the_car_until_the_next_tile_arrives() {
+    check_visible_road_end(false);
+}
+
+#[test]
+fn a_bus_released_after_its_last_trip_stays_at_a_visible_road_end() {
+    check_visible_road_end(true);
+}
+
+fn check_visible_road_end(released_bus: bool) {
+    let f = Fixture::new();
+    let mut t = traffic(&f, net_of(vec![street(0.0, 0.0, 0.0, 100.0)], &[]));
+    t.viewer = Some(Viewer::lan_player(DVec3::ZERO, 0.0));
+    let id = add_car(&mut t, &f, 0, 10.0, 0x123, Some(10.0));
+    if released_bus {
+        t.cars[0].bus = Some(Box::new(bus_service::BusService::new(Vec::new())));
+        t.release(0);
+    }
+    for _ in 0..(22.0 / DT) as usize {
+        t.tick(DT, None);
+    }
+    let c = car(&t, id).expect("car vanished in view");
+    assert!(c.gone && c.state.speed < 0.3 && c.state.s + c.state.front <= 100.0);
+    t.net.extend(vec![street(0.0, 100.0, 0.0, 500.0)], 1.5);
+    for _ in 0..(12.0 / DT) as usize {
+        t.tick(DT, None);
+    }
+    assert_eq!(
+        car(&t, id)
+            .expect("car lost when road continued")
+            .state
+            .lane,
+        1
     );
 }
 

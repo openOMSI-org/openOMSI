@@ -110,3 +110,16 @@ fn asks_are_limited_and_not_too_short() {
     }
     assert!(answered < 50 && answered >= AGREEMENTS_PER_SOURCE);
 }
+
+#[test]
+fn a_flood_of_old_hellos_leaves_room_for_the_others() {
+    let mut h = Secure::new();
+    let from = |i: u32| SocketAddr::from((std::net::Ipv4Addr::from(0xC633_6400 + i), 1));
+    let answered = (0..1000).filter(|_| h.may_refuse(from(1))).count() as u32;
+    assert!((1..=2 * REFUSALS_PER_SOURCE).contains(&answered));
+    assert!(h.may_refuse(from(2)), "another address");
+    let answered = (0..1000).filter(|i| h.may_refuse(from(3 + i))).count() as u32;
+    assert!((1..=2 * REFUSALS).contains(&answered), "{answered}");
+    h.refused.0 = Instant::now() - Duration::from_secs(2);
+    assert!(h.may_refuse(from(1)), "again in the next second");
+}

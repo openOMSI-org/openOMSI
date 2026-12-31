@@ -74,6 +74,11 @@ impl Web {
         reader.read_exact(&mut body)?;
         let path = target.split('?').next().unwrap_or("");
         if method == "GET" && path == "/" {
+            // (the page holds the token: not for another user of this computer)
+            if target.split_once("?key=").map(|t| t.1) != Some(self.token.as_str()) {
+                let text = b"Open the whole address the launcher printed, with its key.";
+                return respond(&mut stream, 403, "text/plain", text);
+            }
             let page = PAGE.replace("__TOKEN__", &self.token);
             return respond(
                 &mut stream,
@@ -214,11 +219,13 @@ impl Web {
         match api.get(&reach, "/api/admin/state").and_then(|state| {
             let players = api.get(&reach, "/api/admin/players")?;
             let bans = api.get(&reach, "/api/admin/bans")?;
+            let mods = api.get(&reach, "/api/admin/mods")?;
             Ok(json!({
                 "running": true,
                 "server": state["server"],
                 "players": players["players"],
                 "bans": bans["bans"],
+                "mods": mods["mods"],
             }))
         }) {
             Ok(v) => v,
@@ -466,6 +473,31 @@ mod tests {
         assert!(Settings::load(&dir).save().is_err());
         assert_eq!(std::fs::read(dir.join("launcher.cfg")).unwrap(), mine);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_page_and_its_token_need_the_key_of_the_address() {
+        let web = std::sync::Arc::new(Web {
+            sup: Supervisor::new(Default::default()),
+            settings: std::sync::Mutex::new(Settings::load(Path::new("no such folder"))),
+            token: "k3y".into(),
+            api: Default::default(),
+        });
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let at = listener.local_addr().unwrap();
+        std::thread::spawn(move || web.serve(listener));
+        let get = |target: &str| {
+            let mut s = TcpStream::connect(at).unwrap();
+            write!(s, "GET {target} HTTP/1.1\r\nHost: {at}\r\n\r\n").unwrap();
+            let mut answer = String::new();
+            s.read_to_string(&mut answer).unwrap();
+            answer
+        };
+        assert!(get("/?key=k3y").contains("content=\"k3y\""));
+        for target in ["/", "/?key=", "/?key=other"] {
+            let answer = get(target);
+            assert!(answer.starts_with("HTTP/1.1 403") && !answer.contains("k3y"));
+        }
     }
 
     /// A second function of a name quietly takes the first one's place.

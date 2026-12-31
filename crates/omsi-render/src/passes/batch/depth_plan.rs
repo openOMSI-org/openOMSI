@@ -35,12 +35,55 @@ pub(super) fn append_prepass(
     (pre_batches, pre_prefill, safe_batches, pre_masked)
 }
 
+/// The least radius, for its distance, of what hides enough to lay its depth.
+const LEAST_SIZE: f32 = 0.05;
+
+/// The depth laid before the plain (not Enhanced) picture's colours.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Plain {
+    PrefillOnly,
+    BesideTheOcclusion,
+}
+
+/// What of the view's depth is laid.
+#[derive(Clone, Copy)]
+pub(super) struct Depth {
+    reach: f32,
+    plain: Option<Plain>,
+}
+
+#[cfg(test)]
+pub(super) const ALL: Depth = Depth {
+    reach: 1e9,
+    plain: None,
+};
+
+impl Depth {
+    pub(super) fn of(renderer: &Renderer, f: &FrameCtx) -> Depth {
+        let plain = (!f.enhanced && renderer.prefills(f)).then_some(if f.prepass_on {
+            Plain::BesideTheOcclusion
+        } else {
+            Plain::PrefillOnly
+        });
+        Depth {
+            reach: f.prepass_reach,
+            plain,
+        }
+    }
+}
+
+/// The colours cut this out at other places than its depth: a relief moves the texture, a
+/// surface's is read sharper (`parallax_uv`, `road_mip_bias`).
+fn cut_elsewhere(inst: &Instance, mat: &Material) -> bool {
+    inst.surface || mat.uniform.pbr[0] > 3.5
+}
+
 pub(super) fn prepass_items(
     pool: Option<&rayon::ThreadPool>,
     scene: &Scene,
     visible: &[(usize, f32, bool)],
     deferred: bool,
-    reach: f32,
+    Depth { reach, plain }: Depth,
     bands: &order::DepthBands,
 ) -> PrepassPlan {
     let mut items: Vec<DrawItem> = Vec::new();
@@ -59,6 +102,12 @@ pub(super) fn prepass_items(
             && z - Renderer::bounding_sphere(scene, inst).1 > reach;
         let phase = effective_render_phase(inst);
         let surface_phase = world_surface_phase(phase);
+        let hides_little = plain.is_some()
+            && ((phase as u8) < RenderPhase::Normal as u8
+                || Renderer::bounding_sphere(scene, inst).1 < z * LEAST_SIZE);
+        if hides_little && plain == Some(Plain::PrefillOnly) {
+            continue;
+        }
         let mut cut = inst.ordered
             && first_panes
                 .get(&origin_key(inst.origin))
@@ -104,6 +153,14 @@ pub(super) fn prepass_items(
                 continue;
             }
             if let Some(pre_kind) = depth_prepass_kind(kind, mat, inst.presurface) {
+                // (a blended body can lose to a pane drawn before it: its depth would leave a hole)
+                let left_out = plain.is_some()
+                    && (hides_little
+                        || pre_kind == PIPE_BLEND
+                        || pre_kind == PIPE_ALPHA_TEST && cut_elsewhere(inst, mat));
+                if left_out && plain == Some(Plain::PrefillOnly) {
+                    continue;
+                }
                 // plain/alpha-tested materials use their ordinary depth pass;
                 // blended transmaps use the opaque-pixels-only pass.
                 let (material, look) = depth_only_material(pre_kind, mat_id, mat.look);
@@ -120,12 +177,12 @@ pub(super) fn prepass_items(
                     let safe = !cut && phase as u8 >= RenderPhase::BeforeNormal as u8;
                     track_safe_prefill(&mut safe_items, &items, item, safe);
                 }
-                if cut {
+                if cut || left_out {
                     if !any_cut {
                         kept.extend_from_slice(&items);
                         any_cut = true;
                     }
-                    if pre_kind == 0 {
+                    if cut && pre_kind == 0 {
                         cut_items.push(item);
                     }
                 } else if any_cut {

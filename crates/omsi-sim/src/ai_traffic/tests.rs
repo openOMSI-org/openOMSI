@@ -874,12 +874,56 @@ mod way_user_tests {
     }
 
     #[test]
+    fn a_side_road_car_must_clear_the_players_lane_even_after_a_long_wait() {
+        let c = Crossing {
+            other: 1,
+            at: 2.0,
+            other_at: 2.0,
+            merge: false,
+            joins: false,
+            before: 1.5,
+            after: 1.5,
+            other_before: 1.5,
+            other_after: 1.5,
+        };
+        let mut st = side_road_car(2.0);
+        st.accel = 1.0;
+        st.rear = 2.0;
+        let point = 20.5;
+        // At 50 km/h the bus is five seconds away. The car needs longer to clear.
+        let dm = 5.0 * 50.0 / 3.6 + 6.0 + c.other_before - c.other_at;
+        let check = |speed, inside| {
+            let bus = user(vec![(1, dm)], speed, 0.0);
+            way_user_verdict(
+                &st,
+                &bus,
+                dm,
+                &c,
+                point,
+                inside,
+                false,
+                false,
+                (true, false),
+                2.0 / 3.0,
+            )
+        };
+        let (verdict, arrival, clear) = check(50.0 / 3.6, false);
+        assert!(arrival < clear);
+        assert_eq!(verdict, Verdict::Ruled);
+        // It has crossed the first lane, but can still stop before the bus lane.
+        assert_eq!(check(50.0 / 3.6, true).0, Verdict::Hard);
+        assert_eq!(check(20.0 / 3.6, false).0, Verdict::Free);
+        assert_eq!(check(20.0 / 3.6, true).0, Verdict::Free);
+    }
+
+    #[test]
     fn a_car_on_the_side_road_gives_way_to_the_players_bus() {
         let c = Crossing {
             other: 1,
             at: 2.0,
             other_at: 2.0,
             merge: false,
+            joins: false,
             before: 1.5,
             after: 1.5,
             other_before: 1.5,

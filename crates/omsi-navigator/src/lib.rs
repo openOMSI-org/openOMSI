@@ -26,11 +26,11 @@
 use glam::{DVec2, DVec3, Mat3, Mat4, Vec2, Vec3};
 use hashbrown::HashMap;
 use omsi_render::{Renderer, Scene, TextureId};
+use omsi_sim::ai_traffic::TrafficSim;
 use omsi_sim::traffic::{LaneKind, Network};
 use omsi_ui::paint::Align;
+use omsi_ui::vision::shown;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
-
-use omsi_sim::ai_traffic::TrafficSim;
 
 // --- colours (sRGB) -------------------------------------------------------------------
 
@@ -51,7 +51,6 @@ const TRANSIT_TEXT: Color = Color::rgba(80, 200, 110, 1.0);
 const BUS: Color = Color::rgba(226, 58, 52, 1.0);
 const TRAM: Color = Color::rgba(226, 58, 52, 1.0);
 const TRAM_TEXT: Color = Color::rgba(255, 130, 120, 1.0);
-
 /// The other players of a LAN session or server: an arrow the way they face, with their name.
 const PLAYER: Color = Color::rgba(190, 96, 255, 1.0);
 const FRIEND: Color = Color::rgba(22, 132, 72, 1.0);
@@ -189,6 +188,8 @@ const PITCH: f64 = 52.0;
 /// Off the route for this long (s) before a way back is looked for, and between tries.
 const OFF_ROUTE_AFTER: f32 = 2.0;
 const REROUTE_EVERY: f32 = 2.5;
+/// Off the route for this long (s) before a way back may leave out the next stop.
+const SKIP_STOP_AFTER: f32 = 30.0;
 
 /// One stop of the trip for the map.
 #[derive(Debug, Clone)]
@@ -460,6 +461,9 @@ pub struct Navigator {
     /// (degrees), how far (m) and the street it turns into.
     /// OMSI 2's route arrows are wanted (see `turn_hint`).
     pub arrows: bool,
+    /// It speaks: the route is followed with nothing of it shown, too.
+    pub spoken: bool,
+    directions: directions::Directions,
     pub remote: bool,
     remote_area: Option<(DVec2, u64)>,
     remote_pic: remote_picture::RemotePicture,
@@ -700,6 +704,8 @@ impl Navigator {
             time: 0.0,
             next_dist: None,
             arrows: false,
+            spoken: false,
+            directions: Default::default(),
             remote: false,
             remote_area: None,
             remote_pic: Default::default(),
@@ -1067,6 +1073,7 @@ impl Navigator {
         if !self.enabled
             && !self.city.open
             && !self.arrows
+            && !self.spoken
             && !self.remote
             && self.shown < 0.01
             && !self.screen_wants_frame()
@@ -1455,6 +1462,7 @@ pub use build::{Built, MapGround};
 mod city_map;
 mod cull;
 mod destination;
+pub mod directions;
 mod remote;
 pub use remote::RemoteNav;
 mod remote_picture;

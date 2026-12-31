@@ -2426,7 +2426,7 @@ fn a_mesh_page_the_card_refuses_is_made_mesh_by_mesh_or_left_out() {
     let scope = renderer
         .device
         .push_error_scope(wgpu::ErrorFilter::Validation);
-    let one = mesh_page_bytes(&mesh(300)).0;
+    let one = mesh_page_bytes(&mesh(300), wgpu::IndexFormat::Uint16).0;
     crate::resources::REFUSE_MESH_PAGES_OVER.with(|r| r.set(one));
     let alone = renderer.add_mesh(&mut scene, &mesh(300));
     let pair = prepare_meshes(

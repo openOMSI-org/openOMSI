@@ -32,9 +32,35 @@ pub struct Joint {
     /// type 0, as in Omsi.exe, whose objects start zeroed (`Joint::bus_joint`).
     pub character: Option<[f32; 4]>,
     /// The joint's damping of the sections' turning against each other (N·m·s/rad), in both
-    /// models. OMSI 2's joint has none, so 0 unless the vehicle's script sets
-    /// `articulation_<n>_damping`.
+    /// models: what the vehicle's script sets in `articulation_<n>_damping`. Where no script
+    /// declares that, OMSI 2's joint has none, and in the realistic model a bus pushed by its
+    /// rear section has its hydraulic cylinders' ([`hydraulic_damping`]).
     pub yaw_damping: f32,
+}
+
+/// The damping (N·m·s/rad) of the hydraulic cylinders in the joint of a bus pushed by its rear
+/// section, at `speed` (m/s, either way): 25 kN·m·s/rad at a standstill, in a straight line to
+/// 75 at 100 km/h and no more above. One law for every such bus; no file says what its joint has.
+///
+/// DERIVED from a maker's simulated damper, not measured. Sjö Jerling 2013 (Scania; Luleå
+/// University of Technology) describes the articulation control in series: a damping that is
+/// always there and rises with the speed (p. 8), and draws the joint's moment and turning rate
+/// over time at 100 km/h (Figs. 5.17 to 5.19, p. 49 and 50). Moment over rate, by those curves,
+/// changes between about 46 and 104 kN·m·s/rad every quarter of a second; 75 is the mean. The
+/// least that is always present (p. 34) was read twice from them, as 20 to 28 and as 24 to 33;
+/// 25 lies where both agree.
+/// The rest is chosen: the straight line, the least as the value at a standstill, the mean, and
+/// no more above 100 km/h.
+///
+/// Left out by choice: the control's stage against a sway, some 300 kN·m·s/rad in the same
+/// curves, and more damping near the joint's end stop, since it is not published when they come
+/// in (a real joint then swings less than this one); and any change with the joint's angle, which
+/// the published designs give in both directions.
+pub fn hydraulic_damping(speed: f32) -> f32 {
+    const STANDING: f32 = 25_000.0;
+    const FAST: f32 = 75_000.0;
+    const FAST_FROM: f32 = 100.0 / 3.6;
+    STANDING + (FAST - STANDING) * (speed.abs() / FAST_FROM).min(1.0)
 }
 
 /// What the rear body is driven and braked with in a frame.

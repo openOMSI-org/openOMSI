@@ -23,6 +23,7 @@ pub use crate::clock::host_time_now;
 use crate::clock::{clock_gap, host_clock_now};
 use crate::script_texture::{script_texture_subscription_table, script_texture_table};
 use crate::variable_schema;
+pub mod another_bus;
 mod buses;
 mod car_sync;
 mod chat_filter;
@@ -145,9 +146,8 @@ pub struct RemoteVehicle {
     /// `omsi_cfg::content_generation` when it was made: a stand-in is made again once new
     /// content came (the player's bus, sent through the server: `mods::upload`).
     made_gen: u64,
-    /// Was its bus here already, or given up, when it was made (`remote_type::known`)? A box
-    /// made so is not made again for it.
-    made_known: (bool, bool),
+    /// What was known of its bus when it was made: a box is made again once that changes.
+    made_known: remote_type::Known,
     /// A box made while its bus was being read off the frame (`remote_load`): the count of
     /// buses read then, and that bus (file, paint). It is made again when a bus is done and
     /// its own is among them, or its turn to be read has come (`remote_load::due`).
@@ -383,6 +383,8 @@ pub struct LanGame {
     /// tried: tried again only after a while (every frame, a server read a big add-on bus
     /// it could not load over and over and stood still for everybody).
     failed: hashbrown::HashMap<(u32, String), std::time::Instant>,
+    /// Who drives a bus that is not installed here, as cards for the player.
+    pub another_bus: another_bus::Told,
     /// Our vehicle's variable table (by its program), for `omsi_net::vars`.
     my_vars: Option<(usize, Arc<VarTable>)>,
     my_var_schema: Option<String>,
@@ -894,6 +896,11 @@ pub fn my_pose(
         content,
         core,
         height: bb[2],
+        bus_name: another_bus::spoken_name(
+            &v.ty.def.manufacturer,
+            &v.ty.def.type_name,
+            &v.ty.def.path,
+        ),
         line,
         destination,
         tour: String::new(),
@@ -1145,7 +1152,7 @@ fn new_remote(
     lan_host: &dyn LanHost,
     clock: Option<&omsi_sim::SimClock>,
 ) -> Option<RemoteVehicle> {
-    let made_known = remote_type::known(&pose.content);
+    let made_known = remote_type::Known::of(&pose.content);
     let t0 = Instant::now();
     let read_before = crate::remote_load::generation();
     let RemoteType {
@@ -2135,10 +2142,9 @@ pub fn tick_receive(
                     // (a bus that could not be had, when it is time to ask again: else only
                     // another bus coming asked for it once more, and the box stayed)
                     || rv.stand_in && crate::mods::vehicles::retry_due(&pose.content)
-                    // (a box while its bus is here already: made as a box in the moment
-                    // between the bus's mount and the fetch saying it is done; or its bus is
-                    // given up since: another stands in)
-                    || rv.stand_in && remote_type::news(rv.made_known, remote_type::known(&pose.content))
+                    // (a box made in the moment before its bus was here, or was known not to
+                    // be had)
+                    || rv.stand_in && rv.made_known.box_is_over(remote_type::Known::of(&pose.content))
                     // (a box while its bus was read off the frame, when a bus is done)
                     || rv.made_reading.as_ref().is_some_and(|(g, path, paint)| *g != crate::remote_load::generation() && crate::remote_load::due(path, paint))
                     // (another bus standing in for theirs, once theirs is here)
@@ -2175,6 +2181,7 @@ pub fn tick_receive(
         let Some(rv) = game.remotes.get_mut(&pose.id) else {
             continue;
         };
+        game.another_bus.met(rv, &pose, player.as_deref());
         // line and destination on the displays
         let want = (pose.line.clone(), pose.destination.clone());
         if want != rv.shown && !want.1.is_empty() {

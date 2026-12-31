@@ -253,6 +253,8 @@ impl TrafficSim {
         // (a timetable bus goes on with its trip)
         for c in (self.cars.iter_mut()).filter(|c| over.contains(&c.id) && !c.is_bus()) {
             c.gone = true;
+            c.recovery.leaving_crash = true;
+            c.recovery.origin_odometer = c.state.odometer;
         }
     }
 

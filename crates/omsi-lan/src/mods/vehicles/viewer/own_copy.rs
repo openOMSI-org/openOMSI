@@ -69,7 +69,6 @@ pub(super) fn kept_back(copies: &[OwnCopy]) -> Option<PathBuf> {
 }
 
 /// This machine's copy of `bus` in `paint`, if it is the bus `fp` or kept back.
-#[cfg(test)]
 pub(in crate::mods::vehicles) fn local_copy(
     root: &Path,
     fp: &str,
@@ -133,7 +132,7 @@ fn look(root: &Path, bus: &str, paint: &str) -> Result<Vec<OwnCopy>, String> {
             bus: rel.clone(),
             entries: crate::mods::upload::hashed(&files),
         };
-        let kept = crate::mods::guard::bus_kept(&files, &m.entries).map(|k| k.to_string());
+        let kept = crate::mods::guard::bus_kept(&files, &m).map(|k| k.to_string());
         let Ok(m) = m.validated() else {
             continue;
         };

@@ -142,6 +142,23 @@ impl TextureData {
         }
     }
 
+    /// Half the memory for BC2 and BC3 blocks that are solid all over: the same texels in BC1.
+    fn solid_as_bc1(mut self) -> TextureData {
+        if matches!(self.format, PixelFormat::Bc2 | PixelFormat::Bc3) {
+            let explicit = self.format == PixelFormat::Bc2;
+            let solid: Option<Vec<_>> = self
+                .levels
+                .iter()
+                .map(|l| crate::solid::solid_to_bc1(l, explicit))
+                .collect();
+            if let Some(levels) = solid {
+                self.levels = levels;
+                self.format = PixelFormat::Bc1;
+            }
+        }
+        self
+    }
+
     /// Drop the `n` largest levels (a texture kept at a lower resolution). Only for data
     /// that carries its levels.
     pub fn without_top_levels(mut self, n: usize) -> TextureData {
@@ -787,7 +804,8 @@ fn load_gpu_decoded(
                             levels,
                             has_alpha,
                             gpu_mips: false,
-                        },
+                        }
+                        .solid_as_bc1(),
                         Prepared::default(),
                     ));
                 }
@@ -818,6 +836,69 @@ mod tests {
         b[84..88].copy_from_slice(fourcc);
         b.extend_from_slice(blocks);
         b
+    }
+
+    #[test]
+    fn solid_bc2_and_bc3_files_become_bc1_with_the_same_texels() {
+        let mut seed = 1u64;
+        let mut next = || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            seed >> 24
+        };
+        let solid: [(&[u8; 4], PixelFormat, [u8; 8]); 5] = [
+            (b"DXT3", PixelFormat::Bc2, [255; 8]),
+            (
+                b"DXT5",
+                PixelFormat::Bc3,
+                [255, 255, 0x92, 0x24, 0x49, 0x92, 0x24, 0x49],
+            ),
+            (b"DXT5", PixelFormat::Bc3, [255, 0, 0, 0, 0, 0, 0, 0]),
+            (
+                b"DXT5",
+                PixelFormat::Bc3,
+                [0, 255, 255, 255, 255, 255, 255, 255],
+            ),
+            (
+                b"DXT5",
+                PixelFormat::Bc3,
+                [3, 9, 255, 255, 255, 255, 255, 255],
+            ),
+        ];
+        for (fourcc, was, alpha) in solid {
+            let mut blocks: Vec<u8> = (0..256)
+                .flat_map(|k| {
+                    let mut c = (next() as u32 as u64 | next() << 32).to_le_bytes();
+                    if k % 5 == 0 {
+                        (c[2], c[3]) = (c[0], c[1]);
+                    }
+                    [alpha, c].concat()
+                })
+                .collect();
+            let load = |b: &[u8]| {
+                let file = dds(fourcc, 64, 64, 1, b);
+                load_gpu_bytes(
+                    &file,
+                    Path::new("x.dds"),
+                    GpuOptions {
+                        bc: true,
+                        ..GpuOptions::default()
+                    },
+                )
+                .unwrap()
+                .0
+            };
+            let t = load(&blocks);
+            assert_eq!((t.format, t.has_alpha), (PixelFormat::Bc1, true));
+            assert_eq!(
+                t.format.decode_level(&t.levels[0], 64, 64, t.has_alpha),
+                was.decode_level(&blocks, 64, 64, true)
+            );
+            // one texel that is not solid keeps the whole picture as it was
+            blocks[255 * 16..255 * 16 + 8].copy_from_slice(&[254, 255, 0, 0, 0, 0, 0, 0]);
+            assert_eq!(load(&blocks).format, was);
+        }
     }
 
     #[test]

@@ -1,5 +1,5 @@
-//! What a player's game that hosts passes on for its map: the few objects a player who has
-//! the map lacks for it, never the map itself.
+//! What a joining player takes of a list without the host's map: a few objects, if the map is
+//! installed here.
 
 use super::*;
 
@@ -14,16 +14,12 @@ fn is_map_file(path: &str) -> bool {
 const MAP_EXTRAS: u64 = 50 << 20;
 
 /// Of the missing files `todo`, those of the smallest folders (`guard::group_of`) that fit in
-/// `budget` together, and the folders left out. When not all fit, the host's own bus takes no
-/// room: it comes when it is drawn (`vehicles::want`).
+/// `budget` together, and the folders left out.
 fn few_missing(manifest: &Manifest, todo: &[usize], budget: u64) -> (Vec<usize>, Vec<String>) {
     let entries = &manifest.entries;
     let mut sizes: HashMap<String, u64> = HashMap::new();
     for k in todo {
         *sizes.entry(guard::group_of(&entries[*k].path)).or_default() += entries[*k].size;
-    }
-    if sizes.values().sum::<u64>() > budget {
-        sizes.remove(&guard::group_of(&manifest.bus));
     }
     let mut groups: Vec<(u64, String)> = sizes.into_iter().map(|(g, n)| (n, g)).collect();
     groups.sort();
@@ -43,18 +39,6 @@ fn few_missing(manifest: &Manifest, todo: &[usize], budget: u64) -> (Vec<usize>,
         .filter(|k| taken.contains(&guard::group_of(&entries[*k].path)))
         .collect();
     (todo, left_out)
-}
-
-/// The host's files without the map's own.
-pub(super) fn without_the_map(
-    entries: Vec<Entry>,
-    sources: Vec<PathBuf>,
-) -> (Vec<Entry>, Vec<PathBuf>) {
-    entries
-        .into_iter()
-        .zip(sources)
-        .filter(|(e, _)| !is_map_file(&e.path))
-        .unzip()
 }
 
 /// Is that a host's list without the map's own files?
@@ -89,7 +73,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hosting_game_lists_what_the_map_uses_but_not_the_map() {
+    fn a_hosting_game_passes_nothing_on() {
+        let _lock = super::super::vehicles::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let content =
             std::env::temp_dir().join(format!("openomsi-map-extras-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&content);
@@ -108,19 +95,20 @@ mod tests {
             "[friendlyname]\nbench\n",
         );
         omsi_cfg::add_content_root(content.clone());
-        let listed = |whole_map| -> Vec<String> {
+        let listed = |passed_on| -> Vec<String> {
             let source = ModSource {
                 root: content.join("no-installation"),
                 map: "maps/ExtrasTest/global.cfg".into(),
-                whole_map,
+                passed_on,
                 ..Default::default()
             };
             let (m, sources) = collect(&source, false);
             assert_eq!(m.entries.len(), sources.len());
             m.entries.into_iter().map(|e| e.path).collect()
         };
-        let extras = listed(false);
-        assert_eq!(extras, ["Sceneryobjects/ExtrasTest/bench.sco"]);
+        assert!(listed(true).is_empty(), "nobody agreed to the terms");
+        let _travel = upload::let_buses_travel();
+        assert!(listed(false).is_empty());
         assert_eq!(listed(true).len(), 3);
         omsi_cfg::remove_content_root(&content);
         let _ = std::fs::remove_dir_all(&content);
@@ -140,7 +128,7 @@ mod tests {
             entry("Splines/Road/r.sli", 20),
             entry("Sceneryobjects/Here/h.sco", 5),
         ];
-        let mut list = Manifest {
+        let list = Manifest {
             entries,
             ..Default::default()
         };
@@ -148,10 +136,5 @@ mod tests {
         assert_eq!(todo, [2, 3]);
         assert_eq!(left_out, ["sceneryobjects/big"]);
         assert_eq!(few_missing(&list, &[2, 3], 30), (vec![2, 3], vec![]));
-        // the host's bus: fetched when all fits, else it leaves its room to the objects
-        list.bus = "Vehicles/Mod/mod.bus".into();
-        list.entries.push(entry("Vehicles/Mod/mod.bus", 5));
-        assert_eq!(few_missing(&list, &[2, 3, 5], 35).0, [2, 3, 5]);
-        assert_eq!(few_missing(&list, &[2, 3, 5], 30), (vec![2, 3], vec![]));
     }
 }

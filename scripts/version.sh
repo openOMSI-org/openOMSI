@@ -31,5 +31,7 @@ n=$(last --points-at HEAD)
 if [ -z "$n" ]; then
   n=$(last)
   if [ -n "$n" ]; then n=$((n + 1)); else n=0; fi
+  # Skip the reserved patch number; never rename an already tagged release.
+  if [ "$n" -eq 67 ]; then n=68; fi
 fi
 echo "$base.$n"

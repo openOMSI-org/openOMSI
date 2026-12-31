@@ -127,7 +127,7 @@ impl Network {
     /// there: the lane driven on had no neighbour. The road's own lanes take the traffic back,
     /// and the splines laid on them are closed instead (#5544, #5545). Looks at the lanes from
     /// `first` on, and again at those that went on into tiles not loaded then.
-    pub(super) fn open_covered_lanes(&mut self, first: usize) {
+    pub(crate) fn open_covered_lanes(&mut self, first: usize) {
         self.reopened.clear();
         let again = std::mem::take(&mut self.half_covered);
         for i in again.into_iter().chain(first..self.lanes.len()) {
@@ -156,6 +156,7 @@ impl Network {
                 for (x, y) in road {
                     let y = self.lanes[y].clone();
                     let x = &mut self.lanes[x];
+                    x.took_over = true;
                     x.density = y.density;
                     x.group_density = y.group_density;
                     x.speed_limit_kmh = y.speed_limit_kmh;

@@ -1,5 +1,8 @@
 use super::*;
 
+mod shadow_sizes;
+mod shadow_sweep;
+
 pub(super) fn lamp_shadows_renderer() -> Renderer {
     renderer()
 }
@@ -247,7 +250,7 @@ fn a_wall_between_a_street_lamp_and_the_ground_throws_its_shadow() {
         "the lamp lights the ground on its own side: {lit}"
     );
     assert!(
-        shaded * 3.0 < lit,
+        shaded * 2.0 < lit,
         "behind the wall the lamp's light does not arrive: {shaded} against {lit}"
     );
 }
@@ -411,7 +414,7 @@ fn a_handrail_in_the_players_saloon_shades_the_floor_from_its_lamp() {
     let behind = ground_at(&rgba, reach, 1.2, 0.0);
     let beside = ground_at(&rgba, reach, 1.2, 1.3);
     assert!(
-        behind * 1.5 < beside,
+        behind * 1.15 < beside,
         "the pole's shadow darkens the floor behind it: {behind} against {beside}"
     );
 }

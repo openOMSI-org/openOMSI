@@ -15,8 +15,8 @@ pub mod reply;
 pub mod world;
 pub use action::{Action, Admin, Done, WeatherAction, Whom, act_on_session};
 pub use exec::{
-    Exec, WorldJob, action_of, exec, hub, install_hub, perm_of, players, publish, report, run_job,
-    split_guard,
+    Exec, WorldJob, action_of, exec, hub, install_hub, mods, perm_of, players, publish, report,
+    run_job, split_guard,
 };
 pub use reply::{esc, parse_ban, parse_player, player_line, unesc};
 

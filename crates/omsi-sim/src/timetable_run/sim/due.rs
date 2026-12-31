@@ -52,9 +52,9 @@ impl ScheduleSim {
             if !self.runs(i) && !self.off_day_driven.contains(&i) {
                 continue;
             }
-            let tt = self.times_of(i);
-            let tour = self.bus_key(i);
             let stations = trip_stations(&self.data.trips[d.trip]);
+            let tt = self.calls_of(i, &stations);
+            let tour = self.bus_key(i);
             for (k, sid) in stations.iter().enumerate() {
                 let due = d.time + tt.stations.get(k).map(|s| s.0).unwrap_or(0.0);
                 if !pax_turn_up_for(due, tod) || !tt.stops.get(k).copied().unwrap_or(true) {
@@ -426,5 +426,20 @@ mod tests {
             sim.reserve_tour("1", "1");
             assert_eq!(sim.due_destinations(now).visits[&43].len(), 1);
         }
+    }
+
+    /// A stop closed for works brings nobody there and is no destination for earlier stops.
+    #[test]
+    fn a_closed_stop_brings_nobody_and_is_no_destination() {
+        let mut sim = schedule();
+        three(&mut sim);
+        sim.closed_stops.insert(43, "Main Street".into());
+        let now = sim.day_base + 36_300.0;
+        let due = sim.due_with(now, TourBuses::default());
+        assert_eq!(due.share_of(43), 0.0);
+        assert!(due.get(&43).is_none());
+        let from_42 = due.get(&42).expect("stop 42 still has departures");
+        assert!(from_42.contains("44"));
+        assert!(!from_42.contains("43"));
     }
 }

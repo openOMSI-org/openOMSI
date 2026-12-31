@@ -142,6 +142,7 @@ pub fn tick_status(lan: &omsi_net::LanSession, time: f64, weather: &str) {
         .map(|p| &p.pose)
         .chain(&parked)
         .collect();
+    omsi_lan::mods::overview::driven(poses.iter().map(|p| (p.bus.as_str(), p.content.as_str())));
     let list = poses
         .iter()
         .filter_map(|q| player_info(q, |id| poses.iter().copied().find(|o| o.id == id)))

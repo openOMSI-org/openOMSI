@@ -79,6 +79,13 @@ impl Viewer {
         !self.frames(p, r) || occluded()
     }
 
+    /// At the last metre of a road, a distant car can leave even on a straight
+    /// road. Protect the whole vehicle in the mirrors and the closer camera view.
+    pub fn clears_road_end(&self, p: DVec3, r: f64) -> bool {
+        let distance = (p - self.pos).length() - r;
+        distance >= NEAR_HIDE || (distance >= MIRROR_REACH && !self.frames(p, r))
+    }
+
     /// As [`Viewer::hides`] for a vehicle deep under the ground (`Traffic::hidden`).
     pub fn hides_buried(
         &self,
@@ -341,6 +348,16 @@ mod tests {
             max_dist: 0.0,
             fov: 1.0,
         }
+    }
+
+    #[test]
+    fn road_end_protects_the_near_view_and_mirrors() {
+        let v = camera(DVec3::ZERO, DVec3::Y);
+        assert!(!v.clears_road_end(DVec3::Y * 100.0, 3.0));
+        assert!(!v.clears_road_end(-DVec3::Y * (MIRROR_REACH + 1.0), 3.0));
+        assert!(v.clears_road_end(-DVec3::Y * 290.0, 3.0));
+        assert!(!v.clears_road_end(DVec3::Y * 290.0, 3.0));
+        assert!(v.clears_road_end(DVec3::Y * (NEAR_HIDE + 5.0), 3.0));
     }
 
     #[test]

@@ -157,7 +157,9 @@ scripts/compare-performance.py /tmp/bench/before.json /tmp/bench/after.json
 
 The full form is `bench-window.sh <binary> <out prefix> [plain|enhanced] [seconds] [extra args ...]`.
 The run is Berlin-Spandau at 08:00 with the MAN EN92, traffic 30, passengers and the timetable,
-in the driver's view at 1280×720. At 44 s the bus drives off. The run lasts 110 s by default and
+in the driver's view at 1280×720. At 44 s the bus drives off and brakes to a
+stand again after a few metres, before the kerb, so that the view does not depend on the physics of
+the build (#4854). The run lasts 110 s by default and
 writes `<out prefix>.log` and `<out prefix>.json` (`OMSI_PROFILE`'s exit summary: frame-time
 percentiles, every stage in milliseconds, CPU time per frame).
 

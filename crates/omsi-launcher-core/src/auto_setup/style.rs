@@ -76,6 +76,7 @@ impl Style {
             "ai_queue_styles": realistic,
             "passenger_connections": realistic,
             "ai_varied_days": !omsi,
+            "ai_cyclists": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
         }))
     }
 }

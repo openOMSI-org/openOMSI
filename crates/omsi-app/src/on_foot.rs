@@ -51,7 +51,7 @@ const KNEEL_WALK: f64 = 0.5;
 /// How near a door (m) G gets in.
 const DOOR_REACH: f64 = 3.2;
 /// The walker's radius against walls and vehicles (m).
-const RADIUS: f64 = 0.28;
+pub(crate) const RADIUS: f64 = 0.28;
 /// The highest step the feet take (m).
 const STEP: f64 = 0.45;
 /// The steepest ground walked up as ground, as a gradient (tan 50 degrees); anything
@@ -486,7 +486,7 @@ fn outside_at(
 
 impl App {
     /// The boxes of the vehicles within `r` of `at` (see [`vehicle_boxes`]).
-    fn vehicle_boxes(&self, at: DVec2, r: f64) -> Vec<Obb> {
+    pub(crate) fn vehicle_boxes(&self, at: DVec2, r: f64) -> Vec<Obb> {
         vehicle_boxes(
             at,
             r,
@@ -801,16 +801,21 @@ impl App {
         ));
     }
 
-    /// On the ground by the driver's door of the own bus, else beside its cab; and the bus's
-    /// heading.
-    pub(crate) fn beside_driver_door(&mut self) -> Option<(DVec3, f64)> {
-        let p = self.player.as_ref()?;
-        let v = &p.vehicle;
+    /// The people's animation carries the walker: without passengers, a crowd of one.
+    pub(crate) fn load_walker(&mut self) {
         if self.session.humans.is_none() {
             let mut h = crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
             h.avatar_only = true;
             self.session.humans = Some(h);
         }
+    }
+
+    /// On the ground by the driver's door of the own bus, else beside its cab; and the bus's
+    /// heading.
+    pub(crate) fn beside_driver_door(&mut self) -> Option<(DVec3, f64)> {
+        self.load_walker();
+        let p = self.player.as_ref()?;
+        let v = &p.vehicle;
         let door = self
             .session
             .humans
@@ -844,6 +849,7 @@ impl App {
         self.record_depot_bus();
         let mut p = self.player.take()?;
         self.args.depot = None;
+        self.session.depot_ids.driven = None;
         if self.session.on_foot.take().is_some() {
             if let Some(h) = self.session.humans.as_mut() {
                 h.avatar_remove(AVATAR_KEY);
@@ -874,11 +880,7 @@ impl App {
     /// On foot at `pos` without a bus of one's own (the vehicle removed, or the session
     /// started as a pedestrian).
     pub(crate) fn start_on_foot(&mut self, pos: DVec3, heading: f64) {
-        if self.session.humans.is_none() {
-            let mut h = crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
-            h.avatar_only = true;
-            self.session.humans = Some(h);
-        }
+        self.load_walker();
         let figure = Self::own_figure(self.world.as_deref(), None);
         self.session.on_foot = Some(OnFoot {
             pos,
@@ -922,6 +924,20 @@ impl App {
             }
         }
         best.map(|b| b.0)
+    }
+
+    /// Outside, where G would take a wheel: a phone shows its button there.
+    pub(crate) fn at_a_cab(&mut self) -> bool {
+        let Some(pos) = (self.session.on_foot.as_ref())
+            .filter(|f| f.cam == FootCam::First && f.seat.is_none())
+            .filter(|f| f.inside.is_none() && f.transit.is_none())
+            .map(|f| f.pos)
+        else {
+            return false;
+        };
+        let own = (self.player.as_ref().zip(self.session.humans.as_mut()))
+            .is_some_and(|(p, h)| cab::entrance(h, &p.vehicle, pos) < DOOR_REACH);
+        own || self.parked_cab_near(pos).is_some() || self.placed_cab_near(pos).is_some()
     }
 
     /// Take the wheel of placed vehicle `k` (the one driven now, if any, stays placed).
@@ -1618,7 +1634,8 @@ fn leave_gone_bus(f: &mut OnFoot, humans: Option<&Humans>, own_bus: bool) {
     if let (Some((bus, _)), Some(h)) = (f.inside, humans) {
         // (the own bus is there while there is one: the people's list of buses is
         // filled at their next tick, not yet in the frame the player got up)
-        if !h.bus_here(bus) && !(bus == BusId::Player && own_bus) {
+        let own = bus == BusId::Player && own_bus;
+        if h.time > 0.0 && !h.bus_here(bus) && !own {
             f.inside = None;
         }
     }

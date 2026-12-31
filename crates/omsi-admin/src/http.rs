@@ -546,6 +546,14 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
             "200 OK",
             json!({ "bans": snap.bans, "age_ms": age_ms(snap.at) }),
         ),
+        "/api/admin/mods" if !s.role.allows(Perm::World) => error(
+            "403 Forbidden",
+            format!("a {} may not see the mods", s.role.name()),
+        ),
+        "/api/admin/mods" => json_answer(
+            "200 OK",
+            json!({ "mods": snap.mods, "age_ms": age_ms(snap.at) }),
+        ),
         "/api/admin/players" => {
             let q = req.param("q").unwrap_or_default();
             let found: Vec<&crate::players::Player> = crate::players::search(&snap.players, &q);

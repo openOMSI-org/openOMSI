@@ -13,6 +13,7 @@ import { SettingsNavigation } from './settings-navigation.js';
 import { DriverCharacterRow } from './driver-character.js';
 import { OptimiseBlock } from './optimise.js';
 import { CrashReportsRow } from '../crash-reports.js';
+import { ModSharingRow } from '../session-mods.js';
 
 const REPO_URL = 'https://github.com/openOmsi-project/openOMSI';
 const PRIVACY_URL = 'https://openomsi.org/privacy/';
@@ -163,6 +164,7 @@ const CUSTOM = {
   launcher_size: ({ compact }) => inTauri && html`<${LauncherSizeRow} compact=${compact} />`,
   corner: () => html`<${CornerRow} />`,
   crash_reports: () => html`<${CrashReportsRow} />`,
+  mod_sharing: () => html`<${ModSharingRow} />`,
   version: () => html`<${VersionRow} />`,
   reset: ({ ask }) => html`<${ResetRow} ask=${ask} />`,
   support: () => html`<${SupportRow} />`,

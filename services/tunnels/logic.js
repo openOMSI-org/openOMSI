@@ -19,14 +19,33 @@ const sha256 = async (text) => hex(new Uint8Array(await crypto.subtle.digest("SH
 export async function readCapped(request, max) {
   if (!request.body) return "";
   const reader = request.body.getReader();
-  const bytes = new Uint8Array(max);
+  const parts = [];
   let n = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) return new TextDecoder().decode(bytes.subarray(0, n));
-    if (n + value.length > max) { await reader.cancel().catch(() => {}); return null; }
-    bytes.set(value, n);
+    if (done) return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
     n += value.length;
+    if (n > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+}
+
+// A server's status page lists its whole fleet: up to 256 buses with 128 paints each.
+export const MAX_PAGE = 2 << 20;
+
+// Whether a game answers at `url` (its gateway's status page, `ServerInfo` in
+// crates/omsi-net/src/ws.rs).
+export async function probe(url, ask = fetch) {
+  try {
+    const r = await ask(url + "/status", { redirect: "manual", signal: AbortSignal.timeout(8000) });
+    if (r.status !== 200) return false;
+    const text = await readCapped(r, MAX_PAGE);
+    // (too long to read: something answers, and a tunnel in use is not to be closed)
+    if (text === null) return true;
+    const j = JSON.parse(text);
+    return typeof j?.name === "string" && "max_players" in j;
+  } catch {
+    return false;
   }
 }
 

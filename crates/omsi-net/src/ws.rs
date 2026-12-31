@@ -11,7 +11,8 @@
 //!   `GET /status` (a small JSON object about the server, for the launcher's list),
 //!   `GET /icon.png` and, when the server shares them (`share_positions`), `GET /players`:
 //!   who drives what and where, for a web map of the server. A dedicated server may also
-//!   share its AI timetable buses (`share_ai`) at `GET /buses`. A dedicated server with an
+//!   share its AI timetable buses (`share_ai`) at `GET /buses`. `GET /mods` tells which mods
+//!   the session uses (`SessionMods`). A dedicated server with an
 //!   admin password also takes `POST /admin`
 //!   from the machine it runs on (see [`local_admin`]): the administration a tool beside the
 //!   server uses, without joining the session.
@@ -31,6 +32,9 @@ mod bridge_close;
 #[path = "ws/buses.rs"]
 mod buses;
 pub use buses::{AiBusInfo, ai_buses_json};
+#[path = "ws/mods.rs"]
+mod mods;
+pub use mods::{MOST, SessionMod, SessionMods, answer_mods, query_mods};
 #[path = "ws/read.rs"]
 mod read;
 #[cfg(test)]
@@ -969,6 +973,10 @@ fn serve(
                     )
                 }
             }
+            "/mods" | "/mods.json" => match mods::body() {
+                Some(list) => ("200 OK", "application/json", list),
+                None => ("404 Not Found", "text/plain", b"no session here".to_vec()),
+            },
             "/icon.png" => {
                 let icon = info.lock().unwrap_or_else(|e| e.into_inner()).icon.clone();
                 if icon.is_empty() {

@@ -384,15 +384,14 @@ impl tunnel_watch::Env for LiveTunnel {
 /// A host that takes its players' buses (`mods::upload`) and has no list offers any bus:
 /// none is published, so the launcher limits nobody to the buses installed on the host. A
 /// dedicated server (`SERVER_VEHICLES` is set) takes them as its server.cfg says, read
-/// before this; a player's game hosting a session as `a_hosting_game_takes_uploads` says
-/// (`game::share_mods` switches it on only after this).
+/// before this. With a player's game that hosts, everybody drives what they have.
 pub fn publish_vehicles(
     only: Vec<String>,
     installed: impl FnOnce() -> Vec<String> + Send + 'static,
 ) {
     let takes = match crate::server_cfg::SERVER_VEHICLES.get() {
-        Some(_) => crate::mods::upload::accepting(),
-        None => crate::mods::upload::a_hosting_game_takes_uploads(),
+        Some(_) => crate::mods::upload::any_bus(),
+        None => true,
     };
     if only.is_empty() && takes {
         log::info!("LAN: any bus is offered to joining players (the host takes the ones it lacks)");

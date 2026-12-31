@@ -64,15 +64,9 @@ impl Schedule {
                     self.sim.not_taken_on(j);
                 }
             }
-            if !taken && next.is_none() && !traffic.sim.kept(ci) {
-                // the tour's last trip is over: Omsi takes the bus (and what is coupled to
-                // it) off the road at once rather than letting it drive on
-                traffic.remove_car(id);
-                self.sim.forget_car(id);
-                if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
-                    log::info!("scheduled bus {id}: the last trip of its tour is over: removed");
-                }
-            } else if !taken {
+            if !taken {
+                // An out-of-service bus drives on until the whole vehicle
+                // is out of sight, including after the last trip of a tour.
                 traffic.release(ci);
                 if next.is_none() {
                     self.sim.forget_car(id);

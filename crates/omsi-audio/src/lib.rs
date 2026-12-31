@@ -8,6 +8,7 @@ pub mod radio_fx;
 pub mod recorded;
 pub mod recording;
 pub mod soundset;
+pub mod speech;
 pub mod spsc;
 pub mod stream;
 pub mod trace;

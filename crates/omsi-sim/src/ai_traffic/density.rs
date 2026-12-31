@@ -1,6 +1,5 @@
 //! How much random traffic the map makes now, of which kinds, and the dice.
 
-use super::motorway::keep_side;
 use super::*;
 
 impl TrafficSim {
@@ -262,18 +261,6 @@ impl TrafficSim {
         for &l in &reopened {
             self.set_spawn_densities(l..l + 1);
         }
-        // (an older lane for overtaking had no open lane beside it until now)
-        for &l in &reopened {
-            let lane = &self.net.lanes[l];
-            for n in [lane.left, lane.right].into_iter().flatten() {
-                if n < added.start
-                    && reopened.binary_search(&n).is_err()
-                    && keep_side(&self.net, n) == Some(l)
-                {
-                    self.thin_overtaking_lane(n);
-                }
-            }
-        }
         self.street_weight = weight(&self.net.lanes);
     }
 
@@ -421,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lane_opened_by_a_new_tile_counts_and_thins_the_one_beside_it() {
+    fn a_lane_opened_by_a_new_tile_counts_and_leaves_the_one_beside_it() {
         use crate::ai_traffic::dormant::street_lane_weight;
         use crate::ai_traffic::lateral_tests::street;
         let road = |x: f64, y: f64, density: f32| {
@@ -449,8 +436,40 @@ mod tests {
             .extend(vec![half(50.0)], crate::traffic::LINK_TOLERANCE);
         sim.lanes_added(added);
         assert!(sim.net.lanes[1].density > 0.0, "it stayed closed");
-        assert!(sim.net.lanes[0].density < before, "as full as on its own");
+        assert_eq!(sim.net.lanes[0].density, before);
         let sum: f64 = sim.net.lanes.iter().filter_map(street_lane_weight).sum();
         assert!((sim.street_weight - sum).abs() < 1e-6);
+    }
+
+    /// With fewer cars in its overtaking lane the streets around got them, and jammed (Grande
+    /// Porto, MAR Shopping).
+    #[test]
+    fn a_road_opened_again_keeps_the_share_of_the_splines_laid_on_it() {
+        use crate::ai_traffic::dormant::street_lane_weight;
+        use crate::ai_traffic::lateral_tests::{net_of, street};
+        let road = |x: f64, density: f32| {
+            let mut l = street(x, 0.0, 0.0, 100.0);
+            (l.source, l.speed_limit_kmh, l.density) = (1, 100.0, density);
+            l
+        };
+        let lanes = vec![
+            road(-3.5, 0.0),
+            road(0.0, 0.0),
+            road(-3.5, 6.0),
+            road(0.0, 6.0),
+        ];
+        let mut net = net_of(lanes, &[(0, 1)]);
+        let share = |net: &crate::traffic::Network| -> f64 {
+            net.lanes.iter().filter_map(street_lane_weight).sum()
+        };
+        let before = share(&net);
+        net.open_covered_lanes(0);
+        let sim = traffic(&Fixture::new(), net);
+        assert!(sim.net.lanes[2].density == 0.0, "still open");
+        assert!(
+            (share(&sim.net) - before).abs() < 0.1,
+            "{before} {}",
+            share(&sim.net)
+        );
     }
 }

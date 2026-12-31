@@ -3,7 +3,7 @@
 //! for the whole session, around every player (`Traffic::lan_centers`,
 //! `Humans::lan_centers`, the tile streamer). A client simulates none of that: it draws
 //! what the host sends - the cars from the traffic table (`omsi_net::traffic_table`, which
-//! the traffic writes after each step: `Traffic::write_table`), the people and the lights
+//! the traffic writes for each: `Traffic::write_table`), the people and the lights
 //! from the world frames (`omsi_net::world`) - a little in the past so that it can glide
 //! between two frames, and simulates only its own bus and the people who board it.
 //!
@@ -584,6 +584,9 @@ impl LanWorld {
         let vehicle_positions = &self.host_vehicle_positions;
         let centers: Vec<DVec3> = players.iter().map(|p| p.1).collect();
         if let Some(t) = traffic.as_deref_mut() {
+            if self.trace.is_some() || lan.traffic_due(players.iter().map(|p| p.0), dt) {
+                t.write_table();
+            }
             t.lan_centers = centers.clone();
             // and what they see: no car may come or go there in front of them either
             // (the list is kept: no allocation a frame)
@@ -1227,6 +1230,13 @@ impl Mirror {
             car.state.speed = c.speed as f32;
             car.state.blinker = c.blinker as i32;
             car.state.braking = c.brake;
+            if car.state.is_bicycle {
+                let pedals = c.speed > 0.05 && !c.brake;
+                car.vehicle.set_controls(omsi_sim::Controls {
+                    throttle: if pedals { 0.85 } else { 0.0 },
+                    ..Default::default()
+                });
+            }
             if let Some(b) = car.bus.as_mut() {
                 b.phase = if c.at_station == 1 {
                     crate::bus_service::Phase::Boarding
@@ -1602,13 +1612,11 @@ fn mirror_hof(
     name: &str,
 ) -> Option<Arc<omsi_vehicle::Hof>> {
     let named = Some(name).filter(|n| !n.trim().is_empty());
-    let host = |p: &std::path::Path| {
-        omsi_vehicle::Hof::load(p)
-            .map(|h| Some(Arc::new(h)))
-            .map_err(|e| {
-                log::warn!("depot file {name} from the host: {e}; this game's own is used")
-            })
-            .ok()
+    let host = |bytes: &[u8]| {
+        // (in memory only: a path of no file here, for its name)
+        let path = std::path::Path::new("lan-depot-files").join(format!("{name}.hof"));
+        let file = omsi_cfg::CfgFile::from_bytes(path, bytes);
+        Some(Some(Arc::new(omsi_vehicle::Hof::parse(&file))))
     };
     omsi_lan::mods::hofs::cached(
         hofs,

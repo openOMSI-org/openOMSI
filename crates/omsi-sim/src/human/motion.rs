@@ -42,6 +42,7 @@ impl Pose {
             seat: Vec3::ZERO,
             seat_pelvis: None,
             footrest: None,
+            pedals: None,
             reach: 0.0,
             reach_at: Vec3::new(0.3, 0.5, 1.1),
             grip: 0.0,
@@ -373,6 +374,7 @@ impl Pose {
             self.seat = s;
             self.seat_pelvis = input.seat_pelvis.filter(|p| p.is_finite());
             self.footrest = input.footrest.filter(|p| p.is_finite());
+            self.pedals = input.pedals;
         }
         if wants_sit {
             self.sit = approach(self.sit, 1.0, dt / 1.3);

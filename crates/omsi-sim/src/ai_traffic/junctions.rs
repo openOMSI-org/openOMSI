@@ -10,6 +10,20 @@ use super::deadlock::Hold;
 /// that neither does, and their claims decide.
 pub const FIRST_COME_MARGIN: f32 = 0.5;
 
+/// Sample by distance along the curve, including both ends of short arcs.
+fn turn_sweep<'a>(
+    car: &'a AiCar,
+    lane: &'a crate::traffic::Lane,
+    start: f32,
+) -> impl Iterator<Item = Footprint> + 'a {
+    let distance = lane.length() - start;
+    let steps = (distance / car.half_width.max(0.5)).ceil().max(1.0) as usize;
+    (0..=steps).map(move |k| {
+        let (p, h) = lane.at(start + distance * k as f32 / steps as f32);
+        super::model::car_foot_at(car, p, h.into(), 0.)
+    })
+}
+
 /// Seconds a driver has stood first at a side road's line before a slow queue on the road
 /// it gives way to lets it in (see `lets_in`).
 pub const COURTESY_WAIT: f32 = 20.0;
@@ -237,14 +251,12 @@ pub struct Weighing {
     by: Option<u64>,
     /// A driver who has waited long at a side road's line goes, and this car lets him in.
     courtesy: bool,
+    /// An approaching driver can brake gently to open a gap for a long waiter.
+    make_gap: bool,
     /// Whom it waits for and why (the waits-for graph).
     holds: Vec<(u64, Hold)>,
     /// Somebody on a footpath holds it.
     people: bool,
-    /// Every vehicle that holds it comes the other way (`oncoming_meet`: from its origin to
-    /// the nearest place where it meets them).
-    only_oncoming: bool,
-    oncoming_meet: Option<f32>,
     /// From the car's origin to the nearest meeting place where a vehicle holds it.
     nearest: Option<f32>,
     /// It gives up an early claim to traffic it gives way to by a sign.
@@ -594,6 +606,17 @@ pub fn way_user_verdict(
         };
         return (verdict, t_j, t_clear);
     }
+    // On a wide road the car may already have entered the first lane when the
+    // bus approaches the next one. Stop short of that lane while there is room.
+    let crossing_traffic = must_yield && !me_prio && u.speed > 3.0;
+    if inside
+        && !committed
+        && crossing_traffic
+        && stops_before(v, point - c.before - st.front)
+        && t_j < t_clear + 1.0
+    {
+        return (Verdict::Hard, t_j, t_clear);
+    }
     let later = equals && t_j + FIRST_COME_MARGIN < t_mine;
     if inside
         || committed
@@ -602,8 +625,9 @@ pub fn way_user_verdict(
     {
         return (Verdict::Free, t_j, t_clear);
     }
-    // the gap a driver takes in the main road's traffic (as for the cars)
-    let verdict = if t_j < (st.accept_gap + 2.0).max(t_clear + 1.0) * patience {
+    // Waiting can shorten the preferred gap, but cannot make the car clear sooner.
+    let gap = (st.accept_gap + 2.0).max(t_clear + 1.0) * patience;
+    let verdict = if t_j < gap || (crossing_traffic && t_j < t_clear + 1.0) {
         Verdict::Ruled
     } else {
         Verdict::Free
@@ -650,10 +674,18 @@ impl TrafficSim {
             match j.as_mut() {
                 None => {
                     if has(l) {
+                        // A bend may start several arcs before it meets cross traffic.
+                        // Reserve the whole movement and stop before the first arc.
+                        let mut start = k;
+                        if let Some(key) = object(l) {
+                            while start > 0 && object(way[start - 1].0) == Some(key) {
+                                start -= 1;
+                            }
+                        }
                         j = Some(Junction {
-                            lanes: vec![(l, d)],
+                            lanes: way[start..=k].to_vec(),
                             exit: None,
-                            inside: k == 0,
+                            inside: start == 0,
                         });
                     }
                 }
@@ -764,34 +796,21 @@ impl TrafficSim {
             stop_at,
             by,
             mut courtesy,
+            make_gap,
             mut holds,
             people,
-            only_oncoming,
-            oncoming_meet,
             let_in,
             nearest,
             sign_yield,
         } = w;
-        // A left turn across the oncoming traffic at a signal pulls into the junction up to
-        // where it meets that traffic and waits there, as drivers do, rather than at the
-        // line: waiting at the line, one car got across a cycle (on the yellow) and the turn
-        // lane's queue grew for good. Only one at a time, only when nothing but oncoming
-        // traffic holds it, the meeting place at least 3 m past the line; without a signal
-        // the car waits at the line.
-        let held = hard || ruled || !soft.is_empty();
-        let pull_in = (held && !jn.inside && only_oncoming && !people && !queued)
-            .then_some(oncoming_meet)
-            .flatten()
-            .filter(|&m| self.pulls_in(jn, m, lead, st.front));
-        // Pulling in, or giving up an early claim by a sign too close to its line to stop
-        // there comfortably, what it can still stop for is the meeting place where it is
-        // held, not the line: it stops before that place then (both sides judged it could).
+        // Wait at the line for oncoming traffic. A driver already too
+        // close to brake for the line can still stop before the conflict.
         let meet_room = nearest.map(|n| n - st.front - 0.3);
         let line_late = sign_yield && v > 1.0 && line_room < v * v / (2.0 * st.decel);
-        let room = match pull_in {
-            Some(m) => m - st.front - 0.3,
-            None if line_late => meet_room.map_or(line_room, |m| m.max(line_room)),
-            None => line_room,
+        let room = if line_late {
+            meet_room.map_or(line_room, |m| m.max(line_room))
+        } else {
+            line_room
         };
         // (a car creeping up to its line can always stop: at the line the room is nothing,
         // and the car standing there used to count as one that could not stop any more)
@@ -872,15 +891,6 @@ impl TrafficSim {
                     Some(x) if x > entry + 0.01 => x.min(n - 0.3),
                     _ => n - 0.3,
                 });
-            }
-        }
-        if let Some(meet) = pull_in.filter(|_| blocked && !exit_full) {
-            stop_at = Some(meet - 0.3);
-            if explain {
-                why.push(format!(
-                    "pulls in to {:.1} m to turn across the oncoming traffic",
-                    meet - entry
-                ));
             }
         }
         let lanes: Vec<usize> = jn.lanes.iter().map(|x| x.0).collect();
@@ -971,11 +981,67 @@ impl TrafficSim {
             car.exit_claim = Some((exit.0, need, at));
         }
         car.courtesy = let_in || (car.courtesy && committed);
-        None
+        // A car slowing to offer a gap is still approaching. Giving up its
+        // claim now would let the other driver pull out before it slows.
+        make_gap.then_some(entry)
+    }
+
+    /// Opposite turns can finish in separate lanes without their centre lines
+    /// crossing. Check the swing of both vehicles before admitting the second.
+    fn turn_in_progress(&self, i: usize, jn: &Junction, book: &ClaimBook) -> Option<u64> {
+        let exit = jn.exit?.0;
+        let lanes = &self.net.lanes;
+        let mine = &self.cars[i];
+        let turns = |l: usize| matches!(lanes[l].turn, 1 | 2);
+        let incoming = jn.lanes.iter().find(|&&(l, _)| turns(l))?.0;
+        let key = lanes[incoming].key?;
+        let mut owner = None;
+        for (&other_exit, claims) in &book.exits {
+            // An exit may be a short stub before the parallel road begins.
+            let (a, b) = (&lanes[exit], &lanes[other_exit]);
+            if claims.is_empty()
+                || exit == other_exit
+                || a.start().distance_squared(b.start()) > f64::from(a.width + b.width).powi(2)
+                || crate::traffic::wrap_deg(a.start_heading() - b.start_heading()).abs() >= 45.0
+            {
+                continue;
+            }
+            for &(j, _, _) in claims {
+                let other = &self.cars[j];
+                if j == i || other.reserved.is_empty() {
+                    continue;
+                }
+                for &b in &other.reserved {
+                    if !turns(b)
+                        || lanes[b].turn == lanes[incoming].turn
+                        || !lanes[b]
+                            .key
+                            .is_some_and(|k| k.id == key.id && k.tile == key.tile)
+                    {
+                        continue;
+                    }
+                    let from = if b == other.state.lane {
+                        other.state.s
+                    } else {
+                        0.0
+                    };
+                    if jn.lanes.iter().any(|&(a, _)| {
+                        turns(a)
+                            && turn_sweep(mine, &lanes[a], 0.).any(|x| {
+                                turn_sweep(other, &lanes[b], from).any(|y| x.overlaps(&y, 0.))
+                            })
+                    }) {
+                        owner = Some(owner.map_or(other.id, |id: u64| id.min(other.id)));
+                        break;
+                    }
+                }
+            }
+        }
+        owner
     }
 
     /// Must car `i` wait at the entry of junction `jn`, whatever the traffic? For an
-    /// emergency vehicle the junction is kept for (unless too close to stop there), and at
+    /// conflicting turn or an emergency vehicle (unless too close to stop there), and at
     /// a stop sign (#1941) until it has halted at the line - whether anybody comes or not;
     /// then the right of way holds, as for any side road (`waits_for_first_to_stop`). Not a
     /// car too close to stop without braking hard (in under a claim, the sign found late).
@@ -991,7 +1057,13 @@ impl TrafficSim {
         let (v, decel) = (st.speed, st.decel);
         // (a stop line is kept 0.6 m off)
         let line_room = jn.lanes[0].1 - st.front - 0.6;
-        let owner = self.emergency_entry_hold(i, jn, committed);
+        let owner = self.emergency_entry_hold(i, jn, committed).or_else(|| {
+            if jn.inside || committed {
+                None
+            } else {
+                self.turn_in_progress(i, jn, book)
+            }
+        });
         let sign = jn.lanes[0].0;
         let hold = if owner.is_some() {
             v <= 1.0 || line_room >= v * v / (2.0 * MAX_BRAKE * 0.7)
@@ -1158,25 +1230,6 @@ impl TrafficSim {
             return (true, self.cars[i].lead_info.map(|x| x.0));
         }
         (false, None)
-    }
-
-    /// Does a car waiting at the line for the oncoming traffic only pull into junction `jn`
-    /// up to the place `meet` (from its origin) where it meets that traffic? Only a turn
-    /// across the oncoming traffic at a signal, with the meeting place at least 3 m past the
-    /// line, and nobody ahead of it in the junction already (one at a time).
-    fn pulls_in(&self, jn: &Junction, meet: f32, lead: Option<Lead>, front: f32) -> bool {
-        let entry = jn.lanes[0].1;
-        let across = if self.net.left_hand { 2 } else { 1 };
-        let signalled = jn
-            .lanes
-            .iter()
-            .any(|&(l, _)| self.net.lanes[l].traffic_light.is_some());
-        let turning = jn
-            .lanes
-            .iter()
-            .any(|&(l, _)| self.net.lanes[l].turn == across);
-        let alone = lead.is_none_or(|l| front + l.gap > meet + 2.0);
-        signalled && turning && alone && meet - entry >= 3.0
     }
 
     /// Car `i` drives off the lanes it has claimed: the claims of those its tail is still on

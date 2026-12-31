@@ -29,7 +29,8 @@ fn halves(v: [[f32; 2]; 3]) -> [[u16; 2]; 3] {
     bytemuck::cast(out.map(half::f16::to_bits))
 }
 
-const PACK_CHUNK: usize = 16384;
+const VERTEX_USAGE: wgpu::BufferUsages =
+    wgpu::BufferUsages::VERTEX.union(wgpu::BufferUsages::COPY_DST);
 
 fn pack(v: &Vertex) -> Packed {
     let [ext, width, mode] = halves([v.ext, v.width, v.mode]);
@@ -41,6 +42,35 @@ fn pack(v: &Vertex) -> Packed {
         color: v.color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
         mode,
     }
+}
+
+/// The vertices with those met again shortly after told apart by an index only: a map's
+/// triangles share most of their corners.
+fn weld(verts: &[Vertex]) -> (Vec<Packed>, Vec<u32>) {
+    const SLOTS: usize = 1 << 14;
+    let mut recent = vec![u32::MAX; SLOTS];
+    let mut packed: Vec<Packed> = Vec::with_capacity(verts.len() / 2);
+    let index = verts
+        .iter()
+        .map(|v| {
+            let p = pack(v);
+            let hash = bytemuck::cast_ref::<_, [u32; 9]>(&p)
+                .iter()
+                .fold(0u64, |h, &w| {
+                    (h.rotate_left(5) ^ w as u64).wrapping_mul(0x517c_c1b7_2722_0a95)
+                });
+            let slot = &mut recent[(hash >> 50) as usize];
+            let same = packed
+                .get(*slot as usize)
+                .is_some_and(|q| bytemuck::bytes_of(q) == bytemuck::bytes_of(&p));
+            if !same {
+                *slot = packed.len() as u32;
+                packed.push(p);
+            }
+            *slot
+        })
+        .collect();
+    (packed, index)
 }
 
 /// How one group of draws is seen.
@@ -152,7 +182,11 @@ struct Tex {
     size: (u32, u32),
 }
 
-pub struct Vertices(Option<wgpu::Buffer>, u64);
+pub struct Vertices {
+    vertices: Option<wgpu::Buffer>,
+    bytes: u64,
+    index: Option<wgpu::Buffer>,
+}
 
 /// For a second target a `Gpu` draws into beside its main one: kept by whoever draws it, so
 /// that neither replaces the other's at every switch of size, and freed with its holder.
@@ -174,6 +208,8 @@ pub struct Gpu {
     sampler: wgpu::Sampler,
     /// The vertex buffers and their capacity (None: making it failed; tried again next upload).
     buffers: Vec<(Option<wgpu::Buffer>, u64)>,
+    /// The index of a buffer that came with one ([`Gpu::vertices`]).
+    indices: Vec<Option<wgpu::Buffer>>,
     /// Consecutive small uploads: shrink only after sustained low usage.
     small_uploads: Vec<u16>,
     packed: Vec<Packed>,
@@ -377,6 +413,7 @@ impl Gpu {
             uniform_group,
             sampler,
             buffers: Vec::new(),
+            indices: Vec::new(),
             small_uploads: Vec::new(),
             packed: Vec::new(),
             packed_small_uploads: 0,
@@ -616,12 +653,17 @@ impl Gpu {
         let bytes = std::mem::size_of_val(self.packed.as_slice()) as u64;
         while self.buffers.len() <= id {
             self.buffers.push((None, 0));
+            self.indices.push(None);
             self.small_uploads.push(0);
         }
+        self.indices[id] = None;
         let cap = self.buffers[id].1;
         if bytes > cap || self.buffers[id].0.is_none() {
             let grown = bytes.next_power_of_two().max(4096);
-            self.buffers[id] = (Self::vertex_buffer(device, grown, false), grown);
+            self.buffers[id] = (
+                Self::vertex_buffer(device, grown, VERTEX_USAGE, false),
+                grown,
+            );
             self.small_uploads[id] = 0;
         } else if cap >= (1 << 20) && bytes < cap / 4 {
             // A short UI spike can need tens of MB; only reclaim the oversized buffer
@@ -629,7 +671,8 @@ impl Gpu {
             self.small_uploads[id] = self.small_uploads[id].saturating_add(1);
             if self.small_uploads[id] >= 180 {
                 let smaller = bytes.next_power_of_two().max(4096);
-                if let Some(new_buffer) = Self::vertex_buffer(device, smaller, false) {
+                if let Some(new_buffer) = Self::vertex_buffer(device, smaller, VERTEX_USAGE, false)
+                {
                     self.buffers[id] = (Some(new_buffer), smaller);
                     self.small_uploads[id] = 0;
                 }
@@ -658,31 +701,36 @@ impl Gpu {
     }
 
     pub fn vertices(device: &wgpu::Device, verts: &[Vertex]) -> Vertices {
-        let bytes = (verts.len() * std::mem::size_of::<Packed>()) as u64;
-        if bytes == 0 {
-            return Vertices(None, 0);
+        let filled = |data: &[u8], usage| {
+            let buf = Self::vertex_buffer(device, data.len() as u64, usage, true)?;
+            buf.slice(..).get_mapped_range_mut().copy_from_slice(data);
+            buf.unmap();
+            Some(buf)
+        };
+        let none = Vertices {
+            vertices: None,
+            bytes: 0,
+            index: None,
+        };
+        if verts.is_empty() {
+            return none;
         }
-        let buf = Self::vertex_buffer(device, bytes, true);
-        if let Some(b) = &buf {
-            let mut range = b.slice(..).get_mapped_range_mut();
-            let mut chunk = Vec::with_capacity(PACK_CHUNK);
-            for (k, part) in verts.chunks(PACK_CHUNK).enumerate() {
-                chunk.clear();
-                chunk.extend(part.iter().map(pack));
-                let at = k * PACK_CHUNK * std::mem::size_of::<Packed>();
-                range
-                    .slice(at..at + std::mem::size_of_val(chunk.as_slice()))
-                    .copy_from_slice(bytemuck::cast_slice(&chunk));
-            }
-            drop(range);
-            b.unmap();
+        let (packed, index) = weld(verts);
+        let data: &[u8] = bytemuck::cast_slice(&packed);
+        let Some(index) = filled(bytemuck::cast_slice(&index), wgpu::BufferUsages::INDEX) else {
+            return none;
+        };
+        Vertices {
+            vertices: filled(data, VERTEX_USAGE),
+            bytes: data.len() as u64,
+            index: Some(index),
         }
-        Vertices(buf, bytes)
     }
 
     pub fn drop_vertices(&mut self, id: usize) {
         if let Some(b) = self.buffers.get_mut(id) {
             *b = (None, 0);
+            self.indices[id] = None;
         }
         if let Some(small) = self.small_uploads.get_mut(id) {
             *small = 0;
@@ -697,9 +745,11 @@ impl Gpu {
     pub fn put(&mut self, id: usize, v: Vertices) {
         while self.buffers.len() <= id {
             self.buffers.push((None, 0));
+            self.indices.push(None);
             self.small_uploads.push(0);
         }
-        self.buffers[id] = (v.0, v.1);
+        self.buffers[id] = (v.vertices, v.bytes);
+        self.indices[id] = v.index;
         self.small_uploads[id] = 0;
     }
 
@@ -707,14 +757,19 @@ impl Gpu {
     /// memory hands out an invalid buffer, and writing to that every frame flooded the log
     /// with thousands of errors and took the frame rate down with it (#217). A failed one
     /// is None: nothing draws from it, and the next upload tries again.
-    fn vertex_buffer(device: &wgpu::Device, size: u64, mapped: bool) -> Option<wgpu::Buffer> {
+    fn vertex_buffer(
+        device: &wgpu::Device,
+        size: u64,
+        usage: wgpu::BufferUsages,
+        mapped: bool,
+    ) -> Option<wgpu::Buffer> {
         let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
         let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let valid = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("omsi-ui vertices"),
             size,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            usage,
             mapped_at_creation: mapped,
         });
         let invalid = pollster::block_on(valid.pop());
@@ -928,8 +983,13 @@ impl Gpu {
                 });
                 depth_on = Some(want);
             }
+            let index = self.indices[d.buffer].as_ref();
+            let draw = |pass: &mut wgpu::RenderPass| match index {
+                Some(_) => pass.draw_indexed(d.range.clone(), 0, 0..1),
+                None => pass.draw(d.range.clone(), 0..1),
+            };
             if state == Some((d.layer, d.texture, d.buffer)) {
-                pass.draw(d.range.clone(), 0..1);
+                draw(&mut pass);
                 continue;
             }
             state = None;
@@ -964,8 +1024,11 @@ impl Gpu {
             }
             pass.set_scissor_rect(x0, y0, x1 - x0, y1 - y0);
             pass.set_vertex_buffer(0, buf.slice(..));
+            if let Some(index) = index {
+                pass.set_index_buffer(index.slice(..), wgpu::IndexFormat::Uint32);
+            }
             state = Some((d.layer, d.texture, d.buffer));
-            pass.draw(d.range.clone(), 0..1);
+            draw(&mut pass);
         }
     }
 }
@@ -1011,23 +1074,24 @@ mod tests {
     }
 
     #[test]
-    fn vertices_longer_than_a_chunk_fill_their_buffer() {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let Ok(adapter) =
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
-        else {
-            eprintln!("no graphics adapter: skipped");
-            return;
+    fn welded_vertices_read_back_as_they_were() {
+        let at = |x: usize, y: usize| crate::Vertex {
+            pos: [x as f32, y as f32, 0.0],
+            ..Default::default()
         };
-        let (device, _queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
-        let verts = vec![crate::Vertex::default(); super::PACK_CHUNK * 2 + 7];
-        let v = super::Gpu::vertices(&device, &verts);
-        assert!(v.0.is_some());
-        assert_eq!(
-            v.1,
-            (verts.len() * std::mem::size_of::<super::Packed>()) as u64
-        );
+        let verts: Vec<_> = (0..40_000)
+            .flat_map(|k| {
+                let (x, y) = (k % 200, k / 200);
+                [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)].map(|(i, j)| at(x + i, y + j))
+            })
+            .collect();
+        let (packed, index) = super::weld(&verts);
+        assert_eq!(index.len(), verts.len());
+        for (v, &i) in verts.iter().zip(&index) {
+            let (a, b) = (super::pack(v), packed[i as usize]);
+            assert_eq!(bytemuck::bytes_of(&a), bytemuck::bytes_of(&b));
+        }
+        assert!(packed.len() * 3 < verts.len(), "{}", packed.len());
     }
 
     #[test]

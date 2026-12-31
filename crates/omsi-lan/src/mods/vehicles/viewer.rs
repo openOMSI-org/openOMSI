@@ -204,6 +204,7 @@ impl Viewer {
         match self.wanted().get(fp) {
             Some((Wanted::Failed(why), _, fails)) => {
                 why.settled()
+                    || why.held_back()
                     || (!why.coming() && *fails >= GIVE_UP)
                     || since.is_some_and(|s| s >= FALL_BACK_AFTER)
             }
@@ -411,7 +412,16 @@ impl Viewer {
             .name("bus-by-content".into())
             .spawn(move || {
                 let core = (!exact).then_some(core.as_str());
-                let w = self.make_sure(&root, &fp, core, &bus, &paint, allow_server_fleet);
+                // (a server asks nobody: it takes what its players send it. A player's game that
+                // hosts takes nothing, so nothing is waited for there)
+                let hosting = crate::mods::upload::host().is_none();
+                let may =
+                    crate::mods::upload::taking() || hosting && crate::mods::upload::passing_on();
+                let w = if may {
+                    self.make_sure(&root, &fp, core, &bus, &paint, allow_server_fleet)
+                } else {
+                    self.without_other_players(&root, &fp, &bus, &paint, allow_server_fleet)
+                };
                 if exact && matches!(w, Wanted::Local(_)) {
                     let mut alike = self.alike.lock().unwrap_or_else(|e| e.into_inner());
                     alike.remove(&fp);
@@ -430,6 +440,28 @@ impl Viewer {
             self.set(&key, Wanted::Failed("no thread".into()));
         }
         Wanted::Pending(0, 0)
+    }
+
+    /// `bus` as it is installed here, and nothing else: whoever has not accepted the terms, or
+    /// wants no download, gets no file for another player's bus, the server's own included.
+    pub(super) fn without_other_players(
+        &self,
+        root: &Path,
+        fp: &str,
+        bus: &str,
+        paint: &str,
+        allow_server_fleet: bool,
+    ) -> Wanted {
+        if allow_server_fleet
+            && (is_open() || open())
+            && let Ok(path) = own_copy::local_copy(root, fp, bus, paint)
+        {
+            return Wanted::Local(path);
+        }
+        match omsi_net::vehicle_path(bus).and_then(|rel| omsi_cfg::find_in_roots(&rel)) {
+            Some((r, p)) if !omsi_cfg::is_sandbox(&r) => Wanted::Local(p),
+            _ => Wanted::Failed(Failure::NotInstalled),
+        }
     }
 
     /// `core`: what makes it that bus, as its driver's game says (empty: an older game);
@@ -588,6 +620,10 @@ impl Viewer {
         if let Some(copy) = mine(&m) {
             let _ = writeln!(out, "BYE").and_then(|_| out.flush());
             return Ok(Some(copy));
+        }
+        if !crate::mods::leave::checked(&body) {
+            log::info!("vehicles: {}: {}: not fetched", m.bus, fleet::NOT_CHECKED);
+            return Err(Failure::NeverFrom(session));
         }
         // the files the host keeps it without (refused there for what they are): not asked
         // for, and never taken from anywhere else - the bus is drawn without them

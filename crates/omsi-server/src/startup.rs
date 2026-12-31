@@ -32,7 +32,7 @@ pub fn prepare(
     let (mut cfg, left_off) = crate::mod_policy::load(path, traffic_max)?;
     if !left_off.is_empty() {
         log::warn!(
-            "server.cfg says nothing of {}: left off. `set share_maps 1` passes the map on to players without it, `set accept_uploads 1` takes the players' own buses",
+            "server.cfg says nothing of {}: left off. `set share_maps 1` passes the map on to players without it, `set accept_uploads 1` lets players drive a bus this server does not have",
             left_off.join(", ")
         );
     }

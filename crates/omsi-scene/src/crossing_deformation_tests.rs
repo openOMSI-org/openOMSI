@@ -66,6 +66,44 @@ fn solid_bmp(red: u8) -> Vec<u8> {
     out.into_inner()
 }
 
+#[test]
+fn only_scenery_that_can_switch_levels_loads_the_distant_meshes() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nDetail levels\n");
+    fixture.write("near.x", &strip(&[(0.0, 0.0), (1.0, 0.1), (2.0, 0.0)]));
+    fixture.write("far.x", &strip(&[(0.0, 0.0), (2.0, 0.0)]));
+    let model = "[LOD]\n0.2\n[mesh]\nnear.x\n[LOD]\n0\n[mesh]\nfar.x\n";
+    fixture.write("road.cfg", &format!("[rendertype]\nsurface\n{model}"));
+    fixture.write("road.sco", "[model]\nroad.cfg\n");
+    fixture.write("pole.sco", "[model]\nroad.cfg\n[rendertype]\n3\n");
+    fixture.write("ground.sco", &format!("[surface]\n{model}"));
+    fixture.write(
+        "sign.sco",
+        &model.replace("near.x", "near.x\n[visible]\non\n1"),
+    );
+    fixture.write("house.sco", model);
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    for name in [
+        "ground.sco",
+        "road.sco",
+        "sign.sco",
+        "pole.sco",
+        "house.sco",
+    ] {
+        let ty = world.object_type(name).unwrap();
+        assert_eq!(ty.meshes.len(), 1, "{name}");
+        assert_eq!(ty.meshes[0].0.indices.len(), 12, "{name}");
+        // Model metadata, including lights listed after a lower level, must survive.
+        assert_eq!(ty.model.lods.len(), 2, "{name}");
+        if matches!(name, "pole.sco" | "house.sco") {
+            assert_eq!(ty.lower_lods.len(), 1, "{name}");
+            assert_eq!(ty.lower_lods[0].1[0].0.indices.len(), 6, "{name}");
+        } else {
+            assert!(ty.lower_lods.is_empty(), "{name}");
+        }
+    }
+}
+
 /// A one-material strip whose texture decides the `[surface]` id the tyres read.
 fn strip_with_surface(stations: &[(f32, f32)], texture: &str) -> String {
     let vertices: Vec<_> = stations

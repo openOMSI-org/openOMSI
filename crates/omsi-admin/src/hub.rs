@@ -199,6 +199,23 @@ pub struct BanView {
     pub scope: String,
 }
 
+/// A mod a player sent, as the admins see it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct ModView {
+    /// Its fingerprint.
+    pub id: String,
+    pub bus: String,
+    /// What its author's file says (no proof of who wrote it).
+    pub author: String,
+    pub link: String,
+    pub bytes: u64,
+    /// An admin's word (None: it waits for one), and whose it is.
+    pub ok: Option<bool>,
+    pub by: String,
+    /// The players who drive it now.
+    pub from: Vec<String>,
+}
+
 /// A line of the session's chat, for the panels.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ChatLine {
@@ -218,6 +235,8 @@ pub struct Snapshot {
     pub players: Vec<Player>,
     /// The hardware bans that hold.
     pub bans: Vec<BanView>,
+    /// The mods players sent: approved, refused or waiting for an admin.
+    pub mods: Vec<ModView>,
     /// When it was published (None: never yet).
     pub at: Option<Instant>,
 }

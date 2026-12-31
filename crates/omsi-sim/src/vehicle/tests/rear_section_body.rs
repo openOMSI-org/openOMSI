@@ -11,7 +11,7 @@ fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
     program_of(dir_tag, "{frame}\n{end}\n", ARTICULATED_VARIABLES)
 }
 
-pub(super) const ARTICULATED_VARIABLES: &str = "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_Rotation_2_L\nWheel_Rotation_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Springfactor_2_R\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n";
+pub(super) const ARTICULATED_VARIABLES: &str = "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_Rotation_2_L\nWheel_Rotation_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Springfactor_2_R\nAxle_Steering_2_L\nAxle_Steering_2_R\nAxle_Steering_3_L\nAxle_Steering_3_R\nAxle_Suspension_2_L\nAxle_Suspension_2_R\nAxle_SurfaceID_0_L\nAxle_SurfaceID_0_R\nAxle_SurfaceID_1_L\nAxle_SurfaceID_1_R\nAxle_SurfaceID_2_L\nAxle_SurfaceID_2_R\n";
 
 /// A program of `script` with the variables `names` (one a line).
 pub(super) fn program_of(dir_tag: &str, script: &str, names: &str) -> Arc<omsi_script::Program> {
@@ -635,10 +635,10 @@ fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
 /// rear section set turning at 0.2 rad/s against the standing front, measured from the
 /// 6th frame on over 0.4 s.
 fn joint_turning_decay(realistic: bool, damping: f32) -> f64 {
-    let mut bus = VehicleInstance::new(
-        Arc::new(front_section(true)),
-        VehicleHost::new(Default::default()),
-    );
+    let mut front = front_section(true);
+    let names = format!("{ARTICULATED_VARIABLES}articulation_0_damping\n");
+    front.program = program_of("declared_damping", "{frame}\n{end}\n", &names);
+    let mut bus = VehicleInstance::new(Arc::new(front), VehicleHost::new(Default::default()));
     bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
         below: Some(0.0),
         above: None,

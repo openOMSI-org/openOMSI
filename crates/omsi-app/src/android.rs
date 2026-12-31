@@ -106,7 +106,9 @@ fn android_main(app: AndroidApp) {
         for line in t.lines() {
             if let Some((k, v)) = line.trim().split_once('=') {
                 let k = k.trim();
-                if k.starts_with("OMSI_") && !k.contains(char::is_whitespace) {
+                // (other apps can write this file: nothing that gives a token, the settings folder or full access away)
+                let guarded = matches!(k, "OMSI_FRIENDS_URL" | "OMSI_USER_DIR" | "OMSI_PLUGIN_FULL_ACCESS_DEV" | "OMSI_PLUGIN_PROCESS_ALLOW");
+                if k.starts_with("OMSI_") && !k.contains(char::is_whitespace) && !guarded {
                     log::info!("env.txt: {k}");
                     unsafe { std::env::set_var(k, v.trim()) };
                 }
@@ -465,7 +467,7 @@ impl Shell {
         };
         let window = self.spare.take();
         app.create_window(event_loop, window);
-        self.game = Some(Box::new(app));
+        self.game = Some(app);
         crate::android_launcher::launched();
     }
 }
