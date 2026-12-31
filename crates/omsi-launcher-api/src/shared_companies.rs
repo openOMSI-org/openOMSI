@@ -17,6 +17,7 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SERVICE: &str = "https://companies.openomsi.org";
+const ONLINE: bool = false;
 const NO_SERVICE: &str = "The company service does not answer. Try again later.";
 const TRIES: u32 = 3;
 const LONGEST_ANSWER: u64 = 4 << 20;
@@ -49,7 +50,7 @@ fn run(what: &str, args: &Value) -> Answer {
     let me = Player::of(&dir)?;
     match what {
         // (as last known, without asking the service)
-        "list" => Ok(json!(joined(&dir)?)),
+        "list" => Ok(json!({ "open": is_open(), "companies": joined(&dir)? })),
         "player" => me.player("", json!({})),
         "code" => me.player("/code", json!({ "name": device_name() })),
         "device" => me.player(
@@ -78,6 +79,11 @@ fn run(what: &str, args: &Value) -> Answer {
         "do" => me.ask(&arg::<String>(args, "id")?, Some(arg(args, "act")?)),
         _ => Err(err(format!("unknown command shared_company_{what}"))),
     }
+}
+
+/// The page is shown: not before the service is online.
+fn is_open() -> bool {
+    ONLINE || omsi_cfg::flags::OMSI_COMPANIES_URL.live_var().is_ok()
 }
 
 struct Player<'a> {

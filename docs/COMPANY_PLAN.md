@@ -202,12 +202,14 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [ ] Before it opens: what is kept and for how long, how to delete it, limits against abuse, reports of names
       and logos.
 - [x] The service knows a player by a key and a signature on every request. Steam is not needed.
-- [x] The launcher makes that key, keeps it and speaks with the service (`shared_companies.rs`); no page uses it yet.
+- [x] The launcher makes that key, keeps it and speaks with the service (`shared_companies.rs`).
+- [x] The page: founding, joining, members, roles, requests, invitation, devices, in the web and the Swift launcher.
+      Hidden until the service is online (`ONLINE` in `shared_companies.rs`), or with `OMSI_COMPANIES_URL`.
 - [x] The rules (`omsi_campaign::members`): invitation code, application, acceptance, leaving, exclusion, handing over.
 - [x] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
 - [ ] The office from the service, without joining the map: in the launcher and in the game's own menu,
       from one set of texts and rules.
-- [x] One player on several devices (`services/companies/players.js`; the page for it is not made yet). The service
+- [x] One player on several devices (`services/companies/players.js`). The service
       knows which keys belong to one player:
   - with Steam (the sign-in of the friends list): signing in on another device gives the same player back, also when
     the first device is lost;
@@ -216,7 +218,9 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
   - the service keeps the list of a player's companies, so that a new device finds them.
 - [x] Nobody passes for somebody else: two members of a company cannot have the same name or one that looks the same,
       and a player who signed in with Steam has a mark beside the name.
-- [ ] A director can hand the company over.
+- [x] A director can hand the company over.
+- [ ] Buses, lines and money of a shared company: its market needs the lines and buses of a map, which a member's game
+      has to send (with stage 3).
 
 *Done when* three people on three computers are in one company, and it is still there when all of them have switched off.
 

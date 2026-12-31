@@ -1,0 +1,304 @@
+import SwiftUI
+
+/// The companies a player runs together with others, and the player's own devices
+/// (`launcher/ui/js/pages/shared-companies.js`).
+struct SharedPlayer: Decodable, Equatable, Sendable {
+    struct Device: Decodable, Equatable, Identifiable, Sendable {
+        var id, name: String
+        var here: Bool
+    }
+
+    struct Joined: Decodable, Equatable, Identifiable, Sendable {
+        var id, name: String
+        var waiting: Bool
+    }
+
+    var steam: Bool
+    var devices: [Device]
+    var companies: [Joined]
+}
+
+private struct SharedTold: Decodable, Equatable, Sendable {
+    struct Person: Decodable, Equatable, Identifiable, Sendable {
+        var id, name, role: String
+    }
+
+    struct Company: Decodable, Equatable, Sendable {
+        var members, waiting: [Person]
+        var invitation: String
+        var open: Bool
+    }
+
+    var id: String?
+    var me: String?
+    var steam: [String]?
+    var company: Company?
+}
+
+private struct SharedList: Decodable, Sendable { var open: Bool }
+private struct SharedCode: Decodable, Sendable { var code: String }
+
+private let roles = [("director", "Director"), ("dispatcher", "Planner"), ("workshop", "Mechanic"), ("driver", "Driver"), ("trainee", "Trainee")]
+
+/// An invitation nobody can guess, of the letters of `newCode` in shared-company-model.js.
+private func newCode() -> String { String((0..<16).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement()! }) }
+
+struct SharedCompanies: View {
+    private enum Form: Identifiable {
+        case found, join, code
+        var id: Self { self }
+    }
+
+    @Environment(LauncherStore.self) private var store
+    @State private var open = false
+    @State private var player: SharedPlayer?
+    @State private var told: SharedTold?
+    @State private var form: Form?
+    @State private var code: String?
+    @State private var fields = ["", "", ""]
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if open {
+                companies
+                if let told, let c = told.company, let id = told.id {
+                    SharedDetail(id: id, told: told, c: c) { act(id, $0) }.id(id)
+                }
+                if let player { devices(player) }
+            }
+        }
+        .task {
+            open = (try? await offMain { try Bridge.api(SharedList.self, "shared_company_list") })?.open == true
+            if open { await look() }
+        }
+        .task(id: told?.id) {
+            while let id = told?.id, (try? await Task.sleep(for: .seconds(15))) != nil {
+                if let now = try? await offMain({ try Bridge.api(SharedTold.self, "shared_company_look", ["id": id]) }), told?.id == id { told = now.company == nil ? nil : now }
+            }
+        }
+        .sheet(item: $form) { sheet($0) }
+        .sheet(isPresented: Binding(get: { code != nil }, set: { if !$0 { code = nil } })) { codeSheet }
+    }
+
+    private var companies: some View {
+        Card("Companies with other players", actions: AnyView(HStack(spacing: 8) {
+            Button("Join a company") { begin(.join) }.buttonStyle(.launcher(.plain, small: true))
+            Button("Found a company") { begin(.found) }.buttonStyle(.launcher(.primary, small: true))
+        })) {
+            if let player {
+                if player.companies.isEmpty {
+                    EmptyState(icon: "person.2.fill", text: "Run a company together. It is there when you are not, and nobody has to host.")
+                }
+                ForEach(player.companies) { c in
+                    ListItem(title: c.waiting ? String(localized: "Waiting for an answer") : c.name, icon: "building.2.fill", selected: c.id == told?.id) {
+                        Task { await show("look", ["id": c.id]) }
+                    } trailing: {
+                        if c.waiting { Button("Cancel") { act(c.id, ["do": "leave"]) }.buttonStyle(.launcher(.plain, small: true)) }
+                    }
+                }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+    }
+
+    private func devices(_ p: SharedPlayer) -> some View {
+        Card("Your devices") {
+            Text("Be the same player on several devices: with your Steam account, or with a code.").font(.inter(12.5)).foregroundStyle(Theme.muted)
+            ForEach(p.devices) { d in SharedDevice(d: d) { run("remove_device", ["device": d.id]) } }
+            Actions {
+                if p.steam {
+                    HStack(spacing: 8) { SteamLogo(); Text("Linked with your Steam account").font(.inter(12.5)) }.foregroundStyle(Theme.muted)
+                } else if store.friends?.signed_in == true {
+                    Button { run("steam") } label: { Label { Text("Link my Steam account") } icon: { SteamLogo() } }.buttonStyle(.launcher(.plain, small: true))
+                }
+                Button("Add a device") {
+                    Task {
+                        code = await store.ask(SharedCode.self, "shared_company_code")?.code
+                        await look()
+                    }
+                }.buttonStyle(.launcher(.plain, small: true))
+                Button("Type a code") { begin(.code) }.buttonStyle(.launcher(.ghost, small: true))
+            }
+        }
+    }
+
+    private var codeSheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Add a device").font(.inter(18, .semibold))
+            Text("Type this code on your other device, on the Companies page. It works once, for ten minutes.").font(.inter(14)).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: code ?? "").font(.inter(28, .bold)).textSelection(.enabled).frame(maxWidth: .infinity)
+            Notice(text: String(localized: "This code is for you alone: whoever types it becomes you."), kind: .warn)
+            HStack { Spacer(); Button("Close") { code = nil }.buttonStyle(.primary) }
+        }
+        .padding(20).frame(minWidth: 320, idealWidth: 440).background(Theme.surface)
+    }
+
+    private func sheet(_ form: Form) -> some View {
+        let (title, yes, labels): (LocalizedStringKey, LocalizedStringKey, [LocalizedStringKey]) = switch form {
+        case .found: ("Found a company", "Create", ["Company name", "Depot name", "Your name"])
+        case .join: ("Join a company", "Join", ["Invitation", "Your name"])
+        case .code: ("Type a code", "Add this device", ["Code"])
+        }
+        let ready = !busy && fields.prefix(labels.count).allSatisfy { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        return VStack(alignment: .leading, spacing: 16) {
+            Text(title).font(.inter(18, .semibold))
+            if form == .code { Text("Your other device shows it under Add a device.").font(.inter(14)).foregroundStyle(Theme.muted) }
+            ForEach(labels.indices, id: \.self) { i in
+                Field(labels[i]) { InputField(prompt: "", text: $fields[i]) { if ready { send(form) } } }
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") { self.form = nil }.buttonStyle(.secondary)
+                Button(yes) { send(form) }.buttonStyle(.primary).disabled(!ready)
+            }
+        }
+        .padding(20).frame(minWidth: 320, idealWidth: 440).background(Theme.surface)
+    }
+
+    private func begin(_ f: Form) {
+        let name = store.snapshot.config.profile
+        fields = f == .found ? ["", "", name] : f == .join ? ["", name, ""] : ["", "", ""]
+        form = f
+    }
+
+    private func send(_ f: Form) {
+        busy = true
+        Task {
+            let done = switch f {
+            case .found: await show("found", ["name": fields[0], "depot": fields[1], "player": fields[2]])
+            case .join: await show("join", ["invitation": fields[0], "player": fields[1]])
+            case .code: await player("device", ["code": fields[0]])
+            }
+            busy = false
+            if done { form = nil }
+        }
+    }
+
+    private func act(_ id: String, _ order: [String: Any]) {
+        Task { await show("do", ["id": id, "act": order]) }
+    }
+
+    private func run(_ cmd: String, _ args: [String: Any] = [:]) {
+        Task { await player(cmd, args) }
+    }
+
+    private func look() async { await player("player") }
+
+    @discardableResult private func player(_ cmd: String, _ args: [String: Any] = [:]) async -> Bool {
+        guard let now = await store.ask(SharedPlayer.self, "shared_company_" + cmd, args) else { return false }
+        player = now
+        return true
+    }
+
+    @discardableResult private func show(_ cmd: String, _ args: [String: Any]) async -> Bool {
+        let now = await store.ask(SharedTold.self, "shared_company_" + cmd, args)
+        if let now { told = now.company == nil ? nil : now }
+        await look()
+        if let id = told?.id, player?.companies.contains(where: { $0.id == id }) == false { told = nil }
+        return now != nil
+    }
+}
+
+private struct SharedDevice: View {
+    var d: SharedPlayer.Device
+    var remove: () -> Void
+    @State private var asking = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: d.name).font(.inter(14, .medium))
+            Spacer(minLength: 0)
+            if d.here {
+                Tag(text: "This device")
+            } else {
+                Button { asking = true } label: { Image(systemName: "trash") }.buttonStyle(.launcher(.ghost, small: true)).help("Remove")
+                    .confirm("Remove this device?", isPresented: $asking) {
+                        Button("Remove", role: .destructive, action: remove)
+                    } message: {
+                        Text("This device is no longer you in your companies. Your Steam sign-in ends on your other devices.")
+                    }
+            }
+        }
+    }
+}
+
+private struct SharedDetail: View {
+    var id: String
+    var told: SharedTold
+    var c: SharedTold.Company
+    var act: ([String: Any]) -> Void
+    @State private var handing: SharedTold.Person?
+    @State private var removing: SharedTold.Person?
+    @State private var leaving = false
+
+    var body: some View {
+        let mine = c.members.first { $0.id == told.me }?.role
+        let boss = mine == "director"
+        Card("Members") {
+            ForEach(c.members) { m in
+                person(m) {
+                    if boss, m.id != told.me {
+                        SelectField(options: roles.map { (value: $0.0, label: String(localized: String.LocalizationValue($0.1))) }, selection: m.role, onChange: { act(["do": "set_role", "member": m.id, "role": $0]) })
+                            .frame(width: 150)
+                        Button("Hand over") { handing = m }.buttonStyle(.launcher(.ghost, small: true))
+                        Button { removing = m } label: { Image(systemName: "trash") }.buttonStyle(.launcher(.ghost, small: true)).help("Remove")
+                    } else {
+                        Tag(text: roles.first { $0.0 == m.role }?.1 ?? m.role)
+                    }
+                }
+            }
+        }
+        .confirm("Hand over", item: $handing) { m in
+            Button("Hand over", role: .destructive) { act(["do": "hand_over", "member": m.id]) }
+        } message: { m in
+            Text(tr("Hand the company over to {name}?", ["name": m.name]) + "\n" + String(localized: "You become a planner."))
+        }
+        .confirm("Remove", item: $removing) { m in
+            Button("Remove", role: .destructive) { act(["do": "exclude", "member": m.id]) }
+        } message: { m in
+            Text(tr("Remove {name} from the company?", ["name": m.name]) + "\n" + String(localized: "The invitation stops working too."))
+        }
+        if !c.waiting.isEmpty {
+            Card("Requests to join", actions: c.waiting.count > 1 ? AnyView(Button("Decline all") { act(["do": "refuse_all"]) }.buttonStyle(.launcher(.ghost, small: true))) : nil) {
+                ForEach(c.waiting) { m in
+                    person(m) {
+                        Button("Accept") { act(["do": "accept", "member": m.id, "role": "driver"]) }.buttonStyle(.launcher(.primary, small: true))
+                        Button("Decline") { act(["do": "refuse", "member": m.id]) }.buttonStyle(.launcher(.plain, small: true))
+                    }
+                }
+            }
+        }
+        if boss {
+            let invitation = c.invitation.isEmpty ? (c.open ? id : "") : "\(id)-\(c.invitation)"
+            Card("Invitation") {
+                if !invitation.isEmpty { Text(verbatim: invitation).font(.inter(14, .semibold)).textSelection(.enabled) }
+                HStack(spacing: 8) {
+                    if !invitation.isEmpty { Button("Copy") { copyText(invitation) }.buttonStyle(.launcher(.plain, small: true)) }
+                    Button("New invitation") { act(["do": "invite", "code": newCode()]) }.buttonStyle(.launcher(c.invitation.isEmpty ? .primary : .ghost, small: true))
+                }
+                ToggleRow(label: "Anybody can ask to join", help: "A director or a planner answers each request.", isOn: c.open) { act(["do": "open", "open": $0]) }
+            }
+        }
+        HStack {
+            Spacer()
+            Button("Leave the company") { leaving = true }.buttonStyle(.destructive)
+                .confirm("Leave the company?", isPresented: $leaving) {
+                    Button("Leave", role: .destructive) { act(["do": "leave"]) }
+                } message: {
+                    Text(c.members.count > 1 ? "You need a new invitation to come back." : "You are the last member: the company is deleted.")
+                }
+        }
+    }
+
+    private func person(_ p: SharedTold.Person, @ViewBuilder _ actions: () -> some View) -> some View {
+        HStack(spacing: 8) {
+            Avatar(name: p.name)
+            Text(verbatim: p.name).font(.inter(14, .medium)).lineLimit(1)
+            if told.steam?.contains(p.id) == true { SteamLogo(size: 14).foregroundStyle(Theme.muted) }
+            Spacer(minLength: 0)
+            actions()
+        }
+    }
+}
