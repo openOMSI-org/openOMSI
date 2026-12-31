@@ -653,10 +653,11 @@ impl TrafficSim {
                     let along = f.fwd.dot(dir) as f32 * f.speed;
                     let mut gap = (d - st.front).max(0.0);
                     // (head-on, each has only its share of the room between them)
-                    if along < -0.1 && rel.dot(f.right).abs() <= gx * 0.5 {
+                    let head_on = f.fwd.dot(dir) < -0.8 && rel.dot(f.right).abs() <= gx * 0.8;
+                    if head_on && along < -0.1 {
                         gap *= st.speed / (st.speed - along);
                     }
-                    if waits && gap > room {
+                    if waits && !(head_on && gap <= room) {
                         continue;
                     }
                     let along = along.max(0.0);

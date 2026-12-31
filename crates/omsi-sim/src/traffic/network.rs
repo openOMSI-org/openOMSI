@@ -1116,6 +1116,16 @@ impl Network {
         let mut out: Vec<(usize, f32, f32)> = Vec::new();
         for i in near {
             let l = &self.lanes[i];
+            let [first, _, ..] = l.points[..] else {
+                continue;
+            };
+            let (off, length) = (first.truncate().distance(c), f64::from(l.length()));
+            if off > radius + length {
+                continue;
+            } else if off + length < radius {
+                out.push((i, 0.0, l.length()));
+                continue;
+            }
             let mut span: Option<(f32, f32)> = None;
             for k in 0..l.points.len().saturating_sub(1) {
                 // the part of the segment inside the circle: |a + t d - c|² <= r²
