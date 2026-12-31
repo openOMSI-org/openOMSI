@@ -97,10 +97,7 @@ struct SharedCompanies: View {
     }
 
     private var companies: some View {
-        Card("Companies with other players", actions: AnyView(HStack(spacing: 8) {
-            Button("Join a company") { begin(.join) }.buttonStyle(.launcher(.plain, small: true))
-            Button("Found a company") { begin(.found) }.buttonStyle(.launcher(.primary, small: true))
-        })) {
+        Card("Companies with other players") {
             if let player {
                 if player.companies.isEmpty {
                     EmptyState(icon: "person.2.fill", text: "Run a company together. It is there when you are not, and nobody has to host.")
@@ -114,6 +111,10 @@ struct SharedCompanies: View {
                 }
             } else {
                 ProgressView().controlSize(.small)
+            }
+            Actions {
+                Button("Found a company") { begin(.found) }.buttonStyle(.launcher(.primary, small: true))
+                Button("Join a company") { begin(.join) }.buttonStyle(.launcher(.plain, small: true))
             }
         }
     }
