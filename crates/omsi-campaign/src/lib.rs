@@ -19,7 +19,7 @@ mod store;
 #[cfg(test)]
 mod tests;
 
-pub use board::{Duty, DutyState};
+pub use board::{Duty, DutyState, is_free};
 pub use day::{after, number, text, weekday};
 pub use events::{Answer, Incident, PackAnswer, PackEvent};
 pub use firm::*;

@@ -75,6 +75,8 @@ knows. Behind it sits an ordinary hosted session, and a change of hands is **a n
 2. The host leaves. The first in line stops mirroring the world and starts simulating it, on the map it already has.
    A host that goes silent for eight seconds is replaced once two players miss it. A player who misses it alone looks
    for it for some thirty seconds, as their own line may be the one that is down.
+   Two players behind one line that fails miss the host together and make a room of their own. The host and those who
+   still hear it keep theirs: it stays two rooms, as nothing joins them again before the company service does.
 3. The others already know where to go. They join it by themselves, and go to the second in line if the first does
    not answer.
 4. Everybody keeps their bus, their passengers on board and their duty: these already live in each player's own game.
@@ -236,7 +238,7 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
       For now it starts alone, with the driver's own bus: the room comes with stage 4, the company's bus with stage 5.
 - [x] In the game: *Company shifts* in the pause menu has the player's own shifts: start the next one on the map that is
       open, end the one on the road and see its pay, without going back to the launcher.
-- [ ] Take a free trip from that page too.
+- [x] Take a free trip of today from that page too, on the map that is open.
 - [ ] Which trips of a shift were driven: the game counts how many, and the board takes them to be the first ones. Who
       skips the first trip leaves the last one free to be driven and paid again.
 - [x] Members say when they are free; the dispatcher sees the week.
@@ -252,6 +254,7 @@ The players still meet in a session that one of them hosts, as today.
 ### 4. The room without a host
 - [ ] What the trial of stage 0 showed, made solid: choice of the next game, lost connections, players still loading.
 - [x] Whoever is not in line, or joined too late to hear of it, goes on by itself instead of waiting for nobody.
+      In streamer mode a game does not host: it plays on alone when it has looked for the host for a minute, as today.
 - [ ] Timetable buses go on with their trips after the change.
 - [x] A crash is noticed after eight seconds when two players miss the host. Through the tunnel it still takes thirty.
 - [ ] Bans and the company's rules hold in every session of the room.

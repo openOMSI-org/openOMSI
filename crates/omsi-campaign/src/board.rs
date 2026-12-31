@@ -108,6 +108,11 @@ fn checked(s: &Shift) -> Result<Shift> {
     })
 }
 
+/// Whether nobody on `board` holds a trip of `s` that day.
+pub fn is_free(board: &[Duty], date: &str, s: &Shift) -> bool {
+    checked(s).is_ok_and(|s| !board.iter().any(|d| d.meets(date, &s)))
+}
+
 impl Shared {
     pub(crate) fn take(
         &mut self,
@@ -432,7 +437,9 @@ mod tests {
     #[test]
     fn a_trip_has_one_driver() {
         let mut s = company();
+        assert!(is_free(&s.board, DAY, &shift(2, 3)));
         take(&mut s, "bob", "bob", shift(2, 3)).unwrap();
+        assert!(!is_free(&s.board, DAY, &shift(4, 2)) && is_free(&s.board, DAY, &shift(5, 1)));
         for (first, trips) in [(2, 3), (1, 2), (4, 1), (1, 9)] {
             assert!(take(&mut s, "cem", "cem", shift(first, trips)).is_err());
         }

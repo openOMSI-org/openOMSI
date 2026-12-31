@@ -29,7 +29,8 @@ pub(crate) fn rows(app: &App) -> Vec<(String, String)> {
 
 pub(crate) fn run(app: &mut App, arg: &str) {
     app.save_session();
-    app.menus.game_panels.company.shifts.run(arg);
+    let shifts = &mut app.menus.game_panels.company.shifts;
+    shifts.run(arg, &app.args.map, app.clock.time);
 }
 
 impl App {

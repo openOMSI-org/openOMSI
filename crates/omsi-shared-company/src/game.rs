@@ -2,12 +2,15 @@
 //! the service, asked on a thread of their own.
 
 use super::*;
-use omsi_launcher_lib::campaign::{Duty, map_key};
+use omsi_launcher_lib::campaign::{self, Duty, Firm, Shift, map_key};
 use std::fmt::Display;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 /// A text in the player's language with its holes filled.
 pub type Fill = fn(&str, &[(&str, &dyn Display)]) -> String;
+
+const FREE_MINUTES: u32 = 60;
+const FREE_SHOWN: usize = 12;
 
 /// Where the timetable is picked up.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,14 +52,25 @@ pub(super) struct Seen {
     pub(super) wrong: Option<String>,
 }
 
-type Told = (Option<News>, Option<i64>, Seen);
+/// What a question to the service brought, besides the player's shifts.
+#[derive(Default)]
+struct Found {
+    news: Option<News>,
+    paid: Option<i64>,
+    free: Option<Vec<Free>>,
+}
+
+/// The company's number and name, and a shift nobody has yet.
+type Free = (String, String, Shift);
 
 #[derive(Default)]
 pub struct Shifts {
-    asked: Option<Receiver<Result<Told, String>>>,
+    asked: Option<Receiver<Result<(Found, Seen), String>>>,
     seen: Seen,
     wrong: Option<String>,
     paid: Option<i64>,
+    /// Today's free shifts, once the player has asked for them.
+    free: Option<Vec<Free>>,
 }
 
 /// Whether the player is in a company at all.
@@ -65,10 +79,7 @@ pub fn is_member() -> bool {
 }
 
 impl Shifts {
-    fn ask(
-        &mut self,
-        what: impl FnOnce(&Player) -> Result<(Option<News>, Option<i64>), String> + Send + 'static,
-    ) {
+    fn ask(&mut self, what: impl FnOnce(&Player) -> Result<Found, String> + Send + 'static) {
         if self.asked.is_some() {
             return;
         }
@@ -78,42 +89,71 @@ impl Shifts {
             .spawn(move || {
                 let dir = core::data_dir();
                 let told = Player::of(&dir).and_then(|me| {
-                    let (news, paid) = what(&me)?;
+                    let found = what(&me)?;
                     let seen = me.shifts().unwrap_or_else(|why| Seen {
                         wrong: Some(why),
                         ..Default::default()
                     });
-                    Ok((news, paid, seen))
+                    Ok((found, seen))
                 });
                 let _ = tx.send(told);
             });
         match started {
-            Ok(_) => (self.asked, self.wrong, self.paid) = (Some(rx), None, None),
+            Ok(_) => {
+                (self.asked, self.wrong) = (Some(rx), None);
+                (self.paid, self.free) = (None, None);
+            }
             Err(e) => self.wrong = Some(err(e)),
         }
     }
 
     pub fn look(&mut self) {
-        self.ask(|_| Ok((None, None)));
+        self.ask(|_| Ok(Found::default()));
     }
 
-    /// `action` is one of those `rows` gave.
-    pub fn run(&mut self, action: &str) {
+    /// `action` is one of those `rows` gave; `now` is the game's time (seconds of the day).
+    pub fn run(&mut self, action: &str, map: &str, now: f64) {
         let action = action.trim();
         if action == "end" {
             return self.ask(|me| {
                 let Duty { shift, pay, .. } = me.end()?;
                 let (line, tour) = (shift.line, shift.number);
-                Ok((Some(News::Ended { line, tour }), Some(pay)))
+                Ok(Found {
+                    news: Some(News::Ended { line, tour }),
+                    paid: Some(pay),
+                    ..Default::default()
+                })
+            });
+        }
+        if action == "free" {
+            let map = map.to_string();
+            return self.ask(move |me| {
+                Ok(Found {
+                    free: Some(me.free(&map, now)?),
+                    ..Default::default()
+                })
             });
         }
         let Some((id, duty)) = action.split_once(' ') else {
             return;
         };
+        if id == "take" {
+            let wanted = duty.parse().ok().and_then(|n: usize| {
+                let free = self.free.as_ref()?;
+                free.get(n).cloned()
+            });
+            if let Some((id, _, shift)) = wanted {
+                self.ask(move |me| me.take(&id, &shift).map(|_| Found::default()));
+            }
+            return;
+        }
         let (id, duty) = (id.to_string(), duty.to_string());
         self.ask(move |me| {
             let told = me.start_duty(&id, &duty)?;
-            Ok((Some(News::Drive(drive_of(&told, &duty)?)), None))
+            Ok(Found {
+                news: Some(News::Drive(drive_of(&told, &duty)?)),
+                ..Default::default()
+            })
         });
     }
 
@@ -126,10 +166,10 @@ impl Shifts {
         };
         self.asked = None;
         match told {
-            Ok((news, paid, mut seen)) => {
+            Ok((found, mut seen)) => {
                 self.wrong = seen.wrong.take();
-                (self.seen, self.paid) = (seen, paid);
-                Some(news.unwrap_or(News::Look))
+                (self.seen, self.paid, self.free) = (seen, found.paid, found.free);
+                Some(found.news.unwrap_or(News::Look))
             }
             Err(why) => {
                 self.wrong = Some(why);
@@ -146,6 +186,18 @@ impl Shifts {
         if self.asked.is_some() {
             return vec![note("Loading")];
         }
+        let title = |s: &Shift| {
+            let line = tr("Line", &[]);
+            let start = time(s.start);
+            format!("{start}   {line} {}   {} – {}", s.line, s.from, s.to)
+        };
+        let trips = |s: &Shift| {
+            let km = s.km.round();
+            match s.trips {
+                1 => tr("1 trip, {km} km", &[("{km}", &km)]),
+                n => tr("{n} trips, {km} km", &[("{n}", &n), ("{km}", &km)]),
+            }
+        };
         let mut rows: Vec<Row> = self.wrong.iter().map(|e| note(e)).collect();
         rows.extend(self.paid.map(|n| Row {
             name: tr(
@@ -156,11 +208,6 @@ impl Shifts {
         }));
         for (id, company, d) in &self.seen.duties {
             let s = &d.shift;
-            let km = s.km.round();
-            let trips = match s.trips {
-                1 => tr("1 trip, {km} km", &[("{km}", &km)]),
-                n => tr("{n} trips, {km} km", &[("{n}", &n), ("{km}", &km)]),
-            };
             let on = self.seen.on.as_ref();
             let mine = on.filter(|(on, _)| *on == d.id).map(|(_, done)| *done);
             // (one at a time, and the map stays the one that is loaded)
@@ -168,15 +215,8 @@ impl Shifts {
                 && mine.map_or(on.is_none(), |done| done < s.trips as usize);
             let drive = tr(if mine.is_some() { "Drive on" } else { "Drive" }, &[]);
             rows.push(Row {
-                name: format!(
-                    "{}   {} {}   {} – {}",
-                    time(s.start),
-                    tr("Line", &[]),
-                    s.line,
-                    s.from,
-                    s.to
-                ),
-                detail: format!("{}, {trips}, {company}", d.date),
+                name: title(s),
+                detail: format!("{}, {}, {company}", d.date, trips(s)),
                 button: ready.then(|| (drive, format!("shift {id} {}", d.id))),
             });
             match mine {
@@ -196,9 +236,19 @@ impl Shifts {
             }
         }
         if self.seen.duties.is_empty() && self.wrong.is_none() {
-            rows.push(note(
-                "Nothing planned. Take a trip on the company's board in the launcher.",
-            ));
+            rows.push(note("Nothing planned."));
+        }
+        match &self.free {
+            None => rows.push(Row {
+                button: Some((tr("Search", &[]), "shift free".into())),
+                ..note("Look for a free trip")
+            }),
+            Some(free) if free.is_empty() => rows.push(note("No free trip on this map today")),
+            Some(free) => rows.extend(free.iter().enumerate().map(|(n, (_, company, s))| Row {
+                name: title(s),
+                detail: format!("{}, {company}", trips(s)),
+                button: Some((tr("Take it", &[]), format!("shift take {n}"))),
+            })),
         }
         rows
     }
@@ -228,6 +278,49 @@ impl Player<'_> {
         let told = self.end_duty()?;
         let paid = board_of(&told).into_iter().find(|d| on["duty"] == d.id);
         Ok(paid.unwrap_or_default())
+    }
+
+    /// The free shifts of today on `map` in the player's companies, those after `now` first.
+    pub(super) fn free(&self, map: &str, now: f64) -> Result<Vec<Free>, String> {
+        let (mut all, mut wrong) = (Vec::new(), None);
+        let today = duties::today();
+        for j in joined(self.dir)?.into_iter().filter(|j| !j.waiting) {
+            let told = match self.ask(&j.id, None) {
+                Ok(told) => told,
+                Err(why) => {
+                    wrong = Some(why);
+                    continue;
+                }
+            };
+            let board = board_of(&told);
+            let firm: Firm =
+                serde_json::from_value(told["company"]["firm"].clone()).unwrap_or_default();
+            for c in firm.contracts {
+                if map_key(&c.map) != map_key(map) {
+                    continue;
+                }
+                let day = campaign::shifts_on(&c.map, &today, &c.line, FREE_MINUTES);
+                let day = day.map_err(err)?.into_iter();
+                let free = day.filter(|s| campaign::is_free(&board, &today, s));
+                all.extend(free.map(|s| (j.id.clone(), j.name.clone(), s)));
+            }
+        }
+        if let Some(why) = wrong.filter(|_| all.is_empty()) {
+            return Err(why);
+        }
+        all.sort_by(|(.., a), (.., b)| {
+            let gone = |s: &Shift| s.start < now;
+            (gone(a).cmp(&gone(b))).then(a.start.total_cmp(&b.start))
+        });
+        all.truncate(FREE_SHOWN);
+        Ok(all)
+    }
+
+    fn take(&self, id: &str, shift: &Shift) -> Answer {
+        let me = self.ask(id, None)?["me"].take();
+        let date = duties::today();
+        let act = json!({ "do": "take_duty", "member": me, "date": date, "shift": shift });
+        self.ask(id, Some(act))
     }
 
     /// What the player has to drive, in all their companies, the next one first. A company that
@@ -307,7 +400,8 @@ mod tests {
             ..Default::default()
         };
         let rows = shifts.rows("Maps\\town\\global.cfg", tr, |s| s.to_string());
-        rows.into_iter().filter_map(|r| Some(r.button?.1)).collect()
+        let all = rows.into_iter().filter_map(|r| Some(r.button?.1));
+        all.filter(|a| a != "shift free").collect()
     }
 
     #[test]
@@ -317,6 +411,25 @@ mod tests {
         assert_eq!(actions(Some(("a", 1))), ["shift c a", "shift end"]);
         assert_eq!(actions(Some(("a", 2))), ["shift end"]);
         assert_eq!(actions(Some(("b", 1))), ["shift end"]);
+    }
+
+    #[test]
+    fn a_free_shift_is_looked_for_and_taken() {
+        let map = "maps/Town/global.cfg";
+        let texts = |shifts: &Shifts| -> Vec<String> {
+            let rows = shifts.rows(map, tr, |s| s.to_string());
+            let action = |r: Row| r.button.map_or(r.name, |b| b.1);
+            rows.into_iter().map(action).collect()
+        };
+        let mut shifts = Shifts::default();
+        assert_eq!(texts(&shifts), ["Nothing planned.", "shift free"]);
+        shifts.free = Some(vec![]);
+        assert_eq!(texts(&shifts)[1], "No free trip on this map today");
+        let free = ("c".to_string(), "Town".to_string(), duty("a", map).shift);
+        shifts.free = Some(vec![free.clone(), free]);
+        assert_eq!(texts(&shifts)[1..], ["shift take 0", "shift take 1"]);
+        shifts.run("take 7", map, 0.0);
+        assert!(shifts.asked.is_none(), "it is not on the page");
     }
 
     #[test]

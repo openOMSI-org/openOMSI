@@ -22,7 +22,7 @@ fn now() -> u64 {
 }
 
 /// The day at the company, which is the service's.
-fn today() -> String {
+pub(super) fn today() -> String {
     campaign::text((now() / 86_400) as i64)
 }
 
