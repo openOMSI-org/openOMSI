@@ -27,6 +27,8 @@ omsi-steam = { path = "../omsi-steam" }
 # the background photos of the openOMSI V2 look, by the loading screen's rules
 omsi-photos = { path = "../omsi-photos" }
 ureq.workspace = true
+# the player's key for shared companies (shared_companies.rs)
+ring.workspace = true
 # the friends list (friends.rs)
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 base64 = "0.23"

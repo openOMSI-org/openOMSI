@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { Miniflare } from "miniflare";
 import { signedText } from "./logic.js";
 
+const serve = process.argv[2] === "serve"; // stay, for a launcher with OMSI_COMPANIES_URL=http://127.0.0.1:8787
 const kept = mkdtempSync(join(tmpdir(), "companies-"));
 const root = fileURLToPath(new URL("..", import.meta.url));
 const open = () => new Miniflare({
@@ -17,8 +18,14 @@ const open = () => new Miniflare({
   durableObjects: { COMPANY: { className: "Company", useSQLite: true }, DOOR: { className: "Door", useSQLite: true } },
   ratelimits: { LIMIT: { namespace_id: "5744", simple: { limit: 1000, period: 60 } } },
   durableObjectsPersist: kept,
+  port: serve ? 8787 : 0,
 });
 let service = open();
+if (serve) {
+  await service.ready;
+  console.log("http://127.0.0.1:8787");
+  await new Promise(() => {});
+}
 const text = (b) => Buffer.from(b).toString("base64url");
 
 async function player() {
@@ -50,6 +57,7 @@ assert.equal(inside.company.invitation, "", "a trainee does not see the invitati
 assert.match((await bob.order(at, { do: "borrow", amount: 100 })).error, /role/);
 await ann.order(at, { do: "open", open: true });
 assert.deepEqual(await cid.order(at, { do: "join", name: "Cid", invitation: "" }), { status: 200, waiting: true });
+assert.deepEqual(await cid.send(at, {}), { status: 200, waiting: true });
 assert.match((await ann.order(at, { do: "fly" })).error, /cannot be read/);
 
 const twice = await Promise.all([1, 2, 3].map(() => ann.order(at, { do: "borrow", amount: 1000 }, "same")));

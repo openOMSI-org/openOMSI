@@ -93,3 +93,10 @@ test("an address is counted by the day, across a restart, and not kept", async (
   assert.ok(!new Counts({ exec }).sweep(NOW + 48 * 3600 * 1000));
   assert.equal(left(), 0);
 });
+
+test("the game signs as the service expects", async () => {
+  // (the same example is in crates/omsi-launcher-api/src/shared_companies.rs)
+  const key = "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw";
+  const headers = new Headers({ "X-Key": key, "X-Time": "1800000000000", "X-Sign": "HrXVHIWQqp5jLuqhLORD-WM5OdByyQlZTSHr8yhYH79eoXyGSw19gJIls5zPnWlDZzekNm9m0KtI7xgDNQVAAA" });
+  assert.equal(await whoAsks(headers, "/v1/companies/0123456789abcdef0123456789abcdef", '{"order":{"id":"1","act":{"do":"leave"}}}', NOW), key);
+});

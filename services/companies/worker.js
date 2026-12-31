@@ -70,8 +70,11 @@ export class Company extends DurableObject {
         closed = answer === "closed";
         if (closed) return { closed };
         if (answer.company) this.#keep(company = answer.company);
-        // (who asked to join or has just left sees nothing of it)
-        if (!company.members.some((m) => m.id === by)) return { waiting: company.waiting.some((m) => m.id === by) };
+      }
+      // (who asked to join or has just left sees nothing of it)
+      if (!company.members.some((m) => m.id === by)) {
+        const waiting = company.waiting.some((m) => m.id === by);
+        if (order || waiting) return { waiting };
       }
       return { company: ask({ ask: "view", company, by }).view };
     });

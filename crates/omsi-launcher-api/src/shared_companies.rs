@@ -1,0 +1,410 @@
+//! The companies a player runs together with others, kept by `services/companies`. The player is
+//! a key made here on first use; every request is signed with it.
+
+use super::{Answer, arg, err};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD as TEXT;
+use omsi_launcher_lib as core;
+use omsi_steam::auth::save_private;
+use ring::signature::{Ed25519KeyPair, KeyPair};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::io::{ErrorKind, Read};
+use std::path::Path;
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const SERVICE: &str = "https://companies.openomsi.org";
+const NO_SERVICE: &str = "The company service does not answer. Try again later.";
+const TRIES: u32 = 3;
+const LONGEST_ANSWER: u64 = 4 << 20;
+
+#[derive(Serialize, Deserialize)]
+struct Key {
+    /// PKCS#8, in base64.
+    key: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+#[serde(default)]
+struct Joined {
+    id: String,
+    /// As last seen; empty while the application waits.
+    name: String,
+    waiting: bool,
+}
+
+/// One change of the two files at a time.
+static FILES: Mutex<()> = Mutex::new(());
+
+pub(crate) fn dispatch(cmd: &str, args: &Value) -> Option<Answer> {
+    let what = cmd.strip_prefix("shared_company_")?;
+    Some(run(what, args))
+}
+
+fn run(what: &str, args: &Value) -> Answer {
+    let dir = core::data_dir();
+    if what == "list" {
+        return Ok(json!(joined(&dir)?));
+    }
+    let me = Player::of(&dir)?;
+    match what {
+        "found" => me.found(&json!({
+            "name": arg::<String>(args, "name")?,
+            "depot": arg::<String>(args, "depot")?,
+            "player": arg::<String>(args, "player")?,
+        })),
+        "join" => me.join(
+            &arg::<String>(args, "invitation")?,
+            &arg::<String>(args, "player")?,
+        ),
+        "look" => me.ask(&arg::<String>(args, "id")?, None),
+        "do" => me.ask(&arg::<String>(args, "id")?, Some(arg(args, "act")?)),
+        _ => Err(err(format!("unknown command shared_company_{what}"))),
+    }
+}
+
+struct Player<'a> {
+    dir: &'a Path,
+    base: String,
+    key: Ed25519KeyPair,
+}
+
+impl Player<'_> {
+    fn of(dir: &Path) -> Result<Player<'_>, String> {
+        let base = omsi_cfg::flags::OMSI_COMPANIES_URL
+            .live_var()
+            .unwrap_or_else(|_| SERVICE.to_string());
+        Ok(Player {
+            dir,
+            base: base.trim_end_matches('/').to_string(),
+            key: key_in(dir)?,
+        })
+    }
+
+    fn id(&self) -> String {
+        TEXT.encode(self.key.public_key())
+    }
+
+    fn found(&self, new: &Value) -> Answer {
+        let mut body = new.clone();
+        body["nonce"] = json!(number()?);
+        let mut told = self.post("/v1/companies", &body)?;
+        let id = told["id"].as_str().unwrap_or_default().to_string();
+        self.remember(&id, &told)?;
+        told["me"] = json!(self.id());
+        Ok(told)
+    }
+
+    /// `invitation` is the company's number, followed by its code when it has one.
+    fn join(&self, invitation: &str, player: &str) -> Answer {
+        let invitation = invitation.trim();
+        let (id, code) = invitation.split_once('-').unwrap_or((invitation, ""));
+        if !is_number(id) {
+            return Err("This is not an invitation to a company".into());
+        }
+        let act = json!({ "do": "join", "name": player, "invitation": code });
+        self.ask(id, Some(act))
+    }
+
+    /// Look at a company, or carry out an order there first.
+    fn ask(&self, id: &str, act: Option<Value>) -> Answer {
+        if !is_number(id) {
+            return Err("This is not an invitation to a company".into());
+        }
+        let body = match act {
+            Some(act) => json!({ "order": { "id": number()?, "act": act } }),
+            None => json!({}),
+        };
+        let mut told = self.post(&format!("/v1/companies/{id}"), &body)?;
+        self.remember(id, &told)?;
+        told["id"] = json!(id);
+        told["me"] = json!(self.id());
+        Ok(told)
+    }
+
+    /// The same request until an answer comes: an order that arrived twice counts once.
+    fn post(&self, path: &str, body: &Value) -> Answer {
+        let body = body.to_string();
+        let agent = ureq::AgentBuilder::new()
+            .timeout(Duration::from_secs(10))
+            .user_agent("openOMSI")
+            .build();
+        for n in 0..TRIES {
+            std::thread::sleep(Duration::from_millis(500 * u64::from(n)));
+            let time = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |t| t.as_millis() as u64);
+            let sent = agent
+                .post(&format!("{}{path}", self.base))
+                .set("X-Key", &self.id())
+                .set("X-Time", &time.to_string())
+                .set("X-Sign", &sign(&self.key, path, time, &body))
+                .send_string(&body);
+            match sent {
+                Ok(r) => {
+                    if let Some(told) = read(r) {
+                        return Ok(told);
+                    }
+                }
+                Err(ureq::Error::Status(400..=499, r)) => {
+                    let why = read(r).and_then(|v| Some(v["error"].as_str()?.to_string()));
+                    return Err(why.unwrap_or_else(|| NO_SERVICE.into()));
+                }
+                Err(_) => {}
+            }
+        }
+        Err(NO_SERVICE.into())
+    }
+
+    fn remember(&self, id: &str, told: &Value) -> Result<(), String> {
+        let _one = FILES.lock().unwrap_or_else(|e| e.into_inner());
+        let was = joined(self.dir)?;
+        let mut now = was.clone();
+        let inside = told["company"].is_object();
+        let waiting = told["waiting"] == true;
+        if inside || waiting {
+            let j = Joined {
+                id: id.into(),
+                name: told["company"]["name"].as_str().unwrap_or("").into(),
+                waiting,
+            };
+            match now.iter_mut().find(|j| j.id == id) {
+                Some(old) => *old = j,
+                None => now.push(j),
+            }
+        } else {
+            now.retain(|j| j.id != id);
+        }
+        if now == was {
+            return Ok(());
+        }
+        save_private(&self.dir.join(JOINED), &now).map_err(err)
+    }
+}
+
+const KEY: &str = "driver-key.json";
+const JOINED: &str = "shared-companies.json";
+
+/// A file that is there and cannot be read is an error: written anew, the player would lose
+/// their place in every company.
+fn stored<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, String> {
+    let damaged = |e: String| format!("{}: {e}", path.display());
+    match std::fs::read(path) {
+        Ok(b) => serde_json::from_slice(&b)
+            .map(Some)
+            .map_err(|e| damaged(e.to_string())),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(damaged(e.to_string())),
+    }
+}
+
+fn joined(dir: &Path) -> Result<Vec<Joined>, String> {
+    Ok(stored(&dir.join(JOINED))?.unwrap_or_default())
+}
+
+fn key_in(dir: &Path) -> Result<Ed25519KeyPair, String> {
+    let _one = FILES.lock().unwrap_or_else(|e| e.into_inner());
+    let path = dir.join(KEY);
+    let bytes = match stored::<Key>(&path)? {
+        Some(k) => TEXT.decode(k.key).map_err(err)?,
+        None => {
+            let new = Ed25519KeyPair::generate_pkcs8(&ring::rand::SystemRandom::new())
+                .map_err(|e| err(e.to_string()))?;
+            let key = TEXT.encode(new.as_ref());
+            save_private(&path, &Key { key }).map_err(err)?;
+            new.as_ref().to_vec()
+        }
+    };
+    Ed25519KeyPair::from_pkcs8(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The same text as `signedText` in services/companies/logic.js.
+fn sign(key: &Ed25519KeyPair, path: &str, time: u64, body: &str) -> String {
+    let hash: String = Sha256::digest(body)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let text = format!("openomsi-company 1\n{path}\n{time}\n{hash}");
+    TEXT.encode(key.sign(text.as_bytes()))
+}
+
+fn is_number(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn number() -> Result<String, String> {
+    let mut random = [0u8; 16];
+    getrandom::fill(&mut random).map_err(err)?;
+    Ok(TEXT.encode(random))
+}
+
+fn read(r: ureq::Response) -> Option<Value> {
+    let mut text = String::new();
+    r.into_reader()
+        .take(LONGEST_ANSWER)
+        .read_to_string(&mut text)
+        .ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::path::PathBuf;
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("shared-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn player(dir: &Path, base: String) -> Player<'_> {
+        Player {
+            dir,
+            base,
+            key: key_in(dir).unwrap(),
+        }
+    }
+
+    /// Answers each request with the next of `answers`, an empty one by hanging up; the
+    /// bodies it got.
+    fn service(answers: Vec<&'static str>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        let door = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", door.local_addr().unwrap());
+        let got = std::thread::spawn(move || {
+            let mut bodies = vec![];
+            for answer in answers {
+                let mut s = BufReader::new(door.accept().unwrap().0);
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    s.read_line(&mut line).unwrap();
+                    if let Some(n) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                        length = n.trim().parse().unwrap();
+                    }
+                    if line.trim().is_empty() {
+                        break;
+                    }
+                }
+                let mut body = vec![0; length];
+                s.read_exact(&mut body).unwrap();
+                bodies.push(String::from_utf8(body).unwrap());
+                let _ = s.get_mut().write_all(answer.as_bytes());
+            }
+            bodies
+        });
+        (base, got)
+    }
+
+    macro_rules! http {
+        ($status:literal, $body:literal) => {
+            concat!("HTTP/1.1 ", $status, "\r\nConnection: close\r\n\r\n", $body)
+        };
+    }
+
+    const ID: &str = "0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn a_signature_is_the_one_the_service_expects() {
+        // (the same example is in services/companies/logic.test.mjs)
+        let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+        let body = r#"{"order":{"id":"1","act":{"do":"leave"}}}"#;
+        assert_eq!(
+            TEXT.encode(key.public_key()),
+            "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"
+        );
+        assert_eq!(
+            sign(
+                &key,
+                &format!("/v1/companies/{ID}"),
+                1_800_000_000_000,
+                body
+            ),
+            "HrXVHIWQqp5jLuqhLORD-WM5OdByyQlZTSHr8yhYH79eoXyGSw19gJIls5zPnWlDZzekNm9m0KtI7xgDNQVAAA"
+        );
+    }
+
+    #[test]
+    fn a_player_keeps_their_key_and_a_damaged_one_is_not_replaced() {
+        let dir = folder("key");
+        let id = player(&dir, String::new()).id();
+        assert_eq!(player(&dir, String::new()).id(), id);
+        std::fs::write(dir.join(KEY), "{").unwrap();
+        assert!(key_in(&dir).is_err());
+        assert_eq!(std::fs::read(dir.join(KEY)).unwrap(), b"{");
+    }
+
+    #[test]
+    fn an_order_whose_answer_is_lost_is_sent_again_as_it_was() {
+        let dir = folder("again");
+        let (base, got) = service(vec![
+            "",
+            http!("500 Oh", "oh"),
+            http!("200 OK", r#"{"company":{"name":"Town"}}"#),
+        ]);
+        let me = player(&dir, base);
+        me.ask(ID, Some(json!({ "do": "leave" }))).unwrap();
+        let got = got.join().unwrap();
+        assert!(got[0].contains("leave") && got.iter().all(|b| *b == got[0]));
+        assert_eq!(joined(&dir).unwrap()[0].name, "Town");
+    }
+
+    #[test]
+    fn a_refusal_is_told_and_not_sent_again() {
+        let dir = folder("refused");
+        let (base, got) = service(vec![http!("409 No", r#"{"error":"This bus is sold"}"#)]);
+        let me = player(&dir, base);
+        assert_eq!(me.ask(ID, None).unwrap_err(), "This bus is sold");
+        assert_eq!(got.join().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn companies_are_remembered_until_the_player_leaves() {
+        let dir = folder("joined");
+        let (base, got) = service(vec![
+            http!("200 OK", r#"{"waiting":true}"#),
+            http!("200 OK", r#"{"company":{"name":"Town"}}"#),
+            http!("200 OK", r#"{"waiting":false}"#),
+        ]);
+        let me = player(&dir, base);
+        assert!(me.join("come-and-drive", "Ann").is_err(), "no number");
+        me.join(&format!(" {ID}-come-and-drive "), "Ann").unwrap();
+        assert!(joined(&dir).unwrap()[0].waiting);
+        me.ask(ID, None).unwrap();
+        assert!(!joined(&dir).unwrap()[0].waiting);
+        me.ask(ID, Some(json!({ "do": "leave" }))).unwrap();
+        assert!(joined(&dir).unwrap().is_empty());
+        assert!(got.join().unwrap()[0].contains(r#""invitation":"come-and-drive""#));
+    }
+
+    /// Against the real service: `OMSI_COMPANIES_URL=http://127.0.0.1:8787`, started by
+    /// `node services/companies/trial.mjs serve`.
+    #[test]
+    #[ignore = "needs the service"]
+    fn two_players_run_a_company_at_the_real_service() {
+        let (a, b) = (folder("ann"), folder("bob"));
+        let (ann, bob) = (Player::of(&a).unwrap(), Player::of(&b).unwrap());
+        let new = json!({ "name": "Town buses", "depot": "Depot", "player": "Ann" });
+        let id = ann.found(&new).unwrap()["id"].as_str().unwrap().to_string();
+        ann.ask(
+            &id,
+            Some(json!({ "do": "invite", "code": "come-and-drive" })),
+        )
+        .unwrap();
+        let seen = bob.join(&format!("{id}-come-and-drive"), "Bob").unwrap();
+        assert_eq!(seen["company"]["members"][1]["id"], json!(bob.id()));
+        let borrow = json!({ "do": "borrow", "amount": 100 });
+        assert_eq!(
+            bob.ask(&id, Some(borrow)).unwrap_err(),
+            "Your role does not allow this"
+        );
+        bob.ask(&id, Some(json!({ "do": "leave" }))).unwrap();
+        assert!(joined(&b).unwrap().is_empty());
+    }
+}

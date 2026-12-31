@@ -3915,6 +3915,7 @@ dependencies = [
  "omsi-steam",
  "omsi-timetable",
  "omsi-weather",
+ "ring",
  "serde",
  "serde_json",
  "sha2",

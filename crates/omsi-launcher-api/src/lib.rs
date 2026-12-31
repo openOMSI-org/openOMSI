@@ -19,6 +19,7 @@ mod photos;
 mod plugin_catalog;
 mod profiles;
 mod session_mods;
+mod shared_companies;
 mod steam;
 mod timetable;
 mod updates;
@@ -1005,6 +1006,7 @@ fn layer(args: &Value) -> Result<String, String> {
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
     career::dispatch(cmd, args)
         .or_else(|| companies::dispatch(cmd, args))
+        .or_else(|| shared_companies::dispatch(cmd, args))
         .unwrap_or_else(|| answer(cmd, args, p))
         .map_err(|e| core::i18n::tr(&e))
 }

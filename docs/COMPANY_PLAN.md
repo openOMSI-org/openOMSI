@@ -202,7 +202,7 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [ ] Before it opens: what is kept and for how long, how to delete it, limits against abuse, reports of names
       and logos.
 - [x] The service knows a player by a key and a signature on every request. Steam is not needed.
-- [ ] The game and the launcher make that key and keep it.
+- [x] The launcher makes that key, keeps it and speaks with the service (`shared_companies.rs`); no page uses it yet.
 - [x] The rules (`omsi_campaign::members`): invitation code, application, acceptance, leaving, exclusion, handing over.
 - [x] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
 - [ ] The office from the service, without joining the map: in the launcher and in the game's own menu,
