@@ -302,6 +302,7 @@ mod tests {
                     of(duty("b", "maps/Far/global.cfg")),
                 ],
                 on: on.map(|(d, n)| (d.to_string(), n)),
+                ..Default::default()
             },
             ..Default::default()
         };
