@@ -97,6 +97,7 @@ impl Traffic {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            joined: None,
             ignoring: false,
             red_halted: None,
             headway_own: None,
