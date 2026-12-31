@@ -11426,3 +11426,7 @@ _version: 2
   en: "The server has your bus ({name}): the others see it once an admin there approves it"
 "An admin of this server refused your bus ({name}): the others see another one in its place":
   en: "An admin of this server refused your bus ({name}): the others see another one in its place"
+"Keep cursor at steering point":
+  en: "Keep cursor at steering point"
+"When mouse steering ends":
+  en: "When mouse steering ends"

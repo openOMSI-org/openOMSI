@@ -5675,3 +5675,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Вашият автобус {bus}: съдържа файлове от платено допълнение от Steam, затова никога не се споделя."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Сървърът има вашия автобус ({name}): другите ще го видят, след като администратор там го одобри"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Администратор на този сървър отказа вашия автобус ({name}): другите виждат друг на негово място"
+"Keep cursor at steering point": "Остави курсора в точката на управление"
+"When mouse steering ends": "При изключване на управлението с мишка"

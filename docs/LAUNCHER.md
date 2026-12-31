@@ -509,6 +509,7 @@ gamepad is used** (`touch_hide_with_pad`, default on).
 | The mouse works the pedals (`mouse_pedals`) | off: the mouse only steers | on |
 | Hold the cursor while the mouse steers (`mouse_hold`) | off: system crosshair, window edges are the lock | on |
 | A right click ends the mouse steering (`mouse_right_off`) | as in OMSI | off |
+| Keep cursor at steering point (`mouse_keep_cursor`) | Leave the pointer at the steering cross when mouse steering ends | off |
 | Indicators cancel themselves (`blinker_cancel`) | as the bus's script does | on |
 | The keyboard brake stays on until the throttle (`brake_hold`) | as in OMSI | on |
 | Pedal keys speed (`key_pedal_speed`) | 25–200 %, 100 % = OMSI | 100 % |

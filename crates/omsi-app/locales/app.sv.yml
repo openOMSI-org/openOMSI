@@ -5691,3 +5691,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Din buss {bus}: den innehåller filer från ett betalt tillägg på Steam och delas därför aldrig."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Servern har din buss ({name}): de andra ser den när en admin där godkänner den"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "En admin på den här servern nekade din buss ({name}): de andra ser en annan i dess ställe"
+"Keep cursor at steering point": "Låt pekaren stå kvar vid styrpunkten"
+"When mouse steering ends": "När musstyrningen stängs av"

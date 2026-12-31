@@ -600,6 +600,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "damage_engine" => s.damage_engine,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
+        "mouse_keep_cursor" => s.mouse_keep_cursor,
         "mouse_smooth" => s.mouse_smooth,
         "mouse_hold" => s.mouse_hold,
         "mouse_pedals" => s.mouse_pedals,
@@ -909,6 +910,10 @@ fn toggle_set_gameplay(
                 p.blinker_cancel = on;
             }
             Some(("blinker_cancel", bit))
+        }
+        "mouse_keep_cursor" => {
+            app.settings.mouse_keep_cursor = on;
+            Some(("mouse_keep_cursor", bit))
         }
         "mouse_right" => {
             app.settings.mouse_right_off = on;
