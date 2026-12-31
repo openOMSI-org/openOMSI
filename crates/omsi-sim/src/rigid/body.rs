@@ -71,6 +71,7 @@ impl RigidBody {
                     slipping: false,
                     locked: false,
                     inertia_inv,
+                    step: Default::default(),
                     attach: Vec3::new(side * inner, a.long, z),
                     lever: side * (outer - inner),
                     radius: r,
@@ -187,6 +188,7 @@ impl RigidBody {
             road_s: 0.0,
             realistic: realistic_default(),
             unloaded: None,
+            wheels_due: 0.0,
         }
     }
 
@@ -208,7 +210,9 @@ impl RigidBody {
         self.last_frame_velocity = None;
         self.stood = false;
         self.spawned_inside = None;
+        self.wheels_due = 0.0;
         for w in self.wheels.iter_mut() {
+            w.step = Default::default();
             w.compression = w.rest_compression().min(BUMP);
             w.compression_rate = 0.0;
             w.touch = None;
@@ -521,15 +525,7 @@ impl RigidBody {
                     },
                     brake.get(i).copied().unwrap_or(0.0).max(0.0),
                 );
-                let before = w.spin;
-                w.spin += h * w.inertia_inv * (drive_w - sign(w.spin) * brake_w);
-                if before != 0.0 && sign(before) != sign(w.spin) && brake_w > 0.0 {
-                    w.spin = 0.0;
-                }
-                w.slipping = !omsi_cfg::flags::OMSI_NO_WHEEL_SLIP.is_set();
-                w.rpm = w.spin * 60.0 / std::f32::consts::TAU;
-                w.rotation_deg = (w.rotation_deg + w.spin.to_degrees() * h).rem_euclid(360.0);
-                w.turned += w.spin * h;
+                w.turn_in_the_air(drive_w, brake_w, h);
                 // the tyre off the ground (or nothing under it: the edge of the loaded
                 // world): the strut still pushes on the body
                 let f = f_world + up * strut_force;
@@ -629,6 +625,8 @@ impl RigidBody {
                 lift: d.lever,
             });
         }
+        let mut outer = force + contacts.iter().map(|c| c.base).sum::<Vec3>();
+        self.step_wheels(&contacts, outer, rot, h);
         // Tyre forces as OMSI has them.
         // Along the tyre: a rolling one passes on the drive and the brake, a slipping one
         // the sliding friction. Tyres that stand hold like static friction - but
@@ -636,12 +634,11 @@ impl RigidBody {
         // slope, the drive, the rolling ones) and what is left of its speed, shared by
         // what each brake can bear. One wheel at a time, each cancelling only its quarter
         // of the bus, a parked bus crept down an 8 % slope at 2 mm/s.
-        let mut outer = force + contacts.iter().map(|c| c.base).sum::<Vec3>();
         let mut rolling_long = vec![0.0f32; contacts.len()];
         for (k, c) in contacts.iter().enumerate() {
-            // a slipping wheel passes on the sliding friction (`Contact::sliding_pull`)
-            if let Some(w) = c.wheel.map(|i| &self.wheels[i]).filter(|w| w.slipping) {
-                rolling_long[k] = c.sliding_pull(w.spin * w.radius - c.v_long, c.mu * c.grip);
+            // a slipping wheel passes on the sliding friction (`RigidWheel::passes_on_sliding`)
+            if let Some(pull) = c.wheel.and_then(|i| self.wheels[i].passes_on_sliding(c)) {
+                rolling_long[k] = pull;
                 outer += c.fwd * rolling_long[k];
                 continue;
             }
@@ -655,7 +652,10 @@ impl RigidBody {
         let standing: Vec<usize> = (0..contacts.len())
             .filter(|&k| {
                 contacts[k].v_long.abs() <= STANDING
-                    && !contacts[k].wheel.is_some_and(|i| self.wheels[i].slipping)
+                    && contacts[k]
+                        .wheel
+                        .and_then(|i| self.wheels[i].passes_on_sliding(&contacts[k]))
+                        .is_none()
             })
             .collect();
         // (OMSI 2's model holds a braked body that stands as a whole: see `stand`)
@@ -688,8 +688,10 @@ impl RigidBody {
                 Some(si) => c.drive + hold_long[si],
                 None => rolling_long[k],
             };
-            let max_f = c.mu * c.grip;
-            f_long = f_long.clamp(-max_f, max_f);
+            if standing.contains(&k) || !self.settled(c) {
+                let max_f = c.mu * c.grip;
+                f_long = f_long.clamp(-max_f, max_f);
+            }
             longs[k] = f_long;
             let f_world = c.base + c.fwd * f_long + Vec3::Z * (c.lift * f_long);
             // (a coupled part's wheels turn against its own body, not this one)
@@ -700,7 +702,7 @@ impl RigidBody {
                 } else {
                     f_long
                 };
-                self.wheels[i].advance_spin(c, wanted, c.mu, h);
+                self.wheels[i].turn(c, wanted, h);
             }
             force += f_world;
             torque += rot

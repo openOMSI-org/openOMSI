@@ -89,6 +89,9 @@ fn braking_in_a_bend_is_alike_at_any_frame_rate() {
             let (_, at60) = brake_in_a_bend(realistic, mu, 22_000.0, false, 60.0);
             for fps in [30.0, 144.0] {
                 let (_, turned) = brake_in_a_bend(realistic, mu, 22_000.0, false, fps);
+                println!(
+                    "realistic {realistic}, {name}: {turned:.1}° at {fps} fps, {at60:.1}° at 60"
+                );
                 assert!(
                     (turned - at60).abs() < 6.0,
                     "realistic {realistic}, {name}, {fps} fps: turned {turned:.1} deg against {at60:.1}"
@@ -112,22 +115,24 @@ fn pulsed_brake_in_a_bend(mu: f32, fps: f32) -> f32 {
         rb.step(dt, m, &[0.0; 4], steer, &flat);
     }
     let (before, _, _) = rb.heading_pitch_bank();
-    let mut frame = 0usize;
+    let (mut frame, mut changes) = (0usize, 0);
     let per_pulse = (0.1 * fps).round() as usize;
     while rb.forward_speed() > 1.0 && frame < (25.0 * fps) as usize {
         let on = (frame / per_pulse) % 2 == 0;
+        let held = rb.holding;
         rb.step(dt, 0.0, &[if on { 22_000.0 } else { 0.0 }; 4], steer, &flat);
+        changes += usize::from(rb.holding != held);
         frame += 1;
     }
     let (after, _, _) = rb.heading_pitch_bank();
-    (((after - before + 540.0) % 360.0) - 180.0) as f32
+    let turned = (((after - before + 540.0) % 360.0) - 180.0) as f32;
+    println!("grip {mu:.2}, {fps} fps: turned {turned:.1}°, let go or held again {changes} times");
+    turned
 }
 
 /// The same pulsed braking in OMSI 2's model comes out alike at 30, 60 and 120 fps: the
 /// body runs substeps of the same length at every frame rate, so the bus turns as far
-/// (within 0.4 deg in every weather). How often the holding state is seen changing at the
-/// end of a frame grows with the frame rate on a dry road (23, 27, 33): a change and back
-/// within one 33 ms frame is not seen at 30 fps. That counts samples, not the physics.
+/// (within 0.4 deg in every weather).
 #[test]
 fn omsi_model_with_pulsed_brakes_is_alike_at_any_frame_rate() {
     for (name, mu) in grips() {
@@ -157,28 +162,41 @@ fn omsi_model_never_yaws_past_its_steering_while_braking() {
 }
 
 /// Straight braking from 50 km/h stops both models alike, on locked wheels too: the friction
-/// of a sliding wheel goes where it slides, and straight on that is along the tyre, as before.
+/// of a sliding wheel goes where it slides, and straight on that is along the tyre. OMSI 2's
+/// stops 2 v dt later: for the step its wheels let go in, the road pushes the bus on.
 #[test]
 fn both_models_stop_alike_in_a_straight_line() {
     let flat = road(1e9, 0.0);
-    let stop = |realistic: bool, mu: f32| {
+    let stop = |realistic: bool, mu: f32, brake: f32| {
         let mut rb = rolling(realistic, mu, 50.0);
         let p0 = rb.position;
+        // The push needs a bus that slows already.
+        rb.step(1.0 / 60.0, 0.0, &[2_000.0; 4], 0.0, &flat);
         for _ in 0..(30.0 * 60.0) as usize {
             if rb.forward_speed() <= 0.1 {
                 break;
             }
-            rb.step(1.0 / 60.0, 0.0, &[30_000.0; 4], 0.0, &flat);
+            rb.step(1.0 / 60.0, 0.0, &[brake; 4], 0.0, &flat);
         }
         let (h, _, _) = rb.heading_pitch_bank();
         ((rb.position - p0).truncate().length() as f32, h)
     };
-    for (name, mu) in grips() {
-        let (omsi, h0) = stop(false, mu);
-        let (real, h1) = stop(true, mu);
+    let push = 2.0 * 50.0 / 3.6 / 60.0;
+    let held = bus().mass as f32 * 1000.0 * 9.81 / 4.0;
+    let stops = grips().map(|(name, mu)| {
+        [30_000.0, 3.0 * mu * held].map(|brake| {
+            let (omsi, real) = (stop(false, mu, brake), stop(true, mu, brake));
+            println!(
+                "{name}, {brake:.0} N a wheel: OMSI 2's model {omsi:.2?}, realistic {real:.2?}"
+            );
+            (name, brake, omsi, real)
+        })
+    });
+    for (name, brake, (omsi, h0), (real, h1)) in stops.into_iter().flatten() {
         assert!(
-            (omsi - real).abs() < 0.02 * omsi,
-            "{name}: {omsi:.2} m in OMSI 2's model, {real:.2} m realistic"
+            (omsi - real - push).abs() < 0.1,
+            "{name}, {brake} N a wheel: {omsi:.2} m in OMSI 2's model, {real:.2} m realistic and \
+             {push:.2} m for the push"
         );
         // and straight: no yaw out of nowhere
         for h in [h0, h1] {

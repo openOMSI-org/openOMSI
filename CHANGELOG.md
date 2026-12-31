@@ -1041,6 +1041,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Shrubs and hedges no longer change as the bus passes them** with *Detailed trees* on: leaves came
   out of them from 22 m on, so each bush looked as if it were there twice.
 - **The broken glass on the road stays in sight as you zoom out** in the outside view: the road covered it.
+- **Braking at the limit of the grip closer to OMSI 2**: a wheel that loses its grip under the brake now
+  drops back by OMSI 2's own rule. So the NL202's anti-lock brakes cut in far more often, about as often
+  as in OMSI 2, and the NG272's, which hardly ever did, under hard braking too. The NL202 stops a little
+  later: from 40 km/h with a full brake on a dry road in 10.0 m instead of 9.5. Buses without anti-lock
+  brakes stop much as before.
 - **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
   at its last simulation step under the time of the frame. It now tells where the car is at that time.
 - **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the

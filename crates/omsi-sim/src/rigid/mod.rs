@@ -44,6 +44,7 @@ mod surface;
 mod tests;
 pub mod towed;
 mod tyre;
+mod wheel_step;
 
 use ground_omsi::{omsi_split, omsi_strut};
 use tyre::{track_walls, tread_step, tyre_force, tyre_line};
@@ -201,6 +202,7 @@ pub struct RigidWheel {
     pub slipping: bool,
     pub locked: bool,
     pub inertia_inv: f32,
+    pub(crate) step: wheel_step::WheelStep,
     /// Hub in the body frame (x right, y forward, z up, relative to the model origin) with
     /// the spring unloaded: the model's wheel centre when `Axle_Suspension` reads zero.
     pub attach: Vec3,
@@ -372,7 +374,7 @@ impl Strut {
 }
 
 impl RigidWheel {
-    /// One substep of the wheel's turning:
+    /// One substep of the wheel's turning in the realistic model (OMSI 2's: `wheel_step`):
     /// a gripping wheel turns with the ground and starts to slip when what it has to pass
     /// on (`f_long`, before the friction circle cut it) is more than the road takes; a
     /// slipping one turns by its drive, its brake and the sliding friction (the pull the body
@@ -436,9 +438,7 @@ impl RigidWheel {
                 self.spin = ground;
             }
         }
-        self.rpm = self.spin * 60.0 / std::f32::consts::TAU;
-        self.rotation_deg = (self.rotation_deg + self.spin.to_degrees() * h).rem_euclid(360.0);
-        self.turned += self.spin * h;
+        self.turn_on(h);
     }
 
     /// Compression the static load gives with the current spring factor.
@@ -608,10 +608,7 @@ impl Contact {
     /// the tread less the road's) with `grip` (mu N): the body takes it, and the wheel's
     /// turning takes it back - one force, two ends.
     fn sliding_pull(&self, slide: f32, grip: f32) -> f32 {
-        match self.slide_across {
-            Some(slide_across) => tyre::sliding(grip, slide, slide_across).0,
-            None => sign(slide) * grip,
-        }
+        tyre::sliding(grip, slide, self.slide_across.unwrap_or(0.0)).0
     }
 }
 
@@ -686,7 +683,8 @@ impl CoupledPart {
     /// (`want`, N at the tyre), the road's friction and the part's speed over the road (m/s):
     /// what they push the part with (N, all of them). Omsi.exe runs a rear section as a
     /// vehicle of its own whose driven wheels turn as the bus's own do (0x7e2574 adds their
-    /// turning to `n_Wheel`): they grip until the drive asks more than the road gives, and
+    /// turning to `n_Wheel`); here they step with the body and not on the wheels' clock
+    /// (`wheel_step`): they grip until the drive asks more than the road gives, and
     /// then spin, passing on the sliding friction, until their speed meets the road's again
     /// - as [`RigidWheel::advance_spin`]. Held at the grip without turning faster, the driven
     /// rear axle of an articulated bus never spun on ice and the bus crept off as if the
@@ -842,6 +840,7 @@ pub struct RigidBody {
     /// is passed, one grip, no unevenness, no air drag of its own: the vehicle scripts add it to
     /// their brake force, as in Omsi.exe).
     pub realistic: bool,
+    pub(crate) wheels_due: f32,
     /// The body as its file made it, before the people aboard were put in (see
     /// `RigidBody::set_load`); None while nothing was ever loaded.
     pub unloaded: Option<load::Unloaded>,
