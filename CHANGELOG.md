@@ -681,8 +681,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   are sharper and a little jagged. At the wheel in Berlin-Spandau in Vanilla, the same phone draws about 9 %
   more frames with it.
 - **More frames by day in Vanilla and Vanilla+**: with the headlights off, what no lamp lights is drawn
-  without the code for lamps and lit windows. In Berlin-Spandau a phone with a Mali-G57 in light mode draws about 10 % more frames, a
-  MacBook Air (M3) 17 % more in Vanilla from outside and 6 % more in Vanilla+ at the wheel.
+  without the code for lamps and lit windows. In Berlin-Spandau, Vanilla draws 16 % more frames at the wheel
+  on a laptop with an RTX 3050 Ti, 13 % more on an iPhone 16 Pro Max and 4 % more on a Radeon 680M. A phone
+  with a Mali-G57 in light mode draws 16 % more.
 - **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
   dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
