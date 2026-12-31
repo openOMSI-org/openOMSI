@@ -676,10 +676,12 @@ pub(crate) fn photo(mut cx: PhotoCx, dt: f32) {
     let world = cx.world.world.clone();
     let Some(ph) = cx.ui.photo.as_mut() else { return };
     ph.touch_move = if cx.input.touch.enabled { let s = cx.input.touch.stick_analog(); glam::Vec2::new(s.x, -s.y) } else { glam::Vec2::ZERO };
-    // (the floor under the camera: under a roof, not the roof, #5673)
+    // (the floor under the camera: under a roof, not the roof, #5673; from where it was, or
+    // a quick way down goes through a bridge)
+    let before = ph.cam.position.z;
     ph.fly(dt.min(0.1), |p| {
         let w = world.as_ref()?;
-        w.camera_ground(p.x, p.y, p.z + 0.5).or_else(|| w.ground_height(p.x, p.y))
+        w.camera_ground(p.x, p.y, p.z.max(before) + 0.2).or_else(|| w.ground_height(p.x, p.y))
     });
     if let Some(n) = ph.note.as_mut() {
         n.1 -= dt;

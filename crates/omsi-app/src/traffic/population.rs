@@ -941,7 +941,7 @@ impl Traffic {
                     .map(|i| (i.width, i.height, i.rgba))
             });
         }
-        super::trains::load_part_fonts(world, &mut vehicle);
+        super::trains::load_part_fonts(&world.fonts, &mut vehicle);
         let id = self.place_car(vehicle, kind, lane, s, ty, seed, scheme, id, speed, bus);
         if let Some(h) = &traffic_hof {
             self.show_service_trip(id, h);

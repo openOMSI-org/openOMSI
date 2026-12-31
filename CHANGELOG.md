@@ -1003,7 +1003,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - **The rear section of AI buses and trams shows its number and destination again**: it stayed blank or kept
-  the first text on vehicles whose rear part shares the front's scripts, and on coupled cars (#5734).
+  the first text on vehicles whose rear part shares the front's scripts, on coupled cars, and for the guests
+  of an online session (#5734).
 - **Passengers no longer knock while the door is opening**: a slow swinging door only counted as open at the
   end of its travel (#5736, #5569). They also leave you alone while the sign shows no destination, and until
   the bus you have just taken has driven or opened its doors.

@@ -229,7 +229,7 @@ pub fn place_fits(carry: Carry, seat: &Seat, cabin: &Cabin) -> bool {
 
 /// Whether `seat` is a standing place in the aisle, where a pram would block everybody.
 pub(super) fn in_aisle(seat: &Seat) -> bool {
-    !seat.seated && !seat.wheelchair && seat.pos.x.abs() <= 0.3
+    !seat.seated && !seat.wheelchair && seat.pos.x.abs() <= 0.45
 }
 
 /// The places ruled out for a pram: those of `off` and the aisle.

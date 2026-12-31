@@ -2,12 +2,14 @@
 
 use super::*;
 use crate::scene::World;
+use omsi_sim::texttex::FontLibrary;
+use parking_lot::Mutex;
 
 /// The fonts of the coupled parts' own `[texttexture]`s, which read the leading vehicle's
 /// strings (`TrailerPart::update_text_textures`).
-pub(super) fn load_part_fonts(world: &World, vehicle: &mut VehicleInstance) {
+pub(crate) fn load_part_fonts(fonts: &Mutex<FontLibrary>, vehicle: &mut VehicleInstance) {
     for t in vehicle.trailers.iter_mut() {
-        t.init_text_textures(&mut world.fonts.lock(), &|p| {
+        t.init_text_textures(&mut fonts.lock(), &|p| {
             omsi_texture::decode_file(p)
                 .ok()
                 .map(|i| (i.width, i.height, i.rgba))
@@ -26,7 +28,7 @@ impl Traffic {
             });
             c.vehicle.attach_trailer_ex(t.clone(), *rev);
         }
-        load_part_fonts(world, &mut c.vehicle);
+        load_part_fonts(&world.fonts, &mut c.vehicle);
     }
 
     /// Attach the `[couple_back]` chain of `vehicle` to it; returns the parts' types with

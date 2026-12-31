@@ -50,6 +50,29 @@ fn a_wheel_that_turns_further_than_the_bus_s_meets_an_end_stop() {
 }
 
 #[test]
+fn the_end_stop_lies_where_the_bus_is_at_full_lock() {
+    let lock = crate::controllers::lock_position;
+    for flags in [0, 2, 4, 8, 4 | 0x10, 8 | 0x10] {
+        for deadzone in [0.0, 0.05, 0.3] {
+            for side in [-1.0, 1.0] {
+                let at = lock(side, flags, deadzone, 2.0);
+                let steering = |x: f32| {
+                    crate::controllers::wheel_steering(x * side, false, flags, deadzone, 2.0).0
+                };
+                assert_eq!(steering(at).abs(), 1.0, "{flags} {deadzone} {side}");
+                assert!(steering(at - 0.01).abs() < 1.0, "{flags} {deadzone} {side}");
+            }
+        }
+    }
+    assert!((lock(1.0, 0, 0.0, 2.0) - 0.5).abs() < 0.001);
+    assert_eq!(
+        lock(1.0, 2, 0.0, 1.0),
+        1.0,
+        "not a wheel that turns further"
+    );
+}
+
+#[test]
 fn a_parked_wheel_has_no_self_centering_force() {
     let mut t = 0.0;
     for kmh in [-0.5, -0.1, 0.0, 0.1, 0.5] {

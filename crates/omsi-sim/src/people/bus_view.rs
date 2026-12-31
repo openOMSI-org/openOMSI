@@ -70,7 +70,7 @@ impl PeopleSim {
                 entry_open,
                 exit_open,
                 entry_ajar: (0..cabin.entries.len())
-                    .any(|i| v.door_anim(i).is_some_and(|x| x.abs() > 0.01)),
+                    .any(|i| Self::entry_leaf(v, cabin, i).is_some_and(|x| x.abs() > 0.01)),
                 ramp_ready: ramp_ready_of(v, cabin),
                 ramp_doors_ready: ramp_doors_ready_of(v, cabin),
                 ramp_anchor: ramp_anchor_of(v, cabin),

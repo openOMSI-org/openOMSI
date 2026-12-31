@@ -382,7 +382,7 @@ impl Navigator {
             .roads
             .as_ref()
             .map(|r| r.anchor)
-            .unwrap_or(f.bus.truncate());
+            .unwrap_or_else(|| super::build::anchor_without_ground(f.bus.truncate()));
         let view = PanelView {
             anchor,
             map,

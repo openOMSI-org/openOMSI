@@ -76,8 +76,9 @@ fn fs_sight(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     // Never let the housing tolerance grow to several metres at long distances.
     let vehicle_lamp = (u32(c.extra.z + 0.5) & 16u) != 0u;
     let housing = clamp(max(c.size * 0.5, c.extra.y), 0.05, 0.35);
-    // (nor reach the steering wheel in front of a warning lamp on the dashboard, #5739)
-    let slack = min(select(clamp(max(c.size * 0.5, c.extra.y), 0.08, 0.75), housing, vehicle_lamp), max(lamp_dist * 0.12, 0.03));
+    // (nor reach the steering wheel in front of a warning lamp on the dashboard, #5739; from
+    // farther off there is none, and a headlight may sit deep behind its glass)
+    let slack = min(select(clamp(max(c.size * 0.5, c.extra.y), 0.08, 0.75), housing, vehicle_lamp), max(lamp_dist * 0.12, 0.03) + max(lamp_dist - 1.2, 0.0) * 0.6);
     // Only sample around the actual emitter, not its enlarged screen-space glare.
     // A distant subpixel lamp must not borrow visibility from a neighbouring window.
     let row_x = vec3<f32>(u.view_proj[0].x, u.view_proj[1].x, u.view_proj[2].x);

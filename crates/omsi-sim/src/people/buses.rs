@@ -189,6 +189,19 @@ impl PeopleSim {
         (fill(entry), fill(exit))
     }
 
+    /// How far the leaf of entry `i` is open: as its section's own scripts say, else as the
+    /// leading vehicle's.
+    pub(super) fn entry_leaf(v: &VehicleInstance, cabin: &Cabin, i: usize) -> Option<f32> {
+        let (part, n) = cabin.entries[i].part;
+        part.checked_sub(1)
+            .and_then(|k| v.trailers.get(k)?.run.as_deref())
+            .and_then(|run| {
+                run.own(&format!("door_{n}"))
+                    .or_else(|| run.own(&format!("door{n}")))
+            })
+            .or_else(|| v.door_anim(i))
+    }
+
     /// The doors of the sections that run their own scripts, as those scripts say (each
     /// entry and exit of `cabin`): None for a door of the leading vehicle, or of a section
     /// that says nothing of it.
@@ -372,7 +385,6 @@ impl PeopleSim {
             bus.and_then(|b| b.cabin.as_ref()),
         ) {
             self.door_knocks.ajar = cv.entry_ajar;
-            self.door_knocks.no_sign = b.terminus == Some(None);
             let speed = b.speed_kmh as f64 / 3.6;
             let (entry_open, exit_open) = (cv.entry_open.clone(), cv.exit_open.clone());
             let (half, centre) = bb_from(b.bounding_box);
@@ -384,6 +396,7 @@ impl PeopleSim {
                 // empties the bus whatever the duty)
                 None => self.duty.as_ref().map(|(trip, _, _)| trip.terminus.clone()),
             };
+            self.door_knocks.no_sign = terminus.is_none();
             // Free drive still boards by the displayed terminus (Omsi.exe's sub_61c33c);
             // requiring a duty left everyone waiting with the doors open (#1627).
             // (by the sign alone when so set - of a bus that says what it shows)

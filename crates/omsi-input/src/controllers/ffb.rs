@@ -40,6 +40,38 @@ pub struct FfInput {
     pub dt: f32,
 }
 
+/// Bus steering follows its characteristic, dead zone and range; feedback follows the physical
+/// wheel position, so it can keep returning even inside the input dead zone.
+pub(super) fn wheel_steering(
+    axis: f32,
+    reversed: bool,
+    flags: i32,
+    deadzone: f32,
+    gain: f32,
+) -> (f32, f32) {
+    let position = if reversed { -axis } else { axis };
+    let shaped = super::axis_shape((position + 1.0) * 0.5, flags) * 2.0 - 1.0;
+    let deadzone = deadzone.clamp(0.0, 0.3);
+    let steering = shaped.signum() * ((shaped.abs() - deadzone).max(0.0) / (1.0 - deadzone)) * gain;
+    (steering.clamp(-1.0, 1.0), position.clamp(-1.0, 1.0))
+}
+
+/// How far (0..1) the wheel turns towards the side of `position` until `wheel_steering` gives
+/// the bus's full lock; 1 where the wheel does not turn further than the bus's.
+pub(super) fn lock_position(position: f32, flags: i32, deadzone: f32, gain: f32) -> f32 {
+    let side = 1f32.copysign(position);
+    let locked = |x: f32| wheel_steering(x * side, false, flags, deadzone, gain).0 * side >= 1.0;
+    if gain <= 1.0 || !locked(1.0) {
+        return 1.0;
+    }
+    let (mut short, mut full) = (0.0, 1.0);
+    for _ in 0..12 {
+        let x = (short + full) * 0.5;
+        if locked(x) { full = x } else { short = x }
+    }
+    full
+}
+
 /// The end stop of a wheel that turns further than the bus's (#5692): from the full lock on
 /// it pushes back, in full some 15 degrees later, and lets go on the way back so that it
 /// does not throw the wheel.
