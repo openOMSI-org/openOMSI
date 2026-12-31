@@ -507,6 +507,7 @@ impl Renderer {
             reflection_frame,
             dry: crate::pipelines::dry::dry_frame(lighting, enhanced),
             rainy: crate::pipelines::dry::rainy_frame(lighting, enhanced),
+            simple: !enhanced && simple_frame(lighting, &scene.lights),
             masked_frame,
             grid,
             lamp_shadows,

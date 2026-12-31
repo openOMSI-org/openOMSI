@@ -47,11 +47,11 @@ pub(crate) enum UnlitSet {
 }
 
 impl UnlitSet {
-    pub(crate) fn of(set: &PassPipelines, f: &passes::FrameCtx, scene: &Scene) -> Self {
+    pub(crate) fn of(set: &PassPipelines, f: &passes::FrameCtx) -> Self {
         match f.enhanced {
             _ if set.unlit.is_empty() => Self::None,
             true => Self::Lamps,
-            false if simple_frame(f.lighting, &scene.lights) => Self::Simple {
+            false if f.simple => Self::Simple {
                 grain: f.lighting.detail,
             },
             false => Self::None,

@@ -353,6 +353,55 @@ fn a_material_with_a_light_of_its_own_is_not_simple() {
 }
 
 #[test]
+fn a_lit_saloon_and_a_grainy_ground_keep_the_full_shading() {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::NOOP;
+    descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+    let renderer = pollster::block_on(Renderer::new_with(
+        &wgpu::Instance::new(descriptor),
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions::default(),
+    ))
+    .expect("noop renderer");
+    let mut scene = renderer.new_scene();
+    let mesh = renderer.add_mesh(
+        &mut scene,
+        &MeshData {
+            positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
+            normals: vec![Vec3::Z; 3],
+            uvs: vec![glam::Vec2::ZERO; 3],
+            indices: vec![0, 1, 2],
+            ranges: vec![(0, 3, 0)],
+            ..Default::default()
+        },
+    );
+    let at = (DVec3::ZERO, Mat4::IDENTITY);
+    let wall = renderer.add_instance(&mut scene, mesh, at.0, at.1, vec![0]);
+    let road = renderer.add_surface_instance(&mut scene, mesh, at.0, at.1, vec![0]);
+    let simple = |scene: &Scene, i: usize, grain: bool| {
+        unlit_code(scene, &scene.instances[i], UnlitSet::Simple { grain }) == PIPE_UNLIT
+    };
+    assert!(simple(&scene, wall, true) && simple(&scene, road, false));
+    assert!(!simple(&scene, road, true), "the road's grain");
+
+    // a passenger in a lit bus, then a part of the saloon with lamps of its own
+    renderer.set_interior(&mut scene, wall, 0.5);
+    assert!(!simple(&scene, wall, false));
+    let first = renderer.alloc_interior_lights(&mut scene, 2);
+    renderer.set_interior_lamps(&mut scene, wall, first, 2);
+    let lamp = |intensity| PointLight {
+        intensity,
+        ..Default::default()
+    };
+    renderer.set_interior_light(&mut scene, first, lamp(0.0));
+    renderer.set_interior_light(&mut scene, first + 1, lamp(1.0));
+    assert!(!simple(&scene, wall, false), "one of its lamps is on");
+    renderer.set_interior_light(&mut scene, first + 1, lamp(0.0));
+    assert!(simple(&scene, wall, false), "all off");
+}
+
+#[test]
 fn a_cut_out_is_drawn_after_the_walls_without_lamps() {
     let wall = pipe_code(PIPE_OPAQUE, true, false, true, false) | PIPE_UNLIT;
     let poster = pipe_code(PIPE_ALPHA_TEST, true, false, true, false);

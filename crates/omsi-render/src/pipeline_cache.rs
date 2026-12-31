@@ -95,6 +95,18 @@ const VERSIONS: usize = 3;
 /// used with are listed beside it; without a list (as before there was one) nobody knows how many.
 fn start_over(path: &Path, version: u64) -> bool {
     let list = path.with_extension("versions");
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    // (a list that cannot be written would have the file dropped at every start)
+    let writable = std::fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(&list);
+    if let Err(e) = writable {
+        log::warn!("pipeline cache: {}: {e}", list.display());
+        return false;
+    }
     let version = format!("{version:016x}");
     let seen = std::fs::read_to_string(&list).unwrap_or_default();
     let mut seen: Vec<&str> = seen.lines().collect();
@@ -113,9 +125,6 @@ fn start_over(path: &Path, version: u64) -> bool {
         }
     }
     seen.push(&version);
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
     if let Err(e) = std::fs::write(&list, seen.join("\n")) {
         log::warn!("pipeline cache: {}: {e}", list.display());
     }
@@ -342,6 +351,16 @@ mod tests {
         assert!(!kept(4));
         assert!(kept(4) && kept(5) && kept(6));
         assert!(!kept(1));
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_written_leaves_the_file() {
+        let d = Dir::new("no-list");
+        let file = d.0.join("pipelines-vulkan-0001-0002.bin");
+        std::fs::write(&file, b"pipelines").unwrap();
+        std::fs::create_dir(file.with_extension("versions")).unwrap();
+        assert!(!start_over(&file, 1));
+        assert!(file.exists());
     }
 
     #[test]

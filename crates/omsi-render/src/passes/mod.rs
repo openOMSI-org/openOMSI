@@ -193,6 +193,8 @@ pub(crate) struct FrameCtx<'a> {
     pub dry: Option<crate::pipelines::dry::Look>,
     /// Rain without snow (`rainy_frame`).
     pub rainy: Option<crate::pipelines::dry::Look>,
+    /// Not Enhanced, and nothing but the day lights it (`simple_frame`).
+    pub simple: bool,
     pub masked_frame: bool,
     /// The classic pictures' window: the sun's glow drawn, its sight counted
     /// (lighting/sun_glow.rs).

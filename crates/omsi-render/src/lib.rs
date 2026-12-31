@@ -758,7 +758,7 @@ impl Renderer {
         self.dry_shading
             .as_ref()
             .zip(f.dry)
-            .and_then(|(d, look)| d.get(&self.device, full, look))
+            .and_then(|(d, look)| d.get(&self.device, full, look, f.simple))
             .unwrap_or(full)
     }
 

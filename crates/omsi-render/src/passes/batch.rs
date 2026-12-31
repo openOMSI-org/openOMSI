@@ -408,7 +408,7 @@ impl Renderer {
                 }
         };
         let rain_free_set = main_set.rain_free;
-        let unlit_set = UnlitSet::of(main_set, f, scene);
+        let unlit_set = UnlitSet::of(main_set, f);
         let mut has_presurface = false;
         let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
             std::array::from_fn(|_| Vec::new());

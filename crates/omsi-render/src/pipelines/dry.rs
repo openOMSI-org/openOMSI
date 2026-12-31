@@ -141,12 +141,14 @@ impl DryShading {
         })
     }
 
-    /// The dry set standing in for `full`, once it is made.
+    /// The dry set standing in for `full`, once it is made; for a `simple` frame with the
+    /// `SIMPLE` shading beside it.
     pub(crate) fn get(
         &self,
         device: &wgpu::Device,
         full: &PassPipelines,
         look: Look,
+        simple: bool,
     ) -> Option<&PassPipelines> {
         let (msaa, format) = (self.msaa, self.format);
         let dry = self.sets[look as usize].get(|| {
@@ -154,6 +156,9 @@ impl DryShading {
             move || make(scene, &device, &full, msaa, format, look, Weather::Dry)
         })?;
         if look != Look::Enhanced {
+            if !simple {
+                return Some(dry);
+            }
             let simple = self.simple_sets[look as usize].get(|| {
                 let (scene, device, dry) = (self.scene.clone(), device.clone(), dry.clone());
                 move || make_simple(scene, &device, &dry, msaa, format, look)
