@@ -255,10 +255,13 @@ fn service_streaming(
     tick: u64,
     populated: bool,
 ) -> bool {
+    let mut look = tick % STREAM_REFRESH_TICKS == 0;
     match worker.poll() {
         Ok(Some(update)) => {
             *busy = false;
             if populated {
+                // (the next few tiles at once)
+                look = true;
                 let new = profile(profiler, "tile_stream_apply", || {
                     apply_populated_update(sim, update)
                 });
@@ -276,7 +279,7 @@ fn service_streaming(
             return false;
         }
     }
-    if !*busy && tick % STREAM_REFRESH_TICKS == 0 {
+    if !*busy && look {
         let desired = tiles_in_use(net.session(), global, initial);
         let current: BTreeSet<_> = active_keys.iter().copied().collect();
         let next: BTreeSet<_> = desired.iter().copied().collect();

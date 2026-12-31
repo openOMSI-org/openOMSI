@@ -29,6 +29,11 @@ impl Network {
             self.link(tol);
             return 0..self.lanes.len();
         }
+        // (a list that doubles held up to twice a big town's lanes, and as much again as it
+        // moved: an eighth to spare)
+        if self.lanes.capacity() - first < new.len() {
+            self.lanes.reserve_exact(new.len() + first / 8);
+        }
         self.lanes.extend(new);
         let end = self.lanes.len();
         for i in first..end {

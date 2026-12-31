@@ -6,6 +6,7 @@
 //! the map sets no priorities (`Network::must_yield`).
 
 use super::{LaneKind, Network, wrap_deg};
+use hashbrown::HashSet;
 
 /// A ring is at most this long all round (m): the largest roundabouts of the stock maps
 /// are some 60 m across.
@@ -75,9 +76,43 @@ fn is_ring(net: &Network, cycle: &[usize]) -> bool {
     longest < STRAIGHT_SHARE * total
 }
 
+/// Does any way over street lanes lead from `start` back to it within `RING_MAX`? Each lane
+/// is looked at once, at its nearest: much less than the ways [`shortest_loop`] follows one
+/// by one, and most lanes of a town are on no loop.
+fn comes_round(net: &Network, start: usize) -> bool {
+    let mut heap = std::collections::BinaryHeap::new();
+    heap.push(std::cmp::Reverse((
+        OrdLen(net.lanes[start].length()),
+        start,
+    )));
+    let mut seen = HashSet::new();
+    while let Some(std::cmp::Reverse((OrdLen(len), last))) = heap.pop() {
+        if !seen.insert(last) {
+            continue;
+        }
+        for &n in &net.lanes[last].next {
+            let lane = &net.lanes[n];
+            if lane.kind != LaneKind::Street {
+                continue;
+            }
+            if n == start {
+                return true;
+            }
+            let l = len + lane.length();
+            if l <= RING_MAX && !seen.contains(&n) {
+                heap.push(std::cmp::Reverse((OrdLen(l), n)));
+            }
+        }
+    }
+    false
+}
+
 /// The shortest loop of street lanes from `start` back to it within `RING_MAX` (lanes in
 /// order, `start` first), if any.
 fn shortest_loop(net: &Network, start: usize) -> Option<Vec<usize>> {
+    if !comes_round(net, start) {
+        return None;
+    }
     // breadth first by length: (length so far, path), a path being its last lane and parent in `nodes`
     let mut nodes: Vec<(usize, usize)> = vec![(start, usize::MAX)];
     let mut open: Vec<(f32, usize)> = vec![(net.lanes[start].length(), 0)];
@@ -373,5 +408,27 @@ mod tests {
             net.lanes.len(),
             "every lane of the grid is on a loop"
         );
+    }
+
+    /// A ring with an exit of short lanes, each there four times, as a big junction has them:
+    /// thousands of ways through it, and none leads back.
+    #[test]
+    fn lanes_that_lead_nowhere_back_are_told_from_those_of_a_ring() {
+        let mut lanes = ring(15.0, 4, true);
+        let (p, h) = (lanes[0].end(), (lanes[0].end_heading() as f64).to_radians());
+        let on = DVec3::new(h.sin(), h.cos(), 0.0);
+        for k in 0..5 {
+            for _ in 0..4 {
+                let ends = [k, k + 1].map(|k| p + on * (3.0 * k as f64));
+                lanes.push(LaneBuilder::polyline(ends.to_vec(), LaneKind::Street, 3.0));
+            }
+        }
+        let net = network(lanes, false);
+        assert_eq!(net.lanes[0].next.len(), 5);
+        for start in 0..net.lanes.len() {
+            assert_eq!(comes_round(&net, start), start < 4, "start {start}");
+            assert_eq!(shortest_loop(&net, start), scan_loop(&net, start));
+        }
+        assert!(net.lanes.iter().enumerate().all(|(i, l)| l.ring == (i < 4)));
     }
 }
