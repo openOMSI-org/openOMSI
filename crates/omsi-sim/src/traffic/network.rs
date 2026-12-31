@@ -891,6 +891,45 @@ impl Network {
         Some((lane.length() - s + onward).min(REACH_MAX))
     }
 
+    /// Does another street lane go on beside the end of lane `i`, for 30 m at least? One that
+    /// turns off counts only where the tile ahead is loaded: elsewhere lane `i` may go on there.
+    pub(crate) fn is_dropped(&self, i: usize) -> bool {
+        let look = || {
+            let l = &self.lanes[i];
+            let (end, h) = (l.end(), l.end_heading());
+            let near = self.lane_spans_within(end, 6.0);
+            near.into_iter().any(|(o, _, to)| {
+                o != i
+                    && (self.runs_on(o, to, h, 30.0)
+                        || self.runs_on(o, to, h, 1.0)
+                            && self.reach_from(o, to).is_some_and(|run| run >= 30.0)
+                            && self.tile_loaded(end.truncate() + heading_dir(h as f64) * 5.0))
+            })
+        };
+        self.dropped
+            .get(i)
+            .map_or_else(look, |d| *d.get_or_init(look))
+    }
+
+    /// Are there lanes of the map tile `p` lies on?
+    fn tile_loaded(&self, p: DVec2) -> bool {
+        let key = |v: f64| (v / omsi_map::tile_size()).floor() as i32;
+        let tile = (key(p.x), key(p.y));
+        (self.lanes.iter()).any(|l| l.key.is_some_and(|k| k.tile == tile))
+    }
+
+    /// Does a street go on from `s` on lane `i` for `run` m, within 45 degrees of `heading` there?
+    fn runs_on(&self, i: usize, s: f32, heading: f32, run: f32) -> bool {
+        let l = &self.lanes[i];
+        let left = (l.length() - s).max(0.1);
+        l.kind == LaneKind::Street
+            && if left >= run {
+                wrap_deg(l.at(s + run).1 - heading).abs() < 45.0
+            } else {
+                (l.next.iter()).any(|&n| self.runs_on(n, 0.0, heading, run - left))
+            }
+    }
+
     /// A car at the kerb can stay parked until there is a way through.
     pub fn can_pull_out(&self, i: usize, s: f32) -> bool {
         let lane = &self.lanes[i];
@@ -947,6 +986,8 @@ impl Network {
             .filter(|(l, r)| l.kind == LaneKind::Street && **r < DEAD_END)
             .count();
         self.reach = reach;
+        self.dropped.clear();
+        self.dropped.resize_with(n, Default::default);
         dead
     }
 
