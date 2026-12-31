@@ -225,6 +225,9 @@ fn the_horn_shows_its_picture_only_away_from_the_wheels_middle() {
     assert!(shown(&t), "no wheel on the screen");
     t.tilt = false;
     t.edit = Some(Default::default());
+    let spot = super::layout::rb(400.0, 60.0, 19.0);
+    let done = super::Btn::Edit(super::editor::Do::Add);
+    super::layout::push(&mut t.buttons, done, spot, "", "", false, false);
     assert!(shown(&t), "to be moved in the editor");
     t.edit = None;
     let mut hud = TouchHud::default();
