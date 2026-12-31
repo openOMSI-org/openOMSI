@@ -544,7 +544,11 @@ impl PeopleView {
                 continue;
             }
             if !self.gpu_materials.contains_key(&key) {
-                let files = self.warm.files.get(&(tkey, variant)).and_then(|f| f.get(mi));
+                let files = self
+                    .warm
+                    .files
+                    .get(&(tkey, variant))
+                    .and_then(|f| f.get(mi));
                 let files = files.cloned().unwrap_or_else(|| {
                     let dirs = ty.texture_dirs(&world.root);
                     (hm.materials.iter())

@@ -40,10 +40,7 @@ fn sound_cfg(cfgs: &SoundCfgs, path: &std::path::Path) -> Option<Arc<omsi_vehicl
         .map_err(|e| log::warn!("{e}"))
         .ok()
         .map(Arc::new);
-    cfgs.lock()
-        .entry(path.to_path_buf())
-        .or_insert(cfg)
-        .clone()
+    cfgs.lock().entry(path.to_path_buf()).or_insert(cfg).clone()
 }
 
 fn make_plan(cfgs: &SoundCfgs, dir: &std::path::Path, rel: &str) -> Option<Arc<SoundPlan>> {
