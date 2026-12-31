@@ -166,7 +166,7 @@ impl App {
         }
     }
 
-    fn clear_room_world(&mut self) {
+    pub(super) fn clear_room_world(&mut self) {
         self.pipeline = Default::default();
         self.gfx.streamer = None;
         self.world = None;
@@ -184,6 +184,7 @@ impl App {
         self.session.on_foot = None;
         self.session.safe_pose = None;
         self.session.journey = None;
+        self.session.autosave = Default::default();
         self.session.pumping = None;
         self.session.world_day = None;
         self.session.first_populate = true;

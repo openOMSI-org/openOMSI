@@ -5695,3 +5695,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Xe buýt của bạn {bus}: có tệp của tiện ích trả phí trên Steam nên không bao giờ được chia sẻ."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Máy chủ có xe buýt của bạn ({name}): người khác sẽ thấy khi quản trị viên ở đó duyệt"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Quản trị viên của máy chủ này đã từ chối xe buýt của bạn ({name}): người khác thấy một xe khác thay thế"
+"Keep cursor at steering point": "Giữ con trỏ tại điểm lái"
+"When mouse steering ends": "Khi tắt điều khiển lái bằng chuột"

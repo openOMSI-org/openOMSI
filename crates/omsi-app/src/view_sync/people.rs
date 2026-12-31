@@ -834,6 +834,18 @@ pub(crate) struct PersonView {
 }
 
 impl PersonView {
+    fn pose_step(&mut self) -> f32 {
+        // Between snapshots a person may have walked all the way from the pavement to
+        // a seat. If the pose cannot cover the elapsed time, start on the current floor
+        // instead of gliding from the old one with the feet still planted there.
+        const MAX_STEP: f32 = 0.25;
+        if self.since_posed_secs > MAX_STEP {
+            self.last_place = None;
+            self.procedural = None;
+        }
+        self.since_posed_secs.min(MAX_STEP)
+    }
+
     /// How far from their place on the seat person `p` is drawn, turned by `xf`: an avatar
     /// at its own seat height in place of the content type's (the simulation put the feet
     /// that far under the seat point), and `seat_shift` forward.
@@ -1081,7 +1093,7 @@ impl PeopleView {
         let pose_one = |(p, st): &mut (&PersonFrame, &mut PersonView)| {
             // the type drawn: the person's avatar, else the content's own
             let ty = st.avatar.clone().unwrap_or_else(|| p.ty.clone());
-            let dt = st.since_posed_secs.max(sdt).min(0.25);
+            let dt = st.pose_step();
             // Preserve the OMSI-original pose unless the enhanced A/B mode is requested. (A
             // player's figure kneels and jumps, which OMSI's people cannot.)
             let mut bones = if enhanced || p.puppet {
@@ -1371,103 +1383,10 @@ impl PeopleView {
 }
 
 #[cfg(test)]
-mod seat_back_tests {
-    use super::*;
-
-    #[test]
-    fn only_a_back_deeper_than_the_seat_allows_is_moved_forward() {
-        let hip = 0.9;
-        let body = |rear: f32| {
-            vec![
-                Vec3::new(0.0, rear, hip + 0.2),
-                Vec3::new(0.0, 0.1, hip + 0.2),
-                Vec3::new(0.0, -2.0, 0.1),
-            ]
-        };
-        // (the point far behind lies below the window: a foot, not a back)
-        assert_eq!(seat_back_shift(&body(-0.10), hip, 0.15), 0.0);
-        assert!((seat_back_shift(&body(-0.22), hip, 0.15) - 0.07).abs() < 1e-6);
-        assert_eq!(seat_back_shift(&body(-1.0), hip, 0.15), 0.12);
-        assert_eq!(seat_back_shift(&[], hip, 0.15), 0.0);
-    }
-
-    #[test]
-    fn leaving_the_seat_clears_its_forward_target_on_the_gpu_path() {
-        let mut st = PersonView {
-            seat_want: 0.12,
-            seat_known: true,
-            gpu_pose: true,
-            ..Default::default()
-        };
-        clear_seat_target(&mut st, omsi_sim::human::Activity::Sit);
-        assert_eq!(st.seat_want, 0.12);
-        assert!(st.seat_known);
-        // (standing up: the GPU pose must not keep the seat's displacement)
-        clear_seat_target(&mut st, omsi_sim::human::Activity::Walk);
-        assert_eq!(st.seat_want, 0.0);
-        assert!(!st.seat_known);
-    }
-}
+mod seat_back_tests;
 
 #[cfg(test)]
-mod gpu_skin_tests {
-    use super::*;
-    use wgpu::DeviceType;
-
-    #[test]
-    fn the_gpu_path_is_chosen_only_where_it_pays() {
-        // (the measured win: the enhanced animation on a discrete card)
-        assert!(gpu_skinning_allowed(
-            DeviceType::DiscreteGpu,
-            true,
-            false,
-            false
-        ));
-        // (the original animation keeps seated bodies still: posing costs 0.33 ms a frame)
-        assert!(!gpu_skinning_allowed(
-            DeviceType::DiscreteGpu,
-            false,
-            false,
-            false
-        ));
-        // (integrated graphics showed no gain)
-        for chip in [
-            DeviceType::IntegratedGpu,
-            DeviceType::VirtualGpu,
-            DeviceType::Cpu,
-            DeviceType::Other,
-        ] {
-            assert!(
-                !gpu_skinning_allowed(chip, true, false, false),
-                "{chip:?} must keep the CPU path"
-            );
-        }
-    }
-
-    #[test]
-    fn the_flags_force_either_path() {
-        // (an A/B on an integrated chip or with the original animation)
-        assert!(gpu_skinning_allowed(
-            DeviceType::IntegratedGpu,
-            false,
-            false,
-            true
-        ));
-        assert!(!gpu_skinning_allowed(
-            DeviceType::DiscreteGpu,
-            true,
-            true,
-            false
-        ));
-        // (the CPU flag wins when both are set)
-        assert!(!gpu_skinning_allowed(
-            DeviceType::DiscreteGpu,
-            true,
-            true,
-            true
-        ));
-    }
-}
+mod gpu_skin_tests;
 
 fn person_radius(ty: &HumanType) -> f32 {
     ty.meshes

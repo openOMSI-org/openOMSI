@@ -5695,3 +5695,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Otobüsün {bus}: Steam'deki ücretli bir eklentinin dosyalarını içeriyor, bu yüzden asla paylaşılmaz."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Sunucuda otobüsün var ({name}): oradaki bir yönetici onaylayınca diğerleri onu görür"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Bu sunucunun bir yöneticisi otobüsünü ({name}) reddetti: diğerleri yerine başka birini görüyor"
+"Keep cursor at steering point": "İmleci direksiyon noktasında tut"
+"When mouse steering ends": "Fareyle direksiyon kapatıldığında"

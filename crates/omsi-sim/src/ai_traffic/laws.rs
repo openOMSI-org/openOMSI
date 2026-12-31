@@ -9,6 +9,7 @@
 //! | `us` | no | to the kerb side, after a stop | in the order of arrival |
 //! | `de` | yes (StVO §20(5)) | no | no |
 //! | `gb` | yes (Highway Code r. 223) | no | no |
+//! | `ru` | yes (Road Traffic Laws 18.3) | no | no |
 //!
 //! Brazil's CTB matches OMSI on these points: a red light holds every movement (art. 208)
 //! and the law gives a bus leaving its stop no right of way.
@@ -16,13 +17,16 @@
 use super::junctions::{Junction, vehicles_toward};
 use super::{LaneKind, TrafficSim};
 
+const MPH_TO_KMH: f32 = 1.609344;
+
 /// The rules a map's country adds to OMSI's traffic.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrafficLaws {
     /// Cars let a bus indicating out of its stop pull out: one coming up behind it stops
     /// short of it if it can do so comfortably (German StVO §20(5), "Omnibussen des
     /// Linienverkehrs ... ist das Abfahren von gekennzeichneten Haltestellen zu
-    /// ermöglichen"; the British Highway Code's rule 223).
+    /// ermöglichen"; the British Highway Code's rule 223; Russian Road Traffic Laws
+    /// clause 18.3).
     pub let_bus_out: bool,
     /// A car turning to the kerb side (right, left on a left-hand-traffic map) may go on
     /// against a red light once it has come to a halt at the line, when no traffic and no
@@ -34,6 +38,32 @@ pub struct TrafficLaws {
     /// stop, first to go"). Without it the right of way holds after the halt, as at any
     /// stop sign.
     pub all_way_stop: bool,
+    /// A local (urban) speed limit in kilometres per hour used when not stated otherwise
+    /// (i.e. no road signs or markings regarding the speed limit are present).
+    pub default_speed_limit_kmh: f32,
+    /// A tolerance above the limit within which speeding is either not a violation at all,
+    /// or a non-finable violation (so it's safe to go at the limit plus tolerance in the
+    /// sense of that it's no risk of getting fined). Either a fixed tolerance in km/h or
+    /// a value relative to the current limit (e.g. 0.05 meaning 5%) can be set. When both
+    /// are provided, they are added together (e.g. British "10% + 2 mph" informal rule).
+    pub speeding_tolerance_kmh: f32,
+    pub speeding_tolerance_percentage: f32,
+    /// Don't apply a tolerance cap for AI drivers.
+    pub uncapped: bool,
+}
+
+impl Default for TrafficLaws {
+    fn default() -> Self {
+        Self {
+            let_bus_out: false,
+            turn_on_red: false,
+            all_way_stop: false,
+            default_speed_limit_kmh: 50.0,
+            speeding_tolerance_kmh: 0.0,
+            speeding_tolerance_percentage: 0.0,
+            uncapped: true,
+        }
+    }
 }
 
 impl TrafficLaws {
@@ -42,14 +72,41 @@ impl TrafficLaws {
     pub fn of_country(code: &str) -> Option<TrafficLaws> {
         let none = TrafficLaws::default();
         match code.trim().to_ascii_lowercase().as_str() {
-            "" | "omsi" | "br" => Some(none),
+            "" | "omsi" => Some(none),
+            "br" => Some(TrafficLaws {
+                default_speed_limit_kmh: 60.0,
+                speeding_tolerance_kmh: 7.0,
+                uncapped: false,
+                ..none
+            }),
             "us" => Some(TrafficLaws {
                 turn_on_red: true,
                 all_way_stop: true,
+                default_speed_limit_kmh: 25.0 * MPH_TO_KMH,
+                speeding_tolerance_kmh: 5.0 * MPH_TO_KMH,
+                uncapped: false,
                 ..none
             }),
-            "de" | "gb" | "uk" => Some(TrafficLaws {
+            "de" => Some(TrafficLaws {
                 let_bus_out: true,
+                default_speed_limit_kmh: 50.0,
+                speeding_tolerance_kmh: 3.0,
+                uncapped: false,
+                ..none
+            }),
+            "gb" | "uk" => Some(TrafficLaws {
+                let_bus_out: true,
+                default_speed_limit_kmh: 30.0 * MPH_TO_KMH,
+                speeding_tolerance_kmh: 2.0 * MPH_TO_KMH,
+                speeding_tolerance_percentage: 0.1,
+                uncapped: false,
+                ..none
+            }),
+            "ru" => Some(TrafficLaws {
+                let_bus_out: true,
+                default_speed_limit_kmh: 60.0,
+                speeding_tolerance_kmh: 20.0,
+                uncapped: false,
                 ..none
             }),
             _ => None,
@@ -64,7 +121,7 @@ impl TrafficLaws {
         };
         TrafficLaws::of_country(code).unwrap_or_else(|| {
             log::warn!(
-                "global.cfg: [openomsi_traffic] {code} is not known (omsi, br, us, de, gb); the traffic keeps OMSI's rules"
+                "global.cfg: [openomsi_traffic] {code} is not known (omsi, br, us, de, gb, ru); the traffic keeps OMSI's rules"
             );
             TrafficLaws::default()
         })

@@ -126,6 +126,9 @@ stay at the wheel to the end.
   trip: every trip the game has marked since the start appears on the page, and **End the day**
   brings the report with your pay, your reputation on the line and a word from someone. A trip that
   went wrong through no fault of yours can be left out of the count.
+- **From the depot**, beside it when the shift is driven with a bus of your depot, begins the shift in the
+  yard: walk to the bus, get in and drive out of the gate. The shift's map loads and the same bus stands
+  at its start. The clock there is a few minutes before the departure, however long you took in the yard.
 - **About one shift in three brings an incident** (a missed connection, a sick colleague, a door
   that sticks, the first snow) with a choice to make. What you choose changes your pay, your
   reputation or how the day's trips are marked. It does not change the traffic or the roads in the game.
@@ -400,7 +403,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
 | Set up my game | chooses every setting for this device and the way you drive (see [Graphics](GRAPHICS.md)) | |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
-| Anti-aliasing (`msaa`, `post_aa`) | Off, FXAA, 2x, 4x, 8x MSAA or, with Enhanced, TAA in the place of the render scale too (see [Graphics](GRAPHICS.md#taa)); DLSS, FSR 3 / 4 and MetalFX do it themselves | TAA with Enhanced, else 2x MSAA |
+| Anti-aliasing (`msaa`, `post_aa`) | Off, FXAA, 2x, 4x, 8x MSAA or, with Enhanced, TAA in the place of the render scale too (see [Graphics](GRAPHICS.md#taa)); DLSS, FSR 3 / 4 and MetalFX do it themselves | 2x MSAA |
 | Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 4 / FSR 3 / MetalFX where available | Standard |
 | NVIDIA DLSS runtime | Windows with RTX: installs NVIDIA's DLLs after you accept their terms | |
 | Upscaling quality (`upscale_quality`) | DLSS / FSR 4 / FSR 3 / MetalFX: Native to Ultra performance | Quality |
@@ -506,6 +509,7 @@ gamepad is used** (`touch_hide_with_pad`, default on).
 | The mouse works the pedals (`mouse_pedals`) | off: the mouse only steers | on |
 | Hold the cursor while the mouse steers (`mouse_hold`) | off: system crosshair, window edges are the lock | on |
 | A right click ends the mouse steering (`mouse_right_off`) | as in OMSI | off |
+| Keep cursor at steering point (`mouse_keep_cursor`) | Leave the pointer at the steering cross when mouse steering ends | off |
 | Indicators cancel themselves (`blinker_cancel`) | as the bus's script does | on |
 | The keyboard brake stays on until the throttle (`brake_hold`) | as in OMSI | on |
 | Pedal keys speed (`key_pedal_speed`) | 25–200 %, 100 % = OMSI | 100 % |

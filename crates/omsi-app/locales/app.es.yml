@@ -5694,3 +5694,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Tu autobús {bus}: contiene archivos de un complemento de pago de Steam, así que nunca se comparte."
 "The server has your bus ({name}): the others see it once an admin there approves it": "El servidor tiene tu autobús ({name}): los demás lo verán cuando un administrador lo apruebe"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un administrador de este servidor rechazó tu autobús ({name}): los demás ven otro en su lugar"
+"Keep cursor at steering point": "Mantener el cursor en el punto de giro"
+"When mouse steering ends": "Al desactivar la conducción con ratón"

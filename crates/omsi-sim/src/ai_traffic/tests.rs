@@ -1,5 +1,17 @@
+use crate::ai_traffic::laws::TrafficLaws;
+
 use super::planning::lane_open_to;
 use super::*;
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 #[cfg(test)]
 mod reaction_factor_tests {
@@ -478,17 +490,17 @@ mod road_scale_tests {
 #[cfg(test)]
 mod junction_arrival_tests {
     use super::{crossing_arrival, queued_exit_vehicle};
-    use crate::traffic::AiState;
+    use crate::{ai_traffic::tests::LAWS, traffic::AiState};
 
     #[test]
     fn stopped_queue_does_not_predict_a_restart() {
-        let st = AiState::new(0, 0.0, 1);
+        let st = AiState::new(0, 0.0, 1, &LAWS);
         assert_eq!(crossing_arrival(&st, 10.0, false, false, true), f32::MAX);
     }
 
     #[test]
     fn crawling_queue_is_measured_at_its_actual_speed() {
-        let mut st = AiState::new(0, 0.0, 1);
+        let mut st = AiState::new(0, 0.0, 1, &LAWS);
         for speed in [0.2, 0.3, 0.4, 0.5, 0.8, 1.4] {
             st.speed = speed;
             assert!((crossing_arrival(&st, 10.0, false, false, true) - 10.0 / speed).abs() < 1e-5);
@@ -497,7 +509,7 @@ mod junction_arrival_tests {
 
     #[test]
     fn crawling_queue_allows_a_gap_but_nearby_traffic_still_counts() {
-        let mut st = AiState::new(0, 0.0, 1);
+        let mut st = AiState::new(0, 0.0, 1, &LAWS);
         st.speed = 0.4;
         let gap = 7.5;
         assert!(crossing_arrival(&st, 10.0, false, false, true) > gap);
@@ -508,7 +520,7 @@ mod junction_arrival_tests {
 
     #[test]
     fn queue_already_at_the_conflict_still_blocks() {
-        let st = AiState::new(0, 0.0, 1);
+        let st = AiState::new(0, 0.0, 1, &LAWS);
         for distance in [-1.0, 0.0, 0.3] {
             assert_eq!(crossing_arrival(&st, distance, false, true, true), 0.0);
         }
@@ -516,7 +528,7 @@ mod junction_arrival_tests {
 
     #[test]
     fn freely_starting_car_keeps_its_accelerating_prediction() {
-        let st = AiState::new(0, 0.0, 1);
+        let st = AiState::new(0, 0.0, 1, &LAWS);
         let expected = (20.0 / st.accel).sqrt() + st.reaction;
         assert!((crossing_arrival(&st, 10.0, false, false, false) - expected).abs() < 1e-5);
         assert!((crossing_arrival(&st, 10.0, true, false, false) - expected).abs() < 1e-5);
@@ -524,7 +536,7 @@ mod junction_arrival_tests {
 
     #[test]
     fn car_waiting_before_the_conflict_is_not_approaching() {
-        let mut st = AiState::new(0, 0.0, 1);
+        let mut st = AiState::new(0, 0.0, 1, &LAWS);
         st.speed = 2.0;
         assert_eq!(crossing_arrival(&st, 10.0, false, true, false), f32::MAX);
         assert!(crossing_arrival(&st, 10.0, true, false, false) < 5.0);
@@ -867,7 +879,7 @@ mod way_user_tests {
 
     /// A side road's car 15 m before the meeting place with the main road the bus drives on.
     fn side_road_car(speed: f32) -> AiState {
-        let mut st = AiState::new(0, 0.0, 1);
+        let mut st = AiState::new(0, 0.0, 1, &LAWS);
         st.speed = speed;
         st.accept_gap = 5.0;
         st
@@ -1105,7 +1117,7 @@ mod way_user_tests {
         let net = joint();
         let side_len = net.lanes[1].length();
         // the car 20 m before the joint at 8 m/s
-        let mut me = AiState::new(1, side_len - 20.0, 1);
+        let mut me = AiState::new(1, side_len - 20.0, 1, &LAWS);
         me.speed = 8.0;
         me.planned_next = Some(2);
         // the bus 20 m before the joint at 12 m/s, its way on through it: there first
@@ -1194,7 +1206,7 @@ mod lane_permission_tests {
     #[test]
     fn lane_changes_follow_type_and_pool_permissions() {
         let mut lane = LaneBuilder::arc(DVec3::ZERO, 0.0, 20.0, 0.0, 0.0, LaneKind::Street, 3.0);
-        let mut state = AiState::new(0, 0.0, 1);
+        let mut state = AiState::new(0, 0.0, 1, &LAWS);
         lane.no_cars = true;
         lane.rule_bus = true;
         assert!(!lane_open_to(&lane, &state));

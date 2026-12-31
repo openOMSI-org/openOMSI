@@ -8,6 +8,96 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
+  where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
+  wrong answer annoys them or leaves them behind.
+- **Lost property** (off by default): now and then a passenger leaves an umbrella, a bag or a phone on their
+  seat. Walk through the bus and click it to pick it up; it is handed in at the end of the duty.
+- **Pupils on school days** (off by default): small groups ride to school in the morning and home after
+  lessons, not at weekends or in the map's holidays. The map needs a school stop and young people.
+- **Events at stops** (off by default): people ride to a match or a concert before it begins and leave
+  together after it ends, from the map's `events.txt` or at random on some days.
+- **Loud passengers at night** (off by default): ask somebody who bothers the others to be quiet or to leave,
+  or call the police. Single player and LAN host only.
+- **Passengers sway with the bus** (off by default): people lean forwards when you brake and outwards in a
+  bend, those who sit only slightly.
+- **Driving exercises**: short ones with a mark, for bay parking, a tight corner, smooth driving and stopping.
+- **Departure check** (off by default): at the start of a duty a short list of what a driver looks at before
+  leaving. It can be skipped.
+- **Wait for help after a breakdown** (off by default): call the control centre from the game menu, and the
+  workshop or another bus comes after some minutes. The trip report does not count that delay.
+- **Eco driving in the trip report**: a mark of its own with a tip. Hard starts, late braking and a long
+  idling engine lower it; the trip's overall mark does not change.
+- **Replays can be saved**: keep a replay in a file and watch it again later under *Saved replays*.
+- **Parking aid for any bus** (off by default): beeps that get faster the closer something is, a small picture
+  of the road behind while reversing, or both. A bus with sensors or a camera of its own keeps those.
+- **Spoken directions** (Windows, off by default): the navigator tells you where to turn, with Windows' own
+  voices. *Settings → Sound → Spoken directions* sets how loud.
+- **Colours for colour-blind players** (off by default): late, early, warnings and traffic in colours that can
+  be told apart, with a sign as well, in the game and in the launcher.
+- **A random duty with one button** on the launcher's Drive page: it picks a line, a tour, a trip and a bus
+  that suits them. Limits such as the time of day and the length can be set.
+- **Weekly roster** on the Drive page: a week of shifts from the map's own timetable, apart from the career's.
+- **Mod sets**: the mods that are on now, saved under a name. One click brings them back and switches the
+  others off, and a set can be offered with its map.
+- **Roads closed for works** (map makers): a map can close a road or a stop, and the traffic and the timetable
+  buses take a way round. See [docs/FORMATS.md](docs/FORMATS.md).
+- **Choose a duty in the game as in the launcher**: the pause menu's *Line and tour* now shows the
+  lines, the tours of the line chosen and the stops of its trip side by side, with the route on a
+  small map above the stops. Another line is one click away, and the arrows step through the trips
+  with the map following. Small windows and phones keep the former lists.
+- **The destination in one form** (Alt → *Destination*): the route number, the destination and the
+  depot file are chosen together, from lists with a search that open in the form, and *Select* sets
+  them all and closes it. *Read from the timetable* fills in the line and the destination of your
+  duty's trip; when the bus's depot file does not have them, the one that does is found.
+- **Lines by their number** (Launcher → Drive → *Line*): on maps that keep something else in their
+  lines, such as the kind of day or the company, *Line number* lists the lines the buses show, and
+  the tours that run the one you choose. *Map lines* is the list as before. A tour now shows its
+  own first and last time, with its next trip below.
+- **Profiles for the AI lists** (#4257): *Settings → AI Lists → Save as profile* keeps a map's cars, depots and
+  line rules under a name, and the *Profile* list goes from one set to another, or back to the map's own.
+- **The view editor sets every view of the bus** (#5150): *Esc → Camera → Edit the view and mirrors* now goes
+  through all the driver's and passengers' views. Each can be moved, turned and given its own field of view,
+  *Add a view here* keeps what you see now as a new passenger view, and *Reset* brings a view back to where the
+  bus has it. *Save for this vehicle* keeps them for the next drives; the bus's own files are never changed.
+- **Your bus as a badge on the maps** (Settings → *Navigator* → *Bus badge instead of the arrow*, off
+  by default): a dark tag with a bus and its plate, or its line, with a point the way it heads, on
+  the Minimap and the city map. The other players are tags with their names.
+- **Follow an AI vehicle**: click it in the map view (`F4`) and choose *Follow it*. The camera rides
+  along with it and you can still look and fly around. Works while you are on a duty as well.
+- **Fares by card**: passengers can pay with a card, which lies on the cash desk and is clicked like the
+  coins; they take it along when they go. *Payment* in the launcher's passenger settings chooses cash, card or both; a ticket pack can
+  say it itself with `[payment]`.
+- **Stop buttons in AI buses**: riding in a timetable bus you can click its stop buttons yourself, and
+  the bus serves its next stop. Until now only its AI passengers could.
+- **Passengers can ask for their stop earlier**: with the new option *Passengers ask for their stop
+  early* everybody rings in the first half of the way to the stop, so there is time to brake gently.
+- **Stop announcements on buses without a standard IBIS** (off by default): the game plays the depot
+  file's recordings itself, by the stops of the duty. A bus that announces by itself is left alone.
+- **AI bus drivers can flash their headlights** at you and at each other as you meet (off by default),
+  beside the wave of the hand that was there already.
+- **AI cars know a motorway when they are on one**: on roads with several fast lanes they keep to their
+  own side, pass clearly slower vehicles early, and do not dawdle in the overtaking lane. They keep
+  further apart and move over for somebody who joins. An exit is no longer taken for a lane of the road, and
+  most new cars appear in the outer lane, so such roads fill up less.
+- **AI cars join roads and roundabouts more boldly**: a car on a slip road, turning into a main road
+  or coming to a roundabout takes the gap it has when the traffic behind can simply follow it,
+  instead of stopping for a bus far away. Once in, it speeds up briskly, and cars on the road no
+  longer brake for one that joins well ahead of them.
+- **Weekends, holidays and Fridays differ in the traffic**, with the *Quiet and busy days* option on:
+  Saturdays, Sundays and holidays are quieter, above all in the morning, and on Fridays the afternoon
+  rush comes earlier. A map with its own traffic by day of the week keeps it.
+- **Two screens with a projection of their own** (#2046): the triple screen mode now also works with two equal
+  monitors, the main one and one on its left or right, for a side window and its mirror beside the
+  windscreen. *Settings → Camera → Two or three screens → Screens in the row*; angles, frames and distances
+  are set as for three. The pause menu, the trip report and the questions of plugins now lie on the main
+  screen with three screens too.
+- **The sky of Enhanced in Vanilla+** (off by default): *Settings → Graphics → Enhanced sky* draws the
+  sky, the moving clouds and the sunlight of Enhanced over the Vanilla+ picture, from the next start of
+  the game. The textures and the shading of the world stay those of Vanilla+.
+- **Traffic lights can give priority to buses** (map makers): two new lines for a crossing's light say
+  who may ask for green, for example only buses, and how late a bus must be. See
+  [docs/FORMATS.md](docs/FORMATS.md#traffic-lights).
 - **Drive a company line**: each line on the *Companies* page has a **Drive** button. It starts the
   game on the line's next departure, with a bus of the company.
 - **Cyclists in the traffic**: on the quiet streets of a map that has no bicycles of its own, some of the
@@ -49,6 +139,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
   brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
   at night.
+- **Begin a shift at your depot** (*From the depot*, on the Career page): you stand in the yard on foot. Walk
+  to the bus of your shift, get in and drive out of the gate. The picture goes dark, the map of the shift
+  loads, and the same bus stands at its start, as you left it: engine running or not, doors, dirt. Dents and
+  a damaged engine do not come along. *Start the shift* goes straight there as before. A save made in the
+  yard and opened from the launcher is a plain visit: *Drive on*, on the Career page, takes up the shift.
+- **The sun over your depot keeps summer time**: on a summer day it stood an hour too high there.
 - **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
   avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
   and a builders' store, beside the yard a brick factory and a works with silos. Behind them come woods, a
@@ -153,12 +249,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
   out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
   stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.
-- **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
-  under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
-  leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
-  a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
-  crowns thin out. It is part of *Detailed trees* and *Windy trees*. The crown fills out leaf by leaf
-  while the tree is still far off, so it keeps its shape as you drive up to it.
+- **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk under a
+  full crown of leaves, made from the map's own tree pictures. The leaves barely stir on an ordinary
+  day and move more in a strong wind. In autumn they come off one by one and fall to the ground, and
+  in winter the last crowns thin out. It is part of *Detailed trees* and *Windy trees*. The crown
+  fills out leaf by leaf while the tree is still far off, so it keeps its shape as you drive up to
+  it.
 - **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
   stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
   on *Moving tree shadows* (off by default).
@@ -895,8 +991,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **TAA, a calmer picture without an upscaler**: *Settings → Graphics → Anti-aliasing*, in the game and
   in the launcher. It blends the last few frames, so leaves and fences flicker less, on any graphics
   card that can run it, with no extra files. It takes the place of the render scale too. Very thin wires
-  can still break up while you drive. New setups with *Enhanced* graphics start with it, and the presets
-  from *High* up choose it; your own settings stay as they are. It runs with *Enhanced* only, and not
+  can still break up while you drive. It is off until you choose it, as it costs frames: 12 to 23 % against
+  2x MSAA on three of the computers tried. It runs with *Enhanced* only, and not
   with a headset, a triple screen, OpenGL, DirectX 11 or on phones. The same row now offers FXAA and
   turning all edge smoothing off, and with DLSS, FSR 3 / 4 or MetalFX it says that the upscaler does it.
 - **More frames with *Enhanced* and TAA, FXAA or no edge smoothing on NVIDIA cards**, where an excavation
@@ -919,6 +1015,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **No more holes with the sky in some windows (Enhanced)**: with an excavation in view, a bit of sky could
   show in a building's window, as at the swimming hall in Thüringer Wald.
+- **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
+  turning lane at the last moment, and a car behind another that joins from the side follows it instead of
+  braking for the junction again and again.
+- **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
+  the game never goes back by itself to a release from before the signed ones (0.3.60).
+- **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
+  key that is new at every start: before, its port was enough for any user of the same computer. With
+  `--no-browser` the key is not on a browser's command line either.
+- **Shrubs and hedges no longer change as the bus passes them** with *Detailed trees* on: leaves came
+  out of them from 22 m on, so each bush looked as if it were there twice.
+- **The broken glass on the road stays in sight as you zoom out** in the outside view: the road covered it.
 - **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
   at its last simulation step under the time of the frame. It now tells where the car is at that time.
 - **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the
@@ -1714,6 +1821,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The indicator button works at the first press after a turn on the Citaro C2 and the
   Urbino II**: when the bus had cancelled the indicator itself, the button that switches it on and
   off had to be pressed twice. The game now reads the lever of these buses' scripts.
+- **Realistic road model (development only): buses understeer instead of steering neutrally**:
+  each axle's cornering stiffness comes from a measured city-bus tyre, twin tyres on a bus's driven
+  and centre axles (by the axle's role, not its width), and the steering gives under the side force
+  like a spring, by a truck handbook's calculated value. Every axle had nearly the same stiffness
+  per newton, so the bus steered neutrally. Empty, the NL202 now understeers 3 to 3.5 °/g and the
+  SD200 and SD202 about 4, where two reports on one measured 12 m bus give 2.3 to 3.6 and 3.2 to
+  5.1. An articulated bus sways longer after a jerk at the wheel at high speed; with the damper in
+  its joint the NG272 stays calm. OMSI 2's road physics are unchanged.
 
 ## 0.3.60
 

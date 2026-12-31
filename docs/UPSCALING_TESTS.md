@@ -18,9 +18,9 @@ Every further result counts, a failure as much as a success.
 ## TAA, on any system
 
 TAA (**Anti-aliasing** in **Settings → Graphics**) needs no files and runs with Enhanced only. It has been
-compared with FXAA and DLSS *Native* on one computer only (RTX 4060 Ti, DirectX 12, Enhanced,
+compared with FXAA and DLSS *Native* on one computer (RTX 4060 Ti, DirectX 12, Enhanced,
 1920×1080): wires, trees, rain on the windscreen, displays, traffic and night lights. Moving wipers, the
-mirrors and other cards are still to be tried; Vulkan has only been started once. The median frame time there, one
+mirrors, ray tracing, Intel cards and Linux are still to be tried. The median frame time there, one
 run each of a parked bus in Thüringer Wald, no frame limit, with the wait for the graphics card counted
 in every frame:
 
@@ -35,6 +35,15 @@ in every frame:
 (These are from before NVIDIA cards laid the depth first without MSAA as well, which was why MSAA was
 quicker there than nothing at all. Since then, at 1920×1080 with ray tracing off: 230 fps with TAA and
 236 with MSAA 2×.)
+
+Others measured TAA against MSAA 2× in a window, ray tracing off:
+
+| Computer | Place | MSAA 2× | TAA |
+| --- | --- | --- | --- |
+| Radeon RX 7900 XT, Vulkan, 1080p | Spandau, driver's seat, detailed trees | 707 fps | 621 fps |
+| the same | Thüringer Wald, outside view, detailed trees | 341 fps | 263 fps |
+| GeForce RTX 3050 Ti Laptop, DirectX 12, 1080p | Spandau, driver's seat | 219 fps | 187 fps |
+| MacBook Air, Metal, 720p | Spandau, driver's seat, parked | 61 fps | 48 fps |
 
 With **Upscaling** on *Standard*, drive in Enhanced on each graphics API the
 computer has, and look at:

@@ -489,6 +489,51 @@ fn the_front_section_stands_as_before_and_the_rear_level_with_it() {
     );
 }
 
+/// An articulated bus jerked at the wheel at 80 km/h sways, and the sway dies down: six seconds
+/// after the wheel is straight again the joint swings less than 0.07 times as far as at first.
+/// That is a damping ratio of 0.15 at the 2.15 s this bus takes for a sway without a damper at its
+/// joint (e^(−0.15 × 2π / 2.15 × 6)), what performance standards ask of vehicle combinations
+/// (Santahuhta 2019, Chalmers, p. 19; the ratio by its eq. 2). With the damper it has 0.42 over
+/// the first swing.
+#[test]
+fn a_jerk_at_the_wheel_at_speed_dies_down_in_an_articulated_bus() {
+    let mut bus = articulated_bus(0.85);
+    let speed = 80.0 / 3.6;
+    let set_rolling = |body: &mut crate::rigid::RigidBody| {
+        body.velocity = body.orientation.mul_vec3(Vec3::Y) * speed;
+        for wheel in &mut body.wheels {
+            wheel.spin = speed / wheel.radius;
+        }
+    };
+    set_rolling(bus.rigid.as_mut().unwrap());
+    set_rolling(bus.trailers[0].body.as_mut().unwrap());
+    let joint_angle = |bus: &VehicleInstance| {
+        ((bus.heading - bus.trailers[0].heading + 540.0).rem_euclid(360.0) - 180.0).abs()
+    };
+    let mut widest_swing = |seconds: std::ops::Range<usize>, steering: f32| {
+        let mut widest = 0.0f64;
+        for _ in seconds.start * 60..seconds.end * 60 {
+            frame(&mut bus, 0.85, steering, 0.0, 0.0);
+            widest = widest.max(joint_angle(&bus));
+        }
+        widest
+    };
+    let before = widest_swing(0..1, 0.0);
+    widest_swing(1..2, 0.03);
+    let at_first = widest_swing(2..4, 0.0);
+    widest_swing(4..8, 0.0);
+    let six_seconds_on = widest_swing(8..11, 0.0);
+    // (the joint's angle before the jerk has to lie below what may be left of the sway)
+    assert!(
+        before < 0.07 * at_first,
+        "straight on the joint stood at {before:.3}°, the jerk swung it by {at_first:.2}°"
+    );
+    assert!(
+        six_seconds_on < 0.07 * at_first,
+        "{at_first:.2}° at first, still {six_seconds_on:.2}° six seconds on"
+    );
+}
+
 /// How far (m) a point lies inside a box of half width `half_x` and half length `half_y`
 /// whose centre sits `centre_ahead` m ahead of `origin` on `heading` (degrees, clockwise from
 /// north); 0 outside.
@@ -520,6 +565,20 @@ pub(super) fn tight_front() -> VehicleType {
 /// Where the follower's inner rear wheel runs 10 s into a full-lock bend: a post there stands
 /// where only the rear section passes.
 pub(super) fn post_where_the_follower_cuts_in(rear: VehicleType) -> DVec3 {
+    post_where_the_rear_section_cuts_in(rear, false)
+}
+
+/// The same for the line the bus runs in the model asked for: in OMSI 2's the follower's, in
+/// the realistic one the rear section body's own. There the front section's second axle gives
+/// way under the rear section's push, and the rear section cuts in some centimetres less: a
+/// post on the follower's line it only brushed, too gently for a crash.
+pub(super) fn post_where_the_rear_section_cuts_in(rear: VehicleType, realistic: bool) -> DVec3 {
+    inner_line_in_a_bend(rear, realistic, 10)[10 * 60 - 1]
+}
+
+/// Where that post would stand after each frame of the first `seconds` of the bend: the line of
+/// the rear section's inner side.
+fn inner_line_in_a_bend(rear: VehicleType, realistic: bool, seconds: usize) -> Vec<DVec3> {
     let mut bus = VehicleInstance::new(
         Arc::new(tight_front()),
         VehicleHost::new(Default::default()),
@@ -528,10 +587,12 @@ pub(super) fn post_where_the_follower_cuts_in(rear: VehicleType) -> DVec3 {
         below: Some(0.0),
         above: None,
     }));
-    bus.rear_section_body = false;
+    bus.rear_section_body = realistic;
     bus.attach_trailer(Arc::new(rear));
     bus.enable_rigid_body();
-    for frame_index in 0..(10 * 60) {
+    bus.rigid.as_mut().unwrap().realistic = realistic;
+    let mut line = Vec::new();
+    for frame_index in 0..(seconds * 60) {
         let steering = if frame_index > 60 { 1.0 } else { 0.0 };
         frame(
             &mut bus,
@@ -540,12 +601,55 @@ pub(super) fn post_where_the_follower_cuts_in(rear: VehicleType) -> DVec3 {
             if frame_index > 60 { 3000.0 } else { 0.0 },
             0.0,
         );
+        let part = &bus.trailers[0];
+        let heading = part.heading.to_radians();
+        line.push(
+            part.position
+                + DVec3::new(heading.cos(), -heading.sin(), 0.0) * 1.0
+                + DVec3::new(heading.sin(), heading.cos(), 0.0) * 0.4,
+        );
     }
-    let part = &bus.trailers[0];
-    let heading = part.heading.to_radians();
-    part.position
-        + DVec3::new(heading.cos(), -heading.sin(), 0.0) * 1.0
-        + DVec3::new(heading.sin(), heading.cos(), 0.0) * 0.4
+    let front = bus.rigid.as_ref().unwrap();
+    let rear = bus.trailers[0].body.as_ref();
+    assert_eq!(front.realistic, realistic, "the front's road model");
+    assert_eq!(
+        rear.map(|body| body.realistic),
+        realistic.then_some(true),
+        "the rear section: a body in the realistic model, the follower in OMSI 2's"
+    );
+    line
+}
+
+/// The realistic model's rear section cuts in near the follower's line, on its outer side. (The
+/// tests in `rear_section_hits` and `rear_section_moved` put their posts on each model's own
+/// line, so they would follow it anywhere.) Its tyres slip, the follower's do not: ten seconds
+/// into the bend, at 0.08 g, the front's second axle gives way under the bend's force and the rear
+/// section's push, which is 0.06 m of the rear section's line, the rear section's own axle adds
+/// 0.03 m and the front axle 0.01. That is 0.09 m by a planar model of the three slips, which
+/// misses the follower's own line by 0.06 m; the bodies run 0.13 m outside. 0.21 m, a chosen
+/// limit, is the model's figure and twice that error.
+#[test]
+fn the_realistic_rear_section_cuts_in_near_the_followers_line() {
+    let post = post_where_the_rear_section_cuts_in(rear_section(true), true);
+    let follower = inner_line_in_a_bend(rear_section(true), false, 14);
+    // (the bend is to the right, so its outer side is on the left of the line)
+    let (off_the_line, side) = follower
+        .windows(2)
+        .map(|stretch| {
+            let along = (stretch[1] - stretch[0]).truncate();
+            let to_post = (post - stretch[0]).truncate();
+            let share = to_post.dot(along) / along.length_squared().max(1e-12);
+            let aside = to_post - along * share.clamp(0.0, 1.0);
+            (aside.length(), along.perp_dot(to_post).signum())
+        })
+        .min_by(|nearest, other| nearest.0.total_cmp(&other.0))
+        .unwrap();
+    let outside = off_the_line * side;
+    assert!(
+        (0.0..0.21).contains(&outside),
+        "the realistic rear section runs {outside:.3} m outside the follower's line (less than 0: \
+         inside it)"
+    );
 }
 
 /// The rear section, a body of its own, runs into what stands in its way: a post inside a

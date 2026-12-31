@@ -41,6 +41,10 @@ pub use transit_job::TransitJob;
 /// date and the places of the stops. The world snapshot (`crate::world_data::WorldData`)
 /// gives it.
 pub trait TimetableWorld {
+    /// Maps without an explicit policy keep the last line and destination.
+    fn layover_service_trip(&self) -> bool {
+        false
+    }
     /// The game's folder.
     fn root(&self) -> &Path;
     /// The map's folder.
@@ -350,6 +354,7 @@ pub struct ScheduleSim {
     /// Tour buses standing where they set down, by car id, with when they drive up to the
     /// first stop of their next trip.
     tour_hold: HashMap<u64, f64>,
+    layover_service_trip: bool,
     /// The clock was set (`restart`): the next tick puts the buses out as a start does.
     restarted: bool,
     /// The map's holidays, for the day's tours.

@@ -96,8 +96,9 @@ seasons = "".join(s + "\n" for s in re.findall(r"\[addseason\]\n.*?\n(?=\n)", ol
 with open(OUT + "tile_0_0.map", "w", newline="") as f:
     head = ["Made by tools/depot/map.py.", "", "[version]", "14", "", "[terrain]", ""]
     f.write("\n".join(head + ["\n".join(s) for s in splines] + [""] + ["\n".join(o) + "\n" for o in objects]) + "\n")
-with open(OUT + "parklist_p.txt", "w", newline="") as f:
-    f.write(open(TRACK + "parklist_p.txt", encoding="latin-1", newline="").read())
+for name in ("parklist_p.txt", "timezone.txt"):
+    with open(OUT + name, "w", newline="") as f:
+        f.write(open(TRACK + name, encoding="latin-1", newline="").read())
 with open(OUT + "flat.map", "w", newline="") as f:
     f.write("[version]\n14\n")
 with open(OUT + "global.cfg", "w", newline="") as f:
@@ -143,6 +144,7 @@ TicketPacks\\Berlin_1\\Berlin_1.otp
         + "\n".join("\n".join(e) for e in entries)
         + f"\n\n[openomsi_bays]\n{len(bays)}\n"
         + "\n".join(f"{num(x)}\n{num(y)}\n{num(Z)}\n{turn}\n{num(length)}\n{kind}" for x, y, turn, length, kind in bays)
+        + "\n\n[openomsi_exit]\n" + "\n".join(map(num, (*sunny(206, 213, 0)[:2], 10)))
         + "\n\n[map]\n0\n0\ntile_0_0.map\n\n[openomsi_flat]\n4\nflat.map\n"
     )
 print(len(objects), "objects", len(bays), "bays")

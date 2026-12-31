@@ -222,12 +222,11 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             for k in ["ssao", "detail_textures"] {
                 preset.as_object_mut().map(|o| o.remove(k));
             }
-            // (its speed is the smaller render scale, which TAA would take the place of)
-            preset["post_aa"] = json!("fxaa");
         }
-        // (its MSAA is for where TAA does not run)
-        if graphics[i] == "enhanced" {
-            preset["post_aa"] = json!("taa");
+        // (TAA costs frames and takes the place of the MSAA and the render scale: a choice of the
+        // player's, never a preset's. Medium is Vanilla+, where it does not run)
+        if low || graphics[i] == "enhanced" {
+            preset["post_aa"] = json!("fxaa");
         }
         (
             ["Low", "Medium", "High", "Extra", "Max", "Ultra"][i],
@@ -303,10 +302,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["discord_app_id"] = json!("");
     // Only fresh installs opt in; existing settings files retain enabled plugins.
     v["disable_plugins"] = json!(text.is_none());
-    // (and only they start on TAA: a file from before it keeps the anti-aliasing it had)
-    if text.is_none() {
-        v["post_aa"] = json!("taa");
-    }
     let Some(text) = text else { return v };
 
     let mut version = 0;

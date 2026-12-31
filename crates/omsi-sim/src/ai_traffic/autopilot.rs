@@ -10,6 +10,7 @@
 
 use super::model::{Footprint, PlayerBox};
 use super::{TrafficSim, lights};
+use crate::ai_traffic::laws::TrafficLaws;
 use crate::collision::Obb;
 use crate::people::pax::Task;
 use crate::people::{BusId, PeopleSim, State};
@@ -290,11 +291,28 @@ impl Autopilot {
         if bus.speed < -BACKWARDS {
             return Err(Over::Backwards);
         }
+        // A duty can start on a stand outside the scheduled track. Join the track
+        // before the first call, even if a later lane passes closer to the stand.
+        if self.at.is_none()
+            && let Some(first) = due.filter(|d| d.call.1 == 0)
+            && let Some((stop, _, _)) =
+                t.net
+                    .first_stop_on_route(&self.route, first.position, 25.0, (0, 0.0), first.side)
+            && let Some((lead, join)) = crate::traffic::way::way_back(
+                &t.net,
+                bus.position,
+                bus.heading,
+                &self.route[..=stop],
+                40_000.0,
+            )
+        {
+            self.route.splice(..join, lead);
+        }
         self.at = Some(self.locate(&t.net, bus).ok_or(Over::Lost)?);
         self.mend(&t.net);
         self.door_wait -= dt;
         let way = self.way(t, bus);
-        let places = places(&t.net, &way);
+        let places = places(&t.net, &way, &t.laws);
         if places.is_empty() {
             return Err(Over::Lost);
         }
@@ -673,7 +691,7 @@ fn beside(t: &TrafficSim, bus: &Bus, from: usize, to: usize, s: f32) -> Beside {
 }
 
 /// The way ahead, place by place.
-fn places(net: &Network, way: &Way) -> Vec<Place> {
+fn places(net: &Network, way: &Way, laws: &TrafficLaws) -> Vec<Place> {
     let change = |k: usize| way.changes.iter().find(|c| c.k == k);
     let mut out = Vec::with_capacity((LOOK / STEP) as usize + 1);
     let mut k = 0;
@@ -701,8 +719,8 @@ fn places(net: &Network, way: &Way) -> Vec<Place> {
             let from = was.at((d - start).clamp(0.0, was.length())).0;
             at = from.lerp(at, w * w * (3.0 - 2.0 * w));
         }
-        let limit = if lane.speed_limit_kmh > 0.0 {
-            lane.speed_limit_kmh.min(TOP)
+        let limit = if lane.adjusted_speed_limit_kmh(laws) > 0.0 {
+            lane.nominal_speed_limit_kmh(laws).min(TOP)
         } else {
             NO_LIMIT
         };
@@ -829,11 +847,58 @@ fn bodies(t: &TrafficSim, bus: &Bus) -> Vec<Footprint> {
         .collect()
 }
 
+/// A stand can join the road by a bend, without an explicit lane change.
+/// Let the car passing alongside clear before the steering starts to swing
+/// the nose into its lane. Once the nose is there, both drivers have to stop.
+fn passing_at_merge(t: &TrafficSim, bus: &Bus, places: &[Place], bodies: &[Footprint]) -> bool {
+    // As in letting_out, only hold a bus that is still pulling away.
+    if bus.speed > 3.0 {
+        return false;
+    }
+    let h = bus.heading.to_radians();
+    let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));
+    let look = sight(bus) + bus.front + STEP;
+    bodies.iter().any(|f| {
+        let rel = f.center - bus.position.truncate();
+        let side = rel.dot(right);
+        let along = rel.dot(fwd);
+        let width = bus.half_width as f64 + f.half_w;
+        // Give a car coming up behind the same four seconds as in beside.
+        let closing = (f.speed - bus.speed).max(0.0);
+        if f.speed < 0.5
+            || f.fwd.dot(fwd) < 0.9
+            || side.abs() < width
+            || side.abs() > look as f64
+            || along - f.half_len > bus.front as f64
+            || along + f.half_len < -(bus.rear + 4.0 * closing) as f64
+        {
+            return false;
+        }
+        let Some(car) = t.cars.get(f.car) else {
+            return false;
+        };
+        let way = car.state.way(&t.net);
+        places.iter().take_while(|p| p.d <= look).any(|p| {
+            let into = (p.at - bus.position).truncate().dot(right) * side.signum();
+            if into <= 0.0 || p.d < bus.front {
+                return false;
+            }
+            let distance = (p.at - car.vehicle.position).truncate().dot(f.fwd);
+            let there = way.point(distance.max(0.0) as f32);
+            (p.at.z - there.z).abs() < 4.0
+                && p.at.truncate().distance(there.truncate()) < width + 0.35
+        })
+    })
+}
+
 /// The gap to whoever is on its way, or will be when it gets there, and how fast they go
 /// along it.
 fn in_the_way(t: &TrafficSim, places: &[Place], bus: &Bus) -> Option<(f32, f32)> {
     let v = bus.speed.max(2.0);
     let bodies = bodies(t, bus);
+    if passing_at_merge(t, bus, places, &bodies) {
+        return Some((0.0, 0.0));
+    }
     for p in places.iter().filter(|p| p.d >= bus.front) {
         let h = (p.heading as f64).to_radians();
         let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));

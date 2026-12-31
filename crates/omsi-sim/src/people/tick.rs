@@ -69,42 +69,7 @@ impl PeopleSim {
         self.tick_stats.2 = self.tick_stats.2.max(ms);
     }
 
-    /// The simulation step: what everybody decides and does this frame. It does not draw;
-    /// the people it makes or takes away are shown by omsi-app's view after it.
-    #[allow(unused_assignments)]
-    pub fn tick_inner(
-        &mut self,
-        dt: f32,
-        world: &dyn World,
-        bus: Option<&PlayerBusView>,
-        traffic: Option<&TrafficSim>,
-    ) -> bool {
-        // tick_done consumes the previous step's timings; start each step fresh.
-        // Otherwise this vector grows indefinitely and profiling re-sums old ticks.
-        self.tick_stages.clear();
-        let mut mark = std::time::Instant::now();
-        macro_rules! stage {
-            ($name:expr) => {{
-                let now = std::time::Instant::now();
-                self.tick_stages
-                    .push(($name, (now - mark).as_secs_f64() * 1000.0));
-                mark = now;
-            }};
-        }
-        self.use_map_humans(world);
-        self.time += dt as f64;
-        let net = traffic.map(|t| &t.net);
-        if let Some(b) = bus {
-            self.center = b.position;
-        } else if let Some(e) = self.eye {
-            self.center = e.pos;
-        }
-        let generation = world.tiles_generation();
-        if generation != self.tiles_seen {
-            self.tiles_seen = generation;
-            self.tiles_changed(world);
-        }
-        stage!("tiles");
+    fn update_pedestrian_network(&mut self, net: Option<&Network>) {
         // tiles brought lanes: their pavements join the network, and stops without one look again
         if let (Some(pn), Some(n)) = (self.ped.as_mut(), net) {
             if pn.built < n.lanes.len() {
@@ -141,6 +106,45 @@ impl PeopleSim {
                 }
             }
         }
+    }
+
+    /// The simulation step: what everybody decides and does this frame. It does not draw;
+    /// the people it makes or takes away are shown by omsi-app's view after it.
+    #[allow(unused_assignments)]
+    pub fn tick_inner(
+        &mut self,
+        dt: f32,
+        world: &dyn World,
+        bus: Option<&PlayerBusView>,
+        traffic: Option<&TrafficSim>,
+    ) -> bool {
+        // tick_done consumes the previous step's timings; start each step fresh.
+        // Otherwise this vector grows indefinitely and profiling re-sums old ticks.
+        self.tick_stages.clear();
+        let mut mark = std::time::Instant::now();
+        macro_rules! stage {
+            ($name:expr) => {{
+                let now = std::time::Instant::now();
+                self.tick_stages
+                    .push(($name, (now - mark).as_secs_f64() * 1000.0));
+                mark = now;
+            }};
+        }
+        self.use_map_humans(world);
+        self.time += dt as f64;
+        let net = traffic.map(|t| &t.net);
+        if let Some(b) = bus {
+            self.center = b.position;
+        } else if let Some(e) = self.eye {
+            self.center = e.pos;
+        }
+        let generation = world.tiles_generation();
+        if generation != self.tiles_seen {
+            self.tiles_seen = generation;
+            self.tiles_changed(world);
+        }
+        stage!("tiles");
+        self.update_pedestrian_network(net);
         stage!("pedestrian network");
         let defer = std::mem::take(&mut self.defer_populate);
         if let Some(n) = net {
@@ -260,27 +264,48 @@ impl PeopleSim {
                     inside || (ahead - q).length() < BODY_OUTSIDE + 0.15
                 }
             };
-            let in_way = self
+            let obstacle = self
                 .scratch
                 .blocks_at(ahead)
                 .iter()
-                .any(|&k| stands_in_way(&blocks[k as usize]));
+                .map(|&k| &blocks[k as usize])
+                .find(|b| stands_in_way(b));
             debug_assert_eq!(
-                in_way,
+                obstacle.is_some(),
                 blocks.iter().any(stands_in_way),
                 "the vehicle grid missed one in the way"
             );
-            if !in_way {
-                self.people[i].car_wait = 0.0;
+            let p = &mut self.people[i];
+            let Some(block) = obstacle else {
+                p.car_wait = 0.0;
+                continue;
+            };
+            p.car_wait += dt;
+            if p.car_wait <= 8.0 {
+                if p.detour <= 0.0 {
+                    wants[i].vel = DVec2::ZERO;
+                }
                 continue;
             }
-            self.people[i].car_wait += dt;
-            if self.people[i].car_wait > 8.0 {
-                self.people[i].detour = self.people[i].detour.max(4.0);
-                self.people[i].car_wait = 0.0;
-            } else if self.people[i].detour <= 0.0 {
-                wants[i].vel = DVec2::ZERO;
+            // Releasing the path constraint alone still steers straight into the bumper.
+            // Follow its edge towards the pavement and keep the same side round the corner.
+            let here = p.position.truncate();
+            let (q, inside) = block.closest(here);
+            let normal = if inside { q - here } else { here - q }.normalize_or_zero();
+            if want.dot(normal) >= 0.0 {
+                continue;
             }
+            let tangent = normal.perp();
+            if p.detour <= 0.0 || p.detour_side == 0.0 {
+                let along = want.dot(tangent);
+                p.detour_side = if along.abs() > 0.05 * speed {
+                    along.signum()
+                } else {
+                    (here - block.center).dot(tangent).signum()
+                };
+            }
+            p.detour = 4.0;
+            wants[i].vel = tangent * (speed * p.detour_side);
         }
         // the crowd of the pavements (passengers outside stand in it as they are)
         let mut walkers = std::mem::take(&mut self.scratch.walkers);

@@ -5695,3 +5695,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "თქვენი ავტობუსი {bus}: შეიცავს Steam-ის ფასიანი დამატების ფაილებს, ამიტომ არასოდეს ზიარდება."
 "The server has your bus ({name}): the others see it once an admin there approves it": "სერვერს აქვს თქვენი ავტობუსი ({name}): სხვები დაინახავენ, როცა იქაური ადმინი დაამტკიცებს"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ამ სერვერის ადმინმა უარყო თქვენი ავტობუსი ({name}): სხვები მის ადგილას სხვას ხედავენ"
+"Keep cursor at steering point": "კურსორის დატოვება მართვის წერტილში"
+"When mouse steering ends": "მაუსით მართვის გამორთვისას"

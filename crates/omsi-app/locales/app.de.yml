@@ -5695,3 +5695,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Dein Bus {bus}: Er enthält Dateien einer kostenpflichtigen Erweiterung von Steam und wird deshalb nie geteilt."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Der Server hat deinen Bus ({name}): die anderen sehen ihn, sobald ein Admin dort ihn freigibt"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Ein Admin dieses Servers hat deinen Bus ({name}) abgelehnt: die anderen sehen einen anderen an seiner Stelle"
+"Keep cursor at steering point": "Mauszeiger am Lenkpunkt lassen"
+"When mouse steering ends": "Beim Ausschalten der Maussteuerung"

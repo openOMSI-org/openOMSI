@@ -360,6 +360,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("notes_server", true),
     switch("mouse_steering", false),
     switch("mouse_right_off", false),
+    switch("mouse_keep_cursor", false),
     switch("mouse_smooth", true),
     switch("mouse_hold", true),
     switch("blinker_cancel", true),

@@ -30,14 +30,15 @@ export const gradeOf = (mark, good, great) => (mark >= great ? 'First class' : m
 /** The duty that starts a shift, `done` trips into it: a few minutes at the stop before it
  * leaves. A trip at 24:10 is driven on the next day's date. */
 export function dutyOf(shift, day, done = 0) {
-  const minutes = Math.max(0, Math.floor((shift.leaves?.[done] ?? shift.start) / 60) - 5);
+  const departure = Math.floor((shift.leaves?.[done] ?? shift.start) / 60);
+  const minutes = Math.max(0, departure - 5);
   const time = minutes % 1440;
   const date = new Date(Date.parse(day) + Math.floor(minutes / 1440) * 86400000).toISOString().slice(0, 10);
   const first = shift.first + done;
-  const clock = [Math.floor(time / 60), time % 60].map((n) => String(n).padStart(2, '0')).join(':');
+  const clock = (m) => [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':');
   return {
     choice: { map: shift.map, line: shift.line, tour: shift.tour, start_trip: [shift.line, shift.tour, first], free: false, time, date, prep_day: null, entry: -1, lan_mode: 'off', lan_ws_fallback: null },
-    extra: { line: shift.line, tour: shift.number, trip: String(first), whole_tour: true, lan: 'off', date, time: clock, own_clock: true },
+    extra: { line: shift.line, tour: shift.number, trip: String(first), whole_tour: true, lan: 'off', date, time: clock(time), departs: clock(departure % 1440), own_clock: true },
   };
 }
 

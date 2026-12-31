@@ -13,6 +13,7 @@
 //   GET  /badge   -> the same count for a shields.io endpoint badge
 
 import { DurableObject } from "cloudflare:workers";
+import { readCapped } from "../tunnels/logic.js";
 
 const ALIVE_MS = 45 * 60 * 1000;
 // The count is taken once every ten minutes, on the clock (:00, :10, :20, ...), and the
@@ -89,7 +90,7 @@ function json(body, status = 200, extra = {}) {
 
 async function body(request) {
   try {
-    const b = await request.json();
+    const b = JSON.parse(await readCapped(request, 1024));
     return b && typeof b === "object" ? b : null;
   } catch {
     return null;

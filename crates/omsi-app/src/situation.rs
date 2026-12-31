@@ -225,10 +225,16 @@ pub(crate) fn apply_situation_parsed(sit: &omsi_content::situation::Situation, a
     // the map's tile grid first: a position is a tile and a place in it, and a
     // `[worldcoordinates]` map's tiles are ~372 m and scaled onto the grid
     let global_path = omsi_cfg::resolve_path(&args.root, &args.map);
-    match omsi_map::GlobalCfg::load(&global_path) {
-        Ok(g) => omsi_map::configure_grid(&g),
-        Err(e) => log::warn!("situation: map {}: {e}", global_path.display()),
-    }
+    let in_the_depot = match omsi_map::GlobalCfg::load(&global_path) {
+        Ok(g) => {
+            omsi_map::configure_grid(&g);
+            !g.bays.is_empty()
+        }
+        Err(e) => {
+            log::warn!("situation: map {}: {e}", global_path.display());
+            false
+        }
+    };
     if let Some(i) = mine {
         let v = &sit.vehicles[i];
         args.bus = Some(content_relative(&v.file.replace('\\', "/"), "vehicles"));
@@ -245,6 +251,9 @@ pub(crate) fn apply_situation_parsed(sit: &omsi_content::situation::Situation, a
         }
         if args.riders == 0 {
             args.riders = v.riders;
+        }
+        if in_the_depot {
+            args.depot = v.depot.clone();
         }
         args.situation_next_stop = None;
         if v.timetable.len() >= 2 {
@@ -428,6 +437,7 @@ pub(crate) fn build_situation(
             } else {
                 0
             },
+            depot: args.depot.clone().filter(|_| mine),
             cars: v.car_states(),
         }
     };

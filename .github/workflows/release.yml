@@ -192,10 +192,11 @@ jobs:
           [ -z "$found" ] || git fetch -q --depth 1 --filter=tree:0 origin "$tags:$tags"
           version=$(sh scripts/version.sh)
           echo "OPENOMSI_VERSION=$version-pr$PR" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: ${{ env.TARGET }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ${{ env.TARGET }}-windows
           # only what pull requests restore: every system's cache exceeds GitHub's 10 GB
@@ -432,7 +433,9 @@ jobs:
         arch: [x64]
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
       - run: mkdir dist/windows
       - *angle
       - name: ANGLE DirectX 11 startup regression (WARP)
@@ -471,8 +474,10 @@ jobs:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps: &windows-tests-steps
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: windows-tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -517,10 +522,11 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: ${{ env.OPENOMSI_TARGET }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ env.OPENOMSI_TARGET }}
           save-if: ${{ github.ref == 'refs/heads/main' && matrix.arch == 'arm64' }}
@@ -565,8 +571,10 @@ jobs:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' && matrix.arch == 'x64' }}
           workspaces: |
@@ -613,8 +621,10 @@ jobs:
       RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
     steps: &linux-tests-steps
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: linux-tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -653,19 +663,17 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
-      # the signing key (base64 of a keystore, alias openomsi, password android); without
-      # it every build is signed with a new key and does not install over the last one
-      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
       # a pull request's APK is an app of its own beside the release (scripts/build-android.sh)
       OPENOMSI_PR: ${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: aarch64-linux-android
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-java@v6
@@ -693,6 +701,9 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Build
         env:
+          # the signing key (base64 of a keystore, alias openomsi, password android); without
+          # it every build is signed with a new key and does not install over the last one
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_HOTFIX_NOTES: ${{ inputs.android_hotfix_notes }}
         run: |
           if [ -n "$ANDROID_HOTFIX_NOTES" ] && [ -z "$ANDROID_KEYSTORE_B64" ]; then
@@ -714,10 +725,67 @@ jobs:
           name: android
           path: out/*.apk
 
+  # Opt in once with the repository variable SIGN_MAC_RELEASES=true. Use the
+  # same approval and protected secrets as apple.yml, on release runs only.
+  approve-mac-signing:
+    needs: version
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.only == 'all' || inputs.only == 'macos') && vars.SIGN_MAC_RELEASES == 'true' }}
+    runs-on: ubuntu-latest
+    environment: app-store-approval
+    permissions: {}
+    steps:
+      - run: echo "Approved Mac release signing"
+
+  sign-macos:
+    needs: [version, macos, approve-mac-signing]
+    # The macos job is skipped when find-build.sh found this build on main.
+    if: ${{ !cancelled() && !failure() && needs.approve-mac-signing.result == 'success' && (needs.macos.result == 'success' || needs.version.outputs.built) }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    environment: app-store
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-${{ matrix.arch }}
+          path: in
+          run-id: ${{ needs.version.outputs.built || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Sign, notarize and staple the Mac app and disk image
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.version.outputs.version }}
+          DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          MAC_P12_PASSWORD: ${{ secrets.APPLE_MAC_P12_PASSWORD }}
+          ASC_KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: scripts/macos/sign-release.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-mac-${{ matrix.arch }}
+          path: signed/*
+          if-no-files-found: error
+          retention-days: 14
+
   release:
-    # (the platforms not asked for, or built by the push already, are skipped, not failed)
-    if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: [version, windows, windows-tests-release, macos, linux, linux-tests-release, android]
+    # Wait for signing when requested. Other platforms and unsigned releases skip it.
+    # The status checks also allow skipped platform jobs when reusing a build from main.
+    if: >-
+      ${{ !cancelled() && !failure() &&
+          github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+          (needs.sign-macos.result == 'success' ||
+           (needs.sign-macos.result == 'skipped' &&
+            !(vars.SIGN_MAC_RELEASES == 'true' && (inputs.only == 'all' || inputs.only == 'macos')))) }}
+    needs: [version, windows, windows-tests-release, macos, linux, linux-tests-release, android, sign-macos]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -736,6 +804,26 @@ jobs:
           merge-multiple: true
           run-id: ${{ needs.version.outputs.built || github.run_id }}
           github-token: ${{ github.token }}
+      - name: Require signed Mac files when signing is enabled
+        if: ${{ (inputs.only == 'all' || inputs.only == 'macos') && vars.SIGN_MAC_RELEASES == 'true' }}
+        env:
+          SIGNED: ${{ needs.sign-macos.result }}
+        run: |
+          test "$SIGNED" = success
+          rm -f out/*-macos-*.zip out/*-macos-*.dmg
+      - uses: actions/download-artifact@v8
+        if: needs.sign-macos.result == 'success'
+        with:
+          pattern: signed-mac-*
+          path: out
+          merge-multiple: true
+      - name: Check both signed Mac downloads before signing the manifest
+        if: needs.sign-macos.result == 'success'
+        run: |
+          for arch in arm64 x64; do
+            test -s "out/openOMSI-$VERSION-macos-$arch.zip"
+            test -s "out/openOMSI-$VERSION-macos-$arch.dmg"
+          done
       # The signed manifest (crates/omsi-platform/src/updater/signed.rs): every file's size
       # and SHA-256 and every archive's files, signed with the project's Ed25519 key. The
       # updater installs no newer release without it, so a release is not made without it.

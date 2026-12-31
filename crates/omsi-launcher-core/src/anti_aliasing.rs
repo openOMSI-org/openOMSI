@@ -86,21 +86,21 @@ mod tests {
         }
     }
 
+    /// TAA costs frames: it is on only where the player chose it.
     #[test]
-    fn new_setups_start_on_taa_and_older_files_keep_theirs() {
-        let mut new = crate::settings_from_text(None);
-        assert_eq!(chosen(&new), "2", "Vanilla+ has no TAA");
-        new["graphics"] = json!("enhanced");
-        assert_eq!(chosen(&new), "taa");
-        let old = crate::settings_from_text(Some("version=9\ngraphics=enhanced\nmsaa=4\n"));
-        assert_eq!(chosen(&old), "4");
+    fn new_setups_and_presets_leave_taa_off() {
+        for text in [None, Some("version=9\ngraphics=enhanced\nmsaa=4\n")] {
+            let mut s = crate::settings_from_text(text);
+            s["graphics"] = json!("enhanced");
+            assert_ne!(chosen(&s), "taa", "{text:?}");
+        }
         for (name, preset) in crate::graphics_presets() {
-            let mut s = old.clone();
+            let mut s = crate::settings_from_text(Some("graphics=enhanced\npost_aa=taa\n"));
+            assert_eq!(chosen(&s), "taa");
             for (key, value) in preset.as_object().unwrap() {
                 s[key.as_str()] = value.clone();
             }
-            let enhanced = preset["graphics"] == "enhanced";
-            assert_eq!(chosen(&s) == "taa", enhanced, "{name}");
+            assert_ne!(chosen(&s), "taa", "{name}");
         }
     }
 

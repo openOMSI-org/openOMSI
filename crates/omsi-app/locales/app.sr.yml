@@ -5694,3 +5694,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Ваш аутобус {bus}: садржи датотеке плаћеног додатка са Steam-а, па се никада не дели."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Server ima tvoj autobus ({name}): ostali će ga videti kad ga tamošnji admin odobri"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin ovog servera je odbio tvoj autobus ({name}): ostali vide drugi umesto njega"
+"Keep cursor at steering point": "Остави курсор на тачки управљања"
+"When mouse steering ends": "При искључивању управљања мишем"

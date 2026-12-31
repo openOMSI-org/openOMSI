@@ -5695,3 +5695,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "A buszod, {bus}: egy fizetős Steam-kiegészítő fájljait tartalmazza, ezért soha nem osztjuk meg."
 "The server has your bus ({name}): the others see it once an admin there approves it": "A szerveren megvan a buszod ({name}): a többiek akkor látják, ha egy ottani admin jóváhagyja"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "A szerver egyik adminja elutasította a buszodat ({name}): a többiek egy másikat látnak helyette"
+"Keep cursor at steering point": "A kurzor maradjon a kormányzás helyén"
+"When mouse steering ends": "Az egérkormányzás kikapcsolásakor"

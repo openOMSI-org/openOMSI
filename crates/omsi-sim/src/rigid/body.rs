@@ -76,6 +76,10 @@ impl RigidBody {
                     radius: r,
                     driven: a.driven,
                     steered: (a.long - front_long).abs() < 0.01,
+                    // (a rear section is told that it is one where it is started,
+                    // `shoe_for_train`: a front coupling in the file does not say so, any
+                    // vehicle may have one)
+                    twin_tyres: tyre::runs_twin_tyres(def, ai, (a.long - front_long).abs() < 0.01),
                     steer: 0.0,
                     tyre_k,
                     tyre_c,
@@ -292,6 +296,14 @@ impl RigidBody {
             axis / self.mass + turn.cross(r)
         };
         glam::Mat3::from_cols(column(Vec3::X), column(Vec3::Y), column(Vec3::Z))
+    }
+
+    /// The tyres of a rear section's body (`def`, its own definition): none of its axles is the
+    /// steer axle, the front's is ([`tyre::runs_twin_tyres`]).
+    pub fn shoe_for_train(&mut self, def: &Vehicle) {
+        for (wheel, &axle) in self.wheels.iter_mut().zip(&self.wheel_axle) {
+            wheel.twin_tyres = tyre::runs_twin_tyres(def, axle, false);
+        }
     }
 
     /// Inverse of the effective mass the body shows along world direction `n` at world
@@ -1137,7 +1149,7 @@ impl RigidBody {
             }
             let w = &mut self.wheels[i];
             let n_tyre = c.grip;
-            let k_y = tyre::patch_stiffness(n_tyre, w.max_force, w.radius);
+            let k_y = tyre::patch_stiffness(n_tyre, w);
             let sigma = tyre::RELAXATION * w.radius.max(0.2);
             // damping: at a standstill only (at speed the lag in the deflection damps it)
             let c_y = tyre::standstill_damper(k_y, self.mass / n);

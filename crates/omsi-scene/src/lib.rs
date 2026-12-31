@@ -63,7 +63,6 @@ mod batching;
 pub mod complexity;
 mod cut_terrain;
 mod far_textures;
-mod hedge;
 mod lightmaps;
 pub mod mirror_glass;
 mod open;

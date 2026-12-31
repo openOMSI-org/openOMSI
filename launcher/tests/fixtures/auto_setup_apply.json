@@ -87,6 +87,7 @@
  "mirror_size": 512,
  "momentary_gears": false,
  "mouse_hold": true,
+ "mouse_keep_cursor": false,
  "mouse_pedal_strength": 1.0,
  "mouse_right_off": false,
  "mouse_sens": 1.0,
