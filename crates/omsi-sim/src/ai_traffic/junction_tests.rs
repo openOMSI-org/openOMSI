@@ -1112,13 +1112,23 @@ fn a_turn_starts_before_its_first_conflicting_arc() {
 
 #[test]
 fn creeping_turner_still_waits_for_the_next_oncoming_car() {
+    check_braking_turner(0.95, 1.3);
+}
+
+#[test]
+fn a_turner_already_braking_does_not_release_the_crossing_at_speed() {
+    check_braking_turner(2.6, 2.1);
+}
+
+fn check_braking_turner(speed: f32, room: f32) {
     let f = Fixture::new();
     let mut t = plain(&f, left_turn(false));
     let conflict = t.net.crossings[1].iter().find(|c| c.other == 4).unwrap();
     let meet = conflict.at - conflict.before;
     let entry = conflict.other_at - conflict.other_before;
-    let pos = meet - 2.3 - 1.3;
-    let turn = car(&mut t, &f, 1, pos, 101, 0.95);
+    let pos = meet - 2.3 - room;
+    assert!(pos >= 0.0);
+    let turn = car(&mut t, &f, 1, pos, 101, speed);
     let through = car(&mut t, &f, 3, 180., 202, 13.5);
     t.cars[0].state.front = 2.3;
     t.cars[0].reserved = vec![1];
