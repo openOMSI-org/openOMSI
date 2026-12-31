@@ -242,16 +242,18 @@ pub fn save() {
 }
 
 impl Write {
-    /// Write the cache, unless the other one, which shares its file, holds more.
     fn run(self) {
         let _one_at_a_time = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        let other = self.other.as_ref().and_then(|o| o.get_data());
+        self.unless_smaller_than(other.map_or(0, |d| d.len()));
+    }
+
+    /// Write the cache, unless the other one, which shares its file, holds more (`other` bytes).
+    fn unless_smaller_than(&self, other: usize) {
         let mut on_disk = self.on_disk.lock().unwrap_or_else(|e| e.into_inner());
         let Some(data) = self.cache.get_data() else {
             return;
         };
-        let other = self
-            .other
-            .map_or(0, |o| o.get_data().map_or(0, |d| d.len()));
         if data.is_empty() || data.len() < other {
             return;
         }
@@ -536,16 +538,33 @@ mod tests {
                 path: path.clone(),
                 written: Instant::now(),
                 checkpoint: CHECKPOINT,
-                on_disk: None,
+                on_disk: Default::default(),
             }
         };
         let (game, preview) = (slot(), slot());
         let (a, b) = (game.device.clone(), preview.device.clone());
         let mut slots = Slots([Some(game), Some(preview)]);
         assert_eq!((slots.of(&a), slots.of(&b)), (Some(0), Some(1)));
-        let s = slots.0[1].as_mut().unwrap();
-        super::write(s, usize::MAX);
+        slots.write(1).unwrap().unless_smaller_than(usize::MAX);
         assert!(!path.exists(), "the fuller cache of the other stays");
+    }
+
+    #[test]
+    fn a_pipeline_does_not_wait_for_the_file_to_be_written() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let Ok(adapter) = pollster::block_on(instance.request_adapter(&Default::default())) else {
+            return;
+        };
+        let (device, _) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        let writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        let saving = std::thread::spawn(save);
+        std::thread::sleep(Duration::from_millis(200));
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || send.send(get(&device).is_some()));
+        let asked = receive.recv_timeout(Duration::from_secs(10));
+        drop(writing);
+        saving.join().unwrap();
+        assert_eq!(asked, Ok(false));
     }
 
     #[test]
