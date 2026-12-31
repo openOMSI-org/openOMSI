@@ -1465,7 +1465,7 @@ fn steer_curve(s: f32) -> f32 {
 /// is a third of the way up, full braking the top.
 fn pedal_press(at: f32, rest: f32) -> f32 {
     let u = ((at - rest) / (1.0 - rest).max(0.05)).clamp(0.0, 1.0);
-    u.powf(1.6)
+    if u >= 0.95 { 1.0 } else { u.powf(1.6) }
 }
 
 impl InputState {

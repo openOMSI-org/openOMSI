@@ -5689,3 +5689,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "你的巴士 {bus}：含有 Steam 付费附加内容的文件，因此绝不会共享。"
 "The server has your bus ({name}): the others see it once an admin there approves it": "服务器已有你的公交车（{name}）：管理员批准后，其他人就能看到"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "此服务器的管理员拒绝了你的公交车（{name}）：其他人看到的是另一辆"
+"Keep cursor at steering point": "将光标留在转向位置"
+"When mouse steering ends": "关闭鼠标转向时"

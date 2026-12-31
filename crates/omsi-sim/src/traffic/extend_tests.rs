@@ -1,4 +1,16 @@
+use crate::ai_traffic::laws::TrafficLaws;
+
 use super::*;
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 fn straight(x: f64, y0: f64, y1: f64, id: i64, tile: (i32, i32)) -> Lane {
     let mut l = LaneBuilder::polyline(
@@ -190,7 +202,7 @@ fn short_road_choices_progress_without_changing_linking_or_reach() {
                 whole.lanes[i].next.contains(&(i + 1)),
                 "missing forward joint {i}"
             );
-            let mut driver = AiState::new(i, 0.0, 7);
+            let mut driver = AiState::new(i, 0.0, 7, &LAWS);
             assert!(
                 driver.choose_after(&whole, i, &[]).is_some_and(|j| j > i),
                 "backward choice {i}"
@@ -218,7 +230,7 @@ fn short_road_choices_progress_without_changing_linking_or_reach() {
                 assert_eq!(got, want, "heading {heading}, split {split}, lane {i}");
             }
             assert_eq!(grown.reach, whole.reach);
-            let mut driver = AiState::new(2, 0.0, 7);
+            let mut driver = AiState::new(2, 0.0, 7, &LAWS);
             assert_eq!(driver.choose_after(&grown, 2, &[]), Some(3));
         }
     }
@@ -237,7 +249,7 @@ fn short_forward_paths_keep_gaps_and_overlapping_starts() {
             };
             net.link(1.5);
             assert_eq!(net.lanes[0].next, vec![1], "heading {heading}, gap {gap}");
-            let mut driver = AiState::new(0, 0.0, 7);
+            let mut driver = AiState::new(0, 0.0, 7, &LAWS);
             assert_eq!(driver.choose_after(&net, 0, &[]), Some(1));
         }
         // A sharp, short turn can end behind its entry tangent. When its start
@@ -253,7 +265,7 @@ fn short_forward_paths_keep_gaps_and_overlapping_starts() {
             vec![1],
             "short turn at heading {heading}"
         );
-        let mut driver = AiState::new(0, 0.0, 7);
+        let mut driver = AiState::new(0, 0.0, 7, &LAWS);
         assert_eq!(driver.choose_after(&net, 0, &[]), Some(1));
     }
 }
@@ -271,7 +283,7 @@ fn short_merge_paths_and_nonroad_connections_keep_their_existing_links() {
     net.link(1.5);
     assert_eq!(net.lanes[0].next, vec![1]);
     assert!(net.lanes[1].next.is_empty());
-    let mut driver = AiState::new(0, 0.0, 7);
+    let mut driver = AiState::new(0, 0.0, 7, &LAWS);
     assert_eq!(driver.choose_after(&net, 0, &[]), Some(1));
 
     // Short paths whose ends are near each other but do not have the inverse
@@ -286,7 +298,7 @@ fn short_merge_paths_and_nonroad_connections_keep_their_existing_links() {
     net.link(1.5);
     assert_eq!(net.lanes[0].next, vec![1]);
     assert!(net.lanes[1].next.is_empty());
-    let mut driver = AiState::new(0, 0.0, 7);
+    let mut driver = AiState::new(0, 0.0, 7, &LAWS);
     assert_eq!(driver.choose_after(&net, 0, &[]), Some(1));
 
     for kind in [LaneKind::Sidewalk, LaneKind::Rail, LaneKind::Air] {
@@ -304,7 +316,7 @@ fn short_merge_paths_and_nonroad_connections_keep_their_existing_links() {
         net.link(1.5);
         assert_eq!(net.lanes[0].next, vec![1]);
         assert_eq!(net.lanes[1].next, vec![0]);
-        let mut driver = AiState::new(1, 0.0, 7);
+        let mut driver = AiState::new(1, 0.0, 7, &LAWS);
         assert_eq!(driver.choose_after(&net, 1, &[]), Some(0));
         let mut grown = Network::default();
         grown.extend(all[..1].to_vec(), 1.5);
@@ -500,7 +512,11 @@ fn a_closed_lane_with_an_open_spline_laid_on_it_takes_the_traffic_back() {
         l.key.as_mut().unwrap().path = path;
         l.offset = x as f32;
         l.density = density;
-        l.speed_limit_kmh = if density > 0.0 { 90.0 } else { 50.0 };
+        l.speed_limit_kmh = if density > 0.0 {
+            Some(90.0)
+        } else {
+            Some(50.0)
+        };
         l
     };
     let mut road = Vec::new();
@@ -536,7 +552,10 @@ fn a_closed_lane_with_an_open_spline_laid_on_it_takes_the_traffic_back() {
         let density = |id: i64, path: u16| {
             let is = |l: &&Lane| l.key.is_some_and(|k| (k.id, k.path) == (id, path));
             let l = net.lanes.iter().find(is).unwrap();
-            assert_eq!(l.speed_limit_kmh > 60.0, l.density > 0.0 || id > 9);
+            assert_eq!(
+                l.speed_limit_kmh.map_or_default(|v| v > 60.0),
+                l.density > 0.0 || id > 9
+            );
             l.density
         };
         assert_eq!(
@@ -577,4 +596,50 @@ fn a_closed_lane_without_a_neighbour_stays_closed() {
         let after: Vec<f32> = net.lanes.iter().map(|l| l.density).collect();
         assert_eq!(after, before);
     }
+}
+
+#[test]
+fn a_lane_beside_one_that_turns_off_is_dropped_only_where_the_map_ahead_is_loaded() {
+    let ends_at = |y: f64| {
+        let turns = [(3.5, y - 90.0), (3.5, y + 12.0), (90.0, y + 14.0)];
+        let mut beside = LaneBuilder::polyline(
+            turns.map(|(x, y)| DVec3::new(x, y, 0.0)).to_vec(),
+            LaneKind::Street,
+            3.0,
+        );
+        beside.key = Some(LaneKey {
+            tile: (0, 0),
+            id: 2,
+            path: 0,
+        });
+        let mut net = Network {
+            lanes: vec![straight(0.0, y - 90.0, y, 1, (0, 0)), beside],
+            ..Default::default()
+        };
+        net.link(1.5);
+        net
+    };
+    assert!(ends_at(200.0).is_dropped(0));
+    let mut edge = ends_at(300.0);
+    assert!(!edge.is_dropped(0));
+    edge.extend(vec![straight(200.0, 310.0, 500.0, 3, (0, 1))], 1.5);
+    assert!(edge.is_dropped(0));
+}
+
+#[test]
+fn a_lane_that_ends_is_dropped_once_the_next_tile_brings_one_beside_it() {
+    let mut old = vec![
+        straight(0.0, 0.0, 100.0, 1, (0, 0)),
+        straight(3.5, 0.0, 100.0, 2, (0, 0)),
+    ];
+    // (so many that only what leads into the new tile is worked out again)
+    old.extend((0..10).map(|k| straight(500.0 + 50.0 * k as f64, 0.0, 100.0, 10 + k, (2, 0))));
+    let mut net = Network {
+        lanes: old,
+        ..Default::default()
+    };
+    net.link(1.5);
+    assert!(!net.is_dropped(0));
+    net.extend(vec![straight(3.5, 100.0, 300.0, 3, (0, 1))], 1.5);
+    assert!(net.is_dropped(0));
 }

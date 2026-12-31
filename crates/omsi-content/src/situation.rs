@@ -21,6 +21,8 @@ pub struct SituationVehicle {
     pub string_vars: Vec<(String, String)>,
     pub timetable: Vec<String>,
     pub riders: usize,
+    /// The bus of the player's depot it is, by its id there.
+    pub depot: Option<String>,
     /// The coupled cars that run scripts of their own (a tram's rear cab), each with its
     /// own variables (`[openOMSI_car]`; Omsi.exe keeps one set for the whole train).
     pub cars: Vec<SituationCar>,
@@ -116,6 +118,9 @@ impl Situation {
             }
             if v.riders > 0 {
                 t.push_str(&format!("\r\n[openOMSI_riders]\r\n{}\r\n", v.riders));
+            }
+            if let Some(id) = &v.depot {
+                t.push_str(&format!("\r\n[openOMSI_depot]\r\n{id}\r\n"));
             }
             t.push_str(&format!("\r\n[vars]\r\n{}\r\n", v.vars.len()));
             for (n, x) in &v.vars {
@@ -218,6 +223,12 @@ impl Situation {
                         veh.riders = n;
                     }
                 }
+                "openomsi_depot" => {
+                    let id = r.str().to_string();
+                    if let Some(veh) = s.vehicles.last_mut() {
+                        veh.depot = Some(id).filter(|id| !id.is_empty());
+                    }
+                }
                 "vars" => {
                     let n = r.count();
                     let mut vars = Vec::with_capacity(n);
@@ -293,6 +304,7 @@ mod tests {
                     .map(String::from)
                     .to_vec(),
                 riders: 23,
+                depot: Some("b7".into()),
                 cars: vec![SituationCar {
                     car: 1,
                     vars: vec![("cabin_active".into(), 1.0), ("power".into(), 0.0)],

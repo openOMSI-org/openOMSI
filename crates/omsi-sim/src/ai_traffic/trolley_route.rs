@@ -80,7 +80,20 @@ pub fn throw_switches(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::traffic::{AiState, LaneBuilder, LaneKind};
+    use crate::{
+        ai_traffic::laws::TrafficLaws,
+        traffic::{AiState, LaneBuilder, LaneKind},
+    };
+
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
 
     /// One 100 m lane north from (0, 0), and a second north-east from its end: a Y wire over it.
     fn two_ways(second_heading: f64) -> (Network, AiState) {
@@ -93,7 +106,7 @@ mod tests {
             .push(mk(DVec3::new(80.0, 0.0, 0.0), second_heading));
         net.lanes[0].next = vec![1];
         net.prev = vec![vec![], vec![0]];
-        let mut st = AiState::new(0, 10.0, 1);
+        let mut st = AiState::new(0, 10.0, 1, &LAWS);
         st.planned_next = Some(1);
         (net, st)
     }
@@ -195,7 +208,7 @@ mod tests {
     }
 
     fn car(s: f32, next: usize) -> AiState {
-        let mut st = AiState::new(0, s, 1);
+        let mut st = AiState::new(0, s, 1, &LAWS);
         st.planned_next = Some(next);
         st
     }

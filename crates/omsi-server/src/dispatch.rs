@@ -73,7 +73,7 @@ pub(crate) fn put_out(
         Ok(p) => p,
         Err(why) => return why,
     };
-    let Some(choice) = schedule.choose(i, &*data) else {
+    let Some(choice) = schedule.choose_for_spawn(i, &*data, traffic) else {
         return Placed::Drop;
     };
     let Some(&first) = p.section.get(p.start_index) else {

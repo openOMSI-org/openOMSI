@@ -139,6 +139,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
   brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
   at night.
+- **Begin a shift at your depot** (*From the depot*, on the Career page): you stand in the yard on foot. Walk
+  to the bus of your shift, get in and drive out of the gate. The picture goes dark, the map of the shift
+  loads, and the same bus stands at its start, as you left it: engine running or not, doors, dirt. Dents and
+  a damaged engine do not come along. *Start the shift* goes straight there as before. A save made in the
+  yard and opened from the launcher is a plain visit: *Drive on*, on the Career page, takes up the shift.
+- **The sun over your depot keeps summer time**: on a summer day it stood an hour too high there.
 - **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
   avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
   and a builders' store, beside the yard a brick factory and a works with silos. Behind them come woods, a
@@ -1002,6 +1008,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
+  turning lane at the last moment, and a car behind another that joins from the side follows it instead of
+  braking for the junction again and again.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
@@ -1805,6 +1814,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The indicator button works at the first press after a turn on the Citaro C2 and the
   Urbino II**: when the bus had cancelled the indicator itself, the button that switches it on and
   off had to be pressed twice. The game now reads the lever of these buses' scripts.
+- **Realistic road model (development only): buses understeer instead of steering neutrally**:
+  each axle's cornering stiffness comes from a measured city-bus tyre, twin tyres on a bus's driven
+  and centre axles (by the axle's role, not its width), and the steering gives under the side force
+  like a spring, by a truck handbook's calculated value. Every axle had nearly the same stiffness
+  per newton, so the bus steered neutrally. Empty, the NL202 now understeers 3 to 3.5 °/g and the
+  SD200 and SD202 about 4, where two reports on one measured 12 m bus give 2.3 to 3.6 and 3.2 to
+  5.1. An articulated bus sways longer after a jerk at the wheel at high speed; with the damper in
+  its joint the NG272 stays calm. OMSI 2's road physics are unchanged.
 
 ## 0.3.60
 

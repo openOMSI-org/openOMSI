@@ -16,7 +16,7 @@ fn hosted(cars: usize, speed: f32) -> Traffic {
     let lane = |i: usize| {
         let at = DVec3::new(i as f64 * 4.0, 0.0, 0.0);
         let mut lane = LaneBuilder::arc(at, 0.0, 4000.0, 0.0, 0.0, LaneKind::Street, 3.0);
-        lane.speed_limit_kmh = speed * 3.6;
+        lane.speed_limit_kmh = Some(speed * 3.6);
         lane
     };
     let mut net = Network {

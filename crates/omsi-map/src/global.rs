@@ -143,6 +143,8 @@ pub struct GlobalCfg {
     pub dyn_helper_active: bool,
     pub real_rail: bool,
     pub left_hand_traffic: bool,
+    /// Use the depot's service destination while an AI bus waits between trips.
+    pub layover_service_trip: bool,
     /// The modes the map is built for, from `[bus_transport]`, `[tram_transport]`,
     /// `[railway_transport]`, `[metro_transport]` and `[trolleybus_transport]` (openOMSI
     /// keywords). Empty: the map names none and takes every vehicle.
@@ -169,6 +171,8 @@ pub struct GlobalCfg {
     pub entry_points: Vec<EntryPoint>,
     /// Where the buses of the player's depot stand (openOMSI's `[openomsi_bays]`).
     pub bays: Vec<Bay>,
+    /// The way out of the depot: x, y and how near counts (openOMSI's `[openomsi_exit]`).
+    pub exit: Option<[f64; 3]>,
     pub spline_obj_types: Vec<String>,
     pub scen_obj_list: Vec<String>,
     pub tiles: Vec<MapTileRef>,
@@ -232,6 +236,7 @@ impl GlobalCfg {
                 "dynhelperactive" => g.dyn_helper_active = true,
                 "realrail" => g.real_rail = true,
                 "lht" => g.left_hand_traffic = true,
+                "layover_service_trip" => g.layover_service_trip = true,
                 k2 if omsi_cfg::transport::TransportMode::from_keyword(k2).is_some() => {
                     g.transport.declare_keyword(k2);
                 }
@@ -355,6 +360,7 @@ impl GlobalCfg {
                         });
                     }
                 }
+                "openomsi_exit" => g.exit = Some(r.f64s()),
                 "openomsi_flat" => {
                     let reach = r.i32().clamp(0, MAX_FLAT_REACH);
                     let file = r.str().to_string();
@@ -481,6 +487,17 @@ impl GlobalCfg {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_map_can_opt_in_to_service_signs_on_layovers() {
+        for (tag, enabled) in [("", false), ("[layover_service_trip]\n", true)] {
+            let cfg =
+                omsi_cfg::CfgFile::from_str("global.cfg", &format!("[name]\nT\n{tag}[LHT]\n"));
+            let map = GlobalCfg::parse(&cfg);
+            assert_eq!(map.layover_service_trip, enabled);
+            assert!(map.left_hand_traffic && map.unknown_keywords.is_empty());
+        }
+    }
+
     /// Both winter kinds take the winter pictures; the snowy ones come with the weather (#2131).
     #[test]
     fn a_map_names_its_transport_modes() {
@@ -597,6 +614,17 @@ mod tests {
         assert_eq!(g.entry_points.len(), 1);
         assert_eq!(g.entry_points[0].pos, [150.0, 150.0, 0.0]);
         assert_eq!(g.entry_points[0].name, "Middle");
+    }
+
+    #[test]
+    fn the_built_in_depot_has_bays_and_a_way_out() {
+        let text = include_str!("../../omsi-cfg/src/builtin/maps/openOMSI Depot/global.cfg");
+        let g = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str("global.cfg", text));
+        assert!(g.unknown_keywords.is_empty(), "{:?}", g.unknown_keywords);
+        let [x, y, near] = g.exit.unwrap();
+        assert!(!g.bays.is_empty() && near > 0.0);
+        let clear = |b: &Bay| (b.pos[0] - x).hypot(b.pos[1] - y) > near + b.length;
+        assert!(g.bays.iter().all(clear), "a parked bus stands at the gate");
     }
 
     /// The test track: every tile it lists is there, and so is every file of openOMSI's own

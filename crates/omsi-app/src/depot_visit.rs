@@ -16,6 +16,14 @@ fn known_again(v: &omsi_sim::VehicleInstance) -> Option<String> {
         .map(|b| b.id)
 }
 
+/// A depot bus as its driver is told it: its name and its plate.
+pub(crate) fn told(id: &str) -> String {
+    (crate::depot_bus::listed().into_iter())
+        .find(|b| b.id == id)
+        .map(|b| format!("{} ({})", b.name, b.plate.trim()).replace(" ()", ""))
+        .unwrap_or_default()
+}
+
 impl App {
     /// The vehicles a saved session keeps: on the depot's own map its buses come by
     /// themselves, their wear was written when they were left.
@@ -56,17 +64,22 @@ impl App {
             let mut buses = self.depot_buses_missing();
             let all = crate::depot_bus::listed().len();
             let here = all - buses.len();
+            let shift = self.args.next_shift();
+            let wanted = shift.as_ref().and_then(|s| s.depot.clone());
+            buses.sort_by_key(|b| Some(&b.0.id) != wanted.as_ref());
             // ("None" is about other players' buses)
             let chosen = Some(self.settings.parked_buses_drawn).filter(|n| *n > 0);
             buses.truncate(crate::on_foot::parked_drawn(
                 chosen.unwrap_or(-1),
                 w.texture_budget_bytes(),
             ));
-            let (mut text, seconds) = depot_text(here + buses.len(), all);
-            if crate::platform::touch_controls() {
-                text = without_key(&text, &omsi_ui::tr("Drive"));
-            }
-            self.service_msg = Some((text, seconds));
+            self.service_msg = Some(match &shift {
+                Some(s) => (shift_text(s), 15.0),
+                None => {
+                    let (text, seconds) = depot_text(here + buses.len(), all);
+                    (for_these_controls(&text), seconds)
+                }
+            });
             self.session.depot_ids.to_park = Some(buses.into());
             return;
         };
@@ -100,6 +113,24 @@ impl App {
             pending.bays = bays;
             self.session.depot_ids.parking = Some(b.id);
         }
+    }
+}
+
+fn shift_text(shift: &crate::cli::Args) -> String {
+    // (the key first: a bus's name may have a G of its own)
+    for_these_controls(&omsi_ui::tr(
+        "Your shift: line {line} at {time}. Take {bus}: G at its driver's door, then out through the gate",
+    ))
+    .replace("{line}", shift.line.as_deref().unwrap_or_default())
+    .replace("{time}", shift.departs.as_ref().unwrap_or(&shift.time))
+    .replace("{bus}", &told(shift.depot.as_deref().unwrap_or_default()))
+}
+
+fn for_these_controls(text: &str) -> String {
+    if crate::platform::touch_controls() {
+        without_key(text, &omsi_ui::tr("Drive"))
+    } else {
+        text.to_string()
     }
 }
 

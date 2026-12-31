@@ -12,6 +12,40 @@ fn a_lane_ending_beyond_the_reach_cap_still_requires_a_merge() {
 }
 
 #[test]
+fn a_car_does_not_move_into_a_turning_lane_where_the_loaded_road_ends() {
+    let f = Fixture::new();
+    // Lane 1 beside the car turns off to the right, lane 2 is its own way on. Beside the end of
+    // that: an oncoming lane, one that ends soon and one that turns off there.
+    let turn = |x: f64, y: f64, radius: f64| {
+        let start = DVec3::new(x, y, 0.);
+        LaneBuilder::arc(start, 0., 39.27, radius, 0., LaneKind::Street, 3.)
+    };
+    let lanes = vec![
+        street(0., 0., 0., 60.),
+        street(3.5, 0., 0., 60.),
+        street(0., 60., 0., 80.),
+        turn(3.5, 60., 25.),
+        street(28.5, 85., 90., 400.),
+        street(-3.5, 400., 180., 400.),
+        street(3.5, 130., 0., 25.),
+        turn(-3.5, 140., -25.),
+        street(-28.5, 165., 270., 400.),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    assert_eq!(
+        (&t.net.lanes[3].next, &t.net.lanes[7].next),
+        (&vec![4], &vec![8])
+    );
+    let id = add_car(&mut t, &f, 0, 10., 0x102, Some(14.));
+    assert_eq!(t.closing_ahead(0), None);
+    while car(&t, id).unwrap().state.lane == 0 {
+        t.tick(DT, None);
+        let st = &car(&t, id).unwrap().state;
+        assert!(st.change.is_none() && !st.emergency, "at {:.0} m", st.s);
+    }
+}
+
+#[test]
 fn a_lane_change_leaves_braking_room_on_both_sides() {
     let f = Fixture::new();
     let mut t = traffic(&f, closing_outer_lanes());
@@ -588,4 +622,211 @@ fn a_car_and_a_released_bus_take_the_through_road_across_zero_density_turns() {
         let (a, b) = (position(car_id), position(bus_id));
         assert_eq!((a.0, b.0), (3, 3), "seed {seed}, car {a:?}, bus {b:?}");
     }
+}
+
+#[test]
+fn a_turning_driver_sees_the_other_cars_approaching_corner() {
+    let f = Fixture::new();
+    // Relative poses before three contacts. At the same locations a car
+    // that has time to cross before the other arrives can keep going.
+    for (x, y, heading, speed, front, width, other_speed, other_front, other_width) in [
+        (3.84, 16.99, 204.9, 3.0, 2.30, 0.93, 6.77, 2.23, 0.90),
+        (3.37, 9.39, 217.9, 4.37, 2.94, 1.01, 0.63, 3.67, 1.20),
+        (-21.83, 6.29, 85.6, 3.83, 2.79, 1.03, 16.0, 2.79, 1.03),
+    ] {
+        let mut turn = street(0., 0., 0., 40.);
+        turn.turn = 2;
+        let mut t = traffic(&f, net_of(vec![turn, street(x, y, heading, 50.)], &[]));
+        add_car(&mut t, &f, 0, 0., 1, Some(speed));
+        add_car(&mut t, &f, 1, 0., 2, Some(other_speed));
+        // Spawn limits speed to the lane. Replay both measured speeds exactly.
+        t.cars[0].state.speed = speed;
+        t.cars[1].state.speed = other_speed;
+        for (car, len, w) in [(0, front, width), (1, other_front, other_width)] {
+            t.cars[car].state.front = len;
+            t.cars[car].state.rear = len;
+            t.cars[car].half_width = w;
+        }
+        let gap = |t: &TrafficSim| {
+            let feet = foot_grid::Feet::new(t.footprints());
+            t.body_in_way(0, &feet, &HashMap::new()).map(|(l, _)| l.gap)
+        };
+        assert!(
+            gap(&t).is_some_and(|d| d > 0. && d < speed * 1.6),
+            "{x} {:?}",
+            gap(&t)
+        );
+        if x < 0. {
+            t.cars[1].state.speed = 1.;
+            assert!(gap(&t).is_none(), "the other car will arrive later");
+            t.cars[1].state.speed = other_speed;
+            t.cars[1].vehicle.position.z += 6.;
+            assert!(gap(&t).is_none(), "separate road levels");
+        }
+    }
+}
+
+fn bend_fixture() -> Fixture {
+    let mut f = Fixture::new();
+    let path = f.dir.join("bus.bus");
+    let definition = concat!(
+        "[model]\nmodel.cfg\n[mass]\n12\n[boundingbox]\n2.48\n9.56\n3\n0\n0.90\n1.5\n",
+        "[coupling_back]\n0\n-3.7\n0.3\n[coupling_front]\n0\n4.6\n0.3\n",
+        "[rot_pnt_long]\n-1.7\n[newachse]\nachse_long\n3.9\n[newachse]\nachse_long\n-1.7\n",
+    );
+    std::fs::write(&path, definition).unwrap();
+    f.ty = Arc::new(VehicleType::load_ai(&f.dir, &path).unwrap());
+    f
+}
+
+fn bend_pair(f: &Fixture, a: Lane, b: Lane, speed: f32, trailer: bool) -> TrafficSim {
+    let mut t = traffic(f, net_of(vec![a, b], &[]));
+    add_car(&mut t, f, 0, 0., 1, Some(4.45));
+    add_car(&mut t, f, 1, 0., 2, Some(speed));
+    for c in &mut t.cars {
+        c.bus = Some(Box::new(BusService::new(Vec::new())));
+    }
+    let b = &mut t.cars[1];
+    if trailer {
+        b.vehicle.attach_trailer(f.ty.clone());
+        b.vehicle.step_ai_trailers(DT);
+        b.tail = body_tail(b);
+    }
+    assert_eq!(any_overlap(&t, 0.), None);
+    t
+}
+
+#[test]
+fn a_turning_bus_brakes_before_its_outside_corner_hits_a_stopped_bus() {
+    let f = bend_fixture();
+    // The right turn passes an oncoming bus at a light. On the left turn
+    // the obstacle is the rear section of a bus queued beyond the bend.
+    for (radius, x, y, heading, trailer) in [
+        (14.2, 2.87, 16.60, 206., false),
+        (-15.2, -6.88, 22.21, -29.7, true),
+    ] {
+        let lane = LaneBuilder::arc(DVec3::ZERO, 0., 30., radius, 0., LaneKind::Street, 3.5);
+        let mut t = bend_pair(&f, lane, street(x, y, heading, 80.), 0., trailer);
+        // The bus already waiting at the light arrived first.
+        if !trailer {
+            let [turning, stopped] = &mut t.cars[..] else {
+                unreachable!()
+            };
+            std::mem::swap(&mut turning.id, &mut stopped.id);
+        }
+        let feet = foot_grid::Feet::new(t.footprints());
+        let (lead, j) = t
+            .body_in_way(0, &feet, &HashMap::new())
+            .expect("the outside corner swings into the stopped bus");
+        assert_eq!(j, 1);
+        assert!(lead.gap > 0. && lead.gap <= 5.5, "{}", lead.gap);
+        let stopped = t.cars[1].bus.as_mut().unwrap();
+        stopped.phase = Phase::Waiting;
+        stopped.leave_at = t.day_time + 60.;
+        for _ in 0..(4. / DT) as usize {
+            t.tick(DT, None);
+            assert_eq!(any_overlap(&t, 0.), None, "radius {radius}");
+        }
+        assert!(
+            t.cars[0].state.speed < 0.1,
+            "radius {radius}, speed {} other {}",
+            t.cars[0].state.speed,
+            t.cars[1].state.speed
+        );
+    }
+}
+
+#[test]
+fn a_bus_keeps_braking_as_the_oncoming_car_stops() {
+    let f = bend_fixture();
+    // Relative poses on the left turn past a yielding car and the right
+    // turn past a car at a red light. Neither car clears the bend.
+    for (radius, x, y, heading, speed, acc, len, width) in [
+        (-39., 0.75, 14.18, 194.8, 1.56, -1.16, 1.83, 0.82),
+        (15., 4.61, 12.39, 225.19, 0., 0., 2.34, 0.87),
+    ] {
+        let mut lane = LaneBuilder::arc(DVec3::ZERO, 0., 30., radius, 0., LaneKind::Street, 3.5);
+        lane.turn = if radius < 0. { 1 } else { 2 };
+        let mut t = bend_pair(&f, lane, street(x, y, heading, 80.), speed, false);
+        let car = &mut t.cars[1];
+        car.bus = None;
+        car.state.front = len;
+        car.state.rear = len;
+        car.half_width = width;
+        car.state.acc = acc;
+        let gap = |t: &TrafficSim| {
+            let feet = foot_grid::Feet::new(t.footprints());
+            t.body_in_way(0, &feet, &HashMap::new())
+                .map(|(lead, _)| lead.gap)
+        };
+        assert!(
+            gap(&t).is_some_and(|d| d > 0. && d <= 6.5),
+            "{radius} {:?}",
+            gap(&t)
+        );
+        t.cars[1].vehicle.position.z += 8.;
+        assert!(gap(&t).is_none());
+    }
+}
+
+#[test]
+fn a_bus_passes_a_standing_bus_on_a_narrow_straight() {
+    let f = bend_fixture();
+    let mut t = bend_pair(
+        &f,
+        street(0., 0., 0., 80.),
+        street(2.5, 18., 180., 80.),
+        0.,
+        false,
+    );
+    for car in &mut t.cars {
+        car.half_width = 1.275;
+    }
+    let feet = foot_grid::Feet::new(t.footprints());
+    assert!(t.body_in_way(0, &feet, &HashMap::new()).is_none());
+    t.cars[1].vehicle.position.x -= 0.2;
+    let feet = foot_grid::Feet::new(t.footprints());
+    assert!(t.body_in_way(0, &feet, &HashMap::new()).is_some());
+}
+
+#[test]
+fn a_turning_driver_can_pass_a_car_stopping_at_its_line() {
+    let f = Fixture::new();
+    let mut turn = street(0., 0., 0., 40.);
+    turn.turn = 2;
+    let cross = street(-11.83, 6.29, 85.6, 50.);
+    let mut t = traffic(&f, net_of(vec![turn, cross], &[]));
+    for (i, speed) in [(0, 3.83), (1, 8.)] {
+        add_car(&mut t, &f, i, 0., i as u64 + 1, Some(speed));
+        let car = &mut t.cars[i];
+        car.state.speed = speed;
+        car.state.front = 2.79;
+        car.state.rear = 2.79;
+        car.half_width = 1.03;
+    }
+    let blocked = |t: &TrafficSim| {
+        let feet = foot_grid::Feet::new(t.footprints());
+        t.body_in_way(0, &feet, &HashMap::new()).is_some()
+    };
+    assert!(blocked(&t));
+    t.cars[1].yielding = true;
+    t.cars[1].wait_at = Some(10.);
+    assert!(!blocked(&t));
+    t.cars[1].yielding = false;
+    t.cars[1].wait_at = None;
+    t.cars[1].light_hold = true;
+    t.cars[1].light_at = Some(10.);
+    assert!(!blocked(&t));
+    t.cars[1].light_at = Some(35.);
+    assert!(
+        blocked(&t),
+        "a light beyond the crossing does not protect it"
+    );
+    t.cars[1].light_hold = false;
+    t.cars[1].light_at = None;
+    t.cars[1].state.acc = -5.;
+    assert!(
+        !blocked(&t),
+        "the other driver stops short even without a signal"
+    );
 }

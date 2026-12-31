@@ -149,6 +149,16 @@ impl Navigator {
 mod tests {
     use super::*;
 
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
+
     fn model(text: &str) -> omsi_model::Model {
         omsi_model::Model::parse(&omsi_cfg::CfgFile::from_str("model.cfg", text))
     }
@@ -218,7 +228,7 @@ mod tests {
     fn screen_reach_is_retained_until_the_screen_changes_or_turns_off() {
         let m = model("[navigatortexture]\n800\n480\n\n0.25\n");
         let screen = Screen::find(&m, &[Some(9)], |_| None).unwrap();
-        let mut nav = Navigator::new(true, 0.85, "bottom-left");
+        let mut nav = Navigator::new(true, 0.85, "bottom-left", &LAWS);
         nav.set_screen(Some(screen));
         nav.screen_state.reach = 2000.0;
         nav.set_screen(Some(screen));

@@ -120,7 +120,19 @@ pub(super) fn not_detours(net: &Network, choices: Vec<usize>, veh_type: i32) -> 
 
 #[cfg(test)]
 mod tests {
+    use crate::ai_traffic::laws::TrafficLaws;
+
     use super::*;
+
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
 
     fn street(a: DVec3, heading: f64, length: f64) -> Lane {
         LaneBuilder::arc(a, heading, length, 0.0, 0.0, LaneKind::Street, 3.0)
@@ -223,7 +235,7 @@ mod tests {
         let mut cars: Vec<(usize, u32, Vec<usize>)> = Vec::new();
         for seed in 1..9u64 {
             net.refresh_load(cars.iter().cloned());
-            match AiState::new(0, 0.0, seed).choose_after(&net, 0, &[]) {
+            match AiState::new(0, 0.0, seed, &LAWS).choose_after(&net, 0, &[]) {
                 Some(1) => {
                     taken[0] += 1;
                     cars.push((2, 0, Vec::new()));
