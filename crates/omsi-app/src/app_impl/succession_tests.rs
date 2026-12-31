@@ -29,6 +29,19 @@ fn a_client_in_streamer_mode_does_not_host() {
 }
 
 #[test]
+fn a_client_that_was_never_in_line_goes_on_with_what_it_has() {
+    let (mut app, code) = heir();
+    app.net.succession = Default::default();
+    app.settings.streamer_mode = false;
+    app.args.traffic = 12;
+    app.take_over_room();
+    let lan = app.net.lan.as_ref().unwrap();
+    assert_eq!(lan.role, Role::Host);
+    assert_ne!(lan.session, code.session);
+    assert_eq!(app.args.traffic, 12);
+}
+
+#[test]
 fn a_client_hosts_the_room_with_what_the_host_simulated() {
     let (mut app, code) = heir();
     app.settings.streamer_mode = false;

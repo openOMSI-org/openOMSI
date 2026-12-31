@@ -39,7 +39,7 @@ pub struct Heirs {
     offers: BTreeMap<u32, (u8, String)>,
     /// A client's: the order as far as it was heard.
     order: Vec<Option<Heir>>,
-    population: Population,
+    population: Option<Population>,
     said: f32,
 }
 
@@ -142,11 +142,11 @@ impl Heirs {
                     (number(), number(), number(), number())
                 {
                     self.order.truncate(heirs);
-                    self.population = Population {
+                    self.population = Some(Population {
                         traffic: traffic.min(1000),
                         timetable: timetable == 1,
                         passengers: passengers == 1,
-                    };
+                    });
                 }
             }
             _ => {}
@@ -191,7 +191,8 @@ impl Heirs {
         self.order.iter().map_while(Clone::clone).collect()
     }
 
-    pub fn population(&self) -> Population {
+    /// What the host simulated, once it has said so.
+    pub fn population(&self) -> Option<Population> {
         self.population
     }
 
@@ -200,8 +201,9 @@ impl Heirs {
         self.seat.as_ref().is_some_and(HostSeat::knocked)
     }
 
+    /// The place kept ready, or a new one for a game that never was in line.
     pub fn take_seat(&mut self) -> Option<HostSeat> {
-        self.seat.take()
+        self.seat.take().or_else(|| HostSeat::reserve().ok())
     }
 }
 
@@ -401,6 +403,20 @@ mod tests {
             heir.tick(false, heirs.knocked(), player),
             Step::Wait
         ));
+        let to = (std::net::Ipv4Addr::LOCALHOST, code.port);
+        let stranger = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        for _ in 0..100 {
+            stranger.send_to(b"HELLO|0|KEYS|", to).unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!heirs.knocked(), "not a game of ours");
+        let ask = format!("HELLO|{}|KEYS|00|", omsi_net::PROTOCOL);
+        for _ in 0..100 {
+            stranger.send_to(ask.as_bytes(), to).unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(heirs.knocked());
+        assert!(!heirs.knocked(), "nothing old is left");
         let mut other = Search::new(line, 3);
         assert!(matches!(other.tick(false, false, player), Step::Wait));
         let end = Instant::now() + Duration::from_secs(10);
@@ -441,7 +457,7 @@ mod tests {
         let order = computer.heirs.order();
         assert_eq!(order, phone.heirs.order());
         assert_eq!(order[0].id, computer.lan.my_id, "a computer before a phone");
-        assert_eq!(computer.heirs.population().traffic, 40);
+        assert_eq!(computer.heirs.population().unwrap().traffic, 40);
 
         drop(host);
         until(
@@ -474,7 +490,7 @@ mod tests {
         );
         assert_eq!(other.heirs.order().len(), 1);
         assert_eq!(other.heirs.order()[0].id, willing.lan.my_id);
-        assert!(other.heirs.take_seat().is_none());
+        assert!(other.heirs.seat.is_none());
     }
 
     #[test]

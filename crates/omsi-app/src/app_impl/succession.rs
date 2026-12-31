@@ -24,16 +24,20 @@ impl App {
         (wanted() && !self.settings.streamer_mode).then_some(if platform::MOBILE { 1 } else { 2 })
     }
 
+    fn own_population(&self) -> Population {
+        Population {
+            traffic: self.args.traffic,
+            timetable: self.args.schedule && !self.args.no_timetable_buses,
+            passengers: self.args.passengers,
+        }
+    }
+
     pub(crate) fn tick_succession(&mut self, dt: f32) {
         self.take_late_timetable();
         if !wanted() {
             return;
         }
-        let population = Population {
-            traffic: self.args.traffic,
-            timetable: self.args.schedule && !self.args.no_timetable_buses,
-            passengers: self.args.passengers,
-        };
+        let population = self.own_population();
         let willing = self.heir_score().is_some();
         let state = &mut self.net.succession;
         let Some(lan) = self.net.lan.as_mut() else {
@@ -73,7 +77,8 @@ impl App {
         let Some(seat) = self.net.succession.heirs.take_seat() else {
             return;
         };
-        let population = self.net.succession.heirs.population();
+        let heard = self.net.succession.heirs.population();
+        let population = heard.unwrap_or_else(|| self.own_population());
         self.args.traffic = population.traffic;
         self.args.schedule = population.timetable;
         self.args.no_timetable_buses = !population.timetable;

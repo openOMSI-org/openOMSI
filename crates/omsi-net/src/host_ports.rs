@@ -217,18 +217,23 @@ impl HostSeat {
         })
     }
 
-    /// Whether somebody tried to come in since the last call, though nobody hosts here yet.
+    /// Whether a game asked to come in since the last call, though nobody hosts here yet.
     pub fn knocked(&self) -> bool {
-        let mut byte = [0; 1];
-        // (Windows calls a datagram longer than the buffer an error)
-        let came = |e: io::Error| e.raw_os_error() == Some(10040);
-        (0..64)
-            .map_while(|_| match self.socket.recv_from(&mut byte) {
-                Ok(_) => Some(()),
-                Err(e) => came(e).then_some(()),
-            })
-            .count()
-            > 0
+        let ask = format!("HELLO|{PROTOCOL}|KEYS|").into_bytes();
+        let mut start = vec![0; ask.len()];
+        let mut came = false;
+        // (all that waits, so that nothing old is left for the next call; more is a flood)
+        for _ in 0..10_000 {
+            start.fill(0);
+            match self.socket.recv_from(&mut start) {
+                Ok(_) => {}
+                // (Windows: longer than the buffer, which is filled all the same)
+                Err(e) if e.raw_os_error() == Some(10040) => {}
+                Err(_) => break,
+            }
+            came |= start == ask;
+        }
+        came
     }
 
     fn on_port(port: u16, try_next: bool, hidden: bool) -> io::Result<HostSeat> {
