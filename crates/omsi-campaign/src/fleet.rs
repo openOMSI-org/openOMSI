@@ -142,6 +142,7 @@ mod tests {
 
     const DAY: &str = "2026-12-31";
     const MAP: &str = "maps/Town/global.cfg";
+    const FUEL: &str = "engine_tank_content";
 
     fn send(s: &mut Shared, by: &str, act: Act) -> Result<bool> {
         static SENT: AtomicU32 = AtomicU32::new(0);
@@ -235,7 +236,7 @@ mod tests {
         let sell = Act::SellBus { bus: "b1".into() };
         assert!(send(&mut s, "ann", sell).is_err());
         let left = [
-            ("engine_tank_content", 40.0),
+            (FUEL, 40.0),
             ("Dirt_Norm", 0.5),
             ("bad name", 1.0),
             ("odd", f32::NAN),
@@ -252,7 +253,7 @@ mod tests {
         assert_eq!(seen.records["b1"].wear[0].1, 40.0);
         assert_eq!(seen.records["b1"].works, ["refuel"]);
         assert!(s.seen_by("ann", DAY).unwrap().records["b1"].wear.is_empty());
-        end(&mut s, "bob", "duty2", &[("engine_tank_content", 300.0)]);
+        end(&mut s, "bob", "duty2", &[(FUEL, 300.0)]);
         assert!(s.records["b1"].works.is_empty());
         send(&mut s, "ann", Act::SellBus { bus: "b1".into() }).unwrap();
         assert!(s.records.is_empty());
