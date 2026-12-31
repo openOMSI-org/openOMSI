@@ -337,6 +337,10 @@ fn resumed_duty_keeps_its_trip_and_stop_before_the_first_script_frame() {
     assert_eq!(d.next_stop, 0);
     assert_eq!(d.left_late, None);
     assert!(!d.done);
+    let stops = std::mem::take(&mut d.trips[1].stops);
+    d.restore_progress(3, glam::DVec3::ZERO);
+    assert!(!d.done && d.next_stop == 0, "a trip without stops");
+    d.trips[1].stops = stops;
     // Ordinary duty updates retain their existing handling of schedule_active.
     v.host.schedule_active = 0.0;
     v.set_var("schedule_active", 0.0);

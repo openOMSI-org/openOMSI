@@ -559,7 +559,8 @@ impl PeopleSim {
     /// (an exit, else an entry), else anywhere there is room to stand. A place the piece
     /// fits in, faced the way the place faces, comes before a nearer one facing a wall
     /// (see `belongings::place_fits`); where only such a place is free it is still taken,
-    /// and the rider turns inwards there (`belongings::riding_yaw`).
+    /// and the rider turns inwards there (`belongings::riding_yaw`). A pram never gets a
+    /// place in the aisle.
     pub fn reserve_room(
         &mut self,
         carry: Carry,
@@ -569,6 +570,8 @@ impl PeopleSim {
         cabin: &Cabin,
     ) -> Option<usize> {
         let doors: Vec<Door> = cabin.exits.iter().chain(&cabin.entries).cloned().collect();
+        let masked = (carry == Carry::Pram).then(|| super::belongings::off_for_pram(places, off));
+        let off = masked.as_deref().unwrap_or(off);
         let fits: Vec<bool> = places
             .iter()
             .map(|s| super::belongings::place_fits(carry, s, cabin))

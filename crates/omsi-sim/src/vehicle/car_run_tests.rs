@@ -378,6 +378,8 @@ fn a_scriptshare_part_keeps_the_leading_vehicles_variables() {
         "it reads its place, so it runs"
     );
     assert_eq!(v.trailers[0].run_var("SLW_y"), Some(5.0));
+    let run = v.trailers[0].run.as_deref().unwrap();
+    assert_eq!(run.get_str("ident"), None, "its texts are the front's");
 }
 
 /// A button in the head cab sends a pulse its {frame} clears at once, and the frame run for
