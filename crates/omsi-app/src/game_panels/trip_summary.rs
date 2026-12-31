@@ -82,7 +82,8 @@ impl App {
                 )],
             });
         }
-        if report.just_opened() {
+        let just_opened = report.just_opened();
+        if just_opened {
             // (a click meant for the bus answers nothing here)
             self.shell.ui.discard_input();
             self.shell.ui.dismiss_popups();
@@ -99,6 +100,9 @@ impl App {
                 window.set_cursor_visible(true);
             }
         }
+        let Some(report) = self.menus.game_panels.trip.as_mut() else {
+            return false;
+        };
         self.shell.begin_on(area, w as f32, scale, dt);
         self.shell.opaque = false;
         let k = 1.0 / self.shell.scale;
