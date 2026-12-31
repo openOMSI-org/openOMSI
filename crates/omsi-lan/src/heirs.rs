@@ -213,6 +213,7 @@ pub struct Search {
     order: Vec<Heir>,
     me: u32,
     at: usize,
+    hosted: bool,
     since: Instant,
     tried: Option<Instant>,
     trying: Option<Receiver<Result<PreparedJoin, String>>>,
@@ -225,6 +226,7 @@ impl Search {
             order,
             me,
             at: 0,
+            hosted: false,
             since: Instant::now(),
             tried: None,
             trying: None,
@@ -240,13 +242,14 @@ impl Search {
 
     /// Once a frame; `busy` while another room is being joined. `player` is asked for each try.
     pub fn tick(&mut self, busy: bool, player: impl FnOnce() -> (String, WorldInfo, Pose)) -> Step {
-        let Some(heir) = self.order.get(self.at) else {
-            return Step::Wait;
+        // (whoever is not in line, or heard of none, goes on by itself in the end)
+        let Some(heir) = self.order.get(self.at).filter(|h| h.id != self.me) else {
+            self.at = self.order.len();
+            return match std::mem::replace(&mut self.hosted, true) {
+                false => Step::Host,
+                true => Step::Wait,
+            };
         };
-        if heir.id == self.me {
-            self.next();
-            return Step::Host;
-        }
         if let Some(rx) = self.trying.take() {
             match rx.try_recv() {
                 Ok(Ok(room)) => {
@@ -362,6 +365,21 @@ mod tests {
             matches!(last.tick(false, player), Step::Wait),
             "nobody left"
         );
+    }
+
+    #[test]
+    fn a_game_that_is_not_in_line_goes_on_by_itself_in_the_end() {
+        let player = || ("Eve".to_string(), WorldInfo::default(), driver());
+        let mut early = Search::new(vec![], 7);
+        assert!(matches!(early.tick(false, player), Step::Host));
+        assert!(matches!(early.tick(false, player), Step::Wait));
+        let host = LanSession::host(0, "heir", WorldInfo::default(), true).unwrap();
+        let code = host.code().unwrap().encode();
+        let mut fifth = Search::new(vec![Heir { id: 2, code }], 7);
+        assert!(matches!(fifth.tick(true, player), Step::Wait));
+        fifth.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
+        assert!(matches!(fifth.tick(true, player), Step::Wait));
+        assert!(matches!(fifth.tick(true, player), Step::Host));
     }
 
     #[test]
