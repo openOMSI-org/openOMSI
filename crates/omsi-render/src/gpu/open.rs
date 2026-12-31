@@ -1087,7 +1087,7 @@ impl Renderer {
             !leave_out_enhanced,
         );
         report(3);
-        let dashboard = scene.dashboard_pipelines(&device, format);
+        let dashboard = scene.dashboard_pipelines(&device, format, true);
         let (overlay_pipeline_1x, xr_ui_pipeline) = overlays.single_sampled(&device, format);
         let upscale = upscale::build(
             &device,

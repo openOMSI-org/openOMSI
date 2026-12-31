@@ -486,6 +486,14 @@ pub(crate) fn dashboard_pipe(pipe: u8) -> Option<u8> {
     (kind <= PIPE_BLEND_NO_WRITE).then_some(PIPE_DASHBOARD + kind * 4 + (pipe & 3))
 }
 
+/// The bit of a cab's draw without the night map's, the light map's and the glow's code. (The cab
+/// takes a night map by its strength alone, not by the hour.)
+pub(crate) fn cab_code(set: UnlitSet, material: &Material) -> u8 {
+    let day = matches!(set, UnlitSet::Simple { .. });
+    let none = material.simple && material.uniform.extra[3] <= 0.5;
+    if day && none { PIPE_UNLIT } else { 0 }
+}
+
 /// The same for a solid draw's depth alone.
 pub(crate) fn dashboard_depth_pipe(pipe: u8) -> u8 {
     PIPE_DASHBOARD + 16 + pipe_kind(pipe).min(PIPE_ALPHA_TEST) * 4 + (pipe & 3)

@@ -451,15 +451,17 @@ impl SceneBase {
     }
 
     /// The inside of the bus (10_dashboard.wgsl) by `dashboard_pipe`; none outside the light mode.
+    /// Without `lights` only those that draw colours, `CAB_LIGHTS` left out.
     pub(crate) fn dashboard_pipelines(
         &self,
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
+        lights: bool,
     ) -> Vec<wgpu::RenderPipeline> {
         if !self.light || crate::gl_backend() {
             return Vec::new();
         }
-        (0..24u8)
+        (0..if lights { 24u8 } else { 16 })
             .map(|i| {
                 let (cull, surface, depth_only) = (i & 2 != 0, i & 1 != 0, i >= 16);
                 let kind = i % 16 / 4;
@@ -508,6 +510,7 @@ impl SceneBase {
                                 constants: &[
                                     ("ALPHA_TEST", flag(kind == PIPE_ALPHA_TEST)),
                                     ("OPAQUE_SCENE", flag(kind == PIPE_OPAQUE)),
+                                    ("CAB_LIGHTS", flag(lights)),
                                 ],
                                 ..Default::default()
                             },

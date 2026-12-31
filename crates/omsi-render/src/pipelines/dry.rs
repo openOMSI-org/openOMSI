@@ -384,6 +384,10 @@ fn make_simple(
     for (i, p) in slots().zip(made.into_iter().flatten()) {
         unlit[i] = p;
     }
+    if !dry.dashboard.is_empty() {
+        let cab = scene.dashboard_pipelines(device, format, false);
+        unlit.extend(cab.into_iter().map(Into::into));
+    }
     log::info!(
         "renderer: the simple shading ({look:?}) made in {:.1} s",
         started.elapsed().as_secs_f32()
