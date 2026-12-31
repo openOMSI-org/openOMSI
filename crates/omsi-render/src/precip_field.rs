@@ -2,11 +2,31 @@
 //! from its number; numbered by the cell of the field it lies in (`field_xy`,
 //! precip_common.wgsl), those of the cells out of the picture are left out of the draw.
 
-use glam::{Mat4, Vec2, Vec3, Vec4};
+use glam::{DVec2, Mat4, Vec2, Vec3, Vec4};
 use std::ops::Range;
 
 /// The field's cells a side (`FIELD_CELLS` in precip_common.wgsl).
 const CELLS: u32 = 12;
+
+/// A whole number of every layer's width (m), so that going round moves no drop.
+const DRIFT_WRAP: f64 = 6720.0;
+
+/// How far the wind has carried what falls (m) and when that was (s), summed over the frames:
+/// from the absolute time, a change of the wind moved every drop by the time times the change.
+#[derive(Default)]
+pub(crate) struct Drift(std::cell::Cell<(DVec2, f64)>);
+
+impl Drift {
+    /// Carried on by `wind` until `now`; for drops that take `share` of the wind.
+    pub(crate) fn step(&self, wind: Vec2, share: f64, now: f64) -> Vec2 {
+        let (carried, last) = self.0.get();
+        let carried = carried + wind.as_dvec2() * (now - last).clamp(0.0, 1.0);
+        self.0.set((carried, now));
+        (carried * share)
+            .rem_euclid(DVec2::splat(DRIFT_WRAP))
+            .as_vec2()
+    }
+}
 
 /// `n` as a whole number for every cell.
 pub(crate) fn whole_cells(n: u32) -> u32 {
@@ -168,6 +188,34 @@ mod tests {
             }
         }
         assert!(drawn * 2 < all, "{drawn} of {all} drops drawn");
+    }
+
+    #[test]
+    fn a_change_of_wind_does_not_throw_the_drops_about() {
+        let drift = Drift::default();
+        let frame = 1.0 / 60.0;
+        let mut now = 0.0;
+        for _ in 0..3600 * 60 {
+            now += frame;
+            drift.step(Vec2::new(2.0, 0.0), 1.0, now);
+        }
+        let mut before = drift.step(Vec2::new(2.0, 0.0), 1.0, now);
+        for i in 1..=600 {
+            now += frame;
+            let wind = Vec2::new(2.0 + 8.0 * i as f32 / 600.0, 0.0);
+            let after = drift.step(wind, 1.0, now);
+            let moved = (after.x - before.x).rem_euclid(DRIFT_WRAP as f32);
+            assert!((moved - wind.x * frame as f32).abs() < 2e-3, "{moved} m");
+            before = after;
+        }
+    }
+
+    #[test]
+    fn the_drift_goes_round_where_every_layer_does() {
+        // (the widths of the layers of rain.wgsl, classic and Enhanced, and snow.wgsl)
+        for width in [10.0, 28.0, 64.0, 96.0, 8.0, 20.0, 48.0] {
+            assert_eq!(DRIFT_WRAP % width, 0.0, "{width}");
+        }
     }
 
     #[test]

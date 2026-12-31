@@ -1014,6 +1014,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
+  stop at its start, and snow began and ended as rain. The drops and flakes no longer race sideways while the
+  wind changes, and the wind turns the short way round.
 - **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
   or a stair of the bus, with the natural animations (#5751).
 - **The wipers clear the windscreen of the Urbanway 18** and of other buses whose files give a body

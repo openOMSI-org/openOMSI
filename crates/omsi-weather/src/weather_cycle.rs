@@ -68,8 +68,6 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
     let k = k.clamp(0.0, 1.0);
     let m = |x: f32, y: f32| x + (y - x) * k;
     let late = k >= 0.5;
-    let n = a.precip.len().max(b.precip.len());
-    let p = |v: &Vec<f32>, i: usize| v.get(i).copied().unwrap_or(0.0);
     Weather {
         path: b.path.clone(),
         name: if late { b.name.clone() } else { a.name.clone() },
@@ -79,7 +77,7 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
             (a.fog.0.max(1.0).ln() + (b.fog.0.max(1.0).ln() - a.fog.0.max(1.0).ln()) * k).exp(),
             m(a.fog.1, b.fog.1),
         ),
-        wind: (m(a.wind.0, b.wind.0), m(a.wind.1, b.wind.1)),
+        wind: (turn(a.wind.0, b.wind.0, k), m(a.wind.1, b.wind.1)),
         temp: (m(a.temp.0, b.temp.0), m(a.temp.1, b.temp.1)),
         pressure: m(a.pressure, b.pressure),
         clouds: (
@@ -105,9 +103,7 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
                 omsi_content::weather_choice::cover_of(b),
             ))
         },
-        precip: (0..n)
-            .map(|i| m(p(&a.precip, i), p(&b.precip, i)))
-            .collect(),
+        precip: blend_precip(&a.precip, &b.precip, k),
         ground_wet: [
             m(a.ground_wet[0], b.ground_wet[0]),
             m(a.ground_wet[1], b.ground_wet[1]),
@@ -129,6 +125,56 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
             _ => a.storm,
         },
     }
+}
+
+/// The wind's direction `k` of the way from `a` to `b`, the short way round. Its circle has 400
+/// parts, not 360 (see `conditions::wind_vector`).
+fn turn(a: f32, b: f32, k: f32) -> f32 {
+    const CIRCLE: f32 = 400.0;
+    let way = (b - a + CIRCLE / 2.0).rem_euclid(CIRCLE) - CIRCLE / 2.0;
+    if k <= 0.0 {
+        a
+    } else if k >= 1.0 {
+        b
+    } else {
+        (a + way * k).rem_euclid(CIRCLE)
+    }
+}
+
+/// `[precip]` `k` of the way from `a` to `b`. Its first number is a kind (0 none, 1 rain,
+/// 2 snow), which has nothing in between: only the strength grows or dies down.
+fn blend_precip(a: &[f32], b: &[f32], k: f32) -> Vec<f32> {
+    if k <= 0.0 {
+        return a.to_vec();
+    }
+    if k >= 1.0 {
+        return b.to_vec();
+    }
+    let at = |v: &[f32], i: usize| v.get(i).copied().unwrap_or(0.0);
+    let (from, to) = (at(a, 0).trunc(), at(b, 0).trunc());
+    let kind = match (from > 0.0, to > 0.0) {
+        (true, true) if k >= 0.5 => to,
+        (true, _) => from,
+        _ => to,
+    };
+    // (a dry weather's file may hold a strength all the same: nothing of it falls)
+    let strength = |v: &[f32], own: f32| {
+        if kind > 0.0 && own <= 0.0 {
+            0.0
+        } else {
+            at(v, 1)
+        }
+    };
+    (0..a.len().max(b.len()))
+        .map(|i| {
+            let (x, y) = match i {
+                0 => return kind,
+                1 => (strength(a, from), strength(b, to)),
+                _ => (at(a, i), at(b, i)),
+            };
+            x + (y - x) * k
+        })
+        .collect()
 }
 
 /// The installed weathers (`Weather/*.owt`), as (file, weather).
@@ -321,6 +367,50 @@ mod tests {
         assert!(changed && x.clouds.0 == "Overcast 1" && x.fog.0 < 50000.0 && x.fog.0 > 2000.0);
         let (x, _, done) = bl.step(60.0);
         assert!(done && x.name == "rain" && (x.precip[0] - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn rain_and_snow_grow_and_die_down_as_themselves() {
+        let falls = |kind: f32, strength: f32| {
+            let mut x = w("x", 1.0, 0.0, 5000.0, 0.0, false);
+            x.precip = vec![kind, strength, 0.0, 0.0, 0.0];
+            x
+        };
+        let at = |a: &Weather, b: &Weather, k: f32| {
+            let (kind, rate) = crate::conditions::precip_of(&lerp(a, b, k));
+            (kind, (rate * 255.0).round())
+        };
+        let (dry, rain, snow) = (falls(0.0, 32.0), falls(1.0, 200.0), falls(2.0, 100.0));
+        for (wet, kind, full) in [(&rain, 1, 200.0), (&snow, 2, 100.0)] {
+            for k in [0.1f32, 0.4, 0.5, 0.9] {
+                assert_eq!(at(&dry, wet, k), (kind, (full * k).round()));
+                assert_eq!(at(wet, &dry, k), (kind, (full * (1.0 - k)).round()));
+            }
+            assert_eq!(at(&dry, wet, 0.0), (0, 0.0));
+            assert_eq!(at(&dry, wet, 1.0), (kind, full));
+            assert_eq!(at(wet, &dry, 1.0), (0, 0.0));
+        }
+        assert_eq!(at(&rain, &snow, 0.4), (1, 160.0));
+        assert_eq!(at(&rain, &snow, 0.6), (2, 140.0));
+    }
+
+    #[test]
+    fn the_wind_turns_the_short_way_round() {
+        let blows = |dir: f32| {
+            let mut x = w("x", 0.4, 0.0, 50000.0, 20.0, false);
+            x.wind = (dir, 5.0);
+            x
+        };
+        for (from, to) in [(390.0, 10.0), (10.0, 390.0), (350.0, 20.0), (45.0, 90.0)] {
+            let (a, b) = (blows(from), blows(to));
+            let vector = crate::conditions::wind_vector;
+            let ends = vector(&a).angle_between(vector(&b));
+            for k in [0.25, 0.5, 0.75] {
+                let now = vector(&lerp(&a, &b, k));
+                assert!((now.angle_between(vector(&a)) - ends * k).abs() < 1e-2);
+            }
+            assert_eq!(lerp(&a, &b, 1.0).wind.0, to);
+        }
     }
 
     #[test]
