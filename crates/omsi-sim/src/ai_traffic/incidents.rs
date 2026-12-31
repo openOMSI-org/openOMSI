@@ -280,4 +280,29 @@ impl TrafficSim {
         self.incident_ahead(i)
             .map(|d| d - half - INCIDENT_CLEARANCE)
     }
+
+    /// Which lane of its route an incident blocks for car `i`, and how far off it is (m).
+    pub(super) fn incident_on_route(&self, i: usize) -> Option<(usize, f32)> {
+        let st = &self.cars[i].state;
+        if self.incidents.placed.is_empty() || st.change.is_some() {
+            return None;
+        }
+        let mut start = -st.s;
+        for (k, &l) in st.route.iter().enumerate().skip(st.route_index) {
+            let lane = self.net.lanes.get(l)?;
+            let placed = self.incidents.placed.iter();
+            let nearest = placed
+                .filter(|inc| lane.key == Some(inc.lane_key) && start + inc.s > 0.0)
+                .map(|inc| start + inc.s - st.front)
+                .min_by(f32::total_cmp);
+            if let Some(d) = nearest {
+                return Some((k, d));
+            }
+            start += lane.length();
+            if start > INCIDENT_LOOK {
+                break;
+            }
+        }
+        None
+    }
 }

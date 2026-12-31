@@ -1,4 +1,4 @@
-use super::lateral_tests::{Fixture, add_car, car, net_of, street, traffic};
+use super::lateral_tests::{Fixture, add_car, car, net_of, set_route, street, traffic};
 use super::*;
 use crate::incidents::Frequency;
 use crate::traffic::LaneKey;
@@ -201,5 +201,43 @@ fn cars_get_past_an_incident_however_late_they_move_over() {
             at.0,
             at.1
         );
+    }
+}
+
+#[test]
+fn a_bus_on_its_route_goes_round_an_incident_and_back() {
+    for blocked in [1, 2] {
+        for (s, speed) in [(5.0, 10.0), (30.0, 5.0)] {
+            let f = Fixture::new();
+            let mut lanes = Vec::new();
+            for k in 0..8 {
+                lanes.push(street(0.0, k as f64 * 40.0, 0.0, 40.0));
+            }
+            for k in 0..8 {
+                lanes.push(street(3.6, k as f64 * 40.0, 0.0, 40.0));
+            }
+            lanes[8 + blocked].key = Some(key(1));
+            let sides: Vec<_> = (0..8).map(|k| (k, k + 8)).collect();
+            let mut t = traffic(&f, net_of(lanes, &sides));
+            t.set_incidents_frequency(Frequency::High);
+            wait_for_incident(&mut t);
+            let id = add_car(&mut t, &f, 8, s, 0x404, Some(speed));
+            set_route(&mut t, id, (8..16).collect(), s);
+            let dt = fixed_step::SIM_DT;
+            let mut at = (0, 0.0);
+            for _ in 0..(60.0 / dt) as usize {
+                t.tick(dt, None);
+                let Some(c) = car(&t, id) else { break };
+                at = (c.state.lane, c.state.s);
+                assert!(
+                    c.state.lane != 8 + blocked || (c.state.s - 20.0).abs() > 0.5,
+                    "it drove through the incident"
+                );
+            }
+            assert_eq!(
+                at.0, 15,
+                "incident on piece {blocked}, from {s} m at {speed} m/s: it ended at {at:?}"
+            );
+        }
     }
 }
