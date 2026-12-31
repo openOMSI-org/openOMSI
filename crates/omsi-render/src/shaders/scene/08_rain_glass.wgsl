@@ -278,7 +278,7 @@ fn glass_bead(a: ptr<function, DropAcc>, p: PaneProj, layer: f32, cell: f32, occ
     let h = rain_hash4(arrival);
     // (a share of cells rising with the wetness: a drop fades in over a small rise of it)
     let shown = clamp((occ - h.x) * 20.0, 0.0, 1.0) * smoothstep(0.0, 0.03, ph) * (1.0 - smoothstep(0.9, 1.0, ph)) * (1.0 - fine);
-    if (shown <= 0.0) {
+    if (shown <= (*a).cover) {
         return;
     }
     // (`r0` the layer's smallest drop, the largest twice that: rain on glass sits as drops of
