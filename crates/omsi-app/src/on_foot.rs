@@ -1070,24 +1070,35 @@ impl App {
             };
             let eye = f.eye.unwrap_or(pos + DVec3::Z * 1.62);
             let look = Look::new(eye, f.yaw as f64, f.pitch as f64);
-            let own = self.player.as_ref().filter(|_| bus == BusId::Player);
-            let Some(h) = self.session.humans.as_mut() else {
+            let wheel = match bus {
+                BusId::Player => {
+                    self.player
+                        .as_ref()
+                        .zip(self.session.humans.as_mut())
+                        .map(|(p, h)| {
+                            h.driver_floor(&p.vehicle)
+                                .and_then(|floor| h.vehicle_cabin_world(&p.vehicle, floor))
+                                .unwrap_or(pos)
+                        })
+                }
+                BusId::Ai(id) => crate::game_panels::hand_over::ai_wheel_floor(self, id),
+            };
+            let Some(h) = self.session.humans.as_ref() else {
                 return;
             };
-            // (without a cabin to go by, the wheel is where they stand)
-            let wheel = own.map(|p| {
-                h.driver_floor(&p.vehicle)
-                    .and_then(|floor| h.vehicle_cabin_world(&p.vehicle, floor))
-                    .unwrap_or(pos)
-            });
             // (any bus: the own, a timetable bus, another player's)
             match h.place_looked_at(bus, pos, look, wheel, 2.5) {
-                Some(Place::Wheel) => {
-                    if let Some(p) = self.player.as_mut() {
-                        seat_in_cab(p, None);
+                Some(Place::Wheel) => match bus {
+                    BusId::Player => {
+                        if let Some(p) = self.player.as_mut() {
+                            seat_in_cab(p, None);
+                        }
+                        self.sit_at_the_wheel();
                     }
-                    self.sit_at_the_wheel();
-                }
+                    BusId::Ai(id) => {
+                        crate::game_panels::take_control::ask(self, id);
+                    }
+                },
                 Some(Place::Seat(k)) => {
                     let f = self.session.on_foot.as_mut().unwrap();
                     f.seat = Some((bus, k));
