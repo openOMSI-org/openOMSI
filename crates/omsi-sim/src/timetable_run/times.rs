@@ -128,8 +128,40 @@ pub fn station_targets(
     trips: impl Iterator<Item = (Vec<i64>, String)>,
     name_of: impl Fn(i64) -> String,
 ) -> HashMap<i64, Vec<(String, HashSet<String>)>> {
+    station_targets_two_way(trips.map(|(s, t)| (s, t, false)), name_of)
+}
+
+/// [`station_targets`] where a trip of a track (`true`: a tram's or a train's) also runs the
+/// other way: the stations before a stop are targets too, for the buses that show the trip's
+/// first station as their destination. A map made for trams running one way only then has
+/// people for the trams that run back over it.
+pub fn station_targets_two_way(
+    trips: impl Iterator<Item = (Vec<i64>, String, bool)>,
+    name_of: impl Fn(i64) -> String,
+) -> HashMap<i64, Vec<(String, HashSet<String>)>> {
     let mut named: HashMap<i64, Vec<(String, HashSet<String>)>> = HashMap::new();
-    for (stations, terminus) in trips {
+    for (stations, terminus, two_way) in trips {
+        if two_way {
+            if let Some(first) = stations.first() {
+                let back = name_of(*first);
+                for (k, from) in stations.iter().enumerate() {
+                    let here = name_of(*from);
+                    let targets = named.entry(*from).or_default();
+                    for to in &stations[..k] {
+                        let to = name_of(*to);
+                        if to == here {
+                            continue;
+                        }
+                        match targets.iter_mut().find(|t| t.0 == to) {
+                            Some(t) => {
+                                t.1.insert(back.clone());
+                            }
+                            None => targets.push((to, HashSet::from_iter([back.clone()]))),
+                        }
+                    }
+                }
+            }
+        }
         for (k, from) in stations.iter().enumerate() {
             let here = name_of(*from);
             let targets = named.entry(*from).or_default();

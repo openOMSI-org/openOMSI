@@ -69,6 +69,7 @@ pub(super) fn lighting(
         cx.common.settings,
         cx.clock.clock.run_time as f32,
         &*cx.weather.sky,
+        cx.view.camera.as_ref().map(|c| c.position),
     )
 }
 
@@ -711,6 +712,21 @@ impl App {
         let vr_active = self.xr.vr.is_some();
         #[cfg(not(windows))]
         let vr_active = false;
+        // the mirrors of the scenery objects: for the camera, wherever it is and whoever it follows
+        if self.settings.mirror_size != 0 && self.settings.mirror_refresh != "off" && !vr_active {
+            if let Some(w) = self.world.as_ref() {
+                let view = (!self.settings.triple.enabled)
+                    .then(|| (*cam, s.config.width as f32 / s.config.height.max(1) as f32));
+                crate::camera_util::render_scenery_mirrors_from(
+                    r,
+                    scene,
+                    w,
+                    lighting,
+                    cam.position,
+                    view.as_ref(),
+                );
+            }
+        }
         let mirrors_shown = self.settings.mirror_size != 0
             && self.settings.mirror_refresh != "off"
             && (self.cam.in_cab

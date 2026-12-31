@@ -97,7 +97,15 @@ pub(crate) struct CameraUniform {
     /// y: how far behind the front of the `inside_*` box the roof of a van starts, seen from
     /// outside; else -1. z: 1 where the trees' shadows sway with them. w is free.
     pub(crate) ground: [f32; 4],
+    /// The tunnel tubes about (`Lighting::tunnels`, the nearest `TUNNEL_SEGS`), two vectors
+    /// each: [0] xyz the start (render-origin relative), w the half width; [1] xyz the end, w
+    /// the height plus 1 (0: none). See `tube_open`. Last, as every shader's copy
+    /// of this struct carries it.
+    pub(crate) tunnels: [[f32; 4]; TUNNEL_SEGS * 2],
 }
+
+/// How many tunnel tubes the camera uniform carries.
+pub(crate) const TUNNEL_SEGS: usize = 32;
 
 /// The period the sky's cloud patterns repeat with (m): 5 x the cloud field (14 km), 8 x
 /// its billow detail (8.75 km) and 28 x the high layer's (2.5 km) - the render origin is

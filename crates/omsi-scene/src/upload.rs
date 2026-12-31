@@ -95,6 +95,11 @@ impl World {
                     .chain(o.ot.lower_lods.iter().flat_map(|l| l.1.iter()))
             {
                 for m in mats {
+                    // (a scenery mirror's glass is drawn by the game, not read from a file)
+                    if !o.ot.sco.reflexion_cameras.is_empty() && mirror_index(&m.texture).is_some()
+                    {
+                        continue;
+                    }
                     push(&m.texture, &dirs, &mut names);
                     // and its copy in the `night` folder, which `type_gpu` looks for: left to
                     // the main thread, big night JPEGs of a mod map were decoded there, up to
@@ -347,6 +352,10 @@ impl World {
             let mut mats: Vec<MaterialId> = Vec::new();
             let by_slot = slot_overrides(o3d_mats, overrides);
             for (slot, m) in o3d_mats.iter().enumerate() {
+                // a mirror of the object: the glass shows what its camera draws, as it is
+                let mirror =
+                    mirror_index(&m.texture).filter(|i| *i < ot.sco.reflexion_cameras.len());
+                let mirror_tex = mirror.map(|i| self.scenery_mirror_texture(renderer, scene, key, i));
                 mats.push(Self::type_gpu_slot(
                     renderer,
                     scene,
@@ -360,6 +369,7 @@ impl World {
                     &by_slot[slot],
                     slot,
                     m,
+                    mirror_tex,
                 ));
             }
             let id = gpu.add_mesh(renderer, scene, mesh);
@@ -400,6 +410,7 @@ impl World {
         overrides: &[&MaterialDef],
         slot: usize,
         m: &omsi_o3d::Material,
+        mirror_tex: Option<TextureId>,
     ) -> MaterialId {
         let tex_of = |gpu: &mut GpuCache,
                       scene: &mut Scene,
@@ -418,7 +429,9 @@ impl World {
         let generated = slot_ov
             .iter()
             .any(|o| o.use_text_texture.is_some() || o.use_script_texture.is_some());
-        let tex = if is_null_texture(&m.texture) || generated {
+        let tex = if mirror_tex.is_some() {
+            mirror_tex
+        } else if is_null_texture(&m.texture) || generated {
             None
         } else {
             tex_of(gpu, scene, &m.texture, &mut t)

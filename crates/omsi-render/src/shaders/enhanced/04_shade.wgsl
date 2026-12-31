@@ -727,6 +727,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // Read it once after the early material returns, with the same taps and their order,
     // so that the fallback can compile fs_enhanced too.
     let surface_rt = rt_at(in.clip.xy, in.world);
+    // (the sun and the sky's light kept out of a tunnel's tube)
+    let tube = tube_open(in.world, n);
     // --- the sun
     if (sunlit) {
         var shadow = 0.0;
@@ -755,7 +757,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             shadow = shadow * sun_shadow_far(in.world, n);
         }
         // (only the beam casts the shadow: what the clouds scatter of it is the sky's, below)
-        let e_sun = enh.sun.rgb * (shadow * cloud * beam);
+        let e_sun = enh.sun.rgb * (shadow * cloud * beam * tube);
         if (thin) {
             // foliage: a crown of leaves facing every way, whose normals OMSI points up
             // only to light it evenly - lit by the sun from any side (the shadow map
@@ -861,6 +863,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (beam < 0.999 && enh.lights.w > 0.0) {
         sky_e = sky_e + sun_scattered(n, enh.sun.rgb * cloud * (1.0 - beam));
     }
+    sky_e = sky_e * tube;
     var in_e = mix(sky_e, cab_e * CAB_AMBIENT, 0.6 * in_cab);
     if (own_cab) {
         in_e = cab_e * CAB_BOUNCE + window_light(cab_p, n, camera.inside_a.w, camera.inside_b);
@@ -915,7 +918,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let lod = refl_rough * (enh.lights.x - 1.0);
     var env = vec3<f32>(0.0);
     if (!thin) {
-        env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w;
+        env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w * tube;
     }
     // the probe holds only the sky: in a street the low sky is hidden behind houses and
     // trees, which reflect about as much light as a quarter-white wall (without this every

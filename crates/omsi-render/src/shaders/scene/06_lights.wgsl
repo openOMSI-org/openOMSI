@@ -8,6 +8,8 @@
 // lib.rs `gpu_light`) always shine - the headlights lit no road at all in vanilla.
 fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
+    // (how much of `p` lies in a tunnel tube, found once, at the first lamp that asks)
+    var tube_gate = -1.0;
     let cell = camera.light_grid.z;
     let side = u32(camera.light_grid.w);
     if (cell <= 0.0 || side == 0u) {
@@ -72,6 +74,12 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
                 // the inner cone, fading to nothing at the outer one; nothing behind it
                 let c = dot(-d / max(dist, 0.01), l.dir.xyz);
                 k = smoothstep(l.dir.w, max(l.extra.x, l.dir.w + 1e-3), c);
+            }
+            if (l.dir.y > 0.5 && l.dir.w < -1.5) {
+                if (tube_gate < 0.0) {
+                    tube_gate = tunnel_lamp_gate(p, n);
+                }
+                k = k * tube_gate;
             }
             sum = sum + l.color.rgb * l.color.w * att * ndl * k;
         }

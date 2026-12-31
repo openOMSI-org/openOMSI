@@ -54,6 +54,8 @@ struct Camera {
     // normal map is supplied (Enhanced only)
     // z: 1 where the trees' shadows sway with them (`Lighting::moving_tree_shadows`)
     ground: vec4<f32>,
+    // (the tunnel tubes about, `CameraUniform::tunnels`: read by the scene shader only)
+    tunnels: array<vec4<f32>, 64>,
 };
 
 // 1 when the point lies inside the player's vehicle (its [boundingbox], shrunk a little so
@@ -179,6 +181,59 @@ fn own_vehicle_blocks_local(p_local: vec3<f32>, l: vec3<f32>) -> bool {
     let far = max(lo, hi);
     return min(1.0, min(far.x, min(far.y, far.z))) > max(0.0, max(near.x, max(near.y, near.z)));
 }
+
+// How much of the sun's and the sky's light a tube keeps out (`TUNNEL_DARKNESS` of the CPU side).
+const TUBE_DARKNESS: f32 = 0.88;
+
+// How much of the sun and the sky's light a surface at `p` with the normal `n` keeps: 1 in the
+// open, an eighth inside the tube of a tunnel (`CameraUniform::tunnels`: the sun does not reach
+// into it, and what leaks in at the mouths is a little). A tube is a prism as wide and high as
+// its profile, flat at its ends; what lies in it is dark - the road, the walls and ceiling
+// from inside, the vehicles - and what lies at its skin facing outwards (the roof, the outer
+// walls) is in the sun.
+fn tube_open(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    var inside = 0.0;
+    for (var k = 0; k < 32; k = k + 1) {
+        let a = camera.tunnels[k * 2];
+        let b = camera.tunnels[k * 2 + 1];
+        if (b.w < 0.5) {
+            break;
+        }
+        let hw = a.w + 0.1;
+        let top = b.w - 1.0;
+        let ab = b.xyz - a.xyz;
+        let len2 = max(dot(ab.xy, ab.xy), 0.0001);
+        let t = dot(p.xy - a.xy, ab.xy) / len2;
+        let foot = a.xy + ab.xy * t;
+        let floor_z = a.z + ab.z * clamp(t, 0.0, 1.0);
+        let d = length(p.xy - foot);
+        if (d > hw + 0.3) {
+            continue;
+        }
+        let beyond = max(max(-t, t - 1.0), 0.0) * sqrt(len2);
+        let dz = p.z - floor_z;
+        var w = (1.0 - smoothstep(hw, hw + 0.3, d)) * (1.0 - smoothstep(0.0, 0.4, beyond));
+        w = w * smoothstep(-1.5, -0.5, dz) * (1.0 - smoothstep(top + 0.3, top + 0.8, dz));
+        // (at the skin, a surface that faces away from the tube's middle is its outside)
+        let rel = vec3<f32>(p.xy - foot, dz - top * 0.5);
+        if ((d > hw - 1.0 || dz > top - 1.0) && dot(n, rel) > 0.15 * length(rel)) {
+            w = 0.0;
+        }
+        inside = max(inside, w);
+        if (inside > 0.999) {
+            break;
+        }
+    }
+    return 1.0 - TUBE_DARKNESS * inside;
+}
+
+// A lamp inside a tunnel's tube (a `[tunnellight]`, or any lamp set there; marked by the CPU:
+// `dir.y` 1) lights what lies in the tube only: how much of `p` lies inside a tube. Its light
+// does not pass the tunnel's walls and the ground over it to the buildings and trees above.
+fn tunnel_lamp_gate(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    return clamp((1.0 - tube_open(p, n)) / TUBE_DARKNESS, 0.0, 1.0);
+}
+
 
 // 1 where the weather reaches the point. The cab test above reaches 0.6 m below the
 // vehicle's box so that the floor stays dry, and that takes in the road under the bus as

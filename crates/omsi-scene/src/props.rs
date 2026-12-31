@@ -604,15 +604,18 @@ impl World {
         let mut parked = Vec::new();
         let mut coronas = Vec::new();
         let mut lights = Vec::new();
+        let mut tunnel_lights = Vec::new();
         let mut lamps = Vec::new();
         let mut night = Vec::new();
         let mut modes = Vec::new();
         let mut petrol = Vec::new();
         let mut reverb = Vec::new();
+        let mut mirrors = Vec::new();
         for k in keys {
             let s = &states[k];
             petrol.extend(s.petrol_stations.iter().copied());
             reverb.extend(s.reverb_zones.iter().copied());
+            mirrors.extend(s.mirrors.iter().cloned());
             stops.extend(s.bus_stops.iter().cloned());
             waiting.extend(s.waiting_places.iter().cloned());
             for b in &s.obstacles {
@@ -624,6 +627,7 @@ impl World {
             }
             coronas.extend(s.coronas.iter().cloned());
             lights.extend(s.lights.iter().cloned());
+            tunnel_lights.extend(s.tunnel_lights.iter().cloned());
             lamps.extend(s.light_objects.iter().cloned());
             night.extend(s.night_slots.iter().cloned());
             modes.extend(s.night_modes.iter().cloned());
@@ -644,7 +648,9 @@ impl World {
             })
         });
         *self.static_coronas.lock() = coronas;
+        *self.scenery_mirrors.lock() = mirrors;
         *self.static_lights.lock() = lights;
+        *self.static_tunnel_lights.lock() = tunnel_lights;
         *self.light_objects.lock() = lamps;
         *self.night_slots.lock() = night;
         *self.night_modes.lock() = modes;

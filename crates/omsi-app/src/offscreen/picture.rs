@@ -115,6 +115,7 @@ impl Offscreen<'_> {
             settings,
             args.drive.unwrap_or(0.0) + service_seconds as f32,
             sky,
+            None,
         );
         // OMSI_CONDENSATION=<minutes>,<people>[,engine 0/1]: the cabin air and the condensation
         // on the player's glass after that long with that many aboard

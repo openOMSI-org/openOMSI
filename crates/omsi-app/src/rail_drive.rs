@@ -581,9 +581,15 @@ impl RailDrive {
             let trail = &self.trail;
             let u = self.u;
             let r_probe = self.probe();
+            // (the parts are looked for along the track with the points as the vehicle takes them
+            // - its indicator, the switches as they are set - or a part ahead of the origin took
+            // the straightest way at a fork while the vehicle took the other, and it jumped
+            // between the two with every frame)
+            let scen = std::cell::RefCell::new(&mut *scenery);
             let probe = |d: f64| {
                 let mut probe = r_probe.clone();
-                probe.step(net, None, -d as f32, 0);
+                let mut s = scen.borrow_mut();
+                probe.step(net, Some((world, &mut **s)), -d as f32, blinker);
                 Some(net.lanes[probe.lane].at(probe.s).0)
             };
             // (a part may run ahead of the vehicle's origin - a bogie frame under its front
@@ -775,6 +781,9 @@ impl RailDrive {
                 (i, turn)
             })
             .collect();
+        // (a lane another candidate leads on to is no way of its own, see `direct_branches`)
+        let direct = net.direct_branches(&rails.iter().map(|r| r.0).collect::<Vec<_>>(), forward);
+        rails.retain(|r| direct.contains(&r.0));
         if rails.len() <= 1 {
             return rails.first().map(|r| r.0);
         }
@@ -783,7 +792,7 @@ impl RailDrive {
             1 => (rails.first().map(|r| r.0), true),
             2 => (rails.last().map(|r| r.0), true),
             _ => match rails.iter().find(|(i, _)| {
-                net.lanes[*i].key.and_then(|k| {
+                points_of(net, *i).and_then(|k| {
                     world
                         .as_mut()
                         .and_then(|(w, s)| w.switch_set_to(s, k.id, k.path))
@@ -800,11 +809,31 @@ impl RailDrive {
             },
         };
         let chosen = chosen?;
-        if let (true, Some(k), Some((w, s))) = (throw, net.lanes[chosen].key, world) {
+        if let (true, Some(k), Some((w, s))) = (throw, points_of(net, chosen), world) {
             w.set_switches(s, &[(k.id, k.path)]);
         }
         Some(chosen)
     }
+}
+
+/// The points a lane stands for: its own switch path, or - for the short piece that starts a
+/// branch (1 to 2 m, it leads on to the branch's own path) - the path of the branch it leads on to.
+fn points_of(net: &Network, lane: usize) -> Option<omsi_sim::traffic::LaneKey> {
+    let own = net.switch_key(lane);
+    let l = &net.lanes[lane];
+    if l.length() < 3.0 {
+        let on: Vec<_> = l
+            .next
+            .iter()
+            .filter(|&&n| n != lane)
+            .filter_map(|&n| net.switch_key(n))
+            .filter(|k| Some((k.id, k.path)) != own.map(|o| (o.id, o.path)))
+            .collect();
+        if on.len() == 1 {
+            return Some(on[0]);
+        }
+    }
+    own
 }
 
 /// How far ahead (m) `change_switch` looks for points.
@@ -898,7 +927,7 @@ pub(crate) fn change_switch(
     let states: Vec<Option<bool>> = branches
         .iter()
         .map(|(i, _)| {
-            let key = net.lanes[*i].key?;
+            let key = net.switch_key(*i)?;
             world.switch_set_to(scenery, key.id, key.path)
         })
         .collect();
@@ -914,9 +943,13 @@ pub(crate) fn change_switch(
         return cannot();
     }
     let (next, way) = omsi_sim::traffic::next_branch(&branches, set);
-    let Some(key) = net.lanes[branches[next].0].key else {
+    let Some(key) = net.switch_key(branches[next].0) else {
         return cannot();
     };
+    // (a switch a crossing's light program drives is where the program has put it)
+    if scenery.lamps.drives_switch(key.id) {
+        return cannot();
+    }
     world.set_switches(scenery, &[(key.id, key.path)]);
     match Thrown::from(world.switch_set_to(scenery, key.id, key.path)) {
         Thrown::Moved => {}

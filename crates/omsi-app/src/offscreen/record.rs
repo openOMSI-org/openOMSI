@@ -107,7 +107,6 @@ impl Offscreen<'_> {
     pub(super) fn lighting_now(&mut self, cam: &Camera) -> omsi_render::Lighting {
         let daylight = omsi_sim::Daylight::compute(&self.run_clock, self.envir.as_ref());
         let driven = self.player.as_ref().map(|p| &p.vehicle);
-        let _ = cam;
         let mut lighting = steps::picture_lighting(
             &daylight,
             Some(&self.weather),
@@ -121,6 +120,7 @@ impl Offscreen<'_> {
             &self.settings,
             self.run_clock.run_time as f32,
             &self.sky,
+            Some(cam.position),
         );
         if omsi_cfg::flags::OMSI_RECORD.is_set() {
             // (a film's trees move by the film's time, however long a picture takes)

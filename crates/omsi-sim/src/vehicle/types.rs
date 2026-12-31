@@ -132,8 +132,19 @@ pub fn builtin_vars(root: &Path) -> Vec<String> {
     // the ramp or lift (openOMSI's): the engine asks `PAX_Ramp_Req`, the script
     // answers `PAX_Ramp_Ready` - last, so no variable above moves
     v.extend(["PAX_Ramp_Req".into(), "PAX_Ramp_Ready".into()]);
+    // the joints past Omsi.exe's four (a train of up to `ARTICULATIONS + 1` cars), at the very end
+    for i in 4..ARTICULATIONS {
+        for n in ["alpha", "beta", "gamma"] {
+            v.push(format!("articulation_{i}_{n}"));
+        }
+    }
     v
 }
+
+/// How many joints (`articulation_<n>_alpha` ...) a train of coupled cars has variables for:
+/// Omsi.exe's four, and the rest after them.
+pub const ARTICULATIONS: usize = 12;
+
 pub fn has_program_varlist(root: &Path) -> bool {
     omsi_cfg::vfs::is_file(&omsi_cfg::resolve_path(
         root,

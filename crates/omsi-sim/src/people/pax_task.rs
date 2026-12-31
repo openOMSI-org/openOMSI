@@ -647,10 +647,50 @@ impl PeopleSim {
                         let short =
                             self.short_rides_stand && short_ride(p.dest.as_deref(), p.ride_km);
                         let carry = self.people[i].carry;
-                        let roomy = self.roomy(carry, bn.id, &bn.cabin, &off);
-                        let place = self
-                            .pick_place(i, bn, &roomy, short)
-                            .or_else(|| self.pick_place(i, bn, &off, short));
+                        // The place is looked for first in the sections of the door nearest the
+                        // passenger (an open one before a shut one): a place of another car of
+                        // a train would have them walk past the open doors of this one to the
+                        // doors of that one. Only without a free place there: any.
+                        let here = bn.to_local(p.pos);
+                        let door_open = |k: usize| bn.entry_open.get(k).copied().unwrap_or(false);
+                        let near = |only_open: bool| {
+                            bn.cabin
+                                .entries
+                                .iter()
+                                .enumerate()
+                                .filter(|(k, door)| {
+                                    door.point.is_some()
+                                        && entry_on_platform(side, door.side)
+                                        && (!only_open || door_open(*k))
+                                })
+                                .min_by(|a, b| {
+                                    a.1.inside
+                                        .distance(here)
+                                        .total_cmp(&b.1.inside.distance(here))
+                                })
+                                .map(|(_, door)| door.group)
+                        };
+                        let near_group = if bn.cabin.groups > 1 {
+                            near(true).or_else(|| near(false))
+                        } else {
+                            None
+                        };
+                        let near_off: Option<Vec<bool>> = near_group.map(|g| {
+                            off.iter()
+                                .zip(&bn.cabin.seats)
+                                .map(|(o, seat)| *o || seat.group != g)
+                                .collect()
+                        });
+                        let mut place = None;
+                        for mask in near_off.iter().chain(std::iter::once(&off)) {
+                            let roomy = self.roomy(carry, bn.id, &bn.cabin, mask);
+                            place = self
+                                .pick_place(i, bn, &roomy, short)
+                                .or_else(|| self.pick_place(i, bn, mask, short));
+                            if place.is_some() {
+                                break;
+                            }
+                        }
                         if let Some(k) = place {
                             self.take_place(i, k, bn, &off);
                             if !self.pax(i).unwrap().is_inspector {

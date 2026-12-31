@@ -327,10 +327,20 @@ impl World {
             if (ot.sco.only_editor || ot.meshes.is_empty()) && !drive_only {
                 // invisible sound sources (ambient sound objects) and children of a
                 // crossing naming one of its lights still run their script
-                if let (Some(program), Some(light_parent)) = (
-                    &ot.program,
-                    hidden_script(&ot, o, &index.traffic_light_parents),
-                ) {
+                // (and the switch with no mesh of its own - an invisible set of points whose
+                // `Switch` variable the trains and the J key set: without it the points could
+                // not be set and the trains took the straightest way whatever the setting)
+                let switch_obj = ot.sco.path_switch_dir.iter().any(|d| d.is_some());
+                let hidden = hidden_script(&ot, o, &index.traffic_light_parents)
+                    .or_else(|| switch_obj.then_some(None));
+                if switch_obj && ot.program.is_none() {
+                    log::info!(
+                        "switch object {} (id {}) has a [switchdir] but no script: its points cannot be set",
+                        ot.sco.path.display(),
+                        o.id
+                    );
+                }
+                if let (Some(program), Some(light_parent)) = (&ot.program, hidden) {
                     let inst = omsi_sim::scenery::SceneryInstance::new(
                         program.clone(),
                         &ot.mesh_defs(),
@@ -465,6 +475,7 @@ impl World {
                 o.key,
                 &self.publisher_texture_dirs,
             );
+            object_mirrors(&mut state, &ot, pos, xf);
             if debug_objects {
                 let kind = match (&o.place, o.map_object) {
                     (Placement::Attached { .. }, _) => "attachObj",
@@ -1137,6 +1148,34 @@ fn object_lamp(
     }
 }
 
+/// The mirrors of a placed object: its `.sco`'s `[add_camera_reflexion]` (and `_2`) cameras,
+/// seven or eight numbers each (x y z in the object's frame, the distance, the field of view,
+/// the yaw and the pitch of the glass's face, the radius), numbered from 0 as the model's
+/// `reflexion<n>.bmp` names them (openOMSI: scenery has no mirrors in the original).
+fn object_mirrors(state: &mut TileState, ot: &Arc<ObjectType>, pos: DVec3, xf: Mat4) {
+    for (index, rc) in ot.sco.reflexion_cameras.iter().enumerate() {
+        let v = &rc.values;
+        if v.len() < 7 {
+            continue;
+        }
+        state.mirrors.push(SceneryMirror {
+            type_key: Arc::as_ptr(ot) as usize,
+            index,
+            pos,
+            xf,
+            camera: omsi_vehicle::Camera {
+                pos: [v[0], v[1], v[2]],
+                dist: v[3],
+                fov: v[4],
+                yaw: v[5],
+                pitch: v[6],
+                extra: v.get(7).copied(),
+                fixed: false,
+            },
+        });
+    }
+}
+
 /// The sprites and `[maplight]`s of a placed object.
 fn object_lights(
     state: &mut TileState,
@@ -1243,6 +1282,25 @@ fn object_lights(
                 .lights
                 .push(light(held, glow, omsi_render::LightMode::Both));
         }
+    }
+    // the `[tunnellight]`s: lit by day too, a street lamp's reach as a bare `[maplight]` has
+    for ml in &ot.sco.tunnel_lights {
+        let p = xf.transform_point3(glam::Vec3::from(ml.pos)).as_dvec3() + pos;
+        let core = if ml.radius <= 6.0 {
+            ml.radius.max(12.0)
+        } else {
+            ml.radius.max(0.5).min(15.0)
+        };
+        state.tunnel_lights.push(omsi_render::PointLight {
+            position: p,
+            radius: core * 6.0,
+            color: ml.color,
+            intensity: 1.0,
+            core,
+            housed: true,
+            mode: omsi_render::LightMode::Both,
+            ..Default::default()
+        });
     }
 }
 

@@ -328,6 +328,7 @@ impl Renderer {
                 .options
                 .light_shadows
                 .min(1 + u8::from(self.shadows.lamp_atlas.has_cubes())),
+            tunnels: &lighting.tunnels,
         };
         let (grid, lamp_shadows) = self.prepare_lights(
             scene,
@@ -671,14 +672,19 @@ impl Renderer {
             sun_dir: lighting
                 .sun_dir
                 .normalize()
-                .extend(lighting.sun_intensity)
+                .extend(
+                    lighting.sun_intensity
+                        * crate::lighting::open_sky_share(lighting.global_enclosed()),
+                )
                 .to_array(),
-            ambient: ambient.extend(lighting.snow.clamp(0.0, 1.0)).to_array(),
+            ambient: (ambient * crate::lighting::open_sky_share(lighting.global_enclosed()))
+                .extend(lighting.snow.clamp(0.0, 1.0))
+                .to_array(),
             fog: fog_color.extend(lighting.fog_density).to_array(),
             sun_color: sun_color
                 .extend(lighting.night_maps.unwrap_or(lighting.night))
                 .to_array(),
-            sky_color: secondary
+            sky_color: (secondary * crate::lighting::open_sky_share(lighting.global_enclosed()))
                 .extend(if lighting.classic && !enhanced {
                     1.0
                 } else {
@@ -848,6 +854,27 @@ impl Renderer {
             glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
             ground: ground_uniform(lighting, camera.position),
+            tunnels: {
+                // (the nearest tubes' pieces, from the camera's place to the piece's middle)
+                let mut near: Vec<&TunnelSeg> = lighting.tunnels.iter().collect();
+                near.sort_by(|a, b| {
+                    let d = |t: &TunnelSeg| {
+                        // (to the piece's nearest point: a long piece's middle may lie far off)
+                        let ab = t.b - t.a;
+                        let u = ((camera.position - t.a).dot(ab) / ab.length_squared().max(1e-6))
+                            .clamp(0.0, 1.0);
+                        (t.a + ab * u - camera.position).length_squared()
+                    };
+                    d(a).total_cmp(&d(b))
+                });
+                let mut out = [[0.0f32; 4]; TUNNEL_SEGS * 2];
+                for (k, t) in near.into_iter().take(TUNNEL_SEGS).enumerate() {
+                    let (a, b) = ((t.a - ro).as_vec3(), (t.b - ro).as_vec3());
+                    out[k * 2] = [a.x, a.y, a.z, t.half_width];
+                    out[k * 2 + 1] = [b.x, b.y, b.z, t.height + 1.0];
+                }
+                out
+            },
         }
     }
 

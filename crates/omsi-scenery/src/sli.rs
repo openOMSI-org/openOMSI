@@ -95,6 +95,9 @@ pub struct Spline {
     pub third_rail: Vec<ThirdRail>,
     pub half_cant_width: Option<f32>,
     pub only_editor: bool,
+    /// `[tunnel]` (openOMSI): the spline is a tunnel's tube, whatever its file is called - the
+    /// sun and the sky's light stay out of it, the ambience sounds as a tunnel's.
+    pub tunnel: bool,
     /// `[terrainholeprofile]`s with their `[terrainholeprofilepnt]`s (x across, height, and
     /// how far an end of the hole stands off the spline's end): the outline a spline laid
     /// with `[spline_terrain_align]` cuts out of the ground. None given, Omsi.exe makes them
@@ -222,6 +225,7 @@ impl Spline {
                 }
                 "halfcantwidth" => s.half_cant_width = Some(r.f32()),
                 "onlyeditor" => s.only_editor = true,
+                "tunnel" => s.tunnel = true,
                 // (a point goes to the last profile begun, Omsi.exe 0x5ad923: none begun, it
                 // is dropped)
                 "terrainholeprofile" => s.terrain_hole_profiles.push(Vec::new()),

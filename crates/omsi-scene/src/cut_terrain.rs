@@ -922,10 +922,11 @@ impl World {
         }
         g.houses = omsi_geometry::Houses::new(tile_size() as f32, houses.iter().copied());
         if let Some(q) = q {
-            for (kind, speed, points) in &q.sound_lines {
+            for (kind, speed, half, points) in &q.sound_lines {
                 g.lines.push(omsi_geometry::SoundLine {
                     kind: *kind,
                     speed: speed.unwrap_or(50.0),
+                    half: *half,
                     points: points.iter().map(|w| local(*w)).collect(),
                 });
             }

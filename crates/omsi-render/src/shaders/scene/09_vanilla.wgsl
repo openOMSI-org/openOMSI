@@ -196,15 +196,16 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // three lights like the original: direct sun (A), light from above (B), ambient (C)
     let from_above = 0.5 + 0.5 * n.z;
     // (the shadow map's offset by the mesh's own normal: bent by a normal map, the bumps
-    // shadowed themselves in a speckle)
-    let shadow = sun_shadow(in.world, geo_n, mode > 0.5 && mode < 1.5);
+    // shadowed themselves in a speckle; the sun and the sky's light kept out of a tunnel's tube)
+    let tube = tube_open(in.world, n);
+    let shadow = sun_shadow(in.world, geo_n, mode > 0.5 && mode < 1.5) * tube;
     // screen-space ambient occlusion darkens the indirect light (sky and ambient) in
     // corners, under the bus, between the seats - not the sun, which the shadow map handles
-    var ao = 1.0;
+    var ao = tube;
     // (not on a blended surface: the AO is the opaque depth's, and a translucent door
     // showed the shade of what stood behind it)
     if (!PANE && camera.clouds.w > 0.5 && mode < 1.5) {
-        ao = ao_at(in.clip.xy, in.world);
+        ao = ao_at(in.clip.xy, in.world) * tube;
     }
     // (and the PBR set's own occlusion map, on the same indirect light)
     ao = ao * pbr.ao;

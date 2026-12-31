@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// A rail lane's start this close to another one's end is the joint that lane means (m).
+const EXACT_JOINT: f64 = 0.15;
+
 impl Network {
     pub(super) fn can_link(&self, from: usize, to: usize, tol: f64) -> bool {
         let (Some(a), Some(b)) = (self.lanes.get(from), self.lanes.get(to)) else {
@@ -15,6 +18,35 @@ impl Network {
         (s - e).truncate().length() <= tol
             && wrap_deg(b.start_heading() - a.end_heading()).abs() < 40.0
             && (s.z - e.z).abs() < 3.0
+    }
+
+    /// A track end joins what starts on it. Where a rail lane has a start exactly there, the
+    /// ones merely near are no way on: an English switch's two diagonals cross in the middle,
+    /// and the short piece of one ends 0.25 to 0.8 m from where the other one's pieces start,
+    /// at 30 degrees - joined too, a train on one diagonal left the crossing along the other.
+    /// (A bare tolerance of 1.5 m is for the sloppy joints between pieces that have no exact
+    /// one.) Both the first linking and the one after more tiles are loaded use this.
+    pub(super) fn exact_rail_joints(&self, from: usize, mut found: Vec<usize>) -> Vec<usize> {
+        let end = self.lanes[from].end();
+        let eh = self.lanes[from].end_heading();
+        let gap = |j: usize| (self.lanes[j].start() - end).truncate().length();
+        if self.lanes[from].kind == LaneKind::Rail && found.iter().any(|&j| gap(j) < EXACT_JOINT) {
+            // (a near start that carries straight on - a loose joint - stays: only the ones that
+            // turn away from the track's way are no joint of it)
+            // (and one that starts behind the end is no continuation at all: a switch's branch
+            // piece ends 1.4 m on from where its straight lane starts, and linked to it the
+            // vehicle took the piece and was thrown back 1.4 m onto the straight lane)
+            let (sin, cos) = f64::from(eh).to_radians().sin_cos();
+            let behind = |j: usize| {
+                let g = (self.lanes[j].start() - end).truncate();
+                g.x * sin + g.y * cos < -0.05
+            };
+            found.retain(|&j| {
+                gap(j) < EXACT_JOINT
+                    || (wrap_deg(self.lanes[j].start_heading() - eh).abs() < 12.0 && !behind(j))
+            });
+        }
+        found
     }
 
     /// The lanes among `candidates` that `from` leads into.
@@ -790,6 +822,7 @@ impl Network {
                 }
             }
             let has_candidates = !found.is_empty();
+            found = self.exact_rail_joints(i, found);
             found = self.link_targets(i, found, tol);
             if !has_candidates && omsi_cfg::flags::OMSI_DEBUG_UNLINKED.is_set() {
                 // a lane end with a start of its kind near it that was not taken

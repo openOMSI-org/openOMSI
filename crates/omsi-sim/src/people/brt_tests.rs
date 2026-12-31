@@ -574,6 +574,7 @@ fn brt_articulated_rear_uses_its_rotated_frame_at_a_two_sided_platform() {
         heading: -0.4_f64.to_degrees(),
         offset: Vec3::new(0.0, -10.0, 0.0),
         joint_y: -5.0,
+        step: false,
         half: DVec2::new(1.25, 4.5),
         centre: DVec2::ZERO,
     });

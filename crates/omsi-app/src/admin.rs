@@ -804,6 +804,12 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
 /// it last stood, where there is no ground - is put back there.
 pub(crate) fn guard_fall(app: &mut App, dt: f32) {
     let Some(p) = app.player.as_ref() else { return };
+    // (a tram on rails is held by its lane, whose height is the rails': in a tunnel, under
+    // a terrain with no surface of the drive probe, it is not fallen - it was put back
+    // to the stop again and again, and jumped about)
+    if p.rail_bound {
+        return;
+    }
     let at = p.vehicle.position;
     // the ground under the bus (the face at or below it: on a car park's lower level the
     // building's roof is not its ground - measured from the roof, a bus driving under it

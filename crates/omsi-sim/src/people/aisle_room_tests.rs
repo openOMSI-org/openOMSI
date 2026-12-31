@@ -180,6 +180,7 @@ fn the_rear_section_has_its_own_walls() {
         heading: 0.0,
         offset: Vec3::new(0.0, -10.0, 0.0),
         joint_y: -6.0,
+        step: false,
         half: DVec2::new(1.25, 3.5),
         centre: DVec2::ZERO,
     });

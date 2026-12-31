@@ -1072,6 +1072,7 @@ alpha. OMSI lets puffs fall through the road, so the road cuts them off in a str
 - `[spotlight]` (vehicle): position, direction, rgb, range, inner, outer. The active one is
   chosen by `Spot_Select` (negative = none).
 - `[interiorlight] variable range r g b x y z`.
+- `[tunnellight]` (openOMSI): the seven lines of a `[maplight]`, and it burns by day as well.
 - `[maplight] x y z r g b radius` (scenery): a point light at night, full within `radius`,
   inverse-square beyond, out of range at six times it. The colour is the brightness: a petrol
   station's sign declares 0.1 red over 20 m.

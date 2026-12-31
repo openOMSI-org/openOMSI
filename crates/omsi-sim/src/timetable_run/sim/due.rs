@@ -61,10 +61,13 @@ impl ScheduleSim {
                     continue;
                 }
                 let here = name_of(*sid);
+                // (a track's trip is also driven the other way: the stations before are
+                // destinations too)
+                let two_way = self.runs_on_track(&self.data.trips[d.trip]);
                 let goes_on: HashSet<String> = stations
                     .iter()
                     .enumerate()
-                    .skip(k + 1)
+                    .filter(|(j, _)| *j > k || (two_way && *j < k))
                     .filter(|(j, _)| tt.stops.get(*j).copied().unwrap_or(true))
                     .map(|(_, to)| name_of(*to))
                     .filter(|to| *to != here)

@@ -139,6 +139,26 @@ impl World {
         g.get(&index).cloned().unwrap_or_default()
     }
 
+    /// Render texture of mirror `i` of the scenery object type `type_key` (its `.sco`'s
+    /// `[add_camera_reflexion]` number `i`, named `reflexion<i>.bmp` on its model): created on
+    /// first use, as large as the `mirror_size` setting says.
+    pub fn scenery_mirror_texture(
+        &self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        type_key: usize,
+        i: usize,
+    ) -> TextureId {
+        let mut g = self.scenery_mirror_textures.lock();
+        if let Some(t) = g.get(&(type_key, i)) {
+            return *t;
+        }
+        let n = self.settings.mirror_size().clamp(64, 2048);
+        let t = renderer.add_render_texture(scene, n, n);
+        g.insert((type_key, i), t);
+        t
+    }
+
     /// Render texture of mirror `i` (created on first use, as large as the `mirror_size`
     /// setting says).
     pub fn mirror_texture(&self, renderer: &Renderer, scene: &mut Scene, i: usize) -> TextureId {
@@ -154,6 +174,18 @@ impl World {
         g[i] = Some(t);
         t
     }
+}
+
+/// A mirror of a placed scenery object: camera number `index` of the type `type_key` (the
+/// pointer of its `ObjectType`), set up at `pos` and turned by `xf`. The camera is the
+/// `.sco`'s `[add_camera_reflexion]` / `[add_camera_reflexion_2]`, in the object's frame.
+#[derive(Clone, Debug)]
+pub struct SceneryMirror {
+    pub type_key: usize,
+    pub index: usize,
+    pub pos: DVec3,
+    pub xf: Mat4,
+    pub camera: omsi_vehicle::Camera,
 }
 
 /// A light map that is white all over (the LED panels' `vmatrix_leer_led_LM.png`, one white
@@ -908,7 +940,7 @@ pub struct StagedTile {
     pub(super) street_points: Vec<DVec3>,
     /// What sounds along the tile's splines: its road lanes and railway tracks (with their
     /// speed limit), its overhead wires and tunnels - world points every few metres.
-    pub(super) sound_lines: Vec<(omsi_geometry::LineKind, Option<f32>, Vec<DVec3>)>,
+    pub(super) sound_lines: Vec<(omsi_geometry::LineKind, Option<f32>, [f32; 2], Vec<DVec3>)>,
     pub(super) objects: Vec<StagedObject>,
     /// The spline attachment rows `[attachObj]` records can hang on: (row id, where its first
     /// object stands, the row's own type - a car park row's, not its car's).
@@ -1130,6 +1162,8 @@ pub struct TileState {
     pub mesh_obstacles: Vec<omsi_sim::collision::MeshObstacle>,
     pub coronas: Vec<StaticCorona>,
     pub lights: Vec<omsi_render::PointLight>,
+    /// The `[tunnellight]`s: they burn by day as well.
+    pub tunnel_lights: Vec<omsi_render::PointLight>,
     pub light_objects: Vec<LightObject>,
     pub night_slots: Vec<(usize, usize, MaterialId, MaterialId)>,
     /// The tile's objects whose night textures follow a `[NightMapMode]` timetable.
@@ -1146,6 +1180,8 @@ pub struct TileState {
     pub parked_cars: Vec<(i64, DVec3, f64)>,
     /// The tile's echoing places (see `World::reverb_zones`).
     pub reverb_zones: Vec<(omsi_sim::collision::Obb, f32, f32)>,
+    /// The tile's scenery mirrors (see `World::scenery_mirrors`).
+    pub mirrors: Vec<SceneryMirror>,
     pub gpu: TileGpu,
 }
 
