@@ -4,6 +4,7 @@
 //! summary" turns it off; the quick menu's statistics tile shows the last one again.
 
 use glam::Vec2;
+use omsi_career::eco::Eco;
 use omsi_career::journey::{TripSummary, hms};
 use omsi_career::score::{Grade, Part, Score};
 use omsi_settings_ui::menu::{rail_button, session_button};
@@ -606,12 +607,40 @@ fn figures(ui: &mut Ui, rep: &TripReport, r: Rect, phone: bool) -> f32 {
         rows.extend(t.consumption().into_iter().map(|(n, v)| (named(n), v)));
     }
     let mut tall = list(ui, rep, r, phone, "", &rows);
+    if let Some(eco) = s.tally.as_ref().and_then(Eco::of) {
+        let gap = if tall > 0.0 { 10.0 } else { 0.0 };
+        let at = Rect::new(r.x, r.y + tall + gap, r.w, 0.0);
+        tall += gap + economy(ui, rep, at, phone, &eco);
+    }
     for added in &rep.added {
         let gap = if tall > 0.0 { 10.0 } else { 0.0 };
         let at = Rect::new(r.x, r.y + tall + gap, r.w, 0.0);
         tall += gap + list(ui, rep, at, phone, &added.title, &added.rows);
     }
     tall
+}
+
+/// The eco mark, what it is made of, and a tip under it.
+fn economy(ui: &mut Ui, rep: &TripReport, r: Rect, phone: bool, eco: &Eco) -> f32 {
+    let rows: Vec<(String, String)> = (eco.rows().into_iter())
+        .map(|(label, value)| (tr(label).into_owned(), value))
+        .collect();
+    let tall = list(ui, rep, r, phone, "", &rows);
+    let Some(worst) = eco.worst else {
+        return tall;
+    };
+    let pad = sizes(phone).0;
+    let tip = lines(ui, worst.tip(), r.w - 2.0 * pad, 13.0, Weight::Regular);
+    let under = Rect::new(r.x, r.y + tall + 6.0, r.w, 16.0 + 18.0 * tip.len() as f32);
+    roll(ui, rep, under, PANELS[3]);
+    let ink = th().ink_2.alpha(rep.along(REVEAL, 0.4));
+    for (k, line) in tip.iter().enumerate() {
+        let y = under.y + 8.0 + 18.0 * k as f32;
+        let at = Rect::new(r.x + pad, y, r.w - 2.0 * pad, 18.0);
+        ui.text_in(line, at, 13.0, Weight::Regular, ink, Align::Left);
+    }
+    ui.pop_clip();
+    tall + 6.0 + under.h
 }
 
 /// Where a row's label and value go: a value too long for the row leaves the label the room

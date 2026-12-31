@@ -926,7 +926,7 @@ impl World {
             for (kind, speed, points) in &q.sound_lines {
                 g.lines.push(omsi_geometry::SoundLine {
                     kind: *kind,
-                    speed: *speed,
+                    speed: speed.unwrap_or(50.0),
                     points: points.iter().map(|w| local(*w)).collect(),
                 });
             }

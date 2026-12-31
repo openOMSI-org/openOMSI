@@ -57,8 +57,20 @@ impl PeopleSim {
         self.keep_tip_up_seats_folded(buses, bus_ix);
         self.seats_come_free(buses, bus_ix);
         let player = bus_ix.get(&BusId::Player).map(|k| &buses[*k]);
+        let serving = player
+            .filter(|b| b.speed.abs() < 1.0 && b.entry_open.iter().chain(&b.exit_open).any(|&o| o))
+            .and_then(|b| at_stops.get(&b.id)?.next);
+        if self.alightings.map(|(id, _)| id) != serving {
+            if let Some((id, count)) = self.alightings {
+                let name = self.stops.get(&id).map_or("", |s| s.name.as_str());
+                log::info!("player bus at stop {id} '{name}': {count} got off");
+            }
+            self.alightings = serving.map(|id| (id, 0));
+        }
         let near = at_stops.get(&BusId::Player).map_or(&[][..], |r| &r.near);
         self.missed_stop_complaints(player, near);
+        self.lost_property_frame(player, near);
+        self.loud_tick(dt, buses, bus_ix, world);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
         self.make_aisle_room(dt, buses, bus_ix);
         // (`remove` as a mask, brought up to date with what was added to it before each

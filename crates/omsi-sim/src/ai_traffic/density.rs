@@ -413,13 +413,13 @@ mod tests {
         use crate::ai_traffic::lateral_tests::street;
         let road = |x: f64, y: f64, density: f32| {
             let mut l = street(x, y, 0.0, 100.0);
-            (l.source, l.speed_limit_kmh, l.density) = (1, 100.0, density);
+            (l.source, l.speed_limit_kmh, l.density) = (1, Some(100.0), density);
             l
         };
         // the fast lane, the closed one beside it, and the first half of what lies on that
         let half = |y: f64| {
             let mut l = street(0.0, y, 0.0, 50.0);
-            (l.source, l.speed_limit_kmh, l.density) = (1, 100.0, 1.0);
+            (l.source, l.speed_limit_kmh, l.density) = (1, Some(100.0), 1.0);
             l
         };
         let mut net = crate::ai_traffic::lateral_tests::net_of(
@@ -449,7 +449,7 @@ mod tests {
         use crate::ai_traffic::lateral_tests::{net_of, street};
         let road = |x: f64, density: f32| {
             let mut l = street(x, 0.0, 0.0, 100.0);
-            (l.source, l.speed_limit_kmh, l.density) = (1, 100.0, density);
+            (l.source, l.speed_limit_kmh, l.density) = (1, Some(100.0), density);
             l
         };
         let lanes = vec![

@@ -1,0 +1,5 @@
+# Elsterplatz towards Einsteindorf: stop at the bus stop, close to the kerb
+kind = stop
+map = Grundorf
+start = 480.1 296.2 204
+mark = 428.4 241.7 227

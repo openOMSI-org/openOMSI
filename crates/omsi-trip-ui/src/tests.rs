@@ -104,6 +104,7 @@ fn summary(grade: Grade) -> TripSummary {
         on_time,
         punctuality,
         delay: Some(if grade > Grade::Bumpy { 41.0 } else { 312.0 }),
+        breakdown: 0.0,
         driven: Some(761.0),
         tally: Some(tally),
         stem: "preview".into(),
@@ -211,6 +212,21 @@ fn a_trip_with_nothing_on_record_still_draws() {
             rep.added.push(added());
             assert_eq!(frame(&mut Ui::new(), &mut rep, size, 0.1), None);
         }
+    }
+}
+
+#[test]
+fn the_eco_mark_has_its_panel_and_leaves_the_grade_alone() {
+    let mut s = summary(Grade::OnTrack);
+    let before = s.score();
+    let tally = s.tally.as_mut().unwrap();
+    (tally.metres, tally.fuel_litres) = (6400.0, 2.5);
+    (tally.eager_starts, tally.idle_seconds) = (20, 200.0);
+    assert_eq!(s.score(), before);
+    assert!(s.text().contains("Eco driving: "));
+    for size in SIZES {
+        let mut rep = TripReport::new(s.clone(), false);
+        assert_eq!(frame(&mut Ui::new(), &mut rep, size, 0.1), None);
     }
 }
 

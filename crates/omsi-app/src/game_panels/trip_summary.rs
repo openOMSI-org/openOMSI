@@ -72,6 +72,16 @@ impl App {
             return false;
         };
         report.added = added(self.integrations.plugins.as_ref());
+        let found = self.session.career.lost_found;
+        if found > 0 {
+            report.added.push(Added {
+                title: tr("Lost property").into_owned(),
+                rows: vec![(
+                    tr("Lost property handed in").into_owned(),
+                    found.to_string(),
+                )],
+            });
+        }
         if report.just_opened() {
             // (a click meant for the bus answers nothing here)
             self.shell.ui.discard_input();

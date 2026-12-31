@@ -2,7 +2,18 @@
 
 use crate::App;
 use clap::Parser;
+use omsi_sim::ai_traffic::laws::TrafficLaws;
 use winit::keyboard::KeyCode;
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 fn app() -> App {
     let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
@@ -24,7 +35,12 @@ fn message(app: &App) -> Option<&str> {
 fn a_click_on_the_milezero_card_goes_no_further() {
     let mut app = app();
     app.settings.milezero = true;
-    app.menus.navigator = Some(omsi_navigator::Navigator::new(true, 0.85, "bottom-left"));
+    app.menus.navigator = Some(omsi_navigator::Navigator::new(
+        true,
+        0.85,
+        "bottom-left",
+        &LAWS,
+    ));
     app.menus.navigator.as_mut().unwrap().toggle_map();
     app.menus.map_place_from = Some((glam::DVec2::ZERO, [0.0, 0.0]));
     app.input.keys.insert(KeyCode::ControlLeft);
@@ -76,7 +92,12 @@ fn a_ctrl_click_in_the_map_camera_moves_the_bus_only() {
 #[test]
 fn a_click_beside_the_open_city_map_never_reaches_the_bus() {
     let mut app = app();
-    app.menus.navigator = Some(omsi_navigator::Navigator::new(true, 0.85, "bottom-left"));
+    app.menus.navigator = Some(omsi_navigator::Navigator::new(
+        true,
+        0.85,
+        "bottom-left",
+        &LAWS,
+    ));
     app.menus.map_place_from = Some((glam::DVec2::ZERO, [0.0, 0.0]));
     app.on_left(false);
     assert!(

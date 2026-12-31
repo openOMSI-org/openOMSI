@@ -12,7 +12,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { sourceKey } from "../serverlist/logic.js";
 import { Codes } from "./codes.js";
-import { Tunnels, SWEEP_MS, readCapped } from "./logic.js";
+import { Tunnels, SWEEP_MS, probe, readCapped } from "./logic.js";
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -29,17 +29,6 @@ function cloudflare(token) {
     if (!j.success) throw new Error(`${method} ${path.split("?")[0]}: ${r.status} ${JSON.stringify(j.errors)}`);
     return j.result;
   };
-}
-
-// (the status page of a game's gateway, `ServerInfo` in crates/omsi-net/src/ws.rs)
-async function probe(url) {
-  try {
-    const r = await fetch(url + "/status", { redirect: "manual", signal: AbortSignal.timeout(8000) });
-    const j = r.status === 200 ? await r.json() : null;
-    return typeof j?.name === "string" && "max_players" in j;
-  } catch {
-    return false;
-  }
 }
 
 export class Pool extends DurableObject {

@@ -1,0 +1,5 @@
+# The turning loop at Nordspitze Bauernhof: round it and back over the line
+kind = corner
+map = Grundorf
+start = 496.7 640 0
+mark = 490.6 690 180

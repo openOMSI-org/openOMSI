@@ -126,6 +126,9 @@ stay at the wheel to the end.
   trip: every trip the game has marked since the start appears on the page, and **End the day**
   brings the report with your pay, your reputation on the line and a word from someone. A trip that
   went wrong through no fault of yours can be left out of the count.
+- **From the depot**, beside it when the shift is driven with a bus of your depot, begins the shift in the
+  yard: walk to the bus, get in and drive out of the gate. The shift's map loads and the same bus stands
+  at its start. The clock there is a few minutes before the departure, however long you took in the yard.
 - **About one shift in three brings an incident** (a missed connection, a sick colleague, a door
   that sticks, the first snow) with a choice to make. What you choose changes your pay, your
   reputation or how the day's trips are marked. It does not change the traffic or the roads in the game.
@@ -159,6 +162,8 @@ session, as before.
     stays in the fleet and says *not installed*,
   - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
     the first and last departure. A last departure before the first runs past midnight.
+    **Drive** starts the game on the line's first departure of the next day it runs, looking two
+    weeks ahead from the date on the Drive page, with the bus of the fleet chosen above the lines.
 - **Export the company...** writes the company as a `.omsicompany` file into a folder you
   choose. **Import...** reads one back as a new company, so a company can be kept, moved to
   another computer or sent to a friend. The file is checked as it is read: a picture that is not
@@ -620,6 +625,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | --- | --- | --- |
 | Volume (`volume`) | master volume | 60 % |
 | Passengers (`vol_passengers`) | what the passengers say | 100 % |
+| Spoken directions (`vol_directions`) | the navigator's directions, by Windows' voices; 0 % is off | 0 % |
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
@@ -663,6 +669,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers ask for their stop early (`pax_ask_early`) | on: everybody rings in the first half of the way to the stop; off: anywhere along it, the last ones 100 m before | off |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
+| Loud passengers at night (`pax_loud`) | now and then somebody gets loud on a late trip and bothers those near them; ask them to be quiet or to leave, or call the police; single player and LAN host only | off |
 | Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |

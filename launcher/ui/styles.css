@@ -39,6 +39,11 @@
   color-scheme: dark;
 }
 
+/* (`colour_vision`: what a colour says told apart, as omsi-ui's `vision` does in the game) */
+:root:root[data-vision="red_green"] { --ok: #6fb4ea; --warn: #e8d24a; --danger: #ff8a38; --danger-soft: rgba(255, 138, 56, 0.14); }
+:root:root[data-vision="blue_yellow"] { --ok: #b4b6ba; }
+:root:root[data-vision="red_green"][data-theme="light"] { --ok: #1f66a8; --warn: #6d6200; --danger: #a84400; --danger-soft: rgba(168, 68, 0, 0.1); }
+:root:root[data-vision="blue_yellow"][data-theme="light"] { --ok: #5b5f66; }
 :root[data-theme="light"] {
   --bg: #f4f5f7;
   --sidebar: #ebedf0;

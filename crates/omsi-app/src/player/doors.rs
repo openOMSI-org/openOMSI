@@ -133,6 +133,11 @@ pub(crate) fn door_trigger_open(v: &mut omsi_sim::VehicleInstance, name: &str) -
 
 /// Any of the doors that the key of all doors works (`Player::door_key`) is open now.
 pub(crate) fn key_doors_open(v: &mut omsi_sim::VehicleInstance) -> bool {
+    // Some switches move a cockpit variable. The next script frame operates
+    // the door, so replaying the trigger alone cannot reveal its target.
+    if v.pax_reports_open("Entry", 0) && v.pax_open("Entry", 0).is_some_and(|open| open > 0.5) {
+        return true;
+    }
     let groups = door_keys(&v.ty);
     groups
         .iter()

@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (197569, 8015780963908864336)
+            (197572, 4820850120262108703)
         );
     }
 
@@ -543,7 +543,7 @@ mod tests {
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
     /// And no thinning out of a row of bushes or a hedge seen side-on (#4940).
     /// And paint that mirrors as much as the daylight on it lets it.
-    /// And the trees' tufts and falling leaves, and the hedges' tufts.
+    /// And the trees' tufts and falling leaves.
     /// And a van's bonnet lit as its outside (#5468).
     /// And the saloon fill kept off exterior panels (#5464).
     /// And the trees' shadows still, unless asked to sway.
@@ -557,10 +557,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (226556, 1874977007418764710));
+        assert_eq!((scene.len(), fnv1a(&scene)), (225868, 6928515942403030014));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (197569, 8015780963908864336)
+            (197572, 4820850120262108703)
         );
     }
 

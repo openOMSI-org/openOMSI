@@ -14,6 +14,7 @@
 mod admin;
 mod admin_panel;
 mod cab_wheel_shake;
+mod parking_aid;
 mod player_list;
 mod voice_chat;
 use omsi_platform::discord;
@@ -507,6 +508,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     ui_language(&settings::Settings::load().language);
     units::Units::from_setting(&settings::Settings::load().units).set();
     units::ClockFormat::from_setting(&settings::Settings::load().time_format).set();
+    omsi_ui::vision::Vision::from_setting(&settings::Settings::load().colour_vision).set();
     mt::enable(settings::Settings::load().machine_translation);
     // the dedicated server is a program of its own (`openomsi-server`, kept running by
     // `openomsi-server-launcher`); the game hosts a session from its own menu only
@@ -597,6 +599,20 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
         std::process::exit(0);
     }
     Ok(Some(args))
+}
+
+/// What `build_app` settles of a duty, for one that begins in a running game.
+pub(crate) fn start_on_duty(args: &mut Args) {
+    let settings = settings::Settings::load();
+    if settings.time_sync {
+        real_time::start_at_now(args);
+    }
+    season_phase::apply_season_date(args);
+    place_on_duty(args);
+    if args.drive_keys.eq_ignore_ascii_case("simple") {
+        args.drive_keys = settings.drive_keys.clone();
+    }
+    args.session_settings = startup::SessionSettings::for_session(&settings, args);
 }
 
 /// The game for `args`, ready for its window; None when there is no window to open (a

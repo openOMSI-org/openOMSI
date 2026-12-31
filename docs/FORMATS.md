@@ -127,6 +127,8 @@ timetable, depot and AI files.
 | `Chrono\<folder>\` | Timetable changes over time (below) |
 | `Holidays.txt` | `[holidays]` ranges and `[holiday]` single days, each with a name |
 | `timezone.txt` | `[timezone]`, `[DST]`, `[location]` |
+| `events.txt` | openOMSI's own, optional: events near a stop (setting "Events at stops"). Per event an `[event]`, then its name, its stops (`;` between them), when it begins and ends (`20:00`, `22:15`), how many people come (at most 400) and its days: `1` to `7` for Monday to Sunday (`67`: at the weekend), a date `20270514`, or an empty line for every day |
+| `schools.txt` | openOMSI's own, optional: where the setting "Pupils on school days" has pupils ride to. Per school a `[school]`, then the name of its stop, when lessons begin and when they end (`8:00`, `13:15`; a line left empty is that). Without the file a stop named after a school (Schule, Gymnasium, School, ...) is one |
 | `humans.txt` | The people the map's pedestrians and passengers are drawn from, one `Humans\<group>\<file>.hum` per line |
 | `parklist_p.txt`, `parklist_p_<n>.txt` | Parked-car objects (see [Parking spaces](#parking-spaces)) |
 | `ailists.cfg` | AI vehicle groups and depots |
@@ -148,9 +150,11 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[mapcam]` | Start camera of the editor |
 | `[standarddepot]`, `[moneysystem]`, `[ticketpack]` | Default depot, currency and ticket files |
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
+| `[layover_service_trip]` | AI buses show the depot’s service destination during scheduled layovers. Without this flag they keep the previous line and destination. Boarding and departure times stay the same. |
 | `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
-| `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de` and `gb` (cars let a bus indicating out of its stop pull out); see `ai_traffic/laws.rs` |
+| `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de`, `gb` and `ru` (cars let a bus indicating out of its stop pull out); default speed limits (for roads having no set limit) and tolerances (for any roads) if present: `omsi` - 50 km/h, `br` - 60+7 km/h, `us` - 25+5 mph, `de` - 50+3 km/h, `gb` - 30+2 mph + 10% of the limit; `ru` - 60+20 km/h; see `ai_traffic/laws.rs` |
 | `[openomsi_bays] count` | openOMSI: the map is a depot, and the buses of the player's own depot come to stand in it. Per place six lines: x, y, height (world metres), heading, the longest vehicle it holds (m), and `1` for a place at the workshop (the buses out of order) or `0` |
+| `[openomsi_exit]` | openOMSI: the way out of a depot: x, y (world metres) and how near counts (m). A shift that begins at the depot goes on from there on its own map |
 | `[openomsi_flat] reach file` | openOMSI: a square of tiles, `reach` of them from tile (0, 0) in every direction (60 at most), all read from the one tile file `file`; a tile `[map]` lists before it keeps its own. The empty map openOMSI brings itself is made this way. OMSI 2 does not know the keyword |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
@@ -391,6 +395,7 @@ or names a separate one with `[model]`.
 | `[LightMapMapping]`, `[nomaplighting]`, `[NightMapMode]` | Light map behaviour |
 | `[fixed]`, `[absheight]` | Not movable; z is absolute |
 | `[collision_mesh]`, `[nocollision]` | Collision |
+| `[openomsi_no_shadow]` | openOMSI: the sun draws no shadow of the object (what stands under a roof, woods far off) |
 | `[crossing_heightdeformation]` | Junction plate meets the ground (see [Maps](#terrain-holes-and-crossings)) |
 | `[terrainhole]` | Terrain cutter mesh |
 | `[surface]` | The object is a road surface |
@@ -549,8 +554,9 @@ A numeric first label on a parking object or spline attachment picks an indexed 
 draws text from the object's labels (`[object]` type flag 1). Text is centred and squeezed to
 fit. A `[texttexture]` whose variable is one of the script's string variables (the stock
 departure displays) is redrawn whenever the script calls `Refresh_Strings`. openOMSI: the variable
-`openomsi_company` shows the name of the player's company (their career's, else "openOMSI"), in the
-interface's own letters when the line of the font is left empty.
+`openomsi_company` shows the name of the player's company (their career's, else the one changed last,
+else "openOMSI"), in the interface's own letters when the line of the font is left empty. A long
+name is broken into two lines on a sign high enough for them.
 
 `[helparrow]` objects show when **Map-placed route arrows** is on, independent of the arrows the
 game makes from the driven route.
@@ -1724,7 +1730,8 @@ A saved game, UTF-16 LE with a BOM and CR LF:
 | `[myvehicle]`, `[view]` | Player's vehicle and view |
 
 openOMSI adds `[openOMSI_name_chosen]` (the player named the save), `[openOMSI_riders]` (number
-of passengers aboard) and `[openOMSI_car]` (the variables of a coupled car with scripts of its
+of passengers aboard), `[openOMSI_depot]` (the id of the bus in the player's depot; read back on the
+depot's own map only) and `[openOMSI_car]` (the variables of a coupled car with scripts of its
 own, such as a tram's rear cab; OMSI keeps one set per train).
 
 ### Drivers (.odr)

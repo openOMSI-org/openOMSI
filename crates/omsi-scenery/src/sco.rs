@@ -226,6 +226,8 @@ pub struct SceneryObject {
     pub is_traffic_light: bool,
     pub is_signal: bool,
     pub is_help_arrow: bool,
+    /// `[openomsi_no_shadow]`: the sun draws no shadow of it (what stands under a roof, woods far off).
+    pub no_sun_shadow: bool,
     pub is_depot: bool,
     pub is_petrol_station: bool,
     pub tree: Option<(String, f32, f32, f32, f32)>,
@@ -503,6 +505,7 @@ impl SceneryObject {
                 "trafficlight" => o.is_traffic_light = true,
                 "signal" => o.is_signal = true,
                 "helparrow" => o.is_help_arrow = true,
+                "openomsi_no_shadow" => o.no_sun_shadow = true,
                 "depot" => o.is_depot = true,
                 "petrolstation" => o.is_petrol_station = true,
                 "tree" => {

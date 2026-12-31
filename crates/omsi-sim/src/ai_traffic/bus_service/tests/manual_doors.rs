@@ -50,7 +50,7 @@ fn service() -> BusService {
 
 fn steps(s: &mut BusService, v: &mut VehicleInstance, n: usize, request: &str) {
     let net = service_network();
-    let mut st = AiState::new(0, 0.0, 1);
+    let mut st = AiState::new(0, 0.0, 1, &LAWS);
     st.speed = 0.0;
     for _ in 0..n {
         if !request.is_empty() {

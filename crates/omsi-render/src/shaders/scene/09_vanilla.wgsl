@@ -151,7 +151,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     if (!PANE) {
         tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv, in.wipe_uv.x);
-        if (detailed_trees() && has_tufts()) {
+        if (detailed_trees() && is_tree_card()) {
             crown_lift = in.wipe_uv.y;
             tex = vec4<f32>(tex.rgb * in.wipe_uv.z, tex.a);
         }

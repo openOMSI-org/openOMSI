@@ -52,7 +52,7 @@ impl Navigator {
         let mut delay = None;
         let (name, note, color) = if let Some(d) = self.destination.as_ref() {
             let color = if d.status == destination::DestinationStatus::Unreachable {
-                WARN
+                shown(WARN)
             } else {
                 dim
             };
@@ -159,9 +159,16 @@ impl Navigator {
             self.draw_limit_sign(ui, center, radius, v);
             right -= 2.0 * radius + 9.0 * s;
         }
-        let over = limit.is_some_and(|l| f.speed_kmh.abs() > l + 3.0);
+        let warning = limit.is_some_and(|l| f.speed_kmh.abs() > l);
+        let over = limit.is_some_and(|l| {
+            f.speed_kmh.abs()
+                > l * (1.0 + self.laws.speeding_tolerance_percentage)
+                    + self.laws.speeding_tolerance_kmh
+        });
         let color = if over {
-            style::TRAFFIC[2].lighten(if self.light { 0.0 } else { 0.25 })
+            style::traffic(2).lighten(if self.light { 0.0 } else { 0.25 })
+        } else if warning {
+            style::traffic(1).lighten(if self.light { 0.0 } else { 0.25 })
         } else {
             ink
         };

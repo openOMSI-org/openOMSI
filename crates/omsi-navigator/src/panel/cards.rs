@@ -320,7 +320,7 @@ impl Navigator {
     /// The second row of the next stop's card: how far and when, or what is in the way, and its colour.
     pub(super) fn stop_note(&self, st: &NavStop, wd: &Words, pal: &Palette) -> (String, Color) {
         let note = if self.route.note > 0.0 {
-            Some((wd.recalculated.to_string(), ON_TIME))
+            Some((wd.recalculated.to_string(), shown(ON_TIME)))
         } else if self.route.joined
             && !self.route.lanes.is_empty()
             && !self.route.on_route
@@ -333,7 +333,7 @@ impl Navigator {
                     wd.off_route
                 })
                 .to_string(),
-                WARN,
+                shown(WARN),
             ))
         } else {
             None
@@ -347,9 +347,9 @@ impl Navigator {
                     format!("Slow traffic +{n:.0} min")
                 },
                 if self.jam_cost >= 60.0 {
-                    style::TRAFFIC[2]
+                    style::traffic(2)
                 } else {
-                    style::TRAFFIC[1]
+                    style::traffic(1)
                 },
             )
         });
@@ -384,7 +384,7 @@ impl Navigator {
             }
         });
         match (&closed, &note, &jam_note) {
-            (Some(t), _, _) => (t.clone(), WARN),
+            (Some(t), _, _) => (t.clone(), shown(WARN)),
             (None, Some((t, c)), _) => (t.clone(), *c),
             (None, None, Some((t, c))) => (format!("{line2} · {}", omsi_ui::tr(t)), *c),
             _ => (line2, pal.card_dim),
@@ -427,7 +427,12 @@ impl Navigator {
         let limit = self.find_speed_limit(f, net);
         let r = 20.0 * s;
         let c = Vec2::new(card.x + r + 2.0 * s, card.y - r - 7.0 * s);
-        let over = limit.is_some_and(|l| f.speed_kmh.abs() > l + 3.0);
+        let warning = limit.is_some_and(|l| f.speed_kmh.abs() > l);
+        let over = limit.is_some_and(|l| {
+            f.speed_kmh.abs()
+                > l * (1.0 + self.laws.speeding_tolerance_percentage)
+                    + self.laws.speeding_tolerance_kmh
+        });
         ui.circle(
             c + Vec2::new(0.0, 1.5 * s),
             r + 1.0 * s,
@@ -444,7 +449,9 @@ impl Navigator {
             Vec2::new(c.x, c.y + 3.0 * s),
             Align::Center,
             if over {
-                style::TRAFFIC[2]
+                style::traffic(2)
+            } else if warning {
+                style::traffic(1)
             } else {
                 pal.card_text
             },
@@ -501,7 +508,11 @@ impl Navigator {
             };
             let generation = f.traffic.map_or(0, |t| t.lanes_generation);
             let lane = lane.or_else(|| self.lane_here(f.bus, generation, n))?;
-            let v = n.lanes.get(lane)?.speed_limit_kmh;
+            let v = n
+                .lanes
+                .get(lane)?
+                .speed_limit_kmh
+                .unwrap_or(self.laws.default_speed_limit_kmh);
             (v > 1.0 && v < 200.0).then_some(v)
         });
         self.speed_limit = limit;
@@ -533,10 +544,10 @@ impl Navigator {
             if k + 1 < f.stops.len().min(5) {
                 ui.rect(
                     Rect::new(dot.x - 1.0 * s, dot.y, 2.0 * s, 22.0 * s),
-                    style::TRAFFIC[0].alpha(0.35),
+                    style::traffic(0).alpha(0.35),
                 );
             }
-            ui.circle(dot, 4.5 * s, style::TRAFFIC[0]);
+            ui.circle(dot, 4.5 * s, style::traffic(0));
             ui.circle(dot, 2.3 * s, pal.card);
             let planned = format!(
                 "{:02}:{:02}",
@@ -592,6 +603,7 @@ impl Navigator {
                 (exp / 3600.0).rem_euclid(24.0) as i32,
                 ((exp.rem_euclid(3600.0)) / 60.0) as i32
             );
+            let e = omsi_ui::vision::signed_time(e, delta);
             ui.text_in(
                 &mut self.atlas,
                 &self.fonts,
@@ -601,9 +613,9 @@ impl Navigator {
                 row,
                 Align::Right,
                 if delta > 59.0 {
-                    style::TRAFFIC[2]
+                    style::traffic(2)
                 } else if delta < -59.0 {
-                    style::TRAFFIC[0]
+                    style::traffic(0)
                 } else {
                     pal.card_dim
                 },
@@ -628,15 +640,15 @@ pub(super) fn delay_text(d: f64, wd: &Words) -> (String, Color) {
     if d > 59.0 {
         (
             format!("+{}:{:02}", (d / 60.0) as i32, (d % 60.0) as i32),
-            style::TRAFFIC[2],
+            style::traffic(2),
         )
     } else if d < -59.0 {
         (
             format!("-{}:{:02}", (-d / 60.0) as i32, (-d % 60.0) as i32),
-            style::TRAFFIC[0],
+            style::traffic(0),
         )
     } else {
-        (wd.on_time.to_string(), Color::hex(0x2fa84f))
+        (wd.on_time.to_string(), shown(Color::hex(0x2fa84f)))
     }
 }
 

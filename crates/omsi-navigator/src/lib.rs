@@ -26,11 +26,12 @@
 use glam::{DVec2, DVec3, Mat3, Mat4, Vec2, Vec3};
 use hashbrown::HashMap;
 use omsi_render::{Renderer, Scene, TextureId};
+use omsi_sim::ai_traffic::TrafficSim;
+use omsi_sim::ai_traffic::laws::TrafficLaws;
 use omsi_sim::traffic::{LaneKind, Network};
 use omsi_ui::paint::Align;
+use omsi_ui::vision::shown;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
-
-use omsi_sim::ai_traffic::TrafficSim;
 
 // --- colours (sRGB) -------------------------------------------------------------------
 
@@ -51,7 +52,6 @@ const TRANSIT_TEXT: Color = Color::rgba(80, 200, 110, 1.0);
 const BUS: Color = Color::rgba(226, 58, 52, 1.0);
 const TRAM: Color = Color::rgba(226, 58, 52, 1.0);
 const TRAM_TEXT: Color = Color::rgba(255, 130, 120, 1.0);
-
 /// The other players of a LAN session or server: an arrow the way they face, with their name.
 const PLAYER: Color = Color::rgba(190, 96, 255, 1.0);
 const FRIEND: Color = Color::rgba(22, 132, 72, 1.0);
@@ -189,6 +189,8 @@ const PITCH: f64 = 52.0;
 /// Off the route for this long (s) before a way back is looked for, and between tries.
 const OFF_ROUTE_AFTER: f32 = 2.0;
 const REROUTE_EVERY: f32 = 2.5;
+/// Off the route for this long (s) before a way back may leave out the next stop.
+const SKIP_STOP_AFTER: f32 = 30.0;
 
 /// One stop of the trip for the map.
 #[derive(Debug, Clone)]
@@ -462,6 +464,9 @@ pub struct Navigator {
     /// (degrees), how far (m) and the street it turns into.
     /// OMSI 2's route arrows are wanted (see `turn_hint`).
     pub arrows: bool,
+    /// It speaks: the route is followed with nothing of it shown, too.
+    pub spoken: bool,
+    directions: directions::Directions,
     pub remote: bool,
     remote_area: Option<(DVec2, u64)>,
     remote_pic: remote_picture::RemotePicture,
@@ -564,6 +569,7 @@ pub struct Navigator {
     screen: Option<Screen>,
     screen_state: screen::ScreenState,
     live_prediction: live_prediction::LivePredictionState,
+    laws: TrafficLaws,
 }
 
 /// Screen position of a world point (relative to the anchor) in target pixels.
@@ -636,7 +642,7 @@ fn map_samples(format: wgpu::TextureFormat) -> u32 {
 }
 
 impl Navigator {
-    pub fn new(enabled: bool, opacity: f32, corner: &str) -> Navigator {
+    pub fn new(enabled: bool, opacity: f32, corner: &str, laws: &TrafficLaws) -> Navigator {
         Navigator {
             panel_overlay: None,
             cockpit_display: false,
@@ -703,6 +709,8 @@ impl Navigator {
             time: 0.0,
             next_dist: None,
             arrows: false,
+            spoken: false,
+            directions: Default::default(),
             remote: false,
             remote_area: None,
             remote_pic: Default::default(),
@@ -757,7 +765,8 @@ impl Navigator {
             first: true,
             screen: None,
             screen_state: Default::default(),
-            live_prediction: Default::default(),
+            live_prediction: LivePredictionState::with_laws(laws),
+            laws: laws.clone(),
         }
     }
 
@@ -1070,6 +1079,7 @@ impl Navigator {
         if !self.enabled
             && !self.city.open
             && !self.arrows
+            && !self.spoken
             && !self.remote
             && self.shown < 0.01
             && !self.screen_wants_frame()
@@ -1458,12 +1468,15 @@ pub use build::{Built, MapGround};
 mod city_map;
 mod cull;
 mod destination;
+pub mod directions;
 mod remote;
 pub use remote::RemoteNav;
 mod remote_picture;
 pub use city_map::*;
 use lines_panel::*;
 pub use remote_picture::RemoteFrame;
+
+use crate::live_prediction::LivePredictionState;
 #[cfg(test)]
 mod tests;
 
@@ -1471,27 +1484,5 @@ mod tests;
 #[path = "destination/tests.rs"]
 mod destination_tests;
 
-fn stop_on_route(
-    net: &Network,
-    lanes: &[usize],
-    from: usize,
-    stop: DVec3,
-    ok: impl Fn(usize, f32) -> bool,
-) -> Option<(usize, f32)> {
-    let near = |k: usize| {
-        net.lanes
-            .get(lanes[k])
-            .and_then(|l| l.nearest_point(stop))
-            .filter(|&(s, d)| d < 25.0 && ok(k, s))
-    };
-    let kerb = |k: usize| near(k).filter(|_| passes_on_its_side(net, lanes[k], stop, 25.0));
-    let first = (from..lanes.len()).find(|&k| near(k).is_some())?;
-    if let Some((s, _)) = kerb(first).filter(|&(_, d)| d < 6.0) {
-        return Some((first, s));
-    }
-    (first..lanes.len().min(first + 60))
-        .filter_map(|k| kerb(k).map(|(s, d)| (k, s, d)))
-        .min_by(|a, b| a.2.total_cmp(&b.2))
-        .map(|(k, s, _)| (k, s))
-        .or_else(|| near(first).map(|(s, _)| (first, s)))
-}
+mod stops;
+pub use stops::stop_on_route;

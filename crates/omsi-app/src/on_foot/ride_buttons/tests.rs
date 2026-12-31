@@ -60,7 +60,12 @@ fn a_held_button_comes_up_whatever_the_cursor_is_over() {
     assert_eq!(pressed(&app), Some(0.0), "over a scenery object");
 
     let (mut app, _) = riding();
-    let mut navigator = omsi_navigator::Navigator::new(true, 0.85, "bottom-left");
+    let mut navigator = omsi_navigator::Navigator::new(
+        true,
+        0.85,
+        "bottom-left",
+        &omsi_sim::ai_traffic::laws::TrafficLaws::default(),
+    );
     navigator.toggle_map();
     app.menus.navigator = Some(navigator);
     app.on_left(false);

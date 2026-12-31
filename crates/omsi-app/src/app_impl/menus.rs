@@ -628,6 +628,10 @@ impl App {
             "players" => self.open_list(crate::game_lists::ListKind::PlayerList),
             "duty" => self.open_list(crate::game_lists::ListKind::Lines),
             "streets" => self.open_list(crate::game_lists::ListKind::Streets),
+            "exercises" => self.open_list(crate::game_lists::ListKind::Exercises),
+            "events" => self.open_list(crate::game_lists::ListKind::CrowdEvents),
+            "check" => self.open_list(crate::game_lists::ListKind::DepartureCheck),
+            "breakdown" => self.open_help(),
             "map" => {
                 self.close_game_menu();
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -806,6 +810,11 @@ impl App {
                 self.set_info_bar(!self.menus.info_bar);
                 self.close_game_menu();
             }
+            "loud" => {
+                self.close_game_menu();
+                self.menus.game_panels.loud = true;
+                self.menus.game_panels.loud_pending = false;
+            }
             "police" => {
                 self.close_game_menu();
                 self.call_police();
@@ -919,6 +928,18 @@ impl crate::App {
             v.insert(at, ("police", "Call the police".into(), None));
             at += 1;
         }
+        if self.menus.game_panels.departure_check.now.is_some() {
+            v.insert(at, ("check", "Departure check".into(), None));
+            at += 1;
+        }
+        if self.may_call_for_help() {
+            v.insert(at, ("breakdown", "Call the control centre...".into(), None));
+            at += 1;
+        }
+        if crate::game_panels::loud::waiting(self) {
+            v.insert(at, ("loud", "Loud passenger".into(), None));
+            at += 1;
+        }
         // without a bus of one's own: no line to drive
         if self.player.is_none() {
             v.retain(|x| x.0 != "duty");
@@ -930,6 +951,14 @@ impl crate::App {
         }
         if !self.session.duty.as_ref().is_some_and(|d| d.stop_to_skip()) {
             v.retain(|x| x.0 != "skipstop");
+        }
+        if self.has_exercises() {
+            let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);
+            v.insert(after, ("exercises", "Driving exercises...".into(), None));
+        }
+        if !crate::app_impl::events::rows(self).is_empty() {
+            let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);
+            v.insert(after, ("events", "Events at stops...".into(), None));
         }
         if self.menus.navigator.is_none() {
             v.retain(|x| x.0 != "map");

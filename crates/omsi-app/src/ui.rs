@@ -1017,7 +1017,7 @@ impl Ui {
                 scene,
                 icon,
                 icon_px,
-                [rgb[0], rgb[1], rgb[2], (255.0 * k) as u8],
+                omsi_ui::vision::shown8([rgb[0], rgb[1], rgb[2], (255.0 * k) as u8]),
             ) {
                 let iy = (ty + pad_y + lh * 0.5 - icon_px as f32 * 0.5).round();
                 let ix = (x0 + pad_l).round();

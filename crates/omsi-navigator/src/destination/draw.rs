@@ -60,7 +60,7 @@ impl Navigator {
             let pin = Rect::new(p.x - 15.0 * s, p.y - 37.0 * s, 30.0 * s, 39.0 * s);
             let number = Rect::new(head.x - 14.0 * s, head.y - 14.0 * s, 28.0 * s, 28.0 * s);
             let color = if d.status == DestinationStatus::Unreachable {
-                WARN
+                shown(WARN)
             } else {
                 pal.route
             };
@@ -200,7 +200,7 @@ impl Navigator {
             pal.card_text,
         );
         let color = if d.status == DestinationStatus::Unreachable {
-            WARN
+            shown(WARN)
         } else {
             pal.card_dim
         };

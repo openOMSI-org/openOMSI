@@ -154,6 +154,7 @@ impl World {
                     root: root.to_path_buf(),
                     map_dir: map_dir.clone(),
                     raw_tiles: global.raw_tiles.clone(),
+                    layover_service_trip: global.layover_service_trip,
                     tiles: global
                         .tiles
                         .iter()
@@ -948,6 +949,7 @@ fn navigation_map_scoped(
                     ));
                 }
             }
+            lanes.extend(row_lanes(&tile, origin2, (tx, ty), &sco_of));
             (lanes, positions, signs, roads, names)
         })
         .collect();
@@ -986,6 +988,34 @@ fn navigation_map_scoped(
         signs,
         names,
     }
+}
+
+/// The paths of the objects set along a tile's splines: whole junctions on some maps.
+fn row_lanes(
+    tile: &omsi_map::Tile,
+    origin: DVec2,
+    key: (i32, i32),
+    sco_of: &dyn Fn(&str) -> Option<Arc<SceneryObject>>,
+) -> Vec<Lane> {
+    use omsi_world::map_index::{row_starts_before_its_spline, tile_row_objects};
+    let mut lanes = Vec::new();
+    for a in &tile.spline_attachments {
+        if a.file.trim().is_empty()
+            || (a.repeater.is_none() && row_starts_before_its_spline(a, &tile.splines))
+        {
+            continue;
+        }
+        let Some(sco) = sco_of(&a.file).filter(|s| !s.paths.is_empty()) else {
+            continue;
+        };
+        for (_, o) in tile_row_objects(a, &tile.splines, origin, None) {
+            let turn = [o.pose.heading(), 0.0, 0.0];
+            lanes.extend(object_lanes(
+                &sco, o.pose.pos, turn, None, key, a.id, &a.rules,
+            ));
+        }
+    }
+    lanes
 }
 
 /// The objects' places (id, place, whether it is a bus stop) by id. A map put together from

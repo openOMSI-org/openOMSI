@@ -429,7 +429,11 @@ impl Ui {
                 &row.dep
             };
             let expected = late && !row.expected.is_empty();
-            let time = if expected { &row.expected } else { planned };
+            let time = if expected {
+                &omsi_ui::vision::signed_time(row.expected.clone(), t.delay)
+            } else {
+                planned
+            };
             let ink = if i == 0 { self.hud.ink } else { self.hud.dim };
             let color = if expected {
                 self.hud.thin_delay(t.delay as f32)

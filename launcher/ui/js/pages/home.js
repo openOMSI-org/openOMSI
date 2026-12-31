@@ -19,6 +19,7 @@ import { StartBar } from './drive-classic.js';
 import { PresetRow } from './settings.js';
 import { AutoSetupOffer, openAutoSetup } from './auto-setup.js';
 import { WheelDirectionOffer } from './wheel-direction.js';
+import { NextShift } from './roster.js';
 
 const SHORTCUTS = [
   ['depot', 'Depot', 'garage', 'Your own buses: each keeps its number plate, its kilometres and the state you left it in.'],
@@ -91,6 +92,7 @@ export function HomePage() {
     <${Hero} />
     <${AutoSetupOffer} />
     <${WheelDirectionOffer} />
+    <${NextShift} />
     <div class="home-grid">
       <div class="home-main">
         <div class="home-stats">

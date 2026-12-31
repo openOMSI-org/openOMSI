@@ -12,7 +12,45 @@ pub fn drive_up_at(departure: f64, drive: f32) -> Option<f64> {
         .then(|| departure - (drive / DRIVE_UP_SPEED) as f64 - DRIVE_UP_AHEAD)
 }
 
+/// Another scheduled bus has been waiting directly behind this bus for
+/// ten seconds. A car passing the stop or a bus at a light does not count.
+pub(super) fn queued_bus(traffic: &TrafficSim, id: u64) -> bool {
+    traffic.cars.iter().any(|other| {
+        other.id != id
+            && other.is_bus()
+            && !other.is_rail()
+            && !other.at_station()
+            && !other.light_hold
+            && other.stopped >= 10.0
+            && other
+                .lead_info
+                .is_some_and(|(lead, gap)| lead == id && gap < 6.0)
+    })
+}
+
+/// Do not move the queue to the boarding bay. Leave it for a bus already
+/// serving there or due to use it before this trip.
+fn boarding_free(traffic: &TrafficSim, ci: usize, first: i64, departure: f64) -> bool {
+    !traffic.cars.iter().enumerate().any(|(j, other)| {
+        j != ci
+            && other.bus.as_ref().is_some_and(|bus| {
+                bus.stops
+                    .iter()
+                    .any(|stop| stop.id == first && stop.depart <= departure)
+                    || (other.at_station() && other.next_stop_is(first))
+            })
+    })
+}
+
 impl ScheduleSim {
+    fn hold_bus(&mut self, traffic: &mut TrafficSim, ci: usize, until: f64) -> Placed {
+        self.tour_hold.insert(traffic.cars[ci].id, until);
+        if self.layover_service_trip {
+            traffic.show_service_trip(ci);
+        }
+        Placed::Early
+    }
+
     /// The tour's bus `ci` (in `traffic`), at the end of its previous trip, takes departure `i`
     /// on, placed by `p` (`ScheduleSim::place_departure`), by `way` (`tour_way`). `seen`: a
     /// player would see it jump to a `TourWay::Hop` (the game tells, as only it knows what
@@ -56,9 +94,7 @@ impl ScheduleSim {
             // look away rather than jump before their eyes; still seen at the departure, it
             // goes as before (#3955 review)
             TourWay::Hop(..) if seen && day_time < departure => {
-                self.tour_hold
-                    .insert(traffic.cars[ci].id, day_time + HOP_RETRY);
-                return Placed::Early;
+                return self.hold_bus(traffic, ci, day_time + HOP_RETRY);
             }
             TourWay::Hop(t, _) if !seen && traffic.hop(ci, section[t], 0.0) => {
                 s0 = 0.0;
@@ -134,8 +170,12 @@ impl ScheduleSim {
                 - s0
                 + ss;
             if let Some(leave_at) = drive_up_at(departure, drive).filter(|&t| day_time < t) {
-                self.tour_hold.insert(traffic.cars[ci].id, leave_at);
-                return Placed::Early;
+                let id = traffic.cars[ci].id;
+                // A shared unloading lane must clear for arriving buses. The
+                // next trip still waits at its first stop until departure.
+                if !queued_bus(traffic, id) || !boarding_free(traffic, ci, stops[0].4, departure) {
+                    return self.hold_bus(traffic, ci, leave_at);
+                }
             }
         }
         self.tour_hold.remove(&traffic.cars[ci].id);
@@ -198,7 +238,7 @@ impl ScheduleSim {
 const HOP_REACH: f64 = 60.0;
 
 /// How long (s) a tour's bus whose jump would be seen waits before it looks again.
-const HOP_RETRY: f64 = 2.0;
+pub(super) const HOP_RETRY: f64 = 2.0;
 
 /// How the tour's bus gets onto its next trip from where it stands (`tour_way`).
 pub enum TourWay {
@@ -326,7 +366,7 @@ mod tests {
             f.ty.clone(),
             7,
             None,
-            Some(7),
+            Some(7 + t.cars.len() as u64),
             Some(0.0),
             Some(setup),
         );
@@ -366,12 +406,140 @@ mod tests {
         }
     }
 
+    #[test]
+    fn an_arrival_queue_moves_the_layover_to_a_free_boarding_stop() {
+        let f = Fixture::new();
+        let (world, mut traffic, mut sim) = (no_world(), road(&f), tour_sim());
+        let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
+        let now = DEPART - 400.0;
+        let trip = || placing(SET_DOWN + 200.0);
+        assert!(matches!(
+            take_on(&mut sim, ci, trip(), &mut traffic, now, false),
+            Placed::Early
+        ));
+        let (_, j) = done_bus(
+            &mut tour_sim(),
+            &mut traffic,
+            &f,
+            LaneKind::Street,
+            SET_DOWN - 20.0,
+        );
+        let other = &mut traffic.cars[j];
+        other.bus.as_mut().unwrap().phase = Phase::Running;
+        other.lead_info = Some((id, 2.0));
+        other.stopped = 12.0;
+        let stop = crate::ai_traffic::bus_service::Stop::from_tuple((
+            0,
+            300.0,
+            0.0,
+            DEPART - 20.0,
+            42,
+            0.0,
+        ));
+        other.bus.as_mut().unwrap().stops.push_back(stop);
+        sim.queue_due(&world, &mut traffic, now + 15.0, 1.0);
+        assert!(!sim.tour_held(id, now + 15.0));
+        assert!(matches!(
+            take_on(&mut sim, ci, trip(), &mut traffic, now + 15.0, false),
+            Placed::Early
+        ));
+        traffic.cars[j].bus.as_mut().unwrap().stops.clear();
+        sim.queue_due(&world, &mut traffic, now + 30.0, 1.0);
+        assert!(!sim.tour_held(id, now + 30.0));
+        assert!(matches!(
+            take_on(&mut sim, ci, trip(), &mut traffic, now + 30.0, false),
+            Placed::Spawned
+        ));
+        let bus = traffic.cars[ci].bus.as_ref().unwrap();
+        assert!(bus.layover);
+        assert_eq!(bus.stops.front().unwrap().depart, DEPART);
+    }
+
+    #[test]
+    fn the_map_controls_the_layover_sign_but_not_boarding_or_release() {
+        let f = Fixture::new();
+        for (visible_hop, service) in [(false, false), (true, false), (false, true), (true, true)] {
+            let (mut traffic, mut sim) = (road(&f), tour_sim());
+            sim.layover_service_trip = service;
+            let at = if visible_hop { 1495.0 } else { SET_DOWN };
+            let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, at);
+            let mut v = crate::timetable_run::tests::script_test_vehicle(
+                "{trigger:ai_scheduled_settarget}\n(L.L.AI_target_index) (S.L.shown)\n{end}\n",
+                "AI_target_index\nshown\n",
+                "SetLineTo\nLinie\n",
+            );
+            let hof = std::sync::Arc::new(omsi_vehicle::Hof {
+                service_trip: "Not in service".into(),
+                termini: ["Harbour", "Not in service"]
+                    .into_iter()
+                    .map(|name| omsi_vehicle::hof::Terminus {
+                        texture_id: name.into(),
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            });
+            v.host.hof = Some(hof.clone());
+            crate::timetable_run::set_ai_destination(&mut v, Some(&hof), "7", "Harbour", &[]);
+            assert_eq!(v.str_var("SetLineTo"), "7");
+            let line = v.ty.program.str_var("Linie").unwrap() as usize;
+            v.state.str_vars[line] = "7".into();
+            // tour_way measures the hop from the vehicle's world position.
+            traffic.cars[ci].body.apply(&mut v);
+            traffic.cars[ci].vehicle = v;
+            let (next, now) = if visible_hop {
+                (placing_back(2.0), DEPART - 300.0)
+            } else {
+                (placing(SET_DOWN + 500.0), DEPART - 900.0)
+            };
+            let way = tour_way(&traffic, ci, &next.section);
+            assert!(matches!(
+                (visible_hop, &way),
+                (true, TourWay::Hop(..)) | (false, TourWay::Drive(..))
+            ));
+            assert!(matches!(
+                sim.take_trip_on(1, ci, next, &mut traffic, now, way, visible_hop),
+                Placed::Early
+            ));
+            let car = &traffic.cars[ci];
+            assert!(car.trip_done());
+            assert!(!car.at_station(), "a finished trip must not board");
+            let line = if service { "" } else { "7" };
+            assert_eq!(car.vehicle.str_var("Linie"), line);
+            assert_eq!(car.vehicle.str_var("SetLineTo"), line);
+            assert_eq!(
+                car.vehicle.var("shown"),
+                Some(if service { 1.0 } else { 0.0 })
+            );
+            let until = if visible_hop {
+                now + HOP_RETRY
+            } else {
+                LEAVE_AT
+            };
+            assert!(sim.tour_held(car.id, until - 0.1));
+            assert!(!sim.tour_held(car.id, until));
+
+            traffic.release(ci);
+            let v = &traffic.cars[ci].vehicle;
+            assert_eq!(v.str_var("Linie"), "");
+            assert_eq!(v.str_var("SetLineTo"), "");
+            assert_eq!(v.var("shown"), Some(1.0));
+        }
+    }
+
     /// The bus stands where it set down until it is time to drive up, no other bus comes out
     /// for the trip meanwhile, and then it takes the trip on, once.
     #[test]
     fn a_tour_bus_waits_where_it_set_down_then_takes_its_trip_once() {
+        for service in [false, true] {
+            check_trip_handover(service);
+        }
+    }
+
+    fn check_trip_handover(service: bool) {
         let f = Fixture::new();
         let (world, mut traffic, mut sim) = (no_world(), road(&f), tour_sim());
+        sim.layover_service_trip = service;
         let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
         let t = DEPART - 900.0;
         assert!(matches!(
@@ -417,6 +585,8 @@ mod tests {
         sim.taken_on(1);
         assert!(sim.tour_hold.is_empty());
         assert!(!traffic.cars[ci].trip_done(), "on its way up");
+        let bus = traffic.cars[ci].bus.as_ref().unwrap();
+        assert_eq!(bus.stops.front().unwrap().depart, DEPART);
         sim.queue_due(&world, &mut traffic, DEPART + 0.5, 1.0);
         assert!(
             sim.pending.is_empty(),

@@ -1,5 +1,15 @@
 //! The traffic network's and the AI cars' tests (`super`: `crate::traffic`).
 
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
+
 #[test]
 fn platform_side_selects_the_correct_visit_on_a_two_way_route() {
     let out = LaneBuilder::polyline(
@@ -110,6 +120,8 @@ fn a_stop_is_matched_to_the_lane_it_stands_beside() {
     );
 }
 
+use crate::ai_traffic::laws::TrafficLaws;
+
 use super::*;
 
 #[test]
@@ -181,7 +193,7 @@ fn path_rules_open_lanes_by_vehicle_type() {
 #[test]
 fn no_legal_exit_does_not_fall_back_to_a_forbidden_lane() {
     let mut net = junction();
-    let mut car = AiState::new(0, 0.0, 7);
+    let mut car = AiState::new(0, 0.0, 7, &LAWS);
     net.lanes[1].no_cars = true;
     assert_eq!(car.choose_after(&net, 0, &[]), None);
     net.lanes[1].no_cars = false;
@@ -204,7 +216,7 @@ fn no_legal_exit_does_not_fall_back_to_a_forbidden_lane() {
 #[test]
 fn pool_closed_exits_cannot_fall_back_to_general_traffic() {
     let mut net = junction();
-    let mut car = AiState::new(0, 0.0, 7);
+    let mut car = AiState::new(0, 0.0, 7, &LAWS);
     car.traffic_pool = Some((2, vec![1, 1, 1].into()));
     net.lanes[1].group_density = vec![(2, 0.0)];
     assert_eq!(car.choose_after(&net, 0, &[]), None);
@@ -216,7 +228,7 @@ fn pool_closed_exits_cannot_fall_back_to_general_traffic() {
 fn slows_down_for_a_bend() {
     let net = junction();
     assert_eq!(net.lanes[0].next, vec![1]);
-    let mut car = AiState::new(0, 0.0, 7);
+    let mut car = AiState::new(0, 0.0, 7, &LAWS);
     car.speed = 13.9;
     car.plan_next(&net);
     assert_eq!(car.upcoming().collect::<Vec<_>>(), vec![1, 2]);
@@ -243,7 +255,7 @@ fn slows_down_for_a_bend() {
 fn takes_a_bend_slower_on_a_slippery_road() {
     let net = junction();
     let at_bend = |caution: f32| {
-        let mut car = AiState::new(0, 0.0, 7);
+        let mut car = AiState::new(0, 0.0, 7, &LAWS);
         car.caution = caution;
         car.plan_next(&net);
         car.s = net.lanes[0].length() - 0.5;
@@ -282,7 +294,7 @@ fn a_lane_change_carries_on_across_a_joint() {
     net.link(1.5);
     net.lanes[0].left = Some(1);
     net.lanes[2].left = Some(3);
-    let mut car = AiState::new(0, 16.0, 7);
+    let mut car = AiState::new(0, 16.0, 7, &LAWS);
     car.speed = 3.0;
     car.plan_next(&net);
     assert_eq!(car.planned_next, Some(2));
@@ -324,7 +336,7 @@ fn timetable_route_does_not_jump_across_an_unbridged_gap() {
         ..Default::default()
     };
     net.link(1.5);
-    let mut car = AiState::new(0, 10.0, 7);
+    let mut car = AiState::new(0, 10.0, 7, &LAWS);
     car.route = vec![0, 1];
     car.plan_next(&net);
     assert_eq!(car.planned_next, Some(1));
@@ -356,7 +368,7 @@ fn a_timetable_route_steps_over_to_the_parallel_path_of_the_next_piece() {
     };
     net.link(1.5);
     assert!(!net.lanes[0].next.contains(&2));
-    let mut car = AiState::new(0, 10.0, 7);
+    let mut car = AiState::new(0, 10.0, 7, &LAWS);
     car.route = vec![0, 2];
     car.plan_next(&net);
     assert_eq!(car.planned_next, Some(2));
@@ -383,7 +395,7 @@ fn a_timetable_route_steps_over_to_the_parallel_path_of_the_next_piece() {
         ..Default::default()
     };
     rails.link(1.5);
-    let mut tram = AiState::new(0, 10.0, 7);
+    let mut tram = AiState::new(0, 10.0, 7, &LAWS);
     tram.route = vec![0, 2];
     tram.plan_next(&rails);
     assert!(
@@ -459,7 +471,7 @@ fn timetable_change_to_a_longer_branch_stays_beside_the_bus() {
     assert!(net.route_change_locally_possible(0, 1, 10.0));
     assert!((net.beside_s(0, 1, 10.0) - 10.0).abs() < 0.01);
 
-    let mut car = AiState::new(0, 10.0, 7);
+    let mut car = AiState::new(0, 10.0, 7, &LAWS);
     car.set_route(&net, vec![0, 1], 10.0);
     car.speed = 3.0;
     car.start_route_change(&net, 1, 2);
@@ -489,7 +501,7 @@ fn timetable_change_to_a_longer_branch_stays_beside_the_bus() {
 fn a_turning_lane_is_signalled_in_advance() {
     let mut net = junction();
     net.lanes[1].turn = 2;
-    let mut car = AiState::new(0, 0.0, 7);
+    let mut car = AiState::new(0, 0.0, 7, &LAWS);
     car.speed = 10.0;
     car.plan_next(&net);
     let dt = 1.0 / 30.0;
@@ -1067,7 +1079,7 @@ fn many_simultaneous_inactive_events_consume_the_frame_time() {
 #[test]
 fn a_car_stops_at_the_line_without_braking_hard() {
     let net = junction();
-    let mut car = AiState::new(0, 0.0, 3);
+    let mut car = AiState::new(0, 0.0, 3, &LAWS);
     car.speed = 13.9;
     car.accel = 1.5;
     car.decel = 2.2;
@@ -1092,7 +1104,7 @@ fn a_car_stops_at_the_line_without_braking_hard() {
 #[test]
 fn a_follower_keeps_its_distance_when_the_leader_brakes() {
     let net = junction();
-    let mut car = AiState::new(0, 0.0, 5);
+    let mut car = AiState::new(0, 0.0, 5, &LAWS);
     car.speed = 12.0;
     car.plan_next(&net);
     let (mut lead_s, mut lead_v) = (30.0f32, 12.0f32);
@@ -1279,6 +1291,7 @@ fn a_shallow_crossing_is_a_long_meeting_place() {
     assert!(square.before <= 3.0 && square.after <= 3.0, "{square:?}");
     // at 20° the centre lines stay within 2.6 m for 2.6 / sin 20° ≈ 7.6 m either side
     assert!(shallow.before >= 7.0 && shallow.after >= 7.0, "{shallow:?}");
+    assert!(!square.joins && !shallow.joins);
 }
 
 mod road_ends;
@@ -1309,14 +1322,14 @@ fn rejecting_a_short_return_preserves_reach_and_existing_exit_choices() {
     assert!(net.lanes[3].next.contains(&2));
     assert_eq!(net.reach[1], REACH_MAX);
     assert!(net.reach[5] >= DEAD_END);
-    let mut at_joint = AiState::new(3, 0.0, 7);
+    let mut at_joint = AiState::new(3, 0.0, 7, &LAWS);
     assert_eq!(at_joint.choose_after(&net, 3, &[]), Some(4));
     // both exits stay ways on: the emptier is taken (Omsi.exe 0x71f584), so a car on the
     // first sends the next one to the other
     let mut selected = [0; 2];
     for (seed, load) in (1..16).flat_map(|s| [(s, None), (s, Some(1usize)), (s, Some(5))]) {
         net.refresh_load(load.map(|l| (l, 0u32, Vec::new())));
-        let mut car = AiState::new(0, 0.0, seed);
+        let mut car = AiState::new(0, 0.0, seed, &LAWS);
         car.plan_next(&net);
         match car.planned_next {
             Some(1) => selected[0] += 1,
@@ -1351,7 +1364,7 @@ fn the_way_has_no_steps_at_a_lane_joint() {
         ..Default::default()
     };
     net.link(1.5);
-    let mut car = AiState::new(0, 20.0, 1);
+    let mut car = AiState::new(0, 20.0, 1, &LAWS);
     car.plan_next(&net);
     let mut last = car.way_point(&net, -10.0);
     let mut d = -10.0;
@@ -1451,7 +1464,7 @@ fn upstream_walks_back_through_the_junction() {
 #[test]
 fn an_acceleration_cap_holds_a_car_back() {
     let net = junction();
-    let mut car = AiState::new(0, 0.0, 7);
+    let mut car = AiState::new(0, 0.0, 7, &LAWS);
     car.accel = 2.5;
     car.plan_next(&net);
     car.accel_cap = Some(1.0);
@@ -1504,7 +1517,7 @@ fn straight_road(pieces: &[(f64, f32)]) -> Network {
             LaneKind::Street,
             3.0,
         );
-        l.speed_limit_kmh = kmh;
+        l.speed_limit_kmh = Some(kmh);
         lanes.push(l);
         y += len;
     }
@@ -1523,7 +1536,7 @@ fn straight_road(pieces: &[(f64, f32)]) -> Network {
 fn a_leader_braking_comfortably_needs_no_emergency() {
     let net = straight_road(&[(900.0, 50.0)]);
     for seed in [3u64, 0x5151, 0xbeef] {
-        let mut car = AiState::new(0, 0.0, seed);
+        let mut car = AiState::new(0, 0.0, seed, &LAWS);
         car.speed = 13.0;
         car.plan_next(&net);
         let mut lead_v = 13.0f32;
@@ -1573,7 +1586,7 @@ fn a_leader_braking_comfortably_needs_no_emergency() {
 #[test]
 fn an_emergency_stop_is_its_own_channel_and_stays_clear() {
     let net = straight_road(&[(900.0, 50.0)]);
-    let mut car = AiState::new(0, 0.0, 9);
+    let mut car = AiState::new(0, 0.0, 9, &LAWS);
     car.speed = 13.9;
     car.cmd = 0.0;
     car.plan_next(&net);
@@ -1618,7 +1631,7 @@ fn a_stop_is_reached_without_creeping_or_flicker() {
         (77, 6.0, true),
         (0x4321, 1.0, true),
     ] {
-        let mut car = AiState::new(0, 0.0, seed);
+        let mut car = AiState::new(0, 0.0, seed, &LAWS);
         car.speed = v;
         car.plan_next(&net);
         let mut line = 70.0f32;
@@ -1679,7 +1692,7 @@ fn a_stop_is_reached_without_creeping_or_flicker() {
 #[test]
 fn a_lower_limit_ahead_is_met_in_time_and_without_creeping() {
     let net = straight_road(&[(200.0, 50.0), (400.0, 30.0)]);
-    let mut car = AiState::new(0, 20.0, 5);
+    let mut car = AiState::new(0, 20.0, 5, &LAWS);
     car.speed = 50.0 / 3.6;
     car.decel = 2.2;
     car.desire = 1.0;
@@ -1698,7 +1711,7 @@ fn a_lower_limit_ahead_is_met_in_time_and_without_creeping() {
     assert!(v < limit + 0.7, "entered at {:.1} km/h", v * 3.6);
     assert!(hardest > -car.decel, "braked at {hardest:.2} m/s²");
     // put on a 30 lane at 40 km/h: within the limit after two seconds, not still above it
-    let mut fast = AiState::new(1, 10.0, 6);
+    let mut fast = AiState::new(1, 10.0, 6, &LAWS);
     fast.speed = 40.0 / 3.6;
     fast.desire = 1.0;
     fast.plan_next(&net);
@@ -1931,7 +1944,7 @@ fn a_way_on_that_leads_only_into_closed_lanes_is_not_taken() {
     net.link(1.5);
     assert!(net.lanes[0].next.contains(&1) && net.lanes[0].next.contains(&3));
     for seed in 1..40 {
-        let mut car = AiState::new(0, 0.0, seed);
+        let mut car = AiState::new(0, 0.0, seed, &LAWS);
         assert_eq!(
             car.choose_after(&net, 0, &[]),
             Some(3),
@@ -1941,7 +1954,7 @@ fn a_way_on_that_leads_only_into_closed_lanes_is_not_taken() {
     // the open way gone: the trapped one is still taken rather than nothing, and at its end
     // the lane of density 0 (no closure)
     net.lanes[3].density = 0.0;
-    let mut car = AiState::new(0, 0.0, 5);
+    let mut car = AiState::new(0, 0.0, 5, &LAWS);
     assert_eq!(car.choose_after(&net, 0, &[]), Some(1));
     assert_eq!(car.choose_after(&net, 1, &[]), Some(2));
     // closed to cars: nothing
@@ -1950,7 +1963,7 @@ fn a_way_on_that_leads_only_into_closed_lanes_is_not_taken() {
     // the edge of the network is no trap
     let mut net = junction();
     net.lanes[2].next.clear();
-    let mut car = AiState::new(0, 0.0, 5);
+    let mut car = AiState::new(0, 0.0, 5, &LAWS);
     assert_eq!(car.choose_after(&net, 0, &[]), Some(1));
 }
 
@@ -2046,7 +2059,7 @@ fn jumps_beyond_the_cycle_restart_it() {
 #[test]
 fn the_kept_bends_give_the_bend_speed_found_anew() {
     let net = junction();
-    let mut car = AiState::new(0, 1.3, 7);
+    let mut car = AiState::new(0, 1.3, 7, &LAWS);
     car.speed = 13.9;
     car.plan_next(&net);
     let dt = 1.0 / 50.0;
@@ -2238,11 +2251,11 @@ fn a_car_takes_the_emptiest_way_on_from_a_fork() {
     for seed in 1..40u64 {
         // a car far along the straight on (lane 3 is the same chain): the turn
         net.refresh_load(vec![(3usize, 0u32, Vec::new())]);
-        let mut car = AiState::new(0, 0.0, seed);
+        let mut car = AiState::new(0, 0.0, seed, &LAWS);
         assert_eq!(car.choose_after(&net, 0, &[]), Some(2), "seed {seed}");
         // one on the turn: straight on; a car of another group does not count
         net.refresh_load(vec![(2, 0, Vec::new()), (3, 1, Vec::new())]);
-        let mut car = AiState::new(0, 0.0, seed);
+        let mut car = AiState::new(0, 0.0, seed, &LAWS);
         assert_eq!(car.choose_after(&net, 0, &[]), Some(1), "seed {seed}");
     }
 }
@@ -2256,13 +2269,22 @@ fn the_ways_on_fill_in_proportion_to_their_density() {
     }
     // 1 car on the straight on (fill 1/4) and none on the turn (0): the turn
     net.refresh_load(vec![(3usize, 0u32, Vec::new())]);
-    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0, &[]), Some(2));
+    assert_eq!(
+        AiState::new(0, 0.0, 3, &LAWS).choose_after(&net, 0, &[]),
+        Some(2)
+    );
     // 1 straight on (1/4), 1 on the turn (1/2): straight on
     net.refresh_load(vec![(3usize, 0u32, Vec::new()), (4, 0, Vec::new())]);
-    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0, &[]), Some(1));
+    assert_eq!(
+        AiState::new(0, 0.0, 3, &LAWS).choose_after(&net, 0, &[]),
+        Some(1)
+    );
     // 2 straight on, 0 on the turn: the turn
     net.refresh_load(vec![(3usize, 0u32, Vec::new()), (1, 0, Vec::new())]);
-    assert_eq!(AiState::new(0, 0.0, 3).choose_after(&net, 0, &[]), Some(2));
+    assert_eq!(
+        AiState::new(0, 0.0, 3, &LAWS).choose_after(&net, 0, &[]),
+        Some(2)
+    );
 }
 
 /// A queue of cars coming to the fork one after the other spreads over both ways: each
@@ -2273,7 +2295,7 @@ fn a_queue_spreads_over_the_ways_on() {
     net.refresh_load(Vec::<(usize, u32, Vec<usize>)>::new());
     let mut took = Vec::new();
     for k in 0..6u64 {
-        let mut car = AiState::new(0, 50.0 - k as f32 * 8.0, 11 + k);
+        let mut car = AiState::new(0, 50.0 - k as f32 * 8.0, 11 + k, &LAWS);
         car.plan_next(&net);
         let plan: Vec<usize> = car.upcoming().collect();
         took.push(plan[0]);
@@ -2363,7 +2385,7 @@ fn a_crossing_runs_the_program_the_time_of_day_calls_for() {
 fn a_cautious_driver_goes_slower_and_further_back() {
     let net = straight_road(&[(900.0, 50.0)]);
     let accel = |caution: f32, lead: Option<Lead>| {
-        let mut car = AiState::new(0, 0.0, 7);
+        let mut car = AiState::new(0, 0.0, 7, &LAWS);
         car.caution = caution;
         car.speed = 12.0;
         car.plan_next(&net);
@@ -2378,17 +2400,23 @@ fn a_cautious_driver_goes_slower_and_further_back() {
     });
     assert!(accel(0.75, lead) < accel(1.0, lead));
     // the time gap kept: a third longer under snow
-    let mut car = AiState::new(0, 0.0, 7);
+    let mut car = AiState::new(0, 0.0, 7, &LAWS);
     let dry = car.envelope().headway;
     car.caution = 0.75;
     assert!((car.envelope().headway - dry / 0.75).abs() < 1e-5);
 }
 
 /// What a driver (0.8 s, 2.5 m/s²) wants at `kmh` on a free 100 km/h way of `kind`.
-fn accel_in_fog(kind: LaneKind, sight: f32, caution: f32, kmh: f32) -> f32 {
+fn accel_in_fog(
+    kind: LaneKind,
+    sight: f32,
+    caution: f32,
+    kmh: f32,
+    laws: &crate::ai_traffic::laws::TrafficLaws,
+) -> f32 {
     let mut net = straight_road(&[(900.0, 100.0)]);
     net.lanes[0].kind = kind;
-    let mut car = AiState::new(0, 0.0, 7);
+    let mut car = AiState::new(0, 0.0, 7, &LAWS);
     (car.sight, car.caution) = (sight, caution);
     (car.reaction, car.decel, car.max_speed_kmh) = (0.8, 2.5, 120.0);
     car.speed = kmh / 3.6;
@@ -2405,18 +2433,18 @@ fn a_driver_in_fog_can_stop_within_sight() {
     assert!((v * 3.6 - 50.0).abs() < 1.0, "{} km/h", v * 3.6);
     assert!(stopping_speed(50.0, 0.8, 1.6) < v);
     // cruising at 60 km/h: brakes in 50 m of fog, not on a clear day
-    assert!(accel_in_fog(LaneKind::Street, 50.0, 1.0, 60.0) < 0.0);
-    assert!(accel_in_fog(LaneKind::Street, 50_000.0, 1.0, 60.0) > 0.0);
+    assert!(accel_in_fog(LaneKind::Street, 50.0, 1.0, 60.0, &LAWS) < 0.0);
+    assert!(accel_in_fog(LaneKind::Street, 50_000.0, 1.0, 60.0, &LAWS) > 0.0);
     // under snow the brakes hold less: 47 km/h is too fast for 50 m there, not on a dry road
-    assert!(accel_in_fog(LaneKind::Street, 50.0, 1.0, 47.0) > 0.0);
-    assert!(accel_in_fog(LaneKind::Street, 50.0, 0.75, 47.0) < 0.0);
+    assert!(accel_in_fog(LaneKind::Street, 50.0, 1.0, 47.0, &LAWS) > 0.0);
+    assert!(accel_in_fog(LaneKind::Street, 50.0, 0.75, 47.0, &LAWS) < 0.0);
 }
 
 /// Aircraft keep their flight speed whatever the fog and the road below.
 #[test]
 fn fog_and_road_leave_aircraft_alone() {
-    assert!(accel_in_fog(LaneKind::Air, 50.0, 0.75, 90.0) > 0.0);
-    assert!(accel_in_fog(LaneKind::Street, 50.0, 0.75, 90.0) < 0.0);
+    assert!(accel_in_fog(LaneKind::Air, 50.0, 0.75, 90.0, &LAWS) > 0.0);
+    assert!(accel_in_fog(LaneKind::Street, 50.0, 0.75, 90.0, &LAWS) < 0.0);
 }
 
 /// No visibility makes a speed of nonsense: none or less crawls, not a number says nothing.
@@ -2429,11 +2457,11 @@ fn zero_tiny_and_invalid_visibility_are_defined() {
     assert!(tiny > 0.0 && tiny < 0.1, "{tiny}");
     for sight in [f32::NAN, f32::INFINITY] {
         assert_eq!(stopping_speed(sight, 0.8, 2.5), f32::INFINITY);
-        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 60.0) > 0.0);
+        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 60.0, &LAWS) > 0.0);
     }
     // the traffic creeps on (3 km/h) rather than divide by a speed of 0
     for sight in [0.0, -5.0, 0.01] {
-        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 0.0) > 0.0);
-        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 10.0) < 0.0);
+        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 0.0, &LAWS) > 0.0);
+        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 10.0, &LAWS) < 0.0);
     }
 }

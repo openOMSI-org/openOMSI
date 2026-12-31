@@ -563,7 +563,7 @@ fn stable_release(
         || v["draft"].as_bool() != Some(false)
         || v["prerelease"].as_bool() != Some(false)
         || !newer(current, version)
-        || newer(FIRST_SELF_TESTED, version)
+        || newer(signed::FIRST_SIGNED, version)
         || locally_bad(version)
     {
         return Ok(None);

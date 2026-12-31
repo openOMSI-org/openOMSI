@@ -920,7 +920,7 @@ fn the_speed_bonus_holds_on_an_active_drive_only_and_within_the_vehicle() {
     assert!((bonus_limit(50.0, 58.0) - 58.0).abs() < 1e-3);
     let f = Fixture::new();
     let mut road = street(DVec3::ZERO, 0.0, 3000.0);
-    road.speed_limit_kmh = 50.0;
+    road.speed_limit_kmh = Some(50.0);
     let mut net = Network {
         lanes: vec![road],
         ..Default::default()
@@ -997,7 +997,7 @@ fn an_emergency_scene_drives_the_same_at_any_frame_rate_and_in_any_order() {
 fn the_warning_is_for_a_vehicle_close_ahead_not_one_far_off() {
     let f = Fixture::new();
     let mut road = street(DVec3::ZERO, 0.0, 1000.0);
-    road.speed_limit_kmh = 50.0;
+    road.speed_limit_kmh = Some(50.0);
     let mut net = Network {
         lanes: vec![road],
         ..Default::default()

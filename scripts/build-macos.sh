@@ -29,5 +29,12 @@ cp assets/icons/app/openomsi.icns "$app/Contents/Resources/openomsi.icns"
 # (the bundle's version is numbers only: a test build's -pr<number> is left out there)
 sed -e "s/@VERSION@/${version%%-*}/g" scripts/macos/Info.plist > "$app/Contents/Info.plist"
 python3 scripts/stage-notices.py "$app/Contents/Resources/notices"
-codesign --force --deep --sign - "$app" >/dev/null 2>&1 || true
+# Use the same local signing identity across rebuilds so Keychain can recognise
+# the game and its launchers. Leave it unset for the usual ad hoc build.
+identity=${OPENOMSI_MAC_SIGN_IDENTITY:--}
+for helper in libsteam_api.dylib openomsi-launcher openomsi-launcher-app; do
+    codesign --force --sign "$identity" "$app/Contents/MacOS/$helper"
+done
+codesign --force --sign "$identity" "$app"
+codesign --verify --deep --strict "$app"
 printf '\nopenOMSI %s built. Play: open "%s/%s"\n' "$version" "$PWD" "$app"
