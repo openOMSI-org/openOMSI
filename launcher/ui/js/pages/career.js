@@ -157,7 +157,7 @@ function ShiftBus({ c, bus, setBus }) {
     ${picking && html`<${BusPicker} onTake=${(b) => (choose(b), act('favourite', { bus: b.bus }))} onClose=${() => setPicking(false)} />`}`;
 }
 
-/** Take the bus of a shift: one of the company's, or the chosen model. False: there is none. */
+/** Take the bus of a shift: one of the company's, or the chosen model. Its part of the duty; null: there is none. */
 function takeBus(c, id) {
   const owned = c.firm?.buses.find((b) => b.id === id);
   const kept = owned && S.depot?.find((d) => d.id === owned.depot_bus);
@@ -165,32 +165,34 @@ function takeBus(c, id) {
   const v = S.vehicles?.find((x) => busFile(x.file) === busFile(file || ''));
   if (!v || (id && !kept)) {
     toast(t(S.vehicles ? 'Choose a bus' : 'Reading the buses…'), S.vehicles ? 'error' : 'info');
-    return false;
+    return null;
   }
   // (a bus lent by the town is none of the depot's)
   const lent = c.firm ? { paint: '', plate: '', number: '' } : {};
   choose({ bus: v.file, hof_manual: false, ...(kept ? { paint: kept.paint, plate: kept.plate, number: kept.number } : lent) });
-  return true;
+  return kept ? { depot: kept.id } : {};
 }
 
-async function drive(shift, day, done) {
+async function drive(shift, day, done, own = {}) {
   const { choice, extra } = dutyOf(shift, day, done);
   choose(choice);
   // (another map had it fitted to its years; the roster is of the career's own date)
   if (S.choice.date !== choice.date) choose({ date: choice.date });
   await updateHof();
-  return start(extra);
+  return start({ ...extra, ...own });
 }
 
-async function driveShift(c, shift, bus) {
-  if (!takeBus(c, bus)) return;
+async function driveShift(c, shift, bus, own) {
+  const taken = takeBus(c, bus);
+  if (!taken) return;
   if ((await act('go', { bus })) === undefined) return;
-  if (!(await drive(shift, c.date, 0))) await act('stand_down');
+  if (!(await drive(shift, c.date, 0, { ...taken, ...own }))) await act('stand_down');
 }
 
 /** Back into the game after a break: from the first trip of the shift that is still to drive. */
 async function resume(c, shift) {
-  if (takeBus(c, c.active.bus)) await drive(shift, c.date, Math.min(c.active.trips.length, shift.leaves.length - 1));
+  const taken = takeBus(c, c.active.bus);
+  if (taken) await drive(shift, c.date, Math.min(c.active.trips.length, shift.leaves.length - 1), taken);
 }
 
 function Incident({ incident, cast }) {
@@ -278,6 +280,7 @@ function Today({ view }) {
                 ${!running && !trips.length && html`<${Button} label="Put the shift back" disabled=${busy} onClick=${once(() => act('stand_down'))} />`}`
             : shift
               ? html`<${Button} big kind="primary" icon="play" label="Start the shift" disabled=${busy || waiting || !s.vehicles} onClick=${once(() => driveShift(c, shift, bus))} />
+                  ${bus && html`<${Button} big icon="person" label="From the depot" title="Walk to your bus, get in and drive out of the gate into your shift" disabled=${busy || waiting || !s.vehicles} onClick=${once(() => driveShift(c, shift, bus, { from_depot: true }))} />`}
                   <${ShiftBus} c=${c} bus=${bus} setBus=${setBus} />
                   <${Button} label=${c.firm ? 'Leave today to the drivers' : 'Stay at home'} disabled=${busy || waiting} onClick=${endDay} />`
               : html`<${Button} big kind="primary" icon="right" label="Go on to tomorrow" disabled=${busy} onClick=${endDay} />`}

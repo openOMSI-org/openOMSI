@@ -339,6 +339,18 @@ impl App {
     }
 }
 
+pub(super) fn forget_the_bus(args: &mut Args) {
+    args.cam = None;
+    args.situation_others.clear();
+    args.situation_vars.clear();
+    args.situation_strvars.clear();
+    args.situation_cars.clear();
+    args.situation_odometer_km = None;
+    if std::mem::take(&mut args.same_bus) {
+        args.dirt = None;
+    }
+}
+
 fn prepare_room(room: PreparedJoin, mut args: Args, reload: bool) -> Result<LoadedRoom, String> {
     let mut session = room.accept();
     let mut config = args.lan_config();
@@ -352,11 +364,7 @@ fn prepare_room(room: PreparedJoin, mut args: Args, reload: bool) -> Result<Load
         return Err("The room's map is not installed; install it and try again".into());
     }
     if reload {
-        args.cam = None;
-        args.situation_others.clear();
-        args.situation_vars.clear();
-        args.situation_strvars.clear();
-        args.situation_cars.clear();
+        forget_the_bus(&mut args);
     }
     lan::adopt_host_world(
         &mut config,

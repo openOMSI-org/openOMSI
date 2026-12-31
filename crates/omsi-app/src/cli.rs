@@ -87,6 +87,16 @@ pub(crate) struct Args {
     /// from the game menu, or a placed one taken over at its driver's door (G).
     #[arg(long)]
     pub(crate) on_foot: bool,
+    /// With --on-foot in the depot: the command line (a JSON list) of the shift that begins when
+    /// its bus drives out of the gate.
+    #[arg(long, hide = true)]
+    pub(crate) shift: Option<String>,
+    /// When the shift leaves (hh:mm), a few minutes after `--time`: told to the player.
+    #[arg(long, hide = true)]
+    pub(crate) departs: Option<String>,
+    /// The bus comes from the depot as it was driven there (`depot_leave`), on a new duty.
+    #[arg(skip)]
+    pub(crate) same_bus: bool,
     /// Control preset: `simple` (W/S/A/D and Up/Down drive, Left/Right switch the interior
     /// camera as in OMSI; the default), `wasd`,
     /// `arrows` (leaves W, S and D to the jobs `Inputs/keyboard.cfg` gives them - wipers,

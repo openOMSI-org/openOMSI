@@ -139,6 +139,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
   brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
   at night.
+- **Begin a shift at your depot** (*From the depot*, on the Career page): you stand in the yard on foot. Walk
+  to the bus of your shift, get in and drive out of the gate. The picture goes dark, the map of the shift
+  loads, and the same bus stands at its start, as you left it: engine running or not, doors, dirt. Dents and
+  a damaged engine do not come along. *Start the shift* goes straight there as before. A save made in the
+  yard and opened from the launcher is a plain visit: *Drive on*, on the Career page, takes up the shift.
+- **The sun over your depot keeps summer time**: on a summer day it stood an hour too high there.
 - **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
   avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
   and a builders' store, beside the yard a brick factory and a works with silos. Behind them come woods, a

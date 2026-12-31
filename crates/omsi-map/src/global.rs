@@ -169,6 +169,8 @@ pub struct GlobalCfg {
     pub entry_points: Vec<EntryPoint>,
     /// Where the buses of the player's depot stand (openOMSI's `[openomsi_bays]`).
     pub bays: Vec<Bay>,
+    /// The way out of the depot: x, y and how near counts (openOMSI's `[openomsi_exit]`).
+    pub exit: Option<[f64; 3]>,
     pub spline_obj_types: Vec<String>,
     pub scen_obj_list: Vec<String>,
     pub tiles: Vec<MapTileRef>,
@@ -355,6 +357,7 @@ impl GlobalCfg {
                         });
                     }
                 }
+                "openomsi_exit" => g.exit = Some(r.f64s()),
                 "openomsi_flat" => {
                     let reach = r.i32().clamp(0, MAX_FLAT_REACH);
                     let file = r.str().to_string();
@@ -597,6 +600,17 @@ mod tests {
         assert_eq!(g.entry_points.len(), 1);
         assert_eq!(g.entry_points[0].pos, [150.0, 150.0, 0.0]);
         assert_eq!(g.entry_points[0].name, "Middle");
+    }
+
+    #[test]
+    fn the_built_in_depot_has_bays_and_a_way_out() {
+        let text = include_str!("../../omsi-cfg/src/builtin/maps/openOMSI Depot/global.cfg");
+        let g = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str("global.cfg", text));
+        assert!(g.unknown_keywords.is_empty(), "{:?}", g.unknown_keywords);
+        let [x, y, near] = g.exit.unwrap();
+        assert!(!g.bays.is_empty() && near > 0.0);
+        let clear = |b: &Bay| (b.pos[0] - x).hypot(b.pos[1] - y) > near + b.length;
+        assert!(g.bays.iter().all(clear), "a parked bus stands at the gate");
     }
 
     /// The test track: every tile it lists is there, and so is every file of openOMSI's own
