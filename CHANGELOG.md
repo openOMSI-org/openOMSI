@@ -1052,6 +1052,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   them came fast.
 - **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
   where they used to brake to 50 km/h.
+- **AI buses climb the pavement less at stops**: they pull in without swinging their front wheels over the
+  kerb.
+- **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through
+  a bend instead of cutting it, and no longer jerks at a change of lanes.
 - **No more square blocks in the shadows** (some NVIDIA cards, driver 621.47): where the graphics driver leaves out
   the smoothing of shadow edges, the shadows of the sun and of lamps came out as blocks since 0.3.65. The game
   now checks this when it starts and smooths them itself there.

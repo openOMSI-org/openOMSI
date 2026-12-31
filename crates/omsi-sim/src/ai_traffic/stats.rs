@@ -13,6 +13,8 @@
 use super::*;
 use std::io::Write;
 
+mod kerbs;
+
 /// Seconds between two looks at the whole traffic.
 const SAMPLE: f32 = 1.0;
 /// Seconds summed up in one line of the CSV.
@@ -67,6 +69,13 @@ pub struct Counts {
     pub emergency_commands: u64,
     pub rejected_steps: u64,
     pub scenery_stops: u64,
+    /// Wheels of buses and of other vehicles that climbed a kerb, and the seconds wheels
+    /// drove along on one.
+    pub kerbs_bus: u64,
+    pub kerbs_car: u64,
+    pub kerb_secs: f64,
+    /// How far the road vehicles' front wheels were turned to and fro (deg).
+    pub steered: f64,
     /// Ticks, and the seconds their planning took (who is where, the lights, every car's
     /// plan: `TrafficSim::tick_split` without the bodies and scripts).
     pub ticks: u64,
@@ -102,6 +111,10 @@ impl Counts {
         self.emergency_commands += o.emergency_commands;
         self.rejected_steps += o.rejected_steps;
         self.scenery_stops += o.scenery_stops;
+        self.kerbs_bus += o.kerbs_bus;
+        self.kerbs_car += o.kerbs_car;
+        self.kerb_secs += o.kerb_secs;
+        self.steered += o.steered;
         self.ticks += o.ticks;
         self.plan_secs += o.plan_secs;
         for (k, v) in &o.heads {
@@ -147,6 +160,7 @@ pub struct TrafficStats {
     /// Pairs of cars (ids) inside each other / close at the last sample.
     touching: hashbrown::HashSet<(u64, u64)>,
     close: hashbrown::HashSet<(u64, u64)>,
+    kerbs: kerbs::Kerbs,
 }
 
 impl TrafficStats {
@@ -173,6 +187,7 @@ impl TrafficStats {
             before: HashMap::new(),
             touching: Default::default(),
             close: Default::default(),
+            kerbs: Default::default(),
         }
     }
 
@@ -182,7 +197,7 @@ impl TrafficStats {
         all.add(&self.window);
         let mins = (self.t / 60.0).max(1e-3) as f64;
         format!(
-            "traffic stats over {:.1} min: {:.1} cars ({:.1} given up), mean {:.1} km/h ({:.1} km/h moving), stood >30 s {:.2} >60 s {:.2} >120 s {:.2} (most {}), in waits-for cycles {:.2} (most {}), {:.1} junction entries/min, {:.1} km/min, red runs {}, emergency brakes {}, stop jerks {}, gave up {}, overlaps {}, close calls {}, emergency commands {}, rejected body steps {}, scenery stops {}, planning {:.3} ms/tick; long waits headed by {}",
+            "traffic stats over {:.1} min: {:.1} cars ({:.1} given up), mean {:.1} km/h ({:.1} km/h moving), stood >30 s {:.2} >60 s {:.2} >120 s {:.2} (most {}), in waits-for cycles {:.2} (most {}), {:.1} junction entries/min, {:.1} km/min, red runs {}, emergency brakes {}, stop jerks {}, gave up {}, overlaps {}, close calls {}, emergency commands {}, rejected body steps {}, scenery stops {}, kerbs climbed by buses {} by others {} ({:.0} wheel s on them), steered {:.0} deg/km, planning {:.3} ms/tick; long waits headed by {}",
             self.t / 60.0,
             all.mean_cars(),
             all.mean(all.gone),
@@ -205,6 +220,10 @@ impl TrafficStats {
             all.emergency_commands,
             all.rejected_steps,
             all.scenery_stops,
+            all.kerbs_bus,
+            all.kerbs_car,
+            all.kerb_secs,
+            all.steered / (all.metres / 1000.0).max(1e-3),
             all.plan_secs * 1000.0 / all.ticks.max(1) as f64,
             all.head_list(),
         )
@@ -350,6 +369,7 @@ impl TrafficSim {
                 }
             }
         }
+        s.kerbs.look(&self.cars, dt, s.t, &mut s.window);
         if s.t >= s.next_sample {
             s.next_sample += SAMPLE;
             self.stats_sample(&mut s);
