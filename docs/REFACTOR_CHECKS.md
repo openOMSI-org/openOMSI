@@ -147,7 +147,8 @@ and the window sessions played the same sounds.
 
 ## Frame time
 
-Measure a speed change on the window's own frame, without a window on the screen:
+Measure a speed change on the window's own frame, without a window on the screen. The full method is in
+[Performance testing](PERFORMANCE_TESTING.md).
 
 ```bash
 scripts/bench-window.sh /path/to/before/openomsi /tmp/bench/before enhanced

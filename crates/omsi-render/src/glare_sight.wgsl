@@ -25,6 +25,8 @@ struct SightCorona {
 @group(0) @binding(0) var<uniform> u: GlareSightU;
 @group(0) @binding(1) var t_depth: texture_depth_2d;
 @group(0) @binding(2) var<storage, read> coronas: array<SightCorona>;
+// the parts the prepass left out, at a size of their own (sight_depth.rs), or the prepass again
+@group(0) @binding(3) var t_cut: texture_depth_2d;
 
 // the texels a row of the sight texture holds (`GLARE_SIGHT_ROW` in glare_sight.rs, and in
 // corona.wgsl)
@@ -41,7 +43,8 @@ fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
 // a lamp from hiding behind its own glass), 0 where the lamp is in front or there is sky
 fn covered(px: vec2<i32>, size: vec2<i32>, lamp_dist: f32, slack: f32) -> f32 {
     let q = clamp(px, vec2<i32>(0), size - vec2<i32>(1));
-    let d = textureLoad(t_depth, q, 0);
+    let q_cut = q * vec2<i32>(textureDimensions(t_cut)) / size;
+    let d = max(textureLoad(t_depth, q, 0), textureLoad(t_cut, q_cut, 0));
     if (d <= 0.0) {
         return 0.0;
     }

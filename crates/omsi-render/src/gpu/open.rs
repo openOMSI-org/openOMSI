@@ -1125,6 +1125,7 @@ impl Renderer {
                 scale_targets: HashMap::new(),
                 triple_targets: None,
                 glass_picture: None,
+                sight_depth: None,
                 glass_mips: None,
                 target_use: HashMap::new(),
                 evicted_at: std::time::Instant::now(),

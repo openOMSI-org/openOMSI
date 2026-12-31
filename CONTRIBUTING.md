@@ -1,15 +1,27 @@
 # Contributing to openOMSI
 
-Thanks for helping! A few rules keep the project healthy:
+Thanks for helping! Please follow the [code of conduct](CODE_OF_CONDUCT.md). A few rules keep the
+project healthy:
 
 * **No original code or assets.** Never copy anything from an OMSI 2 installation into the
   repository - no textures, models, sounds, maps, scripts. Tests that need
   content read it from a local installation (`OMSI_ROOT`) and skip themselves without one.
 * **Compatibility first.** A change must not break a stock map or a mod that worked. Run
   `cargo run --release -p omsi-check -- "/path/to/OMSI 2"` before and after larger changes.
-* **One change per pull request**, with a message that says what the player notices.
-* `cargo test --workspace` and `cargo build --release` must pass (CI checks all platforms).
-* Code style: `rustfmt` defaults, comments explain *why*.
+* **No loss of performance.** A repeatable FPS loss is fixed before the merge, however small. How to
+  measure: [docs/PERFORMANCE_TESTING.md](docs/PERFORMANCE_TESTING.md).
+* **Outside data is not trusted.** Maps, mods and network messages can be broken or hostile. When you
+  change a dependency, check it for known vulnerabilities (`cargo audit`).
+* **One subject per pull request**, with a title that says what the player notices. Fixes and
+  follow-ups of the same subject go into the same one.
+* `cargo test --workspace` and `cargo build --release` must pass. The other checks CI runs are in
+  [docs/REFACTOR_CHECKS.md](docs/REFACTOR_CHECKS.md#pull-request-checks).
+* **Both launchers.** A change in `launcher/ui` is also made in the Swift launcher (`apple/`), or
+  the pull request says why not.
+* Code style: `rustfmt` defaults. No comments unless they are indispensable: one short line that
+  says *why*, never what the code does.
+* **Using an AI assistant?** It must follow [AGENTS.md](AGENTS.md), which most tools read by
+  themselves. You are responsible for what you submit: read it and try it first.
 
 ## Pull requests
 
@@ -17,11 +29,16 @@ Thanks for helping! A few rules keep the project healthy:
    against `main`. Unfinished work can be opened as a draft.
 2. Fill in the template: what the player notices, how to test it, before/after screenshots
    if anything changes on screen (launcher or game), what could break.
-3. The checks run on every push, and test builds for Windows, macOS, Linux and Android are
-   linked in a comment, so anyone can try the change before it is merged.
-4. One maintainer other than the author approves it, and it is merged. Some parts need a
-   second review: see [GOVERNANCE.md](GOVERNANCE.md).
-5. Once merged, it is in the next **beta** a maintainer publishes, and players get it with the
+3. The checks run on every push, and a Windows x64 test build is linked in a comment, so anyone
+   can try the change before it is merged. Other systems are built when the change concerns them,
+   or when a maintainer adds the label `ci:all-platforms`
+   ([details](docs/VERSIONING.md#pull-request-test-builds)).
+4. Wait for reviews and answer them. Maintainers review the code; players who try the test build
+   may report problems too. Correct what is right in the same pull request, say what you changed,
+   and give your reason when you disagree.
+5. One maintainer other than the author approves it, and it is merged. Nothing is merged without
+   that approval. Some parts need a second review: see [GOVERNANCE.md](GOVERNANCE.md).
+6. Once merged, it is in the next **beta** a maintainer publishes, and players get it with the
    next stable release.
 
 ## Files and licences
