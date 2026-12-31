@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (180624, 8360739344030065486)
+            (181011, 4782838594297603094)
         );
     }
 
@@ -557,10 +557,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (220685, 8091115509027149995));
+        assert_eq!((scene.len(), fnv1a(&scene)), (227342, 1814676058127516557));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (180624, 8360739344030065486)
+            (181011, 4782838594297603094)
         );
     }
 

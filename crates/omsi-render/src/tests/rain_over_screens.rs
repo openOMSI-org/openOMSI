@@ -382,7 +382,7 @@ fn frost_is_dark_where_the_night_is() {
 }
 
 #[test]
-fn windshield_imperfections_render_on_front_pane_and_skip_when_off() {
+fn windshield_imperfections_are_off_at_zero_and_keep_their_seed() {
     assert_eq!(
         crate::passes::windshield_imperfections_uniform(0.0, 42),
         0.0
@@ -395,6 +395,11 @@ fn windshield_imperfections_render_on_front_pane_and_skip_when_off() {
         crate::passes::windshield_imperfections_uniform(1.0, 1024),
         1.0
     );
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn windshield_imperfections_render_on_front_pane_and_skip_when_off() {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let mut r = pollster::block_on(Renderer::new_with(
         &instance,
