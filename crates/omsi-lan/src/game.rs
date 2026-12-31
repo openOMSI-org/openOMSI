@@ -25,6 +25,9 @@ use crate::script_texture::{script_texture_subscription_table, script_texture_ta
 use crate::variable_schema;
 pub mod another_bus;
 mod buses;
+pub use buses::mind_kept;
+#[cfg(test)]
+pub(crate) use buses::mind_kept_now;
 mod car_sync;
 mod chat_filter;
 pub use chat_filter::filter_chat;

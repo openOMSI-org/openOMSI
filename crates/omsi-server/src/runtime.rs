@@ -634,6 +634,13 @@ fn report_native_ground_load(
         profile.p99_tick_ms,
         if profiler.enabled() { "on" } else { "off" }
     );
+    let (files, bytes) = omsi_lan::mods::vehicles::served_files_held();
+    if files > 0 {
+        log::info!(
+            "native load: {files} files of players' buses in memory to send ({:.1} MiB)",
+            bytes as f64 / 1_048_576.0
+        );
+    }
 }
 
 /// Reuse the existing server's verified, persisted parked-bus service. This
@@ -1247,6 +1254,7 @@ fn run(
             if let Some(timetable) = schedule.as_ref() {
                 omsi_lan::gateway::update_server_ai_buses(&timetable.sim.ai_bus_rows(&sim.traffic));
             }
+            omsi_lan::game::mind_kept(net.session(), "");
             admin::publish_status(
                 net.session_mut(),
                 &mut admin_state,
