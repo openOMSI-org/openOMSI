@@ -241,7 +241,7 @@ fn the_left_out_parts_are_drawn_only_for_a_glare_that_shows() {
     let mut r = renderer();
     let mut scene = r.new_scene();
     add_bus(&r, &mut scene);
-    let street = lamp(5.0);
+    let street = lamp(-5.0);
     let facing = |direction| Corona {
         direction,
         cone_cos: 0.5,
@@ -256,6 +256,10 @@ fn the_left_out_parts_are_drawn_only_for_a_glare_that_shows() {
         brightness: 0.0,
         ..street
     };
+    let before = Corona {
+        position: DVec3::new(-1.5, 3.0, 0.0),
+        ..street
+    };
     let clear = night();
     let wet = Lighting {
         fog_density: 0.01,
@@ -267,8 +271,17 @@ fn the_left_out_parts_are_drawn_only_for_a_glare_that_shows() {
         ("a lamp that is off", Some(off), &clear, false),
         ("a car's lamp", Some(car), &clear, false),
         ("a street lamp in fog", Some(street), &wet, false),
-        ("just off the screen", Some(lamp(12.0)), &clear, true),
-        ("far off the screen", Some(lamp(60.0)), &clear, false),
+        ("just off the screen", Some(lamp(-12.0)), &clear, true),
+        ("far off the screen", Some(lamp(-60.0)), &clear, false),
+        ("half behind the bus", Some(lamp(0.0)), &clear, true),
+        ("beside the bus", Some(lamp(5.0)), &clear, false),
+        (
+            "beside the bus, off the screen",
+            Some(lamp(12.0)),
+            &clear,
+            false,
+        ),
+        ("before the bus", Some(before), &clear, false),
         (
             "behind the eye",
             Some(Corona {
