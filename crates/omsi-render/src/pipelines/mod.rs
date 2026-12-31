@@ -2,12 +2,14 @@
 //! buffers and fixed textures and hands them back for the renderer.
 
 pub(crate) mod common;
+pub(crate) mod compare;
 pub(crate) mod coronas;
 pub(crate) mod defaults;
 pub(crate) mod dry;
 pub(crate) mod enhanced;
 pub(crate) mod errors;
 pub(crate) mod mip;
+pub(crate) mod others;
 pub(crate) mod overlays;
 pub(crate) mod parallel;
 pub(crate) mod passes;
