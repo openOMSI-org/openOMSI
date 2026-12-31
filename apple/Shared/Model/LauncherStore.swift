@@ -121,7 +121,7 @@ final class LauncherStore {
     }
     var menu: [MenuEntry] {
         Page.menu.compactMap { e in
-            if e.id == .games, snapshot.instances.isEmpty, page != .games { return nil }
+            if e.id == .games, snapshot.instances.isEmpty, snapshot.ended.isEmpty, page != .games { return nil }
             var e = e
             e.pages.removeAll { $0 == .friends && !hasFriends }
             return e

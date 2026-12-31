@@ -204,21 +204,28 @@ struct SidebarItem: View {
                 if !railOnly {
                     Text(entry.title).font(.inter(13.5, on ? .bold : .medium)).foregroundStyle(on ? Theme.accentLight : Theme.text2).lineLimit(1)
                     Spacer(minLength: 4)
-                    if count > 0 {
-                        CountBadge(count: count)
-                    } else if entry.pages.contains(.setup) && !store.snapshot.root_ok {
-                        Circle().fill(Theme.danger).frame(width: 8, height: 8)
-                    }
+                    waiting(count)
                 }
             }
             .padding(.horizontal, railOnly ? 0 : 10)
             .frame(maxWidth: .infinity, minHeight: 38, alignment: railOnly ? .center : .leading)
             .background(on ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if railOnly { waiting(count).scaleEffect(0.8, anchor: .topTrailing).padding(.top, 2).padding(.trailing, 4) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.padPlain)
         .help(Text(entry.title))
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    @ViewBuilder private func waiting(_ count: Int) -> some View {
+        if count > 0 {
+            CountBadge(count: count)
+        } else if entry.pages.contains(.setup) && !store.snapshot.root_ok {
+            Circle().fill(Theme.danger).frame(width: 8, height: 8)
+        }
     }
 }
 

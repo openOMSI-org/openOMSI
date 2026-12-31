@@ -3296,7 +3296,7 @@
 "Head movements smaller than this leave the view where it is, wherever you look": "Bundan küçük baş hareketleri, nereye bakarsanız bakın görüntüyü yerinde bırakır"
 "Automatic: opentrack while it sends, else a Tobii eye tracker (Windows, with the Tobii Experience installed)": "Otomatik: veri gönderdiği sürece opentrack, aksi halde bir Tobii göz izleyici (Windows, Tobii Experience yüklü)"
 "A look at the left or right edge of the screen turns the view further that way": "Ekranın sol veya sağ kenarına bakmak görüntüyü o yöne daha fazla çevirir"
-"Add-ons": "Eklentiler"
+"Add-ons": "Ek projeler"
 "Projects made for openOMSI by others. Their own websites say what they do and how to get them.": "Başkalarının openOMSI için yaptığı projeler. Ne yaptıklarını ve nasıl edinileceklerini kendi web siteleri anlatır."
 "No add-on yet": "Henüz eklenti yok"
 "The add-on list could not be loaded. Check the internet connection and try again.": "Eklenti listesi yüklenemedi. İnternet bağlantısını kontrol edip yeniden deneyin."

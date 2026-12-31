@@ -63,7 +63,7 @@ The launcher has the look and the pages of the desktop launcher ([Launcher and s
 | Home, Drive, Career | One page each |
 | Depot | Depot, Companies |
 | Multiplayer | Multiplayer, Friends (not in App Store builds) |
-| Running games | Only while there is a game to show |
+| Running games | Only while a game runs, and for half an hour after it |
 | Content | Mods, Plugins, Add-ons, Timetable |
 | Settings | Settings, Controls, Setup |
 | Help | Tutorials, Troubleshooting |
