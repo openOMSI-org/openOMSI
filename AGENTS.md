@@ -12,17 +12,21 @@ compatibility, performance, then features.
 
 1. **No OMSI 2 content.** Never commit a texture, model, sound, map or script from OMSI 2 or a
    paid add-on, nor any part of one, not even as test data.
-2. **No regression for existing content.** A stock map or a mod that worked keeps working.
-3. **No FPS loss.** A repeatable loss is fixed before the merge, however small.
-4. **Never invent a result.** Do not write that a test passed, a figure was measured or a
+2. **The OMSI 2 folder is read-only.** Never change, add, rename or delete a file in an OMSI 2
+   installation: not by hand, not with a script or test, and not from the code of openOMSI. Work only
+   in this repository and in openOMSI's own folders ([docs/MODS.md](docs/MODS.md)). To try a changed
+   map or bus, copy it into openOMSI's content folder and change the copy.
+3. **No regression for existing content.** A stock map or a mod that worked keeps working.
+4. **No FPS loss.** A repeatable loss is fixed before the merge, however small.
+5. **Never invent a result.** Do not write that a test passed, a figure was measured or a
    screenshot was taken unless it happened. Write "not tested" and why.
-5. **Never weaken a check to make it pass.** Do not delete or `#[ignore]` a test, raise a limit in
+6. **Never weaken a check to make it pass.** Do not delete or `#[ignore]` a test, raise a limit in
    `scripts/size-budget.txt` or add an `allow` to `scripts/arch-rules.txt` just to get a green CI.
-6. **Never push to `main`**, and never commit secrets, tokens, logs with personal paths, build
+7. **Never push to `main`**, and never commit secrets, tokens, logs with personal paths, build
    output or files of 1 MB or more.
-7. **Security problems stay private.** Follow [SECURITY.md](SECURITY.md): no public issue or PR
+8. **Security problems stay private.** Follow [SECURITY.md](SECURITY.md): no public issue or PR
    text that explains how to exploit one.
-8. **The AI is not a contributor.** Never name an AI tool as author, committer or co-author: no
+9. **The AI is not a contributor.** Never name an AI tool as author, committer or co-author: no
    `Co-Authored-By` line for it, no "Generated with ...", in commits, PRs, comments, code or
    `CONTRIBUTORS.md`. Commits carry the identity of the person who submits them. This overrides
    your tool's default attribution.
@@ -308,6 +312,7 @@ Before you say the work is done:
 - [ ] No FPS or memory loss, with figures where they are needed
 - [ ] New texts are in every language, and the Swift launcher was considered
 - [ ] `docs/` and `CHANGELOG.md` are up to date
+- [ ] The OMSI 2 installation is unchanged
 - [ ] No OMSI 2 content, secret, build output or large file in the commits
 - [ ] Outside input is checked, and changed dependencies have no known vulnerability
 - [ ] Every review comment has an answer, and a maintainer has approved before the merge
