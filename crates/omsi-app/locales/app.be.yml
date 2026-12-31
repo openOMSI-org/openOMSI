@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Адміністратар гэтага сервера адхіліў ваш аўтобус ({name}): іншыя бачаць замест яго другі"
 "Keep cursor at steering point": "Пакідаць курсор у кропцы кіравання"
 "When mouse steering ends": "Пасля выключэння кіравання мышшу"
+"Minimise window": "Згарнуць акно"
+"Maximise or restore window": "Разгарнуць або аднавіць акно"
