@@ -518,7 +518,7 @@ impl TrafficSim {
             if speed_kmh > MIN_SPEED_KMH {
                 let lane = self
                     .net
-                    .lane_along(pos, heading, |l| l.kind == LaneKind::Street, 4.0, 45.0)
+                    .lane_along(pos, heading, LaneKind::Street, 4.0, 45.0)
                     .map(|(l, s, _)| (l, s));
                 self.check_vehicle_cameras(
                     PLAYER_KEY, true, pos, heading, speed_kmh, lane, has_mobile, tol, now,

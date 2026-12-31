@@ -4,6 +4,17 @@
 use super::Session;
 use serde::{Deserialize, Serialize};
 
+/// The speed-camera fines: of the personnel file, or without one of the sessions together.
+pub(crate) fn camera_fines(
+    driver: Option<&omsi_content::driver::Driver>,
+    sessions: &[Session],
+) -> i32 {
+    driver.map_or_else(
+        || sessions.iter().map(|s| s.speed_cameras).sum(),
+        |d| d.speed_camera_fines,
+    )
+}
+
 /// A finished trip, as `Career::log_trip` writes it.
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[serde(default)]

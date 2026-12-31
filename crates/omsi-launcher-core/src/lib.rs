@@ -2797,7 +2797,6 @@ pub struct Profile {
     pub cash: f64,
     pub crashes: i32,
     pub hurt: i32,
-    #[serde(default)]
     pub speed_cameras: i32,
     pub rating_driving: f64,
     pub rating_comfort: f64,
@@ -2902,45 +2901,42 @@ pub fn get_profile(name: &str) -> Result<Profile> {
     trips.truncate(20);
     let (level, next) = level_of(xp);
     let hours = mine.iter().map(|s| s.seconds).sum::<f64>() / 3600.0;
-    let (km, stops, early, late, tickets, cash, crashes, hurt, speed_cameras, rating) =
-        match &driver {
-            Some(d) => (
-                d.hektom / 10.0,
-                d.bus_stops[0],
-                d.bus_stops[1],
-                d.bus_stops[2],
-                d.tickets[0],
-                d.tickets[1],
-                d.crashes[0],
-                d.crashes[1],
-                d.speed_camera_fines,
+    let (km, stops, early, late, tickets, cash, crashes, hurt, rating) = match &driver {
+        Some(d) => (
+            d.hektom / 10.0,
+            d.bus_stops[0],
+            d.bus_stops[1],
+            d.bus_stops[2],
+            d.tickets[0],
+            d.tickets[1],
+            d.crashes[0],
+            d.crashes[1],
+            [
+                d.driving_percent(),
+                d.comfort_percent().unwrap_or(100.0),
+                d.ticket_percent().unwrap_or(100.0),
+            ],
+        ),
+        None => {
+            let km = mine.iter().map(|s| s.metres).sum::<f64>() / 1000.0;
+            let n = mine.len().max(1) as f64;
+            (
+                km,
+                mine.iter().map(|s| s.stops).sum(),
+                mine.iter().map(|s| s.early).sum(),
+                mine.iter().map(|s| s.late).sum(),
+                mine.iter().map(|s| s.tickets as f64).sum(),
+                mine.iter().map(|s| s.cash).sum(),
+                mine.iter().map(|s| s.crashes).sum(),
+                mine.iter().map(|s| s.hurt).sum(),
                 [
-                    d.driving_percent(),
-                    d.comfort_percent().unwrap_or(100.0),
-                    d.ticket_percent().unwrap_or(100.0),
+                    mine.iter().map(|s| s.driving).sum::<f64>() / n,
+                    mine.iter().map(|s| s.comfort).sum::<f64>() / n,
+                    mine.iter().map(|s| s.ticketing).sum::<f64>() / n,
                 ],
-            ),
-            None => {
-                let km = mine.iter().map(|s| s.metres).sum::<f64>() / 1000.0;
-                let n = mine.len().max(1) as f64;
-                (
-                    km,
-                    mine.iter().map(|s| s.stops).sum(),
-                    mine.iter().map(|s| s.early).sum(),
-                    mine.iter().map(|s| s.late).sum(),
-                    mine.iter().map(|s| s.tickets as f64).sum(),
-                    mine.iter().map(|s| s.cash).sum(),
-                    mine.iter().map(|s| s.crashes).sum(),
-                    mine.iter().map(|s| s.hurt).sum(),
-                    mine.iter().map(|s| s.speed_cameras).sum(),
-                    [
-                        mine.iter().map(|s| s.driving).sum::<f64>() / n,
-                        mine.iter().map(|s| s.comfort).sum::<f64>() / n,
-                        mine.iter().map(|s| s.ticketing).sum::<f64>() / n,
-                    ],
-                )
-            }
-        };
+            )
+        }
+    };
     Ok(Profile {
         name: name.to_string(),
         file: format!("Drivers/{name}.odr"),
@@ -2956,7 +2952,7 @@ pub fn get_profile(name: &str) -> Result<Profile> {
         cash,
         crashes,
         hurt,
-        speed_cameras,
+        speed_cameras: logbook::camera_fines(driver.as_ref(), &mine),
         rating_driving: rating[0],
         rating_comfort: rating[1],
         rating_tickets: rating[2],
