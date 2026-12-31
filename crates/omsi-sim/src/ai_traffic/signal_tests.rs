@@ -362,6 +362,7 @@ fn on_red_at(b: Build, country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u
                         other_at,
                         merge: true,
                         joins: true,
+                        weaves: false,
                         before: 3.0,
                         after: 0.0,
                         other_before: 3.0,

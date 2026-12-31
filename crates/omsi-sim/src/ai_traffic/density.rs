@@ -182,8 +182,8 @@ impl TrafficSim {
                 };
             }
         }
-        let by_lanes = (lanes as f32 * area / LANES_FOR_TARGET).clamp(1.0, 4.0)
-            * (sum / lanes.max(1) as f32).clamp(0.0, 2.0);
+        let mean = if lanes > 0 { sum / lanes as f32 } else { 1.0 };
+        let by_lanes = (lanes as f32 * area / LANES_FOR_TARGET).clamp(1.0, 4.0) * mean.min(2.0);
         by_lanes.min(self.net.traffic_metres(center, radius) * area / ROAD_FOR_TARGET)
     }
 
@@ -389,6 +389,11 @@ mod tests {
         assert!((scale(pieces.collect(), 400.0) - whole).abs() < 1e-3);
         assert!((scale(vec![road(0.5)], 400.0) - whole / 2.0).abs() < 1e-3);
         assert_eq!(scale(vec![road(0.0)], 400.0), 0.0);
+        let through = scale(vec![street(0.0, -600.0, 0.0, 1200.0)], 400.0);
+        assert!(
+            (through - 800.0 / super::ROAD_FOR_TARGET).abs() < 0.01,
+            "{through}"
+        );
         let town = |k: usize| scale(vec![road(1.0); k], 400.0);
         assert_eq!((town(100), town(500)), (1.0, 2.0), "a town keeps its cars");
         let wide = 400.0 * 2.0_f64.sqrt();

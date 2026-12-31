@@ -6,7 +6,7 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 /// The longest stretch without a limit that takes over the limits at its ends (m).
-const GAP: f32 = 500.0;
+const GAP: f32 = 300.0;
 /// A stretch between limits up to this one is left to the town's limit: maps set very low ones
 /// on short pieces to make the traffic slow down there (km/h).
 const TOWN: f32 = 50.0;
@@ -40,8 +40,10 @@ impl Network {
         lane.speed_limit_kmh.filter(|_| !lane.limit_carried)
     }
 
+    /// (not over a turn: a side street has no part in the limit of the road it leaves)
     fn unmarked(&self, l: usize) -> bool {
-        self.lanes[l].kind == LaneKind::Street && self.marked_limit(l).is_none()
+        let lane = &self.lanes[l];
+        lane.kind == LaneKind::Street && lane.turn == 0 && self.marked_limit(l).is_none()
     }
 
     /// The street lanes without a limit up to `most` metres from the lanes `from`, over others
@@ -170,14 +172,31 @@ mod tests {
         let mut net = Network {
             lanes: vec![
                 road(0.0, 100.0, Some(100.0)),
-                road(100.0, 600.0, None),
-                road(700.0, 100.0, Some(100.0)),
-                road(800.0, 50.0, None),
+                road(100.0, 400.0, None),
+                road(500.0, 100.0, Some(100.0)),
+                road(600.0, 50.0, None),
             ],
             ..Default::default()
         };
         net.link(1.5);
         assert_eq!(limits(&net), [Some(100.0), None, Some(100.0), None]);
+    }
+
+    #[test]
+    fn a_side_street_does_not_take_the_limit_of_the_road_it_leaves() {
+        let mut lanes = vec![
+            road(0.0, 100.0, Some(70.0)),
+            road(100.0, 20.0, None),
+            road(120.0, 100.0, None),
+            road(220.0, 100.0, Some(70.0)),
+        ];
+        lanes[1].turn = 2;
+        let mut net = Network {
+            lanes,
+            ..Default::default()
+        };
+        net.link(1.5);
+        assert_eq!(limits(&net), [Some(70.0), None, None, Some(70.0)]);
     }
 
     #[test]

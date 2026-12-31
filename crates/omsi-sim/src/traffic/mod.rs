@@ -112,8 +112,10 @@ pub struct Crossing {
     /// Both lanes end in the same place (one road runs into the other) rather than crossing.
     pub merge: bool,
     /// They run into one lane there, or side by side and into one a little further on, or
-    /// change places at a shallow angle (`weaves`).
+    /// weave.
     pub joins: bool,
+    /// They only change places there (see `weaves`).
+    pub weaves: bool,
     /// The meeting place: how far before and after `at` this lane's centre line stays
     /// closer than `MEET_DIST` to the other's (where two vehicles on them would touch),
     /// and the same along the other lane. Two paths that cross at a shallow angle, or two
