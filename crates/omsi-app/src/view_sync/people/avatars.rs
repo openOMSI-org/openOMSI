@@ -25,13 +25,28 @@ fn stays_original(id: u32, mixed: bool) -> bool {
 /// Beyond this distance (m) a face is not posed (nobody sees a blink there).
 pub(super) const FACE_DISTANCE: f64 = 14.0;
 
+/// A phone has no memory for the whole pack: these people only, without living faces and
+/// with small pictures.
+const LIGHT: bool = cfg!(target_os = "android");
+const LIGHT_PEOPLE: [&str; 12] = [
+    "Female_Adult_02",
+    "Female_Adult_08",
+    "Female_Adult_11",
+    "Female_Adult_13",
+    "Female_Adult_15",
+    "Male_Adult_03",
+    "Male_Adult_04",
+    "Male_Adult_08",
+    "Male_Adult_12",
+    "Male_Adult_16",
+    "Female_Child_01",
+    "Male_Child_01",
+];
+const LIGHT_PICTURE: u32 = 512;
+
 /// Whether this game session draws the avatars (read once per session, as the animation
 /// choice: `OMSI_CHARACTER_MODELS` or the setting).
 pub(super) fn enabled() -> bool {
-    // (on Android the pack is there for the driver's character only)
-    if cfg!(target_os = "android") {
-        return false;
-    }
     let mode = omsi_cfg::flags::OMSI_CHARACTER_MODELS
         .live_var()
         .unwrap_or_else(|_| crate::settings::Settings::load().character_models);
@@ -86,14 +101,22 @@ fn start_loading() {
         .name("avatars load".into())
         .spawn(move || {
             let started = std::time::Instant::now();
-            let list = omsi_platform::avatars::load(&dir);
+            let mut list = omsi_platform::avatars::load(&dir);
+            if LIGHT {
+                list.retain(|a| LIGHT_PEOPLE.contains(&a.id.as_str()));
+            }
             let loaded: Vec<(AvatarInfo, Arc<HumanType>)> = {
                 use rayon::prelude::*;
                 list.par_iter()
                     .filter_map(|a| {
                         let info = AvatarInfo { id: a.id.clone(), female: a.female, child: a.child };
                         match HumanType::load_avatar(&a.file, &info) {
-                            Ok(t) => Some((info, Arc::new(t))),
+                            Ok(mut t) => {
+                                if LIGHT {
+                                    without_face(&mut t);
+                                }
+                                Some((info, Arc::new(t)))
+                            }
                             Err(e) => {
                                 log::warn!("avatar {}: {e:#}", a.id);
                                 None
@@ -122,6 +145,14 @@ fn start_loading() {
             omsi_platform::avatars::fetch_if_missing();
         })
         .ok();
+}
+
+/// Its blend shapes and, with them, its normal maps are left out.
+fn without_face(t: &mut HumanType) {
+    t.face = None;
+    for m in &mut t.meshes {
+        m.morphs = Vec::new();
+    }
 }
 
 fn load_motions(dir: &std::path::Path) -> [[Vec<Motion>; 3]; 2] {
@@ -442,7 +473,7 @@ impl Warm {
                     }
                     let data = omsi_texture::gpu::load_gpu(&path)
                         .ok()
-                        .map(|(t, _)| Arc::new(t));
+                        .map(|(t, _)| Arc::new(if LIGHT { t.at_most(LIGHT_PICTURE) } else { t }));
                     let pbr = if a.face.is_some() && pbr_on {
                         omsi_texture::pbr::load_set(&omsi_texture::pbr::find(&path))
                     } else {
@@ -590,6 +621,23 @@ mod tests {
             .count();
         assert!((400..600).contains(&kept), "{kept}");
         assert!((0..100).all(|id| !super::stays_original(id, false)));
+    }
+
+    #[test]
+    fn a_phone_has_everyday_people_of_every_kind() {
+        let count = |start: &str| {
+            let of_kind = super::LIGHT_PEOPLE
+                .iter()
+                .filter(|id| id.starts_with(start));
+            of_kind.filter(|id| super::weight(id) == 10).count()
+        };
+        let kinds = [
+            "Female_Adult_",
+            "Male_Adult_",
+            "Female_Child_",
+            "Male_Child_",
+        ];
+        assert_eq!(kinds.map(count), [5, 5, 1, 1]);
     }
 
     #[test]

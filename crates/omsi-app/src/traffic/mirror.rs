@@ -1,6 +1,8 @@
 //! LAN play (see `lan_world`): a host keeps traffic around every player and tells the
 //! clients its light programs; a client draws the host's cars instead of its own.
 
+use omsi_sim::ai_traffic::laws::TrafficLaws;
+
 use super::*;
 use crate::scene::World;
 
@@ -69,6 +71,7 @@ impl Traffic {
         } else {
             self.attach_trailers(&mut vehicle, scheme)
         };
+        load_part_fonts(&world.fonts, &mut vehicle);
         if !ty.model.text_textures.is_empty() {
             vehicle.init_text_textures(&mut world.fonts.lock(), &|p| {
                 omsi_texture::decode_file(p)
@@ -79,7 +82,7 @@ impl Traffic {
         vehicle.position = pos;
         vehicle.heading = heading;
         let (front, rear, half_width) = extents(&ty, 4.5);
-        let mut state = AiState::new(0, 0.0, id);
+        let mut state = AiState::new(0, 0.0, id, &TrafficLaws::default());
         state.front = front;
         state.rear = rear;
         state.length = front + rear;
@@ -94,6 +97,7 @@ impl Traffic {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            joined: None,
             ignoring: false,
             red_halted: None,
             headway_own: None,

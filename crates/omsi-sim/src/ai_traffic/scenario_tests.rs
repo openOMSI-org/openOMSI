@@ -500,7 +500,7 @@ fn a_queue_moves_off_without_closing_up_or_braking_hard() {
     // nobody runs into the one ahead, nobody brakes hard, and the queue is on its way
     let f = Fixture::new();
     let mut lanes = vec![street(DVec3::ZERO, 0.0, 900.0)];
-    lanes[0].speed_limit_kmh = 50.0;
+    lanes[0].speed_limit_kmh = Some(50.0);
     let mut net = Network {
         lanes,
         ..Default::default()
@@ -1125,17 +1125,17 @@ fn a_car_at_top_speed_still_brakes_gently_for_what_is_ahead() {
     let f = Fixture::new();
     for what in ["car", "bend", "light"] {
         let mut lanes = vec![street(DVec3::ZERO, 0.0, 1500.0)];
-        lanes[0].speed_limit_kmh = MAX_CAR_KMH;
+        lanes[0].speed_limit_kmh = Some(MAX_CAR_KMH);
         if what == "bend" {
             let from = DVec3::new(0.0, 1500.0, 0.0);
             let mut arc = LaneBuilder::arc(from, 0.0, 80.0, 60.0, 0.0, LaneKind::Street, 3.0);
-            arc.speed_limit_kmh = MAX_CAR_KMH;
+            arc.speed_limit_kmh = Some(MAX_CAR_KMH);
             lanes.push(arc);
         }
         if what == "light" {
             let mut line = street(DVec3::new(0.0, 1500.0, 0.0), 0.0, 400.0);
             line.traffic_light = Some((0, 0));
-            line.speed_limit_kmh = MAX_CAR_KMH;
+            line.speed_limit_kmh = Some(MAX_CAR_KMH);
             lanes.push(line);
         }
         let mut net = Network {
@@ -1211,7 +1211,7 @@ fn a_side_road_waits_for_a_car_far_over_the_limit() {
             net.lanes[0] = street(DVec3::new(-610.0, 0.0, 0.0), 90.0, 600.0);
             net.lanes[0].next = next;
             for l in 0..3 {
-                net.lanes[l].speed_limit_kmh = 70.0;
+                net.lanes[l].speed_limit_kmh = Some(70.0);
             }
             let mut t = traffic(&f, net);
             let side = add_car(&mut t, &f, 3, s, 0x71, Some(rolling));

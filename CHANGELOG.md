@@ -8,9 +8,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
+  tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
+  plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
+- **The launcher shows the picture of the map you chose** at the top of *Home* and of the *openOMSI V2* Drive
+  layout, in place of a community photo taken at random. A map without a picture still gets a community photo.
+- **Plugin updates show on the *Installed* tab**, with an *Update* button; until now only *Browse* told of them.
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
+- **High quality passengers on Android** (off by default): *Settings → Passengers → Character models* works on
+  phones and tablets now, with twelve different people. They are downloaded once (about 250 MB).
 - **Lost property** (off by default): now and then a passenger leaves an umbrella, a bag or a phone on their
   seat. Walk through the bus and click it to pick it up; it is handed in at the end of the duty.
 - **Pupils on school days** (off by default): small groups ride to school in the morning and home after
@@ -1009,6 +1017,37 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
   eight seconds.
 - **The AI traffic sees walls and buildings with *Collisions with objects* off**: it drove and backed up into them.
+- **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
+  outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
+  game you closed yourself, or that ended with Windows, no longer sends one.
+- **The rear section of AI buses and trams shows its number and destination again**: it stayed blank or kept
+  the first text on vehicles whose rear part shares the front's scripts, on coupled cars, and for the guests
+  of an online session (#5734).
+- **Passengers no longer knock while the door is opening**: a slow swinging door only counted as open at the
+  end of its travel (#5736, #5569). They also leave you alone while the sign shows no destination, and until
+  the bus you have just taken has driven or opened its doors.
+- **The answers to a passenger's question can be put on a controller button** (#5704).
+- **Sound comes back after Windows changes the output device**, as when a Bluetooth speaker connects or
+  disconnects (#5726).
+- **Prams no longer stand in the aisle**: where a bus has no place for one at the side, the passenger folds it
+  and sits down, or waits for the next bus (#5719).
+- **The navigator and the city map no longer hold the picture up when they first open**: their ground is made
+  in the background and appears a moment later (#5713).
+- **Announcements no longer make the game stutter** when their sound file is played for the first time: it is
+  read in the background (#5712).
+- **People who run for the bus no longer jump to its door**: at a low frame rate, with the enhanced passenger
+  animation, they were drawn metres behind where they were (#5612).
+- **The free camera of the photo mode goes under roofs and bridges** instead of jumping on top (#5673).
+- **An end stop at the bus's full lock** for force feedback wheels that turn further than the bus's, as with
+  the 1:1 steering (#5692).
+- **The glow of a dashboard lamp no longer shows through the steering wheel** (#5739).
+- **Two crashes found in the crash reports**: going on with a saved drive whose trip has no stops, and taking a
+  bus again whose files changed since the game started, as after an update of the mod.
+- **The glare of a lamp behind a bus no longer shows over the bus** with *Glow of lights* on: with an upscaler or
+  without multisampling, it was drawn over some buses.
+- **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
+  turning lane at the last moment, and a car behind another that joins from the side follows it instead of
+  braking for the junction again and again.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
@@ -1812,6 +1851,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The indicator button works at the first press after a turn on the Citaro C2 and the
   Urbino II**: when the bus had cancelled the indicator itself, the button that switches it on and
   off had to be pressed twice. The game now reads the lever of these buses' scripts.
+- **Realistic road model (development only): buses understeer instead of steering neutrally**:
+  each axle's cornering stiffness comes from a measured city-bus tyre, twin tyres on a bus's driven
+  and centre axles (by the axle's role, not its width), and the steering gives under the side force
+  like a spring, by a truck handbook's calculated value. Every axle had nearly the same stiffness
+  per newton, so the bus steered neutrally. Empty, the NL202 now understeers 3 to 3.5 °/g and the
+  SD200 and SD202 about 4, where two reports on one measured 12 m bus give 2.3 to 3.6 and 3.2 to
+  5.1. An articulated bus sways longer after a jerk at the wheel at high speed; with the damper in
+  its joint the NG272 stays calm. OMSI 2's road physics are unchanged.
 
 ## 0.3.60
 

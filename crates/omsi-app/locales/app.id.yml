@@ -5691,3 +5691,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Bus Anda {bus}: berisi file dari add-on berbayar di Steam, jadi tidak pernah dibagikan."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Server memiliki bus Anda ({name}): pemain lain melihatnya setelah admin di sana menyetujuinya"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin server ini menolak bus Anda ({name}): pemain lain melihat bus lain sebagai gantinya"
+"Keep cursor at steering point": "Pertahankan kursor di titik kemudi"
+"When mouse steering ends": "Saat kemudi dengan mouse dinonaktifkan"

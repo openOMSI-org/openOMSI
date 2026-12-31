@@ -72,9 +72,12 @@ pub(super) fn keep_side(net: &Network, l: usize) -> Option<usize> {
     if net.left_hand { lane.left } else { lane.right }
 }
 
-fn fast_pair(net: &Network, a: usize, b: usize) -> bool {
+fn fast_pair(net: &Network, a: usize, b: usize, default: f32) -> bool {
     let (a, b) = (&net.lanes[a], &net.lanes[b]);
-    let kmh = (a.speed_limit_kmh, b.speed_limit_kmh);
+    let kmh = (
+        a.speed_limit_kmh.unwrap_or(default),
+        b.speed_limit_kmh.unwrap_or(default),
+    );
     a.kind == LaneKind::Street
         && b.kind == LaneKind::Street
         && kmh.0.min(kmh.1) >= FAST_KMH
@@ -82,19 +85,22 @@ fn fast_pair(net: &Network, a: usize, b: usize) -> bool {
 }
 
 /// Is lane `l` one of several of a fast road?
-pub fn on_fast_road(net: &Network, l: usize) -> bool {
+pub fn on_fast_road(net: &Network, l: usize, default: f32) -> bool {
     net.lanes.get(l).is_some_and(|lane| {
         let beside = [lane.left, lane.right];
-        beside.into_iter().flatten().any(|b| fast_pair(net, l, b))
+        beside
+            .into_iter()
+            .flatten()
+            .any(|b| fast_pair(net, l, b, default))
     })
 }
 
 /// Is lane `l` one for overtaking: a fast road's, with a lane open to cars on the side the
 /// traffic keeps to?
-pub fn overtaking_lane(net: &Network, l: usize) -> bool {
+pub fn overtaking_lane(net: &Network, l: usize, default: f32) -> bool {
     keep_side(net, l).is_some_and(|b| {
         let lane = &net.lanes[b];
-        fast_pair(net, l, b) && !lane.no_cars && lane.density > 0.0
+        fast_pair(net, l, b, default) && !lane.no_cars && lane.density > 0.0
     })
 }
 
@@ -109,7 +115,7 @@ impl TrafficSim {
     /// each its share, and the cars taken off jammed the streets around.)
     pub(super) fn thin_overtaking_lane(&mut self, l: usize) {
         let took_over = |l: usize| self.net.lanes[l].took_over;
-        if overtaking_lane(&self.net, l)
+        if overtaking_lane(&self.net, l, self.laws.default_speed_limit_kmh)
             && !took_over(l)
             && !keep_side(&self.net, l).is_some_and(took_over)
         {
@@ -125,9 +131,9 @@ impl TrafficSim {
     /// time gap, returned).
     pub(super) fn motorway_pace(&mut self, i: usize) -> f32 {
         let lane = self.cars[i].state.lane;
-        let overtaking = overtaking_lane(&self.net, lane);
+        let overtaking = overtaking_lane(&self.net, lane, self.laws.default_speed_limit_kmh);
         self.cars[i].state.pace = if overtaking { 1.0 } else { 0.0 };
-        if overtaking || on_fast_road(&self.net, lane) {
+        if overtaking || on_fast_road(&self.net, lane, self.laws.default_speed_limit_kmh) {
             FAST_HEADWAY
         } else {
             1.0
@@ -165,7 +171,7 @@ impl TrafficSim {
     pub(super) fn fast_joint(&self, a: usize, b: usize) -> bool {
         [a, b]
             .iter()
-            .any(|&l| self.net.lanes[l].speed_limit_kmh >= FAST_KMH)
+            .any(|&l| self.net.lanes[l].nominal_speed_limit_kmh(&self.laws) >= FAST_KMH)
     }
 
     /// The cars on lane `f` that go on into `next`, each with its place on `f`; `far`: also
@@ -264,7 +270,8 @@ impl TrafficSim {
                     let d = joint.start() - p.at((p.length() - 30.0).max(0.0)).0;
                     (d.x * h.cos() - d.y * h.sin()).abs()
                 };
-                return joint.speed_limit_kmh >= FAST_KMH && bends(from) > bends(before) + 0.5;
+                return joint.nominal_speed_limit_kmh(&self.laws) >= FAST_KMH
+                    && bends(from) > bends(before) + 0.5;
             }
             from = l;
         }
@@ -276,7 +283,7 @@ impl TrafficSim {
     fn fast_road_over(&self, way: impl Iterator<Item = usize>) -> bool {
         let mut d = 0.0;
         for lane in way.map(|l| &self.net.lanes[l]) {
-            if lane.speed_limit_kmh < FAST_KMH {
+            if lane.nominal_speed_limit_kmh(&self.laws) < FAST_KMH {
                 return true;
             }
             d += lane.length();
@@ -401,7 +408,7 @@ impl TrafficSim {
         let near = |p: &DVec3| (*p - here).length() < 2.0 * LET_JOIN_LOOK as f64;
         if (kept.is_none() && self.joiners.is_empty())
             || st.change.is_some()
-            || !on_fast_road(&self.net, st.lane)
+            || !on_fast_road(&self.net, st.lane, self.laws.default_speed_limit_kmh)
             || (kept.is_none() && !self.joiners.iter().any(near))
         {
             return None;
@@ -498,7 +505,7 @@ mod tests {
             street(26.05, len - 147.72, -10.0, 150.0),
         ];
         for l in &mut lanes {
-            l.speed_limit_kmh = 100.0;
+            l.speed_limit_kmh = Some(100.0);
         }
         let beside: &[(usize, usize)] = if exit { &[(0, 1)] } else { &[(0, 1), (2, 3)] };
         net_of(lanes, beside)
@@ -507,15 +514,15 @@ mod tests {
     #[test]
     fn only_fast_lanes_side_by_side_make_a_fast_road() {
         let mut net = motorway(200.0, false);
-        assert!(on_fast_road(&net, 0) && on_fast_road(&net, 1));
-        assert!(!on_fast_road(&net, 4));
-        assert!(overtaking_lane(&net, 0) && !overtaking_lane(&net, 1));
+        assert!(on_fast_road(&net, 0, 50.0) && on_fast_road(&net, 1, 50.0));
+        assert!(!on_fast_road(&net, 4, 50.0));
+        assert!(overtaking_lane(&net, 0, 50.0) && !overtaking_lane(&net, 1, 50.0));
         // a bus lane on the outside leaves the other one the cars' own lane
         net.lanes[1].no_cars = true;
-        assert!(!overtaking_lane(&net, 0));
+        assert!(!overtaking_lane(&net, 0, 50.0));
         net.lanes[1].no_cars = false;
-        net.lanes[1].speed_limit_kmh = 50.0;
-        assert!(!on_fast_road(&net, 0));
+        net.lanes[1].speed_limit_kmh = Some(50.0);
+        assert!(!on_fast_road(&net, 0, 50.0));
     }
 
     #[test]
@@ -537,7 +544,7 @@ mod tests {
             .flat_map(|i| [-3.5, 0.0].map(|x| street(x, i as f64 * 25.0, 0.0, 25.0)))
             .collect();
         for l in &mut lanes {
-            l.speed_limit_kmh = 100.0;
+            l.speed_limit_kmh = Some(100.0);
         }
         let beside: Vec<(usize, usize)> = (0..n).map(|i| (2 * i, 2 * i + 1)).collect();
         net_of(lanes, &beside)
@@ -639,7 +646,7 @@ mod tests {
                 street(-3.5, 200.0 + on, 0.0, 60.0),
             ];
             for l in &mut lanes[..3] {
-                l.speed_limit_kmh = 100.0;
+                l.speed_limit_kmh = Some(100.0);
             }
             let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
             let me = add_car(&mut t, &f, 0, 100.0, 0x31, Some(20.0));
@@ -666,7 +673,7 @@ mod tests {
                 lanes.push(street(-3.5, 260.0, -15.0, 300.0));
             }
             for l in &mut lanes {
-                l.speed_limit_kmh = 100.0;
+                l.speed_limit_kmh = Some(100.0);
             }
             let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
             assert_eq!(t.net.lanes[2].next.len(), if fork { 2 } else { 0 });
@@ -691,7 +698,7 @@ mod tests {
             street(-26.05, 252.28, 10.0, 150.0),
         ];
         for l in &mut lanes {
-            l.speed_limit_kmh = 100.0;
+            l.speed_limit_kmh = Some(100.0);
         }
         let beside: &[(usize, usize)] = if exit {
             &[(0, 1), (1, 2), (4, 5)]
@@ -711,7 +718,7 @@ mod tests {
             [None, Some(0), Some(1)]
         );
         assert_eq!(
-            [0, 1, 2].map(|l| overtaking_lane(&net, l)),
+            [0, 1, 2].map(|l| overtaking_lane(&net, l, 50.0)),
             [false, true, true]
         );
         let f = Fixture::new();
@@ -772,7 +779,9 @@ mod tests {
             street(3.6, 0.0, 0.0, 560.0),
             over,
         ];
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         net_of(lanes, &[(0, 2)])
     }
 
@@ -785,7 +794,9 @@ mod tests {
             street(0.0, 80.0, 0.0, 600.0),
             street(3.6, 80.0, 0.0, 600.0),
         ];
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         let mut t = traffic(&f, net_of(lanes, &[(2, 3)]));
         add_car(&mut t, &f, 3, 10.0, 0x31, Some(8.0));
         add_car(&mut t, &f, 0, 30.0, 0x32, None);
@@ -878,7 +889,9 @@ mod tests {
             3.0,
         ));
         lanes.push(street(3.6, 300.0, 0.0, 88.0));
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         let mut t = traffic(&f, net_of(lanes, &[]));
         let waits = add_car(&mut t, &f, 12, 83.0, 0x31, Some(0.0));
         let at = 400.0 - off;
@@ -924,7 +937,9 @@ mod tests {
             3.0,
         ));
         lanes.push(street(3.6, 260.0, 0.0, 100.0));
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         let mut t = traffic(&f, net_of(lanes, &[]));
         for k in 0..6 {
             let at = 125.0 - 7.5 * k as f32;
@@ -1017,7 +1032,9 @@ mod tests {
             piece((2.7, 2512.0), (1.4, 2526.0), 3),
             piece((1.4, 2526.0), (0.0, 2540.0), 4),
         ];
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         let net = net_of(lanes, &[(3, 0), (4, 1), (5, 2)]);
         let mut beside = net.crossings[8].iter();
         assert!(beside.any(|c| c.other == 1 && !c.merge && c.joins));
@@ -1096,7 +1113,9 @@ mod tests {
             street(3.6, 2000.0, 0.0, 300.0),
         ];
         lanes.push(street(3.6, 2300.0, 0.0, 300.0));
-        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        lanes
+            .iter_mut()
+            .for_each(|l| l.speed_limit_kmh = Some(100.0));
         lanes[2].no_cars = true;
         let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
         let me = add_car(&mut t, &f, 1, 280.0, 0x31, Some(0.0));

@@ -73,6 +73,8 @@ pub struct AiCar {
     /// A car it does not take for its lead until the time given: two that had each other
     /// for their lead (see `Traffic::break_lead_pairs`).
     pub ignore_lead: Option<(u64, f64)>,
+    /// The car it follows into a joint (`joining_lead`), as long as that is its lead.
+    pub joined: Option<u64>,
     /// It has been released from a nearby lane conflict and may only creep
     /// (`IGNORE_CREEP`), as OMSI lets the one of a blockade go first at 5 km/h.
     pub ignoring: bool,
@@ -386,19 +388,43 @@ impl Footprint {
         }
     }
 
+    fn extent(&self, axis: DVec2, margin: f64) -> f64 {
+        self.fwd.dot(axis).abs() * (self.half_len + margin)
+            + self.right.dot(axis).abs() * (self.half_w + margin)
+    }
+
     /// Does this footprint overlap `o`, both grown by `margin` (separating axes)?
     pub fn overlaps(&self, o: &Footprint, margin: f64) -> bool {
         let d = o.center - self.center;
+        [self.fwd, self.right, o.fwd, o.right]
+            .into_iter()
+            .all(|axis| d.dot(axis).abs() <= self.extent(axis, margin) + o.extent(axis, margin))
+    }
+
+    /// First contact in the next few moments at the present velocities.
+    /// The projections on all four axes must overlap at the same time.
+    pub(super) fn contact_in(&self, o: &Footprint, horizon: f64) -> Option<f64> {
+        let d = o.center - self.center;
+        let v = o.fwd * f64::from(o.speed) - self.fwd * f64::from(self.speed);
+        let (mut enter, mut leave) = (0.0_f64, horizon);
         for axis in [self.fwd, self.right, o.fwd, o.right] {
-            let extent = |f: &Footprint| {
-                (f.fwd.dot(axis)).abs() * (f.half_len + margin)
-                    + (f.right.dot(axis)).abs() * (f.half_w + margin)
-            };
-            if d.dot(axis).abs() > extent(self) + extent(o) {
-                return false;
+            let radius = self.extent(axis, 0.0) + o.extent(axis, 0.0);
+            let (pos, speed) = (d.dot(axis), v.dot(axis));
+            if speed.abs() < 1e-8 {
+                if pos.abs() > radius {
+                    return None;
+                }
+                continue;
+            }
+            let a = (-radius - pos) / speed;
+            let b = (radius - pos) / speed;
+            enter = enter.max(a.min(b));
+            leave = leave.min(a.max(b));
+            if enter > leave {
+                return None;
             }
         }
-        true
+        (enter > 0.0).then_some(enter)
     }
 }
 
@@ -673,7 +699,7 @@ pub const MAX_CAR_KMH: f32 = 130.0;
 pub const FASTEST_HABIT: f32 = 1.6;
 
 /// How fast, relative to the limit, a driver out of the ordinary goes. None: an ordinary one.
-fn speed_habit(seed: u64) -> Option<f32> {
+pub fn speed_habit(seed: u64) -> Option<f32> {
     let kind = random::draw(seed, 0x4841_4249_5400);
     let (lo, hi) = match kind {
         // (rare: each one leads a queue behind him, #4978)
@@ -927,11 +953,21 @@ mod bicycle_tests {
 #[cfg(test)]
 mod pedal_tests {
     use super::script_pedals;
-    use crate::traffic::AiState;
+    use crate::{ai_traffic::laws::TrafficLaws, traffic::AiState};
+
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
 
     #[test]
     fn only_a_rolling_bicycle_needs_cruise_effort() {
-        let mut state = AiState::new(0, 0.0, 42);
+        let mut state = AiState::new(0, 0.0, 42, &LAWS);
         state.speed = 4.0;
         assert_eq!(script_pedals(&state), (0.0, 0.0));
         state.cmd = state.accel * 0.5;
@@ -1000,7 +1036,17 @@ mod pedal_tests {
 #[cfg(test)]
 mod personality_tests {
     use super::{FASTEST_HABIT, personality, speed_habit};
-    use crate::traffic::AiState;
+    use crate::{ai_traffic::laws::TrafficLaws, traffic::AiState};
+
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
 
     #[test]
     fn many_drivers_speed_and_few_dawdle() {
@@ -1018,7 +1064,7 @@ mod personality_tests {
     fn no_ordinary_driver_leads_a_queue_well_under_the_limit() {
         let mut fast = 0;
         for seed in 1..500u64 {
-            let mut st = AiState::new(0, 0.0, seed);
+            let mut st = AiState::new(0, 0.0, seed, &LAWS);
             personality(
                 &mut st,
                 seed.wrapping_mul(0x9e37_79b9_7f4a_7c15),
@@ -1033,7 +1079,7 @@ mod personality_tests {
 
     #[test]
     fn rowdy_factor_influences_speed_desire_and_driving_personality() {
-        let mut slow_st = AiState::new(0, 0.0, 12345);
+        let mut slow_st = AiState::new(0, 0.0, 12345, &LAWS);
         personality(&mut slow_st, 12345, false, Some((-1.0, -1.0)));
         assert!(
             (slow_st.desire - 0.87).abs() < 0.06,
@@ -1041,7 +1087,7 @@ mod personality_tests {
             slow_st.desire
         );
 
-        let mut neutral_st = AiState::new(0, 0.0, 12345);
+        let mut neutral_st = AiState::new(0, 0.0, 12345, &LAWS);
         personality(&mut neutral_st, 12345, false, Some((0.0, 0.0)));
         assert!(
             (neutral_st.desire - 1.10).abs() < 0.06,
@@ -1049,7 +1095,7 @@ mod personality_tests {
             neutral_st.desire
         );
 
-        let mut fast_st = AiState::new(0, 0.0, 12345);
+        let mut fast_st = AiState::new(0, 0.0, 12345, &LAWS);
         personality(&mut fast_st, 12345, false, Some((1.0, 1.0)));
         assert!(
             (fast_st.desire - 1.31).abs() < 0.06,
@@ -1061,7 +1107,7 @@ mod personality_tests {
         assert!(fast_st.headway < slow_st.headway);
         assert!(fast_st.accel > slow_st.accel);
 
-        let mut heavy_st = AiState::new(0, 0.0, 12345);
+        let mut heavy_st = AiState::new(0, 0.0, 12345, &LAWS);
         personality(&mut heavy_st, 12345, true, Some((0.0, 0.0)));
         assert!(
             (heavy_st.desire - 0.93).abs() < 0.06,
@@ -1070,7 +1116,7 @@ mod personality_tests {
         );
         assert!(heavy_st.desire < neutral_st.desire);
 
-        let mut heavy_fast = AiState::new(0, 0.0, 12345);
+        let mut heavy_fast = AiState::new(0, 0.0, 12345, &LAWS);
         personality(&mut heavy_fast, 12345, true, Some((1.0, 1.0)));
         assert!(
             heavy_fast.desire <= 1.0,
@@ -1078,7 +1124,7 @@ mod personality_tests {
             heavy_fast.desire
         );
 
-        let mut heavy_slow = AiState::new(0, 0.0, 12345);
+        let mut heavy_slow = AiState::new(0, 0.0, 12345, &LAWS);
         personality(&mut heavy_slow, 12345, true, Some((-1.0, -1.0)));
         assert!(
             heavy_slow.desire >= 0.80,
@@ -1121,7 +1167,7 @@ impl TrafficSim {
             .filter(|_| kind == LaneKind::Street)
             .map(|_| super::bus_service::manual_doors::Starter::for_spawn(&vehicle))
             .unwrap_or_default();
-        let mut state = AiState::new(lane, s, seed);
+        let mut state = AiState::new(lane, s, seed, &self.laws);
         state.veh_type = if bus.is_some() {
             -1
         } else {
@@ -1147,6 +1193,7 @@ impl TrafficSim {
                 None => true,
             };
             if let Some(habit) = speed_habit(seed).filter(|h| !heavy && suits(h)) {
+                state.has_speed_habit = true;
                 state.desire = habit;
             } else if random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5) {
                 state.desire *= 1.15;
@@ -1204,14 +1251,14 @@ impl TrafficSim {
             state.set_route(&self.net, b.route.clone(), s);
         }
         state.speed = (self.net.lanes[lane]
-            .speed_limit_kmh
+            .adjusted_speed_limit_kmh(&self.laws)
             .min(state.max_speed_kmh)
             / 3.6
             * 0.7)
             .min(state.curve_speed(&self.net));
         if kind == LaneKind::Air {
             state.speed = self.net.lanes[lane]
-                .speed_limit_kmh
+                .adjusted_speed_limit_kmh(&self.laws)
                 .min(state.max_speed_kmh)
                 / 3.6;
             state.accel = 0.5;
@@ -1274,6 +1321,7 @@ impl TrafficSim {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            joined: None,
             ignoring: false,
             red_halted: None,
             headway_own: None,

@@ -1,6 +1,8 @@
 //! One lane of the network: its kind, its points and the curve through them, what may use it,
 //! and the builders that lay lanes along arcs and polylines.
 
+use crate::ai_traffic::laws;
+
 use super::*;
 use std::cell::Cell;
 
@@ -52,7 +54,8 @@ pub struct Lane {
     pub curvature: Vec<f32>,
     /// Cumulative distance at each point.
     pub dist: Vec<f32>,
-    pub speed_limit_kmh: f32,
+    /// Speed limit in km/h (None means that the default value per kind or country will be used).
+    pub speed_limit_kmh: Option<f32>,
     /// Lanes reachable from the end of this one.
     pub next: Vec<usize>,
     /// Traffic light controlling entry into this lane: (object instance, light index).
@@ -395,6 +398,27 @@ impl Lane {
     pub fn end_heading(&self) -> f32 {
         *self.headings.last().unwrap()
     }
+
+    /// Set speed limit, or default for the `laws` if None
+    pub fn nominal_speed_limit_kmh(&self, laws: &laws::TrafficLaws) -> f32 {
+        match self.kind {
+            LaneKind::Air => self.speed_limit_kmh.unwrap_or(AIR_NO_LIMIT_KMH),
+            _ => self.speed_limit_kmh.unwrap_or(laws.default_speed_limit_kmh),
+        }
+    }
+
+    /// Non-finable speed limit according to the `laws`.
+    pub fn adjusted_speed_limit_kmh(&self, laws: &laws::TrafficLaws) -> f32 {
+        match self.kind {
+            LaneKind::Air => self.speed_limit_kmh.unwrap_or(AIR_NO_LIMIT_KMH),
+            LaneKind::Rail => self.speed_limit_kmh.unwrap_or(laws.default_speed_limit_kmh),
+            _ => {
+                self.speed_limit_kmh.unwrap_or(laws.default_speed_limit_kmh)
+                    * (1.0 + laws.speeding_tolerance_percentage)
+                    + laws.speeding_tolerance_kmh
+            }
+        }
+    }
 }
 
 /// Speed limit of a flight path without a `[rule] speedlimit` (km/h): none, the aircraft
@@ -477,11 +501,6 @@ impl LaneBuilder {
     ) -> Lane {
         let dist = cumulative(&points);
         let dirs = headings.iter().map(|&h| heading_dir(h as f64)).collect();
-        let speed_limit_kmh = if kind == LaneKind::Air {
-            AIR_NO_LIMIT_KMH
-        } else {
-            50.0
-        };
         Lane {
             key: None,
             reversed: false,
@@ -492,7 +511,7 @@ impl LaneBuilder {
             dirs,
             curvature,
             dist,
-            speed_limit_kmh,
+            speed_limit_kmh: None,
             next: Vec::new(),
             traffic_light: None,
             turn: 0,
@@ -615,5 +634,45 @@ mod tests {
             let want = (d + 180.0).rem_euclid(360.0) - 180.0;
             assert_eq!(wrap_deg(d).to_bits(), want.to_bits(), "{d}");
         }
+    }
+
+    #[test]
+    fn adjusted_speed_limits_are_correct() {
+        let german_laws = laws::TrafficLaws::of_country("de").unwrap();
+        let russian_laws = laws::TrafficLaws::of_country("ru").unwrap();
+
+        let start = DVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let end = DVec3 {
+            x: 100.0,
+            y: 100.0,
+            z: 0.0,
+        };
+        let mut road_lane = LaneBuilder::polyline(vec![start, end], LaneKind::Street, 8.0);
+        let mut rail_lane = LaneBuilder::polyline(vec![start, end], LaneKind::Rail, 3.0);
+        let mut air_lane = LaneBuilder::polyline(vec![start, end], LaneKind::Air, 30.0);
+
+        assert_eq!(road_lane.adjusted_speed_limit_kmh(&german_laws), 53.0);
+        assert_eq!(rail_lane.adjusted_speed_limit_kmh(&german_laws), 50.0);
+        assert_eq!(air_lane.adjusted_speed_limit_kmh(&german_laws), 1000.0);
+
+        assert_eq!(road_lane.adjusted_speed_limit_kmh(&russian_laws), 80.0);
+        assert_eq!(rail_lane.adjusted_speed_limit_kmh(&russian_laws), 60.0);
+        assert_eq!(air_lane.adjusted_speed_limit_kmh(&russian_laws), 1000.0);
+
+        road_lane.speed_limit_kmh = Some(80.0);
+        rail_lane.speed_limit_kmh = Some(160.0);
+        air_lane.speed_limit_kmh = Some(800.0);
+
+        assert_eq!(road_lane.adjusted_speed_limit_kmh(&german_laws), 83.0);
+        assert_eq!(rail_lane.adjusted_speed_limit_kmh(&german_laws), 160.0);
+        assert_eq!(air_lane.adjusted_speed_limit_kmh(&german_laws), 800.0);
+
+        assert_eq!(road_lane.adjusted_speed_limit_kmh(&russian_laws), 100.0);
+        assert_eq!(rail_lane.adjusted_speed_limit_kmh(&russian_laws), 160.0);
+        assert_eq!(air_lane.adjusted_speed_limit_kmh(&russian_laws), 800.0);
     }
 }

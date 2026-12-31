@@ -118,7 +118,7 @@ pub fn time_past(
 /// The speed (m/s) a car at `st` gets up to at most going round something on `lane`, in the
 /// weather there is: counted on a clear day's, a pass in fog took longer than it was given.
 pub(super) fn pass_speed(st: &AiState, lane: &crate::traffic::Lane) -> f32 {
-    let dry = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
+    let dry = st.wanted_speed(lane).min(st.max_speed_kmh) / 3.6;
     st.weather_speed(dry.clamp(4.0, PASS_SPEED))
 }
 
@@ -389,7 +389,7 @@ impl TrafficSim {
         };
         let clear_d = pass.clear_at(car.half_width) - st.odometer;
         let t_need = t + (clear_d - until).max(0.0) / v_max.max(1.0) + 2.0;
-        let coming = oncoming_speed(&self.net, opp);
+        let coming = oncoming_speed(&self.net, opp, &self.laws);
         if coming * (t_need + 1.0) + 20.0 > ONCOMING_SEEN {
             return no("it does not see far enough");
         }

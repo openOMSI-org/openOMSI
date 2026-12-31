@@ -176,7 +176,7 @@ impl Schedule {
             mut stops,
             served,
         } = p;
-        let Some(choice) = self.sim.choose(i, &*world.data()) else {
+        let Some(choice) = self.sim.choose_for_spawn(i, &*world.data(), traffic) else {
             log::warn!(
                 "trip {trip_name}: no vehicles for AI group '{}'",
                 self.sim.departure_ai_group(i)
@@ -307,10 +307,10 @@ impl Schedule {
         };
         self.sim.bus_runs(traffic.cars[ci].id, i);
         if let Some(t) = &turned {
-            traffic.set_trailers(ci, &t[1..]);
+            traffic.set_trailers(world, ci, &t[1..]);
             traffic.cars[ci].consist_reversed = true;
         } else if let Some(rest) = &rest {
-            traffic.attach_cars(ci, rest);
+            traffic.attach_cars(world, ci, rest);
         }
         if train.is_some() {
             log::info!(

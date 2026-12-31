@@ -15,6 +15,7 @@
 
 ## Performance
 <!-- Required for a new feature: fill in the table. Same machine, map, bus, settings and place for the three columns; take the two releases from the Releases page.
+How to measure, step by step: docs/PERFORMANCE_TESTING.md. A repeatable FPS loss is fixed before the merge.
 Frame times: run with OMSI_PROFILE=1 OMSI_PROFILE_JSON=<file> and --exit-after 120, then python3 scripts/compare-performance.py (on macOS, python3 scripts/bench-matrix.py runs it all).
 Memory: the game's memory after 2 minutes of driving (Windows: Task Manager, "Memory" column; macOS: Activity Monitor; Linux: RssAnon in /proc/<pid>/status).
 Write "No feature added" for a fix that adds none. -->
@@ -30,9 +31,11 @@ Machine, map and settings:
 ## Checklist
 <!-- Tick what applies; strike through (~~like this~~) what does not apply to this change. -->
 - [ ] `cargo test --workspace` and `cargo build --release` pass
-- [ ] The pull request contains a single change
+- [ ] The pull request is about a single subject, and I have read all of it myself
 - [ ] Before/after screenshots are in the description if anything changes on screen
 - [ ] A new feature has its performance table filled in (this branch, the current release, 0.2.30)
 - [ ] New or changed interface texts are in `crates/omsi-app/locales/app.yml` and in every `app.<language>.yml`
+- [ ] A change in `launcher/ui` is also in the Swift launcher (`apple/`), or the description says why not
+- [ ] Files, mods and network data are checked before use, and changed dependencies have no known vulnerability (`cargo audit`)
 - [ ] Online play, saves, settings and mods made for the previous release still work, or the description says what changes
 - [ ] No original OMSI 2 content and no file of a megabyte or more in the commits

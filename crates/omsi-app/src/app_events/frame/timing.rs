@@ -61,12 +61,12 @@ impl App {
                 r.trim_idle_render_targets();
             }
         }
-        if let Some(why) = self.renderer.as_ref().and_then(|r| r.device_lost()) {
+        let lost = |r: &omsi_render::Renderer| Some((r.device_lost()?, r.device_lost_reason()));
+        if let Some((why, reason)) = self.renderer.as_ref().and_then(lost) {
             crate::support_bundle::record(self);
-            omsi_platform::diagnostics::ended(
-                "device_lost",
-                Some(crate::support_bundle::diagnostics(self)),
-            );
+            let mut record = crate::support_bundle::diagnostics(self);
+            record["device_lost"] = reason.into();
+            omsi_platform::diagnostics::ended("device_lost", Some(record));
             if self.restart_after_device_loss() {
                 log::warn!("device lost ({why}): the game goes on in a new start");
             } else {

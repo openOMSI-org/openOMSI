@@ -1,12 +1,24 @@
 //! Overtaking a bus on the move (`overtake`, #1575): when it is done, when it is not, and
 //! that nobody touches anybody.
 
+use crate::ai_traffic::laws::TrafficLaws;
+
 use super::lateral_tests::{Fixture, add_car, car, car_mut, net_of, set_route, street, traffic};
 use super::*;
 
 const DT: f32 = super::fixed_step::SIM_DT;
 /// Half the bus's length and width (m).
 const BUS: (f32, f32) = (6.0, 1.25);
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 /// A straight road, a kilometre and a half, with a lane each way.
 fn road() -> Network {
@@ -347,7 +359,7 @@ fn the_rowdiest_oncoming_cars_are_never_met() {
         let mut t = traffic(&f, road());
         t.overtaking.on = true;
         t.recklessness = 1.0;
-        let most = planning::oncoming_speed(&t.net, 1);
+        let most = planning::oncoming_speed(&t.net, 1, &LAWS);
         let coming: Vec<u64> = (0..3)
             .map(|k| {
                 let s = 1500.0 - (first + k as f32 * 160.0);
@@ -614,4 +626,21 @@ fn overtakes_seeing(sight: f32) -> bool {
 fn a_bus_is_not_overtaken_in_thick_fog() {
     assert!(overtakes_seeing(f32::INFINITY), "clear");
     assert!(!overtakes_seeing(15.0), "fog");
+}
+
+#[test]
+fn oncoming_speed_is_corrent_for_capped_and_uncapped() {
+    let uncapped_laws = TrafficLaws::default();
+    let capped_laws = TrafficLaws::of_country("ru").unwrap();
+    let f = Fixture::new();
+    let t = traffic(&f, road());
+
+    assert_eq!(
+        planning::oncoming_speed(&t.net, 1, &uncapped_laws),
+        80.0 / 3.6
+    );
+    assert_eq!(
+        planning::oncoming_speed(&t.net, 1, &capped_laws),
+        96.0 / 3.6
+    );
 }

@@ -29,6 +29,50 @@ fn the_wheel_is_pulled_to_the_middle_harder_at_speed() {
 }
 
 #[test]
+fn a_wheel_that_turns_further_than_the_bus_s_meets_an_end_stop() {
+    let force = |lock_at: f32, x: f32, x0: f32| {
+        let f = super::FfInput {
+            on: true,
+            lock_at,
+            dt: 0.016,
+            ..Default::default()
+        };
+        super::wheel_force(&f, x, x0, &mut 0.0, 1.0, 1.0)
+    };
+    assert_eq!(force(0.5, 0.49, 0.49), 0.0, "short of the lock");
+    assert!(force(0.5, 0.51, 0.51) < -0.3);
+    assert_eq!(force(0.5, 0.6, 0.6), -1.0);
+    assert_eq!(force(0.5, -0.6, -0.6), 1.0);
+    assert!(force(0.5, 0.6, 0.61).abs() < 0.6, "weaker on the way back");
+    for lock_at in [0.0, 1.0, 2.0] {
+        assert_eq!(force(lock_at, 1.0, 1.0), 0.0, "the wheel's own end");
+    }
+}
+
+#[test]
+fn the_end_stop_lies_where_the_bus_is_at_full_lock() {
+    let lock = crate::controllers::lock_position;
+    for flags in [0, 2, 4, 8, 4 | 0x10, 8 | 0x10] {
+        for deadzone in [0.0, 0.05, 0.3] {
+            for side in [-1.0, 1.0] {
+                let at = lock(side, flags, deadzone, 2.0);
+                let steering = |x: f32| {
+                    crate::controllers::wheel_steering(x * side, false, flags, deadzone, 2.0).0
+                };
+                assert_eq!(steering(at).abs(), 1.0, "{flags} {deadzone} {side}");
+                assert!(steering(at - 0.01).abs() < 1.0, "{flags} {deadzone} {side}");
+            }
+        }
+    }
+    assert!((lock(1.0, 0, 0.0, 2.0) - 0.5).abs() < 0.001);
+    assert_eq!(
+        lock(1.0, 2, 0.0, 1.0),
+        1.0,
+        "not a wheel that turns further"
+    );
+}
+
+#[test]
 fn a_parked_wheel_has_no_self_centering_force() {
     let mut t = 0.0;
     for kmh in [-0.5, -0.1, 0.0, 0.1, 0.5] {

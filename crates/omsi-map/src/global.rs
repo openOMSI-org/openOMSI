@@ -143,6 +143,8 @@ pub struct GlobalCfg {
     pub dyn_helper_active: bool,
     pub real_rail: bool,
     pub left_hand_traffic: bool,
+    /// Use the depot's service destination while an AI bus waits between trips.
+    pub layover_service_trip: bool,
     /// The modes the map is built for, from `[bus_transport]`, `[tram_transport]`,
     /// `[railway_transport]`, `[metro_transport]` and `[trolleybus_transport]` (openOMSI
     /// keywords). Empty: the map names none and takes every vehicle.
@@ -234,6 +236,7 @@ impl GlobalCfg {
                 "dynhelperactive" => g.dyn_helper_active = true,
                 "realrail" => g.real_rail = true,
                 "lht" => g.left_hand_traffic = true,
+                "layover_service_trip" => g.layover_service_trip = true,
                 k2 if omsi_cfg::transport::TransportMode::from_keyword(k2).is_some() => {
                     g.transport.declare_keyword(k2);
                 }
@@ -483,6 +486,17 @@ impl GlobalCfg {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_map_can_opt_in_to_service_signs_on_layovers() {
+        for (tag, enabled) in [("", false), ("[layover_service_trip]\n", true)] {
+            let cfg =
+                omsi_cfg::CfgFile::from_str("global.cfg", &format!("[name]\nT\n{tag}[LHT]\n"));
+            let map = GlobalCfg::parse(&cfg);
+            assert_eq!(map.layover_service_trip, enabled);
+            assert!(map.left_hand_traffic && map.unknown_keywords.is_empty());
+        }
+    }
 
     /// Both winter kinds take the winter pictures; the snowy ones come with the weather (#2131).
     #[test]

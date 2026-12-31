@@ -2,6 +2,7 @@
 //! stop, and the vehicles the player placed or other players drive.
 
 use super::*;
+use crate::ai_traffic::bus_service::PassengerCall;
 
 /// The first door leaf of a bus's exits, past its front door's: exits in standard OMSI city
 /// buses (2 or more front door leaves) begin at door_2 (middle door), while coaches with a
@@ -188,6 +189,19 @@ impl PeopleSim {
         (fill(entry), fill(exit))
     }
 
+    /// How far the leaf of entry `i` is open: as its section's own scripts say, else as the
+    /// leading vehicle's.
+    pub(super) fn entry_leaf(v: &VehicleInstance, cabin: &Cabin, i: usize) -> Option<f32> {
+        let (part, n) = cabin.entries[i].part;
+        part.checked_sub(1)
+            .and_then(|k| v.trailers.get(k)?.run.as_deref())
+            .and_then(|run| {
+                run.own(&format!("door_{n}"))
+                    .or_else(|| run.own(&format!("door{n}")))
+            })
+            .or_else(|| v.door_anim(i))
+    }
+
     /// The doors of the sections that run their own scripts, as those scripts say (each
     /// entry and exit of `cabin`): None for a door of the leading vehicle, or of a section
     /// that says nothing of it.
@@ -370,6 +384,7 @@ impl PeopleSim {
             self.player_cabin.clone(),
             bus.and_then(|b| b.cabin.as_ref()),
         ) {
+            self.door_knocks.ajar = cv.entry_ajar;
             let speed = b.speed_kmh as f64 / 3.6;
             let (entry_open, exit_open) = (cv.entry_open.clone(), cv.exit_open.clone());
             let (half, centre) = bb_from(b.bounding_box);
@@ -381,6 +396,7 @@ impl PeopleSim {
                 // empties the bus whatever the duty)
                 None => self.duty.as_ref().map(|(trip, _, _)| trip.terminus.clone()),
             };
+            self.door_knocks.no_sign = terminus.is_none();
             // Free drive still boards by the displayed terminus (Omsi.exe's sub_61c33c);
             // requiring a duty left everyone waiting with the doors open (#1627).
             // (by the sign alone when so set - of a bus that says what it shows)
@@ -477,6 +493,13 @@ impl PeopleSim {
                 };
                 let speed = c.state.speed as f64;
                 let boarding = c.at_station() && speed.abs() < 0.3;
+                let call = c
+                    .bus
+                    .as_ref()
+                    .filter(|_| !c.is_rail())
+                    .map(|b| b.passenger_call(&c.vehicle.host));
+                let unload = call == Some(PassengerCall::Stand)
+                    || (call == Some(PassengerCall::Unload) && c.at_stop());
                 self.note_rest(BusId::Ai(c.id), || {
                     speed.abs() < 0.3 && c.bus.as_ref().is_some_and(|b| b.rests())
                 });
@@ -519,10 +542,14 @@ impl PeopleSim {
                 self.seats
                     .entry(BusId::Ai(c.id))
                     .or_insert_with(|| vec![false; cabin.seats.len()]);
-                // (#4118) a timetable bus comes into sight with riders aboard, not empty
-                // (on a LAN guest they are the host's, `mirror`)
+                // Seed a passing service once (#4118). At the start of a trip
+                // only riders who actually board should be on the bus.
                 if c.is_bus() && !self.mirror && !self.avatar_only {
-                    self.seat_ai_riders(c.id, &c.vehicle, from_eye, &mut rider_seating, world);
+                    if unload || call == Some(PassengerCall::Origin) {
+                        self.ai_riders_due.insert(c.id, 0);
+                    } else {
+                        self.seat_ai_riders(c.id, &c.vehicle, from_eye, &mut rider_seating, world);
+                    }
                 }
                 let (half, centre) = bb_of(&c.vehicle);
                 let trailers = part_frames(&c.vehicle, &cabin);
@@ -530,6 +557,7 @@ impl PeopleSim {
                     terminus: c
                         .bus
                         .as_ref()
+                        .filter(|_| !unload)
                         .map(|b| b.terminus.trim().to_string())
                         .filter(|t| !t.is_empty()),
                     takes: if c.is_bus() {

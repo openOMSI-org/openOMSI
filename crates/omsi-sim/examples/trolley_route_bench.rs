@@ -8,6 +8,7 @@
 //! cost against a 60 fps frame (16.67 ms) if every AI step ran on the frame thread, which is the
 //! worst case; it is not a measured frame rate. Heap numbers are live Rust heap bytes, not RSS.
 use glam::DVec3;
+use omsi_sim::ai_traffic::laws::TrafficLaws;
 use omsi_sim::ai_traffic::trolley_route::throw_switches;
 use omsi_sim::traffic::{AiState, LaneBuilder, LaneKind, Network};
 use omsi_trolley::WireNet;
@@ -94,6 +95,16 @@ fn pct(sorted: &[f64], p: f64) -> f64 {
 }
 
 fn main() {
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
+
     let mut args = std::env::args().skip(1);
     let n: usize = args.next().and_then(|a| a.parse().ok()).unwrap_or(400);
     let per: usize = args.next().and_then(|a| a.parse().ok()).unwrap_or(3);
@@ -103,7 +114,7 @@ fn main() {
     for k in 0..n {
         for c in 0..per {
             let s = 10.0 + 60.0 * c as f32 / per.max(1) as f32;
-            let mut st = AiState::new(k * 3, s, 1);
+            let mut st = AiState::new(k * 3, s, 1, &LAWS);
             st.planned_next = Some(k * 3 + 1 + (c + k) % 2);
             cars.push((
                 st,

@@ -13,10 +13,13 @@ use crate::passes::{DrawPlan, FrameCtx};
 impl RayTracer {
     /// The depth of everything opaque that is seen, for the passes before the main pass.
     pub(super) fn depth_view<'a>(&'a self, ao: &'a AoTargets) -> &'a wgpu::TextureView {
-        let whole = self.targets.as_ref().and_then(|t| t.whole_depth.as_ref());
-        whole
-            .filter(|_| self.whole_depth_on)
-            .map_or(&ao.depth_view, |(_, view)| view)
+        self.whole_depth().unwrap_or(&ao.depth_view)
+    }
+
+    /// The copy, in a frame whose shared prepass left parts out.
+    pub(crate) fn whole_depth(&self) -> Option<&wgpu::TextureView> {
+        let whole = self.targets.as_ref()?.whole_depth.as_ref()?;
+        self.whole_depth_on.then_some(&whole.1)
     }
 
     #[cfg(test)]

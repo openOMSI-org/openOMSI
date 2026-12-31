@@ -32,6 +32,8 @@ impl Traffic {
     /// Build the network from the lanes collected by `World::build_scene` and load the AI
     /// car types of the map's `ailists.cfg` (the `[aigroup_2]` groups that are not depots).
     pub fn new(root: &Path, world: &World, target: usize) -> Result<Traffic> {
+        let laws =
+            omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
         let (mut lanes, parked_cars, _, lane_tiles, new_lights) =
             take_from_tiles(&world.traffic_inbox);
         world.data().map.closures.mark(&mut lanes);
@@ -46,11 +48,15 @@ impl Traffic {
         }
         net.link(1.5);
         // which rail lane is tram track, railway or metro, and how fast its curves allow
-        let rail_lanes = omsi_sim::rail::classify(&mut net, &{
-            let mut cfg = omsi_sim::rail::RailMapConfig::load(&world.map_dir);
-            cfg.add_transit(&world.transit);
-            cfg
-        });
+        let rail_lanes = omsi_sim::rail::classify(
+            &mut net,
+            &{
+                let mut cfg = omsi_sim::rail::RailMapConfig::load(&world.map_dir);
+                cfg.add_transit(&world.transit);
+                cfg
+            },
+            &laws,
+        );
         if rail_lanes > 0 {
             let of = |c: omsi_sim::rail::TrackClass| {
                 net.lanes
@@ -204,8 +210,7 @@ impl Traffic {
         );
         sim.player_density_curve = crate::settings::Settings::traffic_density_curve();
         apply_settings(&mut sim, &crate::settings::Settings::load());
-        sim.laws =
-            omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
+        sim.laws = laws;
         sim.extended = extended;
         sim.cyclists.bicycle = bicycle;
         let mut traffic = Traffic::with_sim(sim, root);

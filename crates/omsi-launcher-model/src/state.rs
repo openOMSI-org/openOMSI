@@ -352,6 +352,8 @@ pub struct State {
     pub keybindings: serde_json::Value,
     pub keybindings_error: String,
     pub instances: Vec<core::Instance>,
+    /// The games that ended within the last half hour.
+    pub ended: Vec<core::Instance>,
     pub queued_launch: Option<core::Duty>,
     /// Start was pressed: the graphics device stays given up until the list of games has the
     /// game started (its process, once it is known), 15 s at most.
@@ -453,6 +455,7 @@ impl State {
             keybindings,
             keybindings_error: String::new(),
             instances: Vec::new(),
+            ended: Vec::new(),
             queued_launch: None,
             launch_hold: None,
             launched_pid: None,

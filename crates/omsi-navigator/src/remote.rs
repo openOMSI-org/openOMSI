@@ -104,7 +104,10 @@ impl Navigator {
                 .lanes
                 .get(r.progress)
                 .and_then(|&l| net.lanes.get(l))
-                .map(|l| l.speed_limit_kmh)
+                .map(|l| {
+                    l.speed_limit_kmh
+                        .unwrap_or(self.laws.default_speed_limit_kmh)
+                })
                 .filter(|v| *v > 0.0),
             on_route: r.on_route,
         })

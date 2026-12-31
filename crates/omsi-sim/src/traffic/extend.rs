@@ -264,6 +264,8 @@ impl Network {
             }
         }
         self.reach.resize(self.lanes.len(), REACH_MAX);
+        self.dropped.clear();
+        self.dropped.resize_with(self.lanes.len(), Default::default);
         let counts = |i: usize, j: usize| !self.lanes[j].no_cars || self.lanes[i].no_cars;
         let mut waiting: HashMap<usize, usize> = affected
             .iter()

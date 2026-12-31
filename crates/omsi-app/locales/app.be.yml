@@ -5690,3 +5690,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Ваш аўтобус {bus}: у ім ёсць файлы платнага дапаўнення са Steam, таму ён ніколі не перадаецца."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Сервер мае ваш аўтобус ({name}): іншыя ўбачаць яго, калі адміністратар сервера яго ўхваліць"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Адміністратар гэтага сервера адхіліў ваш аўтобус ({name}): іншыя бачаць замест яго другі"
+"Keep cursor at steering point": "Пакідаць курсор у кропцы кіравання"
+"When mouse steering ends": "Пасля выключэння кіравання мышшу"

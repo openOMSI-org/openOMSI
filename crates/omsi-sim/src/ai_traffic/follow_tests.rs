@@ -76,7 +76,7 @@ fn a_bus_close_behind_is_not_let_in_where_two_ways_join_again() {
     let way = |points: &[(f64, f64)]| {
         let points = points.iter().map(|&(x, y)| DVec3::new(x, y, 0.0));
         let mut lane = LaneBuilder::polyline(points.collect(), LaneKind::Street, 3.0);
-        lane.speed_limit_kmh = 100.0;
+        lane.speed_limit_kmh = Some(100.0);
         lane
     };
     let run = |gap| {

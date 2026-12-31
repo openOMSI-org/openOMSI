@@ -31,6 +31,14 @@ pub struct DoorKnocks {
     stood: bool,
     /// When anybody last knocked.
     last: Option<f64>,
+    /// An entry's leaf is off its closed position (a swinging door only counts as open at
+    /// the end of its travel).
+    pub(super) ajar: bool,
+    /// Its sign shows no destination.
+    pub(super) no_sign: bool,
+    /// It has driven or opened a door since the player took it: before that the driver is
+    /// still getting it ready.
+    pub(super) in_service: bool,
     /// The knocks since the app last collected them (see `PeopleSim::take_knocks`).
     heard: Vec<DVec3>,
 }
@@ -50,19 +58,21 @@ impl PeopleSim {
             self.door_knocks = DoorKnocks::default();
             return;
         };
-        let shut = !bn.entry_open.iter().any(|o| *o);
+        let shut = !self.door_knocks.ajar && !bn.entry_open.iter().any(|o| *o);
         let speed = bn.speed.abs();
         if speed < STANDING {
             self.door_knocks.stood = true;
         } else if speed >= PULLING_AWAY.0 && std::mem::take(&mut self.door_knocks.stood) {
             // it pulls away: whoever is still at its door knocks at once
-            if shut && speed <= PULLING_AWAY.1 {
+            if shut && !self.door_knocks.no_sign && speed <= PULLING_AWAY.1 {
                 if let Some(i) = self.left_behind(bn) {
                     self.knock(i);
                 }
             }
         }
-        if !shut || speed >= STANDING {
+        self.door_knocks.in_service |= !shut || speed >= PULLING_AWAY.0;
+        let quiet = self.door_knocks.no_sign || !self.door_knocks.in_service;
+        if !shut || quiet || speed >= STANDING {
             self.door_knocks.wait = None;
             self.door_knocks.at_door = 0;
             return;

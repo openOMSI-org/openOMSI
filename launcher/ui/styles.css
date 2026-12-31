@@ -139,20 +139,8 @@ img { -webkit-user-drag: none; }
 .nav-item.active { background: var(--surface-3); color: var(--text); }
 .nav-item.active svg { color: var(--accent); }
 .nav-item svg { width: 19px; height: 19px; flex: none; }
-.nav-item .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
-.nav-group { display: flex; flex-direction: column; gap: 2px; }
-.nav-group + .nav-group { margin-top: 14px; }
-.nav-title { padding: 0 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sidebar.icons .nav-title { height: 1px; padding: 0; margin: 0 14px 6px; background: var(--line-strong); font-size: 0; }
-.sidebar.icons .nav-group + .nav-group { margin-top: 8px; }
+.nav-item .count, .section-tabs .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .sidebar { overflow-y: auto; overflow-x: hidden; }
-@media (max-height: 920px) {
-  .sidebar { padding-top: 12px; }
-  .brand { padding-bottom: 10px; }
-  .nav-item { height: 32px; }
-  .nav-group + .nav-group { margin-top: 8px; }
-  .nav-title { padding-bottom: 2px; }
-}
 .sidebar-toggle { flex: none; color: var(--muted); margin-bottom: 6px; }
 .sidebar.icons { width: 72px; }
 .sidebar.icons .label, .sidebar.icons .brand div, .sidebar.icons .driver-chip .who { display: none; }
@@ -160,10 +148,6 @@ img { -webkit-user-drag: none; }
 .sidebar.icons .nav-item { justify-content: center; padding: 0; position: relative; }
 .sidebar.icons .driver-chip { justify-content: center; padding: 8px 0; }
 .sidebar.icons .nav-item .count { position: absolute; top: 2px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
-@media (max-height: 920px) {
-  .sidebar.icons { padding-top: 12px; padding-bottom: 6px; }
-  .sidebar.icons .brand { padding-bottom: 10px; }
-}
 .nav-fill { flex: 1; }
 
 .driver-chip {
@@ -180,6 +164,9 @@ img { -webkit-user-drag: none; }
 .driver-chip .who span { color: var(--muted); font-size: 12px; }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.section-tabs { align-self: flex-start; flex: none; margin: 16px 32px 0; }
+.section-tabs .count { margin-left: 8px; }
+.section-tabs:has(+ .page-settings) { margin-bottom: 16px; }
 .page { flex: 1; overflow: auto; padding: 28px 32px 40px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .page-head h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
@@ -774,6 +761,8 @@ table.table { width: 100%; border-collapse: collapse; }
 .photo-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .photo-layer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: photo-in 0.75s ease both; }
 @keyframes photo-in { from { opacity: 0; } }
+.photo-layer.map-cover .blurred { inset: -32px; width: calc(100% + 64px); height: calc(100% + 64px); filter: blur(18px) brightness(0.7); }
+.photo-layer.map-cover .cover { inset: 0 0 0 auto; width: auto; max-width: 60%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%); }
 @media (prefers-reduced-motion: reduce) { .photo-layer img { animation: none; } }
 
 /* The openOMSI V2 layout: the photo over the duty, the map and the roadbook beside them. */
@@ -1005,7 +994,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .depot { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
 .depot-side { position: sticky; top: 0; gap: 10px; }
 .depot-groups { gap: 6px; }
-.depot-list { padding: 8px; max-height: calc(100vh - 210px); overflow: auto; }
+.depot-list { padding: 8px; max-height: calc(100vh - var(--list-room, 260px)); overflow: auto; }
 .depot-stage { position: relative; height: clamp(300px, 48vh, 600px); border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
 .depot-state { gap: 18px; color: var(--muted); }
 .depot-state > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -1019,7 +1008,7 @@ table.table { width: 100%; border-collapse: collapse; }
 
 /* --- companies: a name, a logo, a fleet and lines ------------------------------------------- */
 .company { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
-.company-list { padding: 8px; position: sticky; top: 0; max-height: calc(100vh - 210px); overflow: auto; }
+.company-list { padding: 8px; position: sticky; top: 0; max-height: calc(100vh - var(--list-room, 260px)); overflow: auto; }
 .company-thumb { width: 40px; height: 40px; flex: none; }
 .company-logo { width: 96px; height: 96px; flex: none; }
 .company-logo-row { display: flex; align-items: center; gap: 16px; }
@@ -1185,8 +1174,6 @@ table.table { width: 100%; border-collapse: collapse; }
   .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root { --sidebar-w: 72px; }
   .sidebar .label, .brand div, .driver-chip .who { display: none; }
-  .nav-title { height: 1px; padding: 0; margin: 0 14px 6px; background: var(--line-strong); font-size: 0; }
-  .nav-group + .nav-group { margin-top: 8px; }
   .brand { justify-content: center; padding: 0 0 18px; }
   .nav-item { justify-content: center; padding: 0; position: relative; }
   .nav-item .count { position: absolute; top: 2px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
@@ -1201,6 +1188,7 @@ table.table { width: 100%; border-collapse: collapse; }
 
 /* --- the phone launcher (js/mobile): a landscape phone and a finger ------------------------ */
 
+html.phone { --list-room: 210px; }
 html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: transparent; }
 .m-shell { display: flex; height: 100%; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .m-rail { width: 76px; flex: none; background: var(--sidebar); display: flex; flex-direction: column; justify-content: space-around; padding: 6px 0; }

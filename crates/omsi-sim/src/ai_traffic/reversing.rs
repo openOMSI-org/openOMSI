@@ -398,7 +398,17 @@ impl TrafficSim {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::traffic::LaneBuilder;
+    use crate::{ai_traffic::laws::TrafficLaws, traffic::LaneBuilder};
+
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
 
     #[test]
     fn reverse_drive_moves_back_slowly_and_brakes_to_a_stop() {
@@ -415,7 +425,7 @@ mod tests {
             ..Default::default()
         };
         net.link(1.5);
-        let mut state = AiState::new(0, 100.0, 1);
+        let mut state = AiState::new(0, 100.0, 1, &LAWS);
         state.reverse_target = Some(REVERSE_SPEED);
         for _ in 0..20 {
             assert!(state.drive(&net, 0.1, None, None));
@@ -458,7 +468,7 @@ mod tests {
             ..Default::default()
         };
         net.link(1.5);
-        let mut state = AiState::new(0, 100.0, 1);
+        let mut state = AiState::new(0, 100.0, 1, &LAWS);
         state.speed = REVERSE_SPEED;
         state.reverse_target = Some(0.0);
         state.reverse_limit = 0.0;
@@ -466,7 +476,7 @@ mod tests {
         assert_eq!(state.s, 100.0, "it rolled into the obstacle");
         assert_eq!(state.speed, 0.0);
 
-        let mut state = AiState::new(0, 100.0, 1);
+        let mut state = AiState::new(0, 100.0, 1, &LAWS);
         state.speed = REVERSE_SPEED;
         state.reverse_target = Some(0.0);
         state.reverse_limit = 0.05;
