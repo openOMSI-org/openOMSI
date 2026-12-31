@@ -207,6 +207,21 @@ pub(crate) static PAGE_READY: std::sync::atomic::AtomicBool =
 
 static CLOSING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// What a request to close does: whether the window stays, and whether the delayed exit starts.
+fn close_asked(
+    installing: bool,
+    selftest: bool,
+    closing: &std::sync::atomic::AtomicBool,
+) -> (bool, bool) {
+    if installing || selftest {
+        return (installing, false);
+    }
+    (
+        true,
+        !closing.swap(true, std::sync::atomic::Ordering::Relaxed),
+    )
+}
+
 /// Set on a launcher started again by `webkit::watch_first_frame`.
 const RETRY_ENV: &str = "OPENOMSI_WEBVIEW_RETRY";
 
@@ -376,13 +391,17 @@ fn main() {
             if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } | tauri::WindowEvent::Focused(true)) {
                 remember_screen(window);
             }
+            if let tauri::WindowEvent::Resized(_) = event {
+                window_size::resized(window);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 window_size::save(window);
-                if omsi_launcher_api::installing() {
+                let (stays, exit) = close_asked(omsi_launcher_api::installing(), selftest(), &CLOSING);
+                if stays {
                     api.prevent_close();
-                } else if !selftest() && !CLOSING.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                }
+                if exit {
                     // (the page saves a choice or a note up to 0.6 s after it was made)
-                    api.prevent_close();
                     let _ = window.hide();
                     let app = window.app_handle().clone();
                     std::thread::spawn(move || {
@@ -426,6 +445,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn closing_twice_waits_for_the_one_exit() {
+        let closing = std::sync::atomic::AtomicBool::new(false);
+        assert_eq!(super::close_asked(true, false, &closing), (true, false));
+        assert_eq!(super::close_asked(false, true, &closing), (false, false));
+        assert_eq!(super::close_asked(false, false, &closing), (true, true));
+        assert_eq!(super::close_asked(false, false, &closing), (true, false));
+    }
+
     #[test]
     fn only_profiles_set_aside_go() {
         let dir = std::env::temp_dir().join(format!("omsi_profiles_{}", std::process::id()));

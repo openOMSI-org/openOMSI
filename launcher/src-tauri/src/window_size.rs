@@ -1,5 +1,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 use tauri::LogicalSize;
 
 const MIN: LogicalSize<f64> = LogicalSize::new(960.0, 620.0);
@@ -10,6 +12,8 @@ const SYSTEM_FRAME: bool = cfg!(target_os = "macos");
 const ASSISTANT_RESIZABLE: bool = cfg!(target_os = "linux");
 
 static IN_ASSISTANT: AtomicBool = AtomicBool::new(false);
+static SEEN: LazyLock<Mutex<Seen>> =
+    LazyLock::new(|| Mutex::new(Seen::only(load_from(&path()), Instant::now())));
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -29,16 +33,41 @@ impl Default for WindowSize {
     }
 }
 
-impl WindowSize {
-    fn after(self, maximized: bool, width: u32, height: u32) -> Self {
-        if maximized {
-            Self { maximized, ..self }
-        } else {
-            Self {
-                width,
-                height,
-                maximized,
-            }
+/// The last two sizes of the window while it did not fill the screen.
+#[derive(Clone, Copy)]
+struct Seen {
+    last: (u32, u32),
+    earlier: (u32, u32),
+    from: Instant,
+}
+
+impl Seen {
+    fn only(size: WindowSize, from: Instant) -> Self {
+        let last = (size.width, size.height);
+        Self {
+            last,
+            earlier: last,
+            from,
+        }
+    }
+
+    fn see(&mut self, size: (u32, u32), at: Instant) {
+        if at >= self.from && size != self.last {
+            self.earlier = std::mem::replace(&mut self.last, size);
+        }
+    }
+
+    fn to_keep(self, now: (u32, u32), filled: bool) -> WindowSize {
+        let (width, height) = match filled {
+            false => now,
+            // (Linux can report the filled size before it calls the window maximised)
+            true if self.last == now => self.earlier,
+            true => self.last,
+        };
+        WindowSize {
+            width,
+            height,
+            maximized: filled,
         }
     }
 }
@@ -110,6 +139,8 @@ pub fn set_assistant(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<(
     if size.maximized {
         window.maximize()?;
     }
+    // (Linux still reports the assistant's size for a moment)
+    *SEEN.lock().unwrap() = Seen::only(size, Instant::now() + Duration::from_secs(2));
     store(size);
     Ok(())
 }
@@ -127,29 +158,40 @@ pub fn page_drawn(window: &tauri::WebviewWindow) {
 
 pub fn watch_page(window: tauri::WebviewWindow) {
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(10));
+        std::thread::sleep(Duration::from_secs(10));
         page_missing(&window);
     });
 }
 
-pub fn save(window: &tauri::Window) {
+/// The launcher's own size now and whether it fills the screen; none while it says nothing.
+fn look(window: &tauri::Window) -> Option<((u32, u32), bool)> {
     // (Windows reports a minimised window as 0x0 and not maximised)
     if crate::selftest()
         || IN_ASSISTANT.load(Ordering::Relaxed)
         || window.is_minimized().unwrap_or(true)
         || !window.is_visible().unwrap_or(false)
     {
-        return;
+        return None;
     }
-    let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else {
+    let size = window.inner_size().ok()?;
+    let size = size.to_logical::<u32>(window.scale_factor().ok()?);
+    let filled = window.is_maximized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false);
+    Some(((size.width, size.height), filled))
+}
+
+pub fn resized(window: &tauri::Window) {
+    if let Some((size, false)) = look(window) {
+        SEEN.lock().unwrap().see(size, Instant::now());
+    }
+}
+
+pub fn save(window: &tauri::Window) {
+    let Some((size, filled)) = look(window) else {
         return;
     };
-    let size = size.to_logical::<u32>(scale);
-    let filled = window.is_maximized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false);
+    let now = SEEN.lock().unwrap().to_keep(size, filled);
     let path = path();
-    let before = load_from(&path);
-    let now = before.after(filled, size.width, size.height);
-    if now != before || !path.exists() {
+    if now != load_from(&path) || !path.exists() {
         store(now);
     }
 }
@@ -171,11 +213,19 @@ mod tests {
 
     #[test]
     fn a_maximised_window_keeps_the_size_it_goes_back_to() {
-        let sized = WindowSize::default().after(false, 1500, 900);
-        assert_eq!((sized.width, sized.height), (1500, 900));
-        assert!(!sized.maximized);
-        let filled = sized.after(true, 2560, 1400);
-        assert_eq!((filled.width, filled.height), (1500, 900));
-        assert!(filled.maximized);
+        let kept = |w: WindowSize| (w.width, w.height, w.maximized);
+        let start = Instant::now();
+        let mut seen = Seen::only(WindowSize::default(), start + Duration::from_secs(2));
+        seen.see((830, 650), start);
+        assert_eq!(kept(seen.to_keep((2560, 1400), true)), (1280, 800, true));
+        let later = start + Duration::from_secs(3);
+        seen.see((1499, 900), later);
+        seen.see((1500, 900), later);
+        assert_eq!(kept(seen.to_keep((1500, 900), false)), (1500, 900, false));
+        assert_eq!(kept(seen.to_keep((2560, 1400), true)), (1500, 900, true));
+        // the filled size came first, twice, and "maximised" after it
+        seen.see((2560, 1400), later);
+        seen.see((2560, 1400), later);
+        assert_eq!(kept(seen.to_keep((2560, 1400), true)), (1500, 900, true));
     }
 }
