@@ -254,6 +254,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_rider_does_not_glide_from_the_pavement_after_a_gap_in_the_pictures() {
+        let mut st = PersonView {
+            last_place: Some((0, DVec3::new(2.5, 4.0, 0.0))),
+            since_posed_secs: 1.0 / 60.0,
+            ..Default::default()
+        };
+        st.pose_step();
+        assert!(st.last_place.is_some(), "a normal step keeps the glide");
+        st.since_posed_secs = 0.5;
+        st.pose_step();
+        assert!(st.last_place.is_none(), "they have already boarded");
+    }
+
+    #[test]
     fn enhanced_pose_requires_explicit_opt_in() {
         assert!(!is_procedural_mode(""));
         assert!(!is_procedural_mode("original"));

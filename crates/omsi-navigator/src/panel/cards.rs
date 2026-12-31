@@ -427,7 +427,12 @@ impl Navigator {
         let limit = self.find_speed_limit(f, net);
         let r = 20.0 * s;
         let c = Vec2::new(card.x + r + 2.0 * s, card.y - r - 7.0 * s);
-        let over = limit.is_some_and(|l| f.speed_kmh.abs() > l + 3.0);
+        let warning = limit.is_some_and(|l| f.speed_kmh.abs() > l);
+        let over = limit.is_some_and(|l| {
+            f.speed_kmh.abs()
+                > l * (1.0 + self.laws.speeding_tolerance_percentage)
+                    + self.laws.speeding_tolerance_kmh
+        });
         ui.circle(
             c + Vec2::new(0.0, 1.5 * s),
             r + 1.0 * s,
@@ -445,6 +450,8 @@ impl Navigator {
             Align::Center,
             if over {
                 style::traffic(2)
+            } else if warning {
+                style::traffic(1)
             } else {
                 pal.card_text
             },
@@ -501,7 +508,11 @@ impl Navigator {
             };
             let generation = f.traffic.map_or(0, |t| t.lanes_generation);
             let lane = lane.or_else(|| self.lane_here(f.bus, generation, n))?;
-            let v = n.lanes.get(lane)?.speed_limit_kmh;
+            let v = n
+                .lanes
+                .get(lane)?
+                .speed_limit_kmh
+                .unwrap_or(self.laws.default_speed_limit_kmh);
             (v > 1.0 && v < 200.0).then_some(v)
         });
         self.speed_limit = limit;

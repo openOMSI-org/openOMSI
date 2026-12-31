@@ -5691,3 +5691,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Váš autobus {bus}: obsahuje soubory placeného doplňku ze Steamu, takže se nikdy nesdílí."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Server má tvůj autobus ({name}): ostatní ho uvidí, až ho tam správce schválí"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Správce tohoto serveru odmítl tvůj autobus ({name}): ostatní místo něj vidí jiný"
+"Keep cursor at steering point": "Ponechat kurzor v bodě řízení"
+"When mouse steering ends": "Při vypnutí řízení myší"

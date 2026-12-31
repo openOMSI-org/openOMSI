@@ -137,6 +137,7 @@ impl PeopleSim {
             cabins: HashMap::new(),
             player_cabin: None,
             player_next_stop: None,
+            alightings: None,
             player_passes_first: false,
             seats: HashMap::new(),
             stops: HashMap::new(),

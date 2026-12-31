@@ -51,7 +51,7 @@ fn on_road(
     let mut ctx = service_context(&net, 100.0, CLOSE_MIN);
     ctx.way = &[(0, -97.7), (1, 2.3)];
     ctx.berth.pull_out_blocked = blocked;
-    let mut state = AiState::new(0, 97.7, 1);
+    let mut state = AiState::new(0, 97.7, 1, &LAWS);
     state.front = 5.0;
     state.lateral = offset;
     state.lateral_target = offset;
@@ -196,7 +196,7 @@ fn the_nearest_upcoming_conflict_counts_even_on_the_current_lane() {
         other_after: 0.0,
     };
     net.crossings = vec![vec![join(68.0), join(99.0), join(96.0)], vec![join(0.0)]];
-    let mut st = AiState::new(0, 70.0, 1);
+    let mut st = AiState::new(0, 70.0, 1, &LAWS);
     st.front = 5.0;
     st.lateral = 3.0;
     let vehicle = service_vehicle();
@@ -223,7 +223,7 @@ fn a_join_at_the_origin_still_constrains_a_return() {
     }]];
     let mut ctx = service_context(&net, 100.0, CLOSE_MIN);
     ctx.way = &[(0, 0.0)];
-    let mut st = AiState::new(0, 0.0, 1);
+    let mut st = AiState::new(0, 0.0, 1, &LAWS);
     st.lateral = -3.0;
     let vehicle = service_vehicle();
     assert!((18.0..24.0).contains(&BusService::return_length(&st, &vehicle, &ctx)));

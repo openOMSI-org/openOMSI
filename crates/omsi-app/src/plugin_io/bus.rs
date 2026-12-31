@@ -427,11 +427,12 @@ pub(crate) fn lane(app: &App) -> Option<op::BusLane> {
     }
     let (lane, s) = street_lane(app)?;
     let l = &app.session.traffic.as_ref()?.net.lanes[lane];
+    let laws = &app.session.traffic.as_ref()?.laws;
     Some(op::BusLane {
         lane,
         s,
         lane_length: l.length(),
-        speed_limit_kmh: l.speed_limit_kmh,
+        speed_limit_kmh: l.nominal_speed_limit_kmh(laws),
         junction: l.source == 2,
         turn: l.turn as u8,
         stop_sign: l.stop_sign,

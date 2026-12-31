@@ -25,7 +25,7 @@ adhesion of its wheels, which Omsi.exe leaves out: `rail::dynamics::step_origina
 
 | Part of the physics | OMSI 2 model (off) | Realistic model (on) | Shared |
 |---|---|---|---|
-| Lateral tyre force | `hold_across`: two states, *holding* (the body follows its wheels; a tyre may pass up to 8x its grip for the moment a quick steering input takes) and *sliding* (each tyre at most mu x load until every tyre's side speed is under 0.1 m/s) | `slip_across`: stretched-string patch, cornering stiffness 14 x load per rad, relaxation 0.9 radii, friction ellipse | - |
+| Lateral tyre force | `hold_across`: two states, *holding* (the body follows its wheels; a tyre may pass up to 8x its grip for the moment a quick steering input takes) and *sliding* (each tyre at most mu x load until every tyre's side speed is under 0.1 m/s) | `slip_across`: stretched-string patch, cornering stiffness of a measured city-bus tyre by its load, a twin pair's 1.91 times one tyre's, the steer axle's in series with the steering's give (0.064° per kN), relaxation 0.9 radii, friction ellipse | - |
 | A sliding (locked / spinning) wheel | full mu N along and, separately, up to mu N across (no ellipse); the wheel's turning takes mu N along | Coulomb friction against the slide, along and across together, mu N in all (`tyre::sliding`); the wheel's turning takes the same force along (`Contact::sliding_pull`) | wheel spin, locking and regrip (`advance_spin`) |
 | Longitudinal force, standing hold | - | - | drive from `M_Wheel`, brakes from `Axle_Brakeforce_*`, static hold shared by brake capacity |
 | Grip by weather | OMSI's friction for each tyre (`omsi_tyre_mu`): the ground's moisture, the water standing in the puddles, the temperature and the rain | road grip from `StreetCond` and temperature (`road_grip_for`), times the surface's factor (`realism::grip_scale`) | - |
@@ -36,7 +36,7 @@ adhesion of its wheels, which Omsi.exe leaves out: `rail::dynamics::step_origina
 | Pitch under drive and brakes | the tyres' pull times the centre of gravity's height, plus the wheel torques (lever a radius longer) | the pull times the height only | - |
 | Suspension, body damping of pitch and roll | - | - | `achse_feder`, `achse_daempfer`, `achse_maxforce` as OMSI's strut; sin(x)/x damping per OMSI frame |
 | Steering geometry | - | - | every axle aimed at the turning centre on `[rot_pnt_long]`, `[inv_min_turnradius]` the full lock |
-| Articulated rear sections | - | - | the player's road vehicle with one part behind it: a body of its own, held by the joint (`rigid::joint`). Otherwise following the joint, with drive, brakes, weight and mass handed to the front body (`CoupledPart`) |
+| Articulated rear sections | - | the joint of a bus pushed by its rear section is damped (`rigid::joint::hydraulic_damping`) unless a script declares `articulation_<n>_damping` | the player's road vehicle with one part behind it: a body of its own, held by the joint (`rigid::joint`). Otherwise following the joint, with drive, brakes, weight and mass handed to the front body (`CoupledPart`) |
 | ABS, ASR | - | - | the vehicle's own scripts (read `Wheel_RotationSpeed_*`, write brake/throttle) |
 
 What only the realistic model reads - the wind, the air's density, the road's wetness beside its
@@ -55,8 +55,9 @@ A `.bus` file read again keeps the model, the weather's grip and the tag-axle ov
 
 There is no public specification of OMSI 2's physics. Each value is marked with what it rests
 on: **D** documented by the original's own files or community documentation, **B** replicated
-from the original's behaviour by openOMSI contributors, **E** an
-openOMSI estimate or fallback, **U** unknown.
+from the original's behaviour by openOMSI contributors, **M** measured on a real vehicle's part
+and published, **C** calculated in a published source, **E** an openOMSI estimate or fallback,
+**U** unknown.
 
 ### `.bus` keywords
 
@@ -106,7 +107,11 @@ shared; an axle that would otherwise need to pull on the body is left unloaded.
 | Realistic model: grip, dry / wet / snow / black ice | 0.85 / 0.60 / 0.30 at StreetCond 2 / 0.12 below -2.5 degC | E (truck tyre textbook values) |
 | Holding / sliding switch, 8x reach, 0.1 m/s return | as in `hold_across` | B |
 | Pitch and roll damping, sin(x)/x per 1/30 s frame | x = 1.5 sqrt(springs / mass) frame | B |
-| Cornering stiffness 14 x load / rad, relaxation 0.9 radii | realistic model only | E |
+| Realistic model: one tyre's cornering stiffness | 88.7 kN/rad at 10 kN, 158.7 at 20, 201.9 at 30 | M (a 12R22.5; `tyre_cornering_stiffness`) |
+| Realistic model: a twin pair's | 1.91 x one tyre's at the same load per tyre | M (`TWIN_PAIR`) |
+| Realistic model: the steering's give on the steer axle | 0.064° per kN of side force | C (from a truck handbook's calculated reference axle; `STEERING_GIVE`) |
+| Realistic model: which axles run twins | by the axle's role (`runs_twin_tyres`) | E: a `.bus` file does not say |
+| Realistic model: the tyres' relaxation length | 0.9 radii | E |
 | Surface grip, rolling and roughness factors | realistic model only | E (`realism.rs`) |
 
 OMSI 2 gives a tyre one friction coefficient, rolling and sliding alike. Before this revision the OMSI 2 model held the estimates above

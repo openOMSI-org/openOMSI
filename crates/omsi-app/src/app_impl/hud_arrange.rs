@@ -92,6 +92,7 @@ impl App {
 mod tests {
     use super::*;
     use clap::Parser;
+    use omsi_sim::ai_traffic::laws::TrafficLaws;
 
     #[test]
     fn the_mode_leaves_its_keys_to_whatever_is_being_typed() {
@@ -111,7 +112,12 @@ mod tests {
         assert!(!app.hud_arrange_key(KeyCode::Backspace, true));
         app.sound.milezero.typing = None;
 
-        app.menus.navigator = Some(omsi_navigator::Navigator::new(true, 0.85, "bottom-left"));
+        app.menus.navigator = Some(omsi_navigator::Navigator::new(
+            true,
+            0.85,
+            "bottom-left",
+            &TrafficLaws::default(),
+        ));
         app.menus.navigator.as_mut().unwrap().toggle_map();
         assert!(!app.hud_arrange_key(KeyCode::Escape, true));
         app.menus.navigator = None;

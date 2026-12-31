@@ -370,6 +370,7 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.input.mouse_grab.finish_cursor_batch();
         // the server sent us away (kick, ban): the game ends, the launcher says why
         if self
             .net

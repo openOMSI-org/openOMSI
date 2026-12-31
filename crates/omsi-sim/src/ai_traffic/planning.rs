@@ -1,6 +1,8 @@
 //! A car's plans: what stands ahead of it, lane changes, going round what stands in
 //! the way on the other half of the road.
 
+use crate::ai_traffic::laws::TrafficLaws;
+
 use super::*;
 
 /// The fastest a car goes round a standing obstacle (m/s).
@@ -10,8 +12,8 @@ pub(super) const PASS_SPEED: f32 = 14.0;
 pub(super) const ONCOMING_SEEN: f32 = 500.0;
 
 /// The fastest anybody may come along lane `opp` (m/s).
-pub(super) fn oncoming_speed(net: &Network, opp: usize) -> f32 {
-    (net.lanes[opp].speed_limit_kmh * FASTEST_HABIT).clamp(28.8, MAX_CAR_KMH) / 3.6
+pub(super) fn oncoming_speed(net: &Network, opp: usize, laws: &TrafficLaws) -> f32 {
+    (net.lanes[opp].nominal_speed_limit_kmh(laws) * FASTEST_HABIT).clamp(28.8, MAX_CAR_KMH) / 3.6
 }
 
 /// Seconds a car at `st` needs to drive `dist` metres out on the other half of the road:
@@ -197,7 +199,7 @@ impl TrafficSim {
         // bus changing lanes just after a joint cut in front of a car still on the lane
         // before, which the target lane alone did not show); on a fast road, whose pieces can
         // be shorter than a car needs to brake, from as far back as that, and those ahead too
-        let fast = on_fast_road(&self.net, lane);
+        let fast = on_fast_road(&self.net, lane, self.laws.default_speed_limit_kmh);
         let at = if fast { s } else { 0.0 };
         let back = if fast { FAST_LOOK_BACK } else { 0.0 };
         let from = if fast { s - back } else { -80.0 };
@@ -1033,7 +1035,8 @@ impl TrafficSim {
         strict: bool,
         by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
     ) -> Option<(u64, f32)> {
-        let look = (oncoming_speed(&self.net, opp) * (t_need + 1.0) + 20.0).min(ONCOMING_SEEN);
+        let look =
+            (oncoming_speed(&self.net, opp, &self.laws) * (t_need + 1.0) + 20.0).min(ONCOMING_SEEN);
         let lanes = self.net.upstream(opp, from, look, 48);
         for &(l, off, into) in &lanes {
             let Some(list) = by_lane.get(&l) else {
@@ -1077,10 +1080,10 @@ impl TrafficSim {
                     continue;
                 }
                 let v = o.state.speed;
-                let v_max = ((self.net.lanes[l]
-                    .speed_limit_kmh
-                    .max(self.net.lanes[opp].speed_limit_kmh)
-                    * o.state.desire)
+                let v_max = (o
+                    .state
+                    .wanted_speed(&self.net.lanes[l])
+                    .max(o.state.wanted_speed(&self.net.lanes[opp]))
                     .min(o.state.max_speed_kmh)
                     / 3.6)
                     .max(v);

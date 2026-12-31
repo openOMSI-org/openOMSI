@@ -5690,3 +5690,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "あなたのバス {bus}：Steam の有料アドオンのファイルを含むため、共有されることはありません。"
 "The server has your bus ({name}): the others see it once an admin there approves it": "サーバーがあなたのバス（{name}）を受け取りました。管理者が承認すると、ほかのプレイヤーに表示されます"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "このサーバーの管理者があなたのバス（{name}）を拒否しました。ほかのプレイヤーには代わりのバスが表示されます"
+"Keep cursor at steering point": "カーソルを操舵位置に残す"
+"When mouse steering ends": "マウス操舵を解除したとき"

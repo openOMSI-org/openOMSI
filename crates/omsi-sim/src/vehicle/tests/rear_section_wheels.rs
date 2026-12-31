@@ -279,6 +279,31 @@ fn the_rear_section_bodys_axle_is_not_the_steer_axle() {
     );
 }
 
+/// A rear section runs the tyres the train gives it, not those of its own file read alone: its
+/// front-most axle is not the steer axle, so it runs twins, a light section as a heavy one.
+#[test]
+fn a_rear_section_body_runs_the_trains_tyres() {
+    for mass in [7.2f32, 3.45] {
+        let mut rear = rear_section(false);
+        rear.def.mass = mass;
+        let bus = articulated_bus_with(rear, true);
+        let body = bus.trailers[0]
+            .body
+            .as_ref()
+            .expect("the rear section runs as a body");
+        assert!(!body.wheels.is_empty());
+        assert!(
+            body.wheels.iter().all(|wheel| wheel.twin_tyres),
+            "a rear section of {mass} t"
+        );
+        let front = bus.rigid.as_ref().unwrap();
+        assert!(
+            (front.wheels.iter()).all(|wheel| wheel.twin_tyres != wheel.steered),
+            "the front's steer axle runs singles, its other axle twins"
+        );
+    }
+}
+
 /// [`articulated_bus`] with the rear section `rear` (driven by the front's rear axle), its
 /// rear section a body of its own, in OMSI 2's model or the realistic one.
 fn articulated_bus_with(rear: VehicleType, realistic: bool) -> VehicleInstance {

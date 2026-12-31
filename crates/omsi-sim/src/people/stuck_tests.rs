@@ -193,6 +193,95 @@ impl Stuck {
 }
 
 #[test]
+fn waiting_to_cross_keeps_the_walker_clear_of_the_first_lane() {
+    use crate::traffic::LaneBuilder;
+    let mut s = Stuck::new();
+    let mut net = Network::default();
+    let path = |a, b| {
+        LaneBuilder::polyline(
+            vec![DVec3::new(0.0, a, 0.0), DVec3::new(0.0, b, 0.0)],
+            LaneKind::Sidewalk,
+            1.8,
+        )
+    };
+    net.lanes.push(path(-4.0, 0.0));
+    net.lanes.push(path(0.0, 15.0));
+    net.lanes.push(LaneBuilder::polyline(
+        vec![DVec3::new(-10.0, 0.6, 0.0), DVec3::new(10.0, 0.6, 0.0)],
+        LaneKind::Street,
+        3.4,
+    ));
+    net.link(1.5);
+    let mut ped = PedNet::build(&net);
+    let cars = [(DVec2::new(-4.0, 0.6), DVec2::ZERO, 6.0)];
+    for id in 1..=15 {
+        let mut walk = PedWalk::new(
+            vec![
+                Leg {
+                    lane: 0,
+                    a: 0.0,
+                    b: 4.0,
+                },
+                Leg {
+                    lane: 1,
+                    a: 0.0,
+                    b: 15.0,
+                },
+            ],
+            true,
+            0.0,
+        );
+        walk.s = 4.0;
+        s.sim.people[0].id = id;
+        s.sim.people[0].position = DVec3::ZERO;
+        for _ in 0..150 {
+            let want = s
+                .sim
+                .walk_want_with(Some(&mut ped), 0, &mut walk, &net, None, &cars, s.dt);
+            s.sim.people[0].position += want.vel.extend(0.0) * s.dt as f64;
+        }
+        assert_eq!(walk.leg, 0);
+        assert!(s.sim.people[0].position.y <= 0.6 - 1.7 - BODY_OUTSIDE);
+        s.sim
+            .walk_want_with(Some(&mut ped), 0, &mut walk, &net, None, &[], s.dt);
+        assert_eq!(walk.leg, 1);
+    }
+}
+
+#[test]
+fn a_walker_at_the_middle_of_a_stopped_bumper_walks_round_it() {
+    let mut s = Stuck::new();
+    s.world = Bare::default();
+    let front = 2.0 + BODY_OUTSIDE;
+    s.world.parked = Arc::new(vec![crate::collision::Obb {
+        center: DVec2::new(0.0, front + 4.8),
+        half: DVec2::new(1.24, 4.8),
+        heading: 0.0,
+        z0: -1.0,
+        z1: 3.0,
+        velocity: DVec2::ZERO,
+        mass: 0.0,
+        pole: None,
+        id: 1,
+    }]);
+    let mut cleared = false;
+    for _ in 0..(35.0 / s.dt) as usize {
+        s.frame(0.0);
+        let p = &s.sim.people[0];
+        let at = p.position;
+        if (front..front + 9.6).contains(&at.y) {
+            assert!(at.x.abs() >= 1.24, "walked through the bus at {at:?}");
+        }
+        cleared |= at.x.abs() > 1.24 + BODY_OUTSIDE;
+        if at.y > front + 10.0 {
+            assert!(cleared);
+            return;
+        }
+    }
+    panic!("walker still at {:?}", s.sim.people[0].position);
+}
+
+#[test]
 fn two_minutes_of_trampling_in_one_place_gets_a_pedestrian_deleted() {
     let mut s = Stuck::new();
     // a minute and a half: trampling, but not yet deleted
