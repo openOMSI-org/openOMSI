@@ -48,7 +48,9 @@ notarize() {
 }
 sign --options runtime "$bin/libsteam_api.dylib"
 bundle_id=io.github.turbo-devv.openomsi
+# (a reused build from before openomsi-launcher was dropped still holds it)
 for helper in openomsi-launcher openomsi-launcher-app; do
+    [ "$helper" = openomsi-launcher ] && [ ! -e "$bin/$helper" ] && continue
     sign --options runtime --identifier "$bundle_id.$helper" --entitlements "$ent" "$bin/$helper"
 done
 sign --options runtime --identifier "$bundle_id" --entitlements "$ent" "$bin/openomsi"
