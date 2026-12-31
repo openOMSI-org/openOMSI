@@ -394,6 +394,18 @@ mod tests {
             (through - 800.0 / super::ROAD_FOR_TARGET).abs() < 0.01,
             "{through}"
         );
+        let fork = |closed: bool| {
+            let mut lanes = vec![road(1.0), street(0.0, 300.0, 0.0, 600.0)];
+            lanes.push(street(0.0, 300.0, 5.0, 600.0));
+            lanes[2].no_cars = closed;
+            scale(lanes, 400.0)
+        };
+        let on = scale(vec![road(1.0), street(0.0, 300.0, 0.0, 600.0)], 400.0);
+        assert!(
+            (fork(false) - on).abs() < 1e-3,
+            "a car takes one of two ways"
+        );
+        assert!((fork(true) - on).abs() < 1e-3, "a bus lane is no way on");
         let town = |k: usize| scale(vec![road(1.0); k], 400.0);
         assert_eq!((town(100), town(500)), (1.0, 2.0), "a town keeps its cars");
         let wide = 400.0 * 2.0_f64.sqrt();

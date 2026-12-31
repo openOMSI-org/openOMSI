@@ -450,7 +450,7 @@ impl Traffic {
         .round()
         .max(0.0) as usize;
         // the cars that come into range again, where they have got to
-        self.wake_dormant(world, center);
+        self.wake_dormant(world, center, street_target);
         // the whole map's population: as dense as around the player, on every street the
         // map has shown so far (sleeping where the player is not)
         self.fill_map(center, street_target);
@@ -727,19 +727,23 @@ impl Traffic {
     /// number asked for around each centre they have come near (the player's, and
     /// every other LAN player's apart from the others); one whose ground is not
     /// loaded stays asleep, and none wakes onto another (`admission::decide_batch`).
-    pub(super) fn wake_dormant(&mut self, world: &World, center: DVec3) {
+    pub(super) fn wake_dormant(&mut self, world: &World, center: DVec3, street_target: usize) {
         if self.sim.dormant.is_empty() || self.sim.mirror {
             return;
         }
         let centers = wake_centers(center, &self.sim.lan_centers, self.sim.spawn_radius);
         for c in centers {
             // (each LAN centre gets its own share by the road around it)
-            let center_target = (self.sim.target as f32
-                * self.street_density()
-                * self.sim.road_scale(c)
-                * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
-            .round()
-            .max(0.0) as usize;
+            let center_target = if c == center {
+                street_target
+            } else {
+                (self.sim.target as f32
+                    * self.street_density()
+                    * self.sim.road_scale(c)
+                    * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
+                .round()
+                .max(0.0) as usize
+            };
             // (those that gave up and still stand on the road count, see `populate_kind`)
             let active = self
                 .sim

@@ -1048,6 +1048,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   junction or on a slip road, are now joined one behind the other, not treated as a road to cross.
 - **More roundabouts are recognised**, also those built as one object with a path from each entry to each exit:
   whoever is in the roundabout goes first.
+- **AI cars that meet in a one-lane passage stop before they touch**: they ended up inside each other when one of
+  them came fast.
 - **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
   where they used to brake to 50 km/h.
 - **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
