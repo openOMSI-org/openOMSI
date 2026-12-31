@@ -87,6 +87,10 @@ A first version is in the game for trials, off unless `OMSI_LAN_HANDOVER` is set
 `app_impl/succession.rs`). A game leaves a session and joins another on the same map without loading it again
 (`app_impl/rooms.rs`, `app_impl/room_world.rs`), and the change of hands is built on that.
 
+Tried with three games on one computer (Grundorf): when the host left, the others were together again within a second;
+when it was killed, after thirty seconds. Buses, clock and weather stayed. The traffic and the people on the pavements
+start anew. Still to try: passengers on board and a duty during the change, two computers, and the internet.
+
 The address of a game in line is told to the other players, as a host's is today. A player must have agreed to
 that, and a game in streamer mode is never in line.
 
