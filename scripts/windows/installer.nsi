@@ -87,6 +87,7 @@ Section "!openOMSI" SecGame
   SectionIn RO
   SetOutPath "$INSTDIR"
   File "${DIST}\*.*"
+  Delete "$INSTDIR\openomsi-launcher.exe"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   ; the OMSI 2 folder the player chose: the game and the launcher look there first
   ; (an empty choice leaves it to their own search: Steam libraries, the usual folders)

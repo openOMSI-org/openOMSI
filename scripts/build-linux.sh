@@ -1,6 +1,6 @@
 #!/bin/sh
-# Build openOMSI for Linux x86_64 into dist/linux (the game, which is also the launcher
-# window, and the launcher's terminal tools). Needs Rust and, on Debian/Ubuntu:
+# Build openOMSI for Linux x86_64 into dist/linux (the game and its launcher).
+# Needs Rust and, on Debian/Ubuntu:
 #   sudo apt install build-essential pkg-config libasound2-dev libudev-dev libgtk-3-dev \
 #     libxkbcommon-dev libwayland-dev libssl-dev libwebkit2gtk-4.1-dev
 set -eu
@@ -8,10 +8,10 @@ cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"
 command -v cargo >/dev/null 2>&1 || { echo "Install Rust from https://rustup.rs, then run this script again." >&2; exit 1; }
 export OPENOMSI_VERSION="${OPENOMSI_VERSION:-$(sh scripts/version.sh 2>/dev/null || echo 0.0.0)}"
-cargo build --locked --release -p omsi-app -p omsi-launcher-core
+cargo build --locked --release -p omsi-app
 out=dist/linux
 mkdir -p "$out"   # (the folder is also the content folder: mods stay)
-cp target/release/openomsi target/release/openomsi-launcher "$out/"
+cp target/release/openomsi "$out/"
 # the desktop launcher (launcher/, Tauri on WebKitGTK): a plain start of openomsi opens it (it
 # needs WebKitGTK 4.1; where it is missing the game says so)
 TAURI_CONFIG="{\"version\":\"${OPENOMSI_VERSION%%-*}\"}" cargo build --locked --release --manifest-path launcher/src-tauri/Cargo.toml
