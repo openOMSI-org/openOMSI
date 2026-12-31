@@ -531,6 +531,7 @@ flags! {
     OMSI_SHADER_HOT: Text, Test, Use, "-", "Read the renderer's WGSL from this copy of a renderer crate's `src` folder (1: the source tree the game was built from), not the copy compiled in: trying shaders without a rebuild.";
     OMSI_SHADOW_FAR_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the far shadow map every frame.";
     OMSI_SHADOW_NEAR_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the near shadow map every frame.";
+    OMSI_SHADOW_SMOOTHING: Text, Switch, Once, "measured", "Who smooths the edges of shadows: own (the shaders), none (nobody, as on a graphics driver that leaves it out; to see the fault). Unset: the graphics card, or the shaders where the card does not (A/B).";
     OMSI_SIM_THREAD: Text, Switch, Use, "the setting", "Window: the AI traffic's, the people's and the scenery scripts' steps on a thread of their own while the picture is drawn (one frame later): 0 / false / off / no: on the main thread, anything else: on their thread, over the `sim_thread` setting (on by default, off on phones); the offscreen run ignores it.";
     OMSI_SKIN_CPU: Bool, Test, Use, "off", "Skin people on the CPU again and upload their vertices, as before the GPU skinning (A/B).";
     OMSI_SKIN_GPU: Bool, Test, Use, "off", "Skin people on the GPU even where the automatic choice keeps them on the CPU (A/B: integrated graphics, original animation).";

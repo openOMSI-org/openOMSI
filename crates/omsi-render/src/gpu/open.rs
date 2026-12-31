@@ -913,6 +913,7 @@ impl Renderer {
                 let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
                 let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
                 let (renderer, caught) = pipelines::parallel::catching(|| {
+                    pipelines::compare::settle(device, queue);
                     Self::build(
                         device.clone(),
                         queue.clone(),
