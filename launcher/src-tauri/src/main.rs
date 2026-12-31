@@ -1,7 +1,7 @@
 //! openOMSI's desktop launcher: a Tauri window whose page (`launcher/ui`) puts the duty
 //! together, keeps the driver's profile, the settings, key bindings and mods, and starts the
 //! game. Everything it knows comes from `omsi-launcher-core` (the same functions the old
-//! launcher window and `openomsi-launcher --cli` use), called here as Tauri commands.
+//! launcher window and `--cli` use), called here as Tauri commands.
 //!
 //! The game program finds this launcher beside itself and opens it on a plain start; when
 //! the webview cannot start here (no WebView2 runtime, a WebView2 that refuses the window,
