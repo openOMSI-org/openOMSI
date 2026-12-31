@@ -1280,6 +1280,12 @@ impl PeopleSim {
         pp.inside = None;
         pp.pos = w;
         pp.yaw = h.to_radians();
+        // Someone can board in the same tick, so count each exit directly.
+        if b == BusId::Player
+            && let Some((_, count)) = &mut self.alightings
+        {
+            *count += 1;
+        }
         if debug_pax() {
             log::info!(
                 "t={:.1} pax {} gets off at stop {:?} by exit {:?}",
