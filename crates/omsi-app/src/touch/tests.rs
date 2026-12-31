@@ -100,17 +100,19 @@ fn a_drag_scrolls_the_shell_in_pixels_at_any_screen_density() {
 
 #[test]
 fn a_finger_resting_at_the_foot_of_a_pedal_presses_nothing() {
-    assert_eq!(super::pedal_press(0.0, 0.15), 0.0);
-    assert_eq!(super::pedal_press(0.14, 0.15), 0.0);
-    assert!(super::pedal_press(0.3, 0.15) < 0.1);
-    assert!(super::pedal_press(0.6, 0.15) > 0.3 && super::pedal_press(0.6, 0.15) < 0.6);
-    assert_eq!(super::pedal_press(1.0, 0.15), 1.0);
+    assert_eq!(super::pedals::pedal_press(0.0, 0.15), 0.0);
+    assert_eq!(super::pedals::pedal_press(0.14, 0.15), 0.0);
+    assert!(super::pedals::pedal_press(0.3, 0.15) < 0.1);
+    assert!(
+        super::pedals::pedal_press(0.6, 0.15) > 0.3 && super::pedals::pedal_press(0.6, 0.15) < 0.6
+    );
+    assert_eq!(super::pedals::pedal_press(1.0, 0.15), 1.0);
     // a thumb near the top of the pedal is the floor (the kickdown wants exactly 1)
-    assert_eq!(super::pedal_press(0.97, 0.15), 1.0);
-    assert!(super::pedal_press(0.9, 0.15) < 1.0);
+    assert_eq!(super::pedals::pedal_press(0.97, 0.15), 1.0);
+    assert!(super::pedals::pedal_press(0.9, 0.15) < 1.0);
     // no rest zone: from the foot up
-    assert_eq!(super::pedal_press(0.0, 0.0), 0.0);
-    assert!(super::pedal_press(0.05, 0.0) > 0.0);
+    assert_eq!(super::pedals::pedal_press(0.0, 0.0), 0.0);
+    assert!(super::pedals::pedal_press(0.05, 0.0) > 0.0);
 }
 
 #[test]
@@ -213,25 +215,72 @@ fn the_open_cab_panel_puts_the_wheel_and_pedals_away() {
     assert!(!t.steering);
 }
 
-/// The horn at the wheel's hub is the wheel's; with tilt steering there is no wheel, and the
-/// horn is drawn as a button of its own where it still sounds.
 #[test]
-fn the_horn_stays_visible_with_tilt_steering() {
-    let t = super::Touch {
-        wheel_c: glam::Vec2::new(100.0, 300.0),
-        ..super::Touch::new()
+fn the_middle_of_the_wheel_sounds_the_horn_unless_the_horn_was_moved_or_taken_off() {
+    let mut t = driving();
+    t.hub_horn = true;
+    let horn = t.buttons.iter().position(|b| b.btn == super::Btn::Horn);
+    assert_eq!(t.button_at(t.wheel_c), horn);
+    let rim = t.wheel_c + glam::Vec2::new(60.0, 0.0);
+    assert_eq!(t.button_at(rim), None);
+    t.tilt = true;
+    assert_eq!(t.button_at(t.wheel_c), None);
+    t.tilt = false;
+    t.hub_horn = false;
+    assert_eq!(t.button_at(t.wheel_c), None);
+    t.hub_horn = true;
+    t.take_off("horn");
+    assert_eq!(t.button_at(t.wheel_c), None);
+}
+
+#[test]
+fn the_lever_takes_the_gear_nearest_to_the_finger() {
+    use super::Btn;
+    let mut t = super::Touch::new();
+    for (k, (action, letter)) in [
+        ("automatic_R", "R"),
+        ("automatic_N", "N"),
+        ("automatic_D", "D"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let rect = omsi_ui::paint::Rect::new(500.0, 100.0 + 36.0 * k as f32, 44.0, 36.0);
+        let btn = Btn::Gear(action, letter);
+        super::layout::push(&mut t.buttons, btn, rect, "", letter, false, false);
+    }
+    assert_eq!(t.lever_gear(110.0), None, "not a lever");
+    t.lever = true;
+    let at = |y| match t.lever_gear(y) {
+        Some(Btn::Gear(_, letter)) => letter,
+        other => panic!("{other:?}"),
     };
-    let horn = super::Button {
-        btn: super::Btn::Horn,
-        rect: omsi_ui::paint::Rect::new(85.0, 285.0, 30.0, 30.0),
-        icon: "campaign",
-        label: String::new(),
-        on: false,
-        round: true,
-    };
-    use super::paint::horn_is_the_hub;
-    assert!(horn_is_the_hub(&horn, t.wheel_c, false, 20.0));
-    assert!(!horn_is_the_hub(&horn, t.wheel_c, true, 20.0));
+    assert_eq!([at(0.0), at(150.0), at(900.0)], ["R", "N", "D"]);
+}
+
+#[test]
+fn a_new_button_leaves_the_spot_the_player_gave_to_another_control() {
+    let screen = glam::Vec2::new(800.0, 400.0);
+    let mut t = driving();
+    let spot = super::layout::rb(240.0, 300.0, 19.0);
+    super::layout::push(&mut t.buttons, super::Btn::Flash, spot, "", "", false, true);
+    let mut hud = TouchHud::default();
+    let at = |x, y| Some(Place::new(glam::Vec2::new(x, y), 1.0));
+    hud.controls.insert("gears".into(), at(0.3, 0.75));
+    t.arrange(&hud, screen);
+    assert!(t.box_of("flash").is_none());
+
+    let mut t = driving();
+    super::layout::push(&mut t.buttons, super::Btn::Flash, spot, "", "", false, true);
+    hud.controls.insert("flash".into(), at(0.3, 0.75));
+    t.arrange(&hud, screen);
+    assert!(t.box_of("flash").is_some(), "put there by the player");
+}
+
+#[test]
+fn the_buttons_beside_a_wheel_at_the_right_edge_go_to_its_left() {
+    assert_eq!(super::quick::beside(230.0, 38.0, 120.0, 800.0), 230.0);
+    assert_eq!(super::quick::beside(830.0, 38.0, 720.0, 800.0), 610.0);
 }
 
 use omsi_input::touch_hud::{Place, TouchHud};
@@ -252,7 +301,7 @@ fn driving() -> super::Touch {
         throttle_r: omsi_ui::paint::Rect::new(720.0, 240.0, 60.0, 140.0),
         buttons: vec![
             button(super::Btn::Menu, 30.0, 30.0),
-            button(super::Btn::Horn, 120.0, 300.0),
+            button(super::Btn::Horn, 230.0, 360.0),
             button(super::Btn::BlinkLeft, 60.0, 210.0),
             button(super::Btn::Gear("automatic_N", "N"), 600.0, 200.0),
             button(super::Btn::Gear("automatic_D", "D"), 660.0, 200.0),
@@ -275,14 +324,10 @@ fn a_moved_wheel_takes_its_horn_and_stalks_along_unless_they_have_their_own_plac
     let mut t = driving();
     t.arrange(&hud, screen);
     assert_eq!(t.wheel_c, glam::Vec2::new(400.0, 200.0));
-    assert_eq!(centre(&t, super::Btn::Horn), t.wheel_c);
+    assert_eq!(centre(&t, super::Btn::Horn), glam::Vec2::new(510.0, 260.0));
     assert_eq!(
         centre(&t, super::Btn::BlinkLeft),
         glam::Vec2::new(340.0, 110.0)
-    );
-    assert!(
-        !t.boxes().iter().any(|b| b.0 == "horn"),
-        "the hub is the wheel's"
     );
 
     hud.controls.insert("horn".into(), at(0.75, 0.5));
@@ -391,6 +436,9 @@ fn a_button_of_the_bars_can_be_put_back_after_it_was_taken_off() {
         Btn::Hide,
         Btn::ParkingBrake,
         Btn::StopBrake,
+        Btn::Horn,
+        Btn::Flash,
+        Btn::BusKneel,
     ] {
         let id = btn.id().unwrap();
         assert!(super::editor::STANDARD.iter().any(|s| s.0 == id), "{id}");

@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **More buttons on the phone's screen**: horn, headlight flash (hold it), headlights and wipers sit in a small
+  column beside the wheel, and a bus that can kneel has a button for it by the doors. Each can be moved, resized
+  or removed with *Arrange the controls*.
+- **Automatic gearbox as a small lever on the phone's screen**: slide it or tap R, N or D. It takes less room
+  than the three buttons and shows the gear the bus is really in.
+- **Gentler screen pedals**: a light press does a little less, and the green and red are fainter and follow the
+  shape of the pedal.
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.

@@ -113,6 +113,7 @@ impl App {
         }
         let editing = t.editing();
         let boxes = if editing { t.boxes() } else { Vec::new() };
+        let lever = t.box_of("gears").filter(|_| t.lever);
         let fonts = t.fonts.get_or_insert_with(Fonts::new);
         let pt = &mut t.painter;
         pt.clear();
@@ -156,29 +157,29 @@ impl App {
                     DIM,
                 );
             }
-            for (r, v, png, name, fill, word) in [
+            for (r, v, png, names, fill, word) in [
                 (
                     t.clutch_r,
                     t.clutch,
                     BRAKE_PNG,
-                    "touch_clutch",
-                    Color::rgba(90, 150, 230, 0.5),
+                    ("touch_clutch", "touch_clutch_shape"),
+                    Color::rgba(90, 150, 230, 0.3),
                     "CLUTCH",
                 ),
                 (
                     t.brake_r,
                     t.brake,
                     BRAKE_PNG,
-                    "touch_brake",
-                    Color::rgba(222, 78, 68, 0.5),
+                    ("touch_brake", "touch_brake_shape"),
+                    Color::rgba(222, 78, 68, 0.3),
                     "BRAKE",
                 ),
                 (
                     t.throttle_r,
                     t.throttle,
                     GAS_PNG,
-                    "touch_gas",
-                    Color::rgba(104, 190, 118, 0.5),
+                    ("touch_gas", "touch_gas_shape"),
+                    Color::rgba(104, 190, 118, 0.3),
                     "GAS",
                 ),
             ] {
@@ -190,7 +191,7 @@ impl App {
                     continue;
                 }
                 let size = (r.w.round().max(4.0) as u32, r.h.round().max(4.0) as u32);
-                if let Some(sp) = atlas.picture(name, png, size.0, size.1) {
+                if let Some(sp) = atlas.picture(names.0, png, size.0, size.1) {
                     pt.sprite(
                         sp,
                         Vec2::new(r.x, r.y),
@@ -199,8 +200,7 @@ impl App {
                     );
                 }
                 if v > 0.0 {
-                    let fill_r = Rect::new(r.x, r.bottom() - r.h * v, r.w, r.h * v);
-                    pt.rounded(fill_r, 8.0 * u, fill);
+                    pedals::pressed(pt, atlas, (names.1, png), r, v, fill);
                 }
             }
             if let Some(s) = speed {
@@ -269,18 +269,16 @@ impl App {
                 rects.reduce(editor::union)
             })
             .flatten();
+        if let Some(track) = lever {
+            quick::lever_track(pt, track, glass, u);
+        }
         // the buttons
-        let hub = t.wheel_r * 0.3;
         for b in t.buttons.iter() {
             // (the editor's lies over the controls)
             if (!editing || in_grid(&b))
                 && let Some(grid) = grid.take()
             {
                 panel_back(pt, atlas, fonts, grid, title.unwrap_or_default(), u);
-            }
-            // (the horn is the wheel's hub)
-            if horn_is_the_hub(b, t.wheel_c, t.tilt, hub) {
-                continue;
             }
             let pressed = now.held.contains(&b.btn);
             let (on_bg, on_fg) = on_colours(b.btn, now.flash, glass);
@@ -292,6 +290,10 @@ impl App {
                 glass
             };
             let fg = if b.on { on_fg } else { TEXT.alpha(0.8) };
+            if lever.is_some() && matches!(b.btn, Btn::Gear(..)) {
+                quick::lever_gear(pt, atlas, fonts, b, (on_bg, fg), u);
+                continue;
+            }
             let edge = Color::rgba(255, 255, 255, 0.09);
             if b.round {
                 let rect = if pressed {
@@ -517,10 +519,4 @@ fn on_colours(btn: Btn, flash: bool, glass: Color) -> (Color, Color) {
         Btn::Gear(..) => (Color::rgba(240, 240, 240, 0.9), dark),
         _ => (PANEL_ON, dark),
     }
-}
-
-/// The horn button is the drawn wheel's hub (painted there by the wheel); with tilt steering
-/// there is no wheel and it is a button of its own.
-pub(super) fn horn_is_the_hub(b: &super::Button, wheel_c: Vec2, tilt: bool, hub: f32) -> bool {
-    b.btn == Btn::Horn && !tilt && b.rect.center().distance(wheel_c) < hub
 }

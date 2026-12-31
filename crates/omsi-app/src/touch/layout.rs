@@ -143,6 +143,7 @@ impl App {
         t.top_gap = None;
         let hud = &self.settings.touch_hud;
         t.classic = [hud.classic_wheel, hud.classic_pedals];
+        t.hub_horn = !hud.classic_wheel && !hud.controls.contains_key("horn");
         let mut b: Vec<Button> = Vec::new();
         if self.trip_report_shown() {
             self.input.touch.stick_r = 0.0;
@@ -447,11 +448,14 @@ impl App {
         manual: bool,
         gears: Vec<(&'static str, &'static str)>,
     ) -> f32 {
-        // the gearbox above the pedals: an automatic's R N D, a sequential lever's - N +,
+        // the gearbox: an automatic's lever; above the pedals a sequential lever's - N +,
         // else a manual's whole gate - R, N and every gear its script has (`kw_s_1` ...),
         // in two rows as the H of the lever (R 1 3 5 over N 2 4 6)
         let gy;
-        if manual && gears.len() > 3 {
+        self.input.touch.lever = gears[0].0.starts_with("automatic_");
+        if self.input.touch.lever {
+            gy = self.touch_layout_lever(b, h, pad, u, &gears);
+        } else if manual && gears.len() > 3 {
             // the gear engaged, as the lever's script has it
             let p = self.player.as_ref().unwrap();
             let engaged = p
@@ -495,8 +499,7 @@ impl App {
             let gw = (self.input.touch.throttle_r.right() - self.input.touch.brake_r.x) / 3.0;
             gy = self.input.touch.throttle_r.y - 10.0 * u - 40.0 * u;
             for (k, (action, letter)) in gears.iter().enumerate() {
-                let on =
-                    self.input.touch.gear == Some(*letter) && matches!(*letter, "R" | "N" | "D");
+                let on = self.input.touch.gear == Some(*letter) && matches!(*letter, "R" | "N");
                 push(
                     b,
                     Btn::Gear(action, letter),
@@ -579,17 +582,26 @@ impl App {
                 .map(Btn::Door)
                 .collect()
         };
-        let doors = door_buttons.len();
         let dr = 23.0 * u;
-        let dy = gy - 12.0 * u - dr;
+        let right = self.input.touch.throttle_r.right();
+        // (three beside the lever, the rest above them)
+        let across = if self.input.touch.lever { 3 } else { 5 };
+        let spot = |from_right: usize| {
+            let (col, row) = (from_right % across, from_right / across);
+            let step = dr * 2.0 + 10.0 * u;
+            let y = gy - 12.0 * u - dr - row as f32 * step;
+            rb(right - dr - col as f32 * step, y, dr)
+        };
+        let doors = door_buttons.len();
+        if p.kneels {
+            let on = omsi_sim::kneeling::is_kneeling(&p.vehicle) == Some(true);
+            push(b, Btn::BusKneel, spot(doors), "omsi_kneel", "", on, true);
+        }
         for (k, action) in door_buttons.into_iter().enumerate() {
-            let dx = self.input.touch.throttle_r.right()
-                - dr
-                - (doors - 1 - k) as f32 * (dr * 2.0 + 10.0 * u);
             push(
                 b,
                 action,
-                rb(dx, dy, dr),
+                spot(doors - 1 - k),
                 "door_sliding",
                 &(k + 1).to_string(),
                 false,
@@ -597,7 +609,7 @@ impl App {
             );
         }
         // the indicators on an arc round the wheel's top, either side of the hazards (as its
-        // stalks: left on the left, right on the right); the horn is the wheel's hub
+        // stalks: left on the left, right on the right)
         let (wc, wr) = (self.input.touch.wheel_c, self.input.touch.wheel_r);
         let (ir, hr) = (21.0 * u, 18.0 * u);
         let on_arc = |deg: f32, r: f32| {
@@ -622,13 +634,7 @@ impl App {
             let c = on_arc(deg, r);
             dot(b, btn, (c.x, c.y, r), icon, on);
         }
-        let horn = if self.input.touch.classic[0] {
-            let r = 26.0 * u;
-            (wc.x + wr + 18.0 * u + r, h - pad - r, r)
-        } else {
-            (wc.x, wc.y, wr * 0.25)
-        };
-        dot(b, Btn::Horn, horn, "campaign", false);
+        self.touch_layout_beside_the_wheel(b, h, pad, u);
     }
 
     #[allow(clippy::too_many_arguments)]
