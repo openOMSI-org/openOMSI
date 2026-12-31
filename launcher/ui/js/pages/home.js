@@ -10,7 +10,7 @@ import { Icon } from '../icons.js';
 import { Button } from '../ui.js';
 import { call } from '../api.js';
 import { curBus, curLine, curTour, mapName, weatherName, loadLines } from '../data.js';
-import { usePhoto, MapCover, PhotoLayer, PhotoCredit } from '../backdrop.js';
+import { HeroPhoto } from '../backdrop.js';
 import { mapPicture } from './drive.js';
 import { headlines } from '../markdown.js';
 import { createReleaseCache } from '../home-news.js';
@@ -53,12 +53,11 @@ function Hero() {
   const joined = c.lan_mode === 'join';
   const file = ((joined && c.lan_map) || c.map || '').replace(/\\/g, '/');
   const map = file && mapName(file);
-  const photo = usePhoto(!file);
   const service = c.free ? t('Free drive') : [line && `${t('Line')} ${line.name}`, tour && `${t('Tour')} ${tour.number}`].filter(Boolean).join(' | ');
   const when = joined ? `${c.lan_server?.time || ''} ${t("(the server's clock)")}` : `${clockTime(c.time, s.settings?.time_format)}, ${longDate(c.date)}`;
   const weather = joined ? c.lan_server?.weather || t("the map's (the server's)") : weatherName(c.weather, s.weather);
-  return html`<header class=${'home-hero' + (photo ? ' has-photo' : '')}>
-    ${file ? html`<${MapCover} src=${mapPicture(file)} />` : html`<${PhotoLayer} photo=${photo} />`}
+  return html`<header class="home-hero">
+    <${HeroPhoto} src=${mapPicture(file)} credit="home-credit" />
     <div class="home-hero-body">
       ${s.config?.profile && html`<span class="home-eyebrow ellipsis">${s.config.profile}</span>`}
       <b class="home-title ellipsis">${map || 'openOMSI'}</b>
@@ -73,7 +72,6 @@ function Hero() {
         <${StartBar} step="duty" go=${() => {}} actionsOnly />
       </div>
     </div>
-    <${PhotoCredit} class="home-credit" photo=${photo} />
   </header>`;
 }
 

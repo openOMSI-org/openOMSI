@@ -112,18 +112,20 @@ export function PhotoLayer({ photo, class: cls = '' }) {
   </div>`;
 }
 
-/** The chosen map's own picture; it is small (370 x 280 in OMSI 2), so sharp at its size over a blurred one. */
-export function MapCover({ src }) {
+export const PhotoCredit = ({ photo, class: cls = '' }) =>
+  photo?.credit ? html`<span class=${'photo-credit ' + cls}>${t('Community photo by: "{author}"', { author: photo.credit })}</span>` : null;
+
+/** The chosen map's own picture, else the photo of the moment. A map's is small (370 x 280 in OMSI 2), so sharp at its size over a blurred one. */
+export function HeroPhoto({ src, credit }) {
   const [failed, setFailed] = useState('');
-  if (failed === src) return null;
+  const own = src && src !== failed;
+  const photo = usePhoto(!own);
+  if (!own) return html`<${PhotoLayer} photo=${photo} /><${PhotoCredit} class=${credit} photo=${photo} />`;
   return html`<div key=${src} class="photo-layer map-cover" aria-hidden="true">
     <img class="blurred" src=${src} alt="" />
     <img class="cover" src=${src} alt="" onError=${() => setFailed(src)} />
   </div>`;
 }
-
-export const PhotoCredit = ({ photo, class: cls = '' }) =>
-  photo?.credit ? html`<span class=${'photo-credit ' + cls}>${t('Community photo by: "{author}"', { author: photo.credit })}</span>` : null;
 
 const skinNow = () => document.documentElement.dataset.skin === 'v2';
 

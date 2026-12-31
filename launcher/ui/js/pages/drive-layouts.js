@@ -12,7 +12,7 @@ import { DayStep } from './drive-day.js';
 import { DutyStep, Roadbook } from './drive-duty.js';
 import { StartBar, BusStage } from './drive-classic.js';
 import { driveNetwork, dutyColor } from './network-view.js';
-import { usePhoto, MapCover, PhotoLayer, PhotoCredit } from '../backdrop.js';
+import { HeroPhoto } from '../backdrop.js';
 import { hms, mapPicture, tripAt, TimeInput, DateInput, localNow, seasonOf, weatherFits } from './drive.js';
 
 export function LayoutDrive({ layout }) {
@@ -195,16 +195,14 @@ function ClassicPlus() {
 function V2Drive() {
   const c = useStore().choice;
   const v = curBus();
-  const photo = usePhoto(!c.map);
   return html`<div class="lay lay-v2">
-    <header class=${'v2-hero' + (photo ? ' has-photo' : '')}>
-      ${c.map ? html`<${MapCover} src=${mapPicture(c.map)} />` : html`<${PhotoLayer} photo=${photo} />`}
+    <header class="v2-hero">
+      <${HeroPhoto} src=${mapPicture(c.map)} credit="v2-credit" />
       <div class="v2-hero-text">
         <span class="v2-eyebrow">openOMSI V2</span>
         <b class="v2-title ellipsis">${c.map ? mapName(c.map) : 'openOMSI'}</b>
         ${v && html`<span class="v2-sub ellipsis">${withoutMaker(v.name, v.manufacturer)}</span>`}
       </div>
-      <${PhotoCredit} class="v2-credit" photo=${photo} />
     </header>
     <section class="lay-panel drive-panel-body v2-duty"><${DutyStep} /></section>
     <section class="lay-panel v2-map"><${TripMap} /></section>
