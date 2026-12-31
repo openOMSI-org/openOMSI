@@ -65,7 +65,7 @@ The on-screen buttons fire the same actions as the keys in `Inputs/keyboard.cfg`
 | Bottom left | Steering wheel |
 | Above the wheel | Indicator left, hazard lights, indicator right |
 | Right of the wheel, by the indicator | Headlight flash (hold it) |
-| Middle of the wheel | Horn (beside the wheel with **Older screen wheel**) |
+| Middle of the wheel | Horn, without a picture (a button beside the wheel with **Older screen wheel**, or where you moved it) |
 | Bottom right | Brake and accelerator pedals |
 | Left of the brake | Parking brake, stop brake / door release |
 | Above the brakes | Lever of an automatic gearbox |

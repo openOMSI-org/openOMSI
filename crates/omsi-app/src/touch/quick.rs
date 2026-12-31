@@ -18,6 +18,18 @@ pub(super) fn beside(x: f32, w: f32, middle: f32, screen: f32) -> f32 {
     }
 }
 
+impl Touch {
+    /// The horn in the middle of the wheel needs no picture; anywhere else it has one.
+    pub(super) fn plain_hub(&self) -> Option<usize> {
+        if self.editing() || self.tilt || self.wheel_r <= 0.0 {
+            return None;
+        }
+        self.buttons
+            .iter()
+            .position(|b| b.btn == Btn::Horn && b.rect.center().distance(self.wheel_c) < 1.0)
+    }
+}
+
 impl App {
     /// Whether the headlights and the wipers are on.
     pub(super) fn lights_and_wipers(&self) -> [bool; 2] {

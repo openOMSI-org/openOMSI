@@ -3,10 +3,11 @@ use super::*;
 const NAME: &str = "kw_fernlicht_toggle";
 
 impl Player {
-    /// Whether the bus's high beam is on (`lights_fern`, the same variable the AI flash
-    /// warning reads).
+    /// Whether the bus's high beam is on (`lights_fern`; the Citaro C2 has its own variable).
     pub(crate) fn high_beam_is_on(&self) -> bool {
-        self.vehicle.var("lights_fern").is_some_and(|v| v > 0.5)
+        ["lights_fern", "C2_Fernlicht"]
+            .iter()
+            .any(|n| self.vehicle.var(n).is_some_and(|v| v > 0.5))
     }
 
     /// The momentary full-beam flash (#2184): a tap waits for its frame; `_off` or a second press ends it.

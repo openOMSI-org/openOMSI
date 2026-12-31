@@ -112,6 +112,7 @@ impl App {
             return;
         }
         let editing = t.editing();
+        let hub = t.plain_hub();
         let boxes = if editing { t.boxes() } else { Vec::new() };
         let lever = t.box_of("gears").filter(|_| t.lever);
         let fonts = t.fonts.get_or_insert_with(Fonts::new);
@@ -271,36 +272,19 @@ impl App {
             quick::lever_track(pt, track, glass, u);
         }
         // the buttons
-        for b in t.buttons.iter() {
+        for (k, b) in t.buttons.iter().enumerate() {
             // (the editor's lies over the controls)
             if (!editing || in_grid(&b))
                 && let Some(grid) = grid.take()
             {
                 panel_back(pt, atlas, fonts, grid, title.unwrap_or_default(), u);
             }
+            if hub == Some(k) {
+                continue;
+            }
             let pressed = now.held.contains(&b.btn);
-            let see_through = b.round || matches!(b.btn, Btn::Gear(..));
-            let tint = on_tint(b.btn);
-            let blinks = matches!(b.btn, Btn::BlinkLeft | Btn::BlinkRight | Btn::Hazard);
-            let bg = if b.on && see_through {
-                tint.alpha(if blinks && !now.flash { 0.03 } else { 0.1 })
-            } else if b.on {
-                PANEL_ON
-            } else if pressed {
-                Color::rgba(90, 94, 100, 0.7)
-            } else {
-                glass
-            };
-            let fg = match (b.on, see_through) {
-                (true, true) => tint,
-                (true, false) => Color::rgba(20, 20, 20, 1.0),
-                _ => TEXT.alpha(0.8),
-            };
-            let (edge, line) = if b.on && see_through {
-                (tint.alpha(0.7), 1.5 * u)
-            } else {
-                (Color::rgba(255, 255, 255, 0.09), 1.0 * u)
-            };
+            let (bg, fg, edge, line) = colours(b, pressed, now.flash, glass);
+            let line = line * u;
             if lever.is_some() && matches!(b.btn, Btn::Gear(..)) {
                 quick::lever_gear(pt, atlas, fonts, b, (bg, edge, fg), u);
                 continue;
@@ -513,6 +497,26 @@ fn panel_back(
     let (px, bold) = (14.0 * u, Weight::Bold);
     let text = fonts.fit(&omsi_ui::tr(title), px, bold, line.w);
     pt.text_in(atlas, fonts, &text, px, bold, line, Align::Center, TEXT);
+}
+
+/// A button's background, ink and edge, and how wide the edge is.
+fn colours(b: &Button, pressed: bool, flash: bool, glass: Color) -> (Color, Color, Color, f32) {
+    let edge = Color::rgba(255, 255, 255, 0.09);
+    if b.on && (b.round || matches!(b.btn, Btn::Gear(..))) {
+        let tint = on_tint(b.btn);
+        let blinks = matches!(b.btn, Btn::BlinkLeft | Btn::BlinkRight | Btn::Hazard);
+        let bg = tint.alpha(if blinks && !flash { 0.03 } else { 0.1 });
+        return (bg, tint, tint.alpha(0.7), 1.5);
+    }
+    if b.on {
+        return (PANEL_ON, Color::rgba(20, 20, 20, 1.0), edge, 1.0);
+    }
+    let bg = if pressed {
+        Color::rgba(90, 94, 100, 0.7)
+    } else {
+        glass
+    };
+    (bg, TEXT.alpha(0.8), edge, 1.0)
 }
 
 /// What is on keeps the glass and shows in its own colour: the brakes red and amber, the

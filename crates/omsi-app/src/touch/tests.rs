@@ -216,6 +216,25 @@ fn the_open_cab_panel_puts_the_wheel_and_pedals_away() {
 }
 
 #[test]
+fn the_horn_shows_its_picture_only_away_from_the_wheels_middle() {
+    let mut t = driving();
+    let shown = |t: &super::Touch| t.plain_hub().is_none();
+    assert!(!shown(&t));
+    assert!(t.button_at(t.wheel_c).is_some());
+    t.tilt = true;
+    assert!(shown(&t), "no wheel on the screen");
+    t.tilt = false;
+    t.edit = Some(Default::default());
+    assert!(shown(&t), "to be moved in the editor");
+    t.edit = None;
+    let mut hud = TouchHud::default();
+    let place = Place::new(glam::Vec2::new(0.75, 0.5), 1.0);
+    hud.controls.insert("horn".into(), Some(place));
+    t.arrange(&hud, glam::Vec2::new(800.0, 400.0));
+    assert!(shown(&t));
+}
+
+#[test]
 fn the_lever_takes_the_gear_nearest_to_the_finger() {
     use super::Btn;
     let mut t = super::Touch::new();
