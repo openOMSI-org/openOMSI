@@ -81,14 +81,7 @@ pub(crate) fn build(
     }
     let shadow_view = shadow_tex.create_view(&Default::default());
     let shadow_view_far = shadow_tex_far.create_view(&Default::default());
-    let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        address_mode_u: wgpu::AddressMode::ClampToEdge,
-        address_mode_v: wgpu::AddressMode::ClampToEdge,
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        compare: Some(wgpu::CompareFunction::LessEqual),
-        ..Default::default()
-    });
+    let shadow_sampler = super::compare::sampler(device);
     let shadow_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("shadow"),
         bind_group_layouts: &[Some(&scene.shadow_layout), Some(&scene.material_layout)],
