@@ -31,7 +31,9 @@ impl<T: Clone> OnceByKey<T> {
 
 impl World {
     pub fn open(root: &Path, global_cfg: &Path, date: i32) -> Result<World> {
-        World::open_as(root, global_cfg, date, true)
+        let world = World::open_as(root, global_cfg, date, true)?;
+        world.read_traffic_lists();
+        Ok(world)
     }
 
     /// [`World::open`] for a preview: a map being driven keeps its grid, its side of the

@@ -288,12 +288,23 @@ impl World {
         (!list.is_empty()).then(|| list[(seed % list.len() as u64) as usize].clone())
     }
 
+    fn calendar(&self) -> &omsi_map::Calendar {
+        self.calendar.get_or_init(|| {
+            omsi_map::Calendar::load(&self.map_dir.join("Holidays.txt")).unwrap_or_default()
+        })
+    }
+
+    /// Reads what the first vehicles need, or the frame that sets them out waits for the disk.
+    pub(crate) fn read_traffic_lists(&self) {
+        self.registrations();
+        self.calendar();
+        self.extended_density();
+    }
+
     /// Working day, holiday and school holidays at `clock`'s date, from the map's
     /// `Holidays.txt`.
     pub fn day_kind(&self, clock: &omsi_sim::SimClock) -> DayKind {
-        let cal = self.calendar.get_or_init(|| {
-            omsi_map::Calendar::load(&self.map_dir.join("Holidays.txt")).unwrap_or_default()
-        });
+        let cal = self.calendar();
         let date = clock.date_code();
         DayKind {
             workday: clock.weekday() < 5,
