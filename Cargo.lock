@@ -3754,6 +3754,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-company-wasm"
+version = "0.1.0"
+dependencies = [
+ "omsi-campaign",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "omsi-content"
 version = "0.1.0"
 dependencies = [

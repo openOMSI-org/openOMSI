@@ -103,8 +103,9 @@ The change of hands does not depend on the service.
   for all friends lists. Requests of one company are handled one after the other, so two members cannot take the
   same trip.
 - **The rules are the Rust code of stage 1**, built to WebAssembly for the service and used directly by the solo
-  career and by a dedicated server. If the trial of this fails, the rules are written once more in JavaScript and
-  both are checked against the same examples.
+  career and by a dedicated server. Tried in Cloudflare's own engine on one computer (`crates/omsi-company-wasm`,
+  117 KB compressed): an order takes about 1 ms, two members who buy the same bus at once get one bus, and the
+  company is still there after a restart.
 - **Every change is an order with a number of its own** ("take trip 12"). Sent twice, it counts once.
 - **The game keeps results that could not be sent** and sends them later.
 
@@ -181,7 +182,7 @@ Each stage is useful by itself and is one pull request, or a few that follow eac
 - [ ] **Trial of the change of hands**, before anything is built on it: two computers and a phone on Berlin-Spandau,
       the first one leaves, then once more with its game killed. Measure how long the picture stops, what
       vanishes, and whether everybody keeps their bus, passengers and duty.
-- [ ] Trial of the rules in WebAssembly inside a Worker.
+- [x] Trial of the rules in WebAssembly inside a Worker.
 - [ ] Tell @arthurbritol about this plan, so that nobody works on the earlier design in vain.
 
 ### 1. A company that does not need the solo career
@@ -200,8 +201,8 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [ ] Before it opens: what is kept and for how long, how to delete it, limits against abuse, reports of names
       and logos.
 - [ ] A key for each player proves who they are. Steam stays optional.
-- [ ] Invitation code, application, acceptance, leaving, exclusion.
-- [ ] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
+- [x] The rules (`omsi_campaign::members`): invitation code, application, acceptance, leaving, exclusion, handing over.
+- [x] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
 - [ ] The office from the service, without joining the map: in the launcher and in the game's own menu,
       from one set of texts and rules.
 - [ ] A key can be saved and moved to another computer. A director can hand the company over.

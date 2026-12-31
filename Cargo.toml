@@ -53,6 +53,7 @@ members = [
     "crates/omsi-weather",
     "crates/omsi-career",
     "crates/omsi-company",
+    "crates/omsi-company-wasm",
     "crates/omsi-campaign",
     "crates/omsi-soundscape",
     "crates/omsi-world",

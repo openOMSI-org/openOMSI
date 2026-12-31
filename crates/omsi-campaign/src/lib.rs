@@ -8,6 +8,7 @@
 mod day;
 mod events;
 mod firm;
+mod members;
 mod owner;
 mod people;
 mod rates;
@@ -20,6 +21,7 @@ mod tests;
 pub use day::{after, number, text, weekday};
 pub use events::{Answer, Incident, PackAnswer, PackEvent};
 pub use firm::*;
+pub use members::*;
 pub use people::{Cast, Pack, Regular};
 pub use rates::*;
 pub use roster::{Day, LineFact, Shift, ShiftKind, Tour, TourTrip, WeekInput};
