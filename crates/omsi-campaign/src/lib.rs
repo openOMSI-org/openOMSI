@@ -5,6 +5,7 @@
 //! No sentence is written here: people and incidents are named by keys (`Note`) the launcher
 //! puts into words, so that they follow its language.
 
+mod board;
 mod day;
 mod events;
 mod firm;
@@ -18,13 +19,14 @@ mod store;
 #[cfg(test)]
 mod tests;
 
+pub use board::{Duty, DutyState};
 pub use day::{after, number, text, weekday};
 pub use events::{Answer, Incident, PackAnswer, PackEvent};
 pub use firm::*;
 pub use members::*;
 pub use people::{Cast, Pack, Regular};
 pub use rates::*;
-pub use roster::{Day, LineFact, Shift, ShiftKind, Tour, TourTrip, WeekInput};
+pub use roster::{Day, LineFact, Shift, ShiftKind, Tour, TourTrip, WeekInput, cuts};
 pub use shift::{Active, Driven, Entry, Goal, Marks, Report, Rule, Trip};
 pub use store::{load_from, set_damaged_aside, update_in};
 

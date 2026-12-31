@@ -318,7 +318,7 @@ impl Office {
         f
     }
 
-    fn book(&mut self, kind: &str, by: &str, amount: i64, about: &str) {
+    pub(crate) fn book(&mut self, kind: &str, by: &str, amount: i64, about: &str) {
         let e = Entry {
             date: self.today.clone(),
             kind: kind.into(),

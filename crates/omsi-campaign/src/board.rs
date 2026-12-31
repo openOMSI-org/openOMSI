@@ -1,0 +1,518 @@
+//! The board of a company with several players: who drives which part of which tour. Only what
+//! somebody holds is kept; the free trips are those of the timetable every player has.
+
+use super::day::{after, number, weekday};
+use super::*;
+
+const BOARD_DAYS: i64 = 14;
+const BOARD_MAX: usize = 400;
+const HELD_MAX: usize = 20;
+const TRIPS_MAX: u32 = 60;
+const LINES_MAX: usize = 1000;
+const MODELS_MAX: usize = 500;
+const TEXT_MAX: usize = 160;
+/// A driver's part of what a trip brings.
+const DRIVER_SHARE: f64 = 0.35;
+
+#[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum DutyState {
+    #[default]
+    Reserved,
+    Driving,
+    Done,
+    Missed,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+#[serde(default)]
+pub struct Duty {
+    pub id: String,
+    pub date: String,
+    pub member: String,
+    /// Who gave it to them; empty when they took it.
+    pub given: String,
+    pub state: DutyState,
+    pub shift: Shift,
+    /// How many of its trips were driven, how far and how well.
+    pub trips: u32,
+    pub metres: f64,
+    pub mark: f64,
+    /// What the driver got.
+    pub pay: i64,
+}
+
+impl Duty {
+    pub fn open(&self) -> bool {
+        matches!(self.state, DutyState::Reserved | DutyState::Driving)
+    }
+
+    fn meets(&self, date: &str, s: &Shift) -> bool {
+        let own = &self.shift;
+        let end = |s: &Shift| s.first.saturating_add(s.trips as usize);
+        self.state != DutyState::Missed
+            && self.date == date
+            && line_key(&own.map, &own.line) == line_key(&s.map, &s.line)
+            && own.tour == s.tour
+            && own.first < end(s)
+            && s.first < end(own)
+    }
+}
+
+fn short(text: &str) -> String {
+    clean(text, TEXT_MAX)
+}
+
+fn sound(n: f64, max: f64) -> f64 {
+    if n.is_finite() {
+        n.clamp(0.0, max)
+    } else {
+        0.0
+    }
+}
+
+/// A shift as somebody sent it, with nothing in it that the board could not hold.
+fn checked(s: &Shift) -> Result<Shift> {
+    if s.trips == 0 || s.trips > TRIPS_MAX || s.first == 0 || s.tour.is_empty() {
+        bail!("This trip is not in the timetable");
+    }
+    let day = 2.0 * 86_400.0;
+    Ok(Shift {
+        kind: ShiftKind::at(sound(s.start, day)),
+        map: short(&s.map),
+        line: short(&s.line),
+        tour: short(&s.tour),
+        number: short(&s.number),
+        first: s.first,
+        trips: s.trips,
+        more: 0,
+        start: sound(s.start, day),
+        end: sound(s.end, day),
+        from: short(&s.from),
+        to: short(&s.to),
+        km: sound(s.km, 2000.0),
+        stops: Vec::new(),
+        leaves: s
+            .leaves
+            .iter()
+            .take(s.trips as usize)
+            .map(|t| sound(*t, day))
+            .collect(),
+    })
+}
+
+impl Shared {
+    pub(crate) fn take(
+        &mut self,
+        by: &str,
+        today: &str,
+        member: &str,
+        date: &str,
+        s: &Shift,
+    ) -> Result<()> {
+        let shift = checked(s)?;
+        let days = number(date).zip(number(today)).map(|(d, t)| d - t);
+        // (it is another day already, or still, elsewhere on earth)
+        if !days.is_some_and(|d| (-1..=BOARD_DAYS).contains(&d)) {
+            bail!("The board covers two weeks from today");
+        }
+        if self.firm.contract_on(&shift.map, &shift.line).is_none() {
+            bail!("The company does not serve this line");
+        }
+        if self.member(member).is_none() {
+            bail!("This person is not a member any more");
+        }
+        if self.board.iter().any(|d| d.meets(date, &shift)) {
+            bail!("Somebody has this trip already");
+        }
+        let held = self.board.iter().filter(|d| d.open() && d.member == member);
+        if held.count() >= HELD_MAX || self.board.len() >= BOARD_MAX {
+            bail!("There are too many trips on the board");
+        }
+        self.duties += 1;
+        self.board.push(Duty {
+            id: format!("duty{}", self.duties),
+            date: date.into(),
+            member: member.into(),
+            given: if by == member { "" } else { by }.into(),
+            shift,
+            ..Default::default()
+        });
+        Ok(())
+    }
+
+    /// An open duty of the board, for its driver or for who plans.
+    fn duty(&mut self, id: &str) -> Result<usize> {
+        let at = self.board.iter().position(|d| d.id == id && d.open());
+        at.ok_or_else(|| anyhow::anyhow!("This trip is not there any more"))
+    }
+
+    pub(crate) fn give_back(&mut self, by: &str, id: &str) -> Result<()> {
+        let k = self.duty(id)?;
+        if self.board[k].member != by && !self.plans(by) {
+            bail!("Your role does not allow this");
+        }
+        self.board.remove(k);
+        Ok(())
+    }
+
+    fn own_duty(&mut self, by: &str, id: &str) -> Result<usize> {
+        let k = self.duty(id)?;
+        if self.board[k].member != by {
+            bail!("Somebody has this trip already");
+        }
+        Ok(k)
+    }
+
+    pub(crate) fn set_out(&mut self, by: &str, id: &str) -> Result<()> {
+        let k = self.own_duty(by, id)?;
+        self.board[k].state = DutyState::Driving;
+        Ok(())
+    }
+
+    /// The end of a duty, as its driver's game counted it. It is paid here and nowhere else, and
+    /// a duty that is done is not open any more.
+    pub(crate) fn bring_home(
+        &mut self,
+        by: &str,
+        today: &str,
+        id: &str,
+        trips: &[Driven],
+    ) -> Result<()> {
+        let k = self.own_duty(by, id)?;
+        if trips.is_empty() {
+            bail!("No trip was driven");
+        }
+        let shift = self.board[k].shift.clone();
+        let part = |m: Option<f64>| m.map(|m| sound(m, 100.0));
+        let driven: Vec<Driven> = trips
+            .iter()
+            .take(shift.trips as usize)
+            .map(|t| Driven {
+                time: t.time,
+                terminus: short(&t.terminus),
+                metres: sound(t.metres, 200_000.0),
+                served: t.served.max(0),
+                stops: t.stops.max(0),
+                total: sound(t.total, 100.0),
+                mark: sound(t.total, 100.0),
+                marks: Marks {
+                    punctuality: part(t.marks.punctuality),
+                    smoothness: part(t.marks.smoothness),
+                    safety: part(t.marks.safety),
+                    passengers: part(t.marks.passengers),
+                    tickets: part(t.marks.tickets),
+                },
+                unfair: false,
+                by: by.into(),
+            })
+            .collect();
+        let Some(fee) = self
+            .firm
+            .contract_on(&shift.map, &shift.line)
+            .map(|c| c.trip_pay)
+        else {
+            bail!("The company does not serve this line");
+        };
+        let worth: f64 = driven.iter().map(|t| 0.75 + t.mark / 400.0).sum();
+        let income = (fee as f64 * worth) as i64;
+        let pay = (income as f64 * DRIVER_SHARE) as i64;
+        let line = shift.line.clone();
+        let active = Active {
+            shift,
+            trips: driven,
+            ..Default::default()
+        };
+        self.at_office(by, today, |o| {
+            o.own_trips(&active, &active.trips.iter().collect::<Vec<_>>());
+            o.book("service", by, income, &line);
+            o.book("wages", by, -pay, &line);
+            Ok(())
+        })?;
+        if let Some(m) = self.members.iter_mut().find(|m| m.id == by) {
+            m.earned += pay;
+            m.trips += active.trips.len() as u32;
+        }
+        let d = &mut self.board[k];
+        (d.state, d.pay) = (DutyState::Done, pay);
+        d.trips = active.trips.len() as u32;
+        d.metres = active.trips.iter().map(|t| t.metres).sum();
+        d.mark = active.trips.iter().map(|t| t.mark).sum::<f64>() / f64::from(d.trips);
+        Ok(())
+    }
+
+    /// The days gone by since the last order: the hired drivers drove, the weeks were closed,
+    /// and what nobody brought home is missed.
+    pub(crate) fn catch_up(&mut self, today: &str) -> Result<()> {
+        let Some(now) = number(today) else {
+            bail!("The day cannot be read");
+        };
+        let last = number(&self.day).unwrap_or(now).max(now - 60);
+        for k in last..now {
+            let day = after(today, k - now);
+            self.at_office("", &day, |o| {
+                o.fleet_day();
+                if weekday(&day) == 6 {
+                    o.close_week(|_, _| 0, "");
+                }
+                Ok(())
+            })?;
+        }
+        if last < now || self.day.is_empty() {
+            self.day = today.into();
+        }
+        let age = |d: &Duty| now - number(&d.date).unwrap_or(0);
+        for d in self.board.iter_mut().filter(|d| d.open() && age(d) > 1) {
+            d.state = DutyState::Missed;
+        }
+        self.board.retain(|d| age(d) <= BOARD_DAYS);
+        Ok(())
+    }
+
+    /// Those who have left hold nothing.
+    pub(crate) fn clear_board(&mut self) {
+        let here: Vec<&str> = self.members.iter().map(|m| m.id.as_str()).collect();
+        self.board
+            .retain(|d| !d.open() || here.contains(&d.member.as_str()));
+    }
+
+    /// The market, the applicants and the lines on offer, once a week, from the maps and buses
+    /// of the member who opens it.
+    pub(crate) fn open_week(
+        &mut self,
+        by: &str,
+        today: &str,
+        home: &str,
+        lines: &[LineFact],
+        models: &[Model],
+    ) -> Result<()> {
+        let monday = after(today, -(weekday(today) as i64));
+        if self.opened == monday {
+            bail!("The office is open already this week");
+        }
+        if lines.is_empty() || lines.len() > LINES_MAX || models.len() > MODELS_MAX {
+            bail!("This map has no timetable to make a career on");
+        }
+        let home = short(home);
+        // (the lines of the other maps the company serves stay as they were)
+        self.lines.retain(|l| map_key(&l.map) != map_key(&home));
+        self.lines.truncate(LINES_MAX.saturating_sub(lines.len()));
+        self.lines.extend(lines.iter().map(|l| LineFact {
+            map: home.clone(),
+            line: short(&l.line),
+            ends: l.ends.iter().take(2).map(|e| short(e)).collect(),
+            trips_day: l.trips_day.min(2000),
+            km: sound(l.km, 200.0),
+            minutes: sound(l.minutes, 1440.0),
+        }));
+        let models: Vec<Model> = models
+            .iter()
+            .map(|m| Model {
+                bus: short(&m.bus),
+                name: short(&m.name),
+                ..m.clone()
+            })
+            .collect();
+        self.at_office(by, today, |o| {
+            let known = Standing {
+                home: &home,
+                trust: 0,
+                trainee: None,
+            };
+            o.open_week(&models, &known);
+            Ok(())
+        })?;
+        self.opened = monday;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A Thursday.
+    const DAY: &str = "2026-12-31";
+    const MAP: &str = "maps/Town/global.cfg";
+
+    fn send(s: &mut Shared, by: &str, day: &str, act: Act) -> Result<bool> {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static SENT: AtomicU32 = AtomicU32::new(0);
+        let id = SENT.fetch_add(1, Ordering::Relaxed).to_string();
+        s.order(by, day, &Order { id, act })
+    }
+
+    fn company() -> Shared {
+        let new = NewShared {
+            id: "company".into(),
+            name: "Town buses".into(),
+            depot: "Depot".into(),
+            founder: "ann".into(),
+            player: "Ann".into(),
+        };
+        let mut s = Shared::found(new, DAY, 7).unwrap();
+        for (id, role) in [("bob", Role::Driver), ("cem", Role::Driver)] {
+            s.members.push(Member {
+                id: id.into(),
+                name: id.into(),
+                role,
+                ..Default::default()
+            });
+        }
+        s.firm.contracts.push(Contract {
+            id: "c1".into(),
+            map: MAP.into(),
+            line: "12".into(),
+            trip_pay: 100,
+            trips_week: 10,
+            until: "2027-02-01".into(),
+            ..Default::default()
+        });
+        s
+    }
+
+    fn shift(first: usize, trips: u32) -> Shift {
+        Shift {
+            map: MAP.into(),
+            line: "12".into(),
+            tour: "1".into(),
+            first,
+            trips,
+            start: 36_000.0,
+            ..Default::default()
+        }
+    }
+
+    fn take(s: &mut Shared, by: &str, member: &str, sh: Shift) -> Result<bool> {
+        let act = Act::TakeDuty {
+            member: member.into(),
+            date: DAY.into(),
+            shift: Box::new(sh),
+        };
+        send(s, by, DAY, act)
+    }
+
+    fn end(s: &mut Shared, by: &str, marks: &[f64]) -> Result<bool> {
+        let trips = marks.iter().map(|m| Driven {
+            total: *m,
+            metres: 5000.0,
+            ..Default::default()
+        });
+        let act = Act::EndDuty {
+            duty: s.board[0].id.clone(),
+            trips: trips.collect(),
+        };
+        send(s, by, DAY, act)
+    }
+
+    #[test]
+    fn a_trip_has_one_driver() {
+        let mut s = company();
+        take(&mut s, "bob", "bob", shift(2, 3)).unwrap();
+        for (first, trips) in [(2, 3), (1, 2), (4, 1), (1, 9)] {
+            assert!(take(&mut s, "cem", "cem", shift(first, trips)).is_err());
+        }
+        take(&mut s, "cem", "cem", shift(5, 1)).unwrap();
+        take(&mut s, "cem", "cem", shift(1, 1)).unwrap();
+        assert_eq!(s.board.len(), 3);
+        let other = Shift {
+            line: "13".into(),
+            ..shift(9, 1)
+        };
+        assert!(take(&mut s, "bob", "bob", other).is_err(), "no contract");
+    }
+
+    #[test]
+    fn only_a_planner_gives_trips_to_others_or_takes_them_away() {
+        let mut s = company();
+        assert!(take(&mut s, "bob", "cem", shift(1, 1)).is_err());
+        take(&mut s, "ann", "cem", shift(1, 1)).unwrap();
+        assert_eq!(s.board[0].given, "ann");
+        let drop = |s: &Shared| Act::DropDuty {
+            duty: s.board[0].id.clone(),
+        };
+        let act = drop(&s);
+        assert!(send(&mut s, "bob", DAY, act.clone()).is_err());
+        send(&mut s, "ann", DAY, act).unwrap();
+        assert!(s.board.is_empty());
+    }
+
+    #[test]
+    fn a_duty_is_paid_once_and_to_its_driver_alone() {
+        let mut s = company();
+        let before = s.money;
+        take(&mut s, "bob", "bob", shift(1, 2)).unwrap();
+        assert!(end(&mut s, "cem", &[100.0]).is_err());
+        assert!(end(&mut s, "bob", &[]).is_err());
+        // (a third trip was never on the board, and no mark is better than 100)
+        end(&mut s, "bob", &[100.0, f64::INFINITY, 100.0]).unwrap();
+        assert_eq!(s.board[0].state, DutyState::Done);
+        let d = &s.board[0];
+        assert_eq!((d.trips, d.mark, d.metres, d.pay), (2, 50.0, 10_000.0, 61));
+        assert_eq!(s.money - before, 175 - 61);
+        assert_eq!((s.members[1].earned, s.members[1].trips), (61, 2));
+        assert_eq!(s.firm.contracts[0].done_week, 2);
+        assert!(end(&mut s, "bob", &[100.0]).is_err());
+        assert_eq!(s.money - before, 175 - 61);
+        assert!(take(&mut s, "cem", "cem", shift(1, 1)).is_err(), "driven");
+    }
+
+    #[test]
+    fn what_nobody_brings_home_is_missed_and_free_again() {
+        let mut s = company();
+        take(&mut s, "bob", "bob", shift(1, 1)).unwrap();
+        s.catch_up("2027-01-01").unwrap();
+        assert!(s.board[0].open(), "it is still yesterday somewhere");
+        s.catch_up("2027-01-02").unwrap();
+        assert_eq!(s.board[0].state, DutyState::Missed);
+        s.catch_up("2027-01-20").unwrap();
+        assert!(s.board.is_empty());
+    }
+
+    #[test]
+    fn who_leaves_gives_their_trips_back() {
+        let mut s = company();
+        take(&mut s, "bob", "bob", shift(1, 1)).unwrap();
+        send(&mut s, "bob", DAY, Act::Leave).unwrap();
+        assert!(s.board.is_empty());
+    }
+
+    #[test]
+    fn the_days_gone_by_are_counted_once() {
+        let mut s = company();
+        s.catch_up("2027-01-05").unwrap();
+        // (Sunday the 3rd: the rent, and ten trips the town waited for)
+        assert_eq!(s.firm.weeks.len(), 1);
+        let after = (s.money, s.ledger.len());
+        assert!(after.0 < OWNER_SAVINGS);
+        s.catch_up("2027-01-05").unwrap();
+        s.catch_up("2027-01-04").unwrap();
+        assert_eq!((s.money, s.ledger.len()), after);
+        assert_eq!(s.day, "2027-01-05");
+    }
+
+    #[test]
+    fn the_office_opens_once_a_week_with_the_lines_of_a_map() {
+        let mut s = company();
+        let act = || Act::OpenWeek {
+            home: MAP.into(),
+            lines: vec![LineFact {
+                line: "7".into(),
+                trips_day: 20,
+                km: f64::NAN,
+                ..Default::default()
+            }],
+            models: vec![Model {
+                bus: "a.bus".into(),
+                name: "A".into(),
+                ..Default::default()
+            }],
+        };
+        assert!(send(&mut s, "bob", DAY, act()).is_err());
+        send(&mut s, "ann", DAY, act()).unwrap();
+        assert_eq!((s.firm.market.len(), s.firm.offers.len()), (6, 1));
+        assert_eq!(s.lines[0].km, 0.0);
+        assert!(send(&mut s, "ann", "2027-01-01", act()).is_err());
+        send(&mut s, "ann", "2027-01-04", act()).unwrap();
+    }
+}

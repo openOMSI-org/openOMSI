@@ -16,6 +16,8 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+mod duties;
+
 const SERVICE: &str = "https://companies.openomsi.org";
 const ONLINE: bool = false;
 const NO_SERVICE: &str = "The company service does not answer. Try again later.";
@@ -76,6 +78,11 @@ fn run(what: &str, args: &Value) -> Answer {
             &arg::<String>(args, "player")?,
         ),
         "look" => me.ask(&arg::<String>(args, "id")?, None),
+        "shifts" => duties::shifts(args),
+        "on_duty" => me.on_duty(),
+        "open_week" => me.open_week(&arg::<String>(args, "id")?, &arg::<String>(args, "map")?),
+        "start_duty" => me.start_duty(&arg::<String>(args, "id")?, &arg::<String>(args, "duty")?),
+        "end_duty" => me.end_duty(),
         "do" => me.ask(&arg::<String>(args, "id")?, Some(arg(args, "act")?)),
         _ => Err(err(format!("unknown command shared_company_{what}"))),
     }
@@ -150,6 +157,7 @@ impl Player<'_> {
         };
         let mut told = self.post(&format!("/v1/companies/{id}"), &body)?;
         self.remember(id, &told)?;
+        self.check_duty(id, &told)?;
         told = done(told)?;
         told["id"] = json!(id);
         Ok(told)
@@ -165,9 +173,7 @@ impl Player<'_> {
             .build();
         for n in 0..TRIES {
             std::thread::sleep(Duration::from_millis(500 * u64::from(n)));
-            let time = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |t| t.as_millis() as u64);
+            let time = now_ms();
             let sent = agent
                 .post(&format!("{}{path}", self.base))
                 .set("X-Key", &self.id())
@@ -215,6 +221,12 @@ impl Player<'_> {
         }
         save_private(&self.dir.join(JOINED), &now).map_err(err)
     }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |t| t.as_millis() as u64)
 }
 
 fn token() -> Result<String, String> {
@@ -491,6 +503,64 @@ mod tests {
     /// Against the real service: `OMSI_COMPANIES_URL=http://127.0.0.1:8787`, started by
     /// `node services/companies/trial.mjs serve`.
     #[test]
+    fn a_duty_is_driven_here_until_the_board_says_otherwise() {
+        let dir = folder("duty");
+        let board = |state: &str| {
+            let d =
+                json!({ "id": "duty1", "state": state, "shift": { "line": "12", "tour": "1" } });
+            json!({ "company": { "board": [d] } })
+        };
+        let me = player(&dir, String::new());
+        let on = json!({ "company": ID, "duty": "duty1", "started": u64::MAX });
+        let write = || save_private(&dir.join("shared-duty.json"), &on).unwrap();
+        write();
+        assert_eq!(me.on_duty().unwrap()["driven"], 0);
+        assert_eq!(me.end_duty().unwrap_err(), "No trip was driven");
+        assert_eq!(
+            me.start_duty(ID, "duty2").unwrap_err(),
+            "End the shift you are driving first"
+        );
+        me.check_duty(ID, &board("driving")).unwrap();
+        me.check_duty(ID, &json!({ "error": "Your role does not allow this" }))
+            .unwrap();
+        me.check_duty("another", &json!({ "gone": true })).unwrap();
+        assert!(me.on_duty().unwrap().is_object());
+        for over in [board("done"), board("missed"), json!({ "gone": true })] {
+            write();
+            me.check_duty(ID, &over).unwrap();
+            assert!(me.on_duty().unwrap().is_null());
+        }
+    }
+
+    /// Bob drives a trip of a line Ann has signed for; it is paid once.
+    fn drive(ann: &Player, bob: &Player, id: &str) {
+        let today = core::campaign::text((now_ms() / 86_400_000) as i64);
+        let line = json!({ "line": "12", "trips_day": 20, "km": 8.0, "minutes": 30.0 });
+        let week = json!({ "do": "open_week", "home": "maps/Town/global.cfg", "lines": [line], "models": [{ "bus": "a.bus", "name": "A" }] });
+        let seen = ann.ask(id, Some(week)).unwrap();
+        let offer = &seen["company"]["firm"]["offers"][0]["id"];
+        let lots = seen["company"]["firm"]["market"].as_array().unwrap();
+        let lot = lots.iter().min_by_key(|l| l["price"].as_i64()).unwrap();
+        ann.ask(id, Some(json!({ "do": "buy_bus", "lot": lot["id"] })))
+            .unwrap();
+        ann.ask(id, Some(json!({ "do": "sign", "offer": offer })))
+            .unwrap();
+        let me = seen["company"]["members"][1]["id"].clone();
+        let shift = json!({ "map": "maps/Town/global.cfg", "line": "12", "tour": "1", "first": 1, "trips": 1 });
+        let take = json!({ "do": "take_duty", "member": me, "date": today, "shift": shift });
+        let seen = bob.ask(id, Some(take)).unwrap();
+        let duty = seen["company"]["board"][0]["id"].as_str().unwrap();
+        bob.start_duty(id, duty).unwrap();
+        assert_eq!(bob.on_duty().unwrap()["duty"], duty);
+        let end = json!({ "do": "end_duty", "duty": duty, "trips": [{ "total": 90.0, "metres": 8000.0 }] });
+        let seen = bob.ask(id, Some(end.clone())).unwrap();
+        assert_eq!(seen["company"]["board"][0]["state"], "done");
+        assert!(seen["company"]["members"][1]["earned"].as_i64() > Some(0));
+        assert!(bob.ask(id, Some(end)).is_err());
+        assert!(bob.on_duty().unwrap().is_null());
+    }
+
+    #[test]
     #[ignore = "needs the service"]
     fn two_players_run_a_company_at_the_real_service() {
         let (a, b) = (folder("ann"), folder("bob"));
@@ -517,6 +587,7 @@ mod tests {
         assert_eq!(linked["me"], seen["me"]);
         assert_eq!(joined(&c).unwrap(), joined(&b).unwrap());
         assert!(phone.ask(&id, None).unwrap()["company"].is_object());
+        drive(&ann, &bob, &id);
         bob.ask(&id, Some(json!({ "do": "leave" }))).unwrap();
         assert!(joined(&b).unwrap().is_empty());
         phone.player("", json!({})).unwrap();

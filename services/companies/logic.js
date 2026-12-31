@@ -2,7 +2,7 @@
 
 export const CLOCK_MS = 5 * 60 * 1000; // a request signed longer ago, or in the future, is refused
 export const KEEP_MS = 365 * 24 * 3600 * 1000; // a company nobody opened for this long is deleted
-export const MAX_BODY = 8 * 1024;
+export const MAX_BODY = 64 * 1024;
 
 export class Refused extends Error {
   // `gone`: the company is no longer there for who asks.

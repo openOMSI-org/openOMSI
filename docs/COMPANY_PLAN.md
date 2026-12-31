@@ -225,14 +225,17 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 *Done when* three people on three computers are in one company, and it is still there when all of them have switched off.
 
 ### 3. The board: who drives what
-- [ ] Trips come from the timetable of the maps the company serves.
-- [ ] A trip is free, reserved, on the road, done or missed, and only one person can hold it. A game that
-      closes or loses its connection keeps the trip for a while, then frees it.
+- [x] Rules, service and launcher commands (`board.rs`, `shared_companies/duties.rs`); the pages are still to come.
+- [x] Trips come from the timetable of the maps the company serves. Each launcher reads its own; the service keeps only
+      who holds what.
+- [x] A trip is free, reserved, on the road, done or missed, and only one person can hold it. A
+      planner can take it back at once; what nobody brought home by the end of the next day is missed.
 - [ ] Take a free trip, or give one to a member who is offline. One press starts it with everything set.
 - [ ] In the game: the board over the picture, the next trip, the pay at the end of a trip, without going back
       to the launcher.
 - [ ] Members say when they are free; the dispatcher sees the week.
-- [ ] The result goes to the company's home, which pays driver and company once, even if it is sent twice.
+- [x] The result goes to the company's home, which pays driver and company once, even if it is sent twice.
+- [x] The days go by with the calendar: hired drivers, Sunday's accounts, a new market each week.
 - [ ] A trip driven on a dedicated server is **witnessed**: the server checks time, stops and distance itself.
       Any other trip counts as **declared**: paid if the company allows it, never in a public ranking.
 - [ ] The company chooses its clock: one for all, or free.

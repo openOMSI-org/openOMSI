@@ -2,6 +2,7 @@
 //! give. Whoever keeps the company (the online service, a dedicated server) has checked who
 //! sends an order and says which day it is; nothing here trusts the sender for either.
 
+use super::board::Duty;
 use super::firm::*;
 use super::*;
 use std::collections::VecDeque;
@@ -31,6 +32,10 @@ pub struct Member {
     pub name: String,
     pub role: Role,
     pub since: String,
+    /// The days of the week they can drive, Monday first.
+    pub free: [bool; 7],
+    pub trips: u32,
+    pub earned: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -51,6 +56,12 @@ pub struct Shared {
     /// Anybody may ask to join.
     pub open: bool,
     pub ledger: Vec<Entry>,
+    pub board: Vec<Duty>,
+    /// How many duties there were, for their numbers.
+    pub duties: u64,
+    /// The last day an order was carried out on, and the Monday the office opened on.
+    pub day: String,
+    pub opened: String,
     done: VecDeque<String>,
 }
 
@@ -134,6 +145,30 @@ pub enum Act {
         member: String,
     },
     Leave,
+    /// The days of the week the sender can drive.
+    Free {
+        days: [bool; 7],
+    },
+    TakeDuty {
+        member: String,
+        date: String,
+        shift: Box<Shift>,
+    },
+    DropDuty {
+        duty: String,
+    },
+    StartDuty {
+        duty: String,
+    },
+    EndDuty {
+        duty: String,
+        trips: Vec<Driven>,
+    },
+    OpenWeek {
+        home: String,
+        lines: Vec<LineFact>,
+        models: Vec<Model>,
+    },
     Invite {
         code: String,
     },
@@ -190,12 +225,18 @@ impl Role {
     pub fn may(self, act: &Act) -> bool {
         use Role::*;
         match act {
-            Act::Join { .. } | Act::Leave => true,
+            Act::Join { .. }
+            | Act::Leave
+            | Act::Free { .. }
+            | Act::TakeDuty { .. }
+            | Act::DropDuty { .. }
+            | Act::StartDuty { .. }
+            | Act::EndDuty { .. } => true,
             Act::Service { .. } => matches!(self, Director | Dispatcher | Workshop),
             Act::Accept { role, .. } => {
                 self == Director || (self == Dispatcher && matches!(role, Driver | Trainee))
             }
-            Act::Refuse { .. } | Act::RefuseAll | Act::Assign { .. } => {
+            Act::Refuse { .. } | Act::RefuseAll | Act::Assign { .. } | Act::OpenWeek { .. } => {
                 matches!(self, Director | Dispatcher)
             }
             _ => self == Director,
@@ -222,7 +263,9 @@ impl Shared {
                 name: person_name(&n.player)?,
                 role: Role::Director,
                 since: today.into(),
+                ..Default::default()
             }],
+            day: today.into(),
             ..Default::default()
         })
     }
@@ -251,6 +294,12 @@ impl Shared {
         self.members.iter().find(|m| m.id == id)
     }
 
+    /// Whether they decide who drives what.
+    pub(crate) fn plans(&self, id: &str) -> bool {
+        self.member(id)
+            .is_some_and(|m| matches!(m.role, Role::Director | Role::Dispatcher))
+    }
+
     /// Nobody is left: the company can be deleted.
     pub fn is_empty(&self) -> bool {
         self.members.is_empty()
@@ -272,7 +321,9 @@ impl Shared {
             (Some(m), act) if !m.role.may(act) => bail!("Your role does not allow this"),
             _ => {}
         }
+        self.catch_up(today)?;
         self.carry_out(by, today, &order.act)?;
+        self.clear_board();
         self.done.push_back(key);
         if self.done.len() > DONE_MAX {
             self.done.pop_front();
@@ -311,6 +362,30 @@ impl Shared {
                 Ok(())
             }
             Act::Leave => self.leave(by),
+            Act::Free { days } => {
+                for m in self.members.iter_mut().filter(|m| m.id == by) {
+                    m.free = *days;
+                }
+                Ok(())
+            }
+            Act::TakeDuty {
+                member,
+                date,
+                shift,
+            } => {
+                if member != by && !self.plans(by) {
+                    bail!("Your role does not allow this");
+                }
+                self.take(by, today, member, date, shift)
+            }
+            Act::DropDuty { duty } => self.give_back(by, duty),
+            Act::StartDuty { duty } => self.set_out(by, duty),
+            Act::EndDuty { duty, trips } => self.bring_home(by, today, duty, trips),
+            Act::OpenWeek {
+                home,
+                lines,
+                models,
+            } => self.open_week(by, today, home, lines, models),
             Act::Invite { code } => {
                 if !code.is_empty() && !(8..=64).contains(&code.len()) {
                     bail!("An invitation has 8 to 64 characters");
@@ -364,6 +439,7 @@ impl Shared {
             name,
             role: Role::Trainee,
             since: today.into(),
+            ..Default::default()
         };
         if invited {
             self.enlist(m)?;
@@ -424,7 +500,7 @@ impl Shared {
     }
 
     /// Something done at the office; nothing of it stays when it is refused.
-    fn at_office(
+    pub(crate) fn at_office(
         &mut self,
         by: &str,
         today: &str,
