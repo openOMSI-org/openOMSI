@@ -252,6 +252,9 @@ openomsi --root "$OMSI_ROOT" --offscreen /tmp/after.png --size 1600x900 \
 
 - Keep it short and factual. No praise of the change, no list of every file.
 - Link the issue: `Fixes #123` only if the PR solves it completely, else `Part of #123`.
+- While the PR will still change, start its description with `> **Not ready for review yet.** This is
+  still being worked on. A comment here will say when it is ready.` When it is final, remove that
+  line and post one comment: `Ready for review.` A push after an approval takes the approval away.
 - Open unfinished work as a draft. The person who submits the PR has read the whole diff and can
   explain it.
 
