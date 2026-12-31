@@ -319,6 +319,7 @@ impl TrafficSim {
         // reserve used to decide whether to start braking. Keep its yield
         // while it follows the turn, even as it enters the next arc.
         let still_waiting = ap.jn.inside
+            && must_yield
             && ap.car.yielding
             && ap
                 .car

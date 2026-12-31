@@ -734,3 +734,65 @@ fn a_bus_keeps_braking_as_the_oncoming_car_stops() {
         assert!(gap(&t).is_none());
     }
 }
+
+#[test]
+fn a_bus_passes_a_standing_bus_on_a_narrow_straight() {
+    let f = bend_fixture();
+    let mut t = bend_pair(
+        &f,
+        street(0., 0., 0., 80.),
+        street(2.5, 18., 180., 80.),
+        0.,
+        false,
+    );
+    for car in &mut t.cars {
+        car.half_width = 1.275;
+    }
+    let feet = foot_grid::Feet::new(t.footprints());
+    assert!(t.body_in_way(0, &feet, &HashMap::new()).is_none());
+    t.cars[1].vehicle.position.x -= 0.2;
+    let feet = foot_grid::Feet::new(t.footprints());
+    assert!(t.body_in_way(0, &feet, &HashMap::new()).is_some());
+}
+
+#[test]
+fn a_turning_driver_can_pass_a_car_stopping_at_its_line() {
+    let f = Fixture::new();
+    let mut turn = street(0., 0., 0., 40.);
+    turn.turn = 2;
+    let cross = street(-11.83, 6.29, 85.6, 50.);
+    let mut t = traffic(&f, net_of(vec![turn, cross], &[]));
+    for (i, speed) in [(0, 3.83), (1, 8.)] {
+        add_car(&mut t, &f, i, 0., i as u64 + 1, Some(speed));
+        let car = &mut t.cars[i];
+        car.state.speed = speed;
+        car.state.front = 2.79;
+        car.state.rear = 2.79;
+        car.half_width = 1.03;
+    }
+    let blocked = |t: &TrafficSim| {
+        let feet = foot_grid::Feet::new(t.footprints());
+        t.body_in_way(0, &feet, &HashMap::new()).is_some()
+    };
+    assert!(blocked(&t));
+    t.cars[1].yielding = true;
+    t.cars[1].wait_at = Some(10.);
+    assert!(!blocked(&t));
+    t.cars[1].yielding = false;
+    t.cars[1].wait_at = None;
+    t.cars[1].light_hold = true;
+    t.cars[1].light_at = Some(10.);
+    assert!(!blocked(&t));
+    t.cars[1].light_at = Some(35.);
+    assert!(
+        blocked(&t),
+        "a light beyond the crossing does not protect it"
+    );
+    t.cars[1].light_hold = false;
+    t.cars[1].light_at = None;
+    t.cars[1].state.acc = -5.;
+    assert!(
+        !blocked(&t),
+        "the other driver stops short even without a signal"
+    );
+}
