@@ -28,7 +28,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Passengers sway with the bus** (off by default): people lean forwards when you brake and outwards in a
   bend, those who sit only slightly.
 - **Driving exercises**: short ones with a mark, for bay parking, a tight corner, smooth driving and stopping.
-- **Virtual coupler for towing buses**: road vehicles without `[coupling_back]` or `[coupling_front]` can now be coupled and towed behind another bus with *Vehicle options → Coupling → Couple / Uncouple*.
 - **Departure check** (off by default): at the start of a duty a short list of what a driver looks at before
   leaving. It can be skipped.
 - **Wait for help after a breakdown** (off by default): call the control centre from the game menu, and the
