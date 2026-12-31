@@ -743,6 +743,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("auto_announce", false),
     // a fare paid without a ticket (#2742); off, as OMSI has always sold tickets
     switch("pax_no_ticket", false),
+    switch("pax_conductor", false),
     // which doors the passengers get in through (#3124): as the vehicle says
     word("pax_entry_doors", "as_bus", entry_doors),
     // what the fares are paid with (#3466): as the ticket pack says

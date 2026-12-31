@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ამ სერვერის ადმინმა უარყო თქვენი ავტობუსი ({name}): სხვები მის ადგილას სხვას ხედავენ"
 "Keep cursor at steering point": "კურსორის დატოვება მართვის წერტილში"
 "When mouse steering ends": "მაუსით მართვის გამორთვისას"
+"Conductor mode": "კონდუქტორის რეჟიმი"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "მგზავრები ყველა ღია კარიდან ადიან და კონდუქტორი სალონში ავტომატურად იღებს საფასურს, მძღოლის კაბინასთან რიგის გარეშე"

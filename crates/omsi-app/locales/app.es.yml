@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un administrador de este servidor rechazó tu autobús ({name}): los demás ven otro en su lugar"
 "Keep cursor at steering point": "Mantener el cursor en el punto de giro"
 "When mouse steering ends": "Al desactivar la conducción con ratón"
+"Conductor mode": "Modo cobrador"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Los pasajeros suben por todas las puertas abiertas y un cobrador cobra los billetes automáticamente dentro del autobús, sin hacer cola en la cabina del conductor"

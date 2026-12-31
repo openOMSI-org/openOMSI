@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin server ini menolak bus Anda ({name}): pemain lain melihat bus lain sebagai gantinya"
 "Keep cursor at steering point": "Pertahankan kursor di titik kemudi"
 "When mouse steering ends": "Saat kemudi dengan mouse dinonaktifkan"
+"Conductor mode": "Mode kondektur"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Penumpang naik melalui semua pintu yang terbuka dan kondektur memungut ongkos secara otomatis di dalam kabin, tanpa mengantre di kabin pengemudi"

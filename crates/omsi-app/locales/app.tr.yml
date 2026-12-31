@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Bu sunucunun bir yöneticisi otobüsünü ({name}) reddetti: diğerleri yerine başka birini görüyor"
 "Keep cursor at steering point": "İmleci direksiyon noktasında tut"
 "When mouse steering ends": "Fareyle direksiyon kapatıldığında"
+"Conductor mode": "Muavin modu"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Yolcular açık olan tüm kapılardan biner ve muavin sürücü kabininde kuyruk oluşturmadan ücretleri içeride otomatik olarak toplar"

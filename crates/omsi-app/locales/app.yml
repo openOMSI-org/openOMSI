@@ -11430,3 +11430,7 @@ _version: 2
   en: "Keep cursor at steering point"
 "When mouse steering ends":
   en: "When mouse steering ends"
+"Conductor mode":
+  en: "Conductor mode"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab":
+  en: "Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab"

@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un administrador d'aquest servidor ha rebutjat el teu autobús ({name}): els altres en veuen un altre al seu lloc"
 "Keep cursor at steering point": "Mantén el cursor al punt de direcció"
 "When mouse steering ends": "Quan es desactiva la conducció amb ratolí"
+"Conductor mode": "Mode cobrador"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Els passatgers pugen per totes les portes obertes i un cobrador recapta els bitllets automàticament dins la cabina, sense fer cua a la cabina del conductor"

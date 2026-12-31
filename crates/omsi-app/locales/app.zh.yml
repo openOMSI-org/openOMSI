@@ -5691,3 +5691,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "此服务器的管理员拒绝了你的公交车（{name}）：其他人看到的是另一辆"
 "Keep cursor at steering point": "将光标留在转向位置"
 "When mouse steering ends": "关闭鼠标转向时"
+"Conductor mode": "售票员模式"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "乘客从所有打开的车门上车，售票员在车厢内自动收取车费，无需在驾驶室前排队"

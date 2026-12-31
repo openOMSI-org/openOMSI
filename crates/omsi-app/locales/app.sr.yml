@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin ovog servera je odbio tvoj autobus ({name}): ostali vide drugi umesto njega"
 "Keep cursor at steering point": "Остави курсор на тачки управљања"
 "When mouse steering ends": "При искључивању управљања мишем"
+"Conductor mode": "Режим кондуктера"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Путници улазе на сва отворена врата, а кондуктер аутоматски наплаћује карте у салону, без реда код кабине возача"

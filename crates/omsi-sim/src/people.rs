@@ -192,6 +192,8 @@ mod button_door_tests;
 #[rustfmt::skip]
 mod no_ticket_tests;
 #[cfg(test)]
+mod conductor_tests;
+#[cfg(test)]
 #[rustfmt::skip]
 mod late_tolerance_tests;
 #[cfg(test)]

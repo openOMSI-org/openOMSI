@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ผู้ดูแลเซิร์ฟเวอร์นี้ปฏิเสธรถบัสของคุณ ({name}): ผู้เล่นอื่นเห็นคันอื่นแทน"
 "Keep cursor at steering point": "คงเคอร์เซอร์ไว้ที่จุดบังคับเลี้ยว"
 "When mouse steering ends": "เมื่อปิดการบังคับเลี้ยวด้วยเมาส์"
+"Conductor mode": "โหมดกระเป๋ารถเมล์"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "ผู้โดยสารขึ้นได้ทุกประตูที่เปิดอยู่ และกระเป๋ารถเมล์เก็บค่าโดยสารอัตโนมัติภายในห้องโดยสาร โดยไม่ต้องต่อคิวที่ห้องคนขับ"

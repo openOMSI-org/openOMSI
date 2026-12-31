@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "A szerver egyik adminja elutasította a buszodat ({name}): a többiek egy másikat látnak helyette"
 "Keep cursor at steering point": "A kurzor maradjon a kormányzás helyén"
 "When mouse steering ends": "Az egérkormányzás kikapcsolásakor"
+"Conductor mode": "Kalauz mód"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Az utasok minden nyitott ajtón felszállnak, és a kalauz automatikusan beszedi a viteldíjat az utastérben, a vezetőfülke előtti sorban állás nélkül"

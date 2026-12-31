@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Осы сервердің әкімшісі автобусыңызды ({name}) қабылдамады: басқалар оның орнына басқасын көреді"
 "Keep cursor at steering point": "Меңзерді басқару нүктесінде қалдыру"
 "When mouse steering ends": "Тінтуірмен басқаруды өшіргенде"
+"Conductor mode": "Кондуктор режимі"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Жолаушылар барлық ашық есіктерден мінеді, ал кондуктор жүргізуші кабинасында кезекке тұрмай-ақ салонда жол ақысын автоматты түрде жинайды"

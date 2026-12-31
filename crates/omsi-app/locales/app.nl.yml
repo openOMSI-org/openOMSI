@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Een beheerder van deze server heeft je bus ({name}) geweigerd: de anderen zien er een andere voor in de plaats"
 "Keep cursor at steering point": "Cursor op het stuurpunt laten staan"
 "When mouse steering ends": "Bij uitschakelen van muisbesturing"
+"Conductor mode": "Conducteurmodus"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Passagiers stappen in via alle open deuren en een conducteur int de ritten automatisch in de bus, zonder rij bij de bestuurderscabine"
