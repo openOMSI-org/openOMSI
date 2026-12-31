@@ -25,6 +25,8 @@ use quiet::quiet_ways;
 pub use rail_points::{next_branch, settable_branches};
 pub use stop_signs::{is_stop_sign, mark_stop_signs};
 #[cfg(test)]
+mod air_tests;
+#[cfg(test)]
 mod extend_tests;
 mod walk_path;
 pub mod way;

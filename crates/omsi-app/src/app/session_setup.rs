@@ -131,10 +131,13 @@ impl SessionSetup {
         if self.camera.is_none() {
             self.camera = Some(cam);
         }
+        let laws =
+            omsi_sim::ai_traffic::laws::TrafficLaws::for_map(w.global.traffic_rules.as_deref());
         self.navigator = Some(navigator::Navigator::new(
             settings.navigator,
             settings.ui_opacity,
             &settings.navigator_corner,
+            &laws,
         ));
         if let Some(n) = self.navigator.as_mut() {
             n.arrows = settings.nav_dynamic_arrows;

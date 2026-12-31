@@ -133,9 +133,7 @@ pub(super) fn spline_lanes(
             if let Some(v) = priority {
                 l.priority = v;
             }
-            if let Some(v) = limit {
-                l.speed_limit_kmh = v;
-            }
+            l.speed_limit_kmh = limit;
             l.density = density;
             l.group_density = group_density.clone();
             l.no_cars = no_cars;
@@ -288,9 +286,7 @@ pub(super) fn object_lanes(
                 let pts: Vec<DVec3> = l.points.iter().rev().copied().collect();
                 l = LaneBuilder::polyline(pts, kind, p.width);
             }
-            if let Some(v) = limit {
-                l.speed_limit_kmh = v;
-            }
+            l.speed_limit_kmh = limit;
             l.density = density;
             l.group_density = group_density.clone();
             l.no_cars = no_cars;

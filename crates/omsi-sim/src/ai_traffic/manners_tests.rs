@@ -165,7 +165,7 @@ fn a_car_coming_fast_up_to_a_jam_puts_its_hazards_on() {
     let f = Fixture::new();
     for (limit, warns) in [(80.0f32, true), (50.0, false)] {
         let mut road = street(DVec3::ZERO, 0.0, 1500.0);
-        road.speed_limit_kmh = limit;
+        road.speed_limit_kmh = Some(limit);
         let mut t = traffic(&f, vec![road]);
         let jam = add_car(&mut t, &f, 0, 700.0, 0x7c1, Some(0.0));
         let me = add_car(&mut t, &f, 0, 20.0, 0x7c2, Some(limit / 3.6));
@@ -656,7 +656,7 @@ fn a_car_keeps_further_back_behind_the_players_bus() {
 fn a_car_coming_fast_up_to_the_players_standing_bus_puts_its_hazards_on() {
     let f = Fixture::new();
     let mut road = street(DVec3::ZERO, 0.0, 1500.0);
-    road.speed_limit_kmh = 80.0;
+    road.speed_limit_kmh = Some(80.0);
     let mut t = traffic(&f, vec![road]);
     let me = add_car(&mut t, &f, 0, 20.0, 0x7c3, Some(80.0 / 3.6));
     let mut on = false;
@@ -673,7 +673,7 @@ fn a_car_coming_fast_up_to_the_players_standing_bus_puts_its_hazards_on() {
 fn the_hazards_go_off_once_the_queue_moves_off() {
     let f = Fixture::new();
     let mut road = street(DVec3::ZERO, 0.0, 3000.0);
-    road.speed_limit_kmh = 80.0;
+    road.speed_limit_kmh = Some(80.0);
     let mut t = traffic(&f, vec![road]);
     let me = add_car(&mut t, &f, 0, 20.0, 0x7c4, Some(80.0 / 3.6));
     let (mut y, mut v, mut on_at) = (700.0, 0.0f32, None);
@@ -704,7 +704,7 @@ fn the_hazards_go_off_once_the_queue_moves_off() {
 fn a_car_judges_the_lan_players_bus_it_follows_by_that_bus() {
     let f = Fixture::new();
     let mut road = street(DVec3::ZERO, 0.0, 1500.0);
-    road.speed_limit_kmh = 80.0;
+    road.speed_limit_kmh = Some(80.0);
     let mut t = traffic(&f, vec![road]);
     let me = add_car(&mut t, &f, 0, 20.0, 0x7c5, Some(80.0 / 3.6));
     let mut on = false;
@@ -803,7 +803,7 @@ fn a_car_that_began_to_let_a_car_in_keeps_letting_it_in() {
 fn the_hazards_go_off_while_the_car_crawls_behind_the_queue() {
     let f = Fixture::new();
     let mut road = street(DVec3::ZERO, 0.0, 3000.0);
-    road.speed_limit_kmh = 80.0;
+    road.speed_limit_kmh = Some(80.0);
     let mut t = traffic(&f, vec![road]);
     let me = add_car(&mut t, &f, 0, 20.0, 0x7c6, Some(80.0 / 3.6));
     let (mut y, v, mut on) = (500.0, 2.5f32, false);

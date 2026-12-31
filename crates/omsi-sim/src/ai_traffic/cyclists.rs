@@ -163,7 +163,7 @@ mod tests {
             ],
             &[(1, 2)],
         );
-        net.lanes[0].speed_limit_kmh = 50.0;
+        net.lanes[0].speed_limit_kmh = Some(50.0);
         let mut t = traffic(&f, net);
         let rider = add_car(&mut t, &f, 0, 30.0, 0xb1, Some(5.0));
         car_mut(&mut t, rider).state.cyclist = true;
@@ -184,7 +184,7 @@ mod tests {
     fn cyclists_keep_to_the_kerb_of_quiet_streets() {
         let lane = |limit: f32| {
             let mut l = LaneBuilder::arc(DVec3::ZERO, 0.0, 200.0, 0.0, 0.0, LaneKind::Street, 3.0);
-            l.speed_limit_kmh = limit;
+            l.speed_limit_kmh = Some(limit);
             l
         };
         let mut net = Network {

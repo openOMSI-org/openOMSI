@@ -366,10 +366,14 @@ impl Offscreen<'_> {
             scene.shift_overlays(overlay_start, viewport[0]);
             // the navigator, as the window shows it (its camera settled first)
             if settings.navigator {
+                let laws = omsi_sim::ai_traffic::laws::TrafficLaws::for_map(
+                    self.world.global.traffic_rules.as_deref(),
+                );
                 let mut nav = navigator::Navigator::new(
                     true,
                     settings.ui_opacity,
                     &settings.navigator_corner,
+                    &laws,
                 );
                 nav.set_screen(navigator::Screen::of_vehicle(&p.vehicle, &p.render));
                 nav.schedule = omsi_cfg::flags::OMSI_NAV_SCHEDULE.is_set();

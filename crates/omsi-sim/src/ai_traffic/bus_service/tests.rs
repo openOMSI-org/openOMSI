@@ -17,6 +17,17 @@ fn the_engine_rests_through_a_long_wait() {
 }
 
 use super::*;
+use crate::ai_traffic::laws::TrafficLaws;
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 /// Somebody coming from another stop than the one the bus serves does not keep it there
 /// (#767); somebody on the way out does, wherever.
@@ -293,7 +304,7 @@ fn service_vehicle() -> VehicleInstance {
 fn three_stop_service_closes_each_stop_and_completes_only_at_the_end() {
     let net = service_network();
     let mut vehicle = service_vehicle();
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     let stops: Vec<_> = (1..=3)
         .map(|id| Stop::from_tuple((0, 10.0, 0.0, id as f64 * 100.0, id, 0.0)))
         .collect();
@@ -357,7 +368,7 @@ fn a_bus_served_from_behind_pulls_up_when_the_berth_comes_free() {
     };
     let key = BerthKey { stop: 7, lane: 0 };
     // the berth still the other bus's: it stays, doors open
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     let mut berths = Berths::default();
     berths.ask(key, 2, true, 0.0);
     assert!(berths.grant(key, 2, true));
@@ -394,14 +405,14 @@ fn a_bus_served_from_behind_pulls_up_when_the_berth_comes_free() {
         service.boarding
     );
     // somebody still at its doors: it waits for them first
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     let mut berths = Berths::default();
     let mut service = behind();
     service.boarding = 5.0;
     service.step(&mut state, &mut vehicle, &ctx, &mut berths);
     assert_eq!(service.phase, Phase::Boarding);
     // 3 m short: it stays, the berth its own
-    let mut state = AiState::new(0, 27.0, 1);
+    let mut state = AiState::new(0, 27.0, 1, &LAWS);
     let mut service = behind();
     service.step(&mut state, &mut vehicle, &ctx, &mut berths);
     assert_eq!(service.phase, Phase::Boarding);
@@ -414,7 +425,7 @@ fn a_bus_served_from_behind_pulls_up_when_the_berth_comes_free() {
 fn a_bus_served_from_behind_keeps_its_place_in_the_queue() {
     let net = service_network();
     let mut vehicle = service_vehicle();
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     let mut service = BusService::new(vec![Stop::from_tuple((0, 30.0, 0.0, 400.0, 7, 0.0))]);
     service.arrive(&service_context(&net, 100.0, 0.0), 400.0, (0, 10.0));
     service.behind = true;
@@ -444,7 +455,7 @@ fn a_bus_served_from_behind_keeps_its_place_in_the_queue() {
 fn a_bus_served_from_behind_keeps_its_place_when_done_boarding() {
     let net = service_network();
     let mut vehicle = service_vehicle();
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     let mut service = BusService::new(vec![Stop::from_tuple((0, 30.0, 0.0, 400.0, 7, 0.0))]);
     service.arrive(&service_context(&net, 100.0, 0.0), 400.0, (0, 10.0));
     service.behind = true;
@@ -476,7 +487,7 @@ fn a_bus_served_from_behind_keeps_its_place_when_done_boarding() {
 fn a_bus_moving_up_gives_up_at_its_departure() {
     let net = service_network();
     let mut vehicle = service_vehicle();
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     let mut service = BusService::new(vec![Stop::from_tuple((0, 30.0, 0.0, 400.0, 7, 0.0))]);
     service.arrive(&service_context(&net, 100.0, 0.0), 400.0, (0, 10.0));
     service.behind = true;
@@ -516,7 +527,7 @@ fn early_late_and_layover_boundaries_keep_the_omsi_departure_rule() {
     assert_eq!(early_wait(400.0, 380.0, true, false), 20.0);
     let net = service_network();
     let mut vehicle = service_vehicle();
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     // a tour's bus come to the first stop of its next trip: the doors open at once and stay
     // open until it is time to go (#2433)
     let mut service = BusService::new(vec![Stop::from_tuple((0, 10.0, 0.0, 400.0, 1, 0.0))]);
@@ -566,7 +577,7 @@ fn early_late_and_layover_boundaries_keep_the_omsi_departure_rule() {
 fn people_at_the_doors_hold_a_bus_a_minute_past_its_time_at_most() {
     let net = service_network();
     let mut vehicle = service_vehicle();
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     let mut service = BusService::new(vec![Stop::from_tuple((0, 10.0, 0.0, 100.0, 1, 0.0))]);
     service.arrive(&service_context(&net, 100.0, 0.0), 100.0, (0, 10.0));
     let mut t = 100.0;
@@ -588,7 +599,7 @@ fn people_at_the_doors_hold_a_bus_a_minute_past_its_time_at_most() {
 fn streamed_route_tail_is_not_trip_completion_and_platform_side_survives_restart() {
     let net = service_network();
     let mut vehicle = service_vehicle();
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     for side in [0.0, 1.0, 2.0] {
         let mut service = BusService::new(vec![Stop::from_tuple((0, 10.0, 0.0, 100.0, 42, side))]);
         service.route_open = true;
@@ -620,7 +631,7 @@ fn close_doors(
     door: Option<f32>,
 ) -> (Option<f32>, Option<ServiceFault>) {
     let net = service_network();
-    let mut state = AiState::new(0, 0.0, 1);
+    let mut state = AiState::new(0, 0.0, 1, &LAWS);
     let stop = |id: i64| Stop::from_tuple((0, 10.0 * id as f32, 0.0, 100.0, id, 0.0));
     let mut service = BusService::new(vec![stop(1), stop(2)]);
     service.set_phase(Phase::Closing);
@@ -694,7 +705,7 @@ fn the_trip_ends_where_the_track_ends() {
     let net = service_network();
     let mut vehicle = service_vehicle();
     for (route_on, done) in [(false, true), (true, false)] {
-        let mut state = AiState::new(0, 10.0, 1);
+        let mut state = AiState::new(0, 10.0, 1, &LAWS);
         if route_on {
             state.route = vec![0];
         }
@@ -748,7 +759,7 @@ fn the_way_past_a_stop_counts_a_lane_beside_as_beside() {
         ..Default::default()
     };
     assert!(net.parallel(0, 1));
-    let mut st = AiState::new(1, 21.5, 1);
+    let mut st = AiState::new(1, 21.5, 1, &LAWS);
     st.route = vec![0, 1];
     st.route_index = 1;
     let past = past_by(&st, &net, 0, 21.4);
@@ -886,7 +897,7 @@ fn a_driver_out_of_patience_serves_the_stop_from_the_queue() {
     let wait_with = |styles: bool, id: u64, late: f64, stale: f64| -> Option<f32> {
         let net = service_network();
         let mut vehicle = service_vehicle();
-        let mut state = AiState::new(0, 25.0, 1);
+        let mut state = AiState::new(0, 25.0, 1, &LAWS);
         let depart = 100.0 - late;
         let mut service = BusService::new(vec![Stop::from_tuple((0, 60.0, 0.0, depart, 7, 0.0))]);
         service.delay = stale;

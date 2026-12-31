@@ -10,6 +10,7 @@
 
 use super::model::{Footprint, PlayerBox};
 use super::{TrafficSim, lights};
+use crate::ai_traffic::laws::TrafficLaws;
 use crate::collision::Obb;
 use crate::people::pax::Task;
 use crate::people::{BusId, PeopleSim, State};
@@ -311,7 +312,7 @@ impl Autopilot {
         self.mend(&t.net);
         self.door_wait -= dt;
         let way = self.way(t, bus);
-        let places = places(&t.net, &way);
+        let places = places(&t.net, &way, &t.laws);
         if places.is_empty() {
             return Err(Over::Lost);
         }
@@ -690,7 +691,7 @@ fn beside(t: &TrafficSim, bus: &Bus, from: usize, to: usize, s: f32) -> Beside {
 }
 
 /// The way ahead, place by place.
-fn places(net: &Network, way: &Way) -> Vec<Place> {
+fn places(net: &Network, way: &Way, laws: &TrafficLaws) -> Vec<Place> {
     let change = |k: usize| way.changes.iter().find(|c| c.k == k);
     let mut out = Vec::with_capacity((LOOK / STEP) as usize + 1);
     let mut k = 0;
@@ -718,8 +719,8 @@ fn places(net: &Network, way: &Way) -> Vec<Place> {
             let from = was.at((d - start).clamp(0.0, was.length())).0;
             at = from.lerp(at, w * w * (3.0 - 2.0 * w));
         }
-        let limit = if lane.speed_limit_kmh > 0.0 {
-            lane.speed_limit_kmh.min(TOP)
+        let limit = if lane.adjusted_speed_limit_kmh(laws) > 0.0 {
+            lane.nominal_speed_limit_kmh(laws).min(TOP)
         } else {
             NO_LIMIT
         };

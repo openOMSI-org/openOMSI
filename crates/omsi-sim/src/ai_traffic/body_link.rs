@@ -134,7 +134,18 @@ pub fn link(state: &AiState, net: &Network, body: &AiBody) -> BodyLink {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai_traffic::laws::TrafficLaws;
     use crate::traffic::{LaneBuilder, LaneKind};
+
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
 
     fn road() -> Network {
         let mut net = Network {
@@ -182,7 +193,7 @@ mod tests {
     #[test]
     fn a_body_is_found_on_its_way_or_refused() {
         let net = road();
-        let mut st = AiState::new(0, 100.0, 1);
+        let mut st = AiState::new(0, 100.0, 1, &LAWS);
         st.plan_next(&net);
         let mut body = AiBody::new(&golf(), MotionKind::Road);
         body.place(&|d| st.way_point(&net, d), None, None, 0.0);
@@ -235,7 +246,7 @@ mod tests {
     #[test]
     fn a_plan_waits_for_its_body() {
         let net = road();
-        let mut st = AiState::new(0, 100.0, 1);
+        let mut st = AiState::new(0, 100.0, 1, &LAWS);
         st.speed = 10.0;
         st.plan_next(&net);
         st.body = BodyLink {

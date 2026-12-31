@@ -1,13 +1,23 @@
 use super::*;
 use omsi_sim::traffic::{Lane, LaneBuilder, LaneKind, TrafficLightController};
 
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
+
 fn straight_lane(x0: f64, x1: f64, speed_limit_kmh: f32) -> Lane {
     let mut l = LaneBuilder::polyline(
         vec![DVec3::new(x0, 0.0, 0.0), DVec3::new(x1, 0.0, 0.0)],
         LaneKind::Street,
         3.0,
     );
-    l.speed_limit_kmh = speed_limit_kmh;
+    l.speed_limit_kmh = Some(speed_limit_kmh);
     l
 }
 
@@ -624,7 +634,7 @@ fn destination_navigation_clears_duty_predictions_until_cancelled() {
         lanes: vec![straight_lane(0.0, 1000.0, 50.0)],
         ..Default::default()
     };
-    let mut nav = Navigator::new(false, 0.85, "bottom-left");
+    let mut nav = Navigator::new(false, 0.85, "bottom-left", &LAWS);
     nav.global = Some(std::sync::Arc::new(net));
     nav.set_live_prediction(true);
     nav.set_route("duty_1", vec![0], true, 1);
@@ -783,7 +793,7 @@ fn cancel_destination_after_duty_change_does_not_reuse_old_route_lights() {
     let lights = vec![c0];
     let stops = vec![stop(10, 450.0, 0.0)];
 
-    let mut nav = Navigator::new(false, 0.85, "bottom-left");
+    let mut nav = Navigator::new(false, 0.85, "bottom-left", &LAWS);
     nav.global = Some(net.clone());
     nav.set_live_prediction(true);
     nav.set_route("duty_a", vec![0], true, 1);

@@ -3,9 +3,19 @@
 use super::*;
 use omsi_sim::traffic::LaneBuilder;
 
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
+
 #[test]
 fn destination_card_keeps_speed_limit_indicator_data() {
-    let mut nav = Navigator::new(true, 0.85, "bottom-left");
+    let mut nav = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     nav.set_destination(DVec2::new(0.0, 50.0), None);
 
     let mut net = Network {
@@ -16,7 +26,7 @@ fn destination_card_keeps_speed_limit_indicator_data() {
         )],
         ..Default::default()
     };
-    net.lanes[0].speed_limit_kmh = 50.0;
+    net.lanes[0].speed_limit_kmh = Some(50.0);
     net.build_grid();
 
     let f = NavFrame {
