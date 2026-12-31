@@ -1,4 +1,11 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::LogicalSize;
+
+const MIN: LogicalSize<f64> = LogicalSize::new(960.0, 620.0);
+const ASSISTANT: LogicalSize<f64> = LogicalSize::new(830.0, 650.0);
+
+static IN_ASSISTANT: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -40,13 +47,69 @@ fn load_from(path: &Path) -> WindowSize {
     omsi_launcher_lib::read_json(path).unwrap_or_default()
 }
 
-pub fn load() -> WindowSize {
-    load_from(&path())
+fn store(size: WindowSize) {
+    let written = serde_json::to_vec_pretty(&size)
+        .map_err(std::io::Error::from)
+        .and_then(|bytes| omsi_cfg::write_whole(&path(), &bytes));
+    if let Err(e) = written {
+        omsi_launcher_lib::log_to_file(&format!("the window's size could not be kept: {e}"));
+    }
+}
+
+fn assistant_is_next() -> bool {
+    let setup = omsi_launcher_lib::auto_setup::status();
+    !crate::selftest() && !path().exists() && setup["new_player"] == true && setup["done"] != true
+}
+
+pub fn shape<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
+    builder: tauri::WebviewWindowBuilder<'a, R, M>,
+) -> tauri::WebviewWindowBuilder<'a, R, M> {
+    let assistant = assistant_is_next();
+    IN_ASSISTANT.store(assistant, Ordering::Relaxed);
+    if assistant {
+        return builder
+            .inner_size(ASSISTANT.width, ASSISTANT.height)
+            .resizable(false)
+            .decorations(false);
+    }
+    let size = load_from(&path());
+    builder
+        .inner_size(size.width.into(), size.height.into())
+        .min_inner_size(MIN.width, MIN.height)
+        .maximized(size.maximized && !crate::selftest())
+}
+
+pub fn set_assistant(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<()> {
+    if crate::selftest() || IN_ASSISTANT.swap(on, Ordering::Relaxed) == on {
+        return Ok(());
+    }
+    if on {
+        window.unmaximize()?;
+        window.set_min_size(None::<LogicalSize<f64>>)?;
+        window.set_size(ASSISTANT)?;
+        window.set_resizable(false)?;
+        window.set_decorations(false)?;
+        return window.center();
+    }
+    let size = load_from(&path());
+    window.set_decorations(true)?;
+    window.set_resizable(true)?;
+    window.set_min_size(Some(MIN))?;
+    window.set_size(LogicalSize::new(size.width, size.height))?;
+    window.center()?;
+    if size.maximized {
+        window.maximize()?;
+    }
+    store(size);
+    Ok(())
 }
 
 pub fn save(window: &tauri::Window) {
     // (Windows reports a minimised window as 0x0 and not maximised)
-    if crate::selftest() || window.is_minimized().unwrap_or(true) {
+    if crate::selftest()
+        || IN_ASSISTANT.load(Ordering::Relaxed)
+        || window.is_minimized().unwrap_or(true)
+    {
         return;
     }
     let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else {
@@ -57,14 +120,8 @@ pub fn save(window: &tauri::Window) {
     let path = path();
     let before = load_from(&path);
     let now = before.after(filled, size.width, size.height);
-    if now == before && path.exists() {
-        return;
-    }
-    let written = serde_json::to_vec_pretty(&now)
-        .map_err(std::io::Error::from)
-        .and_then(|bytes| omsi_cfg::write_whole(&path, &bytes));
-    if let Err(e) = written {
-        omsi_launcher_lib::log_to_file(&format!("the window's size could not be kept: {e}"));
+    if now != before || !path.exists() {
+        store(now);
     }
 }
 

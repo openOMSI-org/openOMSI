@@ -130,6 +130,9 @@ function useFocused() {
 function App() {
   const s = useStore();
   const focused = useFocused();
+  useEffect(() => {
+    if (inTauri && s.ready) call('assistant_window', { on: !!s.onboarding }).catch(() => {});
+  }, [s.ready, s.onboarding]);
   if (!s.ready) {
     return html`<div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }

@@ -937,6 +937,11 @@ table.table { width: 100%; border-collapse: collapse; }
 /* The first start on a computer (first-start.js): the steps are the stops of a bus line. */
 .fs { height: 100%; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow: hidden; }
 .fs-card { display: flex; flex-direction: column; width: min(920px, 100%); height: min(720px, 100%); min-height: 0; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.fs-window { padding: 0; }
+.fs-window .fs-card { position: relative; width: 100%; height: 100%; border-radius: 0; }
+.fs-window .photo-credit { right: auto; left: 16px; }
+.fs-close { position: absolute; z-index: 2; top: 10px; right: 10px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; }
+.fs-close:hover { background: #c42b1c; }
 .fs-banner { position: relative; flex: none; height: 170px; }
 .fs-banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; }
 .fs-banner::after { content: ""; position: absolute; inset: 60% 0 0; background: linear-gradient(transparent, var(--surface)); }

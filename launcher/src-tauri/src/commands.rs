@@ -37,6 +37,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         page_ready,
         page_error,
         fit_zoom,
+        assistant_window,
         nvidia_dlss_status,
         nvidia_dlss_install
     ]
@@ -240,6 +241,12 @@ fn fit_zoom(window: tauri::WebviewWindow, size: f64) -> Answer {
     let zoom = (0.9 * fit.powf(0.7)).min(1.8) * size.clamp(0.7, 1.5);
     window.set_zoom(zoom).map_err(err)?;
     Ok(json!(zoom))
+}
+
+#[tauri::command]
+fn assistant_window(window: tauri::WebviewWindow, on: bool) -> Answer {
+    crate::window_size::set_assistant(&window, on).map_err(err)?;
+    Ok(json!(true))
 }
 
 #[tauri::command]

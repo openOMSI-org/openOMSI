@@ -18,7 +18,7 @@ struct OpenOMSIApp: App {
         WindowGroup("openOMSI") {
             LauncherRoot()
                 .environment(store)
-                .frame(minWidth: 1080, minHeight: 680)
+                .frame(minWidth: store.onboarding ? FirstStart.size.width : 1080, minHeight: store.onboarding ? FirstStart.size.height : 680)
                 .preferredColorScheme(.dark)
                 .onAppear {
                     Platform.restoreAccess()

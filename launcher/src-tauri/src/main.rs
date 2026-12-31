@@ -129,12 +129,8 @@ fn open_window(
     if let Some(args) = args {
         builder = builder.additional_browser_args(args);
     }
-    let size = window_size::load();
-    builder
+    window_size::shape(builder)
         .title("openOMSI")
-        .inner_size(size.width.into(), size.height.into())
-        .maximized(size.maximized && !selftest())
-        .min_inner_size(960.0, 620.0)
         .center()
         .prevent_overflow()
         // (the page's own background: no white window before the first picture)
