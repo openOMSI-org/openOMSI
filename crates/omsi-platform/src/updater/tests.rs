@@ -696,3 +696,30 @@ fn a_web_address_keeps_its_parameters() {
     assert_ne!(c.get_program(), "cmd");
     assert_eq!(c.get_args().last(), Some(std::ffi::OsStr::new(url)));
 }
+
+#[test]
+fn a_download_no_newer_than_this_version_goes() {
+    let dir = std::env::temp_dir().join(format!("omsi_downloads_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (old, new) = ("openOMSI-0.3.59-macos-arm64", "openOMSI-0.3.71-macos-arm64");
+    for name in [old, new] {
+        std::fs::write(dir.join(format!("{name}.zip")), "x").unwrap();
+        std::fs::write(dir.join(format!("{name}.checked")), "x").unwrap();
+    }
+    std::fs::write(dir.join("updating-to"), "0.3.71").unwrap();
+    drop_old_downloads(&dir, "0.3.70");
+    let mut left: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    assert_eq!(
+        left,
+        [
+            format!("{new}.checked"),
+            format!("{new}.zip"),
+            "updating-to".into()
+        ]
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

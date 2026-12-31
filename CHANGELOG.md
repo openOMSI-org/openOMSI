@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **One program less in the download**: `openomsi-launcher` is gone. Its terminal commands are in
+  `openomsi-launcher-app --cli`; start the game with `openomsi` as before.
+- **Less left on the disk**: update downloads that were never installed are deleted once they are out of date, and
+  so are the small files every drive left in the settings folder. The Linux program is much smaller.
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
@@ -17,6 +21,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
+- **High quality passengers on Android** (off by default): *Settings → Passengers → Character models* works on
+  phones and tablets now, with twelve different people. They are downloaded once (about 250 MB).
 - **Lost property** (off by default): now and then a passenger leaves an umbrella, a bag or a phone on their
   seat. Walk through the bus and click it to pick it up; it is handed in at the end of the duty.
 - **Pupils on school days** (off by default): small groups ride to school in the morning and home after
@@ -1012,6 +1018,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   kerb.
 - **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through
   a bend instead of cutting it, and no longer jerks at a change of lanes.
+- **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
+  or a stair of the bus, with the natural animations (#5751).
+- **The wipers clear the windscreen of the Urbanway 18** and of other buses whose files give a body
+  much shorter than it is: drops that no wiper reached lay on the glass (#5734).
+- **openOMSI's bicycle is no longer among the vehicles you can drive**: it is only there for the traffic.
 - **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
   outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
   game you closed yourself, or that ended with Windows, no longer sends one.
