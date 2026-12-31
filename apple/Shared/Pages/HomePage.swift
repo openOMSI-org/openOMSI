@@ -182,12 +182,12 @@ private struct HomeHero: View {
         .background {
             ZStack {
                 LinearGradient(colors: [Color(hex: 0x26211C), Color(hex: 0x141414)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                PhotoLayer()
+                if let map = store.map { MapCover(url: store.mapPicture(map.file)) } else { PhotoLayer() }
                 LinearGradient(stops: [.init(color: .black.opacity(0.7), location: 0), .init(color: .clear, location: 0.55)], startPoint: .bottom, endPoint: .top)
                 LinearGradient(stops: [.init(color: .black.opacity(0.8), location: 0), .init(color: .black.opacity(0.4), location: 0.55), .init(color: .black.opacity(0.05), location: 1)], startPoint: .leading, endPoint: .trailing)
             }
         }
-        .overlay(alignment: .topTrailing) { PhotoCredit().padding(.horizontal, 16).padding(.top, 12) }
+        .overlay(alignment: .topTrailing) { if store.map == nil { PhotoCredit().padding(.horizontal, 16).padding(.top, 12) } }
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(c.free ? "Free drive" : "Duty"))

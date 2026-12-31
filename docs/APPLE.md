@@ -65,7 +65,7 @@ The launcher has the look and the pages of the desktop launcher ([Launcher and s
 | Options | Settings, Controls, Setup |
 | Help | Tutorials, Troubleshooting |
 
-**Home** is the first page: a background photo with the duty as it stands, **Drive**, **Continue** and **Start the duty**, then what is installed, the other pages, what is new (not in App Store builds) and the graphics preset. The photo changes every 20 seconds, on Home and behind the other pages, and stays as it is while a game runs.
+**Home** is the first page: the chosen map's picture with the duty as it stands, **Drive**, **Continue** and **Start the duty**, then what is installed, the other pages, what is new (not in App Store builds) and the graphics preset. The photo changes every 20 seconds, behind the other pages, and stays as it is while a game runs.
 
 In a large window, **Drive** is the desktop launcher's *Big Map*: the map fills the page, and the duty, the day, the roadbook, the bus and **Start the duty** stand on it. When the page is under 1000 points wide or 640 high, Drive has the **Map**, **Bus**, **Duty**, **Time and weather** and **On the road** cards beside the summary (destination sign, **Start the duty**) and **Continue**. The map and bus pickers open as sheets.
 

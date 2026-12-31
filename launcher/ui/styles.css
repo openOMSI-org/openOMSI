@@ -774,6 +774,8 @@ table.table { width: 100%; border-collapse: collapse; }
 .photo-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .photo-layer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: photo-in 0.75s ease both; }
 @keyframes photo-in { from { opacity: 0; } }
+.photo-layer.map-cover .blurred { inset: -32px; width: calc(100% + 64px); height: calc(100% + 64px); filter: blur(18px) brightness(0.7); }
+.photo-layer.map-cover .cover { inset: 0 0 0 auto; width: auto; max-width: 60%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%); }
 @media (prefers-reduced-motion: reduce) { .photo-layer img { animation: none; } }
 
 /* The openOMSI V2 layout: the photo over the duty, the map and the roadbook beside them. */

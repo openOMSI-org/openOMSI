@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The launcher shows the picture of the map you chose** at the top of *Home* and of the *openOMSI V2* Drive
+  layout, in place of a community photo taken at random. The community photos stay behind the other pages.
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
