@@ -712,8 +712,12 @@ impl App {
             // to the wheel on the first frame.
             self.input.center_cursor = true;
         }
-        // (the mouse steers from the middle afresh; switched off, the cursor is let go)
-        self.input.mouse_grab.at = None;
+        // A held right button can defer the release until the look lock ends.
+        self.input.mouse_grab.switch_steering(
+            !on && self.settings.mouse_keep_cursor
+                && !self.input.center_cursor
+                && self.input.window_focused,
+        );
         self.sync_mouse_grab();
         if !on {
             crate::player::keep_wheel(self.player.as_mut());

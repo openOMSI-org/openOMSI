@@ -5691,3 +5691,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "รถบัสของคุณ {bus}: มีไฟล์ของส่วนเสริมแบบเสียเงินจาก Steam จึงไม่ถูกแชร์เด็ดขาด"
 "The server has your bus ({name}): the others see it once an admin there approves it": "เซิร์ฟเวอร์มีรถบัสของคุณ ({name}) แล้ว: ผู้เล่นอื่นจะเห็นเมื่อผู้ดูแลที่นั่นอนุมัติ"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ผู้ดูแลเซิร์ฟเวอร์นี้ปฏิเสธรถบัสของคุณ ({name}): ผู้เล่นอื่นเห็นคันอื่นแทน"
+"Keep cursor at steering point": "คงเคอร์เซอร์ไว้ที่จุดบังคับเลี้ยว"
+"When mouse steering ends": "เมื่อปิดการบังคับเลี้ยวด้วยเมาส์"

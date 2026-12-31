@@ -386,19 +386,43 @@ impl Footprint {
         }
     }
 
+    fn extent(&self, axis: DVec2, margin: f64) -> f64 {
+        self.fwd.dot(axis).abs() * (self.half_len + margin)
+            + self.right.dot(axis).abs() * (self.half_w + margin)
+    }
+
     /// Does this footprint overlap `o`, both grown by `margin` (separating axes)?
     pub fn overlaps(&self, o: &Footprint, margin: f64) -> bool {
         let d = o.center - self.center;
+        [self.fwd, self.right, o.fwd, o.right]
+            .into_iter()
+            .all(|axis| d.dot(axis).abs() <= self.extent(axis, margin) + o.extent(axis, margin))
+    }
+
+    /// First contact in the next few moments at the present velocities.
+    /// The projections on all four axes must overlap at the same time.
+    pub(super) fn contact_in(&self, o: &Footprint, horizon: f64) -> Option<f64> {
+        let d = o.center - self.center;
+        let v = o.fwd * f64::from(o.speed) - self.fwd * f64::from(self.speed);
+        let (mut enter, mut leave) = (0.0_f64, horizon);
         for axis in [self.fwd, self.right, o.fwd, o.right] {
-            let extent = |f: &Footprint| {
-                (f.fwd.dot(axis)).abs() * (f.half_len + margin)
-                    + (f.right.dot(axis)).abs() * (f.half_w + margin)
-            };
-            if d.dot(axis).abs() > extent(self) + extent(o) {
-                return false;
+            let radius = self.extent(axis, 0.0) + o.extent(axis, 0.0);
+            let (pos, speed) = (d.dot(axis), v.dot(axis));
+            if speed.abs() < 1e-8 {
+                if pos.abs() > radius {
+                    return None;
+                }
+                continue;
+            }
+            let a = (-radius - pos) / speed;
+            let b = (radius - pos) / speed;
+            enter = enter.max(a.min(b));
+            leave = leave.min(a.max(b));
+            if enter > leave {
+                return None;
             }
         }
-        true
+        (enter > 0.0).then_some(enter)
     }
 }
 

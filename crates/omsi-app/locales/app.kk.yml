@@ -5690,3 +5690,5 @@
 "Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.": "Сіздің автобусыңыз {bus}: онда Steam-дегі ақылы қосымшаның файлдары бар, сондықтан ол ешқашан бөлісілмейді."
 "The server has your bus ({name}): the others see it once an admin there approves it": "Серверде сіздің автобусыңыз бар ({name}): ондағы әкімші мақұлдағанда басқалар оны көреді"
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Осы сервердің әкімшісі автобусыңызды ({name}) қабылдамады: басқалар оның орнына басқасын көреді"
+"Keep cursor at steering point": "Меңзерді басқару нүктесінде қалдыру"
+"When mouse steering ends": "Тінтуірмен басқаруды өшіргенде"
