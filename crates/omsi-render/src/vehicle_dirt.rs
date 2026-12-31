@@ -113,9 +113,10 @@ pub struct VehicleDirt {
     pub spray: f32,
     pub film: f32,
     pub dust: f32,
+    /// What other traffic threw on its front and its two sides, 0..1.
     pub front: f32,
-    pub left: f32,
-    pub right: f32,
+    pub left_side: f32,
+    pub right_side: f32,
     pub wet: f32,
     pub slush: f32,
     pub mud: f32,
@@ -178,8 +179,8 @@ impl VehicleDirt {
             + self.film
             + self.dust
             + self.front
-            + self.left
-            + self.right
+            + self.left_side
+            + self.right_side
             + self.wet
             + self.snow
             > 1e-3
@@ -305,7 +306,7 @@ pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Pa
         packed[7][2] = first as f32;
         packed[7][3] = (fields - first) as f32;
         rows[n * DIRT_ROWS..(n + 1) * DIRT_ROWS].copy_from_slice(&packed);
-        dir[n] = [v.front, v.left, v.right, 0.0].map(|x| {
+        dir[n] = [v.front, v.left_side, v.right_side, 0.0].map(|x| {
             if x.is_finite() {
                 x.clamp(0.0, 1.0)
             } else {
@@ -582,8 +583,8 @@ mod tests {
     fn directional_traffic_dirt_is_packed_and_counted() {
         let hit = VehicleDirt {
             front: 0.7,
-            left: 1.4,
-            right: f32::NAN,
+            left_side: 1.4,
+            right_side: f32::NAN,
             ..Default::default()
         };
         assert!(hit.any());
