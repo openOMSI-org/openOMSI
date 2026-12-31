@@ -206,6 +206,9 @@ pub(crate) struct Args {
     /// the physical weather model, `cycle` the weather cycle, `tomorrow` map-group live weather.
     #[arg(long, allow_hyphen_values = true)]
     pub(crate) weather: Option<String>,
+    /// Seed for natural weather: a number for reproducible variation, or `random`.
+    #[arg(long = "weather-seed")]
+    pub(crate) weather_seed: Option<String>,
     /// Passengers at bus stops (window and offscreen).
     #[arg(long)]
     pub(crate) passengers: bool,

@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **More varied natural weather**: morning low cloud breaks more often into scattered cumulus and
+  blue sky while grey days and foggy mornings remain possible, afternoon showers ease gently into
+  clearing evenings, New Year's midnight no longer resets the weather, and `--weather-seed <n|random>`
+  lets you replay a fixed date under different conditions (the default stays reproducible).
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
