@@ -288,3 +288,9 @@ fn the_left_out_parts_are_drawn_only_for_a_glare_that_shows() {
         assert_eq!(r.targets.sight_depth.is_some(), drawn, "{name}");
     }
 }
+
+#[test]
+fn the_glares_size_is_the_shaders() {
+    let scale = format!("const GLARE_K: f32 = {:?};", crate::lighting::GLARE_K);
+    assert!(include_str!("../corona.wgsl").contains(&scale));
+}
