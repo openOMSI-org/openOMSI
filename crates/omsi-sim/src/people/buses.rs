@@ -371,6 +371,8 @@ impl PeopleSim {
             self.player_cabin.clone(),
             bus.and_then(|b| b.cabin.as_ref()),
         ) {
+            self.door_knocks.ajar = cv.entry_ajar;
+            self.door_knocks.no_sign = b.terminus == Some(None);
             let speed = b.speed_kmh as f64 / 3.6;
             let (entry_open, exit_open) = (cv.entry_open.clone(), cv.exit_open.clone());
             let (half, centre) = bb_from(b.bounding_box);

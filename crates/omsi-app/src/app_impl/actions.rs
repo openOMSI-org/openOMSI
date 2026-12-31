@@ -265,6 +265,9 @@ impl App {
             "flashlight" => self.toggle_flashlight(),
             "wave" => self.wave_to_drivers(),
             "cabin_temperature" => self.shortcut_services(None, true, false, false, false),
+            "answer_1" => crate::game_panels::question::answer(self, 0),
+            "answer_2" => crate::game_panels::question::answer(self, 1),
+            "answer_3" => crate::game_panels::question::answer(self, 2),
             "timetable" => self.menus.timetable = !self.menus.timetable,
             "timetable_camera" => {
                 if !self.special_camera(true) {

@@ -3,9 +3,21 @@
 use super::*;
 use crate::scene::World;
 
+/// The fonts of the coupled parts' own `[texttexture]`s, which read the leading vehicle's
+/// strings (`TrailerPart::update_text_textures`).
+pub(super) fn load_part_fonts(world: &World, vehicle: &mut VehicleInstance) {
+    for t in vehicle.trailers.iter_mut() {
+        t.init_text_textures(&mut world.fonts.lock(), &|p| {
+            omsi_texture::decode_file(p)
+                .ok()
+                .map(|i| (i.width, i.height, i.rgba))
+        });
+    }
+}
+
 impl Traffic {
     /// Attach explicitly listed cars (a `.zug` train): (type, reversed).
-    pub fn attach_cars(&mut self, car: usize, cars: &[(Arc<VehicleType>, bool)]) {
+    pub fn attach_cars(&mut self, world: &World, car: usize, cars: &[(Arc<VehicleType>, bool)]) {
         let c = &mut self.sim.cars[car];
         for (t, rev) in cars {
             self.events.push(TrafficEvent::TrailerAdded {
@@ -14,6 +26,7 @@ impl Traffic {
             });
             c.vehicle.attach_trailer_ex(t.clone(), *rev);
         }
+        load_part_fonts(world, &mut c.vehicle);
     }
 
     /// Attach the `[couple_back]` chain of `vehicle` to it; returns the parts' types with
@@ -33,12 +46,17 @@ impl Traffic {
     }
 
     /// Couple `cars` behind car `ci` instead of the ones it has (a train made up anew).
-    pub(crate) fn set_trailers(&mut self, ci: usize, cars: &[(Arc<VehicleType>, bool)]) {
+    pub(crate) fn set_trailers(
+        &mut self,
+        world: &World,
+        ci: usize,
+        cars: &[(Arc<VehicleType>, bool)],
+    ) {
         let c = &mut self.sim.cars[ci];
         self.events
             .push(TrafficEvent::TrailersReleased { id: c.id });
         c.vehicle.trailers.clear();
-        self.attach_cars(ci, cars);
+        self.attach_cars(world, ci, cars);
     }
 
     /// Turn train `ci` round as Omsi.exe does for a trip whose `[trainreverse]` differs from
@@ -106,7 +124,7 @@ impl Traffic {
         let old = self.sim.lead_with(ci, new, reversed);
         self.drop_sounds(old.id);
         self.events.push(TrafficEvent::DetachedReleased { id });
-        self.set_trailers(ci, &cars[1..]);
+        self.set_trailers(world, ci, &cars[1..]);
         self.sim.stand_on_track(ci, behind);
         let c = &self.sim.cars[ci];
         let after: Vec<DVec3> = std::iter::once(c.vehicle.position)

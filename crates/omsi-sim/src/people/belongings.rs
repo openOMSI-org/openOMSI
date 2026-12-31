@@ -227,6 +227,18 @@ pub fn place_fits(carry: Carry, seat: &Seat, cabin: &Cabin) -> bool {
     !seat.seated && footprint_inside(carry, seat, seat.rot, cabin)
 }
 
+/// Whether `seat` is a standing place in the aisle, where a pram would block everybody.
+pub(super) fn in_aisle(seat: &Seat) -> bool {
+    !seat.seated && !seat.wheelchair && seat.pos.x.abs() <= 0.3
+}
+
+/// The places ruled out for a pram: those of `off` and the aisle.
+pub(super) fn off_for_pram(places: &[Seat], off: &[bool]) -> Vec<bool> {
+    (places.iter().enumerate())
+        .map(|(k, s)| in_aisle(s) || off.get(k).copied().unwrap_or(false))
+        .collect()
+}
+
 /// The way (radians, bus frame) somebody riding at `seat` with `carry` faces: the
 /// place's own, unless that puts their pram, rollator or suitcase through the side
 /// of the bus - then turned round, or along or across the saloon, whichever first
@@ -453,6 +465,25 @@ mod tests {
             h.reserve_room(Carry::Pram, bus.id, &cabin.seats, &[], cabin),
             Some(2)
         );
+    }
+
+    #[test]
+    fn a_pram_never_stands_in_the_aisle() {
+        use crate::people::pax_stops::brt_tests::setup;
+        let (mut h, mut bus) = setup("pram-aisle", None);
+        let cabin = Arc::get_mut(&mut bus.cabin).unwrap();
+        let mut aisle = cabin.seats[0].clone();
+        aisle.seated = false;
+        aisle.wheelchair = false;
+        aisle.pos.x = 0.0;
+        let mut side = aisle.clone();
+        side.pos.x = -0.6;
+        cabin.seats = vec![aisle, side];
+        let cabin = &bus.cabin;
+        let mut place = |carry| h.reserve_room(carry, bus.id, &cabin.seats, &[], cabin);
+        assert_eq!(place(Carry::Pram), Some(1), "the place at the side");
+        assert_eq!(place(Carry::Pram), None, "only the aisle is left");
+        assert_eq!(place(Carry::Wheelchair), Some(0));
     }
 
     #[test]

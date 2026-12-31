@@ -44,6 +44,8 @@ pub struct CabinView {
     /// Its entries' and exits' doors open (`PeopleSim::doors_open`).
     pub entry_open: Vec<bool>,
     pub exit_open: Vec<bool>,
+    /// The leaf of one of its entries is not quite shut.
+    pub entry_ajar: bool,
     /// Its ramp or lift ready to cross, and the lift platform's transform in the
     /// cabin frame (`ramp_ready_of`, `ramp_anchor_of`).
     pub ramp_ready: bool,
@@ -67,6 +69,8 @@ impl PeopleSim {
             CabinView {
                 entry_open,
                 exit_open,
+                entry_ajar: (0..cabin.entries.len())
+                    .any(|i| v.door_anim(i).is_some_and(|x| x.abs() > 0.01)),
                 ramp_ready: ramp_ready_of(v, cabin),
                 ramp_doors_ready: ramp_doors_ready_of(v, cabin),
                 ramp_anchor: ramp_anchor_of(v, cabin),

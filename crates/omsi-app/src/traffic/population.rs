@@ -941,16 +941,7 @@ impl Traffic {
                     .map(|i| (i.width, i.height, i.rgba))
             });
         }
-        // a rear section's plates and numbers are `[texttexture]`s of its own reading the
-        // leading vehicle's strings (`TrailerPart::update_text_textures`), so they need the
-        // same fonts the front's do
-        for t in vehicle.trailers.iter_mut() {
-            t.init_text_textures(&mut world.fonts.lock(), &|p| {
-                omsi_texture::decode_file(p)
-                    .ok()
-                    .map(|i| (i.width, i.height, i.rgba))
-            });
-        }
+        super::trains::load_part_fonts(world, &mut vehicle);
         let id = self.place_car(vehicle, kind, lane, s, ty, seed, scheme, id, speed, bus);
         if let Some(h) = &traffic_hof {
             self.show_service_trip(id, h);

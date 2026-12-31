@@ -162,9 +162,10 @@ impl PeopleSim {
         })?;
         let bay = self.pax(holder).unwrap().seat.unwrap();
         // somewhere for the pram to go: standing by a door, else seated, folded away
+        let pram_off = super::belongings::off_for_pram(&bn.cabin.seats, off);
         let away = self
             .reserve_room(Carry::Pram, bn.id, &bn.cabin.seats, off, &bn.cabin)
-            .or_else(|| self.reserve_sitting(bn.id, &bn.cabin.seats, off))?;
+            .or_else(|| self.reserve_sitting(bn.id, &bn.cabin.seats, &pram_off))?;
         if !bn.cabin.seats[away].seated && bn.cabin.seats[away].wheelchair {
             // (reserve_sitting never takes a bay; this is only belt and braces)
             self.free_seat(bn.id, away);

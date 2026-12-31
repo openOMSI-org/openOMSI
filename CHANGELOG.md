@@ -1002,6 +1002,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The rear section of AI buses and trams shows its number and destination again**: it stayed blank or kept
+  the first text on vehicles whose rear part shares the front's scripts, and on coupled cars (#5734).
+- **Passengers no longer knock while the door is opening**: a slow swinging door only counted as open at the
+  end of its travel (#5736, #5569). They also leave you alone while the sign shows no destination, and until
+  the bus you have just taken has driven or opened its doors.
+- **The answers to a passenger's question can be put on a controller button** (#5704).
+- **Sound comes back after Windows changes the output device**, as when a Bluetooth speaker connects or
+  disconnects (#5726).
+- **Prams no longer stand in the aisle**: where a bus has no place for one at the side, the passenger folds it
+  and sits down, or waits for the next bus (#5719).
+- **The navigator and the city map no longer hold the picture up when they first open**: their ground is made
+  in the background and appears a moment later (#5713).
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a

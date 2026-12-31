@@ -579,7 +579,7 @@ impl Navigator {
                     || (r.lanes_seen != lanes_now && self.time - r.built_at > 1.5)
             }
         };
-        // (on a worker when the map's network is there; the picture keeps the old part meanwhile)
+        // (on a worker; the picture keeps the old part meanwhile)
         let mut built = None;
         if let Some(job) = self.panel_job.as_ref() {
             match job.poll() {
@@ -636,33 +636,17 @@ impl Navigator {
                 (2.0 * zoom * (FOV.to_radians() as f64 * 0.5).tan() / map.h.max(1.0) as f64) as f32;
             let paved = !self.classic_2d;
             let models = (!self.classic_2d).then_some(PANEL_MODELS);
-            if self.global.is_some() {
-                let pal2 = *pal;
-                let device = renderer.device.clone();
-                self.panel_job = Some(super::build::Job::start(
-                    (look_key, lanes_now, reach),
-                    move || {
-                        super::build::build(
-                            &parts, anchor, reach, &pal2, look, paved, models, true, mpp,
-                        )
-                        .made_on(&device)
-                    },
-                ));
-            } else {
-                let mut b =
-                    super::build::build(&parts, anchor, reach, pal, look, paved, models, true, mpp);
-                let [_, houses @ ..] = b.counts;
-                self.roads = Some(Roads {
-                    look: look_key,
-                    reach,
-                    anchor,
-                    lanes_seen: lanes_now,
-                    houses,
-                    runs: std::mem::take(&mut b.runs),
-                    built_at: self.time,
-                });
-                built = Some(b);
-            }
+            let pal2 = *pal;
+            let device = renderer.device.clone();
+            self.panel_job = Some(super::build::Job::start(
+                (look_key, lanes_now, reach),
+                move || {
+                    super::build::build(
+                        &parts, anchor, reach, &pal2, look, paved, models, true, mpp,
+                    )
+                    .made_on(&device)
+                },
+            ));
         }
         built
     }
