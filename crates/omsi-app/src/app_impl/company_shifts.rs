@@ -63,7 +63,13 @@ impl App {
                 self.set_clock_for(&d);
                 self.menus.game_panels.company.next = Some((d, DATE_SETTLES));
             }
-            News::Ended => crate::game_lists::end_duty(self),
+            News::Ended { line, tour } => {
+                let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+                let duty = self.session.duty.as_ref();
+                if duty.is_some_and(|d| same(&d.line, &line) && same(&d.tour, &tour)) {
+                    crate::game_lists::end_duty(self);
+                }
+            }
         }
         if self.menus.game_menu.is_some() && self.menus.list_kind == Some(ListKind::CompanyShifts) {
             self.refresh_list();

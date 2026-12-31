@@ -34,15 +34,19 @@ pub enum News {
     Look,
     Drive(Drive),
     /// The shift is over.
-    Ended,
+    Ended {
+        line: String,
+        tour: String,
+    },
 }
 
 #[derive(Default)]
-struct Seen {
+pub(super) struct Seen {
     /// The company's number, its name and a duty of the player there.
-    duties: Vec<(String, String, Duty)>,
+    pub(super) duties: Vec<(String, String, Duty)>,
     /// The duty on the road and how many of its trips are done.
-    on: Option<(String, usize)>,
+    pub(super) on: Option<(String, usize)>,
+    pub(super) wrong: Option<String>,
 }
 
 type Told = (Option<News>, Option<i64>, Seen);
@@ -75,7 +79,11 @@ impl Shifts {
                 let dir = core::data_dir();
                 let told = Player::of(&dir).and_then(|me| {
                     let (news, paid) = what(&me)?;
-                    Ok((news, paid, me.shifts()?))
+                    let seen = me.shifts().unwrap_or_else(|why| Seen {
+                        wrong: Some(why),
+                        ..Default::default()
+                    });
+                    Ok((news, paid, seen))
                 });
                 let _ = tx.send(told);
             });
@@ -93,7 +101,11 @@ impl Shifts {
     pub fn run(&mut self, action: &str) {
         let action = action.trim();
         if action == "end" {
-            return self.ask(|me| Ok((Some(News::Ended), Some(me.end()?))));
+            return self.ask(|me| {
+                let Duty { shift, pay, .. } = me.end()?;
+                let (line, tour) = (shift.line, shift.number);
+                Ok((Some(News::Ended { line, tour }), Some(pay)))
+            });
         }
         let Some((id, duty)) = action.split_once(' ') else {
             return;
@@ -114,7 +126,8 @@ impl Shifts {
         };
         self.asked = None;
         match told {
-            Ok((news, paid, seen)) => {
+            Ok((news, paid, mut seen)) => {
+                self.wrong = seen.wrong.take();
                 (self.seen, self.paid) = (seen, paid);
                 Some(news.unwrap_or(News::Look))
             }
@@ -210,30 +223,47 @@ fn board_of(told: &Value) -> Vec<Duty> {
 }
 
 impl Player<'_> {
-    fn end(&self) -> Result<i64, String> {
+    fn end(&self) -> Result<Duty, String> {
         let on = self.on_duty()?;
         let told = self.end_duty()?;
         let paid = board_of(&told).into_iter().find(|d| on["duty"] == d.id);
-        Ok(paid.map_or(0, |d| d.pay))
+        Ok(paid.unwrap_or_default())
     }
 
-    /// What the player has to drive, in all their companies, the next one first.
-    fn shifts(&self) -> Result<Seen, String> {
-        let mut duties = Vec::new();
-        for j in joined(self.dir)?.iter().filter(|j| !j.waiting) {
-            let told = self.ask(&j.id, None)?;
-            let mine = board_of(&told)
-                .into_iter()
-                .filter(|d| d.open() && told["me"] == d.member.as_str());
-            duties.extend(mine.map(|d| (j.id.clone(), j.name.clone(), d)));
+    /// What the player has to drive, in all their companies, the next one first. A company that
+    /// does not answer hides no other.
+    pub(super) fn shifts(&self) -> Result<Seen, String> {
+        let mut seen = Seen::default();
+        let mut ids: Vec<String> = joined(self.dir)?
+            .into_iter()
+            .filter(|j| !j.waiting)
+            .map(|j| j.id)
+            .collect();
+        // (left on another device: only its own answer ends the duty here)
+        let on = self.on_duty()?["company"].as_str().map(str::to_string);
+        ids.extend(on.filter(|on| !ids.contains(on)));
+        for id in ids {
+            match self.ask(&id, None) {
+                Ok(told) => {
+                    let name = told["company"]["name"].as_str().unwrap_or_default();
+                    let mine = board_of(&told)
+                        .into_iter()
+                        .filter(|d| d.open() && told["me"] == d.member.as_str());
+                    let mine = mine.map(|d| (id.clone(), name.to_string(), d));
+                    seen.duties.extend(mine);
+                }
+                Err(why) if joined(self.dir)?.iter().any(|j| j.id == id) => seen.wrong = Some(why),
+                // (it is gone, and its shifts with it)
+                Err(_) => {}
+            }
         }
-        duties.sort_by(|(.., a), (.., b)| {
+        seen.duties.sort_by(|(.., a), (.., b)| {
             (a.date.cmp(&b.date)).then(a.shift.start.total_cmp(&b.shift.start))
         });
         let on = self.on_duty()?;
         let done = on["driven"].as_u64().unwrap_or(0) as usize;
-        let on = on["duty"].as_str().map(|d| (d.to_string(), done));
-        Ok(Seen { duties, on })
+        seen.on = on["duty"].as_str().map(|d| (d.to_string(), done));
+        Ok(seen)
     }
 }
 

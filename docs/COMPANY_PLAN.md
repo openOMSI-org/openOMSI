@@ -235,6 +235,8 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [x] In the game: *Company shifts* in the pause menu has the player's own shifts: start the next one on the map that is
       open, end the one on the road and see its pay, without going back to the launcher.
 - [ ] Take a free trip from that page too.
+- [ ] Which trips of a shift were driven: the game counts how many, and the board takes them to be the first ones. Who
+      skips the first trip leaves the last one free to be driven and paid again.
 - [x] Members say when they are free; the dispatcher sees the week.
 - [x] The result goes to the company's home, which pays driver and company once, even if it is sent twice.
 - [x] The days go by with the calendar: hired drivers, Sunday's accounts, a new market each week.

@@ -517,6 +517,38 @@ mod tests {
         assert_eq!(stored::<Key>(&path).unwrap().unwrap().key, "first");
     }
 
+    #[test]
+    fn a_company_that_fails_hides_no_shift_and_one_that_was_left_ends_its_duty() {
+        let dir = folder("shifts");
+        let (base, got) = service(vec![
+            http!("409 No", r#"{"error":"Not now"}"#),
+            http!(
+                "200 OK",
+                r#"{"me":"bob","company":{"name":"Far","board":[{"id":"duty3","member":"bob"},{"id":"duty4","member":"ann"}]}}"#
+            ),
+            http!("403 No", r#"{"error":"You are not a member","gone":true}"#),
+        ]);
+        let me = player(&dir, base);
+        let id = |c: &str| c.repeat(32);
+        let member = |c: &str| Joined {
+            id: id(c),
+            ..Default::default()
+        };
+        save(&dir.join(JOINED), &[member("a"), member("b")]).unwrap();
+        let on = json!({ "company": id("c"), "duty": "duty1", "started": u64::MAX });
+        save(&dir.join("shared-duty.json"), &on).unwrap();
+        let seen = me.shifts().unwrap();
+        assert_eq!(seen.wrong.as_deref(), Some("Not now"));
+        let ids: Vec<_> = seen
+            .duties
+            .iter()
+            .map(|(_, c, d)| (&c[..], &d.id[..]))
+            .collect();
+        assert_eq!(ids, [("Far", "duty3")]);
+        assert!(seen.on.is_none() && me.on_duty().unwrap().is_null());
+        assert_eq!(got.join().unwrap().len(), 3);
+    }
+
     /// Against the real service: `OMSI_COMPANIES_URL=http://127.0.0.1:8787`, started by
     /// `node services/companies/trial.mjs serve`.
     #[test]
