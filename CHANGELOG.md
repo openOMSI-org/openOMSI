@@ -8,9 +8,22 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **Random traffic incidents** (off by default): choose *Off / Low / Medium / High* to occasionally place a
-  breakdown, accident, or temporary lane closure on a street lane with a barrier until it clears; AI traffic
-  merges around it on multi-lane roads or waits behind it on single-lane roads.
+- **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
+  is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
+  button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.
+- **Buttons that are on stay see-through on the phone's screen**: a coloured icon and edge instead of a solid
+  block of colour.
+- **Messages keep out of the way on the phone's screen**: they stand at the very top, between the buttons, smaller
+  and see-through, instead of over the road.
+- **The headlight flash ends when you let go**: with the headlights on, some buses stayed at high beam.
+- **Automatic gearbox as a small lever on the phone's screen**: slide it or tap R, N or D. It takes less room
+  than the three buttons and shows the gear the bus is really in.
+- **Gentler screen pedals**: a light press does a little less, and the green and red are fainter and follow the
+  shape of the pedal.
+- **One program less in the download**: `openomsi-launcher` is gone. Its terminal commands are in
+  `openomsi-launcher-app --cli`; start the game with `openomsi` as before.
+- **Less left on the disk**: update downloads that were never installed are deleted once they are out of date, and
+  so are the small files every drive left in the settings folder. The Linux program is much smaller.
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
@@ -20,6 +33,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
+- **High quality passengers on Android** (off by default): *Settings → Passengers → Character models* works on
+  phones and tablets now, with twelve different people. They are downloaded once (about 250 MB).
 - **Lost property** (off by default): now and then a passenger leaves an umbrella, a bag or a phone on their
   seat. Walk through the bus and click it to pick it up; it is handed in at the end of the duty.
 - **Pupils on school days** (off by default): small groups ride to school in the morning and home after
@@ -1011,6 +1026,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
+  or a stair of the bus, with the natural animations (#5751).
+- **The wipers clear the windscreen of the Urbanway 18** and of other buses whose files give a body
+  much shorter than it is: drops that no wiper reached lay on the glass (#5734).
+- **openOMSI's bicycle is no longer among the vehicles you can drive**: it is only there for the traffic.
 - **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
   outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
   game you closed yourself, or that ended with Windows, no longer sends one.

@@ -8,7 +8,7 @@ use super::is_rain_layer;
 const BONNET: f32 = 0.7;
 
 /// The furthest a pane may stand out of the `[boundingbox]` and still be taken in (m).
-const REACH: f32 = 1.0;
+const REACH: f32 = 2.0;
 
 impl VehicleType {
     /// `body_box`, its ends moved out to the panes that stand beyond them. Some mods declare a
@@ -183,6 +183,15 @@ mod tests {
         // the declared box stays the body's
         let ty = bus(&[(5.6, 5.83, rain())]);
         assert_eq!(ty.body_box(), ty.def.bounding_box);
+    }
+
+    #[test]
+    fn a_windscreen_well_ahead_of_a_much_shorter_box_is_still_the_vehicles_own() {
+        // the Urbanway 18's box ends 1.3 m behind its windscreen (#5734)
+        let mut ty = bus(&[(5.72, 5.94, rain())]);
+        ty.def.bounding_box = Some([2.52, 9.273, 2.4, 0.0, 0.0, 1.7]);
+        let bb = ty.glazed_box().unwrap();
+        assert!((bb[4] + bb[1] * 0.5 - 5.94).abs() < 1e-4, "{bb:?}");
     }
 
     #[test]

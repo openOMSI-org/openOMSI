@@ -11,7 +11,7 @@
 use omsi_plugin::ui::{Align, Element, Kind, Panel, Rgba, RowAlign, UiState, Weight};
 use omsi_ui::theme::Palette;
 
-mod bus_tiles;
+pub(crate) mod bus_tiles;
 mod dest_form;
 pub(crate) mod device_editor;
 mod follow_vehicle;

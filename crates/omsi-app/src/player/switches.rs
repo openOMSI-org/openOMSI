@@ -42,6 +42,7 @@ impl Player {
                 }
                 QueuedTriggerRelease::Engine(a) => self.fire_queued_trigger_off(a.name()),
                 QueuedTriggerRelease::HighBeamFlash => self.high_beam_flash(false),
+                QueuedTriggerRelease::HighBeamLatched => self.unlatch_high_beam(),
             };
         }
     }
