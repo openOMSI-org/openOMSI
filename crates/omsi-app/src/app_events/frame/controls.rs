@@ -222,6 +222,7 @@ impl App {
                 .map(|p| p.vehicle.physics.controls.throttle.clamp(0.0, 1.0))
                 .unwrap_or(0.0),
             micro: 0.0,
+            lock_at: 0.0,
             dt,
         });
         // (#3555) the same shaking on the cab's wheel, for the eye

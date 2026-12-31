@@ -229,12 +229,7 @@ pub struct Renderer {
     /// its own depth laid first (see `encode_prefill`), so that its costly shading runs
     /// once per visible surface.
     prepass_msaa_pipelines: Option<[wgpu::RenderPipeline; 6]>,
-    /// The plain picture lays its depth first (`pipelines::scene::plain_prefill`), and the
-    /// pipelines above are made for its format: a renderer without Enhanced.
-    plain_prefill: bool,
-    /// Enhanced at one sample lays its depth in the main pass where an excavation is in view
-    /// (see `pipelines::scene::single_prefill`).
-    single_prefill: bool,
+    early_depth: pipelines::scene::EarlyDepth,
     prepass_eye_pipelines: Option<[wgpu::RenderPipeline; 6]>,
     pane_mask: Option<pipelines::scene::PaneMaskPipelines>,
     pane_depth: Option<((u32, u32), wgpu::TextureView, wgpu::BindGroup)>,

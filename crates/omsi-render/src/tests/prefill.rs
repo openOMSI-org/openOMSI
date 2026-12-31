@@ -519,8 +519,8 @@ fn an_excavation_is_prefilled_at_1x_only_where_it_pays() {
             .is_some_and(|n| *n > 0.0)
     };
     assert_eq!(prefilled(&mut renderer), cfg!(target_vendor = "apple"));
-    renderer.single_prefill = crate::pipelines::scene::single_prefill(0x10de);
+    renderer.early_depth.single = crate::pipelines::scene::single_prefill(0x10de);
     assert!(prefilled(&mut renderer), "NVIDIA cards gain");
-    renderer.single_prefill = crate::pipelines::scene::single_prefill(0x1002);
+    renderer.early_depth.single = crate::pipelines::scene::single_prefill(0x1002);
     assert_eq!(prefilled(&mut renderer), cfg!(target_vendor = "apple"));
 }

@@ -81,11 +81,12 @@ fn quad([x0, x1]: [f32; 2], y: f32) -> MeshData {
 
 const GREY: [f32; 4] = [0.05, 0.05, 0.05, 1.0];
 
-/// A wall over the whole picture, 5 m ahead.
-fn add_wall(r: &Renderer, scene: &mut Scene) {
+/// A wall over the whole picture, 5 m ahead and `nearer` m closer.
+fn add_wall(r: &Renderer, scene: &mut Scene, nearer: f64) {
     let mesh = r.add_mesh(scene, &quad([-20.0, 20.0], 5.0));
     let grey = r.add_material(scene, None, AlphaMode::Opaque, GREY, true);
-    r.add_instance(scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![grey]);
+    let at = DVec3::new(0.0, -nearer, 0.0);
+    r.add_instance(scene, mesh, at, Mat4::IDENTITY, vec![grey]);
 }
 
 /// A bus over the left half of the picture, 5 m ahead, that lists a pane which writes depth
@@ -112,7 +113,7 @@ fn a_lamp_outside_the_picture_is_tested_at_its_edge() {
     let mut lit = |wall: bool, x: f64| {
         let mut scene = r.new_scene();
         if wall {
-            add_wall(&r, &mut scene);
+            add_wall(&r, &mut scene, 0.0);
         }
         let mut shot = |coronas| {
             scene.coronas = coronas;
@@ -134,13 +135,42 @@ fn a_lamp_outside_the_picture_is_tested_at_its_edge() {
     }
 }
 
+/// #5739: a warning lamp's glow showed through the steering wheel in front of it.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_dashboard_lamp_hides_behind_the_steering_wheel_but_not_its_own_glass() {
+    let mut r = renderer();
+    let mut lit = |wall: f64| {
+        let mut scene = r.new_scene();
+        add_wall(&r, &mut scene, 5.0 - wall);
+        let mut shot = |coronas| {
+            scene.coronas = coronas;
+            r.render_to_image(&mut scene, SIZE, SIZE, &camera(), &night())
+                .unwrap()
+        };
+        let lamp = Corona {
+            position: DVec3::new(0.0, 0.8, 0.0),
+            size: 0.4,
+            brightness: 1.0,
+            ..Default::default()
+        };
+        let (dark, lamp) = (shot(vec![]), shot(vec![lamp]));
+        dark.iter()
+            .zip(&lamp)
+            .filter(|(a, b)| a.abs_diff(**b) > 3)
+            .count()
+    };
+    assert_eq!(lit(0.65), 0, "through the steering wheel");
+    assert!(lit(0.77) > 50, "behind its own glass");
+}
+
 /// #5048: the first eye alone took the sight test and drew its glares over the scene.
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn both_eyes_draw_the_same_glare() {
     let mut r = renderer();
     let mut scene = r.new_scene();
-    add_wall(&r, &mut scene);
+    add_wall(&r, &mut scene, 0.0);
     scene.coronas = vec![lamp(0.0)];
     let texture = r.add_render_texture(&mut scene, SIZE, SIZE);
     let view = scene.textures[texture].view.clone();

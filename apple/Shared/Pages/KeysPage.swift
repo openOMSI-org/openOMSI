@@ -118,7 +118,7 @@ enum Keys {
     }
 
     static func gameOnly(_ a: String) -> Bool {
-        a.range(of: "^(vr_|chat_|view_|door_[1-4]$|doors_all$|doors_release$|gear_(up|down)$|sim_pause$|open_menu$|screenshot$|photo_mode$|clean_screen$|get_up$|quicksave$|toggel_|exit$|voice_radio$|voice_nearby$|pax_door_request$|head_tracking_recenter$)", options: .regularExpression) != nil
+        a.range(of: "^(vr_|chat_|view_|door_[1-4]$|doors_all$|doors_release$|gear_(up|down)$|sim_pause$|open_menu$|screenshot$|photo_mode$|clean_screen$|get_up$|quicksave$|toggel_|exit$|voice_radio$|voice_nearby$|pax_door_request$|head_tracking_recenter$|wave$|timetable$|timetable_camera$|cabin_temperature$|answer_[1-3]$)", options: .regularExpression) != nil
     }
 }
 

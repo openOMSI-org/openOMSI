@@ -658,8 +658,6 @@ pub(crate) struct Prepass {
     pub msaa_pipelines: Option<[wgpu::RenderPipeline; 6]>,
     pub eye_pipelines: Option<[wgpu::RenderPipeline; 6]>,
     pub pane_mask: Option<PaneMaskPipelines>,
-    /// (see `single_prefill`)
-    pub single_prefill: bool,
 }
 
 pub(crate) const PANE_MASK_TEXTURES: u32 = 17;
@@ -691,6 +689,23 @@ pub(crate) fn plain_prefill() -> bool {
 /// a 680M paid more on the processor than they saved (#2654). Other makes are not measured.
 pub(crate) fn single_prefill(vendor: u32) -> bool {
     cfg!(target_vendor = "apple") || vendor == 0x10de
+}
+
+/// Which pictures lay their depth in the main pass although they have one sample.
+pub(crate) struct EarlyDepth {
+    /// The plain picture (see `plain_prefill`), in a renderer without Enhanced.
+    pub plain: bool,
+    /// Enhanced where an excavation is in view (see `single_prefill`).
+    pub single: bool,
+}
+
+impl EarlyDepth {
+    pub fn new(plain_renderer: bool, device: &wgpu::Device) -> Self {
+        Self {
+            plain: plain_renderer && plain_prefill(),
+            single: single_prefill(device.adapter_info().vendor),
+        }
+    }
 }
 
 pub(crate) fn prepass(
@@ -744,7 +759,6 @@ pub(crate) fn prepass(
         msaa_pipelines,
         eye_pipelines,
         pane_mask,
-        single_prefill: single_prefill(device.adapter_info().vendor),
     }
 }
 

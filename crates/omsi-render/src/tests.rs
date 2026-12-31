@@ -1563,7 +1563,7 @@ fn presurface_reveals_excavation_before_terrain_is_drawn() {
             // Still check the excavation pixels on every backend below.
             assert_eq!(
                 renderer.counts.borrow().get(key).copied().unwrap_or(0.0) > 0.0,
-                renderer.options.msaa > 1 || renderer.single_prefill,
+                renderer.options.msaa > 1 || renderer.early_depth.single,
                 "unexpected excavation prefill for {msaa}x MSAA"
             );
         }

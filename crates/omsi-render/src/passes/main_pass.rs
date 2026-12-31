@@ -36,7 +36,7 @@ impl Renderer {
             return f.prepass_on;
         }
         f.with_overlays
-            && self.plain_prefill
+            && self.early_depth.plain
             && !f.masked_frame
             && (self.options.msaa > 1 || !f.prepass_on)
             && !f.env.no_msaa_prepass
