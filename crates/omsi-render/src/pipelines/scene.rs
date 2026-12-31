@@ -677,10 +677,10 @@ pub(crate) struct PaneMaskPipelines {
 
 const PREPASS_SOLID: u8 = 3;
 
-/// Whether the plain pictures lay their depth first: a Mali gains, a computer lost in a small
-/// window.
+/// Whether the plain pictures lay their depth first (Apple's own hidden-surface removal does it
+/// better).
 pub(crate) fn plain_prefill() -> bool {
-    cfg!(any(test, target_os = "android")) || omsi_cfg::flags::OMSI_PLAIN_PREPASS.is_set()
+    cfg!(any(test, not(target_vendor = "apple"))) || omsi_cfg::flags::OMSI_PLAIN_PREPASS.is_set()
 }
 
 pub(crate) fn prepass(
