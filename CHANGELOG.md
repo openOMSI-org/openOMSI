@@ -1805,6 +1805,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The indicator button works at the first press after a turn on the Citaro C2 and the
   Urbino II**: when the bus had cancelled the indicator itself, the button that switches it on and
   off had to be pressed twice. The game now reads the lever of these buses' scripts.
+- **Realistic road model (development only): buses understeer instead of steering neutrally**:
+  each axle's cornering stiffness comes from a measured city-bus tyre, twin tyres on a bus's driven
+  and centre axles (by the axle's role, not its width), and the steering gives under the side force
+  like a spring, by a truck handbook's calculated value. Every axle had nearly the same stiffness
+  per newton, so the bus steered neutrally. Empty, the NL202 now understeers 3 to 3.5 °/g and the
+  SD200 and SD202 about 4, where two reports on one measured 12 m bus give 2.3 to 3.6 and 3.2 to
+  5.1. An articulated bus sways longer after a jerk at the wheel at high speed; with the damper in
+  its joint the NG272 stays calm. OMSI 2's road physics are unchanged.
 
 ## 0.3.60
 
