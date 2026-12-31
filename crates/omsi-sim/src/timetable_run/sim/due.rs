@@ -3,7 +3,6 @@
 //! bus has passed there.
 
 use super::*;
-use std::borrow::Cow;
 
 impl ScheduleSim {
     /// [`ScheduleSim::due_trips`] with no bus known to have passed anywhere.
@@ -32,13 +31,13 @@ impl ScheduleSim {
     }
 
     pub(super) fn due_with(&self, day_time: f64, buses: TourBuses) -> DueTrips {
-        let mut names: Vec<Cow<str>> = Vec::new();
+        let mut names: Vec<Arc<str>> = Vec::new();
         let mut numbers: HashMap<&str, usize> = HashMap::new();
         let mut of_stop: HashMap<i64, usize> = HashMap::new();
         for b in &self.data.bus_stops {
             of_stop.entry(b.object_id).or_insert_with(|| {
                 *numbers.entry(b.name.trim()).or_insert_with_key(|name| {
-                    names.push(Cow::Borrowed(name));
+                    names.push(Arc::from(*name));
                     names.len() - 1
                 })
             });
@@ -74,7 +73,7 @@ impl ScheduleSim {
                 .iter()
                 .map(|id| {
                     *of_stop.entry(*id).or_insert_with(|| {
-                        names.push(Cow::Owned(id.to_string()));
+                        names.push(id.to_string().into());
                         names.len() - 1
                     })
                 })
@@ -108,7 +107,7 @@ impl ScheduleSim {
                     listed.resize(names.len(), false);
                     for to in goes_on {
                         if !std::mem::replace(&mut listed[to], true) {
-                            set.insert(names[to].to_string());
+                            set.insert(names[to].clone());
                         }
                     }
                 }
@@ -331,7 +330,7 @@ mod tests {
         let now = sim.day_base + 36_000.0;
         let due = sim.due_with(now, TourBuses::default());
         let to = due.get(&42).unwrap();
-        assert_eq!(to.iter().collect::<Vec<_>>(), ["Harbour"]);
+        assert_eq!(to.iter().map(|n| &**n).collect::<Vec<_>>(), ["Harbour"]);
         sim.closed_stops.insert(44, Default::default());
         let due = sim.due_with(now, TourBuses::default());
         assert!(due.get(&42).unwrap().is_empty());
