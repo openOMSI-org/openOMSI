@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "A szerver egyik adminja elutasította a buszodat ({name}): a többiek egy másikat látnak helyette"
 "Keep cursor at steering point": "A kurzor maradjon a kormányzás helyén"
 "When mouse steering ends": "Az egérkormányzás kikapcsolásakor"
+"Random traffic incidents": "Véletlenszerű forgalmi események"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Időnként műszaki hibát, balesetet vagy ideiglenes sávlezárást idéz elő, amely a feloldásig elzár egy sávot"

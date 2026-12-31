@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Random traffic incidents** (off by default): choose *Off / Low / Medium / High* to occasionally place a
+  breakdown, accident, or temporary lane closure on a street lane with a barrier until it clears; AI traffic
+  merges around it on multi-lane roads or waits behind it on single-lane roads.
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.

@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Een beheerder van deze server heeft je bus ({name}) geweigerd: de anderen zien er een andere voor in de plaats"
 "Keep cursor at steering point": "Cursor op het stuurpunt laten staan"
 "When mouse steering ends": "Bij uitschakelen van muisbesturing"
+"Random traffic incidents": "Willekeurige verkeersincidenten"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Laat af en toe een pechgeval, ongeval of tijdelijke rijstrookafsluiting verschijnen die een rijstrook blokkeert tot deze vrij is"

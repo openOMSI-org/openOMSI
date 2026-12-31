@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un administrateur de ce serveur a refusé votre bus ({name}) : les autres en voient un autre à sa place"
 "Keep cursor at steering point": "Garder le curseur au point de braquage"
 "When mouse steering ends": "À la désactivation de la conduite à la souris"
+"Random traffic incidents": "Incidents de circulation aléatoires"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Provoque parfois une panne, un accident ou une fermeture temporaire qui bloque une voie jusqu’à son dégagement"

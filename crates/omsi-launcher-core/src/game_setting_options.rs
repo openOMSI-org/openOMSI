@@ -78,6 +78,13 @@ const COLOUR_VISION: [(&str, &str); 3] = [
     ("blue_yellow", "Blue and yellow"),
 ];
 
+const AI_INCIDENTS: [(&str, &str); 4] = [
+    ("off", "Off"),
+    ("low", "Low"),
+    ("medium", "Medium"),
+    ("high", "High"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
@@ -284,6 +291,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         "parking_aid" => PARKING_AID.to_vec(),
         "time_format" => vec![("24h", "24-hour"), ("12h", "12-hour (AM/PM)")],
         "colour_vision" => COLOUR_VISION.to_vec(),
+        "ai_incidents" => AI_INCIDENTS.to_vec(),
         "units" => vec![
             ("metric", "Metric (km/h, km, °C)"),
             ("uk", "British (mph, miles, yards, °C)"),

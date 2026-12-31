@@ -1011,6 +1011,7 @@ fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String
     [
         pick("ai_unsched_factor", "Random traffic", later),
         slider_row(app, "ai_recklessness", "AI driver recklessness", "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded", &|v| if v < 1.0 { "Off".to_string() } else { format!("{v:.0}%") }),
+        pick("ai_incidents", "Random traffic incidents", "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears"),
         pick("ai_traffic_00", "Traffic at 00:00", later),
         pick("ai_traffic_06", "Traffic at 06:00", later),
         pick("ai_traffic_09", "Traffic at 09:00", later),

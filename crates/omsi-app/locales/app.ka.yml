@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ამ სერვერის ადმინმა უარყო თქვენი ავტობუსი ({name}): სხვები მის ადგილას სხვას ხედავენ"
 "Keep cursor at steering point": "კურსორის დატოვება მართვის წერტილში"
 "When mouse steering ends": "მაუსით მართვის გამორთვისას"
+"Random traffic incidents": "შემთხვევითი საგზაო ინციდენტები"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "დროდადრო ქმნის გაუმართაობას, ავარიას ან ზოლის დროებით ჩაკეტვას, რომელიც ზოლს გათავისუფლებამდე ბლოკავს"
