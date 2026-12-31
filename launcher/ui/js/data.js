@@ -464,14 +464,17 @@ export async function loadIbis(trip = ibisTrip) {
   ibisTrip = trip;
   const c = S.choice;
   const hof = /\.(bus|ovh)/i.test(dutyHof()) ? '' : dutyHof();
-  const base = c.free || !c.line || !c.bus ? '' : `${c.bus}|${hof}|${c.line}`;
+  // the trip's own line (its number, "452"): a line group's name ("OLG und Subs Schule") is
+  // not what the IBIS is typed with (#5724)
+  const line = trip?.line?.trim() || c.line;
+  const base = c.free || !c.line || !c.bus ? '' : `${c.bus}|${hof}|${line}`;
   const stops = trip?.stops.map((x) => x.name) || [];
   const key = base && `${base}|${trip?.terminus || ''}|${stops.join('|')}`;
   if (key === ibisAsked) return;
   if (!key || !ibisAsked.startsWith(`${base}|`)) set({ ibis: null });
   ibisAsked = key;
   if (!key) return;
-  const ibis = await call('ibis', { bus: c.bus, hof, line: c.line, terminus: trip?.terminus || '', stops }).then((info) => ({ info }), (e) => ({ error: e.message || String(e) }));
+  const ibis = await call('ibis', { bus: c.bus, hof, line, terminus: trip?.terminus || '', stops }).then((info) => ({ info }), (e) => ({ error: e.message || String(e) }));
   if (ibisAsked !== key) return;
   if ('error' in ibis) ibisAsked = '';
   set({ ibis });
