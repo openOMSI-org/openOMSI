@@ -348,6 +348,7 @@ fn main() {
             }
             remember_screen(&window.as_ref().window());
             webkit::watch_first_frame();
+            window_size::watch_page(window.clone());
             commands::start_watch(app.handle().clone());
             if !selftest() {
                 discord::start();

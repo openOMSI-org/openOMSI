@@ -112,6 +112,24 @@ pub fn set_assistant(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<(
     Ok(())
 }
 
+/// The page draws the title bar: without a page the system's own has to close the window.
+pub fn page_missing(window: &tauri::WebviewWindow) {
+    if !crate::PAGE_READY.load(Ordering::Relaxed) {
+        let _ = window.set_decorations(true);
+    }
+}
+
+pub fn page_drawn(window: &tauri::WebviewWindow) {
+    let _ = window.set_decorations(SYSTEM_FRAME && !IN_ASSISTANT.load(Ordering::Relaxed));
+}
+
+pub fn watch_page(window: tauri::WebviewWindow) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(10));
+        page_missing(&window);
+    });
+}
+
 pub fn save(window: &tauri::Window) {
     // (Windows reports a minimised window as 0x0 and not maximised)
     if crate::selftest()
