@@ -119,6 +119,27 @@ fn it_keeps_to_its_lane_round_a_bend() {
 }
 
 #[test]
+fn it_drives_from_a_stand_outside_the_track_to_the_first_call() {
+    let f = Fixture::new();
+    let t = traffic(&f, way_round_a_bend());
+    let mut b = bus_at(265.0);
+    let mut a = Autopilot::new(vec![2]);
+    let mut due = due_at(DVec3::new(70.0, 322.5, 0.0), false);
+    due.call = (0, 0);
+    for _ in 0..(90.0 / DT) as usize {
+        let d = a
+            .step(&t, &b, Some(&due), DT)
+            .expect("the stand joins the track");
+        drive(&mut b, &d);
+        if b.doors_open {
+            assert!((b.position.x + b.front as f64 - due.position.x).abs() < 4.0);
+            return;
+        }
+    }
+    panic!("missed the first call");
+}
+
+#[test]
 fn it_calls_at_a_stop_and_goes_on() {
     let f = Fixture::new();
     let t = traffic(&f, way_round_a_bend());
@@ -573,4 +594,84 @@ fn it_does_not_leave_with_the_ramp_out() {
     }
     assert!(out_at.is_some(), "no doors");
     assert!((b.position - stood).length() > 20.0, "it is still there");
+}
+
+/// The exit from a stand bends into the through lane. The two paths meet at
+/// their ends, so this is not an explicit change onto a parallel lane.
+#[test]
+fn the_bus_leaves_a_stand_without_trapping_a_passing_car() {
+    let fixture = Fixture::new();
+    for side in [-1.0, 1.0] {
+        for start in [20., 25., 30., 35., 40., 45., 50., 55., 60.] {
+            let x = 2.55 * side;
+            let exit = (0..=20)
+                .map(|k| {
+                    let t = k as f64 / 20.0;
+                    DVec3::new(x * t * t * (3.0 - 2.0 * t), 58.0 + 20.0 * t, 0.0)
+                })
+                .collect();
+            let lanes = vec![
+                road(0.0, 35.0, 0.0, 23.0, 0.0),
+                LaneBuilder::polyline(exit, LaneKind::Street, 3.1),
+                road(x, 0.0, 0.0, 78.0, 0.0),
+                road(x, 78.0, 0.0, 400.0, 0.0),
+            ];
+            let mut t = traffic(&fixture, net_of(lanes, &[]));
+            add_car(&mut t, &fixture, 2, start, 0xa1, Some(9.0));
+            t.cars[0].state.front = 2.3;
+            t.cars[0].state.rear = 2.3;
+            t.cars[0].half_width = 0.92;
+            t.cars[0].fresh = 0.0;
+            let mut bus = bus_at(50.0);
+            let mut pilot = Autopilot::new(vec![0, 1, 3]);
+            let stop = due_at(DVec3::new(x, 128.0, 0.0), false);
+            for _ in 0..(45.0 / DT) as usize {
+                let player = (
+                    bus.position,
+                    bus.heading,
+                    bus.front,
+                    bus.half_width,
+                    bus.speed,
+                );
+                t.tick(DT, Some(player));
+                let drive_cmd = pilot.step(&t, &bus, Some(&stop), DT).unwrap();
+                drive(&mut bus, &drive_cmd);
+                let body = Obb::vehicle(
+                    bus.position.truncate(),
+                    bus.heading,
+                    bus.front as f64,
+                    bus.rear as f64,
+                    bus.half_width as f64,
+                );
+                assert!(
+                    !t.footprints().iter().any(|f| f.obb().overlaps_plan(&body)),
+                    "hit the car starting at {start} on side {side} at t={}",
+                    t.time
+                );
+                if bus.doors_open {
+                    break;
+                }
+            }
+            assert!(
+                bus.doors_open,
+                "car from {start} on side {side}, bus at {:?}, car at {:?}",
+                bus.position,
+                t.cars.first().map(|c| c.vehicle.position)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_car_passing_on_a_separate_lane_does_not_hold_the_bus() {
+    let f = Fixture::new();
+    let lanes = vec![
+        road(0.0, 0.0, 0.0, 200.0, 0.0),
+        road(3.5, 0.0, 0.0, 200.0, 0.0),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[]));
+    add_car(&mut t, &f, 1, 28.0, 0xa1, Some(10.0));
+    let mut pilot = Autopilot::new(vec![0]);
+    let d = pilot.step(&t, &bus_at(30.0), None, DT).unwrap();
+    assert!(d.throttle > 0.0 && d.brake == 0.0);
 }

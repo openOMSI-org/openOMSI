@@ -176,7 +176,7 @@ impl Schedule {
             mut stops,
             served,
         } = p;
-        let Some(choice) = self.sim.choose(i, &*world.data()) else {
+        let Some(choice) = self.sim.choose_for_spawn(i, &*world.data(), traffic) else {
             log::warn!(
                 "trip {trip_name}: no vehicles for AI group '{}'",
                 self.sim.departure_ai_group(i)

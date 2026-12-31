@@ -57,6 +57,9 @@ impl crate::people::World for WorldData {
 }
 
 impl TimetableWorld for WorldData {
+    fn layover_service_trip(&self) -> bool {
+        self.map.layover_service_trip
+    }
     fn root(&self) -> &Path {
         &self.map.root
     }

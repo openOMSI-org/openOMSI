@@ -189,6 +189,11 @@ impl TrafficSim {
         car.state.planned_next = None;
         car.state.ahead.clear();
         car.state.plan_next(net);
+        // The time spent at the end of the last trip is a scheduled layover.
+        // Carrying it into this trip makes the bus give up as it pulls out.
+        car.stopped = 0.0;
+        car.crawl = 0.0;
+        car.progress = (car.state.odometer, 0.0);
         car.gone = false;
         let stops = stops
             .into_iter()
@@ -244,9 +249,36 @@ impl TrafficSim {
         true
     }
 
+    /// Use the depot's service destination without changing the bus's duty.
+    pub(crate) fn show_service_trip(&mut self, ci: usize) {
+        let car = &mut self.cars[ci];
+        if !car.is_bus() || car.is_rail() {
+            return;
+        }
+        let v = &mut car.vehicle;
+        let Some(hof) = v.host.hof.clone() else {
+            return;
+        };
+        let service = hof.service_trip.trim();
+        if service.is_empty() {
+            return;
+        }
+        let Some(ti) = crate::timetable_run::find_terminus(&hof, service) else {
+            return;
+        };
+        if v.var("AI_target_index") == Some(ti as f32) && v.str_var("SetLineTo").is_empty() {
+            return;
+        }
+        if let Some(k) = v.ty.program.str_var("Linie") {
+            v.state.str_vars[k as usize].clear();
+        }
+        crate::timetable_run::set_ai_destination_at(v, &hof, "", ti, &[]);
+    }
+
     /// Let timetable bus `ci` go at the end of its trip: it drives on as other traffic and
     /// is taken off as soon as nobody sees it.
     pub fn release(&mut self, ci: usize) {
+        self.show_service_trip(ci);
         let kept = self.kept(ci);
         let net = &self.net;
         let car = &mut self.cars[ci];

@@ -3,6 +3,22 @@
 
 use super::*;
 
+fn later_leg(leg: usize, placed: usize, leave: &[f64], now: f64) -> Option<f64> {
+    leave
+        .get(placed)
+        .copied()
+        .filter(|&t| placed > leg && t > now)
+}
+
+#[test]
+fn absent_links_do_not_send_a_bus_straight_to_its_last_stop() {
+    let departures = [0.0, 300.0, 900.0, 2400.0, 2490.0];
+    assert_eq!(later_leg(0, 3, &departures, 100.0), Some(2400.0));
+    assert_eq!(later_leg(3, 3, &departures, 2400.0), None);
+    assert_eq!(later_leg(0, 0, &departures, -30.0), None);
+    assert_eq!(later_leg(1, 2, &departures, 900.0), None);
+}
+
 impl ScheduleSim {
     /// Where departure `i`'s bus is put on the road at `day_time`: the part of its route
     /// the loaded tiles have, with its stops placed on it - or why it is not put on the road
@@ -120,6 +136,16 @@ impl ScheduleSim {
         let Some((at, offset)) = step_at(&steps, &slots, &est, leg, frac) else {
             return Err(Placed::Drop);
         };
+        // A missing station link can move step_at to a much later leg. Its
+        // first loaded lane is not a shortcut to the terminus. Wait for that
+        // leg's timetable before putting a new bus on the road there.
+        if onto.is_none()
+            && !track
+            && let Some(retry) = later_leg(leg, steps[at].leg, &leave, day_time)
+        {
+            self.retry_at.insert(i, retry);
+            return Err(Placed::Wait);
+        }
         if slots[at] == Slot::Waiting {
             // when it reaches the next loaded step, at the pace of its leg
             let in_leg = |k: usize| track || steps[k].leg == leg;

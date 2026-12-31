@@ -68,6 +68,46 @@ fn own_light(phases: Vec<(i32, f32)>, time: f64) -> TrafficSim {
 }
 
 #[test]
+fn a_bus_stopped_short_of_the_crossing_leaves_room_to_walk() {
+    let mut net = Network {
+        lanes: over_a_street(),
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut ped = PedNet::build(&net);
+    let mut sim = PeopleSim::new(Path::new("/nonexistent"), 0);
+    let leg = Leg {
+        lane: 0,
+        a: 0.0,
+        b: 30.0,
+    };
+    let mut crossing = |x: f64, speed: f64| {
+        let center = DVec2::new(x, 15.0);
+        let vel = DVec2::X * speed;
+        sim.scratch.blocks = vec![Block {
+            center,
+            half: DVec2::new(1.3, 6.0),
+            heading: std::f64::consts::FRAC_PI_2,
+            vel,
+        }];
+        sim.scratch.file_blocks();
+        sim.may_cross(
+            Some(&mut ped),
+            &net,
+            &leg,
+            None,
+            &[(center, vel, 6.0)],
+            1.2,
+            0.0,
+        )
+    };
+    assert!(crossing(-7.2, 0.0).is_ok());
+    assert!(crossing(-7.2, 2.0).is_err());
+    assert!(crossing(-6.1, 0.0).is_err());
+    assert!(crossing(-4.0, 0.0).is_err());
+}
+
+#[test]
 fn a_red_light_holds_who_starts_midway_too() {
     let t = own_light(vec![(6, 50.0), (0, 50.0)], 60.0);
     assert_eq!(starts(&t, 0.0, 0.0), Err(RED));

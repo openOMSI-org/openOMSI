@@ -150,6 +150,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[mapcam]` | Start camera of the editor |
 | `[standarddepot]`, `[moneysystem]`, `[ticketpack]` | Default depot, currency and ticket files |
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
+| `[layover_service_trip]` | AI buses show the depot’s service destination during scheduled layovers. Without this flag they keep the previous line and destination. Boarding and departure times stay the same. |
 | `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de` and `gb` (cars let a bus indicating out of its stop pull out); see `ai_traffic/laws.rs` |
 | `[openomsi_bays] count` | openOMSI: the map is a depot, and the buses of the player's own depot come to stand in it. Per place six lines: x, y, height (world metres), heading, the longest vehicle it holds (m), and `1` for a place at the workshop (the buses out of order) or `0` |
