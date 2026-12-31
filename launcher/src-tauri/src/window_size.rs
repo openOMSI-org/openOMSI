@@ -112,7 +112,7 @@ pub fn set_assistant(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<(
     Ok(())
 }
 
-/// The page draws the title bar: without a page the system's own has to close the window.
+/// The page draws the window's buttons: without a page the system's title bar has to close it.
 pub fn page_missing(window: &tauri::WebviewWindow) {
     if !crate::PAGE_READY.load(Ordering::Relaxed) {
         let _ = window.set_decorations(true);

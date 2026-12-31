@@ -109,15 +109,20 @@ img { -webkit-user-drag: none; }
 
 #app { height: 100%; }
 .shell { display: flex; height: 100%; }
-.framed { --list-room: 292px; }
-.framed #app { display: flex; flex-direction: column; }
-.framed :is(.shell, .splash) { flex: 1; min-height: 0; }
-.framed .overlay { top: 32px; }
-.titlebar { flex: none; display: flex; justify-content: flex-end; height: 32px; background: var(--sidebar); color: var(--text-2); }
-.titlebar button { display: grid; place-items: center; width: 46px; height: 100%; background: transparent; }
-.titlebar button:hover { background: var(--surface-3); color: var(--text); }
-.titlebar button:focus-visible { outline-offset: -2px; }
-.titlebar .close:hover { background: #c42b1c; color: #fff; }
+/* The window has no title bar: its buttons float in the corner, and its top edge moves it. */
+.framed { --list-room: 286px; }
+.framed .main { padding-top: 26px; }
+.framed .main:has(> .page-home) { padding-top: 0; }
+.framed .page-home { padding-top: 0; scrollbar-gutter: auto; }
+.framed .page-home .home-hero { margin: 0 -24px; border-radius: 0; }
+.window-drag { position: fixed; inset: 0 0 auto; height: 30px; z-index: 70; }
+.window-buttons { position: fixed; top: 0; right: 0; z-index: 71; display: flex; gap: 4px; padding: 6px 8px 0 28px; }
+.window-buttons button { display: grid; place-items: center; width: 34px; height: 28px; border-radius: 8px; background: transparent; color: var(--text-2); transition: opacity 0.15s; }
+.window-buttons button:not(.close) { opacity: 0; }
+.window-buttons:is(:hover, :focus-within) button { opacity: 1; }
+.window-buttons button:hover { background: var(--surface-3); color: var(--text); }
+.framed:has(.page-home) .window-buttons button { background: rgba(0, 0, 0, 0.45); color: #fff; }
+.framed .window-buttons .close:hover { background: #c42b1c; color: #fff; }
 
 .sidebar {
   width: var(--sidebar-w);
