@@ -680,6 +680,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Faster sun shadows on Android**: they are read once instead of four times, as on the iPhone. Their edges
   are sharper and a little jagged. At the wheel in Berlin-Spandau in Vanilla, the same phone draws about 9 %
   more frames with it.
+- **More frames by day in Vanilla and Vanilla+**: what no lamp lights is drawn without the code for lamps and
+  lit windows. In Berlin-Spandau a phone with a Mali-G57 in light mode draws about 10 % more frames, a
+  MacBook Air (M3) 17 % more in Vanilla from outside and 6 % more in Vanilla+ at the wheel.
+- **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
+  dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
   frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
   Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.

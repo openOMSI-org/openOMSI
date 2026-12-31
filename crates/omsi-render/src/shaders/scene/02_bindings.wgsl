@@ -34,7 +34,7 @@ override LAMPS: bool = true;
 override SUN_SHADOWS: bool = true;
 // false: a renderer without ambient occlusion.
 override AO: bool = true;
-// true: a plain draw that shows no light but the day's (`simple_draw`): the lamps', the night
+// true: a plain draw that shows no light but the day's (`unlit_draw`): the lamps', the night
 // map's, the light map's and the glow's code left out.
 override SIMPLE: bool = false;
 // true: the classic picture; false in the full shading leaves it to the camera.

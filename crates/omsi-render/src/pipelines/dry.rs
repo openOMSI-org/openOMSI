@@ -360,7 +360,7 @@ fn make_unlit(
     })
 }
 
-/// `dry` with the `SIMPLE` shading beside it, in the slots `simple_draw` takes.
+/// `dry` with the `SIMPLE` shading beside it, in the `simple_slot`s.
 fn make_simple(
     mut scene: SceneBase,
     device: &wgpu::Device,

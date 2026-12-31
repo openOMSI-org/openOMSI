@@ -30,7 +30,7 @@ pub(crate) struct SceneBase {
     pub(crate) rain: Option<super::dry::Look>,
     /// The shading of a snowy frame without rain (`WET` off).
     pub(crate) snow: Option<super::dry::Look>,
-    /// The shading of `simple_draw`s (`SIMPLE`).
+    /// The shading of simple draws (`SIMPLE`, `unlit_draw`).
     pub(crate) simple: bool,
     pub(crate) trees: &'static [(&'static str, f64)],
 }
