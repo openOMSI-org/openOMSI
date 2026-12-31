@@ -47,9 +47,11 @@ notarize() {
     xcrun stapler validate "$2"
 }
 sign --options runtime "$bin/libsteam_api.dylib"
+bundle_id=io.github.turbo-devv.openomsi
 for helper in openomsi-launcher openomsi-launcher-app; do
-    sign --options runtime --identifier "io.github.turbo-devv.openomsi.$helper" --entitlements "$ent" "$bin/$helper"
+    sign --options runtime --identifier "$bundle_id.$helper" --entitlements "$ent" "$bin/$helper"
 done
+sign --options runtime --identifier "$bundle_id" --entitlements "$ent" "$bin/openomsi"
 sign --options runtime --entitlements "$ent" "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$tmp/notary.zip"
