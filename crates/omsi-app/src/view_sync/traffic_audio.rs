@@ -13,6 +13,8 @@ pub(crate) struct SoundPlan {
     cfg: Arc<omsi_vehicle::SoundCfg>,
     dir: std::path::PathBuf,
     clips: Vec<std::path::PathBuf>,
+    /// The horn its mod gave it.
+    horn: Option<std::path::PathBuf>,
 }
 
 fn own_horn(cfg: &omsi_vehicle::SoundCfg) -> Option<&str> {
@@ -48,7 +50,15 @@ fn make_plan(cfgs: &SoundCfgs, dir: &std::path::Path, rel: &str) -> Option<Arc<S
     let cfg = sound_cfg(cfgs, &path)?;
     let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
     let clips = omsi_audio::SoundSet::clip_paths(&cfg, &dir);
-    Some(Arc::new(SoundPlan { cfg, dir, clips }))
+    let horn = own_horn(&cfg)
+        .map(|f| omsi_cfg::resolve_path(&dir, f))
+        .filter(|p| !stock_horn(p) && omsi_cfg::vfs::is_file(p));
+    Some(Arc::new(SoundPlan {
+        cfg,
+        dir,
+        clips,
+        horn,
+    }))
 }
 
 enum PlanState {
@@ -255,9 +265,9 @@ impl Traffic {
             }
             let clip = plan
                 .as_ref()
-                .and_then(|p| own_horn(&p.cfg).map(|f| omsi_cfg::resolve_path(&p.dir, f)))
-                .filter(|p| !stock_horn(p) && omsi_cfg::vfs::is_file(p))
-                .and_then(|p| audio.load_clip(&p))
+                .and_then(|p| p.horn.as_ref())
+                .filter(|p| audio.clips_ready(std::slice::from_ref(*p)))
+                .and_then(|p| audio.load_clip(p))
                 .unwrap_or_else(|| omsi_audio::recorded::horn(*heavy, *id));
             let at = *position + DVec3::Z * 0.8;
             audio.play(
