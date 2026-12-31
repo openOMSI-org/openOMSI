@@ -35,7 +35,15 @@ pub(crate) fn settle(device: &wgpu::Device, queue: &wgpu::Queue) {
         _ if crate::gl_backend() => false,
         Some("own") => true,
         Some("none") => false,
-        _ => smooths(device, queue, &sampler(device)) == Some(false),
+        _ => {
+            let started = std::time::Instant::now();
+            let smooth = asked(device, queue);
+            log::info!(
+                "renderer: the graphics card smooths shadow comparisons: {smooth:?} ({:.1} ms)",
+                started.elapsed().as_secs_f64() * 1000.0
+            );
+            smooth == Some(false)
+        }
     };
     if own {
         log::warn!(
@@ -43,6 +51,17 @@ pub(crate) fn settle(device: &wgpu::Device, queue: &wgpu::Queue) {
         );
     }
     OWN_SMOOTHING.store(own, Relaxed);
+}
+
+/// `smooths` for the game: a driver that fails on it must not cost the renderer.
+fn asked(device: &wgpu::Device, queue: &wgpu::Queue) -> Option<bool> {
+    let ask = || {
+        crate::gpu::optional_pipeline(device, "the check of the shadow smoothing", || {
+            smooths(device, queue, &sampler(device))
+        })
+    };
+    // (waiting for a device that is lost panics)
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).ok()??
 }
 
 pub(crate) fn shader_source(source: Cow<'_, str>) -> Cow<'_, str> {
