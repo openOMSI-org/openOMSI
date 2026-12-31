@@ -8,7 +8,7 @@ game's window; iPhone, iPad and the Mac app have a SwiftUI launcher (`apple/`) o
 window-free model `crates/omsi-launcher-model`. The game has no launcher window of its own.
 
 * `src-tauri/` - the program. Its commands (`src/commands.rs`) call `omsi-launcher-core`
-  directly, the same functions `openomsi-launcher --cli` offers a terminal; `src/protocol.rs`
+  directly, the same functions `openomsi-launcher-app --cli` offers a terminal; `src/protocol.rs`
   serves the content's pictures to the page as `omsi://localhost/…`; `src/service.rs` keeps
   the game program running beside it as a helper with no window (`openomsi
   --launcher-service`, `crates/omsi-app/src/launcher/service.rs`), which draws the bus preview

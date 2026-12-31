@@ -169,9 +169,11 @@ window opens. The launcher's **Model test** uses the same check (see
 The launcher's data side runs from a terminal too:
 
 ```bash
-openomsi-launcher --cli lines '{"map":"maps/Grundorf/global.cfg","date":"1989-05-30"}'
-openomsi-launcher --cli install '{"path":"/path/to/mod.7z","mode":"auto"}'
+openomsi-launcher-app --cli lines '{"map":"maps/Grundorf/global.cfg","date":"1989-05-30"}'
+openomsi-launcher-app --cli install '{"path":"/path/to/mod.7z","mode":"auto"}'
 ```
+
+On Windows, send the output on to see it: `openomsi-launcher-app.exe --cli maps | more`.
 
 Its commands: `config`, `maps`, `vehicles`, `weather`, `lines`, `ibis`, `profiles`, `profile`,
 `mods`, `modinfo`, `install`, `instances`, `stop`, `log`, `join`, `settings`, `save_settings`,
