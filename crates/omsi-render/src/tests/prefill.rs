@@ -187,6 +187,10 @@ fn leaves_and_fences(msaa: u32) {
                 (true, true, true),
                 (true, false, true),
             ] {
+                // (a weak chip has no puddles)
+                if wet && r.puddles.is_none() {
+                    continue;
+                }
                 let eye = DVec3::new(0.0, -distance, 3.0);
                 scene.instances[pane].visible = glass;
                 r.set_transform(&mut scene, pane, eye + DVec3::Y, Mat4::IDENTITY);
