@@ -1045,6 +1045,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   kerb.
 - **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through
   a bend instead of cutting it, and no longer jerks at a change of lanes.
+- **No more square blocks in the shadows** (some NVIDIA cards, driver 621.47): where the graphics driver leaves out
+  the smoothing of shadow edges, the shadows of the sun and of lamps came out as blocks since 0.3.65. The game
+  now checks this when it starts and smooths them itself there.
+- **Closing the game with the cross or Alt+F4 saves the drive first**, before the plugins are closed, and is never
+  reported as a crash, even when a plugin or the graphics driver fails on the way out.
 - **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
   or a stair of the bus, with the natural animations (#5751).
 - **The wipers clear the windscreen of the Urbanway 18** and of other buses whose files give a body
