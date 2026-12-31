@@ -11430,3 +11430,21 @@ _version: 2
   en: "Keep cursor at steering point"
 "When mouse steering ends":
   en: "When mouse steering ends"
+"Speed cameras":
+  en: "Speed cameras"
+"Some parked cars flash passing vehicles driving above the speed limit, and record catches in the driver's file":
+  en: "Some parked cars flash passing vehicles driving above the speed limit, and record catches in the driver's file"
+"Mobile speed camera chance":
+  en: "Mobile speed camera chance"
+"Share of parked cars beside the road carrying a mobile speed camera":
+  en: "Share of parked cars beside the road carrying a mobile speed camera"
+"Speed camera tolerance":
+  en: "Speed camera tolerance"
+"Speed allowed above the path limit before a camera flashes":
+  en: "Speed allowed above the path limit before a camera flashes"
+"speed cameras":
+  en: "speed cameras"
+"Speed camera!":
+  en: "Speed camera!"
+"Red-light camera!":
+  en: "Red-light camera!"

@@ -28,6 +28,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Passengers sway with the bus** (off by default): people lean forwards when you brake and outwards in a
   bend, those who sit only slightly.
 - **Driving exercises**: short ones with a mark, for bay parking, a tight corner, smooth driving and stopping.
+- **Speed cameras** (off by default): parked cars beside the road can carry mobile speed cameras that flash red
+  behind their rear window when you or an AI vehicle pass too fast, with configurable probability and tolerance.
+  Catches are saved in the driver's file and shown on the profile page. Plugins can add fixed, red-light and
+  custom cameras and listen for the `speed_camera` event.
 - **Departure check** (off by default): at the start of a duty a short list of what a driver looks at before
   leaving. It can be skipped.
 - **Wait for help after a breakdown** (off by default): call the control centre from the game menu, and the

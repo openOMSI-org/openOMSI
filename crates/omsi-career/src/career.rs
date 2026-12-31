@@ -49,6 +49,7 @@ pub struct Career {
     pub harsh: i32,
     /// Things found in the bus and handed in, or given back to their owners.
     pub lost_found: i32,
+    pub speed_cameras: i32,
     /// Seconds driven with a door open.
     pub door_seconds: f32,
     /// Passengers that reached the cash desk, and those the driver served.
@@ -141,6 +142,7 @@ struct Written {
     crashes: [i32; 4],
     tickets: (i32, f64),
     counters: [i32; 4],
+    speed_cameras: i32,
 }
 
 /// What the run's counters stood at when this driver took over: the driver before has it in
@@ -172,6 +174,7 @@ impl Default for Career {
             ticket_requests: 0,
             ticket_points: 0,
             lost_found: 0,
+            speed_cameras: 0,
             counted: Tally::default(),
             last_blow: None,
             penalty: 0.0,
@@ -581,6 +584,10 @@ impl Career {
         self.counted.hurt += people;
     }
 
+    pub fn caught_by_speed_camera(&mut self) {
+        self.speed_cameras = self.speed_cameras.saturating_add(1);
+    }
+
     /// Check whether an acceleration qualifies as a jolt and apply the penalty (#3898).
     fn record_jolt(&mut self, along: f32, across: f32, speed_ms: f32, riders: usize) -> bool {
         if riders > 0
@@ -694,6 +701,9 @@ impl Career {
         }
         d.tickets[0] += (self.tickets.0 - w.tickets.0) as f64;
         d.tickets[1] += self.tickets.1 - w.tickets.1;
+        d.speed_camera_fines = d
+            .speed_camera_fines
+            .saturating_add(self.speed_cameras - w.speed_cameras);
         let now = [
             self.content,
             self.ticket_requests,
@@ -714,6 +724,7 @@ impl Career {
             crashes: self.crashes,
             tickets: self.tickets,
             counters: now,
+            speed_cameras: self.speed_cameras,
         };
         log::info!(
             "personnel file {} updated: {}",
@@ -825,6 +836,7 @@ impl Career {
             "crashes": self.crashes[0],
             "hurt": self.crashes[1],
             "lost_property": self.lost_found,
+            "speed_cameras": self.speed_cameras,
             "jolts": self.harsh,
             "boarded": self.boarded - before.boarded,
             "served": self.served - before.served,
@@ -1188,5 +1200,24 @@ mod tests {
         assert!(c.record_jolt(-6.0, 0.0, 10.0, 5));
         assert_eq!(c.harsh, 1);
         assert_eq!(c.driving_rating(), 90.0);
+    }
+
+    #[test]
+    fn speed_camera_fines_save_incrementally() {
+        let path =
+            std::env::temp_dir().join(format!("omsi_career_cameras_{}.odr", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut c = Career {
+            path: Some(path.clone()),
+            ..Default::default()
+        };
+        c.caught_by_speed_camera();
+        c.save().unwrap();
+        c.caught_by_speed_camera();
+        c.caught_by_speed_camera();
+        c.save().unwrap();
+        let d = Driver::load(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(d.speed_camera_fines, 3);
     }
 }

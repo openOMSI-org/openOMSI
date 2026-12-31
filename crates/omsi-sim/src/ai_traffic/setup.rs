@@ -36,6 +36,7 @@ impl TrafficSim {
     pub fn set_lan_seed(&mut self, seed: u64) {
         self.rng = seed | 1;
         self.scheme_salt = seed;
+        self.speed_cameras.seed = seed | 1;
         self.mood = Default::default();
         self.scheme_sets
             .lock()
@@ -246,6 +247,7 @@ impl TrafficSim {
             player_waved: 0.0,
             double_parking: 0.0,
             police: Default::default(),
+            speed_cameras: Default::default(),
             horns: Default::default(),
             horn_heard: 0,
             honks_now: Vec::new(),

@@ -100,6 +100,7 @@ export function ProfilePage() {
     ['ticket', p.tickets.toFixed(0), 'tickets sold'],
     ['save', p.cash.toFixed(2), 'takings'],
     ['alert', p.crashes, 'crashes'],
+    ['alert', p.speed_cameras || 0, 'speed cameras'],
     ['person', p.hurt, 'pedestrians hurt'],
     ['bus', `${p.rating_driving.toFixed(0)} %`, 'driving'],
     ['users', `${p.rating_comfort.toFixed(0)} %`, 'comfort'],

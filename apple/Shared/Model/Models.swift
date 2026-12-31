@@ -250,6 +250,7 @@ struct Profile: Decodable {
     var tickets: Double
     var cash: Double
     var crashes: Int
+    var speed_cameras: Int?
     var hurt: Int
     var rating_driving: Double
     var rating_comfort: Double

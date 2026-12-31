@@ -286,6 +286,26 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                 cx.player.player.as_ref().map(|p| &p.vehicle),
             );
         }
+        if let Some(t) = cx.traffic.traffic.as_ref() {
+            for f in &t.sim.speed_cameras.flashes {
+                scene.coronas.push(omsi_render::Corona {
+                    position: f.pos,
+                    size: 0.75 * (0.4 + 0.6 * f.intensity),
+                    color: f.color,
+                    brightness: 2.0 * f.intensity,
+                    z_offset: 0.6,
+                    ..Default::default()
+                });
+                scene.lights.push(omsi_render::PointLight {
+                    position: f.pos,
+                    radius: 18.0,
+                    color: f.color,
+                    intensity: 8.0 * f.intensity,
+                    flash: true,
+                    ..Default::default()
+                });
+            }
+        }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::LightsCollect,
             __tc.elapsed().as_secs_f64(),
