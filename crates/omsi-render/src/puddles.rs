@@ -137,6 +137,57 @@ fn clean_body() -> wgpu::PipelineCompilationOptions<'static> {
     }
 }
 
+fn reflection_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    let texture = |binding, sample_type, view_dimension| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type,
+            view_dimension,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let float = wgpu::TextureSampleType::Float { filterable: true };
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("puddle reflections"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<Uniform>() as u64),
+                },
+                count: None,
+            },
+            texture(1, float, wgpu::TextureViewDimension::D2),
+            texture(2, float, wgpu::TextureViewDimension::D2),
+            texture(
+                3,
+                wgpu::TextureSampleType::Depth,
+                wgpu::TextureViewDimension::D2,
+            ),
+            texture(4, float, wgpu::TextureViewDimension::D2),
+            wgpu::BindGroupLayoutEntry {
+                binding: 5,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            texture(6, float, wgpu::TextureViewDimension::Cube),
+            texture(
+                7,
+                wgpu::TextureSampleType::Depth,
+                wgpu::TextureViewDimension::D2,
+            ),
+            texture(8, float, wgpu::TextureViewDimension::D2),
+            texture(9, float, wgpu::TextureViewDimension::D2),
+        ],
+    })
+}
+
 impl Pipelines {
     pub(super) fn some_water(&self, scene: &Scene) -> bool {
         let holds = |m: &Material| m.uniform.params2[2] > 0.0;
@@ -155,56 +206,7 @@ impl Pipelines {
         material_layout: &wgpu::BindGroupLayout,
         enhanced: bool,
     ) -> Self {
-        let texture = |binding, sample_type, view_dimension| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type,
-                view_dimension,
-                multisampled: false,
-            },
-            count: None,
-        };
-        let float = wgpu::TextureSampleType::Float { filterable: true };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("puddle reflections"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: wgpu::BufferSize::new(
-                            std::mem::size_of::<Uniform>() as u64
-                        ),
-                    },
-                    count: None,
-                },
-                texture(1, float, wgpu::TextureViewDimension::D2),
-                texture(2, float, wgpu::TextureViewDimension::D2),
-                texture(
-                    3,
-                    wgpu::TextureSampleType::Depth,
-                    wgpu::TextureViewDimension::D2,
-                ),
-                texture(4, float, wgpu::TextureViewDimension::D2),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 5,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                texture(6, float, wgpu::TextureViewDimension::Cube),
-                texture(
-                    7,
-                    wgpu::TextureSampleType::Depth,
-                    wgpu::TextureViewDimension::D2,
-                ),
-                texture(8, float, wgpu::TextureViewDimension::D2),
-                texture(9, float, wgpu::TextureViewDimension::D2),
-            ],
-        });
+        let layout = reflection_layout(device);
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("puddle reflection params"),
             size: std::mem::size_of::<Uniform>() as u64,
