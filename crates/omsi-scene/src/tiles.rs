@@ -71,7 +71,7 @@ pub fn most_kept(level: u8) -> usize {
     most_tiles(level).max((2 * level as usize + 3).pow(2))
 }
 
-fn tile_of(c: &DVec3) -> (i32, i32) {
+pub(crate) fn tile_of(c: &DVec3) -> (i32, i32) {
     let ts = tile_size();
     ((c.x / ts).floor() as i32, (c.y / ts).floor() as i32)
 }
@@ -321,6 +321,8 @@ pub struct Streamer {
     lists_due: Option<std::time::Instant>,
     /// Loaded tiles to be read again (see `reload`).
     stale: hashbrown::HashSet<(i32, i32)>,
+    /// What is drawn of the tiles being read again, until the new ones stand.
+    leaving: hashbrown::HashMap<(i32, i32), crate::TileGpu>,
     /// When it last looked for tiles to load and to take away; `None`: look now.
     looked: Option<std::time::Instant>,
 }
@@ -417,6 +419,7 @@ impl Streamer {
             relieve,
             lists_due: None,
             stale: Default::default(),
+            leaving: Default::default(),
             looked: None,
         };
         s.look_around(centers);
@@ -461,24 +464,24 @@ impl Streamer {
     }
 
     /// Read tiles `keys` again (a chrono scenario changed them, the season's textures
-    /// changed): those loaded go and come back with the next batches. `None`: every loaded
-    /// tile. They go in the frames after, the farthest first and as many a frame as the
-    /// unloading's share of the budget allows (see `update`): a snow weather that changed
-    /// the season's textures took the whole map away in one frame.
+    /// changed), `None`: every loaded tile. The nearest go first, a batch at a time, and
+    /// each stays in the picture until its new self stands: the whole map was gone for
+    /// seconds when it began to snow.
     pub fn reload(&mut self, keys: Option<&[(i32, i32)]>) {
         let keys: Vec<(i32, i32)> = match keys {
             Some(k) => k.to_vec(),
             None => {
                 self.world.forget_all_staged();
-                self.world.loaded_tiles()
+                self.world.forget_types();
+                let mut all = self.world.loaded_tiles();
+                all.extend(self.requested.iter().copied());
+                all
             }
         };
         self.looked = None;
         for k in &keys {
             self.failed.remove(k);
-            if !self.requested.contains(k) {
-                self.stale.insert(*k);
-            }
+            self.stale.insert(*k);
         }
         log::info!("tile streaming: {} tiles to be read again", keys.len());
     }
@@ -509,13 +512,17 @@ impl Streamer {
         let mut out: Vec<(f64, (i32, i32, PathBuf))> = in_range
             .into_iter()
             .filter(|t| {
-                !loaded.contains(&(t.0, t.1))
+                (!loaded.contains(&(t.0, t.1)) || self.stale.contains(&(t.0, t.1)))
                     && !self.requested.contains(&(t.0, t.1))
                     && !self.failed.contains(&(t.0, t.1))
             })
             .map(|t| (Self::nearest(centers, t.0, t.1), t.clone()))
             .collect();
-        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // (a hole in the map before a tile that is only to be read again)
+        out.sort_by(|(a, s), (b, t)| {
+            let again = |t: &(i32, i32, PathBuf)| loaded.contains(&(t.0, t.1));
+            again(s).cmp(&again(t)).then(a.total_cmp(b))
+        });
         out
     }
 
@@ -635,7 +642,8 @@ impl Streamer {
         let loaded = self.world.loaded_tiles();
         if !self.stale.is_empty() {
             let now_loaded: hashbrown::HashSet<(i32, i32)> = loaded.iter().copied().collect();
-            self.stale.retain(|k| now_loaded.contains(k));
+            self.stale
+                .retain(|k| now_loaded.contains(k) || self.requested.contains(k));
         }
         let margin = if self.trim {
             0.0
@@ -655,7 +663,13 @@ impl Streamer {
             most_kept(self.neighbours),
         )
         .into_iter()
-        .chain(self.stale.iter().copied())
+        // (beyond the view's square nothing asks for them again)
+        .chain(
+            self.stale
+                .iter()
+                .copied()
+                .filter(|k| !in_neighbour_square(&self.around.0, k.0, k.1, &self.around.1)),
+        )
         .collect();
         let mut far: Vec<(f64, (i32, i32))> = loaded
             .into_iter()
@@ -690,6 +704,7 @@ impl Streamer {
         audio: Option<&omsi_audio::AudioEngine>,
     ) -> bool {
         let mut changed = false;
+        let (mut unloaded, mut freed_types) = (0usize, false);
         let first_area = self.initial.is_some();
         self.look_around(centers);
         while let Ok((asked, prepared, stats, secs)) = self.rx.try_recv() {
@@ -723,6 +738,11 @@ impl Streamer {
                 );
                 self.requested.remove(&k);
                 self.failed.insert(k);
+                if let Some(old) = self.leaving.remove(&k) {
+                    freed_types |= self.world.release_picture(renderer, scene, old);
+                    unloaded += 1;
+                    changed = true;
+                }
                 if let Some((_, done)) = self.initial.as_mut().filter(|(set, _)| set.contains(&k)) {
                     *done += 1;
                     changed = true;
@@ -739,7 +759,6 @@ impl Streamer {
         }
         let t0 = std::time::Instant::now();
         let mut uploaded = 0usize;
-        let mut freed_types = false;
         *self.world.incoming_tile.lock() = None;
         while let Some(mut p) = self.queue.pop_front() {
             let key = p.key();
@@ -763,6 +782,10 @@ impl Streamer {
                 // the GPU goes back with it
                 self.requested.remove(&key);
                 self.world.abandon_upload(renderer, scene, p, audio);
+                if let Some(old) = self.leaving.remove(&key) {
+                    freed_types |= self.world.release_picture(renderer, scene, old);
+                    unloaded += 1;
+                }
                 changed = true;
                 continue;
             }
@@ -813,6 +836,11 @@ impl Streamer {
             }
             let mut stats = crate::LoadStats::default();
             self.world.commit_upload(p, &mut stats);
+            if let Some(old) = self.leaving.remove(&key) {
+                freed_types |= self.world.release_picture(renderer, scene, old);
+                self.unloaded_total += 1;
+                unloaded += 1;
+            }
             self.stats.objects += stats.objects;
             self.stats.trees += stats.trees;
             self.stats.splines += stats.splines;
@@ -828,7 +856,6 @@ impl Streamer {
         let look = self.initial.is_some()
             || changed
             || self.looked.is_none_or(|t| t.elapsed() >= LOOK_EVERY);
-        let mut unloaded = 0usize;
         if self
             .initial
             .as_ref()
@@ -849,7 +876,7 @@ impl Streamer {
         }
         if self.initial.is_none() && look {
             let (gone, freed) = self.drop_far(renderer, scene, centers, budget / 2, audio);
-            unloaded = gone;
+            unloaded += gone;
             changed |= gone > 0;
             freed_types |= freed;
         }
@@ -1011,6 +1038,15 @@ impl Streamer {
                     missing.into_iter().take(n).map(|(_, t)| t).collect();
                 let keys: Vec<(i32, i32)> = batch.iter().map(|t| (t.0, t.1)).collect();
                 self.requested.extend(keys.iter().copied());
+                for k in &keys {
+                    if !self.stale.remove(k) {
+                        continue;
+                    }
+                    if let Some(old) = self.world.retire_tile(*k, audio) {
+                        self.leaving.insert(*k, old);
+                        self.lists_due.get_or_insert_with(std::time::Instant::now);
+                    }
+                }
                 self.inflight = true;
                 let world = self.world.clone();
                 let tx = self.tx.clone();

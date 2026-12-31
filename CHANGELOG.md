@@ -1041,6 +1041,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
+  road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
+  new look is ready.
 - **No more square blocks in the shadows** (some NVIDIA cards, driver 621.47): where the graphics driver leaves out
   the smoothing of shadow edges, the shadows of the sun and of lamps came out as blocks since 0.3.65. The game
   now checks this when it starts and smooths them itself there.

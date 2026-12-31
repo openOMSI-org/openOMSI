@@ -143,6 +143,8 @@ mod navigation_road_tests;
 mod object_path_tests;
 
 #[cfg(test)]
+mod season_reload_tests;
+#[cfg(test)]
 mod terrain_mapping_tests;
 
 #[cfg(test)]
