@@ -55,7 +55,7 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
     match what {
         // (as last known, without asking the service)
         "list" => Ok(json!({ "open": is_open(), "companies": joined(&dir)? })),
-        "player" => me.player("", json!({})),
+        "player" => me.player("", json!({ "name": device_name() })),
         "code" => me.player("/code", json!({ "name": device_name() })),
         "device" => me.player(
             "/device",

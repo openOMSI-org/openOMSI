@@ -45,8 +45,9 @@ export class Players {
 
   steamOf(player) { return this.one("SELECT account FROM steam WHERE player = ?", player)?.account ?? null; }
 
-  view(key, now) {
+  view(key, now, name = "") {
     const me = this.who(key, now);
+    this.sql.exec("UPDATE devices SET name = ? WHERE key = ? AND name = ''", nameOf(name), key);
     const devices = this.rows("SELECT key, name, seen FROM devices WHERE player = ? ORDER BY seen DESC, key", me);
     return {
       me,

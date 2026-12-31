@@ -5,7 +5,7 @@
 //   POST /v1/companies/<id>   {order: {id, act}}            -> {company}, {closed: true} once the last member has left
 //   Refused: {error}, with gone: true when the company does not exist or who asks is not in it
 //
-//   POST /v1/player           {}                            -> {me, steam, devices, companies}
+//   POST /v1/player           {name}                        -> {me, steam, devices, companies}
 //   POST /v1/player/code      {name}                        -> {code, until}, to type on another device
 //   POST /v1/player/device    {code, name}, /steam {token, name}, /remove {device, token}, /forget {}
 //     (token: the sign-in of services/friends)
@@ -161,7 +161,7 @@ export class Everybody extends DurableObject {
     } catch (e) {
       return told(() => { throw e; });
     }
-    return told(() => p.view(key, now));
+    return told(() => p.view(key, now, body.name));
   }
 
   async alarm() {

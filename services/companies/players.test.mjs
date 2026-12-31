@@ -25,6 +25,15 @@ test("a key is nobody until it founds, joins or links, and never the player's id
   assert.equal(p.who(me, NOW), null);
 });
 
+test("a device that founded a company gets its name when the player looks, and keeps it", () => {
+  const p = players();
+  assert.deepEqual(p.view("pc", NOW, "PC").devices, []);
+  p.enter("pc", NOW);
+  assert.equal(p.view("pc", NOW, "PC").devices[0].name, "PC");
+  assert.equal(p.view("pc", NOW, "Mac").devices[0].name, "PC");
+  assert.equal(p.view("pc", NOW).devices[0].name, "PC");
+});
+
 test("a code makes a second device the same player, once and for ten minutes", async () => {
   const p = players();
   const me = p.enter("pc", NOW);

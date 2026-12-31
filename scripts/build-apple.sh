@@ -242,8 +242,8 @@ EOF
 }
 
 shots() {
-    out="$1"; size="$2"; shift 2
     rust macos
+    out="$1"; size="$2"; shift 2
     bin="$target_dir/launcher-shots"
     src="$target_dir/universal-apple-darwin/$profile"
     mkdir -p "$target_dir/launcher-shots-src"
