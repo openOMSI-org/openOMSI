@@ -71,7 +71,7 @@ pub(super) fn state(app: &App, off: &mut Vec<&'static str>, lit: &mut Vec<&'stat
 }
 
 /// The tile `id` pressed; false when it is not one of the bus's.
-pub(super) fn press(app: &mut App, id: &str) -> bool {
+pub(crate) fn press(app: &mut App, id: &str) -> bool {
     let action = match id {
         "bus_wipers" => {
             if let Some(p) = app.player.as_mut() {

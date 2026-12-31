@@ -1448,8 +1448,23 @@ pub fn cleanup_now() {
     }
 }
 
+/// Downloads that were never installed and are no newer than the version running.
+fn drop_old_downloads(dir: &Path, current: &str) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name();
+        let version = (name.to_str())
+            .and_then(|n| n.strip_prefix("openOMSI-"))
+            .and_then(|n| n.split('-').next())
+            .filter(|v| v.starts_with(|c: char| c.is_ascii_digit()));
+        if version.is_some_and(|v| !newer(v, current)) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// After an update: the version this start was updated to (once), for the launcher to say.
 pub fn just_updated() -> Option<String> {
+    drop_old_downloads(&download_dir(), current_version());
     let p = download_dir().join("updating-to");
     let v = std::fs::read_to_string(&p).ok()?.trim().to_string();
     if v.is_empty() {
