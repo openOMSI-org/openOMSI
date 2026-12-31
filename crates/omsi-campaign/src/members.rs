@@ -271,12 +271,15 @@ impl Shared {
     }
 
     /// The company as one of its members may see it.
-    pub fn seen_by(&self, id: &str) -> Result<Shared> {
+    pub fn seen_by(&self, id: &str, today: &str) -> Result<Shared> {
         let Some(me) = self.member(id) else {
             bail!("You are not a member of this company");
         };
         let mut s = self.clone();
         s.seed = 0;
+        if let Some(now) = day::number(today) {
+            s.turn_board(now);
+        }
         s.done.clear();
         for t in &mut s.firm.tenders {
             t.rival = 0.0;
@@ -747,7 +750,7 @@ mod tests {
             ..Default::default()
         });
         for (who, invitation, waiting) in [("ann", "come-and-drive", 1), ("bob", "", 0)] {
-            let seen = s.seen_by(who).unwrap();
+            let seen = s.seen_by(who, DAY).unwrap();
             assert_eq!(
                 (seen.invitation.as_str(), seen.waiting.len()),
                 (invitation, waiting)
@@ -755,7 +758,7 @@ mod tests {
             assert_eq!((seen.seed, seen.done.len()), (0, 0));
             assert_eq!(seen.firm.tenders[0].rival, 0.0);
         }
-        assert!(s.seen_by("cid").is_err());
+        assert!(s.seen_by("cid", DAY).is_err());
     }
 
     #[test]

@@ -202,9 +202,9 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [ ] Before it opens: what is kept and for how long, how to delete it, limits against abuse, reports of names
       and logos.
 - [x] The service knows a player by a key and a signature on every request. Steam is not needed.
-- [x] The launcher makes that key, keeps it and speaks with the service (`shared_companies.rs`).
+- [x] The launcher makes that key, keeps it and speaks with the service (`omsi-shared-company`).
 - [x] The page: founding, joining, members, roles, requests, invitation, devices, in the web and the Swift launcher.
-      Hidden until the service is online (`ONLINE` in `shared_companies.rs`), or with `OMSI_COMPANIES_URL`.
+      Hidden until the service is online (`ONLINE` in `omsi-shared-company`), or with `OMSI_COMPANIES_URL`.
 - [x] The rules (`omsi_campaign::members`): invitation code, application, acceptance, leaving, exclusion, handing over.
 - [x] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
 - [ ] The office from the service, without joining the map: in the launcher and in the game's own menu,
@@ -225,15 +225,16 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 *Done when* three people on three computers are in one company, and it is still there when all of them have switched off.
 
 ### 3. The board: who drives what
-- [x] Rules, service, launcher commands (`board.rs`, `shared_companies/duties.rs`) and pages (`shared-board.js`, `SharedBoard.swift`).
+- [x] Rules, service, launcher commands (`board.rs`, `omsi-shared-company/src/duties.rs`) and pages (`shared-board.js`, `SharedBoard.swift`).
 - [x] Trips come from the timetable of the maps the company serves. Each launcher reads its own; the service keeps only
       who holds what.
 - [x] A trip is free, reserved, on the road, done or missed, and only one person can hold it. A
       planner can take it back at once; what nobody brought home by the end of the next day is missed.
 - [x] Take a free trip, or give one to a member who is offline. One press starts it with everything set.
       For now it starts alone, with the driver's own bus: the room comes with stage 4, the company's bus with stage 5.
-- [ ] In the game: the board over the picture, the next trip, the pay at the end of a trip, without going back
-      to the launcher.
+- [x] In the game: *Company shifts* in the pause menu has the player's own shifts: start the next one on the map that is
+      open, end the one on the road and see its pay, without going back to the launcher.
+- [ ] Take a free trip from that page too.
 - [x] Members say when they are free; the dispatcher sees the week.
 - [x] The result goes to the company's home, which pays driver and company once, even if it is sent twice.
 - [x] The days go by with the calendar: hired drivers, Sunday's accounts, a new market each week.

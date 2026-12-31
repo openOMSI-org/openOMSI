@@ -38,6 +38,7 @@ members = [
     "crates/omsi-hud",
     "crates/omsi-launcher-core",
     "crates/omsi-launcher-api",
+    "crates/omsi-shared-company",
     "crates/omsi-launcher-model",
     "crates/omsi-steam",
     "crates/omsi-admin",

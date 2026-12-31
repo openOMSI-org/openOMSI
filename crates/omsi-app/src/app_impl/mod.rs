@@ -7,6 +7,7 @@ mod actions;
 pub(crate) mod breakdown;
 mod click;
 mod clock;
+pub(crate) mod company_shifts;
 mod coupling;
 pub(crate) mod departure_check;
 mod depot;

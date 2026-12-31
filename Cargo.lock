@@ -3619,6 +3619,7 @@ dependencies = [
  "omsi-scene",
  "omsi-script",
  "omsi-settings-ui",
+ "omsi-shared-company",
  "omsi-sim",
  "omsi-soundscape",
  "omsi-srcscan",
@@ -3912,10 +3913,10 @@ dependencies = [
  "omsi-photos",
  "omsi-platform",
  "omsi-serverlist",
+ "omsi-shared-company",
  "omsi-steam",
  "omsi-timetable",
  "omsi-weather",
- "ring",
  "serde",
  "serde_json",
  "sha2",
@@ -4391,6 +4392,21 @@ dependencies = [
  "glam",
  "omsi-ui",
  "winit",
+]
+
+[[package]]
+name = "omsi-shared-company"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.3.4",
+ "omsi-cfg",
+ "omsi-launcher-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
 ]
 
 [[package]]

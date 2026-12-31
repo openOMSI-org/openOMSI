@@ -1,0 +1,286 @@
+//! The player's shifts for the running game: what its menu shows of them, and the questions to
+//! the service, asked on a thread of their own.
+
+use super::*;
+use omsi_launcher_lib::campaign::{Duty, map_key};
+use std::fmt::Display;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+/// A text in the player's language with its holes filled.
+pub type Fill = fn(&str, &[(&str, &dyn Display)]) -> String;
+
+/// Where the timetable is picked up.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drive {
+    pub line: String,
+    pub tour: String,
+    /// The tour's trip, from 0, and when it leaves (seconds of `date`).
+    pub trip: usize,
+    pub leaves: f64,
+    pub date: String,
+}
+
+pub enum News {
+    /// The page has something else to show.
+    Look,
+    Drive(Drive),
+    /// The shift is over and brought the driver this much.
+    Paid(i64),
+}
+
+#[derive(Default)]
+struct Seen {
+    /// The company's number, its name and a duty of the player there.
+    duties: Vec<(String, String, Duty)>,
+    /// The duty on the road and how many of its trips are done.
+    on: Option<(String, usize)>,
+}
+
+type Told = (Option<News>, Seen);
+
+#[derive(Default)]
+pub struct Shifts {
+    asked: Option<Receiver<Result<Told, String>>>,
+    seen: Seen,
+    wrong: Option<String>,
+}
+
+/// Whether the player is in a company at all.
+pub fn is_member() -> bool {
+    is_open() && joined(&core::data_dir()).is_ok_and(|all| all.iter().any(|j| !j.waiting))
+}
+
+impl Shifts {
+    fn ask(&mut self, what: impl FnOnce(&Player) -> Result<Option<News>, String> + Send + 'static) {
+        if self.asked.is_some() {
+            return;
+        }
+        let (tx, rx) = channel();
+        let started = std::thread::Builder::new()
+            .name("company-shifts".into())
+            .spawn(move || {
+                let dir = core::data_dir();
+                let told = Player::of(&dir).and_then(|me| {
+                    let news = what(&me)?;
+                    Ok((news, me.shifts()?))
+                });
+                let _ = tx.send(told);
+            });
+        match started {
+            Ok(_) => (self.asked, self.wrong) = (Some(rx), None),
+            Err(e) => self.wrong = Some(err(e)),
+        }
+    }
+
+    pub fn look(&mut self) {
+        self.ask(|_| Ok(None));
+    }
+
+    /// `action` is one of those `rows` gave.
+    pub fn run(&mut self, action: &str) {
+        let action = action.trim();
+        if action == "end" {
+            return self.ask(|me| me.end().map(|pay| Some(News::Paid(pay))));
+        }
+        let Some((id, duty)) = action.split_once(' ') else {
+            return;
+        };
+        let (id, duty) = (id.to_string(), duty.to_string());
+        self.ask(move |me| {
+            let told = me.start_duty(&id, &duty)?;
+            Ok(Some(News::Drive(drive_of(&told, &duty)?)))
+        });
+    }
+
+    /// Once a frame.
+    pub fn news(&mut self) -> Option<News> {
+        let told = match self.asked.as_ref()?.try_recv() {
+            Err(TryRecvError::Empty) => return None,
+            Ok(told) => told,
+            Err(TryRecvError::Disconnected) => Err(NO_SERVICE.into()),
+        };
+        self.asked = None;
+        match told {
+            Ok((news, seen)) => {
+                self.seen = seen;
+                Some(news.unwrap_or(News::Look))
+            }
+            Err(why) => {
+                self.wrong = Some(why);
+                Some(News::Look)
+            }
+        }
+    }
+
+    /// The page's lines, each with what choosing it does (nothing when empty).
+    pub fn rows(&self, map: &str, tr: Fill, time: impl Fn(f64) -> String) -> Vec<(String, String)> {
+        if self.asked.is_some() {
+            return vec![(tr("Loading", &[]), String::new())];
+        }
+        let mut rows: Vec<_> = (self.wrong.iter().map(|e| (tr(e, &[]), String::new()))).collect();
+        for (id, company, d) in &self.seen.duties {
+            let s = &d.shift;
+            let km = s.km.round();
+            let text = format!(
+                "{}  {}  {} {}  {} – {}  ({})  ·  {company}",
+                d.date,
+                time(s.start),
+                tr("Line", &[]),
+                s.line,
+                s.from,
+                s.to,
+                match s.trips {
+                    1 => tr("1 trip, {km} km", &[("{km}", &km)]),
+                    _ => tr("{n} trips, {km} km", &[("{n}", &s.trips), ("{km}", &km)]),
+                },
+            );
+            let on = self.seen.on.as_ref();
+            let here = map_key(&s.map) == map_key(map);
+            match on.filter(|(on, _)| *on == d.id) {
+                Some((_, 0)) => {
+                    rows.push((text, String::new()));
+                    rows.push((tr("No trip finished yet.", &[]), String::new()));
+                    if here {
+                        rows.push((tr("Drive on", &[]), format!("shift {id} {}", d.id)));
+                    }
+                }
+                Some((_, n)) => {
+                    let done = tr(
+                        "{n} of {all} trips driven",
+                        &[("{n}", n), ("{all}", &s.trips)],
+                    );
+                    rows.push((format!("{text}  ·  {done}"), String::new()));
+                    if here && *n < s.trips as usize {
+                        rows.push((tr("Drive on", &[]), format!("shift {id} {}", d.id)));
+                    }
+                    rows.push((tr("End the shift", &[]), "shift end".into()));
+                }
+                // (one at a time, and the map stays the one that is loaded)
+                None if on.is_some() || !here => rows.push((text, String::new())),
+                None => rows.push((text, format!("shift {id} {}", d.id))),
+            }
+        }
+        if rows.is_empty() {
+            let none = "Nothing planned. Take a trip on the company's board in the launcher.";
+            rows.push((tr(none, &[]), String::new()));
+        }
+        rows
+    }
+}
+
+fn drive_of(told: &Value, duty: &str) -> Result<Drive, String> {
+    let d = board_of(told).into_iter().find(|d| d.id == duty);
+    let s = d.ok_or("This trip is not there any more")?.shift;
+    let done = told["driven"].as_u64().unwrap_or(0) as usize;
+    let done = done.min((s.trips as usize).saturating_sub(1));
+    Ok(Drive {
+        trip: (s.first + done).saturating_sub(1),
+        leaves: s.leaves.get(done).copied().unwrap_or(s.start),
+        line: s.line,
+        tour: s.number,
+        date: told["drive_on"].as_str().unwrap_or_default().into(),
+    })
+}
+
+fn board_of(told: &Value) -> Vec<Duty> {
+    serde_json::from_value(told["company"]["board"].clone()).unwrap_or_default()
+}
+
+impl Player<'_> {
+    fn end(&self) -> Result<i64, String> {
+        let on = self.on_duty()?;
+        let told = self.end_duty()?;
+        let paid = board_of(&told).into_iter().find(|d| on["duty"] == d.id);
+        Ok(paid.map_or(0, |d| d.pay))
+    }
+
+    /// What the player has to drive, in all their companies, the next one first.
+    fn shifts(&self) -> Result<Seen, String> {
+        let mut duties = Vec::new();
+        for j in joined(self.dir)?.iter().filter(|j| !j.waiting) {
+            let told = self.ask(&j.id, None)?;
+            let mine = board_of(&told)
+                .into_iter()
+                .filter(|d| d.open() && told["me"] == d.member.as_str());
+            duties.extend(mine.map(|d| (j.id.clone(), j.name.clone(), d)));
+        }
+        duties.sort_by(|(.., a), (.., b)| {
+            (a.date.cmp(&b.date)).then(a.shift.start.total_cmp(&b.shift.start))
+        });
+        let on = self.on_duty()?;
+        let done = on["driven"].as_u64().unwrap_or(0) as usize;
+        let on = on["duty"].as_str().map(|d| (d.to_string(), done));
+        Ok(Seen { duties, on })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use omsi_launcher_lib::campaign::Shift;
+
+    fn tr(key: &str, holes: &[(&str, &dyn Display)]) -> String {
+        (holes.iter()).fold(key.into(), |t, (k, v)| t.replace(k, &v.to_string()))
+    }
+
+    fn duty(id: &str, map: &str) -> Duty {
+        Duty {
+            id: id.into(),
+            date: "2026-12-31".into(),
+            shift: Shift {
+                map: map.into(),
+                line: "12".into(),
+                number: "Tour 1".into(),
+                first: 3,
+                trips: 2,
+                leaves: vec![36_000.0, 39_600.0],
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    fn actions(on: Option<(&str, usize)>) -> Vec<String> {
+        let of = |d: Duty| ("c".to_string(), "Town".to_string(), d);
+        let shifts = Shifts {
+            seen: Seen {
+                duties: vec![
+                    of(duty("a", "maps/Town/global.cfg")),
+                    of(duty("b", "maps/Far/global.cfg")),
+                ],
+                on: on.map(|(d, n)| (d.to_string(), n)),
+            },
+            ..Default::default()
+        };
+        let rows = shifts.rows("Maps\\town\\global.cfg", tr, |s| s.to_string());
+        rows.into_iter()
+            .map(|r| r.1)
+            .filter(|a| !a.is_empty())
+            .collect()
+    }
+
+    #[test]
+    fn a_shift_can_be_driven_on_the_map_that_is_open_one_at_a_time() {
+        assert_eq!(actions(None), ["shift c a"]);
+        assert_eq!(actions(Some(("a", 0))), ["shift c a"]);
+        assert_eq!(actions(Some(("a", 1))), ["shift c a", "shift end"]);
+        assert_eq!(actions(Some(("a", 2))), ["shift end"]);
+        assert_eq!(actions(Some(("b", 1))), ["shift end"]);
+    }
+
+    #[test]
+    fn a_shift_goes_on_after_the_trips_that_are_done() {
+        let told = |driven: usize| {
+            json!({
+                "company": { "board": [duty("a", "m")] },
+                "driven": driven,
+                "drive_on": "2006-12-31",
+            })
+        };
+        let at = |n| drive_of(&told(n), "a").map(|d| (d.trip, d.leaves));
+        assert_eq!(at(0), Ok((2, 36_000.0)));
+        assert_eq!(at(1), Ok((3, 39_600.0)));
+        assert_eq!(at(5), Ok((3, 39_600.0)));
+        assert!(drive_of(&told(0), "b").is_err());
+    }
+}

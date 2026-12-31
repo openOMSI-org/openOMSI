@@ -13,6 +13,7 @@ test('a trip somebody has is not free, a missed one is', () => {
   assert.deepEqual(ids([]), ['t1/1', 't2/1', 't1/3']);
   assert.deepEqual(ids([duty('d', 'reserved', shift('t1', 2, 2, 150))]), ['d', 't2/1'], 'it shares a trip with both');
   assert.deepEqual(ids([duty('d', 'missed', shift('t1', 1, 2, 100))]), ['t1/1', 'd', 't2/1', 't1/3']);
+  assert.deepEqual(ids([duty('d', 'done', shift('t1', 1, 4, 100), { trips: 2 })]), ['d', 't2/1', 't1/3'], 'ended half way');
   assert.deepEqual(ids([duty('d', 'done', shift('t1', 1, 2, 100), { date: '2027-01-05' })]).length, 3, 'another day');
   assert.equal(ids([duty('d', 'done', { ...shift('t1', 1, 2, 100), line: '6' })]).length, 3, 'another line');
 });

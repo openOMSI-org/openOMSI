@@ -4,16 +4,19 @@
 //!
 //! The words are session commands, so a game that does not know them only ignores them.
 
+use crate::handover::PreparedJoin;
 use omsi_net::host_ports::HostSeat;
-use omsi_net::{LanSession, Role, SessionCode, is_parked};
+use omsi_net::{LanSession, Pose, Role, SessionCode, WorldInfo, is_parked};
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::{Duration, Instant};
 
 const HEIRS_MAX: usize = 4;
 /// Each command is one datagram that may be lost: everything is said again this often.
 const SAY_EVERY: f32 = 5.0;
 /// How long the others look for one heir: its tunnel takes some twenty seconds to be found.
-pub const LOOK_FOR: Duration = Duration::from_secs(45);
+const LOOK_FOR: Duration = Duration::from_secs(45);
+const TRY_AGAIN: Duration = Duration::from_secs(1);
 
 /// What the host simulates, for the heir to go on with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -197,6 +200,86 @@ impl Heirs {
     }
 }
 
+/// What a game without its host does now.
+pub enum Step {
+    Wait,
+    /// It is this game's turn to host.
+    Host,
+    Join(Box<PreparedJoin>),
+}
+
+/// A client's way to the next host, along the order it heard.
+pub struct Search {
+    order: Vec<Heir>,
+    me: u32,
+    at: usize,
+    since: Instant,
+    tried: Option<Instant>,
+    trying: Option<Receiver<Result<PreparedJoin, String>>>,
+}
+
+impl Search {
+    pub fn new(order: Vec<Heir>, me: u32) -> Search {
+        log::info!("LAN: the host is gone; {} in line", order.len());
+        Search {
+            order,
+            me,
+            at: 0,
+            since: Instant::now(),
+            tried: None,
+            trying: None,
+        }
+    }
+
+    fn next(&mut self) {
+        self.at += 1;
+        self.since = Instant::now();
+        self.tried = None;
+        self.trying = None;
+    }
+
+    /// Once a frame; `busy` while another room is being joined. `player` is asked for each try.
+    pub fn tick(&mut self, busy: bool, player: impl FnOnce() -> (String, WorldInfo, Pose)) -> Step {
+        let Some(heir) = self.order.get(self.at) else {
+            return Step::Wait;
+        };
+        if heir.id == self.me {
+            self.next();
+            return Step::Host;
+        }
+        if let Some(rx) = self.trying.take() {
+            match rx.try_recv() {
+                Ok(Ok(room)) => {
+                    log::info!("LAN: found the next host of the room");
+                    return Step::Join(Box::new(room));
+                }
+                Ok(Err(why)) => log::info!("LAN: the next host does not answer yet: {why}"),
+                Err(TryRecvError::Empty) => self.trying = Some(rx),
+                Err(TryRecvError::Disconnected) => {}
+            }
+            return Step::Wait;
+        }
+        if self.since.elapsed() > LOOK_FOR {
+            log::info!("LAN: the next host never came; on to the one after");
+            self.next();
+        } else if !busy && self.tried.is_none_or(|t| t.elapsed() >= TRY_AGAIN) {
+            self.tried = Some(Instant::now());
+            let (tx, rx) = channel();
+            let (code, (name, world, planned)) = (heir.code.clone(), player());
+            let started = std::thread::Builder::new()
+                .name("room-heir".into())
+                .spawn(move || {
+                    let _ = tx.send(PreparedJoin::connect(&code, &name, world, &planned));
+                });
+            match started {
+                Ok(_) => self.trying = Some(rx),
+                Err(e) => log::warn!("LAN: cannot look for the next host: {e}"),
+            }
+        }
+        Step::Wait
+    }
+}
+
 fn joinable(code: &str) -> bool {
     SessionCode::decode(code).is_ok_and(|c| u32::from(c.protocol) == omsi_net::PROTOCOL)
 }
@@ -258,6 +341,27 @@ mod tests {
             games.iter_mut().for_each(|g| g.step());
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn a_game_hosts_when_its_turn_comes_and_finds_the_heir_before_it() {
+        let player = || ("Ann".to_string(), WorldInfo::default(), driver());
+        let host = LanSession::host(0, "heir", WorldInfo::default(), true).unwrap();
+        let heir = |id, code: &SessionCode| Heir {
+            id,
+            code: code.encode(),
+        };
+        let code = host.code().unwrap();
+        let mut last = Search::new(vec![heir(2, &code), heir(3, &code)], 3);
+        assert!(matches!(last.tick(true, player), Step::Wait));
+        assert!(last.trying.is_none(), "busy with another room");
+        last.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
+        assert!(matches!(last.tick(false, player), Step::Wait));
+        assert!(matches!(last.tick(false, player), Step::Host));
+        assert!(
+            matches!(last.tick(false, player), Step::Wait),
+            "nobody left"
+        );
     }
 
     #[test]

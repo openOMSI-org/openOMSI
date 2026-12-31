@@ -632,6 +632,7 @@ impl App {
             "events" => self.open_list(crate::game_lists::ListKind::CrowdEvents),
             "check" => self.open_list(crate::game_lists::ListKind::DepartureCheck),
             "breakdown" => self.open_help(),
+            "company" => self.open_company_shifts(),
             "map" => {
                 self.close_game_menu();
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -951,6 +952,10 @@ impl crate::App {
         }
         if !self.session.duty.as_ref().is_some_and(|d| d.stop_to_skip()) {
             v.retain(|x| x.0 != "skipstop");
+        }
+        if self.has_company_shifts() {
+            v.insert(at, ("company", "Company shifts...".into(), None));
+            at += 1;
         }
         if self.has_exercises() {
             let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);

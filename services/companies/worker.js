@@ -74,7 +74,7 @@ export class Company extends DurableObject {
         this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS self (id TEXT NOT NULL)");
         this.ctx.storage.sql.exec("INSERT INTO self VALUES (?)", id);
       }
-      return { id, company: ask({ ask: "view", company, by }).view };
+      return { id, company: ask({ ask: "view", company, by, today: dayOf(Date.now()) }).view };
     });
     if (r.status === 200) await this.#opened();
     return r;
@@ -96,7 +96,7 @@ export class Company extends DurableObject {
         const waiting = company.waiting.some((m) => m.id === by);
         if (order || waiting) return { waiting };
       }
-      return { company: asked(company, by, null, { ask: "view", company, by }).view };
+      return { company: asked(company, by, null, { ask: "view", company, by, today: dayOf(Date.now()) }).view };
     });
     if (closed) await this.#delete();
     else if (r.status === 200) await this.#opened();

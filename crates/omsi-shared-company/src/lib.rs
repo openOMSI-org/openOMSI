@@ -1,11 +1,9 @@
 //! The companies a player runs together with others, kept by `services/companies`. The player is
 //! a key made here on first use; every request is signed with it.
 
-use super::{Answer, arg, err, friends};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as TEXT;
 use omsi_launcher_lib as core;
-use omsi_steam::auth::save_private;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -17,6 +15,9 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 mod duties;
+pub mod game;
+
+type Answer = Result<Value, String>;
 
 const SERVICE: &str = "https://companies.openomsi.org";
 const ONLINE: bool = false;
@@ -42,12 +43,13 @@ struct Joined {
 /// One change of the two files at a time.
 static FILES: Mutex<()> = Mutex::new(());
 
-pub(crate) fn dispatch(cmd: &str, args: &Value) -> Option<Answer> {
+/// `token` is the sign-in through Steam, if there is one.
+pub fn dispatch(cmd: &str, args: &Value, token: fn() -> Option<String>) -> Option<Answer> {
     let what = cmd.strip_prefix("shared_company_")?;
-    Some(run(what, args))
+    Some(run(what, args, token))
 }
 
-fn run(what: &str, args: &Value) -> Answer {
+fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
     let dir = core::data_dir();
     let me = Player::of(&dir)?;
     match what {
@@ -61,11 +63,11 @@ fn run(what: &str, args: &Value) -> Answer {
         ),
         "steam" => me.player(
             "/steam",
-            json!({ "token": token()?, "name": device_name() }),
+            json!({ "token": token().ok_or("Sign in through Steam first.")?, "name": device_name() }),
         ),
         "remove_device" => me.player(
             "/remove",
-            json!({ "device": arg::<String>(args, "device")?, "token": friends::token() }),
+            json!({ "device": arg::<String>(args, "device")?, "token": token() }),
         ),
         "forget" => me.player("/forget", json!({})),
         "found" => me.found(&json!({
@@ -131,7 +133,7 @@ impl Player<'_> {
         if let Some(list) = told.get("companies") {
             let list: Vec<Joined> = serde_json::from_value(list.clone()).map_err(err)?;
             let _one = FILES.lock().unwrap_or_else(|e| e.into_inner());
-            save_private(&self.dir.join(JOINED), &list).map_err(err)?;
+            save(&self.dir.join(JOINED), &list)?;
         }
         Ok(told)
     }
@@ -221,18 +223,31 @@ impl Player<'_> {
         if now == was {
             return Ok(());
         }
-        save_private(&self.dir.join(JOINED), &now).map_err(err)
+        save(&self.dir.join(JOINED), &now)
     }
+}
+
+fn err(e: impl std::fmt::Display) -> String {
+    format!("{e:#}")
+}
+
+fn arg<T: DeserializeOwned>(args: &Value, name: &str) -> Result<T, String> {
+    serde_json::from_value(args.get(name).cloned().unwrap_or(Value::Null))
+        .map_err(|e| format!("{name}: {e}"))
+}
+
+fn save(path: &Path, value: &impl Serialize) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    let text = serde_json::to_vec_pretty(value).map_err(err)?;
+    omsi_cfg::write_whole(path, &text).map_err(err)
 }
 
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |t| t.as_millis() as u64)
-}
-
-fn token() -> Result<String, String> {
-    friends::token().ok_or_else(|| "Sign in through Steam first.".into())
 }
 
 /// What the player sees in the list of their devices.
@@ -514,7 +529,7 @@ mod tests {
         };
         let me = player(&dir, String::new());
         let on = json!({ "company": ID, "duty": "duty1", "started": u64::MAX });
-        let write = || save_private(&dir.join("shared-duty.json"), &on).unwrap();
+        let write = || save(&dir.join("shared-duty.json"), &on).unwrap();
         write();
         assert_eq!(me.on_duty().unwrap()["driven"], 0);
         assert_eq!(me.end_duty().unwrap_err(), "No trip was driven");
@@ -527,7 +542,15 @@ mod tests {
             .unwrap();
         me.check_duty("another", &json!({ "gone": true })).unwrap();
         assert!(me.on_duty().unwrap().is_object());
-        for over in [board("done"), board("missed"), json!({ "gone": true })] {
+        me.check_duty(ID, &board("reserved")).unwrap();
+        assert!(me.on_duty().unwrap().is_object());
+        let left = [json!({ "waiting": false }), json!({ "closed": true })];
+        let over = [
+            board("done"),
+            board("missed"),
+            json!({ "error": "No", "gone": true }),
+        ];
+        for over in over.into_iter().chain(left) {
             write();
             me.check_duty(ID, &over).unwrap();
             assert!(me.on_duty().unwrap().is_null());

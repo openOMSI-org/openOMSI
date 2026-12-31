@@ -46,7 +46,8 @@ export const sameLine = (a, b) => plain(a.map) === plain(b.map) && plain(a.line)
 export function boardRows(shifts, board, date, contract) {
   const held = board.filter((d) => d.date === date && sameLine(d.shift, contract));
   const end = (s) => s.first + s.trips;
-  const taken = (s) => held.some(({ state, shift: h }) => state !== 'missed' && h.tour === s.tour.trim() && h.first < end(s) && s.first < end(h));
+  const until = ({ state, trips, shift: h }) => (state === 'done' ? h.first + trips : end(h));
+  const taken = (s) => held.some((d) => d.state !== 'missed' && d.shift.tour === s.tour.trim() && d.shift.first < end(s) && s.first < until(d));
   return [...shifts.filter((s) => !taken(s)).map((shift) => ({ shift })), ...held.map((duty) => ({ shift: duty.shift, duty }))].sort((a, b) => a.shift.start - b.shift.start);
 }
 

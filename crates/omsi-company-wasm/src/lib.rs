@@ -26,6 +26,7 @@ enum Question {
     View {
         company: Box<Shared>,
         by: String,
+        today: String,
     },
 }
 
@@ -73,7 +74,9 @@ fn reply(question: Question) -> Result<Answer> {
             true if company.is_empty() => Answer::Closed,
             true => Answer::Company(company),
         },
-        Question::View { company, by } => Answer::View(Box::new(company.seen_by(&by)?)),
+        Question::View { company, by, today } => {
+            Answer::View(Box::new(company.seen_by(&by, &today)?))
+        }
     })
 }
 

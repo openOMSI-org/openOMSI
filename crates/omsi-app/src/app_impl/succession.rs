@@ -2,36 +2,15 @@
 //! on, on the map it has open, and the others follow without being asked.
 
 use super::*;
-use omsi_lan::handover::PreparedJoin;
-use omsi_lan::heirs::{Heir, Heirs, LOOK_FOR, Population};
+use omsi_lan::heirs::{Heirs, Population, Search, Step};
 use omsi_net::Role;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
-
-const TRY_AGAIN: std::time::Duration = std::time::Duration::from_secs(1);
 
 #[derive(Default)]
 pub(crate) struct Succession {
     pub(crate) heirs: Heirs,
-    lost: Option<Lost>,
+    lost: Option<Search>,
     timetable: Option<Receiver<schedule::Schedule>>,
-}
-
-struct Lost {
-    order: Vec<Heir>,
-    me: u32,
-    at: usize,
-    since: Instant,
-    tried: Option<Instant>,
-    trying: Option<Receiver<Result<PreparedJoin, String>>>,
-}
-
-impl Lost {
-    fn next(&mut self) {
-        self.at += 1;
-        self.since = Instant::now();
-        self.tried = None;
-        self.trying = None;
-    }
 }
 
 fn wanted() -> bool {
@@ -69,65 +48,18 @@ impl App {
             state.lost = None;
             return;
         }
-        let lost = state.lost.get_or_insert_with(|| {
-            let order = state.heirs.order();
-            log::info!("LAN: the host is gone; {} in line", order.len());
-            Lost {
-                order,
-                me: lan.my_id,
-                at: 0,
-                since: Instant::now(),
-                tried: None,
-                trying: None,
+        let me = lan.my_id;
+        let mut search =
+            (state.lost.take()).unwrap_or_else(|| Search::new(state.heirs.order(), me));
+        let step = search.tick(self.net.room.busy(), || self.room_player());
+        self.net.succession.lost = Some(search);
+        match step {
+            Step::Wait => {}
+            Step::Host => self.take_over_room(),
+            Step::Join(room) => {
+                self.net.room.ready = Some(*room);
+                self.net.room.accept = true;
             }
-        });
-        let Some(heir) = lost.order.get(lost.at).cloned() else {
-            return;
-        };
-        if heir.id == lost.me {
-            lost.next();
-            self.take_over_room();
-        } else {
-            self.follow_heir(&heir.code);
-        }
-    }
-
-    fn follow_heir(&mut self, code: &str) {
-        let Some(lost) = self.net.succession.lost.as_mut() else {
-            return;
-        };
-        if let Some(rx) = lost.trying.take() {
-            match rx.try_recv() {
-                Ok(Ok(room)) => {
-                    log::info!("LAN: found the next host of the room");
-                    self.net.room.ready = Some(room);
-                    self.net.room.accept = true;
-                }
-                Ok(Err(why)) => log::info!("LAN: the next host does not answer yet: {why}"),
-                Err(TryRecvError::Empty) => lost.trying = Some(rx),
-                Err(TryRecvError::Disconnected) => {}
-            }
-            return;
-        }
-        if lost.since.elapsed() > LOOK_FOR {
-            log::info!("LAN: the next host never came; on to the one after");
-            return lost.next();
-        }
-        if self.net.room.busy() || lost.tried.is_some_and(|t| t.elapsed() < TRY_AGAIN) {
-            return;
-        }
-        lost.tried = Some(Instant::now());
-        let (tx, rx) = channel();
-        lost.trying = Some(rx);
-        let (name, world, planned) = self.room_player();
-        let code = code.to_string();
-        let started = std::thread::Builder::new()
-            .name("room-heir".into())
-            .spawn(move || {
-                let _ = tx.send(PreparedJoin::connect(&code, &name, world, &planned));
-            });
-        if let Err(e) = started {
-            log::warn!("LAN: cannot look for the next host: {e}");
         }
     }
 

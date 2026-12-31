@@ -1043,7 +1043,7 @@ pub(super) fn game_menu_icon(id: &str) -> &'static str {
         "world" => "partly_cloudy_day",
         "map" => "map",
         "streets" => "search",
-        "duty" => "departure_board",
+        "duty" | "company" => "departure_board",
         "skipstop" => "near_me",
         "endduty" | "exercises" | "events" => "sports_score",
         "check" => "check_circle",

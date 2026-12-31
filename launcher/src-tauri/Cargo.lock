@@ -3107,10 +3107,10 @@ dependencies = [
  "omsi-photos",
  "omsi-platform",
  "omsi-serverlist",
+ "omsi-shared-company",
  "omsi-steam",
  "omsi-timetable",
  "omsi-weather",
- "ring",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -3285,6 +3285,21 @@ dependencies = [
  "log",
  "rustrict",
  "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "omsi-shared-company"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.3.4",
+ "omsi-cfg",
+ "omsi-launcher-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
  "ureq",
 ]
 

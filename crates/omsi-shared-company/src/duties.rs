@@ -88,8 +88,7 @@ impl Player<'_> {
     }
 
     pub(super) fn open_week(&self, id: &str, map: &str) -> Answer {
-        let lines =
-            campaign::week_lines(map, &today()).map_err(err)?;
+        let lines = campaign::week_lines(map, &today()).map_err(err)?;
         let mut models = campaign::models();
         // (a big collection: some of everything, not the first makers of the alphabet)
         let step = models.len().div_ceil(MODELS_SENT).max(1);
@@ -100,8 +99,13 @@ impl Player<'_> {
 
     /// Also says the day to drive on and how many trips are done already.
     pub(super) fn start_duty(&self, id: &str, duty: &str) -> Answer {
-        if on_duty(self.dir)?.is_some_and(|d| d.duty != duty || d.company != id) {
-            return Err("End the shift you are driving first".into());
+        let other = |d: &OnDuty| d.duty != duty || d.company != id;
+        if let Some(d) = on_duty(self.dir)?.filter(other) {
+            // (it may have been left or taken back on another device)
+            let _ = self.ask(&d.company, None);
+            if on_duty(self.dir)?.is_some_and(|d| other(&d)) {
+                return Err("End the shift you are driving first".into());
+            }
         }
         let mut told = self.ask(id, Some(json!({ "do": "start_duty", "duty": duty })))?;
         let board: Vec<Duty> =
@@ -119,7 +123,7 @@ impl Player<'_> {
                     started: now(),
                     shift: d.shift,
                 };
-                save_private(&self.dir.join(ON_DUTY), &new).map_err(err)?;
+                save(&self.dir.join(ON_DUTY), &new)?;
                 new
             }
         };
@@ -145,9 +149,15 @@ impl Player<'_> {
         let Some(d) = on_duty(self.dir)?.filter(|d| d.company == id) else {
             return Ok(());
         };
-        let board = told["company"]["board"].as_array();
-        let open = |x: &Value| x["id"] == json!(d.duty) && x["state"] == "driving";
-        let gone = told["gone"] == true || board.is_some_and(|b| !b.iter().any(open));
-        if gone { off_duty(self.dir) } else { Ok(()) }
+        // (an answer from before the start says "reserved")
+        let open = |x: &Value| {
+            x["id"] == json!(d.duty) && matches!(x["state"].as_str(), Some("reserved" | "driving"))
+        };
+        let over = match told["company"]["board"].as_array() {
+            Some(board) => !board.iter().any(open),
+            // (no company and no refusal: the player has left it)
+            None => told["gone"] == true || !told["error"].is_string(),
+        };
+        if over { off_duty(self.dir) } else { Ok(()) }
     }
 }

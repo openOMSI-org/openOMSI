@@ -1,5 +1,5 @@
-// The companies a player runs together with others (`services/companies`, `omsi-launcher-api`'s
-// shared_companies.rs): who is in them, who may do what, and the player's own devices.
+// The companies a player runs together with others (`services/companies`,
+// `crates/omsi-shared-company`): who is in them, who may do what, and the player's own devices.
 
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { S, toast, useStore } from '../store.js';
