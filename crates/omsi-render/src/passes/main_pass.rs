@@ -880,7 +880,7 @@ impl Renderer {
                 wind: lighting.wind.extend((now % 20000.0) as f32).to_array(),
                 fall: [lighting.snowfall, mean, counts[0] as f32, counts[1] as f32],
                 roof: self.shadows.precip.uniform().0,
-                roof_on: [self.shadows.precip.uniform().1, drift.x, drift.y, 0.0],
+                roof_on: [self.shadows.precip.uniform().1, drift.x, drift.y, drift.z],
                 ext: [flakes as f32, veil as f32, 0.7, f.height as f32],
             };
             self.queue
@@ -899,7 +899,7 @@ impl Renderer {
                     bottom,
                     top,
                     reach: f32::MAX,
-                    drift,
+                    drift: drift.truncate(),
                     margin,
                 };
                 precip_field::seen(&eye, &layer, |flakes| pass.draw(0..4, flakes));
@@ -941,7 +941,7 @@ impl Renderer {
                     (counts[0] + counts[1] + counts[2]) as f32,
                 ],
                 roof: self.shadows.precip.uniform().0,
-                roof_on: [self.shadows.precip.uniform().1, drift.x, drift.y, 0.0],
+                roof_on: [self.shadows.precip.uniform().1, drift.x, drift.y, drift.z],
                 // (the enhanced rain's far veil after the drops and the splashes)
                 ext: [
                     counts.iter().sum::<u32>() as f32,
@@ -958,7 +958,7 @@ impl Renderer {
             let outer = if f.enhanced { 48.0 } else { 32.0 };
             // (a streak's length and the gusts; the splashes stay where they land)
             let margin = 0.5 + 0.75 * wind.length() + (rf.wind - rf.eye_velocity).length() / 70.0;
-            let still = glam::Vec2::ZERO;
+            let (drift, still) = (drift.truncate(), glam::Vec2::ZERO);
             let layers = [
                 (5.0, -2.5, 6.0, 5.0, drift, margin),
                 (14.0, -3.0, 12.0, 14.0, drift, margin),

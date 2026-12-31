@@ -25,7 +25,7 @@ struct RainParams {
     // instances are drops (the rest are their splashes)
     view: vec4<f32>,
     // the precipitation's roof map: its matrix, and x 1 when there is one; yz how far the wind
-    // has carried the drops (m)
+    // has carried the drops (m), w the way the gusts run
     roof: mat4x4<f32>,
     roof_on: vec4<f32>,
     // Enhanced: x the instance the veil's panels begin at (the drops' and the splashes' end),
@@ -294,7 +294,7 @@ fn rain_drop(vid: u32, k: u32) -> RainOutE {
     let wrapped = (start * size + vec3<f32>(rp.roof_on.yz, -fall * t) - lo) / size;
     let q0 = lo + (wrapped - floor(wrapped)) * size;
     // the gusts carry it on from its place in the field, and slant it as they blow
-    let g = precip_gust(q0.xy, t, rp.wind.xy, rp.ext.z);
+    let g = precip_gust(q0.xy, t, rp.roof_on.w, rp.ext.z);
     let q = q0 + vec3<f32>(rp.wind.xy * g.x, 0.0);
     let vel = vec3<f32>(rp.wind.xy * (1.0 + g.y), -fall);
     let p = q - vec3<f32>(camera.world_origin.xy, 0.0);
@@ -412,7 +412,7 @@ fn rain_veil(vid: u32, panel: u32) -> RainOutE {
     out.clip = camera.view_proj * vec4<f32>(v.xyz, 1.0);
     // (the gusts' sweep at the corners, a wave 70 m long laid linearly over a panel: per
     // fragment it was a fifth of the veil's cost)
-    let g = precip_gust(v.xy + camera.world_origin.xy, rp.wind.w, rp.wind.xy, rp.ext.z);
+    let g = precip_gust(v.xy + camera.world_origin.xy, rp.wind.w, rp.roof_on.w, rp.ext.z);
     out.uv = vec2<f32>(clamp(1.0 + 0.6 * g.y, 0.7, 1.3), 0.0);
     // (the rain's streaks are seen beyond the drops only in a fair rain, and as a veil in a
     // heavy one; the further rings stand for more rain behind them)

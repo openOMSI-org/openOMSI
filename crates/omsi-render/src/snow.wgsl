@@ -17,7 +17,7 @@ struct SnowParams {
     // first two layers hold (the rest are the third's)
     fall: vec4<f32>,
     // the precipitation's roof map: its matrix, and x 1 when there is one; yz how far the wind
-    // has carried the flakes (m)
+    // has carried the flakes (m), w the way the gusts run
     roof: mat4x4<f32>,
     roof_on: vec4<f32>,
     // Enhanced: x the instance the veil's panels begin at (the flakes' end), y how many
@@ -196,7 +196,7 @@ fn vs_snow_enhanced(@builtin(vertex_index) vid: u32, @builtin(instance_index) k:
     let ph2 = h3.x * 6.2831853 + (4.0 + 3.0 * h3.y) * t;
     let sway = vec3<f32>(cos(ph), sin(ph), 0.0) * (0.05 + 0.15 * h2.z);
     let flutter = vec3<f32>(cos(ph2), sin(1.3 * ph2), 0.5 * sin(0.7 * ph2)) * (0.015 + 0.03 * h3.z);
-    let g = precip_gust(q0.xy, t, sp.wind.xy, sp.ext.z);
+    let g = precip_gust(q0.xy, t, sp.roof_on.w, sp.ext.z);
     let q = q0 + sway + flutter + vec3<f32>(sp.wind.xy * (0.6 * g.x), 0.0);
     let p = q - vec3<f32>(camera.world_origin.xy, 0.0);
     // every layer fades out at its edges, where its flakes come round again
@@ -264,7 +264,7 @@ fn snow_veil(c: vec2<f32>, panel: u32) -> SnowOutE {
     }
     out.clip = camera.view_proj * vec4<f32>(v.xyz, 1.0);
     // (the gusts' sweep at the corners, as the rain's veil has it)
-    let g = precip_gust(v.xy + camera.world_origin.xy, sp.wind.w, sp.wind.xy, sp.ext.z);
+    let g = precip_gust(v.xy + camera.world_origin.xy, sp.wind.w, sp.roof_on.w, sp.ext.z);
     out.uv = vec2<f32>(clamp(1.0 + 0.6 * g.y, 0.7, 1.3), 0.0);
     out.shape = vec4<f32>(pow(sp.fall.x, 1.2) * 0.11 * select(0.8, 1.6, ring > 0.5), -1.0, 0.0, 0.0);
     out.pos = v.xyz;

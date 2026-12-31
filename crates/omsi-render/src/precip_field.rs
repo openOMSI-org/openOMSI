@@ -14,17 +14,25 @@ const DRIFT_WRAP: f64 = 6720.0;
 /// How far the wind has carried what falls (m) and when that was (s), summed over the frames:
 /// from the absolute time, a change of the wind moved every drop by the time times the change.
 #[derive(Default)]
-pub(crate) struct Drift(std::cell::Cell<(DVec2, f64)>);
+pub(crate) struct Drift(std::cell::Cell<(DVec2, f64, f32)>);
 
 impl Drift {
-    /// Carried on by `wind` until `now`; for drops that take `share` of the wind.
-    pub(crate) fn step(&self, wind: Vec2, share: f64, now: f64) -> Vec2 {
-        let (carried, last) = self.0.get();
+    /// Carried on by `wind` until `now` (xy), for drops that take `share` of the wind, and the
+    /// way the gusts run (z, radians): the wind's when it began to fall. A wave that turned with
+    /// the wind would swing by its distance from the map's origin.
+    pub(crate) fn step(&self, wind: Vec2, share: f64, now: f64) -> Vec3 {
+        let (carried, last, gusts) = self.0.get();
+        let gusts = if now - last > 1.0 || last == 0.0 {
+            wind.to_angle()
+        } else {
+            gusts
+        };
         let carried = carried + wind.as_dvec2() * (now - last).clamp(0.0, 1.0);
-        self.0.set((carried, now));
+        self.0.set((carried, now, gusts));
         (carried * share)
             .rem_euclid(DVec2::splat(DRIFT_WRAP))
             .as_vec2()
+            .extend(gusts)
     }
 }
 
@@ -208,6 +216,18 @@ mod tests {
             assert!((moved - wind.x * frame as f32).abs() < 2e-3, "{moved} m");
             before = after;
         }
+    }
+
+    #[test]
+    fn the_gusts_keep_their_way_while_the_wind_turns() {
+        let drift = Drift::default();
+        let way = |angle: f32, now: f64| drift.step(Vec2::from_angle(angle) * 5.0, 1.0, now).z;
+        let began = way(0.5, 10.0);
+        assert!((began - 0.5).abs() < 1e-6);
+        for i in 1..100 {
+            assert_eq!(way(0.5 + i as f32 * 0.015, 10.0 + i as f64 / 60.0), began);
+        }
+        assert!((way(2.0, 60.0) - 2.0).abs() < 1e-6);
     }
 
     #[test]

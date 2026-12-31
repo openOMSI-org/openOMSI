@@ -111,6 +111,11 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
         ],
         snow: if late { b.snow } else { a.snow },
         snow_on_road: if late { b.snow_on_road } else { a.snow_on_road },
+        snow_lies: if k < 1.0 {
+            Some(crate::conditions::snow_on_road(if late { b } else { a }))
+        } else {
+            b.snow_lies
+        },
         decorative_clouds: if late {
             b.decorative_clouds
         } else {
@@ -392,6 +397,21 @@ mod tests {
         }
         assert_eq!(at(&rain, &snow, 0.4), (1, 160.0));
         assert_eq!(at(&rain, &snow, 0.6), (2, 140.0));
+    }
+
+    #[test]
+    fn the_road_is_under_snow_from_halfway() {
+        let mut snow = w("snow", 1.0, 2.0, 5000.0, -3.0, false);
+        snow.precip[1] = 100.0;
+        let dry = w("dry", 0.0, 0.0, 50000.0, 2.0, false);
+        let slippery = |a: &Weather, b: &Weather, k: f32| {
+            crate::conditions::street_condition(&lerp(a, b, k), 0.0) >= 1.0
+        };
+        for (k, late) in [(0.01, false), (0.4, false), (0.6, true), (0.99, true)] {
+            assert_eq!(slippery(&dry, &snow, k), late);
+            assert_eq!(slippery(&snow, &dry, k), !late);
+        }
+        assert!(slippery(&dry, &snow, 1.0) && !slippery(&snow, &dry, 1.0));
     }
 
     #[test]
