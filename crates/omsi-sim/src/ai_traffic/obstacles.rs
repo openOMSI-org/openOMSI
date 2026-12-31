@@ -139,7 +139,7 @@ impl TrafficSim {
     pub(super) fn same_motorway_joint(&self, a: usize, b: usize) -> bool {
         a != b
             && self.fast_joint(a, b)
-            && self.alongside(a, b)
+            && self.net.alongside(a, b)
             && self.net.lanes[a]
                 .next
                 .iter()
@@ -410,7 +410,10 @@ impl TrafficSim {
             return None;
         }
         let now = car_foot(car, 0.0);
-        let mut stopped = Vec::new();
+        // Keep the common single obstacle on the stack. Only allocate
+        // when several vehicles can block this turn in the same tick.
+        let mut first = None;
+        let mut more = Vec::new();
         for &&f in near {
             let other = &self.cars[f.car];
             if !(car.is_bus() || other.is_bus())
@@ -434,11 +437,13 @@ impl TrafficSim {
                 }
                 at_rest.center += f.fwd * f64::from(f.speed * f.speed / (2.0 * brake));
             }
-            stopped.push(at_rest);
+            if first.is_none() {
+                first = Some(at_rest);
+            } else {
+                more.push(at_rest);
+            }
         }
-        if stopped.is_empty() {
-            return None;
-        }
+        let first = first?;
         let path = car.state.way(&self.net);
         let mut block = None;
         let mut previous = 0.0;
@@ -450,8 +455,8 @@ impl TrafficSim {
             &mut |d, body| {
                 let nose = car_foot_at(car, body.position, body.heading, 0.0);
                 let z = path.point(d).z;
-                if let Some(f) = stopped
-                    .iter()
+                if let Some(f) = std::iter::once(&first)
+                    .chain(&more)
                     .find(|f| (f.z - z).abs() <= BODY_LEVEL && nose.overlaps(f, 0.0))
                 {
                     block = Some((

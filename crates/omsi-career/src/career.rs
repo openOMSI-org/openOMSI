@@ -47,6 +47,8 @@ pub struct Career {
     pub tickets: (i32, f64),
     /// Harsh accelerations (only registered with passengers aboard, #3898).
     pub harsh: i32,
+    /// Things found in the bus and handed in, or given back to their owners.
+    pub lost_found: i32,
     /// Seconds driven with a door open.
     pub door_seconds: f32,
     /// Passengers that reached the cash desk, and those the driver served.
@@ -70,6 +72,7 @@ pub struct Career {
     last_pos: Option<DVec3>,
     last_used: Used,
     last_v: f32,
+    eco: crate::eco::Watch,
     last_heading: f64,
     /// The accelerations along and across, smoothed over a fixed time (not per frame).
     smooth: (f32, f32),
@@ -168,6 +171,7 @@ impl Default for Career {
             content: 0,
             ticket_requests: 0,
             ticket_points: 0,
+            lost_found: 0,
             counted: Tally::default(),
             last_blow: None,
             penalty: 0.0,
@@ -176,6 +180,7 @@ impl Default for Career {
             last_pos: None,
             last_used: Used::default(),
             last_v: 0.0,
+            eco: Default::default(),
             last_heading: 0.0,
             smooth: (0.0, 0.0),
             harsh_cool: 0.0,
@@ -321,6 +326,10 @@ impl Career {
         self.harsh_cool = (self.harsh_cool - dt).max(0.0);
         if !bus.blameless() {
             self.record_jolt(along, across, v, riders);
+            let engine = bus.var("engine_on").is_some_and(|x| x > 0.5)
+                || bus.var("engine_n").is_some_and(|n| n > 400.0);
+            let forward = if v < 0.0 { -along } else { along };
+            self.eco.step(dt, v, forward, engine, &mut self.counted);
         }
         // see-sawing between throttle and brake
         let c = bus.physics.controls;
@@ -815,6 +824,7 @@ impl Career {
             "cash": self.tickets.1 - before.tickets.1,
             "crashes": self.crashes[0],
             "hurt": self.crashes[1],
+            "lost_property": self.lost_found,
             "jolts": self.harsh,
             "boarded": self.boarded - before.boarded,
             "served": self.served - before.served,

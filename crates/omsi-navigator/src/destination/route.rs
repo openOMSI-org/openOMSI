@@ -46,7 +46,7 @@ pub(crate) fn route_to_destination(
         .into_iter()
         .filter_map(|i| {
             let l = &net.lanes[i];
-            if l.kind != LaneKind::Street {
+            if l.kind != LaneKind::Street || l.closed {
                 return None;
             }
             let (s, _) = l.nearest_point(at.extend(l.start().z))?;
@@ -99,7 +99,8 @@ pub(crate) fn route_to_destination(
             }
         }
         let mut relax = |j: usize, cost: f32, s: f32| {
-            if j >= net.lanes.len() || net.lanes[j].kind != LaneKind::Street {
+            if j >= net.lanes.len() || net.lanes[j].kind != LaneKind::Street || net.lanes[j].closed
+            {
                 return;
             }
             let known = by_lane.entry(j).or_default();

@@ -56,6 +56,8 @@ pub struct MapFacts {
     pub ailists: omsi_map::AiLists,
     pub date: i32,
     pub chrono_dirs: Vec<PathBuf>,
+    /// The roads closed on that date.
+    pub closures: crate::road_closures::RoadClosures,
 }
 
 /// A place to wait: an object's `[passpos]`, where the object stands.

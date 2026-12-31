@@ -477,6 +477,7 @@ impl Network {
                             at: sa,
                             other_at: sb,
                             merge,
+                            joins: merge,
                             before: ab,
                             after: aa,
                             other_before: bb,
@@ -487,6 +488,7 @@ impl Network {
                             at: sb,
                             other_at: sa,
                             merge,
+                            joins: merge,
                             before: bb,
                             after: ba,
                             other_before: ab,
@@ -509,12 +511,43 @@ impl Network {
                 }
             }
         }
+        for &l in by_object.values().flatten() {
+            for k in 0..self.crossings[l].len() {
+                self.crossings[l][k].joins |= self.becomes_one(l, self.crossings[l][k].other);
+            }
+        }
         let walks: usize = self.walks[first..].iter().map(|w| w.len()).sum();
         let rings = rings::find_rings(self, first);
         if rings > 0 {
             log::info!("path network: {rings} roundabout rings");
         }
         (n, walks)
+    }
+
+    /// The lane after `l` where only one leads on (of several, only one open to the traffic).
+    pub fn only_next(&self, l: usize) -> Option<usize> {
+        let next = &self.lanes[l].next;
+        if let [next] = next[..] {
+            return Some(next);
+        }
+        let mut open = next.iter().filter(|&&n| self.lanes[n].density > 0.0);
+        open.next().copied().filter(|_| open.next().is_none())
+    }
+
+    /// Does lane `l` come in beside lane `m`, as a slip road does (and no turn at a junction)?
+    pub fn alongside(&self, l: usize, m: usize) -> bool {
+        let heading = |l: usize| self.lanes[l].start_heading();
+        let turn = (heading(l) - heading(m) + 540.0).rem_euclid(360.0) - 180.0;
+        turn.abs() < 30.0
+    }
+
+    /// Do lanes `l` and `m` of a junction, side by side here, run into one within a few pieces?
+    /// A slip road made of several runs along the road before the last of them joins it:
+    /// weighed as a way to cross, it waited there for a gap of 7 to 9 seconds.
+    fn becomes_one(&self, l: usize, m: usize) -> bool {
+        let on = |l: usize| std::iter::successors(Some(l), |&l| self.only_next(l)).take(4);
+        let meet = |x: usize, y: usize| self.crossings[x].iter().any(|c| c.other == y && c.merge);
+        self.alongside(l, m) && on(l).any(|x| on(m).any(|y| x == y || meet(x, y)))
     }
 
     /// Do signs decide between lanes `a` and `b` (different `[rule] priority`, or a ring

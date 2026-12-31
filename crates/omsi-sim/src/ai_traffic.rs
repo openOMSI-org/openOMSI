@@ -24,6 +24,7 @@ pub mod bus_service;
 mod closing_tests;
 pub mod consist;
 pub mod control;
+pub mod cyclists;
 pub mod deadlock;
 pub mod density;
 pub mod dormant;
@@ -252,6 +253,8 @@ pub struct TrafficSim {
     pub root: std::path::PathBuf,
     /// Car-frames spent waiting for a red light (statistics).
     pub held_at_red: usize,
+    /// Where cars have waited long to join a road this tick (`joiner_cap`).
+    pub(crate) joiners: Vec<DVec3>,
     /// Who wants a timetable bus to stop (`Humans::stop_wishes`): the buses somebody
     /// aboard wants to get off, the stops where somebody waits. None without passengers:
     /// every bus then serves every stop.
@@ -398,6 +401,8 @@ pub struct TrafficSim {
     pub double_parking: f32,
     /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
     pub recklessness: f32,
+    /// openOMSI's own cyclists on the quiet streets of a map without any.
+    pub cyclists: cyclists::Cyclists,
     /// Cars overtaking a bus on the move (`ai_overtake_buses`, off by default; #1575).
     pub overtaking: overtake::Overtaking,
     /// The drivers of timetable buses wave to the player they meet (`ai_greet`, #1074).
@@ -491,6 +496,8 @@ pub struct TrafficSim {
     pub poses: fixed_step::StepPoses,
     /// Where a replay shows the cars, by id (#902); empty: where they stand.
     pub replayed: HashMap<u64, Vec<fixed_step::PartPose>>,
+    /// The replay is another drive's (#5346): the cars it does not have are not shown.
+    pub replayed_only: bool,
     /// The lane changes the cars' ways require and those begun this step (see
     /// `lateral::ChangeClaim`).
     pub change_claims: Vec<lateral::ChangeClaim>,

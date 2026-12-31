@@ -130,6 +130,11 @@ pub fn palette(light: bool) -> &'static Palette {
 /// Traffic on a road: free (the route's own blue), slow, heavy, standing.
 pub const TRAFFIC: [Color; 4] = [hex(0x2f7cf6), hex(0xff9f0a), hex(0xff453a), hex(0xa4161a)];
 
+/// [`TRAFFIC`] in the colours the player chose (`colour_vision`).
+pub fn traffic(level: usize) -> Color {
+    omsi_ui::vision::shown(TRAFFIC[level.min(3)])
+}
+
 /// Which way the shadows fall, per metre of height (world, x east, y north): the light comes
 /// from the north-west, as on a printed map lit from its top left corner.
 pub const SHADOW_DIR: [f32; 2] = [0.34, -0.28];

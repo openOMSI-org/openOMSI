@@ -10,6 +10,7 @@ import math
 import os
 import sys
 
+import around
 from kit import Mesh, load_props
 
 PROPS = load_props(sys.argv[1])
@@ -20,22 +21,23 @@ PITS = BAYS[:3]
 PLACES = []
 NORTH, SOUTH, EAST, WEST, UP, DOWN = (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)
 
+# (sheet, windows and walls name no night picture: the game takes the one in `night` by itself)
 LOOKS = {
     "d_metal.png": "[matl_metallic]\n0.85\n\n[matl_roughness]\n0.42\n",
     "d_lamp.png": "[matl_nightmap]\nd_lamp.png\n\n[matl_emissive]\n1\n0.96\n0.88\n1.6\n",
-    "d_sheet.jpg": "[matl_nightmap]\nd_sheet.jpg\n",
-    "d_windows.jpg": "[matl_nightmap]\nd_windows.jpg\n\n[matl_roughness]\n0.12\n",
+    "d_windows.jpg": "[matl_roughness]\n0.12\n",
     "d_solarpanel.jpg": "[matl_roughness]\n0.15\n",
     "d_decal.png": "[matl_alpha]\n2\n\n[matl_noZwrite]\n",
     "d_glass.png": "[matl_alpha]\n2\n\n[matl_noZwrite]\n\n[matl_roughness]\n0.05\n",
     "d_ice.png": "[matl_alpha]\n2\n\n[matl_noZwrite]\n\n[matl_roughness]\n0.5\n",
-    "d_name.png": "[useTextTexture]\n0\n\n[matl_alpha]\n2\n\n[matl_emissive]\n0.7\n0.7\n0.7\n1\n",
+    "d_name.png": "[useTextTexture]\n0\n\n[matl_alpha]\n2\n\n[matl_emissive]\n0.9\n0.9\n0.9\n1\n",
     "d_mesh.png": "[matl_alpha]\n1\n",
     "d_leaf.png": "[matl_alpha]\n1\n",
+    "d_woods.png": "[matl_alpha]\n1\n",
 }
 
 
-def write(name, title, meshes, collision=None, extra="", mode=0, solid=True):
+def write(name, title, meshes, collision=None, extra="", mode=0, solid=True, shadow=True):
     """The .sco of an object and its models: meshes is a list of (file, Mesh, lines after it)."""
     text = f"[friendlyname]\n{title}\n\n[groups]\n1\nopenOMSI Depot\n\n"
     text += extra
@@ -52,7 +54,7 @@ def write(name, title, meshes, collision=None, extra="", mode=0, solid=True):
     if collision:
         collision.save(f"{OUT}/model/{name}_hit.o3d")
         text += f"[collision_mesh]\n{name}_hit.o3d\n\n"
-    text += f"[NightMapMode]\n{mode}\n\n[shadow]\n\n"
+    text += f"[NightMapMode]\n{mode}\n\n" + ("[shadow]\n\n" if shadow else "[openomsi_no_shadow]\n\n")
     text += "[fixed]\n\n"
     if not collision or not solid:
         text += "[nocollision]\n"
@@ -170,33 +172,34 @@ def hall():
             m.poly("conc", [(a, y, 1.1), (b, y, 1.1), (b, y + f * 0.05, 1.1), (a, y + f * 0.05, 1.1)], UP)
     m.wall("x", -35.71, 1, (-29.76, 0, -0.24, 1.1), "conc")
     m.wall("x", 19.83, -1, (-29.76, 0, -0.24, 1.1), "conc", [gate])
+    # (what stands under the roof is the fittings': no sun shadow is drawn of them)
     frames = [-35.55] + [-28 + 8 * i for i in range(6)] + [19.65]
     for x in frames:
         for y in (-0.45, -29.55):
-            m.ibeam((x, y, 0), (x, y, 7.1), 0.24, 0.26, "paint:grey", 0.02)
-            m.box(x - 0.2, y - 0.2, 0, x + 0.2, y + 0.2, 0.03, "metal:galv")
-            m.box(x - 0.135, y - 0.145, 0.03, x + 0.135, y + 0.145, 1.2, "paint:yellow", 0.01)
+            inside.ibeam((x, y, 0), (x, y, 7.1), 0.24, 0.26, "paint:grey", 0.02)
+            inside.box(x - 0.2, y - 0.2, 0, x + 0.2, y + 0.2, 0.03, "metal:galv")
+            inside.box(x - 0.135, y - 0.145, 0.03, x + 0.135, y + 0.145, 1.2, "paint:yellow", 0.01)
             for z in (0.3, 0.7):
-                m.box(x - 0.137, y - 0.147, z, x + 0.137, y + 0.147, z + 0.2, "paint:black")
-        m.ibeam((x, -0.35, 6.95), (x, -29.65, 6.95), 0.2, 0.2, "paint:grey", 0.02)
-        m.ibeam((x, -0.35, 8.05), (x, -29.65, 8.05), 0.2, 0.2, "paint:grey", 0.02)
+                inside.box(x - 0.137, y - 0.147, z, x + 0.137, y + 0.147, z + 0.2, "paint:black")
+        inside.ibeam((x, -0.35, 6.95), (x, -29.65, 6.95), 0.2, 0.2, "paint:grey", 0.02)
+        inside.ibeam((x, -0.35, 8.05), (x, -29.65, 8.05), 0.2, 0.2, "paint:grey", 0.02)
         n = 12
         for i in range(n):
             y0, y1 = (-0.35 - 29.3 * (i + e) / n for e in (0, 1))
             z0, z1 = (7.0, 8.0) if i % 2 else (8.0, 7.0)
-            m.beam((x, y0, z0), (x, y1, z1), 0.07, 0.07, "paint:grey")
-            m.beam((x, y1, 7.0), (x, y1, 8.0), 0.05, 0.05, "paint:grey")
+            inside.beam((x, y0, z0), (x, y1, z1), 0.07, 0.07, "paint:grey")
+            inside.beam((x, y1, 7.0), (x, y1, 8.0), 0.05, 0.05, "paint:grey")
     skylights = [(x - 1.1, -26, x + 1.1, -4) for x in BAYS]
     for j in range(9):
         y = -1.2 - 3.45 * j
-        m.beam((-35.7, y, 8.22), (19.8, y, 8.22), 0.08, 0.14, "paint:grey")
+        inside.beam((-35.7, y, 8.22), (19.8, y, 8.22), 0.08, 0.14, "paint:grey")
     for x0, y0, x1, y1 in _around(-35.8, -29.8, 19.9, -0.2, skylights):
         k = math.floor(x0 / 0.5)
         xs = [x0] + [k * 0.5 + d for k in range(k, int(x1 / 0.5) + 2) for d in (0, 0.2, 0.25, 0.45) if x0 < k * 0.5 + d < x1] + [x1]
         lev = lambda x: 8.3 if (x % 0.5) < 0.22 else 8.37
         for a, b in zip(xs, xs[1:]):
             za, zb = lev(a + 1e-4), lev(b - 1e-4)
-            m.poly("paint:light", [(a, y0, za), (b, y0, zb), (b, y1, zb), (a, y1, za)], DOWN)
+            inside.poly("paint:light", [(a, y0, za), (b, y0, zb), (b, y1, zb), (a, y1, za)], DOWN)
         m.poly("paint:grey", [(x0, y0, 8.6), (x1, y0, 8.6), (x1, y1, 8.6), (x0, y1, 8.6)], UP)
     for x0, y0, x1, y1 in skylights:
         for a, b, c, d, n in ((x0, y0, x1, y0, NORTH), (x0, y1, x1, y1, SOUTH), (x0, y0, x0, y1, EAST), (x1, y0, x1, y1, WEST)):
@@ -249,7 +252,7 @@ def hall():
         lamps.append((x, 1.5, 5.2, 0.9, 0.82, 0.62, 5))
     lamps += [(24, -4, 3.3, 1, 0.9, 0.74, 5), (33, -4, 3.3, 1, 0.9, 0.74, 5), (29, 5, 3.4, 1, 0.85, 0.65, 5)]
     write("workshop", "Workshop and offices", [("workshop", m, ""), ("offices", lobby, ""), ("workshop_glass", see, "")], hit, lights(lamps))
-    write("workshop_fittings", "Workshop fittings", [("workshop_fittings", inside, ""), ("workshop_tools", tools, ""), ("workshop_racks", racks, ""), ("lobby_plants", plants, "")], solid=False)
+    write("workshop_fittings", "Workshop fittings", [("workshop_fittings", inside, ""), ("workshop_tools", tools, ""), ("workshop_racks", racks, ""), ("lobby_plants", plants, "")], solid=False, shadow=False)
     PLACES.append(("workshop", *HALL, 0.0, 0))
     PLACES.append(("workshop_fittings", *HALL, 0.0, 0))
 
@@ -608,12 +611,13 @@ def _offices(m, see, hit):
     hit.box(x1 - 0.2, y0, 0, x1, lobby, 4, "paint:grey", skip="ud")
     m.box(x0 + 0.12, lobby, 0, x1 - 0.3, lobby + 0.03, 0.1, "paint:dark")
     m.box(x0 + 0.12, gate[2] + 0.06, 0, x0 + 0.15, y1 - 0.3, 0.1, "paint:dark")
-    # behind the desk: slats of wood, the company's name on them (object company_name)
+    # behind the desk: slats of wood, on them the board for the company's name (object name_lobby)
     k = 0
     while 25.0 + k * 0.12 < 33.0:
         X = 25.0 + k * 0.12
         m.box(X, lobby, 0.1, X + 0.07, lobby + 0.06, 3.5, "wood")
         k += 1
+    m.box(25.6, lobby + 0.06, 1.58, 32.4, lobby + 0.085, 2.56, "paint:dark")
     m.box(24.9, lobby, 3.5, 33.1, lobby + 0.1, 3.58, "paint:dark")
     m.box(24.95, lobby + 0.08, 3.52, 33.05, lobby + 0.1, 3.54, "lamp:glow")
     # the desk
@@ -1191,7 +1195,7 @@ def names():
     its name where `openomsi_company` stands."""
     for file, w, h, places in (
         ("name_front", 22.0, 2.0, [(HALL[0] - 8, HALL[1] + 0.13, 7.0, 0)]),
-        ("name_lobby", 6.4, 0.8, [(HALL[0] + 29, HALL[1] - 11.9, 2.35, 0)]),
+        ("name_lobby", 6.4, 0.8, [(HALL[0] + 29, HALL[1] - 11.9, 1.68, 0)]),
         ("name_sign", 2.8, 0.7, [(215.6 + 0.24, 208.0, 2.5, -90), (215.6 - 0.24, 208.0, 2.5, 90)]),
     ):
         m = Mesh()
@@ -1247,6 +1251,8 @@ def main():
     os.makedirs(f"{OUT}/model", exist_ok=True)
     for make in (hall, door, sliding_door, hinged_door, crane, ground, canopy, wash, gate, names, fence, corner):
         make()
+    with open(f"{os.path.dirname(sys.argv[1])}/raw/tex/tree_sizes.json") as f:
+        around.make(write, PLACES, json.load(f))
     with open(f"{OUT}/places.json", "w") as f:
         json.dump(PLACES, f)
 

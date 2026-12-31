@@ -1,0 +1,6 @@
+{frame}
+	(L.L.Throttle) 0.1 >
+	{if}
+		(L.L.crank) (L.L.Velocity) (L.S.Timegap) * 22.2 * + 360 % (S.L.crank)
+	{endif}
+{end}

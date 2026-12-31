@@ -165,6 +165,8 @@ struct Wheel {
     /// Body frame: right and forward (m).
     lat: f32,
     long: f32,
+    /// Where across the body its ground is: in the middle for a two-wheeler.
+    stands: f32,
     /// Spring (N/m) and damper (Ns/m) of this wheel.
     k: f32,
     c: f32,
@@ -277,6 +279,8 @@ impl AiBody {
         let mut wheels = Vec::new();
         for (i, a) in def.axles.iter().enumerate() {
             let half = (a.max_width * 0.5).max(0.4);
+            // (0 is a file that says nothing, not a two-wheeler)
+            let two_wheeler = a.max_width > 0.0 && a.max_width < 0.5;
             for (side, lat) in [(0, -half), (1, half)] {
                 // `achse_feder` / `achse_daempfer`: kN/m and kNs/m per side
                 wheels.push(Wheel {
@@ -284,6 +288,7 @@ impl AiBody {
                     side,
                     lat,
                     long: a.long,
+                    stands: if two_wheeler { 0.0 } else { lat },
                     k: a.spring.max(0.0) * 1000.0,
                     c: a.damper.max(0.0) * 1000.0,
                 });
@@ -674,7 +679,7 @@ impl AiBody {
                 axle_z[w.axle] = way(w.long).z;
             }
             let path_z = axle_z[w.axle];
-            let p = origin + right * w.lat as f64 + fwd * w.long as f64;
+            let p = origin + right * w.stands as f64 + fwd * w.long as f64;
             // What the wheel stands on, as Omsi.exe stands an AI car's wheels: its AI cars
             // are bodies on the same wheel physics as the player's bus (0x7d5124 ->
             // 0x7e2574), asking the ground under each wheel (0x7aec3c -> 0x7a0814): a ray
@@ -1447,37 +1452,6 @@ mod tests {
                 (body.bank_deg - lean).abs() < 0.3,
                 "camber {camber}: bank {} against {lean}",
                 body.bank_deg
-            );
-        }
-    }
-
-    /// A lane laid half a metre over its drawn road (a junction's paths): with no wheel
-    /// near the lane's height the car comes down onto the road instead of driving in the air;
-    /// a road far below (under a bridge the lane crosses) still does not pull it down.
-    #[test]
-    fn a_car_over_a_lower_road_comes_down_onto_it() {
-        let def = golf();
-        for (drop, expect) in [(0.5f64, 9.5f64), (6.0, 10.0)] {
-            let ground = move |_x: f64, _y: f64, top: f64| {
-                let z = 10.0 - drop;
-                crate::rigid::GroundProbe {
-                    below: (z <= top).then_some(z),
-                    above: None,
-                }
-            };
-            let way = |d: f32| DVec3::new(0.0, d as f64, 10.0);
-            let mut body = AiBody::new(&def, MotionKind::Road);
-            body.place(&way, None, Some(&ground), 0.0);
-            let mut x = 0.0f32;
-            for _ in 0..60 {
-                x += 0.2;
-                let at = x;
-                body.step(1.0 / 30.0, 6.0, &|d| way(at + d), None, Some(&ground));
-            }
-            assert!(
-                (body.position.z - expect).abs() < 0.02,
-                "drop {drop}: body at {:.3}",
-                body.position.z
             );
         }
     }

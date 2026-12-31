@@ -192,8 +192,8 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "voice_volume" => (0..=200).map(|v| v as f32 / 100.0).collect(),
         "voice_mic_gain" => (0..=40).map(|v| v as f32 * 0.05).collect(),
         "vol_ai" | "vol_scenery" | "vol_traction" | "vol_announce" | "vol_own_bus"
-        | "vol_radio" | "vol_wet_road" | "vol_passengers" | "vol_ambient" | "milezero_volume"
-        | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
+        | "vol_radio" | "vol_wet_road" | "vol_passengers" | "vol_directions" | "vol_ambient"
+        | "milezero_volume" | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
             (0..=100).map(|v| v as f32 / 100.0).collect()
         }
         "wheel_range" => (6..=90).map(|v| v as f32 * 30.0).collect(),

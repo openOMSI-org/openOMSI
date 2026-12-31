@@ -141,7 +141,7 @@ fn way_search(
         };
         for &n in &l.next {
             let Some(nl) = net.lanes.get(n) else { continue };
-            if nl.kind != LaneKind::Street {
+            if nl.kind != LaneKind::Street || nl.closed {
                 continue;
             }
             let c = cost + through + turn_cost(net, l, nl);
@@ -156,6 +156,7 @@ fn way_search(
         for n in [l.left, l.right].into_iter().flatten() {
             let Some(nl) = net.lanes.get(n) else { continue };
             if nl.kind != LaneKind::Street
+                || nl.closed
                 || angle_diff(nl.start_heading() as f64, l.start_heading() as f64).abs() > 30.0
             {
                 continue;

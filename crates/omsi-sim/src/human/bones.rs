@@ -221,6 +221,9 @@ impl Pose {
                 foot_yaw[side] += (SIDE[side] * toe - foot_yaw[side]) * blend;
                 foot_rot[side] = Mat3A::from_quat(yaw_quat(foot_yaw[side]));
             }
+            if let Some(p) = self.pedals {
+                (ankle_t[side], foot_rot[side], pole) = pedal::foot(rig, side, p[side], hip_at);
+            }
             let (knee_at, ankle_at, hinge) =
                 two_bone(hip_at, rig.thigh, rig.shin, ankle_t[side], pole);
             let side_v = hinge;

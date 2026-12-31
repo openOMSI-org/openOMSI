@@ -242,11 +242,15 @@ fn token() -> String {
 fn panel(s: Settings, port: u16) -> Result<(Arc<web::Web>, std::net::TcpListener, String)> {
     let listener = std::net::TcpListener::bind(("127.0.0.1", port))
         .with_context(|| format!("opening the launcher's panel on port {port}"))?;
-    let url = format!("http://127.0.0.1:{}/", listener.local_addr()?.port());
+    let token = token();
+    let url = format!(
+        "http://127.0.0.1:{}/?key={token}",
+        listener.local_addr()?.port()
+    );
     let web = Arc::new(web::Web {
         sup: supervisor::Supervisor::new(s.plan(false)),
         settings: std::sync::Mutex::new(s),
-        token: token(),
+        token,
         api: Default::default(),
     });
     Ok((web, listener, url))

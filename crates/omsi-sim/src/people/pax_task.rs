@@ -366,10 +366,10 @@ impl PeopleSim {
         let Some(bn) = bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
             return;
         };
-        // the stop button: the player's bus gets it here, a timetable bus its own
-        // request (the app presses `int_haltewunsch` on it). A wheelchair user
-        // presses the wheelchair stop button where the bus has one
-        // (`*_pcd_request`, which asks for the stop itself)
+        self.may_leave_something(i, bn);
+        // the stop button: the player's bus gets it here, a timetable bus its own request (the
+        // app presses `int_haltewunsch` on it). A wheelchair user presses the wheelchair stop
+        // button where the bus has one (`*_pcd_request`, which asks for the stop itself)
         let pcd = &bn.cabin.access_signals.pcd_triggers;
         if self.wheelchair(i) && !pcd.is_empty() {
             let pcd = pcd.clone();
@@ -960,11 +960,11 @@ impl PeopleSim {
             if self.ticket_pending(i) {
                 return;
             }
-            // in the doorway: the driver is greeted (the player's bus)
-            if bn.id == BusId::Player {
-                self.greet_or_complain(i, bn);
-            }
-            self.set_task(i, Task::InBusToPlace, buses, bus_ix, world);
+            // in the doorway: the player is greeted, or asked something first
+            let Some(next) = self.talk_at_the_door(i, bn) else {
+                return;
+            };
+            self.set_task(i, next, buses, bus_ix, world);
             return;
         }
         // the bus pulls away again: the place is given back
@@ -1128,8 +1128,11 @@ impl PeopleSim {
                 door.is_some_and(|d| d.point == Some(busy))
             })
             && !self.leaves_before(i, bn);
-        let may_leave =
-            door_open && system_ready && (reg.next.is_some() || p.complaint == 3) && !at_busy_door;
+        let police_here = bn.id == BusId::Player && self.loud.police_here(self.people[i].id);
+        let may_leave = door_open
+            && system_ready
+            && (reg.next.is_some() || p.complaint == 3 || police_here)
+            && !at_busy_door;
         self.pax_mut(i).unwrap().short = !may_leave;
         let out = p.st == 7 && bn.speed.abs() < 1.0 && may_leave;
         if !out {
@@ -1137,7 +1140,7 @@ impl PeopleSim {
             if bn.speed.abs() < 1.0 {
                 self.press_pram_button(i, b);
             }
-            if reg.next.is_none() {
+            if reg.next.is_none() && !police_here {
                 if bn.id == BusId::Player {
                     self.stop_request = true;
                 }

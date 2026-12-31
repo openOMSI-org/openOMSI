@@ -204,7 +204,7 @@ impl TrafficSim {
         let comes = |j: usize, p: usize, to: usize| {
             self.net.lanes[p].next.len() == 1
                 || self.cars[j].state.planned_next == Some(to)
-                || fast && self.only_next(p) == Some(to)
+                || fast && self.net.only_next(p) == Some(to)
         };
         let cars = |l: usize| by_lane.get(&l).into_iter().flatten().copied();
         let mut around: Vec<(usize, f32, f32, bool)> = cars(lane).collect();
@@ -215,7 +215,7 @@ impl TrafficSim {
         }
         if fast {
             let (mut l, mut off) = (lane, self.net.lanes[lane].length());
-            while let Some(n) = self.only_next(l).filter(|_| off < s + FAST_LOOK_AHEAD) {
+            while let Some(n) = self.net.only_next(l).filter(|_| off < s + FAST_LOOK_AHEAD) {
                 let ahead = cars(n).filter(|e| !e.3);
                 around.extend(ahead.map(|(j, os, lat, f)| (j, os + off, lat, f)));
                 off += self.net.lanes[n].length().max(1.0);

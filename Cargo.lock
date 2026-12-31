@@ -3666,6 +3666,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "symphonia",
  "ureq",
+ "windows",
 ]
 
 [[package]]
@@ -4354,6 +4355,7 @@ dependencies = [
  "omsi-vehicle",
  "omsi-weather",
  "omsi-world",
+ "ring",
  "serde_json",
  "sha2",
  "ureq",
@@ -4386,6 +4388,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arc-swap",
+ "flate2",
  "glam",
  "hashbrown 0.17.2",
  "log",

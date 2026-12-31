@@ -8,6 +8,7 @@ import { call, onPhone } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Dialog, Empty, PageHead, Search, Select, Spinner, Tag, Toggle, Notice, useConfirm } from '../ui.js';
 import { pollNow, loadContent, cached, rereadUntil, installMod, jobRunning } from '../data.js';
+import { ModSets } from './mod-sets.js';
 
 const KIND = { bus: ['bus', 'Bus'], map: ['map', 'Map'], archive: ['folder', 'Archive'], other: ['puzzle', 'Other'] };
 
@@ -205,6 +206,7 @@ export function ModsPage() {
                   })}
                 </div>`}
         </${Card}>
+        ${status && html`<${ModSets} installed=${all} />`}
         ${status?.waiting?.length > 0 && html`<${Card} title="Waiting for their bus" hint="Packs installed before the bus they belong to: they go in once it is there." actions=${html`<${Button} small kind="ghost" icon="alert" label="Details in Troubleshooting" onClick=${() => set({ page: 'troubleshoot' })} />`}>
           <div class="row wrap">${status.waiting.map((w) => html`<${Tag}>${w}</${Tag}>`)}</div>
         </${Card}>`}

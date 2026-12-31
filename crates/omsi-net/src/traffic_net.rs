@@ -38,6 +38,14 @@ pub struct TrafficNetStats {
 }
 
 impl LanSession {
+    /// Whether `traffic_publish` tells one of `players` anything this frame: the table is to
+    /// be written first.
+    pub fn traffic_due(&self, mut players: impl Iterator<Item = u32>, dt: f32) -> bool {
+        let told = &self.traffic.host;
+        players
+            .any(|id| self.peer_addr(id).is_some() && told.get(&id).is_none_or(|sync| sync.due(dt)))
+    }
+
     /// Tell each player (`viewers`: its id and where it is) what is within its range of the
     /// host's traffic `table`, as the byte budget `bytes_per_second` allows (host). Call
     /// once a frame; the snapshots themselves come ten times a second. Returns the bytes sent.
@@ -56,17 +64,19 @@ impl LanSession {
         self.traffic
             .host
             .retain(|id, _| viewers.iter().any(|(v, _)| v == id));
+        for (id, _) in viewers {
+            if self.peer_addr(*id).is_some() && !self.traffic.host.contains_key(id) {
+                self.traffic.epochs = self.traffic.epochs.wrapping_add(1);
+                let mut s = ClientSync::new(self.traffic.epochs.max(1));
+                s.share_beat(self.traffic.host.values());
+                self.traffic.host.insert(*id, s);
+            }
+        }
         let mut n = 0;
         for (id, at) in viewers {
             let Some(to) = self.peer_addr(*id) else {
                 continue;
             };
-            if !self.traffic.host.contains_key(id) {
-                self.traffic.epochs = self.traffic.epochs.wrapping_add(1);
-                let mut s = ClientSync::new(self.traffic.epochs.max(1));
-                s.bytes_per_second = bytes_per_second;
-                self.traffic.host.insert(*id, s);
-            }
             let sync = self.traffic.host.get_mut(id).unwrap();
             sync.bytes_per_second = bytes_per_second;
             for d in sync.publish(table, *at, dt, stamp, now) {

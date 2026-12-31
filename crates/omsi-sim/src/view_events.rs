@@ -15,7 +15,7 @@ use std::sync::Arc;
 mod drivers;
 mod looks;
 mod sounds;
-pub use drivers::DriverFrame;
+pub use drivers::{DriverFrame, RIDER_REACH};
 pub use looks::{CarLooks, LookLimits, LookTracker, ScriptUpload};
 pub use sounds::{CarSound, SoundFrame};
 

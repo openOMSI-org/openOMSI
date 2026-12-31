@@ -1293,7 +1293,7 @@ pub(crate) fn streaming(cx: StreamingCx) {
     }
     match cx.traffic.traffic.as_mut() {
         Some(t) => {
-            t.add_tiles(&w.traffic_inbox);
+            t.add_tiles(w);
         }
         None => {
             // no traffic system: the navigator keeps the roads for its map

@@ -6,6 +6,7 @@ use crate::scene::World;
 use omsi_sim::ai_traffic::BASE_SPAWN_RADIUS;
 use omsi_sim::ai_traffic::admission::{Budgets, Class, Denial, Retry, Verdict, decide_batch};
 use omsi_sim::ai_traffic::control::Removal;
+use omsi_sim::ai_traffic::cyclists;
 
 const MAX_SPAWN_RADIUS: f64 = 800.0;
 const BASE_TRAFFIC_TARGET: usize = 30;
@@ -273,6 +274,7 @@ impl Traffic {
         let far = self.sim.spawn_radius * DESPAWN_FACTOR;
         self.send_police(world);
         self.advance_dormant();
+        self.sim.end_rides();
         let mut i = 0;
         let mut off_ground = 0usize;
         let mut asleep = 0usize;
@@ -703,7 +705,13 @@ impl Traffic {
                     return Verdict::Deny(Denial::NoGround);
                 }
                 // (a lane may carry none of the groups that drive now)
-                let Some(ty) = self.pick_type(kind, Some(r.lane)) else {
+                let cyclist = (kind == LaneKind::Street)
+                    .then(|| {
+                        let ours = types.values().filter(|t| cyclists::is_ours(&t.def));
+                        self.sim.pick_cyclist(r.lane, ours.count())
+                    })
+                    .flatten();
+                let Some(ty) = cyclist.or_else(|| self.pick_type(kind, Some(r.lane))) else {
                     return Verdict::Deny(Denial::NoPath);
                 };
                 // (nor onto the rear section of an articulated bus, nor the player's bus)

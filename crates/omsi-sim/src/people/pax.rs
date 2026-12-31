@@ -181,6 +181,8 @@ pub struct Pax {
     pub plugin: Option<Box<super::ticket_hook::PluginTicket>>,
     /// A generic passenger temporarily used to represent a ticket inspector.
     pub is_inspector: bool,
+    /// On the way to or from school (`school`): has a pass.
+    pub pupil: bool,
     /// Since when (`time`) the plugins have been told about this passenger's ticket and not
     /// yet had their frame: they wait for it in the doorway and at the desk (`TICKET_HOLD`).
     pub ticket_hold: Option<f64>,
@@ -271,6 +273,8 @@ pub struct Pax {
     pub access_via: Vec<DVec3>,
     /// When they last asked for the ramp (`PeopleSim::press_ramp_button`).
     pub ramp_pressed: f64,
+    /// The stop whose leaving event spawned them (`events::Event`), if any.
+    pub event_stop: Option<i64>,
     /// They gave up waiting for the ramp to get off here: no new attempt until the
     /// bus has driven on and stopped again.
     pub access_hold: bool,
@@ -325,6 +329,7 @@ impl Pax {
             taking_ticket: None,
             plugin: None,
             is_inspector: false,
+            pupil: false,
             ticket_hold: None,
             door: None,
             stamper: None,
@@ -368,6 +373,7 @@ impl Pax {
             access_anchor: None,
             access_via: Vec::new(),
             ramp_pressed: f64::NEG_INFINITY,
+            event_stop: None,
             access_hold: false,
         }
     }

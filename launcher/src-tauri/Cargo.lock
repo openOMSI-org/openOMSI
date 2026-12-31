@@ -3293,6 +3293,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arc-swap",
+ "flate2",
  "glam",
  "hashbrown 0.17.2",
  "log",

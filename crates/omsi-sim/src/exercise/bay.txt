@@ -1,0 +1,5 @@
+# South of Gaussdorf: backwards into the side street on the left
+kind = bay
+map = Grundorf
+start = 491.2 39.6 172
+mark = 540.6 77.3 259

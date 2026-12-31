@@ -70,6 +70,13 @@ pub mod spawn;
 pub mod populate;
 #[rustfmt::skip]
 pub mod buses;
+mod changeover;
+pub mod events;
+pub mod lost_property;
+pub mod loud;
+pub mod questions;
+pub mod school;
+pub mod sway;
 #[rustfmt::skip]
 pub mod door_requests;
 #[rustfmt::skip]

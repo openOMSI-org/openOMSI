@@ -517,6 +517,18 @@ pub struct PeopleSim {
     /// Set by the app for this frame: other periodic heavy work ran in it (the traffic
     /// putting out vehicles): the filling of the stops and pavements due now waits a frame.
     pub defer_populate: bool,
+    /// Riders sway with the bus.
+    pub sway: super::sway::Sway,
+    /// Events near a stop.
+    pub events: super::events::Events,
+    /// What was left behind in the player's bus.
+    pub lost: super::lost_property::LostProperty,
+    /// A loud passenger on a late trip.
+    pub loud: super::loud::LoudPassengers,
+    /// Pupils on school days.
+    pub school: super::school::SchoolTraffic,
+    /// What a passenger in the doorway asks the driver.
+    pub questions: super::questions::Questions,
     /// Passengers pay the exact fare: no change is ever due.
     pub exact_fare: bool,
     /// What the fares are paid with (#3466); None: as the ticket pack says.

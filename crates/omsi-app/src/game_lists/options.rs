@@ -590,6 +590,8 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "head" => s.head_movement,
         "cam_smooth" => s.driverview_smooth,
         "extra_bus" => s.extra_bus,
+        "departure_check" => s.departure_check,
+        "breakdown_help" => s.breakdown_help,
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
         "realistic_damage" => s.realistic_damage,
@@ -640,6 +642,12 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "pax_ask_early" => s.pax_ask_early,
         "cash_till" => s.cash_till,
         "pax_make_way" => s.pax_make_way,
+        "pax_sway" => s.pax_sway,
+        "pax_events" => s.pax_events,
+        "pax_lost_property" => s.pax_lost_property,
+        "pax_loud" => s.pax_loud,
+        "pax_school" => s.pax_school,
+        "pax_questions" => s.pax_questions,
         "pax_ride_back" => s.pax_ride_back,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
@@ -779,6 +787,12 @@ fn toggle_set_gameplay(
         | "passenger_hailing_requests"
         | "pax_need_sign"
         | "pax_make_way"
+        | "pax_sway"
+        | "pax_events"
+        | "pax_lost_property"
+        | "pax_loud"
+        | "pax_school"
+        | "pax_questions"
         | "pax_ask_early"
         | "pax_ride_back" => toggle_set_passengers(app, id, on, bit),
         "passenger_full_bus_reaction" => {

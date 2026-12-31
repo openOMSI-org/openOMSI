@@ -127,6 +127,8 @@ timetable, depot and AI files.
 | `Chrono\<folder>\` | Timetable changes over time (below) |
 | `Holidays.txt` | `[holidays]` ranges and `[holiday]` single days, each with a name |
 | `timezone.txt` | `[timezone]`, `[DST]`, `[location]` |
+| `events.txt` | openOMSI's own, optional: events near a stop (setting "Events at stops"). Per event an `[event]`, then its name, its stops (`;` between them), when it begins and ends (`20:00`, `22:15`), how many people come (at most 400) and its days: `1` to `7` for Monday to Sunday (`67`: at the weekend), a date `20270514`, or an empty line for every day |
+| `schools.txt` | openOMSI's own, optional: where the setting "Pupils on school days" has pupils ride to. Per school a `[school]`, then the name of its stop, when lessons begin and when they end (`8:00`, `13:15`; a line left empty is that). Without the file a stop named after a school (Schule, Gymnasium, School, ...) is one |
 | `humans.txt` | The people the map's pedestrians and passengers are drawn from, one `Humans\<group>\<file>.hum` per line |
 | `parklist_p.txt`, `parklist_p_<n>.txt` | Parked-car objects (see [Parking spaces](#parking-spaces)) |
 | `ailists.cfg` | AI vehicle groups and depots |
@@ -391,6 +393,7 @@ or names a separate one with `[model]`.
 | `[LightMapMapping]`, `[nomaplighting]`, `[NightMapMode]` | Light map behaviour |
 | `[fixed]`, `[absheight]` | Not movable; z is absolute |
 | `[collision_mesh]`, `[nocollision]` | Collision |
+| `[openomsi_no_shadow]` | openOMSI: the sun draws no shadow of the object (what stands under a roof, woods far off) |
 | `[crossing_heightdeformation]` | Junction plate meets the ground (see [Maps](#terrain-holes-and-crossings)) |
 | `[terrainhole]` | Terrain cutter mesh |
 | `[surface]` | The object is a road surface |
@@ -549,8 +552,9 @@ A numeric first label on a parking object or spline attachment picks an indexed 
 draws text from the object's labels (`[object]` type flag 1). Text is centred and squeezed to
 fit. A `[texttexture]` whose variable is one of the script's string variables (the stock
 departure displays) is redrawn whenever the script calls `Refresh_Strings`. openOMSI: the variable
-`openomsi_company` shows the name of the player's company (their career's, else "openOMSI"), in the
-interface's own letters when the line of the font is left empty.
+`openomsi_company` shows the name of the player's company (their career's, else the one changed last,
+else "openOMSI"), in the interface's own letters when the line of the font is left empty. A long
+name is broken into two lines on a sign high enough for them.
 
 `[helparrow]` objects show when **Map-placed route arrows** is on, independent of the arrows the
 game makes from the driven route.
@@ -1548,6 +1552,48 @@ A "type 1 (old)" trip (trains, and whole mod maps such as Novi Sad) uses `[stati
 and runs on the track its `[trip]` names ("1 Klisa-Liman I" → `1_Klisa-Liman1.ttr`).
 A `[station_typ2]` trip that names no track goes by its station links, even where a `.ttr` of
 its own name was left in the folder; that file counts only where a leg has no link.
+
+### Closed roads (closures.txt)
+
+openOMSI's own file, in the map's folder: roads closed for works, and the way round them.
+
+| Keyword | Contents |
+| --- | --- |
+| `[closure] name from to` | A closure, with its first and last day (`YYYYMMDD`, 0: no limit). What follows belongs to it |
+| `[road] track` | A closed road: the name of a `.ttr` in `TTData` (without the ending) recorded along it, in one direction |
+| `[way_round] track` | The way round the road before it: a `.ttr` that begins on a path the trips drive on before the closed road and ends on one they drive on after it |
+| `[closed_stop] name` | A stop nobody calls at, by its name in the timetable |
+
+Each value stands on a line of its own. A road closed in both directions has two `[road]`s, each
+with its `[way_round]`:
+
+```text
+[closure]
+Main Street
+20240301
+20240430
+
+[road]
+MainStreet_north
+[way_round]
+MainStreet_north_round
+
+[road]
+MainStreet_south
+[way_round]
+MainStreet_south_round
+
+[closed_stop]
+Town Hall
+```
+
+Random traffic keeps off the closed paths, so close a road from junction to junction. The trips
+of the timetable and the player's duty are led round; one that begins or ends in the closed road,
+passes only one end of the way round, or would leave out more than two steps outside `road` (or
+more than `road`'s lanes plus two), keeps its route. Every stop bypassed on the closed or skipped
+part has to be listed in `[closed_stop]`; otherwise it keeps its call with no step. The
+timetable's times stay. Barriers stand at both ends of every `[road]`. Which closures are in
+force is settled by the date when the map is loaded.
 
 ### Tracks, lines and car use
 

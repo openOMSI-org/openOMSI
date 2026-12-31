@@ -396,3 +396,40 @@ fn in_chair(r: &Rig) -> PoseInput<'static> {
         ..rides(Vec2::ZERO, r.scale > 0.0)
     }
 }
+
+/// Whoever rides, the ball of each foot is on its pedal all the way round.
+#[test]
+fn the_feet_stay_on_the_pedals() {
+    let rig = &rig();
+    let mut pose = Pose::new(3);
+    for step in 0..160 {
+        let a = (step as f32 * 9.0).to_radians();
+        let pedals = [1.0, -1.0].map(|s: f32| {
+            Vec3::new(
+                -0.14 * s,
+                -0.1 + 0.146 * a.sin() * s,
+                0.31 + 0.146 * a.cos() * s,
+            )
+        });
+        let input = PoseInput {
+            activity: Activity::Sit,
+            frame: 1,
+            seat: Some(Vec3::new(0.0, -0.3, 0.96)),
+            seat_pelvis: Some(Vec3::new(0.0, -0.3, 0.96)),
+            pedals: Some(pedals),
+            ..Default::default()
+        };
+        pose.advance(rig, &input, 1.0 / 30.0);
+        if step < 60 {
+            continue;
+        }
+        let posed = pose.bones(rig);
+        for side in 0..2 {
+            let ball = rig.ball_joint(side) - Vec3::Z * rig.ball_h;
+            let at = posed.bones[FOOT[side]].transform_point3(ball);
+            let off = (at - pedals[side]).length();
+            assert!(off < 0.03, "{off} m off, {:.0} deg", a.to_degrees());
+            assert!(posed.knee[side].z > posed.ankle[side].z);
+        }
+    }
+}

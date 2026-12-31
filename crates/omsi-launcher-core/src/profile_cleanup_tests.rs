@@ -213,6 +213,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
         ("min_fps", json!(0)),
         ("audio_acoustics", json!(false)),
         ("audio_headphones", json!("off")),
+        ("ai_cyclists", json!(false)),
     ] {
         assert_eq!(phone[k], x, "{k}");
         assert_eq!(saved[k], x, "{k}");
@@ -248,6 +249,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "min_fps",
             "audio_acoustics",
             "audio_headphones",
+            "ai_cyclists",
         ]
         .contains(&k.as_str())
         {

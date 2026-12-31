@@ -35,9 +35,6 @@ d_paint.png
 d_sheet.jpg
 0
 
-[matl_nightmap]
-d_sheet.jpg
-
 [collision_mesh]
 inner_door_hit.o3d
 

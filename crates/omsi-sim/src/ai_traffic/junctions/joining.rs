@@ -10,7 +10,7 @@ use super::*;
 
 /// Only a vehicle rolling at this speed or more (m/s) is followed in: behind one that stands
 /// or creeps at the joint the next one waits short of it, out of its way.
-const JOIN_SPEED: f32 = 2.0;
+pub(super) const JOIN_SPEED: f32 = 2.0;
 /// A joining car is counted on to be at most this much faster at the joint than now (m/s):
 /// its way there may bend.
 const JOIN_GAIN: f32 = 3.0;
@@ -236,15 +236,16 @@ impl TrafficSim {
     }
 
     /// Car `i`, `room` m before the joint on lane `l`, gives way to car `j` (`theirs` m
-    /// before it on lane `m`): may it go in ahead of it all the same? Also where the map
-    /// says of neither lane that it gives way, as at the entries of some motorways: there
-    /// whoever claimed the joint first held the other, however far off.
+    /// before it on lane `m`): may it go in ahead of it all the same, leaving `spare`? Also
+    /// where the map says of neither lane that it gives way, as at the entries of some
+    /// motorways: there whoever claimed the joint first held the other, however far off.
     pub(super) fn joins_ahead(
         &self,
         mine: (usize, usize, f32),
         (j, m, theirs): (usize, usize, f32),
+        spare: Spare,
     ) -> bool {
-        self.joins_ahead_of(mine, (m, theirs, self.cars[j].state.speed))
+        self.joins_ahead_of(mine, (m, theirs, self.cars[j].state.speed), spare)
     }
 
     /// The same for any vehicle at `speed`, `theirs` m before the joint on lane `m`: the
@@ -253,10 +254,11 @@ impl TrafficSim {
         &self,
         (i, l, room): (usize, usize, f32),
         (m, theirs, speed): (usize, f32, f32),
+        spare: Spare,
     ) -> bool {
         speed > JOIN_SPEED
             && !self.net.must_yield(m, l)
-            && First::new(&self.cars[i], room).leaves_room((theirs, speed.max(ROAD_SPEED)), JOINING)
+            && First::new(&self.cars[i], room).leaves_room((theirs, speed.max(ROAD_SPEED)), spare)
     }
 
     /// Car `i`, `room` m before the joint on lane `l`, gives way to lane `m` and can still
@@ -332,20 +334,42 @@ impl TrafficSim {
             if before > LOOK_AHEAD {
                 break;
             }
-            for c in self.net.crossings[from].iter().filter(|c| c.merge) {
+            let joints = self.net.crossings[from].iter().filter(|c| c.joins);
+            for c in joints {
                 for &(j, s, _, foreign) in by_lane.get(&c.other).into_iter().flatten() {
                     let o = &self.cars[j];
-                    if j == i || foreign || o.state.planned_next != Some(next) {
+                    if j == i || foreign {
                         continue;
                     }
-                    let theirs = self.net.lanes[c.other].length() - s;
+                    // (over the other pieces of its way in, if there are several)
+                    let left = self.net.lanes[c.other].length() - s;
+                    let mut theirs = left;
+                    let comes = (o.state.upcoming().take(if c.merge { 1 } else { 4 })).any(|l| {
+                        l == next || {
+                            theirs += self.net.lanes[l].length();
+                            false
+                        }
+                    });
+                    if !comes {
+                        continue;
+                    }
                     let gap = before - theirs - o.tail - st.front;
                     if gap < 0.0 || best.is_some_and(|(l, _)| l.gap <= gap) {
                         continue;
                     }
-                    let mine = (i, from, before - st.front);
+                    // (each one's room up to where the two come together)
+                    let (a, b) = if c.merge {
+                        (0.0, 0.0)
+                    } else {
+                        let len = |l: usize| self.net.lanes[l].length();
+                        (
+                            len(from) - c.at + c.before,
+                            len(c.other) - c.other_at + c.other_before,
+                        )
+                    };
+                    let mine = (i, from, before - st.front - a);
                     if o.reserved.contains(&c.other)
-                        && self.follows_in(mine, (j, c.other, theirs - o.state.front))
+                        && self.follows_in(mine, (j, c.other, left - o.state.front - b))
                     {
                         let (speed, acc) = (o.state.speed, o.state.acc);
                         best = Some((Lead { gap, speed, acc }, Some(j)));
@@ -631,7 +655,7 @@ mod tests {
         let mut goes = |speed: f32, acc: f32, room: f32, bus: (f32, f32)| {
             let st = &mut t.cars[0].state;
             (st.speed, st.acc, st.accel, st.reaction) = (speed, acc, 1.5, 0.8);
-            t.joins_ahead_of((0, 4, room), (1, bus.0, bus.1))
+            t.joins_ahead_of((0, 4, room), (1, bus.0, bus.1), JOINING)
         };
         // from a standstill in front of a bus at 80 km/h: three seconds are not enough
         assert!(!goes(0.0, 0.0, 3.0, (70.0, 22.2)));
