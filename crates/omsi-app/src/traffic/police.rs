@@ -25,12 +25,21 @@ fn police_paint(ty: &VehicleType) -> Option<usize> {
 
 pub(super) type Reading = JoinHandle<Option<Arc<VehicleType>>>;
 
-fn read_car(root: &Path, path: &Path) -> std::io::Result<Reading> {
+fn read_car(
+    root: &Path,
+    path: &Path,
+    prefetch: Option<crate::scene::VehiclePrefetch>,
+) -> std::io::Result<Reading> {
     let (root, path) = (root.to_path_buf(), path.to_path_buf());
     std::thread::Builder::new()
         .name("police-car".into())
         .spawn(move || match VehicleType::load_ai(&root, &path) {
-            Ok(t) => Some(Arc::new(t)),
+            Ok(t) => {
+                if let Some(p) = prefetch {
+                    p.prefetch(&t, police_paint(&t));
+                }
+                Some(Arc::new(t))
+            }
             Err(e) => {
                 log::warn!("police car {}: {e}", path.display());
                 None
@@ -85,7 +94,7 @@ impl Traffic {
                 self.police_reading = Some(reading);
                 return false;
             }
-            None => match read_car(&self.sim.root, &path) {
+            None => match read_car(&self.sim.root, &path, self.prefetch.take()) {
                 Ok(reading) => {
                     self.police_reading = Some(reading);
                     return false;
@@ -103,7 +112,11 @@ impl Traffic {
     /// A police car for each call still waiting for one, where nobody sees it appear.
     pub(super) fn send_police(&mut self, world: &World) {
         let waiting = self.sim.police.waiting();
-        if waiting.is_empty() || !self.police_read() {
+        if waiting.is_empty() {
+            return;
+        }
+        self.sim.police.reading = !self.police_read();
+        if self.sim.police.reading {
             return;
         }
         for k in waiting {
