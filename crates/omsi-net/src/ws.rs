@@ -34,7 +34,10 @@ mod buses;
 pub use buses::{AiBusInfo, ai_buses_json};
 #[path = "ws/mods.rs"]
 mod mods;
-pub use mods::{MOST, SessionMod, SessionMods, answer_mods, query_mods};
+#[path = "ws/mods_hash.rs"]
+mod mods_hash;
+pub use mods::{MOST, SessionMod, SessionMods, answer_mods, plain_path, query_mods};
+pub use mods_hash::{FOLDER_HASH_PREFIX, folder_hash, is_folder_hash, mod_folder};
 #[path = "ws/read.rs"]
 mod read;
 #[cfg(test)]

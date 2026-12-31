@@ -66,6 +66,17 @@ fn kept_model(bus: &str) -> Option<Arc<Model>> {
         .all(|(p, s)| stamp(p) == *s)
         .then_some(m)
 }
+
+pub(super) fn model_summary(bus: &str) -> Option<(Vec<String>, u64)> {
+    let m = MODELS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()?
+        .get(&omsi_cfg::name_key(bus))
+        .cloned()?;
+    let paths = m.manifest.entries.iter().map(|e| e.path.clone()).collect();
+    Some((paths, m.manifest.size()))
+}
 type Cached = Arc<std::sync::OnceLock<Result<Package, String>>>;
 pub(super) type Cache = Mutex<HashMap<String, (Instant, Cached)>>;
 
