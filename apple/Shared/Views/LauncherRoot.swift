@@ -258,6 +258,9 @@ struct DriverChip: View {
                             .font(.inter(12)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)
+                    if let friends = store.friends {
+                        SteamLogo().foregroundStyle(friends.signed_in ? Theme.accent : Theme.muted).opacity(friends.signed_in ? 1 : 0.6)
+                    }
                 }
             }
             .padding(railOnly ? 6 : 10)

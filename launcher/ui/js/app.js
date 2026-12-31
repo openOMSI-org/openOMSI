@@ -78,6 +78,7 @@ function Sidebar() {
     <button class=${'driver-chip' + (s.page === 'profile' ? ' active' : '')} onClick=${() => set({ page: 'profile' })} title=${t('Profile')}>
       <span class="avatar">${(name[0] || '?').toUpperCase()}</span>
       <span class="who"><b>${name || t('No driver')}</b><span>${p ? t('Level {n}', { n: p.level }) : t('Choose a driver')}</span></span>
+      ${s.friends && html`<span class=${'steam' + (s.friends.signed_in ? ' on' : '')} title=${s.friends.signed_in ? 'Steam' : t('Sign in through Steam')}><${Icon} name="steam" /></span>`}
     </button>
   </nav>`;
 }
