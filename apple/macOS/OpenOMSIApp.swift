@@ -27,7 +27,7 @@ struct OpenOMSIApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unifiedCompact)
-        .defaultSize(width: 1440, height: 880)
+        .defaultSize(NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 880))
         .commands {
             CommandGroup(replacing: .newItem) {}
         }

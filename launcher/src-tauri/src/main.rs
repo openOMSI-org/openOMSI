@@ -19,6 +19,7 @@ mod protocol;
 mod service;
 mod webkit;
 mod webview2;
+mod window_size;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -128,9 +129,11 @@ fn open_window(
     if let Some(args) = args {
         builder = builder.additional_browser_args(args);
     }
+    let size = window_size::load();
     builder
         .title("openOMSI")
-        .inner_size(1280.0, 800.0)
+        .inner_size(size.width.into(), size.height.into())
+        .maximized(size.maximized && !selftest())
         .min_inner_size(960.0, 620.0)
         .center()
         .prevent_overflow()
@@ -360,6 +363,7 @@ fn main() {
                 remember_screen(window);
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                window_size::save(window);
                 if omsi_launcher_api::installing() {
                     api.prevent_close();
                 }
@@ -373,9 +377,12 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .map(|app| {
-            app.run(|_, e| match e {
+            app.run(|app, e| match e {
                 tauri::RunEvent::ExitRequested { api, .. } if omsi_launcher_api::installing() => api.prevent_exit(),
                 tauri::RunEvent::Exit => {
+                    if let Some(window) = app.get_window("main") {
+                        window_size::save(&window);
+                    }
                     omsi_launcher_api::friends_end();
                     service::stop();
                 }
