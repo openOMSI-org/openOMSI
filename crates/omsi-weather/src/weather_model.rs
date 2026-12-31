@@ -306,7 +306,7 @@ impl WeatherModel {
         let amps = [3.0f32, 4.0, 3.5, 3.0, 2.5];
         let mut p = 0.0f32;
         let mut dp = 0.0f32;
-        let k = 1.25 - 0.38 * summer;
+        let k = 1.25 - 0.55 * summer;
         for (i, (&t, &a)) in periods.iter().zip(&amps).enumerate() {
             let phase = hash(self.year_seed, i as u32) as f64 * std::f64::consts::TAU;
             let mod_t = 23.0 + 11.0 * hash(self.year_seed, 10 + i as u32) as f64;
@@ -636,7 +636,7 @@ impl WeatherModel {
             self.residual + dt * (self.mixed - self.residual) / 30.0
         };
         // --- water near the ground
-        let rh_bg = (0.68 + 0.15 * lift + 0.06 * (1.0 - s) + 0.14 * (reg - 0.5)).clamp(0.36, 0.94);
+        let rh_bg = (0.72 + 0.15 * lift + 0.02 * (1.0 - s) + 0.14 * (reg - 0.5)).clamp(0.36, 0.94);
         let q_bg = q_sat(advected) * rh_bg;
         let evaporation =
             self.ground_wet * (q_sat(self.temp) - self.q).max(0.0) * (0.05 + sw_abs / 4000.0);
