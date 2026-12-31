@@ -73,8 +73,8 @@ pub struct AiCar {
     /// A car it does not take for its lead until the time given: two that had each other
     /// for their lead (see `Traffic::break_lead_pairs`).
     pub ignore_lead: Option<(u64, f64)>,
-    /// The car it follows into a joint (`follows_in`), and when it last did.
-    pub joined: Option<(u64, f64)>,
+    /// The car it follows into a joint (`joining_lead`), as long as that is its lead.
+    pub joined: Option<u64>,
     /// It has been released from a nearby lane conflict and may only creep
     /// (`IGNORE_CREEP`), as OMSI lets the one of a blockade go first at 5 km/h.
     pub ignoring: bool,

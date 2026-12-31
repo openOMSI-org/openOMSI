@@ -55,9 +55,6 @@ pub const BEHIND: Spare = Spare {
     rest: 2.0,
 };
 
-/// Seconds a car goes on counting as followed in after `follows_in` last said so.
-const KEPT_FOR: f64 = 0.25;
-
 /// Seconds a car stands at a joint where two lanes become one before it takes its turn.
 const ZIP_WAIT: f32 = 1.5;
 /// How far (m) a car that has set off in its turn keeps it: to where it is in the other's way.
@@ -298,8 +295,7 @@ impl TrafficSim {
         let (car, o) = (&self.cars[i], &self.cars[j]);
         // (one that gives way and can still stop has not decided yet)
         let decided = !self.net.must_yield(m, l) || !stops_before(o.state.speed, theirs);
-        let kept = |&(id, t): &(u64, f64)| id == o.id && self.time as f64 - t < KEPT_FOR;
-        let spare = if car.joined.as_ref().is_some_and(kept) {
+        let spare = if car.joined == Some(o.id) {
             // (it goes on as long as it need not brake harder than drivers usually do)
             Spare {
                 headway: 0.0,
@@ -592,9 +588,31 @@ mod tests {
         assert!(!follows(&t, nearer));
         t.cars[1].lead_car = Some(first);
         assert!(!follows(&t, nearer), "ahead of it, but not followed in");
-        t.cars[1].joined = Some((first, t.time as f64));
+        t.cars[1].joined = Some(first);
         assert!(follows(&t, nearer), "it stopped for the car it followed");
         assert!(!follows(&t, 0.0), "side by side there is no room");
+    }
+
+    /// The room of both counts up to where the two lanes come together, as at the junction.
+    #[test]
+    fn a_car_beside_the_road_at_the_end_of_its_lane_is_followed_already() {
+        let f = Fixture::new();
+        let mut t = traffic(&f, slip_road());
+        add_car(&mut t, &f, 4, 10.0, 0x61, Some(9.0));
+        add_car(&mut t, &f, 1, 0.0, 0x62, Some(9.0));
+        let mut meets = t.net.crossings[1].iter();
+        let c = meets.find(|c| c.other == 4 && c.merge).unwrap();
+        let (mine, len) = (c.at - c.before, t.net.lanes[4].length());
+        assert!(c.other_before > 10.0, "{:.1} m", c.other_before);
+        let side = &mut t.cars[0].state;
+        (side.speed, side.s) = (13.5, len - 8.0 - side.front);
+        let at = side.s;
+        t.cars[0].reserved = vec![4];
+        let main = &mut t.cars[1].state;
+        (main.speed, main.s) = (15.9, mine - 3.0 - main.front);
+        let by_lane = ByLane::from([(4, vec![(0, at, 0.0, false)])]);
+        let lead = t.joining_lead(1, None, &by_lane);
+        assert_eq!(lead.and_then(|l| l.1), Some(0));
     }
 
     // (one that just stands there: `a_car_slows_down_to_squeeze_past_what_stands_close_beside_it`)

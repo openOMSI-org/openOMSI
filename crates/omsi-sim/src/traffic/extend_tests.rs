@@ -578,3 +578,19 @@ fn a_closed_lane_without_a_neighbour_stays_closed() {
         assert_eq!(after, before);
     }
 }
+
+#[test]
+fn a_lane_that_ends_is_dropped_once_the_next_tile_brings_one_beside_it() {
+    let old = vec![
+        straight(0.0, 0.0, 100.0, 1, (0, 0)),
+        straight(3.5, 0.0, 100.0, 2, (0, 0)),
+    ];
+    let mut net = Network {
+        lanes: old,
+        ..Default::default()
+    };
+    net.link(1.5);
+    assert!(!net.is_dropped(0));
+    net.extend(vec![straight(3.5, 100.0, 300.0, 3, (0, 1))], 1.5);
+    assert!(net.is_dropped(0));
+}

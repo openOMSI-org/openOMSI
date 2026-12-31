@@ -83,7 +83,7 @@ pub struct Network {
     /// most `REACH_MAX`; lanes closed to cars do not count as a way on).
     pub reach: Vec<f32>,
     /// Per lane, worked out when first asked for: `is_dropped`.
-    pub(crate) dropped: Vec<std::sync::OnceLock<bool>>,
+    pub dropped: Vec<std::sync::OnceLock<bool>>,
     /// An ambient car taking this lane can only end up at a road end in view.
     /// Rebuilt at population time, independently of timetable routes and reach.
     pub visible_end: Vec<bool>,

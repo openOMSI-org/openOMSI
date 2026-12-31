@@ -868,7 +868,7 @@ impl Network {
     }
 
     /// Does a street go on from `s` on lane `i` for `run` m, within 45 degrees of `heading` there?
-    fn runs_on(&self, i: usize, s: f32, heading: f64, run: f32) -> bool {
+    fn runs_on(&self, i: usize, s: f32, heading: f32, run: f32) -> bool {
         let l = &self.lanes[i];
         let left = (l.length() - s).max(0.1);
         l.kind == LaneKind::Street

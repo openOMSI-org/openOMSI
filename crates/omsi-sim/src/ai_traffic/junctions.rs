@@ -255,8 +255,6 @@ pub struct Weighing {
     make_gap: bool,
     /// Whom it waits for and why (the waits-for graph).
     holds: Vec<(u64, Hold)>,
-    /// The car it follows into a joint.
-    follows: Option<u64>,
     /// Somebody on a footpath holds it.
     people: bool,
     /// From the car's origin to the nearest meeting place where a vehicle holds it.
@@ -800,15 +798,11 @@ impl TrafficSim {
             mut courtesy,
             make_gap,
             mut holds,
-            follows,
             people,
             let_in,
             nearest,
             sign_yield,
         } = w;
-        if let Some(id) = follows {
-            self.cars[i].joined = Some((id, self.time as f64));
-        }
         // Wait at the line for oncoming traffic. A driver already too
         // close to brake for the line can still stop before the conflict.
         let meet_room = nearest.map(|n| n - st.front - 0.3);
