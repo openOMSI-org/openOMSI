@@ -191,15 +191,16 @@ fn no_glare_through_a_body_listed_after_a_pane_with_ray_tracing() {
 fn glare_behind_a_bus(mut r: Renderer) {
     let mut scene = r.new_scene();
     add_bus(&r, &mut scene);
-    let mut shot = |coronas| {
+    let mut shot = |r: &mut Renderer, coronas| {
         scene.coronas = coronas;
         r.render_to_image(&mut scene, SIZE, SIZE, &camera(), &night())
             .unwrap()
     };
-    let dark = shot(vec![]);
+    let dark = shot(&mut r, vec![]);
+    assert!(r.targets.sight_depth.is_none(), "drawn with no lamp lit");
     let mut lit = |x: f64| {
         dark.iter()
-            .zip(&shot(vec![lamp(x)]))
+            .zip(&shot(&mut r, vec![lamp(x)]))
             .filter(|(a, b)| a.abs_diff(**b) > 3)
             .count()
     };

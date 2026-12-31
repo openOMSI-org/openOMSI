@@ -996,6 +996,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The glare of a lamp behind a bus no longer shows over the bus** with *Glow of lights* on: with an upscaler or
+  without multisampling, it was drawn over buses whose model lists its destination blinds before its body.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
