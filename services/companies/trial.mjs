@@ -65,8 +65,10 @@ for (let n = 0; n < 100; n++) {
 ms.sort((a, b) => a - b);
 console.log(`100 orders: middle ${ms[50].toFixed(1)} ms, worst ${ms[99].toFixed(1)} ms; rules ${statSync(new URL("rules.wasm", import.meta.url)).size} bytes`);
 
+for (let n = 1; n < 5; n++) assert.equal((await ann.send("/v1/companies", { ...new_, nonce: `another-company-${n}` })).status, n < 4 ? 200 : 429, "five a day");
 await service.dispose();
 service = open();
+assert.equal((await bob.send("/v1/companies", { ...new_, nonce: "after-the-restart" })).status, 429, "still counted after a restart");
 assert.equal((await bob.send(at, {})).company.firm.loan, 1100, "all there after a restart");
 await ann.order(at, { do: "exclude", member: bob.key });
 assert.equal((await bob.order(at, { do: "join", name: "Bob", invitation: "come-and-drive" })).waiting, true, "excluded: they can only ask");

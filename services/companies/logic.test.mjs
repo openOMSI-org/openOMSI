@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CLOCK_MS, companyId, signedText, whoAsks } from "./logic.js";
+import { DatabaseSync } from "node:sqlite";
+import { CLOCK_MS, Counts, Refused, companyId, newSeed, rulesOf, signedText, whoAsks } from "./logic.js";
 
 const NOW = 1.8e12, PATH = "/v1/companies";
 const text = (b) => Buffer.from(b).toString("base64url");
@@ -36,4 +37,59 @@ test("the same founding request names the same company, another player's another
   assert.equal(await companyId("ann", nonce), await companyId("ann", nonce));
   assert.notEqual(await companyId("ann", nonce), await companyId("bob", nonce));
   await assert.rejects(companyId("ann", "short"), /number/);
+});
+
+test("a seed is exact as a JSON number and longer than 32 bits", () => {
+  const seeds = Array.from({ length: 200 }, newSeed);
+  assert.ok(seeds.every(Number.isSafeInteger));
+  assert.ok(seeds.some((s) => s > 2 ** 48));
+});
+
+test("rules that broke down are started anew, a refusal keeps them", () => {
+  let started = 0, answer = "";
+  const ask = rulesOf(() => {
+    started++;
+    const memory = new WebAssembly.Memory({ initial: 1 });
+    return {
+      memory, room: () => 0, done() {},
+      ask() {
+        if (!answer) throw new WebAssembly.RuntimeError("unreachable");
+        const b = new TextEncoder().encode(answer);
+        new Uint8Array(memory.buffer, 1024, b.length).set(b);
+        return (1024n << 32n) | BigInt(b.length);
+      },
+    };
+  });
+  answer = '{"refused":"no"}';
+  assert.throws(() => ask({}), Refused);
+  answer = '"known"';
+  assert.equal(ask({}), "known");
+  assert.equal(started, 1);
+  answer = "";
+  assert.throws(() => ask({}), WebAssembly.RuntimeError);
+  answer = '"known"';
+  assert.equal(ask({}), "known");
+  assert.equal(started, 2);
+});
+
+test("an address is counted by the day, across a restart, and not kept", async () => {
+  const db = new DatabaseSync(":memory:");
+  const exec = (text, ...values) => {
+    const s = db.prepare(text);
+    if (/^SELECT/.test(text)) return { toArray: () => s.all(...values) };
+    s.run(...values);
+  };
+  const may = (what, source, now = NOW) => new Counts({ exec }).allow(what, source, 2, now);
+  assert.deepEqual([await may("found", "192.0.2.1"), await may("found", "192.0.2.1"), await may("found", "192.0.2.1")], [true, true, false]);
+  assert.ok(await may("join", "192.0.2.1"));
+  assert.ok(await may("found", "192.0.2.2"));
+  const kept = () => JSON.stringify(["days", "counts"].map((t) => db.prepare(`SELECT * FROM ${t}`).all()));
+  assert.ok(!kept().includes("192.0.2"));
+  assert.ok(await may("found", "192.0.2.1", NOW + 24 * 3600 * 1000));
+  const left = () => db.prepare("SELECT COUNT(*) AS n FROM counts").get().n;
+  assert.equal(left(), 1, "yesterday is gone");
+  assert.ok(new Counts({ exec }).sweep(NOW + 24 * 3600 * 1000));
+  assert.equal(left(), 1, "today stays");
+  assert.ok(!new Counts({ exec }).sweep(NOW + 48 * 3600 * 1000));
+  assert.equal(left(), 0);
 });

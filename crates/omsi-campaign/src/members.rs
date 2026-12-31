@@ -93,6 +93,7 @@ pub enum Act {
     Refuse {
         member: String,
     },
+    RefuseAll,
     SetRole {
         member: String,
         role: Role,
@@ -165,7 +166,9 @@ impl Role {
             Act::Accept { role, .. } => {
                 self == Director || (self == Dispatcher && matches!(role, Driver | Trainee))
             }
-            Act::Refuse { .. } | Act::Assign { .. } => matches!(self, Director | Dispatcher),
+            Act::Refuse { .. } | Act::RefuseAll | Act::Assign { .. } => {
+                matches!(self, Director | Dispatcher)
+            }
             _ => self == Director,
         }
     }
@@ -253,6 +256,10 @@ impl Shared {
             Act::Accept { member, role } => self.accept(member, *role, today),
             Act::Refuse { member } => {
                 self.waiting.retain(|m| m.id != *member);
+                Ok(())
+            }
+            Act::RefuseAll => {
+                self.waiting.clear();
                 Ok(())
             }
             Act::SetRole { member, role } => {
@@ -569,6 +576,20 @@ mod tests {
             invitation: "come-and-drive".into(),
         };
         assert!(send(&mut s, "bob", "2", invited).is_err());
+        assert_eq!(s.waiting.len(), 1);
+    }
+
+    #[test]
+    fn a_flood_of_applications_is_refused_at_once() {
+        let mut s = company();
+        s.open = true;
+        for n in 0..WAITING_MAX {
+            join(&mut s, &format!("key{n}"), "").unwrap();
+        }
+        assert!(join(&mut s, "bob", "").is_err());
+        assert!(send(&mut s, "key1", "1", Act::RefuseAll).is_err());
+        send(&mut s, "ann", "1", Act::RefuseAll).unwrap();
+        assert!(join(&mut s, "bob", "").unwrap());
         assert_eq!(s.waiting.len(), 1);
     }
 

@@ -28,8 +28,9 @@ One Durable Object for each company handles its requests one after the other: tw
 * A company is deleted at once when its last member leaves, and when nobody opened it for a year. Cloudflare can restore
   a Durable Object's database for thirty days more.
 * The books keep the public key of a member who has left, as long as their entries are among the last 400.
-* Cloudflare's rate limiter counts requests per address for a minute. The Worker keeps an address in memory for a day at most, to
-  limit new companies. Request logs are off (`wrangler.toml`).
+* Cloudflare's rate limiter counts requests per address for a minute. To limit new companies and
+  requests to join, the Worker counts them per address for a day: a hash of the address with a random key, both
+  deleted within two days. Request logs are off (`wrangler.toml`).
 
 ## Before it opens
 

@@ -45,18 +45,71 @@ export const companyId = async (by, nonce) => {
 
 export const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 
-export function rulesOf(module) {
-  const r = new WebAssembly.Instance(module, {}).exports;
+// 53 bits, the most a JSON number keeps: with fewer, the seed could be found by trying them all.
+export const newSeed = () => {
+  const [high, low] = crypto.getRandomValues(new Uint32Array(2));
+  return (high >>> 11) * 2 ** 32 + low;
+};
+
+// `start` gives the exports of a new instance of rules.wasm.
+export function rulesOf(start) {
+  let r = null;
   return (question) => {
-    const asked = new TextEncoder().encode(JSON.stringify(question));
-    const at = r.room(asked.length);
-    new Uint8Array(r.memory.buffer, at, asked.length).set(asked);
-    const told = BigInt.asUintN(64, r.ask(at, asked.length));
-    const out = Number(told >> 32n), length = Number(told & 0xffffffffn);
-    const text = new TextDecoder().decode(new Uint8Array(r.memory.buffer, out, length));
-    r.done(out, length);
-    const answer = JSON.parse(text);
+    let answer;
+    try {
+      r ??= start();
+      const asked = new TextEncoder().encode(JSON.stringify(question));
+      const at = r.room(asked.length);
+      new Uint8Array(r.memory.buffer, at, asked.length).set(asked);
+      const told = BigInt.asUintN(64, r.ask(at, asked.length));
+      const out = Number(told >> 32n), length = Number(told & 0xffffffffn);
+      answer = JSON.parse(new TextDecoder().decode(new Uint8Array(r.memory.buffer, out, length)));
+      r.done(out, length);
+    } catch (e) {
+      r = null; // (stopped half way, its memory is not to be trusted)
+      throw e;
+    }
     if (answer.refused) throw new Refused(409, answer.refused);
     return answer;
   };
+}
+
+// How often an address did something today. It is kept as a hash with a key of the day, and both
+// are deleted with the day.
+export class Counts {
+  constructor(sql) {
+    this.sql = sql;
+    sql.exec("CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, key TEXT NOT NULL)");
+    sql.exec("CREATE TABLE IF NOT EXISTS counts (who TEXT PRIMARY KEY, n INTEGER NOT NULL)");
+  }
+
+  #key(day) {
+    const kept = this.sql.exec("SELECT day, key FROM days").toArray()[0];
+    if (kept?.day === day) return kept.key;
+    this.clear();
+    const key = crypto.randomUUID();
+    this.sql.exec("INSERT INTO days VALUES (?, ?)", day, key);
+    return key;
+  }
+
+  async allow(what, source, max, now) {
+    const day = dayOf(now);
+    const who = await sha256(`${this.#key(day)}|${what}|${source}`);
+    const n = this.sql.exec("SELECT n FROM counts WHERE who = ?", who).toArray()[0]?.n ?? 0;
+    if (n >= max) return false;
+    this.sql.exec("INSERT OR REPLACE INTO counts VALUES (?, ?)", who, n + 1);
+    return true;
+  }
+
+  // Whether counts of today are left.
+  sweep(now) {
+    if (this.sql.exec("SELECT day FROM days").toArray()[0]?.day === dayOf(now)) return true;
+    this.clear();
+    return false;
+  }
+
+  clear() {
+    this.sql.exec("DELETE FROM days");
+    this.sql.exec("DELETE FROM counts");
+  }
 }
