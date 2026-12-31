@@ -96,11 +96,20 @@ impl BusService {
                     .reduce(f32::max);
                 let ramp = ((stop.bay - st.lateral).abs() * 8.0).clamp(8.0, 30.0);
                 let junction_first = junction_end.is_some_and(|e| d - e >= ramp);
-                st.lateral_target = if d < BAY_REACH && d > -25.0 && !junction_first {
+                let arm = crate::ai_motion::rotation_point(&vehicle.ty.def).1;
+                let settle = BAY_SETTLE * arm;
+                let reach = BAY_REACH.max(ramp + settle);
+                st.lateral_target = if d < reach && d > -25.0 && !junction_first {
                     stop.bay
                 } else {
                     ctx.kerb_swerve.unwrap_or(0.0)
                 };
+                let begins = (st.lateral_target - st.lateral_ramp.1).abs() > 1e-3;
+                if begins && st.lateral_target == stop.bay && d >= 0.8 * ramp + settle {
+                    let len = (d - settle).min(ramp);
+                    st.lateral_ramp = (st.lateral, stop.bay, st.odometer, len);
+                    st.lateral_trail = (st.odometer, arm);
+                }
             }
             let Some(key) = key else {
                 // a station of a train or an aircraft: queued behind something standing at

@@ -1008,6 +1008,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI buses climb the pavement less at stops**: they pull in without swinging their front wheels over the
+  kerb.
+- **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through
+  a bend instead of cutting it, and no longer jerks at a change of lanes.
 - **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
   outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
   game you closed yourself, or that ended with Windows, no longer sends one.

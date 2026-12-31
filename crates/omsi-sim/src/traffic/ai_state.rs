@@ -7,8 +7,10 @@ use super::*;
 mod forks;
 mod laid_way;
 mod reversing;
+mod trailing;
 use laid_way::LaneSeq;
 pub use laid_way::Way;
+use trailing::trailing;
 
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
 /// time and for the steering to look beyond the junction.
@@ -93,6 +95,9 @@ pub struct AiState {
     pub lateral_target: f32,
     /// The S-curve in progress: (from, to, odometer at its start, its length in m).
     pub lateral_ramp: (f32, f32, f32, f32),
+    /// The S-curve that begins at this odometer reading is the front axle's, so far (m) ahead
+    /// of the rear one the body turns about (`trailing`): the nose does not swing past its end.
+    pub lateral_trail: (f32, f32),
     /// A turn the car has taken a turn lane for (1 left, 2 right): the way out of the
     /// junction is chosen to match.
     pub turn_wish: i32,
@@ -408,6 +413,7 @@ impl AiState {
             lateral: 0.0,
             lateral_target: 0.0,
             lateral_ramp: (0.0, 0.0, 0.0, 1.0),
+            lateral_trail: (0.0, 0.0),
             turn_wish: 0,
             signal: 0,
             signal_time: 0.0,
@@ -944,7 +950,12 @@ impl AiState {
         if from == to {
             return from;
         }
-        from + (to - from) * smooth01((x - x0) / len.max(0.1))
+        let (t, len) = ((x - x0) / len.max(0.1), len.max(0.1));
+        let along = match self.lateral_trail {
+            (at, arm) if at == x0 && arm > 0.0 => trailing(t, arm / len),
+            _ => smooth01(t),
+        };
+        from + (to - from) * along
     }
 
     /// The body's nudge within the lane when the odometer reads `x` (see `nudge_ramp`).
@@ -1483,18 +1494,4 @@ pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
 mod power_tests;
 
 #[cfg(test)]
-mod bend_tests {
-    use super::*;
-
-    /// A bend just out of its reach never asks for less than the speed the car has.
-    #[test]
-    fn a_car_looks_as_far_for_bends_as_it_needs_to_brake() {
-        for kmh in 20..=130 {
-            let mut car = AiState::new(0, 0.0, 7, &TrafficLaws::default());
-            car.speed = kmh as f32 / 3.6;
-            let reach = car.bend_reach();
-            assert!(bend_approach(2.5, reach - 2.5) >= car.speed || reach == 280.0);
-            assert!(bend_approach(2.5, 280.0) >= car.speed * 0.95, "{kmh} km/h");
-        }
-    }
-}
+mod bend_tests;
