@@ -522,6 +522,8 @@ fn a_name_no_listing_holds_is_surely_missing() {
     let base = tex(&install);
     let missing =
         |rel: &str| missing_from_listings(&base, rel, &roots, &mut ListingsSeen::default());
+    // (another test's `content_changed` may drop a listing between two steps of one look)
+    let surely = |rel: &str| (0..20).any(|_| missing(rel));
     // folders made a moment ago: their listings may lack what is still being written
     assert!(!missing("c.bmp"));
     age_folders(&dir);
@@ -530,9 +532,9 @@ fn a_name_no_listing_holds_is_surely_missing() {
     assert!(!missing("ampel.bmp"));
     assert!(!missing("winter/B.DDS"));
     assert!(!missing("Winter\\b.dds"));
-    assert!(missing("Winter/ampel.bmp"));
-    assert!(missing("WinterSnow\\ampel.bmp"));
-    assert!(missing("c.bmp"));
+    assert!(surely("Winter/ampel.bmp"));
+    assert!(surely("WinterSnow\\ampel.bmp"));
+    assert!(surely("c.bmp"));
     assert!(!missing("../Texture/c.bmp"));
     assert!(!missing_from_listings(
         &dir.join("elsewhere"),

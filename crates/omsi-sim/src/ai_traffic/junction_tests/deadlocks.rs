@@ -108,7 +108,7 @@ fn the_car_that_cannot_stop_goes_first() {
     // both able to stop: the tie to the lower number
     assert!(goes_first((1.0, 20.0, 3.0, 1), (1.1, 20.0, 3.0, 2)));
     assert!(!goes_first((1.1, 20.0, 3.0, 2), (1.0, 20.0, 3.0, 1)));
-    let mut o = crate::traffic::AiState::new(0, 0.0, 1);
+    let mut o = crate::traffic::AiState::new(0, 0.0, 1, &LAWS);
     o.speed = 14.0;
     o.decel = 2.4;
     assert!(too_close_to_pull_out(1.7, 2.6, &o, false, 50.0, 3.0, 4.0));

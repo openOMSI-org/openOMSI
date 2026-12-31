@@ -4,14 +4,10 @@ use super::*;
 use omsi_sim::traffic::{LaneKind, Network};
 
 impl App {
-    /// Put the vehicle file `bus` down beside the camera or the bus driven, in `paint` (a
-    /// scheme's name; None: at random) with the depot file `hof` (None: the map's).
-    /// The driven vehicle read again from its files and put where it stands (#728).
-    pub(crate) fn reload_driven_vehicle(&mut self) {
-        let Some(p) = self.player.as_ref() else {
-            self.service_msg = Some(("There is no vehicle to reload: you are on foot".into(), 3.0));
-            return;
-        };
+    /// The driven vehicle's content-relative `.bus` path, active paint scheme name, and
+    /// depot `.hof` file name.
+    fn driven_vehicle_spec(&self) -> Option<(String, Option<String>, Option<String>)> {
+        let p = self.player.as_ref()?;
         // (the file under its content root, as the vehicle lists name it: a whole path was
         // taken for one under the game's folder)
         let file = &p.vehicle.ty.def.path;
@@ -36,7 +32,21 @@ impl App {
             .hof
             .as_deref()
             .map(omsi_vehicle::hof::Hof::depot_name);
-        let identity = (p.vehicle.number(), p.vehicle.ident());
+        Some((bus, paint, hof))
+    }
+
+    /// Put the vehicle file `bus` down beside the camera or the bus driven, in `paint` (a
+    /// scheme's name; None: at random) with the depot file `hof` (None: the map's).
+    /// The driven vehicle read again from its files and put where it stands (#728).
+    pub(crate) fn reload_driven_vehicle(&mut self) {
+        let Some((bus, paint, hof)) = self.driven_vehicle_spec() else {
+            self.service_msg = Some(("There is no vehicle to reload: you are on foot".into(), 3.0));
+            return;
+        };
+        let identity = {
+            let p = self.player.as_ref().unwrap();
+            (p.vehicle.number(), p.vehicle.ident())
+        };
         let idle = self.menus.pending_placement.is_none();
         self.menus.swap_pending = true;
         self.place_vehicle(&bus, paint, hof);
@@ -51,6 +61,16 @@ impl App {
                 sw.record = None;
             }
         }
+    }
+
+    /// Put a fresh bus of the driven model in the driven vehicle's place without inheriting
+    /// or overwriting its depot record.
+    pub(crate) fn replace_with_fresh_bus(&mut self) {
+        let Some((bus, paint, hof)) = self.driven_vehicle_spec() else {
+            return;
+        };
+        self.menus.swap_pending = true;
+        self.place_vehicle(&bus, paint, hof);
     }
 
     pub(crate) fn settle_depot_switch(&mut self, quitting: bool) {
@@ -381,6 +401,7 @@ impl App {
                     name,
                     replace: self.player.as_ref().filter(|_| swap).map(|p| p.uid),
                     reload: false,
+                    change_over: false,
                     heading,
                     taken: None,
                     bays: Vec::new(),
@@ -558,7 +579,7 @@ impl SwitchCx<'_, '_> {
 
 /// `q` (just spawned where the driven vehicle stands) becomes the one driven, and the
 /// one driven until now goes, with whoever rode in it (#728).
-fn replace_driven_vehicle(q: Player, cx: &mut PlacementCx) {
+fn replace_driven_vehicle(q: Player, change_over: bool, cx: &mut PlacementCx) {
     let uid = q.uid;
     cx.player.placed.insert(0, q);
     switch_vehicle(
@@ -575,6 +596,10 @@ fn replace_driven_vehicle(q: Player, cx: &mut PlacementCx) {
     let Some(mut old) = cx.player.placed.pop() else {
         return;
     };
+    // (sent for one that broke down: its passengers go over to it)
+    if change_over && let Some(h) = cx.people.humans.as_mut() {
+        h.riders_change_over(old.uid);
+    }
     cx.menus.menus.swapped.out = crate::depot_bus::wear(&old.vehicle);
     if let (Some(a), Some(mut ss)) = (cx.sound.audio.as_ref(), old.sounds.take()) {
         ss.stop_all(a);
@@ -672,7 +697,7 @@ pub(crate) fn placement(mut cx: PlacementCx) {
                 q.vehicle.ty.def.manufacturer, q.vehicle.ty.def.type_name
             );
             cx.menus.menus.swapped.uid = Some(q.uid);
-            replace_driven_vehicle(q, &mut cx);
+            replace_driven_vehicle(q, pending.change_over, &mut cx);
             if let Some(id) = pending.taken {
                 cx.menus
                     .menus
@@ -789,6 +814,7 @@ pub(crate) fn placement_args(
         situation_cars: Vec::new(),
         situation_odometer_km: None,
         situation_others: Vec::new(),
+        dirt: args.dirt.filter(|_| !args.same_bus),
         line: None,
         tour: None,
         trip: None,

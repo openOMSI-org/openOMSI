@@ -47,6 +47,7 @@ pub(super) struct LivePredictionState {
     red_light_wait_s: Option<f64>,
     red_light: Option<(usize, usize)>,
     predictions: Vec<(i64, f64)>,
+    laws: TrafficLaws,
 }
 
 impl Default for LivePredictionState {
@@ -71,6 +72,7 @@ impl Default for LivePredictionState {
             red_light_wait_s: None,
             red_light: None,
             predictions: Vec::new(),
+            laws: TrafficLaws::default(),
         }
     }
 }
@@ -242,7 +244,10 @@ impl LivePredictionState {
         if speed_kmh.abs() >= 15.0 && !in_jam && !self.at_red_light {
             let limit_kmh = cur_lane
                 .and_then(|l| net.lanes.get(l))
-                .map(|l| l.speed_limit_kmh)
+                .map(|l| {
+                    l.speed_limit_kmh
+                        .unwrap_or(self.laws.default_speed_limit_kmh)
+                })
                 .filter(|&v| v > 1.0)
                 .unwrap_or(DEFAULT_SPEED_LIMIT_KMH);
             let limit_mps = (limit_kmh as f64) / 3.6;
@@ -392,6 +397,13 @@ impl LivePredictionState {
                 &mut out,
             );
             self.predictions = out;
+        }
+    }
+
+    pub(crate) fn with_laws(laws: &TrafficLaws) -> LivePredictionState {
+        LivePredictionState {
+            laws: laws.clone(),
+            ..Default::default()
         }
     }
 }
@@ -736,8 +748,11 @@ pub(super) fn simulate_stops_into(
                             lane.length() as f64
                         };
                         let seg_len = (end_s - start_s).max(0.0);
-                        let limit_kmh = if lane.speed_limit_kmh > 1.0 {
-                            lane.speed_limit_kmh
+                        let limit = lane
+                            .speed_limit_kmh
+                            .unwrap_or(state.laws.default_speed_limit_kmh);
+                        let limit_kmh = if limit > 1.0 {
+                            limit
                         } else {
                             DEFAULT_SPEED_LIMIT_KMH
                         };

@@ -215,7 +215,8 @@ impl Navigator {
             Some((path, k + 1))
         })
             .or_else(|| {
-                let (i, k) = keep?;
+                // (the road to a stop may only be missing from the map: the bus is soon on it again)
+                let (i, k) = keep.filter(|_| !r.joined || r.off_for >= SKIP_STOP_AFTER)?;
                 let far = (k + 120).min(r.lanes.len());
                 let next = next_on_route(net, &r.lanes, k + 1, &f.stops, i + 1)
                     .map_or(far, |n| n.1 + 1);
@@ -328,7 +329,7 @@ impl Navigator {
             let Some(l) = t.net.lanes.get(c.state.lane) else {
                 continue;
             };
-            let free = (l.speed_limit_kmh.clamp(20.0, 60.0) / 3.6) * 0.8;
+            let free = (l.adjusted_speed_limit_kmh(&self.laws).clamp(20.0, 60.0) / 3.6) * 0.8;
             let v = c.state.speed.max(0.0);
             // (waiting at a light up to a cycle is how traffic flows there)
             let ratio = if v < 0.8 && c.stopped < 35.0 {
@@ -393,7 +394,7 @@ impl Navigator {
             // the time the slow stretches ahead cost
             if let Some(lane) = net.lanes.get(l) {
                 if level(c) >= 2 {
-                    let v_free = lane.speed_limit_kmh.clamp(20.0, 60.0) / 3.6;
+                    let v_free = lane.adjusted_speed_limit_kmh(&self.laws).clamp(20.0, 60.0) / 3.6;
                     let v = (v_free * (1.0 - c)).max(1.0);
                     cost += lane.length() / v - lane.length() / v_free;
                 }

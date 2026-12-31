@@ -360,20 +360,10 @@ fn scene_clip(e: u32, wp: vec4<f32>, nw: vec3<f32>) -> vec4<f32> {
 // How far off a tree's first tufts come, in its own heights (omsi-scene's `tree_shape` stops
 // drawing them a little nearer, where next to nothing of them shows).
 const TUFT_REACH: f32 = 8.0;
-// And a hedge its own, in metres (omsi-scene's `hedge`).
-const HEDGE_REACH: f32 = 22.0;
-
-fn is_hedge() -> bool {
-    return material.sway.x > 1.5 && material.sway.x < 2.5;
-}
-
-fn has_tufts() -> bool {
-    return is_tree_card() || is_hedge();
-}
 
 // A vertex of a tree's tuft (`add_tufts` in omsi-scene): the normal is no normal there.
 fn is_tuft(normal: vec3<f32>) -> bool {
-    return has_tufts() && normal.z > 1.5;
+    return is_tree_card() && normal.z > 1.5;
 }
 
 // A vertex of the round trunk a tree has close by (`add_trunk` in omsi-scene).
@@ -393,9 +383,8 @@ fn tuft_middle(normal: vec3<f32>) -> f32 {
 
 // 1 where a tree shows its tufts, falling to 0 at the end of their reach.
 fn tuft_near(m: mat4x4<f32>) -> f32 {
-    let reach = select(TUFT_REACH, HEDGE_REACH, is_hedge()) * length(m[2].xyz);
-    let far = length(camera.cam_pos.xyz - m[3].xyz) / reach;
-    return 1.0 - smoothstep(select(0.4, 0.7, is_hedge()), 1.0, far);
+    let far = length(camera.cam_pos.xyz - m[3].xyz) / (TUFT_REACH * length(m[2].xyz));
+    return 1.0 - smoothstep(0.4, 1.0, far);
 }
 
 // How much of a tuft has come (0..1): each at its own distance, or the whole crown changes at once.
@@ -420,7 +409,7 @@ fn tuft_shown(local: vec3<f32>, normal: vec3<f32>, m: mat4x4<f32>) -> f32 {
 // its middle.
 fn tree_detail(local: vec3<f32>, normal: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
     let middle = tuft_middle(normal);
-    if (!detailed_trees() || !has_tufts()) {
+    if (!detailed_trees() || !is_tree_card()) {
         return vec3<f32>(middle, 0.0, 1.0);
     }
     if (is_leaf(normal)) {
@@ -435,9 +424,6 @@ fn tree_detail(local: vec3<f32>, normal: vec3<f32>, m: mat4x4<f32>) -> vec3<f32>
     if (!is_tuft(normal)) {
         let crown = smoothstep(material.sway.y, material.sway.y + 0.15, local.z);
         return vec3<f32>(middle, 0.0, tint * (1.0 - 0.3 * near * crown));
-    }
-    if (is_hedge()) {
-        return vec3<f32>(tuft_shown(local, normal, m), 1.0, tint * mix(0.75, 1.15, middle));
     }
     let out = (m * vec4<f32>(local.xy, 0.0, 0.0)).xy;
     let sun = camera.sun_dir.xyz;
@@ -543,14 +529,14 @@ fn scene_place_at(local: vec3<f32>, normal: vec3<f32>, uv: vec2<f32>, m: mat4x4<
     let to_eye = safe_normal(camera.cam_pos.xyz - own.xyz);
     let out = own.xy - m[3].xy;
     let side = dot(out, to_eye.xy) / max(length(out) * length(to_eye.xy), 1e-4);
-    let size = select(smoothstep(-0.5, -0.15, side), 1.0, is_hedge());
+    let size = smoothstep(-0.5, -0.15, side);
     if (size <= 0.0) {
         return own;
     }
     let wide = length(m[0].xyz);
     let high = length(m[2].xyz);
     // (half outwards: turned wholly to the eye, the crown's leaves spun round as the bus went by)
-    let outwards = select(0.8, 0.0, is_hedge()) * out / max(length(out), 0.5);
+    let outwards = 0.8 * out / max(length(out), 0.5);
     let facing = safe_normal(to_eye + vec3<f32>(outwards, 0.0));
     let right = safe_normal(vec3<f32>(-facing.y, facing.x, 0.0));
     let up = cross(facing, right);
@@ -620,12 +606,8 @@ fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>, middle: f32) -> f32 {
     // whose cards mostly stand one way (sway.x 3).
     let crown_mesh = material.sway.x > 0.5 && material.sway.x < 1.5
         && material.sway.z - material.sway.y > 3.0;
-    if (!detailed_trees() || (!has_tufts() && !crown_mesh) || middle > 1.5) {
+    if (!detailed_trees() || (!is_tree_card() && !crown_mesh) || middle > 1.5) {
         return 1.0;
-    }
-    if (is_hedge()) {
-        // (its picture is several times as long as it is high)
-        return leaves_left(uv * vec2<f32>(5.0, 1.0), smoothstep(0.0, 0.7, middle));
     }
     let c = cross(dpdx(world), dpdy(world));
     let v = (camera.cam_pos.xyz - world).xy;
@@ -660,7 +642,7 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     if (is_trunk(in.normal)) {
         // (half upright like the tufts: level, its far side from the sun stood black)
         out.normal = safe_normal(safe_normal((m * vec4<f32>(in.normal.xy, 0.0, 0.0)).xyz) + vec3<f32>(0.0, 0.0, 0.8));
-    } else if (detailed_trees() && (is_tree_crown() || is_hedge())) {
+    } else if (detailed_trees() && is_tree_crown()) {
         let tuft = is_tuft(in.normal);
         out.normal = tree_crown_normal(in.pos, m, select(out.normal, vec3<f32>(0.0, 0.0, 1.0), tuft));
         if (tuft) {
@@ -756,7 +738,7 @@ fn vs_depth(in: VsIn) -> DepthOut {
     out.uv = scene_uv(in.uv, in.normal, m) + pr.zw;
     out.params = pr;
     // (a tree is no surface)
-    out.surf = select(inst_params[e * 2u + 1u].w, tuft_shown(in.pos, in.normal, m), is_tree_crown() || is_hedge());
+    out.surf = select(inst_params[e * 2u + 1u].w, tuft_shown(in.pos, in.normal, m), is_tree_crown());
     return out;
 }
 

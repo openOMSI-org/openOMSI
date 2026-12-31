@@ -104,6 +104,7 @@ fn summary(grade: Grade) -> TripSummary {
         on_time,
         punctuality,
         delay: Some(if grade > Grade::Bumpy { 41.0 } else { 312.0 }),
+        breakdown: 0.0,
         driven: Some(761.0),
         tally: Some(tally),
         stem: "preview".into(),

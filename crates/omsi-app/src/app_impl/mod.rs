@@ -4,12 +4,16 @@
 use super::*;
 
 mod actions;
+pub(crate) mod breakdown;
 mod click;
 mod clock;
 mod coupling;
+pub(crate) mod departure_check;
 mod depot;
+pub(crate) mod depot_leave;
 pub(crate) mod directions;
 mod editor_ops;
+pub(crate) mod events;
 pub(crate) mod exercises;
 mod hover;
 mod hud_arrange;
@@ -22,6 +26,7 @@ pub(crate) use vehicles::{PlacementCx, placement, placement_args};
 mod accident;
 pub(crate) mod autopilot;
 pub(crate) mod lan_tick;
+pub(crate) mod lost_property;
 mod menu_lists;
 mod menus;
 mod mouse;

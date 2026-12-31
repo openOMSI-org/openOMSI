@@ -131,6 +131,15 @@ impl App {
         }
     }
 
+    /// As `traffic_drawn_behind`, and under 0 while ticks are still to be made up.
+    pub(crate) fn traffic_time_behind(&self) -> f32 {
+        if self.paused {
+            0.0
+        } else {
+            self.pipeline.traffic_behind(self.fixed_tick.behind_time())
+        }
+    }
+
     pub(crate) fn player_back_to_sim_pose(&mut self, pose: Option<DrawnPose>) {
         let Some(p) = self.player.as_mut() else {
             return;

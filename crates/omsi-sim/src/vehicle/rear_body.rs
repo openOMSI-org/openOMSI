@@ -48,6 +48,8 @@ impl VehicleInstance {
         for wheel in &mut body.wheels {
             wheel.steered = false;
         }
+        // (the same for its tyres, which the realistic model corners on)
+        body.shoe_for_train(&part.ty.def);
         // (its turning line the follower's: `[rot_pnt_long]`, or its axle where the file gives
         // none - its axles steer about it, `body_curvature`)
         body.rot_pnt_long = part.axle_long;

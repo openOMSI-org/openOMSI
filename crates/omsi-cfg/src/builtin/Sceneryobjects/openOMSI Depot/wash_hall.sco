@@ -72,15 +72,9 @@ d_paint.png
 d_sheet.jpg
 0
 
-[matl_nightmap]
-d_sheet.jpg
-
 [matl]
 d_windows.jpg
 0
-
-[matl_nightmap]
-d_windows.jpg
 
 [matl_roughness]
 0.12

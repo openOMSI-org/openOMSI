@@ -714,7 +714,11 @@ impl TrafficSim {
     fn discretionary_change(&mut self, i: usize, ts: &TickScene) -> bool {
         let want = self.discretionary_wish(i, &ts.by_lane);
         let now = self.time;
-        let wait = if on_fast_road(&self.net, self.cars[i].state.lane) {
+        let wait = if on_fast_road(
+            &self.net,
+            self.cars[i].state.lane,
+            self.laws.default_speed_limit_kmh,
+        ) {
             FAST_SWING_BACK
         } else {
             NO_SWING_BACK
@@ -811,7 +815,7 @@ impl TrafficSim {
         } else {
             (lane.left, lane.right, 1, 2)
         };
-        let fast = on_fast_road(&self.net, st.lane);
+        let fast = on_fast_road(&self.net, st.lane, self.laws.default_speed_limit_kmh);
         let continues = |&side: &usize| {
             if !self.open_to(i, side) {
                 return false;
@@ -961,7 +965,7 @@ impl TrafficSim {
         if !self.net.crossings[st.lane].is_empty() {
             return 0.0;
         }
-        let far = on_fast_road(&self.net, st.lane);
+        let far = on_fast_road(&self.net, st.lane, self.laws.default_speed_limit_kmh);
         let planned = if far {
             usize::MAX
         } else {

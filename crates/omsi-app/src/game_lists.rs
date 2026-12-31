@@ -72,6 +72,10 @@ pub(crate) enum ListKind {
     Spots,
     /// The map's driving exercises (#5334).
     Exercises,
+    /// Events near a stop (#5340).
+    CrowdEvents,
+    /// Help after a breakdown (#5335).
+    Breakdown,
     /// Placing a vehicle: the buses under their makes, then its livery, its depot file (bus
     /// file; bus file and livery), then its plate (#3003).
     PlaceMaker,
@@ -81,6 +85,8 @@ pub(crate) enum ListKind {
     /// Where to save the situation: a new slot, or one of the map's slots to save over (#2556).
     SaveSlots,
     LoadSaves,
+    /// What is checked on the bus before a duty (#5333).
+    DepartureCheck,
     /// The replays kept in files (#5346).
     Replays,
 }
@@ -734,6 +740,9 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         ListKind::Hofs => out = list_rows::depot_files(app),
         ListKind::Spots => out = list_rows::spots(app),
         ListKind::Exercises => out = crate::app_impl::exercises::rows(app),
+        ListKind::CrowdEvents => out = crate::app_impl::events::rows(app),
+        ListKind::DepartureCheck => out = crate::app_impl::departure_check::rows(app),
+        ListKind::Breakdown => out = crate::app_impl::breakdown::rows(app),
         ListKind::PlaceMaker => out = place_list::rows(app),
         ListKind::PlaceLivery(bus) => out = list_rows::paints(app, bus),
         ListKind::PlaceHof(bus, _) => out = list_rows::place_depot_files(app, bus),
@@ -1038,7 +1047,10 @@ pub(crate) fn menu_extras(
         ListKind::SaveSlots => (MenuKind::List, head("Save to a slot..."), None),
         ListKind::LoadSaves => (MenuKind::List, head("Load a situation..."), None),
         ListKind::Exercises => (MenuKind::List, head("Driving exercises..."), None),
+        ListKind::DepartureCheck => (MenuKind::List, head("Departure check"), None),
+        ListKind::Breakdown => (MenuKind::List, head("Call the control centre..."), None),
         ListKind::Replays => (MenuKind::List, head("Saved replays..."), None),
+        ListKind::CrowdEvents => (MenuKind::List, head("Events at stops..."), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),
         ListKind::PlaceMaker
         | ListKind::PlaceLivery(_)
@@ -1158,6 +1170,17 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::Exercises => {
             crate::app_impl::exercises::run(app, arg);
+            None
+        }
+        ListKind::CrowdEvents => {
+            crate::app_impl::events::run(app, arg);
+            Some(ListKind::CrowdEvents)
+        }
+        ListKind::DepartureCheck => {
+            crate::app_impl::departure_check::run(app, verb).then_some(ListKind::DepartureCheck)
+        }
+        ListKind::Breakdown => {
+            crate::app_impl::breakdown::run(app, arg);
             None
         }
         ListKind::Drivers => {

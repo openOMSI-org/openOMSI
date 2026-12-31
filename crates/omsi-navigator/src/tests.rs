@@ -1,6 +1,16 @@
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
+
 #[test]
 fn centre_panel_map_click_and_drag_use_window_coordinates() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     n.origin_x = 1920.0;
     n.panel_rect = [1930.0, 600.0, 2290.0, 890.0];
     n.panel_room = [1240.0, 610.0];
@@ -27,7 +37,7 @@ fn centre_panel_map_click_and_drag_use_window_coordinates() {
 /// navigator, and the place reads back from the setting it is saved as (#940).
 #[test]
 fn the_navigator_is_dragged_by_the_mouse() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     assert!(n.at.is_none());
     n.panel_rect = [10.0, 600.0, 370.0, 890.0];
     n.panel_room = [1240.0, 610.0];
@@ -57,7 +67,7 @@ fn the_navigator_is_dragged_by_the_mouse() {
 /// corner it does not reach (#1164).
 #[test]
 fn the_navigator_keeps_where_it_was_dragged_on_a_phone_and_clear_of_the_information_bar() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     let (screen, size) = ((1280.0, 720.0), (300.0, 250.0));
     assert_eq!(
         n.panel_origin(screen, size, true, None, None),
@@ -77,7 +87,7 @@ fn the_navigator_keeps_where_it_was_dragged_on_a_phone_and_clear_of_the_informat
         (967.0, 13.0)
     );
     // a place saved under the old layout does not move it from there
-    let mut saved = Navigator::new(true, 0.85, "at 0.578,0.016");
+    let mut saved = Navigator::new(true, 0.85, "at 0.578,0.016", &LAWS);
     assert_eq!(
         saved.panel_origin(screen, size, true, None, Some([150.0, 1280.0, 60.0])),
         (967.0, 13.0)
@@ -109,7 +119,7 @@ use omsi_sim::traffic::LaneKey;
 
 #[test]
 fn next_stop_distance_is_exposed_only_for_its_stop_id() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     assert_eq!(n.next_stop_distance(), None);
     n.next_dist = Some((10, 123.5));
     assert_eq!(n.next_stop_distance(), Some(123.5));
@@ -204,7 +214,7 @@ fn a_way_back_joins_the_route_ahead() {
 /// The way back of a bus that missed the first of `stops`: the route goes round a loop (lanes
 /// 1 to 3) and on north (4), lane 5 is the short cut past the loop. The bus is on lane 6, which
 /// leads into `on`.
-fn way_after_a_missed_stop(on: &[usize], stops: &[(f64, f64)]) -> Vec<usize> {
+fn way_after_a_missed_stop(on: &[usize], stops: &[(f64, f64)], off_for: f32) -> Vec<usize> {
     let mut net = Network {
         lanes: vec![
             straight((0.0, 0.0), (0.0, 100.0)),
@@ -227,11 +237,11 @@ fn way_after_a_missed_stop(on: &[usize], stops: &[(f64, f64)]) -> Vec<usize> {
     ] {
         net.lanes[a].next = n.to_vec();
     }
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     n.global = Some(std::sync::Arc::new(net));
     n.set_route("trip", vec![0, 1, 2, 3, 4], true, 1);
     n.route.joined = true;
-    n.route.off_for = OFF_ROUTE_AFTER;
+    n.route.off_for = off_for;
     let mut f = destination_tests::frame(DVec3::new(-50.0, 100.0, 0.0));
     f.heading = 90.0;
     f.stops = stops
@@ -253,7 +263,7 @@ fn a_way_back_keeps_the_stops_after_a_missed_one() {
     let on_the_loop = (303.0, 250.0);
     for missed in [(3.0, -300.0), (3.0, 500.0)] {
         assert_eq!(
-            way_after_a_missed_stop(&[1, 5], &[missed, on_the_loop]),
+            way_after_a_missed_stop(&[1, 5], &[missed, on_the_loop], OFF_ROUTE_AFTER),
             [6, 1, 2, 3, 4],
             "missed at {missed:?}: behind the bus, or passed again after the loop"
         );
@@ -266,9 +276,14 @@ fn a_way_back_goes_past_a_stop_that_cannot_be_reached() {
     for cut_off in [&[(303.0, 390.0)][..], &[(303.0, 250.0), (150.0, 403.0)]] {
         let stops = [&[(3.0, -300.0)], cut_off].concat();
         assert_eq!(
-            way_after_a_missed_stop(&[5], &stops),
+            way_after_a_missed_stop(&[5], &stops, SKIP_STOP_AFTER),
             [6, 5, 4],
             "{stops:?}"
+        );
+        assert_eq!(
+            way_after_a_missed_stop(&[5], &stops, OFF_ROUTE_AFTER),
+            [0, 1, 2, 3, 4],
+            "too soon to give up a stop: {stops:?}"
         );
     }
 }
@@ -562,7 +577,7 @@ fn crowded_stop_markers_and_labels_do_not_overlap() {
 
 /// A navigator with the synthetic example of the docs (three lines: two buses and a tram) as its package.
 fn with_example_lines() -> Navigator {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples");
     n.set_surface(omsi_map::package::Package::open(&dir));
     assert!(n.surface.is_some(), "the example is a package");
@@ -775,7 +790,7 @@ fn redraw_rate_holds_steady_at_its_edges() {
 
 #[test]
 fn the_map_is_drawn_half_as_often_while_the_bus_stands() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     let mut at = |fps: f32, every: u32, kmh: f32| {
         (n.frame_dt, n.draw_every) = (1.0 / fps, every);
         n.redraw_every(kmh)
@@ -838,7 +853,7 @@ fn closed_stops_stay_on_the_list_marked() {
             .collect::<Vec<_>>(),
         [None, Some("via Kirchweg"), None]
     );
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     d.next_stop = 2;
     n.set_completed_stops(Some(&d));
     assert_eq!(
@@ -861,7 +876,7 @@ fn closed_stops_stay_on_the_list_marked() {
 
 #[test]
 fn original_trip_route_survives_rerouting_and_resets_for_a_new_trip() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     n.set_route("trip1", vec![0, 1, 2], true, 1);
     n.route.lanes = vec![4, 2];
     n.route.on_route = false;
@@ -976,7 +991,7 @@ fn a_frame_panel_s_map_stays_inside_the_navigator() {
         0.0
     );
     // (no frame panel: the navigator lays itself out as ever)
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     assert_eq!((n.frame_panel, n.framed, n.frame_card), (None, None, None));
     let shown = |n: &mut Navigator, framed| {
         n.framed = framed;
@@ -1004,7 +1019,7 @@ fn route_arrows_stand_only_where_the_route_has_a_choice() {
     for (a, n) in [(0, vec![1]), (1, vec![2, 4]), (2, vec![3]), (3, vec![5])] {
         net.lanes[a].next = n;
     }
-    let mut nav = Navigator::new(true, 0.85, "bottom-left");
+    let mut nav = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     nav.arrows = true;
     nav.global = Some(std::sync::Arc::new(net));
     nav.route.lanes = vec![0, 1, 2, 3, 5];
@@ -1017,7 +1032,7 @@ fn route_arrows_stand_only_where_the_route_has_a_choice() {
 /// The H stands on the stop object itself, as the mapper turned it (#5149).
 #[test]
 fn route_arrows_mark_the_next_two_stops() {
-    let mut nav = Navigator::new(true, 0.85, "bottom-left");
+    let mut nav = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     nav.arrows = true;
     nav.global = Some(std::sync::Arc::new(Network::default()));
     nav.route.on_route = true;
@@ -1061,7 +1076,7 @@ fn a_route_arrow_shows_the_turn_of_a_junction_path_drawn_in_two_parts() {
             })
         };
         (net.lanes[1].key, net.lanes[2].key) = (key(7, 0), key(second_object, 1));
-        let mut nav = Navigator::new(true, 0.85, "bottom-left");
+        let mut nav = Navigator::new(true, 0.85, "bottom-left", &LAWS);
         nav.arrows = true;
         nav.global = Some(std::sync::Arc::new(net));
         nav.route.lanes = vec![0, 1, 2];
@@ -1134,7 +1149,7 @@ fn the_next_stop_is_on_the_loop_that_serves_it_not_on_the_main_road_beside_it() 
 
 #[test]
 fn only_streets_written_on_the_city_map_are_offered_and_found() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     assert_eq!(n.street_names(), None);
     let labels = vec![
         (DVec2::new(100.0, 0.0), 0.0, 0),
@@ -1218,7 +1233,7 @@ fn the_buss_lane_is_looked_for_again_once_it_moved_or_the_streets_changed() {
         net.build_grid();
         net
     };
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     let (two, other) = (net(&[0.0, 6.0]), net(&[60.0, 0.0]));
     let at = |x: f64| DVec3::new(x, 40.0, 0.0);
     assert_eq!(n.lane_here(at(2.9), 1, &two), Some(0));

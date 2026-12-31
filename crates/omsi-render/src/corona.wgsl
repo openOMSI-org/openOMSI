@@ -124,7 +124,10 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
         var sout: CoronaOut;
         sout.clip = camera.view_proj * vec4<f32>(wp, 1.0);
         if (in.up.z > 0.0) {
-            let nearer = camera.view_proj * vec4<f32>(wp + view_dir * min(in.up.z, dist * 0.9), 1.0);
+            // (glass on the road keeps ahead of the road's own pull, `scene_clip`, up to an 8 % slope)
+            let keep = min(1.0, 2.0 / max(abs(to_cam.z) - 0.08 * dist, 1e-3));
+            let nearer_by = max(in.up.z, select(0.0, min(0.005 * dist, 0.5) * keep + 0.02, lying));
+            let nearer = camera.view_proj * vec4<f32>(wp + view_dir * min(nearer_by, dist * 0.9), 1.0);
             sout.clip.z = nearer.z / nearer.w * sout.clip.w;
         }
         sout.uv = c * 0.5 + 0.5;

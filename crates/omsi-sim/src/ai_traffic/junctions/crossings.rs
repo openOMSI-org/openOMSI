@@ -1,6 +1,7 @@
 //! Who holds a car where the lanes of a junction cross its way: everybody on or coming to
 //! those lanes, the vehicles the AI does not drive, and the people on the crossings.
 
+use super::joining::{FOLLOWING, JOIN_SPEED, JOINING, Spare};
 use super::*;
 use crate::traffic::Crossing;
 
@@ -10,6 +11,9 @@ const ENTRY_LOOKAHEAD: f32 = 25.0;
 /// The car that looks at a junction on its way, the same for each of the junction's
 /// crossings.
 struct Approach<'a> {
+    net: &'a Network,
+    /// (see `beside`)
+    beside: std::cell::OnceCell<(bool, f32)>,
     i: usize,
     car: &'a AiCar,
     jn: &'a Junction,
@@ -64,6 +68,54 @@ struct Rival<'a> {
     at_stop: bool,
 }
 
+/// Is `car`, `room` m before `c`, braking to stop before it comes beside the road there? It
+/// has not changed its mind, however late it brakes.
+fn brakes_for(car: &AiCar, c: &Crossing, room: f32) -> bool {
+    let v = car.state.speed;
+    c.joins && !c.merge && car.yielding && room > v * v / MAX_BRAKE - 0.5
+}
+
+impl Approach<'_> {
+    /// At a joint of several pieces the car comes beside the road, in the way of its traffic:
+    /// is it too late to stop before one of them, and the first where it still can.
+    fn beside(&self) -> (bool, f32) {
+        *self.beside.get_or_init(|| {
+            let st = &self.car.state;
+            let least = st.front + st.speed * st.speed / MAX_BRAKE - 0.5;
+            let pieces = self.jn.lanes.iter().flat_map(|&(l, dl)| {
+                let joints = self.net.crossings[l].iter().filter(|c| c.joins && !c.merge);
+                joints.map(move |c| dl + c.at - c.before)
+            });
+            pieces.fold((false, f32::MAX), |(late, first), p| {
+                if p > least {
+                    (late, first.min(p))
+                } else {
+                    (true, first)
+                }
+            })
+        })
+    }
+
+    /// Where the car stops for who holds it at `mt`: before it comes beside the road, if it can.
+    fn stop_place(&self, mt: &Meeting) -> f32 {
+        if mt.c.joins && mt.must_yield {
+            mt.meet.min(self.beside().1)
+        } else {
+            mt.meet
+        }
+    }
+
+    /// The room a car wants to go in ahead of another. One that would come to a stop beside the
+    /// road goes on with less: stopping there it is more in the way.
+    fn spare(&self) -> Spare {
+        if self.car.state.speed > JOIN_SPEED && self.beside().0 {
+            FOLLOWING
+        } else {
+            JOINING
+        }
+    }
+}
+
 impl Weighing {
     fn stop_before(&mut self, place: f32) {
         self.stop_at = Some(self.stop_at.unwrap_or(f32::MAX).min(place));
@@ -72,9 +124,10 @@ impl Weighing {
     /// Something holds the car at `mt`.
     fn hold(&mut self, ap: &Approach, mt: &Meeting, hard: bool) {
         self.sign_yield |= mt.sign_hold;
-        self.nearest = Some(self.nearest.unwrap_or(f32::MAX).min(mt.meet));
+        let place = ap.stop_place(mt);
+        self.nearest = Some(self.nearest.unwrap_or(f32::MAX).min(place));
         if ap.jn.inside && (hard || mt.waiting_inside) {
-            self.stop_before(mt.meet);
+            self.stop_before(place);
         }
     }
 
@@ -133,6 +186,8 @@ impl TrafficSim {
         let car = &self.cars[i];
         let prio = self.emergency.is_siren(car.id);
         let ap = Approach {
+            net: &self.net,
+            beside: Default::default(),
             i,
             car,
             jn,
@@ -161,7 +216,7 @@ impl TrafficSim {
                     d > c.other_at + way_seen(self.cars[j].state.speed)
                 };
                 for toward in vehicles_toward(on_lane, coming, mt.m, c.other_at) {
-                    if far(toward) && !(c.merge && self.alongside(l, mt.m)) {
+                    if far(toward) && !(mt.c.joins && self.net.alongside(l, mt.m)) {
                         continue;
                     }
                     // Look beyond the usual 25 m here. At city speeds we need
@@ -272,8 +327,9 @@ impl TrafficSim {
                 .wait_at
                 .is_some_and(|at| (at - meet).abs() <= crate::traffic::STOP_LINE_GAP)
             && my_room > st.speed * st.speed / (2.0 * st.decel.max(0.5));
-        let me_yields_by_sign =
-            signed && must_yield && !ap.prio && (stops_before(st.speed, my_room) || still_waiting);
+        let stops =
+            stops_before(st.speed, my_room) || still_waiting || brakes_for(ap.car, c, my_room);
+        let me_yields_by_sign = signed && must_yield && !ap.prio && stops;
         // standing in the junction before a meeting place where it gives way (pulled
         // in to turn across the oncoming traffic, held up in a queue): it gives way
         // there as at a line
@@ -420,7 +476,7 @@ impl TrafficSim {
         // Where the two run into one lane, one that goes in well ahead is followed, and
         // needs no more than that of the other either (see `joining`).
         let (mine, other) = ((ap.i, l, mt.my_room), (j, m, theirs));
-        if mt.c.merge && (claimed || is_on) && !waits_short && self.follows_in(mine, other) {
+        if mt.c.joins && (claimed || is_on) && !waits_short && self.follows_in(mine, other) {
             return;
         }
         if is_on && theirs <= 0.3 {
@@ -441,8 +497,13 @@ impl TrafficSim {
             }
             return;
         }
+        // (let in, or in there already with the other one standing behind it: it goes on)
+        let stands_behind = !mt.c.merge && mt.my_room < 0.0 && o.state.speed <= JOIN_SPEED;
+        if mt.c.joins && (o.letting_join == Some(me_id) || stands_behind) {
+            return;
+        }
         let o_prio = self.emergency.is_siren(o.id);
-        if mt.c.merge && !o_prio && self.joins_ahead(mine, other) {
+        if mt.c.joins && !o_prio && self.joins_ahead(mine, other, ap.spare()) {
             return;
         }
         // (see `too_close_to_pull_out`)
@@ -519,7 +580,8 @@ impl TrafficSim {
             && !mt.must_yield
             && self.net.must_yield(m, l)
             && !o_prio
-            && (theirs > firm_stop(o.state.speed) + 0.5 * o.state.speed + 2.0
+            && (brakes_for(o, mt.c, theirs)
+                || theirs > firm_stop(o.state.speed) + 0.5 * o.state.speed + 2.0
                 || (o.state.speed < STANDING && stops_before(o.state.speed, theirs)));
         if claimed || (is_on && o.state.speed > 0.5 && !waits_short) {
             if they_yield_by_sign {
@@ -576,7 +638,7 @@ impl TrafficSim {
         // follow this car in: it need not be clear of the joint first, it must be
         // there well ahead of the other - the gap a driver takes to turn into a
         // road's traffic, not the one to cross it)
-        let gap = if mt.c.merge {
+        let gap = if mt.c.joins {
             st.accept_gap.max(t_mine + 3.0) * ap.patience
         } else if mt.must_yield && o.state.speed > 3.0 {
             // An impatient driver still needs time to clear moving cross traffic.
@@ -622,15 +684,16 @@ impl TrafficSim {
             );
             // (where the two run into one lane: ahead of it with the room an AI car gets)
             let theirs = dm + mt.c.other_at - mt.c.other_before - u.half_len;
-            let ahead = || self.joins_ahead_of((ap.i, l, mt.my_room), (m, theirs, u.speed));
-            if verdict == Verdict::Ruled && mt.c.merge && !u.prio && ahead() {
+            let ahead =
+                || self.joins_ahead_of((ap.i, l, mt.my_room), (m, theirs, u.speed), ap.spare());
+            if verdict == Verdict::Ruled && mt.c.joins && !u.prio && ahead() {
                 continue;
             }
             // (one on a long slip road went in before it looked at who comes along the road)
             let runs_in = verdict == Verdict::Free
                 && ap.jn.inside
                 && !ap.prio
-                && mt.c.merge
+                && mt.c.joins
                 && t_j < f32::MAX
                 && self.runs_in_front((ap.i, l, mt.my_room), m, (u.speed, t_j, t_clear))
                 && !ahead();

@@ -1,8 +1,19 @@
 //! Artificial object paths.
 use super::*;
 use omsi_sim::ai_motion::{AiBody, MotionKind};
+use omsi_sim::ai_traffic::laws::TrafficLaws;
 use omsi_sim::traffic::{AiState, Network};
 use omsi_vehicle::{Axle, Vehicle};
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 fn path(
     keyword: &str,
@@ -562,7 +573,7 @@ fn descending_object_path_joins_do_not_lift_the_rear_axle() {
             for i in 0..net.lanes.len() - 1 {
                 net.lanes[i].next = vec![i + 1];
             }
-            let mut state = AiState::new(0, 5.0, 1);
+            let mut state = AiState::new(0, 5.0, 1, &LAWS);
             state.plan_next(&net);
             let mut def = Vehicle {
                 mass: 1.2,
@@ -818,4 +829,32 @@ fn a_map_without_dependencies_does_not_read_an_installed_packs_assets() {
         !read_protected,
         "a map without dependencies.json read protected pack content"
     );
+}
+
+#[test]
+fn the_navigators_map_has_the_junctions_set_along_a_spline() {
+    let root = std::env::temp_dir().join(format!("openomsi-row-lanes-{}", std::process::id()));
+    let (map, objects) = (root.join("maps/Rows"), root.join("Sceneryobjects/Rows"));
+    std::fs::create_dir_all(&map).unwrap();
+    std::fs::create_dir_all(&objects).unwrap();
+    let way = path("path", DVec3::ZERO, 0.0, 0.0, 10.0, [0.0; 2], 0);
+    std::fs::write(objects.join("junction.sco"), way).unwrap();
+    std::fs::write(map.join("global.cfg"), "[name]\nRows\n").unwrap();
+    let tile = map.join("tile_0_0.map");
+    let row = "Sceneryobjects\\Rows\\junction.sco\n9\n0\n0\n0.25\n4\n180\n0\n0\n10\n0\n0\n0\n";
+    std::fs::write(
+        &tile,
+        format!("[version]\n14\n\n[spline]\n0\nroad.sli\n1\n0\n0\n100\n0\n50\n0\n30\n0\n0\n0\n0\n0\n0\n0\n0\n\n[splineAttachement]\n0\n{row}"),
+    )
+    .unwrap();
+    let net = navigation_map_of(&root, &[(0, 0, tile)], &[]);
+    let _ = std::fs::remove_dir_all(&root);
+    let l = net.lanes.first().expect("the junction's path");
+    assert_eq!(l.key.map(|k| (k.tile, k.id, k.path)), Some(((0, 0), 9, 0)));
+    let (from, to) = (l.start(), l.end());
+    assert!(
+        (from - DVec3::new(100.0, 54.0, 0.25)).length() < 0.01,
+        "{from}"
+    );
+    assert!((to - DVec3::new(100.0, 44.0, 0.25)).length() < 0.01, "{to}");
 }

@@ -2,6 +2,7 @@
 //! stop, and the vehicles the player placed or other players drive.
 
 use super::*;
+use crate::ai_traffic::bus_service::PassengerCall;
 
 /// The first door leaf of a bus's exits, past its front door's: exits in standard OMSI city
 /// buses (2 or more front door leaves) begin at door_2 (middle door), while coaches with a
@@ -477,6 +478,13 @@ impl PeopleSim {
                 };
                 let speed = c.state.speed as f64;
                 let boarding = c.at_station() && speed.abs() < 0.3;
+                let call = c
+                    .bus
+                    .as_ref()
+                    .filter(|_| !c.is_rail())
+                    .map(|b| b.passenger_call(&c.vehicle.host));
+                let unload = call == Some(PassengerCall::Stand)
+                    || (call == Some(PassengerCall::Unload) && c.at_stop());
                 self.note_rest(BusId::Ai(c.id), || {
                     speed.abs() < 0.3 && c.bus.as_ref().is_some_and(|b| b.rests())
                 });
@@ -519,10 +527,14 @@ impl PeopleSim {
                 self.seats
                     .entry(BusId::Ai(c.id))
                     .or_insert_with(|| vec![false; cabin.seats.len()]);
-                // (#4118) a timetable bus comes into sight with riders aboard, not empty
-                // (on a LAN guest they are the host's, `mirror`)
+                // Seed a passing service once (#4118). At the start of a trip
+                // only riders who actually board should be on the bus.
                 if c.is_bus() && !self.mirror && !self.avatar_only {
-                    self.seat_ai_riders(c.id, &c.vehicle, from_eye, &mut rider_seating, world);
+                    if unload || call == Some(PassengerCall::Origin) {
+                        self.ai_riders_due.insert(c.id, 0);
+                    } else {
+                        self.seat_ai_riders(c.id, &c.vehicle, from_eye, &mut rider_seating, world);
+                    }
                 }
                 let (half, centre) = bb_of(&c.vehicle);
                 let trailers = part_frames(&c.vehicle, &cabin);
@@ -530,6 +542,7 @@ impl PeopleSim {
                     terminus: c
                         .bus
                         .as_ref()
+                        .filter(|_| !unload)
                         .map(|b| b.terminus.trim().to_string())
                         .filter(|t| !t.is_empty()),
                     takes: if c.is_bus() {
@@ -672,6 +685,7 @@ impl PeopleSim {
         let new = BusId::Ai(placed_bus_id(new_uid));
         // (through a free id: Player -> old, new -> Player)
         let tmp = BusId::Ai(u64::MAX);
+        self.lost.new_bus();
         self.remap_bus(BusId::Player, tmp);
         self.remap_bus(new, BusId::Player);
         self.remap_bus(tmp, old);

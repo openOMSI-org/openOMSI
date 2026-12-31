@@ -787,7 +787,7 @@ impl World {
                 let n = (curve.length / SOUND_LINE_STEP as f64).ceil().max(1.0) as usize;
                 out.sound_lines.push((
                     kind,
-                    0.0,
+                    Some(0.0),
                     (0..=n)
                         .map(|k| curve.point_at(curve.length * k as f64 / n as f64))
                         .collect(),

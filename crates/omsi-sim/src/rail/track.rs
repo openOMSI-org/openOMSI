@@ -15,7 +15,10 @@
 //!    a railway ever bends is, too; the rest is railway (`TrackClass::of`).
 
 use super::class::{RailClass, TrackClass, TrackFacts};
-use crate::traffic::{Lane, LaneKind, Network};
+use crate::{
+    ai_traffic::laws::TrafficLaws,
+    traffic::{Lane, LaneKind, Network},
+};
 use std::path::Path;
 
 /// What is known of a lane's track.
@@ -267,7 +270,7 @@ pub fn tightest_radius(lane: &Lane) -> f32 {
 /// surroundings say, and bring the speed limits of the rail lanes within what their curves
 /// allow (a branch of a turnout is a curve and gets its own limit by it). Returns how many
 /// rail lanes there were.
-pub fn classify(net: &mut Network, cfg: &RailMapConfig) -> usize {
+pub fn classify(net: &mut Network, cfg: &RailMapConfig, laws: &TrafficLaws) -> usize {
     // street lanes by 10 m cells, for "a street beside the track"
     let mut cells: hashbrown::HashSet<(i64, i64)> = hashbrown::HashSet::new();
     for l in net.lanes.iter().filter(|l| l.kind == LaneKind::Street) {
@@ -314,8 +317,8 @@ pub fn classify(net: &mut Network, cfg: &RailMapConfig) -> usize {
             speed_kmh: said.speed_kmh,
         };
         // the limit: the map maker's, else the lane's own, brought down by its curve
-        let given = info.speed_kmh.unwrap_or(l.speed_limit_kmh);
-        l.speed_limit_kmh = given.min(curve_speed_kmh(radius, class).max(10.0));
+        let given = info.speed_kmh.unwrap_or(l.nominal_speed_limit_kmh(laws));
+        l.speed_limit_kmh = Some(given.min(curve_speed_kmh(radius, class).max(10.0)));
         l.track = Some(info);
     }
     count
@@ -361,6 +364,16 @@ mod tests {
     use super::*;
     use crate::traffic::LaneBuilder;
     use glam::DVec3;
+
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
 
     fn straight(x: f64, kind: LaneKind, name: &str) -> Lane {
         let mut l = LaneBuilder::polyline(
@@ -416,7 +429,7 @@ mod tests {
         let cfg = RailMapConfig::parse(
             "[track]\nfile = weird.sli\nclass = tram\nstreet = yes\nspeed = 30\ntunnel = yes\n",
         );
-        assert_eq!(classify(&mut net, &cfg), 5);
+        assert_eq!(classify(&mut net, &cfg, &LAWS), 5);
         let t = |i: usize| net.lanes[i].track.unwrap();
         assert_eq!(t(1).class, TrackClass::Mainline);
         assert_eq!(t(2).class, TrackClass::Street);
@@ -429,7 +442,7 @@ mod tests {
             (t(5).class, t(5).only, t(5).tunnel, t(5).speed_kmh),
             (TrackClass::Street, Some(RailClass::Tram), true, Some(30.0))
         );
-        assert_eq!(net.lanes[5].speed_limit_kmh, 30.0);
+        assert_eq!(net.lanes[5].speed_limit_kmh, Some(30.0));
         assert!(net.lanes[0].track.is_none(), "a street is no track");
     }
 
@@ -450,13 +463,11 @@ mod tests {
             )],
             ..Default::default()
         };
-        classify(&mut net, &RailMapConfig::default());
+        classify(&mut net, &RailMapConfig::default(), &LAWS);
         let l = &net.lanes[0];
-        assert!(
-            l.speed_limit_kmh < 20.0 && l.speed_limit_kmh >= 10.0,
-            "{}",
-            l.speed_limit_kmh
-        );
+        assert!(l.speed_limit_kmh.is_some());
+        let limit = l.speed_limit_kmh.unwrap();
+        assert!(limit < 20.0 && limit >= 10.0, "{}", limit);
         assert_eq!(
             l.track.unwrap().class,
             TrackClass::Street,

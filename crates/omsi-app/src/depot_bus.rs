@@ -81,6 +81,7 @@ pub(crate) struct DepotIds {
     pub(crate) to_park: Option<std::collections::VecDeque<(depot::DepotBus, bool)>>,
     /// The one that is loading, to stand in the world.
     pub(crate) parking: Option<String>,
+    pub(crate) leaving: Option<crate::app_impl::depot_leave::Leaving>,
 }
 
 impl DepotIds {

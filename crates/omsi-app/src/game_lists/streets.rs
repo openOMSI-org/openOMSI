@@ -47,6 +47,7 @@ pub(crate) fn refresh_streets_when_read(app: &mut App) {
 mod tests {
     use super::*;
     use clap::Parser;
+    use omsi_sim::ai_traffic::laws::TrafficLaws;
     use winit::keyboard::KeyCode;
 
     fn app_with_streets() -> App {
@@ -54,7 +55,12 @@ mod tests {
             crate::cli::Args::parse_from(["openomsi"]),
             crate::settings::Settings::default(),
         );
-        app.menus.navigator = Some(omsi_navigator::Navigator::new(true, 0.85, "bottom-left"));
+        app.menus.navigator = Some(omsi_navigator::Navigator::new(
+            true,
+            0.85,
+            "bottom-left",
+            &TrafficLaws::default(),
+        ));
         app.menus.game_menu = Some(0);
         app.open_list(ListKind::Streets);
         app

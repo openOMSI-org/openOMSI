@@ -322,6 +322,7 @@ impl ScheduleSim {
             tour_next,
             awaiting: Default::default(),
             tour_hold: Default::default(),
+            layover_service_trip: world.layover_service_trip(),
             restarted: false,
             calendar,
             day: date,

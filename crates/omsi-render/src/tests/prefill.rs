@@ -99,18 +99,16 @@ fn leaves_and_fences(msaa: u32) {
         .indices
         .extend([8, 9, 10, 8, 10, 11, 8, 11, 12, 8, 12, 9]);
     let cards = r.add_mesh(&mut scene, &cards);
-    let foliage = |sway, tree, tufted, one_way_leaves| MaterialExtra {
+    let foliage = |sway, tree, one_way_leaves| MaterialExtra {
         sway,
         tree,
-        tufted,
         one_way_leaves,
         ..Default::default()
     };
     let kinds = [
-        (leaves, foliage(None, true, false, false)),
-        (leaves, foliage(Some([0.2, 1.0, 1.0]), false, true, false)),
-        (leaves, foliage(Some([1.0, 5.0, 1.0]), false, false, false)),
-        (leaves, foliage(Some([1.0, 5.0, 1.0]), false, false, true)),
+        (leaves, foliage(None, true, false)),
+        (leaves, foliage(Some([1.0, 5.0, 1.0]), false, false)),
+        (leaves, foliage(Some([1.0, 5.0, 1.0]), false, true)),
         (grid, MaterialExtra::default()),
         (relief, MaterialExtra::default()),
         (grid, MaterialExtra::default()),

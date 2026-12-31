@@ -9,6 +9,7 @@ import { LineBadge, RouteMap } from '../routemap.js';
 import { lineChoice, setLineTab, isChosen } from './tour-lists.js';
 import { MapPicker } from './map-picker.js';
 import { RandomDuty } from './random-duty.js';
+import { RosterButton } from './roster.js';
 import { driveNetwork, dutyColor } from './network-view.js';
 import { hms, mapPicture, depotRun, tripAt, lineMatches, findTours, tourRoute, chooseLine, chooseTour, pickTrip, Notes, tripLength, tripTime, TripEnds, entryName } from './drive.js';
 
@@ -198,7 +199,7 @@ export function DutyStep() {
     ${m && c.lan_mode !== 'join' && html`<${Notes} kind="map" file=${m.file} />`}
     ${m && html`<${Toggle} checked=${s.network} onChange=${(network) => set({ network, networkHover: -1 })} label="Show every line on the map" />`}
     <${Segmented} full value=${c.free ? 'free' : 'line'} options=${[['line', 'Timetable'], ['free', 'Free drive']]} onChange=${(v) => choose({ free: v === 'free' })} />
-    ${!c.free && lines.length > 0 && html`<${RandomDuty} />`}
+    ${!c.free && lines.length > 0 && html`<div class="row wrap"><${RandomDuty} />${c.lan_mode !== 'join' && html`<${RosterButton} />`}</div>`}
     ${body}
     ${m && html`<${Field} label="Start at"><${Select} value=${c.entry} options=${entries} onChange=${(v) => choose({ entry: Number(v) })} /></${Field}>`}
     <${CommandLine} />`;

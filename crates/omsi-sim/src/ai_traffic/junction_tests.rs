@@ -1,8 +1,19 @@
 use super::emergency_tests::{car, get, show, ticks};
 use super::scenario_tests::{Fixture, crossroads, street};
 use super::*;
+use crate::ai_traffic::laws::TrafficLaws;
 use crate::ai_traffic::setup::RandomTypes;
 use crate::traffic::{LaneBuilder, LaneKey, TrafficLightController};
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 /// Lanes 0 (150 m north to the line), 1 (the crossing object's path, 20 m, light 0), 2
 /// (300 m on). With `second`: lane 1 leads into lane 3 of the same object (10 m, light 1,
