@@ -3,7 +3,7 @@
 
 #[test]
 fn a_crash_in_a_library_names_it() {
-    if let Some(kind) = std::env::var_os("OMSI_TEST_CRASH") {
+    if let Some(kind) = std::env::var_os("CRASH_KIND") {
         omsi_platform::diagnostics::game_started(true);
         if kind == "call" {
             let nowhere = std::hint::black_box(0usize);
@@ -29,7 +29,7 @@ fn crash(kind: &str) -> Vec<String> {
     std::fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
     let ended = std::process::Command::new(program)
         .args(["--exact", "a_crash_in_a_library_names_it"])
-        .env("OMSI_TEST_CRASH", kind)
+        .env("CRASH_KIND", kind)
         .env("OMSI_USER_DIR", &home)
         .status()
         .unwrap();
