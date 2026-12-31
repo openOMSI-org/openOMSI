@@ -1127,3 +1127,27 @@ fn a_bus_with_no_stop_left_has_the_stand() {
         "another lane"
     );
 }
+
+/// A bus pulls into its bay without swinging its nose past it, and opens its doors there.
+#[test]
+fn a_bus_pulls_into_its_bay_without_swinging_its_nose_past_it() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    let bus = add_bus(&mut t, &f, 1, 200.0, 8.0, 0.0);
+    let c = &mut t.cars[0];
+    c.bus.as_mut().unwrap().stops[0].bay = 3.0;
+    let arm = crate::ai_motion::rotation_point(&c.vehicle.ty.def).1;
+    let (mut last, mut nose) = ((0.0f32, 0.0f32), 0.0f32);
+    let logs = run(&mut t, &[bus], 60.0, |t, _| {
+        let c = car(t, bus);
+        let now = (c.state.odometer, c.state.lateral);
+        if now.0 - last.0 > 0.05 {
+            if !c.at_station() && c.state.lateral_target == 3.0 {
+                nose = nose.max(now.1 + arm * (now.1 - last.1) / (now.0 - last.0));
+            }
+            last = now;
+        }
+    });
+    assert_eq!(logs[0].opened_at.len(), 1, "{:?}", logs[0]);
+    assert!(nose > 2.8 && nose < 3.04, "the nose got to {nose:.2} m");
+}
