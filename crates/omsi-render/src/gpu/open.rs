@@ -1057,7 +1057,7 @@ impl Renderer {
         let no_picture = leave_out_enhanced || passes::only_the_sky(&options);
         // The scene's many pipelines keep every core busy; the others are made one by one beside them.
         let (mut passes, mut others) = (None, None);
-        let jobs: Vec<pipelines::parallel::Job<()>> = vec![
+        let jobs: [pipelines::parallel::Job<()>; 2] = [
             Box::new(|| passes = Some(kit.build(format, hdr_format, &options))),
             Box::new(|| {
                 others = Some(others::build(
@@ -1065,7 +1065,7 @@ impl Renderer {
                 ));
             }),
         ];
-        pipelines::parallel::compile_all(&device, jobs);
+        pipelines::parallel::compile_both(&device, jobs);
         let passes = passes.expect("the scene's pipelines");
         let others::Others {
             overlays,
