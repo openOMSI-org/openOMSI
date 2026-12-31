@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Pentadbir pelayan ini menolak bas anda ({name}): pemain lain melihat bas lain di tempatnya"
 "Keep cursor at steering point": "Kekalkan kursor pada titik stereng"
 "When mouse steering ends": "Apabila stereng tetikus dimatikan"
+"Dynamic map-wide passenger demand": "Permintaan penumpang dinamik di seluruh peta"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Penumpang tiba di seluruh peta mengikut masa, hari minggu dan perhentian berbanding menunggu satu perjalanan sahaja. Mereka menaiki bas pertama ke arah tujuan, berkumpul apabila bas lewat, dan beredar selepas menunggu terlalu lama"

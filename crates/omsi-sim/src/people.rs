@@ -71,6 +71,7 @@ pub mod populate;
 #[rustfmt::skip]
 pub mod buses;
 mod changeover;
+pub mod demand;
 pub mod events;
 pub mod lost_property;
 pub mod loud;

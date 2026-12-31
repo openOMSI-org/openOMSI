@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Een beheerder van deze server heeft je bus ({name}) geweigerd: de anderen zien er een andere voor in de plaats"
 "Keep cursor at steering point": "Cursor op het stuurpunt laten staan"
 "When mouse steering ends": "Bij uitschakelen van muisbesturing"
+"Dynamic map-wide passenger demand": "Dynamische reizigersvraag op de hele kaart"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Reizigers komen op de hele kaart naar tijdstip, weekdag en halte in plaats van op één rit te wachten. Ze stappen in de eerste bus in hun richting, hopen zich op bij vertraging en vertrekken na te lang wachten"

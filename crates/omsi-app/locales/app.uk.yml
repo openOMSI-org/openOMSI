@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Адміністратор цього сервера відхилив ваш автобус ({name}): інші бачать замість нього інший"
 "Keep cursor at steering point": "Залишати курсор у точці керування"
 "When mouse steering ends": "Після вимкнення керування мишею"
+"Dynamic map-wide passenger demand": "Динамічний попит пасажирів по всій карті"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Пасажири приходять по всій карті залежно від часу доби, дня тижня та зупинки, а не чекають на один конкретний рейс. Вони сідають у перший автобус у своєму напрямку, накопичуються під час запізнень і йдуть після тривалого очікування"

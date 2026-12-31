@@ -5701,3 +5701,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Администратор этого сервера отклонил ваш автобус ({name}): другие видят вместо него другой"
 "Keep cursor at steering point": "Оставлять курсор в точке управления"
 "When mouse steering ends": "При отключении управления мышью"
+"Dynamic map-wide passenger demand": "Динамический спрос пассажиров по всей карте"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Пассажиры приходят по всей карте в зависимости от времени суток, дня недели и остановки, а не ждут один конкретный рейс. Они садятся в первый автобус в нужном направлении, накапливаются при опозданиях и уходят после долгого ожидания"

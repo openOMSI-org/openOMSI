@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un administrador d'aquest servidor ha rebutjat el teu autobús ({name}): els altres en veuen un altre al seu lloc"
 "Keep cursor at steering point": "Mantén el cursor al punt de direcció"
 "When mouse steering ends": "Quan es desactiva la conducció amb ratolí"
+"Dynamic map-wide passenger demand": "Demanda dinàmica de passatgers a tot el mapa"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Els passatgers arriben a tot el mapa segons l'hora del dia, el dia de la setmana i la parada, en comptes d'esperar un sol viatge. Pugen al primer autobús que va en la seva direcció, s'acumulen amb els retards i marxen després d'esperar massa"

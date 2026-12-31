@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un administrateur de ce serveur a refusé votre bus ({name}) : les autres en voient un autre à sa place"
 "Keep cursor at steering point": "Garder le curseur au point de braquage"
 "When mouse steering ends": "À la désactivation de la conduite à la souris"
+"Dynamic map-wide passenger demand": "Demande dynamique de passagers sur toute la carte"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Les passagers arrivent sur toute la carte selon l'heure, le jour de la semaine et l'arrêt au lieu d'attendre une seule course. Ils montent dans le premier bus qui va vers leur destination, s'accumulent en cas de retard et partent après une trop longue attente"

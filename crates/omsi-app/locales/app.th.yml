@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ผู้ดูแลเซิร์ฟเวอร์นี้ปฏิเสธรถบัสของคุณ ({name}): ผู้เล่นอื่นเห็นคันอื่นแทน"
 "Keep cursor at steering point": "คงเคอร์เซอร์ไว้ที่จุดบังคับเลี้ยว"
 "When mouse steering ends": "เมื่อปิดการบังคับเลี้ยวด้วยเมาส์"
+"Dynamic map-wide passenger demand": "ความต้องการผู้โดยสารแบบไดนามิกทั่วทั้งแผนที่"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "ผู้โดยสารจะมาตามเวลา วันในสัปดาห์ และป้ายรถเมล์ทั่วทั้งแผนที่แทนการรอเพียงเที่ยวเดียว พวกเขาจะขึ้นรถเมล์คันแรกที่ไปทางเดียวกัน สะสมเพิ่มขึ้นเมื่อรถมาช้า และเดินจากไปหากรอนานเกินไป"
