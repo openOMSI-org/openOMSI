@@ -573,7 +573,7 @@ comparing the two.
 | `OMSI_NO_MIRROR_OCCLUSION` | flag | Render all requested mirrors without GPU visibility queries for A/B profiling. |
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
 | `OMSI_NO_MSAA_PREPASS` | flag | No depth prepass with multisampling, and none before the plain picture's colours. |
-| `OMSI_PLAIN_PREPASS` | flag | Vanilla and Vanilla+ lay the scenery's depth before its colours, as on Android (A/B). |
+| `OMSI_PLAIN_PREPASS` | flag | Apple: Vanilla and Vanilla+ lay the scenery's depth before its colours, as everywhere else (A/B; `OMSI_NO_MSAA_PREPASS` turns it off elsewhere). |
 | `OMSI_NO_NAV_CULL` | flag | The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B). |
 | `OMSI_NO_OPAQUE_DEPTH_SORT` | flag | Force original material batch ordering even when depth sorting is enabled. |
 | `OMSI_OPAQUE_DEPTH_SORT` | flag | Opt into front-to-back opaque batch ordering for controlled GPU-overdraw benchmarks. |

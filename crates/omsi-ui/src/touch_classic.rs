@@ -50,7 +50,7 @@ pub fn pedal(
     pt.rounded(r, 12.0 * u, bg);
     if v > 0.0 {
         let pressed = Rect::new(r.x, r.bottom() - r.h * v, r.w, r.h * v);
-        pt.rounded(pressed, 12.0 * u, fill.alpha(1.5));
+        pt.rounded(pressed, 12.0 * u, fill.alpha(2.5));
     }
     let line = Color::rgba(230, 230, 230, 0.35);
     pt.rounded_border(r, 12.0 * u, 2.0 * u, line);
