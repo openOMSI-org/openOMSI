@@ -3,6 +3,7 @@
 //   POST /v1/companies        {nonce, name, depot, player}  -> {id, company}
 //   POST /v1/companies/<id>   {}                            -> {company}
 //   POST /v1/companies/<id>   {order: {id, act}}            -> {company}, {closed: true} once the last member has left
+//   Refused: {error}, with gone: true when the company does not exist or who asks is not in it
 //
 // Every request is signed: X-Key, X-Time, X-Sign (`whoAsks` in logic.js).
 
@@ -21,8 +22,18 @@ function told(f) {
   try {
     return { status: 200, body: f() };
   } catch (e) {
-    if (e instanceof Refused) return { status: e.status, body: { error: e.message } };
+    if (e instanceof Refused) return { status: e.status, body: { error: e.message, gone: e.gone } };
     throw e;
+  }
+}
+
+// A refusal to somebody who is not a member says so in a way a program can read.
+function asked(company, by, act, question) {
+  try {
+    return ask(question);
+  } catch (e) {
+    if (!(e instanceof Refused) || act === "join" || company.members.some((m) => m.id === by)) throw e;
+    throw new Refused(403, e.message, true);
   }
 }
 
@@ -64,9 +75,9 @@ export class Company extends DurableObject {
     let closed = false;
     const r = told(() => {
       let company = this.#read();
-      if (!company) throw new Refused(404, "This company does not exist any more");
+      if (!company) throw new Refused(404, "This company does not exist any more", true);
       if (order) {
-        const answer = ask({ ask: "order", company, by, today: dayOf(Date.now()), order });
+        const answer = asked(company, by, order.act?.do, { ask: "order", company, by, today: dayOf(Date.now()), order });
         closed = answer === "closed";
         if (closed) return { closed };
         if (answer.company) this.#keep(company = answer.company);
@@ -76,7 +87,7 @@ export class Company extends DurableObject {
         const waiting = company.waiting.some((m) => m.id === by);
         if (order || waiting) return { waiting };
       }
-      return { company: ask({ ask: "view", company, by }).view };
+      return { company: asked(company, by, null, { ask: "view", company, by }).view };
     });
     if (closed) await this.#delete();
     else if (r.status === 200) await this.#opened();

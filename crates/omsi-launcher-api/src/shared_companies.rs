@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::io::{ErrorKind, Read};
+use std::io::{ErrorKind, Read, Write};
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -91,7 +91,7 @@ impl Player<'_> {
     fn found(&self, new: &Value) -> Answer {
         let mut body = new.clone();
         body["nonce"] = json!(number()?);
-        let mut told = self.post("/v1/companies", &body)?;
+        let mut told = done(self.post("/v1/companies", &body)?)?;
         let id = told["id"].as_str().unwrap_or_default().to_string();
         self.remember(&id, &told)?;
         told["me"] = json!(self.id());
@@ -120,12 +120,14 @@ impl Player<'_> {
         };
         let mut told = self.post(&format!("/v1/companies/{id}"), &body)?;
         self.remember(id, &told)?;
+        told = done(told)?;
         told["id"] = json!(id);
         told["me"] = json!(self.id());
         Ok(told)
     }
 
-    /// The same request until an answer comes: an order that arrived twice counts once.
+    /// The same request until an answer comes, be it a refusal: an order that arrived twice
+    /// counts once.
     fn post(&self, path: &str, body: &Value) -> Answer {
         let body = body.to_string();
         let agent = ureq::AgentBuilder::new()
@@ -150,8 +152,9 @@ impl Player<'_> {
                     }
                 }
                 Err(ureq::Error::Status(400..=499, r)) => {
-                    let why = read(r).and_then(|v| Some(v["error"].as_str()?.to_string()));
-                    return Err(why.unwrap_or_else(|| NO_SERVICE.into()));
+                    return read(r)
+                        .filter(|v| v["error"].is_string())
+                        .ok_or_else(|| NO_SERVICE.into());
                 }
                 Err(_) => {}
             }
@@ -175,13 +178,20 @@ impl Player<'_> {
                 Some(old) => *old = j,
                 None => now.push(j),
             }
-        } else {
+        } else if told["gone"] == true || !told["error"].is_string() {
             now.retain(|j| j.id != id);
         }
         if now == was {
             return Ok(());
         }
         save_private(&self.dir.join(JOINED), &now).map_err(err)
+    }
+}
+
+fn done(told: Value) -> Answer {
+    match told["error"].as_str() {
+        Some(why) => Err(why.into()),
+        None => Ok(told),
     }
 }
 
@@ -214,11 +224,29 @@ fn key_in(dir: &Path) -> Result<Ed25519KeyPair, String> {
             let new = Ed25519KeyPair::generate_pkcs8(&ring::rand::SystemRandom::new())
                 .map_err(|e| err(e.to_string()))?;
             let key = TEXT.encode(new.as_ref());
-            save_private(&path, &Key { key }).map_err(err)?;
-            new.as_ref().to_vec()
+            match create_private(&path, &Key { key }) {
+                Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(err(e)),
+                _ => {}
+            }
+            // (another launcher may have been faster: its key counts)
+            let kept = stored::<Key>(&path)?.ok_or("The key was not kept")?;
+            TEXT.decode(kept.key).map_err(err)?
         }
     };
     Ed25519KeyPair::from_pkcs8(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Never over a file that is there.
+fn create_private(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let text = serde_json::to_vec_pretty(value)?;
+    let mut f = o.open(path)?;
+    f.write_all(&text).inspect_err(|_| {
+        let _ = std::fs::remove_file(path);
+    })
 }
 
 /// The same text as `signedText` in services/companies/logic.js.
@@ -253,7 +281,7 @@ fn read(r: ureq::Response) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::{BufRead, BufReader};
     use std::net::TcpListener;
     use std::path::PathBuf;
 
@@ -381,6 +409,38 @@ mod tests {
         me.ask(ID, Some(json!({ "do": "leave" }))).unwrap();
         assert!(joined(&dir).unwrap().is_empty());
         assert!(got.join().unwrap()[0].contains(r#""invitation":"come-and-drive""#));
+    }
+
+    #[test]
+    fn a_company_that_is_gone_leaves_the_list_and_another_refusal_does_not() {
+        let dir = folder("gone");
+        let (base, got) = service(vec![
+            http!("200 OK", r#"{"company":{"name":"Town"}}"#),
+            http!("409 No", r#"{"error":"Hand the company over first"}"#),
+            http!("404 No", "a page of somebody else"),
+            http!("403 No", r#"{"error":"You are not a member","gone":true}"#),
+            http!("200 OK", r#"{"waiting":true}"#),
+            http!("404 No", r#"{"error":"It does not exist","gone":true}"#),
+        ]);
+        let me = player(&dir, base);
+        let left = |answer: Answer| (answer.is_ok(), joined(&dir).unwrap().len());
+        assert_eq!(left(me.ask(ID, None)), (true, 1));
+        assert_eq!(left(me.ask(ID, None)), (false, 1));
+        assert_eq!(left(me.ask(ID, None)), (false, 1));
+        assert_eq!(left(me.ask(ID, None)), (false, 0), "excluded");
+        assert_eq!(left(me.ask(ID, None)), (true, 1));
+        assert_eq!(left(me.ask(ID, None)), (false, 0), "closed");
+        got.join().unwrap();
+    }
+
+    #[test]
+    fn a_key_made_by_another_launcher_meanwhile_is_not_lost() {
+        let path = folder("two").join(KEY);
+        let key = |k: &str| Key { key: k.into() };
+        create_private(&path, &key("first")).unwrap();
+        let second = create_private(&path, &key("second")).unwrap_err();
+        assert_eq!(second.kind(), ErrorKind::AlreadyExists);
+        assert_eq!(stored::<Key>(&path).unwrap().unwrap().key, "first");
     }
 
     /// Against the real service: `OMSI_COMPANIES_URL=http://127.0.0.1:8787`, started by

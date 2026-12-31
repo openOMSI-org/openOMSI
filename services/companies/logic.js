@@ -5,7 +5,8 @@ export const KEEP_MS = 365 * 24 * 3600 * 1000; // a company nobody opened for th
 export const MAX_BODY = 8 * 1024;
 
 export class Refused extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  // `gone`: the company is no longer there for who asks.
+  constructor(status, message, gone) { super(message); this.status = status; this.gone = gone; }
 }
 
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
