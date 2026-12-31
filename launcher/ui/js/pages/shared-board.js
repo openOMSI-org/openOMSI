@@ -1,15 +1,15 @@
 // The board of a company with several players: who drives which trip, and when each can drive.
 
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
-import { toast, useStore } from '../store.js';
+import { S, toast, useStore } from '../store.js';
 import { t, clockTime, language } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Empty, Field, Notice, Select, Spinner, Tag } from '../ui.js';
-import { busName, choose, curBus, mapName } from '../data.js';
+import { busFile, busName, choose, curBus, loadDepot, mapName } from '../data.js';
 import { BusPicker } from './bus-picker.js';
-import { LineSign, LENGTHS, cash, drive } from './career.js';
-import { boardRows, daysAfter, openDuties, roleMay, weekdayOf } from '../shared-company-model.js';
+import { LineSign, LENGTHS, cash, drive, takeKept } from './career.js';
+import { boardRows, busesAtHome, daysAfter, openDuties, roleMay, weekdayOf } from '../shared-company-model.js';
 
 const DAYS_SHOWN = 15;
 const STATES = { reserved: ['Reserved'], driving: ['On the road', 'warn'], done: ['Driven', 'ok'], missed: ['Missed', 'danger'] };
@@ -33,6 +33,7 @@ function Mine({ told, act, onTold }) {
   const [on, setOn] = useState(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [wanted, setWanted] = useState(null);
   const running = s.poll.instances?.length > 0;
   useEffect(() => {
     let here = true;
@@ -45,18 +46,30 @@ function Mine({ told, act, onTold }) {
     setBusy(false);
   };
   const go = async (duty) => {
-    if (!curBus()) return toast(t('Choose a bus'), 'error');
-    const now = await call('shared_company_start_duty', { id: told.id, duty: duty.id });
+    if (!duty.bus && !bus && !curBus()) return toast(t('Choose a bus'), 'error');
+    const now = await call('shared_company_start_duty', { id: told.id, duty: duty.id, bus });
     onTold(now);
-    await drive(duty.shift, now.drive_on, Math.min(now.driven, duty.shift.trips - 1));
+    if (now.lent) await loadDepot();
+    const own = now.lent ? takeKept(S.depot.find((b) => b.id === now.lent), now.lent) : {};
+    if (own) await drive(duty.shift, now.drive_on, Math.min(now.driven, duty.shift.trips - 1), own);
   };
-  const duties = openDuties(told.company.board, told.me);
-  return html`<${Card} title="Your shifts" actions=${duties.length > 0 && html`<${Button} small icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>`}>
+  const { firm, board, records } = told.company;
+  const duties = openDuties(board, told.me);
+  const here = (b) => s.vehicles?.some((v) => busFile(v.file) === busFile(b.model.bus));
+  const home = busesAtHome(firm, board, told.today);
+  const free = home.filter(here);
+  const missing = s.vehicles ? home.filter((b) => !here(b)) : [];
+  const bus = free.some((b) => b.id === wanted) || wanted === '' ? wanted : free[0]?.id || '';
+  const title = (b) => [b.model.name, records?.[b.id]?.number].filter(Boolean).join(' | ');
+  return html`<${Card} title="Your shifts" actions=${duties.length > 0 && html`
+      ${free.length > 0 && html`<${Select} raw value=${bus} aria=${t('Bus')} options=${[...free.map((b) => [b.id, title(b)]), ['', t('A bus of my own')]]} onChange=${setWanted} />`}
+      ${!bus && html`<${Button} small icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>`}`}>
+    ${duties.length > 0 && missing.length > 0 && html`<p class="muted small">${t('Buses of the company you have not installed: {names}', { names: [...new Set(missing.map((b) => b.model.name))].join(', ') })}</p>`}
     ${!duties.length ? html`<${Empty} icon="calendar" text="Nothing planned. Take a trip on the board below." />` : html`<div class="list" style="margin:0 -8px">${duties.map((d) => {
-      const here = on?.company === told.id && on.duty === d.id;
-      const driven = here ? on.driven : 0;
+      const driven = on?.company === told.id && on.duty === d.id ? on.driven : 0;
       return html`<${Trip} key=${d.id} shift=${d.shift}>
         <${Tag}>${dayName(d.date)}</${Tag}>
+        ${d.bus && html`<${Tag}>${title(firm.buses.find((b) => b.id === d.bus) || { model: { name: t('Bus') } })}</${Tag}>`}
         ${d.state === 'driving' && html`<span class="muted small">${driven ? t('{n} of {all} trips driven', { n: driven, all: d.shift.trips }) : t(running ? STATES.driving[0] : 'No trip finished yet.')}</span>`}
         ${driven > 0 && html`<${Button} small kind="primary" icon="check" label="End the shift" title="The company and you are paid for the trips you have driven" disabled=${busy || running} onClick=${once(async () => onTold(await call('shared_company_end_duty')))} />`}
         ${driven < d.shift.trips && html`<${Button} small kind=${driven ? '' : 'primary'} icon="play" label=${d.state === 'driving' ? 'Drive on' : 'Drive'} disabled=${busy || running || !s.vehicles} onClick=${once(() => go(d))} />`}

@@ -264,11 +264,15 @@ The players still meet in a session that one of them hosts, as today.
 **This is the first version worth announcing.**
 
 ### 5. The shared fleet
-- [ ] The record of each bus moves to the company's home, in the format `depot.json` uses.
-- [ ] Taking a bus locks it; bringing it back writes its state. A crash loses one trip at most.
-- [ ] Livery, number and plate are set by the company, not by the driver.
-- [ ] Bus not installed: the table above. The board offers only trips the member can drive.
-- [ ] Refuel, wash, repair, repaint, inspection: paid by the company, with a right for each.
+- [x] The record of each bus is in the company's home (`fleet.rs` in `omsi-campaign`), with the wear as `depot.json`
+      has it. While it is driven the bus stands in the player's own depot, so the game treats it like one of theirs.
+- [x] Setting out with a bus locks it until the duty is over, put back or missed; the end of the duty writes its state.
+- [ ] A game that crashes loses the wear of that session: the state goes to the company at the end of the duty only.
+- [x] Livery, number and plate are set by the company, not by the driver.
+- [x] A bus of the company can be chosen in the pause menu too, else a shift begun there is driven with the one the player is in.
+- [ ] Bus not installed: the table above. So far such buses are named and not offered; who made them is not told yet.
+- [x] Wash, repair, inspection: paid by the company, for the workshop and who plans. Everybody may refuel, which costs
+      nothing more, as the company pays the fuel by the kilometre. The next driver's game does the work to the bus.
 
 *Done when* two members drive the same bus one after the other and the second finds what the first left.
 

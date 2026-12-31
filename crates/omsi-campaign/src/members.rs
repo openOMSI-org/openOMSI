@@ -57,6 +57,8 @@ pub struct Shared {
     pub open: bool,
     pub ledger: Vec<Entry>,
     pub board: Vec<Duty>,
+    /// By `Bus::id`.
+    pub records: BTreeMap<String, BusRecord>,
     /// How many duties there were, for their numbers.
     pub duties: u64,
     /// The last day an order was carried out on, and the Monday the office opened on.
@@ -159,10 +161,21 @@ pub enum Act {
     },
     StartDuty {
         duty: String,
+        /// The company's bus they take; empty for one of their own.
+        #[serde(default)]
+        bus: String,
     },
     EndDuty {
         duty: String,
         trips: Vec<Driven>,
+        #[serde(default)]
+        wear: Vec<(String, f32)>,
+    },
+    SignBus {
+        bus: String,
+        paint: String,
+        plate: String,
+        number: String,
     },
     OpenWeek {
         home: String,
@@ -232,7 +245,10 @@ impl Role {
             | Act::DropDuty { .. }
             | Act::StartDuty { .. }
             | Act::EndDuty { .. } => true,
-            Act::Service { .. } => matches!(self, Director | Dispatcher | Workshop),
+            Act::Service { what, .. } if what == "refuel" => true,
+            Act::Service { .. } | Act::SignBus { .. } => {
+                matches!(self, Director | Dispatcher | Workshop)
+            }
             Act::Accept { role, .. } => {
                 self == Director || (self == Dispatcher && matches!(role, Driver | Trainee))
             }
@@ -280,6 +296,7 @@ impl Shared {
         if let Some(now) = day::number(today) {
             s.turn_board(now);
         }
+        s.hide_wear(id);
         s.done.clear();
         for t in &mut s.firm.tenders {
             t.rival = 0.0;
@@ -327,6 +344,7 @@ impl Shared {
         self.catch_up(today)?;
         self.carry_out(by, today, &order.act)?;
         self.clear_board();
+        self.clear_records();
         self.done.push_back(key);
         if self.done.len() > DONE_MAX {
             self.done.pop_front();
@@ -382,8 +400,32 @@ impl Shared {
                 self.take(by, today, member, date, shift)
             }
             Act::DropDuty { duty } => self.give_back(by, duty),
-            Act::StartDuty { duty } => self.set_out(by, duty),
-            Act::EndDuty { duty, trips } => self.bring_home(by, today, duty, trips),
+            Act::StartDuty { duty, bus } => self.set_out(by, today, duty, bus),
+            Act::EndDuty { duty, trips, wear } => {
+                self.bring_home(by, today, duty, trips)?;
+                let at = self.board.iter().find(|d| d.id == *duty);
+                let bus = at.map(|d| d.bus.clone()).unwrap_or_default();
+                self.bus_home(&bus, wear);
+                Ok(())
+            }
+            Act::SignBus {
+                bus,
+                paint,
+                plate,
+                number,
+            } => self.sign_bus(bus, paint, plate, number),
+            Act::Service { bus, what } if what == "refuel" => self.refuel(bus),
+            Act::Service { bus, what } => {
+                self.check_home(bus)?;
+                self.at_office(by, today, |o| o.service_bus(bus, what).map(drop))?;
+                self.worked_on(bus, what);
+                Ok(())
+            }
+            Act::SellBus { bus } => {
+                self.check_home(bus)?;
+                self.at_office(by, today, |o| o.sell_bus(bus).map(drop))
+            }
+            Act::Assign { bus, .. } if self.out_with(bus).is_some() => self.check_home(bus),
             Act::OpenWeek {
                 home,
                 lines,
@@ -402,8 +444,6 @@ impl Shared {
             }
             _ => self.at_office(by, today, |o| match act {
                 Act::BuyBus { lot } => o.buy_bus(lot).map(drop),
-                Act::SellBus { bus } => o.sell_bus(bus).map(drop),
-                Act::Service { bus, what } => o.service_bus(bus, what).map(drop),
                 Act::Hire { driver } => o.hire(driver),
                 Act::Dismiss { driver } => o.dismiss(driver),
                 Act::Assign {

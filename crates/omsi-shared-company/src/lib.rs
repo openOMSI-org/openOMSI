@@ -83,7 +83,11 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
         "shifts" => duties::shifts(args),
         "on_duty" => me.on_duty(),
         "open_week" => me.open_week(&arg::<String>(args, "id")?, &arg::<String>(args, "map")?),
-        "start_duty" => me.start_duty(&arg::<String>(args, "id")?, &arg::<String>(args, "duty")?),
+        "start_duty" => me.start_duty(
+            &arg::<String>(args, "id")?,
+            &arg::<String>(args, "duty")?,
+            &arg::<String>(args, "bus").unwrap_or_default(),
+        ),
         "end_duty" => me.end_duty(),
         "do" => me.ask(&arg::<String>(args, "id")?, Some(arg(args, "act")?)),
         _ => Err(err(format!("unknown command shared_company_{what}"))),
@@ -566,7 +570,7 @@ mod tests {
         assert_eq!(me.on_duty().unwrap()["driven"], 0);
         assert_eq!(me.end_duty().unwrap_err(), "No trip was driven");
         assert_eq!(
-            me.start_duty(ID, "duty2").unwrap_err(),
+            me.start_duty(ID, "duty2", "").unwrap_err(),
             "End the shift you are driving first"
         );
         me.check_duty(ID, &board("driving")).unwrap();
@@ -587,6 +591,59 @@ mod tests {
             me.check_duty(ID, &over).unwrap();
             assert!(me.on_duty().unwrap().is_null());
         }
+    }
+
+    #[test]
+    fn a_bus_of_the_company_stands_in_the_depot_while_it_is_driven() {
+        let dir = folder("lent");
+        let told = |bus: &str| {
+            let wear = json!([
+                ["engine_tank_content", 40.0],
+                ["Dirt_Norm", 0.5],
+                ["velocity", 9.0]
+            ]);
+            json!({ "company": {
+                "name": "Town", "firm": { "buses": [{ "id": "b1", "model": { "bus": bus, "name": "A" } }] },
+                "records": { "b1": { "plate": "AB-1", "wear": wear, "works": ["wash"] } },
+                "board": [{ "id": "duty1", "state": "driving", "bus": "b1", "shift": { "trips": 2 } }],
+            } })
+            .to_string()
+        };
+        let answer = |told: String| {
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{told}",
+                told.len()
+            )
+        };
+        let answers = ["../a.bus", "Vehicles/A/a.bus", "Vehicles/A/a.bus"];
+        let answers: Vec<&'static str> = (answers.into_iter())
+            .map(|bus| &*Box::leak(answer(told(bus)).into_boxed_str()))
+            .collect();
+        let (base, got) = service(answers);
+        let me = player(&dir, base);
+        assert!(
+            me.start_duty(ID, "duty1", "b1").is_err(),
+            "out of the folder"
+        );
+        let lent = me.start_duty(ID, "duty1", "b1").unwrap()["lent"].clone();
+        let depot = || core::depot::load_from(&dir.join("depot.json")).unwrap();
+        let bus = depot().get(lent.as_str().unwrap()).unwrap().clone();
+        assert_eq!(
+            (&bus.plate[..], bus.fuel(), bus.dirt()),
+            ("AB-1", Some(40.0), Some(0.0))
+        );
+        assert_eq!(bus.wear.len(), 2, "no other variable");
+        core::depot::update_in(&dir.join("depot.json"), |d| {
+            d.buses[0].wear[0].1 = 30.0;
+            Ok(())
+        })
+        .unwrap();
+        me.start_duty(ID, "duty1", "b1").unwrap();
+        assert_eq!(depot().buses.len(), 1);
+        assert_eq!(depot().buses[0].fuel(), Some(30.0), "back after a break");
+        me.check_duty(ID, &json!({ "gone": true })).unwrap();
+        assert!(depot().buses.is_empty());
+        assert_eq!(got.join().unwrap().len(), 3);
     }
 
     /// Bob drives a trip of a line Ann has signed for; it is paid once.

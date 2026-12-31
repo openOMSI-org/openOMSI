@@ -2,7 +2,7 @@
 //! the service, asked on a thread of their own.
 
 use super::*;
-use omsi_launcher_lib::campaign::{self, Duty, Firm, Shift, map_key};
+use omsi_launcher_lib::campaign::{self, Duty, Firm, Shared, Shift, map_key};
 use std::fmt::Display;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
@@ -21,6 +21,8 @@ pub struct Drive {
     pub trip: usize,
     pub leaves: f64,
     pub date: String,
+    /// The company's bus in the player's depot; empty for the one they are in.
+    pub bus: String,
 }
 
 /// A line of the page.
@@ -49,6 +51,8 @@ pub(super) struct Seen {
     pub(super) duties: Vec<(String, String, Duty)>,
     /// The duty on the road and how many of its trips are done.
     pub(super) on: Option<(String, usize)>,
+    /// What a shift can be driven with: the company's number, the bus's and what it is called.
+    pub(super) buses: Vec<(String, String, String)>,
     pub(super) wrong: Option<String>,
 }
 
@@ -71,6 +75,9 @@ pub struct Shifts {
     paid: Option<i64>,
     /// Today's free shifts, once the player has asked for them.
     free: Option<Vec<Free>>,
+    /// The bus to take, one of `Seen::buses` from 1 on; 0 is the one the player is in.
+    bus: usize,
+    turned: bool,
 }
 
 /// Whether the player is in a company at all.
@@ -134,6 +141,11 @@ impl Shifts {
                 })
             });
         }
+        if action == "bus" {
+            self.bus = (self.bus + 1) % (self.seen.buses.len() + 1);
+            self.turned = true;
+            return;
+        }
         let Some((id, duty)) = action.split_once(' ') else {
             return;
         };
@@ -147,9 +159,11 @@ impl Shifts {
             }
             return;
         }
+        let chosen = self.chosen().filter(|(company, ..)| company == id);
+        let bus = chosen.map(|(_, bus, _)| bus.clone()).unwrap_or_default();
         let (id, duty) = (id.to_string(), duty.to_string());
         self.ask(move |me| {
-            let told = me.start_duty(&id, &duty)?;
+            let told = me.start_duty(&id, &duty, &bus)?;
             Ok(Found {
                 news: Some(News::Drive(drive_of(&told, &duty)?)),
                 ..Default::default()
@@ -157,8 +171,15 @@ impl Shifts {
         });
     }
 
+    fn chosen(&self) -> Option<&(String, String, String)> {
+        self.seen.buses.get(self.bus.checked_sub(1)?)
+    }
+
     /// Once a frame.
     pub fn news(&mut self) -> Option<News> {
+        if std::mem::take(&mut self.turned) {
+            return Some(News::Look);
+        }
         let told = match self.asked.as_ref()?.try_recv() {
             Err(TryRecvError::Empty) => return None,
             Ok(told) => told,
@@ -168,7 +189,14 @@ impl Shifts {
         match told {
             Ok((found, mut seen)) => {
                 self.wrong = seen.wrong.take();
+                let kept = self.chosen().cloned();
                 (self.seen, self.paid, self.free) = (seen, found.paid, found.free);
+                let at = self
+                    .seen
+                    .buses
+                    .iter()
+                    .position(|b| Some(b) == kept.as_ref());
+                self.bus = at.map_or(0, |k| k + 1);
                 Some(found.news.unwrap_or(News::Look))
             }
             Err(why) => {
@@ -206,6 +234,15 @@ impl Shifts {
             ),
             ..Default::default()
         }));
+        if !self.seen.buses.is_empty() && self.seen.on.is_none() && !self.seen.duties.is_empty() {
+            rows.push(Row {
+                name: tr("Bus", &[]),
+                detail: self
+                    .chosen()
+                    .map_or_else(|| tr("The bus you are in", &[]), |b| b.2.clone()),
+                button: Some((tr("Change", &[]), "shift bus".into())),
+            });
+        }
         for (id, company, d) in &self.seen.duties {
             let s = &d.shift;
             let on = self.seen.on.as_ref();
@@ -265,11 +302,31 @@ fn drive_of(told: &Value, duty: &str) -> Result<Drive, String> {
         line: s.line,
         tour: s.number,
         date: told["drive_on"].as_str().unwrap_or_default().into(),
+        bus: told["lent"].as_str().unwrap_or_default().into(),
     })
 }
 
 fn board_of(told: &Value) -> Vec<Duty> {
     serde_json::from_value(told["company"]["board"].clone()).unwrap_or_default()
+}
+
+/// The buses of a company the player can take: at home, in order and installed here.
+fn buses_of(told: &Value, id: &str, name: &str) -> Vec<(String, String, String)> {
+    let company: Shared = serde_json::from_value(told["company"].clone()).unwrap_or_default();
+    let here =
+        |b: &&campaign::Bus| duties::inside(&b.model.bus) && core::is_installed(&b.model.bus);
+    let today = duties::today();
+    let home = company.buses_at_home(&today).filter(here);
+    home.map(|b| {
+        let number = company.records.get(&b.id).map(|r| r.number.as_str());
+        let number = number.filter(|n| !n.is_empty());
+        let called: Vec<&str> = [Some(&b.model.name[..]), number, Some(name)]
+            .into_iter()
+            .flatten()
+            .collect();
+        (id.to_string(), b.id.clone(), called.join(", "))
+    })
+    .collect()
 }
 
 impl Player<'_> {
@@ -344,6 +401,7 @@ impl Player<'_> {
                         .filter(|d| d.open() && told["me"] == d.member.as_str());
                     let mine = mine.map(|d| (id.clone(), name.to_string(), d));
                     seen.duties.extend(mine);
+                    seen.buses.extend(buses_of(&told, &id, name));
                 }
                 Err(why) if joined(self.dir)?.iter().any(|j| j.id == id) => seen.wrong = Some(why),
                 // (it is gone, and its shifts with it)
@@ -411,6 +469,35 @@ mod tests {
         assert_eq!(actions(Some(("a", 1))), ["shift c a", "shift end"]);
         assert_eq!(actions(Some(("a", 2))), ["shift end"]);
         assert_eq!(actions(Some(("b", 1))), ["shift end"]);
+    }
+
+    #[test]
+    fn a_bus_of_the_company_is_chosen_and_stays_chosen() {
+        let bus = |id: &str| ("c".to_string(), id.to_string(), format!("Bus {id}"));
+        let seen = |ids: &[&str]| Seen {
+            duties: vec![("c".into(), "Town".into(), duty("a", "maps/Town/global.cfg"))],
+            buses: ids.iter().map(|id| bus(id)).collect(),
+            ..Default::default()
+        };
+        let mut shifts = Shifts {
+            seen: seen(&["1", "2"]),
+            ..Default::default()
+        };
+        let shown = |s: &Shifts| s.rows("", tr, |s| s.to_string())[0].detail.clone();
+        assert_eq!(shown(&shifts), "The bus you are in");
+        shifts.run("bus", "", 0.0);
+        shifts.run("bus", "", 0.0);
+        assert!(matches!(shifts.news(), Some(News::Look)));
+        assert_eq!(shown(&shifts), "Bus 2");
+        let mut answer = |ids: &[&str]| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            tx.send(Ok((Found::default(), seen(ids)))).unwrap();
+            shifts.asked = Some(rx);
+            shifts.news();
+            shown(&shifts)
+        };
+        assert_eq!(answer(&["2", "3"]), "Bus 2");
+        assert_eq!(answer(&["3"]), "The bus you are in", "somebody took it");
     }
 
     #[test]

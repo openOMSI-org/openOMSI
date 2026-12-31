@@ -11,7 +11,7 @@ import { mapName } from '../data.js';
 import { cash } from './career.js';
 import { OfficePage, TABS } from './career-office.js';
 import { Board } from './shared-board.js';
-import { roleChoices, newCode, officeOpen, orderOf, roleMay } from '../shared-company-model.js';
+import { roleChoices, newCode, officeOpen, orderOf, roleMay, outWith } from '../shared-company-model.js';
 
 const ROLES = { director: 'Director', dispatcher: 'Planner', workshop: 'Mechanic', driver: 'Driver', trainee: 'Trainee' };
 const EVERY_MS = 15000;
@@ -81,7 +81,7 @@ function Detail({ told, act, onTold }) {
   const [tab, setTab] = useState('board');
   const c = told.company;
   const role = c.members.find((m) => m.id === told.me)?.role;
-  const desk = { shared: true, may: (op) => roleMay(role, op), act: (op, args) => act(orderOf(op, args)) };
+  const desk = { shared: true, record: (bus) => c.records?.[bus] || {}, out: (bus) => c.members.find((m) => m.id === outWith(c.board, bus)?.member)?.name, may: (op) => roleMay(role, op), act: (op, args) => act(orderOf(op, args)) };
   const view = { prices: told.prices, career: { firm: c.firm, money: c.money, ledger: c.ledger, date: told.today, map: '', chapter: 6 } };
   return html`<div class="stack career shared-office">
     <div class="row wrap"><h2 class="grow ellipsis" style="margin:0">${c.name}</h2><span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></div>

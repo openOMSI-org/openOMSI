@@ -6,7 +6,7 @@ import { S, set, useStore } from '../store.js';
 import { t, language } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Dialog, Empty, Field, Input, Picture, Select, Segmented, Tag, useConfirm } from '../ui.js';
-import { loadCompanies, loadDepot, mapName } from '../data.js';
+import { busFile, loadCompanies, loadDepot, mapName } from '../data.js';
 import { logoUrl } from '../company-model.js';
 import { CHARACTERS } from '../career-text.js';
 import { initials, weekBars, inspectionLeft, repairPrice } from '../career-model.js';
@@ -97,6 +97,7 @@ function Buses({ view, desk }) {
   const f = c.firm;
   const [ask, confirm] = useConfirm();
   const [buying, setBuying] = useState(null);
+  const [signing, setSigning] = useState(null);
   const places = f.depots.reduce((n, d) => n + d.places, 0);
   return html`<div class="stack">
     <${Card} title="Your buses" hint=${`${f.buses.length} / ${places}`}>
@@ -104,22 +105,28 @@ function Buses({ view, desk }) {
         ? html`<${Empty} icon="bus" text="An empty yard and a lot of room. Your first bus is for sale just below." />`
         : html`<div class="career-cards">${f.buses.map((b) => {
             const kept = s.depot?.find((d) => d.id === b.depot_bus);
+            const sign = desk.shared ? desk.record(b.id) : kept;
+            const out = desk.shared && desk.out(b.id);
             const left = inspectionLeft(b, c.date);
             const driver = f.staff.filter((x) => x.bus === b.id).map((x) => x.name).join(', ');
             const repair = repairPrice(b, view.prices.repair_point);
             return html`<section class="career-card" key=${b.id}>
               <div>
                 <b class="ellipsis">${kept?.name || b.model.name}</b>
-                <div class="muted small">${[km(b.km), kept?.plate, driver, b.leased && t('Leased')].filter(Boolean).join(' | ')}</div>
+                <div class="muted small">${[km(b.km), desk.shared && sign.number, sign?.plate, driver, b.leased && t('Leased')].filter(Boolean).join(' | ')}</div>
+                ${out && html`<div class="small warn-text">${t('On the road')}: ${out}</div>`}
                 <div class=${'small ' + (b.broken ? 'danger-text' : left < 7 ? 'warn-text' : 'muted')}>${b.broken ? t('Broken down') : left >= 0 ? t('Inspection due in {n} days', { n: left }) : t('The inspection has run out')}</div>
               </div>
               <div><label class="gauge"><span>${t('Condition')}</span><${Bar} value=${b.condition} kind=${b.condition < 40 ? 'low' : ''} /><b class="num">${Math.round(b.condition)}</b></label>
               <label class="gauge"><span>${t('Clean')}</span><${Bar} value=${b.clean} kind=${b.clean < 35 ? 'low' : ''} /><b class="num">${Math.round(b.clean)}</b></label></div>
-              <div class="row wrap">${desk.may('service') && html`
+              <div class="row wrap">${desk.shared && !out && html`
+                ${desk.may('refuel') && html`<${Button} small icon=${b.model.electric ? 'bolt' : 'fuel'} title=${`${t(b.model.electric ? 'Charge' : 'Refuel')} (${t('The company pays the fuel by the kilometre')})`} disabled=${sign.works?.includes('refuel')} onClick=${() => desk.act('service', { id: b.id, what: 'refuel' })} />`}
+                ${desk.may('sign_bus') && html`<${Button} small icon="edit" title="Livery, number and plate" onClick=${() => setSigning(b)} />`}`}
+                ${!out && desk.may('service') && html`
                 <${Button} small icon="repair" disabled=${b.condition > 99 && !b.broken} title="Repair" aria=${`${t('Repair')}, ${cash(repair)}`} onClick=${() => desk.act('service', { id: b.id, what: 'repair' })}>${cash(repair)}</${Button}>
                 <${Button} small icon="wash" disabled=${b.clean > 99} title="Wash" aria=${`${t('Wash')}, ${cash(view.prices.wash)}`} onClick=${() => desk.act('service', { id: b.id, what: 'wash' })}>${cash(view.prices.wash)}</${Button}>
                 <${Button} small icon="check" disabled=${left > 60} title="Inspection" aria=${`${t('Inspection')}, ${cash(view.prices.inspection)}`} onClick=${() => desk.act('service', { id: b.id, what: 'inspect' })}>${cash(view.prices.inspection)}</${Button}>`}
-                ${desk.may('sell') && html`<${Button} small kind="ghost" label=${b.leased ? 'Give back' : 'Sell'} onClick=${async () => (await ask({ title: b.leased ? 'Give the bus back' : 'Sell the bus', text: t('{name} leaves your depot, with its plate and its history.', { name: kept?.name || b.model.name }), yes: b.leased ? 'Give back' : 'Sell', danger: true })) && desk.act('sell', { id: b.id })} />`}
+                ${!out && desk.may('sell') && html`<${Button} small kind="ghost" label=${b.leased ? 'Give back' : 'Sell'} onClick=${async () => (await ask({ title: b.leased ? 'Give the bus back' : 'Sell the bus', text: t('{name} leaves your depot, with its plate and its history.', { name: kept?.name || b.model.name }), yes: b.leased ? 'Give back' : 'Sell', danger: true })) && desk.act('sell', { id: b.id })} />`}
               </div>
             </section>`;
           })}</div>`}
@@ -132,15 +139,41 @@ function Buses({ view, desk }) {
       </section>`)}</div>`}
     </${Card}>
     ${buying && html`<${Livery} desk=${desk} lot=${buying} onClose=${() => setBuying(null)} />`}
+    ${signing && html`<${Sign} desk=${desk} bus=${signing} onClose=${() => setSigning(null)} />`}
     ${confirm}
   </div>`;
 }
 
+const paintsOf = (file) => {
+  const v = S.vehicles?.find((x) => busFile(x.file) === busFile(file));
+  return [['', v?.default_paint ? `${t('Standard')} (${v.default_paint})` : t('Standard')], ...(v?.paints || []).map((p) => [p, p])];
+};
+
+/** How a bus of a shared company looks, for everybody who drives it. */
+function Sign({ desk, bus, onClose }) {
+  const old = desk.record(bus.id);
+  const [paint, setPaint] = useState(old.paint || '');
+  const [number, setNumber] = useState(old.number || '');
+  const [plate, setPlate] = useState(old.plate || '');
+  const [busy, setBusy] = useState(false);
+  const paints = paintsOf(bus.model.bus);
+  const save = async () => {
+    setBusy(true);
+    const r = await desk.act('sign_bus', { id: bus.id, paint, plate, number });
+    setBusy(false);
+    if (r !== undefined) onClose();
+  };
+  return html`<${Dialog} title=${bus.model.name} onClose=${onClose} footer=${html`<${Button} kind="primary" label="Save" disabled=${busy} onClick=${save} />`}><div class="stack">
+    <${Field} label="Livery"><${Select} raw value=${paint} options=${paints.some(([p]) => p === paint) ? paints : [...paints, [paint, paint]]} onChange=${setPaint} /></${Field}>
+    <${Field} label="Fleet number"><${Input} value=${number} maxlength="24" onInput=${setNumber} /></${Field}>
+    <${Field} label="Number plate"><${Input} value=${plate} maxlength="24" onInput=${setPlate} /></${Field}>
+  </div></${Dialog}>`;
+}
+
 function Livery({ desk, lot, onClose }) {
-  const v = S.vehicles?.find((x) => x.file === lot.model.bus);
   const [paint, setPaint] = useState('');
   const [busy, setBusy] = useState(false);
-  const paints = [['', v?.default_paint ? `${t('Standard')} (${v.default_paint})` : t('Standard')], ...(v?.paints || []).map((p) => [p, p])];
+  const paints = paintsOf(lot.model.bus);
   return html`<${Dialog} title=${lot.model.name} onClose=${onClose} footer=${html`<${Button} kind="primary" disabled=${busy} onClick=${async () => {
     setBusy(true);
     const r = await desk.act('buy', { id: lot.id, paint });

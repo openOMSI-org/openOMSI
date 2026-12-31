@@ -42,6 +42,8 @@ pub struct Duty {
     pub mark: f64,
     /// What the driver got.
     pub pay: i64,
+    /// The company's bus it is driven with; empty for one of the driver's own.
+    pub bus: String,
 }
 
 impl Duty {
@@ -195,8 +197,15 @@ impl Shared {
         Ok(k)
     }
 
-    pub(crate) fn set_out(&mut self, by: &str, id: &str) -> Result<()> {
+    pub(crate) fn set_out(&mut self, by: &str, today: &str, id: &str, bus: &str) -> Result<()> {
         let k = self.own_duty(by, id)?;
+        if self.board[k].state == DutyState::Driving {
+            return Ok(());
+        }
+        if !bus.is_empty() {
+            self.lend(bus, today)?;
+            self.board[k].bus = bus.into();
+        }
         self.board[k].state = DutyState::Driving;
         Ok(())
     }
@@ -245,6 +254,7 @@ impl Shared {
         let line = shift.line.clone();
         let active = Active {
             shift,
+            bus: self.board[k].bus.clone(),
             trips: driven,
             ..Default::default()
         };
@@ -430,8 +440,25 @@ mod tests {
         });
         let duty = s.board[0].id.clone();
         let trips = trips.collect();
-        let _ = send(s, by, DAY, Act::StartDuty { duty: duty.clone() });
-        send(s, by, DAY, Act::EndDuty { duty, trips })
+        let _ = send(
+            s,
+            by,
+            DAY,
+            Act::StartDuty {
+                duty: duty.clone(),
+                bus: String::new(),
+            },
+        );
+        send(
+            s,
+            by,
+            DAY,
+            Act::EndDuty {
+                duty,
+                trips,
+                wear: Vec::new(),
+            },
+        )
     }
 
     #[test]
@@ -505,7 +532,19 @@ mod tests {
         take(&mut s, "bob", "bob", shift(1, 1)).unwrap();
         let duty = s.board[0].id.clone();
         let trips = vec![Driven::default()];
-        assert!(send(&mut s, "bob", DAY, Act::EndDuty { duty, trips }).is_err());
+        assert!(
+            send(
+                &mut s,
+                "bob",
+                DAY,
+                Act::EndDuty {
+                    duty,
+                    trips,
+                    wear: Vec::new()
+                }
+            )
+            .is_err()
+        );
     }
 
     #[test]

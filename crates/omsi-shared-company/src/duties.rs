@@ -2,7 +2,8 @@
 //! they are on, and what the game counted when it is over.
 
 use super::*;
-use omsi_launcher_lib::campaign::{self, Driven, Duty, Shift};
+use omsi_launcher_lib::campaign::{self, BusRecord, Driven, Duty, Firm, Shift};
+use omsi_launcher_lib::depot::{self, DepotBus};
 
 const ON_DUTY: &str = "shared-duty.json";
 const SHIFTS_MAX: usize = 300;
@@ -15,6 +16,8 @@ struct OnDuty {
     duty: String,
     started: u64,
     shift: Shift,
+    /// The company's bus, in the player's own depot meanwhile; empty for one of theirs.
+    lent: String,
 }
 
 fn now() -> u64 {
@@ -39,7 +42,63 @@ fn on_duty(dir: &Path) -> Result<Option<OnDuty>, String> {
     stored(&dir.join(ON_DUTY))
 }
 
+const DEPOT: &str = "depot.json";
+
+/// Whether a path a member named stays in the game's folder.
+pub(super) fn inside(path: &str) -> bool {
+    let path = path.replace('\\', "/");
+    let mut parts = Path::new(&path).components();
+    parts.all(|c| matches!(c, std::path::Component::Normal(_)))
+}
+
+/// The company's bus among the player's own, so that the game gives it its wear and keeps it.
+fn borrow(dir: &Path, told: &Value, d: &Duty) -> Result<String, String> {
+    let company = &told["company"];
+    let firm: Firm = serde_json::from_value(company["firm"].clone()).map_err(err)?;
+    let Some(bus) = firm.buses.into_iter().find(|b| b.id == d.bus) else {
+        return Err("This bus is not there any more".into());
+    };
+    let record = company["records"][&bus.id].clone();
+    let record: BusRecord = serde_json::from_value(record).unwrap_or_default();
+    if !inside(&bus.model.bus) {
+        return Err("This bus is not there any more".into());
+    }
+    let mut lent = DepotBus {
+        id: format!("{}-{}", told["id"].as_str().unwrap_or_default(), d.id),
+        name: bus.model.name,
+        bus: bus.model.bus,
+        paint: record.paint,
+        plate: record.plate,
+        number: record.number,
+        group: company["name"].as_str().unwrap_or_default().into(),
+        // (a member sent it: nothing but wear reaches the bus's scripts)
+        wear: (record.wear.into_iter())
+            .filter(|(n, v)| depot::is_kept(n) && depot::keeps(n, *v))
+            .collect(),
+        ..Default::default()
+    };
+    for work in &record.works {
+        lent.service(work);
+    }
+    let id = lent.id.clone();
+    depot::update_in(&dir.join(DEPOT), |own| {
+        if own.get(&id).is_none() {
+            own.buses.push(lent);
+        }
+        Ok(())
+    })
+    .map_err(err)?;
+    Ok(id)
+}
+
 fn off_duty(dir: &Path) -> Result<(), String> {
+    if let Some(d) = on_duty(dir)?.filter(|d| !d.lent.is_empty()) {
+        let back = |own: &mut depot::Depot| {
+            own.remove(&d.lent);
+            Ok(())
+        };
+        depot::update_in(&dir.join(DEPOT), back).map_err(err)?;
+    }
     match std::fs::remove_file(dir.join(ON_DUTY)) {
         Err(e) if e.kind() != ErrorKind::NotFound => Err(err(e)),
         _ => Ok(()),
@@ -97,8 +156,9 @@ impl Player<'_> {
         self.ask(id, Some(act))
     }
 
-    /// Also says the day to drive on and how many trips are done already.
-    pub(super) fn start_duty(&self, id: &str, duty: &str) -> Answer {
+    /// `bus` is the company's one to take, empty for one of the player's. Also says the day to
+    /// drive on, how many trips are done already and which bus of the depot it is driven with.
+    pub(super) fn start_duty(&self, id: &str, duty: &str, bus: &str) -> Answer {
         let other = |d: &OnDuty| d.duty != duty || d.company != id;
         if let Some(d) = on_duty(self.dir)?.filter(other) {
             // (it may have been left or taken back on another device)
@@ -107,17 +167,26 @@ impl Player<'_> {
                 return Err("End the shift you are driving first".into());
             }
         }
-        let mut told = self.ask(id, Some(json!({ "do": "start_duty", "duty": duty })))?;
+        let mut told = self.ask(
+            id,
+            Some(json!({ "do": "start_duty", "duty": duty, "bus": bus })),
+        )?;
         let board: Vec<Duty> =
             serde_json::from_value(told["company"]["board"].clone()).map_err(err)?;
         let Some(d) = board.into_iter().find(|d| d.id == duty) else {
             return Err("This trip is not there any more".into());
         };
         // (back into the game after a break: what was driven before counts)
+        let lent = if d.bus.is_empty() {
+            String::new()
+        } else {
+            borrow(self.dir, &told, &d)?
+        };
         let kept = match on_duty(self.dir)? {
             Some(kept) => kept,
             None => {
                 let new = OnDuty {
+                    lent,
                     company: id.into(),
                     duty: d.id,
                     started: now(),
@@ -129,6 +198,7 @@ impl Player<'_> {
         };
         told["drive_on"] = json!(campaign::game_date(&kept.shift.map, &d.date).unwrap_or(d.date));
         told["driven"] = json!(driven(&kept).len());
+        told["lent"] = json!(kept.lent);
         Ok(told)
     }
 
@@ -140,7 +210,9 @@ impl Player<'_> {
         if trips.is_empty() {
             return Err("No trip was driven".into());
         }
-        let act = json!({ "do": "end_duty", "duty": d.duty, "trips": trips });
+        let own = depot::load_from(&self.dir.join(DEPOT)).map_err(err)?;
+        let wear = own.get(&d.lent).map(|b| &b.wear[..]).unwrap_or_default();
+        let act = json!({ "do": "end_duty", "duty": d.duty, "trips": trips, "wear": wear });
         self.ask(&d.company, Some(act))
     }
 

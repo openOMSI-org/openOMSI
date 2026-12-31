@@ -26,6 +26,11 @@ struct SharedTold: Decodable, Sendable {
 
     struct Line: Decodable, Sendable { var map: String }
 
+    struct BusRecord: Decodable, Sendable {
+        var paint, plate, number: String
+        var works: [String]
+    }
+
     struct Company: Decodable, Sendable {
         var name: String
         var money: Int
@@ -34,6 +39,7 @@ struct SharedTold: Decodable, Sendable {
         var lines: [Line]
         var ledger: [CareerEntry]
         var board: [SharedDuty]
+        var records: [String: BusRecord]?
         var members, waiting: [Person]
         var invitation: String
         var open: Bool
@@ -48,6 +54,8 @@ struct SharedTold: Decodable, Sendable {
     /// With the start of a duty: the day to drive on, and how many of its trips are done.
     var drive_on: String?
     var driven: Int?
+    /// The company's bus it is driven with, in the player's depot meanwhile.
+    var lent: String?
 }
 
 private struct SharedList: Decodable, Sendable { var open: Bool }
@@ -271,7 +279,10 @@ private struct SharedDetail: View {
         case "members": SharedMembers(id: id, told: told, c: c) { send($0) }
         default:
             if let prices = told.prices {
-                OfficeTab(tab: tab, desk: OfficeDesk(prices: prices, money: c.money, ledger: c.ledger, date: today, map: "", chapter: 6, shared: true, may: { sharedMay(role, $0) }) { op, args in
+                OfficeTab(tab: tab, desk: OfficeDesk(prices: prices, money: c.money, ledger: c.ledger, date: today, map: "", chapter: 6, shared: true, records: c.records ?? [:], out: { bus in
+                    let duty = c.board.first { $0.state == "driving" && $0.bus == bus }
+                    return duty.map { d in c.members.first { $0.id == d.member }?.name ?? "" }
+                }, may: { sharedMay(role, $0) }) { op, args in
                     guard case .object(let order) = m.model("orderOf", op, args) else { return false }
                     return await act(order.mapValues(\.any))
                 }, f: c.firm)

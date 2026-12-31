@@ -44,6 +44,9 @@ struct OfficeDesk {
     var map: String
     var chapter: Int
     var shared = false
+    var records: [String: SharedTold.BusRecord] = [:]
+    /// Who drives a bus of a shared company now.
+    var out: (String) -> String? = { _ in nil }
     var may: (String) -> Bool = { _ in true }
     var act: @MainActor (String, [String: Any]) async -> Bool
 }
@@ -217,6 +220,7 @@ private struct Buses: View {
     @State private var m = CareerModel.shared
     @State private var asked: Asked?
     @State private var buying: FirmLot?
+    @State private var signing: FirmBus?
 
     var body: some View {
         Block(title: "Your buses", hint: "\(f.buses.count) / \(f.places)") {
@@ -225,6 +229,7 @@ private struct Buses: View {
         }
         .modifier(Asks(asked: $asked, desk: desk))
         .sheet(item: $buying) { LiverySheet(desk: desk, lot: $0).launcherSheet(store) }
+        .sheet(item: $signing) { SignSheet(desk: desk, bus: $0).launcherSheet(store) }
         Block(title: "For sale this week", hint: String(localized: "New offers every Monday")) {
             if f.market.isEmpty { EmptyState(icon: "bus.fill", text: "No bus for sale this week.") }
             Rows(items: f.market) { l in
@@ -249,9 +254,12 @@ private struct Buses: View {
     private func own(_ b: FirmBus) -> some View {
         let left = m.model("inspectionLeft", b.plain, desk.date).int ?? 0
         let repair = m.model("repairPrice", b.plain, desk.prices.repair_point).int ?? 0
+        let sign = desk.records[b.id]
+        let out = desk.out(b.id)
         return OfficeRow {
             Text(verbatim: m.name(b)).font(.inter(14.5, .semibold))
-            Small(parts: [kilometres(b.km), m.kept(b)?.plate, f.staff.filter { $0.bus == b.id }.map(\.name).joined(separator: ", "), b.leased ? String(localized: "Leased") : nil])
+            Small(parts: [kilometres(b.km), sign?.number, sign?.plate ?? m.kept(b)?.plate, f.staff.filter { $0.bus == b.id }.map(\.name).joined(separator: ", "), b.leased ? String(localized: "Leased") : nil])
+            if let out { Small(parts: ["\(String(localized: "On the road")): \(out)"], color: Theme.warn) }
             Small(parts: [b.broken ? String(localized: "Broken down") : left >= 0 ? tr("Inspection due in {n} days", ["n": "\(left)"]) : String(localized: "The inspection has run out")],
                   color: b.broken ? Theme.danger : left < 7 ? Theme.warn : Theme.muted)
         } state: {
@@ -259,12 +267,25 @@ private struct Buses: View {
             Gauge(label: "Clean", value: b.clean, low: b.clean < 35)
         } todo: {
             Actions {
-                if desk.may("service") {
+                if desk.shared, out == nil {
+                    if desk.may("refuel") {
+                        Button { Task { _ = await desk.act("service", ["id": b.id, "what": "refuel"]) } } label: {
+                            Image(systemName: b.model.electric == true ? "bolt.fill" : "fuelpump.fill")
+                        }
+                        .accessibilityLabel(Text(b.model.electric == true ? "Charge" : "Refuel"))
+                        .buttonStyle(.launcher(.plain, small: true)).help("The company pays the fuel by the kilometre").disabled(sign?.works.contains("refuel") == true)
+                    }
+                    if desk.may("sign_bus") {
+                        Button { signing = b } label: { Image(systemName: "paintbrush.fill") }
+                            .buttonStyle(.launcher(.plain, small: true)).help("Livery, number and plate").accessibilityLabel(Text("Livery, number and plate"))
+                    }
+                }
+                if out == nil, desk.may("service") {
                     service(b, "repair", "Repair", "wrench.and.screwdriver.fill", repair).disabled(b.condition > 99 && !b.broken)
                     service(b, "wash", "Wash", "drop.fill", desk.prices.wash).disabled(b.clean > 99)
                     service(b, "inspect", "Inspection", "checkmark", desk.prices.inspection).disabled(left > 60)
                 }
-                if desk.may("sell") {
+                if out == nil, desk.may("sell") {
                     Button(b.leased ? "Give back" : "Sell") {
                         asked = Asked(title: b.leased ? "Give the bus back" : "Sell the bus", text: tr("{name} leaves your depot, with its plate and its history.", ["name": m.name(b)]), yes: b.leased ? "Give back" : "Sell", op: "sell", id: b.id)
                     }
@@ -290,6 +311,42 @@ private struct PriceButton: View {
         Button { Task { await action() } } label: { Label { Text(verbatim: cash(price)) } icon: { Image(systemName: icon) } }
             .buttonStyle(.launcher(.plain, small: true)).help(title)
             .accessibilityLabel(Text(title)).accessibilityValue(Text(verbatim: cash(price)))
+    }
+}
+
+/// How a bus of a shared company looks, for everybody who drives it.
+private struct SignSheet: View {
+    var desk: OfficeDesk
+    var bus: FirmBus
+    @Environment(LauncherStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var paint = ""
+    @State private var number = ""
+    @State private var plate = ""
+    @State private var busy = false
+
+    var body: some View {
+        let paints = store.liveries(bus.model.bus)
+        CareerSheet(title: bus.model.name) {
+            Field("Livery") {
+                SelectField(options: paints.contains { $0.value == paint } ? paints : paints + [(value: paint, label: paint)], selection: paint, onChange: { paint = $0 })
+            }
+            Field("Fleet number") { TextField("Fleet number", text: $number).textFieldStyle(.plain).padding(.horizontal, 10).frame(height: 32).fieldBackground() }
+            Field("Number plate") { TextField("Number plate", text: $plate).textFieldStyle(.plain).padding(.horizontal, 10).frame(height: 32).fieldBackground() }
+        } foot: {
+            Button("Save") {
+                busy = true
+                Task {
+                    if await desk.act("sign_bus", ["id": bus.id, "paint": paint, "number": number, "plate": plate]) { dismiss() }
+                    busy = false
+                }
+            }
+            .buttonStyle(.primary).disabled(busy)
+        }
+        .onAppear {
+            let old = desk.records[bus.id]
+            (paint, number, plate) = (old?.paint ?? "", old?.number ?? "", old?.plate ?? "")
+        }
     }
 }
 

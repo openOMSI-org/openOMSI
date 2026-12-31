@@ -1,5 +1,7 @@
 // What the pages of a company with several players work out by themselves.
 
+import { fitBuses } from './career-model.js';
+
 /** The roles a member with this role may give. */
 export const roleChoices = (mine) => (mine === 'director' ? ['director', 'dispatcher', 'workshop', 'driver', 'trainee'] : []);
 
@@ -14,21 +16,21 @@ export function newCode(random = (bytes) => crypto.getRandomValues(bytes)) {
   return code;
 }
 
-const RIGHTS = { service: ['director', 'dispatcher', 'workshop'], assign: ['director', 'dispatcher'], plan: ['director', 'dispatcher'] };
+const RIGHTS = { service: ['director', 'dispatcher', 'workshop'], sign_bus: ['director', 'dispatcher', 'workshop'], refuel: ['director', 'dispatcher', 'workshop', 'driver', 'trainee'], assign: ['director', 'dispatcher'], plan: ['director', 'dispatcher'] };
 
 /** What the service lets a role do (`Role::may` in crates/omsi-campaign), so that no button is shown in vain. */
 export const roleMay = (role, what) => (RIGHTS[what] || ['director']).includes(role);
 
 const ORDERS = {
   buy: ['buy_bus', 'lot'], sell: ['sell_bus', 'bus'], service: ['service', 'bus'], hire: ['hire', 'driver'], dismiss: ['dismiss', 'driver'],
-  assign: ['assign', 'driver'], care: ['care', 'driver'], sign: ['sign', 'offer'], give_up: ['give_up', 'contract'], bid: ['bid', 'tender'], build: ['build', 'site'],
+  assign: ['assign', 'driver'], care: ['care', 'driver'], sign_bus: ['sign_bus', 'bus'], sign: ['sign', 'offer'], give_up: ['give_up', 'contract'], bid: ['bid', 'tender'], build: ['build', 'site'],
 };
 
 /** What is done in the office of a career, as an order to a shared company. */
 export function orderOf(op, { id = '', paint, ...rest }) {
   if (!ORDERS[op]) return { do: op, ...rest };
   const [name, of] = ORDERS[op];
-  return { do: name, ...(op === 'build' && { name: '' }), ...rest, [of]: id };
+  return { do: name, ...(op === 'build' && { name: '' }), ...(op === 'sign_bus' && { paint }), ...rest, [of]: id };
 }
 
 export const daysAfter = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
@@ -50,6 +52,12 @@ export function boardRows(shifts, board, date, contract) {
   const taken = (s) => held.some((d) => d.state !== 'missed' && d.shift.tour === s.tour.trim() && d.shift.first < end(s) && s.first < until(d));
   return [...shifts.filter((s) => !taken(s)).map((shift) => ({ shift })), ...held.map((duty) => ({ shift: duty.shift, duty }))].sort((a, b) => a.shift.start - b.shift.start);
 }
+
+/** The duty that is being driven with a bus of the company. */
+export const outWith = (board, bus) => board.find((d) => d.state === 'driving' && d.bus === bus);
+
+/** The buses a member can take now: in order, at home and no hired driver's. */
+export const busesAtHome = (firm, board, today) => fitBuses(firm, today).filter((b) => !outWith(board, b.id) && !firm.staff.some((s) => s.bus === b.id));
 
 /** What a member still has to drive, the next one first. */
 export const openDuties = (board, member) => board.filter((d) => d.member === member && ['reserved', 'driving'].includes(d.state))

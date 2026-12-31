@@ -161,6 +161,10 @@ function ShiftBus({ c, bus, setBus }) {
 function takeBus(c, id) {
   const owned = c.firm?.buses.find((b) => b.id === id);
   const kept = owned && S.depot?.find((d) => d.id === owned.depot_bus);
+  return takeKept(kept, id, c.firm);
+}
+
+export function takeKept(kept, id, firm) {
   const file = kept ? kept.bus : S.choice.bus;
   const v = S.vehicles?.find((x) => busFile(x.file) === busFile(file || ''));
   if (!v || (id && !kept)) {
@@ -168,7 +172,7 @@ function takeBus(c, id) {
     return null;
   }
   // (a bus lent by the town is none of the depot's)
-  const lent = c.firm ? { paint: '', plate: '', number: '' } : {};
+  const lent = firm ? { paint: '', plate: '', number: '' } : {};
   choose({ bus: v.file, hof_manual: false, ...(kept ? { paint: kept.paint, plate: kept.plate, number: kept.number } : lent) });
   return kept ? { depot: kept.id } : {};
 }

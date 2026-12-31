@@ -82,7 +82,7 @@ struct CareerReport: Codable, Identifiable {
     var id: String { date }
 }
 
-struct CareerBusModel: Codable { var bus: String; var name: String }
+struct CareerBusModel: Codable { var bus: String; var name: String; var electric: Bool? }
 
 struct FirmBus: Codable, Identifiable {
     var id: String
@@ -420,9 +420,13 @@ final class CareerModel {
         _ = drive(store, a.shift, c.date, done: min(a.trips.count, a.shift.leaves.count - 1), look)
     }
 
-    /// A shift of a shared company, with the bus chosen under Drive.
-    func driveShared(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int) {
-        _ = drive(store, shift, day, done: done, Look(file: store.choice.bus, kept: nil, lent: false))
+    /// A shift of a shared company, with the bus chosen under Drive
+    /// or the company's (`lent`), which stands in the player's depot by now.
+    func driveShared(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, lent: String) {
+        loadDepot()
+        let kept = depot.first { $0.id == lent }
+        guard let v = store.vehicle(kept?.bus ?? store.choice.bus) else { return store.say(String(localized: "Choose a bus"), error: true) }
+        _ = drive(store, shift, day, done: done, Look(file: v.file, kept: kept, lent: false))
     }
 
     private struct Look { var file: String; var kept: DepotBus?; var lent: Bool }
