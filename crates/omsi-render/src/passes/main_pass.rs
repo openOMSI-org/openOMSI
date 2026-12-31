@@ -1017,6 +1017,10 @@ impl Renderer {
                 pass.set_vertex_buffer(0, cb.slice(..));
                 // in runs by picture (the standard glow, the lights' own bitmaps, the cone)
                 for &(tex, first, count, _) in scene.corona_runs.iter().filter(|r| r.3 == late) {
+                    let coming = self.lights.pictures_coming.as_ref();
+                    if coming.is_some_and(|c| c.has_corona(tex)) {
+                        continue;
+                    }
                     let bg = self
                         .lights
                         .corona_textures

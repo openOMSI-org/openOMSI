@@ -631,6 +631,27 @@ pub(crate) fn gpu_light(l: &PointLight, p: Vec3) -> GpuPointLight {
     }
 }
 
+/// Corona and cookie pictures decoded away from the frame.
+#[derive(Default)]
+pub struct LightPictures {
+    pub coronas: Vec<(u16, omsi_texture::Image)>,
+    pub cookies: Vec<(u16, omsi_texture::Image)>,
+}
+
+/// What a worker reads for [`LightPictures`]: `taken` is `Renderer::pictures_taken` once
+/// they are handed over.
+pub struct LightPicturesComing {
+    pub coronas: Vec<u16>,
+    pub taken: (usize, usize),
+    pub read: std::sync::Arc<std::sync::OnceLock<LightPictures>>,
+}
+
+impl LightPicturesComing {
+    pub(crate) fn has_corona(&self, id: u16) -> bool {
+        self.coronas.contains(&id)
+    }
+}
+
 impl Renderer {
     /// Upload this frame's point lights into the light grid around the camera. Returns the
     /// grid origin (render-origin relative). `enhanced`: the frame is drawn by the enhanced
@@ -1139,6 +1160,15 @@ impl Renderer {
         self.lights.pictures_taken = taken;
     }
 
+    /// The pictures a worker reads for this renderer now; their coronas are not drawn yet.
+    pub fn pictures_coming(&self) -> Option<&LightPicturesComing> {
+        self.lights.pictures_coming.as_ref()
+    }
+
+    pub fn set_pictures_coming(&mut self, coming: Option<LightPicturesComing>) {
+        self.lights.pictures_coming = coming;
+    }
+
     /// A light cookie's picture (`PointLight::cookie`), under the number its lamps name.
     pub fn set_cookie_picture(&self, id: u16, img: &omsi_texture::Image) {
         self.lights.cookies.set_picture(id, img);
@@ -1316,6 +1346,7 @@ pub(crate) struct LightRes {
     /// How far this renderer has come through the numbered corona and cookie pictures its
     /// caller keeps (see [`Renderer::pictures_taken`]).
     pub(crate) pictures_taken: (usize, usize),
+    pub(crate) pictures_coming: Option<LightPicturesComing>,
     /// The light cookies' pictures and the frame's layers of them.
     pub(crate) cookies: cookies::CookieAtlas,
     pub(crate) corona_layout: wgpu::BindGroupLayout,

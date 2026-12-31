@@ -523,7 +523,7 @@ fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
     play_scrape(cx);
     play_glass(cx);
     if let Some(r) = cx.gfx.renderer.as_mut() {
-        lights::upload_corona_textures(r);
+        lights::upload_corona_textures_when_read(r);
     }
     // the tile light maps around the camera, for the roads' night light
     let __ta = Instant::now();
