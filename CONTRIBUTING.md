@@ -18,7 +18,8 @@ project healthy:
   [docs/REFACTOR_CHECKS.md](docs/REFACTOR_CHECKS.md#pull-request-checks).
 * **Both launchers.** A change in `launcher/ui` is also made in the Swift launcher (`apple/`), or
   the pull request says why not.
-* Code style: `rustfmt` defaults, comments explain *why*.
+* Code style: `rustfmt` defaults. No comments unless they are indispensable: one short line that
+  says *why*, never what the code does.
 * **Using an AI assistant?** It must follow [AGENTS.md](AGENTS.md), which most tools read by
   themselves. You are responsible for what you submit: read it and try it first.
 

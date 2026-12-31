@@ -71,7 +71,12 @@ compatibility, performance, then features.
 ## Code
 
 - `rustfmt` defaults. Format every Rust file you change, but no file you did not change.
-- Few comments, in English, short. They explain *why*, never what the next line does.
+- **No comments by default.** The code speaks through its names. Write one only when it is
+  indispensable: a trap, an outside constraint or a reason nobody could guess from the code. Then
+  one short line, in English.
+- Never a comment that repeats the code, a doc comment that repeats the signature, a section banner,
+  a block of explanations, the story of the change or code that is commented out. The reasons for
+  a change belong in the PR. Leave existing comments alone unless your change makes them wrong.
 - No new dependency when the standard library or an existing one does the job. Fonts, icons,
   pictures and data under another licence need a maintainer's agreement first.
 - A map, mod, save or network message can be broken or hostile. Handle bad input with an error
@@ -294,6 +299,7 @@ Before you say the work is done:
 
 - [ ] The diff contains only what was asked, and you read all of it
 - [ ] The checks above pass, or the PR says which ones did not run
+- [ ] Every comment you added is indispensable; the others are deleted
 - [ ] The change has a test, and was tried in the game or launcher, or the PR says it was not
 - [ ] Before/after screenshots are in the description, or `No visible change`
 - [ ] No FPS or memory loss, with figures where they are needed
