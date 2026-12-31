@@ -209,6 +209,18 @@ fn a_switched_off_mod_is_not_installed_again_from_the_inbox() {
 }
 
 #[test]
+fn a_structured_mod_folder_is_not_flattened_by_the_inbox() {
+    let c = content();
+    std::fs::create_dir_all(c.join("Mods/MyPack/Vehicles/PackBus")).unwrap();
+    std::fs::write(c.join("Mods/MyPack/Vehicles/PackBus/bus.bus"), b"bus").unwrap();
+    std::fs::create_dir_all(c.join("Mods/LoneBus")).unwrap();
+    std::fs::write(c.join("Mods/LoneBus/lone.bus"), b"lone").unwrap();
+    let entries = crate::inbox_entries(&c);
+    assert_eq!(entries, vec![c.join("Mods/LoneBus")]);
+    std::fs::remove_dir_all(c).unwrap();
+}
+
+#[test]
 fn a_found_folder_is_switched_off_and_removed_by_itself() {
     let c = content();
     let found = list(&c)

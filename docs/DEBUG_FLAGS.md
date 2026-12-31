@@ -156,6 +156,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_CACHE_DIR` | folder; default `cache` in the settings folder | The cache folder (textures, map pictures, the shader cache), instead of the settings folder's or the one `openomsi-folders.cfg` beside the program names (see [LAUNCHER.md](LAUNCHER.md)). |
 | `OMSI_USER_DIR` | folder; default `~/.openomsi` | The settings folder (settings, logs, caches), instead of `~/.openomsi` or the one `openomsi-folders.cfg` beside the program names (see [LAUNCHER.md](LAUNCHER.md)). |
 | `OMSI_CONTENT_ZIP` | paths, separated like `PATH` | Extra content archives, as `--content-zip`. |
+| `OMSI_MOD_DIRS` | paths, separated like `PATH` | Extra folders whose subfolders are mounted as per-mod content roots, in addition to `mods =` lines in `openomsi-folders.cfg` (see [MODS.md](MODS.md)). |
 | `OMSI_AMBIENCE_DIR` | folder | Folder of the ambience recordings (with its `pack.json`), instead of `ambience` beside the program or in `~/.openomsi`. |
 | `OMSI_AVATARS_DIR` | folder | Folder of the passenger avatars (with its `pack.json`), instead of `avatars` beside the program or in `~/.openomsi`. |
 | `OMSI_TROLLEY_FILE` | file | An overhead wire description to use instead of the map's own `trolley.txt`. |
