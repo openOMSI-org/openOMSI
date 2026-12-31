@@ -292,12 +292,11 @@ impl Renderer {
         // Rain reflections belong to all graphics modes. Classic shading uses the same
         // scene/mask targets, then presents their linear colour without Enhanced grading.
         let puddles_wanted = with_overlays
-            && self.puddles.is_some()
             && self.options.reflections
             && self.options.puddle_reflections
             && lighting.puddles > 0
             && lighting.wetness * (1.0 - lighting.snow.clamp(0.0, 1.0)) > 0.05
-            && scene.materials.iter().any(|m| m.uniform.params2[2] > 0.0)
+            && self.puddles.as_ref().is_some_and(|p| p.some_water(scene))
             && debug_view() == 0.0
             && !env.no_puddle_reflections;
         // (asked for by every classic picture, so that it is there when the rain comes)

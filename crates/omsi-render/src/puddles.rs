@@ -102,6 +102,8 @@ pub(super) struct Pipelines {
     vehicle_bg: wgpu::BindGroup,
     /// Bound where there is no reflection probe: only Enhanced reads it.
     no_probe: wgpu::TextureView,
+    /// The material that held water last: a map has thousands to look through.
+    water: std::cell::Cell<usize>,
 }
 
 /// What a bind group holds where no surroundings were captured.
@@ -136,6 +138,16 @@ fn clean_body() -> wgpu::PipelineCompilationOptions<'static> {
 }
 
 impl Pipelines {
+    pub(super) fn some_water(&self, scene: &Scene) -> bool {
+        let holds = |m: &Material| m.uniform.params2[2] > 0.0;
+        if scene.materials.get(self.water.get()).is_some_and(holds) {
+            return true;
+        }
+        let found = scene.materials.iter().position(holds);
+        self.water.set(found.unwrap_or_default());
+        found.is_some()
+    }
+
     pub(super) fn new(
         device: &wgpu::Device,
         scene_shader: &wgpu::ShaderModule,
@@ -422,6 +434,7 @@ impl Pipelines {
         }
         Self {
             no_probe: no_probe(device),
+            water: Default::default(),
             glass: [next(), next()],
             trace: next(),
             blur_x: next(),
@@ -834,6 +847,7 @@ impl Renderer {
         w: u32,
         h: u32,
         scene: &Scene,
+        visible: &[(usize, f32, bool)],
         batches: [&[Batch]; 2],
         draw_list: &[u32],
         lighting: &Lighting,
@@ -851,7 +865,7 @@ impl Renderer {
         } else {
             vehicle_origins(lighting, camera)
         };
-        let vehicle_batches = player_vehicle_batches(scene, batches, draw_list, &origins);
+        let vehicle_batches = player_vehicle_batches(scene, visible, batches, draw_list, &origins);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("puddle player vehicle"),
@@ -1014,6 +1028,7 @@ fn vehicle_origins(lighting: &Lighting, camera: &Camera) -> Vec<DVec3> {
 
 fn player_vehicle_batches(
     scene: &Scene,
+    visible: &[(usize, f32, bool)],
     batches: [&[Batch]; 2],
     list: &[u32],
     origins: &[DVec3],
@@ -1023,9 +1038,9 @@ fn player_vehicle_batches(
     if origins.is_empty() {
         return Vec::new();
     }
-    let entries: std::collections::HashSet<u32> = scene
-        .instances
+    let entries: std::collections::HashSet<u32> = visible
         .iter()
+        .map(|&(i, ..)| &scene.instances[i])
         .filter(|i| {
             i.visible
                 && i.roof.is_some()
