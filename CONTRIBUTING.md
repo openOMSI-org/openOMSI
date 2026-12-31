@@ -1,6 +1,7 @@
 # Contributing to openOMSI
 
-Thanks for helping! A few rules keep the project healthy:
+Thanks for helping! Please follow the [code of conduct](CODE_OF_CONDUCT.md). A few rules keep the
+project healthy:
 
 * **No original code or assets.** Never copy anything from an OMSI 2 installation into the
   repository - no textures, models, sounds, maps, scripts. Tests that need
