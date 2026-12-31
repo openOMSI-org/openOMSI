@@ -538,8 +538,8 @@ fn the_panels_go_where_no_control_is() {
     t.top_gap = Some([200.0, f32::MAX, 50.0]);
     assert_eq!(
         t.free_room(whole),
-        [206.0, 56.0, 368.0, 344.0],
-        "between the wheel and the gears"
+        [256.0, 56.0, 318.0, 344.0],
+        "between the horn beside the wheel and the gears"
     );
     let upright = [0.0, 0.0, 800.0, 1200.0];
     t.wheel_c.x = 300.0;
