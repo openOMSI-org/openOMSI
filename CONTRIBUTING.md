@@ -10,6 +10,8 @@ Thanks for helping! A few rules keep the project healthy:
 * **One change per pull request**, with a message that says what the player notices.
 * `cargo test --workspace` and `cargo build --release` must pass (CI checks all platforms).
 * Code style: `rustfmt` defaults, comments explain *why*.
+* **Using an AI assistant?** It must follow [AGENTS.md](AGENTS.md), which most tools read by
+  themselves. You are responsible for what you submit: read it and try it first.
 
 ## Pull requests
 
