@@ -72,7 +72,14 @@ fn shortcut_actions() -> impl Iterator<Item = &'static omsi_input::shortcuts::Sh
     omsi_input::shortcuts::SHORTCUTS.iter().filter(|s| {
         matches!(
             s.id,
-            "wave" | "timetable" | "timetable_camera" | "cabin_temperature" | "flashlight"
+            "wave"
+                | "timetable"
+                | "timetable_camera"
+                | "cabin_temperature"
+                | "flashlight"
+                | "answer_1"
+                | "answer_2"
+                | "answer_3"
         ) || omsi_input::shortcuts::change_value(s.id).is_some()
     })
 }

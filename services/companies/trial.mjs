@@ -1,4 +1,4 @@
-// The whole service in Cloudflare's own engine on this computer: `./build.sh`, `npm i --no-save miniflare@4`,
+// The whole service in Cloudflare's own engine on this computer: `./build.sh`, `npm i --no-save miniflare@4.20260730.0`,
 // `node trial.mjs`. Nothing goes online.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, statSync } from "node:fs";

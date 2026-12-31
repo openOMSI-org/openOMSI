@@ -40,7 +40,6 @@ pub use ai_state::{
 };
 pub use chain_load::{LaneLoad, NO_DENSITY_FILL, load_group};
 pub use extend::LINK_TOLERANCE;
-#[cfg(test)]
 use lane::heading_dir;
 pub use lane::{
     AIR_NO_LIMIT_KMH, DEFAULT_PRIORITY, Lane, LaneBuilder, LaneKey, LaneKind, arc_point,
@@ -84,6 +83,8 @@ pub struct Network {
     /// Per lane: how far a vehicle can drive from its start before the network ends (m, at
     /// most `REACH_MAX`; lanes closed to cars do not count as a way on).
     pub reach: Vec<f32>,
+    /// Per lane, worked out when first asked for: `is_dropped`.
+    pub dropped: Vec<std::sync::OnceLock<bool>>,
     /// An ambient car taking this lane can only end up at a road end in view.
     /// Rebuilt at population time, independently of timetable routes and reach.
     pub visible_end: Vec<bool>,

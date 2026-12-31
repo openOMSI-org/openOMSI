@@ -762,6 +762,7 @@ impl omsi_lan::host::LanHost for AppLanHost<'_> {
                 }
             }
         }
+        crate::traffic::load_part_fonts(&fonts, &mut vehicle);
         (vehicle, hof)
     }
 

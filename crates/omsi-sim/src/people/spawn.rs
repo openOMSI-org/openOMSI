@@ -602,6 +602,7 @@ impl PeopleSim {
     /// passenger took ticket 0 without the driver doing anything).
     pub fn set_cabin(&mut self, vehicle: &mut VehicleInstance) {
         vehicle.set_engine_var("GivenTicket", -1.0);
+        self.door_knocks = Default::default();
         match self.cabin_for(vehicle) {
             Some(c) => {
                 log::info!(
@@ -1170,7 +1171,11 @@ impl PeopleSim {
                         self.free_seat(id, sit);
                     }
                 }
-            } else if self.people[i].carry.needs_space() && cabin.seats[k].seated {
+            } else if self.people[i].carry.needs_space()
+                && (cabin.seats[k].seated
+                    || (self.people[i].carry == Carry::Pram
+                        && super::belongings::in_aisle(&cabin.seats[k])))
+            {
                 // a pram or a wheelchair stands by a door; no such place free, they have neither
                 match self.reserve_room(self.people[i].carry, id, &cabin.seats, &off, &cabin) {
                     Some(by_door) => {

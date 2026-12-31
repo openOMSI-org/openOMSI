@@ -39,7 +39,7 @@ use ffb::VIB_SHARE;
 pub(crate) use ffb::starts_inverted;
 #[cfg(test)]
 use ffb::wheel_force;
-use ffb::{FF_FADE, Micro, ScriptVib, tuned_wheel_force};
+use ffb::{FF_FADE, Micro, ScriptVib, lock_position, tuned_wheel_force, wheel_steering};
 pub use ffb::{FfInput, FfTune};
 
 mod dead_zones;
@@ -232,16 +232,6 @@ pub fn smooth_toward(current: f32, target: f32, dt: f32, tau: f32) -> f32 {
         return target;
     }
     current + (target - current) * (1.0 - (-dt.max(0.0) / tau).exp())
-}
-
-/// Bus steering follows its characteristic, dead zone and range; feedback follows the physical
-/// wheel position, so it can keep returning even inside the input dead zone.
-fn wheel_steering(axis: f32, reversed: bool, flags: i32, deadzone: f32, gain: f32) -> (f32, f32) {
-    let position = if reversed { -axis } else { axis };
-    let shaped = axis_shape((position + 1.0) * 0.5, flags) * 2.0 - 1.0;
-    let deadzone = deadzone.clamp(0.0, 0.3);
-    let steering = shaped.signum() * ((shaped.abs() - deadzone).max(0.0) / (1.0 - deadzone)) * gain;
-    (steering.clamp(-1.0, 1.0), position.clamp(-1.0, 1.0))
 }
 
 /// A device connected now: its name, its axes (DirectInput slot, -1..1), whether the system
@@ -1451,6 +1441,8 @@ pub struct Controllers {
     /// The steering device: its name, physical position (-1..1, before dead zone
     /// and steering gain) now and previously, and whether it pushes back.
     steer: Option<(String, f32, f32, bool)>,
+    /// Where on its way the bus's full lock lies (`lock_position`).
+    steer_lock: f32,
     /// The steering device's GUID (None where the device has none): its force feedback
     /// settings are those of its own entry, also with two same-named wheels.
     steer_guid: Option<String>,
@@ -1604,6 +1596,7 @@ impl Controllers {
             auto_saved: None,
             cfg_unread: false,
             steer: None,
+            steer_lock: 1.0,
             steer_guid: None,
             ff_t: 0.0,
             ff_smooth: 0.0,
@@ -1771,13 +1764,9 @@ impl Controllers {
                         };
                         if matches!(f, Func::Steering) {
                             steering_set_up = true;
-                            let (steering, position) = wheel_steering(
-                                v,
-                                inverted,
-                                d.axis_flags[k],
-                                self.zones.of(Func::Steering, dz),
-                                self.steer_gain,
-                            );
+                            let dead = self.zones.of(Func::Steering, dz);
+                            let (steering, position) =
+                                wheel_steering(v, inverted, d.axis_flags[k], dead, self.steer_gain);
                             let wheel = (!c.gamepad
                                 && d.wheel_axis == Some(k)
                                 && d.name.eq_ignore_ascii_case(&c.name)
@@ -1793,6 +1782,8 @@ impl Controllers {
                             set_steering(&mut out, steering, c.gamepad, wheel);
                             if !c.gamepad && takes_feedback(&steer, c.ff) {
                                 steer = Some((c.name.clone(), position, c.ff));
+                                self.steer_lock =
+                                    lock_position(position, d.axis_flags[k], dead, self.steer_gain);
                                 steer_guid = c.guid.clone();
                             }
                             continue;
@@ -1902,6 +1893,7 @@ impl Controllers {
                         out.steering.get_or_insert(steering);
                         if takes_feedback(&steer, c.ff) {
                             steer = Some((c.name.clone(), position, c.ff));
+                            self.steer_lock = lock_position(position, 0, dz_free, self.steer_gain);
                             steer_guid = c.guid.clone();
                         }
                     }
@@ -2194,6 +2186,7 @@ impl Controllers {
             incoming_curb
         };
         f.curb_kick = self.ff_curb_kick;
+        f.lock_at = self.steer_lock;
         f.vib_amp = vib_amp;
         f.vib_period = vib_period;
         f.micro = micro;

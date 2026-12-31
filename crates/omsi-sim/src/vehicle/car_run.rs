@@ -974,8 +974,12 @@ impl CarRun {
         true
     }
 
-    /// The car's own string variable `name` (one its program declares).
+    /// The car's own string variable `name` (one its program declares); none with
+    /// `[scriptshare]`, whose strings are the leading vehicle's.
     pub fn get_str(&self, name: &str) -> Option<&str> {
+        if self.script_share {
+            return None;
+        }
         let slot = self.prog.str_var(name)?;
         self.state.str_vars.get(slot as usize).map(String::as_str)
     }
