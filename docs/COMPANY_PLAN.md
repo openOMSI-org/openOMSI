@@ -91,7 +91,7 @@ Tried with three games on one computer (Grundorf): when the host left, the other
 when it was killed, after ten seconds. Buses, clock and weather stayed. The traffic and the people on the pavements
 start anew.
 Tried the same way with a driver on line 76, once as the next host and once as a guest: the duty went on, and the
-people on board stayed and got off at their stops. Still to try: two computers, and the internet.
+people on board stayed, and some got off at their stops before the trial ended. Still to try: two computers, and the internet.
 
 The address of a game in line is told to the other players, as a host's is today. A player must have agreed to
 that, and a game in streamer mode is never in line.
