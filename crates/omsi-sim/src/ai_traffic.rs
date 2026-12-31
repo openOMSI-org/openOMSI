@@ -265,6 +265,8 @@ pub struct TrafficSim {
     pub player_still: f32,
     /// The local bus is serving a stop, including a scheduled wait with the doors shut.
     pub player_at_stop: bool,
+    /// Seconds since it last was.
+    pub since_player_at_stop: f32,
     /// Time of day (seconds since midnight); light cycles and timetables run on it.
     pub day_time: f64,
     /// How fast the clock runs (the time speed): the timetable keeps to it.

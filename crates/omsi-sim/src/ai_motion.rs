@@ -984,6 +984,14 @@ impl AiBody {
         }
     }
 
+    /// Does it go straight along `along` (a unit vector), the wheels straight too?
+    pub fn drives_along(&self, along: DVec2) -> bool {
+        self.started
+            && !self.loose
+            && self.steer.abs().max(self.steer_cmd.abs()) < 1.0
+            && dir(self.heading).dot(along) > 0.9998
+    }
+
     /// Take a step back: the pose before it (`before`), the wheels still turned as they
     /// were turned in it. A body whose step ran into something stands where it was; had the
     /// steering gone back with the pose, the next step turned the same corner into the same

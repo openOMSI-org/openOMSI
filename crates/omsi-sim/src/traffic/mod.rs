@@ -36,7 +36,7 @@ pub use ai_state::{
     Envelope, JERK, LaneChange, Lead, MAX_BRAKE, ORDINARY_BRAKE, SIGNAL_BEFORE_CHANGE,
     STOP_LINE_GAP, Way, arrival_time, fast_reach, ramp_progress_for,
 };
-pub use chain_load::{LaneLoad, NO_DENSITY_FILL, load_group};
+pub use chain_load::{LaneLoad, NO_DENSITY_FILL, load_group, worth_taking};
 pub use extend::LINK_TOLERANCE;
 #[cfg(test)]
 use lane::heading_dir;

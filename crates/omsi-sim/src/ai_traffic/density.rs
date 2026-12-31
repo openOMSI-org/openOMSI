@@ -238,7 +238,7 @@ impl TrafficSim {
                 .get(l)
                 .and_then(|lane| self.spawn_density(lane))
             {
-                self.net.lanes[l].density = d;
+                (self.net.lanes[l].density, self.net.lanes[l].thinned) = (d, 1.0);
             }
             self.thin_overtaking_lane(l);
         }

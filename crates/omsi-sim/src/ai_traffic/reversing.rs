@@ -7,6 +7,9 @@ pub const REVERSE_DISTANCE: f32 = 4.0;
 pub const REVERSE_SPEED: f32 = 1.2;
 const REVERSE_STOPPING_ROOM: f32 = 1.5;
 const MAX_ATTEMPTS: u8 = 2;
+/// Seconds after its stop in which the player's bus is still taken to be about to pull out: the
+/// doors are shut, the driver waits for a gap.
+const PULLS_OUT_WITHIN: f32 = 20.0;
 const RESET_PROGRESS: f32 = 8.0;
 /// How many vehicles of a queue are looked at for its head (`in_a_queue`).
 const QUEUE_LOOK: usize = 32;
@@ -180,9 +183,11 @@ impl TrafficSim {
 
     /// Whether `car` stands behind the player's bus while that serves a stop: the bus goes on
     /// by itself too. (A car that had come close up to it rolled back four metres after eight
-    /// seconds, at every stop.)
+    /// seconds, at every stop - or, in free drive, as soon as the doors were shut.)
     fn behind_player_at_stop(&self, car: &AiCar) -> bool {
-        self.player_at_stop && car.horn.behind_player && car.lead_car.is_none()
+        self.since_player_at_stop < PULLS_OUT_WITHIN
+            && car.horn.behind_player
+            && car.lead_car.is_none()
     }
 
     /// How far behind car `i` is verified clear, up to `distance` m: the scan stops

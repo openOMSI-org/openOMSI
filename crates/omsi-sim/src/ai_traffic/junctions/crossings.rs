@@ -322,7 +322,6 @@ impl TrafficSim {
         // against the next car (one that turned into the player's road braked for the bus
         // and then pulled out in front of it). Other crossings are separate decisions.
         let still_waiting = ap.jn.inside
-            && must_yield
             && ap
                 .car
                 .wait_at
@@ -703,8 +702,11 @@ impl TrafficSim {
                 && self.runs_in_front((ap.i, l, mt.my_room), m, (u.speed, t_j, t_clear))
                 && !ahead();
             // (it is braking for this one already, and can stop)
-            let waits_on =
-                verdict == Verdict::Free && mt.still_waiting && !ap.prio && t_j < t_clear + 1.0;
+            let waits_on = verdict == Verdict::Free
+                && mt.still_waiting
+                && mt.must_yield
+                && !ap.prio
+                && t_j < t_clear + 1.0;
             let verdict = if runs_in || waits_on {
                 Verdict::Hard
             } else {

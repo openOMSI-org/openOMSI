@@ -42,17 +42,27 @@ impl AiState {
             Some((p, defaults)) => l.pool_density(defaults, *p),
             None => l.density,
         };
+        // (a street's own, not what is left of it for cars to appear in its lane for overtaking:
+        // nearly everybody who came in that lane turned off the main road)
+        let map_density = |l: &Lane| match pool {
+            Some((p, defaults)) => l.pool_density(defaults, *p),
+            None => l.map_density(),
+        };
         let ways: Vec<(usize, f32)> = choices
             .iter()
             .map(|&n| (n, net.chain_fill(n, group, &density)))
             .collect();
         let streets: Option<Vec<f32>> = choices
             .iter()
-            .map(|&n| net.street_after(n).map(|m| density(&net.lanes[m]).max(0.0)))
+            .map(|&n| {
+                net.street_after(n)
+                    .map(|m| map_density(&net.lanes[m]).max(0.0))
+            })
             .collect();
+        let dice = || (self.rand() >> 40) as f32 / (1u32 << 24) as f32;
         let mut best = f32::INFINITY;
         let mut equal: Vec<usize> = Vec::new();
-        for (n, fill) in self.worth_taking(ways, streets) {
+        for (n, fill) in worth_taking(ways, streets, dice) {
             if fill < best {
                 best = fill;
                 equal.clear();
@@ -69,28 +79,6 @@ impl AiState {
             [n] => n,
             _ => ways[(self.rand() % ways.len() as u64) as usize],
         }
-    }
-
-    /// Of the ways on through a junction, those this car considers: the one to the street with
-    /// the most traffic always, another as often as its street has traffic beside that. The
-    /// streets' own `[rule] trafficdensity` (`streets`, one per way; None: not all the ways
-    /// lead to one) counted only for where cars are put on the road: a turn is a chain of its
-    /// own, so a street the map gives a hundredth of the traffic filled up like its
-    /// neighbours. Where the streets are alike nothing is drawn.
-    fn worth_taking<T>(&mut self, ways: Vec<T>, streets: Option<Vec<f32>>) -> Vec<T> {
-        let Some(streets) = streets else {
-            return ways;
-        };
-        let most = streets.iter().copied().fold(0.0, f32::max) - 1e-3;
-        if streets.iter().all(|&d| d >= most) {
-            return ways;
-        }
-        let mut dice = || (self.rand() >> 40) as f32 / (1u32 << 24) as f32;
-        ways.into_iter()
-            .zip(streets)
-            .filter(|&(_, d)| d >= most || dice() * most < d)
-            .map(|(n, _)| n)
-            .collect()
     }
 }
 
@@ -229,6 +217,20 @@ mod tests {
         assert!(hundredth < 20, "a hundredth: {hundredth} of 1000");
         assert!(share(0.2, 1.0) > 800, "the side street is the busy one");
         assert_eq!(share(1.0, 0.0), 0, "none");
+    }
+
+    /// Straight on is the lane for overtaking of a fast road, where fewer cars are put: that
+    /// says nothing about how many drive on along the road.
+    #[test]
+    fn a_lane_for_overtaking_does_not_send_the_cars_off_the_main_road() {
+        let mut net = two_streets(1.0, 1.0);
+        net.lanes[3].density *= 0.35;
+        net.lanes[3].thinned = 0.35;
+        let off = turn_off(&net);
+        assert!((400..600).contains(&off), "alike: {off} of 1000");
+        net.lanes[4].density = 0.2;
+        let off = turn_off(&net);
+        assert!((60..200).contains(&off), "a fifth: {off} of 1000");
     }
 
     /// The streets alike, the emptier way is taken as before.

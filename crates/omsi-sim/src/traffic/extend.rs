@@ -157,7 +157,7 @@ impl Network {
                     let y = self.lanes[y].clone();
                     let x = &mut self.lanes[x];
                     x.took_over = true;
-                    x.density = y.density;
+                    (x.density, x.thinned) = (y.density, y.thinned);
                     x.group_density = y.group_density;
                     x.speed_limit_kmh = y.speed_limit_kmh;
                     x.priority = y.priority;
@@ -168,6 +168,7 @@ impl Network {
                 }
                 for y in laid {
                     self.lanes[y].density = shut.density;
+                    self.lanes[y].thinned = shut.thinned;
                     self.lanes[y].group_density = shut.group_density.clone();
                 }
             }
