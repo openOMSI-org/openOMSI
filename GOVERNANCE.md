@@ -42,8 +42,9 @@ approved while its integration waits for the appropriate development phase.
 
 1. Every change, a maintainer's included, goes through a pull request: nobody pushes to `main`
    directly.
-2. Each pull request gets test builds for Windows, macOS, Linux and Android (linked in a
-   comment), so it can be tried before it is merged.
+2. Each pull request gets a Windows x64 test build (linked in a comment), so it can be tried before
+   it is merged. Other systems are built when the change concerns them, or with the label
+   `ci:all-platforms` (see [docs/VERSIONING.md](docs/VERSIONING.md#pull-request-test-builds)).
 3. It is merged when its checks are green and **one maintainer other than the author** has
    approved it, with every review conversation resolved. A red check is fixed before merging,
    even where GitHub would allow the merge. Confirmed infrastructure failures and failures

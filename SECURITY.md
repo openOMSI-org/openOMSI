@@ -28,9 +28,13 @@ Examples of what we want to hear about:
   files outside the game's folders, or run code, just by being loaded;
 * the **launcher's updates and downloads**: anything that could make it install something
   that is not an openOMSI release;
+* a **plugin that breaks out of its sandbox**: one that reaches files, the network or programs
+  beyond the permissions it declares, or gets full access without the player allowing it;
+* the project's **online services** (`services/`, the multiplayer relay): reading or changing
+  other players' data, or signing in as somebody else;
 * the crash reporter or the logs sending or showing more than they say (passwords, tokens,
   personal paths beyond the user name).
 
-Not a vulnerability: a plugin (Lua, or an OMSI plugin's DLL) doing harm - plugins run with the game's rights
-by design, so install only plugins you trust - and a content file that only makes the game
+Not a vulnerability: harm done by a plugin the player gave full access, or by an OMSI plugin's
+DLL - these run with the player's rights by design, so allow only plugins you trust - and a content file that only makes the game
 crash, which is a normal bug and goes into an [issue](https://github.com/openOMSI-org/openOMSI/issues/new/choose).
