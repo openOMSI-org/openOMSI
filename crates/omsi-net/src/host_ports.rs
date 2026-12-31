@@ -217,6 +217,20 @@ impl HostSeat {
         })
     }
 
+    /// Whether somebody tried to come in since the last call, though nobody hosts here yet.
+    pub fn knocked(&self) -> bool {
+        let mut byte = [0; 1];
+        // (Windows calls a datagram longer than the buffer an error)
+        let came = |e: io::Error| e.raw_os_error() == Some(10040);
+        (0..64)
+            .map_while(|_| match self.socket.recv_from(&mut byte) {
+                Ok(_) => Some(()),
+                Err(e) => came(e).then_some(()),
+            })
+            .count()
+            > 0
+    }
+
     fn on_port(port: u16, try_next: bool, hidden: bool) -> io::Result<HostSeat> {
         let mut last_err = None;
         let tries = if try_next || port == 0 { PORT_RANGE } else { 1 };
@@ -315,6 +329,15 @@ impl LanSession {
         // identity in the multiplayer UI, not in persistent diagnostics.
         log::info!("LAN: hosting on UDP/TCP port {p} (protocol {PROTOCOL})");
         s
+    }
+
+    /// A client that has not heard its host for `HOST_MISSED`, or lost it.
+    pub fn host_missed(&self) -> bool {
+        self.host_lost()
+            || self.role == Role::Client
+                && self.welcome.is_some()
+                && self.turned_away.is_none()
+                && self.host_seen.elapsed() >= super::HOST_MISSED
     }
 
     /// A client whose host left, or stayed silent for `HOST_GRACE` more (not one that was sent away).

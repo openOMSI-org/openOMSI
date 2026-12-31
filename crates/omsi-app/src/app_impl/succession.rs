@@ -44,14 +44,16 @@ impl App {
         if !willing {
             state.heirs.withdraw(lan);
         }
-        if !lan.host_lost() {
+        if !lan.host_missed() {
             state.lost = None;
             return;
         }
-        let me = lan.my_id;
+        let (me, knocked) = (lan.my_id, state.heirs.knocked());
+        // (a knock from before the host was missed says nothing)
+        let gone = lan.host_lost() || knocked && state.lost.is_some();
         let mut search =
             (state.lost.take()).unwrap_or_else(|| Search::new(state.heirs.order(), me));
-        let step = search.tick(self.net.room.busy(), || self.room_player());
+        let step = search.tick(self.net.room.busy(), gone, || self.room_player());
         self.net.succession.lost = Some(search);
         match step {
             Step::Wait => {}

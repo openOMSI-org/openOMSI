@@ -314,6 +314,9 @@ fn a_host_is_lost_at_its_goodbye_or_after_a_long_silence_only() {
         c.tick(0.0, &Pose::default());
     }
     assert!(!c.connected && !c.host_lost(), "the line may be back");
+    assert!(!c.host_missed());
+    c.host_seen = c.host_seen.checked_sub(HOST_MISSED).unwrap();
+    assert!(c.host_missed() && !c.host_lost());
     c.lost_at = c.lost_at.and_then(|at| at.checked_sub(HOST_GRACE));
     assert!(c.host_lost());
 

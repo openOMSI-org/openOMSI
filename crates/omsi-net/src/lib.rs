@@ -189,6 +189,8 @@ pub const JOIN_TIMEOUT: Duration = Duration::from_secs(10);
 pub const RECONNECT_TIMEOUT: Duration = Duration::from_secs(60);
 /// How long a silent host is looked for before the room goes on without it: the line may be back.
 pub const HOST_GRACE: Duration = Duration::from_secs(15);
+/// A host silent for this long is missed: two players who both miss it go on without it.
+pub const HOST_MISSED: Duration = Duration::from_secs(8);
 /// A player who joined but has sent no state yet is loading the map: it may stay silent
 /// this long.
 pub const LOAD_TIMEOUT: Duration = Duration::from_secs(120);

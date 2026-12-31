@@ -72,9 +72,9 @@ knows. Behind it sits an ordinary hosted session, and a change of hands is **a n
 
 1. While everybody plays, each game that agrees keeps a place to host from ready: its own key and port. It tells the
    host, and the host tells all of them who is next in line, a computer before a phone.
-2. The host leaves. (One that goes silent is looked for a little longer first, some thirty seconds in all: the line
-   may be back.) The first in line stops mirroring the world and starts simulating it, on the map
-   it already has.
+2. The host leaves. The first in line stops mirroring the world and starts simulating it, on the map it already has.
+   A host that goes silent for eight seconds is replaced once two players miss it. A player who misses it alone looks
+   for it for some thirty seconds, as their own line may be the one that is down.
 3. The others already know where to go. They join it by themselves, and go to the second in line if the first does
    not answer.
 4. Everybody keeps their bus, their passengers on board and their duty: these already live in each player's own game.
@@ -88,7 +88,7 @@ A first version is in the game for trials, off unless `OMSI_LAN_HANDOVER` is set
 (`app_impl/rooms.rs`, `app_impl/room_world.rs`), and the change of hands is built on that.
 
 Tried with three games on one computer (Grundorf): when the host left, the others were together again within a second;
-when it was killed, after thirty seconds. Buses, clock and weather stayed. The traffic and the people on the pavements
+when it was killed, after ten seconds. Buses, clock and weather stayed. The traffic and the people on the pavements
 start anew.
 Tried the same way with a driver on line 76, once as the next host and once as a guest: the duty went on, and the
 people on board stayed and got off at their stops. Still to try: two computers, and the internet.
@@ -253,7 +253,7 @@ The players still meet in a session that one of them hosts, as today.
 - [ ] What the trial of stage 0 showed, made solid: choice of the next game, lost connections, players still loading.
 - [x] Whoever is not in line, or joined too late to hear of it, goes on by itself instead of waiting for nobody.
 - [ ] Timetable buses go on with their trips after the change.
-- [ ] A crash is noticed within a few seconds; today a silent host is given up after 15.
+- [x] A crash is noticed after eight seconds when two players miss the host. Through the tunnel it still takes thirty.
 - [ ] Bans and the company's rules hold in every session of the room.
 - [ ] *Open the company's map* joins the room when there is one, else opens it.
 

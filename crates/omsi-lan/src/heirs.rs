@@ -195,6 +195,11 @@ impl Heirs {
         self.population
     }
 
+    /// Whether another player looks for the room at this game's place since the last call.
+    pub fn knocked(&self) -> bool {
+        self.seat.as_ref().is_some_and(HostSeat::knocked)
+    }
+
     pub fn take_seat(&mut self) -> Option<HostSeat> {
         self.seat.take()
     }
@@ -221,7 +226,7 @@ pub struct Search {
 
 impl Search {
     pub fn new(order: Vec<Heir>, me: u32) -> Search {
-        log::info!("LAN: the host is gone; {} in line", order.len());
+        log::info!("LAN: the host is missed; {} in line", order.len());
         Search {
             order,
             me,
@@ -240,10 +245,22 @@ impl Search {
         self.trying = None;
     }
 
-    /// Once a frame; `busy` while another room is being joined. `player` is asked for each try.
-    pub fn tick(&mut self, busy: bool, player: impl FnOnce() -> (String, WorldInfo, Pose)) -> Step {
+    /// Once a frame; `busy` while another room is being joined, `gone` once it is sure that the
+    /// host is. `player` is asked for each try.
+    pub fn tick(
+        &mut self,
+        busy: bool,
+        gone: bool,
+        player: impl FnOnce() -> (String, WorldInfo, Pose),
+    ) -> Step {
+        if !gone {
+            self.since = Instant::now();
+        }
         // (whoever is not in line, or heard of none, goes on by itself in the end)
         let Some(heir) = self.order.get(self.at).filter(|h| h.id != self.me) else {
+            if !gone {
+                return Step::Wait;
+            }
             self.at = self.order.len();
             return match std::mem::replace(&mut self.hosted, true) {
                 false => Step::Host,
@@ -356,30 +373,57 @@ mod tests {
         };
         let code = host.code().unwrap();
         let mut last = Search::new(vec![heir(2, &code), heir(3, &code)], 3);
-        assert!(matches!(last.tick(true, player), Step::Wait));
+        assert!(matches!(last.tick(true, true, player), Step::Wait));
         assert!(last.trying.is_none(), "busy with another room");
         last.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
-        assert!(matches!(last.tick(false, player), Step::Wait));
-        assert!(matches!(last.tick(false, player), Step::Host));
+        assert!(matches!(last.tick(false, true, player), Step::Wait));
+        assert!(matches!(last.tick(false, true, player), Step::Host));
         assert!(
-            matches!(last.tick(false, player), Step::Wait),
+            matches!(last.tick(false, true, player), Step::Wait),
             "nobody left"
         );
+    }
+
+    #[test]
+    fn a_silent_host_is_replaced_once_somebody_else_misses_it_too() {
+        let player = || ("Ann".to_string(), WorldInfo::default(), driver());
+        let mut heirs = Heirs::default();
+        assert!(!heirs.knocked());
+        heirs.seat = Some(HostSeat::reserve().unwrap());
+        let mut code = heirs.seat.as_ref().and_then(HostSeat::code).unwrap();
+        code.ips = vec![std::net::Ipv4Addr::LOCALHOST];
+        let line = vec![Heir {
+            id: 2,
+            code: code.encode(),
+        }];
+        let mut heir = Search::new(line.clone(), 2);
+        assert!(matches!(
+            heir.tick(false, heirs.knocked(), player),
+            Step::Wait
+        ));
+        let mut other = Search::new(line, 3);
+        assert!(matches!(other.tick(false, false, player), Step::Wait));
+        let end = Instant::now() + Duration::from_secs(10);
+        while !heirs.knocked() {
+            assert!(Instant::now() < end, "nobody knocked");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(matches!(heir.tick(false, true, player), Step::Host));
     }
 
     #[test]
     fn a_game_that_is_not_in_line_goes_on_by_itself_in_the_end() {
         let player = || ("Eve".to_string(), WorldInfo::default(), driver());
         let mut early = Search::new(vec![], 7);
-        assert!(matches!(early.tick(false, player), Step::Host));
-        assert!(matches!(early.tick(false, player), Step::Wait));
+        assert!(matches!(early.tick(false, true, player), Step::Host));
+        assert!(matches!(early.tick(false, true, player), Step::Wait));
         let host = LanSession::host(0, "heir", WorldInfo::default(), true).unwrap();
         let code = host.code().unwrap().encode();
         let mut fifth = Search::new(vec![Heir { id: 2, code }], 7);
-        assert!(matches!(fifth.tick(true, player), Step::Wait));
+        assert!(matches!(fifth.tick(true, true, player), Step::Wait));
         fifth.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
-        assert!(matches!(fifth.tick(true, player), Step::Wait));
-        assert!(matches!(fifth.tick(true, player), Step::Host));
+        assert!(matches!(fifth.tick(true, true, player), Step::Wait));
+        assert!(matches!(fifth.tick(true, true, player), Step::Host));
     }
 
     #[test]
