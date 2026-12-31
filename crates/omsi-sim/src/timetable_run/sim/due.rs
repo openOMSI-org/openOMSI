@@ -32,14 +32,18 @@ impl ScheduleSim {
     }
 
     pub(super) fn due_with(&self, day_time: f64, buses: TourBuses) -> DueTrips {
-        let mut names: HashMap<i64, &str> = HashMap::new();
+        let mut names: Vec<Cow<str>> = Vec::new();
+        let mut numbers: HashMap<&str, usize> = HashMap::new();
+        let mut of_stop: HashMap<i64, usize> = HashMap::new();
         for b in &self.data.bus_stops {
-            names.entry(b.object_id).or_insert_with(|| b.name.trim());
+            of_stop.entry(b.object_id).or_insert_with(|| {
+                *numbers.entry(b.name.trim()).or_insert_with_key(|name| {
+                    names.push(Cow::Borrowed(name));
+                    names.len() - 1
+                })
+            });
         }
-        let name_of = |id: i64| match names.get(&id) {
-            Some(name) => Cow::Borrowed(*name),
-            None => Cow::Owned(id.to_string()),
-        };
+        let mut listed: HashMap<i64, Vec<bool>> = HashMap::new();
         let tod = day_time - self.day_base;
         let longest = self
             .times
@@ -66,17 +70,25 @@ impl ScheduleSim {
                     .get(k)
                     .is_none_or(|c| *c && !self.closed_stops.contains_key(&stations[k]))
             };
+            let named: Vec<usize> = stations
+                .iter()
+                .map(|id| {
+                    *of_stop.entry(*id).or_insert_with(|| {
+                        names.push(Cow::Owned(id.to_string()));
+                        names.len() - 1
+                    })
+                })
+                .collect();
             let mut tour = None;
             for (k, sid) in stations.iter().enumerate() {
                 let due = d.time + tt.stations.get(k).map(|s| s.0).unwrap_or(0.0);
                 if !pax_turn_up_for(due, tod) || !calls(k) {
                     continue;
                 }
-                let here = name_of(*sid);
                 let mut goes_on = (k + 1..stations.len())
                     .filter(|&j| calls(j))
-                    .map(|j| name_of(stations[j]))
-                    .filter(|to| *to != here)
+                    .map(|j| named[j])
+                    .filter(|to| *to != named[k])
                     .peekable();
                 let visit = DueVisit {
                     tour: *tour.get_or_insert_with(|| self.bus_key(i)),
@@ -92,9 +104,11 @@ impl ScheduleSim {
                     continue;
                 }
                 if !buses.passed(&visit) {
+                    let listed = listed.entry(*sid).or_default();
+                    listed.resize(names.len(), false);
                     for to in goes_on {
-                        if !set.contains(to.as_ref()) {
-                            set.insert(to.into_owned());
+                        if !std::mem::replace(&mut listed[to], true) {
+                            set.insert(names[to].to_string());
                         }
                     }
                 }

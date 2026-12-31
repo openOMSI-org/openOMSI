@@ -388,6 +388,18 @@ pub(super) fn material_texture(
     omsi_texture::find_texture(name, &look).or_else(|| omsi_texture::find_texture(texture, &look))
 }
 
+/// The file of each material of each of a figure's meshes.
+type FigureFiles = Vec<Vec<Option<std::path::PathBuf>>>;
+
+fn figure_files(ty: &HumanType, root: &std::path::Path, variant: usize) -> FigureFiles {
+    let dirs = ty.texture_dirs(root);
+    let of = |m: &omsi_o3d::Material| material_texture(ty, &dirs, &m.texture, variant);
+    ty.meshes
+        .iter()
+        .map(|hm| hm.materials.iter().map(of).collect())
+        .collect()
+}
+
 /// A texture of an avatar read ahead on a worker: the picture for the GPU and the PBR maps
 /// beside it.
 pub(super) type Prepared = (
@@ -410,6 +422,9 @@ pub(crate) struct Warm {
     reading: hashbrown::HashMap<(usize, usize), Arc<HumanType>>,
     /// What the workers finished: the figure and its pictures by file.
     done: Arc<Mutex<Vec<FigurePictures>>>,
+    /// Where the pictures of the figures lie, and what the workers found last.
+    pub(super) files: hashbrown::HashMap<(usize, usize), FigureFiles>,
+    found: Arc<Mutex<Vec<((usize, usize), FigureFiles)>>>,
     /// Pictures read and not uploaded yet, by file.
     pub(super) prepared: hashbrown::HashMap<std::path::PathBuf, Prepared>,
     /// The map's own figures being read ahead (see `Warm::map_figures`).
@@ -486,6 +501,10 @@ impl Warm {
     }
 
     pub(super) fn take_done(&mut self) {
+        for (key, files) in self.found.lock().drain(..) {
+            self.reading.remove(&key);
+            self.files.insert(key, files);
+        }
         for (key, list) in self.done.lock().drain(..) {
             self.reading.remove(&key);
             self.ready.insert(key);
@@ -497,6 +516,25 @@ impl Warm {
         self.ready.contains(&key)
     }
 
+    pub(super) fn is_reading(&self, key: (usize, usize)) -> bool {
+        self.reading.contains_key(&key)
+    }
+
+    /// Look on a worker for the files of figure `ty` (`key`: its address and clothes).
+    pub(super) fn look_up(
+        &mut self,
+        key: (usize, usize),
+        ty: &Arc<HumanType>,
+        root: &std::path::Path,
+    ) {
+        self.reading.insert(key, ty.clone());
+        let (ty, root, found) = (ty.clone(), root.to_path_buf(), self.found.clone());
+        crate::view_sync::reading_pool().spawn(move || {
+            let files = omsi_cfg::panic_guard::catch(|| figure_files(&ty, &root, key.1));
+            found.lock().push((key, files.unwrap_or_default()));
+        });
+    }
+
     /// Read the pictures `paths` of figure `ty` (`key`: its address and clothes) on a worker.
     pub(super) fn read(
         &mut self,
@@ -504,9 +542,7 @@ impl Warm {
         ty: Arc<HumanType>,
         paths: Vec<std::path::PathBuf>,
     ) {
-        if self.reading.insert(key, ty).is_some() {
-            return;
-        }
+        self.reading.insert(key, ty);
         let done = self.done.clone();
         crate::view_sync::reading_pool().spawn(move || {
             let list = paths

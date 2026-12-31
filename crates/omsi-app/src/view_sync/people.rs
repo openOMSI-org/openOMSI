@@ -544,11 +544,15 @@ impl PeopleView {
                 continue;
             }
             if !self.gpu_materials.contains_key(&key) {
-                let dirs = ty.texture_dirs(&world.root);
+                let files = self.warm.files.get(&(tkey, variant)).and_then(|f| f.get(mi));
+                let files = files.cloned().unwrap_or_else(|| {
+                    let dirs = ty.texture_dirs(&world.root);
+                    (hm.materials.iter())
+                        .map(|m| avatars::material_texture(ty, &dirs, &m.texture, variant))
+                        .collect()
+                });
                 let mut mats = Vec::new();
-                for (k, m) in hm.materials.iter().enumerate() {
-                    // the variant's texture from its own folder first, else the default
-                    let found = avatars::material_texture(ty, &dirs, &m.texture, variant);
+                for ((k, m), found) in hm.materials.iter().enumerate().zip(files) {
                     if found.is_none() && !m.texture.trim().is_empty() {
                         log::warn!(
                             "human {}: texture {} not found",

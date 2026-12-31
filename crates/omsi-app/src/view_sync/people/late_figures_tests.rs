@@ -45,13 +45,13 @@ fn nobody_vanishes_while_their_new_clothes_are_read() {
     assert!(view.hidden.is_empty());
 
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !view.warm.is_read(key) {
+    while view.changes_later(7, &ty, 1, &dir) {
         assert!(std::time::Instant::now() < until);
         std::thread::sleep(std::time::Duration::from_millis(2));
         view.warm.take_done();
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(!view.changes_later(7, &ty, 1, &dir));
+    assert!(view.warm.is_read(key));
 
     view.retire_meshes(7);
     assert!(view.spare.contains_key(&(key.0, 0, 0)));

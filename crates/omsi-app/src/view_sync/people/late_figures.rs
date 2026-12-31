@@ -37,21 +37,24 @@ impl PeopleView {
         if self.warm.is_read((tkey, variant)) {
             return true;
         }
-        let dirs = ty.texture_dirs(root);
+        let made = |mi| self.gpu_materials.contains_key(&(tkey, variant, mi));
+        if (0..ty.meshes.len()).all(made) {
+            return true;
+        }
+        if self.warm.is_reading((tkey, variant)) {
+            return false;
+        }
+        let Some(files) = self.warm.files.get(&(tkey, variant)) else {
+            self.warm.look_up((tkey, variant), ty, root);
+            return false;
+        };
         let mut missing: Vec<PathBuf> = Vec::new();
-        for (mi, hm) in ty.meshes.iter().enumerate() {
-            if self.gpu_materials.contains_key(&(tkey, variant, mi)) {
-                continue;
-            }
-            for m in &hm.materials {
-                if let Some(path) = avatars::material_texture(ty, &dirs, &m.texture, variant) {
-                    if !self.gpu_textures.contains_key(&path)
-                        && !self.warm.prepared.contains_key(&path)
-                        && !missing.contains(&path)
-                    {
-                        missing.push(path);
-                    }
-                }
+        for path in files.iter().flatten().flatten() {
+            if !self.gpu_textures.contains_key(path)
+                && !self.warm.prepared.contains_key(path)
+                && !missing.contains(path)
+            {
+                missing.push(path.clone());
             }
         }
         missing.is_empty() || {
@@ -62,14 +65,13 @@ impl PeopleView {
 
     /// Those who waited for their pictures get their meshes, one set of pictures a frame.
     pub(super) fn late_figures(&mut self, world: &World, renderer: &Renderer, scene: &mut Scene) {
-        let next = self.frame.people.iter().find_map(|p| {
-            let st = self.people.get(&p.id)?;
-            let (ty, variant) = st.waits.as_ref()?;
-            let key = (Arc::as_ptr(ty) as usize, *variant);
-            self.warm
-                .is_read(key)
-                .then(|| (p.id, ty.clone(), key.1, p.position))
-        });
+        let waits = |p: &omsi_sim::view_events::PersonFrame| {
+            let (ty, variant) = self.people.get(&p.id)?.waits.clone()?;
+            Some((p.id, ty, variant, p.position))
+        };
+        let waiting: Vec<_> = self.frame.people.iter().filter_map(waits).collect();
+        let next = (waiting.into_iter())
+            .find(|(_, ty, variant, _)| self.pictures_read(ty, *variant, &world.root));
         let Some((id, ty, variant, position)) = next else {
             return;
         };
