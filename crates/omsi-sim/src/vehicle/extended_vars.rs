@@ -214,7 +214,7 @@ impl VehicleInstance {
         out
     }
 
-    pub(super) fn effective_steering(&self, driver: f32, dt: f32) -> f32 {
+    pub(super) fn effective_steering(&mut self, driver: f32, dt: f32) -> f32 {
         match self.extended.inv_turnradius {
             Some(v) => v,
             None => self.damaged_steering(self.extended.steering.unwrap_or(driver), dt),
