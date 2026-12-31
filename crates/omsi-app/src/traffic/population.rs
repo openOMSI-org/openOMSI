@@ -441,36 +441,11 @@ impl Traffic {
         let has_air = self.sim.types.iter().any(|t| t.2 == LaneKind::Air);
         // the map's traffic density by hour (and group) scales the street traffic ...
         let density = self.street_density();
-        // ... and so does how much road there is around: the same number of cars looks
-        // empty on a six-lane Berlin junction and crowded on a village lane, so the count
-        // asked for is per a neighbourhood of about 250 lanes; and as Omsi spawns on each
-        // path at a rate of its [rule] trafficdensity, paths of low density bring fewer cars
-        // and those of density 0 (or kept clear of cars) none
-        let near_density: Vec<f32> = self
-            .sim
-            .net
-            .lanes_starting_near(center, self.sim.spawn_radius)
-            .into_iter()
-            .map(|i| &self.sim.net.lanes[i])
-            .filter(|l| {
-                l.kind == LaneKind::Street
-                    && l.points
-                        .first()
-                        .map(|p| (*p - center).length() < self.sim.spawn_radius)
-                        .unwrap_or(false)
-            })
-            .map(|l| {
-                if l.no_cars {
-                    0.0
-                } else {
-                    l.density.clamp(0.0, 4.0)
-                }
-            })
-            .collect();
+        // ... and so does the road there is around (`road_scale`)
         // (the jam around this player only: each LAN player's share has its own)
         let street_target = (self.sim.target as f32
             * density
-            * road_scale(&near_density, self.sim.spawn_radius)
+            * self.sim.road_scale(center)
             * self.sim.congestion_scale_at(center, self.sim.spawn_radius))
         .round()
         .max(0.0) as usize;
@@ -758,32 +733,10 @@ impl Traffic {
         }
         let centers = wake_centers(center, &self.sim.lan_centers, self.sim.spawn_radius);
         for c in centers {
-            // per-center density-scaled target: each LAN centre gets its own share
-            // based on the road density around it, not the primary centre's
-            let near_density: Vec<f32> = self
-                .sim
-                .net
-                .lanes_starting_near(c, self.sim.spawn_radius)
-                .into_iter()
-                .map(|i| &self.sim.net.lanes[i])
-                .filter(|l| {
-                    l.kind == LaneKind::Street
-                        && l.points
-                            .first()
-                            .map(|p| (*p - c).length() < self.sim.spawn_radius)
-                            .unwrap_or(false)
-                })
-                .map(|l| {
-                    if l.no_cars {
-                        0.0
-                    } else {
-                        l.density.clamp(0.0, 4.0)
-                    }
-                })
-                .collect();
+            // (each LAN centre gets its own share by the road around it)
             let center_target = (self.sim.target as f32
                 * self.street_density()
-                * road_scale(&near_density, self.sim.spawn_radius)
+                * self.sim.road_scale(c)
                 * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
             .round()
             .max(0.0) as usize;
@@ -1099,32 +1052,10 @@ impl Traffic {
             {
                 continue;
             }
-            // per-center density-scaled target: each LAN centre gets its own share
-            // based on the road density around it, not the primary centre's
-            let near_density: Vec<f32> = self
-                .sim
-                .net
-                .lanes_starting_near(c, self.sim.spawn_radius)
-                .into_iter()
-                .map(|i| &self.sim.net.lanes[i])
-                .filter(|l| {
-                    l.kind == LaneKind::Street
-                        && l.points
-                            .first()
-                            .map(|p| (*p - c).length() < self.sim.spawn_radius)
-                            .unwrap_or(false)
-                })
-                .map(|l| {
-                    if l.no_cars {
-                        0.0
-                    } else {
-                        l.density.clamp(0.0, 4.0)
-                    }
-                })
-                .collect();
+            // (each LAN centre gets its own share by the road around it)
             let center_target = (self.sim.target as f32
                 * density
-                * road_scale(&near_density, self.sim.spawn_radius)
+                * self.sim.road_scale(c)
                 * self.sim.congestion_scale_at(c, self.sim.spawn_radius))
             .round()
             .max(0.0) as usize;

@@ -163,6 +163,30 @@ impl TrafficSim {
         self.street_density_map() * self.unsched_factor * player_factor * day
     }
 
+    /// How many times the cars asked for the streets around `center` get: by the number of
+    /// lanes there and their mean `trafficdensity`, and never more than the road there is has
+    /// room for. By the lanes alone a junction of many short ones got the cars of a whole
+    /// quarter, and a lone road as many as a town (#5784).
+    pub fn road_scale(&self, center: DVec3) -> f32 {
+        let radius = self.spawn_radius;
+        let area = ((BASE_SPAWN_RADIUS / radius.max(BASE_SPAWN_RADIUS)) as f32).powi(2);
+        let (mut lanes, mut sum) = (0, 0.0);
+        for i in self.net.lanes_starting_near(center, radius) {
+            let l = &self.net.lanes[i];
+            if l.kind == LaneKind::Street && (l.start() - center).length() < radius {
+                lanes += 1;
+                sum += if l.no_cars {
+                    0.0
+                } else {
+                    l.density.clamp(0.0, 4.0)
+                };
+            }
+        }
+        let by_lanes = (lanes as f32 * area / LANES_FOR_TARGET).clamp(1.0, 4.0)
+            * (sum / lanes.max(1) as f32).clamp(0.0, 2.0);
+        by_lanes.min(self.net.traffic_metres(center, radius) * area / ROAD_FOR_TARGET)
+    }
+
     pub fn street_density_map(&self) -> f32 {
         if !self.group_curves && !self.has_extended() {
             return self.map_curve();
@@ -335,22 +359,41 @@ impl TrafficSim {
 /// The least `spawn_density` of a lane open to some random traffic.
 pub const SPAWN_DENSITY_FLOOR: f32 = 0.05;
 
-/// How many times the base street target the neighbourhood asks for, from the trafficdensity
-/// of each street lane starting near the player (0 for a no_cars lane): the count of lanes
-/// per about 250 in a 400 m radius (1 to 4) times their mean density (0 to 2).
-pub fn road_scale(near_density: &[f32], radius: f64) -> f32 {
-    let area_scale = ((BASE_SPAWN_RADIUS / radius.max(BASE_SPAWN_RADIUS)) as f32).powi(2);
-    let road = (near_density.len() as f32 * area_scale / 250.0).clamp(1.0, 4.0);
-    if near_density.is_empty() {
-        return road;
-    }
-    let mean = near_density.iter().sum::<f32>() / near_density.len() as f32;
-    road * mean.clamp(0.0, 2.0)
-}
+/// The road around a player that gets as many random cars as the options ask for: metres of
+/// lane as `Network::traffic_metres` counts them, in a circle of `BASE_SPAWN_RADIUS`.
+const ROAD_FOR_TARGET: f32 = 7000.0;
+/// The same as a number of lanes.
+const LANES_FOR_TARGET: f32 = 250.0;
 
 #[cfg(test)]
 mod tests {
     use super::super::scenario_tests::{Fixture, traffic};
+
+    #[test]
+    fn the_cars_follow_the_road_there_is_and_not_its_number_of_lanes() {
+        use crate::ai_traffic::lateral_tests::{net_of, street};
+        let f = Fixture::new();
+        let scale = |lanes: Vec<crate::traffic::Lane>, radius: f64| {
+            let mut sim = traffic(&f, net_of(lanes, &[]));
+            sim.spawn_radius = radius;
+            sim.road_scale(glam::DVec3::ZERO)
+        };
+        let road = |density: f32| {
+            let mut l = street(0.0, -300.0, 0.0, 600.0);
+            l.density = density;
+            l
+        };
+        let whole = scale(vec![road(1.0)], 400.0);
+        assert!((whole - 600.0 / super::ROAD_FOR_TARGET).abs() < 1e-3);
+        let pieces = (0..60).map(|k| street(0.0, -300.0 + 10.0 * k as f64, 0.0, 10.0));
+        assert!((scale(pieces.collect(), 400.0) - whole).abs() < 1e-3);
+        assert!((scale(vec![road(0.5)], 400.0) - whole / 2.0).abs() < 1e-3);
+        assert_eq!(scale(vec![road(0.0)], 400.0), 0.0);
+        let town = |k: usize| scale(vec![road(1.0); k], 400.0);
+        assert_eq!((town(100), town(500)), (1.0, 2.0), "a town keeps its cars");
+        let wide = 400.0 * 2.0_f64.sqrt();
+        assert!((town(500) - scale(vec![road(1.0); 1000], wide)).abs() < 1e-3);
+    }
 
     #[test]
     fn player_schedule_scales_the_maps_traffic_curve_over_time() {

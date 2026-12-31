@@ -56,6 +56,9 @@ pub struct Lane {
     pub dist: Vec<f32>,
     /// Speed limit in km/h (None means that the default value per kind or country will be used).
     pub speed_limit_kmh: Option<f32>,
+    /// The map sets no limit here, `speed_limit_kmh` is that of the road beside it
+    /// (`Network::carry_limits`).
+    pub limit_carried: bool,
     /// Lanes reachable from the end of this one.
     pub next: Vec<usize>,
     /// Traffic light controlling entry into this lane: (object instance, light index).
@@ -504,6 +507,7 @@ impl LaneBuilder {
             curvature,
             dist,
             speed_limit_kmh: None,
+            limit_carried: false,
             next: Vec::new(),
             traffic_light: None,
             turn: 0,
