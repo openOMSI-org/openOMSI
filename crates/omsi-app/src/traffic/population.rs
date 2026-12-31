@@ -994,7 +994,8 @@ impl Traffic {
     /// The vehicle/paint sets the random traffic draws from.
     pub fn random_sets(&self) -> Vec<(Arc<VehicleType>, Option<usize>)> {
         let mut sets: Vec<(Arc<VehicleType>, Option<usize>)> = Vec::new();
-        for (ty, ..) in &self.sim.types {
+        let types = self.sim.types.iter().map(|(ty, ..)| ty);
+        for ty in types.chain(&self.sim.cyclists.bicycle) {
             let set = self.sim.ai_schemes(ty);
             let schemes: Vec<Option<usize>> = if set.is_empty() {
                 vec![None]
