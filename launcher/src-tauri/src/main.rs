@@ -35,7 +35,13 @@ pub(crate) fn selftest() -> bool {
 /// folder) is set aside - a broken one stops WebView2 from starting - and where that folder
 /// cannot be written at all, one in the temporary folder is used. None: Tauri's own place.
 fn fresh_webview_profile(app: &tauri::App) -> Option<std::path::PathBuf> {
-    if !cfg!(windows) || std::env::var_os("OPENOMSI_WEBVIEW_FRESH").is_none() {
+    if !cfg!(windows) {
+        return None;
+    }
+    if std::env::var_os("OPENOMSI_WEBVIEW_FRESH").is_none() {
+        if let Ok(dir) = app.path().app_local_data_dir() {
+            std::thread::spawn(move || drop_old_profiles(&dir));
+        }
         return None;
     }
     let temp = std::env::temp_dir().join("openOMSI-webview");
@@ -71,6 +77,15 @@ fn fresh_webview_profile(app: &tauri::App) -> Option<std::path::PathBuf> {
         ));
     }
     Some(dir)
+}
+
+fn drop_old_profiles(dir: &std::path::Path) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let old = (e.file_name().to_str()).is_some_and(|n| n.starts_with("EBWebView.old-"));
+        if old && e.file_type().is_ok_and(|t| t.is_dir()) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
 }
 
 /// Tell the games started from now on which screen this window stands on (#1959, #2025: the
@@ -388,5 +403,20 @@ fn main() {
             omsi_launcher_lib::launcher_exit::WEBVIEW_FAILED,
             &e.to_string(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_profiles_set_aside_go() {
+        let dir = std::env::temp_dir().join(format!("omsi_profiles_{}", std::process::id()));
+        for name in ["EBWebView", "EBWebView-safe", "EBWebView.old-17"] {
+            std::fs::create_dir_all(dir.join(name).join("Default")).unwrap();
+        }
+        super::drop_old_profiles(&dir);
+        assert!(dir.join("EBWebView/Default").exists() && dir.join("EBWebView-safe").exists());
+        assert!(!dir.join("EBWebView.old-17").exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
