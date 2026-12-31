@@ -457,6 +457,7 @@ impl Renderer {
         self.pane_depth = None;
         self.targets.msaa_targets.clear();
         self.targets.ao = None;
+        self.targets.sight_depth = None;
         self.targets.ground = None;
         self.targets.hdr_targets.clear();
         self.targets.scale_targets.clear();
@@ -1115,24 +1116,11 @@ impl Renderer {
         if plan.ground.active() {
             self.encode_ground(depth, scene, &plan.ground, &mut timers);
         }
-        self.encode_glare_sight(depth, scene, &f, vp_mat, &mut timers);
-        if f.enhanced && f.lead_view && f.prepass_on && self.device_lost().is_none() {
-            if let (Some(s), Some(ao)) = (self.tone.lamp_sight.as_mut(), self.targets.ao.as_ref()) {
-                s.encode(
-                    &self.device,
-                    &self.queue,
-                    depth,
-                    &ao.depth_view,
-                    vp_mat,
-                    f.ro,
-                    f.cam_rel,
-                );
-            }
-        }
         if f.rt_frame {
             self.encode_rt_whole_depth(depth, scene, &f, &plan, &mut timers);
             self.encode_ray_tracing(depth, scene, timers.set.as_ref(), &mut timers.timed);
         }
+        self.encode_lamp_sights(depth, scene, &f, &plan, vp_mat, &mut timers);
         self.encode_sky_cube(depth, scene, &f, probe_redraw, &mut timers);
         self.encode_clouds(depth, scene, &f, vp_mat, &mut timers);
         self.encode_probe(depth, scene, probe_redraw, &mut timers);

@@ -1025,6 +1025,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The glow of a dashboard lamp no longer shows through the steering wheel** (#5739).
 - **Two crashes found in the crash reports**: going on with a saved drive whose trip has no stops, and taking a
   bus again whose files changed since the game started, as after an update of the mod.
+- **The glare of a lamp behind a bus no longer shows over the bus** with *Glow of lights* on: with an upscaler or
+  without multisampling, it was drawn over some buses.
 - **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
   turning lane at the last moment, and a car behind another that joins from the side follows it instead of
   braking for the junction again and again.
