@@ -508,12 +508,13 @@ impl Warm {
             return;
         }
         let done = self.done.clone();
-        figure_pool().spawn(move || {
+        crate::view_sync::reading_pool().spawn(move || {
             let list = paths
                 .into_iter()
                 .map(|path| {
-                    let data = omsi_texture::gpu::load_gpu(&path).ok();
-                    (path, (data.map(|(t, _)| Arc::new(t)), None))
+                    let data =
+                        omsi_cfg::panic_guard::catch(|| omsi_texture::gpu::load_gpu(&path).ok());
+                    (path, (data.flatten().map(|(t, _)| Arc::new(t)), None))
                 })
                 .collect();
             done.lock().push((key, list));
@@ -576,20 +577,6 @@ impl Warm {
             }
         }
     }
-}
-
-/// Apart from the shared background pool: people wait unseen for these, and that pool may be
-/// busy with textures for seconds.
-fn figure_pool() -> &'static rayon::ThreadPool {
-    static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
-    POOL.get_or_init(|| {
-        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
-        rayon::ThreadPoolBuilder::new()
-            .num_threads((cores / 4).clamp(1, 4))
-            .thread_name(|i| format!("figure pictures {i}"))
-            .build()
-            .expect("figure pool")
-    })
 }
 
 /// Multiple read-ahead workers may be active while the figures list is growing.

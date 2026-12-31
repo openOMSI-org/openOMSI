@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 mod animation;
 mod avatars;
+mod late_figures;
 pub(crate) use avatars::{set_hour, speak};
 use omsi_scene::people_props as belongings;
 use omsi_sim::human::carried::things;
@@ -37,6 +38,8 @@ const POSE_SECS: f64 = 25e-6;
 const POSE_PER_HELPER: f64 = 0.5e-3;
 /// How many people a frame are looked at for a roof over them, for their umbrellas.
 const ROOFS_PER_FRAME: u32 = 4;
+
+type SpareMeshes = HashMap<(usize, usize, usize), Vec<(MeshId, usize)>>;
 
 /// The renderer's side of the people, kept apart from the simulation (`view_sync::SimView`):
 /// it starts afresh with every `Humans` (`PeopleView::new`, by `Humans::new`).
@@ -52,7 +55,7 @@ pub(crate) struct PeopleView {
     /// Per (type, clothing variant, mesh): its materials, and the meshes and instances of
     /// people who have gone, kept for the next person dressed alike.
     pub(crate) gpu_materials: HashMap<(usize, usize, usize), Vec<MaterialId>>,
-    pub(crate) spare: HashMap<(usize, usize, usize), Vec<(MeshId, usize)>>,
+    pub(crate) spare: SpareMeshes,
     /// Everybody's meshes, instances and pose as drawn, by person id (the simulation's
     /// people hold none of it: `BodyOp::Spawn` makes the meshes here, `Retire` lets them go,
     /// `Renamed` follows a new id).
@@ -362,7 +365,7 @@ impl Humans {
             return;
         }
         let ops = std::mem::take(&mut self.sim.bodies.ops);
-        let mut ops = ops.into_iter();
+        let mut ops = ops.into_iter().peekable();
         while let Some(op) = ops.next() {
             let world = match world {
                 Some(w) => w,
@@ -374,9 +377,7 @@ impl Humans {
                 }
                 None => {
                     match op {
-                        BodyOp::Retire { id, tkey, variant } => {
-                            view.retire_meshes(id, tkey, variant)
-                        }
+                        BodyOp::Retire { id, .. } => view.retire_meshes(id),
                         BodyOp::Renamed { from, to } => view.rename(from, to),
                         _ => unreachable!(),
                     }
@@ -445,9 +446,26 @@ impl Humans {
                             && picked.is_none() == avatar.is_none();
                     st.made_as = (Arc::as_ptr(&ty) as usize, variant);
                     st.avatar = avatar;
-                    st.waits = waits.then_some(ty);
+                    st.waits = waits.then_some((ty, variant));
                 }
-                BodyOp::Retire { id, tkey, variant } => view.retire_meshes(id, tkey, variant),
+                BodyOp::Retire { id, tkey, .. } => {
+                    let changes = match ops.peek() {
+                        Some(BodyOp::Spawn {
+                            id: again,
+                            ty,
+                            variant,
+                            ..
+                        }) if *again == id && Arc::as_ptr(ty) as usize == tkey => {
+                            view.changes_later(id, ty, *variant, &world.root)
+                        }
+                        _ => false,
+                    };
+                    if changes {
+                        ops.next();
+                    } else {
+                        view.retire_meshes(id);
+                    }
+                }
                 BodyOp::Renamed { from, to } => view.rename(from, to),
                 BodyOp::Coins {
                     coins,
@@ -478,18 +496,18 @@ impl Humans {
 impl PeopleView {
     /// Person `id` has gone: their meshes hidden and kept for the next person of the type
     /// (`tkey`) dressed alike (`variant`).
-    fn retire_meshes(&mut self, id: u32, tkey: usize, variant: usize) {
+    fn retire_meshes(&mut self, id: u32) {
         let mut person = self.people.remove(&id);
         if let Some(p) = person.as_mut() {
             self.kit.give_back(&mut p.worn, &mut self.hidden);
         }
+        let Some(person) = person else { return };
         // (an avatar's meshes go to the next person drawn with the same avatar)
-        let (tkey, variant) = match person.as_ref().and_then(|p| p.avatar.as_ref()) {
+        let (tkey, variant) = match &person.avatar {
             Some(a) => (Arc::as_ptr(a) as usize, 0),
-            None => (tkey, variant),
+            None => person.made_as,
         };
-        let meshes = person.map(|p| p.meshes).unwrap_or_default();
-        for (mi, m) in meshes.iter().enumerate() {
+        for (mi, m) in person.meshes.iter().enumerate() {
             self.hidden.push(m.1);
             self.spare.entry((tkey, variant, mi)).or_default().push(*m);
         }
@@ -841,11 +859,20 @@ pub(crate) struct PersonView {
     made_as: (usize, usize),
     /// What they carry, as drawn.
     worn: belongings::Worn,
-    /// The type whose pictures are still being read; there are no meshes until then.
-    waits: Option<Arc<HumanType>>,
+    /// The type and clothes whose pictures are still being read: until then no meshes, or
+    /// those of the clothes before.
+    waits: Option<(Arc<HumanType>, usize)>,
 }
 
 impl PersonView {
+    fn put_away(&mut self, spare: &mut SpareMeshes, renderer: &Renderer, scene: &mut Scene) {
+        let (tkey, variant) = self.made_as;
+        for (mi, m) in self.meshes.drain(..).enumerate() {
+            renderer.set_params(scene, m.1, &[], false, &[]);
+            spare.entry((tkey, variant, mi)).or_default().push(m);
+        }
+    }
+
     fn change_meshes(&mut self, meshes: Vec<(MeshId, usize)>) {
         self.meshes = meshes;
         self.skins.clear();
@@ -986,72 +1013,12 @@ impl PeopleView {
             };
             st.avatar_checked = true;
             let Some(a) = a else { continue };
-            let old = std::mem::take(&mut st.meshes);
-            let (tkey, variant) = st.made_as;
-            for (mi, m) in old.iter().enumerate() {
-                renderer.set_params(scene, m.1, &[], false, &[]);
-                self.spare.entry((tkey, variant, mi)).or_default().push(*m);
-            }
+            st.put_away(&mut self.spare, renderer, scene);
             let meshes = self.make_meshes(world, renderer, scene, &a, 0, position);
             let Some(st) = self.people.get_mut(&id) else {
                 continue;
             };
             st.avatar = Some(a);
-            st.waits = None;
-            st.change_meshes(meshes);
-        }
-    }
-
-    /// Whether `ty` can be drawn in these clothes without reading a picture; has the missing
-    /// ones read on a worker if not.
-    fn pictures_read(
-        &mut self,
-        ty: &Arc<HumanType>,
-        variant: usize,
-        root: &std::path::Path,
-    ) -> bool {
-        let tkey = Arc::as_ptr(ty) as usize;
-        if self.warm.is_read((tkey, variant)) {
-            return true;
-        }
-        let dirs = ty.texture_dirs(root);
-        let mut missing: Vec<PathBuf> = Vec::new();
-        for (mi, hm) in ty.meshes.iter().enumerate() {
-            if self.gpu_materials.contains_key(&(tkey, variant, mi)) {
-                continue;
-            }
-            for m in &hm.materials {
-                if let Some(path) = avatars::material_texture(ty, &dirs, &m.texture, variant) {
-                    if !self.gpu_textures.contains_key(&path)
-                        && !self.warm.prepared.contains_key(&path)
-                        && !missing.contains(&path)
-                    {
-                        missing.push(path);
-                    }
-                }
-            }
-        }
-        missing.is_empty() || {
-            self.warm.read((tkey, variant), ty.clone(), missing);
-            false
-        }
-    }
-
-    /// Those who waited for their pictures get their meshes, one set of pictures a frame.
-    fn late_figures(&mut self, world: &World, renderer: &Renderer, scene: &mut Scene) {
-        let next = self.frame.people.iter().find_map(|p| {
-            let st = self.people.get(&p.id)?;
-            let ty = st.waits.as_ref()?;
-            let key = (Arc::as_ptr(ty) as usize, st.made_as.1);
-            self.warm
-                .is_read(key)
-                .then(|| (p.id, ty.clone(), key.1, p.position))
-        });
-        let Some((id, ty, variant, position)) = next else {
-            return;
-        };
-        let meshes = self.make_meshes(world, renderer, scene, &ty, variant, position);
-        if let Some(st) = self.people.get_mut(&id) {
             st.waits = None;
             st.change_meshes(meshes);
         }
@@ -1390,17 +1357,19 @@ impl PeopleView {
                 renderer.set_transform(scene, *inst, at, xf);
                 renderer.set_interior(scene, *inst, st.lit * 0.5);
             }
-            self.kit.place(
-                renderer,
-                scene,
-                p,
-                st.avatar.as_ref().unwrap_or(&p.ty),
-                &mut st.worn,
-                at,
-                xf,
-                st.lit * 0.5,
-                &mut self.hidden,
-            );
+            if !st.meshes.is_empty() {
+                self.kit.place(
+                    renderer,
+                    scene,
+                    p,
+                    st.avatar.as_ref().unwrap_or(&p.ty),
+                    &mut st.worn,
+                    at,
+                    xf,
+                    st.lit * 0.5,
+                    &mut self.hidden,
+                );
+            }
             if p.hidden.is_some()
                 && omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set()
                 && self.sync_frame % 30 == 0

@@ -95,19 +95,17 @@ fn start_plan(cfgs: &SoundCfgs, def: &omsi_vehicle::Vehicle, wait: bool) -> Plan
     let Some(rel) = def.sound_ai.as_ref().or(def.sound.as_ref()) else {
         return PlanState::Made(None);
     };
-    if !wait {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let (cfgs, dir, rel) = (cfgs.clone(), def.dir().to_path_buf(), rel.to_string());
-        let started = std::thread::Builder::new()
-            .name("sound plan".into())
-            .spawn(move || {
-                let _ = tx.send(make_plan(&cfgs, &dir, &rel));
-            });
-        if started.is_ok() {
-            return PlanState::Reading(rx);
-        }
+    if wait {
+        return PlanState::Made(make_plan(cfgs, def.dir(), rel));
     }
-    PlanState::Made(make_plan(cfgs, def.dir(), rel))
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (cfgs, dir, rel) = (cfgs.clone(), def.dir().to_path_buf(), rel.to_string());
+    super::reading_pool().spawn(move || {
+        if let Some(plan) = omsi_cfg::panic_guard::catch(|| make_plan(&cfgs, &dir, &rel)) {
+            let _ = tx.send(plan);
+        }
+    });
+    PlanState::Reading(rx)
 }
 
 impl Traffic {
