@@ -118,6 +118,10 @@ fn lock_briefly(cell: &'static Mutex<Record>) -> Option<MutexGuard<'static, Reco
 
 /// `kept`: with a record from now on, so that a game that dies before its first frame leaves one.
 pub fn game_started(kept: bool) {
+    #[cfg(windows)]
+    if kept {
+        native::watch();
+    }
     GAME.store(true, Ordering::Relaxed);
     CONSENT.store(crate::crash_reports::epoch_at_start(), Ordering::Relaxed);
     if kept {
@@ -222,6 +226,82 @@ fn panicked_in(cell: &'static Mutex<Record>, game: &AtomicBool, dir: &Path, mut 
     crate::support_bundle::clean_json(&mut value);
     write(&path, &value);
     *current = Some((path, value));
+}
+
+/// A crash outside Rust (a driver, a DLL) goes into the record with the module it was in.
+#[cfg(windows)]
+mod native {
+    use std::ffi::c_void;
+    use std::sync::OnceLock;
+    use windows::Win32::Foundation::{
+        EXCEPTION_ACCESS_VIOLATION, EXCEPTION_STACK_OVERFLOW, HMODULE,
+    };
+    use windows::Win32::System::Diagnostics::Debug::{
+        EXCEPTION_POINTERS, LPTOP_LEVEL_EXCEPTION_FILTER, RtlCaptureStackBackTrace,
+        SetUnhandledExceptionFilter,
+    };
+    use windows::Win32::System::LibraryLoader::{
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        GetModuleFileNameW, GetModuleHandleExW,
+    };
+
+    static BEFORE: OnceLock<LPTOP_LEVEL_EXCEPTION_FILTER> = OnceLock::new();
+
+    pub fn watch() {
+        BEFORE.get_or_init(|| unsafe { SetUnhandledExceptionFilter(Some(crashed)) });
+    }
+
+    unsafe extern "system" fn crashed(info: *const EXCEPTION_POINTERS) -> i32 {
+        let exception = unsafe { &*(*info).ExceptionRecord };
+        // (no room left for any of this)
+        if exception.ExceptionCode != EXCEPTION_STACK_OVERFLOW {
+            let at = exception.ExceptionAddress;
+            let mut frames = [std::ptr::null_mut(); 62];
+            let n = unsafe { RtlCaptureStackBackTrace(0, &mut frames, None) } as usize;
+            let callers = frames[..n].iter().skip_while(|f| **f != at).skip(1);
+            let stack: Vec<String> = std::iter::once(&at)
+                .chain(callers)
+                .take(super::STACK_FRAMES)
+                .map(|f| place(*f))
+                .collect();
+            let message = match exception.ExceptionCode {
+                EXCEPTION_ACCESS_VIOLATION => "access violation",
+                _ => "native exception",
+            };
+            super::panicked(serde_json::json!({
+                "message": message, "build": crate::BUILD, "stack": stack,
+            }));
+        }
+        match BEFORE.get() {
+            Some(Some(before)) => unsafe { before(info) },
+            _ => 0,
+        }
+    }
+
+    /// `nvwgf2umx.dll+0x1f2a`: the file's name only, never its folder.
+    pub(super) fn place(address: *mut c_void) -> String {
+        // (a call through a null pointer: Windows would answer with the program itself)
+        if address.is_null() {
+            return "unknown".into();
+        }
+        let mut module = HMODULE::default();
+        let mut path = [0u16; 512];
+        let flags =
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+        let found = unsafe {
+            GetModuleHandleExW(flags, windows::core::PCWSTR(address.cast()), &mut module)
+        };
+        if found.is_err() {
+            return "unknown".into();
+        }
+        let n = unsafe { GetModuleFileNameW(Some(module), &mut path) } as usize;
+        let path = String::from_utf16_lossy(&path[..n]);
+        let name = path.rsplit(['\\', '/']).next().unwrap_or_default();
+        format!(
+            "{name}+{:#x}",
+            (address as usize).wrapping_sub(module.0 as usize)
+        )
+    }
 }
 
 pub fn panic_report(

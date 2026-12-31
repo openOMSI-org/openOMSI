@@ -1002,6 +1002,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
+  outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
+  game you closed yourself, or that ended with Windows, no longer sends one.
 - **The rear section of AI buses and trams shows its number and destination again**: it stayed blank or kept
   the first text on vehicles whose rear part shares the front's scripts, on coupled cars, and for the guests
   of an online session (#5734).

@@ -713,6 +713,35 @@ impl Renderer {
             | mesh
     }
 
+    /// The reason of a lost device, one of a few fixed texts (`omsi_platform::crash_reports`).
+    pub fn device_lost_reason(&self) -> &'static str {
+        #[cfg(windows)]
+        if let Some(hal) = unsafe { self.device.as_hal::<wgpu_hal::api::Dx12>() } {
+            use windows::Win32::Graphics::Dxgi::*;
+            if let Err(e) = unsafe { hal.raw_device().GetDeviceRemovedReason() } {
+                return match e.code() {
+                    DXGI_ERROR_DEVICE_HUNG => "device lost: hung",
+                    DXGI_ERROR_DEVICE_REMOVED => "device lost: removed",
+                    DXGI_ERROR_DEVICE_RESET => "device lost: reset",
+                    DXGI_ERROR_DRIVER_INTERNAL_ERROR => "device lost: driver error",
+                    DXGI_ERROR_INVALID_CALL => "device lost: invalid call",
+                    windows::Win32::Foundation::E_OUTOFMEMORY => "device lost: out of memory",
+                    _ => "device lost: unexpected",
+                };
+            }
+        }
+        let why = self.device_lost().unwrap_or_default();
+        if why.contains("Not enough memory") {
+            "device lost: out of memory"
+        } else if why.contains("invalid GPU resources") {
+            "device lost: invalid resources"
+        } else if why.contains("Unexpected") {
+            "device lost: unexpected"
+        } else {
+            "device lost: no reason"
+        }
+    }
+
     pub fn device_lost(&self) -> Option<String> {
         self.errors
             .device_lost
