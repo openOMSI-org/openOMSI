@@ -91,9 +91,9 @@ pub fn set_assistant(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<(
         window.set_fullscreen(false)?;
         window.unmaximize()?;
         window.set_min_size(None::<LogicalSize<f64>>)?;
-        window.set_size(ASSISTANT)?;
         window.set_resizable(false)?;
         window.set_decorations(false)?;
+        window.set_size(ASSISTANT)?;
         return window.center();
     }
     let size = load_from(&path());
