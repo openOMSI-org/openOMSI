@@ -777,8 +777,14 @@ jobs:
           retention-days: 14
 
   release:
-    # (the platforms not asked for, or built by the push already, are skipped, not failed)
-    if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    # Wait for signing when requested. Other platforms and unsigned releases skip it.
+    # The status checks also allow skipped platform jobs when reusing a build from main.
+    if: >-
+      ${{ !cancelled() && !failure() &&
+          github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+          (needs.sign-macos.result == 'success' ||
+           (needs.sign-macos.result == 'skipped' &&
+            !(vars.SIGN_MAC_RELEASES == 'true' && (inputs.only == 'all' || inputs.only == 'macos')))) }}
     needs: [version, windows, windows-tests-release, macos, linux, linux-tests-release, android, sign-macos]
     runs-on: ubuntu-latest
     permissions:
