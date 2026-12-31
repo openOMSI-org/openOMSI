@@ -39,8 +39,8 @@ fn weather_seed_reproduces_and_varies_fixed_dates() {
 
 #[test]
 fn default_seed_keeps_year_seed_formula() {
-    for year in [1989, 2024, 2026] {
-        let expected = (year.rem_euclid(100_000_i32) as u32).wrapping_mul(2_654_435_761);
+    for year in [1989_i32, 2024, 2026] {
+        let expected = (year.rem_euclid(100_000) as u32).wrapping_mul(2_654_435_761);
         assert_eq!(model_year_seed(year, 0), expected);
         assert_ne!(model_year_seed(year, 1), expected);
     }
