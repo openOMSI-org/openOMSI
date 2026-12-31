@@ -161,6 +161,10 @@ Two facts in the code shape the work:
 
 ## What to build, in order
 
+This plan sets the design. It is written anew for a company without a host, not laid over #4869 to #4871, where the
+owner's computer keeps the company. Good ideas from there are welcome (a key for each member, signed answers,
+approval of newcomers), and what is taken over names its author.
+
 Each stage is useful by itself and is one pull request, or a few that follow each other.
 
 ### 0. Close what is open
@@ -169,8 +173,7 @@ Each stage is useful by itself and is one pull request, or a few that follow eac
       the first one leaves, then once more with its game killed. Measure how long the picture stops, what
       vanishes, and whether everybody keeps their bus, passengers and duty.
 - [ ] Trial of the rules in WebAssembly inside a Worker.
-- [ ] Tell @arthurbritol about this plan **before** anybody restarts their work, and agree who does what.
-      Their code is reused with credit.
+- [ ] Tell @arthurbritol about this plan, so that nobody works on the earlier design in vain.
 
 ### 1. A company that does not need the solo career
 - [ ] Take the company's rules out of `Campaign`: every action says who acts, and the company has its
@@ -185,8 +188,7 @@ Each stage is useful by itself and is one pull request, or a few that follow eac
       up, with an export. The rules of stage 1 are the same code there and in a dedicated server.
 - [ ] Before it opens: what is kept and for how long, how to delete it, limits against abuse, reports of names
       and logos.
-- [ ] A key for each player proves who they are (`keys.rs`, `gate.rs`, `member.rs` of #4869 and #4870).
-      Steam stays optional.
+- [ ] A key for each player proves who they are. Steam stays optional.
 - [ ] Invitation code, application, acceptance, leaving, exclusion.
 - [ ] Roles: director, dispatcher, workshop, driver, trainee, with rights checked by the company's home.
 - [ ] The office from the service, without joining the map: in the launcher and in the game's own menu,
