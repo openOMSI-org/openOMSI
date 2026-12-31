@@ -133,10 +133,18 @@ fn incident_on_multi_lane_road_triggers_lane_change() {
     let open_lane = 1 - closed_lane;
     let id = add_car(&mut t, &f, closed_lane, 10.0, 0x202, Some(8.0));
     let dt = fixed_step::SIM_DT;
+    // (looked at while it drives: past the end of the road it is taken away)
+    let mut changed = false;
     for _ in 0..(30.0 / dt) as usize {
         t.tick(dt, None);
+        let Some(c) = car(&t, id) else { break };
+        changed = c.state.lane == open_lane;
+        assert!(
+            changed || c.state.s < 100.0,
+            "car drove through the incident"
+        );
     }
-    assert_eq!(car(&t, id).unwrap().state.lane, open_lane);
+    assert!(changed, "car stayed behind the incident");
 }
 
 #[test]
