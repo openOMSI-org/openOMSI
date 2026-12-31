@@ -163,6 +163,7 @@ struct PassPipelines {
     /// The sun's sight for its glow (Vanilla and Vanilla+, lighting/sun_glow.rs): the dome
     /// where no scenery covers it and everywhere, counted by occlusion queries.
     sun_probe: Option<[wgpu::RenderPipeline; 2]>,
+    prefill: Option<[wgpu::RenderPipeline; 6]>,
 }
 
 pub struct Renderer {
@@ -762,8 +763,10 @@ impl Renderer {
             .unwrap_or(full)
     }
 
-    fn prefill_pipelines(&self, eye_color: bool) -> Option<&[wgpu::RenderPipeline; 6]> {
-        if eye_color {
+    fn prefill_pipelines(&self, f: &passes::FrameCtx) -> Option<&[wgpu::RenderPipeline; 6]> {
+        if f.reflection_frame {
+            self.reflections()?.prefill.as_ref()
+        } else if f.eye_color {
             self.prepass_eye_pipelines
                 .as_ref()
                 .or(self.prepass_msaa_pipelines.as_ref())

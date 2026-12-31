@@ -156,6 +156,22 @@ fn leaves_and_fences(msaa: u32) {
     let behind = wall(200.0, DVec3::Y * 9.0, AlphaMode::Opaque, red);
     let blue = [0.2, 0.3, 1.0, 0.3];
     let pane = wall(1.0, DVec3::ZERO, AlphaMode::Blend, blue);
+    // Puddles are drawn only where a material can hold them.
+    r.add_material_inner(
+        &mut scene,
+        None,
+        AlphaMode::Opaque,
+        [1.0; 4],
+        false,
+        None,
+        None,
+        None,
+        None,
+        None,
+        [0.0; 3],
+        1.0,
+        MaterialExtra::default(),
+    );
     let mut wrong = Vec::new();
     let bluest = |picture: &[u8]| picture.chunks_exact(4).map(|p| p[2]).max().unwrap();
     for (k, &plant) in plants.iter().enumerate() {
@@ -164,7 +180,13 @@ fn leaves_and_fences(msaa: u32) {
             Renderer::mark_changed(&mut scene, other);
         }
         for distance in [5.0, 14.0, 40.0, 80.0] {
-            for (glass, classic) in [(false, true), (true, true), (true, false)] {
+            for (glass, classic, wet) in [
+                (false, true, false),
+                (true, true, false),
+                (true, false, false),
+                (true, true, true),
+                (true, false, true),
+            ] {
                 let eye = DVec3::new(0.0, -distance, 3.0);
                 scene.instances[pane].visible = glass;
                 r.set_transform(&mut scene, pane, eye + DVec3::Y, Mat4::IDENTITY);
@@ -182,6 +204,8 @@ fn leaves_and_fences(msaa: u32) {
                     classic,
                     shadows: false,
                     fog_density: 0.0,
+                    wetness: if wet { 1.0 } else { 0.0 },
+                    puddles: 2,
                     ..Default::default()
                 };
                 let laid = r
@@ -193,13 +217,20 @@ fn leaves_and_fences(msaa: u32) {
                     .render_to_image(&mut scene, SIZE, SIZE, &camera, &lighting)
                     .unwrap();
                 r.prepass_msaa_pipelines = pipelines;
+                let reflecting = r.targets.hdr_targets.contains_key(&(SIZE, SIZE));
+                assert!(reflecting || !wet, "a picture with puddles");
                 let green = bare.chunks_exact(4).filter(|p| p[1] > p[0]).count();
                 assert!(green > 200 || distance > 14.0, "kind {k}: {green} leaves");
                 let off = (laid.chunks_exact(4).zip(bare.chunks_exact(4)))
                     .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 2))
                     .count();
                 if off > 0 {
-                    wrong.push((k, distance, if glass { "pane" } else { "bare" }, off));
+                    let what = match (glass, wet) {
+                        (_, true) => "rain",
+                        (true, _) => "pane",
+                        _ => "bare",
+                    };
+                    wrong.push((k, distance, what, off));
                 }
                 // In the wind no two pictures are the same: there a hole shows the sky's blue,
                 // which neither the leaves nor the wall behind them have.

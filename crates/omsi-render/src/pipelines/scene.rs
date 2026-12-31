@@ -721,17 +721,8 @@ pub(crate) fn prepass(
     // (Only these: the prefill is drawn inside the main pass, with its colour targets.)
     // Excavations need a depth refill even at 1x, after their floors and covers.
     // The depth-only pass's pipelines cannot bind the main pass's colour targets.
-    let msaa_pipelines = (msaa > 1 || enhanced || plain_prefill()).then(|| {
-        [
-            (0, false),
-            (0, true),
-            (1, false),
-            (1, true),
-            (2, false),
-            (2, true),
-        ]
-        .map(|(kind, cull)| make_prepass_samples(kind, cull, msaa, Some(picture), rt_gbuf()))
-    });
+    let msaa_pipelines =
+        (msaa > 1 || enhanced || plain_prefill()).then(|| prefill(device, scene, msaa, picture));
     let eye_pipelines = None;
     let need = pane_mask_textures(crate::gi_binding());
     let pane_mask = (msaa > 1
@@ -746,6 +737,35 @@ pub(crate) fn prepass(
         eye_pipelines,
         pane_mask,
     }
+}
+
+/// The depth laid inside a main pass that draws into `picture`.
+pub(crate) fn prefill(
+    device: &wgpu::Device,
+    scene: &SceneBase,
+    msaa: u32,
+    picture: wgpu::TextureFormat,
+) -> [wgpu::RenderPipeline; 6] {
+    prefill_into(device, scene, msaa, picture, rt_gbuf())
+}
+
+fn prefill_into(
+    device: &wgpu::Device,
+    scene: &SceneBase,
+    msaa: u32,
+    picture: wgpu::TextureFormat,
+    surfaces: bool,
+) -> [wgpu::RenderPipeline; 6] {
+    let make = prepass_builder(device, scene);
+    [
+        (0, false),
+        (0, true),
+        (1, false),
+        (1, true),
+        (2, false),
+        (2, true),
+    ]
+    .map(|(kind, cull)| make(kind, cull, msaa, Some(picture), surfaces))
 }
 
 fn pane_mask(device: &wgpu::Device, scene: &SceneBase, msaa: u32) -> PaneMaskPipelines {
@@ -817,16 +837,7 @@ pub(crate) fn eye_prepass(
     scene: &SceneBase,
     msaa: u32,
 ) -> [wgpu::RenderPipeline; 6] {
-    let make = prepass_builder(device, scene);
-    [
-        (0, false),
-        (0, true),
-        (1, false),
-        (1, true),
-        (2, false),
-        (2, true),
-    ]
-    .map(|(kind, cull)| make(kind, cull, msaa, Some(HDR_FORMAT), false))
+    prefill_into(device, scene, msaa, HDR_FORMAT, false)
 }
 
 fn prepass_builder<'a>(

@@ -44,8 +44,7 @@ impl Renderer {
         f.with_overlays
             && self.plain_prefill
             && prefill_pays(f.width, f.height)
-            && !f.masked_frame
-            && (self.options.msaa > 1 || !f.prepass_on)
+            && (self.options.msaa > 1 || !f.prepass_on || f.reflection_frame)
             && !f.env.no_msaa_prepass
     }
 
@@ -171,7 +170,7 @@ impl Renderer {
         // multisampled depth (133 MB at 4K) and the main pass loaded it straight back.
         let prefill = (msaa_prepass && !presurface_prefill && targets.is_some())
             .then_some(())
-            .and(self.prefill_pipelines(f.eye_color))
+            .and(self.prefill_pipelines(f))
             .map(|pipes| (plan.prefill_batches(), pipes));
         let masked = prefill.filter(|_| want_mask).and_then(|_| {
             let (panes, cut) = plan.masked.as_ref()?;
@@ -552,7 +551,7 @@ impl Renderer {
                     scene,
                     f,
                     &plan.msaa_safe_batches,
-                    self.prepass_msaa_pipelines.as_ref().unwrap(),
+                    self.prefill_pipelines(f).unwrap(),
                 );
                 section_stamp(&mut pass, prefill_timer, true);
             }
@@ -736,7 +735,7 @@ impl Renderer {
             );
             // At 1x an excavation still prevents sharing the earlier prepass depth.
             // Refill ordinary scenery here, after its floor and cover have been coloured.
-            let pipes = self.prefill_pipelines(f.eye_color).unwrap();
+            let pipes = self.prefill_pipelines(f).unwrap();
             section_stamp(&mut pass, prefill_timer, false);
             self.encode_prefill(&mut pass, scene, f, &plan.msaa_safe_batches, pipes);
             section_stamp(&mut pass, prefill_timer, true);
