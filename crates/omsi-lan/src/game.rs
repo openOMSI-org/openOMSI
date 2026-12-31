@@ -447,8 +447,8 @@ mod friends;
 mod session;
 use session::{adopt_at_runtime, date_of, runtime_weather_changed};
 pub use session::{
-    adopt_host_world, answering_while, host_weather, player_name, share_mods, start, take_host_map,
-    turned_away, world_info,
+    adopt_host_world, answering_while, host_on, host_weather, player_name, share_mods, start,
+    take_host_map, turned_away, world_info,
 };
 
 /// Days since 1 January of year 0 (for comparing two dates).

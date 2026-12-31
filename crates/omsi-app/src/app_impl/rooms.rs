@@ -66,7 +66,7 @@ impl App {
         }
     }
 
-    fn room_player(&self) -> (String, omsi_net::WorldInfo, omsi_net::Pose) {
+    pub(super) fn room_player(&self) -> (String, omsi_net::WorldInfo, omsi_net::Pose) {
         let config = self.args.lan_config();
         let name = lan::player_name(&config);
         let world = lan::world_info(&config);

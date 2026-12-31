@@ -70,23 +70,27 @@ would see different cars, and nobody could settle who has a passenger or a trip.
 The network code stays a star: one game in charge, the others joined to it. A *room* is only a name the service
 knows. Behind it sits an ordinary hosted session, and a change of hands is **a new session on the same map**.
 
-1. The service lends the room to one game at a time. It alone says who is in charge, so there are never two.
-2. That game leaves (it says so) or vanishes (its line to the service closes). The service picks the next one:
-   a computer before a phone, a good connection before a poor one.
-3. The next game stops mirroring the world and starts simulating it, on the map it already has.
-4. It opens a session and gives its code to the service, which tells the others. They join it by themselves.
-5. Everybody keeps their bus, their passengers on board and their duty: these already live in each player's own game.
+1. While everybody plays, each game that agrees keeps a place to host from ready: its own key and port. It tells the
+   host, and the host tells all of them who is next in line, a computer before a phone.
+2. The host leaves, or goes silent. The first in line stops mirroring the world and starts simulating it, on the map
+   it already has.
+3. The others already know where to go. They join it by themselves, and go to the second in line if the first does
+   not answer.
+4. Everybody keeps their bus, their passengers on board and their duty: these already live in each player's own game.
 
-Most of it is there: a game that leaves a session drives on alone without loading the map again
-(`leave_room` in `app_impl/rooms.rs`), and joins another session on the same map without loading either
-(`install_room` in `app_impl/room_world.rs`).
+This needs no service, so it can serve every session that players host. The company service only tells
+newcomers which room is open. A room cut in two by a broken line becomes two rooms; the service then names the one
+that newcomers join.
 
-To be written: opening a session in the middle of a drive, starting with the clock, weather and lights last seen;
-joining without a question; the timetable buses put back where they were. Cars and pedestrians in sight may
-vanish in the first version.
+A first version is in the game for trials, off unless `OMSI_LAN_HANDOVER` is set (`omsi_lan::heirs`,
+`app_impl/succession.rs`). A game leaves a session and joins another on the same map without loading it again
+(`app_impl/rooms.rs`, `app_impl/room_world.rs`), and the change of hands is built on that.
+
+The address of a game in line is told to the other players, as a host's is today. A player must have agreed to
+that, and a game in streamer mode is never in line.
 
 A new session has its own key, so nothing secret is passed on. Bans belong to the company and come from the service.
-If the service does not answer, the drive goes on as it is and only the change of hands is missing.
+The change of hands does not depend on the service.
 
 ### How the book is kept
 

@@ -409,6 +409,7 @@ impl App {
         dt: f32,
         raw_dt: f32,
     ) -> bool {
+        self.tick_succession(raw_dt);
         self.tick_room_switch(raw_dt);
         if !self.tick_leaving(event_loop, raw_dt) {
             return false;

@@ -118,7 +118,7 @@ pub mod bundle;
 pub use walker::{Aboard, Walker};
 mod discovery;
 pub mod friend_seat;
-mod host_ports;
+pub mod host_ports;
 pub mod hostkey;
 pub mod official;
 pub mod ping;

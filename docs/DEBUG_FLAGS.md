@@ -175,6 +175,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 
 | Variable | Values / default | What it does |
 | --- | --- | --- |
+| `OMSI_LAN_HANDOVER` | flag | Trial: when the host of a room leaves, the room goes on in the game of another player who has the flag. That game's addresses are told to the other players. |
 | `OMSI_LAN_IP` | `a.b.c.d[,e.f.g.h]` | LAN addresses to offer first, when the detection gets them wrong. |
 | `OMSI_LAN_JOIN_TIMEOUT` | seconds; default: built-in | How long to wait when joining a LAN game. |
 | `OMSI_MOD_UPLOAD_KIB_PER_SEC` | KiB/s; default `10240`; `0` disables the limit | Aggregate encrypted mod-upload rate shared by all workers. Positive values are clamped to `64`–`1048576`; invalid values use the default. Below it, a host with players sends as fast as the line allows: slower when the way to the players gets longer, faster when it is free. Read when the first mod frame is sent; restart to change it. Gameplay UDP uses a separate transport. |

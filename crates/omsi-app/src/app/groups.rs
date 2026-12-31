@@ -115,6 +115,7 @@ pub(crate) struct NetState {
     pub(crate) conductors: std::collections::HashMap<u32, u32>,
 
     pub(crate) mods_server: Option<omsi_lan::mods::Server>,
+    pub(crate) succession: crate::app_impl::succession::Succession,
     pub(crate) remotes: lan::LanGame,
     /// The shared world: the host's traffic and people, sent (host) or mirrored (client).
     pub(crate) lan_world: crate::lan_world::LanWorld,

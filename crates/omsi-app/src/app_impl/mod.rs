@@ -39,6 +39,7 @@ mod room_world;
 pub(crate) mod rooms;
 pub(crate) mod saves;
 mod shell_link;
+pub(crate) mod succession;
 mod vehicles;
 mod view;
 mod voice_tick;

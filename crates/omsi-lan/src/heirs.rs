@@ -1,0 +1,302 @@
+//! Who goes on with a room when its host leaves. Every game that agrees keeps a place to host
+//! from ready and tells the host its code; the host tells all of them the order. Once the host is
+//! gone the first in line opens a new session on its place and the others join it there.
+//!
+//! The words are session commands, so a game that does not know them only ignores them.
+
+use omsi_net::host_ports::HostSeat;
+use omsi_net::{LanSession, Role, SessionCode, is_parked};
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+const HEIRS_MAX: usize = 4;
+/// Each command is one datagram that may be lost: everything is said again this often.
+const SAY_EVERY: f32 = 5.0;
+/// How long the others look for one heir: its tunnel takes some twenty seconds to be found.
+pub const LOOK_FOR: Duration = Duration::from_secs(45);
+
+/// What the host simulates, for the heir to go on with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Population {
+    pub traffic: usize,
+    pub timetable: bool,
+    pub passengers: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Heir {
+    pub id: u32,
+    pub code: String,
+}
+
+#[derive(Default)]
+pub struct Heirs {
+    seat: Option<HostSeat>,
+    /// The host's: what each player offered, by their number.
+    offers: BTreeMap<u32, (u8, String)>,
+    /// A client's: the order as far as it was heard.
+    order: Vec<Option<Heir>>,
+    population: Population,
+    said: f32,
+}
+
+impl Heirs {
+    /// The host's part, once a frame.
+    pub fn tick_host(&mut self, lan: &mut LanSession, dt: f32, population: Population) {
+        if lan.role != Role::Host {
+            return;
+        }
+        self.said += dt;
+        if self.said < SAY_EVERY {
+            return;
+        }
+        self.said = 0.0;
+        let players: Vec<u32> = lan
+            .peers()
+            .filter(|p| p.has_info && !is_parked(p.pose.id))
+            .map(|p| p.pose.id)
+            .collect();
+        self.offers.retain(|id, _| players.contains(id));
+        let order = self.ranked();
+        for id in players {
+            if !self.offers.contains_key(&id) {
+                lan.command(id, "heir?");
+            }
+            for (rank, heir) in order.iter().enumerate() {
+                let count = order.len();
+                lan.command(id, &format!("heir {rank} {count} {} {}", heir.id, heir.code));
+            }
+            lan.command(
+                id,
+                &format!(
+                    "heir-world {} {} {}",
+                    population.traffic,
+                    u8::from(population.timetable),
+                    u8::from(population.passengers)
+                ),
+            );
+        }
+    }
+
+    fn ranked(&self) -> Vec<Heir> {
+        let mut all: Vec<_> = self.offers.iter().collect();
+        all.sort_by_key(|(id, (score, _))| (std::cmp::Reverse(*score), **id));
+        all.into_iter()
+            .take(HEIRS_MAX)
+            .map(|(id, (_, code))| Heir {
+                id: *id,
+                code: code.clone(),
+            })
+            .collect()
+    }
+
+    /// A command that is ours; `score` is how fit this game is to host, none when it will not.
+    pub fn on_command(
+        &mut self,
+        lan: &mut LanSession,
+        from: u32,
+        text: &str,
+        score: Option<u8>,
+    ) -> bool {
+        let mut words = text.split(' ');
+        let word = words.next().unwrap_or_default();
+        if !matches!(word, "heir?" | "heir-offer" | "heir" | "heir-world") {
+            return false;
+        }
+        match (word, lan.role) {
+            ("heir-offer", Role::Host) => {
+                let score = words.next().and_then(|w| w.parse().ok());
+                let code = words.next().filter(|c| joinable(c));
+                if let (Some(score), Some(code)) = (score, code) {
+                    self.offers.insert(from, (score, code.to_string()));
+                }
+            }
+            ("heir?", Role::Client) if from == 1 => {
+                if let Some(score) = score {
+                    self.offer(lan, score);
+                }
+            }
+            ("heir", Role::Client) if from == 1 => {
+                self.hear(words);
+            }
+            ("heir-world", Role::Client) if from == 1 => {
+                let mut number = || words.next().and_then(|w| w.parse::<usize>().ok());
+                if let (Some(traffic), Some(timetable), Some(passengers)) =
+                    (number(), number(), number())
+                {
+                    self.population = Population {
+                        traffic: traffic.min(1000),
+                        timetable: timetable == 1,
+                        passengers: passengers == 1,
+                    };
+                }
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn offer(&mut self, lan: &mut LanSession, score: u8) {
+        if self.seat.is_none() {
+            match HostSeat::reserve() {
+                Ok(seat) => self.seat = Some(seat),
+                Err(e) => return log::warn!("LAN: no place to host from: {e}"),
+            }
+        }
+        if let Some(code) = self.seat.as_ref().and_then(HostSeat::code) {
+            lan.command(1, &format!("heir-offer {score} {}", code.encode()));
+        }
+    }
+
+    fn hear<'a>(&mut self, mut words: impl Iterator<Item = &'a str>) -> Option<()> {
+        let rank: usize = words.next()?.parse().ok()?;
+        let count: usize = words.next()?.parse().ok()?;
+        let id: u32 = words.next()?.parse().ok()?;
+        let code = words.next().filter(|c| joinable(c))?.to_string();
+        if count > HEIRS_MAX || rank >= count {
+            return None;
+        }
+        self.order.resize(count, None);
+        self.order[rank] = Some(Heir { id, code });
+        Some(())
+    }
+
+    /// The order a client heard, up to the first gap.
+    pub fn order(&self) -> Vec<Heir> {
+        self.order.iter().map_while(Clone::clone).collect()
+    }
+
+    pub fn population(&self) -> Population {
+        self.population
+    }
+
+    pub fn take_seat(&mut self) -> Option<HostSeat> {
+        self.seat.take()
+    }
+}
+
+fn joinable(code: &str) -> bool {
+    SessionCode::decode(code).is_ok_and(|c| u32::from(c.protocol) == omsi_net::PROTOCOL)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use omsi_net::{Pose, WorldInfo};
+    use std::time::Instant;
+
+    fn driver() -> Pose {
+        Pose {
+            bus: "Vehicles/Test/test.bus".into(),
+            ..Default::default()
+        }
+    }
+
+    struct Game {
+        lan: LanSession,
+        heirs: Heirs,
+        score: Option<u8>,
+    }
+
+    impl Game {
+        fn new(lan: LanSession, score: Option<u8>) -> Game {
+            Game {
+                lan,
+                heirs: Heirs::default(),
+                score,
+            }
+        }
+
+        fn joining(code: &SessionCode, name: &str, score: Option<u8>) -> Game {
+            let at = std::net::SocketAddr::from(([127, 0, 0, 1], code.port));
+            let lan =
+                LanSession::join_addr(vec![at], Some(code.session), name, WorldInfo::default());
+            Game::new(lan.unwrap(), score)
+        }
+
+        fn step(&mut self) {
+            self.lan.tick(0.05, &driver());
+            for (from, text) in self.lan.take_commands() {
+                self.heirs
+                    .on_command(&mut self.lan, from, &text, self.score);
+            }
+            let world = Population {
+                traffic: 40,
+                timetable: true,
+                passengers: true,
+            };
+            self.heirs.tick_host(&mut self.lan, 0.5, world);
+        }
+    }
+
+    fn until(games: &mut [&mut Game], what: &str, done: impl Fn(&[&mut Game]) -> bool) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while !done(games) {
+            assert!(Instant::now() < end, "never came: {what}");
+            games.iter_mut().for_each(|g| g.step());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn the_others_meet_again_at_the_first_heir_when_the_host_leaves() {
+        let host = LanSession::host(0, "host", WorldInfo::default(), true).unwrap();
+        let code = host.code().unwrap();
+        let mut host = Game::new(host, None);
+        let mut phone = Game::joining(&code, "phone", Some(1));
+        let mut computer = Game::joining(&code, "computer", Some(2));
+        until(
+            &mut [&mut host, &mut phone, &mut computer],
+            "both know the order",
+            |g| g[1..].iter().all(|g| g.heirs.order().len() == 2),
+        );
+        let order = computer.heirs.order();
+        assert_eq!(order, phone.heirs.order());
+        assert_eq!(order[0].id, computer.lan.my_id, "a computer before a phone");
+        assert_eq!(computer.heirs.population().traffic, 40);
+
+        drop(host);
+        until(&mut [&mut phone, &mut computer], "the host is missed", |g| {
+            g.iter().all(|g| g.lan.host_lost())
+        });
+        let seat = computer.heirs.take_seat().unwrap();
+        let next = LanSession::host_on(seat, "computer", WorldInfo::default());
+        let code = SessionCode::decode(&order[0].code).unwrap();
+        assert_eq!(next.session, code.session);
+        let mut next = Game::new(next, None);
+        let mut follower = Game::joining(&code, "phone", Some(1));
+        until(&mut [&mut next, &mut follower], "they meet again", |g| {
+            g[1].lan.connected && g[0].lan.peer_count() == 1
+        });
+    }
+
+    #[test]
+    fn a_game_that_will_not_host_is_not_in_line() {
+        let host = LanSession::host(0, "host", WorldInfo::default(), true).unwrap();
+        let code = host.code().unwrap();
+        let mut host = Game::new(host, None);
+        let mut willing = Game::joining(&code, "willing", Some(2));
+        let mut other = Game::joining(&code, "other", None);
+        until(
+            &mut [&mut host, &mut willing, &mut other],
+            "the order is known",
+            |g| g[1..].iter().all(|g| !g.heirs.order().is_empty()),
+        );
+        assert_eq!(other.heirs.order().len(), 1);
+        assert_eq!(other.heirs.order()[0].id, willing.lan.my_id);
+        assert!(other.heirs.take_seat().is_none());
+    }
+
+    #[test]
+    fn only_the_host_says_the_order() {
+        let host = LanSession::host(0, "host", WorldInfo::default(), true).unwrap();
+        let code = host.code().unwrap();
+        let mut game = Game::joining(&code, "client", Some(2));
+        let line = format!("heir 0 1 3 {}", code.encode());
+        assert!(game.heirs.on_command(&mut game.lan, 3, &line, Some(2)));
+        assert!(game.heirs.order().is_empty());
+        assert!(game.heirs.on_command(&mut game.lan, 1, "heir 7 9 3 x", Some(2)));
+        assert!(game.heirs.order().is_empty());
+        assert!(!game.heirs.on_command(&mut game.lan, 1, "tp-policy 1", Some(2)));
+    }
+}

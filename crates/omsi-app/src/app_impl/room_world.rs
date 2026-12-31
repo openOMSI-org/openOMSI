@@ -126,7 +126,7 @@ impl App {
         Ok(())
     }
 
-    fn enable_room_population(&mut self) {
+    pub(super) fn enable_room_population(&mut self) {
         if self.session.humans.is_none() {
             let mut humans = humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
             // connections stay off in a room, as before
