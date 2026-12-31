@@ -283,7 +283,7 @@ impl App {
             let tint = on_tint(b.btn);
             let blinks = matches!(b.btn, Btn::BlinkLeft | Btn::BlinkRight | Btn::Hazard);
             let bg = if b.on && see_through {
-                tint.alpha(if blinks && !now.flash { 0.05 } else { 0.22 })
+                tint.alpha(if blinks && !now.flash { 0.03 } else { 0.1 })
             } else if b.on {
                 PANEL_ON
             } else if pressed {

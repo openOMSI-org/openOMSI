@@ -455,6 +455,8 @@ pub(crate) enum QueuedTriggerRelease {
     Engine(omsi_sim::EngineAction),
     /// The momentary high-beam flash: a tap is undone only after the frame saw it (#2184).
     HighBeamFlash,
+    /// A lever that latched the beam at the flash's end: seen one frame later.
+    HighBeamLatched,
 }
 
 impl Player {
@@ -569,6 +571,9 @@ impl Player {
                     }
                     QueuedTriggerRelease::HighBeamFlash => {
                         Some(QueuedTriggerRelease::HighBeamFlash)
+                    }
+                    QueuedTriggerRelease::HighBeamLatched => {
+                        Some(QueuedTriggerRelease::HighBeamLatched)
                     }
                 })
                 .collect();

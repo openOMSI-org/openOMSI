@@ -383,7 +383,9 @@ fn a_finger_in_the_editor_takes_the_smallest_control_under_it() {
     let p = glam::Vec2::new(65.0, 225.0);
     let (id, grip) = t.control_at(p).unwrap();
     assert_eq!((id, p + grip), ("blink_left", glam::Vec2::new(60.0, 210.0)));
-    assert_eq!(t.control_at(t.wheel_c).unwrap().0, "wheel");
+    let rim = t.wheel_c + glam::Vec2::new(70.0, 0.0);
+    assert_eq!(t.control_at(rim).unwrap().0, "wheel");
+    assert_eq!(t.control_at(t.wheel_c).unwrap().0, "horn");
     assert!(t.control_at(glam::Vec2::new(400.0, 380.0)).is_none());
 }
 

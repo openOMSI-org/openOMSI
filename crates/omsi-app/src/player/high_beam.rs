@@ -1,5 +1,7 @@
 use super::*;
 
+const NAME: &str = "kw_fernlicht_toggle";
+
 impl Player {
     /// Whether the bus's high beam is on (`lights_fern`, the same variable the AI flash
     /// warning reads).
@@ -9,7 +11,6 @@ impl Player {
 
     /// The momentary full-beam flash (#2184): a tap waits for its frame; `_off` or a second press ends it.
     pub(crate) fn high_beam_flash(&mut self, pressed: bool) {
-        const NAME: &str = "kw_fernlicht_toggle";
         if pressed {
             // A plain-toggle bus would turn the high beam off instead of flashing it.
             if self.high_beam_is_on() {
@@ -26,7 +27,19 @@ impl Player {
                 .push(QueuedTriggerRelease::HighBeamFlash);
         } else {
             // a bus with `_off` uses its lever logic; a plain toggle is pressed again
-            self.action(NAME, !self.vehicle.has_trigger(&format!("{NAME}_off")));
+            let lever = self.vehicle.has_trigger(&format!("{NAME}_off"));
+            self.action(NAME, !lever);
+            if lever {
+                self.queued_trigger_releases
+                    .push(QueuedTriggerRelease::HighBeamLatched);
+            }
+        }
+    }
+
+    /// With the headlights on, the lever of many buses stays at full beam when it is let go.
+    pub(crate) fn unlatch_high_beam(&mut self) {
+        if self.high_beam_is_on() {
+            self.action(NAME, true);
         }
     }
 }
