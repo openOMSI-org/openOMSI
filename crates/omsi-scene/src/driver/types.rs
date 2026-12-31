@@ -62,13 +62,7 @@ pub fn player_type(world: &crate::World) -> Option<Arc<HumanType>> {
 
 /// The figure another player's game names (`Pose::figure`), where this computer has it.
 pub fn named_type(root: &std::path::Path, figure: &str) -> Option<Arc<HumanType>> {
-    if let Some(id) = character::id_of(figure) {
-        return character::get(id);
-    }
-    let path = omsi_cfg::resolve_path(root, figure);
-    omsi_cfg::vfs::exists(&path)
-        .then(|| cached_type(&path))
-        .flatten()
+    character::ready_figure(root, figure)
 }
 
 /// A driver figure's type, read once per file.

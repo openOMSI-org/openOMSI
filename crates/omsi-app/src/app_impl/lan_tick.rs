@@ -87,7 +87,14 @@ impl App {
             // (the character they chose from the first moment on, not the map's driver who sits
             // there while it is read)
             figure: crate::driver::character::told()
-                .or_else(|| driver.map(|d| d.human_type().def.path.clone())),
+                .or_else(|| driver.map(|d| d.human_type().def.path.clone()))
+                .or_else(|| {
+                    self.session
+                        .on_foot
+                        .as_ref()
+                        .and_then(|f| f.figure.as_ref())
+                        .map(|f| f.def.path.clone())
+                }),
             drawn: self.world.is_some() && self.renderer.is_some() && self.scene.is_some(),
             struggling: self.gfx.sim_view.lan.struggling(),
         };

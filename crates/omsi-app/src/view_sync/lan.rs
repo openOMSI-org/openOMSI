@@ -188,9 +188,9 @@ pub(crate) fn apply_lan(
         }
         v.reduced = reduced;
         // (their character, not on this computer or not read yet: the map's driver)
-        let figure = match crate::driver::character::id_of(&rv.last.figure) {
-            Some(id) if crate::driver::character::get(id).is_none() => "",
-            _ => rv.last.figure.as_str(),
+        let figure = match crate::driver::character::ready_figure(&w.root, &rv.last.figure) {
+            Some(_) => rv.last.figure.as_str(),
+            None => "",
         };
         if !reduced
             && v.driver_for.as_deref() != Some(figure)

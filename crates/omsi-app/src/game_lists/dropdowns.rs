@@ -158,6 +158,17 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
                     format!("pick driver_character {id}"),
                 ));
             }
+            if let Some(w) = app.world.as_deref() {
+                for h in crate::driver::character::list_humans(&w.map_dir, &w.root) {
+                    if h.path.eq_ignore_ascii_case(own) {
+                        current = Some(v.len());
+                    }
+                    v.push((
+                        format!("{} ({})", h.label, h.group),
+                        format!("pick driver_character {}", h.path),
+                    ));
+                }
+            }
             v
         }
         key if key.starts_with("sel ") => {

@@ -1135,6 +1135,9 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<Option<bool>>(args, "clear")?.unwrap_or(false),
         )?),
         "settings_get" => settings_get(),
+        "characters" => to_json(core::characters::list_characters(
+            &arg::<Option<String>>(args, "map")?.unwrap_or_default(),
+        )),
         "settings_save" => settings_save(arg::<Value>(args, "settings")?),
         "settings_patch" => settings_patch(arg::<Value>(args, "patch")?),
         "settings_defaults" => settings_defaults(),

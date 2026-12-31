@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Driver's character from maps and OMSI models, and before multiplayer**: alongside the 58 high-quality
+  avatars, you can now choose a character from the map's `drivers.txt` or `humans.txt`, or any installed
+  `.hum` file under `Humans`, without downloading the avatar pack. The picker also appears on the *Drive*
+  page while hosting or joining a multiplayer session, and other players see the chosen figure once loaded.
+
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
