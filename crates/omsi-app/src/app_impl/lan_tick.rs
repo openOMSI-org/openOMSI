@@ -308,7 +308,7 @@ impl App {
     /// apply, admin and voice), for OMSI_PROFILE and the benchmark (`lan.*`).
     /// The figure the others see this player as: the chosen one, else the driver at the wheel,
     /// else the one walking.
-    fn told_figure(&self) -> Option<String> {
+    fn told_figure(&self) -> Option<std::path::PathBuf> {
         let driver = self.player.as_ref().and_then(|p| p.driver.as_ref());
         let walking = || self.session.on_foot.as_ref()?.figure.as_ref();
         crate::driver::character::told()
