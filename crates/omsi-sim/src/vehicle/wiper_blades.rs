@@ -25,16 +25,17 @@ pub struct Blade {
 /// The wiper blades of `ty`: the meshes a wiper variable turns, named as a wiper (not its
 /// switch, its motor or the washer), a separate blade before an arm the blade is not part
 /// of; where no mesh is named so, the ones that move as a blade does (`moved_blades`).
-/// Found once per type.
+/// Found once per type (a file read anew may have other meshes).
 pub fn blades(ty: &VehicleType) -> Arc<Vec<Blade>> {
-    static CACHE: std::sync::OnceLock<parking_lot::Mutex<HashMap<PathBuf, Arc<Vec<Blade>>>>> =
-        std::sync::OnceLock::new();
+    type Found = HashMap<(PathBuf, usize), Arc<Vec<Blade>>>;
+    static CACHE: std::sync::OnceLock<parking_lot::Mutex<Found>> = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(|| parking_lot::Mutex::new(HashMap::new()));
-    if let Some(b) = cache.lock().get(&ty.def.path) {
+    let key = (ty.def.path.clone(), ty.meshes.len());
+    if let Some(b) = cache.lock().get(&key) {
         return b.clone();
     }
     let found = Arc::new(find_blades(ty));
-    cache.lock().insert(ty.def.path.clone(), found.clone());
+    cache.lock().insert(key, found.clone());
     found
 }
 
@@ -682,6 +683,19 @@ mod tests {
             ],
         );
         assert_eq!(citelis, [1, 3]);
+    }
+
+    #[test]
+    fn a_bus_read_anew_with_fewer_meshes_gets_blades_of_its_own() {
+        let arm = ("body.o3d", &[][..], 1.0, None);
+        let blade = ("wiper.o3d", &["wiperpos"][..], 1.0, None);
+        let read = |meshes: &[(&str, &[&str], f32, Option<&str>)]| {
+            let mut ty = bus(meshes);
+            ty.def.path = PathBuf::from("read_anew.bus");
+            blades(&ty).iter().map(|b| b.mesh).collect::<Vec<_>>()
+        };
+        assert_eq!(read(&[arm, blade]), [1]);
+        assert_eq!(read(&[blade]), [0]);
     }
 
     /// The meshes of real buses, as their model files list them (#4924).

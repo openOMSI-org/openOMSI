@@ -542,8 +542,8 @@ impl PlayerDuty {
         self.next_stop = stop.min(last);
         self.left_late = (self.next_stop > 0).then_some(0.0);
         self.done = self.next_stop == last
-            && self.trip().stops[last]
-                .position
+            && (self.trip().stops.get(last))
+                .and_then(|s| s.position)
                 .is_some_and(|p| (p - pos).length() < AT_STOP);
         self.placed = true;
         self.picked = true;
