@@ -144,6 +144,22 @@ fn own_state() -> Option<PathBuf> {
     (pid.parse::<u32>().ok()? == std::process::id()).then(|| PathBuf::from(path))
 }
 
+// (a watcher may still be reading the state of a launcher that has just ended, hence the age)
+fn drop_old_states(guard: &std::path::Path, age: std::time::Duration) {
+    for e in std::fs::read_dir(guard).into_iter().flatten().flatten() {
+        let name = e.file_name();
+        let pid = (name.to_str())
+            .and_then(|n| n.strip_prefix("start-")?.strip_suffix(".state"))
+            .and_then(|n| n.parse::<u32>().ok());
+        let old = (e.metadata().and_then(|m| m.modified()).ok())
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|t| t >= age);
+        if old && pid.is_some_and(|pid| !process::alive(pid)) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// A start of `kind` begins: the journal notes it, and a launcher start gets its watcher - or,
 /// when this version already failed here (or the project lists it as broken), is healed right
 /// now, before any window. Call it as early as possible (for the launcher: first thing in
@@ -169,7 +185,9 @@ pub fn start(kind: Kind) -> bool {
         }
     }
     let pid = std::process::id();
-    let state = omsi_platform::recovery::guard_dir().join(format!("start-{pid}.state"));
+    let guard = omsi_platform::recovery::guard_dir();
+    drop_old_states(&guard, std::time::Duration::from_secs(24 * 3600));
+    let state = guard.join(format!("start-{pid}.state"));
     let _ = std::fs::write(&state, "begun");
     journal::update(|j| j.begin(kind, version, omsi_platform::BUILD, pid));
     // SAFETY of the environment: called first thing in `main`, before any other thread
@@ -258,5 +276,28 @@ mod utf8_log_tests {
         assert_eq!(log_tail("abcdef"), "def");
         assert_eq!(log_tail("a€bb"), "bb");
         assert_eq!(log_tail(""), "");
+    }
+}
+
+#[cfg(test)]
+mod old_state_tests {
+    use super::drop_old_states;
+    use std::time::Duration;
+
+    #[test]
+    fn only_old_states_of_ended_programs_go() {
+        let dir = std::env::temp_dir().join(format!("omsi_states_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ended = dir.join("start-0.state");
+        let running = dir.join(format!("start-{}.state", std::process::id()));
+        let journal = dir.join("starts.json");
+        for file in [&ended, &running, &journal] {
+            std::fs::write(file, "healthy").unwrap();
+        }
+        drop_old_states(&dir, Duration::from_secs(3600));
+        assert!(ended.exists());
+        drop_old_states(&dir, Duration::ZERO);
+        assert!(!ended.exists() && running.exists() && journal.exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

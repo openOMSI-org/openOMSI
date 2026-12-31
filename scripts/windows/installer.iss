@@ -53,6 +53,9 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonc
 ; outside the installation log: uninstalling must not remove a player's mods or saves.
 Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: ".openomsi-files,.openomsi-previous,\.openomsi-update\*,*.old-update,*.bad-update,*.lnk"
 
+[InstallDelete]
+Type: files; Name: "{app}\openomsi-launcher.exe"
+
 [Icons]
 Name: "{group}\openOMSI"; Filename: "{app}\openomsi.exe"; IconFilename: "{app}\openomsi.exe"
 Name: "{userdesktop}\openOMSI"; Filename: "{app}\openomsi.exe"; Tasks: desktopicon
