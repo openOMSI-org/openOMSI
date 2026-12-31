@@ -125,5 +125,11 @@ fn vertical_gap_and_self_key_and_crosswind_behave_physically() {
     let mut rev_em = car(3, DVec3::new(0.0, -18.2, 0.0), 13.9);
     rev_em.vel = -Vec3::Y * 13.9;
     rev_em.wet_road = 1.0;
-    assert!(deposit_from(&rx, &rev_em, Vec3::ZERO).any());
+    let mut follower = bus(0, DVec3::ZERO, 13.9);
+    follower.forward = -Vec3::Y;
+    follower.right = -Vec3::X;
+    follower.vel = -Vec3::Y * 13.9;
+    assert!(deposit_from(&follower, &rev_em, Vec3::ZERO).front > 0.0);
+    rev_em.vel = Vec3::Y * 13.9;
+    assert!(!deposit_from(&follower, &rev_em, Vec3::ZERO).any());
 }

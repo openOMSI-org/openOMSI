@@ -175,15 +175,11 @@ impl VehicleDirt {
 
     /// Whether there is anything to draw.
     pub fn any(&self) -> bool {
-        self.spray
-            + self.film
-            + self.dust
-            + self.front
-            + self.left_side
-            + self.right_side
-            + self.wet
-            + self.snow
-            > 1e-3
+        let thrown: f32 = [self.front, self.left_side, self.right_side]
+            .iter()
+            .map(|x| x.max(0.0))
+            .sum();
+        self.spray + self.film + self.dust + thrown + self.wet + self.snow > 1e-3
     }
 }
 
