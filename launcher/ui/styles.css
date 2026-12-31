@@ -109,6 +109,15 @@ img { -webkit-user-drag: none; }
 
 #app { height: 100%; }
 .shell { display: flex; height: 100%; }
+.framed { --list-room: 292px; }
+.framed #app { display: flex; flex-direction: column; }
+.framed :is(.shell, .splash) { flex: 1; min-height: 0; }
+.framed .overlay { top: 32px; }
+.titlebar { flex: none; display: flex; justify-content: flex-end; height: 32px; background: var(--sidebar); color: var(--text-2); }
+.titlebar button { display: grid; place-items: center; width: 46px; height: 100%; background: transparent; }
+.titlebar button:hover { background: var(--surface-3); color: var(--text); }
+.titlebar button:focus-visible { outline-offset: -2px; }
+.titlebar .close:hover { background: #c42b1c; color: #fff; }
 
 .sidebar {
   width: var(--sidebar-w);

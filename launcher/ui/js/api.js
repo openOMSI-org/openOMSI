@@ -63,7 +63,7 @@ export function call(cmd, args = {}) {
   });
 }
 
-export const closeWindow = () => tauri.window.getCurrentWindow().close();
+export const ownWindow = () => tauri.window.getCurrentWindow();
 
 /** Listen to an event of the launcher's (returns the function that stops listening). */
 export function on(event, fn) {

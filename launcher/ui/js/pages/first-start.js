@@ -3,7 +3,7 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import { S, set, toast, remember, useStore } from '../store.js';
 import { t } from '../i18n.js';
-import { call, closeWindow, inTauri } from '../api.js';
+import { call, ownWindow, inTauri } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Notice, Select, Spinner } from '../ui.js';
 import { cached, curBus, loadContent, mapName, saveSettings, start } from '../data.js';
@@ -150,7 +150,7 @@ export function FirstStart() {
   const canDrive = ready && s.maps?.length > 0 && s.vehicles?.length > 0 && !!curBus();
   return html`<div class=${'fs' + (inTauri ? ' fs-window' : '')}>
     <main class="fs-card">
-      ${inTauri && html`<button type="button" class="fs-close" title=${t('Close')} aria-label=${t('Close')} onClick=${closeWindow}><${Icon} name="x" size=${18} /></button>`}
+      ${inTauri && html`<button type="button" class="fs-close" title=${t('Close')} aria-label=${t('Close')} onClick=${() => ownWindow().close()}><${Icon} name="x" size=${18} /></button>`}
       <div class="fs-banner" data-tauri-drag-region="deep"><img src="first-start.jpg" alt="" /><${PhotoCredit} class="home-credit" photo=${BANNER} /></div>
       <header class="fs-head" data-tauri-drag-region="deep">
         <img class="fs-logo" src="logo.svg" alt="" />

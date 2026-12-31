@@ -5,6 +5,8 @@ use tauri::LogicalSize;
 const MIN: LogicalSize<f64> = LogicalSize::new(960.0, 620.0);
 const ASSISTANT: LogicalSize<f64> = LogicalSize::new(830.0, 650.0);
 
+const SYSTEM_FRAME: bool = cfg!(target_os = "macos");
+
 static IN_ASSISTANT: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -76,6 +78,7 @@ pub fn shape<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     builder
         .inner_size(size.width.into(), size.height.into())
         .min_inner_size(MIN.width, MIN.height)
+        .decorations(SYSTEM_FRAME)
         .maximized(size.maximized && !crate::selftest())
 }
 
@@ -97,7 +100,7 @@ pub fn set_assistant(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<(
         return window.center();
     }
     let size = load_from(&path());
-    window.set_decorations(true)?;
+    window.set_decorations(SYSTEM_FRAME)?;
     window.set_resizable(true)?;
     window.set_min_size(Some(MIN))?;
     window.set_size(LogicalSize::new(size.width, size.height))?;

@@ -287,9 +287,13 @@ fn page_ready() {
 /// An error in the page (`ui/js/page-guard.js`), into launcher.log: a script this web view
 /// cannot run leaves an empty window, and the log then says which (#2713).
 #[tauri::command]
-fn page_error(what: String) {
+fn page_error(window: tauri::WebviewWindow, what: String) {
     let what: String = what.chars().take(500).collect();
     core::log_to_file(&format!("webview: page error: {what}"));
+    // (the page draws the title bar: without a page the system's own has to close the window)
+    if !crate::PAGE_READY.load(std::sync::atomic::Ordering::Relaxed) {
+        let _ = window.set_decorations(true);
+    }
 }
 
 /// The page's self-check is over: its report on stdout, and the program ends (failed checks:
