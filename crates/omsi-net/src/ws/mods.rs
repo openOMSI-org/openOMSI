@@ -7,6 +7,9 @@ use std::io::Read;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+#[path = "mods_hash.rs"]
+pub(super) mod mods_hash;
+
 /// A bus, a map, or a folder of objects, splines or vehicles.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -75,7 +78,7 @@ impl SessionMods {
     /// What another machine told, without what is no path and what is too much.
     fn checked(mut self) -> SessionMods {
         let clean = |m: &mut SessionMod| {
-            if !super::mods_hash::is_folder_hash(&m.hash) {
+            if !mods_hash::is_folder_hash(&m.hash) {
                 m.hash.clear();
             }
         };

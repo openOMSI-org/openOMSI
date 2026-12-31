@@ -23,7 +23,7 @@ fn is_sha256_hex(s: &str) -> bool {
 
 pub fn mod_folder(path: &str) -> Option<String> {
     let norm = path.replace('\\', "/");
-    if !super::mods::plain_path(&norm) {
+    if !super::plain_path(&norm) {
         return None;
     }
     let mut parts = norm.split('/');

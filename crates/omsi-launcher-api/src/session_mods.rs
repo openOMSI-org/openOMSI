@@ -5,7 +5,9 @@ use crate::{Answer, arg};
 use omsi_cfg::share_permission::{self, clean_link, clean_name};
 use omsi_net::ws::{SessionMod, folder_hash, is_folder_hash, mod_folder};
 use serde_json::{Value, json};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -73,7 +75,8 @@ fn cached_or_queue(folder: &str, refresh: bool) -> Option<String> {
 }
 
 fn run_hash_worker() {
-    let mut file_cache: HashMap<(std::path::PathBuf, u64, u64), String> = HashMap::new();
+    // (both closures below reach it: one looks up, the other stores)
+    let file_cache: RefCell<HashMap<(PathBuf, u64, u64), String>> = RefCell::default();
     loop {
         let Some(folder) = with_cache(|s| s.queue.pop_front()) else {
             with_cache(|s| s.running = false);
@@ -83,10 +86,14 @@ fn run_hash_worker() {
             .and_then(|f| {
                 folder_hash(
                     &f,
-                    |p, len, mtime| file_cache.get(&(p.to_path_buf(), len, mtime)).cloned(),
+                    |p, len, mtime| {
+                        let cache = file_cache.borrow();
+                        cache.get(&(p.to_path_buf(), len, mtime)).cloned()
+                    },
                     |p, len, mtime, h| {
-                        if file_cache.len() < 100_000 {
-                            file_cache.insert((p.to_path_buf(), len, mtime), h.to_string());
+                        let mut cache = file_cache.borrow_mut();
+                        if cache.len() < 100_000 {
+                            cache.insert((p.to_path_buf(), len, mtime), h.to_string());
                         }
                     },
                 )
