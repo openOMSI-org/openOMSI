@@ -467,4 +467,5 @@ impl VehicleInstance {
 }
 
 #[cfg(test)]
+#[path = "extended_vars_tests.rs"]
 mod extended_vars_tests;

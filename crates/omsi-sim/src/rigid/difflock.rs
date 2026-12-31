@@ -109,4 +109,5 @@ impl RigidBody {
 }
 
 #[cfg(test)]
+#[path = "difflock_tests.rs"]
 mod difflock_tests;

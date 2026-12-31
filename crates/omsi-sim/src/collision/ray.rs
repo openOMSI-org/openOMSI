@@ -123,4 +123,5 @@ impl CollisionWorld {
 }
 
 #[cfg(test)]
+#[path = "ray_tests.rs"]
 mod ray_tests;

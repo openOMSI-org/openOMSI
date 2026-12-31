@@ -344,4 +344,5 @@ impl VehicleHost {
 }
 
 #[cfg(test)]
+#[path = "extended_tests.rs"]
 mod extended_tests;
