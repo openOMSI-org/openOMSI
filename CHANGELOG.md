@@ -700,7 +700,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with a Mali-G57 in light mode draws 16 % more.
 - **More frames in Vanilla and Vanilla+ on Windows and Linux**: what stands behind something else is no longer
   shaded, in pictures of 1280x720 and more. Together with the change above, Berlin-Spandau by day draws 21 to
-  25 % more frames at the wheel on a laptop with an RTX 3050 Ti. In rain nothing changes.
+  25 % more frames at the wheel on a laptop with an RTX 3050 Ti, and some 10 % in the rain.
+- **No more jerk when the rain starts**: the game no longer stands still for a quarter of a second
+  while it writes its prepared shaders to the disk.
 - **Windows: a shorter first start after an update** with DirectX 12: a shader used in several places is compiled
   once. On the same laptop the map was ready after 22 seconds instead of 36.
 - **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
