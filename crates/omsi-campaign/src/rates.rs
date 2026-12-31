@@ -1,6 +1,6 @@
 //! Every price and every rate of the career, in one place.
 
-use super::{Campaign, Difficulty};
+use super::{Campaign, Difficulty, Firm};
 use serde::Serialize;
 
 pub const OWNER_SAVINGS: i64 = 9_000;
@@ -95,7 +95,7 @@ pub struct Prices {
 
 impl Prices {
     pub fn of(c: &Campaign) -> Prices {
-        let workshop = c.firm.as_ref().is_some_and(|f| f.has_workshop());
+        let firm = c.firm.as_ref();
         Prices {
             place: PLACE,
             workshop: WORKSHOP,
@@ -104,12 +104,8 @@ impl Prices {
             training: TRAINING,
             wash: WASH,
             inspection: INSPECTION,
-            repair_point: if workshop {
-                REPAIR_POINT / 2
-            } else {
-                REPAIR_POINT
-            },
-            credit: c.firm.as_ref().map_or(0, |f| f.credit()),
+            repair_point: firm.map_or(REPAIR_POINT, Firm::repair_point),
+            credit: firm.map_or(0, Firm::credit),
         }
     }
 }

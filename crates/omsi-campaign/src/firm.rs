@@ -1,4 +1,4 @@
-//! The player's company: depots, buses, drivers, line contracts and tenders. Its name, its
+//! A company: depots, buses, drivers, line contracts and tenders. Its name, its
 //! colours and its logo are a company of `omsi-company`, linked by its id.
 
 use super::day::{Dice, after, number, weekday};
@@ -207,6 +207,10 @@ impl Firm {
         self.depots.iter().any(|d| d.workshop)
     }
 
+    pub fn repair_point(&self) -> i64 {
+        REPAIR_POINT / if self.has_workshop() { 2 } else { 1 }
+    }
+
     pub fn places(&self) -> u32 {
         self.depots.iter().map(|d| d.places).sum()
     }
@@ -261,24 +265,39 @@ fn contract_for(d: &mut Dice, id: String, l: &LineFact, today: &str) -> Contract
     }
 }
 
-impl Campaign {
-    pub fn can_found(&self) -> bool {
-        self.firm.is_none()
-            && self.active.is_none()
-            && self.chapter >= 3
-            && self.flags.contains("licence")
-    }
+/// A company at work: who acts, on which day, and what it has in its purse. What they do is
+/// written into `entries` and `notes`, for whoever keeps the company.
+#[derive(Clone, Default, Debug)]
+pub struct Office {
+    pub firm: Firm,
+    pub today: String,
+    pub by: String,
+    pub money: i64,
+    pub seed: u64,
+    pub difficulty: Difficulty,
+    /// How far the company may go: a second depot from 5, tenders from 6.
+    pub chapter: u8,
+    pub lines: Vec<LineFact>,
+    pub entries: Vec<Entry>,
+    pub notes: Vec<Note>,
+}
 
-    pub fn found(&mut self, company: &str, depot: &str, models: &[Model]) -> Result<()> {
-        if !self.can_found() {
-            bail!("A company of your own comes with the fourth chapter");
-        }
+/// What the town knows of the owner when a new week opens.
+pub struct Standing<'a> {
+    pub home: &'a str,
+    pub trust: i32,
+    /// A trainee the owner has taught, and how much: they apply first.
+    pub trainee: Option<(&'a str, i32)>,
+}
+
+impl Office {
+    pub fn found(company: &str, depot: &str, today: &str) -> Firm {
         let mut f = Firm {
             company: company.into(),
-            founded: self.date.clone(),
+            founded: today.into(),
             image: 50.0,
             week: Week {
-                from: self.date.clone(),
+                from: today.into(),
                 ..Default::default()
             },
             ..Default::default()
@@ -290,29 +309,42 @@ impl Campaign {
             places: DEPOT_PLACES,
             ..Default::default()
         });
-        self.firm = Some(f);
-        self.chapter = 4;
-        self.morning = None;
-        self.say(Note::new("tutor", "chapter.4"));
-        self.say(Note::new("rival", "rival.hello"));
-        self.office_week(models);
+        f
+    }
+
+    fn book(&mut self, kind: &str, by: &str, amount: i64, about: &str) {
+        let e = Entry {
+            date: self.today.clone(),
+            kind: kind.into(),
+            amount,
+            about: about.into(),
+            by: by.into(),
+            company: self.firm.company.clone(),
+        };
+        self.money += amount;
+        self.firm.count(&e);
+        self.entries.push(e);
+    }
+
+    fn pay_for(&mut self, kind: &str, amount: i64, about: &str) -> Result<()> {
+        if self.money < amount {
+            bail!("There is not enough money for this");
+        }
+        let by = self.by.clone();
+        self.book(kind, &by, -amount, about);
         Ok(())
     }
 
-    fn firm_mut(&mut self) -> Result<&mut Firm> {
-        self.firm
-            .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("There is no company yet"))
+    fn dice(&self, question: &str) -> Dice {
+        Dice::new(self.seed, &self.today, question)
     }
 
     /// The office on a Monday: buses for sale, people looking for work, lines on offer.
-    pub(crate) fn office_week(&mut self, models: &[Model]) {
-        let (today, chapter, trust) = (self.date.clone(), self.chapter, self.trust);
-        let facts = self.lines.clone();
+    pub fn open_week(&mut self, models: &[Model], known: &Standing) {
+        let (today, chapter, trust) = (self.today.clone(), self.chapter, known.trust);
         let mut d = self.dice("office");
-        let trainee = self.cast.trainee.clone();
-        let taught = self.reputation.get("taught").copied().unwrap_or(0);
-        let Some(f) = self.firm.as_mut() else { return };
+        let facts = &self.lines;
+        let f = &mut self.firm;
         f.market.clear();
         for k in 0..6 {
             let electric = f.depots.iter().any(|s| s.chargers);
@@ -365,13 +397,15 @@ impl Campaign {
                 ..Default::default()
             });
         }
-        if taught > 0 && !f.staff.iter().any(|s| s.trainee) {
+        if let Some((trainee, taught)) =
+            known.trainee.filter(|_| !f.staff.iter().any(|s| s.trainee))
+        {
             let id = f.id("driver");
             f.applicants.insert(
                 0,
                 Driver {
                     id,
-                    name: trainee,
+                    name: trainee.into(),
                     character: "careful".into(),
                     skill: 40.0 + f64::from(taught),
                     morale: 95.0,
@@ -383,7 +417,7 @@ impl Campaign {
                 },
             );
         }
-        let home = map_key(&self.map);
+        let home = map_key(known.home);
         let taken = |f: &Firm, l: &LineFact| {
             f.contract_on(&l.map, &l.line).is_some()
                 || f.tenders
@@ -439,8 +473,8 @@ impl Campaign {
 
     /// Buy or lease a bus of the market; the new bus, for the launcher to put in the depot.
     pub fn buy_bus(&mut self, lot: &str) -> Result<Bus> {
-        let today = self.date.clone();
-        let f = self.firm_mut()?;
+        let today = self.today.clone();
+        let f = &mut self.firm;
         let Some(l) = f.market.iter().find(|l| l.id == lot).cloned() else {
             bail!("This bus is sold");
         };
@@ -456,7 +490,7 @@ impl Campaign {
             l.price,
             &l.model.name,
         )?;
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         f.market.retain(|x| x.id != lot);
         let bus = Bus {
             id: f.id("bus"),
@@ -471,20 +505,12 @@ impl Campaign {
             ..Default::default()
         };
         f.buses.push(bus.clone());
-        let buses = f.buses.len() as u32;
-        self.stats.most_buses = self.stats.most_buses.max(buses);
-        self.morning = None;
-        self.advance();
         Ok(bus)
     }
 
     /// The bus of the player's depot, and of the company's fleet, a bus of the company is.
     pub fn link_bus(&mut self, id: &str, depot_bus: &str, fleet_entry: &str) {
-        if let Some(b) = self
-            .firm
-            .as_mut()
-            .and_then(|f| f.buses.iter_mut().find(|b| b.id == id))
-        {
+        if let Some(b) = self.firm.buses.iter_mut().find(|b| b.id == id) {
             b.depot_bus = depot_bus.into();
             b.fleet_entry = fleet_entry.into();
         }
@@ -493,11 +519,8 @@ impl Campaign {
     /// Sell a bus or give a leased one back; it is returned for the launcher to take it out of
     /// the depot.
     pub fn sell_bus(&mut self, id: &str) -> Result<Bus> {
-        if self.active.as_ref().is_some_and(|a| a.bus == id) {
-            bail!("End the shift you are driving first");
-        }
-        let by = self.player.id.clone();
-        let f = self.firm_mut()?;
+        let by = self.by.clone();
+        let f = &mut self.firm;
         let Some(k) = f.buses.iter().position(|b| b.id == id) else {
             bail!("This bus is not there any more");
         };
@@ -508,15 +531,14 @@ impl Campaign {
         if b.worth() > 0 {
             self.book("sale", &by, b.worth(), &b.model.name);
         }
-        self.morning = None;
         Ok(b)
     }
 
     /// "wash", "repair" or "inspect"; the bus, for the launcher to do the same in the depot.
     pub fn service_bus(&mut self, id: &str, what: &str) -> Result<Bus> {
-        let today = self.date.clone();
-        let point = Prices::of(self).repair_point;
-        let Some(b) = self.firm_mut()?.bus(id).cloned() else {
+        let today = self.today.clone();
+        let point = self.firm.repair_point();
+        let Some(b) = self.firm.bus(id).cloned() else {
             bail!("This bus is not there any more");
         };
         let price = match what {
@@ -526,7 +548,7 @@ impl Campaign {
             _ => bail!("The workshop does not know this work"),
         };
         self.pay_for("maintenance", price, &b.model.name)?;
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         let Some(b) = f.buses.iter_mut().find(|b| b.id == id) else {
             bail!("This bus is not there any more");
         };
@@ -539,25 +561,22 @@ impl Campaign {
             }
         }
         let b = b.clone();
-        self.morning = None;
         Ok(b)
     }
 
     pub fn hire(&mut self, id: &str) -> Result<()> {
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         let Some(k) = f.applicants.iter().position(|a| a.id == id) else {
             bail!("This driver has found work elsewhere");
         };
         let mut a = f.applicants.remove(k);
         a.hours = a.wants.clone();
         f.staff.push(a);
-        let staff = f.staff.len() as u32;
-        self.stats.most_staff = self.stats.most_staff.max(staff);
         Ok(())
     }
 
     pub fn dismiss(&mut self, id: &str) -> Result<()> {
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         let Some(k) = f.staff.iter().position(|a| a.id == id) else {
             bail!("This driver is not there any more");
         };
@@ -565,14 +584,14 @@ impl Campaign {
         for s in &mut f.staff {
             s.morale = (s.morale - 4.0).max(0.0);
         }
-        let by = self.player.id.clone();
+        let by = self.by.clone();
         self.book("wages", &by, -gone.wage * 5, &gone.name);
         Ok(())
     }
 
     /// Give a driver a contract, a bus and hours; a bus has one driver on the same hours.
     pub fn assign(&mut self, id: &str, contract: &str, bus: &str, hours: &str) -> Result<()> {
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         if !contract.is_empty() && !f.contracts.iter().any(|c| c.id == contract) {
             bail!("This contract is over");
         }
@@ -599,7 +618,7 @@ impl Campaign {
 
     /// "train", "raise" or "leave": a course, more pay, a paid day off.
     pub fn care(&mut self, id: &str, what: &str) -> Result<()> {
-        let Some(s) = self.firm_mut()?.staff.iter().find(|s| s.id == id).cloned() else {
+        let Some(s) = self.firm.staff.iter().find(|s| s.id == id).cloned() else {
             bail!("This driver is not there any more");
         };
         match what {
@@ -610,7 +629,7 @@ impl Campaign {
             "raise" => {}
             _ => bail!("There is nothing to do for this driver"),
         }
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         for s in f.staff.iter_mut().filter(|s| s.id == id) {
             match what {
                 "train" => s.skill = (s.skill + 6.0).min(95.0),
@@ -626,8 +645,8 @@ impl Campaign {
 
     /// Sign a line offered; the trips it wants begin with the week that runs.
     pub fn sign(&mut self, offer: &str) -> Result<()> {
-        let today = self.date.clone();
-        let f = self.firm_mut()?;
+        let today = self.today.clone();
+        let f = &mut self.firm;
         let Some(k) = f.offers.iter().position(|c| c.id == offer) else {
             bail!("This contract is not on offer any more");
         };
@@ -639,13 +658,12 @@ impl Campaign {
         // (a week begun asks only for the days it has left)
         c.done_week = c.trips_week * weekday(&today) as u32 / 7;
         f.contracts.push(c);
-        self.advance();
         Ok(())
     }
 
     pub fn give_up(&mut self, contract: &str) -> Result<()> {
-        let by = self.player.id.clone();
-        let f = self.firm_mut()?;
+        let by = self.by.clone();
+        let f = &mut self.firm;
         let Some(k) = f.contracts.iter().position(|c| c.id == contract) else {
             bail!("This contract is over");
         };
@@ -662,7 +680,7 @@ impl Campaign {
         if !matches!(bid, "low" | "fair" | "high" | "") {
             bail!("A bid is low, fair or high");
         }
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         let Some(t) = f.tenders.iter_mut().find(|t| t.id == tender) else {
             bail!("This tender is closed");
         };
@@ -672,8 +690,8 @@ impl Campaign {
 
     /// Borrow, or give back when negative.
     pub fn borrow(&mut self, amount: i64) -> Result<()> {
-        let (money, by) = (self.money, self.player.id.clone());
-        let f = self.firm_mut()?;
+        let (money, by) = (self.money, self.by.clone());
+        let f = &mut self.firm;
         if amount > f.credit() {
             bail!("The bank does not lend that much");
         }
@@ -689,7 +707,7 @@ impl Campaign {
     /// "place", "workshop" or "chargers" for a depot, or a "depot" more.
     pub fn build(&mut self, site: &str, what: &str, name: &str) -> Result<()> {
         let chapter = self.chapter;
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         let Some(s) = f.depots.iter().find(|s| s.id == site || what == "depot") else {
             bail!("This depot is not there any more");
         };
@@ -706,7 +724,7 @@ impl Campaign {
             _ => bail!("Nobody builds this"),
         };
         self.pay_for("building", price, name)?;
-        let f = self.firm_mut()?;
+        let f = &mut self.firm;
         if what == "depot" {
             let id = f.id("depot");
             f.depots.push(Site {
@@ -728,10 +746,10 @@ impl Campaign {
     }
 
     /// The owner's own trips: they count for the contract, and the bus has done them.
-    pub(crate) fn own_trips(&mut self, a: &Active, counted: &[&Driven]) {
+    pub fn own_trips(&mut self, a: &Active, counted: &[&Driven]) {
         let key = line_key(&a.shift.map, &a.shift.line);
         let mut energy = 0;
-        let Some(f) = self.firm.as_mut() else { return };
+        let f = &mut self.firm;
         if let Some(c) = f
             .contracts
             .iter_mut()
@@ -761,17 +779,17 @@ impl Campaign {
             }
         }
         if energy > 0 {
-            let by = self.player.id.clone();
+            let by = self.by.clone();
             self.book("energy", &by, -energy, &a.shift.line);
         }
     }
 
     /// The hired drivers' day: it takes no time of the player's.
-    pub(crate) fn fleet_day(&mut self) -> Option<FleetDay> {
-        let (today, seed, risk) = (self.date.clone(), self.seed, self.difficulty.breakdowns());
-        let facts = self.lines.clone();
+    pub fn fleet_day(&mut self) -> FleetDay {
+        let (today, seed, risk) = (self.today.clone(), self.seed, self.difficulty.breakdowns());
+        let facts = &self.lines;
         let wd = weekday(&today) as u64;
-        let f = self.firm.as_mut()?;
+        let f = &mut self.firm;
         let mut day = FleetDay::default();
         let mut booked: Vec<(&str, String, i64, String)> = Vec::new();
         let mut marks = (0.0, 0u32);
@@ -853,16 +871,17 @@ impl Campaign {
             }
         }
         for name in &day.broken {
-            self.say(Note::new("workshop", "workshop.broken").with("bus", name));
+            self.notes
+                .push(Note::new("workshop", "workshop.broken").with("bus", name));
         }
         day.mark = (marks.1 > 0).then(|| marks.0 / f64::from(marks.1));
-        Some(day)
+        day
     }
 
     /// Sunday evening: rents, leases, the bank, the contracts and the tenders.
-    pub(crate) fn close_week(&mut self) -> Option<Week> {
-        let by = self.player.id.clone();
-        let f = self.firm.as_ref()?;
+    pub fn close_week(&mut self, reputation: impl Fn(&str, &str) -> i32, rival: &str) -> Week {
+        let by = self.by.clone();
+        let f = &self.firm;
         let rent = f.depots.len() as i64 * DEPOT_RENT;
         let lease: i64 = f.buses.iter().filter(|b| b.leased).map(|b| b.price).sum();
         let interest = (f.loan as f64 * LOAN_INTEREST).ceil() as i64;
@@ -876,14 +895,14 @@ impl Campaign {
         }
         if back > 0 {
             self.book("loan", &by, -back, "");
-            self.firm.as_mut()?.loan -= back;
+            self.firm.loan -= back;
         }
         self.close_contracts();
-        self.close_tenders();
+        self.close_tenders(rival);
         self.resignations();
-        let today = self.date.clone();
-        let reputation = self.mean_reputation();
-        let f = self.firm.as_mut()?;
+        let today = self.today.clone();
+        let reputation = self.mean_reputation(reputation);
+        let f = &mut self.firm;
         let n = f.buses.len().max(1) as f64;
         let state = f
             .buses
@@ -905,20 +924,24 @@ impl Campaign {
         f.red_weeks = if self.money < 0 { f.red_weeks + 1 } else { 0 };
         let red = f.red_weeks;
         if red > 0 {
-            self.say(Note::new("bank", "bank.red").with("weeks", red));
+            self.notes
+                .push(Note::new("bank", "bank.red").with("weeks", red));
         }
-        if self.difficulty.red_weeks().is_some_and(|w| red >= w) {
-            self.bankrupt();
-        }
-        Some(week)
+        week
     }
 
-    fn mean_reputation(&self) -> f64 {
-        let f = self.firm.as_ref();
-        let all: Vec<f64> = f
+    /// Whether the bank closes the company.
+    pub fn is_bankrupt(&self) -> bool {
+        let limit = self.difficulty.red_weeks();
+        limit.is_some_and(|w| self.firm.red_weeks >= w)
+    }
+
+    fn mean_reputation(&self, reputation: impl Fn(&str, &str) -> i32) -> f64 {
+        let all: Vec<f64> = self
+            .firm
+            .contracts
             .iter()
-            .flat_map(|f| &f.contracts)
-            .map(|c| f64::from(self.reputation_of(&c.map, &c.line)).max(c.mean().unwrap_or(0.0)))
+            .map(|c| f64::from(reputation(&c.map, &c.line)).max(c.mean().unwrap_or(0.0)))
             .collect();
         if all.is_empty() {
             return 40.0;
@@ -927,8 +950,8 @@ impl Campaign {
     }
 
     fn close_contracts(&mut self) {
-        let (today, by) = (self.date.clone(), self.player.id.clone());
-        let Some(f) = self.firm.as_mut() else { return };
+        let (today, by) = (self.today.clone(), self.by.clone());
+        let f = &mut self.firm;
         let mut booked = Vec::new();
         let mut notes = Vec::new();
         for c in &mut f.contracts {
@@ -950,7 +973,6 @@ impl Campaign {
             booked.push((money, c.line.clone()));
             f.image = (f.image + if kept { 4.0 } else { -6.0 }).clamp(0.0, 100.0);
             f.kept += u32::from(kept);
-            self.stats.contracts_kept += u32::from(kept);
             notes.push(
                 Note::new("town", kind)
                     .with("line", &c.line)
@@ -969,15 +991,14 @@ impl Campaign {
             self.book(kind, &by, amount, &line);
         }
         for n in notes {
-            self.say(n);
+            self.notes.push(n);
         }
     }
 
-    fn close_tenders(&mut self) {
-        let today = self.date.clone();
+    fn close_tenders(&mut self, rival: &str) {
+        let today = self.today.clone();
         let mut d = self.dice("tender");
-        let rival = self.cast.rival.clone();
-        let Some(f) = self.firm.as_mut() else { return };
+        let f = &mut self.firm;
         let (closed, open): (Vec<Tender>, Vec<Tender>) = f
             .tenders
             .drain(..)
@@ -997,7 +1018,7 @@ impl Campaign {
             notes.push(
                 Note::new(if won { "town" } else { "rival" }, kind)
                     .with("lines", lines.join(", "))
-                    .with("name", &rival),
+                    .with("name", rival),
             );
             if won {
                 f.contracts.extend(t.lines.into_iter().map(|mut c| {
@@ -1008,27 +1029,18 @@ impl Campaign {
             }
         }
         for n in notes {
-            self.say(n);
+            self.notes.push(n);
         }
     }
 
     fn resignations(&mut self) {
-        let Some(f) = self.firm.as_mut() else { return };
+        let f = &mut self.firm;
         let (gone, stay): (Vec<Driver>, Vec<Driver>) =
             f.staff.drain(..).partition(|s| s.morale <= 5.0);
         f.staff = stay;
         for s in gone {
-            self.say(Note::new("staff", "staff.left").with("name", &s.name));
+            self.notes
+                .push(Note::new("staff", "staff.left").with("name", &s.name));
         }
-    }
-
-    /// The company closes; the driver, what they know and who knows them stay.
-    fn bankrupt(&mut self) {
-        self.firm = None;
-        self.chapter = 3;
-        self.money = 0;
-        self.morning = None;
-        self.flags.insert("bankrupt".into());
-        self.say(Note::new("tutor", "tutor.bankrupt"));
     }
 }

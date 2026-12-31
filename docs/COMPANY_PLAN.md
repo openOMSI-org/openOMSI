@@ -140,8 +140,8 @@ The company adds no new way for files to travel. A game that a player hosts send
 
 Two facts in the code shape the work:
 
-- `firm.rs` is written as methods of the solo `Campaign`: one player, one purse. A company with members
-  cannot use it as it is.
+- `firm.rs` holds the rules of a company (`Office`): who acts, on which day, from which purse. The solo career
+  uses it through `owner.rs`; a company with members will use it directly.
 - `depot_visit.rs` parks no company buses when the game is in a multiplayer session.
 
 ## What is missing
@@ -185,12 +185,14 @@ Each stage is useful by itself and is one pull request, or a few that follow eac
 - [ ] Tell @arthurbritol about this plan, so that nobody works on the earlier design in vain.
 
 ### 1. A company that does not need the solo career
-- [ ] Take the company's rules out of `Campaign`: every action says who acts, and the company has its
+- [x] Take the company's rules out of `Campaign`: every action says who acts, and the company has its
       own purse, date and journal.
-- [ ] The solo career uses the same code; an existing `career.json` loads unchanged.
-- [ ] Tests: the same actions give the same figures before and after.
+- [x] The solo career uses the same code; an existing `career.json` loads unchanged.
+- [x] Tests: the same actions give the same figures before and after.
 
-*Done when* nothing has changed for the player.
+*Done when* nothing has changed for the player. The old and the new code played the same six careers of 420 days
+(three difficulties, rich and poor) with the same result, byte for byte. A contract's reputation and the rival's name
+are still told by whoever keeps the company (`omsi_campaign::Office`).
 
 ### 2. Members and the company service
 - [ ] A small service keeps the companies, built like the friends list (`services/friends`): saved safely, backed
