@@ -5693,3 +5693,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Správce tohoto serveru odmítl tvůj autobus ({name}): ostatní místo něj vidí jiný"
 "Keep cursor at steering point": "Ponechat kurzor v bodě řízení"
 "When mouse steering ends": "Při vypnutí řízení myší"
+
+"Audio output": "Zvukový výstup"
+"System default": "Výchozí nastavení systému"
+"Saved output unavailable": "Uložený výstup není dostupný"
+"Where the game plays its sound": "Kde se přehrává zvuk hry"

@@ -5692,3 +5692,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Адміністратор цього сервера відхилив ваш автобус ({name}): інші бачать замість нього інший"
 "Keep cursor at steering point": "Залишати курсор у точці керування"
 "When mouse steering ends": "Після вимкнення керування мишею"
+
+"Audio output": "Аудіовихід"
+"System default": "Системний за замовчуванням"
+"Saved output unavailable": "Збережений пристрій виводу недоступний"
+"Where the game plays its sound": "Де відтворюється звук гри"

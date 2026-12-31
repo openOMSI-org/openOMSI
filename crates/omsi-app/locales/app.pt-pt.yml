@@ -5703,3 +5703,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Um administrador deste servidor recusou o seu autocarro ({name}): os outros veem outro no lugar dele"
 "Keep cursor at steering point": "Manter o cursor no ponto de direção"
 "When mouse steering ends": "Ao desativar a condução com o rato"
+
+"Audio output": "Saída de áudio"
+"System default": "Predefinição do sistema"
+"Saved output unavailable": "A saída guardada não está disponível"
+"Where the game plays its sound": "Onde o som do jogo é reproduzido"

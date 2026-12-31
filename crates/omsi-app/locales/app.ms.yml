@@ -5693,3 +5693,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Pentadbir pelayan ini menolak bas anda ({name}): pemain lain melihat bas lain di tempatnya"
 "Keep cursor at steering point": "Kekalkan kursor pada titik stereng"
 "When mouse steering ends": "Apabila stereng tetikus dimatikan"
+
+"Audio output": "Output audio"
+"System default": "Lalai sistem"
+"Saved output unavailable": "Output yang disimpan tidak tersedia"
+"Where the game plays its sound": "Tempat bunyi permainan dimainkan"

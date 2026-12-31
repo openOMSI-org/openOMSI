@@ -5693,3 +5693,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ამ სერვერის ადმინმა უარყო თქვენი ავტობუსი ({name}): სხვები მის ადგილას სხვას ხედავენ"
 "Keep cursor at steering point": "კურსორის დატოვება მართვის წერტილში"
 "When mouse steering ends": "მაუსით მართვის გამორთვისას"
+
+"Audio output": "აუდიოგამომავალი"
+"System default": "სისტემის ნაგულისხმევი"
+"Saved output unavailable": "შენახული გამომავალი მოწყობილობა მიუწვდომელია"
+"Where the game plays its sound": "სად ისმის თამაშის ხმა"

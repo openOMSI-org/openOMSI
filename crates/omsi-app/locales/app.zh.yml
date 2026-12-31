@@ -5691,3 +5691,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "此服务器的管理员拒绝了你的公交车（{name}）：其他人看到的是另一辆"
 "Keep cursor at steering point": "将光标留在转向位置"
 "When mouse steering ends": "关闭鼠标转向时"
+
+"Audio output": "音频输出"
+"System default": "系统默认"
+"Saved output unavailable": "已保存的输出设备不可用"
+"Where the game plays its sound": "游戏声音的播放位置"

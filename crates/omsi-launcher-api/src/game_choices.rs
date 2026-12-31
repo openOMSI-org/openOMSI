@@ -2,6 +2,7 @@
 //! choices and checks only it knows.
 
 use super::{Answer, Platform, arg, err, weather::metar_airports};
+use cpal::traits::{DeviceTrait, HostTrait};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -32,6 +33,20 @@ fn app_shortcuts(p: &dyn Platform, args: &Value) -> Answer {
 fn setting_choices(p: &dyn Platform, key: String) -> Answer {
     if key == "metar_station" {
         return metar_airports();
+    }
+    if key == "audio_output" {
+        let devices: Vec<(String, String)> = cpal::default_host()
+            .output_devices()
+            .into_iter()
+            .flatten()
+            .filter_map(|device| {
+                Some((
+                    device.id().ok()?.to_string(),
+                    device.description().ok()?.name().to_string(),
+                ))
+            })
+            .collect();
+        return Ok(json!(devices));
     }
     let req = json!({ "cmd": "setting_choices", "key": key });
     let (_, body) = p.renderer(req, Duration::from_secs(30))?;

@@ -5693,3 +5693,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "En admin på den här servern nekade din buss ({name}): de andra ser en annan i dess ställe"
 "Keep cursor at steering point": "Låt pekaren stå kvar vid styrpunkten"
 "When mouse steering ends": "När musstyrningen stängs av"
+
+"Audio output": "Ljudutgång"
+"System default": "Systemstandard"
+"Saved output unavailable": "Den sparade utgången är inte tillgänglig"
+"Where the game plays its sound": "Var spelets ljud spelas upp"

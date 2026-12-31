@@ -805,6 +805,12 @@ _version: 2
   en: "Arrow keys only"
 "Volume":
   en: "Volume"
+"Audio output":
+  en: "Audio output"
+"System default":
+  en: "System default"
+"Saved output unavailable":
+  en: "Saved output unavailable"
 "Doppler effect":
   en: "Doppler effect"
 "3D sound for headphones":
@@ -11430,3 +11436,6 @@ _version: 2
   en: "Keep cursor at steering point"
 "When mouse steering ends":
   en: "When mouse steering ends"
+
+"Where the game plays its sound":
+  en: "Where the game plays its sound"

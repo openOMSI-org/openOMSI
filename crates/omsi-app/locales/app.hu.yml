@@ -5693,3 +5693,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "A szerver egyik adminja elutasította a buszodat ({name}): a többiek egy másikat látnak helyette"
 "Keep cursor at steering point": "A kurzor maradjon a kormányzás helyén"
 "When mouse steering ends": "Az egérkormányzás kikapcsolásakor"
+
+"Audio output": "Hangkimenet"
+"System default": "Rendszer alapértelmezése"
+"Saved output unavailable": "A mentett kimenet nem érhető el"
+"Where the game plays its sound": "Hol szólaljon meg a játék hangja"

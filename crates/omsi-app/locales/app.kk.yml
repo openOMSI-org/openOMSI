@@ -5692,3 +5692,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Осы сервердің әкімшісі автобусыңызды ({name}) қабылдамады: басқалар оның орнына басқасын көреді"
 "Keep cursor at steering point": "Меңзерді басқару нүктесінде қалдыру"
 "When mouse steering ends": "Тінтуірмен басқаруды өшіргенде"
+
+"Audio output": "Аудио шығысы"
+"System default": "Жүйе әдепкісі"
+"Saved output unavailable": "Сақталған шығыс құрылғысы қолжетімсіз"
+"Where the game plays its sound": "Ойын дыбысы қайда шығады"

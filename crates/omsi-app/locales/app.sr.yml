@@ -5692,3 +5692,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin ovog servera je odbio tvoj autobus ({name}): ostali vide drugi umesto njega"
 "Keep cursor at steering point": "Остави курсор на тачки управљања"
 "When mouse steering ends": "При искључивању управљања мишем"
+
+"Audio output": "Аудио излаз"
+"System default": "Подразумевано системско"
+"Saved output unavailable": "Сачувани излаз није доступан"
+"Where the game plays its sound": "Где се репродукује звук игре"

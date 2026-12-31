@@ -31,3 +31,4 @@ ureq.workspace = true
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 base64 = "0.23"
 getrandom = "0.3"
+cpal = "0.18"

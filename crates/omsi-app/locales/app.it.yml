@@ -5693,3 +5693,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un amministratore di questo server ha rifiutato il tuo autobus ({name}): gli altri ne vedono un altro al suo posto"
 "Keep cursor at steering point": "Lascia il cursore sul punto di sterzata"
 "When mouse steering ends": "Quando si disattiva la guida con il mouse"
+
+"Audio output": "Uscita audio"
+"System default": "Predefinita dal sistema"
+"Saved output unavailable": "L’uscita salvata non è disponibile"
+"Where the game plays its sound": "Dove viene riprodotto l’audio del gioco"

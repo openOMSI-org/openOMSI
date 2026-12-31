@@ -5677,3 +5677,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Администратор на този сървър отказа вашия автобус ({name}): другите виждат друг на негово място"
 "Keep cursor at steering point": "Остави курсора в точката на управление"
 "When mouse steering ends": "При изключване на управлението с мишка"
+
+"Audio output": "Аудио изход"
+"System default": "По подразбиране за системата"
+"Saved output unavailable": "Запазеното аудио устройство не е налично"
+"Where the game plays its sound": "Къде се възпроизвежда звукът на играта"

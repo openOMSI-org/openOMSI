@@ -160,6 +160,25 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
             }
             v
         }
+        "sel audio_output" => {
+            let selected = settings_file()["audio_output"].as_str().unwrap_or("").to_string();
+            let outputs = omsi_audio::mixer::output_devices();
+            let mut items = vec![(tr("System default"), "pick audio_output ".to_string())];
+            if !selected.is_empty() && !outputs.iter().any(|(id, _)| id == &selected) {
+                current = Some(items.len());
+                items.push((
+                    tr("Saved output unavailable"),
+                    format!("pick audio_output {selected}"),
+                ));
+            }
+            for (id, name) in outputs {
+                if id == selected {
+                    current = Some(items.len());
+                }
+                items.push((name, format!("pick audio_output {id}")));
+            }
+            items
+        }
         key if key.starts_with("sel ") => {
             let key = &key[4..];
             let (options, at, _) = select_state(&settings_file(), key);

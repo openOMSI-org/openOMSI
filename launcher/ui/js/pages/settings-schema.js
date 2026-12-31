@@ -415,6 +415,7 @@ const sound = {
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         vol('vol_traction', 'Traction', 1),
+        { type: 'select', key: 'audio_output', label: 'Audio output', options: [['', 'System default']], choices: true, help: 'Where the game plays its sound' },
         { type: 'select', key: 'audio_headphones', label: '3D sound for headphones', options: [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], help: 'On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output' },
         { type: 'toggle', key: 'audio_acoustics', label: 'Buildings and echoes', help: 'Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo' },
         { type: 'toggle', key: 'audio_surround', label: "5.1 sound (five speakers)", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off" },
