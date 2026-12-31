@@ -1044,6 +1044,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
   stop at its start, and snow began and ended as rain. The drops and flakes no longer race sideways while the
   wind changes, and the wind turns the short way round.
+- **AI buses climb the pavement less at stops**: they pull in without swinging their front wheels over the
+  kerb.
+- **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through
+  a bend instead of cutting it, and no longer jerks at a change of lanes.
 - **No more square blocks in the shadows** (some NVIDIA cards, driver 621.47): where the graphics driver leaves out
   the smoothing of shadow edges, the shadows of the sun and of lamps came out as blocks since 0.3.65. The game
   now checks this when it starts and smooths them itself there.

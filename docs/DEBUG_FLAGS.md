@@ -336,7 +336,7 @@ frame by frame.
 | `OMSI_TRACE_PAX` | text | File: trace the passengers. |
 | `OMSI_TRACE_REMOTE` | text | LAN CSV: where each other player's bus is drawn every frame. |
 | `OMSI_TRACE_STEER` | text | CSV: the mouse steering frame by frame. |
-| `OMSI_TRAFFIC_STATS` | text | CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end. |
+| `OMSI_TRAFFIC_STATS` | text | CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end (with the kerbs climbed). |
 
 ### Debug views
 
