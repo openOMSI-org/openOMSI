@@ -459,7 +459,7 @@ fn windshield_imperfections_render_on_front_pane_and_skip_when_off() {
         far: 100.0,
     };
     for enhanced in [false, true] {
-        let render = |amount: f32| {
+        let mut render = |amount: f32| {
             let lighting = Lighting {
                 enhanced,
                 shadows: false,
