@@ -86,15 +86,7 @@ impl App {
             waving: driver.is_some_and(|d| d.waving()),
             // (the character they chose from the first moment on, not the map's driver who sits
             // there while it is read)
-            figure: crate::driver::character::told()
-                .or_else(|| driver.map(|d| d.human_type().def.path.clone()))
-                .or_else(|| {
-                    self.session
-                        .on_foot
-                        .as_ref()
-                        .and_then(|f| f.figure.as_ref())
-                        .map(|f| f.def.path.clone())
-                }),
+            figure: self.told_figure(),
             drawn: self.world.is_some() && self.renderer.is_some() && self.scene.is_some(),
             struggling: self.gfx.sim_view.lan.struggling(),
         };
@@ -314,6 +306,16 @@ impl App {
 
     /// The parts of the `lan` stage (ms: setup, send, shared world, mirror audio, receive,
     /// apply, admin and voice), for OMSI_PROFILE and the benchmark (`lan.*`).
+    /// The figure the others see this player as: the chosen one, else the driver at the wheel,
+    /// else the one walking.
+    fn told_figure(&self) -> Option<String> {
+        let driver = self.player.as_ref().and_then(|p| p.driver.as_ref());
+        let walking = || self.session.on_foot.as_ref()?.figure.as_ref();
+        crate::driver::character::told()
+            .or_else(|| driver.map(|d| d.human_type().def.path.clone()))
+            .or_else(|| walking().map(|f| f.def.path.clone()))
+    }
+
     fn lan_profile(&mut self, ms: [f64; 7]) {
         use crate::profile_keys::ProfKey as K;
         let keys = [

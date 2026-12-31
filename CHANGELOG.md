@@ -22,6 +22,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
+- **High quality passengers on Android** (off by default): *Settings → Passengers → Character models* works on
+  phones and tablets now, with twelve different people. They are downloaded once (about 250 MB).
 - **Lost property** (off by default): now and then a passenger leaves an umbrella, a bag or a phone on their
   seat. Walk through the bus and click it to pick it up; it is handed in at the end of the duty.
 - **Pupils on school days** (off by default): small groups ride to school in the morning and home after

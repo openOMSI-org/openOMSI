@@ -700,7 +700,8 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
 people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
-the people stay the content's own.
+the people stay the content's own. On Android the passengers are twelve of them, with smaller
+pictures and still faces, to spare the phone's memory.
 
 **Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
 a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk
