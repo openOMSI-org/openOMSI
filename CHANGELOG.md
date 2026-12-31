@@ -1010,6 +1010,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Closing the game with the cross or Alt+F4 saves the drive first**, before the plugins are closed, and is never
+  reported as a crash, even when a plugin or the graphics driver fails on the way out.
 - **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
   outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
   game you closed yourself, or that ended with Windows, no longer sends one.
