@@ -61,6 +61,8 @@ assert.equal(mayNot.gone, undefined, "still a member");
 await ann.order(at, { do: "open", open: true });
 assert.deepEqual(await cid.order(at, { do: "join", name: "Cid", invitation: "" }), { status: 200, waiting: true });
 assert.deepEqual(await cid.send(at, {}), { status: 200, waiting: true });
+assert.deepEqual(await cid.order(at, { do: "leave" }), { status: 200, waiting: false }, "taken back");
+assert.equal((await cid.order(at, { do: "join", name: "Cid", invitation: "" })).waiting, true);
 assert.match((await ann.order(at, { do: "fly" })).error, /cannot be read/);
 
 const twice = await Promise.all([1, 2, 3].map(() => ann.order(at, { do: "borrow", amount: 1000 }, "same")));

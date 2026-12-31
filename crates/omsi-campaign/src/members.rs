@@ -238,6 +238,7 @@ impl Shared {
         }
         match (self.member(by), &order.act) {
             (None, Act::Join { .. }) => {}
+            (None, Act::Leave) if self.waiting.iter().any(|m| m.id == by) => {}
             (None, _) => bail!("You are not a member of this company"),
             (Some(m), act) if !m.role.may(act) => bail!("Your role does not allow this"),
             _ => {}
@@ -373,6 +374,7 @@ impl Shared {
             bail!("Hand the company over first");
         }
         self.members.retain(|m| m.id != by);
+        self.waiting.retain(|m| m.id != by);
         Ok(())
     }
 
@@ -577,6 +579,17 @@ mod tests {
         };
         assert!(send(&mut s, "bob", "2", invited).is_err());
         assert_eq!(s.waiting.len(), 1);
+    }
+
+    #[test]
+    fn an_application_can_be_taken_back() {
+        let mut s = company();
+        s.open = true;
+        join(&mut s, "bob", "").unwrap();
+        assert!(send(&mut s, "bob", "1", Act::Leave).unwrap());
+        assert!(s.waiting.is_empty());
+        assert!(send(&mut s, "bob", "2", Act::Leave).is_err());
+        assert_eq!(s.members.len(), 1);
     }
 
     #[test]
