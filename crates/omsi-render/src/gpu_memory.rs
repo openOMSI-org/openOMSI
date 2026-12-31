@@ -638,7 +638,7 @@ impl Renderer {
             .flat_map(|(_, v)| v.iter())
             .map(|(v, _)| view(v))
             .sum::<u64>();
-        bytes + some(&t.glass_picture)
+        bytes + some(&t.glass_picture) + some(&t.sight_depth)
     }
 }
 
