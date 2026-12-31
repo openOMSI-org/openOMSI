@@ -96,7 +96,10 @@ fn ai_vehicle_triggers_mobile_camera_without_player_fine() {
     t.speed_cameras.enabled = true;
     t.speed_cameras.mobile_chance = 1.0;
     t.speed_cameras.tolerance_kmh = 5.0;
-    let id = add_car(&mut t, &f, 0, 80.0, 42, Some(70.0 / 3.6));
+    let speed = 70.0 / 3.6;
+    let id = add_car(&mut t, &f, 0, 80.0, 42, Some(speed));
+    let car = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+    car.state.speed = speed;
     t.step_speed_cameras(0.05);
     let events = t.speed_cameras.take_events();
     assert_eq!(events.len(), 1);
