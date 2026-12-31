@@ -12,7 +12,7 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 struct Slot {
@@ -25,7 +25,16 @@ struct Slot {
     /// Digest of what the file holds, as read at `open` or as last written by this run. `save`
     /// writes when the driver's data differs from it - not when only its size does, which says
     /// nothing: a recompiled pipeline can change a blob and leave its length alone.
-    on_disk: Option<u64>,
+    on_disk: Arc<Mutex<Option<u64>>>,
+}
+
+/// One write of a cache to its file, made without holding `SLOTS`.
+struct Write {
+    cache: wgpu::PipelineCache,
+    path: PathBuf,
+    on_disk: Arc<Mutex<Option<u64>>>,
+    /// The other slot's cache, when it shares the file.
+    other: Option<wgpu::PipelineCache>,
 }
 
 /// How often the cache is written while pipelines are being made (see `get`).
@@ -40,6 +49,9 @@ const LATER_CHECKPOINT: Duration = Duration::from_secs(15);
 /// had the same ids, and a test's device took another's cache, "PipelineCache does not exist".)
 static SLOTS: Mutex<Slots> = Mutex::new(Slots([None, None]));
 
+/// Held for as long as a write takes, so that `SLOTS`, which each new pipeline needs, is not.
+static WRITING: Mutex<()> = Mutex::new(());
+
 /// The window's renderer and one without a window: the phone's launcher keeps its preview while
 /// the game is driven, and with one place for both the game's later shaders were never kept.
 struct Slots([Option<Slot>; 2]);
@@ -51,13 +63,19 @@ impl Slots {
             .position(|s| s.as_ref().is_some_and(|s| &s.device == device))
     }
 
-    /// Write `i`'s cache, unless the other one, which shares its file, holds more.
-    fn write(&mut self, i: usize) {
-        let size = |s: &Slot| s.cache.get_data().map_or(0, |d| d.len());
-        let other = self.0[1 - i].as_ref().map(|o| (o.path.clone(), size(o)));
-        if let Some(s) = self.0[i].as_mut() {
-            write(s, other.filter(|o| o.0 == s.path).map_or(0, |o| o.1));
-        }
+    /// What to write of `i`'s cache.
+    fn write(&mut self, i: usize) -> Option<Write> {
+        let other = self.0[1 - i]
+            .as_ref()
+            .map(|o| (o.path.clone(), o.cache.clone()));
+        let s = self.0[i].as_mut()?;
+        s.written = Instant::now();
+        Some(Write {
+            cache: s.cache.clone(),
+            path: s.path.clone(),
+            on_disk: s.on_disk.clone(),
+            other: other.filter(|o| o.0 == s.path).map(|o| o.1),
+        })
     }
 }
 
@@ -177,7 +195,7 @@ pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool
         }
     );
     remove_stale_temporaries(&path);
-    let on_disk = data.as_deref().map(digest);
+    let on_disk = Arc::new(Mutex::new(data.as_deref().map(digest)));
     *slot = Some(Slot {
         device: device.clone(),
         cache,
@@ -198,8 +216,14 @@ pub(crate) fn get(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
     let i = slots.of(device)?;
     let s = slots.0[i].as_ref()?;
     let cache = s.cache.clone();
-    if s.written.elapsed() >= s.checkpoint {
-        slots.write(i);
+    if s.written.elapsed() >= s.checkpoint && WRITING.try_lock().is_ok() {
+        let write = slots.write(i);
+        drop(slots);
+        // (the drawing thread asks as well, for the first rain's pipelines)
+        let thread = std::thread::Builder::new().name("pipeline cache".into());
+        if let Err(e) = thread.spawn(move || write.map(Write::run)) {
+            log::warn!("pipeline cache: no thread to write it: {e}");
+        }
     }
     Some(cache)
 }
@@ -207,27 +231,35 @@ pub(crate) fn get(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
 /// Write the cache to its file (after the pipelines were made, and at the end of the game, for
 /// the ones made later: puddles, Enhanced+). Nothing happens without a cache.
 pub fn save() {
-    let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
-    for i in 0..slots.0.len() {
-        if let Some(s) = slots.0[i].as_mut() {
+    let writes = {
+        let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+        for s in slots.0.iter_mut().flatten() {
             s.checkpoint = LATER_CHECKPOINT;
-            slots.write(i);
         }
-    }
+        [slots.write(0), slots.write(1)]
+    };
+    writes.into_iter().flatten().for_each(Write::run);
 }
 
-fn write(s: &mut Slot, other: usize) {
-    s.written = Instant::now();
-    let Some(data) = s.cache.get_data() else {
-        return;
-    };
-    if data.is_empty() || data.len() < other {
-        return;
-    }
-    match write_if_changed(&s.path, &data, &mut s.on_disk) {
-        Ok(true) => log::info!("pipeline cache saved: {} KB", data.len() / 1024),
-        Ok(false) => {}
-        Err(e) => log::warn!("pipeline cache not saved to {}: {e}", s.path.display()),
+impl Write {
+    /// Write the cache, unless the other one, which shares its file, holds more.
+    fn run(self) {
+        let _one_at_a_time = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        let mut on_disk = self.on_disk.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(data) = self.cache.get_data() else {
+            return;
+        };
+        let other = self
+            .other
+            .map_or(0, |o| o.get_data().map_or(0, |d| d.len()));
+        if data.is_empty() || data.len() < other {
+            return;
+        }
+        match write_if_changed(&self.path, &data, &mut on_disk) {
+            Ok(true) => log::info!("pipeline cache saved: {} KB", data.len() / 1024),
+            Ok(false) => {}
+            Err(e) => log::warn!("pipeline cache not saved to {}: {e}", self.path.display()),
+        }
     }
 }
 
