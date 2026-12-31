@@ -47,12 +47,22 @@ struct FirstStart: View {
         }
     }
 
+    private static var frameBefore: NSRect?
+
     private static func resizeWindow(small: Bool) {
         // (the window's own minimum follows the page first)
         DispatchQueue.main.async {
-            guard let window = NSApp.windows.first(where: { $0.canBecomeMain }), let screen = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
-            let size = small ? size : screen.size
-            window.setFrame(NSRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2, width: size.width, height: size.height), display: true)
+            guard let window = NSApp.windows.first(where: { $0.canBecomeMain }), !window.styleMask.contains(.fullScreen),
+                let screen = (window.screen ?? NSScreen.main)?.visibleFrame
+            else { return }
+            if small {
+                frameBefore = window.frame
+                window.setFrame(NSRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2, width: size.width, height: size.height), display: true)
+            } else {
+                // (closed in the assistant, the window comes back at the assistant's size)
+                window.setFrame(frameBefore.flatMap { $0.width > size.width ? $0 : nil } ?? screen, display: true)
+                frameBefore = nil
+            }
         }
     }
 

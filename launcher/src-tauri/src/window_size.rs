@@ -80,10 +80,15 @@ pub fn shape<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
 }
 
 pub fn set_assistant(window: &tauri::WebviewWindow, on: bool) -> tauri::Result<()> {
-    if crate::selftest() || IN_ASSISTANT.swap(on, Ordering::Relaxed) == on {
+    if crate::selftest() || IN_ASSISTANT.load(Ordering::Relaxed) == on {
         return Ok(());
     }
     if on {
+        save(&window.as_ref().window());
+    }
+    IN_ASSISTANT.store(on, Ordering::Relaxed);
+    if on {
+        window.set_fullscreen(false)?;
         window.unmaximize()?;
         window.set_min_size(None::<LogicalSize<f64>>)?;
         window.set_size(ASSISTANT)?;

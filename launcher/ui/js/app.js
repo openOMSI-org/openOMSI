@@ -131,8 +131,9 @@ function App() {
   const s = useStore();
   const focused = useFocused();
   useEffect(() => {
-    if (inTauri && s.ready) call('assistant_window', { on: !!s.onboarding }).catch(() => {});
-  }, [s.ready, s.onboarding]);
+    // (a failed start gets the title bar back: only the assistant has a close button of its own)
+    if (inTauri && (s.ready || s.errors.boot)) call('assistant_window', { on: s.ready && !!s.onboarding }).catch(() => {});
+  }, [s.ready, s.onboarding, s.errors.boot]);
   if (!s.ready) {
     return html`<div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }
