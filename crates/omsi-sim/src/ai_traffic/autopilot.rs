@@ -230,12 +230,13 @@ struct Change {
     side: u8,
 }
 
-/// A change under way: the place in the route of the lane it leaves, where on that it began
-/// and how long it takes (m).
+/// A change under way: the place in the route of the lane it leaves, where on that and on the
+/// new one it began and how long it takes (m).
 #[derive(Debug, Clone, Copy)]
 struct Under {
     k: usize,
     at: f32,
+    to: f32,
     len: f32,
 }
 
@@ -454,10 +455,10 @@ impl Autopilot {
         };
         let mut under = self.change.filter(|c| c.k == k || c.k + 1 == k);
         if let Some(c) = under.filter(|c| c.k < k) {
-            // (nearer the new lane already, but not over yet)
-            let old = net.beside_s(self.route[k], self.route[c.k], s);
-            if old < c.at + c.len {
-                (k, s) = (c.k, old);
+            // (nearer the new lane already, but not over yet: how far is read on that one, as
+            // the old one may have ended or parted from it)
+            if s < c.to + c.len {
+                (k, s) = (c.k, c.at + s - c.to);
             } else {
                 under = None;
             }
@@ -505,7 +506,7 @@ impl Autopilot {
                     |c| c.len,
                 );
                 if out.lanes.len() == 1 && from < 0.5 {
-                    out.under = Some(Under { k, at, len });
+                    out.under = Some(Under { k, at, to, len });
                 }
                 out.changes.push(Change {
                     k: out.lanes.len(),
@@ -536,7 +537,9 @@ impl Autopilot {
         let (a, Some(&b)) = (self.route[k], self.route.get(k + 1)) else {
             return;
         };
-        if !net.parallel(a, b) || change_place(net, a, b, s).is_some() {
+        // (a change under way is finished, wherever the lanes part)
+        let under = self.change.is_some_and(|c| c.k == k);
+        if under || !net.parallel(a, b) || change_place(net, a, b, s).is_some() {
             return;
         }
         let round = (k + 2..self.route.len().min(k + 12)).find_map(|j| {

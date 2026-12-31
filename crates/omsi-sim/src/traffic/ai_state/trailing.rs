@@ -28,7 +28,7 @@ mod bay_tests {
     /// rear comes in after it.
     #[test]
     fn a_bus_pulls_into_a_bay_without_swinging_its_nose_past_it() {
-        let nose = |trail: (f32, f32), x: f32| {
+        let nose = |trail: (f32, f32, f32), x: f32| {
             let mut st = AiState::new(0, 0.0, 7, &TrafficLaws::default());
             st.lateral_ramp = (0.0, 3.0, 10.0, 24.0);
             st.lateral_trail = trail;
@@ -36,8 +36,14 @@ mod bay_tests {
             (y(x) + 6.0 * (y(x + 0.05) - y(x - 0.05)) / 0.1, y(x))
         };
         let most = |trail| (0..60).map(|x| nose(trail, x as f32).0).fold(0.0, f32::max);
-        assert!(most((0.0, 0.0)) > 3.2);
-        assert!(most((10.0, 6.0)) < 3.03, "{:.2}", most((10.0, 6.0)));
-        assert!((nose((10.0, 6.0), 60.0).1 - 3.0).abs() < 0.03);
+        assert!(most((0.0, 0.0, 0.0)) > 3.2);
+        // (another ramp from the same place, as a trial of making way, is not the bay's)
+        assert_eq!(most((2.0, 10.0, 6.0)), most((0.0, 0.0, 0.0)));
+        assert!(
+            most((3.0, 10.0, 6.0)) < 3.03,
+            "{:.2}",
+            most((3.0, 10.0, 6.0))
+        );
+        assert!((nose((3.0, 10.0, 6.0), 60.0).1 - 3.0).abs() < 0.03);
     }
 }

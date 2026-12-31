@@ -108,7 +108,7 @@ impl BusService {
                 if begins && st.lateral_target == stop.bay && d >= 0.8 * ramp + settle {
                     let len = (d - settle).min(ramp);
                     st.lateral_ramp = (st.lateral, stop.bay, st.odometer, len);
-                    st.lateral_trail = (st.odometer, arm);
+                    st.lateral_trail = (stop.bay, st.odometer, arm);
                 }
             }
             let Some(key) = key else {

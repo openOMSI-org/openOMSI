@@ -350,7 +350,7 @@ const LAYOVER_BOARDING: f64 = 45.0;
 /// moves over once it is that near, 0x7dac5e).
 const BAY_REACH: f32 = 30.0;
 /// ... or so many wheelbases more than its front takes to get over: its rear comes in after it.
-const BAY_SETTLE: f32 = 1.5;
+const BAY_SETTLE: f32 = 2.0;
 
 /// A bus that served its stop from behind pulls up onto the berth only when its stop point
 /// lies more than this far ahead (m, Omsi.exe 0x7d9128: 5 m), and only with more than
