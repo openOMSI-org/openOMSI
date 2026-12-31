@@ -193,6 +193,13 @@ fn open_default(
     let Some(dev) = host.default_output_device() else {
         return Err("no output device".into());
     };
+    // cpal's own default device cannot be opened again after a change (RustAudio/cpal#1402)
+    #[cfg(windows)]
+    let dev = dev
+        .id()
+        .ok()
+        .and_then(|id| host.device_by_id(&id))
+        .unwrap_or(dev);
     let name = dev
         .description()
         .map(|d| d.name().to_string())
@@ -237,7 +244,10 @@ fn open_default(
             }
             let step = errors.on(
                 Instant::now(),
-                e.kind() == cpal::ErrorKind::DeviceNotAvailable,
+                matches!(
+                    e.kind(),
+                    cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated
+                ),
             );
             if step.lost {
                 lost.store(true, Ordering::Relaxed);

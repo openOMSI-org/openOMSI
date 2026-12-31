@@ -1351,6 +1351,9 @@ fn places_follow_their_own_variables() {
     );
     let exits = std::mem::take(&mut cabin.exits);
     let entries = std::mem::replace(&mut cabin.entries, vec![pathless]);
+    // (at the side: a pram never stands in the aisle)
+    cabin.seats[2].pos.x = 0.8;
+    cabin.seats[3].pos.x = 0.8;
     let cab = &cabin;
     let a = h.reserve_room(Carry::Pram, BusId::Player, &cabin.seats, &[false; 4], cab);
     let b = h.reserve_room(Carry::Pram, BusId::Player, &cabin.seats, &[false; 4], cab);

@@ -30,7 +30,7 @@ pub(crate) struct GpuCorona {
 }
 
 // Internal sprite flag, above the model's effects and the generated star flag.
-const VEHICLE_LAMP: u8 = 16;
+pub(crate) const VEHICLE_LAMP: u8 = 16;
 
 /// A point light in world space (`[maplight]`, `[interiorlight]`, headlights).
 #[derive(Debug, Clone, Copy)]

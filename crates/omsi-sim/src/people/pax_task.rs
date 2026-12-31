@@ -353,6 +353,11 @@ impl PeopleSim {
         };
         // a wheelchair needs a standing place: no room, it waits as for a full bus
         place.or_else(|| {
+            if carry == Carry::Pram {
+                // folded away beside a seat, else they wait too
+                let off = belongings::off_for_pram(&bn.cabin.seats, off);
+                return self.reserve_sitting(bn.id, &bn.cabin.seats, &off);
+            }
             let priority = self.wants_priority_seat(i);
             (carry != Carry::Wheelchair)
                 .then(|| self.reserve_place_as(bn.id, &bn.cabin.seats, off, priority))

@@ -190,6 +190,7 @@ The documentation is on the website, **https://openomsi.org/**, and in [`docs/`]
 | [Routes](docs/ROUTES.md) | timetables, chrono, HOF files, IBIS |
 | [Building](docs/BUILDING.md) | building from source on every platform |
 | [Architecture](docs/ARCHITECTURE.md) | crates, threading, renderer |
+| [Performance testing](docs/PERFORMANCE_TESTING.md) | comparing two builds, finding the cause of a loss |
 | [Debug switches](docs/DEBUG_FLAGS.md) | environment variables for testing and bug reports |
 | [Versioning & releases](docs/VERSIONING.md) | version numbers, beta and stable releases |
 | [Changelog](CHANGELOG.md) | what changed in each version |
@@ -217,8 +218,8 @@ openOMSI/
 ├── launcher/      the launcher window (Tauri; web UI in launcher/ui)
 ├── android/       the Android app wrapper
 ├── apple/         the iPhone, iPad and Mac app wrapper (SwiftUI)
-├── services/      the "playing now" counter
-├── tools/         omsi-check (format coverage), avatar and ambience pack builders, voice chat plugin
+├── services/      online services: friends, server list, "playing now", crash reports, tunnels
+├── tools/         omsi-check (format coverage), comparison with OMSI 2, asset and sound pack builders
 ├── scripts/       build scripts for every platform, version.sh, release notes
 ├── assets/        fonts, icons, logos
 ├── docker/        container images of the dedicated server
@@ -230,7 +231,8 @@ openOMSI/
 ## Contributing
 
 Issues and pull requests are welcome - see [CONTRIBUTING.md](CONTRIBUTING.md); how the project is
-run, reviewed and released is in [GOVERNANCE.md](GOVERNANCE.md).
+run, reviewed and released is in [GOVERNANCE.md](GOVERNANCE.md). AI assistants follow
+[AGENTS.md](AGENTS.md).
 
 ## Support openOMSI
 

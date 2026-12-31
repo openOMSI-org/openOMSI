@@ -76,7 +76,7 @@ body:
     attributes:
       label: Game version
       description: Shown in the launcher's side bar and on the first line of `game.log`.
-      placeholder: e.g. 0.1.1313
+      placeholder: e.g. 0.3.64
     validations:
       required: true
 
@@ -85,7 +85,7 @@ body:
     attributes:
       label: Did it work in an earlier version?
       description: If it broke in an update, the last version that worked tells us where to look.
-      placeholder: e.g. worked in 0.1.1166, broken since 0.1.1169
+      placeholder: e.g. worked in 0.3.60, broken since 0.3.64
     validations:
       required: false
 
@@ -98,6 +98,7 @@ body:
         - macOS
         - Linux
         - Android
+        - iPhone or iPad
     validations:
       required: true
 

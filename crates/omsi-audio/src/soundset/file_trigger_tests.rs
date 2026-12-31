@@ -86,6 +86,40 @@ fn a_missing_file_stops_the_entry_and_keeps_it_silent() {
     assert!(set.sounds[0].clip.is_none());
 }
 
+/// A file not read yet is read in the background and played by a later update (#5712).
+#[test]
+fn a_file_is_read_off_the_frame_and_played_once_it_is_there() {
+    let engine = AudioEngine::silent();
+    let mut set = announcer(&engine, Some(gong()));
+    set.dir = std::env::temp_dir().join(format!("omsi_awaited_{}", std::process::id()));
+    std::fs::create_dir_all(&set.dir).unwrap();
+    let data = [0u8; 9600];
+    let mut wav = Vec::new();
+    wav.extend(b"RIFF");
+    wav.extend((36 + data.len() as u32).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend(16u32.to_le_bytes());
+    wav.extend([1u16, 1].map(u16::to_le_bytes).concat());
+    wav.extend([48_000u32, 96_000].map(u32::to_le_bytes).concat());
+    wav.extend([2u16, 16].map(u16::to_le_bytes).concat());
+    wav.extend(b"data");
+    wav.extend((data.len() as u32).to_le_bytes());
+    wav.extend(data);
+    std::fs::write(set.dir.join("stop.wav"), wav).unwrap();
+    set.play_file_trigger(&engine, "ann", "stop.wav", &|_| None, &Mat4::IDENTITY);
+    assert!(!playing(&set, &engine), "not in this frame");
+    for _ in 0..500 {
+        set.update(&engine, &|_| None, &Mat4::IDENTITY, &[]);
+        if playing(&set, &engine) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(playing(&set, &engine));
+    assert!(set.awaited.is_empty());
+    std::fs::remove_dir_all(&set.dir).ok();
+}
+
 #[test]
 fn an_empty_file_without_a_file_to_play_again_is_silent() {
     let engine = AudioEngine::silent();

@@ -58,6 +58,11 @@ impl LampSight {
                     wgpu::TextureSampleType::Depth,
                     wgpu::TextureViewDimension::D2,
                 ),
+                texture_entry(
+                    2,
+                    wgpu::TextureSampleType::Depth,
+                    wgpu::TextureViewDimension::D2,
+                ),
             ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -157,7 +162,7 @@ impl LampSight {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        depth: &wgpu::TextureView,
+        [depth, cut]: [&wgpu::TextureView; 2],
         view_proj: Mat4,
         ro: DVec3,
         eye: Vec3,
@@ -186,6 +191,10 @@ impl LampSight {
                 wgpu::BindGroupEntry {
                     binding: 1,
                     resource: wgpu::BindingResource::TextureView(depth),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(cut),
                 },
             ],
         });
