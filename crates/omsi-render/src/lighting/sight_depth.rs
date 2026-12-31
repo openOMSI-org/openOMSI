@@ -5,6 +5,9 @@ use crate::passes::{DrawPlan, FrameCtx, PassTimers};
 use crate::pipelines::common::*;
 use crate::*;
 
+/// How many times its sprite a lamp's glare quad is drawn (`GLARE_K` in corona.wgsl).
+pub(crate) const GLARE_K: f32 = 8.0;
+
 impl Renderer {
     pub(crate) fn encode_lamp_sights(
         &mut self,
@@ -55,7 +58,7 @@ impl Renderer {
         if !self.options.light_glow
             || f.projection.is_some()
             || self.tone.glare_sight.is_none()
-            || !glare_ahead(scene, vp_mat)
+            || !glare_shows(scene, &self.tone.enh_last, vp_mat, f.cam_rel)
         {
             return None;
         }
@@ -110,11 +113,52 @@ impl Renderer {
     }
 }
 
-/// Whether a lamp that is lit stands before the eye (glare_sight.wgsl tests no other).
-fn glare_ahead(scene: &Scene, vp_mat: Mat4) -> bool {
-    let coronas = &scene.corona_sent[..scene.corona_sent.len().min(scene.corona_count as usize)];
-    coronas.iter().any(|c| {
-        let lamp = c.dir[3] >= -1.5 && c.extra[3] <= 0.5 && c.color[3] > 0.0;
-        lamp && (vp_mat * Vec3::from(c.pos).extend(1.0)).w > 0.0
+/// Whether a lamp's glare may show in the picture, by the values of `glare_scale` and
+/// `corona_vertex` in corona.wgsl.
+fn glare_shows(scene: &Scene, e: &EnhancedUniform, vp_mat: Mat4, eye: Vec3) -> bool {
+    if e.fog[0] * 400.0 + e.weather[2] * 0.7 >= 1.0 {
+        return false;
+    }
+    // (a glare is drawn in front of everything: the far plane does not end it)
+    let sides = Mat4::from_diagonal(glam::Vec4::new(1.0, 1.0, 0.0, 1.0)) * vp_mat;
+    let count = scene.corona_sent.len().min(scene.corona_count as usize);
+    scene.corona_sent[..count].iter().any(|c| {
+        let flags = (c.extra[2] + 0.5) as u32;
+        let brightness = c.color[3];
+        if c.dir[3] < -1.5
+            || c.extra[3] > 0.5
+            || flags & VEHICLE_LAMP as u32 != 0
+            || brightness.is_nan()
+            || brightness <= 0.001
+        {
+            return false;
+        }
+        let at = Vec3::from(c.pos);
+        let to_eye = eye - at;
+        let dist = to_eye.length();
+        let star = if flags & 8 != 0 { brightness } else { 1.0 };
+        let sprite = (c.size * star).max(dist * 0.002) * 0.9;
+        // (to the quad's corner, and the most it is moved towards the eye)
+        let reach = sprite * GLARE_K * std::f32::consts::SQRT_2 + 0.75;
+        (vp_mat * at.extend(1.0)).w > 0.0
+            && sphere_in_view(&sides, at, reach)
+            && !turned_away(c, to_eye / dist.max(0.001))
     })
+}
+
+/// Whether the eye is outside a directional lamp's cone, and outside the trace of light round it.
+fn turned_away(c: &GpuCorona, to_eye: Vec3) -> bool {
+    let axis = Vec3::new(c.dir[0], c.dir[1], c.dir[2]);
+    if axis.length() <= 0.5 {
+        return false;
+    }
+    let acos = |v: f32| v.clamp(-1.0, 1.0).acos();
+    let angle = acos(axis.normalize().dot(to_eye));
+    let outer = acos(c.dir[3]);
+    let inner = if c.extra[0] >= -1.0 {
+        acos(c.extra[0])
+    } else {
+        0.0
+    };
+    outer - inner >= 0.0001 && angle >= outer && (angle >= outer + 0.6 || angle >= 1.65)
 }

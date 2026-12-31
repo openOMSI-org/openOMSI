@@ -197,7 +197,6 @@ fn glare_behind_a_bus(mut r: Renderer) {
             .unwrap()
     };
     let dark = shot(&mut r, vec![]);
-    assert!(r.targets.sight_depth.is_none(), "drawn with no lamp lit");
     let mut lit = |x: f64| {
         dark.iter()
             .zip(&shot(&mut r, vec![lamp(x)]))
@@ -233,4 +232,59 @@ fn a_lamp_behind_a_body_listed_after_a_pane_does_not_dazzle() {
     let sight = r.tone.lamp_sight.as_ref().unwrap();
     assert!(sight.seen(at[1]) > 0.9, "the lamp beside the bus is hidden");
     assert!(sight.seen(at[0]) < 0.1, "the lamp behind the bus dazzles");
+}
+
+/// The parts the shared prepass left out are drawn once more only for a glare that can show.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_left_out_parts_are_drawn_only_for_a_glare_that_shows() {
+    let mut r = renderer();
+    let mut scene = r.new_scene();
+    add_bus(&r, &mut scene);
+    let street = lamp(5.0);
+    let facing = |direction| Corona {
+        direction,
+        cone_cos: 0.5,
+        inner_cos: 0.8,
+        ..street
+    };
+    let car = Corona {
+        vehicle_lamp: true,
+        ..street
+    };
+    let off = Corona {
+        brightness: 0.0,
+        ..street
+    };
+    let clear = night();
+    let wet = Lighting {
+        fog_density: 0.01,
+        ..night()
+    };
+    for (name, corona, lighting, drawn) in [
+        ("a street lamp", Some(street), &clear, true),
+        ("no lamp", None, &clear, false),
+        ("a lamp that is off", Some(off), &clear, false),
+        ("a car's lamp", Some(car), &clear, false),
+        ("a street lamp in fog", Some(street), &wet, false),
+        ("just off the screen", Some(lamp(12.0)), &clear, true),
+        ("far off the screen", Some(lamp(60.0)), &clear, false),
+        (
+            "behind the eye",
+            Some(Corona {
+                position: -street.position,
+                ..street
+            }),
+            &clear,
+            false,
+        ),
+        ("facing the eye", Some(facing(-Vec3::Y)), &clear, true),
+        ("facing away", Some(facing(Vec3::Y)), &clear, false),
+    ] {
+        r.targets.sight_depth = None;
+        scene.coronas = corona.into_iter().collect();
+        r.render_to_image(&mut scene, SIZE, SIZE, &camera(), lighting)
+            .unwrap();
+        assert_eq!(r.targets.sight_depth.is_some(), drawn, "{name}");
+    }
 }
