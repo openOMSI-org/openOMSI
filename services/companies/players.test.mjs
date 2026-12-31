@@ -15,21 +15,26 @@ const players = () => {
 };
 const TOWN = { company: { name: "Town" } };
 
-test("a device that linked nothing is a player of its own", () => {
+test("a key is nobody until it founds, joins or links, and never the player's id", () => {
   const p = players();
-  assert.equal(p.who("pc", NOW), "pc");
-  assert.deepEqual(p.view("pc", NOW), { me: "pc", steam: false, devices: [], companies: [] });
+  assert.equal(p.who("pc", NOW), null);
+  assert.deepEqual(p.view("pc", NOW), { me: null, steam: false, devices: [], companies: [] });
+  const me = p.enter("pc", NOW);
+  assert.match(me, /^[0-9a-f]{32}$/);
+  assert.equal(p.enter("pc", NOW), me);
+  assert.equal(p.who(me, NOW), null);
 });
 
 test("a code makes a second device the same player, once and for ten minutes", async () => {
   const p = players();
-  p.note("pc", "c1", TOWN, []);
+  const me = p.enter("pc", NOW);
+  p.note(me, "c1", TOWN, []);
   const { code } = await p.code("pc", "PC", NOW);
   await assert.rejects(p.useCode("phone", "AAAAA-AAAAA", "Phone", NOW), /does not work/);
   await assert.rejects(p.useCode("phone", code, "Phone", NOW + CODE_MS), /does not work/);
   await p.useCode("phone", ` ${code.toLowerCase()} `, "Phone", NOW);
   await assert.rejects(p.useCode("thief", code, "x", NOW), /does not work/);
-  assert.equal(p.who("phone", NOW), "pc");
+  assert.equal(p.who("phone", NOW), me);
   const seen = p.view("phone", NOW);
   assert.deepEqual(seen.companies, [{ id: "c1", name: "Town", waiting: false }]);
   assert.deepEqual(seen.devices.map((d) => [d.name, d.here]).sort(), [["PC", false], ["Phone", true]]);
@@ -38,12 +43,33 @@ test("a code makes a second device the same player, once and for ten minutes", a
 test("Steam gives the player back on a new device, when the first one is lost", () => {
   const p = players();
   p.steam("pc", "S1", "PC", NOW);
+  const me = p.who("pc", NOW);
   p.steam("phone", "S1", "Phone", NOW);
-  assert.equal(p.who("phone", NOW), "pc");
   p.remove("phone", "pc", "S1", NOW);
-  assert.throws(() => p.who("pc", NOW), /removed/);
-  assert.equal(p.who("phone", NOW), "pc", "the player stays the same");
+  assert.equal(p.who("pc", NOW), null);
+  assert.equal(p.who("phone", NOW), me, "the player stays the same");
 });
+
+// A stolen first device K, removed from K2: whatever it does with a player X of the thief's own.
+for (const [way, link] of [["a code", async (p) => p.useCode("K", (await p.code("X", "x", NOW)).code, "x", NOW)], ["Steam", async (p) => (p.steam("X", "S9", "x", NOW), p.steam("K", "S9", "x", NOW))]]) {
+  for (const [end, erase] of [["forget", (p) => p.forget("K", NOW)], ["the sweep", (p) => p.sweep(NOW + FORGET_MS)]]) {
+    test(`a removed device never becomes the player again: ${way}, then ${end}`, async () => {
+      const p = players();
+      const me = p.enter("K", NOW);
+      p.note(me, "c1", TOWN, []);
+      await p.useCode("K2", (await p.code("K", "K", NOW)).code, "K2", NOW);
+      p.remove("K2", "K", null, NOW);
+      assert.equal(p.who("K", NOW), null);
+      await link(p);
+      assert.notEqual(p.who("K", NOW), me);
+      erase(p);
+      assert.equal(p.who("K", NOW), null);
+      assert.notEqual(p.enter("K", NOW), me);
+      assert.deepEqual(p.view("K", NOW).companies, []);
+      assert.equal(p.who("K2", NOW), me);
+    });
+  }
+}
 
 test("a key alone changes nothing about the Steam account", async () => {
   const p = players();
@@ -54,45 +80,57 @@ test("a key alone changes nothing about the Steam account", async () => {
   assert.throws(() => p.remove("phone", "pc", "S2", NOW), /Steam first/);
 });
 
-test("nobody removes a stranger's device, or the one in hand", async () => {
+test("nobody removes a stranger's device, the one in hand, or no device at all", async () => {
   const p = players();
   await p.code("pc", "PC", NOW);
   await p.code("other", "Other", NOW);
-  assert.throws(() => p.remove("pc", "other", null, NOW), /not there/);
+  for (const device of ["other", undefined, null, 7, {}, ["other"]]) assert.throws(() => p.remove("pc", device, null, NOW), /not there/);
+  assert.throws(() => p.remove("nobody", "pc", null, NOW), /not there/);
   assert.throws(() => p.remove("pc", "pc", null, NOW), /another one/);
 });
 
 test("a device with companies of its own is not moved away from them", async () => {
   const p = players();
   const { code } = await p.code("pc", "PC", NOW);
-  p.note("phone", "c2", { waiting: true }, []);
+  const phone = p.enter("phone", NOW);
+  p.note(phone, "c2", { waiting: true }, []);
   await assert.rejects(p.useCode("phone", code, "Phone", NOW), /Leave the companies/);
-  p.note("phone", "c2", { error: "no", gone: true }, []);
+  p.note(phone, "c2", { error: "no", gone: true }, []);
   await p.useCode("phone", code, "Phone", NOW);
-  assert.equal(p.who("phone", NOW), "pc");
+  assert.equal(p.who("phone", NOW), p.who("pc", NOW));
 });
 
 test("the list follows what the companies say, and the Steam mark is told", () => {
   const p = players();
-  p.steam("ann", "S1", "PC", NOW);
-  assert.deepEqual(p.note("bob", "c1", { waiting: true }, ["ann", "bob"]), ["ann"]);
-  p.note("bob", "c1", { error: "Your role does not allow this" }, []);
-  assert.equal(p.view("bob", NOW).companies.length, 1);
-  p.note("bob", "c1", { waiting: false }, []);
-  assert.equal(p.view("bob", NOW).companies.length, 0);
+  p.steam("a", "S1", "PC", NOW);
+  const ann = p.who("a", NOW), bob = p.enter("b", NOW);
+  assert.deepEqual(p.note(bob, "c1", { waiting: true }, [ann, bob]), [ann]);
+  p.note(bob, "c1", { error: "Your role does not allow this" }, []);
+  assert.equal(p.view("b", NOW).companies.length, 1);
+  p.note(bob, "c1", { waiting: false }, []);
+  assert.equal(p.view("b", NOW).companies.length, 0);
 });
+
+const left = (p) => ["devices", "steam", "codes", "joined"].reduce((n, t) => n + p.one(`SELECT COUNT(*) AS n FROM ${t}`).n, 0);
 
 test("a player leaves nothing behind, at once or after two years without a company", () => {
   const p = players();
   p.steam("ann", "S1", "PC", NOW);
-  p.note("ann", "c1", TOWN, []);
+  p.note(p.who("ann", NOW), "c1", TOWN, []);
   assert.throws(() => p.forget("ann", NOW), /Leave your companies/);
   p.sweep(NOW + FORGET_MS);
   assert.ok(p.view("ann", NOW).steam, "still in a company");
-  p.note("ann", "c1", { closed: true }, []);
-  p.forget("ann", NOW);
-  assert.ok(!p.view("ann", NOW).steam);
-  p.steam("bob", "S2", "PC", NOW);
+  p.closed("c1");
   p.sweep(NOW + FORGET_MS);
-  assert.ok(!p.view("bob", NOW).steam);
+  assert.equal(left(p), 0, "its company was deleted for want of use");
+  p.steam("ann", "S1", "PC", NOW);
+  p.forget("ann", NOW);
+  assert.equal(left(p), 0);
+});
+
+test("a player whose last device goes to another one leaves no Steam link", async () => {
+  const p = players();
+  p.steam("phone", "S1", "Phone", NOW);
+  await p.useCode("phone", (await p.code("pc", "PC", NOW)).code, "Phone", NOW);
+  assert.equal(p.one("SELECT COUNT(*) AS n FROM steam").n, 0);
 });

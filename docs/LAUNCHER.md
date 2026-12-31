@@ -6,13 +6,19 @@ and is the complete reference of every setting with its default.
 
 ## The window
 
-The menu on the left groups the pages:
+The menu on the left has one entry per subject. An entry with several pages shows them as tabs above
+the page:
 
-| Group | Pages |
+| Entry | Pages |
 | --- | --- |
-| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
-| **Content** | Mods, Plugins, Timetable, Add-ons |
-| **Options** | Settings, Controls, Setup |
+| **Home** | Home |
+| **Drive** | Drive |
+| **Career** | Career |
+| **Depot** | Depot, Companies |
+| **Multiplayer** | Servers, Friends |
+| **Running games** | Running games (only while a game runs, and for half an hour after it) |
+| **Content** | Mods, Plugins, Add-ons, Timetable |
+| **Settings** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
 
 The driver's **Profile** is at the foot of the menu. The arrow at the bottom collapses the menu to
@@ -852,7 +858,8 @@ version and the kind of system, nothing else; no addresses are kept. A dedicated
 counted.
 
 **Crash reports.** The launcher asks once whether to send them (on the last page of the first start, or in a window if you played before), and sends nothing before you say yes.
-After that, a game that ended on an error sends a short report: where the program failed, the
+After that, a game that ended on an error sends a short report: where the program failed (for a crash outside openOMSI's own code, the file
+name of the program part it was in, such as the graphics driver's), on a phone the reason the system gives, the
 version, the system, the graphics card and driver, the memory, the graphics preset, the map and the
 bus (their folder names), and how long the game ran. A game that ended well sends nothing. **See
 exactly what is sent** shows the reports that wait, or an example from this computer. Your files,

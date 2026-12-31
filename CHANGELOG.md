@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
+  tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
+  plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
+- **The launcher shows the picture of the map you chose** at the top of *Home* and of the *openOMSI V2* Drive
+  layout, in place of a community photo taken at random. A map without a picture still gets a community photo.
+- **Plugin updates show on the *Installed* tab**, with an *Update* button; until now only *Browse* told of them.
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
@@ -1002,6 +1008,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
+  outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
+  game you closed yourself, or that ended with Windows, no longer sends one.
 - **The rear section of AI buses and trams shows its number and destination again**: it stayed blank or kept
   the first text on vehicles whose rear part shares the front's scripts, on coupled cars, and for the guests
   of an online session (#5734).

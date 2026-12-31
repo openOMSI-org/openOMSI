@@ -21,7 +21,7 @@ import { Players } from "./players.js";
 import module from "./rules.wasm";
 
 const DAY_MS = 24 * 3600 * 1000;
-const A_DAY = { found: 5, join: 20, code: 20 }; // by one address
+const A_DAY = { found: 5, join: 20, code: 20, link: 20 }; // by one address
 const ask = rulesOf(() => new WebAssembly.Instance(module, {}).exports);
 
 // (an exception loses its class on its way out of the object)
@@ -71,6 +71,8 @@ export class Company extends DurableObject {
       if (!company) {
         ({ company } = ask({ ask: "found", id, name, depot, player, by, today: dayOf(Date.now()), seed: newSeed() }));
         this.#keep(company);
+        this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS self (id TEXT NOT NULL)");
+        this.ctx.storage.sql.exec("INSERT INTO self VALUES (?)", id);
       }
       return { id, company: ask({ ask: "view", company, by }).view };
     });
@@ -101,9 +103,14 @@ export class Company extends DurableObject {
     return r;
   }
 
-  async #delete() {
-    await this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.deleteAll();
+  // (nobody may come in between: they would be told yes by a company that is about to go)
+  #delete() {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const { id } = this.ctx.storage.sql.exec("SELECT id FROM self").one();
+      await only(this.env.PLAYERS, "everybody").closed(id);
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+    });
   }
 
   alarm() { return this.#delete(); }
@@ -135,7 +142,11 @@ export class Everybody extends DurableObject {
     });
   }
 
-  who(key) { return told(() => this.players.who(key, Date.now())); }
+  who(key) { return this.players.who(key, Date.now()); }
+
+  enter(key) { return this.players.enter(key, Date.now()); }
+
+  closed(company) { this.players.closed(company); }
 
   note(...what) { return this.players.note(...what); }
 
@@ -164,7 +175,8 @@ const only = (space, name) => space.get(space.idFromName(name));
 
 async function player(key, what, body, source, env) {
   const everybody = only(env.PLAYERS, "everybody");
-  if (what === "device" && !(await only(env.DOOR, "door").may("code", source))) throw new Refused(429, "Too many codes tried today.");
+  const counted = { device: "code", code: "link" }[what];
+  if (counted && !(await only(env.DOOR, "door").may(counted, source))) throw new Refused(429, "Too many codes tried today.");
   let account = null;
   const friends = only(env.FRIENDS, "openomsi");
   if (["steam", "remove"].includes(what) && typeof body.token === "string") account = await friends.who(body.token);
@@ -177,20 +189,17 @@ async function player(key, what, body, source, env) {
 
 async function company(key, id, body, source, env) {
   const everybody = only(env.PLAYERS, "everybody"), door = only(env.DOOR, "door");
-  const who = await everybody.who(key);
-  if (who.status !== 200) return who;
-  const by = who.body;
+  const act = id && body.order?.act;
+  const what = !id ? "found" : act?.do === "join" ? "join" : null;
+  if (what && !(await door.may(what, source))) throw new Refused(429, what === "join" ? "Too many requests to join today." : "Too many companies founded today.");
+  const by = what ? await everybody.enter(key) : await everybody.who(key);
+  if (!by) return { status: 403, body: { error: "You are not a member of this company", gone: true } };
   let r;
   if (id) {
-    const act = body.order?.act;
-    if (act?.do === "join") {
-      if (!(await door.may("join", source))) throw new Refused(429, "Too many requests to join today.");
-      act.name = oneSpelling(act.name);
-    }
+    if (what === "join") act.name = oneSpelling(act.name);
     r = await only(env.COMPANY, id).act(by, body.order);
   } else {
     id = await companyId(by, body.nonce);
-    if (!(await door.may("found", source))) throw new Refused(429, "Too many companies founded today.");
     r = await only(env.COMPANY, id).found(id, by, { ...body, player: oneSpelling(body.player) });
   }
   const { members = [], waiting = [] } = r.body.company ?? {};

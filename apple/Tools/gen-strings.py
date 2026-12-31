@@ -70,10 +70,13 @@ def swift_literal(t):
 def swift_texts():
     texts = set()
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+    # (a text inside another one's \(...) is cut in two by `lit`)
+    nested = re.compile(r'String\(localized: "((?:[^"\\\n]|\\.)*)"')
     for d, _, files in os.walk(os.path.join(ROOT, "apple")):
         for f in files:
             if f.endswith(".swift"):
-                for m in lit.finditer(open(os.path.join(d, f), encoding="utf-8").read()):
+                code = open(os.path.join(d, f), encoding="utf-8").read()
+                for m in (*lit.finditer(code), *nested.finditer(code)):
                     t = m.group(1)
                     if "\\(" not in t and t.strip():
                         texts.add(swift_literal(t))

@@ -503,7 +503,7 @@ mod tests {
         )
         .unwrap();
         let seen = bob.join(&format!("{id}-come-and-drive"), "Bob").unwrap();
-        assert_eq!(seen["company"]["members"][1]["id"], json!(bob.id()));
+        assert_eq!(seen["company"]["members"][1]["id"], seen["me"]);
         let borrow = json!({ "do": "borrow", "amount": 100 });
         assert_eq!(
             bob.ask(&id, Some(borrow)).unwrap_err(),
@@ -514,7 +514,7 @@ mod tests {
         let code = bob.player("/code", json!({ "name": "PC" })).unwrap();
         let body = json!({ "code": code["code"], "name": "Phone" });
         let linked = phone.player("/device", body).unwrap();
-        assert_eq!(linked["me"], json!(bob.id()));
+        assert_eq!(linked["me"], seen["me"]);
         assert_eq!(joined(&c).unwrap(), joined(&b).unwrap());
         assert!(phone.ask(&id, None).unwrap()["company"].is_object());
         bob.ask(&id, Some(json!({ "do": "leave" }))).unwrap();

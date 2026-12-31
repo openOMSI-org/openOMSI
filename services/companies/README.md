@@ -12,8 +12,8 @@ A device is an Ed25519 key made on it. No password, and Steam is not needed. Eve
 time and a signature over the path, the time and the body (`whoAsks` in `logic.js`): it cannot be changed, sent to
 another company, or used after five minutes.
 
-A player is one device or several (`players.js`). Their id in a company is the key of their first device, and stays when
-that device is gone. A second device is added in one of two ways:
+A player is one device or several (`players.js`). Their id in a company is a number drawn at random, never a key, so a
+device that was removed is nobody and cannot become the player again. A second device is added in one of two ways:
 
 * **Steam.** The launcher shows its sign-in of `services/friends`, and this Worker asks that one whose it is. The same Steam
   account is the same player on every device, also when all others are lost.
@@ -38,13 +38,14 @@ One Durable Object for each company handles its requests one after the other: tw
 ## What it holds
 
 * **For each company**: its name, depots, buses, hired drivers, contracts, purse, the last 400 entries of its books, its
-  members and those who wait (public key, chosen name, role, day of joining), and the numbers of the last 1000 orders.
+  members and those who wait (the player's number, chosen name, role, day of joining), and the numbers of the last 1000 orders.
 * **For each player who linked a device**: the public keys and kinds of their devices with the day of last use, and the friends
   service's number for their Steam account, not the SteamID. For everybody, the companies they are in. A player in no
-  company can have all of it deleted (`/v1/player/forget`); it goes by itself after two years without use.
+  company can have all of it deleted (`/v1/player/forget`); it goes by itself after two years without use. A company that
+  is deleted is taken off its members' lists at once.
 * A company is deleted at once when its last member leaves, and when nobody opened it for a year. Cloudflare can restore
   a Durable Object's database for thirty days more.
-* The books keep the public key of a member who has left, as long as their entries are among the last 400.
+* The books keep the number of a member who has left, as long as their entries are among the last 400.
 * Cloudflare's rate limiter counts requests per address for a minute. To limit new companies and
   requests to join, the Worker counts them per address for a day: a hash of the address with a random key, both
   deleted within two days. Request logs are off (`wrangler.toml`).

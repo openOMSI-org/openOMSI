@@ -78,6 +78,7 @@ export async function selftest() {
     await sleep(500);
     const shown = document.querySelector('.page h1')?.textContent;
     check(`page ${page}`, !!shown && errors.length === before, shown || errors.slice(before).join('; '));
+    check(`menu entry of ${page}`, document.querySelectorAll('.sidebar .active').length === 1);
     // (no dash of any kind, no raised dot: a plain hyphen stands for them)
     await sleep(50);
     const dash = document.body.textContent.match(/.{0,20}[\u2010-\u2015\u2212\u2E3A\u2E3B\uFE58\uFF0D\u00B7].{0,20}/);
