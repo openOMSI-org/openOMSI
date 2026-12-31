@@ -321,8 +321,6 @@ pub struct Streamer {
     lists_due: Option<std::time::Instant>,
     /// Loaded tiles to be read again (see `reload`).
     stale: hashbrown::HashSet<(i32, i32)>,
-    /// What is drawn of the tiles being read again, until the new ones stand.
-    leaving: hashbrown::HashMap<(i32, i32), crate::TileGpu>,
     /// When it last looked for tiles to load and to take away; `None`: look now.
     looked: Option<std::time::Instant>,
 }
@@ -419,7 +417,6 @@ impl Streamer {
             relieve,
             lists_due: None,
             stale: Default::default(),
-            leaving: Default::default(),
             looked: None,
         };
         s.look_around(centers);
@@ -738,8 +735,8 @@ impl Streamer {
                 );
                 self.requested.remove(&k);
                 self.failed.insert(k);
-                if let Some(old) = self.leaving.remove(&k) {
-                    freed_types |= self.world.release_picture(renderer, scene, old);
+                if let Some(freed) = self.world.release_leaving(renderer, scene, k) {
+                    freed_types |= freed;
                     unloaded += 1;
                     changed = true;
                 }
@@ -782,8 +779,8 @@ impl Streamer {
                 // the GPU goes back with it
                 self.requested.remove(&key);
                 self.world.abandon_upload(renderer, scene, p, audio);
-                if let Some(old) = self.leaving.remove(&key) {
-                    freed_types |= self.world.release_picture(renderer, scene, old);
+                if let Some(freed) = self.world.release_leaving(renderer, scene, key) {
+                    freed_types |= freed;
                     unloaded += 1;
                 }
                 changed = true;
@@ -836,8 +833,8 @@ impl Streamer {
             }
             let mut stats = crate::LoadStats::default();
             self.world.commit_upload(p, &mut stats);
-            if let Some(old) = self.leaving.remove(&key) {
-                freed_types |= self.world.release_picture(renderer, scene, old);
+            if let Some(freed) = self.world.release_leaving(renderer, scene, key) {
+                freed_types |= freed;
                 self.unloaded_total += 1;
                 unloaded += 1;
             }
@@ -1039,12 +1036,8 @@ impl Streamer {
                 let keys: Vec<(i32, i32)> = batch.iter().map(|t| (t.0, t.1)).collect();
                 self.requested.extend(keys.iter().copied());
                 for k in &keys {
-                    if !self.stale.remove(k) {
-                        continue;
-                    }
-                    if let Some(old) = self.world.retire_tile(*k, audio) {
-                        self.leaving.insert(*k, old);
-                        self.lists_due.get_or_insert_with(std::time::Instant::now);
+                    if self.stale.remove(k) {
+                        self.world.retire_tile(*k, audio);
                     }
                 }
                 self.inflight = true;

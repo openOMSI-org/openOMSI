@@ -91,3 +91,40 @@ fn a_tree_card_is_another_one_in_the_snow() {
     assert_eq!(summer, upload::tree_key("tree.tga", None));
     assert_ne!(summer, upload::tree_key("tree.tga", Some("WinterSnow")));
 }
+
+#[test]
+fn a_tile_being_read_again_keeps_its_lamps_and_its_light_map() {
+    let folder =
+        Folder(std::env::temp_dir().join(format!("openomsi-season-lamps-{}", std::process::id())));
+    std::fs::create_dir_all(&folder.0).unwrap();
+    std::fs::write(folder.0.join("global.cfg"), "[name]\nSeason\n").unwrap();
+    let world = World::open(&folder.0, &folder.0.join("global.cfg"), 20261101).unwrap();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let key = (0, 0);
+    let tile = |instance| TileState {
+        night_slots: vec![(instance, 0, 0, 0)],
+        ..Default::default()
+    };
+    world.tile_state.lock().insert(key, tile(1));
+    let map = Arc::new(Image::solid([9; 4]));
+    world.light_maps.lock().insert(key, map);
+    let lit = || {
+        world.refresh_tile_lists();
+        let night = world.night_slots.lock();
+        night.iter().map(|n| n.0).collect::<Vec<_>>()
+    };
+    world.retire_tile(key, None);
+    assert_eq!(lit(), [1]);
+    assert!(world.light_maps.lock().contains_key(&key));
+    // the loader has read the new one, nothing of it is drawn yet
+    world.tile_state.lock().insert(key, tile(2));
+    assert_eq!(lit(), [1]);
+    world.release_leaving(&renderer, &mut scene, key);
+    assert_eq!(lit(), [2]);
+    assert!(world.light_maps.lock().contains_key(&key));
+    // a tile whose new self never came
+    world.retire_tile(key, None);
+    world.release_leaving(&renderer, &mut scene, key);
+    assert!(lit().is_empty() && !world.light_maps.lock().contains_key(&key));
+}
