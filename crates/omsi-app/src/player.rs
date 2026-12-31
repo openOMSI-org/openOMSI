@@ -569,11 +569,8 @@ impl Player {
                     QueuedTriggerRelease::Engine(a) => {
                         (a.name() != key.as_str()).then_some(QueuedTriggerRelease::Engine(a))
                     }
-                    QueuedTriggerRelease::HighBeamFlash => {
-                        Some(QueuedTriggerRelease::HighBeamFlash)
-                    }
-                    QueuedTriggerRelease::HighBeamLatched => {
-                        Some(QueuedTriggerRelease::HighBeamLatched)
+                    QueuedTriggerRelease::HighBeamFlash | QueuedTriggerRelease::HighBeamLatched => {
+                        Some(r)
                     }
                 })
                 .collect();
