@@ -869,6 +869,8 @@ impl Renderer {
             .filter(|_| particles && lighting.snowfall > 0.01 && !f.env.no_snowfall)
         {
             let wind = lighting.wind.truncate();
+            let now = self.started.elapsed().as_secs_f64();
+            let drift = self.shadows.precip.drift.step(wind, 0.6, now);
             let (mut counts, mean) = snowfall_flakes(lighting.snowfall);
             // (the enhanced snowfall's flakes are drawn as their shapes, and as many as the
             // `rain_quality` setting asks for; beyond them its veil)
@@ -881,13 +883,10 @@ impl Renderer {
             };
             let flakes = counts.iter().sum::<u32>();
             let u = SnowUniform {
-                wind: lighting
-                    .wind
-                    .extend(self.started.elapsed().as_secs_f32() % 20000.0)
-                    .to_array(),
+                wind: lighting.wind.extend((now % 20000.0) as f32).to_array(),
                 fall: [lighting.snowfall, mean, counts[0] as f32, counts[1] as f32],
                 roof: self.shadows.precip.uniform().0,
-                roof_on: [self.shadows.precip.uniform().1, 0.0, 0.0, 0.0],
+                roof_on: [self.shadows.precip.uniform().1, drift.x, drift.y, drift.z],
                 ext: [flakes as f32, veil as f32, 0.7, f.height as f32],
             };
             self.queue
@@ -906,7 +905,7 @@ impl Renderer {
                     bottom,
                     top,
                     reach: f32::MAX,
-                    drift: wind * 0.6 * u.wind[3],
+                    drift: drift.truncate(),
                     margin,
                 };
                 precip_field::seen(&eye, &layer, |flakes| pass.draw(0..4, flakes));
@@ -922,6 +921,8 @@ impl Renderer {
             .filter(|_| particles && rf.rate > 0.001 && lighting.snowfall <= 0.01 && !f.env.no_rain)
         {
             let wind = rf.wind.truncate();
+            let now = self.started.elapsed().as_secs_f64();
+            let drift = self.shadows.precip.drift.step(wind, 1.0, now);
             let counts = rainfall_drops(rf.rate, rf.quality);
             let veil = if f.enhanced {
                 veil_panels(rf.quality)
@@ -929,10 +930,7 @@ impl Renderer {
                 0
             };
             let u = RainUniform {
-                wind: rf
-                    .wind
-                    .extend(self.started.elapsed().as_secs_f32() % 20000.0)
-                    .to_array(),
+                wind: rf.wind.extend((now % 20000.0) as f32).to_array(),
                 // (the eye's time: a seventieth of a second's way of the drop, a streak of
                 // some ten centimetres in a downpour)
                 eye: rf.eye_velocity.extend(1.0 / 70.0).to_array(),
@@ -949,7 +947,7 @@ impl Renderer {
                     (counts[0] + counts[1] + counts[2]) as f32,
                 ],
                 roof: self.shadows.precip.uniform().0,
-                roof_on: [self.shadows.precip.uniform().1, 0.0, 0.0, 0.0],
+                roof_on: [self.shadows.precip.uniform().1, drift.x, drift.y, drift.z],
                 // (the enhanced rain's far veil after the drops and the splashes)
                 ext: [
                     counts.iter().sum::<u32>() as f32,
@@ -966,15 +964,15 @@ impl Renderer {
             let outer = if f.enhanced { 48.0 } else { 32.0 };
             // (a streak's length and the gusts; the splashes stay where they land)
             let margin = 0.5 + 0.75 * wind.length() + (rf.wind - rf.eye_velocity).length() / 70.0;
-            let still = glam::Vec2::ZERO;
+            let (drift, still) = (drift.truncate(), glam::Vec2::ZERO);
             let layers = [
-                (5.0, -2.5, 6.0, 5.0, wind, margin),
-                (14.0, -3.0, 12.0, 14.0, wind, margin),
-                (outer, -3.0, 22.0, f32::MAX, wind, margin),
+                (5.0, -2.5, 6.0, 5.0, drift, margin),
+                (14.0, -3.0, 12.0, 14.0, drift, margin),
+                (outer, -3.0, 22.0, f32::MAX, drift, margin),
                 (14.0, -300.0, 50.0, 16.0, still, 0.2),
             ];
             let mut first = 0;
-            for ((half, bottom, top, reach, wind, margin), count) in layers.into_iter().zip(counts)
+            for ((half, bottom, top, reach, drift, margin), count) in layers.into_iter().zip(counts)
             {
                 let layer = precip_field::Layer {
                     drops: first..first + count,
@@ -982,7 +980,7 @@ impl Renderer {
                     bottom,
                     top,
                     reach,
-                    drift: wind * u.wind[3],
+                    drift,
                     margin,
                 };
                 precip_field::seen(&eye, &layer, |drops| pass.draw(0..4, drops));
