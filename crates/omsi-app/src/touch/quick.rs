@@ -1,7 +1,6 @@
-//! The buttons beside the wheel (horn, headlight flash, headlights, wipers) and the lever of an
-//! automatic gearbox.
+//! The lever of an automatic gearbox, and the buttons that leave their spot to the player's own.
 
-use super::layout::{dot, push};
+use super::layout::push;
 use super::*;
 use crate::app_impl::{SELECTOR, selector_place};
 use omsi_input::touch_hud::TouchHud;
@@ -20,46 +19,17 @@ pub(super) fn beside(x: f32, w: f32, middle: f32, screen: f32) -> f32 {
 }
 
 impl App {
-    /// In a column right of the wheel; on a narrow screen, where the brakes are there, in a
-    /// row above it.
-    pub(super) fn touch_layout_beside_the_wheel(
-        &self,
-        b: &mut Vec<Button>,
-        h: f32,
-        pad: f32,
-        u: f32,
-    ) {
-        let t = &self.input.touch;
-        let Some(p) = self.player.as_ref() else {
-            return;
-        };
-        let on = |names: &[&str]| {
-            let lit = |n: &&str| p.vehicle.var(n).is_some_and(|v| v > 0.5);
-            names.iter().any(lit)
-        };
-        let lights = on(&["lights_fern", "lights_abbl", "lights_main"]);
-        let wipers = on(&["wiper_sw", "wiperrunning"]);
-        let (r, step) = (19.0 * u, 44.0 * u);
-        let narrow = t.size.0 < 600.0 * u;
-        for (k, (btn, icon, on)) in [
-            (Btn::Horn, "campaign", false),
-            (Btn::Flash, "omsi_flash", false),
-            (Btn::Headlights, "omsi_headlights", lights),
-            (Btn::Wipers, "omsi_wipers", wipers),
+    /// Whether the headlights and the wipers are on.
+    pub(super) fn lights_and_wipers(&self) -> [bool; 2] {
+        [
+            &["lights_fern", "lights_abbl", "lights_main"][..],
+            &["wiper_sw", "wiperrunning"][..],
         ]
-        .into_iter()
-        .enumerate()
-        {
-            let k = k as f32;
-            let (x, y) = if narrow {
-                let y = t.wheel_c.y - t.wheel_r - 50.0 * u - r;
-                (t.wheel_c.x + (k - 1.5) * step, y)
-            } else {
-                let x = t.wheel_c.x + t.wheel_r + 12.0 * u + r;
-                (x, h - pad - r - k * step)
-            };
-            dot(b, btn, (x, y, r), icon, on);
-        }
+        .map(|names| {
+            let p = self.player.as_ref();
+            let lit = |n: &&str| p.and_then(|p| p.vehicle.var(n)).is_some_and(|v| v > 0.5);
+            names.iter().any(lit)
+        })
     }
 
     /// The lever above the brakes' buttons, R at its top; the top of the pedals is returned.
@@ -109,15 +79,6 @@ impl App {
 }
 
 impl Touch {
-    /// The horn's button for a finger in the middle of the wheel.
-    pub(super) fn horn_in_the_hub(&self, p: Vec2) -> Option<usize> {
-        let hub = self.hub_horn
-            && !self.editing()
-            && self.on_the_wheel(p)
-            && p.distance(self.wheel_c) <= self.wheel_r * 0.3;
-        hub.then(|| self.buttons.iter().position(|b| b.btn == Btn::Horn))?
-    }
-
     /// The lever's gear nearest to the height `y`.
     pub(super) fn lever_gear(&self, y: f32) -> Option<Btn> {
         let off = |b: &&Button| (b.rect.center().y - y).abs();
@@ -161,11 +122,13 @@ pub(super) fn lever_gear(
     atlas: &mut Atlas,
     fonts: &Fonts,
     b: &Button,
-    (knob, ink): (Color, Color),
+    (knob, line, ink): (Color, Color, Color),
     u: f32,
 ) {
     if b.on {
-        pt.rounded(b.rect.inset(3.0 * u), 11.0 * u, knob);
+        let r = b.rect.inset(3.0 * u);
+        pt.rounded(r, 11.0 * u, knob);
+        pt.rounded_border(r, 11.0 * u, 1.5 * u, line);
     }
     let (px, bold) = (15.0 * u, Weight::Bold);
     pt.text_in(atlas, fonts, &b.label, px, bold, b.rect, Align::Center, ink);

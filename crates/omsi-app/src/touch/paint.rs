@@ -279,20 +279,32 @@ impl App {
                 panel_back(pt, atlas, fonts, grid, title.unwrap_or_default(), u);
             }
             let pressed = now.held.contains(&b.btn);
-            let (on_bg, on_fg) = on_colours(b.btn, now.flash, glass);
-            let bg = if b.on {
-                on_bg
+            let see_through = b.round || matches!(b.btn, Btn::Gear(..));
+            let tint = on_tint(b.btn);
+            let blinks = matches!(b.btn, Btn::BlinkLeft | Btn::BlinkRight | Btn::Hazard);
+            let bg = if b.on && see_through {
+                tint.alpha(if blinks && !now.flash { 0.05 } else { 0.22 })
+            } else if b.on {
+                PANEL_ON
             } else if pressed {
                 Color::rgba(90, 94, 100, 0.7)
             } else {
                 glass
             };
-            let fg = if b.on { on_fg } else { TEXT.alpha(0.8) };
+            let fg = match (b.on, see_through) {
+                (true, true) => tint,
+                (true, false) => Color::rgba(20, 20, 20, 1.0),
+                _ => TEXT.alpha(0.8),
+            };
+            let (edge, line) = if b.on && see_through {
+                (tint.alpha(0.7), 1.5 * u)
+            } else {
+                (Color::rgba(255, 255, 255, 0.09), 1.0 * u)
+            };
             if lever.is_some() && matches!(b.btn, Btn::Gear(..)) {
-                quick::lever_gear(pt, atlas, fonts, b, (on_bg, fg), u);
+                quick::lever_gear(pt, atlas, fonts, b, (bg, edge, fg), u);
                 continue;
             }
-            let edge = Color::rgba(255, 255, 255, 0.09);
             if b.round {
                 let rect = if pressed {
                     b.rect.inset(b.rect.w * 0.03)
@@ -301,7 +313,7 @@ impl App {
                 };
                 let radius = rect.w * 0.3;
                 pt.rounded(rect, radius, bg);
-                pt.rounded_border(rect, radius, 1.0 * u, edge);
+                pt.rounded_border(rect, radius, line, edge);
                 let c = rect.center();
                 pt.icon(atlas, b.icon, c, rect.w * 0.55, fg);
                 if !b.label.is_empty() {
@@ -320,7 +332,7 @@ impl App {
                 }
             } else {
                 pt.rounded(b.rect, 10.0 * u, bg);
-                pt.rounded_border(b.rect, 10.0 * u, 1.0 * u, edge);
+                pt.rounded_border(b.rect, 10.0 * u, line, edge);
                 if b.icon.is_empty() {
                     pt.text_in(
                         atlas,
@@ -503,18 +515,13 @@ fn panel_back(
     pt.text_in(atlas, fonts, &text, px, bold, line, Align::Center, TEXT);
 }
 
-/// What is on shows in its own colour: the brakes red and amber, the indicators flashing
-/// green, the hazards red, the gear engaged white.
-fn on_colours(btn: Btn, flash: bool, glass: Color) -> (Color, Color) {
-    let dark = Color::rgba(20, 20, 20, 1.0);
+/// What is on keeps the glass and shows in its own colour: the brakes red and amber, the
+/// indicators green, the hazards red, the gear engaged white.
+fn on_tint(btn: Btn) -> Color {
     match btn {
-        Btn::ParkingBrake => (Color::rgba(214, 58, 48, 0.92), TEXT),
-        Btn::StopBrake => (Color::rgba(240, 166, 58, 0.92), dark),
-        Btn::BlinkLeft | Btn::BlinkRight if flash => (Color::rgba(62, 186, 96, 0.92), TEXT),
-        Btn::BlinkLeft | Btn::BlinkRight => (glass, Color::rgba(98, 214, 124, 1.0)),
-        Btn::Hazard if flash => (Color::rgba(214, 58, 48, 0.92), TEXT),
-        Btn::Hazard => (glass, Color::rgba(255, 110, 92, 1.0)),
-        Btn::Gear(..) => (Color::rgba(240, 240, 240, 0.9), dark),
-        _ => (PANEL_ON, dark),
+        Btn::ParkingBrake | Btn::Hazard => Color::rgba(255, 104, 88, 1.0),
+        Btn::BlinkLeft | Btn::BlinkRight => Color::rgba(98, 214, 124, 1.0),
+        Btn::Gear(..) => TEXT,
+        _ => Color::rgba(255, 186, 84, 1.0),
     }
 }

@@ -64,15 +64,7 @@ pub(super) const STANDARD: [Listed; 23] = [
 ];
 
 /// What sits round the wheel and goes with it until it has a place of its own.
-const ON_THE_WHEEL: [&str; 7] = [
-    "blink_left",
-    "hazard",
-    "blink_right",
-    "horn",
-    "flash",
-    "headlights",
-    "wipers",
-];
+const ON_THE_WHEEL: [&str; 5] = ["blink_left", "hazard", "blink_right", "horn", "flash"];
 
 /// The controls that go with `id`.
 fn company(id: &str) -> &'static [&'static str] {

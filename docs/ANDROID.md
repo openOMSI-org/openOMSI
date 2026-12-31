@@ -60,11 +60,12 @@ The on-screen buttons fire the same actions as the keys in `Inputs/keyboard.cfg`
 
 | Where | Controls |
 |---|---|
-| Top left | Game menu, camera, look straight ahead (and the camera arrows, when they are chosen) |
+| Top left | Game menu, camera, look straight ahead, headlights, wipers (and the camera arrows, when they are chosen) |
 | Top right | Show/hide the controls, cab panel, city map, timetable (on a duty) |
 | Bottom left | Steering wheel |
 | Above the wheel | Indicator left, hazard lights, indicator right |
-| Right of the wheel (above it on a phone held upright) | From the bottom: horn, headlight flash, headlights, wipers. The middle of the wheel sounds the horn as well (not with **Older screen wheel**, nor once you moved or removed the horn) |
+| Right of the wheel, by the indicator | Headlight flash (hold it) |
+| Middle of the wheel | Horn (beside the wheel with **Older screen wheel**) |
 | Bottom right | Brake and accelerator pedals |
 | Left of the brake | Parking brake, stop brake / door release |
 | Above the brakes | Lever of an automatic gearbox |
@@ -79,7 +80,7 @@ The on-screen buttons fire the same actions as the keys in `Inputs/keyboard.cfg`
 - **Drag** a control to move it. **Tap** it to choose it: then make it **Smaller** or **Larger**, **Remove** it, or **Reset** it to its own place.
 - **Add a button** puts a removed control back, or any button of the cab panel straight onto the screen.
 - With nothing chosen, **Reset all** (tap twice) puts everything back, the older wheel and pedals included.
-- The indicators and the buttons right of the wheel go with the wheel until you move them on their own, and the kneeling button with the doors. The menu button can be moved but not removed.
+- The horn, the indicators and the headlight flash go with the wheel until you move them on their own, and the kneeling button with the doors. The menu button can be moved but not removed.
 
 The places are kept on this device as a share of its screen. They apply while driving, not on foot or in the free camera.
 

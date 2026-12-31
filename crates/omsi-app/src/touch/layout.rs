@@ -143,7 +143,6 @@ impl App {
         t.top_gap = None;
         let hud = &self.settings.touch_hud;
         t.classic = [hud.classic_wheel, hud.classic_pedals];
-        t.hub_horn = !hud.classic_wheel && !hud.controls.contains_key("horn");
         let mut b: Vec<Button> = Vec::new();
         if self.trip_report_shown() {
             self.input.touch.stick_r = 0.0;
@@ -219,7 +218,7 @@ impl App {
         let arrows = self.settings.touch_camera_mode == "arrows" && ahead;
         let duty = self.session.duty.is_some() || self.input.touch.edit.is_some();
         let count = if arrows { 4.0 } else { 2.0 }
-            + ahead as u8 as f32
+            + if ahead { 3.0 } else { 0.0 }
             + if self.input.touch.hidden {
                 1.0
             } else if duty {
@@ -240,6 +239,14 @@ impl App {
         if ahead {
             dot(b, Btn::LookReset, (x, y, r), "360", false);
             x += step;
+            let [lights, wipers] = self.lights_and_wipers();
+            for (btn, icon, on) in [
+                (Btn::Headlights, "omsi_headlights", lights),
+                (Btn::Wipers, "omsi_wipers", wipers),
+            ] {
+                dot(b, btn, (x, y, r), icon, on);
+                x += step;
+            }
         }
         if arrows {
             for (btn, icon) in [
@@ -609,7 +616,8 @@ impl App {
             );
         }
         // the indicators on an arc round the wheel's top, either side of the hazards (as its
-        // stalks: left on the left, right on the right)
+        // stalks: left on the left, right on the right), the flash under the right one; the horn
+        // is the wheel's hub
         let (wc, wr) = (self.input.touch.wheel_c, self.input.touch.wheel_r);
         let (ir, hr) = (21.0 * u, 18.0 * u);
         let on_arc = |deg: f32, r: f32| {
@@ -630,11 +638,18 @@ impl App {
             (Btn::BlinkLeft, -40.0, ir, "turn_left", blink == 1),
             (Btn::Hazard, 0.0, hr, "warning", warn),
             (Btn::BlinkRight, 40.0, ir, "turn_right", blink == 2),
+            (Btn::Flash, 78.0, ir, "omsi_flash", false),
         ] {
             let c = on_arc(deg, r);
             dot(b, btn, (c.x, c.y, r), icon, on);
         }
-        self.touch_layout_beside_the_wheel(b, h, pad, u);
+        let horn = if self.input.touch.classic[0] {
+            let r = 26.0 * u;
+            (wc.x + wr + 18.0 * u + r, h - pad - r, r)
+        } else {
+            (wc.x, wc.y, wr * 0.25)
+        };
+        dot(b, Btn::Horn, horn, "campaign", false);
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -216,24 +216,6 @@ fn the_open_cab_panel_puts_the_wheel_and_pedals_away() {
 }
 
 #[test]
-fn the_middle_of_the_wheel_sounds_the_horn_unless_the_horn_was_moved_or_taken_off() {
-    let mut t = driving();
-    t.hub_horn = true;
-    let horn = t.buttons.iter().position(|b| b.btn == super::Btn::Horn);
-    assert_eq!(t.button_at(t.wheel_c), horn);
-    let rim = t.wheel_c + glam::Vec2::new(60.0, 0.0);
-    assert_eq!(t.button_at(rim), None);
-    t.tilt = true;
-    assert_eq!(t.button_at(t.wheel_c), None);
-    t.tilt = false;
-    t.hub_horn = false;
-    assert_eq!(t.button_at(t.wheel_c), None);
-    t.hub_horn = true;
-    t.take_off("horn");
-    assert_eq!(t.button_at(t.wheel_c), None);
-}
-
-#[test]
 fn the_lever_takes_the_gear_nearest_to_the_finger() {
     use super::Btn;
     let mut t = super::Touch::new();
@@ -326,7 +308,7 @@ fn driving() -> super::Touch {
         throttle_r: omsi_ui::paint::Rect::new(720.0, 240.0, 60.0, 140.0),
         buttons: vec![
             button(super::Btn::Menu, 30.0, 30.0),
-            button(super::Btn::Horn, 230.0, 360.0),
+            button(super::Btn::Horn, 120.0, 300.0),
             button(super::Btn::BlinkLeft, 60.0, 210.0),
             button(super::Btn::Gear("automatic_N", "N"), 600.0, 200.0),
             button(super::Btn::Gear("automatic_D", "D"), 660.0, 200.0),
@@ -349,7 +331,7 @@ fn a_moved_wheel_takes_its_horn_and_stalks_along_unless_they_have_their_own_plac
     let mut t = driving();
     t.arrange(&hud, screen);
     assert_eq!(t.wheel_c, glam::Vec2::new(400.0, 200.0));
-    assert_eq!(centre(&t, super::Btn::Horn), glam::Vec2::new(510.0, 260.0));
+    assert_eq!(centre(&t, super::Btn::Horn), t.wheel_c);
     assert_eq!(
         centre(&t, super::Btn::BlinkLeft),
         glam::Vec2::new(340.0, 110.0)
@@ -538,8 +520,8 @@ fn the_panels_go_where_no_control_is() {
     t.top_gap = Some([200.0, f32::MAX, 50.0]);
     assert_eq!(
         t.free_room(whole),
-        [256.0, 56.0, 318.0, 344.0],
-        "between the horn beside the wheel and the gears"
+        [206.0, 56.0, 368.0, 344.0],
+        "between the wheel and the gears"
     );
     let upright = [0.0, 0.0, 800.0, 1200.0];
     t.wheel_c.x = 300.0;

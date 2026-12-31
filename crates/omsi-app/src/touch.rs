@@ -239,8 +239,6 @@ pub struct Touch {
     driving: bool,
     /// The older look: the wheel, the pedals.
     classic: [bool; 2],
-    /// The wheel's hub sounds the horn as well.
-    hub_horn: bool,
     /// The gears are an automatic's lever.
     lever: bool,
     edit: Option<editor::Edit>,
@@ -328,7 +326,6 @@ impl Touch {
             touched: false,
             driving: false,
             classic: [false; 2],
-            hub_horn: false,
             lever: false,
             edit: None,
             camera_offset: 0.0,
@@ -363,7 +360,7 @@ impl Touch {
     fn button_at(&self, p: Vec2) -> Option<usize> {
         // (a round button takes a finger a little outside its circle)
         let editing = self.editing();
-        let hit = self.buttons.iter().position(|b| {
+        self.buttons.iter().position(|b| {
             if editing && !matches!(b.btn, Btn::Edit(_)) {
                 false
             } else if b.round {
@@ -371,8 +368,7 @@ impl Touch {
             } else {
                 b.rect.inset(-3.0 * self.u).contains(p)
             }
-        });
-        hit.or_else(|| self.horn_in_the_hub(p))
+        })
     }
 
     fn on_the_wheel(&self, p: Vec2) -> bool {
