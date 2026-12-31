@@ -225,31 +225,11 @@ impl TrafficSim {
                         break;
                     }
                     d.s -= l.length();
-                    let mut walk = || {
-                        d.walk = d
-                            .walk
-                            .wrapping_mul(6364136223846793005)
-                            .wrapping_add(1442695040888963407);
-                        d.walk >> 33
-                    };
-                    // (as many into each street as on the road, or a quiet one is full by the
-                    // time the player gets there)
-                    if options.len() > 1 {
-                        let streets: Option<Vec<f32>> = options
-                            .iter()
-                            .map(|&n| {
-                                let street = &self.net.lanes[self.net.street_after(n)?];
-                                Some(match pool {
-                                    Some(p) => street.pool_density(&self.uvg_defaults, p),
-                                    None => street.map_density(),
-                                })
-                            })
-                            .collect();
-                        options = crate::traffic::worth_taking(options, streets, || {
-                            (walk() >> 7) as f32 / (1u32 << 24) as f32
-                        });
-                    }
-                    d.lane = options[walk() as usize % options.len()];
+                    d.walk = d
+                        .walk
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
+                    d.lane = options[(d.walk >> 33) as usize % options.len()];
                 }
             }
             if gone {

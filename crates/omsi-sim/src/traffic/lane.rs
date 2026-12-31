@@ -71,9 +71,6 @@ pub struct Lane {
     /// `[rule] trafficdensity`: how much of the road traffic uses this lane (0 = none), of
     /// any random traffic group.
     pub density: f32,
-    /// What `density` was thinned by for the cars put on the road (`thin_overtaking_lane`; 1 =
-    /// it is the map's own).
-    pub thinned: f32,
     /// `[rule] trafficdensity <value> <group>` of the path, the last per group: the group
     /// is the random traffic group's place in the map's `unsched_vehgroups.txt`. A group
     /// without one takes its default there (Berlin-Spandau's GDR cars only drive where
@@ -179,11 +176,6 @@ impl Lane {
     /// [`pool_density`]).
     pub fn pool_density(&self, defaults: &[i32], pool: usize) -> f32 {
         pool_density(&self.group_density, defaults, pool)
-    }
-
-    /// `density` as the map gives it, before a lane for overtaking got its smaller share.
-    pub fn map_density(&self) -> f32 {
-        self.density / self.thinned
     }
 
     /// Closest point of the lane's polyline to `p`: (distance along the lane, distance to it).
@@ -520,7 +512,6 @@ impl LaneBuilder {
             name: String::new(),
             invisible: false,
             density: 1.0,
-            thinned: 1.0,
             group_density: Vec::new(),
             took_over: false,
             no_cars: false,

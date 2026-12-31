@@ -1010,8 +1010,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **The AI traffic keeps to the traffic density of each street** once it drives: the density counted only
-  for where cars were put on the road, and a street with a fifth of the traffic filled up like its neighbours.
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after

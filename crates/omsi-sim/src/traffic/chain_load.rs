@@ -36,31 +36,6 @@ impl LaneLoad {
     }
 }
 
-/// Of the ways on through a junction, those a car considers: the one to the street with the
-/// most traffic always, another as often as its street has traffic beside that. The streets'
-/// own `[rule] trafficdensity` (`streets`, one per way; None: not all the ways lead to one)
-/// counted only for where cars are put on the road: a turn is a chain of its own, so a street
-/// the map gives a hundredth of the traffic filled up like its neighbours. Where the streets
-/// are alike nothing is drawn (`dice`: 0 to 1).
-pub fn worth_taking<T>(
-    ways: Vec<T>,
-    streets: Option<Vec<f32>>,
-    mut dice: impl FnMut() -> f32,
-) -> Vec<T> {
-    let Some(streets) = streets else {
-        return ways;
-    };
-    let most = streets.iter().copied().fold(0.0, f32::max) - 1e-3;
-    if streets.iter().all(|&d| d >= most) {
-        return ways;
-    }
-    ways.into_iter()
-        .zip(streets)
-        .filter(|&(_, d)| d >= most || dice() * most < d)
-        .map(|(n, _)| n)
-        .collect()
-}
-
 impl Network {
     /// Does lane `a` run on into `b` without a fork or a merge between (both in one chain)?
     fn joined(&self, a: usize, b: usize) -> bool {
@@ -75,23 +50,6 @@ impl Network {
             Some([p]) => !self.joined(*p, lane),
             _ => true,
         }
-    }
-
-    /// The street a way on through a junction (`lane`) leads to: the first lane of a spline
-    /// after the junction's paths, as long as those do not fork. None: `lane` is no path of
-    /// a junction, or it does not come to a street within a few.
-    pub fn street_after(&self, lane: usize) -> Option<usize> {
-        let mut at = lane;
-        for _ in 0..4 {
-            if self.lanes[at].source != 2 {
-                return (at != lane).then_some(at);
-            }
-            at = match self.lanes[at].next[..] {
-                [n] => n,
-                _ => return None,
-            };
-        }
-        (self.lanes[at].source != 2).then_some(at)
     }
 
     /// The lanes of `lane`'s chain, with the lanes of the same paths in the other

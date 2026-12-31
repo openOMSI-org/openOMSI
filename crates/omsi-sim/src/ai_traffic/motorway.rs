@@ -119,10 +119,7 @@ impl TrafficSim {
             && !took_over(l)
             && !keep_side(&self.net, l).is_some_and(took_over)
         {
-            let lane = &mut self.net.lanes[l];
-            // (once: a lane may come by again when a new tile joins it)
-            lane.density = lane.map_density() * OVERTAKING_SHARE;
-            lane.thinned = OVERTAKING_SHARE;
+            self.net.lanes[l].density *= OVERTAKING_SHARE;
         }
     }
 
@@ -528,14 +525,9 @@ mod tests {
     #[test]
     fn fewer_cars_appear_in_the_overtaking_lane() {
         let f = Fixture::new();
-        let mut t = traffic(&f, motorway(200.0, false));
+        let t = traffic(&f, motorway(200.0, false));
         assert!(t.net.lanes[0].density < t.net.lanes[1].density * 0.5);
         assert!(t.net.lanes[0].density > 0.0);
-        // the map's own is kept, and it is not thinned again when a new tile joins the road
-        let thinned = t.net.lanes[0].density;
-        t.set_spawn_densities(0..2);
-        assert_eq!(t.net.lanes[0].density, thinned);
-        assert_eq!(t.net.lanes[0].map_density(), t.net.lanes[1].map_density());
     }
 
     /// Two lanes north at 100 km/h in `n` pieces of 25 m: 0 left and 1 right, then 2 and 3, ...
