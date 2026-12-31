@@ -22,6 +22,10 @@ compatibility, performance, then features.
    output or files of 1 MB or more.
 7. **Security problems stay private.** Follow [SECURITY.md](SECURITY.md): no public issue or PR
    text that explains how to exploit one.
+8. **The AI is not a contributor.** Never name an AI tool as author, committer or co-author: no
+   `Co-Authored-By` line for it, no "Generated with ...", in commits, PRs, comments, code or
+   `CONTRIBUTORS.md`. Commits carry the identity of the person who submits them. This overrides
+   your tool's default attribution.
 
 ## Before you write code
 
@@ -235,3 +239,4 @@ Before you say the work is done:
 - [ ] New texts are in every language, and the Swift launcher was considered
 - [ ] `docs/` and `CHANGELOG.md` are up to date
 - [ ] No OMSI 2 content, secret, build output or large file in the commits
+- [ ] No AI tool named as author or co-author in the commits or the PR
