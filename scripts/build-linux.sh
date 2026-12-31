@@ -12,6 +12,7 @@ cargo build --locked --release -p omsi-app
 out=dist/linux
 mkdir -p "$out"   # (the folder is also the content folder: mods stay)
 cp target/release/openomsi "$out/"
+strip -S "$out/openomsi"
 # the desktop launcher (launcher/, Tauri on WebKitGTK): a plain start of openomsi opens it (it
 # needs WebKitGTK 4.1; where it is missing the game says so)
 TAURI_CONFIG="{\"version\":\"${OPENOMSI_VERSION%%-*}\"}" cargo build --locked --release --manifest-path launcher/src-tauri/Cargo.toml

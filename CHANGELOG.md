@@ -10,6 +10,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **One program less in the download**: `openomsi-launcher` is gone. Its terminal commands are in
   `openomsi-launcher-app --cli`; start the game with `openomsi` as before.
+- **Less left on the disk**: update downloads that were never installed are deleted once they are out of date, and
+  so are the small files every drive left in the settings folder. The Linux program is much smaller.
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
