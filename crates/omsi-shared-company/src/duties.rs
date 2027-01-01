@@ -105,13 +105,18 @@ fn off_duty(dir: &Path) -> Result<(), String> {
     }
 }
 
-fn driven(d: &OnDuty) -> Vec<Driven> {
+/// The trips that count, and the first one still to drive (from 0).
+fn driven(d: &OnDuty) -> (Vec<Driven>, usize) {
     let trips = campaign::marked_trips(d.started);
     let own = d.shift.driven(d.started, &trips);
-    own.into_iter()
-        .map(|t| Driven {
+    let places = d.shift.places(own.iter().map(|t| t.number));
+    let next = (0..).find(|k| !places.contains(&Some(*k))).unwrap_or(0);
+    let own = own.into_iter().zip(&places).filter(|(_, k)| k.is_some());
+    let trips = own
+        .map(|(t, _)| Driven {
             time: t.time,
             terminus: t.terminus.clone(),
+            number: t.number,
             metres: t.metres,
             served: t.served,
             stops: t.stops,
@@ -119,7 +124,8 @@ fn driven(d: &OnDuty) -> Vec<Driven> {
             marks: t.marks,
             ..Default::default()
         })
-        .collect()
+        .collect();
+    (trips, next)
 }
 
 /// The shifts of about `minutes` the timetable has on a line, for the board.
@@ -141,7 +147,9 @@ impl Player<'_> {
     /// The duty driven on this computer and how many of its trips are done; null without one.
     pub(super) fn on_duty(&self) -> Answer {
         Ok(match on_duty(self.dir)? {
-            Some(d) => json!({ "company": d.company, "duty": d.duty, "driven": driven(&d).len() }),
+            Some(d) => {
+                json!({ "company": d.company, "duty": d.duty, "driven": driven(&d).0.len() })
+            }
             None => Value::Null,
         })
     }
@@ -197,7 +205,8 @@ impl Player<'_> {
             }
         };
         told["drive_on"] = json!(campaign::game_date(&kept.shift.map, &d.date).unwrap_or(d.date));
-        told["driven"] = json!(driven(&kept).len());
+        let (trips, next) = driven(&kept);
+        (told["driven"], told["next"]) = (json!(trips.len()), json!(next));
         told["lent"] = json!(kept.lent);
         Ok(told)
     }
@@ -206,7 +215,7 @@ impl Player<'_> {
         let Some(d) = on_duty(self.dir)? else {
             return Err("This trip is not there any more".into());
         };
-        let trips = driven(&d);
+        let (trips, _) = driven(&d);
         if trips.is_empty() {
             return Err("No trip was driven".into());
         }

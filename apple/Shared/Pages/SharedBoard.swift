@@ -243,7 +243,7 @@ struct SharedBoard: View {
         guard let now = await store.ask(SharedTold.self, "shared_company_start_duty", ["id": id, "duty": d.id, "bus": bus]) else { return }
         onTold(now)
         guard let room = together ? await room(d.shift.map) : [:] else { return }
-        m.driveShared(store, d.shift, now.drive_on ?? d.date, done: min(now.driven ?? 0, d.shift.trips - 1), lent: now.lent ?? "", room: room)
+        m.driveShared(store, d.shift, now.drive_on ?? d.date, done: min(now.next ?? 0, d.shift.trips - 1), lent: now.lent ?? "", room: room)
     }
 
     private func once(_ f: @escaping () async -> Void) {

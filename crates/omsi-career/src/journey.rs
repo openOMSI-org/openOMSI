@@ -93,6 +93,8 @@ pub struct TripSummary {
     pub head: String,
     pub line: String,
     pub terminus: String,
+    /// Its place in the tour, from 1.
+    pub number: usize,
     /// Stop, planned, actual, difference, odometer (km); blank where it was passed by.
     pub rows: Vec<[String; 6]>,
     /// Kilometres from the first stop to the last, and the stops served of all.
@@ -563,6 +565,7 @@ impl Journey {
             head: self.head.clone(),
             line: name.line,
             terminus: name.terminus,
+            number: self.key.2 + t + 1,
             rows: cells,
             km,
             served: (served, rows.len()),
@@ -1015,6 +1018,7 @@ mod tests {
         let s = j.take_summary().expect("a summary");
         assert_eq!((s.served, s.on_time, s.driven), ((2, 2), 2, Some(60.0)));
         assert_eq!((s.line.as_str(), s.terminus.as_str()), ("5", "Muzealna"));
+        assert_eq!(s.number, j.key.2 + 1);
         assert_eq!((s.punctuality, s.delay), (100.0, Some(0.0)));
         assert_eq!(s.score().grade, Grade::OnTrack);
         assert_eq!(s.score().weakest(), Some(Part::Smoothness));
