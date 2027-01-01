@@ -86,22 +86,24 @@ impl HostWorld {
             let Some(tile) = self.load_tile(key) else {
                 continue;
             };
-            for obj in &tile.objects {
-                if obj.parent_id.is_some() {
-                    output.attached_objects += 1;
+            let (own, attached): (Vec<_>, Vec<_>) =
+                tile.objects.iter().partition(|o| o.parent_id.is_none());
+            output.attached_objects += attached.len();
+            let rows = (tile.spline_attachments.iter())
+                .filter(|row| crate::world::row_stands(row, &tile.splines))
+                .map(|row| (row.id, &row.file));
+            for (id, file) in own.into_iter().map(|o| (o.id, &o.file)).chain(rows) {
+                if file.trim().is_empty() {
                     continue;
                 }
-                if obj.file.trim().is_empty() {
-                    continue;
-                }
-                let Some(def) = self.scenery(&root, &obj.file) else {
+                let Some(def) = self.scenery(&root, file) else {
                     output.missing_definitions += 1;
                     continue;
                 };
-                if !program_enabled(&def, self.index.traffic_light_parents.contains(&obj.id)) {
+                if !program_enabled(&def, self.index.traffic_light_parents.contains(&id)) {
                     continue;
                 }
-                if output.controller_of_object.contains_key(&obj.id) {
+                if output.controller_of_object.contains_key(&id) {
                     // Legacy controllers identify objects by their numeric ID.
                     // Never let a duplicate silently control another tile.
                     output.duplicate_ids += 1;
@@ -111,8 +113,8 @@ impl HostWorld {
                 output
                     .controllers
                     .push(TrafficLightController::of_object(&def));
-                output.controller_of_object.insert(obj.id, slot);
-                binding.insert((key, obj.id), (slot, def.path_traffic_light.clone()));
+                output.controller_of_object.insert(id, slot);
+                binding.insert((key, id), (slot, def.path_traffic_light.clone()));
             }
         }
         let count = bind_lanes(&mut output.network.lanes, &binding, &output.controllers);
