@@ -134,19 +134,21 @@ impl App {
         );
     }
 
-    /// A game that joined has no timetable unless it drives a duty.
+    /// (A game that joined has no timetable unless it drives a duty.)
     fn read_timetable(&mut self) {
-        let Some(world) = self
-            .world
-            .clone()
-            .filter(|_| self.session.schedule.is_none())
-        else {
+        let traffic = self.session.traffic.as_ref();
+        let now = traffic.map_or(self.clock.time, |t| t.day_time);
+        if let Some(own) = self.session.schedule.as_mut() {
+            return own.restart_clock(now, 0);
+        }
+        let Some(world) = self.world.clone() else {
             return;
         };
         let (root, clock) = (self.args.root.clone(), self.clock.clone());
         self.net.succession.timetable = heirs::on_thread("room-timetable", move || {
             let mut read = schedule::Schedule::new(&root, &world, &clock);
             read.start_transit(world);
+            read.restart_clock(now, 0);
             read
         });
     }

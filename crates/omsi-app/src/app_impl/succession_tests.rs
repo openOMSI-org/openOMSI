@@ -54,3 +54,37 @@ fn a_client_hosts_the_room_with_what_the_host_simulated() {
     assert_eq!(app.args.traffic, 25);
     assert!(app.args.passengers && !app.args.schedule);
 }
+
+#[test]
+fn the_timetable_buses_on_their_way_go_on_with_the_room() {
+    let (mut app, code) = heir();
+    let root = std::env::temp_dir().join(format!("openomsi-heir-{}", code.session));
+    let map = root.join("maps/test/global.cfg");
+    let write = |path: &std::path::Path, text: &str| {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(&map, "[name]\nHeir\n");
+    let timetable = map.with_file_name("TTData");
+    let trip = "[trip]\n\nWest\n5\n[profile]\nNormal\n10\n";
+    write(&timetable.join("A.ttp"), trip);
+    let tour = "[newtour]\n1\nBuses\n1023\n[addtrip]\nA\n0\n720\n";
+    write(&timetable.join("5.ttl"), tour);
+    let world = World::open(&root, &map, 20261031).unwrap();
+    let mut traffic = traffic::Traffic::new(&root, &world, 0).unwrap();
+    let now = 725.0 * 60.0;
+    traffic.day_time = now;
+    app.session.traffic = Some(traffic);
+    app.session.schedule = Some(schedule::Schedule::new(&root, &world, &app.clock));
+    let (lan, heirs) = (app.net.lan.as_mut().unwrap(), &mut app.net.succession.heirs);
+    assert!(heirs.on_command(lan, 1, "heir-world 25 1 1 1", Some(2)));
+    app.settings.streamer_mode = false;
+    app.take_over_room();
+    let session = &mut app.session;
+    let (own, traffic) = (session.schedule.as_mut(), session.traffic.as_mut());
+    let (own, traffic) = (own.unwrap(), traffic.unwrap());
+    own.tick_due(&world, traffic, now, 2.5);
+    assert_eq!(own.next_pending(), Some(0));
+    drop((app, world));
+    std::fs::remove_dir_all(root).unwrap();
+}
