@@ -8,6 +8,7 @@ pub const RANGE: f64 = 65.0;
 pub const RANGE_SQ: f64 = RANGE * RANGE;
 pub const PLACED_KEY: u64 = 1 << 41;
 
+const STEPS_PER_SECOND: f64 = 4.0;
 const MIN_EMITTER_SPEED: f32 = 1.0;
 const MAX_VERTICAL_GAP: f64 = 4.5;
 const BASE_PLUME_RATE: f32 = 1.0 / 380.0;
@@ -21,6 +22,14 @@ pub struct TrafficEnv<'a> {
     pub wind: Vec3,
     pub dt: f32,
     pub on: bool,
+}
+
+/// How much time the step takes in on a frame of `dt` that ends at `now`: nothing on most,
+/// the dirt gathers over minutes.
+pub fn due(now: f64, dt: f32) -> f32 {
+    let steps = (now * STEPS_PER_SECOND).floor()
+        - ((now - f64::from(dt.max(0.0))) * STEPS_PER_SECOND).floor();
+    (steps / STEPS_PER_SECOND) as f32
 }
 
 #[derive(Debug, Clone, Copy, Default)]

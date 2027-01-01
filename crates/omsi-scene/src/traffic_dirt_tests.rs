@@ -133,3 +133,17 @@ fn vertical_gap_and_self_key_and_crosswind_behave_physically() {
     rev_em.vel = Vec3::Y * 13.9;
     assert!(!deposit_from(&follower, &rev_em, Vec3::ZERO).any());
 }
+
+#[test]
+fn the_step_takes_in_all_the_time_in_a_few_frames() {
+    let (mut now, mut taken, mut steps) = (0.0f64, 0.0f32, 0);
+    for _ in 0..600 {
+        now += f64::from(1.0f32 / 60.0);
+        let t = crate::traffic_dirt::due(now, 1.0 / 60.0);
+        taken += t;
+        steps += i32::from(t > 0.0);
+    }
+    assert!((taken - 10.0).abs() <= 0.25, "{taken}");
+    assert!(steps <= 41, "{steps}");
+    assert_eq!(crate::traffic_dirt::due(now, 0.0), 0.0);
+}

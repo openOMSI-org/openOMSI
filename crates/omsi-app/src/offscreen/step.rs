@@ -1135,7 +1135,7 @@ impl Offscreen<'_> {
             .as_ref()
             .map_or(camera.position, |p| p.vehicle.position);
         steps::traffic_dirt_step(
-            dt,
+            omsi_scene::traffic_dirt::due(run_clock.run_time, dt),
             settings.procedural_dirt,
             Some(world),
             Some(weather),

@@ -722,6 +722,12 @@ pub(crate) fn traffic_dirt_step(
             || anchor.is_some_and(|a| pos.distance_squared(a) <= max_r2)
     };
     let mut vehicles: Vec<(u64, bool, &mut omsi_sim::VehicleInstance)> = Vec::new();
+    let mut extras: Vec<(u64, &omsi_sim::VehicleInstance)> = remotes
+        .remotes
+        .iter()
+        .filter(|(_, r)| near(r.vehicle().position))
+        .map(|(id, r)| (puddles::REMOTE_KEY | *id as u64, r.vehicle()))
+        .collect();
     if let Some(p) = player {
         vehicles.push((0, false, &mut p.vehicle));
     }
@@ -742,16 +748,18 @@ pub(crate) fn traffic_dirt_step(
                 .is_some_and(|l| l.kind == omsi_sim::traffic::LaneKind::Street)
                 && near(c.vehicle.position)
             {
-                vehicles.push((c.id.wrapping_add(1), true, &mut c.vehicle));
+                // (the buses alone gather it, as they do the snow: every dirty car near the
+                // camera is drawn with the road dirt's shading)
+                let key = c.id.wrapping_add(1);
+                let file = c.vehicle.ty.def.path.extension();
+                if file.is_some_and(|e| e.eq_ignore_ascii_case("bus")) {
+                    vehicles.push((key, true, &mut c.vehicle));
+                } else {
+                    extras.push((key, &c.vehicle));
+                }
             }
         }
     }
-    let extras: Vec<(u64, &omsi_sim::VehicleInstance)> = remotes
-        .remotes
-        .iter()
-        .filter(|(_, r)| near(r.vehicle().position))
-        .map(|(id, r)| (puddles::REMOTE_KEY | *id as u64, r.vehicle()))
-        .collect();
     let snow = wt.snow || wt.snow_on_road || precip_of(wt).0 == 2;
     omsi_scene::traffic_dirt::step(
         omsi_scene::traffic_dirt::TrafficEnv {

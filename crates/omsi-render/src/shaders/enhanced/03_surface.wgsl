@@ -596,13 +596,14 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
     let w_film = am.y * film;
     let w_dust = am.z * dust * 0.6;
     let front_face = on_end * select(0.0, 1.0, p.y >= mid.y);
-    let left_side = on_side * select(0.0, 1.0, p.x < mid.x);
-    let right_side = on_side * select(0.0, 1.0, p.x >= mid.x);
-    let front_corner = on_side * (1.0 - smoothstep(0.0, 2.0, hi.y - p.y)) * (0.3 + 0.7 * exp(-h / 1.4)) * 0.45;
-    let front_mask = front_face * (0.45 + 0.55 * exp(-h / 2.2)) + front_corner;
-    let left_mask = left_side * (0.28 + 0.72 * exp(-h / 1.4));
-    let right_mask = right_side * (0.28 + 0.72 * exp(-h / 1.4));
-    let w_dir = dir.x * front_mask * 1.25 + dir.y * left_mask * 1.15 + dir.z * right_mask * 1.15;
+    var w_dir = 0.0;
+    if (dir.x + dir.y + dir.z > 0.0) {
+        let low = exp(-h / 1.4);
+        let front_corner = on_side * (1.0 - smoothstep(0.0, 2.0, hi.y - p.y)) * (0.3 + 0.7 * low) * 0.45;
+        let front_mask = front_face * (0.45 + 0.55 * exp(-h / 2.2)) + front_corner;
+        let side = select(dir.z, dir.y, p.x < mid.x) * on_side * (0.28 + 0.72 * low);
+        w_dir = dir.x * front_mask * 1.25 + side * 1.15;
+    }
     var c = clamp(w_spray + w_film + w_dust + w_dir, 0.0, 1.0);
     // (how much of what lies here is dust, 0 all road grime .. 1 all dust)
     let dusty = w_dust / max(w_spray + w_film + w_dust + w_dir, 1e-3);
