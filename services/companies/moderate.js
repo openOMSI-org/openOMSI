@@ -9,8 +9,9 @@ export function moderate(company, { do: what, member, bus, duty, note }, number)
   const coach = company.firm.buses?.find((b) => b.id === bus), record = Object.hasOwn(company.records ?? {}, bus) && company.records[bus];
   if (bus !== undefined && (person || what !== "rename" || !(coach || record))) throw new Refused(404, "This bus is not in the company");
   if (note !== undefined) {
-    if (person || bus !== undefined || duty !== undefined || what !== "remove" || !company.notes?.some((n) => n.id === note)) throw new Refused(404, "This message is not in the company");
-    company.notes = company.notes.filter((n) => n.id !== note);
+    const books = [company, ...Object.values(company.records ?? {})];
+    if (person || bus !== undefined || duty !== undefined || what !== "remove" || !books.some((b) => b.notes?.some((n) => n.id === note))) throw new Refused(404, "This message is not in the company");
+    for (const b of books) if (b.notes) b.notes = b.notes.filter((n) => n.id !== note);
     return company;
   }
   if (duty !== undefined) {
@@ -22,9 +23,9 @@ export function moderate(company, { do: what, member, bus, duty, note }, number)
     if (person) person.name = `Driver ${number}`;
     else if (bus !== undefined) {
       if (record) Object.assign(record, { number: "", plate: "" });
-      if (coach) coach.model.name = "Bus";
+      if (coach) Object.assign(coach.model, { name: "Bus", maker: "", link: "" });
     } else {
-      company.name = `Company ${number}`;
+      Object.assign(company, { name: `Company ${number}`, about: "", logo: "", logo_no: (company.logo_no ?? 0) + 1 });
       company.firm.depots.forEach((d, n) => { d.name = `Depot ${n + 1}`; });
     }
     return company;

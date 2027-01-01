@@ -6,6 +6,8 @@ use super::*;
 const WEAR_MAX: usize = 400;
 const SIGN_MAX: usize = 24;
 const PAINT_MAX: usize = 160;
+const NOTES_MAX: usize = 12;
+const NOTE_CHARS: usize = 200;
 /// How dirty a body is (0..1), among the wear.
 const DIRT: &str = "dirt_norm";
 
@@ -20,6 +22,15 @@ pub struct BusRecord {
     pub wear: Vec<(String, f32)>,
     /// What the workshop did since, for the next driver's game to do to `wear`.
     pub works: Vec<String>,
+    /// What its drivers and the workshop wrote about it, the newest first.
+    pub notes: Vec<Message>,
+}
+
+/// The web page its maker gives for a bus, when it can be shown and opened.
+pub(crate) fn page(link: &str) -> String {
+    let plain = |c: char| c.is_ascii_graphic() && !"\"<>\\`'@".contains(c);
+    let good = link.len() <= 300 && link.starts_with("https://") && link.chars().all(plain);
+    if good { link.into() } else { String::new() }
 }
 
 impl Shared {
@@ -85,6 +96,47 @@ impl Shared {
         }
     }
 
+    pub(crate) fn write_on_bus(
+        &mut self,
+        by: &str,
+        today: &str,
+        bus: &str,
+        text: &str,
+    ) -> Result<()> {
+        if self.firm.bus(bus).is_none() {
+            bail!("This bus is not there any more");
+        }
+        let text = clean(text, NOTE_CHARS);
+        if text.is_empty() {
+            bail!("There is nothing written");
+        }
+        self.noted += 1;
+        let note = Message {
+            id: self.noted,
+            date: today.into(),
+            by: by.into(),
+            text,
+        };
+        let notes = &mut self.records.entry(bus.into()).or_default().notes;
+        notes.insert(0, note);
+        notes.truncate(NOTES_MAX);
+        Ok(())
+    }
+
+    /// By who wrote it, or by who repairs the buses.
+    pub(crate) fn erase_on_bus(&mut self, by: &str, bus: &str, note: u64) -> Result<()> {
+        let workshop = self.member(by).is_some_and(|m| m.role == Role::Workshop);
+        let may = workshop || self.plans(by);
+        let Some(r) = self.records.get_mut(bus) else {
+            return Ok(());
+        };
+        if !may && r.notes.iter().any(|n| n.id == note && n.by != by) {
+            bail!("Your role does not allow this");
+        }
+        r.notes.retain(|n| n.id != note);
+        Ok(())
+    }
+
     /// The fuel is paid by the kilometre: filling up costs nothing more.
     pub(crate) fn refuel(&mut self, bus: &str) -> Result<()> {
         if self.firm.bus(bus).is_none() {
@@ -137,6 +189,60 @@ impl Shared {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_logbook_is_short_and_its_writer_or_the_workshop_erases_in_it() {
+        let member = |id: &str, role| Member {
+            id: id.into(),
+            role,
+            ..Default::default()
+        };
+        let mut s = Shared {
+            members: vec![
+                member("ann", Role::Workshop),
+                member("bob", Role::Driver),
+                member("cem", Role::Driver),
+            ],
+            ..Default::default()
+        };
+        s.firm.buses.push(Bus {
+            id: "b1".into(),
+            ..Default::default()
+        });
+        let day = "2026-12-31";
+        assert!(s.write_on_bus("bob", day, "b2", "x").is_err());
+        assert!(s.write_on_bus("bob", day, "b1", " \n ").is_err());
+        for _ in 0..20 {
+            s.write_on_bus("bob", day, "b1", &"a".repeat(500)).unwrap();
+        }
+        let notes = |s: &Shared| s.records["b1"].notes.clone();
+        assert_eq!((notes(&s).len(), notes(&s)[0].text.len()), (12, 200));
+        let (one, two) = (notes(&s)[0].id, notes(&s)[1].id);
+        assert!(s.erase_on_bus("cem", "b1", one).is_err());
+        s.erase_on_bus("bob", "b1", one).unwrap();
+        s.erase_on_bus("ann", "b1", two).unwrap();
+        assert_eq!(notes(&s).len(), 10);
+        s.members.remove(1);
+        s.clear_news(day::number(day).unwrap());
+        assert!(notes(&s).is_empty(), "they go with their writer");
+    }
+
+    #[test]
+    fn only_a_plain_web_page_is_told() {
+        assert_eq!(
+            page("https://example.org/a?b=1"),
+            "https://example.org/a?b=1"
+        );
+        for bad in [
+            "http://a.b",
+            "javascript:x",
+            "https://a@b.c",
+            "https://a.b/\"x",
+            "https://a b",
+        ] {
+            assert_eq!(page(bad), "", "{bad}");
+        }
+    }
     use crate::firm::Contract;
     use std::sync::atomic::{AtomicU32, Ordering};
 

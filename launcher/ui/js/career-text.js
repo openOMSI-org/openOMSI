@@ -47,7 +47,7 @@ export const DIFFICULTIES = [
 
 export const ENTRIES = {
   wage: 'Wage', service: 'Your own trips', contract: 'Trips of your drivers', bonus: 'Bonus', goal: 'Goal of the day',
-  incident: 'Incident', wages: 'Wages', energy: 'Energy', maintenance: 'Workshop', training: 'Training', rent: 'Rent of the depots',
+  incident: 'Incident', wages: 'Wages', bonus: 'Bonus', energy: 'Energy', maintenance: 'Workshop', training: 'Training', rent: 'Rent of the depots',
   lease: 'Leases', interest: 'Interest', loan: 'Loan', penalty: 'Penalty', bus: 'Bus bought', sale: 'Bus sold', building: 'Building',
 };
 
