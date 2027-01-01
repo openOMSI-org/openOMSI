@@ -122,6 +122,17 @@ pub(crate) fn drive_graphics_apply(
     };
     match work {
         GraphicsApply::Queued => {
+            let rebuilds = app.renderer.as_ref().is_some_and(|r| {
+                r.rebuilds_for(session_graphics_options(
+                    &app.args.session_settings,
+                    &app.settings,
+                    r.options,
+                ))
+            });
+            if !rebuilds {
+                finish_graphics_apply(app);
+                return false;
+            }
             app.gfx.loading.update(
                 omsi_loading::Phase::Graphics,
                 omsi_ui::tr("Applying graphics settings"),
@@ -158,14 +169,7 @@ pub(crate) fn drive_graphics_apply(
                                 )
                             })
                     });
-            let rebuilds = app
-                .renderer
-                .as_ref()
-                .zip(options)
-                .is_some_and(|(r, options)| r.rebuilds_for(options));
-            if !rebuilds {
-                app.menus.graphics_apply = Some(GraphicsApply::Finalizing);
-            } else if can_build_off_thread
+            if can_build_off_thread
                 && app.renderer.is_some()
                 && app.scene.is_some()
                 && let Some(options) = options
