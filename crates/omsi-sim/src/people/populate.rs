@@ -355,13 +355,24 @@ impl PeopleSim {
             if !near {
                 if changed {
                     // (sub_61be80) the people waiting there go
+                    let mut returned = 0usize;
                     for i in (0..self.people.len()).rev() {
                         let here = matches!(&self.people[i].state, State::Pax(p) if p.stop == Some(id) && p.inside.is_none() && matches!(p.task, Task::WaitingForBus | Task::WalkingToBusstop));
                         if here {
                             self.release(i);
                             let p = self.people.swap_remove(i);
                             self.retire(&p);
+                            if self.demand.on {
+                                self.demand.drop_waiter(p.id);
+                                returned += 1;
+                            }
                         }
+                    }
+                    if self.demand.on && returned > 0 {
+                        let s = &self.stops[&id];
+                        let mean = demand::stop_mean(s.enter_max, s.enter_min);
+                        self.demand
+                            .return_waiting(id, returned, demand::max_backlog(mean));
                     }
                     for t in self.stops.get_mut(&id).unwrap().taken.iter_mut() {
                         *t = false;
@@ -404,36 +415,46 @@ impl PeopleSim {
                 // (in free drive the stops fill by their own numbers: nobody is working the
                 // timetable, so nothing is "due" anywhere, #2712)
                 let free = self.stops_fill_by_numbers();
+                let dynamic = self.demand.on;
                 let served = super::free_drive::stop_served(
                     self.stop_targets.is_some(),
                     free,
                     !s.lines.is_empty(),
-                    !none_due,
+                    dynamic || !none_due,
                 );
-                // (0x61bf94 times the share its trips ask for now, 0x61a068: rising as the
-                // next bus draws near, #3506; free drive fills by the stop's own numbers)
                 let share = match &self.due_dests {
-                    Some(d) if self.stop_targets.is_some() && !free => d.share_of(id),
+                    Some(d) if self.stop_targets.is_some() && !free && !dynamic => d.share_of(id),
                     _ => 1.0,
                 };
-                let density = if self.players_only {
-                    self.focused_density()
+                let w = if dynamic {
+                    let event_extra = match served > 0.0 {
+                        true => self.events.crowd(s, self.time_of_day, event_waiting),
+                        false => 0,
+                    };
+                    if served > 0.0 {
+                        count + self.demand.ready(id) + event_extra
+                    } else {
+                        0
+                    }
                 } else {
-                    self.density.max(0.0)
-                };
-                let day = if self.varied_days {
-                    let hour = (self.time_of_day / 3600.0) as f32;
-                    self.mood.passengers(self.wet) * self.today.passengers(hour)
-                } else {
-                    1.0
-                };
-                let w = (density * day * mean * s.factor * served * share)
-                    .round()
-                    .max(0.0) as usize;
-                // (an event's people, where a bus is due to take them)
-                let w = match served * share > 0.0 {
-                    true => w + self.events.crowd(s, self.time_of_day, event_waiting),
-                    false => w,
+                    let density = if self.players_only {
+                        self.focused_density()
+                    } else {
+                        self.density.max(0.0)
+                    };
+                    let day = if self.varied_days {
+                        let hour = (self.time_of_day / 3600.0) as f32;
+                        self.mood.passengers(self.wet) * self.today.passengers(hour)
+                    } else {
+                        1.0
+                    };
+                    let base = (density * day * mean * s.factor * served * share)
+                        .round()
+                        .max(0.0) as usize;
+                    match served * share > 0.0 {
+                        true => base + self.events.crowd(s, self.time_of_day, event_waiting),
+                        false => base,
+                    }
                 };
                 forced.unwrap_or(w).min(s.spots.len())
             };
@@ -452,11 +473,14 @@ impl PeopleSim {
             if !changed {
                 let r = self.rand_f() as f32;
                 let s = &self.stops[&id];
+                let ready = self.demand.on
+                    && count < s.spots.len()
+                    && (self.demand.ready(id) > 0 || forced.is_some());
                 // (a crowd comes together)
                 let more = self.events.crowd(s, self.time_of_day, 0);
                 let crowd = more > 0 && more + event_waiting > 4;
                 let wait = if crowd { 1000.0 } else { r * 5000.0 + 10000.0 };
-                if s.clock_ms <= wait {
+                if !ready && s.clock_ms <= wait {
                     continue;
                 }
             }
@@ -477,6 +501,9 @@ impl PeopleSim {
                     || self.spawn_waiting(world, id).is_none()
                 {
                     break;
+                }
+                if self.demand.on && forced.is_none() {
+                    self.demand.take_one(id);
                 }
                 *counts.entry(id).or_default() += 1;
                 if !changed {
@@ -500,7 +527,7 @@ impl PeopleSim {
             return (None, None);
         };
         // (of the trips due here soon, `due_dests`; their weights made a whole again)
-        let free = self.stops_fill_by_numbers();
+        let free = self.stops_fill_by_numbers() || self.demand.on;
         let due = if free {
             None
         } else {
@@ -608,6 +635,11 @@ impl PeopleSim {
         let dummy_ix: HashMap<BusId, usize> = HashMap::new();
         self.wheelchair_where_served(i, id);
         self.set_task(i, Task::WalkingToBusstop, &dummy_b, &dummy_ix, world);
+        if self.demand.on {
+            let patience = demand::PATIENCE_MIN_S
+                + (self.rand_f() as f32) * (demand::PATIENCE_MAX_S - demand::PATIENCE_MIN_S);
+            self.demand.track_waiter(self.people[i].id, patience);
+        }
         if debug_pax() {
             let d = self.pax(i).and_then(|p| p.dest.clone());
             log::info!(

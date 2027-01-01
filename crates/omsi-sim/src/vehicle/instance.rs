@@ -91,6 +91,7 @@ impl VehicleInstance {
         if let Some(i) = var_index.get("wearlifespan") {
             state.vars[*i as usize] = host.wear_lifespan.max(0.01);
         }
+        extended_vars::init_extended_defaults(&mut state, &var_index, ty.def.rot_pnt_long);
         init_engine_visual_inputs(&mut state, &mut var_index);
         let model_only_vars = collect_model_vars(&ty, &var_index);
 
@@ -342,6 +343,7 @@ impl VehicleInstance {
             sway_cars: Vec::new(),
             active_cab: None,
             program_ids: std::sync::OnceLock::new(),
+            extended: Default::default(),
             glazed_box: std::sync::OnceLock::new(),
             supply: std::sync::OnceLock::new(),
             battery: Default::default(),
