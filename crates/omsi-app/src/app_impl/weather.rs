@@ -198,7 +198,7 @@ impl App {
 
     /// The weather this frame: a change coming in, and the cycle's next one (`secs` of the
     /// day went by; in LAN play only the host's cycle runs, the others follow it).
-    pub(crate) fn tick_weather(&mut self, secs: f32) {
+    pub(crate) fn tick_weather(&mut self, secs: f32, real_secs: f32) {
         if let Some(b) = self.session.weather_blend.as_mut() {
             let (w, clouds_changed, done) = b.step(secs);
             self.session.weather = Some(w);
@@ -225,7 +225,7 @@ impl App {
                 .sky
                 .model
                 .as_mut()
-                .map(|m| m.refresh(&self.clock))
+                .map(|m| m.refresh(&self.clock, real_secs))
             {
                 let kind_changed = self
                     .session

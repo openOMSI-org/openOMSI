@@ -680,17 +680,12 @@ pub(crate) fn weather_lighting(
     lighting.vanilla_sky = vanilla_sky(w, cloud_drift, &sky.clouds, sky.look.clouds);
     let model_sky = sky.model.as_ref().map(|m| m.sky());
     let (kind, rate) = precip_of(w);
-    lights::apply_weather(
-        &mut lighting,
-        density,
-        kind,
-        rate,
-        // (the weather's own snow cover, or what the snowfalls have laid so far)
-        if w.snow { 1.0 } else { snow_cover },
-    );
+    // (the weather's own snow cover, or what the snowfalls have laid so far)
+    let snow = w.snow_cover().max(snow_cover);
+    lights::apply_weather(&mut lighting, density, kind, rate, snow);
     // (the roads are kept clear unless the weather says the snow lies on them: the traffic
     // and the gritters keep them black while the roofs and the verges turn white)
-    lighting.roads_clear = !w.snow_on_road;
+    lighting.roads_clear = 1.0 - (w.road_snow_cover() / snow.max(0.01)).min(1.0);
     // a thunderstorm: towering clouds over a warm shower (thunder in a snowfall is a rarity
     // not worth making up); the physical model says how active it is itself, below
     {
