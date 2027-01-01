@@ -767,6 +767,15 @@ impl WeatherModel {
         }
     }
 
+    /// How much of the ground and of the roads is white (0..1): each is full once `snow` and
+    /// `snow_on_road` hold.
+    fn snow_lying(&self) -> (f32, f32) {
+        let ground = (self.snow_cover / WINTER_LOOK).min(1.0);
+        let deep = smoothstep(1.0, 2.0, self.snow_depth) * (1.0 - smoothstep(0.5, 1.5, self.temp));
+        let falling = smoothstep(0.15, 0.3, self.precip) * (1.0 - smoothstep(0.0, 1.0, self.temp));
+        (ground, ground.min(deep.max(falling)))
+    }
+
     /// The weather as OMSI's `.owt` values (what the vehicles, the sounds, the roads and the
     /// vanilla sky go by).
     pub fn weather(&self) -> Weather {
@@ -816,7 +825,7 @@ impl WeatherModel {
             ],
             snow: self.snow_cover >= WINTER_LOOK,
             snow_on_road,
-            snow_lying: Some(((self.snow_cover / WINTER_LOOK).min(1.0), snow_on_road)),
+            snow_lying: Some(self.snow_lying()),
             ..Default::default()
         }
     }
@@ -874,6 +883,16 @@ mod tests {
             was = now.snow_cover();
         }
         assert_eq!(was, 1.0);
+        // the roads: black in a light snowfall, white in a heavy one, no jump between
+        let mut roads = 0.0;
+        for step in 0..=100 {
+            model.precip = step as f32 / 200.0;
+            let now = model.weather();
+            assert!(!now.snow_on_road || now.road_snow_cover() == 1.0, "{step}");
+            assert!((now.road_snow_cover() - roads).abs() < 0.06, "{step}");
+            roads = now.road_snow_cover();
+        }
+        assert_eq!(roads, 1.0);
     }
 
     #[test]

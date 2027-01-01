@@ -542,7 +542,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
                 let ground = select(0.0, 1.0, material.extra.x > 0.5 || material.params2.z > 0.0);
                 // (a road kept clear - "snow on road" off - stays asphalt, #1362; built-up snow
                 // brings its own cover)
-                let cleared = select(1.0, 0.0, !carriageway && camera.post.z > 0.5 && material.extra.x < 0.5 && material.params2.z > 0.0);
+                let cleared = select(1.0, 1.0 - camera.post.z, !carriageway && material.extra.x < 0.5 && material.params2.z > 0.0);
                 // only surfaces that really face up get a cover; a soft threshold keeps the snow
                 // off the sides and off the grazing rims that showed as a white outline
                 let cover = cleared * snow * clamp(max(ground, smoothstep(0.78, 0.95, up) * 0.8), 0.0, 1.0);

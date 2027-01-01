@@ -27,9 +27,9 @@ pub struct Weather {
     /// While one weather goes over into another: whether snow lies on the road yet. `None`: a
     /// snowfall says so at once, as in OMSI 2.
     pub snow_lies: Option<bool>,
-    /// While the snow builds up or thaws: how much of the ground it covers (0..1), and whether
-    /// it covers the roads too. `snow` is the full cover.
-    pub snow_lying: Option<(f32, bool)>,
+    /// While the snow builds up or thaws: how much of the ground and of the roads it covers
+    /// (0..1). `snow` and `snow_on_road` are the full covers.
+    pub snow_lying: Option<(f32, f32)>,
     /// The clouds are only drawn, no part of the weather: openOMSI's few fair-weather
     /// cumulus in a sky that no weather was chosen for. Omsi.exe's daylight (the street
     /// lamps, `Envir_Brightness`) sees the clear sky the weather is.
@@ -115,8 +115,9 @@ impl Weather {
         }
     }
 
-    pub fn snow_covers_roads(&self) -> bool {
-        self.snow_on_road || self.snow_lying.is_some_and(|(_, roads)| roads)
+    pub fn road_snow_cover(&self) -> f32 {
+        self.snow_lying
+            .map_or(f32::from(u8::from(self.snow_on_road)), |(_, roads)| roads)
     }
 }
 

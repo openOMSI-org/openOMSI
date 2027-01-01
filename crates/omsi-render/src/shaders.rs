@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (180624, 8360739344030065486)
+            (180617, 11263950496955323457)
         );
     }
 
@@ -553,16 +553,17 @@ mod tests {
     /// And the close shadow map beside a near one, the atlas no wider than the two.
     /// And no shadow or occlusion code where a renderer never has them.
     /// And no drop worked out under a fuller one.
+    /// And snow that covers the roads little by little.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (221240, 14178840775710064514));
+        assert_eq!((scene.len(), fnv1a(&scene)), (221233, 7472385005033442037));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (180624, 8360739344030065486)
+            (180617, 11263950496955323457)
         );
     }
 

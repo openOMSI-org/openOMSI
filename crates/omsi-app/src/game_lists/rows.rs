@@ -306,6 +306,7 @@ pub(crate) fn set_precip(app: &mut App, to: usize) {
     app.edit_weather(|w| {
         w.precip[0] = to as f32;
         w.snow = to == 2;
+        w.snow_lying = None;
         // (rain or snow with no strength would be nothing: a moderate one)
         if to != 0 && w.precip[1] < 1.0 {
             w.precip[1] = 100.0;
