@@ -997,7 +997,7 @@ impl Settings {
                 "pax_belongings" => s.pax_belongings = b(v),
                 "passenger_animation" => s.passenger_animation = if v.eq_ignore_ascii_case("enhanced") { "enhanced" } else { "original" }.into(),
                 "character_models" => s.character_models = match v.to_ascii_lowercase().as_str() { "improved" => "improved", "mixed" => "mixed", _ => "original" }.into(),
-                "driver_character" => s.driver_character = crate::driver::character::all().find(|c| c.0 == v.trim()).map(|c| c.0).unwrap_or_default(),
+                "driver_character" => s.driver_character = crate::driver::character::setting_value(v),
                 "detail_textures" | "fractal" => s.detail_textures = b(v),
                 "ground_bump" => s.ground_bump = b(v),
                 "exact_fare" => s.exact_fare = b(v),

@@ -3738,7 +3738,7 @@
 "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start": "Chỉ ô bạn đang đứng và tám ô lân cận được giữ tải, bất kể tầm nhìn: ít bộ nhớ và công việc tải nhất. Từ lần khởi động sau"
 "Driver's character": "Nhân vật tài xế"
 "The map's driver": "Tài xế của bản đồ"
-"Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)": "Bạn là ai khi cầm lái và khi đi bộ, cả với những người chơi khác. Luôn là một trong những người chất lượng cao, bất kể hành khách được vẽ thế nào; chỉ tải xuống một lần (khoảng 250 MB)"
+"Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)": "Bạn là ai khi cầm lái và khi đi bộ, cả với những người chơi khác. Những người chất lượng cao chỉ tải xuống một lần (khoảng 250 MB)"
 "Downloading the characters (about 250 MB): yours appears when they are here": "Đang tải các nhân vật (khoảng 250 MB): nhân vật của bạn sẽ xuất hiện khi tải xong"
 "Man": "Nam"
 "Woman": "Nữ"

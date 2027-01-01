@@ -769,7 +769,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         "driver_character",
         || json!(""),
         |x| json!(character(x)),
-        |page| character(page_text(page, "driver_character", "")).into(),
+        |page| character(page_text(page, "driver_character", "")),
     ),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),

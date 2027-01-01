@@ -5173,7 +5173,7 @@
 "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start": "ჩატვირთული რჩება მხოლოდ თქვენი ფილა და მისი რვა მეზობელი, ხედვის მანძილის მიუხედავად: ყველაზე ნაკლები მეხსიერება და ჩატვირთვის სამუშაო. შემდეგი გაშვებიდან"
 "Driver's character": "მძღოლის პერსონაჟი"
 "The map's driver": "რუკის მძღოლი"
-"Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)": "ვინ ხართ საჭესთან და ფეხით, სხვა მოთამაშეებისთვისაც. ყოველთვის ერთ-ერთი მაღალი ხარისხის ადამიანი, როგორც უნდა იხატებოდნენ მგზავრები; იტვირთება ერთხელ (დაახლოებით 250 MB)"
+"Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)": "ვინ ხართ საჭესთან და ფეხით, სხვა მოთამაშეებისთვისაც. მაღალი ხარისხის ადამიანები იტვირთება ერთხელ (დაახლოებით 250 MB)"
 "Downloading the characters (about 250 MB): yours appears when they are here": "პერსონაჟები იტვირთება (დაახლოებით 250 MB): თქვენი გამოჩნდება, როცა ისინი აქ იქნება"
 "Man": "კაცი"
 "Woman": "ქალი"
