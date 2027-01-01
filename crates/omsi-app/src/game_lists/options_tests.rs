@@ -70,6 +70,7 @@ fn the_launchers_traffic_and_touch_settings_are_in_the_game() {
         .collect();
     for action in [
         "rear_door_boarding",
+        "pax_conductor",
         "ai_reaction",
         "ai_honk_factor",
         "nav_size",

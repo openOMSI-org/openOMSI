@@ -5725,6 +5725,8 @@
 "{diff} of {all} different version": "{diff} trên {all} phiên bản khác"
 "{n} missing, {diff} different": "Thiếu {n}, khác {diff}"
 "Could not read the server's content list.": "Không thể đọc danh sách nội dung của máy chủ."
+"Conductor mode": "Chế độ phụ xe"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Hành khách lên xe qua tất cả các cửa đang mở và phụ xe tự động thu vé trong khoang, không cần xếp hàng ở buồng lái"
 "Windshield imperfections": "Khuyết điểm kính chắn gió"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Thêm vết nứt, vết đá văng và vết xước mảnh mang tính thẩm mỹ lên kính chắn gió xe buýt của người chơi; cần gạt nước không xóa được"
 "Dynamic map-wide passenger demand": "Nhu cầu hành khách động trên toàn bản đồ"

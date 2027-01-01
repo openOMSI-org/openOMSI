@@ -5724,6 +5724,8 @@
 "{diff} of {all} different version": "{diff} з {all} іншай версіі"
 "{n} missing, {diff} different": "{n} адсутнічае, {diff} іншай версіі"
 "Could not read the server's content list.": "Не ўдалося прачытаць спіс кантэнту сервера."
+"Conductor mode": "Рэжым кандуктара"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Пасажыры ўваходзяць праз усе адчыненыя дзверы, а кандуктар аўтаматычна збірае аплату ў салоне, без чаргі ля кабіны кіроўцы"
 "Windshield imperfections": "Дэфекты лабавога шкла"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Дадае касметычныя расколіны, сколы ад камянёў і дробныя драпіны на лабавое шкло аўтобуса гульца; шклоачышчальнікі іх не выдаляюць"
 "Dynamic map-wide passenger demand": "Дынамічны попыт пасажыраў па ўсёй карце"

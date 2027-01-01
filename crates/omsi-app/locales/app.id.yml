@@ -5725,6 +5725,8 @@
 "{diff} of {all} different version": "{diff} dari {all} versi berbeda"
 "{n} missing, {diff} different": "{n} hilang, {diff} berbeda"
 "Could not read the server's content list.": "Tidak dapat membaca daftar konten server."
+"Conductor mode": "Mode kondektur"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Penumpang naik melalui semua pintu yang terbuka dan kondektur memungut ongkos secara otomatis di dalam kabin, tanpa mengantre di kabin pengemudi"
 "Windshield imperfections": "Ketidaksempurnaan kaca depan"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Menambahkan retakan kosmetik, serpihan batu, dan goresan halus pada kaca depan bus pemain; wiper tidak menghilangkannya"
 "Dynamic map-wide passenger demand": "Permintaan penumpang dinamis di seluruh peta"

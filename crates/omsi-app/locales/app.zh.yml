@@ -5723,6 +5723,8 @@
 "{diff} of {all} different version": "{all} 项中有 {diff} 项版本不同"
 "{n} missing, {diff} different": "缺失 {n} 项，版本不同 {diff} 项"
 "Could not read the server's content list.": "无法读取服务器的内容列表。"
+"Conductor mode": "售票员模式"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "乘客从所有打开的车门上车，售票员在车厢内自动收取车费，无需在驾驶室前排队"
 "Windshield imperfections": "挡风玻璃瑕疵"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "为玩家巴士的挡风玻璃添加外观裂纹、石子崩点和细微划痕；雨刮器不会将其清除"
 "Dynamic map-wide passenger demand": "全地图动态乘客需求"

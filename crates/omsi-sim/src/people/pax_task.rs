@@ -197,6 +197,9 @@ impl PeopleSim {
                 }
                 if on_path {
                     self.pax_mut(i).unwrap().ticket = TICKET_NONE;
+                } else if self.conductor && bn.id == BusId::Player && ticket == TICKET_BUY {
+                    self.conductor_collect(i);
+                    self.route_to_place(i, bn);
                 } else {
                     let p = self.pax_mut(i).unwrap();
                     match ticket {
@@ -1023,6 +1026,16 @@ impl PeopleSim {
         let Some(bn) = p.inside.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
             return;
         };
+        if self.conductor
+            && bn.id == BusId::Player
+            && p.ticket == TICKET_BUY
+            && p.sub < 4
+            && self.desk_busy != Some(self.people[i].id)
+        {
+            self.conductor_collect(i);
+            self.route_to_place(i, bn);
+            return;
+        }
         if p.st == 7 {
             if p.ticket < TICKET_STAMP {
                 self.set_task(i, Task::SittingInBus, buses, bus_ix, world);

@@ -5724,6 +5724,8 @@
 "{diff} of {all} different version": "{diff} sur {all} version différente"
 "{n} missing, {diff} different": "{n} manquant(s), {diff} différent(s)"
 "Could not read the server's content list.": "Impossible de lire la liste du contenu du serveur."
+"Conductor mode": "Mode receveur"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Les passagers montent par toutes les portes ouvertes et un receveur encaisse les titres automatiquement dans l'habitacle, sans faire la queue à la cabine du conducteur"
 "Windshield imperfections": "Imperfections du pare-brise"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Ajoute des fissures cosmétiques, des éclats de pierre et de fines rayures sur le pare-brise du bus du joueur; les essuie-glaces ne les enlèvent pas"
 "Dynamic map-wide passenger demand": "Demande dynamique de passagers sur toute la carte"

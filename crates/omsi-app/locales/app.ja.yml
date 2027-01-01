@@ -5724,6 +5724,8 @@
 "{diff} of {all} different version": "{all} 件中 {diff} 件が異なるバージョン"
 "{n} missing, {diff} different": "{n} 件不足、{diff} 件相違"
 "Could not read the server's content list.": "サーバーのコンテンツ一覧を読み込めませんでした。"
+"Conductor mode": "車掌モード"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "乗客は開いているすべてのドアから乗車し、運転席前に並ばず車内で車掌が自動的に運賃を徴収します"
 "Windshield imperfections": "フロントガラスの傷"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "プレイヤーのバスのフロントガラスに装飾的なひび割れ、飛び石跡、細かい擦り傷を追加します。ワイパーでは消えません"
 "Dynamic map-wide passenger demand": "マップ全体の動的な乗客需要"

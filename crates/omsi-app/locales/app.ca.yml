@@ -5725,6 +5725,8 @@
 "{diff} of {all} different version": "{diff} de {all} amb versió diferent"
 "{n} missing, {diff} different": "{n} falten, {diff} diferents"
 "Could not read the server's content list.": "No s'ha pogut llegir la llista de contingut del servidor."
+"Conductor mode": "Mode cobrador"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Els passatgers pugen per totes les portes obertes i un cobrador recapta els bitllets automàticament dins la cabina, sense fer cua a la cabina del conductor"
 "Windshield imperfections": "Imperfeccions del parabrisa"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Afegeix esquerdes cosmètiques, picades de pedra i ratllades fines al parabrisa de l'autobús del jugador; els eixugaparabrises no les eliminen"
 "Dynamic map-wide passenger demand": "Demanda dinàmica de passatgers a tot el mapa"

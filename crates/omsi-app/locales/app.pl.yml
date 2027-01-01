@@ -5725,6 +5725,8 @@
 "{diff} of {all} different version": "{diff} z {all} inna wersja"
 "{n} missing, {diff} different": "{n} brakuje, {diff} inna wersja"
 "Could not read the server's content list.": "Nie udało się odczytać listy zawartości serwera."
+"Conductor mode": "Tryb konduktora"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Pasażerowie wsiadają wszystkimi otwartymi drzwiami, a konduktor automatycznie pobiera opłaty w pojeździe, bez kolejki przy kabinie kierowcy"
 "Windshield imperfections": "Uszkodzenia przedniej szyby"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Dodaje kosmetyczne pęknięcia, odpryski od kamieni i drobne rysy na przedniej szybie autobusu gracza; wycieraczki ich nie usuwają"
 "Dynamic map-wide passenger demand": "Dynamiczny popyt pasażerów na całej mapie"

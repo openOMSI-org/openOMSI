@@ -59,7 +59,7 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
     write("Vehicles/OvCar/c.bus", "[friendlyname]\nc\nd\n");
     write(
         "Vehicles/OvHorn/h.bus",
-        "[friendlyname]\nh\ni\n[model]\nmodel.cfg\n[sound]\n..\\..\\Sounds\\OvHorn\\horn.cfg\n",
+        "[friendlyname]\nh\ni\nj\n[model]\nmodel.cfg\n[sound]\n..\\..\\Sounds\\OvHorn\\horn.cfg\n",
     );
     write("Vehicles/OvHorn/model.cfg", "");
     write("Sounds/OvHorn/horn.cfg", "");

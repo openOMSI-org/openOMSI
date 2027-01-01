@@ -5725,6 +5725,8 @@
 "{diff} of {all} different version": "{all}-დან {diff} სხვა ვერსია"
 "{n} missing, {diff} different": "{n} აკლია, {diff} განსხვავდება"
 "Could not read the server's content list.": "სერვერის კონტენტის სიის წაკითხვა ვერ მოხერხდა."
+"Conductor mode": "კონდუქტორის რეჟიმი"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "მგზავრები ყველა ღია კარიდან ადიან და კონდუქტორი სალონში ავტომატურად იღებს საფასურს, მძღოლის კაბინასთან რიგის გარეშე"
 "Windshield imperfections": "საქარე მინის ნაკლოვანებები"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "მოთამაშის ავტობუსის საქარე მინას ამატებს კოსმეტიკურ ბზარებს, ქვის ნაკაწრებსა და წვრილ ხაზებს; საწმენდები მათ არ აშორებს"
 "Dynamic map-wide passenger demand": "მგზავრთა დინამიკური მოთხოვნა მთელ რუკაზე"

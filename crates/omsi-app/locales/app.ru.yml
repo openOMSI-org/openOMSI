@@ -5733,6 +5733,8 @@
 "{diff} of {all} different version": "{diff} из {all} другая версия"
 "{n} missing, {diff} different": "{n} отсутствует, {diff} другая версия"
 "Could not read the server's content list.": "Не удалось прочитать список контента сервера."
+"Conductor mode": "Режим кондуктора"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Пассажиры заходят через все открытые двери, а кондуктор автоматически собирает оплату в салоне, без очереди у кабины водителя"
 "Windshield imperfections": "Дефекты лобового стекла"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Добавляет косметические трещины, сколы от камней и мелкие царапины на лобовое стекло автобуса игрока; дворники их не удаляют"
 "Dynamic map-wide passenger demand": "Динамический спрос пассажиров по всей карте"

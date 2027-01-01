@@ -178,6 +178,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ]).chain(announce_rows(app)).chain([
         pick("boarding", "Boarding", "How passengers get their tickets"),
         switch_row(app, "rear_door_boarding", "Rear door boarding", "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)"),
+        switch_row(app, "pax_conductor", "Conductor mode", "Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab"),
         pick("standing_chance", "Standing passengers", "The chance a passenger stands although a seat is free"),
         pick("maintenance", "Maintenance", later),
         pick("autosave", "Autosave", "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer"),
