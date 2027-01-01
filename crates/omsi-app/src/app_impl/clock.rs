@@ -264,7 +264,7 @@ pub(crate) fn restart_timetable(
 }
 
 /// Whole-day jumps preserve the time of day and update traffic through shift_clock.
-fn calendar_date_shift(clock: &omsi_sim::SimClock, date: &str) -> Option<f64> {
+pub(super) fn calendar_date_shift(clock: &omsi_sim::SimClock, date: &str) -> Option<f64> {
     let mut fields = date.split('-');
     let year: i32 = fields.next()?.parse().ok()?;
     let month: i32 = fields.next()?.parse().ok()?;

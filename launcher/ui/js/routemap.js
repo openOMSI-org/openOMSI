@@ -434,6 +434,9 @@ export function load(map, date, trip, mode = '') {
 
 const NO_ROUTE = { route: [], stops: [] };
 
+/** Whether `rt` is another trip's route: the new trip's times would stand at its stops. */
+export const routeIsOld = (rt, trip) => !!trip && rt?.trip !== trip;
+
 /** The map as the timetable editor draws it: the roads, and every stop of the timetable with its
  * place (`busstops`). The editor's own map and the page ask for the same one. */
 export const editorMap = (map, date) => load(map, date, '', 'editor');
@@ -702,6 +705,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
   // the route of the trip (or of the stops being chosen) comes apart from the map, which is read
   // once (null: not there yet), and the timetable editor's stop under the pointer
   const [rt, setRt] = useState(null);
+  const reading = !editor && routeIsOld(rt, trip);
   const [hoverStop, setHoverStop] = useState(-1);
   const [ways, setWays] = useState(null);
   const lines = network?.lines;
@@ -761,7 +765,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
       setRt((cur) => {
         // (a new trip: the view flies to it; the map's first one it opens on)
         if (!cur && !editor) view.current = null;
-        return r.error ? NO_ROUTE : r;
+        return r.error ? { ...NO_ROUTE, trip } : Object.assign(r, { trip });
       });
       if (!editor || (!r.error && r.route?.length && ed.current?.fit !== false)) refit.current = true;
     });
@@ -879,7 +883,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     const dpr = window.devicePixelRatio || 1;
     const light = document.documentElement.dataset.theme === 'light';
     LOOK = light ? LOOKS.light : LOOKS.dark;
-    const R = rt || NO_ROUTE;
+    const R = (!reading && rt) || NO_ROUTE;
     const W = box.current.clientWidth;
     const H = box.current.clientHeight;
     if (!W || !H) return;
@@ -1078,7 +1082,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     }, 150);
     request();
   };
-  useEffect(() => request(), [data, rt, net, color, network?.hover, hover, hoverStop, editor, entry, stops.map((x) => `${x.time} ${x.name} ${x.passed}`).join('|')]);
+  useEffect(() => request(), [data, rt, reading, net, color, network?.hover, hover, hoverStop, editor, entry, stops.map((x) => `${x.time} ${x.name} ${x.passed}`).join('|')]);
   useEffect(() => () => {
     clearTimeout(settle.current);
     cancelAnimationFrame(frame.current);
@@ -1245,6 +1249,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     <canvas ref=${gcv} class="ground"></canvas>
     <canvas ref=${cv} class="over"></canvas>
     ${!data && html`<div class="state"><${Spinner} /> ${t('Reading the map…')}</div>`}
+    ${data && !data.error && reading && html`<div class="state"><${Spinner} /> ${t('Reading the timetable…')}</div>`}
     ${data?.error && html`<div class="state">${data.error}</div>`}
     ${(data?.credit || data?.package?.credit) && html`<div class="credit">${data.credit || data.package.credit}</div>`}
     ${network && data && !data.error && (!lines || !ways) && html`<div class="state"><${Spinner} /> ${t('Reading the timetable…')}</div>`}
@@ -1255,6 +1260,6 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
         <${LineBadge} line=${l} place=${i} />
       </button>`)}
     </div>`}
-    ${data && !data.error && !editor && !network && html`<div class="legend">${t('{roads} roads | {stops} stops | {entries} entry points', { roads: data.roads.length, stops: rt?.stops.length || 0, entries: data.entries.length })}</div>`}
+    ${data && !data.error && !editor && !network && html`<div class="legend">${t('{roads} roads | {stops} stops | {entries} entry points', { roads: data.roads.length, stops: (!reading && rt?.stops.length) || 0, entries: data.entries.length })}</div>`}
   </div>`;
 }

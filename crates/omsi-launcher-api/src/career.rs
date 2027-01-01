@@ -230,6 +230,7 @@ fn office(c: &mut Campaign, op: &str, args: &Value, models: &[campaign::Model]) 
         "give_up" => c.give_up(&id).and(done),
         "bid" => c.bid(&id, &text("bid")).and(done),
         "borrow" => c.borrow(get_or(args, "amount")).and(done),
+        "currency" => c.set_currency(&text("code")).and(done),
         "build" => c.build(&id, &text("what"), &text("name")).and(done),
         _ => bail!("unknown career command {op}"),
     }

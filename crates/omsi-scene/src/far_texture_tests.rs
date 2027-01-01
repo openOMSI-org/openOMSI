@@ -33,6 +33,28 @@ fn write_dds(path: &Path, t: &TextureData) {
     std::fs::write(path, out).unwrap();
 }
 
+/// A house of one triangle `size` metres large, with its picture.
+fn write_house(fixture: &Fixture, size: f32) -> TextureData {
+    std::fs::write(
+        fixture.0.join("house.sco"),
+        "[friendlyname]\nHouse\n[mesh]\nhouse.x\n",
+    )
+    .unwrap();
+    let mesh = format!(
+        r#"xof 0303txt 0032
+        Mesh house {{
+            3; 0;0;2;, {size};0;2;, 0;{size};2;;
+            1; 3;0,1,2;;
+            MeshTextureCoords {{3;0;0;,1;0;,0;1;;}}
+            MeshMaterialList {{1;1;0;; Material {{1;1;1;1;;0;0;0;0;;0;0;0;; TextureFilename {{"House.dds";}} }}}}
+        }}"#
+    );
+    std::fs::write(fixture.0.join("house.x"), mesh).unwrap();
+    let picture = blocks(SIDE);
+    write_dds(&fixture.0.join("House.dds"), &picture);
+    picture
+}
+
 struct Drive {
     _fixture: Fixture,
     world: World,
@@ -45,24 +67,7 @@ impl Drive {
     /// Tile (4, 0) with one object `size` metres large, put up from `away` metres.
     fn new(size: f32, away: f64) -> Self {
         let (fixture, world) = Fixture::world();
-        std::fs::write(
-            fixture.0.join("house.sco"),
-            "[friendlyname]\nHouse\n[mesh]\nhouse.x\n",
-        )
-        .unwrap();
-        let mesh = format!(
-            r#"xof 0303txt 0032
-            Mesh house {{
-                3; 0;0;2;, {size};0;2;, 0;{size};2;;
-                1; 3;0,1,2;;
-                MeshTextureCoords {{3;0;0;,1;0;,0;1;;}}
-                MeshMaterialList {{1;1;0;; Material {{1;1;1;1;;0;0;0;0;;0;0;0;; TextureFilename {{"House.dds";}} }}}}
-            }}"#
-        );
-        std::fs::write(fixture.0.join("house.x"), mesh).unwrap();
-        let picture = blocks(SIDE);
-        let path = fixture.0.join("House.dds");
-        write_dds(&path, &picture);
+        let picture = write_house(&fixture, size);
         let object = world.object_type("house.sco").unwrap();
         let renderer = renderer();
         let mut scene = renderer.new_scene();
@@ -147,6 +152,20 @@ fn prepared(object: Arc<ObjectType>, path: PathBuf, picture: TextureData) -> Pre
         cut: None,
         images: Arc::new(HashMap::from_iter([(path, Arc::new(picture))])),
     }
+}
+
+#[test]
+fn a_textures_cfg_is_read_before_its_object_goes_up() {
+    let (fixture, world) = Fixture::world();
+    let picture = write_house(&fixture, 12.0);
+    let cfg = fixture.0.join("House.cfg");
+    std::fs::write(&cfg, "[terrainmapping]\n").unwrap();
+    let object = world.object_type("house.sco").unwrap();
+    let dirs = world.object_texture_dirs(&object);
+    let dirs: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
+    world.decode_wanted_textures(&mut [prepared(object, fixture.0.join("House.dds"), picture)]);
+    std::fs::remove_file(&cfg).unwrap();
+    assert!(world.textures.cfg("House.dds", &dirs).terrain_mapping);
 }
 
 /// Tile (4, 0) is 1050 m from x = 150 and 300 m from x = 900.
