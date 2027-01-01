@@ -151,6 +151,14 @@ fn schedule_font(
     lines: &[String],
 ) -> Option<std::sync::Arc<FontAtlas>> {
     typewriter_font(lines).map(std::sync::Arc::new).or_else(|| {
+        // (the sheet is kept for later games, which do not have a session's fonts)
+        let sealed = |r: &PathBuf| omsi_cfg::vfs::is_sealed(r);
+        let mut own = None;
+        let fonts = if omsi_cfg::content_roots().iter().any(sealed) {
+            own.insert(fonts.unsealed())
+        } else {
+            fonts
+        };
         ["19_HHAschedule_font", "DIN Narrow", "DIN_Narrow", "DIN"]
             .into_iter()
             .find_map(|name| fonts.load(name))
