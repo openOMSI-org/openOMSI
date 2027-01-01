@@ -294,6 +294,38 @@ mod tests {
     }
 
     #[test]
+    fn who_goes_in_across_a_ring_at_a_shallow_angle_does_not_weave() {
+        let way_in = |lanes: &[crate::traffic::Lane]| {
+            let (p, h) = lanes[0].at(0.5 * lanes[0].length());
+            let h = h as f64 + 20.0;
+            let dir = DVec3::new(h.to_radians().sin(), h.to_radians().cos(), 0.0);
+            LaneBuilder::arc(p - dir * 8.0, h, 16.0, 0.0, 0.0, LaneKind::Street, 3.0)
+        };
+        for whole in [true, false] {
+            let mut lanes = ring(15.0, 4, true);
+            lanes.push(way_in(&lanes));
+            if !whole {
+                lanes.remove(2);
+            }
+            for (k, l) in lanes.iter_mut().enumerate() {
+                l.source = 2;
+                l.key = Some(crate::traffic::LaneKey {
+                    tile: (0, 0),
+                    id: 1,
+                    path: k as u16,
+                });
+            }
+            let way_in = lanes.len() - 1;
+            let net = network(lanes, false);
+            assert_eq!(net.lanes[0].ring, whole);
+            for (l, m) in [(0, way_in), (way_in, 0)] {
+                let c = net.crossings[l].iter().find(|c| c.other == m).unwrap();
+                assert_eq!((c.weaves, c.joins), (!whole, !whole));
+            }
+        }
+    }
+
+    #[test]
     fn a_loop_driven_the_wrong_way_round_is_no_ring() {
         let net = network(ring(15.0, 4, false), false);
         assert!(net.lanes.iter().all(|l| !l.ring));
