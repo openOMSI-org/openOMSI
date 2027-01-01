@@ -29,7 +29,6 @@ import module from "./rules.wasm";
 
 const DAY_MS = 24 * 3600 * 1000;
 const A_DAY = { found: 5, join: 20, code: 20, link: 20 }; // by one address
-const MARKS = ["closed", "renamed"];
 const closedForGood = () => new Refused(410, "This company does not exist any more");
 const ask = rulesOf(() => new WebAssembly.Instance(module, {}).exports);
 
@@ -85,7 +84,7 @@ export class Company extends DurableObject {
   }
 
   async found(id, by, { name, depot, player }, saved) {
-    if (!(await this.allows())) return told(() => { throw closedForGood(); });
+    if (await this.ctx.storage.get("closed")) return told(() => { throw closedForGood(); });
     const r = told(() => {
       let company = this.#read();
       if (!company) {
@@ -141,14 +140,10 @@ export class Company extends DurableObject {
     }
   }
 
-  // (both stay when the company is gone: a file of it brings back neither the company nor a name that was taken from it)
-  async mark(what) { await this.ctx.storage.put(what, Date.now()); }
+  /** Files of it from before now bring nothing back any more: a name or a whole company was taken down. */
+  async outdate() { await this.ctx.storage.put("outdated", Date.now()); }
 
-  /** Whether it may be there, and a file of it that was saved at `savedAt` may be read. */
-  async allows(savedAt = Infinity) {
-    const marks = await this.ctx.storage.get(MARKS);
-    return !marks.has("closed") && savedAt > (marks.get("renamed") ?? 0);
-  }
+  async reads(savedAt) { return savedAt > ((await this.ctx.storage.get("outdated")) ?? 0); }
 
   async moderate(order) {
     let gone = false;
@@ -164,20 +159,17 @@ export class Company extends DurableObject {
       const people = (list) => list.map(({ id, name, role }) => ({ id, name, role }));
       const buses = company.firm.buses.map(({ id, model }) => ({ id, model: model.name, number: company.records?.[id]?.number, plate: company.records?.[id]?.plate }));
       const duties = company.board.map(({ id, member, shift: { line, from, to } }) => ({ id, member, line, from, to }));
-      return { name: company.name, depots: company.firm.depots.map((d) => d.name), notes: company.notes, buses, duties, members: people(company.members), waiting: people(company.waiting) };
+      return { name: company.name, origin: this.#self().origin, depots: company.firm.depots.map((d) => d.name), notes: company.notes, buses, duties, members: people(company.members), waiting: people(company.waiting) };
     });
-    if (r.status === 200 && order.do === "rename") await this.#markOrigin("renamed");
-    if (gone) {
-      await this.#markOrigin("closed");
-      await this.#delete();
+    if (gone) await this.ctx.storage.put("closed", true);
+    // (members are not in the file)
+    if (gone || (r.status === 200 && order.do === "rename" && order.member === undefined)) {
+      await this.outdate();
+      const { id, origin } = this.#self();
+      if (origin !== id) await only(this.env.COMPANY, origin).outdate();
     }
+    if (gone) await this.#delete();
     return r;
-  }
-
-  async #markOrigin(what) {
-    const { id, origin } = this.#self();
-    await this.mark(what);
-    if (origin !== id) await only(this.env.COMPANY, origin).mark(what);
   }
 
   #rooms() { return new Rooms(this.ctx.storage.sql); }
@@ -197,10 +189,15 @@ export class Company extends DurableObject {
     return this.ctx.blockConcurrencyWhile(async () => {
       const { id } = this.#self();
       await only(this.env.PLAYERS, "everybody").closed(id);
-      const marks = await this.ctx.storage.get(MARKS);
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
-      if (marks.size) await this.ctx.storage.put(Object.fromEntries(marks));
+      const { storage } = this.ctx;
+      await storage.deleteAlarm();
+      if (!(await storage.get(["closed", "outdated"])).size) return storage.deleteAll();
+      // (the marks have to stay: nowhere is it said that deleteAll and a put after it happen together)
+      storage.transactionSync(() => {
+        const tables = storage.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").toArray();
+        for (const { name } of tables) storage.sql.exec(`DROP TABLE "${name}"`);
+        storage.kv.delete("until");
+      });
     });
   }
 
@@ -308,7 +305,7 @@ async function company(key, id, body, source, env) {
     r = await only(env.COMPANY, id).act(by, body.order);
   } else {
     id = await companyId(by, body.nonce);
-    if (saved && !(await only(env.COMPANY, saved.from).allows(saved.at))) throw closedForGood();
+    if (saved && !(await only(env.COMPANY, saved.from).reads(saved.at))) throw closedForGood();
     r = await only(env.COMPANY, id).found(id, by, { ...body, player: oneSpelling(body.player) }, saved);
   }
   const { members = [], waiting = [] } = r.body.company ?? {};

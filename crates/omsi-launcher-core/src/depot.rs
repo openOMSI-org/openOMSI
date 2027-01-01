@@ -136,6 +136,8 @@ pub struct Run {
     pub crashes: i32,
     pub fuel: f64,
     pub energy: f64,
+    /// Of a drive written in parts, else 0.
+    pub began: u64,
 }
 
 /// How many sessions a bus keeps in its history.
@@ -360,8 +362,8 @@ pub struct Outing {
     pub tickets: i32,
     pub takings: f64,
     pub crashes: i32,
-    /// A part of this drive is written already: what follows adds to its row.
-    pub goes_on: bool,
+    /// When the drive began, if it is written in parts: they share one row.
+    pub began: u64,
 }
 
 pub fn path() -> PathBuf {
@@ -439,8 +441,10 @@ pub fn record_in(p: &Path, id: &str, outing: &Outing, wear: Vec<(String, f32)>) 
         let energy = used(b.charge(), ended(CHARGE)) * ended(CAPACITY).unwrap_or(0.0) as f64;
         b.fuel_used += fuel;
         b.energy_used += energy;
+        let known = outing.began != 0 && b.history.iter().any(|r| r.began == outing.began);
         let newest = b.history.first_mut().filter(|r| {
-            outing.goes_on
+            outing.began != 0
+                && outing.began == r.began
                 && (&r.map, &r.line, &r.tour) == (&outing.map, &outing.line, &outing.tour)
         });
         if let Some(r) = newest {
@@ -467,11 +471,12 @@ pub fn record_in(p: &Path, id: &str, outing: &Outing, wear: Vec<(String, f32)>) 
                     crashes: outing.crashes,
                     fuel,
                     energy,
+                    began: outing.began,
                 },
             );
             b.history.truncate(HISTORY);
         }
-        b.sessions += u32::from(!outing.goes_on);
+        b.sessions += u32::from(!known);
         b.metres += outing.metres;
         b.seconds += outing.seconds;
         b.stops += outing.stops;
@@ -623,19 +628,22 @@ mod tests {
             ..Default::default()
         });
         save_to(&p, &d).unwrap();
-        for (line, goes_on) in [("5", false), ("5", true), ("7", true), ("7", false)] {
+        for (line, began) in [("5", 0), ("5", 9), ("5", 9), ("7", 9), ("7", 0)] {
             let part = Outing {
                 line: line.into(),
                 metres: 1000.0,
-                goes_on,
+                began,
                 ..Default::default()
             };
             record_in(&p, "a", &part, vec![]).unwrap();
         }
         let b = load_from(&p).unwrap().buses.remove(0);
         let rows: Vec<_> = b.history.iter().map(|r| (&*r.line, r.metres)).collect();
-        assert_eq!(rows, [("7", 1000.0), ("7", 1000.0), ("5", 2000.0)]);
-        assert_eq!((b.sessions, b.metres), (2, 4000.0));
+        assert_eq!(
+            rows,
+            [("7", 1000.0), ("7", 1000.0), ("5", 2000.0), ("5", 1000.0)]
+        );
+        assert_eq!((b.sessions, b.metres), (3, 5000.0));
     }
 
     #[test]

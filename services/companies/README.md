@@ -46,7 +46,9 @@ host left takes its place here at once; a room nobody speaks for is forgotten af
 A director can save the company: its buses, hired drivers, lines and purse, without members, messages, history and
 invitation. Whoever has the file can go on with it as a new company and its director, here or with another copy of this
 service that has the same secret. The service seals each file with the secret `SAVE_KEY` (`wrangler secret put`) and reads
-only what it sealed, so nobody writes themselves a fortune. A company closed after a report does not come back from a file.
+only what it sealed, so nobody writes themselves a fortune. When the service's people close or rename a company, every file up to then is refused, also those of the
+company it was made from: they hold the same names. That one is not touched, and can be saved anew. `look` tells its number
+(`origin`), so that it can be looked at as well. The marks for this stay when a company is deleted: its number and a time.
 
 Without the secret nothing is saved or read. A new secret makes the older files worthless.
 

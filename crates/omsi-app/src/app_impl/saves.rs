@@ -170,7 +170,7 @@ impl App {
         let Some(id) = self.args.depot.as_deref().filter(lent) else {
             return;
         };
-        let outing = crate::depot_bus::outing_since(
+        let mut outing = crate::depot_bus::outing_since(
             &self.session.career,
             &self.args,
             &self.session.depot_base,
@@ -186,8 +186,11 @@ impl App {
             return;
         };
         let id = id.to_string();
+        if outing.began == 0 {
+            outing.began = omsi_launcher_lib::install::now_secs();
+        }
         self.session.depot_base = crate::depot_bus::base_now(&self.session.career);
-        self.session.depot_base.goes_on = true;
+        self.session.depot_base.began = outing.began;
         self.session
             .depot_ids
             .keep(move || crate::depot_bus::record_wear(&id, &outing, wear));

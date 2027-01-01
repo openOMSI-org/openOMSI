@@ -192,7 +192,7 @@ pub(crate) fn outing_since(
         tickets: c.tickets.0 - base.tickets,
         takings: c.tickets.1 - base.takings,
         crashes: c.crashes[0] - base.crashes,
-        goes_on: base.goes_on,
+        began: base.began,
     }
 }
 
