@@ -6,10 +6,12 @@ use crate::ai_traffic::laws::TrafficLaws;
 use super::*;
 mod forks;
 mod laid_way;
+mod power;
 mod reversing;
 mod trailing;
 use laid_way::LaneSeq;
 pub use laid_way::Way;
+use power::power_limited;
 use trailing::trailing;
 
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
@@ -1488,15 +1490,6 @@ fn beside_successor(net: &Network, lane: usize, next: usize) -> Option<f32> {
         d < 5.0 && crate::traffic::wrap_deg(n.start_heading() - to.start_heading()).abs() < 20.0
     })?;
     Some((from.end() - to.start()).dot(right) as f32)
-}
-
-/// The pull of a vehicle at constant power: at most `p / v` (W/kg over m/s) once that is below the
-/// starting effort `a`, never below 0.08 m/s² so that it does not stall on a long climb.
-pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
-    match power {
-        Some(p) => a.min((p / v.max(1.0)).max(0.08)),
-        None => a,
-    }
 }
 
 #[cfg(test)]
