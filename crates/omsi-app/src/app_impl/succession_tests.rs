@@ -98,7 +98,8 @@ fn a_host_that_goes_back_to_the_companys_room_keeps_its_drive() {
     app.session.career.metres = 4200.0;
     app.session.depot_base.began = 9;
     let mut host = omsi_net::LanSession::host(0, "theirs", Default::default(), false).unwrap();
-    let (theirs, code) = (host.session, host.code().unwrap().encode());
+    let theirs = host.session;
+    let address = format!("127.0.0.1:{}", host.local_addr().unwrap().port());
     let (stop, done) = std::sync::mpsc::channel::<()>();
     let worker = std::thread::spawn(move || {
         while let Err(TryRecvError::Empty) = done.try_recv() {
@@ -110,8 +111,8 @@ fn a_host_that_goes_back_to_the_companys_room_keeps_its_drive() {
     app.net.succession.back = Some(rx);
     app.go_back();
     assert_eq!(app.net.lan.as_ref().unwrap().role, Role::Host, "not yet");
-    let room = PreparedJoin::connect(&code, "me", Default::default(), &Default::default());
-    tx.send(room).unwrap();
+    let room = PreparedJoin::connect(&address, "me", Default::default(), &Default::default());
+    tx.send(Ok(room.unwrap())).unwrap();
     app.go_back();
     let end = Instant::now() + std::time::Duration::from_secs(5);
     while app.net.lan.as_ref().is_none_or(|l| l.session != theirs) {

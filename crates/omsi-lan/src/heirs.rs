@@ -18,7 +18,7 @@ const BANS_MAX: usize = 32;
 const SAY_EVERY: f32 = 5.0;
 /// How long the others look for one heir.
 const LOOK_FOR: Duration = Duration::from_secs(45);
-/// The same when the relay may know it as a host: its tunnel may need a second or third start.
+/// The same when the relay knows it as a host, and once a search when the relay is silent: its tunnel may need a second or third start.
 const LOOK_FOR_SEEN: Duration = Duration::from_secs(180);
 const TRY_AGAIN: Duration = Duration::from_secs(1);
 /// After `LOOK_FOR`: each try asks the relay, which counts.
@@ -269,11 +269,12 @@ pub struct Search {
     me: u32,
     at: usize,
     hosted: bool,
-    /// The relay may know this heir as a host.
-    seen: bool,
+    /// Whether the relay knows this heir as a host; none when it did not answer.
+    seen: Option<bool>,
+    began: Instant,
     since: Instant,
     tried: Option<Instant>,
-    trying: Option<Receiver<Result<PreparedJoin, (String, bool)>>>,
+    trying: Option<Receiver<Result<PreparedJoin, (String, Option<bool>)>>>,
 }
 
 impl Search {
@@ -284,7 +285,8 @@ impl Search {
             me,
             at: 0,
             hosted: false,
-            seen: false,
+            seen: Some(false),
+            began: Instant::now(),
             since: Instant::now(),
             tried: None,
             trying: None,
@@ -298,7 +300,7 @@ impl Search {
 
     fn next(&mut self) {
         self.at += 1;
-        self.seen = false;
+        self.seen = Some(false);
         self.since = Instant::now();
         self.tried = None;
         self.trying = None;
@@ -314,6 +316,7 @@ impl Search {
     ) -> Step {
         if !gone {
             self.since = Instant::now();
+            self.began = self.since;
         }
         // (whoever is not in line, or heard of none, goes on by itself in the end)
         let Some(heir) = self.order.get(self.at).filter(|h| h.id != self.me) else {
@@ -333,7 +336,7 @@ impl Search {
                     return Step::Join(Box::new(room));
                 }
                 Ok(Err((why, seen))) => {
-                    self.seen |= seen;
+                    self.seen = seen;
                     log::info!("LAN: the next host does not answer yet: {why}");
                 }
                 Err(TryRecvError::Empty) => self.trying = Some(rx),
@@ -341,7 +344,11 @@ impl Search {
             }
             return Step::Wait;
         }
-        let patience = if self.seen { LOOK_FOR_SEEN } else { LOOK_FOR };
+        let patience = match self.seen {
+            Some(true) => LOOK_FOR_SEEN,
+            None if self.began.elapsed() < LOOK_FOR_SEEN => LOOK_FOR_SEEN,
+            _ => LOOK_FOR,
+        };
         let pause = match self.since.elapsed() > LOOK_FOR {
             true => TRY_AGAIN_LATE,
             false => TRY_AGAIN,
@@ -354,8 +361,13 @@ impl Search {
             let (code, seen) = (heir.code.clone(), self.seen);
             let (name, world, planned) = player();
             self.trying = on_thread("room-heir", move || {
-                PreparedJoin::connect(&code, &name, world, &planned)
-                    .map_err(|why| (why, seen || omsi_net::bridge::may_be_hosted(&code)))
+                PreparedJoin::connect(&code, &name, world, &planned).map_err(|why| {
+                    (
+                        why,
+                        seen.filter(|s| *s)
+                            .or_else(|| omsi_net::bridge::is_hosted(&code)),
+                    )
+                })
             });
         }
         Step::Wait
@@ -550,14 +562,21 @@ mod tests {
         let mut third = Search::new(line.to_vec(), 7);
         let (tx, rx) = channel();
         third.trying = Some(rx);
-        tx.send(Err(("silent".into(), true))).unwrap();
+        tx.send(Err(("silent".into(), Some(true)))).unwrap();
         third.tick(true, true, player);
         third.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
         third.tick(true, true, player);
         assert_eq!(third.at, 0);
         third.since = Instant::now().checked_sub(LOOK_FOR_SEEN * 2).unwrap();
         third.tick(true, true, player);
-        assert_eq!((third.at, third.seen), (1, false));
+        assert_eq!((third.at, third.seen), (1, Some(false)));
+        third.seen = None;
+        third.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
+        third.tick(true, true, player);
+        assert_eq!(third.at, 1, "a silent relay is given time");
+        third.began = third.since.checked_sub(LOOK_FOR_SEEN).unwrap();
+        third.tick(true, true, player);
+        assert_eq!(third.at, 2, "once");
     }
 
     #[test]
