@@ -315,6 +315,7 @@ impl CustomWeather {
             storm: None,
             own: false,
             snow_lies: None,
+            snow_lying: None,
         }
     }
 }

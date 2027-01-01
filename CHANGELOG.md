@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
+  ground whitens as the snow gets deeper, and fades back as it thaws. The same goes for a weather that changes over
+  minutes. In the Vanilla graphics the snowy textures still come in one go, but only once enough snow lies.
 - **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
   is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
   button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.

@@ -126,6 +126,9 @@ pub struct ModelSky {
     pub storm: f32,
 }
 
+/// The model's snow cover from which the map wears its snowy textures.
+const WINTER_LOOK: f32 = 0.3;
+
 /// The model of a session: its state, and where and from when it runs. Kept by the
 /// session that runs on it (the window's, the offscreen run, the showroom's look), which
 /// carries it on with its clock.
@@ -792,6 +795,8 @@ impl WeatherModel {
         } else {
             vec![0.0, 0.0, 0.0, 0.0, 0.0]
         };
+        let snow_on_road =
+            (self.snow_depth > 2.0 && self.temp < 0.5) || (self.precip > 0.3 && self.temp < 0.0);
         Weather {
             name: "Natural".into(),
             description: String::new(),
@@ -809,9 +814,9 @@ impl WeatherModel {
                 255.0,
                 standing_water(self.ground_wet),
             ],
-            snow: self.snow_cover > 0.3 || (self.precip > 0.05 && self.temp < 1.5),
-            snow_on_road: (self.snow_depth > 2.0 && self.temp < 0.5)
-                || (self.precip > 0.3 && self.temp < 0.0),
+            snow: self.snow_cover >= WINTER_LOOK,
+            snow_on_road,
+            snow_lying: Some(((self.snow_cover / WINTER_LOOK).min(1.0), snow_on_road)),
             ..Default::default()
         }
     }
@@ -853,6 +858,22 @@ mod tests {
             model.ground_wet = wetness;
             assert_eq!(model.weather().ground_wet[2], expected);
         }
+    }
+
+    #[test]
+    fn the_first_flakes_do_not_turn_the_whole_map_white() {
+        let clock = omsi_sim::SimClock::default();
+        let mut model = WeatherModel::new(&clock, &place(), &None, &None);
+        (model.temp, model.precip, model.snow_depth) = (-2.0, 0.5, 0.0);
+        let mut was = 0.0;
+        for step in 0..=100 {
+            model.snow_cover = step as f32 / 100.0;
+            let now = model.weather();
+            assert_eq!(now.snow, step >= 30, "{step}");
+            assert!(now.snow_cover() - was < 0.05, "{step}");
+            was = now.snow_cover();
+        }
+        assert_eq!(was, 1.0);
     }
 
     #[test]

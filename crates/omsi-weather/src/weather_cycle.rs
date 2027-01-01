@@ -116,6 +116,11 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
         } else {
             b.snow_lies
         },
+        snow_lying: if k < 1.0 {
+            Some(blend_snow(a, b, k))
+        } else {
+            b.snow_lying
+        },
         decorative_clouds: if late {
             b.decorative_clouds
         } else {
@@ -130,6 +135,19 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
             _ => a.storm,
         },
     }
+}
+
+/// The snow's cover `k` of the way from `a` to `b`, and whether it is on the roads. It is full
+/// at halfway, where the winter textures come or go.
+fn blend_snow(a: &Weather, b: &Weather, k: f32) -> (f32, bool) {
+    let (from, to) = (a.snow_cover(), b.snow_cover());
+    let cover = match (a.snow, b.snow) {
+        (false, true) => from + (1.0 - from) * (2.0 * k).min(1.0),
+        (true, false) => 1.0 + (to - 1.0) * (2.0 * k - 1.0).max(0.0),
+        _ => from + (to - from) * k,
+    };
+    let roads = |w: &Weather| w.snow_cover() > 0.0 && w.snow_covers_roads();
+    (cover, roads(a) || roads(b))
 }
 
 /// The wind's direction `k` of the way from `a` to `b`, the short way round. Its circle has 400
@@ -418,6 +436,27 @@ mod tests {
             assert_eq!(slippery(&snow, &dry, k), !late);
         }
         assert!(slippery(&dry, &snow, 1.0) && !slippery(&snow, &dry, 1.0));
+    }
+
+    #[test]
+    fn the_snow_cover_grows_and_goes_without_a_jump() {
+        let mut snow = w("snow", 1.0, 2.0, 5000.0, -3.0, true);
+        snow.snow_on_road = true;
+        let dry = w("dry", 0.0, 0.0, 50000.0, 2.0, false);
+        for (a, b) in [(&dry, &snow), (&snow, &dry)] {
+            let mut was = a.snow_cover();
+            for i in 1..=100 {
+                let now = lerp(a, b, i as f32 / 100.0);
+                assert!((now.snow_cover() - was).abs() < 0.021, "{i}");
+                assert!(now.snow_cover() <= 0.0 || now.snow_covers_roads(), "{i}");
+                was = now.snow_cover();
+            }
+            assert_eq!(was, b.snow_cover());
+        }
+        // a change that is called off goes on from the cover there is
+        let half_way = lerp(&dry, &snow, 0.3);
+        let back = lerp(&half_way, &dry, 0.01).snow_cover();
+        assert!((back - half_way.snow_cover()).abs() < 0.01);
     }
 
     #[test]

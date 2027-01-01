@@ -669,11 +669,11 @@ pub(crate) fn weather_lighting(
         kind,
         rate,
         // (the weather's own snow cover, or what the snowfalls have laid so far)
-        if w.snow { 1.0 } else { snow_cover },
+        w.snow_cover().max(snow_cover),
     );
     // (the roads are kept clear unless the weather says the snow lies on them: the traffic
     // and the gritters keep them black while the roofs and the verges turn white)
-    lighting.roads_clear = !w.snow_on_road;
+    lighting.roads_clear = !w.snow_covers_roads();
     // a thunderstorm: towering clouds over a warm shower (thunder in a snowfall is a rarity
     // not worth making up); the physical model says how active it is itself, below
     {
