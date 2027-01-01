@@ -1086,6 +1086,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
+  go or let your bus by.
+- **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
+  eight seconds.
+- **The AI traffic sees walls and buildings with *Collisions with objects* off**: it drove and backed up into them.
 - **Cars no longer stand nose to nose where a road narrows**: where a planter or an island leaves room for one car
   only, two AI cars drove in from both sides and blocked the road. The one that comes second now waits before it.
 - **Fireworks in the sky**: on New Year's Eve and the other days a map's fireworks go off, the rockets and their
