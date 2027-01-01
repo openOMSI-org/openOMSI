@@ -1,10 +1,5 @@
 Bicycle: "Classic Bicycle" by by__Rx, CC BY 4.0, changed for openOMSI (see CREDITS.txt)
 
-[friendlyname]
-openOMSI
-Bicycle
-Green
-
 [model]
 Model\model.cfg
 

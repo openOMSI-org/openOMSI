@@ -560,8 +560,8 @@ impl World {
                 }
             }
             let mut wanted: Vec<(String, Vec<PathBuf>)> = prepared
-                .iter()
-                .flat_map(|p| self.wanted_textures(p))
+                .par_iter_mut()
+                .flat_map_iter(|p| self.wanted_textures(p))
                 .collect();
             wanted.sort();
             wanted.dedup();

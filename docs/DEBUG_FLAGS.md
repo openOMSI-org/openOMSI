@@ -336,7 +336,7 @@ frame by frame.
 | `OMSI_TRACE_PAX` | text | File: trace the passengers. |
 | `OMSI_TRACE_REMOTE` | text | LAN CSV: where each other player's bus is drawn every frame. |
 | `OMSI_TRACE_STEER` | text | CSV: the mouse steering frame by frame. |
-| `OMSI_TRAFFIC_STATS` | text | CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end. |
+| `OMSI_TRAFFIC_STATS` | text | CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end (with the kerbs climbed). |
 
 ### Debug views
 
@@ -573,7 +573,7 @@ comparing the two.
 | `OMSI_NO_MIRROR_OCCLUSION` | flag | Render all requested mirrors without GPU visibility queries for A/B profiling. |
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
 | `OMSI_NO_MSAA_PREPASS` | flag | No depth prepass with multisampling, and none before the plain picture's colours. |
-| `OMSI_PLAIN_PREPASS` | flag | Vanilla and Vanilla+ lay the scenery's depth before its colours, as on Android (A/B). |
+| `OMSI_PLAIN_PREPASS` | flag | Apple: Vanilla and Vanilla+ lay the scenery's depth before its colours, as everywhere else (A/B; `OMSI_NO_MSAA_PREPASS` turns it off elsewhere). |
 | `OMSI_NO_NAV_CULL` | flag | The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B). |
 | `OMSI_NO_OPAQUE_DEPTH_SORT` | flag | Force original material batch ordering even when depth sorting is enabled. |
 | `OMSI_OPAQUE_DEPTH_SORT` | flag | Opt into front-to-back opaque batch ordering for controlled GPU-overdraw benchmarks. |
@@ -602,6 +602,7 @@ comparing the two.
 | `OMSI_SERIAL_PIPELINES` | flag | Compile the renderer's pipelines one after the other on one thread, as before (A/B). |
 | `OMSI_SHADOW_FAR_EVERY_FRAME` | flag | Redraw the far shadow map every frame. |
 | `OMSI_SHADOW_NEAR_EVERY_FRAME` | flag | Redraw the near shadow map every frame. |
+| `OMSI_SHADOW_SMOOTHING` | text; unset: measured | Who smooths the edges of shadows: own (the shaders), none (nobody, as on a graphics driver that leaves it out; to see the fault). Unset: the graphics card, or the shaders where the card does not. No effect on OpenGL (A/B). |
 | `OMSI_SKIN_CPU` | flag | Skin people on the CPU again and upload their vertices, as before the GPU skinning (A/B). |
 | `OMSI_SKIN_GPU` | flag | Skin people on the GPU even where the automatic choice keeps them on the CPU (A/B: integrated graphics, original animation). |
 | `OMSI_SKY_CUBE_EVERY_FRAME` | flag | Enhanced: redraw a slice of the sky cube every frame again, not at most 60 a second (A/B). |

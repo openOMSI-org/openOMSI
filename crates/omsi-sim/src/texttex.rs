@@ -110,7 +110,14 @@ impl FontLibrary {
             if dirs.is_empty() {
                 dirs.push(self.root.join("Fonts"));
             }
-            self.index = Some(index_fonts(dirs));
+            let start = std::time::Instant::now();
+            let fonts = index_fonts(dirs);
+            log::info!(
+                "fonts: {} read in {:.2} s",
+                fonts.len(),
+                start.elapsed().as_secs_f64()
+            );
+            self.index = Some(fonts);
         }
         self.index.as_deref().unwrap_or(&[])
     }

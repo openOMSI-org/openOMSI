@@ -389,6 +389,8 @@ pub struct Frame<'a> {
     /// The room the information bar has along the top: from x to x, from y down (on a
     /// touch screen the gap between its buttons); none: the window's width.
     pub info_room: Option<[f32; 3]>,
+    /// The same for the notifications, which need less.
+    pub notice_room: Option<[f32; 3]>,
     /// A tutorial page: title, text, picture, page number and count.
     pub tutorial: Option<(&'a str, &'a str, Option<&'a std::path::Path>, usize, usize)>,
     /// Only the page's buttons are shown (touch screens).
@@ -927,16 +929,21 @@ impl Ui {
         if f.notices.is_empty() {
             return;
         }
+        // (over a phone's small picture: fainter, smaller, and between the buttons at the top)
+        let room = f.notice_room;
+        let (faint, size, pad_y) = match room {
+            Some(_) => (0.5, 12.0, 6.0 * s),
+            None => (1.0, 14.0, 11.0 * s),
+        };
         let gap = 8.0 * s;
-        let px = (14.0 * s).round() as u32;
+        let px = (size * s).round() as u32;
         let lh = (px as f32 * 1.45).round();
-        let pad_y = 11.0 * s;
         let pad_l = 14.0 * s;
         let icon_px = (18.0 * s).round() as u32;
         let text_x = pad_l + icon_px as f32 + 10.0 * s;
         let pad_r = 16.0 * s;
         let max_text = (340.0 * s)
-            .min(f.width - 32.0 * s - text_x - pad_r)
+            .min(room.map_or(f.width - 32.0 * s, |[l, r, _]| r - l) - text_x - pad_r)
             .max(80.0 * s);
         // where the stack stands: over a navigator in the lower half (growing up), under one
         // in the upper half, or at the top middle; on the navigator's side of the window
@@ -954,16 +961,13 @@ impl Ui {
                     (false, a[3] + gap, place)
                 }
             }
-            None => (
-                false,
-                self.below_info(
-                    f.width * 0.5 - 200.0 * s,
-                    f.width * 0.5 + 200.0 * s,
-                    70.0 * s,
-                    s,
-                ),
-                (f.width * 0.5, 1),
-            ),
+            None => {
+                let (l, r, top) = match room {
+                    Some([l, r, top]) => (l, r, top),
+                    None => (f.width * 0.5 - 200.0 * s, f.width * 0.5 + 200.0 * s, 70.0 * s),
+                };
+                (false, self.below_info(l, r, top, s), ((l + r) * 0.5, 1))
+            }
         };
         // (growing up, the oldest stands by the navigator and the newest on top; growing
         // down, the newest first)
@@ -992,7 +996,7 @@ impl Ui {
                 .map(|t| self.text.width_raw(t, px as f32))
                 .fold(0.0f32, f32::max);
             let w = (text_x + tw + pad_r)
-                .max(220.0 * s)
+                .max(if room.is_some() { 0.0 } else { 220.0 * s })
                 .min(f.width - 16.0 * s)
                 .round();
             let h = (pad_y * 2.0 + lh * rows.len() as f32).round();
@@ -1011,7 +1015,7 @@ impl Ui {
             let ty = top + (1.0 - p) * 10.0 * s;
             let k = (p * 16.0).round() / 16.0;
             let (rgb, icon) = n.kind.look();
-            self.hud_card(r, scene, [x0, ty, x0 + w, ty + h], hud::RADIUS * s, k, s);
+            self.hud_card(r, scene, [x0, ty, x0 + w, ty + h], hud::RADIUS * s, k * faint, s);
             if let Some(t) = self.text.icon(
                 r,
                 scene,

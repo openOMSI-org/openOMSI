@@ -3750,7 +3750,7 @@
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
 "Frosted windows": "Замарожаныя вокны"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Пры марозе на шыбах аўтобуса з'яўляецца белая плёнка там, дзе былі б кроплі дажджу; цёплы салон і абагравальнік зноў іх ачышчаюць"
-"Flash high beams": "Flash high beams"
+"Flash high beams": "Міргнуць дальнім святлом"
 "Dry weather": "Сухое надвор'е"
 "Fog": "Туман"
 "measured: {before} → {after} fps": "вымерана: {before} → {after} fps"
@@ -5692,6 +5692,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Адміністратар гэтага сервера адхіліў ваш аўтобус ({name}): іншыя бачаць замест яго другі"
 "Keep cursor at steering point": "Пакідаць курсор у кропцы кіравання"
 "When mouse steering ends": "Пасля выключэння кіравання мышшу"
+"Minimise window": "Згарнуць акно"
+"Maximise or restore window": "Разгарнуць або аднавіць акно"
 
 "Audio output": "Аўдыявыхад"
 "System default": "Сістэмны па змаўчанні"

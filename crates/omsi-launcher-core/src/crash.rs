@@ -429,6 +429,8 @@ mod crash_tests {
         )
         .unwrap();
         assert!(super::crash_of(&p).is_none());
+        std::fs::write(&p, "[t INFO openomsi_game::app_impl::saves] everything is saved, the game ends\n[t ERROR x] a plugin fails on the way out\n").unwrap();
+        assert!(super::crash_of(&p).is_none());
         std::fs::write(&p, "[t ERROR omsi_render] the graphics device was lost (Unknown): Unexpected error variant\n[t INFO openomsi_game::app_events] game ends\n").unwrap();
         assert!(super::crash_of(&p).unwrap().0.contains("device was lost"));
         // an error before the game started, or one it got over, is not the crash

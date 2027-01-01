@@ -3460,7 +3460,7 @@
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
 "Frosted windows": "หน้าต่างน้ำค้างแข็ง"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "ในอากาศหนาวจัด กระจกรถบัสจะเกิดฟิล์มสีขาวตรงที่ควรมีหยดฝน ห้องโดยสารที่อุ่นและระบบละลายน้ำแข็งจะทำให้หายไปอีกครั้ง"
-"Flash high beams": "Flash high beams"
+"Flash high beams": "กะพริบไฟสูง"
 "Dry weather": "อากาศแห้ง"
 "Fog": "หมอก"
 "measured: {before} → {after} fps": "วัดได้: {before} → {after} fps"
@@ -5693,6 +5693,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ผู้ดูแลเซิร์ฟเวอร์นี้ปฏิเสธรถบัสของคุณ ({name}): ผู้เล่นอื่นเห็นคันอื่นแทน"
 "Keep cursor at steering point": "คงเคอร์เซอร์ไว้ที่จุดบังคับเลี้ยว"
 "When mouse steering ends": "เมื่อปิดการบังคับเลี้ยวด้วยเมาส์"
+"Minimise window": "ย่อหน้าต่าง"
+"Maximise or restore window": "ขยายหรือคืนขนาดหน้าต่าง"
 
 "Audio output": "เอาต์พุตเสียง"
 "System default": "ค่าเริ่มต้นของระบบ"
