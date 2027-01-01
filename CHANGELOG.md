@@ -1050,6 +1050,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Fewer cars where there is little road**: a lone country road, or a village with a junction made of many short
+  pieces, got as many random cars as a whole quarter of a town. The number of cars now follows the length of
+  the roads around you: a dense town keeps its number, the edge of a town gets fewer. A fast road nearby gets more
+  of them per kilometre than before, the streets beside it a few less.
+- **AI cars no longer stop where two streams only change places**: lanes that cross at a shallow angle, as before a
+  junction or on a slip road, are now joined one behind the other, not treated as a road to cross. At a
+  roundabout whoever goes in still gives way.
+- **More roundabouts are recognised**, also those built as one object with a path from each entry to each exit:
+  whoever is in the roundabout goes first.
+- **AI cars that meet in a one-lane passage stop before they touch**: they ended up inside each other when one of
+  them came fast.
+- **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
+  where they used to brake to 50 km/h. A lay-by or service road beside it keeps the 50 km/h.
 - **OpenGL on Windows: the game no longer closes while it starts** on computers where preparing the graphics takes
   more than half a minute.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
