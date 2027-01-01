@@ -771,8 +771,11 @@ pub(crate) fn picture_lighting(
         lighting.cloud_density = 0.0;
         lighting.cloud_layer = None;
     }
-    lighting.wetness = omsi_weather::conditions::drawn_wetness(
-        omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
+    (lighting.snow, lighting.wetness) = omsi_weather::conditions::snow_or_water(
+        lighting.snow,
+        omsi_weather::conditions::drawn_wetness(
+            omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
+        ),
     );
     dress_lighting(&mut lighting, world, inside, settings);
     // (the air the glass meets: the bus's own speed against the weather's wind)
@@ -781,7 +784,7 @@ pub(crate) fn picture_lighting(
         .unwrap_or_default()
         - weather.map(crate::rain::weather_wind).unwrap_or_default();
     lighting.animation_time = Some(animation_time);
-    lighting.condensation = cabin_air.appearance();
+    lighting.condensation = cabin_air.appearance_with(settings.window_mist);
     // (the cabin's air against the street's cold decides how much ice grows on the panes;
     // the defroster's reach is how far up the windscreen it has cleared)
     let outside = weather.map_or(cabin_air.temp, |w| w.temp.0);

@@ -244,6 +244,8 @@ impl TrafficSim {
             switch_board: Default::default(),
             player_signal_age: f32::MAX,
             player_signalling: 0.0,
+            others_signal: HashMap::new(),
+            pulling_out: Vec::new(),
             player_beam_on: 0.0,
             thanks: Default::default(),
             player_waved: 0.0,

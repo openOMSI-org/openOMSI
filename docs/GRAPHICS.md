@@ -276,6 +276,10 @@ From inside the bus they are seen through the windows, dimmed by the glass and t
 Dry and snowy roads and the mirrors draw none. On OpenGL the puddles show the sky only. Enhanced
 also shades shallow rain ripples.
 
+In Enhanced a wet road does not shine all over under the lamps. The film of water closes in the
+road's hollows and wheel tracks, where a lamp lies as a soft streak; the asphalt between stays
+dark. A damp road darkens before it starts to shine.
+
 ### Vehicle smoke
 
 **Vehicle smoke** (`vehicle_smoke`): *All vehicles*, *Player only* (your bus and its sections) or
