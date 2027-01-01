@@ -88,6 +88,16 @@ pub fn triple_layout(x: &str) -> &'static str {
     }
 }
 
+/// The fireworks of a map: `auto` follows the graphics style.
+pub fn fireworks(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "all" => "all",
+        "fewer" => "fewer",
+        "off" | "none" => "off",
+        _ => "auto",
+    }
+}
+
 /// Normalize vehicle smoke visibility for the game, launcher and saved profiles.
 pub fn vehicle_smoke(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {

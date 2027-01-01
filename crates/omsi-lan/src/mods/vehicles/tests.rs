@@ -1452,6 +1452,7 @@ fn a_local_files_hash_is_remembered_for_the_next_game() {
 
 mod leave;
 mod same_bus;
+mod served;
 
 /// What the game does with another player's bus: the installed one of that path, whatever its
 /// version, else nothing, at once and for good.

@@ -25,7 +25,7 @@ const company = {
   modulesRules: [{ type: "ESModule", include: ["**/*.js"] }, { type: "CompiledWasm", include: ["**/*.wasm"] }],
   compatibilityDate: "2026-08-01",
   durableObjects: { COMPANY: { className: "Company", useSQLite: true }, DOOR: { className: "Door", useSQLite: true }, PLAYERS: { className: "Everybody", useSQLite: true }, FRIENDS: { className: "Book", scriptName: "openomsi-friends" } },
-  bindings: { MODERATE_TOKEN: "only-here" },
+  bindings: { MODERATE_TOKEN: "only-here", SAVE_KEY: "only-here-too" },
   ratelimits: { LIMIT: { namespace_id: "5744", simple: { limit: 1000, period: 60 } } },
 };
 const open = () => new Miniflare({
@@ -41,6 +41,7 @@ if (serve) {
 }
 const text = (b) => Buffer.from(b).toString("base64url");
 
+let from = "192.0.2.1";
 async function player() {
   const { publicKey, privateKey } = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
   const key = text(await crypto.subtle.exportKey("raw", publicKey));
@@ -48,7 +49,7 @@ async function player() {
   const send = async (path, body, time = Date.now()) => {
     const b = JSON.stringify(body);
     const sign = await crypto.subtle.sign("Ed25519", privateKey, new TextEncoder().encode(await signedText(path, time, b)));
-    const r = await service.dispatchFetch("http://x" + path, { method: "POST", body: b, headers: { "X-Key": key, "X-Time": String(time), "X-Sign": text(sign) } });
+    const r = await service.dispatchFetch("http://x" + path, { method: "POST", body: b, headers: { "X-Key": key, "X-Time": String(time), "X-Sign": text(sign), "CF-Connecting-IP": from } });
     const { me, steam, ...told } = await r.json();
     return path.startsWith("/v1/player") ? { status: r.status, me, steam, ...told } : { status: r.status, ...told };
   };
@@ -80,6 +81,15 @@ assert.equal((await cid.order(at, { do: "join", name: "Cid", invitation: "" })).
 assert.match((await ann.order(at, { do: "fly" })).error, /cannot be read/);
 
 assert.match((await cid.order(at, { do: "join", name: "ANN", invitation: "" })).error, /name/, "nobody passes for Ann");
+
+const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+assert.match((await ann.order(at, { do: "logo", logo: "PHN2Zz4=" })).error, /PNG/, "no other kind of file");
+const shown = (await ann.order(at, { do: "logo", logo: pixel })).company;
+assert.deepEqual([shown.logo, shown.logo_no], ["", 1], "told apart from the company, which is asked for often");
+assert.equal((await bob.send(at, { logo: true })).logo, pixel);
+assert.deepEqual([(await cid.send(at, { logo: true })).status, (await cid.send(at, { logo: true })).gone], [403, true], "who waits sees no picture");
+assert.match((await bob.order(at, { do: "share", percent: 80 })).error, /role/);
+assert.equal((await ann.order(at, { do: "share", percent: 40 })).company.share, 40);
 
 const room = (who, what) => who.send(at, { room: { map: "maps/Town/global.cfg", ...what } });
 assert.deepEqual(await room(ann, { do: "enter" }), { status: 200, host: true });
@@ -123,7 +133,34 @@ for (let n = 0; n < 100; n++) {
 ms.sort((a, b) => a - b);
 console.log(`100 orders: middle ${ms[50].toFixed(1)} ms, worst ${ms[99].toFixed(1)} ms; rules ${statSync(new URL("rules.wasm", import.meta.url)).size} bytes`);
 
-for (let n = 1; n < 5; n++) assert.equal((await ann.send("/v1/companies", { ...new_, nonce: `another-company-${n}` })).status, n < 4 ? 200 : 429, "five a day");
+assert.match((await bob.send(at, { save: true })).error, /role/, "a director saves, a trainee does not");
+const { file } = await ann.send(at, { save: true });
+const again = (who, body) => who.send("/v1/companies", { nonce: "from-the-file-00", player: "Cid", file, ...body });
+assert.match((await again(cid, { file: { ...file, saved: file.saved.replace('"money":', '"money":9') } })).error, /changed/);
+const back = await again(cid);
+assert.deepEqual([back.status, back.company.money, back.company.members.length], [200, (await ann.send(at, {})).company.money, 1]);
+assert.equal((await again(cid)).id, back.id, "asked twice, there once");
+
+const judge = async (order, token = "only-here") => {
+  const r = await service.dispatchFetch("http://x/v1/moderate", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ company: founded.id, ...order }) });
+  return { status: r.status, ...(await r.json()) };
+};
+assert.match((await judge({ do: "rename", company: back.id })).name, /^Company /);
+assert.equal((await again(ann, { nonce: "renamed-at-origin" })).status, 410, "an older file does not bring the name back");
+const saved = async () => (await ann.send(at, { save: true })).file;
+from = "192.0.2.2";
+const fresh = await saved();
+assert.match((await judge({ do: "rename", member: (await ann.send("/v1/player", {})).me })).name, /./);
+assert.equal((await again(bob, { nonce: "a-newer-file-000", file: fresh })).status, 200, "a member's new name is not about the file");
+assert.equal((await judge({ do: "look", company: back.id })).origin, founded.id);
+assert.deepEqual(await judge({ do: "close", company: back.id }), { status: 200, closed: true });
+assert.equal((await cid.send("/v1/companies", { ...new_, nonce: "from-the-file-00" })).status, 410, "nor does its founder found it anew");
+assert.equal((await again(bob, { nonce: "from-before-close", file: fresh })).status, 410, "the files up to then are worth nothing");
+const last = await saved();
+from = "192.0.2.4";
+assert.equal((await again(bob, { nonce: "the-origin-goes-on", file: last })).status, 200, "the origin of a closed copy saves and goes on");
+from = "192.0.2.1";
+assert.equal((await ann.send("/v1/companies", { ...new_, nonce: "another-company-1" })).status, 429, "five a day");
 await service.dispose();
 service = open();
 assert.equal((await bob.send("/v1/companies", { ...new_, nonce: "after-the-restart" })).status, 429, "still counted after a restart");
@@ -134,10 +171,6 @@ assert.equal((await cid.send(at, {})).waiting, true);
 await ann.order(at, { do: "refuse_all" });
 assert.equal((await cid.send(at, {})).gone, true, "refused");
 assert.equal((await bob.order(at, { do: "join", name: "Bob", invitation: "come-and-drive" })).waiting, true, "excluded: they can only ask");
-const judge = async (order, token = "only-here") => {
-  const r = await service.dispatchFetch("http://x/v1/moderate", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ company: founded.id, ...order }) });
-  return { status: r.status, ...(await r.json()) };
-};
 assert.equal((await judge({ do: "look" }, "guessed")).status, 401);
 assert.equal((await judge({ do: "look" })).name, "Town buses");
 assert.equal((await judge({ do: "remove", member: "" })).status, 404, "an empty word removes nobody");
@@ -146,6 +179,8 @@ assert.match((await ann.send(at, {})).company.name, /^Company /);
 assert.deepEqual(await ann.order(at, { do: "leave" }), { status: 200, closed: true });
 const nothing = await ann.send(at, {});
 assert.deepEqual([nothing.status, nothing.gone], [404, true], "nothing is left of it");
+from = "192.0.2.3";
+assert.equal((await again(ann, { nonce: "after-it-has-gone", file: fresh })).status, 410, "the mark outlives the company");
 assert.equal((await ann.send("/v1/companies/" + "0".repeat(32), {})).status, 404);
 await service.dispose();
 rmSync(kept, { recursive: true, force: true });

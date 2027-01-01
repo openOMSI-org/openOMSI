@@ -99,18 +99,18 @@ impl MirrorOcclusion {
             return Vec::new();
         }
         let epoch = epoch();
-        let hidden = {
-            let bytes = self.read.slice(0..ids.len() as u64 * 8).get_mapped_range();
-            let samples: &[u64] = bytemuck::cast_slice(&bytes);
-            hidden_ids(
-                &ids,
-                samples,
-                epoch.is_some_and(|epoch| {
-                    result_fresh(submitted_epoch, epoch, submitted_frame, frame)
-                }),
-            )
-        };
-        self.read.unmap();
+        let hidden = crate::mapped(self.read.slice(0..ids.len() as u64 * 8))
+            .map(|bytes| {
+                hidden_ids(
+                    &ids,
+                    bytemuck::cast_slice(&bytes),
+                    epoch.is_some_and(|epoch| {
+                        result_fresh(submitted_epoch, epoch, submitted_frame, frame)
+                    }),
+                )
+            })
+            .unwrap_or_default();
+        crate::unmap(&self.read);
         hidden
     }
 }

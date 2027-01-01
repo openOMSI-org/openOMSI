@@ -48,6 +48,8 @@ struct OfficeDesk {
     /// Who drives a bus of a shared company now.
     var out: (String) -> String? = { _ in nil }
     var may: (String) -> Bool = { _ in true }
+    /// The logbook of a bus of a shared company.
+    var log: ((FirmBus) -> Logbook)?
     var act: @MainActor (String, [String: Any]) async -> Bool
 }
 
@@ -120,7 +122,7 @@ private struct Small: View {
     }
 }
 
-private func kilometres(_ n: Double) -> String { "\(Int(n.rounded()).formatted()) km" }
+func kilometres(_ n: Double) -> String { "\(Int(n.rounded()).formatted()) km" }
 
 /// A question before something that cannot be undone.
 private struct Asked: Identifiable {
@@ -272,6 +274,7 @@ private struct Buses: View {
             Gauge(label: "Clean", value: b.clean, low: b.clean < 35)
         } todo: {
             Actions {
+                if let log = desk.log { log(b) }
                 if desk.shared, out == nil {
                     if desk.may("refuel") {
                         Button { Task { _ = await desk.act("service", ["id": b.id, "what": "refuel"]) } } label: {

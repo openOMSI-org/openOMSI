@@ -562,8 +562,10 @@ pub(super) static SETTINGS: &[Setting] = &[
     word("rain_quality", "high", rain_quality),
     switch("tyre_dust", false),
     switch("cold_breath", true),
+    switch("fallen_leaves", true),
     switch("auto_lighten", true),
     word("vehicle_smoke", "all", vehicle_smoke),
+    word("fireworks", "auto", fireworks),
     word("puddles", "high", puddles),
     word("shadow_distance", "normal", shadow_distance),
     number("road_glare", 1.0, 0.0, 2.0),
@@ -638,6 +640,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("stars_twinkle", true),
     switch("rain_lights", true).unset(),
     switch("window_frost", false).unset(),
+    switch("window_mist", true),
     switch("windshield_imperfections", false),
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
@@ -727,6 +730,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     // cars stopping with their hazards on (#2372)
     number("ai_double_parking", 0.0, 0.0, 100.0),
     number("ai_recklessness", 0.0, 0.0, 100.0),
+    switch("speed_cameras", false),
+    number("speed_camera_chance", 5.0, 0.0, 100.0),
+    number("speed_camera_tolerance", -1.0, -1.0, 50.0),
     one_of("ai_incidents", "off", &["low", "medium", "high"]),
     word("pax_free_drive", "auto", free_drive),
     switch("pax_board_when_stopped", false),
@@ -747,6 +753,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("auto_announce", false),
     // a fare paid without a ticket (#2742); off, as OMSI has always sold tickets
     switch("pax_no_ticket", false),
+    switch("pax_conductor", false),
     // which doors the passengers get in through (#3124): as the vehicle says
     word("pax_entry_doors", "as_bus", entry_doors),
     // what the fares are paid with (#3466): as the ticket pack says

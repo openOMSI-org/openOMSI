@@ -72,6 +72,7 @@ fn custom_of(w: &Value) -> core::CustomWeather {
         road_wetness: n("road_wetness", d.road_wetness),
         snow_cover: on("snow_cover"),
         snow_on_road: on("snow_on_road"),
+        snow_lying: None,
     }
 }
 

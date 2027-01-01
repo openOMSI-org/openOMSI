@@ -168,6 +168,8 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "pax" => (0..=20).map(|v| v as f32 / 10.0).collect(),
         "passenger_transfer_percent" => (0..=100).map(|n| n as f32).collect(),
         "ai_recklessness" => (0..=100).step_by(5).map(|n| n as f32).collect(),
+        "speed_camera_chance" => (0..=100).step_by(5).map(|n| n as f32).collect(),
+        "speed_camera_tolerance" => (-1..=50).map(|n| n as f32).collect(),
         "passenger_weight_kg" => (8..=24).map(|n| n as f32 * 5.0).collect(),
         // (#4033: how far before the stop the approach announcement plays: 20 m .. 500 m)
         "announce_approach_m" => (2..=50).map(|n| n as f32 * 10.0).collect(),
@@ -305,7 +307,7 @@ pub(crate) fn set_precip(app: &mut App, to: usize) {
     let to = to.min(PRECIP_KINDS.len() - 1);
     app.edit_weather(|w| {
         w.precip[0] = to as f32;
-        w.snow = to == 2;
+        w.set_snow(to == 2);
         // (rain or snow with no strength would be nothing: a moderate one)
         if to != 0 && w.precip[1] < 1.0 {
             w.precip[1] = 100.0;

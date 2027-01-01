@@ -915,3 +915,34 @@ fn nobody_backs_up_behind_the_players_bus_at_its_stop() {
         assert!(stuck > 1.0, "a blocked road: {stuck:.1} m");
     }
 }
+
+/// Another player's bus that indicates out of its stop is let out like one's own, and passed
+/// when it does not indicate or stays for good.
+#[test]
+fn a_car_lets_another_players_bus_out_of_its_stop() {
+    let f = Fixture::new();
+    // (the car's place along the road after `secs`, the bus at 200 m)
+    let place = |lan: bool, blinker: u8, secs: f32| {
+        let mut t = traffic(&f, vec![street(DVec3::ZERO, 0.0, 1500.0)]);
+        let me = add_car(&mut t, &f, 0, 120.0, 0x7c8, Some(11.0));
+        let bus: PlayerBox = (DVec3::new(2.9, 200.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+        for _ in 0..(secs / DT) as usize {
+            if lan {
+                t.others = vec![(5, bus)];
+                t.other_blinkers.insert(5, blinker);
+                t.tick(DT, None);
+            } else {
+                t.player_blinker = blinker;
+                t.tick(DT, Some(bus));
+            }
+        }
+        get(&t, me).unwrap().vehicle.position.y
+    };
+    for lan in [false, true] {
+        let (waits, passes) = (place(lan, 1, 15.0), place(lan, 0, 15.0));
+        assert!(waits < 194.0, "lan {lan}: it drove on to {waits:.1} m");
+        assert!(passes > 210.0, "lan {lan}: it stood at {passes:.1} m");
+        let later = place(lan, 1, 40.0);
+        assert!(later > 210.0, "lan {lan}: it still waits at {later:.1} m");
+    }
+}

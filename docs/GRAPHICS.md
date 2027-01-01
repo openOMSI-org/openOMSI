@@ -276,11 +276,25 @@ From inside the bus they are seen through the windows, dimmed by the glass and t
 Dry and snowy roads and the mirrors draw none. On OpenGL the puddles show the sky only. Enhanced
 also shades shallow rain ripples.
 
+In Enhanced a wet road does not shine all over under the lamps. The film of water closes in the
+road's hollows and wheel tracks, where a lamp lies as a soft streak; the asphalt between stays
+dark. A damp road darkens before it starts to shine.
+
 ### Vehicle smoke
 
 **Vehicle smoke** (`vehicle_smoke`): *All vehicles*, *Player only* (your bus and its sections) or
 *Off*. It hides the vehicles' non-glowing smoke particles only. Scenery smoke, glowing effects
 and spray keep their own settings. It works at once.
+
+### Fireworks
+
+**Fireworks** (`fireworks`): *Automatic*, *All*, *Fewer sparks* or *Off*. It is about the rockets of a
+map's festive nights only: an object counts as fireworks when one of its glowing particle
+emitters sets a burst off from the particles of another. Chimneys, fountains and flames are left
+alone, and the bangs are heard in every case. All the fireworks of a map share a ceiling on the
+particles in the air, 30 000 with *All* and 8 000 with *Fewer sparks*; as the sky fills, the far bursts
+get thinner first. *Automatic* is *All* in Enhanced on a computer and *Fewer sparks* otherwise. *Off*
+updates and draws none of them. It works at once.
 
 ### Snow
 

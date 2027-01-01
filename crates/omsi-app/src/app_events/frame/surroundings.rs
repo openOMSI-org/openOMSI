@@ -19,10 +19,10 @@ impl App {
             if let Some(t) = self.session.traffic.as_mut() {
                 t.time_scale = speed;
             }
-            self.tick_weather(dt * speed as f32);
+            self.tick_weather(dt * speed as f32, dt);
         } else if self.session.weather_blend.is_some() {
             // (a preset picked in the paused menu: the change goes over in real time)
-            self.tick_weather(dt);
+            self.tick_weather(dt, dt);
         }
         let daylight = omsi_sim::Daylight::compute_with_location(
             &self.clock,
@@ -181,10 +181,11 @@ fn tyre_spray(
         settings.tyre_dust,
         snowy,
         wetness,
-        !spray.is_empty(),
+        spray.has_spray(),
         || any_dusty_tyre(w, player, traffic, remotes, rain_quality),
     );
-    let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
+    let job = steps::SprayJob::of(work, !spray.is_empty() || (!snowy && w.has_leaves()), snowy);
+    let Some(job) = job.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
         return;
     };
     let started = Instant::now();
@@ -199,7 +200,7 @@ fn tyre_spray(
         w,
         wetness,
         rain_quality,
-        dust,
+        job,
     );
     spray.sprites(eye, smoke);
     profile.add(
@@ -302,16 +303,12 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             }
             p.panto_fx.push_effects(scene);
         }
-        // the plugins' own lights (`omsi.light`)
         if let Some(hub) = cx.integrations.plugins.as_ref().map(|p| p.hub.clone()) {
-            let v = hub.visuals.borrow();
-            let lights: Vec<omsi_scene::plugin_meshes::Light> =
-                v.lights.values().map(scene_light).collect();
-            omsi_scene::plugin_meshes::push_lights(
-                scene,
-                lights.iter(),
-                cx.player.player.as_ref().map(|p| &p.vehicle),
-            );
+            let bus = cx.player.player.as_ref().map(|p| &p.vehicle);
+            plugin_lights(scene, &hub, bus);
+        }
+        if let Some(t) = cx.traffic.traffic.as_ref() {
+            camera_flashes(scene, &t.sim.speed_cameras.flashes);
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::LightsCollect,
@@ -660,6 +657,7 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
         );
         w.show_help_arrows(r, scene, cx.common.settings.nav_map_arrows);
         let mut times = omsi_scene::ScriptedTimes::default();
+        w.set_fireworks(cx.common.settings.fireworks());
         // (OMSI_SIM_THREAD: what the scripts made during the last picture is shown now,
         // and their next step is made with this one's, see `sim_thread`)
         if cx.traffic.pipeline.take_scenery_stepped() {
@@ -731,6 +729,43 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
 mod tests;
 
 /// A plugin's light as the scene lights it.
+/// The plugins' own lights (`omsi.light`).
+fn plugin_lights(
+    scene: &mut omsi_render::Scene,
+    hub: &omsi_plugin::api::runtime::Hub,
+    bus: Option<&omsi_sim::vehicle::VehicleInstance>,
+) {
+    let v = hub.visuals.borrow();
+    let lights: Vec<omsi_scene::plugin_meshes::Light> =
+        v.lights.values().map(scene_light).collect();
+    omsi_scene::plugin_meshes::push_lights(scene, lights.iter(), bus);
+}
+
+/// The flashes of the speed cameras that have just fired.
+fn camera_flashes(
+    scene: &mut omsi_render::Scene,
+    flashes: &[omsi_sim::ai_traffic::speed_cameras::CameraFlash],
+) {
+    for f in flashes {
+        scene.coronas.push(omsi_render::Corona {
+            position: f.pos,
+            size: 0.75 * (0.4 + 0.6 * f.intensity),
+            color: f.color,
+            brightness: 2.0 * f.intensity,
+            z_offset: 0.6,
+            ..Default::default()
+        });
+        scene.lights.push(omsi_render::PointLight {
+            position: f.pos,
+            radius: 18.0,
+            color: f.color,
+            intensity: 8.0 * f.intensity,
+            flash: true,
+            ..Default::default()
+        });
+    }
+}
+
 fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin_meshes::Light {
     omsi_scene::plugin_meshes::Light {
         pos: l.pos,

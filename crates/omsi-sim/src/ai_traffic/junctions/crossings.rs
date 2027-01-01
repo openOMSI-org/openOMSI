@@ -406,7 +406,7 @@ impl TrafficSim {
         // it has to (inside the junction every meeting place counts). Weighed
         // at the line, an entry waited for a gap of nine seconds on a ring that
         // never had one, and the queue behind it stood for minutes.
-        if !ap.jn.inside && mt.my_room > ENTRY_LOOKAHEAD {
+        if !ap.jn.inside && mt.my_room > ENTRY_LOOKAHEAD && !self.net.is_narrow(mt.l) {
             return None;
         }
         // A stalled car neither claims an imminent arrival nor accelerates

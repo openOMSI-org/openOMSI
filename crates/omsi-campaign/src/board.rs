@@ -4,15 +4,13 @@
 use super::day::{after, number, weekday};
 use super::*;
 
-const BOARD_DAYS: i64 = 14;
+pub(crate) const BOARD_DAYS: i64 = 14;
 const BOARD_MAX: usize = 400;
 const HELD_MAX: usize = 20;
 const TRIPS_MAX: u32 = 60;
 const LINES_MAX: usize = 1000;
 const MODELS_MAX: usize = 500;
 const TEXT_MAX: usize = 160;
-/// A driver's part of what a trip brings.
-const DRIVER_SHARE: f64 = 0.35;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -36,8 +34,16 @@ pub struct Duty {
     pub shift: Shift,
     /// What the town paid for a trip when it was taken: the line may be given up meanwhile.
     pub fee: i64,
+    /// The driver's part of it in percent, as it was then.
+    pub share: Option<u32>,
+    /// The driver cannot drive it and asks who takes it.
+    pub offered: bool,
+    /// The `Weekly` it came from, or that began with it.
+    pub weekly: String,
     /// How many of its trips were driven, how far and how well.
     pub trips: u32,
+    /// Which ones, counted from 0. Empty on a duty from before this was kept: its first ones.
+    pub driven: Vec<usize>,
     pub metres: f64,
     pub mark: f64,
     /// What the driver got.
@@ -54,17 +60,22 @@ impl Duty {
     fn meets(&self, date: &str, s: &Shift) -> bool {
         let own = &self.shift;
         let end = |first: usize, trips: u32| first.saturating_add(trips as usize);
+        let asked = |n: usize| (s.first..end(s.first, s.trips)).contains(&n);
         // (what was left undriven is free again)
         let held = match self.state {
-            DutyState::Done => self.trips,
-            _ => own.trips,
+            DutyState::Done if !self.driven.is_empty() => {
+                self.driven.iter().any(|k| asked(own.first + k))
+            }
+            DutyState::Done => {
+                own.first < end(s.first, s.trips) && s.first < end(own.first, self.trips)
+            }
+            _ => own.first < end(s.first, s.trips) && s.first < end(own.first, own.trips),
         };
         self.state != DutyState::Missed
             && self.date == date
             && line_key(&own.map, &own.line) == line_key(&s.map, &s.line)
             && own.tour == s.tour
-            && own.first < end(s.first, s.trips)
-            && s.first < end(own.first, held)
+            && held
     }
 }
 
@@ -131,37 +142,54 @@ impl Shared {
         if !days.is_some_and(|d| (-1..=BOARD_DAYS).contains(&d)) {
             bail!("The board covers two weeks from today");
         }
-        let Some(fee) = self
-            .firm
-            .contract_on(&shift.map, &shift.line)
-            .map(|c| c.trip_pay)
-        else {
-            bail!("The company does not serve this line");
-        };
         if self.member(member).is_none() {
             bail!("This person is not a member any more");
         }
-        if self.board.iter().any(|d| d.meets(date, &shift)) {
-            bail!("Somebody has this trip already");
-        }
-        let open = || self.board.iter().filter(|d| d.open());
-        let held = open().filter(|d| d.member == member).count();
-        if held >= HELD_MAX || open().count() >= BOARD_MAX {
-            bail!("There are too many trips on the board");
-        }
-        if self.board.len() >= BOARD_MAX {
-            self.forget_one();
-        }
-        self.duties += 1;
-        self.board.push(Duty {
-            id: format!("duty{}", self.duties),
+        let mut d = Duty {
+            id: format!("duty{}", self.duties + 1),
             date: date.into(),
             member: member.into(),
             given: if by == member { "" } else { by }.into(),
             shift,
-            fee,
             ..Default::default()
-        });
+        };
+        self.room_for(&mut d)?;
+        self.duties += 1;
+        self.board.push(d);
+        Ok(())
+    }
+
+    /// Whether `d` can go on the board now; it gets what the company pays for it.
+    pub(crate) fn room_for(&mut self, d: &mut Duty) -> Result<()> {
+        let contract = self.firm.contract_on(&d.shift.map, &d.shift.line);
+        let Some(fee) = contract.map(|c| c.trip_pay) else {
+            bail!("The company does not serve this line");
+        };
+        if self.board.iter().any(|x| x.meets(&d.date, &d.shift)) {
+            bail!("Somebody has this trip already");
+        }
+        self.check_room(&d.member)?;
+        if self.board.len() >= BOARD_MAX {
+            self.forget_one();
+        }
+        (d.fee, d.share) = (fee, self.share);
+        Ok(())
+    }
+
+    /// Whether one more open duty fits, for `member` and for the company.
+    pub(crate) fn check_room(&self, member: &str) -> Result<()> {
+        self.may_hold(member)?;
+        if self.board.iter().filter(|x| x.open()).count() >= BOARD_MAX {
+            bail!("There are too many trips on the board");
+        }
+        Ok(())
+    }
+
+    pub(crate) fn may_hold(&self, member: &str) -> Result<()> {
+        let held = self.board.iter().filter(|d| d.open() && d.member == member);
+        if held.count() >= HELD_MAX {
+            bail!("There are too many trips on the board");
+        }
         Ok(())
     }
 
@@ -175,7 +203,7 @@ impl Shared {
     }
 
     /// An open duty of the board, for its driver or for who plans.
-    fn duty(&mut self, id: &str) -> Result<usize> {
+    pub(crate) fn duty(&self, id: &str) -> Result<usize> {
         let at = self.board.iter().position(|d| d.id == id && d.open());
         at.ok_or_else(|| anyhow::anyhow!("This trip is not there any more"))
     }
@@ -189,7 +217,7 @@ impl Shared {
         Ok(())
     }
 
-    fn own_duty(&mut self, by: &str, id: &str) -> Result<usize> {
+    pub(crate) fn own_duty(&self, by: &str, id: &str) -> Result<usize> {
         let k = self.duty(id)?;
         if self.board[k].member != by {
             bail!("Somebody has this trip already");
@@ -215,7 +243,7 @@ impl Shared {
             self.lend(bus, today)?;
             self.board[k].bus = bus.into();
         }
-        self.board[k].state = DutyState::Driving;
+        (self.board[k].state, self.board[k].offered) = (DutyState::Driving, false);
         Ok(())
     }
 
@@ -229,17 +257,23 @@ impl Shared {
         trips: &[Driven],
     ) -> Result<()> {
         let k = self.own_duty(by, id)?;
-        if trips.is_empty() || self.board[k].state != DutyState::Driving {
+        let shift = self.board[k].shift.clone();
+        let places = shift.places(trips.iter().map(|t| t.number));
+        let counted: Vec<(usize, &Driven)> = places
+            .into_iter()
+            .zip(trips)
+            .filter_map(|(k, t)| Some((k?, t)))
+            .collect();
+        if counted.is_empty() || self.board[k].state != DutyState::Driving {
             bail!("No trip was driven");
         }
-        let shift = self.board[k].shift.clone();
         let part = |m: Option<f64>| m.map(|m| sound(m, 100.0));
-        let driven: Vec<Driven> = trips
+        let driven: Vec<Driven> = counted
             .iter()
-            .take(shift.trips as usize)
-            .map(|t| Driven {
+            .map(|(k, t)| Driven {
                 time: t.time,
                 terminus: short(&t.terminus),
+                number: shift.first + k,
                 metres: sound(t.metres, 200_000.0),
                 served: t.served.max(0),
                 stops: t.stops.max(0),
@@ -259,7 +293,7 @@ impl Shared {
         let fee = self.board[k].fee;
         let worth: f64 = driven.iter().map(|t| 0.75 + t.mark / 400.0).sum();
         let income = (fee as f64 * worth) as i64;
-        let pay = (income as f64 * DRIVER_SHARE) as i64;
+        let pay = (income as f64 * Shared::part(self.board[k].share)) as i64;
         let line = shift.line.clone();
         let active = Active {
             shift,
@@ -280,9 +314,11 @@ impl Shared {
         let d = &mut self.board[k];
         (d.state, d.pay) = (DutyState::Done, pay);
         d.trips = active.trips.len() as u32;
+        d.driven = counted.iter().map(|(k, _)| *k).collect();
         d.metres = active.trips.iter().map(|t| t.metres).sum();
         d.mark = active.trips.iter().map(|t| t.mark).sum::<f64>() / f64::from(d.trips);
-        Ok(())
+        let d = d.clone();
+        self.count_week(by, today, &d)
     }
 
     /// The days gone by since the last order: the hired drivers drove, the weeks were closed,
@@ -316,6 +352,7 @@ impl Shared {
             d.state = DutyState::Missed;
         }
         self.board.retain(|d| age(d) <= BOARD_DAYS);
+        self.fill_weeks(now);
     }
 
     /// Those who have left hold nothing.
@@ -323,6 +360,7 @@ impl Shared {
         let here: Vec<&str> = self.members.iter().map(|m| m.id.as_str()).collect();
         self.board
             .retain(|d| !d.open() || here.contains(&d.member.as_str()));
+        self.weekly.retain(|w| here.contains(&w.member.as_str()));
     }
 
     /// The market, the applicants and the lines on offer, once a week, from the maps and buses
@@ -335,7 +373,7 @@ impl Shared {
         lines: &[LineFact],
         models: &[Model],
     ) -> Result<()> {
-        let monday = after(today, -(weekday(today) as i64));
+        let monday = results::monday(today);
         if self.opened == monday {
             bail!("The office is open already this week");
         }
@@ -356,12 +394,26 @@ impl Shared {
         }));
         let models: Vec<Model> = models
             .iter()
-            .map(|m| Model {
-                bus: short(&m.bus),
-                name: short(&m.name),
-                ..m.clone()
+            .map(|m| {
+                let bus = short(&m.bus);
+                let hidden = self.unnamed.iter().any(|u| u.eq_ignore_ascii_case(&bus));
+                let shown = |text: String| if hidden { String::new() } else { text };
+                Model {
+                    name: if hidden { "Bus".into() } else { short(&m.name) },
+                    maker: shown(short(&m.maker)),
+                    link: shown(fleet::page(&m.link)),
+                    bus,
+                    ..m.clone()
+                }
             })
             .collect();
+        for b in &mut self.firm.buses {
+            // (one bought before a company told this, or whose maker has a page since)
+            let same = |m: &&Model| m.bus.eq_ignore_ascii_case(&b.model.bus);
+            if let Some(m) = models.iter().find(same) {
+                (b.model.maker, b.model.link) = (m.maker.clone(), m.link.clone());
+            }
+        }
         self.at_office(by, today, |o| {
             let known = Standing {
                 home: &home,
@@ -566,6 +618,51 @@ mod tests {
     }
 
     #[test]
+    fn a_trip_left_out_is_free_and_one_driven_is_not() {
+        let mut s = company();
+        take(&mut s, "bob", "bob", shift(4, 3)).unwrap();
+        let duty = s.board[0].id.clone();
+        let bus = String::new();
+        send(
+            &mut s,
+            "bob",
+            DAY,
+            Act::StartDuty {
+                duty: duty.clone(),
+                bus,
+            },
+        )
+        .unwrap();
+        // (the last two of trips 4 to 6, one of them twice, and one of another shift)
+        let trips = [5, 6, 6, 9].map(|number| Driven {
+            number,
+            total: 100.0,
+            ..Default::default()
+        });
+        let (trips, wear) = (trips.to_vec(), Vec::new());
+        send(&mut s, "bob", DAY, Act::EndDuty { duty, trips, wear }).unwrap();
+        assert_eq!((s.board[0].trips, &s.board[0].driven[..]), (2, &[1, 2][..]));
+        assert_eq!(s.members[1].trips, 2);
+        for driven in [shift(5, 1), shift(6, 1), shift(4, 2)] {
+            assert!(take(&mut s, "cem", "cem", driven).is_err());
+        }
+        take(&mut s, "cem", "cem", shift(4, 1)).unwrap();
+    }
+
+    #[test]
+    fn a_duty_from_before_its_trips_were_kept_holds_the_first_ones() {
+        let old = Duty {
+            date: DAY.into(),
+            state: DutyState::Done,
+            trips: 2,
+            shift: shift(1, 3),
+            ..Default::default()
+        };
+        assert!(!is_free(std::slice::from_ref(&old), DAY, &shift(2, 1)));
+        assert!(is_free(&[old], DAY, &shift(3, 1)));
+    }
+
+    #[test]
     fn a_day_is_written_in_one_way() {
         let mut s = company();
         take(&mut s, "bob", "bob", shift(1, 1)).unwrap();
@@ -635,6 +732,43 @@ mod tests {
         s.catch_up("2027-01-04").unwrap();
         assert_eq!((s.money, s.ledger.len()), after);
         assert_eq!(s.day, "2027-01-05");
+    }
+
+    #[test]
+    fn what_the_moderation_took_from_a_bus_does_not_come_back_with_the_week() {
+        let mut s = company();
+        let model = |bus: &str| Model {
+            bus: bus.into(),
+            name: "Rude".into(),
+            maker: "Rude".into(),
+            link: "https://a.b".into(),
+            ..Default::default()
+        };
+        s.firm.buses.push(Bus {
+            id: "b1".into(),
+            model: model("Vehicles/A/a.bus"),
+            ..Default::default()
+        });
+        s.unnamed.push("vehicles/a/a.bus".into());
+        let week = Act::OpenWeek {
+            home: MAP.into(),
+            lines: vec![LineFact {
+                line: "7".into(),
+                trips_day: 20,
+                ..Default::default()
+            }],
+            models: vec![model("Vehicles/A/a.bus"), model("b.bus")],
+        };
+        send(&mut s, "ann", DAY, week).unwrap();
+        assert_eq!(s.firm.buses[0].model.maker, "");
+        assert!(!s.firm.market.is_empty());
+        for m in s.firm.market.iter().map(|l| &l.model) {
+            let all = [&m.name[..], &m.maker, &m.link];
+            match m.bus.as_str() {
+                "b.bus" => assert_eq!(all, ["Rude", "Rude", "https://a.b"]),
+                _ => assert_eq!(all, ["Bus", "", ""]),
+            }
+        }
     }
 
     #[test]

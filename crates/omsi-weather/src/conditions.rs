@@ -146,6 +146,19 @@ pub fn drawn_wetness(wetness: f32) -> f32 {
     wetness.min((wetness - DAMP) * 2.0).max(0.0)
 }
 
+/// The snow cover and the wetness the picture is drawn with: the water goes over the first tenth
+/// of the cover, then the snow comes. Both at once cost an integrated GPU 15 % of its frames.
+pub fn snow_or_water(cover: f32, wetness: f32) -> (f32, f32) {
+    const TRACE: f32 = 0.1;
+    if cover >= 1.0 {
+        (cover, wetness)
+    } else if cover > TRACE {
+        ((cover - TRACE) / (1.0 - TRACE), 0.0)
+    } else {
+        (0.0, wetness * (1.0 - cover.max(0.0) / TRACE))
+    }
+}
+
 /// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
 /// a road this wet (0 … 1): the stock rain presets' 115 when soaked, none when dry. A fixed 115
 /// made every `[puddles]` road hold like a flooded one in the sun (tyres 0.65 for 0.78).
@@ -539,5 +552,20 @@ mod tests {
         assert!((drawn_wetness(0.03) - 0.02).abs() < 1e-6);
         assert!((drawn_wetness(0.04) - 0.04).abs() < 1e-6);
         assert_eq!(drawn_wetness(0.5), 0.5);
+    }
+
+    #[test]
+    fn snow_takes_over_from_the_water_without_a_jump() {
+        assert_eq!(snow_or_water(0.0, 0.8), (0.0, 0.8));
+        assert_eq!(snow_or_water(1.0, 0.8), (1.0, 0.8));
+        let mut was = snow_or_water(0.0, 0.8);
+        for step in 1..200 {
+            let now = snow_or_water(step as f32 / 200.0, 0.8);
+            assert!(now.0 == 0.0 || now.1 == 0.0, "{step}: both at once");
+            assert!(now.0 >= was.0 && now.0 - was.0 < 0.01, "{step}");
+            assert!(now.1 <= was.1 && was.1 - now.1 < 0.05, "{step}");
+            was = now;
+        }
+        assert!(was.0 > 0.99);
     }
 }

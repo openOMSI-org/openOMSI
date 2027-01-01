@@ -16,15 +16,10 @@ pub fn names() -> impl Iterator<Item = &'static str> {
 /// theme's logo comes from a mod, and a file name or path in it would let it read any file
 /// on the player's machine (`/dev/zero` forever), not only its theme's folder.
 fn tree(src: &str) -> Option<resvg::usvg::Tree> {
-    use resvg::usvg::{ImageHrefResolver, Options};
-    let opt = Options {
-        image_href_resolver: ImageHrefResolver {
-            resolve_data: ImageHrefResolver::default_data_resolver(),
-            resolve_string: Box::new(|_, _| None),
-        },
-        ..Options::default()
-    };
-    resvg::usvg::Tree::from_str(src, &opt).ok()
+    use resvg::usvg::{Options, Resolvers};
+    let mut resolvers = Resolvers::default();
+    resolvers.image_href.resolve_string = Box::new(|_, _, _| None);
+    resvg::usvg::Tree::from_str(src, &Options::default(), &resolvers).ok()
 }
 
 /// An icon as an anti-aliased alpha mask of `size` x `size` pixels, with the SVG's margins.
@@ -555,7 +550,8 @@ mod tests {
         let src = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="5" height="5"/><image href="{href}" width="10" height="10"/></svg>"#
         );
-        let loose = resvg::usvg::Tree::from_str(&src, &resvg::usvg::Options::default()).unwrap();
+        let loose =
+            resvg::usvg::Tree::from_str(&src, &Default::default(), &Default::default()).unwrap();
         assert_eq!(
             images(loose.root()),
             1,
