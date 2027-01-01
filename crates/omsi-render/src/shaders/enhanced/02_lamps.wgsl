@@ -253,6 +253,9 @@ fn cookie_light(t: vec3<f32>, l: PointLight) -> vec3<f32> {
 // here): what a reflection pointing at the street and the walls beside it sees at night.
 var<private> lamp_ground: vec3<f32>;
 
+// (lamp_reach.rs: from here on, lamps that light only the air over the cell)
+const AIR_ONLY: u32 = 0x80000000u;
+
 // The point and spot lights of the pixel's grid cell: diffuse and specular.
 // `thin`: foliage, lit from whichever side the lamp is on (see the sun below).
 // `film`: a wet road's film of water - x how much of the surface it is (0: none), y how
@@ -281,7 +284,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         return sum;
     }
     let base = (u32(y) * side + u32(x)) * CELL_CAP;
-    if (grid[base] == 0xffffffffu) {
+    if (grid[base] >= AIR_ONLY) {
         return sum;
     }
     let seen = select((1.0 - clamp(n.z, -1.0, 1.0)) * 0.5, 0.5, thin);
@@ -298,7 +301,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     }
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
-        if (li == 0xffffffffu) {
+        if (li >= AIR_ONLY) {
             break;
         }
         let l = lights[li];

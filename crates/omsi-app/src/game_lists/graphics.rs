@@ -405,6 +405,7 @@ pub(super) fn restore_runtime_graphics(
     target.street_light = source.street_light.clone();
     target.rain_quality = source.rain_quality.clone();
     target.vehicle_smoke = source.vehicle_smoke.clone();
+    target.fireworks = source.fireworks.clone();
     target.puddles = source.puddles.clone();
     target.windy_trees = source.windy_trees.clone();
     target.moving_tree_shadows = source.moving_tree_shadows;

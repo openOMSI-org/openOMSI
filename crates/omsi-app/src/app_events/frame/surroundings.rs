@@ -657,6 +657,7 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
         );
         w.show_help_arrows(r, scene, cx.common.settings.nav_map_arrows);
         let mut times = omsi_scene::ScriptedTimes::default();
+        w.set_fireworks(cx.common.settings.fireworks());
         // (OMSI_SIM_THREAD: what the scripts made during the last picture is shown now,
         // and their next step is made with this one's, see `sim_thread`)
         if cx.traffic.pipeline.take_scenery_stepped() {

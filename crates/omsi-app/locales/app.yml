@@ -6715,6 +6715,12 @@ _version: 2
   en: "Player only"
 "Controls the vehicles' smoke particles, not scenery effects or glowing particles.":
   en: "Controls the vehicles' smoke particles, not scenery effects or glowing particles."
+"Fireworks":
+  en: "Fireworks"
+"Fewer sparks":
+  en: "Fewer sparks"
+"The rockets and bursts over a map on New Year's Eve and its other festive nights. With fewer sparks in the air the processor has less to do; Automatic shows all of them in Enhanced and fewer otherwise. The bangs are heard either way.":
+  en: "The rockets and bursts over a map on New Year's Eve and its other festive nights. With fewer sparks in the air the processor has less to do; Automatic shows all of them in Enhanced and fewer otherwise. The bangs are heard either way."
 "North":
   en: "North"
 "Heading":
@@ -11472,6 +11478,10 @@ _version: 2
   en: "Minimise window"
 "Maximise or restore window":
   en: "Maximise or restore window"
+"Conductor mode":
+  en: "Conductor mode"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab":
+  en: "Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab"
 "Windshield imperfections":
   en: "Windshield imperfections"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them":
