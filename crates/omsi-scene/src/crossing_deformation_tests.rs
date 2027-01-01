@@ -932,6 +932,9 @@ fn a_sleeping_particle_object_catches_a_short_pulse() {
     assert_eq!(flying(), 0);
     out.watched_vars[k] = 200.0;
     out.woken.push(id);
+    world.update_particles(0.02, pos + DVec3::new(2000.0, 0.0, 0.0), &out);
+    let asleep = world.particle_sleepers.lock().len();
+    assert_eq!(asleep, 200, "too far away to be woken");
     world.update_particles(0.02, pos, &out);
     out.woken.clear();
     world.update_particles(0.02, pos, &out);

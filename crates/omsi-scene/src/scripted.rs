@@ -670,7 +670,9 @@ impl World {
         if !scripts.woken.is_empty() {
             let mut i = 0;
             while i < asleep.len() {
-                if scripts.woken.contains(&asleep[i].1.map_id) {
+                let po = &asleep[i].1;
+                let woken = scripts.woken.binary_search(&po.map_id).is_ok();
+                if woken && (po.pos - center).length() <= 1500.0 {
                     let (key, po) = asleep.swap_remove(i);
                     objs.entry(key).or_default().push(po);
                 } else {

@@ -257,7 +257,7 @@ pub struct SceneryOutputs {
     /// `watched_vars`), by map id, the first object of each id.
     pub watched: Vec<(i64, Arc<omsi_script::Program>, (u32, u32))>,
     pub watched_vars: Vec<f32>,
-    /// The watched objects a variable the emitters read changed of in this step.
+    /// The watched objects a variable the emitters read changed of in this step (sorted).
     pub woken: Vec<i64>,
     /// The stops whose displays asked (sorted, each once).
     pub wanted: Vec<i64>,
@@ -610,6 +610,7 @@ impl SceneryState {
                 meshes: mesh_span,
             }));
         }
+        out.woken.sort_unstable();
         out.ran = jobs.len();
         self.jobs = reuse(jobs);
         self.out.post = t.elapsed().as_secs_f64();
