@@ -59,7 +59,10 @@ use listings::missing_from_listings;
 pub use listings::{
     ListingsSeen, content_added_at, content_changed, content_generation, surely_missing,
 };
-pub use mods::{mod_dirs, mount_mod_dirs};
+pub use mods::{
+    all_mod_dirs, is_in_mod_root, is_mod_root, is_structured_mod_dir, mark_mod_root, mod_dirs,
+    mod_dirs_in, mod_roots, mount_mod_dirs, mount_mod_dirs_with, roots_for,
+};
 pub use number::{add_seconds, parse_f32, parse_f64, parse_i32, parse_i64};
 pub use vfs::{add_content_zip, mount_zip};
 use walk::{pop_within, resolve_existing};
@@ -643,6 +646,7 @@ pub fn add_content_root_first(root: PathBuf) {
 /// Take a content root away again (a LAN session's content, when the session ends).
 pub fn remove_content_root(root: &Path) {
     CONTENT_ROOTS.lock().unwrap().retain(|x| x != root);
+    mods::remove_mod_root(root);
     content_changed();
 }
 
@@ -934,12 +938,17 @@ pub fn resolve_path(base: &Path, rel: &str) -> PathBuf {
     let floor = owner_root(base, &roots).cloned();
     let owner = floor.clone().filter(|_| roots.len() > 1);
     if let Some(owner) = &owner {
+        let mods = mod_roots();
+        let owner_is_mod = mods.iter().any(|m| m == owner);
         // A vehicle definition itself is replaced like any other file (docs/MODS.md), even by
         // another version of its pack: the vehicle is then that version's, and its files are
         // looked for there first (#4931). Only a vehicle the other version does not replace
         // keeps to its own pack.
         let package = vehicle_package(base, owner, rel).filter(|_| !is_vehicle_definition(rel));
         for r in roots.iter().take_while(|r| *r != owner) {
+            if owner_is_mod && mods.iter().any(|m| m == r) && !is_sandbox(r) {
+                continue;
+            }
             // another version of the same vehicle pack does not patch this one (see
             // `overlays_package`); it is only asked below, for what this one lacks
             if let Some(pkg) = &package {
