@@ -531,9 +531,9 @@ impl Network {
         (n, walks)
     }
 
-    /// The metres of street lane within `radius` of `p`, counted by the traffic they carry: times
-    /// the path's `trafficdensity`, more on a fast road, and the ways on from one lane as
-    /// one, since a car takes only one of them.
+    /// The metres of street lane within `radius` of `p`, counted by the traffic they carry
+    /// (`Lane::traffic_weight`), and the ways on from one lane as one, since a car takes only
+    /// one of them.
     pub fn traffic_metres(&self, p: DVec3, radius: f64) -> f32 {
         let open = |&l: &usize| !self.lanes[l].no_cars && self.lanes[l].density > 0.0;
         self.lane_spans_within(p, radius)
@@ -546,8 +546,7 @@ impl Network {
                 let before = self.prev.get(i).into_iter().flatten().filter(|&b| open(b));
                 let on = before.map(|&b| self.lanes[b].next.iter().filter(|&n| open(n)).count());
                 let ways = on.max().unwrap_or(1);
-                let fast = (l.speed_limit_kmh.unwrap_or(50.0) / 50.0).clamp(1.0, 2.0);
-                (to - from) * l.density.clamp(0.0, 4.0) * fast / ways.max(1) as f32
+                (to - from) * l.traffic_weight() / ways.max(1) as f32
             })
             .sum()
     }

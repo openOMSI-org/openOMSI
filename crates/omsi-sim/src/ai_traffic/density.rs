@@ -413,6 +413,24 @@ mod tests {
     }
 
     #[test]
+    fn a_motorway_is_filled_by_the_weight_it_is_counted_with() {
+        use crate::ai_traffic::dormant::street_lane_weight;
+        use crate::ai_traffic::lateral_tests::{net_of, street};
+        let weights = |limit: f32| {
+            let mut l = street(0.0, -300.0, 0.0, 600.0);
+            l.speed_limit_kmh = Some(limit);
+            let filled = street_lane_weight(&l).unwrap();
+            let counted = net_of(vec![l], &[]).traffic_metres(glam::DVec3::ZERO, 400.0);
+            (filled, f64::from(counted))
+        };
+        for (limit, metres) in [(30.0, 600.0), (50.0, 600.0), (75.0, 900.0), (120.0, 1200.0)] {
+            let (filled, counted) = weights(limit);
+            assert!((filled - metres).abs() < 0.1, "{limit} km/h: {filled}");
+            assert!((counted - metres).abs() < 0.1, "{limit} km/h: {counted}");
+        }
+    }
+
+    #[test]
     fn player_schedule_scales_the_maps_traffic_curve_over_time() {
         let f = Fixture::new();
         let mut sim = traffic(&f, crate::traffic::Network::default());

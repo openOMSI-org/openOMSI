@@ -181,6 +181,13 @@ impl Lane {
         pool_density(&self.group_density, defaults, pool)
     }
 
+    /// The traffic a metre of this lane carries: its `trafficdensity`, up to twice that on a fast
+    /// road.
+    pub fn traffic_weight(&self) -> f32 {
+        let fast = (self.speed_limit_kmh.unwrap_or(50.0) / 50.0).clamp(1.0, 2.0);
+        self.density.clamp(0.0, 4.0) * fast
+    }
+
     /// Closest point of the lane's polyline to `p`: (distance along the lane, distance to it).
     pub fn nearest_point(&self, p: DVec3) -> Option<(f32, f64)> {
         let mut best: Option<(f32, f64)> = None;

@@ -536,7 +536,7 @@ impl Traffic {
                 // as many cars on a lane as metres of it in range (times its density):
                 // counted per lane, the many short lanes of a junction drew the cars into the
                 // town's tangles and left the long roads between them empty
-                .map(|(i, l, a, b)| (i, a, b, (b - a) * l.density.clamp(0.05, 4.0)))
+                .map(|(i, l, a, b)| (i, a, b, (b - a) * l.traffic_weight().max(0.05)))
                 .collect::<Vec<(usize, f32, f32, f32)>>()
         };
         let mut candidates = pick(true);
