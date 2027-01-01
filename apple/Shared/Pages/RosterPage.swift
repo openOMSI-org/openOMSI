@@ -38,7 +38,7 @@ struct DutyTools: View {
         } label: { Label("Random duty", systemImage: "dice.fill") }
             .buttonStyle(.launcher(.plain, small: true))
             .help("Picks a line, a tour, a trip and a bus that suits them")
-            .disabled(rolling || store.snapshot.loading_lines || store.lists.vehicles.isEmpty)
+            .disabled(rolling || store.snapshot.loading_lines || store.drivable.isEmpty || store.lists.vehicles.isEmpty)
     }
 
     private var limitsSheet: some View {
@@ -56,7 +56,9 @@ struct DutyTools: View {
                 roll
             }
         }
-        .padding(20).frame(minWidth: 340).background(Theme.surface.ignoresSafeArea()).launcherSheet(store)
+        .padding(20).frame(minWidth: 340).background(Theme.surface.ignoresSafeArea())
+        .overlay(alignment: .top) { StatusToast().padding(12) }
+        .launcherSheet(store)
     }
 
     private func change(_ edit: (inout DutyWish) -> Void) {
@@ -122,16 +124,9 @@ struct RosterWeek: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(verbatim: "\(String(localized: "A week of shifts from this map's own timetable, from the date of the Drive page on.")) \(String(localized: "This free-drive roster is separate from Career's Your roster: skipping or swapping a shift costs nothing."))")
                         .font(.inter(13.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                    HStack(alignment: .bottom, spacing: 12) {
-                        Field("Shifts a week") { SelectField(options: (1 ... 7).map { ("\($0)", "\($0)") }, selection: "\(shifts)", onChange: { shifts = Int($0) ?? 5 }) }.frame(maxWidth: 120)
-                        Field("Length of the duty") { SelectField(options: options(lengths), selection: length, onChange: { length = $0 }) }.frame(maxWidth: 240)
-                        Button { if roster?.next != nil { replacing = true } else { propose() } } label: { Label("Propose a week", systemImage: "calendar") }
-                            .buttonStyle(.launcher(roster == nil ? .primary : .plain)).disabled(rosters.step != nil || map.isEmpty)
-                        if let step = rosters.step {
-                            ProgressView().controlSize(.small).tint(Theme.accent)
-                            if step > 0 { Text(verbatim: "\(step + 1) / 7").font(.inter(13).monospacedDigit()).foregroundStyle(Theme.muted) }
-                        }
-                        Spacer(minLength: 0)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .bottom, spacing: 12) { wishes; button(map, roster) }
+                        VStack(alignment: .leading, spacing: 12) { HStack(spacing: 12) { wishes }; button(map, roster) }
                     }
                     if let roster {
                         VStack(spacing: 0) {
@@ -148,6 +143,7 @@ struct RosterWeek: View {
             Spacer()
             Button("Close", action: close).buttonStyle(.secondary)
         }
+        .overlay(alignment: .top) { StatusToast().padding(12) }
         .modifier(RosterMarks())
         .onAppear { if let roster { shifts = roster.shifts; length = roster.length } }
         .confirm("Weekly roster", isPresented: $replacing) {
@@ -155,6 +151,24 @@ struct RosterWeek: View {
         } message: {
             Text("Propose a new week in place of this one?")
         }
+    }
+
+    @ViewBuilder
+    private var wishes: some View {
+        Field("Shifts a week") { SelectField(options: (1 ... 7).map { ("\($0)", "\($0)") }, selection: "\(shifts)", onChange: { shifts = Int($0) ?? 5 }) }.frame(width: 120)
+        Field("Length of the duty") { SelectField(options: options(lengths), selection: length, onChange: { length = $0 }) }.frame(width: 200)
+    }
+
+    private func button(_ map: String, _ roster: Roster?) -> some View {
+        HStack(spacing: 12) {
+            Button { if roster?.next != nil { replacing = true } else { propose() } } label: { Label("Propose a week", systemImage: "calendar") }
+                .buttonStyle(.launcher(roster == nil ? .primary : .plain)).disabled(rosters.step != nil || map.isEmpty)
+            if let step = rosters.step {
+                ProgressView().controlSize(.small).tint(Theme.accent)
+                if step > 0 { Text(verbatim: "\(step + 1) / 7").font(.inter(13).monospacedDigit()).foregroundStyle(Theme.muted) }
+            }
+        }
+        .fixedSize()
     }
 
     private func row(_ day: RosterDay, _ i: Int, next: Bool) -> some View {

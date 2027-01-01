@@ -769,8 +769,8 @@ struct ModsPage: View {
                 if store.snapshot.mod_busy == m.id {
                     ProgressView().controlSize(.small).tint(Theme.accent)
                 } else {
-                    Toggle("", isOn: Binding(get: { m.enabled }, set: { store.act("mod_toggle", ["id": m.id, "on": $0]) })).labelsHidden().toggleStyle(.launcher)
-                    Button { askRemoval(m) } label: { Image(systemName: "trash") }
+                    Toggle("", isOn: Binding(get: { m.enabled }, set: { store.act("mod_toggle", ["id": m.id, "on": $0]) })).labelsHidden().toggleStyle(.launcher).disabled(ModSetsModel.shared.busy)
+                    Button { askRemoval(m) } label: { Image(systemName: "trash") }.disabled(ModSetsModel.shared.busy)
                         .buttonStyle(.launcher(.ghost, small: true)).help("Delete this mod (asks first; switch it off instead to keep it)")
                 }
             }

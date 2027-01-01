@@ -40,6 +40,8 @@ struct PhoneLauncher: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: store.phoneSheet)
+        .overlay(alignment: .bottomTrailing) { StatusToast().padding(12) }
+        .animation(.easeOut(duration: 0.16), value: store.status?.text)
         .padTarget(PadActions(tabs: { step in
             let i = Self.tabs.firstIndex { $0.id == store.phoneTab } ?? 0
             store.phoneTab = Self.tabs[(i + step + Self.tabs.count) % Self.tabs.count].id
@@ -254,7 +256,7 @@ struct PhoneDrive: View {
                     }
                 }
                 PhoneSegmented(items: [("line", "Timetable"), ("free", "Free drive")], selection: c.free ? "free" : "line") { store.act("free", ["on": $0 == "free"]) }
-                if !c.free, !store.drivable.isEmpty { DutyTools() }
+                if !c.free { DutyTools() }
                 PhoneGroup {
                     if !c.free {
                         PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.pickedLine?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))

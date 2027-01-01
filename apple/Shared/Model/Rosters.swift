@@ -218,9 +218,11 @@ extension LauncherStore {
     }
 
     func takeBus(_ v: VehicleInfo, paint: String, number: String) {
-        if v.file != choice.bus { act("select_bus", ["file": v.file]) }
+        let other = v.file != choice.bus
+        if other { act("select_bus", ["file": v.file]) }
         act("paint", ["paint": paint])
-        act("number", ["number": number])
+        // (another bus has drawn a number of its own)
+        if !number.isEmpty || !other { act("number", ["number": number]) }
         if choice.hof_manual { act("hof", ["hof": ""]) }
     }
 

@@ -224,6 +224,7 @@ private struct ModSetEditor: View {
             }
         }
         .padding(20).frame(minWidth: 360).background(Theme.surface.ignoresSafeArea())
+        .overlay(alignment: .top) { StatusToast().padding(12) }
         .onAppear { name = was?.name ?? ""; map = was?.map ?? "" }
     }
 
