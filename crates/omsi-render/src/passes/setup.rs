@@ -642,6 +642,19 @@ impl Renderer {
                 lighting.fog_color,
             ]);
         let skin_out_of_sight = skin_out_of_sight(camera.position, lighting);
+        let inside_b = match lighting.inside {
+            Some((_, h, bb)) => {
+                let bb = lighting.inside_glass.unwrap_or(bb);
+                [
+                    (h as f32).to_radians().cos(),
+                    bb[0] * 0.5,
+                    bb[1] * 0.5,
+                    bb[2] * 0.5,
+                ]
+            }
+            None => [1.0, 0.0, 0.0, 0.0],
+        };
+        let glass = glass_uniform(lighting);
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
@@ -748,18 +761,7 @@ impl Renderer {
                 }
                 None => [0.0; 4],
             },
-            inside_b: match lighting.inside {
-                Some((_, h, bb)) => {
-                    let bb = lighting.inside_glass.unwrap_or(bb);
-                    [
-                        (h as f32).to_radians().cos(),
-                        bb[0] * 0.5,
-                        bb[1] * 0.5,
-                        bb[2] * 0.5,
-                    ]
-                }
-                None => [1.0, 0.0, 0.0, 0.0],
-            },
+            inside_b,
             inside_c: match lighting.inside {
                 Some(v @ (_, _, bb)) => {
                     let block = !f.env.no_own_vehicle_lamp_block
@@ -845,7 +847,7 @@ impl Renderer {
                 lighting.road_glare.clamp(0.0, 2.0),
                 lighting.air_temp.clamp(-40.0, 45.0),
             ],
-            glass: glass_uniform(lighting),
+            glass,
             spot: {
                 let mut spot = classic_spot(&scene.lights, ro);
                 if !lighting.classic {
@@ -854,6 +856,7 @@ impl Renderer {
                 spot
             },
             ground: ground_uniform(lighting, camera.position),
+            windshield: super::windshield::windshield_pattern(glass[3], inside_b),
         }
     }
 
@@ -1038,6 +1041,14 @@ impl Renderer {
     }
 }
 
+pub(crate) fn windshield_imperfections_uniform(amount: f32, seed: u32) -> f32 {
+    if amount > 0.001 {
+        1.0 + (seed % 1024) as f32
+    } else {
+        0.0
+    }
+}
+
 /// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
 /// panes, how far its defroster has cleared the windscreen, and whether it holds snow.
 fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
@@ -1046,7 +1057,10 @@ fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
         lighting.glass_frost.clamp(0.0, 1.0),
         lighting.glass_defrost.clamp(0.0, 1.0),
         f32::from(frozen),
-        0.0,
+        windshield_imperfections_uniform(
+            lighting.windshield_imperfections,
+            lighting.windshield_imperfections_seed,
+        ),
     ]
 }
 

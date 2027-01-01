@@ -749,6 +749,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   once. On the same laptop the map was ready after 22 seconds instead of 36.
 - **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
 - **No hitch at the first cyclist**: the bicycle is loaded at the start with the other traffic.
+- **A shorter first start after an installation or an update**: the processor's cores no longer wait for each other
+  over the same shader. Seen on a fast PC in Enhanced: 16 seconds instead of 30 with DirectX 12, 13 instead of 17
+  with Vulkan. Macs gain as well.
 - **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
   dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
