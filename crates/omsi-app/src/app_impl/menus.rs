@@ -44,13 +44,15 @@ impl App {
         self.release_vehicle_keys();
         // Mouse releases are consumed by the menu too. Finish any pending physical
         // drag before letting go. VR stops precisely; desktop keeps its endpoint fallback.
-        let (dx, dy) = std::mem::take(&mut self.input.drag_delta);
         let vr_active = self.vr_active();
-        if let Some(player) = self.player.as_mut() {
-            if self.input.dragging && (dx != 0.0 || dy != 0.0) {
-                player.drag(dx, dy);
+        if !self.release_placed_bus(false, vr_active) {
+            let (dx, dy) = std::mem::take(&mut self.input.drag_delta);
+            if let Some(player) = self.player.as_mut() {
+                if self.input.dragging && (dx != 0.0 || dy != 0.0) {
+                    player.drag(dx, dy);
+                }
+                player.release_for_menu(vr_active);
             }
-            player.release_for_menu(vr_active);
         }
         self.input.dragging = false;
         self.input.buttons_held = (false, false);
@@ -632,6 +634,7 @@ impl App {
             "events" => self.open_list(crate::game_lists::ListKind::CrowdEvents),
             "check" => self.open_list(crate::game_lists::ListKind::DepartureCheck),
             "breakdown" => self.open_help(),
+            "company" => self.open_company_shifts(),
             "map" => {
                 self.close_game_menu();
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -951,6 +954,10 @@ impl crate::App {
         }
         if !self.session.duty.as_ref().is_some_and(|d| d.stop_to_skip()) {
             v.retain(|x| x.0 != "skipstop");
+        }
+        if self.has_company_shifts() {
+            v.insert(at, ("company", "Company shifts...".into(), None));
+            at += 1;
         }
         if self.has_exercises() {
             let after = v.iter().position(|x| x.0 == "duty").map_or(at, |k| k + 1);

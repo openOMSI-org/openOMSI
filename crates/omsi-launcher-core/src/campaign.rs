@@ -175,6 +175,50 @@ pub fn models() -> Vec<Model> {
         .collect()
 }
 
+/// The lines of a map in the week from `today`, each on its busiest day.
+pub fn week_lines(map: &str, today: &str) -> Result<Vec<LineFact>> {
+    let mut all = Vec::new();
+    for k in 0..7 {
+        let date = game_date(map, &after(today, k))?;
+        busiest(
+            &mut all,
+            facts_of(map, &date, &crate::list_lines(map, &date)?),
+        );
+    }
+    ensure!(
+        !all.is_empty(),
+        "This map has no timetable to make a career on"
+    );
+    Ok(all)
+}
+
+fn busiest(all: &mut Vec<LineFact>, day: Vec<LineFact>) {
+    for f in day {
+        match all.iter_mut().find(|x| x.line == f.line) {
+            Some(x) if x.trips_day >= f.trips_day => {}
+            Some(x) => *x = f,
+            None => all.push(f),
+        }
+    }
+}
+
+/// The day a map is driven on when it is `date` for the company: that day in a year the map has.
+pub fn game_date(map: &str, date: &str) -> Result<String> {
+    let global = omsi_map::GlobalCfg::load(&crate::resolve_content(map)?)?;
+    Ok(crate::fit_date_to_years(date, crate::year_span_of(&global)))
+}
+
+/// The shifts of about `minutes` on a line of a map that day.
+pub fn shifts_on(map: &str, date: &str, line: &str, minutes: u32) -> Result<Vec<Shift>> {
+    let date = &game_date(map, date)?;
+    let key = line_key(map, line);
+    Ok(tours_of(map, date, &crate::list_lines(map, date)?)
+        .iter()
+        .filter(|t| line_key(map, &t.line) == key)
+        .flat_map(|t| cuts(t, minutes))
+        .collect())
+}
+
 /// The timetables of the days `c` has to plan, and for the one who runs a network the lines of
 /// two more maps.
 pub fn week_input(c: &Campaign) -> Result<WeekInput> {
@@ -187,13 +231,7 @@ pub fn week_input(c: &Campaign) -> Result<WeekInput> {
             .flat_map(|l| &l.tours)
             .flat_map(|t| &t.trips)
             .any(in_service);
-        for f in facts_of(&c.map, &date, &lines) {
-            match w.lines.iter_mut().find(|x| x.line == f.line) {
-                Some(x) if x.trips_day >= f.trips_day => {}
-                Some(x) => *x = f,
-                None => w.lines.push(f),
-            }
-        }
+        busiest(&mut w.lines, facts_of(&c.map, &date, &lines));
         w.days.push(tours_of(&c.map, &date, &lines));
     }
     ensure!(any, "This map has no timetable to make a career on");

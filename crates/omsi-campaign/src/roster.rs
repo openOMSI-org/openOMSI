@@ -117,7 +117,7 @@ pub struct WeekInput {
 }
 
 /// Every shift of about `minutes` a tour can give.
-fn cuts(t: &Tour, minutes: u32) -> Vec<Shift> {
+pub fn cuts(t: &Tour, minutes: u32) -> Vec<Shift> {
     let wanted = f64::from(minutes) * 60.0;
     let mut out = Vec::new();
     for (i, first) in t.trips.iter().enumerate() {

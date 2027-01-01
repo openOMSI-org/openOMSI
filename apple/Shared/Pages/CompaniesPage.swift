@@ -62,6 +62,7 @@ struct CompaniesPage: View {
                     if let c { VStack(alignment: .leading, spacing: 16) { CompanyDetail(c: c).id(c.id) } }
                 }
             }
+            SharedCompanies()
         }
         .task { m.loadCompanies(store) }
         .alert("New company", isPresented: $naming) {

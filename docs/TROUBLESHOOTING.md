@@ -3,6 +3,21 @@
 What to do when openOMSI does not start, runs slowly or behaves oddly, where the logs are, how to
 check your content, and how to report a bug.
 
+## Why does my game not work?
+
+Open **Help → Troubleshooting** in the launcher (on a phone: **More → Troubleshooting**). **Last
+game** reads the log of your last game and says in plain words what it recognises: the graphics
+card out of memory, a graphics driver that stopped, a plugin that held the game up, too little RAM,
+a hot phone, or parts of the map that are not installed. Where a setting helps, a button changes it
+for the next start. **Copy report** copies a short summary for Discord or GitHub, without your
+account's name; nothing is sent. Look through it before you paste it.
+
+When no answer helps, **Report on GitHub** opens a new issue in the browser with the report and the
+end of the log already in it. Say what happened, read it through and send it yourself: an issue is
+public.
+
+You can also go on with the table below.
+
 ## Common problems
 
 | Problem | What to do |
@@ -144,9 +159,9 @@ games → Show the log file** opens a running or recently ended game's log.
 
 ### In the launcher
 
-**Help → Troubleshooting** (not on phones):
+**Help → Troubleshooting** (phones have the Overview only):
 
-- **Overview** lists problems by content: packs waiting for their bus, buses missing parts, map
+- **Overview** starts with the [last game](#why-does-my-game-not-work), then lists problems by content: packs waiting for their bus, buses missing parts, map
   depot files, failed installs. Install what is missing, then scan again.
 - **Model test** loads anything the way the game loads it: a bus with its coupled parts, a map
   with every tile, object and spline, an installed mod, or any file or folder (`.bus`, `.ovh`,

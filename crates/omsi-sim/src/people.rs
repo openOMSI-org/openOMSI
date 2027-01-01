@@ -93,6 +93,7 @@ pub mod load;
 pub use load::{PassengerWeight, SectionLoads};
 #[rustfmt::skip]
 pub mod avatar;
+pub mod driver_swap;
 pub mod seat_look;
 #[rustfmt::skip]
 pub mod mirror;
