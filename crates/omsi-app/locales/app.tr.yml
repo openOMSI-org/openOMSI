@@ -5700,6 +5700,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Ara sıra bir şeridi açılana kadar kapatan arıza, kaza veya geçici şerit kapatma oluşturur"
 "Minimise window": "Pencereyi simge durumuna küçült"
 "Maximise or restore window": "Pencereyi büyüt veya geri yükle"
+"Windshield imperfections": "Ön cam kusurları"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Oyuncu otobüsünün ön camına kozmetik çatlaklar, taş izleri ve ince çizikler ekler; silecekler bunları temizlemez"
 "Dynamic map-wide passenger demand": "Tüm haritada dinamik yolcu talebi"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Yolcular tek bir seferi beklemek yerine günün saatine, haftanın gününe ve durağa göre tüm haritada gelir. Kendi yönlerine giden ilk otobüse biner, gecikmelerde birikir ve çok uzun beklerlerse ayrılırlar. Az otobüs geçen duraklar daha kalabalık olur"
 "Last game": "Son oyun"

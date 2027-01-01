@@ -5700,6 +5700,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "สุ่มให้เกิดรถเสีย อุบัติเหตุ หรือการปิดช่องทางชั่วคราวซึ่งจะขวางช่องทางไว้จนกว่าจะเคลียร์เสร็จ"
 "Minimise window": "ย่อหน้าต่าง"
 "Maximise or restore window": "ขยายหรือคืนขนาดหน้าต่าง"
+"Windshield imperfections": "ตำหนิบนกระจกหน้ารถ"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "เพิ่มรอยร้าว รอยสะเก็ดหิน และรอยขีดข่วนเล็กๆ เชิงตกแต่งบนกระจกหน้ารถบัสของผู้เล่น ที่ปัดน้ำฝนจะไม่ลบออก"
 "Dynamic map-wide passenger demand": "ความต้องการผู้โดยสารแบบไดนามิกทั่วทั้งแผนที่"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "ผู้โดยสารจะมาตามเวลา วันในสัปดาห์ และป้ายรถเมล์ทั่วทั้งแผนที่แทนการรอเพียงเที่ยวเดียว พวกเขาจะขึ้นรถเมล์คันแรกที่ไปทางเดียวกัน สะสมเพิ่มขึ้นเมื่อรถมาช้า และเดินจากไปหากรอนานเกินไป ป้ายที่มีรถเมล์น้อยจะมีคนหนาแน่นขึ้น"
 "Last game": "เกมล่าสุด"

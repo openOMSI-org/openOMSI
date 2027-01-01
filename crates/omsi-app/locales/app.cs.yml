@@ -5700,6 +5700,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Občas vytvoří poruchu, nehodu nebo dočasnou uzavírku pruhu, která pruh zablokuje, než se uvolní"
 "Minimise window": "Minimalizovat okno"
 "Maximise or restore window": "Maximalizovat nebo obnovit okno"
+"Windshield imperfections": "Nedokonalosti čelního skla"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Přidává kosmetické praskliny, odštěpky od kamínků a jemné škrábance na čelní sklo autobusu hráče; stěrače je neodstraní"
 "Dynamic map-wide passenger demand": "Dynamická poptávka cestujících po celé mapě"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Cestující přicházejí po celé mapě podle denní doby, dne v týdnu a zastávky místo čekání na jediný spoj. Nastoupí do prvního autobusu svým směrem, hromadí se při zpoždění a po dlouhém čekání odejdou. Zastávky s malým počtem autobusů jsou plnější"
 "Last game": "Poslední hra"

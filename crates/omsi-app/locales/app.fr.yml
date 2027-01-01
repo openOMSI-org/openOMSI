@@ -5699,6 +5699,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Provoque parfois une panne, un accident ou une fermeture temporaire qui bloque une voie jusqu’à son dégagement"
 "Minimise window": "Réduire la fenêtre"
 "Maximise or restore window": "Agrandir ou restaurer la fenêtre"
+"Windshield imperfections": "Imperfections du pare-brise"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Ajoute des fissures cosmétiques, des éclats de pierre et de fines rayures sur le pare-brise du bus du joueur; les essuie-glaces ne les enlèvent pas"
 "Dynamic map-wide passenger demand": "Demande dynamique de passagers sur toute la carte"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Les passagers arrivent sur toute la carte selon l'heure, le jour de la semaine et l'arrêt au lieu d'attendre une seule course. Ils montent dans le premier bus qui va vers leur destination, s'accumulent en cas de retard et partent après une trop longue attente. Les arrêts peu desservis se remplissent davantage"
 "Last game": "Dernière partie"

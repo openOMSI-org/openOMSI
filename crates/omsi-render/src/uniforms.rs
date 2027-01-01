@@ -81,7 +81,8 @@ pub(crate) struct CameraUniform {
     pub(crate) lod: [f32; 4],
     /// x frost on the player's bus's panes (0..1), y how far its defroster has cleared the
     /// windscreen (0..1); drawn on the same metric pane frame as the rain drops; z 1 while
-    /// snow falls or lies on them (the rain films show no water then).
+    /// snow falls or lies on them (the rain films show no water then); w 0 when cosmetic
+    /// windshield imperfections are off, else 1 + (seed % 1024).
     pub(crate) glass: [f32; 4],
     /// The classic picture's headlight, Omsi.exe's one Direct3D spot light (the player's
     /// `[spotlight]`, see the scene shader's `classic_spot`): [0] xyz where its light leaves
@@ -97,6 +98,8 @@ pub(crate) struct CameraUniform {
     /// y: how far behind the front of the `inside_*` box the roof of a van starts, seen from
     /// outside; else -1. z: 1 where the trees' shadows sway with them. w is free.
     pub(crate) ground: [f32; 4],
+    /// The cracks, chips and scratches on the windshield (`passes/windshield.rs`).
+    pub(crate) windshield: [[f32; 4]; crate::passes::windshield::PATTERN_ROWS],
 }
 
 /// The period the sky's cloud patterns repeat with (m): 5 x the cloud field (14 km), 8 x

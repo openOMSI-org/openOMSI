@@ -5700,6 +5700,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "कभी-कभी ख़राबी, दुर्घटना या अस्थायी लेन बंदी उत्पन्न करता है जो साफ़ होने तक एक लेन को रोकती है"
 "Minimise window": "विंडो छोटी करें"
 "Maximise or restore window": "विंडो बड़ी करें या पहले जैसी करें"
+"Windshield imperfections": "विंडशील्ड की खामियाँ"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "खिलाड़ी की बस की विंडशील्ड पर दिखावटी दरारें, पत्थर के निशान और बारीक खरोंचें जोड़ता है; वाइपर इन्हें साफ नहीं करते"
 "Dynamic map-wide passenger demand": "पूरे मानचित्र पर गतिशील यात्री मांग"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "यात्री एक ही ट्रिप का इंतजार करने के बजाय समय, सप्ताह के दिन और स्टॉप के अनुसार पूरे मानचित्र पर पहुंचते हैं। वे अपनी दिशा में जाने वाली पहली बस में चढ़ते हैं, देरी होने पर जमा होते हैं और बहुत देर इंतजार करने पर चले जाते हैं। जिन स्टॉप पर कम बसें आती हैं, वहां भीड़ बढ़ जाती है"
 "Last game": "पिछला गेम"

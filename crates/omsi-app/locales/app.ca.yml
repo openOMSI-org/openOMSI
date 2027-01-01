@@ -5700,6 +5700,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "De tant en tant genera una avaria, un accident o un tall temporal que bloqueja un carril fins que es retira"
 "Minimise window": "Minimitza la finestra"
 "Maximise or restore window": "Maximitza o restaura la finestra"
+"Windshield imperfections": "Imperfeccions del parabrisa"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Afegeix esquerdes cosmètiques, picades de pedra i ratllades fines al parabrisa de l'autobús del jugador; els eixugaparabrises no les eliminen"
 "Dynamic map-wide passenger demand": "Demanda dinàmica de passatgers a tot el mapa"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Els passatgers arriben a tot el mapa segons l'hora del dia, el dia de la setmana i la parada, en comptes d'esperar un sol viatge. Pugen al primer autobús que va en la seva direcció, s'acumulen amb els retards i marxen després d'esperar massa. Les parades amb pocs autobusos s'omplen més"
 "Last game": "Última partida"

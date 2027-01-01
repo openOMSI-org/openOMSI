@@ -5699,6 +5699,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "故障、事故、一時的な車線規制をときどき発生させ、解除されるまで車線をふさぎます"
 "Minimise window": "ウィンドウを最小化"
 "Maximise or restore window": "ウィンドウを最大化または元に戻す"
+"Windshield imperfections": "フロントガラスの傷"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "プレイヤーのバスのフロントガラスに装飾的なひび割れ、飛び石跡、細かい擦り傷を追加します。ワイパーでは消えません"
 "Dynamic map-wide passenger demand": "マップ全体の動的な乗客需要"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "乗客は特定の便だけでなく、時間帯・曜日・停留所に応じてマップ全体に現れます。目的地へ向かう最初のバスに乗り、遅延があると増えていき、待ち時間が長すぎると立ち去ります。バスの少ない停留所はより混雑します"
 "Last game": "前回のゲーム"

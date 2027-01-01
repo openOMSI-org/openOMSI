@@ -5700,6 +5700,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Skapar då och då ett driftstopp, en olycka eller en tillfällig körfältsavstängning som blockerar ett körfält tills det är fritt"
 "Minimise window": "Minimera fönstret"
 "Maximise or restore window": "Maximera eller återställ fönstret"
+"Windshield imperfections": "Skavanker på vindrutan"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Lägger till kosmetiska sprickor, stenskott och fina repor på spelarbussens vindruta; torkarna tar inte bort dem"
 "Dynamic map-wide passenger demand": "Dynamisk passagerarefterfrågan på hela kartan"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Passagerare anländer över hela kartan efter tid på dygnet, veckodag och hållplats i stället för att vänta på en enskild tur. De kliver på första bussen i sin riktning, byggs upp vid förseningar och går därifrån efter för lång väntan. Hållplatser med få bussar blir fullare"
 "Last game": "Senaste spelet"

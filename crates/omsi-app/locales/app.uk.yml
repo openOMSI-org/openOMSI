@@ -5699,6 +5699,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Час від часу створює поломку, аварію або тимчасове перекриття смуги, яке блокує її до розчищення"
 "Minimise window": "Згорнути вікно"
 "Maximise or restore window": "Розгорнути або відновити вікно"
+"Windshield imperfections": "Дефекти лобового скла"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Додає косметичні тріщини, сколи від каменів і дрібні подряпини на лобове скло автобуса гравця; двірники їх не видаляють"
 "Dynamic map-wide passenger demand": "Динамічний попит пасажирів по всій карті"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Пасажири приходять по всій карті залежно від часу доби, дня тижня та зупинки, а не чекають на один конкретний рейс. Вони сідають у перший автобус у своєму напрямку, накопичуються під час запізнень і йдуть після тривалого очікування. Зупинки з рідкими автобусами стають люднішими"
 "Last game": "Остання гра"

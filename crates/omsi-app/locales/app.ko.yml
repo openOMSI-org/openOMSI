@@ -5700,6 +5700,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "고장, 사고 또는 임시 차선 통제를 가끔 발생시켜 해제될 때까지 한 차선을 막습니다"
 "Minimise window": "창 최소화"
 "Maximise or restore window": "창 최대화 또는 복원"
+"Windshield imperfections": "앞유리 흠집"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "플레이어 버스 앞유리에 외관용 금, 돌 튐 자국, 미세한 스크래치를 추가합니다. 와이퍼로 지워지지 않습니다"
 "Dynamic map-wide passenger demand": "지도 전체의 동적 승객 수요"
 "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "승객이 특정 운행 하나만 기다리는 대신 시간대, 요일, 정류장에 따라 지도 전체에 나타납니다. 자신의 방향으로 가는 첫 버스에 타고, 지연이 생기면 쌓이며, 너무 오래 기다리면 떠납니다. 버스가 드문 정류장은 더 붐빕니다"
 "Last game": "지난 게임"
