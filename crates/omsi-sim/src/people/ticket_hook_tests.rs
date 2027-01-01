@@ -470,6 +470,26 @@ fn payment_is_rejected_for_a_pass_holder() {
     assert_eq!(h.pax(0).unwrap().plugin().payment, None);
 }
 
+#[test]
+fn a_conductor_sells_tickets_where_there_is_no_cash_desk() {
+    let ty = human_type("conductor-buyer");
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    h.tickets = Some(Arc::new(pack()));
+    let mut cabin = player_bus("conductor-buyer").cabin;
+    Arc::get_mut(&mut cabin).unwrap().sale = None;
+    h.player_cabin = Some(cabin);
+    h.people = vec![boarding(&ty, 1, Task::WalkingToBus)];
+    h.new_ticket(0, TICKET_NONE, 0, 0.0, false);
+    let buy = TicketChange {
+        kind: Some(TICKET_BUY),
+        ..Default::default()
+    };
+    assert_eq!(h.set_ticket(1, &buy, "x"), Err("the bus sells no tickets"));
+    h.conductor = true;
+    assert_eq!(h.set_ticket(1, &buy, "x"), Ok(()));
+    assert_eq!(h.pax(0).unwrap().ticket, TICKET_BUY);
+}
+
 /// Review of #2708: a buyer always has a ticket of the pack the driver can give - else they
 /// wait at the desk for a ticket that cannot be given.
 #[test]

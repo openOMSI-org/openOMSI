@@ -5712,6 +5712,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "कभी-कभी ख़राबी, दुर्घटना या अस्थायी लेन बंदी उत्पन्न करता है जो साफ़ होने तक एक लेन को रोकती है"
 "Minimise window": "विंडो छोटी करें"
 "Maximise or restore window": "विंडो बड़ी करें या पहले जैसी करें"
+"Conductor mode": "कंडक्टर मोड"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "यात्री सभी खुले दरवाजों से चढ़ते हैं और एक कंडक्टर ड्राइवर के केबिन के पास कतार लगाए बिना केबिन के अंदर स्वचालित रूप से किराया लेता है"
 "Windshield imperfections": "विंडशील्ड की खामियाँ"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "खिलाड़ी की बस की विंडशील्ड पर दिखावटी दरारें, पत्थर के निशान और बारीक खरोंचें जोड़ता है; वाइपर इन्हें साफ नहीं करते"
 "Dynamic map-wide passenger demand": "पूरे मानचित्र पर गतिशील यात्री मांग"

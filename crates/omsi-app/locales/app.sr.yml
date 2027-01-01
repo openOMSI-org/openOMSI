@@ -5711,6 +5711,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Povremeno stvara kvar, nezgodu ili privremeno zatvaranje trake koje je blokira dok se ne raščisti"
 "Minimise window": "Umanji prozor"
 "Maximise or restore window": "Uvećaj ili vrati prozor"
+"Conductor mode": "Режим кондуктера"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Путници улазе на сва отворена врата, а кондуктер аутоматски наплаћује карте у салону, без реда код кабине возача"
 "Windshield imperfections": "Несавршености ветробрана"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Додаје козметичке пукотине, оштећења од каменчића и фине огреботине на ветробран аутобуса играча; брисачи их не уклањају"
 "Dynamic map-wide passenger demand": "Динамична потражња путника на целој мапи"
