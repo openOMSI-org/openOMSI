@@ -5718,6 +5718,7 @@
 "Different version": "다른 버전"
 "Checking versions...": "버전 확인 중..."
 "Checking installed versions...": "설치된 버전 확인 중..."
+"Some versions could not be compared.": "일부 버전을 비교할 수 없었습니다."
 "Show missing content": "누락된 콘텐츠 보기"
 "Required by this server: {buses}": "이 서버에서 필요함: {buses}"
 "Server {server}, installed {local}": "서버 {server}, 설치됨 {local}"

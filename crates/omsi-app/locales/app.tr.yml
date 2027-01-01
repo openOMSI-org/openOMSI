@@ -5718,6 +5718,7 @@
 "Different version": "Farklı sürüm"
 "Checking versions...": "Sürümler kontrol ediliyor..."
 "Checking installed versions...": "Yüklü sürümler kontrol ediliyor..."
+"Some versions could not be compared.": "Bazı sürümler karşılaştırılamadı."
 "Show missing content": "Eksik içeriği göster"
 "Required by this server: {buses}": "Bu sunucu için gerekli: {buses}"
 "Server {server}, installed {local}": "Sunucu {server}, yüklü {local}"

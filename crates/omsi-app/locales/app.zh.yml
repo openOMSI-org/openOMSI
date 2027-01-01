@@ -5716,6 +5716,7 @@
 "Different version": "版本不同"
 "Checking versions...": "正在检查版本..."
 "Checking installed versions...": "正在检查已安装版本..."
+"Some versions could not be compared.": "部分版本无法比较。"
 "Show missing content": "显示缺失内容"
 "Required by this server: {buses}": "此服务器需要：{buses}"
 "Server {server}, installed {local}": "服务器 {server}，已安装 {local}"

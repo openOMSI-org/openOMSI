@@ -5718,6 +5718,7 @@
 "Different version": "Jiná verze"
 "Checking versions...": "Kontrola verzí..."
 "Checking installed versions...": "Kontrola nainstalovaných verzí..."
+"Some versions could not be compared.": "Některé verze se nepodařilo porovnat."
 "Show missing content": "Zobrazit chybějící obsah"
 "Required by this server: {buses}": "Vyžadováno tímto serverem: {buses}"
 "Server {server}, installed {local}": "Server {server}, nainstalováno {local}"

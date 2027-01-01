@@ -5717,6 +5717,7 @@
 "Different version": "Version différente"
 "Checking versions...": "Vérification des versions..."
 "Checking installed versions...": "Vérification des versions installées..."
+"Some versions could not be compared.": "Certaines versions n'ont pas pu être comparées."
 "Show missing content": "Afficher le contenu manquant"
 "Required by this server: {buses}": "Requis par ce serveur : {buses}"
 "Server {server}, installed {local}": "Serveur {server}, installé {local}"

@@ -5718,6 +5718,7 @@
 "Different version": "Versi berbeza"
 "Checking versions...": "Menyemak versi..."
 "Checking installed versions...": "Menyemak versi yang dipasang..."
+"Some versions could not be compared.": "Sesetengah versi tidak dapat dibandingkan."
 "Show missing content": "Tunjukkan kandungan yang tiada"
 "Required by this server: {buses}": "Diperlukan oleh pelayan ini: {buses}"
 "Server {server}, installed {local}": "Pelayan {server}, dipasang {local}"

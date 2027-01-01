@@ -67,16 +67,57 @@ fn kept_model(bus: &str) -> Option<Arc<Model>> {
         .then_some(m)
 }
 
-pub(super) fn model_summary(bus: &str) -> Option<(Vec<String>, u64)> {
-    let m = MODELS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()?
-        .get(&omsi_cfg::name_key(bus))
-        .cloned()?;
-    let paths = m.manifest.entries.iter().map(|e| e.path.clone()).collect();
-    Some((paths, m.manifest.size()))
+pub(super) fn model_size(bus: &str) -> Option<u64> {
+    let models = MODELS.lock().unwrap_or_else(|e| e.into_inner());
+    let m = models.as_ref()?.get(&omsi_cfg::name_key(bus))?;
+    Some(m.manifest.size())
 }
+
+/// The files of a bus of the `vehicles` list, or of every bus right in a folder of it, read from
+/// the disk where no player has asked for the bus yet.
+pub(super) fn files_used(root: &Path, listed: &str) -> Vec<String> {
+    let mut files = Vec::new();
+    for bus in buses_of(listed) {
+        if let Some(m) = kept_model(&bus) {
+            files.extend(m.manifest.entries.iter().map(|e| e.path.clone()));
+            continue;
+        }
+        let path = omsi_cfg::find_in_roots(&bus)
+            .map(|(_, p)| p)
+            .unwrap_or_else(|| root.join(&bus));
+        if !trusted_source(root, &path) {
+            continue;
+        }
+        let found = omsi_sim::VehicleType::load(root, &path)
+            .map_err(|e| e.to_string())
+            .and_then(|ty| gathered(root, &ty));
+        match found {
+            Ok(found) => files.extend(found.into_iter().map(|(rel, _)| rel)),
+            Err(e) => log::warn!("server fleet: {bus}: what it uses is not known: {e}"),
+        }
+    }
+    files
+}
+
+fn buses_of(listed: &str) -> Vec<String> {
+    if omsi_net::vehicle_path(listed).is_some() {
+        return vec![listed.to_string()];
+    }
+    let Some((_, dir)) = omsi_cfg::find_in_roots(listed) else {
+        return Vec::new();
+    };
+    let mut buses: Vec<String> = omsi_cfg::mirrored_dirs(&dir)
+        .iter()
+        .flat_map(|d| omsi_cfg::vfs::list_dir(d).unwrap_or_default())
+        .filter(|(_, is_dir)| !is_dir)
+        .map(|(name, _)| format!("{listed}/{}", name.to_string_lossy()))
+        .filter(|b| b.to_lowercase().ends_with(".bus"))
+        .collect();
+    buses.sort();
+    buses.dedup();
+    buses
+}
+
 type Cached = Arc<std::sync::OnceLock<Result<Package, String>>>;
 pub(super) type Cache = Mutex<HashMap<String, (Instant, Cached)>>;
 

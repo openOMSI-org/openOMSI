@@ -5718,6 +5718,7 @@
 "Different version": "Andere versie"
 "Checking versions...": "Versies controleren..."
 "Checking installed versions...": "Geïnstalleerde versies controleren..."
+"Some versions could not be compared.": "Sommige versies konden niet worden vergeleken."
 "Show missing content": "Ontbrekende inhoud tonen"
 "Required by this server: {buses}": "Vereist door deze server: {buses}"
 "Server {server}, installed {local}": "Server {server}, geïnstalleerd {local}"

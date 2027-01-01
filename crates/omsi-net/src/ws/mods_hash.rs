@@ -146,16 +146,13 @@ fn walk_folder(
         let is_virtual = omsi_cfg::vfs::is_virtual(&child);
         if !is_virtual {
             let Some(base) = canon_root else {
-                continue;
+                return false;
             };
-            let Ok(canon) = child.canonicalize() else {
-                continue;
-            };
-            if !canon.starts_with(base) {
-                continue;
-            }
-            if is_dir && !canon.is_dir() || !is_dir && !canon.is_file() {
-                continue;
+            let inside = child.canonicalize().is_ok_and(|c| {
+                c.starts_with(base) && if is_dir { c.is_dir() } else { c.is_file() }
+            });
+            if !inside {
+                return false;
             }
         }
         let child_rel = if rel_prefix.is_empty() {
@@ -343,10 +340,9 @@ mod tests {
             let with_link = folder_hash(
                 "Sceneryobjects/TestPack",
                 |p, l, m| cache.borrow().get(&(p.to_path_buf(), l, m)).cloned(),
-                |_, _, _, _| panic!("symlink outside root must be skipped"),
-            )
-            .unwrap();
-            assert_eq!(first, with_link);
+                |_, _, _, _| panic!("a link out of the folder must not be read"),
+            );
+            assert_eq!(with_link, None);
             let _ = std::fs::remove_file(link);
             let _ = std::fs::remove_file(outside);
         }

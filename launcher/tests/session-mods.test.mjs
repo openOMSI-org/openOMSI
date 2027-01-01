@@ -78,3 +78,15 @@ test('missingReport lists missing and different-version items with folder names 
   assert.match(text, /Sound folders:/);
   assert.match(text, /- \[missing\] Sounds\/PackA \[99998888\]/);
 });
+
+test('the dialog stops checking, and a failed second look keeps the list', () => {
+  const body = web.slice(web.indexOf('function partBadge'), web.indexOf('function Part({'));
+  const badge = new Function('t', 'html', 'Icon', `${body}; return partBadge;`)((text) => text);
+  const part = { all: 3, only: '', missing: [], mismatch: [], checking: 1 };
+  assert.equal(badge(part, null, false), 'Checking versions...');
+  assert.equal(badge(part, null, true), 'All {all} installed');
+  const failed = web.slice(web.indexOf('if (refresh || tries)'), web.indexOf('if (session?.manual) toast'));
+  assert.match(failed, /late: true/);
+  assert.match(failed, /return;/);
+  assert.doesNotMatch(failed, /sessionMods: null/);
+});

@@ -5718,6 +5718,7 @@
 "Different version": "भिन्न संस्करण"
 "Checking versions...": "संस्करण जाँचे जा रहे हैं..."
 "Checking installed versions...": "इंस्टॉल संस्करण जाँचे जा रहे हैं..."
+"Some versions could not be compared.": "कुछ संस्करणों की तुलना नहीं की जा सकी।"
 "Show missing content": "गुम सामग्री दिखाएँ"
 "Required by this server: {buses}": "इस सर्वर के लिए आवश्यक: {buses}"
 "Server {server}, installed {local}": "सर्वर {server}, इंस्टॉल {local}"

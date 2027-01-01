@@ -5718,6 +5718,7 @@
 "Different version": "Annan version"
 "Checking versions...": "Kontrollerar versioner..."
 "Checking installed versions...": "Kontrollerar installerade versioner..."
+"Some versions could not be compared.": "Vissa versioner kunde inte jämföras."
 "Show missing content": "Visa saknat innehåll"
 "Required by this server: {buses}": "Krävs av denna server: {buses}"
 "Server {server}, installed {local}": "Server {server}, installerad {local}"

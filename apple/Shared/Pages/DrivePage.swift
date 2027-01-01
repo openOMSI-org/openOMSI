@@ -192,6 +192,7 @@ struct BusCard: View {
                 LoadingRow(text: "Reading the buses…")
             } else if store.noServerBus {
                 Notice(text: String(localized: "The server offers none of the vehicles installed here"), kind: .danger)
+                MissingServerBuses()
             } else if let b = store.bus {
                 if store.picker != .bus {
                     BusPreview()
@@ -1051,6 +1052,7 @@ struct BusPicker: View {
             }
             if store.noServerBus {
                 Notice(text: String(localized: "The server offers none of the vehicles installed here"), kind: .danger)
+                MissingServerBuses()
             } else if list.isEmpty {
                 if show == "fav" { EmptyState(icon: "star", title: "No starred bus", text: "Star a bus to find it here.") } else { EmptyState(icon: "bus", title: "No bus found") }
             }

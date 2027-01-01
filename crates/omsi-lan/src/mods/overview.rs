@@ -55,19 +55,23 @@ fn configured_vehicles() -> Vec<String> {
     let Some(list) = crate::server_cfg::SERVER_VEHICLES.get() else {
         return Vec::new();
     };
+    listed_vehicles(list)
+}
+
+/// The list's buses and folders of buses, each from `Vehicles/` on: `server.cfg` may leave it out.
+fn listed_vehicles(list: &[String]) -> Vec<String> {
     let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for v in list {
-        let norm = v.replace('\\', "/");
-        if !omsi_net::ws::plain_path(&norm) || !seen.insert(norm.to_lowercase()) {
-            continue;
-        }
-        out.push(norm);
-        if out.len() >= omsi_net::ws::MOST {
-            break;
-        }
-    }
-    out
+    list.iter()
+        .map(|v| {
+            let v = v.replace('\\', "/");
+            match v.split_once('/') {
+                Some((first, _)) if first.eq_ignore_ascii_case("vehicles") => v,
+                _ => format!("Vehicles/{v}"),
+            }
+        })
+        .filter(|v| omsi_net::ws::plain_path(v) && seen.insert(v.to_lowercase()))
+        .take(omsi_net::ws::MOST)
+        .collect()
 }
 
 /// A session opens: its host answers from now on.
@@ -88,11 +92,7 @@ pub(super) fn open(source: &ModSource) {
 #[cfg(test)]
 pub(super) fn set_vehicles_for_test(vehicles: Vec<String>) {
     with(|s| {
-        s.vehicles = vehicles
-            .into_iter()
-            .map(|v| v.replace('\\', "/"))
-            .filter(|v| omsi_net::ws::plain_path(v))
-            .collect();
+        s.vehicles = listed_vehicles(&vehicles);
     });
 }
 
@@ -148,23 +148,21 @@ fn answer() -> SessionMods {
     // (only once somebody asks, and not on the gateway's thread: it reads the whole map)
     if look {
         let map = source.map.clone();
+        let root = source.root.clone();
         let own_bus = source.bus.clone();
         let list_vehicles = vehicles.clone();
         let spawned = std::thread::Builder::new()
             .name("session mods".into())
             .spawn(move || {
-                let (parts, traffic, sounds, to_hash) =
-                    used_by(&map, own_bus.as_deref(), &list_vehicles);
-                with(|s| {
-                    if s.epoch == epoch {
-                        s.looked = Some((parts, traffic, sounds));
-                        s.looking = false;
-                        s.hashing = true;
-                        for folder in to_hash {
-                            s.queue_hash(folder);
-                        }
+                let mut used = used_by(&map, own_bus.as_deref(), &list_vehicles);
+                // (the map's are told at once: reading a long list of buses takes a while)
+                for bus in &list_vehicles {
+                    if !used.tell(epoch) {
+                        return;
                     }
-                });
+                    used.push_bus(&root, bus);
+                }
+                used.tell(epoch);
                 hash_queued(epoch);
             });
         if spawned.is_err() {
@@ -273,7 +271,7 @@ fn hash_queued(epoch: u64) {
 fn server_vehicle(path: &str, hashes: &HashMap<String, String>) -> SessionMod {
     let group = guard::group_of(path);
     let said = folder_word(&group);
-    let bytes = server_fleet::model_summary(path).map_or(0, |(_, sz)| sz);
+    let bytes = server_fleet::model_size(path).unwrap_or(0);
     let hash = omsi_net::ws::mod_folder(path)
         .and_then(|f| hashes.get(&f.to_lowercase()).cloned())
         .unwrap_or_default();
@@ -339,110 +337,100 @@ fn pack_folder(rel: &str) -> Option<(String, String, Bucket)> {
     Some((path.to_lowercase(), path, bucket))
 }
 
-fn push_folder(
-    seen: &mut HashSet<String>,
-    parts: &mut Vec<SessionMod>,
-    traffic: &mut Vec<SessionMod>,
-    sounds: &mut Vec<SessionMod>,
-    to_hash: &mut Vec<String>,
-    hash_seen: &mut HashSet<String>,
-    rel: &str,
-) {
-    let Some((key, path, bucket)) = pack_folder(rel) else {
-        return;
-    };
-    if !seen.insert(key.clone()) {
-        return;
+/// What the map and the listed buses use, as it is looked up.
+#[derive(Default)]
+struct Used {
+    seen: HashSet<String>,
+    parts: Vec<SessionMod>,
+    traffic: Vec<SessionMod>,
+    sounds: Vec<SessionMod>,
+    to_hash: Vec<String>,
+}
+
+impl Used {
+    fn hash(&mut self, path: &str) {
+        self.to_hash.extend(omsi_net::ws::mod_folder(path));
     }
-    let said = folder_word(&key);
-    let list = match bucket {
-        Bucket::Parts => parts,
-        Bucket::Traffic => traffic,
-        Bucket::Sounds => sounds,
-    };
-    if list.len() < omsi_net::ws::MOST {
-        if hash_seen.insert(key) {
-            to_hash.push(path.clone());
+
+    fn push_folder(&mut self, rel: &str) {
+        let Some((key, path, bucket)) = pack_folder(rel) else {
+            return;
+        };
+        if !self.seen.insert(key.clone()) {
+            return;
         }
-        list.push(SessionMod {
-            path,
-            author: said.author,
-            link: said.link,
-            ..Default::default()
-        });
+        let said = folder_word(&key);
+        let list = match bucket {
+            Bucket::Parts => &mut self.parts,
+            Bucket::Traffic => &mut self.traffic,
+            Bucket::Sounds => &mut self.sounds,
+        };
+        if list.len() < omsi_net::ws::MOST {
+            self.to_hash.push(path.clone());
+            list.push(SessionMod {
+                path,
+                author: said.author,
+                link: said.link,
+                ..Default::default()
+            });
+        }
+    }
+
+    /// The folders beside its own that the listed bus (or folder of buses) uses.
+    fn push_bus(&mut self, root: &Path, listed: &str) {
+        let own = omsi_net::ws::mod_folder(listed).map(|f| f.to_lowercase());
+        for rel in server_fleet::files_used(root, listed) {
+            if pack_folder(&rel).is_some_and(|(k, _, _)| Some(k) != own) {
+                self.push_folder(&rel);
+            }
+        }
+    }
+
+    /// Tells what was found so far; `false` once another session is open.
+    fn tell(&mut self, epoch: u64) -> bool {
+        with(|s| {
+            if s.epoch != epoch {
+                return false;
+            }
+            s.looked = Some((
+                self.parts.clone(),
+                self.traffic.clone(),
+                self.sounds.clone(),
+            ));
+            s.looking = false;
+            s.hashing = true;
+            for folder in self.to_hash.drain(..) {
+                s.queue_hash(folder);
+            }
+            true
+        })
     }
 }
 
-/// The folders of objects, splines, traffic vehicles and sounds `map` and `vehicles` use.
-fn used_by(
-    map: &str,
-    own_bus: Option<&str>,
-    vehicles: &[String],
-) -> (
-    Vec<SessionMod>,
-    Vec<SessionMod>,
-    Vec<SessionMod>,
-    Vec<String>,
-) {
+/// The folders of objects, splines, traffic vehicles and sounds `map` uses, and the folders to
+/// be hashed: theirs, the map's, `own_bus`'s and those of `vehicles`.
+fn used_by(map: &str, own_bus: Option<&str>, vehicles: &[String]) -> Used {
     let t0 = Instant::now();
     let (files, _) = session_files(map, None, None, None);
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut hash_seen: HashSet<String> = HashSet::new();
-    let mut to_hash: Vec<String> = Vec::new();
-    let mut add_hash = |p: &str| {
-        if let Some(folder) = omsi_net::ws::mod_folder(p) {
-            if hash_seen.insert(folder.to_lowercase()) {
-                to_hash.push(folder);
-            }
-        }
-    };
-    add_hash(map);
-    if let Some(b) = own_bus {
-        add_hash(b);
+    let mut used = Used::default();
+    used.hash(map);
+    for bus in own_bus
+        .into_iter()
+        .chain(vehicles.iter().map(String::as_str))
+    {
+        used.hash(bus);
     }
-    let (mut parts, mut traffic, mut sounds) = (Vec::new(), Vec::new(), Vec::new());
     for (rel, _) in &files {
-        push_folder(
-            &mut seen,
-            &mut parts,
-            &mut traffic,
-            &mut sounds,
-            &mut to_hash,
-            &mut hash_seen,
-            rel,
-        );
-    }
-    for bus in vehicles {
-        let own_folder = omsi_net::ws::mod_folder(bus).map(|f| f.to_lowercase());
-        if let Some(folder) = omsi_net::ws::mod_folder(bus) {
-            if hash_seen.insert(folder.to_lowercase()) {
-                to_hash.push(folder);
-            }
-        }
-        if let Some((entries, _)) = server_fleet::model_summary(bus) {
-            for rel in &entries {
-                if pack_folder(rel).is_some_and(|(k, _, _)| Some(k) != own_folder) {
-                    push_folder(
-                        &mut seen,
-                        &mut parts,
-                        &mut traffic,
-                        &mut sounds,
-                        &mut to_hash,
-                        &mut hash_seen,
-                        rel,
-                    );
-                }
-            }
-        }
+        used.push_folder(rel);
     }
     log::info!(
         "LAN mods: {map} uses {} folders of objects and splines, {} of vehicles and {} of sounds (looked up in {:.1} s)",
-        parts.len(),
-        traffic.len(),
-        sounds.len(),
+        used.parts.len(),
+        used.traffic.len(),
+        used.sounds.len(),
         t0.elapsed().as_secs_f64()
     );
-    (parts, traffic, sounds, to_hash)
+    used
 }
 
 #[cfg(test)]

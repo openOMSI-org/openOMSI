@@ -5717,6 +5717,7 @@
 "Different version": "異なるバージョン"
 "Checking versions...": "バージョンを確認中..."
 "Checking installed versions...": "インストール済みバージョンを確認中..."
+"Some versions could not be compared.": "一部のバージョンを比較できませんでした。"
 "Show missing content": "不足しているコンテンツを表示"
 "Required by this server: {buses}": "このサーバーで必要: {buses}"
 "Server {server}, installed {local}": "サーバー {server}、インストール済み {local}"

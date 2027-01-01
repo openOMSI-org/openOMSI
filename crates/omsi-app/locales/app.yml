@@ -11480,6 +11480,8 @@ _version: 2
   en: "Checking versions..."
 "Checking installed versions...":
   en: "Checking installed versions..."
+"Some versions could not be compared.":
+  en: "Some versions could not be compared."
 "Show missing content":
   en: "Show missing content"
 "Required by this server: {buses}":

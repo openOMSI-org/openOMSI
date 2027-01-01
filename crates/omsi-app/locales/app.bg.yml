@@ -5702,6 +5702,7 @@
 "Different version": "Различна версия"
 "Checking versions...": "Проверка на версиите..."
 "Checking installed versions...": "Проверка на инсталираните версии..."
+"Some versions could not be compared.": "Някои версии не можаха да бъдат сравнени."
 "Show missing content": "Покажи липсващото съдържание"
 "Required by this server: {buses}": "Изисква се от този сървър: {buses}"
 "Server {server}, installed {local}": "Сървър {server}, инсталирано {local}"

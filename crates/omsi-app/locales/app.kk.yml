@@ -5717,6 +5717,7 @@
 "Different version": "Басқа нұсқа"
 "Checking versions...": "Нұсқалар тексерілуде..."
 "Checking installed versions...": "Орнатылған нұсқалар тексерілуде..."
+"Some versions could not be compared.": "Кейбір нұсқаларды салыстыру мүмкін болмады."
 "Show missing content": "Жетіспейтін мазмұнды көрсету"
 "Required by this server: {buses}": "Осы серверге қажет: {buses}"
 "Server {server}, installed {local}": "Сервер {server}, орнатылған {local}"

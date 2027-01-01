@@ -5717,6 +5717,7 @@
 "Different version": "Druga verzija"
 "Checking versions...": "Provera verzija..."
 "Checking installed versions...": "Provera instaliranih verzija..."
+"Some versions could not be compared.": "Neke verzije nije bilo moguće uporediti."
 "Show missing content": "Prikaži sadržaj koji nedostaje"
 "Required by this server: {buses}": "Zahteva ovaj server: {buses}"
 "Server {server}, installed {local}": "Server {server}, instalirano {local}"

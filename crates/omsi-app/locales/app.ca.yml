@@ -5718,6 +5718,7 @@
 "Different version": "Versió diferent"
 "Checking versions...": "S'estan comprovant les versions..."
 "Checking installed versions...": "S'estan comprovant les versions instal·lades..."
+"Some versions could not be compared.": "No s'han pogut comparar algunes versions."
 "Show missing content": "Mostra el contingut que falta"
 "Required by this server: {buses}": "Requerit per aquest servidor: {buses}"
 "Server {server}, installed {local}": "Servidor {server}, instal·lat {local}"

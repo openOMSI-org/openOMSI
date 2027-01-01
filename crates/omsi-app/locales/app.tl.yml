@@ -5718,6 +5718,7 @@
 "Different version": "Ibang bersyon"
 "Checking versions...": "Sinusuri ang mga bersyon..."
 "Checking installed versions...": "Sinusuri ang mga naka-install na bersyon..."
+"Some versions could not be compared.": "Hindi maikumpara ang ilang bersyon."
 "Show missing content": "Ipakita ang kulang na nilalaman"
 "Required by this server: {buses}": "Kinakailangan ng server na ito: {buses}"
 "Server {server}, installed {local}": "Server {server}, naka-install {local}"

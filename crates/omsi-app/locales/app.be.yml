@@ -5717,6 +5717,7 @@
 "Different version": "Іншая версія"
 "Checking versions...": "Праверка версій..."
 "Checking installed versions...": "Праверка ўсталяваных версій..."
+"Some versions could not be compared.": "Некаторыя версіі не ўдалося параўнаць."
 "Show missing content": "Паказаць адсутны кантэнт"
 "Required by this server: {buses}": "Патрабуецца гэтым серверам: {buses}"
 "Server {server}, installed {local}": "Сервер {server}, усталявана {local}"

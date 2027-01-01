@@ -5718,6 +5718,7 @@
 "Different version": "เวอร์ชันต่างกัน"
 "Checking versions...": "กำลังตรวจสอบเวอร์ชัน..."
 "Checking installed versions...": "กำลังตรวจสอบเวอร์ชันที่ติดตั้ง..."
+"Some versions could not be compared.": "ไม่สามารถเปรียบเทียบบางเวอร์ชันได้"
 "Show missing content": "แสดงเนื้อหาที่ขาด"
 "Required by this server: {buses}": "เซิร์ฟเวอร์นี้ต้องใช้: {buses}"
 "Server {server}, installed {local}": "เซิร์ฟเวอร์ {server}, ติดตั้งไว้ {local}"

@@ -5718,6 +5718,7 @@
 "Different version": "Phiên bản khác"
 "Checking versions...": "Đang kiểm tra phiên bản..."
 "Checking installed versions...": "Đang kiểm tra phiên bản đã cài..."
+"Some versions could not be compared.": "Không thể so sánh một số phiên bản."
 "Show missing content": "Hiển thị nội dung còn thiếu"
 "Required by this server: {buses}": "Yêu cầu bởi máy chủ này: {buses}"
 "Server {server}, installed {local}": "Máy chủ {server}, đã cài {local}"

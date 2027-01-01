@@ -124,22 +124,22 @@ export function missingReport(mods) {
   return lines.join('\n');
 }
 
-function partBadge(part, name) {
+function partBadge(part, name, late) {
   const { all, only, missing, mismatch, checking } = part;
   if (missing.length && mismatch.length) return t('{n} missing, {diff} different', { n: missing.length, diff: mismatch.length });
   if (mismatch.length) return t('{diff} of {all} different version', { diff: mismatch.length, all });
   if (missing.length) return t('{n} of {all} missing', { n: missing.length, all });
-  if (checking > 0) return t('Checking versions...');
+  if (checking > 0 && !late) return t('Checking versions...');
   if (only) return html`${name(only)} <${Icon} name="check" size=${16} />`;
   return all > 0 ? t('All {all} installed', { all }) : null;
 }
 
-function Part({ title, icon, part, name, without, take, empty, children }) {
+function Part({ title, icon, part, name, late, without, take, empty, children }) {
   const { all, issues } = part;
   const bad = issues.length > 0;
   return html`<section class="session-mods-part">
     <h3 class="row" style="gap:8px"><${Icon} name=${icon} />${t(title)}<span class="grow"></span>
-      <span class=${'small ' + (bad ? 'warn-text' : 'muted')}>${partBadge(part, name)}</span></h3>
+      <span class=${'small ' + (bad ? 'warn-text' : 'muted')}>${partBadge(part, name, late)}</span></h3>
     ${children}
     ${!all && empty && html`<p class="muted small">${t(empty)}</p>`}
     ${bad && html`<ul class="session-mods-list">${issues.slice(0, SHOWN).map((m) => {
@@ -178,7 +178,7 @@ export function SessionMods() {
   const [terms, setTerms] = useState(false);
   const [take, setTake] = useState(false);
   const [nonce, setNonce] = useState(0);
-  useEffect(() => { setMods(null); setTake(false); setTerms(false); }, [session]);
+  useEffect(() => { setMods(null); setTake(false); setTerms(false); setNonce(0); }, [session]);
   useEffect(() => {
     if (!at) return;
     let gone = false, tries = 0, timer;
@@ -188,9 +188,14 @@ export function SessionMods() {
       const pending = !m.ready || m.hashes_ready === false || overview(m).checking;
       // (the host looks up what its map uses and hashes folders on first ask)
       if (pending && ++tries < 60) timer = setTimeout(() => ask(false), 1000);
-      else if (!m.ready) setMods({ ...m, late: true });
+      else if (pending) setMods({ ...m, late: true });
     }, () => {
-      if (gone || tries) return;
+      if (gone) return;
+      if (refresh || tries) {
+        if (refresh) toast(t("Could not read the server's content list."), 'error');
+        setMods((old) => old && { ...old, late: true });
+        return;
+      }
       if (session?.manual) toast(t("Could not read the server's content list."), 'error');
       set({ sessionMods: null });
     });
@@ -219,16 +224,18 @@ export function SessionMods() {
     <${Button} kind="primary" label=${can && wants ? 'Download and continue' : 'Continue'} onClick=${done} />`}>
     <div class="stack" style="gap:16px">
       <p class="muted small">${t('What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here.')}</p>
-      <${Part} title="Buses of the players" icon="bus" part=${o.buses} name=${busName} take=${wants} without="Shown as another bus" empty="Nobody drives a bus yet." />
-      ${o.vehicles.all > 0 && html`<${Part} title="Server buses" icon="bus" part=${o.vehicles} name=${busName} take=${false} without="Install it before you join" />`}
-      <${Part} title="Map" icon="map" part=${o.map} name=${mapName} take=${wants} without="Install it before you join" />
+      <${Part} title="Buses of the players" icon="bus" part=${o.buses} name=${busName} late=${mods.late} take=${wants} without="Shown as another bus" empty="Nobody drives a bus yet." />
+      ${o.vehicles.all > 0 && html`<${Part} title="Server buses" icon="bus" part=${o.vehicles} name=${busName} late=${mods.late} take=${false} without="Install it before you join" />`}
+      <${Part} title="Map" icon="map" part=${o.map} name=${mapName} late=${mods.late} take=${wants} without="Install it before you join" />
       ${mods.ready ? html`
-        <${Part} title="Objects and splines of the map" icon="puzzle" part=${o.parts} name=${folderName} take=${wants} without="Not shown until you install it" />
-        ${o.sounds.all > 0 && html`<${Part} title="Sound folders" icon="folder" part=${o.sounds} name=${folderName} take=${false} without="Install it before you join" />`}
-        <${Part} title="AI traffic" icon="traffic" part=${o.traffic} name=${folderName} take=${wants} without="Shown as a green box" />`
+        <${Part} title="Objects and splines of the map" icon="puzzle" part=${o.parts} name=${folderName} late=${mods.late} take=${wants} without="Not shown until you install it" />
+        ${o.sounds.all > 0 && html`<${Part} title="Sound folders" icon="folder" part=${o.sounds} name=${folderName} late=${mods.late} take=${false} without="Install it before you join" />`}
+        <${Part} title="AI traffic" icon="traffic" part=${o.traffic} name=${folderName} late=${mods.late} take=${wants} without="Shown as a green box" />`
       : mods.late ? html`<p class="muted small">${t('The host could not say what its map uses.')}</p>`
       : html`<div class="row muted small" role="status"><${Spinner} />${t('Looking up what the map uses...')}</div>`}
-      ${mods.ready && (mods.hashes_ready === false || o.checking) && html`<div class="row muted small" role="status"><${Spinner} />${t('Checking installed versions...')}</div>`}
+      ${mods.ready && (mods.hashes_ready === false || o.checking) && (mods.late
+        ? html`<p class="muted small" role="status">${t('Some versions could not be compared.')}</p>`
+        : html`<div class="row muted small" role="status"><${Spinner} />${t('Checking installed versions...')}</div>`)}
       ${!(session.manual && mods.sharing) && choice}
     </div>
     ${terms && html`<${ModTerms} onClose=${() => setTerms(false)} />`}

@@ -5718,6 +5718,7 @@
 "Different version": "სხვა ვერსია"
 "Checking versions...": "ვერსიების შემოწმება..."
 "Checking installed versions...": "დაყენებული ვერსიების შემოწმება..."
+"Some versions could not be compared.": "ზოგიერთი ვერსიის შედარება ვერ მოხერხდა."
 "Show missing content": "ნაკლული კონტენტის ჩვენება"
 "Required by this server: {buses}": "ამ სერვერს სჭირდება: {buses}"
 "Server {server}, installed {local}": "სერვერი {server}, დაყენებულია {local}"

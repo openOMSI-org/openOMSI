@@ -5718,6 +5718,7 @@
 "Different version": "Eltérő verzió"
 "Checking versions...": "Verziók ellenőrzése..."
 "Checking installed versions...": "Telepített verziók ellenőrzése..."
+"Some versions could not be compared.": "Néhány verziót nem sikerült összehasonlítani."
 "Show missing content": "Hiányzó tartalom megjelenítése"
 "Required by this server: {buses}": "A szerver által igényelt: {buses}"
 "Server {server}, installed {local}": "Szerver {server}, telepítve {local}"
