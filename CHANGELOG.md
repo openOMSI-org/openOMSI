@@ -1057,9 +1057,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   them came fast.
 - **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
   where they used to brake to 50 km/h.
+- **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
+  road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
+  new look is ready.
 - **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
-  stop at its start, and snow began and ended as rain. The drops and flakes no longer race sideways while the
-  wind changes, and the wind turns the short way round.
+  stop at its start, and snow began and ended as rain. From rain to snow, the rain dies down before the first flakes
+  fall. The drops and flakes no longer race sideways while the wind changes, and the wind turns the short way
+  round.
 - **AI buses climb the pavement less at stops**: they pull in without swinging their front wheels over the
   kerb.
 - **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through
