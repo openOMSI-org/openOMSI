@@ -526,9 +526,24 @@ impl Network {
             rings += rings::mark_round(self, lanes) as usize;
         }
         if rings > 0 {
+            self.weave_no_rings();
             log::info!("path network: {rings} roundabout rings");
         }
         (n, walks)
+    }
+
+    /// On a ring nobody weaves: who goes in or out across it gives way or is given way.
+    fn weave_no_rings(&mut self) {
+        for l in 0..self.lanes.len() {
+            for k in 0..self.crossings[l].len() {
+                let c = self.crossings[l][k];
+                if c.weaves && (self.lanes[l].ring || self.lanes[c.other].ring) {
+                    let joins = self.becomes_one(l, c.other);
+                    let c = &mut self.crossings[l][k];
+                    (c.weaves, c.joins) = (false, joins);
+                }
+            }
+        }
     }
 
     /// The metres of street lane within `radius` of `p`, counted by the traffic they carry

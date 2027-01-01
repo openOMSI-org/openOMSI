@@ -1051,13 +1051,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the roads around you: a dense town keeps its number, the edge of a town gets fewer. A fast road nearby gets more
   of them per kilometre than before, the streets beside it a few less.
 - **AI cars no longer stop where two streams only change places**: lanes that cross at a shallow angle, as before a
-  junction or on a slip road, are now joined one behind the other, not treated as a road to cross.
+  junction or on a slip road, are now joined one behind the other, not treated as a road to cross. At a
+  roundabout whoever goes in still gives way.
 - **More roundabouts are recognised**, also those built as one object with a path from each entry to each exit:
   whoever is in the roundabout goes first.
 - **AI cars that meet in a one-lane passage stop before they touch**: they ended up inside each other when one of
   them came fast.
 - **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
-  where they used to brake to 50 km/h.
+  where they used to brake to 50 km/h. A lay-by or service road beside it keeps the 50 km/h.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
   road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
   new look is ready.

@@ -1,5 +1,6 @@
 //! Speed limits of the pieces of road a map left without one.
 
+use super::detour::not_detours_over;
 use super::{LaneKind, Network};
 use hashbrown::HashMap;
 use std::cmp::Reverse;
@@ -10,6 +11,8 @@ const GAP: f32 = 300.0;
 /// A stretch between limits up to this one is left to the town's limit: maps set very low ones
 /// on short pieces to make the traffic slow down there (km/h).
 const TOWN: f32 = 50.0;
+/// A lay-by or a service road is followed over this many lanes to where it joins the road again.
+const BESIDE: usize = 20;
 
 /// A whole number of centimetres, to order the open ends by.
 fn cm(m: f32) -> u32 {
@@ -44,6 +47,12 @@ impl Network {
     fn unmarked(&self, l: usize) -> bool {
         let lane = &self.lanes[l];
         lane.kind == LaneKind::Street && lane.turn == 0 && self.marked_limit(l).is_none()
+    }
+
+    /// Is lane `l` after `from` the longer way to where the road goes on, a lay-by's?
+    fn lay_by(&self, from: usize, l: usize) -> bool {
+        let ways = &self.lanes[from].next;
+        ways.len() > 1 && !not_detours_over(self, ways.clone(), -1, BESIDE).contains(&l)
     }
 
     /// The street lanes without a limit up to `most` metres from the lanes `from`, over others
@@ -94,9 +103,11 @@ impl Network {
                 &self.prev[l]
             }
         };
+        let lay_by = |from: usize, l: usize, v: f32| before && v > TOWN && self.lay_by(from, l);
         let mut open = BinaryHeap::new();
         for &l in among.keys() {
-            let limits = back(l).iter().filter_map(|&b| self.marked_limit(b));
+            let limits = (back(l).iter())
+                .filter_map(|&b| self.marked_limit(b).filter(|&v| !lay_by(b, l, v)));
             if let Some(v) = limits.reduce(f32::max) {
                 open.push(Reverse((0, Reverse(cm(v)), l)));
             }
@@ -112,7 +123,10 @@ impl Network {
                 continue;
             }
             for &n in on(l) {
-                if among.contains_key(&n) && !found.contains_key(&n) {
+                if among.contains_key(&n)
+                    && !found.contains_key(&n)
+                    && !lay_by(l, n, v as f32 / 100.0)
+                {
                     open.push(Reverse((d, Reverse(v), n)));
                 }
             }
@@ -197,6 +211,37 @@ mod tests {
         };
         net.link(1.5);
         assert_eq!(limits(&net), [Some(70.0), None, None, Some(70.0)]);
+    }
+
+    #[test]
+    fn a_lay_by_does_not_take_the_limit_of_the_road_it_leaves() {
+        for marked in [Some(70.0), None] {
+            let side = |a: (f64, f64), b: (f64, f64)| {
+                let (a, b) = (DVec3::new(a.0, a.1, 0.0), DVec3::new(b.0, b.1, 0.0));
+                LaneBuilder::polyline(vec![a, b], LaneKind::Street, 3.0)
+            };
+            let mut lanes = vec![
+                road(0.0, 100.0, Some(70.0)),
+                road(100.0, 200.0, marked),
+                road(300.0, 100.0, Some(70.0)),
+                side((0.0, 100.0), (8.0, 115.0)),
+            ];
+            lanes.extend((0..8).map(|k| {
+                let y = 115.0 + 21.25 * k as f64;
+                side((8.0, y), (8.0, y + 21.25))
+            }));
+            lanes.push(side((8.0, 285.0), (0.0, 300.0)));
+            let mut net = Network {
+                lanes,
+                ..Default::default()
+            };
+            net.link(1.5);
+            assert_eq!(net.lanes[0].next, [1, 3]);
+            assert_eq!(net.lanes[12].next, [2]);
+            let limits = limits(&net);
+            assert_eq!(limits[..3], [Some(70.0); 3]);
+            assert!(limits[3..].iter().all(|l| l.is_none()), "{limits:?}");
+        }
     }
 
     #[test]
