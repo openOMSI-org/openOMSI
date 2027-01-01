@@ -1137,9 +1137,7 @@ impl TrafficSim {
         }
         if p.round_player
             && self.can_give_up_pass(i, &p)
-            && self
-                .player
-                .is_some_and(|b| self.letting_out(i, &b).is_some())
+            && (self.pulling_out.iter()).any(|b| self.letting_out(i, b).is_some())
         {
             self.give_up_pass(i, p);
             return;

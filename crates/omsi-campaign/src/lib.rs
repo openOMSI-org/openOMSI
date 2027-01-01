@@ -15,9 +15,12 @@ mod members;
 mod news;
 mod owner;
 mod people;
+mod profile;
 mod rates;
+mod results;
 mod roster;
 mod shift;
+mod standing;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -32,8 +35,10 @@ pub use members::*;
 pub use news::{Event, Message};
 pub use people::{Cast, Pack, Regular};
 pub use rates::*;
+pub use results::{Results, Target};
 pub use roster::{Day, LineFact, Shift, ShiftKind, Tour, TourTrip, WeekInput, cuts};
 pub use shift::{Active, Driven, Entry, Goal, Marks, Report, Rule, Trip};
+pub use standing::Weekly;
 pub use store::{load_from, set_damaged_aside, update_in};
 
 use anyhow::{Result, bail};

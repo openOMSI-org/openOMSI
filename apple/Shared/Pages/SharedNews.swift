@@ -18,7 +18,7 @@ struct CompanyEvent: Codable, Equatable, Sendable {
 
 private let noteMax = 280
 
-private func shortDay(_ iso: String) -> String { careerDay(iso).formatted(.dateTime.day().month(.abbreviated)) }
+func shortDay(_ iso: String) -> String { careerDay(iso).formatted(.dateTime.day().month(.abbreviated)) }
 
 extension LauncherStore {
     /// Nobody in a company asks nothing.
@@ -67,6 +67,7 @@ struct SharedNotices: View {
     private func icon(_ kind: String) -> String {
         switch kind {
         case "duty": "calendar"
+        case "offer": "questionmark.circle.fill"
         case "asks": "person.2.fill"
         case "accepted": "checkmark"
         default: "text.bubble.fill"

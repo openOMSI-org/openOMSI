@@ -73,8 +73,9 @@ test('nobody is shown a button their role cannot use', () => {
 });
 
 test('each thing the rules remember has its words, a newer one is left out', async () => {
-  const rules = await readFile(new URL('../../crates/omsi-campaign/src/news.rs', import.meta.url), 'utf8');
-  const kinds = [...rules.slice(rules.indexOf('fn event_of'), rules.indexOf('fn remember')).matchAll(/\("([a-z_]+)", /g)].map((m) => m[1]);
+  const source = (name) => readFile(new URL(`../../crates/omsi-campaign/src/${name}.rs`, import.meta.url), 'utf8');
+  const [rules, results] = [await source('news'), await source('results')];
+  const kinds = [...rules.slice(rules.indexOf('fn event_of'), rules.indexOf('fn remember')).matchAll(/\("([a-z_]+)", /g), ...results.matchAll(/what: "([a-z_]+)"/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(kinds)].sort(), Object.keys(EVENTS).sort());
   assert.equal(eventKey('constructor'), null);
 });

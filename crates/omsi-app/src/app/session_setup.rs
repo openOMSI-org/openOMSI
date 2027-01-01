@@ -373,7 +373,6 @@ impl SessionSetup {
                 if let Some(p) = p.as_mut() {
                     p.vehicle.host.auto_clutch = if settings.auto_clutch { 1.0 } else { 0.0 };
                     p.load_sounds(&audio);
-                    p.ibis_background = true;
                     // --autostart applies in the window too, not only offscreen
                     if args.autostart && !args.is_resuming() {
                         let msg = p.start_up();

@@ -45,6 +45,11 @@ jobs:
               - "**/tests/**"
               - "**/tests.rs"
               - "**/*_tests.rs"
+            # it takes any fixed number given to a parameter named `salt`, `seed` or `key` for a
+            # cryptographic secret: 271 alerts up to 2027-01-01, none of them real
+            query-filters:
+              - exclude:
+                  id: rust/hard-coded-cryptographic-value
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}

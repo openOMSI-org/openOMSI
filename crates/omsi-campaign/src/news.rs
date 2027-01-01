@@ -103,12 +103,24 @@ impl Shared {
             Act::Sign { offer } => ("sign", line(&f.offers, offer)?),
             Act::GiveUp { contract } => ("give_up", line(&f.contracts, contract)?),
             Act::Build { .. } => ("build", String::new()),
+            Act::TakeOver { duty } => {
+                let d = self.board.iter().find(|d| d.id == *duty)?;
+                ("take_over", d.shift.line.clone())
+            }
+            Act::Target { trips, .. } if *trips > 0 => ("target", String::new()),
+            Act::Share { .. } => ("share", String::new()),
             _ => return None,
         };
         let (member, n) = match act {
             Act::Accept { member, .. } | Act::SetRole { member, .. } | Act::HandOver { member } => {
                 (member.clone(), 0)
             }
+            Act::TakeOver { duty } => {
+                let d = self.board.iter().find(|d| d.id == *duty)?;
+                (d.member.clone(), 0)
+            }
+            Act::Target { trips, .. } => (String::new(), i64::from(*trips)),
+            Act::Share { percent } => (String::new(), i64::from(*percent)),
             _ => Default::default(),
         };
         Some(Event {
@@ -130,6 +142,10 @@ impl Shared {
         if e.what == "join" && self.member(&e.by).is_none() {
             return;
         }
+        self.tell(e);
+    }
+
+    pub(crate) fn tell(&mut self, e: Event) {
         self.events.insert(0, e);
         self.events.truncate(EVENTS_MAX);
     }
@@ -138,8 +154,11 @@ impl Shared {
     pub(crate) fn clear_news(&mut self, now: i64) {
         let age = |date: &str| now - day::number(date).unwrap_or(0);
         let here: Vec<String> = self.members.iter().map(|m| m.id.clone()).collect();
-        self.notes
-            .retain(|n| here.contains(&n.by) && age(&n.date) <= NOTE_DAYS);
+        let keeps = |n: &Message| here.contains(&n.by) && age(&n.date) <= NOTE_DAYS;
+        self.notes.retain(keeps);
+        for r in self.records.values_mut() {
+            r.notes.retain(keeps);
+        }
         self.events.retain(|e| age(&e.date) <= EVENT_DAYS);
         let gone = |id: &mut String| {
             if !here.contains(id) {
@@ -153,11 +172,13 @@ impl Shared {
         self.ledger.iter_mut().for_each(|e| gone(&mut e.by));
         let over = self.board.iter_mut().filter(|d| !d.open());
         over.for_each(|d| gone(&mut d.member));
-        for d in self.board.iter_mut().filter(|d| !d.given.is_empty()) {
-            gone(&mut d.given);
+        let given = self.board.iter_mut().map(|d| &mut d.given);
+        let given = given.chain(self.weekly.iter_mut().map(|w| &mut w.given));
+        for g in given.filter(|g| !g.is_empty()) {
+            gone(g);
             // (an open shift is still one that somebody gave)
-            if d.given.is_empty() {
-                d.given = GONE.into();
+            if g.is_empty() {
+                *g = GONE.into();
             }
         }
     }
