@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
+  when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
+  nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*
+  gives you a short summary for Discord or GitHub. When no answer helps, *Report on GitHub* opens an issue with
+  the report and the end of the log already in it. The message after a crash leads there too.
 - **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
   is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
   button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.

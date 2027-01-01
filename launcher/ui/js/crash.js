@@ -67,6 +67,7 @@ export function GameEndDialogs() {
     ${c.silent
       ? html`<${Button} kind="ghost" icon="sliders" label="Settings" onClick=${() => set({ crash: null, page: 'settings' })} />`
       : html`<${Button} kind="ghost" icon="external" label="Report on GitHub" onClick=${() => (navigator.clipboard?.writeText(report(c)).catch(() => {}), call('open_url', { url: issueUrl(c) }).catch((e) => toast(t(e.message), 'error')))} />`}
+    <${Button} kind="ghost" label="Troubleshooting" onClick=${() => set({ crash: null, page: 'troubleshoot' })} />
     ${dx12 && html`<${Button} label="Use DirectX 12" onClick=${async () => {
       if (!(await saveSettings({ graphics_api: 'dx12' }))) return;
       close();

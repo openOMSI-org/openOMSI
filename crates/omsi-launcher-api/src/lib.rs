@@ -13,6 +13,7 @@ mod folders;
 mod friends;
 mod game_choices;
 pub mod i18n;
+mod last_game;
 mod lines;
 mod mod_sets;
 mod photos;
@@ -1221,6 +1222,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<u32>(args, "pid")?,
             arg::<Option<usize>>(args, "lines")?,
         ),
+        "last_game" => last_game::last_game(),
         "model_check" => content_check(arg::<String>(args, "bus")?, false),
         "content_check" => content_check(
             arg::<String>(args, "path")?,

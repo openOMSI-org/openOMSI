@@ -58,6 +58,7 @@ struct CrashButtons: View {
         } else {
             Button { copyText(report); Platform.openURL(crash.issueURL(version: store.version, os: store.platform)) } label: { Label("Report on GitHub", systemImage: "arrow.up.forward.square") }.buttonStyle(.ghost)
         }
+        Button("Troubleshooting") { close(); store.show(.troubleshoot) }.buttonStyle(.ghost)
         Button { copyText(report); store.say(String(localized: "The report is copied: paste it into a GitHub issue or a message."), error: false) } label: { Label("Copy report", systemImage: "doc.on.doc") }
             .buttonStyle(.primary)
     }
