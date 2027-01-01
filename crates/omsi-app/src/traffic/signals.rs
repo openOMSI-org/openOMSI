@@ -15,15 +15,13 @@ pub(crate) fn blue_lights(
     t: Option<&mut Traffic>,
     scene: &mut omsi_render::Scene,
     cam: &omsi_render::Camera,
-    night: f32,
 ) {
     let Some(t) = t else { return };
     t.signals.eye = cam.position;
     let sim = &t.sim;
     let cars = (sim.police.on_duty())
         .filter_map(|(id, _)| Some((id, &sim.cars.iter().find(|c| c.id == id)?.vehicle)));
-    let (coronas, lights) = (&mut scene.coronas, &mut scene.lights);
-    (t.signals.beacons).push(coronas, lights, cars, sim.time, night);
+    (t.signals.beacons).push(&mut scene.coronas, cars, sim.time);
 }
 
 impl Traffic {

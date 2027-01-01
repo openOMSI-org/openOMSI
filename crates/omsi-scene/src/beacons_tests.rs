@@ -57,30 +57,20 @@ fn the_lamps_are_the_cars_own_or_on_its_roof() {
 }
 
 #[test]
-fn they_flash_in_turns_and_light_the_street_at_night_only() {
+fn they_flash_in_turns() {
     let v = car(vec![]);
     let mut b = Beacons::default();
     let (mut left, mut right) = (0, 0);
     for k in 0..100 {
-        let (mut coronas, mut lights) = (Vec::new(), Vec::new());
-        b.push(
-            &mut coronas,
-            &mut lights,
-            [(3, &v)].into_iter(),
-            k as f32 * 0.01,
-            0.0,
-        );
-        assert!(lights.is_empty(), "by day");
+        let mut coronas = Vec::new();
+        b.push(&mut coronas, [(3, &v)].into_iter(), k as f32 * 0.01);
         let on = |k: usize| coronas[2 * k].brightness > 1.0;
         assert!(!(on(0) && on(1)));
         left += on(0) as u32;
         right += on(1) as u32;
     }
     assert!(left > 15 && right > 15, "{left} {right}");
-    let (mut coronas, mut lights) = (Vec::new(), Vec::new());
-    b.push(&mut coronas, &mut lights, [(3, &v)].into_iter(), 2.0, 1.0);
-    assert_eq!(lights.len(), 1);
-    b.push(&mut coronas, &mut lights, std::iter::empty(), 2.1, 1.0);
+    b.push(&mut Vec::new(), std::iter::empty(), 2.1);
     assert!(b.cars.is_empty(), "the call is over");
 }
 
@@ -89,14 +79,13 @@ fn a_car_whose_own_blue_lights_shine_gets_none() {
     let v = car(vec![light(0.0, 1.7, [0.0, 0.0, 255.0])]);
     let mut b = Beacons::default();
     let mut shown = |time: f32, own: f32| {
-        let (mut coronas, mut lights) = (Vec::new(), Vec::new());
-        coronas.push(Corona {
+        let mut coronas = vec![Corona {
             position: v.position + DVec3::Z * 1.7,
             color: [0.0, 0.0, 1.0],
             brightness: own,
             ..Default::default()
-        });
-        b.push(&mut coronas, &mut lights, [(3, &v)].into_iter(), time, 1.0);
+        }];
+        b.push(&mut coronas, [(3, &v)].into_iter(), time);
         coronas.len() - 1
     };
     assert_eq!(shown(10.0, 1.0), 0);

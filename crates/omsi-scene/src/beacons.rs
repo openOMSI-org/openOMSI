@@ -2,7 +2,7 @@
 //! while none of its own shine.
 
 use glam::{DVec3, Vec3};
-use omsi_render::{Corona, PointLight};
+use omsi_render::Corona;
 use omsi_sim::{VehicleInstance, VehicleType};
 
 const BLUE: [f32; 3] = [0.04, 0.16, 1.0];
@@ -12,8 +12,6 @@ const CORE: [f32; 3] = [0.45, 0.65, 1.0];
 const TURNS: f32 = 2.0;
 /// A car whose own blue lights shone this lately (s) has them on: they flash too.
 const OWN_DARK: f32 = 1.0;
-/// Above this darkness the lamps light the street.
-const DARK: f32 = 0.3;
 
 struct Car {
     id: u64,
@@ -70,14 +68,12 @@ fn flash(time: f32, k: usize) -> f32 {
 }
 
 impl Beacons {
-    /// After `lights::collect`: the lights of `cars` (exactly those on a call) at `time` (s).
+    /// After `lights::collect`: the glows of `cars` (exactly those on a call) at `time` (s).
     pub fn push<'a>(
         &mut self,
         coronas: &mut Vec<Corona>,
-        lights: &mut Vec<PointLight>,
         cars: impl Iterator<Item = (u64, &'a VehicleInstance)>,
         time: f32,
-        night: f32,
     ) {
         let mut before = std::mem::take(&mut self.cars);
         for (id, v) in cars {
@@ -97,30 +93,18 @@ impl Beacons {
                 car.own_seen = time;
             }
             if !(0.0..OWN_DARK).contains(&(time - car.own_seen)) {
-                let lit = |k| flash(time, k);
                 for (k, position) in lamps.iter().enumerate() {
                     for (size, color) in [(0.9, BLUE), (0.3, CORE)] {
                         coronas.push(Corona {
                             position: *position,
                             size,
                             color,
-                            brightness: 1.5 * lit(k),
+                            brightness: 1.5 * flash(time, k),
                             z_offset: 0.3,
                             vehicle_lamp: true,
                             ..Default::default()
                         });
                     }
-                }
-                if night > DARK {
-                    let middle = lamps.iter().sum::<DVec3>() / lamps.len() as f64;
-                    lights.push(PointLight {
-                        position: middle + DVec3::Z * 0.4,
-                        radius: 18.0,
-                        color: BLUE,
-                        intensity: 0.8 * (0..lamps.len()).map(lit).fold(0.0, f32::max),
-                        flash: true,
-                        ..Default::default()
-                    });
                 }
             }
             self.cars.push(car);
