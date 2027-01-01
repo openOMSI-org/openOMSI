@@ -68,7 +68,7 @@ fn settle(
 ) -> Option<(Vec2, bool)> {
     let (mut z, road) = ground(at)?;
     if !road {
-        return Some((at, dice.roll() < 0.15));
+        return Some((at, dice.roll() < 0.1));
     }
     let way = (tree - at).normalize_or_zero();
     let steps = ((tree - at).length() / STRIDE) as usize;
@@ -162,8 +162,8 @@ fn patch_meshes(
 fn leaves_picture() -> omsi_texture::Image {
     let mut rgba = [118u8, 74, 38, 0].repeat(2 * TEXELS * TEXELS);
     let mut dice = Dice(0x5EED_1EAF);
-    for i in 0..300 {
-        let heap = i >= 160;
+    for i in 0..430 {
+        let heap = i >= 290;
         let angle = i as f32 * 2.399_963;
         let (left, far, length) = if heap {
             let uneven = 0.75 + 0.25 * (3.0 * angle).sin();
@@ -246,7 +246,7 @@ pub(super) fn leaves_material(renderer: &Renderer, scene: &mut Scene) -> Materia
     renderer.add_material_night(
         scene,
         Some(picture),
-        AlphaMode::Test,
+        AlphaMode::Blend,
         [1.0; 4],
         false,
         None,
