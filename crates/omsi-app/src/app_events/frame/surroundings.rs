@@ -592,7 +592,7 @@ fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
             .map_or(Vec3::ZERO, steps::spray_wind);
         steps::traffic_dirt_step(
             &mut cx.gfx.gfx.sim_view.dirt_wait,
-            sim_dt,
+            if *cx.clock.paused { 0.0 } else { dt },
             cx.common.settings.procedural_dirt,
             cx.world.world.as_deref(),
             cx.weather.weather.as_ref(),
