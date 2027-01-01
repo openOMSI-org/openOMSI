@@ -8,15 +8,10 @@ use super::*;
 const NARROW: f64 = 1.8;
 /// A longer one is a single-track road, where waiting for the far end blocks it (m).
 const LONGEST: f32 = 60.0;
-/// Two narrow places with less than this between them are one: no car fits in there (m).
-const JOINED: f32 = 8.0;
 
+/// The lanes with such a place, each with those that come the other way there.
 #[derive(Debug, Default, Clone)]
-pub struct Narrows {
-    /// The narrow part of a lane, from and to (m along it).
-    parts: HashMap<usize, (f32, f32)>,
-    pairs: Vec<(usize, usize)>,
-}
+pub struct Narrows(HashMap<usize, Vec<usize>>);
 
 fn box_of(l: &Lane) -> (DVec2, DVec2) {
     let none = (DVec2::INFINITY, DVec2::NEG_INFINITY);
@@ -25,130 +20,118 @@ fn box_of(l: &Lane) -> (DVec2, DVec2) {
     })
 }
 
-/// The part of `a` with `b` coming the other way too close beside it.
-fn narrow_part(a: &Lane, b: &Lane) -> Option<(f32, f32)> {
+/// Do the two run against each other too close for a metre or more?
+fn narrow(a: &Lane, b: &Lane) -> bool {
     let steps = a.length().ceil() as usize;
-    let mut part: Option<(f32, f32)> = None;
-    for k in 0..=steps {
-        let s = (k as f32).min(a.length());
-        let (p, h) = a.at(s);
-        let near = b
-            .nearest_point(p)
-            .is_some_and(|(at, d)| d < NARROW && wrap_deg(b.at(at).1 - h).abs() > 150.0);
-        if near {
-            part = Some((part.map_or(s, |x| x.0), s));
-        }
-    }
-    part.filter(|(from, to)| to - from >= 1.0)
+    let close = |k: &usize| {
+        let (p, h) = a.at((*k as f32).min(a.length()));
+        b.nearest_point(p)
+            .is_some_and(|(at, d)| d < NARROW && wrap_deg(b.at(at).1 - h).abs() > 150.0)
+    };
+    (0..=steps).filter(close).nth(1).is_some()
 }
 
 impl Network {
     /// Is `l` a lane of such a stretch?
     pub fn is_narrow(&self, l: usize) -> bool {
-        !self.crossings[l].is_empty() && self.narrows.parts.contains_key(&l)
+        !self.crossings[l].is_empty() && self.narrows.0.contains_key(&l)
     }
 
     /// Finds the narrow stretches on the lanes from `first` on, and where they go on into those
     /// known before.
     pub(super) fn narrows_from(&mut self, first: usize) {
+        let mut found = std::mem::take(&mut self.narrows.0);
         if first == 0 {
-            self.narrows = Narrows::default();
+            found.clear();
         }
-        let road = |l: &Lane| l.kind == LaneKind::Street && l.source != 2 && l.points.len() > 1;
-        let mut found = std::mem::take(&mut self.narrows);
-        let known = found.pairs.len();
+        let mut new = Vec::new();
         for i in first..self.lanes.len() {
-            let a = &self.lanes[i];
-            if !road(a) {
+            for j in self.narrow_beside(i, first) {
+                found.entry(i).or_default().push(j);
+                found.entry(j).or_default().push(i);
+                new.push(i);
+            }
+        }
+        let mut n = 0;
+        let mut seen = hashbrown::HashSet::new();
+        for start in new {
+            if !seen.insert(start) {
                 continue;
             }
-            let (lo, hi) = box_of(a);
-            let (from, to) = (
-                Self::grid_cell((lo - NARROW).extend(0.0)),
-                Self::grid_cell((hi + NARROW).extend(0.0)),
-            );
-            let mut seen = Vec::new();
-            for cell in (from.0..=to.0).flat_map(|x| (from.1..=to.1).map(move |y| (x, y))) {
-                for &j in self.grid.get(&cell).map(Vec::as_slice).unwrap_or(&[]) {
-                    let b = &self.lanes[j];
-                    if j == i || (j >= first && j > i) || seen.contains(&j) || !road(b) {
-                        continue;
-                    }
-                    seen.push(j);
-                    let (blo, bhi) = box_of(b);
-                    if (blo - hi).max_element() > NARROW || (lo - bhi).max_element() > NARROW {
-                        continue;
-                    }
-                    if let (Some(x), Some(y)) = (narrow_part(a, b), narrow_part(b, a)) {
-                        for (l, p) in [(i, x), (j, y)] {
-                            let e = found.parts.entry(l).or_insert(p);
-                            *e = (e.0.min(p.0), e.1.max(p.1));
-                        }
-                        found.pairs.push((i, j));
-                    }
+            // (the whole stretch, both ways)
+            let mut stretch = vec![start];
+            let mut k = 0;
+            while k < stretch.len() {
+                let l = stretch[k];
+                let joined = self.prev[l].iter().chain(&self.lanes[l].next);
+                let more = joined.filter(|x| found.contains_key(*x)).chain(&found[&l]);
+                stretch.extend(more.copied().filter(|&x| seen.insert(x)));
+                k += 1;
+            }
+            // (each place is counted in both directions)
+            let long = stretch.iter().map(|&l| self.lanes[l].length()).sum::<f32>() > 2.0 * LONGEST;
+            for &l in &stretch {
+                self.crossings[l].clear();
+                if long {
+                    continue;
+                }
+                for &other in &found[&l] {
+                    self.crossings[l].push(Crossing {
+                        other,
+                        at: 0.0,
+                        other_at: 0.0,
+                        merge: false,
+                        joins: false,
+                        weaves: false,
+                        before: 0.0,
+                        after: self.lanes[l].length(),
+                        other_before: 0.0,
+                        other_after: self.lanes[other].length(),
+                    });
                 }
             }
+            n += usize::from(!long);
         }
-        for &l in found.parts.keys() {
-            self.crossings[l].clear();
+        if n > 0 {
+            log::info!("path network: {n} places too narrow for two cars to meet");
         }
-        let reach = self.narrow_reach(&found.parts);
-        let mut n = 0;
-        for &(a, b) in &found.pairs {
-            let (x, y) = (reach[&a], reach[&b]);
-            if x.0 + x.1 > LONGEST || y.0 + y.1 > LONGEST {
-                continue;
-            }
-            for (l, other, mine, theirs) in [(a, b, x, y), (b, a, y, x)] {
-                self.crossings[l].push(Crossing {
-                    other,
-                    at: 0.0,
-                    other_at: 0.0,
-                    merge: false,
-                    joins: false,
-                    weaves: false,
-                    before: mine.0,
-                    after: mine.1,
-                    other_before: theirs.0,
-                    other_after: theirs.1,
-                });
-            }
-            n += 1;
-        }
-        if found.pairs.len() > known {
-            log::info!("path network: {n} lane pairs too narrow for two cars to meet");
-        }
-        self.narrows = found;
+        self.narrows.0 = found;
     }
 
-    /// How far the stretch each lane belongs to goes on before and after the lane's start (m).
-    fn narrow_reach(&self, parts: &HashMap<usize, (f32, f32)>) -> HashMap<usize, (f32, f32)> {
-        let joined = |a: usize, b: usize| match (parts.get(&a), parts.get(&b)) {
-            (Some(x), Some(y)) => self.lanes[a].length() - x.1 + y.0 < JOINED,
-            _ => false,
+    /// The lanes that come the other way too close beside lane `i`: of those before `first`,
+    /// and of the later ones before `i`.
+    fn narrow_beside(&self, i: usize, first: usize) -> Vec<usize> {
+        let road = |l: &Lane| {
+            l.kind == LaneKind::Street
+                && l.source != 2
+                && l.points.len() > 1
+                && l.length() <= LONGEST
         };
-        let mut reach: HashMap<usize, (f32, f32)> = (parts.iter())
-            .map(|(&l, &(from, to))| (l, (-from, to)))
-            .collect();
-        // (a longer chain is over `LONGEST` by then)
-        for _ in 0..LONGEST as usize {
-            let mut changed = false;
-            for &l in parts.keys() {
-                let (mut before, mut after) = reach[&l];
-                for &p in self.prev[l].iter().filter(|&&p| joined(p, l)) {
-                    before = before.max(self.lanes[p].length() + reach[&p].0);
+        let a = &self.lanes[i];
+        let mut out = Vec::new();
+        if !road(a) {
+            return out;
+        }
+        let (lo, hi) = box_of(a);
+        let from = Self::grid_cell((lo - NARROW).extend(0.0));
+        let to = Self::grid_cell((hi + NARROW).extend(0.0));
+        for cell in (from.0..=to.0).flat_map(|x| (from.1..=to.1).map(move |y| (x, y))) {
+            for &j in self.grid.get(&cell).map(Vec::as_slice).unwrap_or(&[]) {
+                let b = &self.lanes[j];
+                if j == i || (j >= first && j > i) || out.contains(&j) || !road(b) {
+                    continue;
                 }
-                for &n in self.lanes[l].next.iter().filter(|&&n| joined(l, n)) {
-                    after = after.max(self.lanes[l].length() + reach[&n].1);
+                let reach = (a.length() + b.length()) as f64 + NARROW;
+                if (a.start() - b.start()).length_squared() > reach * reach {
+                    continue;
                 }
-                let new = (before.min(LONGEST + 1.0), after.min(LONGEST + 1.0));
-                changed |= new != reach[&l];
-                reach.insert(l, new);
-            }
-            if !changed {
-                break;
+                let (blo, bhi) = box_of(b);
+                let apart = (blo - hi).max_element().max((lo - bhi).max_element());
+                if apart <= NARROW && narrow(a, b) && narrow(b, a) {
+                    out.push(j);
+                }
             }
         }
-        reach
+        out
     }
 }

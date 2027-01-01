@@ -664,13 +664,15 @@ impl TrafficSim {
     pub fn junction_ahead(&self, way: &[(usize, f32)]) -> Option<Junction> {
         let has = |l: usize| !self.net.crossings[l].is_empty() || !self.net.walks[l].is_empty();
         let object = |l: usize| {
-            if self.net.is_narrow(l) {
-                return Some(((0, 0), i64::MIN));
-            }
             self.net.lanes[l]
                 .key
                 .filter(|_| self.net.lanes[l].source == 2)
                 .map(|k| (k.tile, k.id))
+        };
+        // A narrow place close behind belongs to it: nobody waits before that inside the junction.
+        let narrow_close = |k: usize, d: f32| {
+            let mut near = way[k..].iter().take_while(|w| w.1 < d + WAITING_ROOM);
+            near.any(|w| self.net.is_narrow(w.0))
         };
         let mut j: Option<Junction> = None;
         for (k, &(l, d)) in way.iter().enumerate() {
@@ -693,7 +695,8 @@ impl TrafficSim {
                     }
                 }
                 Some(jn) => {
-                    if object(l).is_some() && object(l) == object(jn.lanes[0].0) {
+                    let same = object(l).is_some() && object(l) == object(jn.lanes[0].0);
+                    if same || narrow_close(k, d) {
                         jn.lanes.push((l, d));
                     } else {
                         jn.exit = Some((l, d));
@@ -1310,6 +1313,9 @@ impl TrafficSim {
             .or_else(|| self.cars.iter().find(|x| x.id == id))
     }
 }
+
+/// Road a vehicle needs between a junction and a narrow place to wait there (m).
+const WAITING_ROOM: f32 = 12.0;
 
 // vehicles on the other lane, or coming to it
 pub(super) fn vehicles_toward<'a>(

@@ -4,7 +4,7 @@ use super::manners_tests::{get, traffic};
 use super::model::car_foot;
 use super::scenario_tests::{Fixture, add_car, street};
 use super::*;
-use crate::traffic::Lane;
+use crate::traffic::{Lane, LaneBuilder, LaneKey};
 
 const DT: f32 = super::fixed_step::SIM_DT;
 
@@ -65,6 +65,71 @@ fn cars_meeting_at_a_narrow_place_all_get_through() {
     }
 }
 
+/// A narrow place 2 m behind a junction: who has to wait for it waits before the junction.
+#[test]
+fn nobody_waits_for_a_narrow_place_inside_a_junction() {
+    let f = Fixture::new();
+    let path = |start, heading, path| {
+        let mut l = street(start, heading, 12.0);
+        l.source = 2;
+        l.key = Some(LaneKey {
+            tile: (0, 0),
+            id: 1,
+            path,
+        });
+        l
+    };
+    let p = |x: f64, y: f64| DVec3::new(x, y, 0.0);
+    let mut lanes = vec![
+        street(p(1.6, 0.0), 0.0, 136.0),
+        path(p(1.6, 136.0), 0.0, 0),
+        street(p(1.6, 148.0), 0.0, 2.0),
+    ];
+    lanes.extend(direction(3, false).into_iter().skip(1));
+    let north = lanes.len();
+    lanes.extend(direction(3, true));
+    lanes.pop();
+    lanes.extend([
+        street(p(-1.6, 150.0), 180.0, 2.0),
+        path(p(-1.6, 148.0), 180.0, 1),
+        street(p(-1.6, 136.0), 180.0, 136.0),
+    ]);
+    let west = lanes.len();
+    lanes.extend([
+        street(p(-106.0, 142.0), 90.0, 100.0),
+        path(p(-6.0, 142.0), 90.0, 2),
+        street(p(6.0, 142.0), 90.0, 100.0),
+    ]);
+    let mut t = traffic(&f, lanes);
+    let south = add_car(&mut t, &f, 0, 90.0, 0x51, Some(9.0));
+    let mut others = vec![add_car(&mut t, &f, west, 20.0, 0x71, Some(9.0))];
+    for (k, s) in [140.0, 128.0, 116.0].into_iter().enumerate() {
+        others.push(add_car(&mut t, &f, north, s, 0x61 + k as u64, Some(3.0)));
+    }
+    let mut waited = false;
+    for _ in 0..(60.0 / DT) as usize {
+        t.tick(DT, None);
+        let Some(c) = get(&t, south) else { break };
+        let (y, st) = (c.vehicle.position.y as f32, &c.state);
+        waited |= st.speed < 0.3;
+        let inside = y + st.front > 137.0 && y - c.tail < 147.0;
+        assert!(
+            !inside || st.speed > 0.3,
+            "stands at {y:.1} m, in the junction"
+        );
+    }
+    assert!(waited, "nothing to wait for");
+    let y = |id| get(&t, id).map(|c| c.vehicle.position.y);
+    assert!(
+        y(south).is_none_or(|y| y > 190.0),
+        "stuck at {:?}",
+        y(south)
+    );
+    for &id in &others[1..] {
+        assert!(y(id).is_none_or(|y| y < 130.0), "stuck at {:?}", y(id));
+    }
+}
+
 /// A road of one lane for 100 m is no place to wait before, and neither is an ordinary one.
 #[test]
 fn only_a_short_narrow_place_is_one() {
@@ -77,6 +142,15 @@ fn only_a_short_narrow_place_is_one() {
     };
     assert_eq!(narrow(road(3)), 10);
     assert_eq!(narrow(road(25)), 0);
+    // (two lanes of 200 m that come 1.2 m near only in their middle)
+    let long = |x: f64, y: f64, h: f64| {
+        let start = DVec3::new(x, y, 0.0);
+        LaneBuilder::arc(start, h, 200.0, 2083.0, 0.0, LaneKind::Street, 3.0)
+    };
+    let bent = vec![long(3.0, 0.0, -2.75), long(-3.0, 200.0, 177.25)];
+    let apart = |s| (bent[0].at(s).0 - bent[1].at(200.0 - s).0).length();
+    assert!(apart(100.0) < 1.5 && apart(0.0) > 5.0);
+    assert_eq!(narrow(bent), 0);
     let wide = vec![
         street(DVec3::new(1.5, 0.0, 0.0), 0.0, 100.0),
         street(DVec3::new(-1.5, 100.0, 0.0), 180.0, 100.0),
