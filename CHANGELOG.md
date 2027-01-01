@@ -737,6 +737,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   25 % more frames at the wheel on a laptop with an RTX 3050 Ti, and some 10 % in the rain.
 - **No more jerk when the rain starts**: the game no longer stands still for a quarter of a second
   while it writes its prepared shaders to the disk.
+- **Fewer jerks while driving**: the picture no longer stops while the sounds of a new kind of bus or the clothes
+  of a new passenger are read. The passenger appears a moment later instead. Scenery with many
+  textures, a stadium for example, comes into view without a jerk too.
 - **Windows: a shorter first start after an update** with DirectX 12: a shader used in several places is compiled
   once. On the same laptop the map was ready after 22 seconds instead of 36.
 - **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
