@@ -1306,6 +1306,38 @@ accepts it but supports only vehicle 0, the one running the script, and every pa
 vehicle's values. The gradient comes from the plane through the tyre contacts, so braking or
 accelerating does not change it; rail vehicles report zero.
 
+#### Extended vehicle variables and callbacks
+
+Vehicle scripts can also declare and use these local variables (`(L.L.name)` / `(S.L.name)`):
+
+| Variable | Access | Value |
+|---|---|---|
+| `Steering` | read/write | Steering input (-1…1); writing overrides input steering for the next step |
+| `inv_turnradius` | read/write | Normalized wheel steering angle (-1…1), updating `Axle_Steering_#_L/R` |
+| `rot_pnt_long` | read/write | Longitudinal turning pivot point (m, clamped to -50…50) |
+| `FF_Force` | read/write | Force-feedback steering force (-1…1, scaled by the wheel's strength option) |
+| `FF_Resistance` | read/write | Force-feedback drag and damping scale (0…1) |
+| `Altitude` | read-only | Vehicle world height (m) |
+| `mass_factor` | read/write | Longitudinal mass multiplier (default 1.0, clamped to 0.1…10.0) |
+| `path_width` | read-only | Width (m) of the current street lane, or -1 if none is found |
+| `path_offset` | read-only | Lateral offset (m, positive right) from the lane centreline, or -999 if none |
+
+And these `(M.V.…)` callbacks (arguments pushed left to right, consist index 0 = lead vehicle):
+
+| Callback | Arguments | Result |
+|---|---|---|
+| `GetMass` | `veh` | Total vehicle mass in tonnes |
+| `SetMass` | `veh mass_t` | Sets total mass in tonnes (clamped to 0.1…500) |
+| `GetDifflock` | `veh axle` | Differential lock (0 open … 1 locked) |
+| `SetDifflock` | `veh axle lock` | Sets differential lock (0…1) |
+| `Raycast_envir` | `veh ox oy oz dx dy dz range` | Distance (m) to ground/scenery in local space, or -1 |
+| `Raycast_AI` | `veh ox oy oz dx dy dz range` | Distance (m) to nearest AI vehicle box in local space, or -1 |
+| `SetDroppoint` | `veh id` | Saves the vehicle's world pose (up to 1024 IDs) |
+| `GetDroppoint` | `veh id` | Writes relative position (`s0..s2`, m) and rotation (`s3..s5`, rad, pitch/roll/yaw) |
+| `GetReflection` | `cam_id` | Writes `s0` = ID (-1 if invalid) and `s1..s6` = across, along, up, turn, tilt, FOV |
+| `SetReflection` | `cam_id across along up turn tilt fov` | Sets reflection camera position, turn/tilt (deg) and FOV (8…110°) |
+| `GetHumanIDOnPathLink` | `link_idx` | ID of a passenger standing on that `paths.cfg` link (0 if none) |
+
 ## Displays
 
 | Display | Use it for | Page |
