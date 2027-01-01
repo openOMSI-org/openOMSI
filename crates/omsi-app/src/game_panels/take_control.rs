@@ -143,6 +143,17 @@ fn refused_by_session(app: &crate::App, id: u64) -> Option<String> {
     ))
 }
 
+pub(crate) fn car_label(c: &omsi_sim::ai_traffic::model::AiCar) -> String {
+    let d = &c.vehicle.ty.def;
+    let line = c.vehicle.host.tt_line.trim();
+    let name = format!("{} {}", d.manufacturer.trim(), d.type_name.trim());
+    if line.is_empty() {
+        name.trim().to_string()
+    } else {
+        format!("{} - {} {line}", name.trim(), omsi_ui::tr("Line"))
+    }
+}
+
 pub(crate) fn name_of(app: &crate::App, id: u64) -> Option<String> {
     let c = app
         .session
@@ -151,14 +162,7 @@ pub(crate) fn name_of(app: &crate::App, id: u64) -> Option<String> {
         .cars
         .iter()
         .find(|c| c.id == id && !c.gone)?;
-    let d = &c.vehicle.ty.def;
-    let line = c.vehicle.host.tt_line.trim();
-    let name = format!("{} {}", d.manufacturer.trim(), d.type_name.trim());
-    Some(if line.is_empty() {
-        name.trim().to_string()
-    } else {
-        format!("{} - {} {line}", name.trim(), omsi_ui::tr("Line"))
-    })
+    Some(car_label(c))
 }
 
 /// (with its bus gone no panel shows the question, yet it would hold the mouse and keys)

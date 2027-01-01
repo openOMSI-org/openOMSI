@@ -73,6 +73,9 @@ impl App {
         if pressed && self.press_ride_button() {
             return;
         }
+        if pressed && crate::game_panels::hand_over::click_driver(self) {
+            return;
+        }
         if pressed && self.pick_up_lost_property() {
             return;
         }
