@@ -10,6 +10,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
   settings turns them off; on phones they are off at first.
+- **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
+  bus never mists over inside, whatever the weather and however full the bus is. It is on by default, as before.
 - **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
   ground whitens as the snow gets deeper, and the last of it fades away in half a minute instead of at once. The same
   goes for a weather that changes over minutes. In the Vanilla graphics the snowy textures still come in one go, but only once enough snow lies.
