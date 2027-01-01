@@ -875,7 +875,7 @@ impl TrafficSim {
         self.player_on_way(&car.state, car.half_width, player, 0.0)
     }
 
-    /// The player's bus standing (or just starting) at a stop with its indicator out
+    /// A player's bus (`pulling_out`) standing (or just starting) at a stop with its indicator out
     /// towards the traffic: a car coming up behind it in the lane beside lets it out - it
     /// stops before the room the bus pulls out into (the bus's box grown by 2.5 m towards
     /// the road), as OMSI's traffic lets a bus leave its stop. Only a car going the bus's
@@ -884,7 +884,12 @@ impl TrafficSim {
     pub fn letting_out(&self, i: usize, player: &PlayerBox) -> Option<f32> {
         let car = &self.cars[i];
         let st = &car.state;
-        let (centre, heading, half_len, _, speed) = *player;
+        let (centre, heading, half_len, _, _) = *player;
+        if !self.pulling_out.iter().any(|p| p.0 == centre)
+            || (car.vehicle.position - centre).length() > 120.0
+        {
+            return None;
+        }
         let stop_key = ((centre.x / 25.0).floor() as i64 as u64).rotate_left(17)
             ^ (centre.y / 25.0).floor() as i64 as u64;
         if car.bus.is_none()
@@ -894,14 +899,6 @@ impl TrafficSim {
                 0x5949_454c_445f_4f55 ^ stop_key,
                 self.recklessness * 0.2,
             )
-        {
-            return None;
-        }
-        // (a bus that indicates and stays for long is not waited for: it is passed)
-        if self.player_signal_age > 1.0
-            || speed.abs() > 3.0
-            || (self.player_signalling > 20.0 && speed.abs() < 0.3)
-            || (car.vehicle.position - centre).length() > 120.0
         {
             return None;
         }

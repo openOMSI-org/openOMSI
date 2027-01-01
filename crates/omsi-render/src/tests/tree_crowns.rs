@@ -470,3 +470,68 @@ fn a_tuft_comes_at_its_own_place() {
     assert!(leaves_at(12.0).0 > 50, "it is there close by");
     assert_eq!(leaves_at(82.0).0, 0, "and gone far off");
 }
+
+/// Under a snow cover that builds up, a tree stood white from its crown to its roots.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn an_upright_leaf_card_is_only_dusted_with_snow() {
+    let green = |mode: AlphaMode, snow: f32| {
+        let mut r = renderer();
+        let mut scene = r.new_scene();
+        let card = MeshData {
+            positions: vec![
+                Vec3::new(-9.0, 0.0, -9.0),
+                Vec3::new(9.0, 0.0, -9.0),
+                Vec3::new(9.0, 0.0, 9.0),
+                Vec3::new(-9.0, 0.0, 9.0),
+            ],
+            normals: vec![Vec3::Z; 4],
+            uvs: vec![glam::Vec2::ZERO; 4],
+            ranges: vec![(0, 6, 0)],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            one_sided: false,
+        };
+        let card = r.add_mesh(&mut scene, &card);
+        let leaves = r.add_material_extra(
+            &mut scene,
+            None,
+            mode,
+            [0.05, 0.05, 0.05, 1.0],
+            false,
+            None,
+            None,
+            None,
+            None,
+            [0.0; 3],
+            MaterialExtra::default(),
+        );
+        r.add_instance(&mut scene, card, DVec3::ZERO, Mat4::IDENTITY, vec![leaves]);
+        let camera = Camera {
+            position: DVec3::new(0.0, -10.0, 0.0),
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 53.0,
+            near: 0.1,
+            far: 100.0,
+        };
+        let noon = Lighting {
+            shadows: false,
+            sun_dir: Vec3::new(0.3, -0.5, 0.8).normalize(),
+            fog_density: 0.0,
+            snow,
+            ..Default::default()
+        };
+        let picture = r
+            .render_to_image(&mut scene, SIZE, SIZE, &camera, &noon)
+            .unwrap();
+        f32::from(picture[((SIZE / 2 * SIZE + SIZE / 2) * 4 + 1) as usize]) / 255.0
+    };
+    let bare = green(AlphaMode::Test, 0.0);
+    let dusted = green(AlphaMode::Test, 1.0);
+    let covered = green(AlphaMode::Opaque, 1.0);
+    assert!(
+        bare + 0.02 < dusted && dusted < 0.8 * covered,
+        "bare {bare}, dusted {dusted}, covered {covered}"
+    );
+}

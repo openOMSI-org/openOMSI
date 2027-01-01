@@ -10,11 +10,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
   settings turns them off; on phones they are off at first.
+- **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
+  ground whitens as the snow gets deeper, and the last of it fades away in half a minute instead of at once. The same
+  goes for a weather that changes over minutes. In the Vanilla graphics the snowy textures still come in one go, but only once enough snow lies.
 - **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
   when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
   nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*
   gives you a short summary for Discord or GitHub. When no answer helps, *Report on GitHub* opens an issue with
   the report and the end of the log already in it. The message after a crash leads there too.
+- **Wet roads at night no longer look like ice** (Enhanced): the lamps shine in the road's hollows and wheel
+  tracks instead of over the whole road, the wet asphalt between is dark, and a damp road darkens before it shines.
 - **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
   at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
   its own blue lights or siren uses those. In a shared session the other players see and hear it too.
@@ -1072,6 +1077,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cars let the other players' buses out too**: in a shared session a car now stops for another player's bus that
+  indicates to leave its stop, as it does for yours.
+- **No short freeze when the game sets the ticket machine on a bus you took later**: on a bus from the depot or a
+  company, one you changed to or took over during the game, the picture stood still for about a fifth of a second
+  each time the game typed the line and destination, at the start and at every terminus. It no longer does.
 - **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
   whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
   picture now darkens only a little.
