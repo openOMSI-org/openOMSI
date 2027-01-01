@@ -465,7 +465,7 @@ speed_camera_chance
   default 5.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46 100; [0.0 > 0]: -1 -1e9; [100.0 > 100]: 250 1000 1e9; [5.0 > 5]: else | page [same]: 2 0.3 2.6; [0]: -5; [100]: 5000; [5]: else
 
 speed_camera_tolerance
-  default 5.0 | [number > same]: 0 1 2 0.1 0.3 1.7 3 15.5 46; [0.0 > 0]: -1 -1e9; [50.0 > 50]: 100 250 1000 1e9; [5.0 > 5]: else | page [same]: 2 0.3 2.6; [0]: -5; [50]: 5000; [5]: else
+  default -1.0 | [number > same]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46; [50.0 > 50]: 100 250 1000 1e9; [-1.0 > -1]: else | page [same]: 2 0.3 2.6; [50]: 5000; [-1]: else
 
 pax_free_drive
   default auto | [off > off]: 0 false no never; [on > on]: 1 true TRUE yes always; [same > same]: on off auto; [auto > auto]: else | page [auto]: else

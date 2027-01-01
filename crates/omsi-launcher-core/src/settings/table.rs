@@ -727,7 +727,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("ai_recklessness", 0.0, 0.0, 100.0),
     switch("speed_cameras", false),
     number("speed_camera_chance", 5.0, 0.0, 100.0),
-    number("speed_camera_tolerance", 5.0, 0.0, 50.0),
+    number("speed_camera_tolerance", -1.0, -1.0, 50.0),
     word("pax_free_drive", "auto", free_drive),
     switch("pax_board_when_stopped", false),
     switch("pax_board_at_standstill", false),

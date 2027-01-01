@@ -140,7 +140,7 @@ struct CustomCamera {
 pub struct SpeedCameras {
     pub enabled: bool,
     pub mobile_chance: f32,
-    pub tolerance_kmh: f32,
+    pub tolerance_kmh: Option<f32>,
     pub seed: u64,
     next_id: u64,
     parked: Vec<ParkedSite>,
@@ -156,7 +156,7 @@ impl Default for SpeedCameras {
         Self {
             enabled: false,
             mobile_chance: DEFAULT_MOBILE_CHANCE,
-            tolerance_kmh: DEFAULT_TOLERANCE_KMH,
+            tolerance_kmh: None,
             seed: DEFAULT_SEED,
             next_id: 1,
             parked: Vec::new(),
@@ -237,7 +237,7 @@ impl SpeedCameras {
                         flash_pos: site.flash_pos,
                         radius: DEFAULT_RADIUS_M,
                         speed_limit_kmh: None,
-                        tolerance_kmh: Some(self.tolerance_kmh.max(0.0)),
+                        tolerance_kmh: self.tolerance_kmh.map(|v| v.max(0.0)),
                         bidirectional: true,
                         active: true,
                     });
@@ -430,8 +430,29 @@ fn light_is_red(sim: &TrafficSim, lane: usize) -> bool {
     })
 }
 
-fn speed_triggered(speed_kmh: f32, limit_kmh: f32, tolerance_kmh: f32) -> bool {
-    limit_kmh > 0.0 && speed_kmh > limit_kmh + tolerance_kmh.max(0.0)
+fn has_regional_tolerance(laws: &laws::TrafficLaws) -> bool {
+    laws.speeding_tolerance_kmh > 0.0 || laws.speeding_tolerance_percentage > 0.0
+}
+
+fn threshold_kmh(
+    lane: Option<&crate::traffic::Lane>,
+    explicit_limit: Option<f32>,
+    override_tol: Option<f32>,
+    laws: &laws::TrafficLaws,
+) -> Option<(f32, f32)> {
+    let nominal = explicit_limit.or_else(|| lane.map(|l| l.nominal_speed_limit_kmh(laws)))?;
+    if nominal <= 0.0 {
+        return None;
+    }
+    let trigger = match override_tol {
+        Some(t) => nominal + t.max(0.0),
+        None if has_regional_tolerance(laws) => match (explicit_limit, lane) {
+            (None, Some(l)) => l.adjusted_speed_limit_kmh(laws),
+            _ => nominal * (1.0 + laws.speeding_tolerance_percentage) + laws.speeding_tolerance_kmh,
+        },
+        None => nominal + DEFAULT_TOLERANCE_KMH,
+    };
+    Some((nominal, trigger))
 }
 
 struct Hit {
@@ -511,7 +532,7 @@ impl TrafficSim {
                 .retain(|_, &mut until| until > now);
             self.speed_cameras.next_prune = now + PRUNE_INTERVAL_S;
         }
-        let tol = self.speed_cameras.tolerance_kmh.max(0.0);
+        let tol = self.speed_cameras.tolerance_kmh.map(|v| v.max(0.0));
         let mut hits: Vec<Hit> = Vec::new();
         if let Some((pos, heading, _, _, speed_ms)) = self.player {
             let speed_kmh = speed_ms.abs() * 3.6;
@@ -573,35 +594,38 @@ impl TrafficSim {
         speed_kmh: f32,
         lane_s: Option<(usize, f32)>,
         has_mobile: bool,
-        tol: f32,
+        tol: Option<f32>,
         now: f32,
         hits: &mut Vec<Hit>,
     ) {
         let sc = &self.speed_cameras;
         if has_mobile {
             if let Some((lane, s)) = lane_s {
-                let limit = self.net.lanes[lane].nominal_speed_limit_kmh(&self.laws);
-                if speed_triggered(speed_kmh, limit, tol) {
-                    for site in &sc.parked {
-                        if site.lane != lane || (site.s - s).abs() > DEFAULT_RADIUS_M {
-                            continue;
-                        }
-                        if !is_mobile_camera(sc.seed, site.key, sc.mobile_chance) {
-                            continue;
-                        }
-                        let cam_id = MOBILE_ID_BIT | site.key;
-                        if sc.can_fire(cam_id, vehicle_key, now) {
-                            hits.push(Hit {
-                                camera_id: cam_id,
-                                kind: CameraKind::Mobile.as_str(),
-                                label: String::new(),
-                                flash_pos: site.flash_pos,
-                                flash_color: DEFAULT_FLASH_COLOR,
-                                vehicle_key,
-                                is_player,
-                                speed_kmh,
-                                limit_kmh: limit,
-                            });
+                if let Some((limit, trigger)) =
+                    threshold_kmh(Some(&self.net.lanes[lane]), None, tol, &self.laws)
+                {
+                    if speed_kmh > trigger {
+                        for site in &sc.parked {
+                            if site.lane != lane || (site.s - s).abs() > DEFAULT_RADIUS_M {
+                                continue;
+                            }
+                            if !is_mobile_camera(sc.seed, site.key, sc.mobile_chance) {
+                                continue;
+                            }
+                            let cam_id = MOBILE_ID_BIT | site.key;
+                            if sc.can_fire(cam_id, vehicle_key, now) {
+                                hits.push(Hit {
+                                    camera_id: cam_id,
+                                    kind: CameraKind::Mobile.as_str(),
+                                    label: String::new(),
+                                    flash_pos: site.flash_pos,
+                                    flash_color: DEFAULT_FLASH_COLOR,
+                                    vehicle_key,
+                                    is_player,
+                                    speed_kmh,
+                                    limit_kmh: limit,
+                                });
+                            }
                         }
                     }
                 }
@@ -622,16 +646,11 @@ impl TrafficSim {
                     (red_lane.is_some() && matches_cam_lane).then_some(0.0f32)
                 }
                 CameraKind::Fixed | CameraKind::Custom => {
-                    let limit = cam.speed_limit_kmh.or_else(|| {
-                        lane.and_then(|l| {
-                            self.net
-                                .lanes
-                                .get(l)
-                                .map(|ln| ln.nominal_speed_limit_kmh(&self.laws))
-                        })
-                    });
-                    let cam_tol = cam.tolerance_kmh.unwrap_or(tol);
-                    limit.filter(|&lim| speed_triggered(speed_kmh, lim, cam_tol))
+                    let cam_lane = lane.and_then(|l| self.net.lanes.get(l));
+                    let cam_tol = cam.tolerance_kmh.or(tol);
+                    threshold_kmh(cam_lane, cam.speed_limit_kmh, cam_tol, &self.laws)
+                        .filter(|&(_, trigger)| speed_kmh > trigger)
+                        .map(|(limit, _)| limit)
                 }
                 CameraKind::Mobile => None,
             };

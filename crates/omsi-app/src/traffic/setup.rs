@@ -287,7 +287,8 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.honk_factor = settings.ai_honk_factor;
     sim.speed_cameras.enabled = settings.speed_cameras;
     sim.speed_cameras.mobile_chance = (settings.speed_camera_chance / 100.0).clamp(0.0, 1.0);
-    sim.speed_cameras.tolerance_kmh = settings.speed_camera_tolerance.clamp(0.0, 50.0);
+    sim.speed_cameras.tolerance_kmh = (settings.speed_camera_tolerance >= 0.0)
+        .then(|| settings.speed_camera_tolerance.clamp(0.0, 50.0));
 }
 
 /// Whether the AI drives through parked cars (`TrafficSim::drive_through_parked`) with the

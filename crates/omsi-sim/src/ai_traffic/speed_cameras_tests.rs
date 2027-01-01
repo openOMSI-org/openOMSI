@@ -56,7 +56,7 @@ fn mobile_camera_flashes_behind_rear_window_only_above_tolerance() {
     t.sort_parked(vec![(car_pos, 0.0)], 0..0);
     t.speed_cameras.enabled = true;
     t.speed_cameras.mobile_chance = 1.0;
-    t.speed_cameras.tolerance_kmh = 5.0;
+    t.speed_cameras.tolerance_kmh = Some(5.0);
 
     t.tick(
         0.05,
@@ -95,7 +95,7 @@ fn ai_vehicle_triggers_mobile_camera_without_player_fine() {
     t.sort_parked(vec![(DVec3::new(2.2, 80.0, 0.0), 0.0)], 0..0);
     t.speed_cameras.enabled = true;
     t.speed_cameras.mobile_chance = 1.0;
-    t.speed_cameras.tolerance_kmh = 5.0;
+    t.speed_cameras.tolerance_kmh = Some(5.0);
     let speed = 70.0 / 3.6;
     let id = add_car(&mut t, &f, 0, 80.0, 42, Some(speed));
     let car = t.cars.iter_mut().find(|c| c.id == id).unwrap();
@@ -190,4 +190,114 @@ fn fixed_and_red_light_and_custom_cameras_work() {
 
     assert_eq!(t.speed_cameras.clear_owner(7), 2);
     assert!(t.speed_cameras.list().is_empty());
+}
+
+#[test]
+fn mobile_camera_uses_default_or_regional_tolerance_when_unset() {
+    let f = Fixture::new();
+
+    let mut t = straight_road(&f, 50.0, false);
+    t.sort_parked(vec![(DVec3::new(2.2, 80.0, 0.0), 0.0)], 0..0);
+    t.speed_cameras.enabled = true;
+    t.speed_cameras.mobile_chance = 1.0;
+    t.speed_cameras.tolerance_kmh = None;
+    t.tick(
+        0.05,
+        Some((DVec3::new(0.0, 80.0, 0.0), 0.0, 5.0, 1.25, 55.0 / 3.6)),
+    );
+    assert!(t.speed_cameras.take_events().is_empty());
+    t.tick(
+        0.05,
+        Some((DVec3::new(0.0, 80.0, 0.0), 0.0, 5.0, 1.25, 55.5 / 3.6)),
+    );
+    assert_eq!(t.speed_cameras.take_events().len(), 1);
+
+    let mut de = straight_road(&f, 50.0, false);
+    de.laws = laws::TrafficLaws::of_country("de").unwrap();
+    de.sort_parked(vec![(DVec3::new(2.2, 80.0, 0.0), 0.0)], 0..0);
+    de.speed_cameras.enabled = true;
+    de.speed_cameras.mobile_chance = 1.0;
+    de.speed_cameras.tolerance_kmh = None;
+    de.tick(
+        0.05,
+        Some((DVec3::new(0.0, 80.0, 0.0), 0.0, 5.0, 1.25, 53.0 / 3.6)),
+    );
+    assert!(de.speed_cameras.take_events().is_empty());
+    de.tick(
+        0.05,
+        Some((DVec3::new(0.0, 80.0, 0.0), 0.0, 5.0, 1.25, 53.5 / 3.6)),
+    );
+    assert_eq!(de.speed_cameras.take_events().len(), 1);
+
+    let mut gb = straight_road(&f, 50.0, false);
+    gb.laws = laws::TrafficLaws::of_country("gb").unwrap();
+    gb.sort_parked(vec![(DVec3::new(2.2, 80.0, 0.0), 0.0)], 0..0);
+    gb.speed_cameras.enabled = true;
+    gb.speed_cameras.mobile_chance = 1.0;
+    gb.speed_cameras.tolerance_kmh = None;
+    let gb_limit = gb.net.lanes[0].adjusted_speed_limit_kmh(&gb.laws);
+    gb.tick(
+        0.05,
+        Some((
+            DVec3::new(0.0, 80.0, 0.0),
+            0.0,
+            5.0,
+            1.25,
+            (gb_limit - 0.2) / 3.6,
+        )),
+    );
+    assert!(gb.speed_cameras.take_events().is_empty());
+    gb.tick(
+        0.05,
+        Some((
+            DVec3::new(0.0, 80.0, 0.0),
+            0.0,
+            5.0,
+            1.25,
+            (gb_limit + 0.5) / 3.6,
+        )),
+    );
+    assert_eq!(gb.speed_cameras.take_events().len(), 1);
+}
+
+#[test]
+fn explicit_and_per_camera_tolerance_override_regional_default() {
+    let f = Fixture::new();
+
+    let mut de = straight_road(&f, 50.0, false);
+    de.laws = laws::TrafficLaws::of_country("de").unwrap();
+    de.sort_parked(vec![(DVec3::new(2.2, 80.0, 0.0), 0.0)], 0..0);
+    de.speed_cameras.enabled = true;
+    de.speed_cameras.mobile_chance = 1.0;
+    de.speed_cameras.tolerance_kmh = Some(10.0);
+    de.tick(
+        0.05,
+        Some((DVec3::new(0.0, 80.0, 0.0), 0.0, 5.0, 1.25, 59.0 / 3.6)),
+    );
+    assert!(de.speed_cameras.take_events().is_empty());
+
+    let cam = de
+        .add_speed_camera(
+            1,
+            CameraSpec {
+                kind: CameraKind::Fixed,
+                label: "Tight".into(),
+                pos: DVec3::new(0.0, 40.0, 0.0),
+                heading_deg: Some(0.0),
+                radius: 15.0,
+                speed_limit_kmh: Some(50.0),
+                tolerance_kmh: Some(2.0),
+                bidirectional: true,
+                flash_color: DEFAULT_FLASH_COLOR,
+                flash_pos: DVec3::new(2.0, 40.0, 2.5),
+            },
+        )
+        .unwrap();
+    de.tick(
+        0.05,
+        Some((DVec3::new(0.0, 40.0, 0.0), 0.0, 5.0, 1.25, 52.5 / 3.6)),
+    );
+    let events = de.speed_cameras.take_events();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].camera_id, cam);
 }

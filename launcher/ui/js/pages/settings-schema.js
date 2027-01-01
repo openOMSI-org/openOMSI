@@ -552,7 +552,7 @@ const gameplay = {
         { type: 'slider', key: 'ai_recklessness', label: 'AI driver recklessness', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded' },
         { type: 'toggle', key: 'speed_cameras', label: 'Speed cameras', help: 'Some parked cars flash passing vehicles driving above the speed limit, and record catches in the driver\'s file' },
         { type: 'slider', key: 'speed_camera_chance', label: 'Mobile speed camera chance', min: 0, max: 100, step: 5, def: 5, format: (v) => `${v} %`, help: 'Share of parked cars beside the road carrying a mobile speed camera', when: (s) => !!s.speed_cameras },
-        { type: 'slider', key: 'speed_camera_tolerance', label: 'Speed camera tolerance', min: 0, max: 50, step: 1, def: 5, format: (v) => `${v} km/h`, help: 'Speed allowed above the path limit before a camera flashes', when: (s) => !!s.speed_cameras },
+        { type: 'slider', key: 'speed_camera_tolerance', label: 'Speed camera tolerance', min: -1, max: 50, step: 1, def: -1, format: (v) => (v < 0 ? 'Auto' : `${v} km/h`), help: 'Speed allowed above the path limit before a camera flashes (Auto: regional TrafficLaws tolerance, or 5 km/h for the default region)', when: (s) => !!s.speed_cameras },
       ],
     },
     {

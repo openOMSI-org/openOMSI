@@ -115,9 +115,10 @@ pub(super) fn option_set_environment(
             ))
         }
         "speed_camera_tolerance" => {
-            app.settings.speed_camera_tolerance = v.round().clamp(0.0, 50.0);
+            app.settings.speed_camera_tolerance = v.round().clamp(-1.0, 50.0);
             if let Some(t) = app.session.traffic.as_mut() {
-                t.speed_cameras.tolerance_kmh = app.settings.speed_camera_tolerance;
+                t.speed_cameras.tolerance_kmh = (app.settings.speed_camera_tolerance >= 0.0)
+                    .then_some(app.settings.speed_camera_tolerance);
             }
             Some((
                 "speed_camera_tolerance",
