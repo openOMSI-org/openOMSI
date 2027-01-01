@@ -251,6 +251,11 @@ fn a_headlamp_outside_its_beam_is_listed_for_the_air_only() {
     for (x, y) in [(10, 9), (12, 10), (8, 10), (11, 9)] {
         assert_eq!(entries(x, y), [street, air, none], "{x} {y}");
     }
+    // The plain shader knows no mark.
+    scene.lights[0].mode = LightMode::Both;
+    renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), false, false);
+    let listed = scene.grid_scratch.iter().filter(|&&g| g != none);
+    assert!(listed.clone().any(|&g| g == beam) && listed.clone().all(|&g| g <= street));
 }
 
 /// By day a headlamp's cells end where its light no longer shows; at night it keeps its range.
