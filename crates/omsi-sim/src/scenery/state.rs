@@ -68,6 +68,9 @@ pub struct SceneryObject {
     pub heading: f32,
     /// A trolley switch's display: its `Trolley_Frog_State`, `_Straight` and `_Changed`.
     pub frog: Option<[Option<omsi_script::VarId>; 3]>,
+    /// The watched object of its id: its place in the outputs' `watched`, and the
+    /// variables the emitters read.
+    watch: Option<(u32, Vec<omsi_script::VarId>)>,
 }
 
 /// The scripts of an object type and how they run (see `docs/OBJECT_SCRIPTS.md`).
@@ -123,6 +126,7 @@ impl SceneryObject {
             lua: None,
             heading: 0.0,
             frog,
+            watch: None,
         }
     }
 }
@@ -249,9 +253,12 @@ pub struct SceneryOutputs {
     pub transforms: Vec<Mat4>,
     pub visible: Vec<bool>,
     /// The variables of the watched objects (particle emitters read them) as they were
-    /// before the step's scripts ran: (map id, its script, span of `vars`), by map id, the
-    /// first object of each id.
+    /// when one the emitters read last changed: (map id, its script, span of
+    /// `watched_vars`), by map id, the first object of each id.
     pub watched: Vec<(i64, Arc<omsi_script::Program>, (u32, u32))>,
+    pub watched_vars: Vec<f32>,
+    /// The watched objects a variable the emitters read changed of in this step (sorted).
+    pub woken: Vec<i64>,
     /// The stops whose displays asked (sorted, each once).
     pub wanted: Vec<i64>,
     /// The stop names the HTML pages asked departures for, in the order first asked.
@@ -277,7 +284,11 @@ impl SceneryOutputs {
     pub fn watched_var(&self, map_id: i64, name: &str) -> Option<f32> {
         let i = self.watched.binary_search_by_key(&map_id, |w| w.0).ok()?;
         let (_, program, span) = &self.watched[i];
-        var_in(program, self.vars_of(*span), name)
+        var_in(
+            program,
+            &self.watched_vars[span.0 as usize..span.1 as usize],
+            name,
+        )
     }
 }
 
@@ -317,8 +328,10 @@ pub struct SceneryState {
     scripts_work: f64,
     /// Counts up whenever objects come or go.
     generation: u64,
-    /// The map ids whose variables the particle emitters read (sorted).
-    watched: Vec<i64>,
+    /// The map ids whose variables the particle emitters read (sorted), and which.
+    watched: Vec<(i64, Vec<String>)>,
+    /// The generation and the count of `watched` that `out.watched` was laid out for.
+    watched_laid: (u64, usize),
     /// The signals' indices (`set_signals`) and the generation they were found at.
     pub(super) signals: (u64, Vec<u32>),
     /// The inbox the list follows (see [`SceneryState::take_inbox`]).
@@ -364,9 +377,9 @@ impl SceneryState {
 
     /// Variables of objects `map_id` go with each step's outputs (a particle emitter
     /// reads them).
-    pub fn watch(&mut self, map_id: i64) {
-        if let Err(i) = self.watched.binary_search(&map_id) {
-            self.watched.insert(i, map_id);
+    pub fn watch(&mut self, map_id: i64, names: Vec<String>) {
+        if let Err(i) = self.watched.binary_search_by_key(&map_id, |w| w.0) {
+            self.watched.insert(i, (map_id, names));
         }
     }
 
@@ -434,15 +447,29 @@ impl SceneryState {
         out.vars.clear();
         out.transforms.clear();
         out.visible.clear();
-        out.watched.clear();
+        out.woken.clear();
         out.wanted.clear();
         out.wanted_names.clear();
         out.ran = 0;
-        for &id in &self.watched {
-            if let Some(&i) = self.by_id.get(&id) {
-                let o = &self.objects[i as usize];
-                let span = copy_span(&mut out.vars, &o.inst.state.vars);
-                out.watched.push((id, o.inst.program.clone(), span));
+        // (Berlin-Spandau has 2031 watched fireworks objects: all are read when the list
+        // changes, and one again when a variable its emitters read changes, see below)
+        let laid = (self.generation, self.watched.len());
+        if self.watched_laid != laid {
+            self.watched_laid = laid;
+            out.watched.clear();
+            out.watched_vars.clear();
+            for o in &mut self.objects {
+                o.watch = None;
+            }
+            for (id, names) in &self.watched {
+                if let Some(&i) = self.by_id.get(id) {
+                    let o = &mut self.objects[i as usize];
+                    let span = copy_span(&mut out.watched_vars, &o.inst.state.vars);
+                    let named = names.iter().filter_map(|n| o.inst.program.var(n));
+                    let named: Vec<omsi_script::VarId> = named.collect();
+                    o.watch = Some((out.watched.len() as u32, named));
+                    out.watched.push((*id, o.inst.program.clone(), span));
+                }
             }
         }
         let cell = cell_of(inputs.center);
@@ -549,6 +576,19 @@ impl SceneryState {
             } else {
                 Vec::new()
             };
+            if let Some((slot, named)) = &o.watch {
+                let span = out.watched[*slot as usize].2;
+                let now = &o.inst.state.vars;
+                let seen = &mut out.watched_vars[span.0 as usize..span.1 as usize];
+                let changed = |&k: &u32| {
+                    let k = k as usize;
+                    seen.get(k).map(|v| v.to_bits()) != now.get(k).map(|v| v.to_bits())
+                };
+                if seen.len() == now.len() && named.iter().any(changed) {
+                    seen.copy_from_slice(now);
+                    out.woken.push(o.map_id);
+                }
+            }
             let fired = std::mem::take(&mut o.inst.host.fired_triggers);
             o.inst.host.fired_trigger_vars.clear();
             o.inst.host.fired_file_triggers.clear();
@@ -570,6 +610,7 @@ impl SceneryState {
                 meshes: mesh_span,
             }));
         }
+        out.woken.sort_unstable();
         out.ran = jobs.len();
         self.jobs = reuse(jobs);
         self.out.post = t.elapsed().as_secs_f64();
@@ -875,6 +916,36 @@ mod tests {
             last = shown;
         }
         assert!(s.find(99_999).is_some());
+    }
+
+    #[test]
+    fn a_watched_variable_that_changes_is_told_in_that_step() {
+        let program = Arc::new(omsi_script::compile(&omsi_script::CompileInput {
+            builtin_vars: vec!["other".into(), "frequency".into()],
+            ..Default::default()
+        }));
+        assert!(program.errors.is_empty(), "{:?}", program.errors);
+        let inst = SceneryInstance::new(program, &[], SimClock::default(), &[]);
+        let mut s = SceneryState::default();
+        s.push(SceneryObject::new(1, 7, DVec3::ZERO, (0, 0), inst, 0));
+        s.watch(7, vec!["frequency".into()]);
+        let phase = |_: usize, _: usize| (0.0, 0.0);
+        let inputs = OwnedSceneryInputs::default();
+        let step = |s: &mut SceneryState, name: Option<(&str, f32)>| {
+            if let Some((name, v)) = name {
+                let o = s.find_mut(7).unwrap();
+                let k = o.inst.program.var(name).unwrap() as usize;
+                o.inst.state.vars[k] = v;
+            }
+            s.step(0.02, &inputs.as_inputs(&phase), &mut StepTimes::default());
+            let out = s.outputs();
+            (out.woken.clone(), out.watched_var(7, "frequency"))
+        };
+        assert_eq!(step(&mut s, None), (vec![], Some(0.0)));
+        assert_eq!(step(&mut s, Some(("other", 1.0))), (vec![], Some(0.0)));
+        assert_eq!(step(&mut s, Some(("frequency", 2.0))), (vec![7], Some(2.0)));
+        assert_eq!(step(&mut s, None), (vec![], Some(2.0)));
+        assert_eq!(step(&mut s, Some(("frequency", 0.0))), (vec![7], Some(0.0)));
     }
 
     #[test]
