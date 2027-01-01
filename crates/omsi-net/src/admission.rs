@@ -89,6 +89,21 @@ pub(crate) fn banned(bans: &[Ban], nonce: Option<u64>, from: SocketAddr) -> Opti
         .map(|b| b.why.as_str())
 }
 
+/// A player's name without what begins the host's own lines in the chat: "* " its notices,
+/// "Admin (private)" its word to one player. Empty when nothing else is left.
+pub(crate) fn player_name(name: &str) -> String {
+    let mut name = name;
+    while let Some(rest) = name.strip_prefix("* ") {
+        name = rest.trim_start();
+    }
+    let letters = name.chars().filter(|c| c.is_alphanumeric());
+    let letters: String = letters.flat_map(char::to_lowercase).collect();
+    if letters.starts_with("adminprivate") {
+        return String::new();
+    }
+    name.to_string()
+}
+
 pub(crate) fn random_bytes<const N: usize>() -> [u8; N] {
     let mut out = [0u8; N];
     if SystemRandom::new().fill(&mut out).is_err() {

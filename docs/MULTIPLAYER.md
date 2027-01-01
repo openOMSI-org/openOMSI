@@ -176,6 +176,7 @@ If you are the host, leaving or switching closes your room for all other players
 | **V** | Show or hide the chat. |
 
 Both keys can be changed in **Controls** (*Multiplayer: write in the chat*, *Multiplayer: show / hide the chat*).
+A name cannot begin like the game's own lines in the chat (`* `, *Admin (private)*): that part is left out, or the player is called *Driver*.
 Joining and leaving are announced in the chat. Insults and slurs are starred out; mild swearing is not.
 
 ### Rules of online chat

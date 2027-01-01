@@ -233,7 +233,7 @@ impl LanSession {
 
     /// The others' coupled cars' own variables that came since the last call, oldest first.
     pub fn take_car_vars(&mut self) -> Vec<vars::VarsIn> {
-        std::mem::take(&mut self.cars_in)
+        self.cars_in.take()
     }
 
     /// Model animation variables, sampled on the same clock as the vehicle pose.
@@ -282,7 +282,7 @@ impl LanSession {
     }
 
     pub fn take_var_schemas(&mut self) -> Vec<vars::VarsIn> {
-        std::mem::take(&mut self.schemas_in)
+        self.schemas_in.take()
     }
 
     /// Host-only AI script context pages, alongside the shared world poses.
@@ -301,7 +301,7 @@ impl LanSession {
 
     /// The others' vehicle variables that came since the last call, oldest first.
     pub fn take_vars(&mut self) -> Vec<vars::VarsIn> {
-        std::mem::take(&mut self.vars_in)
+        self.vars_in.take()
     }
 
     pub(super) fn on_vars(&mut self, data: &[u8], from: SocketAddr) {
@@ -379,21 +379,16 @@ impl LanSession {
             self.route_string_ack(&ack, v.id);
         }
         if schema {
-            if self.schemas_in.len() < 128 && !v.strings.is_empty() {
-                self.schemas_in.push(v);
+            if !v.strings.is_empty() {
+                self.schemas_in.push(v, 128);
             }
             return;
         }
         if channel == Channel::Cars {
-            if self.cars_in.len() < 1024 {
-                self.cars_in.push(v);
-            }
+            self.cars_in.push(v, 1024);
             return;
         }
-        // (a game that stopped reading does not pile them up without end)
-        if self.vars_in.len() < 1024 {
-            self.vars_in.push(v);
-        }
+        self.vars_in.push(v, 1024);
     }
 }
 
@@ -453,15 +448,19 @@ pub(super) fn session_bound(data: &[u8]) -> bool {
 }
 
 impl LanSession {
+    pub(super) fn forget_variables(&mut self, id: u32) {
+        for queue in [&mut self.vars_in, &mut self.schemas_in, &mut self.cars_in] {
+            queue.forget(id);
+        }
+    }
+
     pub(super) fn reset_peer_sync(&mut self, id: u32) {
         let keep: Vec<_> = self.peers.keys().copied().filter(|p| *p != id).collect();
         self.sounds.retain_peers(&keep);
         self.var_receiver.retain_peers(&keep);
         self.schema_receiver.retain_peers(&keep);
         self.car_receiver.retain_peers(&keep);
-        self.vars_in.retain(|v| v.id != id);
-        self.schemas_in.retain(|v| v.id != id);
-        self.cars_in.retain(|v| v.id != id);
+        self.forget_variables(id);
         if self.role == Role::Client {
             self.var_sender = vars::VarSender::default();
             self.schema_sender = vars::VarSender::default();
