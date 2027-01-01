@@ -431,7 +431,7 @@ pub fn collect(
     );
     for list in world.particle_objects.lock().values() {
         for po in list {
-            if (po.pos - camera_pos).length_squared() < lamp_range_sq {
+            if !po.set.quiet() && (po.pos - camera_pos).length_squared() < lamp_range_sq {
                 particle_sprites(&po.set, &mut scene.smoke, &mut scene.coronas);
             }
         }

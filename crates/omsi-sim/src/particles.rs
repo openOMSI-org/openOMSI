@@ -149,6 +149,7 @@ pub fn set_wind(w: Vec3) {
 pub struct ParticleSet {
     pub emitters: Vec<Emitter>,
     rng: u64,
+    quiet: bool,
 }
 
 fn eval(v: &PsValue, value: &dyn Fn(&str) -> f32) -> f32 {
@@ -180,7 +181,13 @@ impl ParticleSet {
         ParticleSet {
             emitters: defs.into_iter().map(Emitter::new).collect(),
             rng: seed | 1,
+            quiet: false,
         }
+    }
+
+    /// Nothing in the air and nothing owed after the last update.
+    pub fn quiet(&self) -> bool {
+        self.quiet
     }
 
     pub fn is_empty(&self) -> bool {
@@ -382,6 +389,7 @@ impl ParticleSet {
                 self.emitters[i].particles.push(p);
             }
         }
+        self.quiet = (self.emitters.iter()).all(|e| e.particles.is_empty() && e.carry == 0.0);
     }
 
     fn new_particle(
@@ -649,7 +657,10 @@ mod tests {
             s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 0.0);
         }
         assert_eq!(s.particles().count(), 0, "nothing goes off at the start");
-        for _ in 0..40 {
+        assert!(s.quiet());
+        s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 2.0);
+        assert!(!s.quiet(), "a particle is on its way");
+        for _ in 0..39 {
             s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 2.0);
         }
         assert_eq!(s.particles().count(), 2);
