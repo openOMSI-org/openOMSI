@@ -4028,7 +4028,7 @@
 "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start": "दृश्य दूरी चाहे जो हो, केवल आपकी टाइल और उसकी आठ पड़ोसी टाइलें लोड रहती हैं: सबसे कम मेमोरी और लोडिंग का काम। अगली शुरुआत से"
 "Driver's character": "ड्राइवर का पात्र"
 "The map's driver": "मैप का ड्राइवर"
-"Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)": "स्टीयरिंग पर और पैदल आप कौन हैं, दूसरे खिलाड़ियों के लिए भी। हमेशा उच्च गुणवत्ता वाले लोगों में से एक, यात्री चाहे जैसे भी दिखाए जाएँ; वे एक बार डाउनलोड होते हैं (लगभग 250 MB)"
+"Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)": "स्टीयरिंग पर और पैदल आप कौन हैं, दूसरे खिलाड़ियों के लिए भी। उच्च गुणवत्ता वाले लोग एक बार डाउनलोड होते हैं (लगभग 250 MB)"
 "Downloading the characters (about 250 MB): yours appears when they are here": "पात्र डाउनलोड हो रहे हैं (लगभग 250 MB): आपका पात्र उनके आते ही दिखेगा"
 "Man": "पुरुष"
 "Woman": "महिला"

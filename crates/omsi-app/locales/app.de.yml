@@ -5180,7 +5180,7 @@
 "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start": "Nur die Kachel, auf der du bist, und ihre acht Nachbarn bleiben geladen, egal was die Sichtweite sagt: so wenig Speicher und Ladearbeit wie möglich. Ab dem nächsten Start"
 "Driver's character": "Figur des Fahrers"
 "The map's driver": "Der Fahrer der Karte"
-"Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)": "Wer du am Steuer und zu Fuß bist, auch für die anderen Spieler. Immer eine der Personen in hoher Qualität, egal wie die Fahrgäste dargestellt werden; sie werden einmal heruntergeladen (etwa 250 MB)"
+"Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)": "Wer du am Steuer und zu Fuß bist, auch für die anderen Spieler. Die Personen in hoher Qualität werden einmal heruntergeladen (etwa 250 MB)"
 "Downloading the characters (about 250 MB): yours appears when they are here": "Die Figuren werden heruntergeladen (etwa 250 MB): deine erscheint, sobald sie da sind"
 "Man": "Mann"
 "Woman": "Frau"

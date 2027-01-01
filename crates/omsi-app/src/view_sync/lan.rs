@@ -188,8 +188,14 @@ pub(crate) fn apply_lan(
         }
         v.reduced = reduced;
         // (their character, not on this computer or not read yet: the map's driver)
-        let named = crate::driver::character::ready_figure(&w.root, &rv.last.figure);
-        let figure = named.as_ref().map_or("", |_| rv.last.figure.as_str());
+        let told = rv.last.figure.as_str();
+        let settled = v.driver_for.as_deref() == Some(told);
+        let named = if settled || reduced {
+            None
+        } else {
+            crate::driver::others_type(w, told)
+        };
+        let figure = if settled || named.is_some() { told } else { "" };
         if !reduced
             && v.driver_for.as_deref() != Some(figure)
             && !rv.stand_in

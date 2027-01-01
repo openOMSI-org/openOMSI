@@ -66,7 +66,7 @@ pub use car::{DriverCar, PartCar, SnapshotBus};
 pub use own_hands::wait_for_hands;
 pub(crate) use types::type_in as driver_type_in;
 use types::type_in;
-pub use types::{cached_type, driver_type, named_type, player_type};
+pub use types::{cached_type, driver_type, others_type, player_type};
 
 use rig::*;
 

@@ -5,6 +5,7 @@
 use crate::App;
 use crate::driver::{DriverFigure, character, player_type};
 use omsi_sim::human::avatar::AvatarInfo;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -76,8 +77,20 @@ impl App {
     /// Once a frame.
     pub(crate) fn frame_character(&mut self) {
         static SEEN: AtomicU64 = AtomicU64::new(0);
-        let wanted = character::is_avatar_id(&self.settings.driver_character);
-        character::choose_in(&self.settings.driver_character, &self.args.root);
+        static CHOSEN: parking_lot::Mutex<Option<(String, PathBuf, bool)>> =
+            parking_lot::Mutex::new(None);
+        let (pick, root) = (&self.settings.driver_character, &self.args.root);
+        let mut chosen = CHOSEN.lock();
+        let wanted = match chosen.as_ref().filter(|c| c.0 == *pick && c.1 == *root) {
+            Some(c) => c.2,
+            None => {
+                character::choose_in(pick, root);
+                let wanted = character::is_avatar_id(pick);
+                *chosen = Some((pick.clone(), root.clone(), wanted));
+                wanted
+            }
+        };
+        drop(chosen);
         // (another player's character is drawn too where the avatars are, not fetched for it)
         if (wanted || self.net.lan.is_some()) && look_for_avatars(wanted) {
             let text =

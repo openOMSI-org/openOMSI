@@ -4126,7 +4126,7 @@
 "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start": "Завантаженими лишаються тільки ваш тайл і вісім сусідніх, незалежно від дальності видимості: найменше пам’яті й роботи із завантаження. З наступного запуску"
 "Driver's character": "Персонаж водія"
 "The map's driver": "Водій карти"
-"Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)": "Ким ви є за кермом і пішки, також для інших гравців. Завжди одна з людей високої якості, хоч би як малювалися пасажири; вони завантажуються один раз (близько 250 МБ)"
+"Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)": "Ким ви є за кермом і пішки, також для інших гравців. Люди високої якості завантажуються один раз (близько 250 МБ)"
 "Downloading the characters (about 250 MB): yours appears when they are here": "Завантажуються персонажі (близько 250 МБ): ваш з'явиться, коли вони будуть тут"
 "Man": "Чоловік"
 "Woman": "Жінка"
