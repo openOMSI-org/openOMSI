@@ -144,7 +144,7 @@ impl Offscreen<'_> {
                 "condensation after {minutes} min, {people} aboard: {cabin:?} -> {:?}",
                 cabin.appearance()
             );
-            lighting.condensation = cabin.appearance();
+            lighting.condensation = cabin.appearance_with(settings.window_mist);
         }
         // OMSI_GLASS_WIND=<m/s>: the rain on the glass as the bus would meet it at that speed
         if let (Some(v), Some(p)) = (
