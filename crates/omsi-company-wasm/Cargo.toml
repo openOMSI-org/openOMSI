@@ -1,0 +1,15 @@
+[package]
+name = "omsi-company-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The rules of a company with several players (`omsi-campaign`) as a WebAssembly module, for the online service that keeps the companies."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anyhow.workspace = true
+omsi-campaign = { path = "../omsi-campaign" }
+serde.workspace = true
+serde_json.workspace = true

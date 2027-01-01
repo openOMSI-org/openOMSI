@@ -544,6 +544,10 @@ fn resolve_content(rel: &str) -> Result<PathBuf> {
     Ok(omsi_cfg::resolve_path(&root, rel))
 }
 
+pub fn is_installed(rel: &str) -> bool {
+    resolve_content(rel).is_ok_and(|p| omsi_cfg::vfs::is_file(&p))
+}
+
 /// The folders the lists are made of: the content folder first, then the archives used in
 /// place (mounted as folders), then the OMSI folder.
 fn bases() -> Vec<PathBuf> {

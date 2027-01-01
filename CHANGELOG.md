@@ -182,6 +182,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   loads, and the same bus stands at its start, as you left it: engine running or not, doors, dirt. Dents and
   a damaged engine do not come along. *Start the shift* goes straight there as before. A save made in the
   yard and opened from the launcher is a plain visit: *Drive on*, on the Career page, takes up the shift.
+- **Things to do in your depot**: beside the coffee machine in the offices, press `G` and a coffee is made for
+  you. The screen next to the departures tells you your shift.
+- **Steam on your profile**: the driver at the bottom left of the launcher shows whether you are signed in through
+  Steam, and the sign-in of the friends list is on the *Profile* page too.
 - **The sun over your depot keeps summer time**: on a summer day it stood an hour too high there.
 - **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
   avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
@@ -1055,6 +1059,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Mac: the question about your local network says why it is asked**: to find and join other players' sessions, and
+  for the remote cockpit on your phone or tablet.
 - **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while
   the picture is drawn.
 - **A shorter hitch when the police are called**: OMSI 2's police van is no longer read while the picture is drawn.

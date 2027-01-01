@@ -1,0 +1,81 @@
+# Companies
+
+A Cloudflare Worker that keeps the bus companies several players run together
+([the plan](../../docs/COMPANY_PLAN.md)). It keeps the books; it does not run the world, and nobody needs it for a
+company of their own in the career.
+
+**Not online yet.** `.github/workflows/services.yml` does not deploy it, and no game calls it.
+
+## Who asks
+
+A device is an Ed25519 key made on it. No password, and Steam is not needed. Every request carries the public key, the
+time and a signature over the path, the time and the body (`whoAsks` in `logic.js`): it cannot be changed, sent to
+another company, or used after five minutes.
+
+A player is one device or several (`players.js`). Their id in a company is a number drawn at random, never a key, so a
+device that was removed is nobody and cannot become the player again. A second device is added in one of two ways:
+
+* **Steam.** The launcher shows its sign-in of `services/friends`, and this Worker asks that one whose it is. The same Steam
+  account is the same player on every device, also when all others are lost.
+* **A code** from a device the player has: good once, for ten minutes. Whoever gets it becomes this player, so the
+  launcher has to say that it is for nobody else.
+
+A player can remove a device. With a Steam account linked, this needs the Steam sign-in, and it ends the sign-ins of
+the friends service on the other devices: a stolen one cannot come back with what it holds. Without Steam, whoever
+loses their only device loses their place, and a director can let them in again.
+
+Two members of a company cannot have names that look alike (`looks` in `crates/omsi-campaign/src/members.rs`), and
+the answer says which members signed in through Steam. It does not say with which account.
+
+## The rules
+
+They are the game's own (`crates/omsi-campaign`, built by `build.sh` as `rules.wasm`): roles and rights, joining,
+buses, contracts, money. An order has a number drawn by the game, so one sent twice counts once. What a
+member gets to see is decided there too (`Shared::seen_by`).
+
+One Durable Object for each company handles its requests one after the other: two members cannot buy the same bus.
+
+## Driving together
+
+A company has one room a map (`rooms.js`): an ordinary session that a member's game hosts. Who asks first opens it, the
+next get its code. The host's game says every minute that it is still there. A game that goes on with the room after its
+host left takes its place here at once; a room nobody speaks for is forgotten after two and a half minutes.
+
+## When something is reported
+
+Each name in a company has a button that writes an e-mail to the project, as for a player in a session. It names the
+company, and the member if it is about one. With the secret `MODERATE_TOKEN` (`wrangler secret put`), whoever answers it can look at the
+names, replace one, put a person out (`remove`), or delete the whole company (`close`):
+
+    curl https://companies.openomsi.org/v1/moderate -H "Authorization: Bearer $TOKEN" \
+      -d '{"company": "<number>", "do": "look"}'        # or "rename", with "member" or "bus": "<number>" for one;
+                                                         # "remove" with "member", or with "duty" for a shift; "close"
+
+Without the secret nobody can.
+
+## What it holds
+
+* **For each company**: its name, depots, buses, hired drivers, contracts, purse, the last 400 entries of its books, its
+  members and those who wait (the player's number, chosen name, role, day of joining), and the numbers of the last 1000 orders.
+* **For each map its members drive on now**: who hosts, how many they are, and the session's code, which can hold the host's
+  address as any code does. Only members are told it. It is deleted a few minutes after the room is over, and at once when that member leaves.
+* **For each player who linked a device**: the public keys and kinds of their devices with the day of last use, and the friends
+  service's number for their Steam account, not the SteamID. For everybody, the companies they are in. A player in no
+  company can have all of it deleted (`/v1/player/forget`); it goes by itself after two years without use. A company that
+  is deleted is taken off its members' lists at once.
+* A company is deleted at once when its last member leaves, and when nobody opened it for a year. Cloudflare can restore
+  a Durable Object's database for thirty days more.
+* The books keep the number of a member who has left, as long as their entries are among the last 400.
+* Cloudflare's rate limiter counts requests per address for a minute. To limit new companies and
+  requests to join, the Worker counts them per address for a day: a hash of the address with a random key, both
+  deleted within two days. Request logs are off (`wrangler.toml`).
+
+## Before it opens
+
+- [x] A way to report a name, and to take a company down.
+- [ ] A save of a company as a file, for its director.
+- [ ] The privacy page of the website names it.
+
+## Try it
+
+`node --test` tries who asks. `trial.mjs` runs the whole service in Cloudflare's own engine on this computer.

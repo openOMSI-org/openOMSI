@@ -342,3 +342,23 @@ fn a_host_whose_tunnel_comes_late_is_joined() {
         "maps/Late/global.cfg"
     );
 }
+
+#[test]
+fn a_late_host_is_found_by_its_short_code_even_when_that_is_posted_late() {
+    let host = RunningHost::start("maps/Test/global.cfg");
+    let tries = std::cell::Cell::new(0);
+    let found = looked_up(
+        " OPENOMSI-K7M4XY ",
+        || true,
+        |code| {
+            assert_eq!(code, "OPENOMSI-K7M4XY");
+            tries.set(tries.get() + 1);
+            (tries.get() > 1)
+                .then(|| host.address.clone())
+                .ok_or_else(|| "not posted".into())
+        },
+    );
+    assert_eq!(found.as_ref(), Ok(&host.address));
+    let gone = looked_up("X", || false, |_| Err("not posted".into()));
+    assert_eq!(gone, Err("not posted".into()), "nobody waits for it");
+}

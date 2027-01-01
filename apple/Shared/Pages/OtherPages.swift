@@ -256,6 +256,7 @@ struct ProfilePage: View {
             #endif
         } content: {
             driver
+            SteamSignIn()
             if let p = store.snapshot.profile {
                 Card {
                     HStack(spacing: 18) {
@@ -317,6 +318,7 @@ struct ProfilePage: View {
                         .buttonStyle(.secondary).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            SteamLine()
         }
     }
 

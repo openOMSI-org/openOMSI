@@ -20,8 +20,8 @@ export function speaker(note, cast) {
 
 export const initials = (name) => (name || '?').split(/\s+/).map((x) => [...x][0] || '').slice(0, 2).join('').toUpperCase();
 
-export function money(n, lang) {
-  return new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
+export function money(n, lang, { currency = 'EUR', rate = 1 } = {}) {
+  return new Intl.NumberFormat(lang, { style: 'currency', currency, maximumFractionDigits: 0 }).format(n * rate);
 }
 
 /** The mark in words, as the game says it. */

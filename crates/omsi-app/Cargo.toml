@@ -76,6 +76,7 @@ omsi-multiplayer-ui = { path = "../omsi-multiplayer-ui" }
 omsi-trip-ui = { path = "../omsi-trip-ui" }
 omsi-launcher-core = { path = "../omsi-launcher-core" }
 omsi-launcher-model = { path = "../omsi-launcher-model" }
+omsi-shared-company = { path = "../omsi-shared-company" }
 serde.workspace = true
 hashbrown.workspace = true
 parking_lot.workspace = true
