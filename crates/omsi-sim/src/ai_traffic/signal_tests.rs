@@ -772,7 +772,10 @@ fn a_stream_without_a_light_weaves_with_one_that_has_one() {
                 waits
             });
         }
-        println!("{len} m, light on {lit}: {at_red} at red, {at_green} at green");
         assert!(at_red > 20, "{len} m, light on {lit}: {at_red} went at red");
+        assert!(
+            at_green > 10,
+            "{len} m, light on {lit}: {at_green} went at green"
+        );
     }
 }

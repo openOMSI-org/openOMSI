@@ -1260,6 +1260,20 @@ fn check_visible_road_end(released_bus: bool) {
     );
 }
 
+#[test]
+fn a_car_drives_off_a_far_road_end_without_braking() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, net_of(vec![street(0.0, 0.0, 0.0, 100.0)], &[]));
+    t.viewer = Some(Viewer::lan_player(DVec3::new(0.0, -260.0, 0.0), 0.0));
+    let id = add_car(&mut t, &f, 0, 10.0, 0x123, Some(10.0));
+    for _ in 0..(22.0 / DT) as usize {
+        t.tick(DT, None);
+        let Some(c) = car(&t, id) else { return };
+        assert!(c.state.speed > 5.0, "slows down at {} m", c.state.s);
+    }
+    panic!("still there");
+}
+
 /// #2424: on a road of two lanes that ends (the map's edge) the cars drive straight on to
 /// the end and are taken off there - no lane changes, nobody steering off the road.
 #[test]
