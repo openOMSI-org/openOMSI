@@ -122,6 +122,8 @@ pub(crate) struct RunTrack {
     play: Option<std::time::Instant>,
     load: Value,
     memory: Vec<MemorySample>,
+    /// What each reading of the memory cost its frame (ms).
+    cost: Vec<f64>,
 }
 
 impl RunTrack {
@@ -141,11 +143,13 @@ impl RunTrack {
         });
         let second = play.elapsed().as_secs();
         if self.memory.last().is_none_or(|s| s.second < second) {
+            let t = std::time::Instant::now();
             self.memory.push(MemorySample {
                 second,
                 ram: crate::memory::process_memory(),
                 video: r.gpu_memory(scene).total(),
             });
+            self.cost.push(t.elapsed().as_secs_f64() * 1000.0);
         }
     }
 }
@@ -175,7 +179,7 @@ fn memory_summary(samples: &[MemorySample]) -> Value {
     json!({ "ram_mb": of(|s| s.ram), "video_mb": of(|s| Some(s.video)), "second_ram_video_mb": course })
 }
 
-/// The tiles that came after the first area: how long each took from being asked for, and what
+/// The tiles that came after the first area: how long each was missing, and what
 /// their upload cost the frames.
 fn tile_summary(st: &omsi_scene::tiles::Streamer) -> Value {
     let mut seconds: Vec<f64> = st.tile_seconds.iter().map(|&s| s as f64).collect();
@@ -247,6 +251,10 @@ pub(crate) fn report(
     summary["gpu_pass_ms"] = json!(gpu);
     summary["load"] = perf.track.load.clone();
     summary["memory"] = memory_summary(&perf.track.memory);
+    let mut cost = perf.track.cost.clone();
+    cost.sort_by(f64::total_cmp);
+    summary["memory"]["reading_ms"] =
+        json!({ "p50": omsi_bench::percentile(&cost, 0.5), "worst": cost.last() });
     summary["tiles"] = json!(run.streamer.map(tile_summary));
     summary["stages_by_frame_time"] = stages_by_frame_time(&perf.frame_times, &perf.frame_stages);
     if let (Some((c0, t0, f0)), Some(c1)) = (perf.cpu_mark, crate::startup::process_cpu_seconds()) {

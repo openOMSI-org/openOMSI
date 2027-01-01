@@ -93,7 +93,7 @@ Throw the runs away and start again if one of these is not true:
 | `p99_9_ms` | The slowest 0.1 %. At 60 FPS a minute has only 3 or 4 of them: look at it, do not decide on it |
 | `frames_over_50_ms`, `_100_ms`, `_250_ms` | Hitches the player sees; over 250 ms the game stands still |
 | `load.start_to_play_s` | From the start of the program to the first frame of play. With texture cache misses it is a first start |
-| `tiles` | The tiles that came after the first area: how long each took from being asked for (`p50_s`, `worst_s`), and the longest share of one frame (`worst_frame_ms`) |
+| `tiles` | The tiles that came after the first area: how long each was missing, from the moment it was in range (`p50_s`, `worst_s`), and the longest share of one frame (`worst_frame_ms`) |
 | `memory` | RAM and video memory, read once a second of play: highest, after the warm-up, at the end, and every ten seconds |
 | `main_thread_cpu_ms_per_frame` | The processor's work in the frame's own thread; steadier than FPS |
 | `stage_average_ms` | Time per part of the frame. `a.b` is a part of `a`: do not add them up |

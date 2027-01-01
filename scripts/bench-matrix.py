@@ -17,8 +17,9 @@ USAGE = """Measure several openOMSI builds in several scenes and print one table
 Every run goes through scripts/bench-window.sh (Berlin-Spandau, still camera, sound off,
 the same seed), so the original OMSI 2 install is needed ($OMSI_ROOT). Each run's summary
 is OUT_DIR/<label>-<scenario>-<run>.json; --report-only prints the table from them again, and
---pr-table the one for the pull request, with the first scenario's runs, the tiles from the
-"fly" runs and the first start from <label>-<scenario>-warmup.json where these files are there.
+--pr-table the one for the pull request, with the first scenario's runs and the tiles from the
+"fly" runs. Each build has a cache folder of its own, which a first run that does not count fills
+(<label>-<scenario>-warmup.json).
 The first LABEL is the reference the others are compared with. Compare builds of one
 machine only, and close everything else while it runs."""
 
@@ -33,8 +34,9 @@ SCENARIOS = {
 TIMES = {"night": "22:00"}
 
 
-def run(script: Path, binary: str, out: Path, scenario: str, seconds: int) -> None:
+def run(script: Path, binary: str, out: Path, scenario: str, seconds: int, cache: Path) -> None:
     env = dict(os.environ, BENCH_STILL="0" if scenario == "fly" else "1", BENCH_FLY="1" if scenario == "fly" else "0", BENCH_TIME=TIMES.get(scenario, "08:00"))
+    env["OMSI_CACHE_DIR"] = str(cache.resolve())
     out.with_suffix(".json").unlink(missing_ok=True)
     cmd = [str(script), binary, str(out), "plain", str(seconds), *SCENARIOS[scenario]]
     subprocess.run(cmd, env=env, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -63,10 +65,17 @@ def dig(value: object, *path: str) -> float | None:
     return value if isinstance(value, (int, float)) else None
 
 
+def empty_cache(run: dict) -> bool:
+    """Most textures had to be compressed: a first start, whatever the file is called."""
+    return (dig(run, "load", "texture_cache_misses") or 0) > (dig(run, "load", "texture_cache_hits") or 0)
+
+
 def pr_table(out_dir: Path, labels: list[str], scenario: str) -> None:
     runs = {label: collect(out_dir, label, scenario) for label in labels}
     flights = {label: collect(out_dir, label, "fly") for label in labels}
-    first = {label: [s for s in [summary(out_dir / f"{label}-{scenario}-warmup.json")] if s] for label in labels}
+    starts = {label: runs[label] + [s for s in [summary(out_dir / f"{label}-{scenario}-warmup.json")] if s] for label in labels}
+    first = {label: [s for s in starts[label] if empty_cache(s)] for label in labels}
+    later = {label: [s for s in runs[label] if not empty_cache(s)] for label in labels}
 
     def cell(rows: list[dict], *paths: tuple[str, ...], digits: int = 1, pick=mean) -> str:
         values = [[v for r in rows if (v := dig(r, *path)) is not None] for path in paths]
@@ -90,7 +99,7 @@ def pr_table(out_dir: Path, labels: list[str], scenario: str) -> None:
         "RAM, change from 15 s to the end (MB)": lambda b: change(runs[b], "ram_mb"),
         "Video memory, change from 15 s to the end (MB)": lambda b: change(runs[b], "video_mb"),
         "First start, empty cache (s)": lambda b: cell(first[b], ("load", "start_to_play_s")),
-        "Later starts (s)": lambda b: cell(runs[b], ("load", "start_to_play_s")),
+        "Later starts (s)": lambda b: cell(later[b], ("load", "start_to_play_s")),
         "New tile ready after, median / worst (s)": lambda b: cell(flights[b], ("tiles", "p50_s"), ("tiles", "worst_s"), digits=2),
         "Flight: frames over 50 / 100 / 250 ms": lambda b: cell(flights[b], *over),
     }
@@ -166,12 +175,12 @@ def main(argv: list[str] | None = None) -> int:
         pr_table(args.out_dir, [label for label, _ in builds], scenarios[0])
         return 0
     if not args.report_only:
-        for n in range(1, args.runs + 1):
+        for n in ["warmup", *range(1, args.runs + 1)]:
             for scenario in scenarios:
                 for label, binary in builds:
                     out = args.out_dir / f"{label}-{scenario}-{n}"
                     print(f"run {n}/{args.runs}: {label} {scenario}", file=sys.stderr, flush=True)
-                    run(script, binary, out, scenario, args.seconds)
+                    run(script, binary, out, scenario, args.seconds, args.out_dir / f"cache-{label}")
     report(args.out_dir, [label for label, _ in builds], scenarios)
     return 0
 

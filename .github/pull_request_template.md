@@ -17,7 +17,7 @@
 <!-- What is needed depends on the change (docs/PERFORMANCE_TESTING.md has every step):
 - Launcher, texts, documents, CI: write "No feature added, nothing here runs in a frame".
 - A fix that can affect a frame: "No feature added", and one line before and after with FPS, p99 and the frames over 50, 100 and 250 ms.
-- A new feature, or a change to rendering, loading or memory: the table. Do not type it, `python3 scripts/bench-matrix.py <folder> branch=- release=- 0.2.30=- --scenarios natural --pr-table` prints it.
+- A new feature, or a change to rendering, loading or memory: the table. Do not type it, `python3 scripts/bench-matrix.py <folder> branch=- release=- 0.2.30=- --scenarios natural --pr-table` prints it, with more rows than the one below: paste it in its place.
 - Something that loads or keeps data: also the memory at 2, 5 and 10 minutes.
 You cannot measure? Write "not measured" and ask for it. Never estimate. A repeatable FPS loss is fixed before the merge. -->
 
@@ -25,16 +25,9 @@ You cannot measure? Write "not measured" and ask for it. Never estimate. A repea
 |---|---|---|---|
 | Average FPS | | | |
 | Slowest 1 % of frames (p99, ms) | | | |
-| Slowest 0.1 % of frames (p99.9, ms) | | | |
 | Frames over 50 / 100 / 250 ms | | | |
 | Highest RAM (MB) | | | |
 | Highest video memory (MB) | | | |
-| RAM, change from 15 s to the end (MB) | | | |
-| Video memory, change from 15 s to the end (MB) | | | |
-| First start, empty cache (s) | | | |
-| Later starts (s) | | | |
-| New tile ready after, median / worst (s) | | | |
-| Flight: frames over 50 / 100 / 250 ms | | | |
 
 Machine, map and settings:
 
