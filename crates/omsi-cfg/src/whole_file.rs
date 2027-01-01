@@ -12,8 +12,16 @@ use std::sync::mpsc::{SendError, Sender, channel};
 
 /// Write `bytes` to `path` through a file beside it that is moved into place once it is
 /// complete; on any error the old file is left as it was and the half-written one removed.
+/// The new file has the permissions of the old one.
 pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let (file, tmp) = new_beside(path)?;
+    #[cfg(unix)]
+    if let Ok(old) = std::fs::metadata(path) {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = old.permissions().mode() & 0o777 | 0o600;
+        // (a phone's shared storage has no permissions to set)
+        let _ = file.set_permissions(std::fs::Permissions::from_mode(mode));
+    }
     publish(file, &tmp, path, bytes)
 }
 
@@ -96,6 +104,22 @@ mod tests {
             1,
             "no file left beside it"
         );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_written_again_keeps_its_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = dir("mode");
+        let p = d.join("server.cfg");
+        let mode = || std::fs::metadata(&p).unwrap().permissions().mode() & 0o777;
+        write_whole(&p, b"a").unwrap();
+        for wanted in [0o600, 0o640, 0o664] {
+            std::fs::set_permissions(&p, PermissionsExt::from_mode(wanted)).unwrap();
+            write_whole(&p, b"b").unwrap();
+            assert_eq!(mode(), wanted, "{:o}", mode());
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 

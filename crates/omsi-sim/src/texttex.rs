@@ -31,6 +31,8 @@ pub struct FontLibrary {
     index: Option<Vec<Font>>,
     /// The fonts of `root/Fonts` and no other (`only`).
     only_root: bool,
+    /// None of a session's or a protected pack's files (`unsealed`).
+    unsealed: bool,
 }
 
 /// Style words at the end of a font name ("churafont++ 32x8 Bold").
@@ -82,6 +84,17 @@ impl FontLibrary {
             root: root.to_path_buf(),
             index: None,
             only_root: false,
+            unsealed: false,
+        }
+    }
+
+    /// The fonts a picture kept on disk may be drawn with: none of a joined session's or a
+    /// protected pack's.
+    pub fn unsealed(&self) -> FontLibrary {
+        FontLibrary {
+            unsealed: true,
+            only_root: self.only_root,
+            ..FontLibrary::new(&self.root)
         }
     }
 
@@ -107,6 +120,9 @@ impl FontLibrary {
             } else {
                 omsi_cfg::content_dirs("Fonts")
             };
+            if self.unsealed {
+                dirs.retain(|d| !omsi_cfg::vfs::is_sealed(d));
+            }
             if dirs.is_empty() {
                 dirs.push(self.root.join("Fonts"));
             }
@@ -305,8 +321,14 @@ impl FontLibrary {
                 .parent()
                 .map(Path::to_path_buf)
                 .unwrap_or_else(|| self.root.join("Fonts"));
-            let alpha_path = omsi_cfg::resolve_path(&fonts_dir, &f.alpha);
-            let color_path = omsi_cfg::resolve_path(&fonts_dir, &f.bitmap);
+            let beside = |name: &str| {
+                let path = omsi_cfg::resolve_path(&fonts_dir, name);
+                if self.unsealed && omsi_cfg::vfs::is_sealed(&path) {
+                    return fonts_dir.join(name.trim());
+                }
+                path
+            };
+            let (alpha_path, color_path) = (beside(&f.alpha), beside(&f.bitmap));
             let alpha = self.decoded_image(alpha_path, decode)?;
             let (aw, ah) = (alpha.width, alpha.height);
             let color = match self.decoded_image(color_path, decode) {

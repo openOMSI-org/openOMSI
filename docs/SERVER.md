@@ -674,7 +674,7 @@ The start scripts `start.sh` and `start.cmd` are meant for services: they ask no
 ### Linux (systemd)
 
 1. Create a user for the server, for example `openomsi`, and unpack the server into `/opt/openomsi-server`.
-2. Run it once by hand to write `server.cfg`, then edit it.
+2. Run it once by hand to write `server.cfg`, then edit it. It holds the passwords: keep it to the server's user with `sudo chown openomsi server.cfg && sudo chmod 600 server.cfg`. The server keeps these permissions when it changes the file.
 3. Create `/etc/systemd/system/openomsi-server.service`:
 
 ```ini
