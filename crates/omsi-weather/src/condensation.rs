@@ -311,6 +311,14 @@ impl CabinAir {
             self.defrost,
         ]
     }
+
+    pub fn appearance_with(&self, mist: bool) -> [f32; 4] {
+        let mut shown = self.appearance();
+        if !mist {
+            shown[..3].fill(0.0);
+        }
+        shown
+    }
 }
 
 impl Default for CabinAir {
@@ -407,6 +415,14 @@ mod tests {
     fn a_full_bus_on_a_wet_autumn_evening_fogs_up() {
         let c = run(inputs(), 15.0);
         assert!(milky(&c, 1) > 0.5, "{c:?}");
+    }
+
+    #[test]
+    fn mist_switched_off_shows_clear_panes_and_keeps_the_defroster_reach() {
+        let mut c = run(inputs(), 15.0);
+        c.defrost = 0.4;
+        assert_eq!(c.appearance_with(true), c.appearance());
+        assert_eq!(c.appearance_with(false), [0.0, 0.0, 0.0, 0.4]);
     }
 
     #[test]
