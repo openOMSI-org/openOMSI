@@ -88,6 +88,8 @@ impl CpuSimulation {
         // own movement. Never reuse stale pedestrian collision buffers.
         self.people.strollers_into(&mut self.traffic.walkers);
         self.people.on_foot_into(&mut self.traffic.people);
+        let players = self.people.walkers_at.iter().map(|w| (w.0, w.1, false));
+        self.traffic.people.extend(players);
         self.traffic.advance(dt, None);
         self.people
             .tick_inner(dt, &*snapshot, None, Some(&self.traffic));
@@ -184,6 +186,15 @@ mod tests {
         host.step(1.0 / 60.0);
         assert!(host.traffic.walkers.is_empty());
         assert!(host.traffic.people.is_empty());
+    }
+
+    #[test]
+    fn traffic_knows_the_players_on_foot() {
+        let mut host = empty_simulation();
+        let (at, velocity) = (glam::DVec3::new(5.0, 6.0, 0.0), glam::DVec2::new(1.0, 0.0));
+        host.people.walkers_at.push((at, velocity));
+        host.step(1.0 / 60.0);
+        assert_eq!(host.traffic.people, [(at, velocity, false)]);
     }
 
     #[test]

@@ -7,6 +7,7 @@ pub mod radio;
 pub mod radio_fx;
 pub mod recorded;
 pub mod recording;
+pub mod siren;
 pub mod soundset;
 pub mod speech;
 pub mod spsc;
