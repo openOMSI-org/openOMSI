@@ -57,6 +57,17 @@ fn a_road_that_leaves_the_map_out_of_sight_gets_its_share() {
     net.map_tiles = Some(Arc::new([(0, 0), (-1, 1)].into_iter().collect()));
     net.compute_reach();
     assert_eq!(to_edge(&net), 0);
+    // (loaded with a street on it, then with none)
+    net.lanes[1].key = Some(LaneKey {
+        tile: (-1, 1),
+        id: 1,
+        path: 0,
+    });
+    net.tiles_loaded(&[(-1, 1)]);
+    assert_eq!(to_edge(&net), 0);
+    net.lanes[1].key = None;
+    net.tiles_loaded(&[(-1, 1)]);
+    assert!((25..75).contains(&to_edge(&net)), "{}", to_edge(&net));
     net.map_tiles = Some(Arc::new([(0, 0), (-1, 0)].into_iter().collect()));
     net.compute_reach();
     assert!((25..75).contains(&to_edge(&net)), "{}", to_edge(&net));

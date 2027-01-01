@@ -421,6 +421,7 @@ impl HostWorld {
                 network.extend(lanes, omsi_sim::traffic::LINK_TOLERANCE);
             }
         }
+        network.tiles_loaded(keys);
         network
     }
 

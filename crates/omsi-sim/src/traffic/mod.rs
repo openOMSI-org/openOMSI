@@ -89,7 +89,8 @@ pub struct Network {
     /// An ambient car taking this lane can only end up at a road end in view.
     /// Rebuilt at population time, independently of timetable routes and reach.
     pub visible_end: Vec<bool>,
-    /// The tiles the map has, loaded or not: a road that ends beside none of them leaves the map.
+    /// The tiles the map has, loaded or not, but those found without a street: a road that ends
+    /// beside none of them leaves the map.
     pub map_tiles: Option<std::sync::Arc<hashbrown::HashSet<(i32, i32)>>>,
     /// The map drives on the left (`global.cfg` `[lht]`): priority to the left, the
     /// oncoming lane on the right, turning right across the oncoming traffic.

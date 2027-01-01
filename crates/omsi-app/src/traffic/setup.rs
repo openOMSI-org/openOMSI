@@ -48,6 +48,7 @@ impl Traffic {
             log::info!("traffic: the map drives on the left");
         }
         net.link(1.5);
+        net.tiles_loaded(&lane_tiles);
         // which rail lane is tram track, railway or metro, and how fast its curves allow
         let rail_lanes = omsi_sim::rail::classify(
             &mut net,
@@ -238,6 +239,7 @@ impl Traffic {
             );
         }
         if !tiles.is_empty() {
+            self.sim.net.tiles_loaded(&tiles);
             self.sim.lane_tiles.extend(tiles);
             self.sim.lanes_generation += 1;
         }

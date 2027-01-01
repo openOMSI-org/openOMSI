@@ -192,6 +192,7 @@ pub fn apply_populated_update(
         .net
         .extend(signals.network.lanes, omsi_sim::traffic::LINK_TOLERANCE);
     sim.traffic.lanes_added(range.clone());
+    sim.traffic.net.tiles_loaded(&update.keys);
     for &key in &update.keys {
         sim.traffic.lane_tiles.insert(key);
     }

@@ -956,12 +956,36 @@ impl Network {
 
     /// How much farther than its end lane `i` counts as leading: 0 but where it leaves the map.
     pub(super) fn beyond(&self, i: usize) -> f32 {
-        let l = &self.lanes[i];
-        let ahead = || tile_at(l.end().truncate() + heading_dir(l.end_heading() as f64) * 30.0);
-        let off = l.kind == LaneKind::Street
-            && l.next.is_empty()
-            && (self.map_tiles.as_ref()).is_some_and(|tiles| !tiles.contains(&ahead()));
+        let off = (self.map_tiles.as_ref()).is_some_and(|tiles| {
+            (self.tile_past_end(i)).is_some_and(|ahead| !tiles.contains(&ahead))
+        });
         if off { OFF_THE_MAP } else { 0.0 }
+    }
+
+    /// The tile 30 m past the end of street lane `i`, if nothing goes on there.
+    fn tile_past_end(&self, i: usize) -> Option<(i32, i32)> {
+        let l = &self.lanes[i];
+        (l.kind == LaneKind::Street && l.next.is_empty())
+            .then(|| tile_at(l.end().truncate() + heading_dir(l.end_heading() as f64) * 30.0))
+    }
+
+    /// The lanes of `tiles` are all in: one without a street counts as off the map.
+    pub fn tiles_loaded(&mut self, tiles: &[(i32, i32)]) {
+        let Some(known) = &mut self.map_tiles else {
+            return;
+        };
+        let streets = self.lanes.iter().filter(|l| l.kind == LaneKind::Street);
+        let used: hashbrown::HashSet<_> = streets.filter_map(|l| l.key.map(|k| k.tile)).collect();
+        let empty = |t: &(i32, i32)| known.contains(t) && !used.contains(t);
+        let empty: Vec<_> = tiles.iter().copied().filter(empty).collect();
+        if empty.is_empty() {
+            return;
+        }
+        std::sync::Arc::make_mut(known).retain(|t| !empty.contains(t));
+        if (0..self.lanes.len()).any(|i| self.tile_past_end(i).is_some_and(|t| empty.contains(&t)))
+        {
+            self.update_reach();
+        }
     }
 
     /// Are there lanes of the map tile `p` lies on?
