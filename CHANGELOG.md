@@ -1072,8 +1072,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **No bright patch with hard edges on a misted windscreen** (Enhanced): with the saloon lights on, their light
-  drew a pale shape with straight, stepped edges on the misted glass. The mist now takes that light evenly.
 - **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
   whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
   picture now darkens only a little.

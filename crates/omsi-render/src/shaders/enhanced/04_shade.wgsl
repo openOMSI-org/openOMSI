@@ -1317,8 +1317,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             // some 15 % of the light back, Briscoe and Galvin 1991)
             let back = 0.3;
             let lit_street = avg_e / PI * pre;
-            // (the lamps' light by way of the lining only: their shadow tiles drew hard steps on the film)
-            let lit_cabin = cab_e * CAB_AMBIENT / PI * pre + cabin_light / cabin_vis * CABIN_FILL;
+            let lit_cabin = cab_e * CAB_AMBIENT / PI * pre + cabin_light;
             let milky = lit_street * (1.0 - back) + lit_cabin * back;
             let veil = 0.5 * fog;
             let a3 = a2 + (1.0 - a2) * veil;
