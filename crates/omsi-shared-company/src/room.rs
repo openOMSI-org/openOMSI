@@ -197,7 +197,7 @@ impl Room {
         if text("role") != "host"
             || code.is_empty()
             || !(self.hosted.is_empty() || self.hosted == session)
-            || !(self.joined.is_empty() || self.goes_on)
+            || !(self.joined.is_empty() || !self.hosted.is_empty() || self.goes_on)
         {
             return None;
         }
@@ -317,6 +317,11 @@ mod tests {
             (&json!("A1"), &json!(2))
         );
         assert!(room.close().is_none(), "somebody is still there");
+        room.goes_on = false;
+        assert!(
+            room.look(&next, NOW, at + SAY_EVERY).is_some(),
+            "a later no does not hide the room this game has"
+        );
         room.look(&status("host", "B2", 0), NOW, at);
         assert_eq!(room.close().unwrap()["session"], "B2");
     }
