@@ -179,3 +179,36 @@ fn virtual_tow_in_multi_part_chain_passes_no_drive_or_brake() {
         assert!((c.brake - towed_ty.def.rolling_resistance).abs() < 1e-3);
     }
 }
+
+#[test]
+fn a_towed_bus_without_scripts_of_its_own_turns_its_own_wheels() {
+    let lead_ty = Arc::new(solo_bus_type("scripted_lead", None, None));
+    let mut unscripted = solo_bus_type("unscripted", None, None);
+    unscripted.program = program_of("unscripted", "", "M_Wheel\n");
+    let mut sharing = solo_bus_type("sharing", None, None);
+    sharing.def.script_share = true;
+    for towed in [unscripted, sharing] {
+        assert!(!crate::vehicle::car_run::uses_place_in_train(&towed));
+        let mut towing = flat_bus(lead_ty.clone());
+        towing.attach_virtual_trailer(Arc::new(towed));
+        let gap = f64::from(12.0 + 2.0 * VIRTUAL_COUPLER_REACH);
+        towing.trailers[0].set_pose(DVec3::new(0.0, -gap, 0.0), 0.0);
+        towing.set_var("Wheel_Rotation_0_L", 1000.0);
+        for _ in 0..240 {
+            towing.rigid.as_mut().unwrap().friction = 0.85;
+            towing.set_var("M_Wheel", 8000.0);
+            towing.set_controls(crate::Controls {
+                steering: 0.5,
+                ..Default::default()
+            });
+            towing.update(1.0 / 60.0);
+        }
+        let part = &towing.trailers[0];
+        let turned = part.run_var("Wheel_Rotation_0_L").unwrap();
+        assert!((1.0..500.0).contains(&turned.abs()), "turned {turned}");
+        assert!(part.run_var("Wheel_RotationSpeed_1_R").unwrap().abs() > 1.0);
+        let lead_steer = towing.var("Axle_Steering_0_L").unwrap();
+        let steer = part.run_var("Axle_Steering_0_L").unwrap();
+        assert!(steer.abs() > 0.001 && (steer - lead_steer).abs() > 0.001);
+    }
+}

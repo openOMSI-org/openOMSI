@@ -2,49 +2,18 @@ use super::trailer::{AxleVarIds, TrailerPart, part_speed};
 use super::*;
 
 impl AxleVarIds {
-    pub(super) fn refresh_for_run(
-        &mut self,
-        prog: &Arc<Program>,
-        names: &HashMap<String, omsi_script::VarId>,
-        axles: usize,
-    ) {
-        let key = (Arc::as_ptr(prog) as usize, names.len());
-        if self.made_for == Some(key) {
-            return;
-        }
-        let sides = |f: &dyn Fn(&str) -> Option<omsi_script::VarId>| ["L", "R"].map(f);
-        let n = 0..axles;
-        self.rotation = n
-            .clone()
-            .map(|k| sides(&|side| prog.var(&format!("Wheel_Rotation_{k}_{side}"))))
-            .collect();
-        self.rotation_speed = n
-            .clone()
-            .map(|k| sides(&|side| prog.var(&format!("Wheel_RotationSpeed_{k}_{side}"))))
-            .collect();
-        self.suspension = n
-            .clone()
-            .map(|k| sides(&|side| prog.var(&format!("Axle_Suspension_{k}_{side}"))))
-            .collect();
-        self.steering = n
-            .clone()
-            .map(|k| sides(&|side| prog.var(&format!("Axle_Steering_{k}_{side}"))))
-            .collect();
-        self.surface = n
-            .clone()
-            .map(|k| sides(&|side| prog.var(&format!("Axle_SurfaceID_{k}_{side}"))))
-            .collect();
-        self.spring_factor = n
-            .map(|k| {
-                ["L", "R"].map(|side| {
-                    omsi_script::compile::with_lower(
-                        &format!("Axle_Springfactor_{k}_{side}"),
-                        |lower| names.get(lower).copied(),
-                    )
+    pub(super) fn claim_in(&mut self, run: &mut super::CarRun, axles: usize) {
+        let mut claim = |prefix: &str| {
+            (0..axles)
+                .map(|k| {
+                    ["L", "R"].map(|side| Some(run.claim_var(&format!("{prefix}_{k}_{side}"))))
                 })
-            })
-            .collect();
-        self.made_for = Some(key);
+                .collect()
+        };
+        self.rotation = claim("Wheel_Rotation");
+        self.rotation_speed = claim("Wheel_RotationSpeed");
+        self.suspension = claim("Axle_Suspension");
+        self.steering = claim("Axle_Steering");
     }
 }
 
@@ -106,8 +75,6 @@ impl TrailerPart {
         let Some(run) = self.run.as_deref_mut() else {
             return;
         };
-        self.own_axle_ids
-            .refresh_for_run(&run.prog, &run.names, self.axle_count);
         let (def, axle_long, kappa, reversed) =
             (&self.ty.def, self.axle_long, self.kappa, self.reversed);
         if let Some(body) = &self.body {
@@ -154,8 +121,6 @@ impl TrailerPart {
         let Some(run) = self.run.as_deref_mut() else {
             return;
         };
-        self.own_axle_ids
-            .refresh_for_run(&run.prog, &run.names, self.axle_count);
         for (a, sides) in travel {
             if let Some(ids) = self.own_axle_ids.suspension.get(a) {
                 for (id, c) in ids.iter().zip(sides) {

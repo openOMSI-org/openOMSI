@@ -758,7 +758,7 @@ impl TrailerPart {
             coupled_at: [true, false],
             swing: None,
             joint_side: Vec3::ZERO,
-            runs_itself: super::car_run::uses_place_in_train(&ty),
+            runs_itself: virtual_coupled || super::car_run::uses_place_in_train(&ty),
             run: None,
             saved: None,
             script_textures: Vec::new(),
@@ -1384,6 +1384,9 @@ impl TrailerPart {
                 }
                 let mut run =
                     super::CarRun::start(&self.ty, main, place, &mut self.script_textures);
+                if self.virtual_coupled {
+                    self.own_axle_ids.claim_in(&mut run, self.axle_count);
+                }
                 super::car_state::take_saved(&mut self.saved, &mut run);
                 let slot_of =
                     |n: &str| omsi_script::compile::with_lower(n, |k| run.names.get(k).copied());
