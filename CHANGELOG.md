@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
+  when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
+  nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*
+  gives you a short summary for Discord or GitHub. When no answer helps, *Report on GitHub* opens an issue with
+  the report and the end of the log already in it. The message after a crash leads there too.
 - **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
   at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
   its own blue lights or siren uses those. In a shared session the other players see and hear it too.
@@ -182,6 +187,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   loads, and the same bus stands at its start, as you left it: engine running or not, doors, dirt. Dents and
   a damaged engine do not come along. *Start the shift* goes straight there as before. A save made in the
   yard and opened from the launcher is a plain visit: *Drive on*, on the Career page, takes up the shift.
+- **Things to do in your depot**: beside the coffee machine in the offices, press `G` and a coffee is made for
+  you. The screen next to the departures tells you your shift.
+- **Steam on your profile**: the driver at the bottom left of the launcher shows whether you are signed in through
+  Steam, and the sign-in of the friends list is on the *Profile* page too.
 - **The sun over your depot keeps summer time**: on a summer day it stood an hour too high there.
 - **Your depot has surroundings**: a street runs past the gate and round a bend at both ends, with a bus stop,
   avenue trees and parked cars. Across it stand a haulier with trailers at the loading bays, offices, a garage
@@ -733,6 +742,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   25 % more frames at the wheel on a laptop with an RTX 3050 Ti, and some 10 % in the rain.
 - **No more jerk when the rain starts**: the game no longer stands still for a quarter of a second
   while it writes its prepared shaders to the disk.
+- **Fewer jerks while driving**: the picture no longer stops while the sounds of a new kind of bus or the clothes
+  of a new passenger are read. The passenger appears a moment later instead. Scenery with many
+  textures, a stadium for example, comes into view without a jerk too.
 - **Windows: a shorter first start after an update** with DirectX 12: a shader used in several places is compiled
   once. On the same laptop the map was ready after 22 seconds instead of 36.
 - **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
@@ -1055,6 +1067,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **iPhone and iPad: the message after a game that closed shows once**: it came up twice and had to be closed
+  twice.
+- **Mac: the question about your local network says why it is asked**: to find and join other players' sessions, and
+  for the remote cockpit on your phone or tablet.
 - **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while
   the picture is drawn.
 - **A shorter hitch when the police are called**: OMSI 2's police van is no longer read while the picture is drawn.

@@ -77,6 +77,10 @@ def main():
     beat = [0.75 + 0.25 * math.sin(2 * math.pi * 4.5 * i / s) for i in range(n)]
     water = mix(noise(n, 0.75, 0.12), noise(n, 0.18, 0.01, seed=9))
     save("wash.wav", loop(mix([a * b for a, b in zip(water, beat)], hum(n, [(98, 0.08), (196, 0.05)])), s // 4))
+    n = int(4.2 * s)
+    swell = [min(1, i / (0.3 * s), (n - i) / (0.4 * s)) for i in range(n)]
+    pour = [a * (0 if i < 1.2 * s else 1) for i, a in enumerate(noise(n, 0.5, 0.1, seed=5))]
+    save("coffee.wav", [a * b for a, b in zip(mix(hum(n, [(100, 0.5), (201, 0.3), (402, 0.1)]), pour), swell)], 0.5)
 
 
 main()

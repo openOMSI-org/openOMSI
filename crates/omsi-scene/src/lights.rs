@@ -3,7 +3,9 @@
 
 use crate::{LightSwitch, World};
 use glam::{DVec3, Vec3};
-use omsi_render::{Corona, LightMode, Lighting, PointLight, Scene};
+use omsi_render::{
+    Corona, LightMode, LightPictures, LightPicturesComing, Lighting, PointLight, Renderer, Scene,
+};
 
 use omsi_sim::{Daylight, VehicleInstance};
 
@@ -969,41 +971,113 @@ pub fn star_texture_id() -> u16 {
 
 /// Upload the pictures this renderer has not been handed yet (those asked for since the
 /// last frame; all of them for a new renderer).
-pub fn upload_corona_textures(renderer: &mut omsi_render::Renderer) {
-    let (taken, cookies_taken) = renderer.pictures_taken();
-    let pending = {
-        let g = CORONA_TEXTURES.lock().unwrap_or_else(|e| e.into_inner());
-        match g.as_ref() {
-            Some(t) => t.listed.get(taken..).unwrap_or_default().to_vec(),
-            None => return,
-        }
-    };
-    let taken = taken + pending.len();
-    for (id, source) in pending {
-        let (path, decoded) = match source {
-            CoronaSource::File(path) => (path.clone(), omsi_texture::decode_file(&path)),
-            CoronaSource::Memory { path, bytes } => {
-                (path.clone(), omsi_texture::decode_bytes(&bytes, &path))
-            }
+pub fn upload_corona_textures(renderer: &mut Renderer) {
+    let wanted = WantedPictures::of(renderer.pictures_taken());
+    if !wanted.is_empty() {
+        hand_over(renderer, &wanted.decode(), wanted.taken);
+    }
+}
+
+/// The same for a window: a worker decodes the pictures, and they are handed over in a
+/// later frame.
+pub fn upload_corona_textures_when_read(renderer: &mut Renderer) {
+    if let Some(coming) = renderer.pictures_coming() {
+        let (read, taken) = (coming.read.clone(), coming.taken);
+        let Some(pictures) = read.get() else {
+            return;
         };
-        match decoded {
-            Ok(img) => renderer.set_corona_texture(id, &img),
-            Err(e) => log::warn!("corona picture {}: {e}", path.display()),
+        renderer.set_pictures_coming(None);
+        hand_over(renderer, pictures, taken);
+    }
+    let wanted = WantedPictures::of(renderer.pictures_taken());
+    if wanted.is_empty() {
+        return;
+    }
+    let coming = LightPicturesComing {
+        taken: wanted.taken,
+        read: Default::default(),
+    };
+    let read = coming.read.clone();
+    let worker = std::thread::Builder::new()
+        .name("light pictures".into())
+        .spawn(move || {
+            omsi_cfg::par::lower_thread_priority();
+            let pictures =
+                std::panic::catch_unwind(|| wanted.decode()).unwrap_or_else(|_| LightPictures {
+                    cookies: wanted.cookies.iter().map(|c| (c.0, None)).collect(),
+                    ..Default::default()
+                });
+            let _ = read.set(pictures);
+        });
+    match worker {
+        Ok(_) => renderer.set_pictures_coming(Some(coming)),
+        Err(_) => upload_corona_textures(renderer),
+    }
+}
+
+fn hand_over(renderer: &mut Renderer, pictures: &LightPictures, taken: (usize, usize)) {
+    for (id, img) in &pictures.coronas {
+        renderer.set_corona_texture(*id, img);
+    }
+    for (id, img) in &pictures.cookies {
+        renderer.set_cookie_picture(*id, img.as_ref());
+    }
+    renderer.set_pictures_taken(taken);
+}
+
+/// The numbered pictures a renderer has not been handed yet.
+struct WantedPictures {
+    coronas: Vec<(u16, CoronaSource)>,
+    cookies: Vec<(u16, std::path::PathBuf)>,
+    taken: (usize, usize),
+}
+
+impl WantedPictures {
+    fn of((coronas_taken, cookies_taken): (usize, usize)) -> WantedPictures {
+        let coronas = CORONA_TEXTURES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|t| t.listed.get(coronas_taken..).unwrap_or_default().to_vec())
+            .unwrap_or_default();
+        let cookies = COOKIE_PICTURES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|c| c.1.get(cookies_taken..).unwrap_or_default().to_vec())
+            .unwrap_or_default();
+        WantedPictures {
+            taken: (coronas_taken + coronas.len(), cookies_taken + cookies.len()),
+            coronas,
+            cookies,
         }
     }
-    // (and the `[spotlight_cookie]` pictures: see `cookie_picture_id`)
-    let cookies = COOKIE_PICTURES
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .map(|c| c.1.get(cookies_taken..).unwrap_or_default().to_vec())
-        .unwrap_or_default();
-    renderer.set_pictures_taken((taken, cookies_taken + cookies.len()));
-    for (id, path) in cookies {
-        match omsi_texture::decode_file(&path) {
-            Ok(img) => renderer.set_cookie_picture(id, &img),
-            Err(e) => log::warn!("spotlight cookie picture {}: {e}", path.display()),
+
+    fn is_empty(&self) -> bool {
+        self.coronas.is_empty() && self.cookies.is_empty()
+    }
+
+    /// A picture that cannot be read is left out: its corona keeps the standard glow.
+    fn decode(&self) -> LightPictures {
+        let mut out = LightPictures::default();
+        for (id, source) in &self.coronas {
+            let (path, decoded) = match source {
+                CoronaSource::File(path) => (path, omsi_texture::decode_file(path)),
+                CoronaSource::Memory { path, bytes } => {
+                    (path, omsi_texture::decode_bytes(bytes, path))
+                }
+            };
+            match decoded {
+                Ok(img) => out.coronas.push((*id, img)),
+                Err(e) => log::warn!("corona picture {}: {e}", path.display()),
+            }
         }
+        for (id, path) in &self.cookies {
+            let img = omsi_texture::decode_file(path)
+                .inspect_err(|e| log::warn!("spotlight cookie picture {}: {e}", path.display()));
+            out.cookies.push((*id, img.ok()));
+        }
+        out
     }
 }
 
@@ -1126,6 +1200,26 @@ mod traffic_headlight_brightness_tests {
 #[cfg(test)]
 mod scoped_corona_cache_tests {
     use super::*;
+
+    #[test]
+    fn a_broken_picture_does_not_keep_the_others_from_being_handed_over() {
+        let mut bmp =
+            b"BM\x3a\0\0\0\0\0\0\0\x36\0\0\0\x28\0\0\0\x01\0\0\0\x01\0\0\0\x01\0\x18\0".to_vec();
+        bmp.resize(54, 0);
+        bmp.extend([0x10, 0x20, 0x30, 0]);
+        let memory = |bytes: &[u8]| CoronaSource::Memory {
+            path: "lamp.bmp".into(),
+            bytes: bytes.into(),
+        };
+        let wanted = WantedPictures {
+            coronas: vec![(1, memory(b"no picture")), (2, memory(&bmp))],
+            cookies: vec![(2, "/nowhere/beam.bmp".into())],
+            taken: (2, 1),
+        };
+        let read = wanted.decode();
+        assert_eq!(read.coronas.iter().map(|c| c.0).collect::<Vec<_>>(), [2]);
+        assert!(matches!(read.cookies[..], [(2, None)]));
+    }
 
     #[test]
     fn scoped_images_deduplicate_by_bytes_and_survive_their_virtual_path() {

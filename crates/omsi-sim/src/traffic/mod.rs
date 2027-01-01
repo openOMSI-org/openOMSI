@@ -20,6 +20,9 @@ mod network;
 mod quiet;
 mod rail_points;
 mod sight;
+pub mod slope_load;
+#[cfg(test)]
+mod slope_load_tests;
 mod stop_signs;
 pub use quiet::on_quiet_way;
 use quiet::quiet_ways;
@@ -52,6 +55,7 @@ pub use lights::{
 };
 #[cfg(test)]
 use sight::stopping_speed;
+pub use slope_load::LoadPhysics;
 pub use walk_path::PathFooting;
 
 /// The whole network.

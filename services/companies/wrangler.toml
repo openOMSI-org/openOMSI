@@ -1,0 +1,38 @@
+# The companies of openOMSI (see README.md beside this file).
+name = "openomsi-companies"
+main = "worker.js"
+compatibility_date = "2026-08-01"
+routes = [{ pattern = "companies.openomsi.org", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+
+# (Cloudflare's request logs would hold addresses the service promises not to keep)
+[observability]
+enabled = false
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "5744"
+simple = { limit = 60, period = 60 }
+
+[[durable_objects.bindings]]
+name = "COMPANY"
+class_name = "Company"
+
+[[durable_objects.bindings]]
+name = "DOOR"
+class_name = "Door"
+
+[[durable_objects.bindings]]
+name = "PLAYERS"
+class_name = "Everybody"
+
+# (services/friends: it asks Steam who somebody is)
+[[durable_objects.bindings]]
+name = "FRIENDS"
+class_name = "Book"
+script_name = "openomsi-friends"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Company", "Door", "Everybody"]
