@@ -1059,6 +1059,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
+  the old one, with the new trip's stops and times on it. It now says that it is reading.
+- **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
+  the 3D picture of the bus is prepared, that picture is drawn with OpenGL, and left out if it happens again. Your
+  graphics settings stay as they are; choosing another *Graphics API* or a new version tries again.
 - **Mac: the question about your local network says why it is asked**: to find and join other players' sessions, and
   for the remote cockpit on your phone or tablet.
 - **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while

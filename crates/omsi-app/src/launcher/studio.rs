@@ -1,6 +1,7 @@
 //! The preview's renderer, made on a thread of its own: its shaders take seconds on a first
 //! start, and the bus is read meanwhile.
 
+use super::driver_guard::{Guard, Way};
 use super::showroom::Showroom;
 use crate::startup::BUILD_STACK;
 use omsi_render::{RenderOptions, Renderer};
@@ -59,7 +60,17 @@ impl Studio {
         }
         self.take_made(options, showroom);
         if self.renderer.is_none() && self.making.is_none() && self.error.is_none() {
-            self.making = Some(make(options));
+            let guard = cfg!(target_os = "android").then(Guard::new);
+            match guard.as_ref().map_or(Way::Usual, Guard::way) {
+                Way::LeftOut => {
+                    log::warn!(
+                        "launcher preview: left out, the graphics driver ends the app on it"
+                    );
+                    self.options = Some(options);
+                    self.error = Some("the graphics driver failed".into());
+                }
+                way => self.making = Some(make(options, way, guard)),
+            }
         }
         if self.renderer.is_none() && self.error.is_none() {
             showroom.read_ahead(self.gpu.as_ref());
@@ -145,7 +156,7 @@ impl Studio {
     }
 }
 
-fn make(options: RenderOptions) -> Making {
+fn make(options: RenderOptions, way: Way, guard: Option<Guard>) -> Making {
     let (opened_tx, opened) = channel();
     let (done_tx, done) = channel();
     let spawned = std::thread::Builder::new()
@@ -153,8 +164,14 @@ fn make(options: RenderOptions) -> Making {
         .stack_size(BUILD_STACK)
         .spawn(move || {
             crate::startup::as_urgent_as_the_main_thread();
-            let made = omsi_render::catch(|| build(options, &opened_tx))
+            if let Some(g) = &guard {
+                g.begin();
+            }
+            let made = omsi_render::catch(|| build(options, way, &opened_tx))
                 .unwrap_or_else(|| Err(anyhow::anyhow!("the graphics driver failed")));
+            if let Some(g) = &guard {
+                g.end();
+            }
             let _ = done_tx.send(made.map_err(|e| format!("{e:#}")));
         });
     if let Err(e) = spawned {
@@ -170,8 +187,13 @@ fn make(options: RenderOptions) -> Making {
     }
 }
 
-fn build(options: RenderOptions, opened: &Sender<Gpu>) -> anyhow::Result<Renderer> {
-    let instance = crate::graphics_instance();
+fn build(options: RenderOptions, way: Way, opened: &Sender<Gpu>) -> anyhow::Result<Renderer> {
+    let instance = if way == Way::OpenGl {
+        log::warn!("launcher preview: on OpenGL, the app ended twice on the usual one");
+        crate::startup::opengl_instance()
+    } else {
+        crate::graphics_instance()
+    };
     let format = Some(wgpu::TextureFormat::Rgba8UnormSrgb);
     pollster::block_on(async {
         let made = Renderer::open_with(&instance, None, format, options).await?;

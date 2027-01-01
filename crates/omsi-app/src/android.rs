@@ -75,7 +75,9 @@ fn android_main(app: AndroidApp) {
         }
     }
     init_log();
-    omsi_platform::crash_reports::set_system_ends(system_ends());
+    let ends = system_ends();
+    crate::launcher::driver_guard::settle(&ends);
+    omsi_platform::crash_reports::set_system_ends(ends);
     rescue_update();
     // the content folder (mods, archives, screenshots): on the shared storage when the
     // app may write there, else in the app's own folder on it

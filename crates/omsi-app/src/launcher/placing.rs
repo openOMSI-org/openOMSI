@@ -67,6 +67,7 @@ pub(super) fn preview_worked(dir: &Path, version: &str, bus: &str) {
 pub(crate) fn clear_placing_mark() {
     let _ = std::fs::remove_file(placing_mark());
     let _ = std::fs::remove_file(ahead_mark());
+    super::driver_guard::clear_mark();
 }
 
 #[cfg(test)]
