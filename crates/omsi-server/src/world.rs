@@ -446,8 +446,31 @@ impl HostWorld {
                 lanes.extend(made);
             }
         }
+        let signs = self.stop_signs(&root, key, &tile);
+        omsi_sim::traffic::mark_stop_signs(&mut lanes, &signs);
         self.data.snapshot().map.closures.mark(&mut lanes);
         Some(lanes)
+    }
+
+    fn stop_signs(&mut self, root: &Path, key: (i32, i32), tile: &Tile) -> Vec<(DVec3, f64)> {
+        let origin = DVec2::new(key.0 as f64 * tile_size(), key.1 as f64 * tile_size());
+        let all = || tile.objects.iter().chain(&tile.attach_objects);
+        let is_sign = |file: &str| omsi_sim::traffic::is_stop_sign(file);
+        let mut signs = Vec::new();
+        if all().any(|o| is_sign(&o.file)) {
+            let objects: HashMap<_, _> = all().map(|o| (o.id, o)).collect();
+            let mut poses = HashMap::new();
+            for o in all().filter(|o| is_sign(&o.file)) {
+                signs.extend(self.scenery_pose(root, key, tile, &objects, &mut poses, o, 0));
+            }
+        }
+        for row in &tile.spline_attachments {
+            if is_sign(&row.file) && row_stands(row, &tile.splines) {
+                let placed = tile_row_objects(row, &tile.splines, origin, Some(&self.index));
+                signs.extend(placed.into_iter().map(|(_, o)| o.pose));
+            }
+        }
+        signs.iter().map(|p| (p.pos, p.heading())).collect()
     }
 
     /// Link the nearby CPU lanes into the very same traffic network type used
@@ -595,7 +618,8 @@ mod tests {
         std::fs::write(root.join("junction.sco"), format!("{light}{path}")).unwrap();
         let spline = "[spline]\n0\nroad.sli\n10\n0\n0\n0\n0\n0\n0\n50\n0\n10\n10\n0\n0\n0\n0\n0\n";
         let row = "junction.sco\n20\n0\n0\n0\n5\n0\n0\n0\n20\n20\n1\n0\n";
-        let master = format!("[version]\n14\n{spline}[splineAttachement]\n0\n{row}");
+        let sign = "[splineAttachement]\n0\nSigns\\stop.sco\n30\n0\n4\n0\n5\n0\n0\n0\n0\n0\n0\n0\n";
+        let master = format!("[version]\n14\n{spline}[splineAttachement]\n0\n{row}{sign}");
         let rest = format!("[version]\n14\n{spline}[splineAttachement_repeater]\n0\n0\n0\n{row}");
         std::fs::write(map.join("tile_0_0.map"), master).unwrap();
         std::fs::write(map.join("tile_1_0.map"), rest).unwrap();
@@ -609,6 +633,8 @@ mod tests {
             .map(|l| l.points[0].y.round())
             .collect();
         assert_eq!(starts, [5.0, 25.0, 5.0, 25.0]);
+        let stops: Vec<_> = network.lanes.iter().map(|l| l.stop_sign).collect();
+        assert_eq!(stops, [true, false, false, false]);
         for lane in &network.lanes {
             let climb = lane.points.last().unwrap().z - lane.points[0].z;
             assert!((climb - 1.0).abs() < 0.05, "{climb}");
