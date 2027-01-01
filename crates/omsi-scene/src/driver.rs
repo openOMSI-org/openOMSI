@@ -479,18 +479,16 @@ impl DriverFigure {
         Self::new_with(world, renderer, scene, v, ty)
     }
 
-    /// The driver as another game has them (LAN): the figure it names by its `.hum` file
-    /// (`hum`: relative to the installation, as `omsi_net::human_path` checked the name that
-    /// came over the network), else one of the map's as `new` picks.
+    /// The driver as another game has them (LAN): the figure it names, already read
+    /// (`character::ready_figure`), else one of the map's as `new` picks.
     pub fn new_named(
         world: &crate::World,
         renderer: &Renderer,
         scene: &mut Scene,
         v: &impl DriverCar,
-        hum: Option<&str>,
+        named: Option<Arc<HumanType>>,
         pick: u64,
     ) -> Option<DriverFigure> {
-        let named = hum.and_then(|rel| named_type(&world.root, rel));
         let ty = named.or_else(|| driver_type(world, pick))?;
         Self::new_with(world, renderer, scene, v, ty)
     }
