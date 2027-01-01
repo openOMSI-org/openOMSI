@@ -218,6 +218,7 @@ flags! {
     OMSI_DAY_AIR: Text, Test, Once, "-", "haze,angstrom[,height,strat]: fix the day's air (twilight colours) instead of the varying one.";
     OMSI_DEBUG_AI_WIDE: Bool, Debug, Use, "off", "Log every tenth of a second an AI car standing over 1.5 m beside its way.";
     OMSI_DEBUG_ANIM: Text, Debug, Once, "-", "Log the animations of the meshes whose file name contains this text.";
+    OMSI_DEBUG_ANIMALS: Bool, Debug, Frame, "off", "Log where the animals around the viewer are, every few seconds.";
     OMSI_DEBUG_BOARDS: Bool, Debug, Use, "off", "Log boarding at bus stops.";
     OMSI_DEBUG_CABLES: Bool, Debug, Use, "off", "Log every control cable value a train car reads when it changes.";
     OMSI_DEBUG_CAMERA: Num, Debug, Once, "1", "Camera arm log: 1 the types and what stops the arm, 2 also every frame.";

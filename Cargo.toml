@@ -19,6 +19,7 @@ members = [
     "crates/omsi-content",
     "crates/omsi-texture",
     "crates/omsi-geometry",
+    "crates/omsi-animals",
     "crates/omsi-render",
     "crates/omsi-sim",
     "crates/omsi-htmlengine",

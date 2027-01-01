@@ -1,0 +1,10 @@
+[package]
+name = "omsi-animals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The animals of the street: how they move and what they look like, made from code"
+
+[dependencies]
+omsi-geometry = { path = "../omsi-geometry" }
+glam.workspace = true

@@ -448,6 +448,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
 | Breath in the cold (`cold_breath`) | below about 7 °C the breath of people outside shows within 25 m, thicker the colder it is | on, off on a phone |
+| Pigeons (`pigeons`) | small flocks on the pavements near you by day, more of them in a warm town, that fly off when a bus or you come near | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |

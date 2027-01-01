@@ -35,6 +35,7 @@
 //! to make the renderer calls themselves, so that the renderer sees the same calls in the
 //! same order.
 
+pub(crate) mod animals;
 pub(crate) mod digest;
 pub(crate) mod lan;
 pub(crate) mod people;
@@ -66,6 +67,7 @@ pub(crate) use traffic::apply_traffic;
 pub(crate) struct SimView {
     pub(crate) traffic: TrafficView,
     pub(crate) people: PeopleView,
+    pub(crate) animals: omsi_scene::animals::Animals,
     /// The other LAN players' vehicles as drawn and heard (`lan::apply_lan`).
     pub(crate) lan: lan::LanView,
 }

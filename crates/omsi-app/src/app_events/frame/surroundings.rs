@@ -287,6 +287,23 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                 cam.position,
                 &vehicles,
             );
+            view_sync::animals::step(
+                &mut cx.gfx.gfx.sim_view.animals,
+                if *cx.clock.paused { 0.0 } else { dt },
+                cx.common.settings,
+                &view_sync::animals::Street {
+                    world: w,
+                    net: cx.traffic.traffic.as_ref().map(|t| &t.sim.net),
+                    people: cx.people.humans.as_ref(),
+                    weather: wt,
+                    sun: daylight.altitude_deg,
+                    eye: cam.position,
+                    on_foot: cx.view.view == "foot",
+                },
+                &vehicles,
+                cx.gfx.renderer.as_ref(),
+                scene,
+            );
         }
         drop(vehicles);
         traffic::signals::blue_lights(cx.traffic.traffic.as_mut(), scene, cam);

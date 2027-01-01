@@ -874,6 +874,40 @@ impl Offscreen<'_> {
         }
     }
 
+    /// The animals around the eye, as the window moves them.
+    pub(super) fn animals_step(&mut self) {
+        let (args, dt) = (self.args, self.dt);
+        let eye = eye_camera(
+            args,
+            self.traffic.as_ref(),
+            self.player.as_ref(),
+            &self.camera,
+        );
+        let sun = omsi_sim::Daylight::compute(&self.run_clock, self.envir.as_ref());
+        let vehicles = steps::light_vehicles(
+            self.player.as_ref(),
+            self.traffic.as_ref(),
+            &self.remotes_off,
+        );
+        view_sync::animals::step(
+            &mut self.sim_view.animals,
+            dt,
+            &self.settings,
+            &view_sync::animals::Street {
+                world: &self.world,
+                net: self.traffic.as_ref().map(|t| &t.sim.net),
+                people: self.humans_off.as_ref(),
+                weather: &self.weather,
+                sun: sun.altitude_deg,
+                eye: eye.position,
+                on_foot: false,
+            },
+            &vehicles,
+            Some(&self.renderer),
+            &mut self.scene,
+        );
+    }
+
     /// The LAN session's step (with the clock a host tells the others).
     pub(super) fn lan_step(&mut self) {
         let (args, dt) = (self.args, self.dt);
