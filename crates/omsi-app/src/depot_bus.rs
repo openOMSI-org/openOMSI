@@ -82,9 +82,27 @@ pub(crate) struct DepotIds {
     /// The one that is loading, to stand in the world.
     pub(crate) parking: Option<String>,
     pub(crate) leaving: Option<crate::app_impl::depot_leave::Leaving>,
+    keeping: Option<std::thread::JoinHandle<()>>,
 }
 
 impl DepotIds {
+    /// Write into the depot beside the drive, one after the other.
+    pub(crate) fn keep(&mut self, write: impl FnOnce() + Send + 'static) {
+        let before = self.keeping.take();
+        let new = std::thread::Builder::new().name("depot-wear".into());
+        let run = move || {
+            before.map(std::thread::JoinHandle::join);
+            write();
+        };
+        self.keeping = (new.spawn(run))
+            .inspect_err(|e| log::warn!("depot: no thread to write it on: {e}"))
+            .ok();
+    }
+
+    pub(crate) fn kept(&mut self) {
+        self.keeping.take().map(std::thread::JoinHandle::join);
+    }
+
     /// The AI's car `car` stands in the world again as the vehicle `uid`.
     pub(crate) fn taken_back(&mut self, car: u64, uid: u64) {
         if let Some(k) = self.given.iter().position(|g| g.0 == car) {
@@ -174,6 +192,7 @@ pub(crate) fn outing_since(
         tickets: c.tickets.0 - base.tickets,
         takings: c.tickets.1 - base.takings,
         crashes: c.crashes[0] - base.crashes,
+        began: base.began,
     }
 }
 

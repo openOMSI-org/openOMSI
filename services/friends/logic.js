@@ -147,6 +147,12 @@ export class Friends {
     return known.account;
   }
 
+  async signOutOthers(token, now) {
+    const id = await this.whose(token, now);
+    if (id) this.sql.exec("DELETE FROM tokens WHERE account = ? AND hash <> ?", id, await sha256(String(token)));
+    return id;
+  }
+
   async signOut(token) { this.sql.exec("DELETE FROM tokens WHERE hash = ?", await sha256(String(token))); }
 
   account(id) { return this.one("SELECT * FROM accounts WHERE id = ?", id); }

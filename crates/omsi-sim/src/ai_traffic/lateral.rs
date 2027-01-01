@@ -265,12 +265,10 @@ impl TrafficSim {
             } else {
                 // going round what stands in the way: the lane beside, else the other
                 // half of the road. With `OMSI_AI_YIELD_OUT_CHANGE` or recklessness enabled,
-                // a bus indicating out of its stop may prompt an immediate lane change; only
-                // this game's player is known to be signalling, and `can_merge` keeps every
-                // player's bus out of the lane moved into. Otherwise it stops and lets the
-                // bus out.
-                let let_out = sc.player.filter(|_| sc.player == self.player);
-                let let_out = let_out.and_then(|p| self.letting_out(i, &p));
+                // a bus indicating out of its stop may prompt an immediate lane change, and
+                // `can_merge` keeps every player's bus out of the lane moved into. Otherwise
+                // it stops and lets the bus out.
+                let let_out = sc.player.and_then(|p| self.letting_out(i, &p));
                 let yield_out = let_out.filter(|_| {
                     (self.yield_out_lane_change || self.recklessness > 0.0)
                         && sc.lead.is_some_and(|(_, who)| who == Some(usize::MAX))
@@ -642,6 +640,11 @@ impl TrafficSim {
                         c.wait = (c.wait - car.sideways.signalled).max(0.0);
                     }
                     c.length = c.length.min((left - c.wait * hyp.speed) * 0.85).max(8.0);
+                }
+                if let (Some(room), Some(c)) = (self.incident_room(i), hyp.change)
+                    && c.wait * hyp.speed + c.length * 0.4 > room
+                {
+                    hyp.start_bypass(&self.net, to, dir);
                 }
             }
             ChangeKind::Required(Need::TurnLane) => {

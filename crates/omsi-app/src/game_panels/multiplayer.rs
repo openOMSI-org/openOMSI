@@ -246,7 +246,10 @@ pub(super) fn click(app: &mut crate::App, id: &str) {
                 app.connect_room(&short_code::completed(&target));
             }
         }
-        "confirm" => app.net.room.accept = true,
+        "confirm" => {
+            omsi_shared_company::room::leave();
+            app.net.room.accept = true;
+        }
         "back" => app.net.room.cancel(),
         "reconnect" => app.reconnect_room(),
         "offline" => app.net.room.leave = true,

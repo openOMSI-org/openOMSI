@@ -256,6 +256,7 @@ struct ProfilePage: View {
             #endif
         } content: {
             driver
+            SteamSignIn()
             if let p = store.snapshot.profile {
                 Card {
                     HStack(spacing: 18) {
@@ -278,6 +279,7 @@ struct ProfilePage: View {
                     StatTile(icon: "ticket.fill", value: "\(Int(p.tickets))", label: "tickets sold")
                     StatTile(icon: "banknote.fill", value: String(format: "%.2f", p.cash), label: "takings")
                     StatTile(icon: "exclamationmark.triangle.fill", value: "\(p.crashes)", label: "crashes")
+                    StatTile(icon: "camera.fill", value: "\(p.speed_cameras ?? 0)", label: "speed cameras")
                     StatTile(icon: "figure.walk", value: "\(p.hurt)", label: "pedestrians hurt")
                     StatTile(icon: "bus.fill", value: "\(Int(p.rating_driving)) %", label: "driving")
                     StatTile(icon: "person.2.fill", value: "\(Int(p.rating_comfort)) %", label: "comfort")
@@ -316,6 +318,7 @@ struct ProfilePage: View {
                         .buttonStyle(.secondary).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            SteamLine()
         }
     }
 
@@ -546,6 +549,7 @@ struct ModsPage: View {
         PageScroll("Mods", subtitle: "A bus, a map, scenery, a whole OMSI folder - as a folder or a .zip, .7z or .rar. The original OMSI 2 folder is never written to.") {
             TwoColumns(rightWidth: 360) {
                 installed
+                ModSetsCard()
                 if let w = store.snapshot.mods?.waiting, !w.isEmpty {
                     Card("Waiting for their bus", hint: "Packs installed before the bus they belong to: they go in once it is there.") {
                         ForEach(w, id: \.self) { Text($0).font(.inter(14)).foregroundStyle(Theme.text2) }
@@ -593,6 +597,7 @@ struct ModsPage: View {
             }
         }
         .onAppear { store.act("mods") }
+        .modifier(ModSetReading())
         .onDrop(of: dropTypes, isTargeted: $dropOver, perform: drop)
         .fileImporter(isPresented: $choosingHofs, allowedContentTypes: [UTType(filenameExtension: "hof") ?? .data], allowsMultipleSelection: true, onCompletion: addHofs)
         .confirm("Delete this mod?", item: $removing) { m in
@@ -768,8 +773,8 @@ struct ModsPage: View {
                 if store.snapshot.mod_busy == m.id {
                     ProgressView().controlSize(.small).tint(Theme.accent)
                 } else {
-                    Toggle("", isOn: Binding(get: { m.enabled }, set: { store.act("mod_toggle", ["id": m.id, "on": $0]) })).labelsHidden().toggleStyle(.launcher)
-                    Button { askRemoval(m) } label: { Image(systemName: "trash") }
+                    Toggle("", isOn: Binding(get: { m.enabled }, set: { store.act("mod_toggle", ["id": m.id, "on": $0]) })).labelsHidden().toggleStyle(.launcher).disabled(ModSetsModel.shared.busy)
+                    Button { askRemoval(m) } label: { Image(systemName: "trash") }.disabled(ModSetsModel.shared.busy)
                         .buttonStyle(.launcher(.ghost, small: true)).help("Delete this mod (asks first; switch it off instead to keep it)")
                 }
             }

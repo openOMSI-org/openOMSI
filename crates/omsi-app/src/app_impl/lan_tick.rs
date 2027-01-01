@@ -16,6 +16,7 @@ impl App {
         let walker = self.walker_pose();
         let radio_keyed = self.voice_radio_keyed();
         self.tell_took_parked(dt);
+        let figure = self.told_figure();
         let Some(lan) = self.net.lan.as_mut() else {
             self.gfx.sim_view.lan.stop_freetex();
             // (the session is over: voice chat with it)
@@ -84,10 +85,7 @@ impl App {
             radio_keyed,
             collisions: self.settings.player_collisions && !self.paused,
             waving: driver.is_some_and(|d| d.waving()),
-            // (the character they chose from the first moment on, not the map's driver who sits
-            // there while it is read)
-            figure: crate::driver::character::told()
-                .or_else(|| driver.map(|d| d.human_type().def.path.clone())),
+            figure,
             drawn: self.world.is_some() && self.renderer.is_some() && self.scene.is_some(),
             struggling: self.gfx.sim_view.lan.struggling(),
         };
@@ -307,6 +305,17 @@ impl App {
 
     /// The parts of the `lan` stage (ms: setup, send, shared world, mirror audio, receive,
     /// apply, admin and voice), for OMSI_PROFILE and the benchmark (`lan.*`).
+    /// The figure the others see this player as: the chosen one, else the driver at the wheel,
+    /// else the one walking. (The chosen one from the first moment on, not the map's driver who
+    /// sits there while it is read.)
+    fn told_figure(&self) -> Option<std::path::PathBuf> {
+        let driver = self.player.as_ref().and_then(|p| p.driver.as_ref());
+        let walking = || self.session.on_foot.as_ref()?.figure.as_ref();
+        crate::driver::character::told()
+            .or_else(|| driver.map(|d| d.human_type().def.path.clone()))
+            .or_else(|| walking().map(|f| f.def.path.clone()))
+    }
+
     fn lan_profile(&mut self, ms: [f64; 7]) {
         use crate::profile_keys::ProfKey as K;
         let keys = [
@@ -435,6 +444,12 @@ impl App {
             if self.settings.lan_player_teleport {
                 self.tell_teleport_policy();
             }
+            return;
+        }
+        let score = self.heir_score();
+        let heirs = &mut self.net.succession.heirs;
+        let heard = |lan| heirs.on_command(lan, from, text, score);
+        if self.net.lan.as_mut().is_some_and(heard) {
             return;
         }
         if from == 1 && self.parked_answer(text) {
@@ -731,29 +746,10 @@ impl omsi_lan::host::LanHost for AppLanHost<'_> {
         }
         vehicle.apply_paint_vars(scheme);
         // the coupled sections of an articulated bus (drawn by the view as they are attached)
-        let mut lead = ty.clone();
-        let mut lead_rev = false;
-        let mut seen = vec![lead.def.path.clone()];
-        for _ in 0..crate::spawn::MAX_COUPLED_PARTS {
-            let Some((path, rev)) = crate::spawn::next_coupled(&lead.def, lead_rev, true) else {
-                break;
-            };
-            if crate::spawn::chain_has_part(&seen, &path) {
-                break;
-            }
-            match omsi_sim::VehicleType::load(&args.root, &path) {
-                Ok(t) => {
-                    let t = std::sync::Arc::new(t);
-                    vehicle.attach_trailer_ex(t.clone(), rev);
-                    seen.push(path);
-                    lead = t;
-                    lead_rev = rev;
-                }
-                Err(e) => {
-                    log::warn!("LAN: rear section {}: {e}", path.display());
-                    break;
-                }
-            }
+        let rear = omsi_lan::remote_load::rear_of(&ty)
+            .unwrap_or_else(|| crate::spawn::load_coupled_types(&args.root, ty));
+        for (part, reversed) in rear {
+            vehicle.attach_trailer_ex(part, reversed);
         }
         crate::traffic::load_part_fonts(&fonts, &mut vehicle);
         (vehicle, hof)

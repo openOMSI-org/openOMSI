@@ -1,0 +1,17 @@
+[package]
+name = "omsi-shared-company"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The player's side of the companies several players run together: their key, the service, the duty driven"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+ureq.workspace = true
+ring.workspace = true
+base64 = "0.23"
+getrandom = "0.4"
+omsi-launcher-core = { path = "../omsi-launcher-core" }
+omsi-cfg = { path = "../omsi-cfg" }

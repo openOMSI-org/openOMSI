@@ -1,6 +1,6 @@
 //! Every price and every rate of the career, in one place.
 
-use super::{Campaign, Difficulty};
+use super::{Difficulty, Firm};
 use serde::Serialize;
 
 pub const OWNER_SAVINGS: i64 = 9_000;
@@ -36,6 +36,7 @@ pub const SECOND_DEPOT: i64 = 20_000;
 pub const DEPOT_RENT: i64 = 90;
 pub const DEPOT_PLACES: u32 = 3;
 pub const DEPOT_MAX: u32 = 20;
+pub const DEPOT_NAME: usize = 48;
 
 pub const TRAINING: i64 = 400;
 pub const LOAN_WEEK: f64 = 0.05;
@@ -91,11 +92,15 @@ pub struct Prices {
     pub inspection: i64,
     pub repair_point: i64,
     pub credit: i64,
+    pub currency: &'static str,
+    /// What an amount is multiplied by to be shown.
+    pub rate: f64,
+    pub currencies: Vec<&'static str>,
 }
 
 impl Prices {
-    pub fn of(c: &Campaign) -> Prices {
-        let workshop = c.firm.as_ref().is_some_and(|f| f.has_workshop());
+    pub fn of(firm: Option<&Firm>) -> Prices {
+        let (rate, currency) = firm.map_or((1.0, "EUR"), Firm::currency);
         Prices {
             place: PLACE,
             workshop: WORKSHOP,
@@ -104,12 +109,11 @@ impl Prices {
             training: TRAINING,
             wash: WASH,
             inspection: INSPECTION,
-            repair_point: if workshop {
-                REPAIR_POINT / 2
-            } else {
-                REPAIR_POINT
-            },
-            credit: c.firm.as_ref().map_or(0, |f| f.credit()),
+            repair_point: firm.map_or(REPAIR_POINT, Firm::repair_point),
+            credit: firm.map_or(0, Firm::credit),
+            currency,
+            rate,
+            currencies: super::currencies().collect(),
         }
     }
 }

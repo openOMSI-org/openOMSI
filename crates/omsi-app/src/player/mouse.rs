@@ -32,11 +32,57 @@ impl Player {
         Some(i)
     }
 
+    pub(crate) fn pick_control_in(
+        &self,
+        origin: DVec3,
+        dir: Vec3,
+        spread: f32,
+        occlude: bool,
+        outside: bool,
+    ) -> Option<(ClickTarget, Option<String>, f32)> {
+        let reach = self.reach_for(origin, dir, occlude);
+        if let Some((i, centre)) = pick_in(&self.vehicle, origin, dir, spread, reach, outside)
+            && (centre || !occlude || !self.control_hidden(origin, dir, None, i))
+        {
+            let m = &self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index];
+            let big = self
+                .vehicle
+                .ty
+                .mesh_bounds
+                .get(i)
+                .is_some_and(|b| b.1 > 0.45);
+            let label = (!big).then(|| m.mouse_event.clone()).flatten();
+            return Some((
+                ClickTarget::Bus(i),
+                label,
+                control_distance(&self.vehicle, None, i, origin, dir),
+            ));
+        }
+        let ((ti, i), centre) =
+            pick_trailer_in(&self.vehicle, origin, dir, spread, reach, outside)?;
+        if !centre && occlude && self.control_hidden(origin, dir, Some(ti), i) {
+            return None;
+        }
+        let t = &self.vehicle.trailers[ti];
+        let label = t.ty.model.meshes[t.ty.meshes[i].def_index]
+            .mouse_event
+            .clone();
+        Some((
+            ClickTarget::Trailer(ti, i),
+            label,
+            control_distance(&self.vehicle, Some(ti), i, origin, dir),
+        ))
+    }
+
     /// How far along a ray a switch of the bus or its coupled parts can be reached: from
     /// outside (`occlude_controls`) up to the nearest part, walls and windows alike; from the
     /// cab without limit (see [`reach_into`]).
     fn reach(&self, origin: DVec3, dir: Vec3) -> Reach {
-        let (dir, outside) = (dir.normalize_or_zero(), self.occlude_controls);
+        self.reach_for(origin, dir, self.occlude_controls)
+    }
+
+    fn reach_for(&self, origin: DVec3, dir: Vec3, outside: bool) -> Reach {
+        let dir = dir.normalize_or_zero();
         let v = &self.vehicle;
         let mut reach = reach_into(
             &v.ty,
@@ -288,31 +334,14 @@ impl Player {
         dir: Vec3,
         spread: f32,
     ) -> (Option<(String, bool)>, bool) {
-        if let Some(i) = self.pick(origin, dir, spread) {
-            let def = &self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index];
-            if let Some(ev) = def.mouse_event.clone() {
-                // a whole panel that can be dragged into place (the VDV dashboard's
-                // `VDV_position`) is no switch to name: its name covered the whole cockpit
-                // (the hand still shows over it, a door leaf or the steering column)
-                let big = self
-                    .vehicle
-                    .ty
-                    .mesh_bounds
-                    .get(i)
-                    .map(|b| b.1 > 0.45)
-                    .unwrap_or(false);
-                if big {
-                    return (None, true);
-                }
-                return (Some((ev, true)), true);
-            }
-        }
-        if let Some((ti, i)) = self.pick_trailer(origin, dir, spread) {
-            let trailer = &self.vehicle.trailers[ti];
-            let def = &trailer.ty.model.meshes[trailer.ty.meshes[i].def_index];
-            if let Some(ev) = def.mouse_event.clone() {
-                return (Some((ev, true)), true);
-            }
+        if let Some((_, label, _)) = self.pick_control_in(
+            origin,
+            dir,
+            spread,
+            self.occlude_controls,
+            self.drawn_outside,
+        ) {
+            return (label.map(|ev| (ev, true)), true);
         }
         (self.hovered_body_part(origin, dir), false)
     }
@@ -773,6 +802,32 @@ impl ClickTarget {
             ClickTarget::Control(_) => 0,
         }
     }
+}
+
+fn control_distance(
+    vehicle: &omsi_sim::VehicleInstance,
+    trailer: Option<usize>,
+    i: usize,
+    origin: DVec3,
+    dir: Vec3,
+) -> f32 {
+    let (ty, pos, xf) = match trailer {
+        None => (
+            &vehicle.ty,
+            vehicle.position,
+            vehicle.mesh_local_transform(i),
+        ),
+        Some(ti) => {
+            let t = &vehicle.trailers[ti];
+            (&t.ty, t.position, t.mesh_local_transform(i))
+        }
+    };
+    let o = (origin - pos).as_vec3();
+    omsi_geometry::ray_mesh(o, dir.normalize_or_zero(), &ty.meshes[i].data, &xf)
+        .filter(|&t| t >= 0.0)
+        .unwrap_or_else(|| {
+            o.distance(xf.transform_point3(ty.mesh_bounds.get(i).map_or(Vec3::ZERO, |b| b.0)))
+        })
 }
 
 /// Whether `ev` is a flag-style momentary key whose flag a zero `_drag` clears after the

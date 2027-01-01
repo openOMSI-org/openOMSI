@@ -1,0 +1,40 @@
+# The Workers in services/ use each other's files, and the companies' one the game's own rules
+# (crates/omsi-campaign). Nothing is deployed here: that is services.yml.
+name: Services tests
+
+on:
+  pull_request:
+    paths:
+      - "services/**"
+      - "crates/omsi-campaign/**"
+      - "crates/omsi-company-wasm/**"
+      - ".github/workflows/services_test.yml"
+
+concurrency:
+  group: services-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - name: Rules of every service
+        run: node --test services/*/*.test.mjs
+      - name: The company service, whole, in Cloudflare's local engine
+        working-directory: services/companies
+        run: |
+          ./build.sh
+          npm install --no-save --no-package-lock miniflare@4.20260730.0
+          node trial.mjs

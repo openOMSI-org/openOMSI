@@ -461,11 +461,7 @@ impl State {
                     Some(p.stamp)
                 };
                 if changed || installed {
-                    if self.loading_content {
-                        self.reload_content = true;
-                    } else {
-                        self.load_content();
-                    }
+                    self.load_content();
                     self.load_mods();
                 }
                 for pid in self.open_logs.clone() {

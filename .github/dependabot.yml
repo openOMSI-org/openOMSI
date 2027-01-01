@@ -51,6 +51,9 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "windows-core"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # mimalloc 3 ignores the `v2` feature the game is built with (#2484): it is moved to by hand
+      - dependency-name: "mimalloc"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

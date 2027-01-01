@@ -180,6 +180,7 @@ impl TrafficSim {
         self.stats_before();
         self.cars.iter_mut().for_each(|c| c.tail = body_tail(c));
         self.find_joiners();
+        self.step_incidents();
         self.update_lane_closures();
         self.berths_begin_step();
         self.greeting_flashes(dt);
@@ -233,6 +234,7 @@ impl TrafficSim {
         self.set_visibility();
         let t_par = std::time::Instant::now();
         self.step_bodies(dt, &mut frames);
+        self.step_speed_cameras(dt);
         self.cars_hit_cars(dt);
         self.tick_split = [
             (t_plan - t_start).as_secs_f64(),
@@ -639,16 +641,28 @@ impl TrafficSim {
         // the indicator towards the traffic (left, or right on a left-hand-traffic map),
         // remembered across the dark half of the lamps' cycle
         let out_side = if self.net.left_hand { 2 } else { 1 };
-        self.player_signal_age = if self.player_blinker == out_side {
-            0.0
-        } else {
-            self.player_signal_age + dt
+        let signal = |(age, time): (f32, f32), on: bool| {
+            let age = if on { 0.0 } else { age + dt };
+            (age, if age < 1.0 { time + dt } else { 0.0 })
         };
-        self.player_signalling = if self.player_signal_age < 1.0 {
-            self.player_signalling + dt
-        } else {
-            0.0
+        // (a bus that indicates and stays for long is not waited for: it is passed)
+        let goes = |(age, time): (f32, f32), b: &PlayerBox| {
+            age <= 1.0 && b.4.abs() <= 3.0 && (time <= 20.0 || b.4.abs() >= 0.3)
         };
+        let own = (self.player_signal_age, self.player_signalling);
+        let own = signal(own, self.player_blinker == out_side);
+        (self.player_signal_age, self.player_signalling) = own;
+        self.pulling_out.clear();
+        self.pulling_out.extend(player.filter(|p| goes(own, p)));
+        let mut others_signal = HashMap::new();
+        for (id, b) in others.iter().filter(|(id, _)| *id < 0xFFF0_0000) {
+            let before = self.others_signal.get(id).copied();
+            let on = self.other_blinkers.get(id) == Some(&out_side);
+            let now = signal(before.unwrap_or((f32::MAX, 0.0)), on);
+            others_signal.insert(*id, now);
+            self.pulling_out.extend(Some(*b).filter(|b| goes(now, b)));
+        }
+        self.others_signal = others_signal;
         // the player's vehicle and the LAN players' on the lanes, for the right of way (the
         // rear sections and the vehicles placed by hand stand, they do not come)
         let mut users: Vec<WayUser> = Vec::new();
@@ -1213,7 +1227,7 @@ impl TrafficSim {
         let people = for_people.map(|x| x.0);
         // a car that has just left its parking space waits a moment before pulling out
         let parked_wait = (self.cars[i].pull_out > 0.0).then(|| self.cars[i].state.front + 0.1);
-        // the player's bus indicating out of its stop. Once the lane change for it has begun
+        // a player's bus indicating out of its stop. Once the lane change for it has begun
         // (`OMSI_AI_YIELD_OUT_CHANGE` or recklessness, as in `lateral`), holding the car here
         // would brake it in the middle of the move; otherwise it keeps back until the bus is
         // clear.
@@ -1221,8 +1235,9 @@ impl TrafficSim {
         let let_out = if early_out && self.cars[i].state.change.is_some_and(|c| c.bypass) {
             None
         } else {
-            self.player
-                .and_then(|p| self.letting_out(i, &p))
+            (self.pulling_out.iter())
+                .filter_map(|p| self.letting_out(i, p))
+                .reduce(f32::min)
                 .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
         };
         // a trolleybus on the wire of the opposite direction has no current: it brakes gently to
@@ -1350,7 +1365,7 @@ impl TrafficSim {
                 && l.next.is_empty()
                 && d + l.length() < 150.0
                 && (!self.cars[i].is_bus() || self.cars[i].gone)
-                && !self.unseen(l.end(), 4.0, |_| false)
+                && !self.every_eye(|v| v.clears_road_end(l.end(), 4.0))
         });
         // the end of the way: a timetable bus at the end of its trip drives on as
         // ordinary traffic until it is out of sight; a dead end is a place to stop
@@ -1736,7 +1751,8 @@ impl TrafficSim {
             high_beam: self.greeting_flash.lit(car.id),
             at_station: car.at_station() as i32,
             at_station_side: car.at_station_side(),
-            priority_warning,
+            // (the police sound it all the way to an accident)
+            priority_warning: priority_warning || self.police.drives_to_call(car.id),
             engine_off: car
                 .bus
                 .as_ref()

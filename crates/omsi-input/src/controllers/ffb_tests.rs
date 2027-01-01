@@ -1459,3 +1459,30 @@ fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
         "expected negative steering force, got {force}"
     );
 }
+
+#[test]
+fn script_force_and_resistance_control_wheel_output() {
+    let f = super::FfInput {
+        on: true,
+        kmh: 0.0,
+        script_resistance: Some(0.0),
+        dt: 0.016,
+        ..Default::default()
+    };
+    let no_drag = super::wheel_force(&f, 0.0, -0.05, &mut 0.0, 1.0, 0.0);
+    assert_eq!(no_drag, 0.0);
+
+    let f_full = super::FfInput {
+        script_resistance: Some(1.0),
+        ..f
+    };
+    let full_drag = super::wheel_force(&f_full, 0.0, -0.05, &mut 0.0, 1.0, 0.0);
+    assert!(full_drag < -0.05);
+
+    let f_override = super::FfInput {
+        script_force: Some(0.6),
+        ..f
+    };
+    let forced = super::wheel_force(&f_override, 0.0, 0.0, &mut 0.0, 1.0, 0.0);
+    assert!((forced - 0.6).abs() < 1e-5);
+}

@@ -14,6 +14,7 @@ sha2.workspace = true
 omsi-launcher-core = { path = "../omsi-launcher-core" }
 omsi-company = { path = "../omsi-company" }
 omsi-campaign = { path = "../omsi-campaign" }
+omsi-shared-company = { path = "../omsi-shared-company" }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-timetable = { path = "../omsi-timetable" }
 # (the version the release was built as: OPENOMSI_VERSION, as the game's)
@@ -30,4 +31,4 @@ ureq.workspace = true
 # the friends list (friends.rs)
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 base64 = "0.23"
-getrandom = "0.3"
+getrandom = "0.4"

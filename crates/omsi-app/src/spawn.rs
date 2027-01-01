@@ -37,7 +37,7 @@ pub(crate) fn player_bus_path(root: &Path, bus: &str) -> Result<PathBuf> {
     }
 }
 
-pub(crate) use omsi_vehicle::vehicle::{MAX_COUPLED_PARTS, chain_has_part, next_coupled};
+pub(crate) use omsi_sim::vehicle::load_coupled_types;
 
 /// Load the `[couple_back]` chain behind `vehicle` (articulated rear sections, trailers),
 /// each file resolved from the folder of the part before it in whichever content root
@@ -48,63 +48,6 @@ pub(crate) fn load_coupled_parts(
 ) -> Vec<Arc<omsi_sim::VehicleType>> {
     let loaded = load_coupled_types(root, vehicle.ty.clone());
     attach_coupled_types(vehicle, loaded)
-}
-
-/// The `[couple_back]` chain behind `lead` read from its files, each part with whether it
-/// is turned round: no vehicle, VM or scene is touched, so a worker thread can read it.
-fn load_coupled_types(
-    root: &Path,
-    mut lead: Arc<omsi_sim::VehicleType>,
-) -> Vec<(Arc<omsi_sim::VehicleType>, bool)> {
-    let mut parts = Vec::new();
-    let mut lead_rev = false;
-    let mut seen = vec![lead.def.path.clone()];
-    for _ in 0..MAX_COUPLED_PARTS {
-        let Some((path, reversed)) = next_coupled(&lead.def, lead_rev, true) else {
-            break;
-        };
-        if chain_has_part(&seen, &path) {
-            log::info!(
-                "coupled behind {}: {} - already in the train, the consist closes here",
-                lead.def
-                    .path
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy(),
-                path.display()
-            );
-            break;
-        }
-        match omsi_sim::VehicleType::load(root, &path) {
-            Ok(t) => {
-                let t = Arc::new(t);
-                log::info!(
-                    "coupled behind {}: {} ({} meshes{})",
-                    lead.def
-                        .path
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy(),
-                    path.display(),
-                    t.meshes.len(),
-                    if reversed { ", reversed" } else { "" }
-                );
-                parts.push((t.clone(), reversed));
-                seen.push(path);
-                lead = t;
-                lead_rev = reversed;
-            }
-            Err(e) => {
-                log::warn!(
-                    "coupled part {} of {}: {e:#}",
-                    path.display(),
-                    lead.def.path.display()
-                );
-                break;
-            }
-        }
-    }
-    parts
 }
 
 /// Couple the parts `load_coupled_types` read behind `vehicle`.
@@ -499,6 +442,7 @@ pub(crate) fn spawn_player_prepared(
         .map(|k| k.with_game_defaults().vehicles)
         .unwrap_or_default();
     let mut p = new_player(vehicle, render, trailer_renders, bindings, rail_bound, &vt);
+    p.ibis_background = args.offscreen.is_none();
     if let Some(net) = wires {
         p.trolley_view = Some(Box::new(omsi_scene::trolley_view::TrolleyView::new(
             renderer, scene, net,
@@ -1172,6 +1116,7 @@ mod preparation_tests {
     /// stop where it comes round, or the last carriage is left off the tram.
     #[test]
     fn a_consist_that_closes_on_itself_ends_at_the_part_it_returns_to() {
+        use omsi_vehicle::vehicle::{MAX_COUPLED_PARTS, chain_has_part};
         let dir = std::env::temp_dir().join(format!("openomsi-chain-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

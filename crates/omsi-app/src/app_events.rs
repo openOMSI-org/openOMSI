@@ -85,6 +85,16 @@ fn mirror_updates(
     }
 }
 
+/// The frame rate of a reading without its longest frame: one hitch of a third of a second
+/// is 4 fps of a reading at 60, and a phone's picture lost a level of sharpness for it.
+fn fps_but_for_a_hitch(secs: f32, frames: u32, longest: f32) -> f32 {
+    let rest = secs - longest;
+    if frames < 2 || rest <= 0.0 {
+        return frames as f32 / secs;
+    }
+    (frames - 1) as f32 / rest
+}
+
 /// `aim`: a phone's frame rate to hold (its limit, at most 60). A phone's wait for its GPU
 /// hides in the driver's calls, not in the wait measured here (an iPhone in Low Power Mode:
 /// 3 % at 49 fps, and 59 fps at 55 % of the size), so a phone goes by its frame rate alone.
@@ -445,6 +455,7 @@ impl ApplicationHandler for App {
         // port and a public tunnel open)
         crate::lan::close_public_gateway();
         omsi_lan::short_code::wait_given_back();
+        omsi_shared_company::room::end();
         // and the launcher's LAN status file goes (Cmd+Q never returns to main's guard)
         drop(lan::StatusFileGuard);
         omsi_platform::diagnostics::ended("clean", Some(crate::support_bundle::diagnostics(self)));
@@ -578,6 +589,9 @@ impl App {
                     }
                     return;
                 }
+            }
+            if self.placed_bus_wheel(-amount * 40.0) {
+                return;
             }
             if let (Some(w), Some((o, d, spread))) = (self.world.as_ref(), self.cursor_ray_now()) {
                 let blocked = self.player.as_ref().and_then(|p| p.opaque_body_hit(o, d));
@@ -1201,7 +1215,7 @@ fn passenger_count(n: usize, capacity: Option<usize>) -> String {
 
 #[cfg(test)]
 mod governor_tests {
-    use super::render_scale_step;
+    use super::{fps_but_for_a_hitch, render_scale_step};
 
     #[test]
     fn cpu_stutters_do_not_reduce_picture_quality() {
@@ -1216,6 +1230,23 @@ mod governor_tests {
         assert!(render_scale_step(49.0, 0.03, Some(60.0)) < 0.0);
         assert_eq!(render_scale_step(59.0, 0.03, Some(60.0)), 0.0);
         assert!(render_scale_step(59.9, 0.03, Some(60.0)) > 0.0);
+    }
+
+    #[test]
+    fn one_hitch_does_not_blur_a_phone() {
+        let step = |frames: &[f32]| {
+            let (secs, longest) = (
+                frames.iter().sum(),
+                frames.iter().copied().fold(0.0, f32::max),
+            );
+            let fps = fps_but_for_a_hitch(secs, frames.len() as u32, longest);
+            render_scale_step(fps, 0.03, Some(60.0))
+        };
+        let mut hitch = vec![1.0 / 60.0; 280];
+        hitch.push(0.35);
+        assert!(step(&hitch) >= 0.0);
+        assert!(step(&[1.0 / 49.0; 245]) < 0.0);
+        assert!(step(&[3.0, 2.5]) < 0.0 && step(&[6.0]) < 0.0);
     }
 }
 

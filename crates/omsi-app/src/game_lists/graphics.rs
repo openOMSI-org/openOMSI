@@ -411,6 +411,8 @@ pub(super) fn restore_runtime_graphics(
     target.stars_twinkle = source.stars_twinkle;
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;
+    target.window_mist = source.window_mist;
+    target.windshield_imperfections = source.windshield_imperfections;
     target.detailed_trees = source.detailed_trees;
     target.sun_glow = source.sun_glow;
     target.enhanced_sky = source.enhanced_sky;

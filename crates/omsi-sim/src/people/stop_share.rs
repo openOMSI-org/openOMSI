@@ -130,6 +130,9 @@ impl PeopleSim {
         self.release(i);
         let p = self.people.swap_remove(i);
         self.retire(&p);
+        if self.demand.on {
+            self.demand.on_evicted(stop, p.id);
+        }
         if let Some(n) = counts.get_mut(&stop) {
             *n -= 1;
         }

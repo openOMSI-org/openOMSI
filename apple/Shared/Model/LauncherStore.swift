@@ -97,6 +97,7 @@ enum DrivePicker: String, Identifiable {
 final class LauncherStore {
     var snapshot = Snapshot()
     var friends: FriendsState?
+    var companyNotices: [CompanyNotice] = []
     var lists = Lists()
     var lines: [LineInfo] = [] { didSet { lineLists = LineLists(lines) } }
     private(set) var lineLists = LineLists()
@@ -133,6 +134,7 @@ final class LauncherStore {
         case .games: snapshot.instances.filter { $0.running != false }.count
         case .mods: snapshot.jobs.filter { !["done", "failed", "cancelled"].contains($0.state) }.count
         case .friends: friends?.list?.asks.count ?? 0
+        case .companies: companyNotices.count
         case .troubleshoot: problems.count
         default: 0
         }
@@ -164,6 +166,7 @@ final class LauncherStore {
     private var overviewKey = ""
     /// The line chosen on another map's network: taken once that map's timetable is read.
     private var wantedLine: String?
+    @ObservationIgnored var dutyRolls = 0
 
     init() {}
 
@@ -186,6 +189,7 @@ final class LauncherStore {
             MainActor.assumeIsolated { self?.tick() }
         }
         if hasFriends { Task { await watchFriends() } }
+        Task { await watchCompanies() }
         if snapshot.root_ok == false { page = .setup }
         #if os(iOS)
         onboarding = ready && !snapshot.root_ok && snapshot.config.root.isEmpty

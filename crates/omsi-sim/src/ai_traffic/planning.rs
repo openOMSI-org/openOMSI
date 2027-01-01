@@ -371,7 +371,12 @@ impl TrafficSim {
         ts: &TickScene,
     ) {
         let by_lane = &ts.by_lane;
-        let gap = lead.map(|l| l.0.gap);
+        let incident = self.incident_on_route(i);
+        let mut gap = lead.map(|l| l.0.gap);
+        let mut standing = standing;
+        if let Some((_, d)) = incident.filter(|b| gap.is_none_or(|g| b.1 < g)) {
+            (gap, standing) = (Some(d), true);
+        }
         let st = &self.cars[i].state;
         let stuck = self.cars[i].stopped;
         if stuck > 20.0
@@ -435,16 +440,15 @@ impl TrafficSim {
         if lane.length() - st.s < 9.0 && st.planned_next.is_none() {
             return;
         }
-        let route = (!st.route.is_empty()).then(|| {
-            (
-                st.route_index + 1,
-                st.route.get(st.route_index + 1).copied(),
-            )
-        });
-        if route.is_some()
-            && self.cars[i]
-                .next_stop()
-                .is_some_and(|(ri, _)| ri <= st.route_index)
+        let routed = !st.route.is_empty();
+        let at = st.route_index + 1;
+        let past = incident.map_or(st.route_index, |b| b.0);
+        if routed
+            && (self.cars[i].next_stop().is_some_and(|(ri, _)| ri <= past)
+                || self.cars[i]
+                    .police
+                    .as_ref()
+                    .is_some_and(|p| (at..=past).contains(&p.0)))
         {
             return;
         }
@@ -461,21 +465,13 @@ impl TrafficSim {
                 continue;
             }
             let side_lane = &self.net.lanes[side];
-            let rejoin = match route {
-                None => None,
-                Some((_, Some(b))) if !self.net.parallel(lane_idx, b) => {
-                    let Some(n) = side_lane
-                        .next
-                        .iter()
-                        .copied()
-                        .find(|&n| self.net.parallel(n, b))
-                    else {
-                        continue;
-                    };
-                    Some(n)
-                }
-                Some(_) => continue,
-            };
+            let mut around = Vec::new();
+            if routed {
+                let Some(way) = self.route_beside(st, side, past) else {
+                    continue;
+                };
+                around = way;
+            }
             let s_side = frac * side_lane.length();
             // the lane beside runs on for 30 m (through its joint), and stays open to the car
             // that long (not into a lane that closes to it, #125)
@@ -489,19 +485,17 @@ impl TrafficSim {
                 && self.open_run(st, side, s_side, 30.0) >= 30.0
                 && self.lane_clear(i, side, s_side, 12.0, 30.0, by_lane)
             {
-                sides.push((side, dir, rejoin));
+                sides.push((side, dir, around));
             }
         }
         // (the whole way over is checked, against everything but what it pulls out round)
         let skip = lead.and_then(|l| l.1);
-        for (side, dir, rejoin) in sides {
-            let at = route.map_or(0, |r| r.0);
-            if let Some(n) = rejoin {
-                self.splice_route(i, at, Some([side, n]));
-            }
+        for (side, dir, around) in sides {
+            let (len, instead) = (around.len(), past + 1 - at);
+            let old = routed.then(|| self.splice_route(i, at, instead, around));
             if !self.try_change(i, side, dir, super::lateral::ChangeKind::Bypass, ts, skip) {
-                if rejoin.is_some() {
-                    self.splice_route(i, at, None);
+                if let Some(old) = old {
+                    self.splice_route(i, at, len, old);
                 }
             } else {
                 self.cars[i].stopped = 0.0;
@@ -519,29 +513,35 @@ impl TrafficSim {
         }
     }
 
-    fn splice_route(&mut self, i: usize, at: usize, lanes: Option<[usize; 2]>) {
+    /// `side` and the lanes after it that run beside the route up to one past route lane `past`.
+    fn route_beside(&self, st: &AiState, side: usize, past: usize) -> Option<Vec<usize>> {
+        let mut way = vec![side];
+        let mut last = side;
+        for k in st.route_index..=past {
+            let (a, b) = (*st.route.get(k)?, *st.route.get(k + 1)?);
+            if self.net.parallel(a, b) {
+                return None;
+            }
+            let next = &self.net.lanes[last].next;
+            last = next.iter().copied().find(|&n| self.net.parallel(n, b))?;
+            way.push(last);
+        }
+        Some(way)
+    }
+
+    /// Puts `lanes` in the place of `count` lanes of the route from `at` on, and gives those back.
+    fn splice_route(&mut self, i: usize, at: usize, count: usize, lanes: Vec<usize>) -> Vec<usize> {
         let car = &mut self.cars[i];
-        let added = match lanes {
-            Some(l) => {
-                car.state.route.splice(at..at, l);
-                true
-            }
-            None => {
-                car.state.route.drain(at..at + 2);
-                false
-            }
-        };
-        for stop in car
-            .bus
-            .iter_mut()
-            .flat_map(|b| b.stops.iter_mut())
-            .filter(|s| s.ri >= at)
-        {
-            stop.ri = if added { stop.ri + 2 } else { stop.ri - 2 };
+        let (added, end) = (lanes.len(), at + count);
+        let old = car.state.route.splice(at..end, lanes).collect();
+        let stops = car.bus.iter_mut().flat_map(|b| b.stops.iter_mut());
+        for stop in stops.filter(|s| s.ri >= end) {
+            stop.ri = stop.ri + added - count;
         }
-        if let Some((ri, _)) = car.police.as_mut().filter(|p| p.0 >= at) {
-            *ri = if added { *ri + 2 } else { *ri - 2 };
+        if let Some((ri, _)) = car.police.as_mut().filter(|p| p.0 >= end) {
+            *ri = *ri + added - count;
         }
+        old
     }
 
     /// On a road with one lane each way: pull out onto the other half round something
@@ -1137,9 +1137,7 @@ impl TrafficSim {
         }
         if p.round_player
             && self.can_give_up_pass(i, &p)
-            && self
-                .player
-                .is_some_and(|b| self.letting_out(i, &b).is_some())
+            && (self.pulling_out.iter()).any(|b| self.letting_out(i, b).is_some())
         {
             self.give_up_pass(i, p);
             return;

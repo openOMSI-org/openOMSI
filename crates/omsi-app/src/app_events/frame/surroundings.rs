@@ -19,10 +19,10 @@ impl App {
             if let Some(t) = self.session.traffic.as_mut() {
                 t.time_scale = speed;
             }
-            self.tick_weather(dt * speed as f32);
+            self.tick_weather(dt * speed as f32, dt);
         } else if self.session.weather_blend.is_some() {
             // (a preset picked in the paused menu: the change goes over in real time)
-            self.tick_weather(dt);
+            self.tick_weather(dt, dt);
         }
         let daylight = omsi_sim::Daylight::compute_with_location(
             &self.clock,
@@ -208,6 +208,21 @@ fn tyre_spray(
     );
 }
 
+fn people_breath(
+    people: &mut view_sync::PeopleView,
+    scene: &mut omsi_render::Scene,
+    on: bool,
+    dt: f32,
+    weather: &omsi_content::weather::Weather,
+    eye: DVec3,
+    vehicles: &[&omsi_sim::VehicleInstance],
+) {
+    people.breathe(on, dt, weather.temp.0, steps::spray_wind(weather), eye);
+    let from = scene.smoke.len();
+    people.breath.sprites(eye, &mut scene.smoke);
+    puddles::keep_out_of_cab(vehicles, eye, &mut scene.smoke, from);
+}
+
 crate::app::stage_ctx!(
     /// The lights' stage's part of the game: the lamps, the rain and the spray, the sounds of the world around.
     LightsCx {
@@ -262,7 +277,19 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             cx.player.player.is_some(),
             cx.common.settings.traffic_headlights,
         );
+        if let Some(wt) = &cx.weather.weather {
+            people_breath(
+                &mut cx.gfx.gfx.sim_view.people,
+                scene,
+                cx.common.settings.cold_breath,
+                if *cx.clock.paused { 0.0 } else { dt },
+                wt,
+                cam.position,
+                &vehicles,
+            );
+        }
         drop(vehicles);
+        traffic::signals::blue_lights(cx.traffic.traffic.as_mut(), scene, cam);
         if cx.view.cam.flashlight {
             match cx.view.cam.flashlight_aim {
                 Some(d) => lights::flashlight_toward(scene, cam, d),
@@ -275,16 +302,12 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             }
             p.panto_fx.push_effects(scene);
         }
-        // the plugins' own lights (`omsi.light`)
         if let Some(hub) = cx.integrations.plugins.as_ref().map(|p| p.hub.clone()) {
-            let v = hub.visuals.borrow();
-            let lights: Vec<omsi_scene::plugin_meshes::Light> =
-                v.lights.values().map(scene_light).collect();
-            omsi_scene::plugin_meshes::push_lights(
-                scene,
-                lights.iter(),
-                cx.player.player.as_ref().map(|p| &p.vehicle),
-            );
+            let bus = cx.player.player.as_ref().map(|p| &p.vehicle);
+            plugin_lights(scene, &hub, bus);
+        }
+        if let Some(t) = cx.traffic.traffic.as_ref() {
+            camera_flashes(scene, &t.sim.speed_cameras.flashes);
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::LightsCollect,
@@ -387,41 +410,15 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                     .as_mut()
                     .map(|h| h.take_footfalls())
                     .unwrap_or_default();
-                // what the passengers say, where they stand. A clip heard for the first
-                // time is read in the background and the line spoken as soon as it is
-                // there (read here, in the frame, it stalled the picture); one still not
-                // read after two seconds is let go.
-                let said = cx
-                    .people
-                    .humans
-                    .as_mut()
-                    .map(|h| h.take_voice_lines())
-                    .unwrap_or_default();
-                {
-                    let waiting = &mut cx.sound.voices_waiting;
-                    waiting.extend(said.into_iter().map(|line| (line, Instant::now())));
-                    waiting.retain(|(line, since)| {
-                        if !a.clips_ready(std::slice::from_ref(&line.path)) {
-                            return since.elapsed() < std::time::Duration::from_secs(2);
-                        }
-                        if let Some(clip) = a.load_clip(&line.path) {
-                            // (an avatar's lips move with it)
-                            crate::view_sync::people::speak(line.speaker, &clip);
-                            a.play(
-                                clip,
-                                omsi_audio::mixer::VoiceParams {
-                                    gain: cx.common.settings.vol_passengers,
-                                    position: Some(line.position.as_vec3()),
-                                    range: 3.0,
-                                    ..Default::default()
-                                }
-                                .in_the_cab(line.own_bus && cx.view.cam.in_cab),
-                            );
-                        }
-                        false
-                    });
-                }
                 let vol = cx.common.settings.vol_passengers;
+                let waiting = &mut cx.sound.voices_waiting;
+                play_voices(
+                    cx.people.humans.as_mut(),
+                    a,
+                    waiting,
+                    vol,
+                    cx.view.cam.in_cab,
+                );
                 play_knocks(cx.people.humans.as_mut(), a, vol);
                 if let Some(h) = cx.people.humans.as_mut() {
                     play_cries(h, a, &mut cx.sound.cries, vol, cx.view.cam.in_cab);
@@ -519,11 +516,45 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
     }
 }
 
+/// What the passengers say, where they stand. A clip heard for the first time is read in the
+/// background and the line spoken as soon as it is there (read here, in the frame, it stalled
+/// the picture); one still not read after two seconds is let go.
+fn play_voices(
+    humans: Option<&mut crate::humans::Humans>,
+    a: &omsi_audio::AudioEngine,
+    waiting: &mut Vec<(omsi_sim::people::VoiceLine, Instant)>,
+    gain: f32,
+    in_cab: bool,
+) {
+    let said = humans.map(|h| h.take_voice_lines()).unwrap_or_default();
+    waiting.extend(said.into_iter().map(|line| (line, Instant::now())));
+    waiting.retain(|(line, since)| {
+        if !a.clips_ready(std::slice::from_ref(&line.path)) {
+            return since.elapsed() < std::time::Duration::from_secs(2);
+        }
+        if let Some(clip) = a.load_clip(&line.path) {
+            // (an avatar's lips move with it)
+            crate::view_sync::people::speak(line.speaker, &clip);
+            a.play(
+                clip,
+                omsi_audio::mixer::VoiceParams {
+                    gain,
+                    position: Some(line.position.as_vec3()),
+                    range: 3.0,
+                    ..Default::default()
+                }
+                .in_the_cab(line.own_bus && in_cab),
+            );
+        }
+        false
+    });
+}
+
 fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
     play_scrape(cx);
     play_glass(cx);
     if let Some(r) = cx.gfx.renderer.as_mut() {
-        lights::upload_corona_textures(r);
+        lights::upload_corona_textures_when_read(r);
     }
     // the tile light maps around the camera, for the roads' night light
     let __ta = Instant::now();
@@ -696,6 +727,43 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
 mod tests;
 
 /// A plugin's light as the scene lights it.
+/// The plugins' own lights (`omsi.light`).
+fn plugin_lights(
+    scene: &mut omsi_render::Scene,
+    hub: &omsi_plugin::api::runtime::Hub,
+    bus: Option<&omsi_sim::vehicle::VehicleInstance>,
+) {
+    let v = hub.visuals.borrow();
+    let lights: Vec<omsi_scene::plugin_meshes::Light> =
+        v.lights.values().map(scene_light).collect();
+    omsi_scene::plugin_meshes::push_lights(scene, lights.iter(), bus);
+}
+
+/// The flashes of the speed cameras that have just fired.
+fn camera_flashes(
+    scene: &mut omsi_render::Scene,
+    flashes: &[omsi_sim::ai_traffic::speed_cameras::CameraFlash],
+) {
+    for f in flashes {
+        scene.coronas.push(omsi_render::Corona {
+            position: f.pos,
+            size: 0.75 * (0.4 + 0.6 * f.intensity),
+            color: f.color,
+            brightness: 2.0 * f.intensity,
+            z_offset: 0.6,
+            ..Default::default()
+        });
+        scene.lights.push(omsi_render::PointLight {
+            position: f.pos,
+            radius: 18.0,
+            color: f.color,
+            intensity: 8.0 * f.intensity,
+            flash: true,
+            ..Default::default()
+        });
+    }
+}
+
 fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin_meshes::Light {
     omsi_scene::plugin_meshes::Light {
         pos: l.pos,
@@ -735,22 +803,8 @@ fn play_scrape(cx: &mut LightsCx) {
         .filter(|_| !*cx.clock.paused)
         .and_then(|p| p.vehicle.rubbing());
     let Some((at, speed)) = rubbing else {
-        // (faded out over a frame: stopped at once, it clicks)
-        match playing.and_then(|voice| Some((voice, a.voice_state(voice)?.0))) {
-            Some((voice, params)) if params.gain > 0.0 => {
-                a.set_params(
-                    voice,
-                    omsi_audio::VoiceParams {
-                        gain: 0.0,
-                        ..params
-                    },
-                );
-            }
-            Some((voice, _)) => {
-                a.stop(voice);
-                *playing = None;
-            }
-            None => *playing = None,
+        if let Some(voice) = playing.take() {
+            a.stop(voice);
         }
         return;
     };

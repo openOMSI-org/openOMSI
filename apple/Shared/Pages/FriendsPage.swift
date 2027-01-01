@@ -38,7 +38,7 @@ extension LauncherStore {
     /// Keeps `friends` as the core knows it. A player who never signed in costs one look.
     func watchFriends() async {
         while !Task.isCancelled {
-            let wanted = friends == nil || page == .friends || friends?.signed_in == true
+            let wanted = friends == nil || page == .friends || page == .profile || friends?.signed_in == true
             if wanted, !(inProcess && snapshot.in_game), let now = try? await offMain({ try Bridge.api(FriendsState.self, "friends_status") }) { take(friends: now) }
             try? await Task.sleep(for: .milliseconds(friends?.waiting != nil ? 500 : 2000))
         }
@@ -108,6 +108,30 @@ struct FriendsPage: View {
 struct SteamLogo: View {
     var size: CGFloat = 16
     var body: some View { Image("Steam").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
+}
+
+/// On the Profile: the sign-in, or one quiet line under the driver once it is done.
+struct SteamSignIn: View {
+    @Environment(LauncherStore.self) private var store
+
+    var body: some View {
+        if let st = store.friends, !st.signed_in { FriendsSignIn(st: st) }
+    }
+}
+
+struct SteamLine: View {
+    @Environment(LauncherStore.self) private var store
+
+    var body: some View {
+        if let st = store.friends, st.signed_in {
+            HStack(spacing: 8) {
+                SteamLogo()
+                Text(verbatim: st.list?.me.name ?? "Steam").font(.inter(12.5)).lineLimit(1)
+                Button("Sign out") { store.friends("sign_out") }.buttonStyle(.launcher(.ghost, small: true))
+            }
+            .foregroundStyle(Theme.muted)
+        }
+    }
 }
 
 private struct FriendsSignIn: View {

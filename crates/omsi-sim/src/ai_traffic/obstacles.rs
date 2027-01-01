@@ -533,25 +533,25 @@ impl TrafficSim {
             Vec::new()
         };
         let me = car.id;
-        let near: Vec<&Footprint> = feet
+        let (waiting, near): (Vec<&Footprint>, Vec<&Footprint>) = feet
             .near(pos, reach as f64 + 2.0)
             .filter(|f| {
                 f.car != i && !rounding.contains(&f.car) && (f.z - z).abs() < BODY_LEVEL + 6.0
             })
             .filter(|f| (f.center - pos).length() < reach as f64 + f.half_len + f.half_w + 2.0)
-            .filter(|f| {
+            .partition(|f| {
                 let o = &self.cars[f.car];
                 // it waits for this car already: the higher id goes - but never into it: a
                 // body within reach of the bumper stops the car whoever waits for whom (a car
                 // drove straight into the side of a bus that stood waiting for it)
-                !(self.geo_prev.get(f.car).copied().flatten() == Some(me)
+                self.geo_prev.get(f.car).copied().flatten() == Some(me)
                     && me > o.id
-                    && !f.overlaps(&car_foot(car, 1.5), 0.0))
-            })
-            .collect();
-        if near.is_empty() {
+                    && !f.overlaps(&car_foot(car, 1.5), 0.0)
+            });
+        if near.is_empty() && waiting.is_empty() {
             return None;
         }
+        let room = 1.5 + st.speed + st.speed * st.speed / (2.0 * st.decel.max(1.0));
         let way = st.way(&self.net);
         let mut swept = self.stopped_in_bend(car, &near, &way, look);
         // A turn can put a front corner in the path of through traffic
@@ -634,7 +634,8 @@ impl TrafficSim {
             let (p, q) = (p3.truncate(), q3.truncate());
             let dir = (q - p).normalize_or_zero();
             let across = DVec2::new(dir.y, -dir.x);
-            for f in &near {
+            let near = near.iter().map(|f| (f, false));
+            for (f, waits) in near.chain(waiting.iter().map(|f| (f, true))) {
                 // on the level of the way there, not of the car now: by the car's own
                 // height a car on a bridge counted as in the way of one on the ramp down to
                 // the road under it (they differed by under 4 m until right below it)
@@ -649,7 +650,17 @@ impl TrafficSim {
                 let gx = f.half_w + hw * across.dot(f.right).abs() - SWEEP_SLACK;
                 let gy = f.half_len + hw * across.dot(f.fwd).abs() - SWEEP_SLACK;
                 if rel.dot(f.right).abs() <= gx && rel.dot(f.fwd).abs() <= gy {
-                    let along = (f.fwd.dot(dir) as f32 * f.speed).max(0.0);
+                    let along = f.fwd.dot(dir) as f32 * f.speed;
+                    let mut gap = (d - st.front).max(0.0);
+                    // (head-on, each has only its share of the room between them)
+                    let head_on = f.fwd.dot(dir) < -0.8 && rel.dot(f.right).abs() <= gx * 0.8;
+                    if head_on && along < -0.1 {
+                        gap *= st.speed / (st.speed - along);
+                    }
+                    if waits && !(head_on && gap <= room) {
+                        continue;
+                    }
+                    let along = along.max(0.0);
                     let acc = if along > 0.1 {
                         self.cars[f.car].state.acc
                     } else {
@@ -657,7 +668,7 @@ impl TrafficSim {
                     };
                     return Some((
                         Lead {
-                            gap: (d - st.front).max(0.0),
+                            gap,
                             speed: along,
                             acc,
                         },
@@ -864,7 +875,7 @@ impl TrafficSim {
         self.player_on_way(&car.state, car.half_width, player, 0.0)
     }
 
-    /// The player's bus standing (or just starting) at a stop with its indicator out
+    /// A player's bus (`pulling_out`) standing (or just starting) at a stop with its indicator out
     /// towards the traffic: a car coming up behind it in the lane beside lets it out - it
     /// stops before the room the bus pulls out into (the bus's box grown by 2.5 m towards
     /// the road), as OMSI's traffic lets a bus leave its stop. Only a car going the bus's
@@ -873,7 +884,12 @@ impl TrafficSim {
     pub fn letting_out(&self, i: usize, player: &PlayerBox) -> Option<f32> {
         let car = &self.cars[i];
         let st = &car.state;
-        let (centre, heading, half_len, _, speed) = *player;
+        let (centre, heading, half_len, _, _) = *player;
+        if !self.pulling_out.iter().any(|p| p.0 == centre)
+            || (car.vehicle.position - centre).length() > 120.0
+        {
+            return None;
+        }
         let stop_key = ((centre.x / 25.0).floor() as i64 as u64).rotate_left(17)
             ^ (centre.y / 25.0).floor() as i64 as u64;
         if car.bus.is_none()
@@ -883,14 +899,6 @@ impl TrafficSim {
                 0x5949_454c_445f_4f55 ^ stop_key,
                 self.recklessness * 0.2,
             )
-        {
-            return None;
-        }
-        // (a bus that indicates and stays for long is not waited for: it is passed)
-        if self.player_signal_age > 1.0
-            || speed.abs() > 3.0
-            || (self.player_signalling > 20.0 && speed.abs() < 0.3)
-            || (car.vehicle.position - centre).length() > 120.0
         {
             return None;
         }

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::scene::World;
+use std::thread::JoinHandle;
 
 /// OMSI 2's own police van: one paint of the VW T3, with the blue light on its roof. (Its
 /// police Golf, `ai_vw_golf_2_police.bus`, comes without its meshes.)
@@ -20,6 +21,30 @@ fn is_police(name: &str) -> bool {
 
 fn police_paint(ty: &VehicleType) -> Option<usize> {
     ty.paint_schemes.iter().position(|s| is_police(&s.name))
+}
+
+pub(super) type Reading = JoinHandle<Option<Arc<VehicleType>>>;
+
+fn read_car(
+    root: &Path,
+    path: &Path,
+    prefetch: Option<crate::scene::VehiclePrefetch>,
+) -> std::io::Result<Reading> {
+    let (root, path) = (root.to_path_buf(), path.to_path_buf());
+    std::thread::Builder::new()
+        .name("police-car".into())
+        .spawn(move || match VehicleType::load_ai(&root, &path) {
+            Ok(t) => {
+                if let Some(p) = prefetch {
+                    p.prefetch(&t, police_paint(&t));
+                }
+                Some(Arc::new(t))
+            }
+            Err(e) => {
+                log::warn!("police car {}: {e}", path.display());
+                None
+            }
+        })
 }
 
 impl Traffic {
@@ -52,23 +77,49 @@ impl Traffic {
         if let Some(police) = self.map_police() {
             return Some(police);
         }
-        let (root, path) = (self.sim.root.clone(), self.stock_path());
-        let ty = (self.sim.trailer_types.entry(path.clone()))
-            .or_insert_with(|| match VehicleType::load_ai(&root, &path) {
-                Ok(t) => Some(Arc::new(t)),
-                Err(e) => {
-                    log::warn!("police car {}: {e}", path.display());
-                    None
-                }
-            })
-            .clone()?;
+        let ty = self.sim.trailer_types.get(&self.stock_path())?.clone()?;
         let paint = police_paint(&ty)?;
         Some((ty, Some(paint)))
     }
 
+    /// Whether the police car is there to be sent; OMSI 2's own is read off the frame first.
+    fn police_read(&mut self) -> bool {
+        let path = self.stock_path();
+        if self.map_police().is_some() || self.sim.trailer_types.contains_key(&path) {
+            return true;
+        }
+        let ty = match self.police_reading.take() {
+            Some(reading) if reading.is_finished() => reading.join().ok().flatten(),
+            Some(reading) => {
+                self.police_reading = Some(reading);
+                return false;
+            }
+            None => match read_car(&self.sim.root, &path, self.prefetch.take()) {
+                Ok(reading) => {
+                    self.police_reading = Some(reading);
+                    return false;
+                }
+                Err(e) => {
+                    log::warn!("police car {}: {e}", path.display());
+                    None
+                }
+            },
+        };
+        self.sim.trailer_types.insert(path, ty);
+        true
+    }
+
     /// A police car for each call still waiting for one, where nobody sees it appear.
     pub(super) fn send_police(&mut self, world: &World) {
-        for k in self.sim.police.waiting() {
+        let waiting = self.sim.police.waiting();
+        if waiting.is_empty() {
+            return;
+        }
+        self.sim.police.reading = !self.police_read();
+        if self.sim.police.reading {
+            return;
+        }
+        for k in waiting {
             let Some((ty, paint)) = self.police_type() else {
                 self.sim.police.available = false;
                 return;
@@ -105,7 +156,7 @@ impl Traffic {
 
 #[cfg(test)]
 mod tests {
-    use super::is_police;
+    use super::{STOCK, is_police};
 
     #[test]
     fn police_cars_are_known_by_their_name() {
@@ -120,5 +171,27 @@ mod tests {
         }
         assert!(!is_police("Vehicles/VW_Golf_2/AI_VW_Golf_2.bus"));
         assert!(!is_police("Vehicles/MB_T1/ai_mb_t1_rtw.ovh"));
+    }
+
+    #[test]
+    fn the_police_van_is_read_off_the_frame() {
+        let root = std::env::temp_dir().join(format!("openomsi-police-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("Vehicles/VW_T3")).unwrap();
+        std::fs::write(root.join(STOCK), "[model]\nnone.cfg\n").unwrap();
+        std::fs::write(root.join("Vehicles/VW_T3/none.cfg"), "").unwrap();
+        for there in [true, false] {
+            let mut t = crate::traffic::table::tests::hosted(0, 0.0);
+            t.sim.root = root.clone();
+            assert!(!t.police_read(), "the first call does not wait for it");
+            let t0 = std::time::Instant::now();
+            while !t.police_read() {
+                assert!(t0.elapsed().as_secs() < 10);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let van = &t.sim.trailer_types[&t.stock_path()];
+            assert_eq!(van.is_some(), there);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

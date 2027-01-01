@@ -69,6 +69,7 @@ impl TrafficSim {
             .entry(plan.lane)
             .or_default()
             .push((plan.s, plan.lat));
+        self.speed_cameras.set_parked_away(plan.lane, plan.s, false);
     }
 
     /// Take the car of id `id` off the road (`cause`), if it is on it.
@@ -92,7 +93,7 @@ impl TrafficSim {
             let mut t = crate::traffic::LaneBuilder::polyline(pts, o.kind, o.width);
             t.key = o.key;
             t.reversed = !o.reversed;
-            t.speed_limit_kmh = o.speed_limit_kmh;
+            t.speed_limit_kmh = o.speed_limit_kmh.filter(|_| !o.limit_carried);
             t.source = o.source;
             t.offset = o.offset;
             t.name = o.name.clone();

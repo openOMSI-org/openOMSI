@@ -148,3 +148,47 @@ fn the_sessions_mode_comes_from_how_the_game_was_started() {
         "vanilla_plus"
     );
 }
+
+#[test]
+fn windshield_imperfections_defaults_off_and_round_trips() {
+    use crate::settings::Settings;
+    assert!(!Settings::default().windshield_imperfections);
+    assert!(!Settings::phone().windshield_imperfections);
+    assert!(!Settings::from_text("").windshield_imperfections);
+    assert!(!Settings::from_text("windshield_imperfections=0\n").windshield_imperfections);
+    assert!(Settings::from_text("windshield_imperfections=1\n").windshield_imperfections);
+    let on = Settings {
+        windshield_imperfections: true,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&on.to_text()), on);
+    let mut launcher = omsi_launcher_lib::settings_from_text(None);
+    assert_eq!(launcher["windshield_imperfections"], false);
+    launcher["windshield_imperfections"] = serde_json::json!(true);
+    let saved = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert!(Settings::from_text(&saved).windshield_imperfections);
+    assert_eq!(
+        omsi_launcher_lib::settings_from_text(Some(&saved))["windshield_imperfections"],
+        true
+    );
+    assert!(omsi_launcher_lib::GRAPHICS_PROFILE_KEYS.contains(&"windshield_imperfections"));
+}
+
+#[test]
+fn window_mist_defaults_on_and_round_trips() {
+    use crate::settings::Settings;
+    assert!(Settings::default().window_mist);
+    assert!(Settings::from_text("").window_mist);
+    assert!(!Settings::from_text("window_mist=0\n").window_mist);
+    let off = Settings {
+        window_mist: false,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&off.to_text()), off);
+    let mut launcher = omsi_launcher_lib::settings_from_text(None);
+    assert_eq!(launcher["window_mist"], true);
+    launcher["window_mist"] = serde_json::json!(false);
+    let saved = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert!(!Settings::from_text(&saved).window_mist);
+    assert!(omsi_launcher_lib::GRAPHICS_PROFILE_KEYS.contains(&"window_mist"));
+}

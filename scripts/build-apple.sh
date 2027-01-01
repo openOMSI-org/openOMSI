@@ -242,8 +242,8 @@ EOF
 }
 
 shots() {
-    out="$1"; size="$2"; shift 2
     rust macos
+    out="$1"; size="$2"; shift 2
     bin="$target_dir/launcher-shots"
     src="$target_dir/universal-apple-darwin/$profile"
     mkdir -p "$target_dir/launcher-shots-src"
@@ -254,7 +254,7 @@ shots() {
         -framework Accelerate -framework AudioUnit -framework CoreAudio -framework QuartzCore -framework Metal \
         -framework ApplicationServices -framework CoreGraphics -framework CoreVideo -framework Carbon -framework AppKit \
         -framework GameController -framework IOKit -o "$bin"
-    cp "$root/assets/steam_redist/libsteam_api.dylib" "$root"/launcher/ui/js/pages/{settings-*,device-match,dead-zones,action-names,controller-model,wheel-to-test,tour-lists}.js "$root"/launcher/ui/js/{network,career-text,career-model,company-model}.js "$target_dir/"
+    cp "$root/assets/steam_redist/libsteam_api.dylib" "$root"/launcher/ui/js/pages/{settings-*,device-match,dead-zones,action-names,controller-model,wheel-to-test,tour-lists,random-duty,roster,mod-sets}.js "$root"/launcher/ui/js/{network,career-text,career-model,company-model,shared-company-model}.js "$target_dir/"
     OPENOMSI_FONTS="$apple/Resources/Fonts" OMSI_BACKGROUND=1 OMSI_NO_UPDATE=1 "$bin" "$out" "$size" 12 "$@"
 }
 

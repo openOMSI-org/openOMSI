@@ -8,6 +8,7 @@ import { Icon } from '../icons.js';
 import { Button, Card, Input, Select, Empty, PageHead, Segmented, useConfirm } from '../ui.js';
 import { loadProfiles, busName, mapName } from '../data.js';
 import { DateInput } from './drive.js';
+import { SteamLine, SteamSignIn } from './friends.js';
 
 const hours = (h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')} min`;
 
@@ -100,6 +101,7 @@ export function ProfilePage() {
     ['ticket', p.tickets.toFixed(0), 'tickets sold'],
     ['save', p.cash.toFixed(2), 'takings'],
     ['alert', p.crashes, 'crashes'],
+    ['alert', p.speed_cameras || 0, 'speed cameras'],
     ['person', p.hurt, 'pedestrians hurt'],
     ['bus', `${p.rating_driving.toFixed(0)} %`, 'driving'],
     ['users', `${p.rating_comfort.toFixed(0)} %`, 'comfort'],
@@ -123,7 +125,9 @@ export function ProfilePage() {
             <${Button} icon="plus" label="Create" disabled=${!name.trim()} onClick=${create} />
           </div>
         </div>
+        <${SteamLine} />
       </${Card}>
+      <${SteamSignIn} />
       ${!p
         ? html`<${Card}><${Empty} icon="user" title="No driver yet" text="Create a driver to start a personnel file." /></${Card}>`
         : html`

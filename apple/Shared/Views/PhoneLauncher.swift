@@ -40,6 +40,8 @@ struct PhoneLauncher: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: store.phoneSheet)
+        .overlay(alignment: .bottomTrailing) { StatusToast().padding(12) }
+        .animation(.easeOut(duration: 0.16), value: store.status?.text)
         .padTarget(PadActions(tabs: { step in
             let i = Self.tabs.firstIndex { $0.id == store.phoneTab } ?? 0
             store.phoneTab = Self.tabs[(i + step + Self.tabs.count) % Self.tabs.count].id
@@ -242,6 +244,7 @@ struct PhoneDrive: View {
         return Scroll {
             VStack(spacing: 12) {
                 MultiplayerDutyNotice()
+                ModSetOffer()
                 if store.noServerBus {
                     Notice(text: String(localized: "The server offers none of the vehicles installed here"), kind: .danger)
                 }
@@ -253,6 +256,7 @@ struct PhoneDrive: View {
                     }
                 }
                 PhoneSegmented(items: [("line", "Timetable"), ("free", "Free drive")], selection: c.free ? "free" : "line") { store.act("free", ["on": $0 == "free"]) }
+                if !c.free { DutyTools() }
                 PhoneGroup {
                     if !c.free {
                         PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.pickedLine?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))
@@ -293,6 +297,7 @@ struct PhoneDrive: View {
             .padding(.horizontal, 14)
             .padding(.top, 12)
             .padding(.bottom, 16)
+            .modifier(ModSetReading())
         }
     }
 
@@ -740,6 +745,7 @@ struct PhoneMore: View {
         let n = switch p {
         case .games: store.snapshot.instances.filter { $0.running != false }.count
         case .friends: store.friends?.list?.asks.count ?? 0
+        case .companies: store.companyNotices.count
         case .troubleshoot: store.problems.count
         default: 0
         }

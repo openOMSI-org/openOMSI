@@ -34,7 +34,15 @@
 use crate::conditions::standing_water;
 use omsi_content::weather::Weather;
 mod observations;
+mod seed;
+mod shown_snow;
+#[cfg(test)]
+mod snow_tests;
+#[cfg(test)]
+mod variation_tests;
 pub use observations::Observations;
+pub use seed::parse_seed;
+use seed::{elapsed_seconds, model_year_seed};
 
 fn cloud_kind(total: f32, deck: f32) -> &'static str {
     if deck > 0.85 {
@@ -126,6 +134,9 @@ pub struct ModelSky {
     pub storm: f32,
 }
 
+/// The model's snow cover from which the map wears its snowy textures.
+const WINTER_LOOK: f32 = 0.3;
+
 /// The model of a session: its state, and where and from when it runs. Kept by the
 /// session that runs on it (the window's, the offscreen run, the showroom's look), which
 /// carries it on with its clock.
@@ -133,15 +144,15 @@ pub struct ModelSky {
 pub struct ModelRun {
     model: WeatherModel,
     year: i32,
+    seed_offset: u32,
     lat_deg: f64,
     lon_deg: f64,
     climate_stats: Option<ClimateStats>,
     climate_cache: Option<[f32; 366]>,
-    /// The clock time (s of the day, day of the year) the model stands at.
-    at: (i32, f64),
+    at: (i32, i32, f64),
+    snow_shown: f32,
 }
 
-/// Whether a weather choice means this model: `natural`, or none at all.
 pub use omsi_content::weather_choice::is_natural;
 
 use crate::climate::ClimateStats;
@@ -155,11 +166,22 @@ impl ModelRun {
         climate_stats: &Option<ClimateStats>,
         climate_cache: &Option<[f32; 366]>,
     ) -> (ModelRun, Weather) {
+        Self::start_with_seed(clock, climate_stats, climate_cache, 0)
+    }
+
+    pub fn start_with_seed(
+        clock: &omsi_sim::SimClock,
+        climate_stats: &Option<ClimateStats>,
+        climate_cache: &Option<[f32; 366]>,
+        seed_offset: u32,
+    ) -> (ModelRun, Weather) {
         let place = omsi_sim::daylight::place();
-        let model = WeatherModel::new(clock, &place, climate_stats, climate_cache);
+        let model =
+            WeatherModel::new_with_seed(clock, &place, climate_stats, climate_cache, seed_offset);
         let w = model.weather();
         log::info!(
-            "weather: the physical model, {:.1} °C, {:.0} % humidity, cumulus {:.2}, deck {:.2}, veil {:.2}, fog {:.2}, rain {:.2}, visibility {:.0} m",
+            "weather: the physical model (seed {}), {:.1} °C, {:.0} % humidity, cumulus {:.2}, deck {:.2}, veil {:.2}, fog {:.2}, rain {:.2}, visibility {:.0} m",
+            seed_offset,
             model.temp,
             model.humidity() * 100.0,
             model.cumulus,
@@ -171,11 +193,13 @@ impl ModelRun {
         );
         (
             ModelRun {
+                snow_shown: model.snow_wanted(),
                 model,
                 year: clock.year,
+                seed_offset,
                 lat_deg: place.lat_deg,
                 lon_deg: place.lon_deg,
-                at: (clock.day_of_year, clock.time),
+                at: (clock.year, clock.day_of_year, clock.time),
                 climate_stats: climate_stats.clone(),
                 climate_cache: climate_cache.clone(),
             },
@@ -183,25 +207,38 @@ impl ModelRun {
         )
     }
 
+    pub fn seed(&self) -> u32 {
+        self.seed_offset
+    }
+
     /// Carry the model on to `clock` (started again where the map's place differs from the
     /// one it was started for, or the clock jumped back or more than a day on) and give its
-    /// weather.
-    pub fn refresh(&mut self, clock: &omsi_sim::SimClock) -> Weather {
+    /// weather. `real_secs`: the player's seconds since the last call.
+    pub fn refresh(&mut self, clock: &omsi_sim::SimClock, real_secs: f32) -> Weather {
         let s = self;
         let place = omsi_sim::daylight::place();
-        let elapsed = (clock.day_of_year - s.at.0) as f64 * 86_400.0 + (clock.time - s.at.1);
+        let elapsed = elapsed_seconds(s.at.0, (s.at.1, s.at.2), clock);
         let moved =
             (place.lat_deg - s.lat_deg).abs() > 0.01 || (place.lon_deg - s.lon_deg).abs() > 0.01;
-        if moved || clock.year != s.year || !(0.0..=86_400.0).contains(&elapsed) {
-            s.model = WeatherModel::new(clock, &place, &s.climate_stats, &s.climate_cache);
+        if moved || !(0.0..=86_400.0).contains(&elapsed) {
+            s.model = WeatherModel::new_with_seed(
+                clock,
+                &place,
+                &s.climate_stats,
+                &s.climate_cache,
+                s.seed_offset,
+            );
             s.year = clock.year;
             s.lat_deg = place.lat_deg;
             s.lon_deg = place.lon_deg;
+            s.snow_shown = s.model.snow_wanted();
         } else if elapsed > 0.0 {
-            s.model.step(clock.year, &place, (elapsed / 3600.0) as f32);
+            s.model.step(s.year, &place, (elapsed / 3600.0) as f32);
+            let wanted = s.model.snow_wanted();
+            s.snow_shown = shown_snow::follow(s.snow_shown, wanted, elapsed, real_secs);
         }
-        s.at = (clock.day_of_year, clock.time);
-        s.model.weather()
+        s.at = (clock.year, clock.day_of_year, clock.time);
+        s.model.weather_under(s.snow_shown)
     }
 
     /// The sky the model shows now (for `weather_lighting`).
@@ -268,7 +305,7 @@ fn sun_at(year: i32, hours: f64, place: &omsi_sim::daylight::SunPlace) -> (f32, 
 impl WeatherModel {
     /// The model version, used in the cache. Should be updated if any logic
     /// in the implementation is changed
-    pub const MODEL_VERSION: u64 = 1;
+    pub const MODEL_VERSION: u64 = 2;
 
     /// The large-scale flow at model hour `h`: the pressure anomaly (hPa) and its tendency
     /// (hPa per day). Three travelling waves; winter's storms are deeper than summer's.
@@ -292,6 +329,16 @@ impl WeatherModel {
             dp += a * k * swell * (w as f32) * (w * days + phase).cos() as f32;
         }
         (p, dp)
+    }
+
+    fn regime(&self, h: f64) -> f32 {
+        let days = h / 24.0;
+        let p1 = hash(self.year_seed, 30) as f64 * std::f64::consts::TAU;
+        let p2 = hash(self.year_seed, 31) as f64 * std::f64::consts::TAU;
+        let t1 = 5.3 + 2.4 * hash(self.year_seed, 32) as f64;
+        let t2 = 11.7 + 4.5 * hash(self.year_seed, 33) as f64;
+        (0.5 + 0.32 * (std::f64::consts::TAU * days / t1 + p1).sin()
+            + 0.18 * (std::f64::consts::TAU * days / t2 + p2).sin()) as f32
     }
 
     /// The lift of the large-scale flow (-1.5 sinking .. 1.5 rising): falling pressure ahead
@@ -403,7 +450,7 @@ impl WeatherModel {
         stats: &ClimateStats,
         place: &omsi_sim::daylight::SunPlace,
     ) -> [f32; 366] {
-        let mut m = WeatherModel::create(clock, &place, &Some(stats.clone()), &None, false);
+        let mut m = WeatherModel::create(clock, &place, &Some(stats.clone()), &None, false, 0);
         let mut sums = [0.0f32; 366];
         let mut counts = [0u32; 366];
         let mut t = (clock.day_of_year - 1) as f64 * 24.0 + place.solar_hours(clock);
@@ -449,7 +496,24 @@ impl WeatherModel {
         climate_stats: &Option<ClimateStats>,
         climate_cache: &Option<[f32; 366]>,
     ) -> WeatherModel {
-        Self::create(clock, place, climate_stats, climate_cache, true)
+        Self::new_with_seed(clock, place, climate_stats, climate_cache, 0)
+    }
+
+    pub fn new_with_seed(
+        clock: &omsi_sim::SimClock,
+        place: &omsi_sim::daylight::SunPlace,
+        climate_stats: &Option<ClimateStats>,
+        climate_cache: &Option<[f32; 366]>,
+        seed_offset: u32,
+    ) -> WeatherModel {
+        Self::create(
+            clock,
+            place,
+            climate_stats,
+            climate_cache,
+            true,
+            seed_offset,
+        )
     }
 
     fn create(
@@ -458,10 +522,11 @@ impl WeatherModel {
         climate_stats: &Option<ClimateStats>,
         climate_cache: &Option<[f32; 366]>,
         use_cache: bool,
+        seed_offset: u32,
     ) -> WeatherModel {
         let solar = place.solar_hours(clock);
         let hours = (clock.day_of_year - 1) as f64 * 24.0 + solar;
-        let year_seed = (clock.year.rem_euclid(100_000) as u32).wrapping_mul(2_654_435_761);
+        let year_seed = model_year_seed(clock.year, seed_offset);
         let is_leap = omsi_sim::clock::days_in_year(clock.year) == 366;
         let climate_cache = if use_cache {
             climate_stats
@@ -537,13 +602,14 @@ impl WeatherModel {
         let s = summer(doy, self.lat_deg);
         let (p, dp) = self.synoptic(self.hours, s);
         let lift = self.lift(self.hours, s);
+        let reg = self.regime(self.hours);
         let wind = 2.0 + 0.55 * dp.abs() + 0.12 * p.abs();
         // --- radiation at the ground
         let total_cloud = (self.cumulus + self.deck * (1.0 - self.cumulus)).clamp(0.0, 1.0);
         let sin_alt = alt.to_radians().sin().max(0.0);
         let clear_sw =
             1000.0 * sin_alt.powf(1.15) * (-0.09 * self.aerosol / sin_alt.max(0.05)).exp();
-        let cloud_t = 1.0 - 0.75 * total_cloud.powf(3.4);
+        let cloud_t = 1.0 - 0.68 * total_cloud.powf(3.1);
         let sw = clear_sw * cloud_t * (-0.35 * self.veil).exp() * (1.0 - 0.6 * self.fog);
         let albedo = 0.18 + 0.5 * self.snow_cover;
         let sw_abs = sw * (1.0 - albedo);
@@ -551,7 +617,8 @@ impl WeatherModel {
         let lw_out = 135.0 * (1.0 - 0.8 * total_cloud.max(self.fog)) * (1.0 - 0.35 * rh_s.min(1.0));
         // --- the air at the ground: heated and cooled, and brought by the flow
         // (warm air ahead of a low - pressure falling - and cold air behind it)
-        let advected = self.climate_temp(doy) - (0.45 * dp).clamp(-6.0, 6.0);
+        let spell_t = (reg - 0.5) * (4.0 * (1.0 - s) + 2.0 * s);
+        let advected = self.climate_temp(doy) - (0.45 * dp).clamp(-6.0, 6.0) + spell_t;
         let heat = sw_abs - lw_out;
         // (by day the heat goes into the whole mixed layer; at night the cooling stays in a
         // shallow stable layer over the ground, which cools fast)
@@ -580,7 +647,7 @@ impl WeatherModel {
             self.residual + dt * (self.mixed - self.residual) / 30.0
         };
         // --- water near the ground
-        let rh_bg = (0.72 + 0.12 * lift + 0.08 * (1.0 - s)).clamp(0.4, 0.95);
+        let rh_bg = (0.72 + 0.15 * lift + 0.02 * (1.0 - s) + 0.14 * (reg - 0.5)).clamp(0.36, 0.94);
         let q_bg = q_sat(advected) * rh_bg;
         let evaporation =
             self.ground_wet * (q_sat(self.temp) - self.q).max(0.0) * (0.05 + sw_abs / 4000.0);
@@ -591,8 +658,8 @@ impl WeatherModel {
         let td = dew_point(self.q.min(qs));
         // fog: the ground air at its dew point on a calm night; burnt off by the sun
         let saturated = self.q >= qs * 0.985;
-        if saturated && wind < 3.5 && sw_abs < 120.0 {
-            self.fog += dt * 0.5;
+        if saturated && wind < 3.6 && sw_abs < 120.0 {
+            self.fog += dt * 0.45;
         } else {
             self.fog -= dt * (0.15 + sw_abs / 250.0 + wind / 10.0) * self.fog.max(0.15);
         }
@@ -602,32 +669,47 @@ impl WeatherModel {
             self.q = qs;
         }
         // --- the free troposphere: moistened and cooled by rising air, dried by sinking
-        let rh_up_bg = (0.6 + 0.06 * (1.0 - s)).clamp(0.3, 0.8);
-        self.rh_up += dt * (0.032 * lift - (self.rh_up - rh_up_bg) / 30.0 - 0.1 * self.precip);
+        let rh_up_bg = (0.58 + 0.08 * (1.0 - s) + 0.14 * (reg - 0.5)).clamp(0.3, 0.82);
+        self.rh_up += dt * (0.036 * lift - (self.rh_up - rh_up_bg) / 30.0 - 0.1 * self.precip);
         self.rh_up = self.rh_up.clamp(0.1, 1.25);
         // --- clouds
         // cumulus: where the mixed layer reaches the condensation level
         let lcl = 125.0 * (self.temp - td).max(0.0);
         let reach = (self.mixed - lcl) / (0.3 * lcl + 200.0);
-        let cu_target = if sensible > 0.0 {
-            smoothstep(0.0, 1.0, reach)
-                * 0.85
-                * (0.45 + 0.55 * self.rh_up.min(1.0))
-                * (1.0 + 0.5 * lift.min(0.0))
-        } else {
-            0.0
-        };
-        let cu_tau = if cu_target > self.cumulus { 0.6 } else { 1.0 };
+        let mut cu_target = smoothstep(0.0, 1.0, reach)
+            * 0.82
+            * (0.45 + 0.55 * self.rh_up.min(1.0))
+            * (1.0 + 0.45 * lift.min(0.0))
+            * smoothstep(-2.0, 6.0, alt);
+        if alt > -6.0 && alt <= 6.0 && self.cumulus > 0.05 {
+            cu_target = cu_target.max(self.cumulus * 0.55 * smoothstep(-6.0, 4.0, alt));
+        }
+        let post_mist = smoothstep(0.0, 60.0, sensible)
+            * smoothstep(2.0, 12.0, alt)
+            * smoothstep(0.0, 0.25, self.fog)
+            * (1.0 - 0.5 * self.fog)
+            * (1.0 - smoothstep(0.45, 0.78, reg));
+        cu_target = cu_target.max(0.32 * post_mist);
+        let cu_tau = if cu_target > self.cumulus { 0.7 } else { 2.2 };
         self.cumulus += dt * (cu_target - self.cumulus) / cu_tau;
         self.cumulus = self.cumulus.clamp(0.0, 0.85);
         // the grey deck: a saturated rising troposphere (nimbostratus, altostratus), or a
         // saturated layer under an inversion (stratus) where the day does not mix it out
         let mid = smoothstep(0.76, 0.96, self.rh_up);
-        let low = smoothstep(0.86, 0.97, rh_s)
-            * (1.0 - smoothstep(80.0, 300.0, sensible))
-            * (0.6 + 0.4 * (1.0 - s));
-        let deck_target = mid.max(low * 0.97);
-        self.deck += dt * (deck_target - self.deck) / 1.5;
+        // use clear-sky heating potential to avoid trapping low stratus all day under its own shadow
+        let clear_sens = (0.5 * (clear_sw * (1.0 - albedo) - 45.0) - 15.0).max(0.0);
+        let mix_out = smoothstep(
+            45.0,
+            220.0,
+            sensible.max(clear_sens * (0.35 + 0.65 * (1.0 - reg))),
+        );
+        let stratus_regime = smoothstep(0.35, 0.82, reg + 0.32 * lift.max(0.0));
+        let low = smoothstep(0.91, 0.995, rh_s)
+            * (1.0 - mix_out)
+            * (0.35 + 0.65 * (1.0 - s))
+            * stratus_regime;
+        let deck_target = mid.max(low * 0.94);
+        self.deck += dt * (deck_target - self.deck) / 1.8;
         self.deck = self.deck.clamp(0.0, 1.0);
         // its water: a saturated, strongly rising troposphere piles up a nimbostratus (liquid
         // water path of hundreds of g/m², optical depth up to 75), a weakly rising one a thin
@@ -652,10 +734,12 @@ impl WeatherModel {
         let frontal = ((self.rh_up - 0.95) * 6.0).clamp(0.0, 1.0) * smoothstep(0.2, 0.7, lift);
         // (a cumulus grows into a shower cloud when it is deep - a lot of it, warm moist air
         // under a moist troposphere that is not sinking)
+        let conv_sun = smoothstep(4.0, 16.0, alt);
         let showers = smoothstep(0.45, 0.75, self.cumulus)
             * smoothstep(15.0, 24.0, self.temp)
             * smoothstep(0.6, 0.85, self.rh_up)
             * smoothstep(-0.4, 0.1, lift)
+            * conv_sun
             * 0.8;
         let target = frontal.max(showers);
         // thunderstorms: a deep convective cloud needs the heat and the moisture of the
@@ -665,6 +749,7 @@ impl WeatherModel {
             * smoothstep(19.0, 28.0, self.temp)
             * smoothstep(0.66, 0.9, self.rh_up)
             * smoothstep(-0.2, 0.3, lift)
+            * conv_sun
             * (0.4 + 0.6 * s);
         self.storm += dt * (storm_target - self.storm) / 0.7;
         self.storm = self.storm.clamp(0.0, 1.0);
@@ -764,9 +849,21 @@ impl WeatherModel {
         }
     }
 
+    /// How much of the ground and of the roads is white (0..1): each is full once `snow` and
+    /// `snow_on_road` hold.
+    fn snow_lying(&self, ground: f32) -> (f32, f32) {
+        let deep = smoothstep(1.0, 2.0, self.snow_depth) * (1.0 - smoothstep(0.5, 1.5, self.temp));
+        let falling = smoothstep(0.15, 0.3, self.precip) * (1.0 - smoothstep(0.0, 1.0, self.temp));
+        (ground, ground.min(deep.max(falling)))
+    }
+
     /// The weather as OMSI's `.owt` values (what the vehicles, the sounds, the roads and the
     /// vanilla sky go by).
     pub fn weather(&self) -> Weather {
+        self.weather_under(self.snow_wanted())
+    }
+
+    fn weather_under(&self, snow_shown: f32) -> Weather {
         let rh = self.humidity();
         let growth = (1.0 - rh.min(0.93)).powf(-0.45);
         // visibility (m): the aerosol and its growth, fog, rain or snow
@@ -792,6 +889,8 @@ impl WeatherModel {
         } else {
             vec![0.0, 0.0, 0.0, 0.0, 0.0]
         };
+        let snow_on_road =
+            (self.snow_depth > 2.0 && self.temp < 0.5) || (self.precip > 0.3 && self.temp < 0.0);
         Weather {
             name: "Natural".into(),
             description: String::new(),
@@ -803,15 +902,16 @@ impl WeatherModel {
             ),
             pressure: 1013.0 + p,
             clouds: (kind.into(), lcl.max(200.0)),
+            cloud_cover: Some(total.clamp(0.0, 1.0)),
             precip,
             ground_wet: [
                 self.ground_wet * 255.0,
                 255.0,
                 standing_water(self.ground_wet),
             ],
-            snow: self.snow_cover > 0.3 || (self.precip > 0.05 && self.temp < 1.5),
-            snow_on_road: (self.snow_depth > 2.0 && self.temp < 0.5)
-                || (self.precip > 0.3 && self.temp < 0.0),
+            snow: snow_shown >= 1.0,
+            snow_on_road,
+            snow_lying: Some(self.snow_lying(snow_shown)),
             ..Default::default()
         }
     }
@@ -1205,7 +1305,7 @@ mod run_tests {
         let mut steps = 0;
         let check = |before: &mut Before, run: &mut Option<ModelRun>, clock: &SimClock| {
             let old = before.refresh(clock);
-            let new = run.as_mut().map(|r| r.refresh(clock));
+            let new = run.as_mut().map(|r| r.refresh(clock, 1.0 / 60.0));
             assert_eq!(
                 format!("{old:?}"),
                 format!("{new:?}"),
