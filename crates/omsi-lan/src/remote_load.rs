@@ -50,20 +50,67 @@ const AT_ONCE: usize = 2;
 const KEEP: Duration = Duration::from_secs(120);
 /// One that could not be read is tried again after this long.
 pub const RETRY: Duration = Duration::from_secs(60);
+/// A paint the bus did not have is looked for again after this long: it may have been installed.
+const LOOK_AGAIN: Duration = Duration::from_secs(10);
 
 /// The parts coupled behind a bus, each with whether it is turned round.
 type Rear = Vec<(Arc<VehicleType>, bool)>;
 
+/// A paint of a bus, by its place in the bus's list (None: the bus as it is without one).
+type Paint = Option<usize>;
+
 enum State {
     Reading,
-    /// The bus, its rear sections, what reading them read (`mods::vehicles::audit`), and when
-    /// it was last asked for.
-    Ready(Arc<VehicleType>, Rear, Vec<PathBuf>, Instant),
+    Ready(Bus),
     Failed(String, Instant),
 }
 
-/// By (bus file, paint).
-static BUSES: Mutex<Option<HashMap<(PathBuf, String), State>>> = Mutex::new(None);
+struct Bus {
+    ty: Arc<VehicleType>,
+    rear: Rear,
+    /// What reading it read (`mods::vehicles::audit`).
+    reads: Vec<PathBuf>,
+    /// When it was last asked for.
+    at: Instant,
+    /// The paints read ahead, and when each was last asked for; None while it is being read.
+    paints: HashMap<Paint, Option<Instant>>,
+    /// When its paints were last listed; None while they are again.
+    listed: Option<Instant>,
+}
+
+/// What a paint still needs before the bus is drawn in it.
+enum Ahead {
+    Done,
+    Reading,
+    ToRead,
+    /// The bus has no such paint, or had none when it was read.
+    ToLookFor,
+}
+
+impl Bus {
+    fn ahead(&self, name: &str, paint: Paint) -> Ahead {
+        // (a bus fetched by its content has the paints it came with)
+        if paint.is_none()
+            && !name.is_empty()
+            && crate::mods::vehicles::mounted(&self.ty.def.path).is_none()
+        {
+            match self.listed {
+                None => return Ahead::Reading,
+                Some(at) if at.elapsed() >= LOOK_AGAIN => return Ahead::ToLookFor,
+                Some(_) => {}
+            }
+        }
+        match self.paints.get(&paint) {
+            Some(None) => Ahead::Reading,
+            Some(Some(at)) if at.elapsed() < KEEP => Ahead::Done,
+            _ if !has_prefetcher() => Ahead::Done,
+            _ => Ahead::ToRead,
+        }
+    }
+}
+
+/// By the bus file: one bus, however many paints of it are driven.
+static BUSES: Mutex<Option<HashMap<PathBuf, State>>> = Mutex::new(None);
 static READING: AtomicUsize = AtomicUsize::new(0);
 /// Counts the buses that became ready: a box that waits for one is made again when it changes.
 static READY: AtomicU64 = AtomicU64::new(0);
@@ -81,16 +128,21 @@ pub enum Got {
 /// bus read (or not readable), or its turn to be read come? Every bus done made every box
 /// that waited be made again - two dozen buses coming at once were three hundred boxes.
 pub fn due(path: &Path, paint: &str) -> bool {
-    let key = (path.to_path_buf(), paint.to_ascii_lowercase());
+    let a_turn = || READING.load(Ordering::Acquire) < AT_ONCE;
     match BUSES
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
-        .and_then(|m| m.get(&key))
+        .and_then(|m| m.get(path))
     {
         Some(State::Reading) => false,
-        Some(_) => true,
-        None => READING.load(Ordering::Acquire) < AT_ONCE,
+        Some(State::Ready(bus)) => match bus.ahead(paint, paint_of(&bus.ty, paint)) {
+            Ahead::Done => true,
+            Ahead::Reading => false,
+            Ahead::ToRead | Ahead::ToLookFor => a_turn(),
+        },
+        Some(State::Failed(..)) => true,
+        None => a_turn(),
     }
 }
 
@@ -101,14 +153,32 @@ pub fn generation() -> u64 {
 
 /// The bus `path` (under the game's `root`) in `paint`: read already, or started now.
 pub fn get(root: &Path, path: &Path, paint: &str) -> Got {
-    let key = (path.to_path_buf(), paint.to_ascii_lowercase());
     let mut g = BUSES.lock().unwrap_or_else(|e| e.into_inner());
     let map = g.get_or_insert_with(HashMap::new);
     let_go_of_unused(map);
-    match map.get_mut(&key) {
-        Some(State::Ready(ty, _, reads, at)) => {
-            *at = Instant::now();
-            return Got::Ready(ty.clone(), reads.clone());
+    match map.get_mut(path) {
+        Some(State::Ready(bus)) => {
+            bus.at = Instant::now();
+            let scheme = paint_of(&bus.ty, paint);
+            let a_turn = READING.load(Ordering::Acquire) < AT_ONCE;
+            match bus.ahead(paint, scheme) {
+                Ahead::Done => {
+                    bus.paints.insert(scheme, Some(Instant::now()));
+                    return Got::Ready(bus.ty.clone(), bus.reads.clone());
+                }
+                Ahead::ToRead if a_turn => {
+                    if !read_another_paint(path, bus, scheme) {
+                        return Got::Ready(bus.ty.clone(), bus.reads.clone());
+                    }
+                }
+                Ahead::ToLookFor if a_turn => {
+                    if !look_for_paint(root, path, bus, paint) {
+                        return Got::Ready(bus.ty.clone(), bus.reads.clone());
+                    }
+                }
+                _ => {}
+            }
+            return Got::Reading;
         }
         Some(State::Reading) => return Got::Reading,
         Some(State::Failed(why, _)) => return Got::Failed(why.clone()),
@@ -119,13 +189,13 @@ pub fn get(root: &Path, path: &Path, paint: &str) -> Got {
         return Got::Reading;
     }
     READING.fetch_add(1, Ordering::AcqRel);
-    map.insert(key.clone(), State::Reading);
+    map.insert(path.to_path_buf(), State::Reading);
     drop(g);
-    let (root_buf, paint_s) = (root.to_path_buf(), paint.to_string());
+    let (root_buf, key, paint_s) = (root.to_path_buf(), path.to_path_buf(), paint.to_string());
     let spawned = std::thread::Builder::new()
         .name("remote-bus".into())
         .spawn(move || {
-            let state = read(&root_buf, &key.0, &paint_s);
+            let state = read(&root_buf, &key, &paint_s);
             BUSES
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -141,27 +211,97 @@ pub fn get(root: &Path, path: &Path, paint: &str) -> Got {
             .unwrap_or_else(|e| e.into_inner())
             .get_or_insert_with(HashMap::new)
             .insert(
-                (path.to_path_buf(), paint.to_ascii_lowercase()),
+                path.to_path_buf(),
                 State::Failed(format!("no thread: {e}"), Instant::now()),
             );
     }
     Got::Reading
 }
 
+/// Which of the bus's paints is called `name`.
+fn paint_of(ty: &VehicleType, name: &str) -> Paint {
+    (!name.is_empty())
+        .then(|| {
+            ty.paint_schemes
+                .iter()
+                .position(|s| s.name.eq_ignore_ascii_case(name))
+        })
+        .flatten()
+}
+
+/// A bus that is here read ahead in another of its paints, on a thread. False without one.
+fn read_another_paint(path: &Path, bus: &mut Bus, paint: Paint) -> bool {
+    let (path, ty, rear) = (path.to_path_buf(), bus.ty.clone(), bus.rear.clone());
+    READING.fetch_add(1, Ordering::AcqRel);
+    let spawned = std::thread::Builder::new()
+        .name("remote-paint".into())
+        .spawn(move || {
+            read_ahead(&ty, &rear, paint);
+            let mut g = BUSES.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(State::Ready(bus)) = g.as_mut().and_then(|m| m.get_mut(&path)) {
+                bus.paints.insert(paint, Some(Instant::now()));
+            }
+            drop(g);
+            READING.fetch_sub(1, Ordering::AcqRel);
+            READY.fetch_add(1, Ordering::AcqRel);
+        });
+    if spawned.is_err() {
+        READING.fetch_sub(1, Ordering::AcqRel);
+        return false;
+    }
+    bus.paints.insert(paint, None);
+    true
+}
+
+/// The bus read again for a paint it did not have, on a thread: it takes the place of the one
+/// that is here only if it has it. False without a thread.
+fn look_for_paint(root: &Path, path: &Path, bus: &mut Bus, name: &str) -> bool {
+    let (root, path, name) = (root.to_path_buf(), path.to_path_buf(), name.to_string());
+    READING.fetch_add(1, Ordering::AcqRel);
+    let spawned = std::thread::Builder::new()
+        .name("remote-paint".into())
+        .spawn(move || {
+            let again = read(&root, &path, &name);
+            let mut g = BUSES.lock().unwrap_or_else(|e| e.into_inner());
+            let map = g.get_or_insert_with(HashMap::new);
+            match (again, map.get_mut(&path)) {
+                (State::Ready(new), _) if paint_of(&new.ty, &name).is_some() => {
+                    map.insert(path, State::Ready(new));
+                }
+                (_, Some(State::Ready(bus))) => {
+                    let now = Some(Instant::now());
+                    bus.listed = now;
+                    // (what was read ahead is the bus without a paint)
+                    bus.paints.insert(None, now);
+                }
+                _ => {}
+            }
+            drop(g);
+            READING.fetch_sub(1, Ordering::AcqRel);
+            READY.fetch_add(1, Ordering::AcqRel);
+        });
+    if spawned.is_err() {
+        READING.fetch_sub(1, Ordering::AcqRel);
+        return false;
+    }
+    bus.listed = None;
+    true
+}
+
 /// The rear sections read with the bus `ty`; None for a bus that was not read here.
 pub fn rear_of(ty: &Arc<VehicleType>) -> Option<Rear> {
     let buses = BUSES.lock().unwrap_or_else(|e| e.into_inner());
     buses.as_ref()?.values().find_map(|s| match s {
-        State::Ready(t, rear, ..) if Arc::ptr_eq(t, ty) => Some(rear.clone()),
+        State::Ready(bus) if Arc::ptr_eq(&bus.ty, ty) => Some(bus.rear.clone()),
         _ => None,
     })
 }
 
 /// The buses nobody drives any more go; one that failed is tried again.
-fn let_go_of_unused(map: &mut HashMap<(PathBuf, String), State>) -> usize {
+fn let_go_of_unused(map: &mut HashMap<PathBuf, State>) -> usize {
     let before = map.len();
     map.retain(|_, s| match s {
-        State::Ready(ty, _, _, at) => Arc::strong_count(ty) > 1 || at.elapsed() < KEEP,
+        State::Ready(bus) => Arc::strong_count(&bus.ty) > 1 || bus.at.elapsed() < KEEP,
         State::Failed(_, at) => at.elapsed() < RETRY,
         State::Reading => true,
     });
@@ -210,13 +350,7 @@ fn read(root: &Path, path: &Path, paint: &str) -> State {
         Err(why) => return State::Failed(why, Instant::now()),
     };
     let t1 = Instant::now();
-    let scheme = if paint.is_empty() {
-        None
-    } else {
-        ty.paint_schemes
-            .iter()
-            .position(|s| s.name.eq_ignore_ascii_case(paint))
-    };
+    let scheme = paint_of(&ty, paint);
     if !paint.is_empty() && scheme.is_none() {
         let available: Vec<&str> = ty
             .paint_schemes
@@ -232,23 +366,36 @@ fn read(root: &Path, path: &Path, paint: &str) -> State {
             available
         );
     }
-    let prefetcher = PREFETCHER.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    if let Some(p) = prefetcher {
-        // (a picture that would stop the reader leaves it to the frame's upload, as before)
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            p(&ty, scheme);
-            for (part, _) in &rear {
-                p(part, scheme.filter(|i| *i < part.paint_schemes.len()));
-            }
-        }));
-    }
+    read_ahead(&ty, &rear, scheme);
     log::info!(
         "LAN: {} read off the frame in {:.0} ms, its paint in {:.0} ms",
         path.file_name().unwrap_or_default().to_string_lossy(),
         (t1 - t0).as_secs_f64() * 1000.0,
         t1.elapsed().as_secs_f64() * 1000.0
     );
-    State::Ready(ty, rear, reads, Instant::now())
+    let now = Instant::now();
+    State::Ready(Bus {
+        ty,
+        rear,
+        reads,
+        at: now,
+        paints: HashMap::from([(scheme, Some(now))]),
+        listed: Some(t0),
+    })
+}
+
+/// The bus's pictures and meshes in `paint` put on the GPU.
+fn read_ahead(ty: &VehicleType, rear: &Rear, paint: Paint) {
+    let prefetcher = PREFETCHER.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(p) = prefetcher {
+        // (a picture that would stop the reader leaves it to the frame's upload, as before)
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            p(ty, paint);
+            for (part, _) in rear {
+                p(part, paint.filter(|i| *i < part.paint_schemes.len()));
+            }
+        }));
+    }
 }
 
 #[cfg(test)]
@@ -274,6 +421,73 @@ mod tests {
             matches!(get(&root, &path, ""), Got::Failed(_)),
             "a bus that cannot be read says why"
         );
+    }
+
+    /// One bus in several paints is read once: each paint it has is read ahead, and a name it
+    /// does not have is the bus as it is.
+    #[test]
+    fn a_bus_is_read_once_for_all_its_paints() {
+        let root =
+            std::env::temp_dir().join(format!("openomsi-remote-paints-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let paints = root.join("Vehicles/Painted/Texture/Paints");
+        std::fs::create_dir_all(&paints).unwrap();
+        let bus = root.join("Vehicles/Painted/painted.bus");
+        std::fs::write(&bus, "[model]\nnone.cfg\n").unwrap();
+        let model = "[CTC]\nPaint\nTexture\\Paints\n0\n";
+        std::fs::write(bus.with_file_name("none.cfg"), model).unwrap();
+        for name in ["Red", "Blue"] {
+            let item = format!("[item]\n{name}\nbody.bmp\n{name}.bmp\n");
+            std::fs::write(paints.join(format!("{name}.cti")), item).unwrap();
+        }
+        static AHEAD: Mutex<Vec<Paint>> = Mutex::new(Vec::new());
+        let of = bus.clone();
+        let _lent = lend_prefetcher(Arc::new(move |ty, paint| {
+            if ty.def.path == of {
+                AHEAD.lock().unwrap().push(paint);
+            }
+        }));
+        let t0 = Instant::now();
+        let drawn = |paint: &str| loop {
+            match get(&root, &bus, paint) {
+                Got::Ready(ty, _) => break ty,
+                Got::Failed(why) => panic!("{why}"),
+                Got::Reading => assert!(t0.elapsed() < Duration::from_secs(20), "{paint}"),
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        let red = drawn("red");
+        assert_eq!(red.paint_schemes.len(), 2);
+        let blue = drawn("Blue");
+        assert!(due(&bus, "blue"));
+        assert!(Arc::ptr_eq(&red, &blue));
+        for n in 0..20 {
+            assert!(Arc::ptr_eq(&red, &drawn(&format!("no such paint {n}"))));
+        }
+        drawn("RED");
+        let [red_at, blue_at] = ["red", "blue"].map(|p| paint_of(&red, p));
+        assert!(red_at.is_some() && blue_at.is_some() && red_at != blue_at);
+        assert_eq!(*AHEAD.lock().unwrap(), [red_at, blue_at, None]);
+        let buses = BUSES.lock().unwrap();
+        let kept = buses.as_ref().unwrap().keys().filter(|p| **p == bus);
+        assert_eq!(kept.count(), 1);
+        drop(buses);
+        // a paint installed since is found; one that is still missing leaves the bus as it is
+        let long_ago = || {
+            let mut buses = BUSES.lock().unwrap();
+            if let Some(State::Ready(b)) = buses.as_mut().unwrap().get_mut(&bus) {
+                b.listed = Instant::now().checked_sub(LOOK_AGAIN);
+            }
+        };
+        long_ago();
+        assert!(Arc::ptr_eq(&red, &drawn("Green")));
+        let item = "[item]\nGreen\nbody.bmp\nGreen.bmp\n";
+        std::fs::write(paints.join("Green.cti"), item).unwrap();
+        long_ago();
+        let green = drawn("Green");
+        assert!(paint_of(&green, "green").is_some());
+        assert!(Arc::ptr_eq(&green, &drawn("Red")));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
