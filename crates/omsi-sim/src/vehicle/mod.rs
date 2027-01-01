@@ -74,6 +74,7 @@ mod trolley;
 mod types;
 mod update;
 mod vars;
+mod virtual_coupler;
 mod visuals;
 pub(crate) mod weather;
 

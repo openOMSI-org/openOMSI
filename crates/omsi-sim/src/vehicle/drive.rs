@@ -592,14 +592,26 @@ impl VehicleInstance {
             .map(|(k, t)| {
                 let dir = dir_of(t);
                 let def = &t.ty.def;
-                let driven: Vec<usize> = def
-                    .axles
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, a)| a.driven)
-                    .map(|(i, _)| i)
-                    .collect();
+                let driven: Vec<usize> = if t.virtual_coupled {
+                    Vec::new()
+                } else {
+                    def.axles
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, a)| a.driven)
+                        .map(|(i, _)| i)
+                        .collect()
+                };
                 let wheel_load = |a: usize| t.rest.get(a).map(|r| r.1).unwrap_or(0.0) * 2.0;
+                let brake = if t.virtual_coupled {
+                    def.rolling_resistance.max(0.0)
+                } else {
+                    t.v_brakes
+                        .iter()
+                        .map(|&id| self.get(id).max(0.0))
+                        .sum::<f32>()
+                        + def.rolling_resistance.max(0.0)
+                };
                 crate::rigid::CoupledPart {
                     point: first.coupling_back,
                     dir,
@@ -612,12 +624,7 @@ impl VehicleInstance {
                         .map(|&a| (def.axles[a].wheel_diameter / 2.0).max(0.15))
                         .unwrap_or(0.5),
                     driven_load: driven.iter().map(|&a| wheel_load(a)).sum(),
-                    brake: t
-                        .v_brakes
-                        .iter()
-                        .map(|&id| self.get(id).max(0.0))
-                        .sum::<f32>()
-                        + def.rolling_resistance.max(0.0),
+                    brake,
                     rolling: def.rolling_resistance.max(0.0),
                     load: (0..def.axles.len()).map(wheel_load).sum(),
                     // (the people in it hang on the coupling in the share its own weight does)
@@ -648,7 +655,7 @@ impl VehicleInstance {
         let rails = self.on_rails();
         self.trailers
             .iter()
-            .filter(|t| t.ty.def.script_share)
+            .filter(|t| !t.virtual_coupled && t.ty.def.script_share)
             .flat_map(|t| -> Vec<(f32, f32, bool)> {
                 // a rear section that is a body of its own turns its wheels itself
                 if let Some(body) = &t.body {
