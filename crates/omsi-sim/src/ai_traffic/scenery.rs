@@ -32,6 +32,8 @@
 //! What its way runs through right behind that thing (a fence laid piece by piece) goes
 //! with it, not one wait per piece.
 
+use std::sync::{Arc, Weak};
+
 use super::*;
 use crate::collision::CollisionWorld;
 use crate::vehicle::TrailerPart;
@@ -501,13 +503,8 @@ struct Free {
     /// Two places on the way then, by the odometer: a turn chosen since, a change of lane or
     /// a pull to the side moves them.
     way: [(f32, DVec3); 2],
-    /// How much scenery there was (`amount`): more comes with a new tile.
-    scenery: usize,
-}
-
-/// How much scenery `world` holds.
-fn amount(world: &CollisionWorld) -> usize {
-    world.boxes.len() + world.meshes.len()
+    /// The scenery looked at: another tile makes it anew. (weak: its address is not used again)
+    scenery: Weak<CollisionWorld>,
 }
 
 /// One car's watch over the scenery (see the module).
@@ -801,7 +798,7 @@ impl TrafficSim {
     }
 
     /// Is what car `i`'s last look found free still ahead of it, and enough to stop in?
-    fn still_free(&self, i: usize, world: &CollisionWorld) -> bool {
+    fn still_free(&self, i: usize, world: &Arc<CollisionWorld>) -> bool {
         let car = &self.cars[i];
         let (st, guard) = (&car.state, &car.guard);
         let Some(free) = &guard.free else {
@@ -811,7 +808,7 @@ impl TrafficSim {
             || guard.nudge_until.is_some()
             || guard.recover > 0.0
             || car.body.loose
-            || free.scenery != amount(world)
+            || free.scenery.as_ptr() != Arc::as_ptr(world)
         {
             return false;
         }
@@ -823,7 +820,7 @@ impl TrafficSim {
 
     /// A look along car `i`'s way (see the module): the scenery near it, where the body
     /// would first touch it, and a nudge round it where it touches at the side.
-    fn look_at_scenery(&mut self, i: usize, world: &CollisionWorld, ts: &TickScene) {
+    fn look_at_scenery(&mut self, i: usize, world: &Arc<CollisionWorld>, ts: &TickScene) {
         let near = self.scenery_near_way(i, world, scenery_reach(&self.cars[i].state));
         let net = &self.net;
         let car = &self.cars[i];
@@ -856,7 +853,7 @@ impl TrafficSim {
         let free = side.or(hit).is_none().then(|| Free {
             until: st.odometer + reach,
             way: [0.5, 1.0].map(|part| (st.odometer + part * reach, way(part * reach))),
-            scenery: amount(world),
+            scenery: Arc::downgrade(world),
         });
         let was = self.cars[i].guard.contact.is_some();
         let car = &mut self.cars[i];

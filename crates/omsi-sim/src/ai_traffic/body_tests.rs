@@ -550,7 +550,8 @@ fn a_car_that_found_its_way_free_still_sees_the_next_wall_in_time() {
             net.link(1.5);
             let mut t = traffic(&f, net);
             let wall = block(DVec2::new(0.0, at), DVec2::new(3.0, 0.3), 0.0);
-            with_scenery(&mut t, &[far, wall][..if late { 1 } else { 2 }]);
+            // (as many boxes before as after: another tile took the place of one)
+            with_scenery(&mut t, &[far, if late { far } else { wall }]);
             let id = add_car(&mut t, &f, 0, 10.0, 0x31 + k as u64, Some(speed));
             let (mut worst, mut emergencies, mut stood) = (0.0f64, 0, 0.0f32);
             for n in 0..(40.0 / 0.02) as usize {
