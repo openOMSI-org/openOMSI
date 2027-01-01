@@ -11430,5 +11430,9 @@ _version: 2
   en: "Keep cursor at steering point"
 "When mouse steering ends":
   en: "When mouse steering ends"
+"Minimise window":
+  en: "Minimise window"
+"Maximise or restore window":
+  en: "Maximise or restore window"
 "The game is using too much memory. Save and start it again soon.":
   en: "The game is using too much memory. Save and start it again soon."

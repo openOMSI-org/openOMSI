@@ -5693,4 +5693,6 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "A szerver egyik adminja elutasította a buszodat ({name}): a többiek egy másikat látnak helyette"
 "Keep cursor at steering point": "A kurzor maradjon a kormányzás helyén"
 "When mouse steering ends": "Az egérkormányzás kikapcsolásakor"
+"Minimise window": "Ablak kis méretre"
+"Maximise or restore window": "Ablak teljes méretre vagy vissza"
 "The game is using too much memory. Save and start it again soon.": "A játék túl sok memóriát használ. Ments, és hamarosan indítsd újra."

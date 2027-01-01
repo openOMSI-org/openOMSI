@@ -5692,4 +5692,6 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Осы сервердің әкімшісі автобусыңызды ({name}) қабылдамады: басқалар оның орнына басқасын көреді"
 "Keep cursor at steering point": "Меңзерді басқару нүктесінде қалдыру"
 "When mouse steering ends": "Тінтуірмен басқаруды өшіргенде"
+"Minimise window": "Терезені кішірейту"
+"Maximise or restore window": "Терезені жаю немесе қалпына келтіру"
 "The game is using too much memory. Save and start it again soon.": "Ойын тым көп жад пайдаланып тұр. Сақтап, жақын арада қайта іске қосыңыз."

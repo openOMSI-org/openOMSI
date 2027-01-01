@@ -28,6 +28,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   `openomsi-launcher-app --cli`; start the game with `openomsi` as before.
 - **Less left on the disk**: update downloads that were never installed are deleted once they are out of date, and
   so are the small files every drive left in the settings folder. The Linux program is much smaller.
+- **The launcher opens maximised**, and from then on the way you left it: maximised, or at the size you gave it.
+  On the very first start, the setup assistant has a small window of its own instead.
+- **No title bar on the launcher's window** on Windows and Linux: the page fills it, with the cross in its corner.
+  Point there for the buttons to minimise and maximise; the top edge and Home's photo move the window.
+- **Closing the launcher right after a change keeps the change**: what you chose in the last half second was lost.
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
@@ -1045,6 +1050,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
+  road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
+  new look is ready.
+- **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
+  stop at its start, and snow began and ended as rain. From rain to snow, the rain dies down before the first flakes
+  fall. The drops and flakes no longer race sideways while the wind changes, and the wind turns the short way
+  round.
 - **AI buses climb the pavement less at stops**: they pull in without swinging their front wheels over the
   kerb.
 - **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through

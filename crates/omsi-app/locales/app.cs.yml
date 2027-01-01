@@ -5693,4 +5693,6 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Správce tohoto serveru odmítl tvůj autobus ({name}): ostatní místo něj vidí jiný"
 "Keep cursor at steering point": "Ponechat kurzor v bodě řízení"
 "When mouse steering ends": "Při vypnutí řízení myší"
+"Minimise window": "Minimalizovat okno"
+"Maximise or restore window": "Maximalizovat nebo obnovit okno"
 "The game is using too much memory. Save and start it again soon.": "Hra zabírá příliš mnoho paměti. Uložte ji a brzy ji spusťte znovu."

@@ -5703,4 +5703,6 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Um admin deste servidor recusou seu ônibus ({name}): os outros veem outro no lugar dele"
 "Keep cursor at steering point": "Manter o cursor no ponto de direção"
 "When mouse steering ends": "Ao desativar a direção pelo mouse"
+"Minimise window": "Minimizar a janela"
+"Maximise or restore window": "Maximizar ou restaurar a janela"
 "The game is using too much memory. Save and start it again soon.": "O jogo está usando memória demais. Salve e reinicie em breve."

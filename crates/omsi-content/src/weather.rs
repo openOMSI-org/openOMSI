@@ -24,6 +24,9 @@ pub struct Weather {
     pub ground_wet: [f32; 3],
     pub snow: bool,
     pub snow_on_road: bool,
+    /// While one weather goes over into another: whether snow lies on the road yet. `None`: a
+    /// snowfall says so at once, as in OMSI 2.
+    pub snow_lies: Option<bool>,
     /// The clouds are only drawn, no part of the weather: openOMSI's few fair-weather
     /// cumulus in a sky that no weather was chosen for. Omsi.exe's daylight (the street
     /// lamps, `Envir_Brightness`) sees the clear sky the weather is.

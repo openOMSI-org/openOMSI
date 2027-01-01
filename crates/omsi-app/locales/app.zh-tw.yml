@@ -5692,4 +5692,6 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "此伺服器的管理員拒絕了你的公車（{name}）：其他人看到的是另一輛"
 "Keep cursor at steering point": "將游標留在轉向位置"
 "When mouse steering ends": "關閉滑鼠轉向時"
+"Minimise window": "最小化視窗"
+"Maximise or restore window": "最大化或還原視窗"
 "The game is using too much memory. Save and start it again soon.": "遊戲佔用過多記憶體。請存檔並盡快重新啟動。"

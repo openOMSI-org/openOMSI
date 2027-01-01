@@ -19,6 +19,7 @@ mod protocol;
 mod service;
 mod webkit;
 mod webview2;
+mod window_size;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -143,10 +144,8 @@ fn open_window(
     if let Some(args) = args {
         builder = builder.additional_browser_args(args);
     }
-    builder
+    window_size::shape(builder)
         .title("openOMSI")
-        .inner_size(1280.0, 800.0)
-        .min_inner_size(960.0, 620.0)
         .center()
         .prevent_overflow()
         // (the page's own background: no white window before the first picture)
@@ -205,6 +204,23 @@ fn game_program() -> Option<std::path::PathBuf> {
 /// The page drew its first frame (`page_ready`, from `ui/js/app.js`).
 pub(crate) static PAGE_READY: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
+
+static CLOSING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// What a request to close does: whether the window stays, and whether the delayed exit starts.
+fn close_asked(
+    installing: bool,
+    selftest: bool,
+    closing: &std::sync::atomic::AtomicBool,
+) -> (bool, bool) {
+    if installing || selftest {
+        return (installing, false);
+    }
+    (
+        true,
+        !closing.swap(true, std::sync::atomic::Ordering::Relaxed),
+    )
+}
 
 /// Set on a launcher started again by `webkit::watch_first_frame`.
 const RETRY_ENV: &str = "OPENOMSI_WEBVIEW_RETRY";
@@ -364,6 +380,7 @@ fn main() {
             }
             remember_screen(&window.as_ref().window());
             webkit::watch_first_frame();
+            window_size::watch_page(window.clone());
             commands::start_watch(app.handle().clone());
             if !selftest() {
                 discord::start();
@@ -374,9 +391,26 @@ fn main() {
             if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } | tauri::WindowEvent::Focused(true)) {
                 remember_screen(window);
             }
+            if let tauri::WindowEvent::Resized(_) = event {
+                window_size::resized(window);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if omsi_launcher_api::installing() {
+                window_size::save(window);
+                let (stays, exit) = close_asked(omsi_launcher_api::installing(), selftest(), &CLOSING);
+                if stays {
                     api.prevent_close();
+                }
+                if exit {
+                    // (the page saves a choice or a note up to 0.6 s after it was made)
+                    let _ = window.hide();
+                    let app = window.app_handle().clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                        while omsi_launcher_api::installing() {
+                            std::thread::sleep(std::time::Duration::from_millis(200));
+                        }
+                        app.exit(0);
+                    });
                 }
             }
             // the window closed while it rests behind a game: the program ends with it
@@ -388,9 +422,12 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .map(|app| {
-            app.run(|_, e| match e {
+            app.run(|app, e| match e {
                 tauri::RunEvent::ExitRequested { api, .. } if omsi_launcher_api::installing() => api.prevent_exit(),
                 tauri::RunEvent::Exit => {
+                    if let Some(window) = app.get_webview_window("main") {
+                        window_size::save(&window.as_ref().window());
+                    }
                     omsi_launcher_api::friends_end();
                     service::stop();
                 }
@@ -408,6 +445,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn closing_twice_waits_for_the_one_exit() {
+        let closing = std::sync::atomic::AtomicBool::new(false);
+        assert_eq!(super::close_asked(true, false, &closing), (true, false));
+        assert_eq!(super::close_asked(false, true, &closing), (false, false));
+        assert_eq!(super::close_asked(false, false, &closing), (true, true));
+        assert_eq!(super::close_asked(false, false, &closing), (true, false));
+    }
+
     #[test]
     fn only_profiles_set_aside_go() {
         let dir = std::env::temp_dir().join(format!("omsi_profiles_{}", std::process::id()));

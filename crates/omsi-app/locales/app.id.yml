@@ -5693,4 +5693,6 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin server ini menolak bus Anda ({name}): pemain lain melihat bus lain sebagai gantinya"
 "Keep cursor at steering point": "Pertahankan kursor di titik kemudi"
 "When mouse steering ends": "Saat kemudi dengan mouse dinonaktifkan"
+"Minimise window": "Kecilkan jendela"
+"Maximise or restore window": "Maksimalkan atau pulihkan jendela"
 "The game is using too much memory. Save and start it again soon.": "Permainan memakai terlalu banyak memori. Simpan lalu segera mulai ulang."

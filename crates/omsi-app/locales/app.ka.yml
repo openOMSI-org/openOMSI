@@ -5693,4 +5693,6 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ამ სერვერის ადმინმა უარყო თქვენი ავტობუსი ({name}): სხვები მის ადგილას სხვას ხედავენ"
 "Keep cursor at steering point": "კურსორის დატოვება მართვის წერტილში"
 "When mouse steering ends": "მაუსით მართვის გამორთვისას"
+"Minimise window": "ფანჯრის ჩაკეცვა"
+"Maximise or restore window": "ფანჯრის გაშლა ან აღდგენა"
 "The game is using too much memory. Save and start it again soon.": "თამაში ძალიან ბევრ მეხსიერებას იყენებს. შეინახეთ და მალე ხელახლა გაუშვით."
