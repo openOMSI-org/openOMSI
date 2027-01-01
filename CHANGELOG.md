@@ -1046,12 +1046,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **Online: no more freeze when another player's articulated bus appears**: its rear section is read ahead with the rest
-  of the bus.
-- **No more freeze at the first accident of a drive**: OMSI 2's police van is no longer read while the picture is
-  drawn.
-- **Phones: a single hitch no longer blurs the picture**: one long frame made the game draw at a lower resolution for
-  the next minutes.
+- **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while
+  the picture is drawn.
+- **A shorter hitch when the police are called**: OMSI 2's police van is no longer read while the picture is drawn.
+- **Phones: a single hitch no longer makes the picture less sharp**: one long frame made the game draw at a lower
+  resolution for ten seconds or more.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
   road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
   new look is ready.
