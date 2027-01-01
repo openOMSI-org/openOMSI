@@ -23,7 +23,6 @@ const SLOW_DRIVER: &str = "The graphics driver was very slow, so the game stutte
 const HEAT: &str = "The phone got hot, so the game lowered its frame rate. Let it cool down, or choose a lower quality preset.";
 const MISSING: &str = "This map uses objects or roads that are not installed. The game leaves them out. Install the add-ons they come from.";
 const ISSUES: &str = "https://github.com/openOMSI-org/openOMSI/issues/new";
-/// GitHub refuses a longer address.
 /// GitHub's sign-in page gets the address encoded once more, and fails on it from about 6000.
 const URL_ROOM: usize = 5000;
 const REPORT_ROOM: usize = 3500;
