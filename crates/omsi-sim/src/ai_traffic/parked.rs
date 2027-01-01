@@ -114,7 +114,8 @@ impl TrafficSim {
     /// that stand there now.
     pub fn forget_parked(&mut self, tiles: &[(i32, i32)]) {
         let there = |p: DVec3| tiles.contains(&crate::world_data::tile_key(p.x, p.y));
-        self.parked_waiting.retain(|p| !there(*p));
+        self.parked_waiting.retain(|(p, _)| !there(*p));
+        self.speed_cameras.forget_tiles(tiles);
         let net = &self.net;
         for (&l, list) in self.parked.iter_mut() {
             list.retain(|&(s, lat)| {
@@ -130,7 +131,7 @@ impl TrafficSim {
     /// call; the cars no lane was found for before are tried again where the lanes `added`
     /// just came in.
     pub fn sort_parked(&mut self, cars: Vec<(DVec3, f64)>, added: std::ops::Range<usize>) {
-        let mut todo: Vec<DVec3> = Vec::new();
+        let mut todo: Vec<(DVec3, f64)> = Vec::new();
         if !added.is_empty() && !self.parked_waiting.is_empty() {
             let cells: hashbrown::HashSet<(i32, i32)> = added
                 .clone()
@@ -140,19 +141,20 @@ impl TrafficSim {
                 let (cx, cy) = Network::grid_cell(*p);
                 (-1..=1).any(|dx| (-1..=1).any(|dy| cells.contains(&(cx + dx, cy + dy))))
             };
-            let (retry, keep): (Vec<DVec3>, Vec<DVec3>) = std::mem::take(&mut self.parked_waiting)
-                .into_iter()
-                .partition(|p| near(p));
+            let (retry, keep): (Vec<(DVec3, f64)>, Vec<(DVec3, f64)>) =
+                std::mem::take(&mut self.parked_waiting)
+                    .into_iter()
+                    .partition(|(p, _)| near(p));
             self.parked_waiting = keep;
             todo = retry;
         }
         let new_cars = cars.len();
-        todo.extend(cars.into_iter().map(|(p, _heading)| p));
+        todo.extend(cars);
         if todo.is_empty() {
             return;
         }
         let mut on_lanes = 0usize;
-        for p in todo {
+        for (p, heading) in todo {
             // a car beside a lane is within a few metres of it: the lanes of the cells
             // around it are enough, and a car in a car park finds none
             let beside = self
@@ -160,7 +162,7 @@ impl TrafficSim {
                 .nearest_lane_near(p, LaneKind::Street)
                 .filter(|(l, _, d)| *d <= (self.net.lanes[*l].width * 0.5).max(1.5) as f64 + 1.6);
             let Some((l, s, _)) = beside else {
-                self.parked_waiting.push(p);
+                self.parked_waiting.push((p, heading));
                 continue;
             };
             let (q, h) = self.net.lanes[l].at(s);
@@ -181,6 +183,7 @@ impl TrafficSim {
                 );
             }
             self.parked.entry(l).or_default().push((s, lat));
+            self.speed_cameras.add_parked(p, heading, l, s);
             on_lanes += 1;
         }
         if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {

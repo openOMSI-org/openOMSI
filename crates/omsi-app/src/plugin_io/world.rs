@@ -390,6 +390,7 @@ pub(crate) fn stats(app: &App) -> Vec<(&'static str, op::InfoValue)> {
         ("crashes", Num(c.crashes[0] as f64)),
         ("pedestrians", Num(c.crashes[1] as f64)),
         ("heavy_crashes", Num(c.crashes[3] as f64)),
+        ("speed_cameras", Num(c.speed_cameras as f64)),
         ("tickets", Num(c.tickets.0 as f64)),
         ("cash", Num(c.tickets.1)),
         ("play_time", Num(app.clock.run_time)),

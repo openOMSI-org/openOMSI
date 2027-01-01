@@ -838,8 +838,8 @@ impl Navigator {
                 {
                     continue;
                 }
-                let (color, line) = traffic_kind(c);
-                let at = self.smoothed_position(c);
+                let (at, signs) = self.drawn_car(c);
+                let (color, line) = traffic_kind(c, signs);
                 if color == DOT {
                     let centre = view.rel(at);
                     if self.show_cars && car_dot_visible(&view.layer, centre) {

@@ -302,16 +302,12 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             }
             p.panto_fx.push_effects(scene);
         }
-        // the plugins' own lights (`omsi.light`)
         if let Some(hub) = cx.integrations.plugins.as_ref().map(|p| p.hub.clone()) {
-            let v = hub.visuals.borrow();
-            let lights: Vec<omsi_scene::plugin_meshes::Light> =
-                v.lights.values().map(scene_light).collect();
-            omsi_scene::plugin_meshes::push_lights(
-                scene,
-                lights.iter(),
-                cx.player.player.as_ref().map(|p| &p.vehicle),
-            );
+            let bus = cx.player.player.as_ref().map(|p| &p.vehicle);
+            plugin_lights(scene, &hub, bus);
+        }
+        if let Some(t) = cx.traffic.traffic.as_ref() {
+            camera_flashes(scene, &t.sim.speed_cameras.flashes);
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::LightsCollect,
@@ -731,6 +727,43 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
 mod tests;
 
 /// A plugin's light as the scene lights it.
+/// The plugins' own lights (`omsi.light`).
+fn plugin_lights(
+    scene: &mut omsi_render::Scene,
+    hub: &omsi_plugin::api::runtime::Hub,
+    bus: Option<&omsi_sim::vehicle::VehicleInstance>,
+) {
+    let v = hub.visuals.borrow();
+    let lights: Vec<omsi_scene::plugin_meshes::Light> =
+        v.lights.values().map(scene_light).collect();
+    omsi_scene::plugin_meshes::push_lights(scene, lights.iter(), bus);
+}
+
+/// The flashes of the speed cameras that have just fired.
+fn camera_flashes(
+    scene: &mut omsi_render::Scene,
+    flashes: &[omsi_sim::ai_traffic::speed_cameras::CameraFlash],
+) {
+    for f in flashes {
+        scene.coronas.push(omsi_render::Corona {
+            position: f.pos,
+            size: 0.75 * (0.4 + 0.6 * f.intensity),
+            color: f.color,
+            brightness: 2.0 * f.intensity,
+            z_offset: 0.6,
+            ..Default::default()
+        });
+        scene.lights.push(omsi_render::PointLight {
+            position: f.pos,
+            radius: 18.0,
+            color: f.color,
+            intensity: 8.0 * f.intensity,
+            flash: true,
+            ..Default::default()
+        });
+    }
+}
+
 fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin_meshes::Light {
     omsi_scene::plugin_meshes::Light {
         pos: l.pos,

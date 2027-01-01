@@ -11,7 +11,10 @@ use crate::api::Value;
 use std::path::Path;
 
 mod road;
-pub use road::{BusLane, EnteredLight, Lane, Light, TrackPos};
+pub use road::{
+    BusLane, EnteredLight, Lane, Light, SpeedCameraInfo, SpeedCameraSpec, SpeedCameraTrigger,
+    TrackPos,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KeyEvent {
@@ -360,6 +363,20 @@ pub trait PluginIo {
     }
     fn traffic_set_lane_closures(&mut self, _owner: u64, _lanes: &[(i32, i32, i64, u16)]) -> bool {
         false
+    }
+    fn speed_camera_add(&mut self, _owner: u64, _spec: &SpeedCameraSpec) -> Result<u64, String> {
+        Err("speed cameras unavailable".into())
+    }
+    fn speed_camera_remove(&mut self, _owner: u64, _id: u64) -> bool {
+        false
+    }
+    /// Remove every speed camera of `owner`.
+    fn speed_camera_clear(&mut self, _owner: u64) {}
+    fn speed_camera_list(&self) -> Vec<SpeedCameraInfo> {
+        Vec::new()
+    }
+    fn speed_camera_trigger(&mut self, _req: &SpeedCameraTrigger) -> Result<bool, String> {
+        Err("speed cameras unavailable".into())
     }
     fn traffic_remove(&mut self, _id: u64) -> bool {
         false
