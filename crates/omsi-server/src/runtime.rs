@@ -649,13 +649,6 @@ fn report_native_ground_load(
     }
 }
 
-fn watch_memory(leaks: &mut omsi_heap::Watch) {
-    let used = omsi_heap::live().total();
-    let forced = omsi_cfg::flags::OMSI_HEAP_WATCH.is_set();
-    log::info!("memory: {} MB in use", used / 1_000_000);
-    leaks.minute(used, forced, |text| log::warn!("memory: {text}"));
-}
-
 /// Reuse the existing server's verified, persisted parked-bus service. This
 /// adds no artificial host driver and keeps uploaded vehicles separate from AI.
 fn start_verified_parked_buses(
@@ -1261,7 +1254,7 @@ fn run(
         n += 1;
         if n % 3600 == 0 {
             report_native_ground_load(&sim, active_keys.len(), &meter, &profiler);
-            watch_memory(&mut leaks);
+            crate::memory::minute(&mut leaks);
         }
         if report.elapsed() >= Duration::from_secs(1) {
             let counts = live_world_counts(&sim, simulated, live_cfg.passengers);

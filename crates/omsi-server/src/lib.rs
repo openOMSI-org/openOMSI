@@ -45,6 +45,7 @@ pub mod fleet;
 pub mod interest;
 pub mod lan_world;
 pub mod lanes;
+mod memory;
 pub mod metar;
 pub mod mod_policy;
 mod passenger_dispatch;
