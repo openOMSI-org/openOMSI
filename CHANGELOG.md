@@ -1050,6 +1050,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while
+  the picture is drawn.
+- **A shorter hitch when the police are called**: OMSI 2's police van is no longer read while the picture is drawn.
+- **Phones: a single hitch no longer makes the picture less sharp**: one long frame made the game draw at a lower
+  resolution for ten seconds or more.
 - **Dedicated server: traffic follows the map's rules**: on a map that drives on the left, the server's cars turned
   right without waiting for oncoming traffic, and many passengers waited on the wrong side of the stop. Both are put
   right, and the server's cars now obey the map's own traffic laws and its stop signs, and use junctions set along a

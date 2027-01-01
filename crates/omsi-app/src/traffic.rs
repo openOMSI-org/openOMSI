@@ -127,6 +127,10 @@ pub struct Traffic {
     pub(crate) table_meta_t: f32,
     /// How far the frame's time is behind the last tick (s; see `show_on_time`).
     pub(crate) behind: f32,
+    /// OMSI 2's own police car while a worker reads it.
+    police_reading: Option<police::Reading>,
+    /// What makes its meshes and textures there too, lent for a pass of the population.
+    pub(crate) prefetch: Option<crate::scene::VehiclePrefetch>,
 }
 
 impl std::ops::Deref for Traffic {
@@ -169,6 +173,8 @@ impl Traffic {
             table_on: false,
             table_meta_t: f32::NEG_INFINITY,
             behind: 0.0,
+            police_reading: None,
+            prefetch: None,
         }
     }
 
