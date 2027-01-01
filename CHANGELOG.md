@@ -1048,8 +1048,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Fewer cars where there is little road**: a lone country road, or a village with a junction made of many short
   pieces, got as many random cars as a whole quarter of a town. The number of cars now follows the length of
-  the roads around you; towns keep theirs, and a motorway nearby gets
-  more of them per kilometre than the streets beside it.
+  the roads around you: a dense town keeps its number, the edge of a town gets fewer. A fast road nearby gets more
+  of them per kilometre than before, the streets beside it a few less.
 - **AI cars no longer stop where two streams only change places**: lanes that cross at a shallow angle, as before a
   junction or on a slip road, are now joined one behind the other, not treated as a road to cross.
 - **More roundabouts are recognised**, also those built as one object with a path from each entry to each exit:
