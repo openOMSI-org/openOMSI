@@ -1093,9 +1093,9 @@ dependencies = [
 
 [[package]]
 name = "ct2rs"
-version = "0.11.3"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd531b5c4595eb60765fc58f965a13a326b1ccc5d8c701d86392b70f5e2d3589"
+checksum = "fb34a9f54bb0cbeaa9162d0f668c60d466d3263927b31569928bdd6ba98a6f62"
 dependencies = [
  "anyhow",
  "ct2rs-sys",
@@ -1104,9 +1104,9 @@ dependencies = [
 
 [[package]]
 name = "ct2rs-sys"
-version = "0.11.3"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e75beb176740aad13df479bd1af45b83456b3118f2c3d0d75b58ecb3f4c9fc7c"
+checksum = "f830ac34c96ac3ac423a2be6856aaa3824734bc414784ac42bf48e185c8af284"
 dependencies = [
  "anyhow",
  "cmake",
