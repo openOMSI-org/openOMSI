@@ -236,6 +236,7 @@ impl World {
         let lets_go =
             self.texture_budget_bytes() != 0 && !omsi_cfg::flags::OMSI_NO_FAR_TEXTURES.is_set();
         let states = self.tile_state.lock();
+        let leaving = self.leaving.lock();
         let mut gpu = self.gpu.lock();
         let gpu = &mut *gpu;
         let pending = self.upgrades_pending.lock();
@@ -252,7 +253,7 @@ impl World {
             (u.d, u.extent) = (u.d.min(d), u.extent.max(extent));
             u.tree |= tree;
         };
-        for (key, st) in states.iter() {
+        for (key, st) in states.iter().chain(leaving.iter()) {
             let d = sight.nearest(centers, *key);
             for t in &st.gpu.types {
                 let e = types.entry(*t).or_insert(d);

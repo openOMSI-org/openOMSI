@@ -154,6 +154,48 @@ fn nobody_aboard_shows_through_the_bus_from_a_camera_flown_out_of_it() {
     assert!(from_outside(true) == from_outside(false));
 }
 
+/// By day the cab's materials without lights of their own take the shading without their code.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_cab_looks_the_same_without_the_code_of_lights_it_lacks() {
+    use crate::pipelines::dry::Look;
+    let draw = |simple: bool| {
+        let mut r = renderer(0.4);
+        let mut scene = cab(&r, Before::Person);
+        let day = UnlitSet::Simple { grain: true };
+        assert_eq!(cab_code(day, &scene.materials[0]), PIPE_UNLIT);
+        assert_eq!(cab_code(UnlitSet::None, &scene.materials[0]), 0);
+        scene.materials[0].uniform.extra[3] = 1.0;
+        assert_eq!(cab_code(day, &scene.materials[0]), 0, "a night map");
+        scene.materials[0].uniform.extra[3] = 0.0;
+        if simple {
+            let dry = r.dry_shading.as_ref().unwrap();
+            for look in [Look::Classic, Look::Plain] {
+                dry.make_now(&r.device, &r.pass, look);
+            }
+        }
+        let lighting = Lighting {
+            inside: Some((DVec3::ZERO, 0.0, [3.0, 8.0, 3.0, 0.0, 0.0, 0.0])),
+            driver_view: true,
+            ..Lighting::default()
+        };
+        let camera = Camera {
+            position: DVec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 60.0,
+            near: 0.05,
+            far: 200.0,
+        };
+        r.render_to_image(&mut scene, SIZE.0, SIZE.1, &camera, &lighting)
+            .unwrap()
+    };
+    let (full, simple) = (draw(false), draw(true));
+    let most = full.iter().zip(&simple).map(|(a, b)| a.abs_diff(*b)).max();
+    assert!(most <= Some(1), "{most:?}");
+}
+
 #[test]
 fn light_mode_keeps_enough_lines_on_a_small_screen() {
     assert_eq!(light_min_scale(2392, 1080), LIGHT_MIN_SCALE);

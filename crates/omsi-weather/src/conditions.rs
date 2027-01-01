@@ -394,7 +394,8 @@ pub fn street_condition(w: &Weather, wetness: f32) -> f32 {
 /// Whether the road is under snow: a snowfall, or a weather with `[snowOnRoad]` - the upper
 /// half of [`street_condition`], which `StreetCond` alone cannot tell at exactly 1.
 pub fn snow_on_road(w: &Weather) -> bool {
-    w.snow_on_road || precip_of(w).0 == 2
+    w.snow_lies
+        .unwrap_or_else(|| w.snow_on_road || precip_of(w).0 == 2)
 }
 
 /// How wet the roads are when a session starts: what this weather has already left on them
