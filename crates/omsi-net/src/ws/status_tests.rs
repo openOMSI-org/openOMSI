@@ -79,3 +79,9 @@ fn the_status_names_suggested_plugins_by_catalog_id_only() {
             .is_empty()
     );
 }
+
+#[test]
+fn a_status_lists_at_most_ten_thousand_buses() {
+    let json = format!(r#"{{"name":"S","vehicles":"{}"}}"#, "a;".repeat(20_000));
+    assert_eq!(ServerInfo::from_json(&json).unwrap().vehicles.len(), 10_000);
+}
