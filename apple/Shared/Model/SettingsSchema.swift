@@ -78,7 +78,7 @@ final class SettingsSchema {
         if let steps = row.steps {
             return steps.first { $0.name == value as? String }?.settings.mapValues(\.any) ?? [:]
         }
-        native?.invokeMethod("change", withArguments: [row.index, settings.mapValues(\.any), value])?.toDictionary() as? [String: Any] ?? [:]
+        return native?.invokeMethod("change", withArguments: [row.index, settings.mapValues(\.any), value])?.toDictionary() as? [String: Any] ?? [:]
     }
 
     func format(_ row: Row, _ value: Double) -> String {
