@@ -69,6 +69,8 @@ the page is laid out:
 
 - Search the buses, filtered by *All*, *Starred* or *Mods*. A bus with parts from packs that are
   not installed says which packs are missing.
+- In **Change bus**, a pack with a [`*.buschoices` file](FORMATS.md#bus-picker-choices-buschoices)
+  shows one line per bus and picks the version with drop-downs (gearbox, doors, ...) over *Paint*.
 - **Livery** (the arrows preview the next and previous one), **Depot file**, **Fleet number** and
   **Number plate** (*Automatic* by default), and the *Onboard computer*.
 - The bus picture is drawn by the game's own renderer under the chosen time and weather. Drag to

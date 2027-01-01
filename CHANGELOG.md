@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **One line per bus, with drop-downs, where a bus pack says so**: a pack can list its versions of a
+  bus as one line of *Change bus*, told apart by drop-downs such as gearbox or doors, and group the
+  lines under a name of its own. Long values wrap instead of being cut off. Without the pack's
+  `*.buschoices` file nothing changes.
 - **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
   is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
   button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.

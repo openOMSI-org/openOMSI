@@ -29,7 +29,7 @@ export function Field({ label, help, children }) {
 
 /** A select of `options`: [value, label] pairs (labels translated unless `raw`);
  * `found`: more pairs, listed only by what is typed. */
-export function Select({ value, options, found, onChange, disabled, raw, placeholder, always, aria }) {
+export function Select({ value, options, found, onChange, disabled, raw, placeholder, always, aria, wrap }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
   const [place, setPlace] = useState(null);
@@ -124,10 +124,12 @@ export function Select({ value, options, found, onChange, disabled, raw, placeho
     }
   };
   const label = items.find(([v]) => v === now)?.[1] ?? '';
-  return html`<div class="dropdown" ref=${box}>
+  // (as wide as the longest choice, so the box does not change size with the choice)
+  const widest = wrap ? items.reduce((a, [, l]) => (String(l).length > a.length ? String(l) : a), '') : undefined;
+  return html`<div class=${'dropdown' + (wrap ? ' wrap' : '')} ref=${box}>
     <button type="button" class=${'select' + (open ? ' open' : '')} disabled=${disabled} title=${label} aria-label=${aria && `${aria}: ${label}`} aria-haspopup="listbox" aria-expanded=${open}
-      onClick=${() => setOpen(!open)} onKeyDown=${key}><span>${label}</span></button>
-    ${open && place && html`<div class="dropdown-list" role="listbox" ref=${list}
+      onClick=${() => setOpen(!open)} onKeyDown=${key}><span data-widest=${widest}>${label}</span></button>
+    ${open && place && html`<div class=${'dropdown-list' + (wrap ? ' wrap' : '')} role="listbox" ref=${list}
       style=${(place.left != null ? `left:${place.left}px;` : `right:${place.right}px;`) + `min-width:${place.width}px;width:max-content;max-width:${place.widest}px;max-height:${place.max}px;` + (place.top != null ? `top:${place.top}px` : `bottom:${place.bottom}px`)}>
       ${searchable && html`<div class="dropdown-search">${q || t('Type to search')}</div>`}
       ${shown.map(([v, l], i) => html`<div role="option" aria-selected=${v === now} title=${l}

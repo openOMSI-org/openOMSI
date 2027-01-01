@@ -11434,3 +11434,13 @@ _version: 2
   en: "Minimise window"
 "Maximise or restore window":
   en: "Maximise or restore window"
+"Type":
+  en: "Type"
+"Engine":
+  en: "Engine"
+"Power":
+  en: "Power"
+"Engine sound":
+  en: "Engine sound"
+"Emission class":
+  en: "Emission class"

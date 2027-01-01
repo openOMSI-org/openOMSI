@@ -745,6 +745,57 @@ moment it wants over the joint's rate each frame. It acts where the rear section
 its own - the player's bus with a single joint - not on AI or remote buses, nor on buses with
 two joints.
 
+### Bus picker choices (`*.buschoices`)
+
+openOMSI's own file; OMSI 2 and earlier openOMSI do not read it. A vehicle pack may put one or
+more in its folder under `Vehicles` to show several `.bus` files as one line of the bus picker,
+told apart by drop-downs. Without one, or for a bus none of them names, the picker is unchanged.
+
+```
+[format]
+1
+
+[group]
+City buses
+
+[row]
+Model 12
+
+[choice]
+doors
+
+[choice]
+gearbox
+
+[bus]
+Model12_2D_ZF.bus
+2
+ZF
+
+[bus]
+Model12_2D_Voith.bus
+2
+Voith
+```
+
+| Keyword | Parameters | What it is |
+|---|---|---|
+| `[format]` | `1` | Needed. A file with another number, or none, is ignored whole |
+| `[group]` | name | The list the rows after it are shown under, whatever the buses' maker lines say. Without it they stay where today's rule puts them |
+| `[row]` | name | One line of the list |
+| `[choice]` | key | A drop-down of the row, before its first `[bus]`. `type`, `length`, `doors`, `engine`, `power`, `engine_sound`, `euro` and `gearbox` are named and translated by the launcher; any other text is its own label |
+| `[bus]` | file, then one value per `[choice]` | A bus of the row. The file is named from this folder and may be in a folder of it |
+| `[translation]` | language (`DEU`, as in `.dsc` names), text, translation | For a pack's own labels and values |
+
+- The first `[bus]` of a row is its default, and the drop-downs list values in file order.
+- A drop-down offers only what exists with the choices above it; with one value it is greyed out.
+- Skipped, with a line in `launcher.log`: a bus that is not listed in the folder, a missing value,
+  a bus named twice, a second bus with the same values. Whatever no row takes is listed as usual.
+- Several files are read in name order. The same group and row in two of them are one row when
+  their choices are the same.
+
+Unknown keywords are skipped.
+
 ### Passenger cabin
 
 `passengercabin.cfg` (named by `[passengercabin]`):
