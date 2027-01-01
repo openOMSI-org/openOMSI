@@ -406,10 +406,11 @@ impl App {
         // is there
         // Win32's software presenter can keep drawing while native WGPU builds
         // its pipelines. Keep it off the device being compiled on until handoff.
+        // (OpenGL: a present waits for the context the compile holds, and panics after 30 s)
         let native = cfg!(windows)
             && !bootstrap.show
             && !omsi_cfg::flags::OMSI_HIDDEN_WINDOW.is_set()
-            && matches!(start.backend, wgpu::Backend::Vulkan | wgpu::Backend::Dx12)
+            && start.early()
             && self.gfx.loading.start_native(window.clone());
         let early = (start.early() && !native)
             .then(|| {
