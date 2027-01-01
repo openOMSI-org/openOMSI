@@ -372,7 +372,7 @@ impl Mixer {
             match cmd {
                 Cmd::Play(v) => self.voices.push(v),
                 Cmd::Params(id, params, at, seq) => {
-                    if let Some(k) = find(&self.voices, id) {
+                    if let Some(k) = find(&self.voices, id).filter(|&k| !self.voices[k].stopping) {
                         apply_params(
                             &mut self.voices[k],
                             params,

@@ -333,6 +333,8 @@ fn a_stopped_sound_fades_out_without_a_click() {
     let mut last = out[479];
     assert!((last - 0.5).abs() < 1e-3);
     assert!(cmds.push(Cmd::Stop(1)).is_ok());
+    let late = Cmd::Params(1, s.voices[0].params, std::time::Instant::now(), 1);
+    assert!(cmds.push(late).is_ok());
     for _ in 0..10 {
         s.render(&mut out);
         for x in &out {
