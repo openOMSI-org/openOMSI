@@ -99,8 +99,8 @@ pub struct Network {
 
 /// `Network::reach` is counted up to this far (m).
 pub const REACH_MAX: f32 = 600.0;
-/// A way on that ends within this distance is a dead end to a driver who has a choice (m).
-pub const DEAD_END: f32 = 500.0;
+/// A way on that ends within this distance is a stub, not taken by a driver who has a choice (m).
+pub const DEAD_END: f32 = 60.0;
 
 /// Where two lanes of a junction meet.
 #[derive(Debug, Clone, Copy, PartialEq)]

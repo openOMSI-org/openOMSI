@@ -587,16 +587,9 @@ impl AiState {
         }
         // Zero-density turns can also lead to a visible road end. Check them
         // after restoring the legal choices, before picking a turn at random.
-        if choices.len() > 1 && choices.iter().any(|&n| !net.leads_to_visible_end(n)) {
-            choices.retain(|&n| !net.leads_to_visible_end(n));
-        }
-        // Prefer a through road even before the camera marks visible ends.
-        if choices.len() > 1
-            && l.kind == LaneKind::Street
-            && net.reach.len() == net.lanes.len()
-            && choices.iter().any(|&n| net.reach[n] >= DEAD_END)
-        {
-            choices.retain(|&n| net.reach[n] >= DEAD_END);
+        forks::prefer(&mut choices, |n| !net.leads_to_visible_end(n));
+        if l.kind == LaneKind::Street && net.reach.len() == net.lanes.len() {
+            forks::prefer(&mut choices, |n| net.reach[n] >= DEAD_END);
         }
         if self.turn_wish != 0 {
             let wished: Vec<usize> = choices
@@ -614,6 +607,10 @@ impl AiState {
         }
         if l.kind == LaneKind::Street {
             choices = self.not_driven(choices, plan); // (before the detours: a ring's exit may be one)
+            let on = self.ways_on(net, &choices, plan, &open_for);
+            if !on.is_empty() && self.rand() % forks::TURNS_BACK != 0 {
+                choices = on;
+            }
         }
         if matches!(veh_type, 0 | 1 | 3) && l.kind == LaneKind::Street {
             choices = super::detour::not_detours(net, choices, veh_type); // (past a bus bay, #4632)
