@@ -16,8 +16,8 @@ const LONGER: f32 = 1.0;
 
 /// The lanes a vehicle of `[ai_veh_type]` `veh_type` can reach from lane `n`'s start (by
 /// the lanes it may use, `Lane::allows`: a shortcut closed to it joins no ways), with the
-/// least distance to each one's start (m).
-fn reach(net: &Network, n: usize, veh_type: i32) -> HashMap<usize, f32> {
+/// least distance to each one's start (m), over `most` lanes.
+fn reach(net: &Network, n: usize, veh_type: i32, most: usize) -> HashMap<usize, f32> {
     // (each lane's visits that no other beats in both distance and depth: a longer way to a
     // lane in fewer lanes still searches further on from it)
     let mut seen: HashMap<usize, Vec<(f32, usize)>> = HashMap::new();
@@ -33,7 +33,7 @@ fn reach(net: &Network, n: usize, veh_type: i32) -> HashMap<usize, f32> {
         visits.retain(|&(hd, hdepth)| hd < d || hdepth < depth);
         visits.push((d, depth));
         let len = net.lanes[l].length();
-        if depth < DEPTH && d + len < LOOK {
+        if depth < most && d + len < LOOK {
             for &m in &net.lanes[l].next {
                 if net.lanes[m].allows(veh_type) {
                     edge.push((m, d + len, depth + 1));
@@ -72,7 +72,7 @@ fn passes_light(
         } else {
             net.lanes[m].allows(veh_type)
                 && if lit {
-                    reach(net, m, veh_type)
+                    reach(net, m, veh_type, DEPTH)
                         .get(&to)
                         .is_some_and(|&d| d < left + 0.01)
                 } else {
@@ -88,11 +88,23 @@ fn passes_light(
 /// before they meet. At least one way is kept. `veh_type`: the
 /// car's `[ai_veh_type]`, whose lanes alone are followed.
 pub(super) fn not_detours(net: &Network, choices: Vec<usize>, veh_type: i32) -> Vec<usize> {
+    not_detours_over(net, choices, veh_type, DEPTH)
+}
+
+/// `not_detours` where the ways are followed over `most` lanes.
+pub(super) fn not_detours_over(
+    net: &Network,
+    choices: Vec<usize>,
+    veh_type: i32,
+    most: usize,
+) -> Vec<usize> {
     if choices.len() < 2 {
         return choices;
     }
-    let reached: Vec<HashMap<usize, f32>> =
-        choices.iter().map(|&n| reach(net, n, veh_type)).collect();
+    let reached: Vec<HashMap<usize, f32>> = choices
+        .iter()
+        .map(|&n| reach(net, n, veh_type, most))
+        .collect();
     let detour = |a: usize| -> bool {
         (0..choices.len()).any(|b| {
             b != a

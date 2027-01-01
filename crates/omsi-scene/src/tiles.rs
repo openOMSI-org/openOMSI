@@ -712,6 +712,16 @@ impl Streamer {
             .collect();
         far.sort_by(|a, b| b.0.total_cmp(&a.0));
         let (mut gone, mut freed_types) = (0, false);
+        // (their loader thread could not be started, and out of view nothing asks for them again)
+        let unread: Vec<_> = (self.world.leaving.lock().keys().copied())
+            .filter(|k| !self.requested.contains(k))
+            .filter(|k| !in_neighbour_square(&self.around.0, k.0, k.1, &self.around.1))
+            .collect();
+        for key in unread {
+            freed_types |= self.world.release_leaving(renderer, scene, key) == Some(true);
+            self.unloaded_total += 1;
+            gone += 1;
+        }
         for (_, key) in far {
             if gone > 0 && std::time::Instant::now() >= deadline {
                 return (gone, freed_types);

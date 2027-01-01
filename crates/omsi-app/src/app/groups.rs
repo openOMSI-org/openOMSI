@@ -207,8 +207,8 @@ pub(crate) struct PerfState {
     pub(crate) stutter_logged: Option<Instant>,
     pub(crate) worst_ms: f32,
     /// The frame-rate governor's two-second window.
-    /// Window seconds, frames, and time waiting on presentation/GPU in that window.
-    pub(crate) governor: (f32, u32, f32),
+    /// Window seconds, frames, time waiting on presentation/GPU and longest frame in that window.
+    pub(crate) governor: (f32, u32, f32, f32),
     /// Readings in a row at the smallest render scale still waiting for the card.
     pub(crate) governor_low: u32,
     /// Readings in a row under the frame limit (two: the screen at its fastest, see `frame_pace`).
@@ -303,7 +303,7 @@ impl PerfState {
             spikes: 0,
             stutter_logged: None,
             worst_ms: 0.0,
-            governor: (0.0, 0, 0.0),
+            governor: (0.0, 0, 0.0, 0.0),
             governor_low: 0,
             under_limit: 0,
             governor_wait_prev: 0.0,

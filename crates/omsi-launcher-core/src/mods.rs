@@ -15,6 +15,7 @@ use crate::map_uses::{self, Plan};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 pub mod map_owner;
 pub(crate) mod old_copy;
@@ -76,6 +77,12 @@ struct Registry {
 
 fn registry_file(content: &Path) -> PathBuf {
     content.join("Mods").join(REGISTRY)
+}
+
+/// Held from reading the list of mods to writing it: a change made meanwhile would be lost.
+fn changing() -> MutexGuard<'static, ()> {
+    static LIST: Mutex<()> = Mutex::new(());
+    LIST.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn load(content: &Path) -> Registry {
@@ -207,6 +214,7 @@ pub(crate) fn record_over(
     if paths.is_empty() && over.is_empty() {
         return None;
     }
+    let _changing = changing();
     let mut r = load(content);
     // (what it had put in the place of other mods' files: `note_of` forgets it)
     let versions = r
@@ -234,6 +242,7 @@ pub fn attach(content: &Path, owner: &str, paths: &[String]) {
     {
         return;
     }
+    let _changing = changing();
     let mut r = load(content);
     import_records(content, &mut r);
     let owned = |p: &String| {
@@ -293,6 +302,7 @@ pub(crate) fn disabled_dir(content: &Path, id: &str) -> PathBuf {
 /// Every mod of the content folder: the noted ones (switched on or off), then what lies there
 /// without a note, one entry per bus, map, other folder and archive.
 pub fn list(content: &Path) -> Vec<Mod> {
+    let changing = changing();
     let mut r = load(content);
     import_records(content, &mut r);
     // (a note whose folders are gone everywhere - deleted by hand - goes too)
@@ -308,6 +318,7 @@ pub fn list(content: &Path) -> Vec<Mod> {
     if r.mods.len() != before {
         let _ = save(content, &r);
     }
+    drop(changing);
     let mut out = Vec::new();
     for m in &r.mods {
         let mut m = m.clone();
@@ -639,6 +650,7 @@ pub fn set_enabled(content: &Path, id: &str, on: bool) -> anyhow::Result<String>
 }
 
 fn set_enabled_in(content: &Path, id: &str, on: bool, roots: &[PathBuf]) -> anyhow::Result<String> {
+    let _changing = changing();
     if installing() {
         anyhow::bail!(tr("an install is under way: wait for it to end"));
     }
@@ -836,6 +848,7 @@ fn plan_in(content: &Path, r: &Registry, k: usize, roots: &[PathBuf], full: bool
 }
 
 fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<String> {
+    let _changing = changing();
     if installing() {
         anyhow::bail!(tr("an install is under way: wait for it to end"));
     }
