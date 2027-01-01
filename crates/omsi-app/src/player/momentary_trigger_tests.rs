@@ -243,3 +243,13 @@ fn several_door_triggers_tapped_together_all_wait_for_the_next_frame() {
         "all released names were consumed"
     );
 }
+
+#[test]
+fn the_low_beam_alone_counts_as_headlights_on() {
+    let mut vehicle =
+        crate::schedule::tests::script_test_vehicle("", "lights_fern\nlights_abbl\n", "");
+    vehicle.set_var("lights_abbl", 1.0);
+    let p = crate::spawn::test_player(vehicle, vec![]);
+    assert!(p.headlights_are_on());
+    assert!(!p.high_beam_is_on());
+}

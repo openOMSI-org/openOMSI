@@ -10,6 +10,12 @@ impl Player {
             .any(|n| self.vehicle.var(n).is_some_and(|v| v > 0.5))
     }
 
+    pub(crate) fn headlights_are_on(&self) -> bool {
+        ["lights_fern", "lights_abbl", "lights_main"]
+            .iter()
+            .any(|n| self.vehicle.var(n).is_some_and(|v| v > 0.5))
+    }
+
     /// The momentary full-beam flash (#2184): a tap waits for its frame; `_off` or a second press ends it.
     pub(crate) fn high_beam_flash(&mut self, pressed: bool) {
         if pressed {
