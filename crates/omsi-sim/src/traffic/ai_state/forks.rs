@@ -241,7 +241,7 @@ mod tests {
             (at, h) = (l.end(), h - 45.0);
             if k % 2 == 1 {
                 let bend = street(at, h, turn, 5.0);
-                parts[4].push(street(bend.end(), h + 90.0, 300.0, 0.0));
+                parts[4].push(street(bend.end(), h + 90.0, 600.0, 0.0));
                 parts[3].push(bend);
             }
             parts[0].push(l);

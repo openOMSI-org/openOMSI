@@ -41,6 +41,7 @@ impl Traffic {
             lanes,
             // (`[lht]`: priority to the left, passing on the right, keeping left)
             left_hand: world.global.left_hand_traffic,
+            map_tiles: world.data().tile_files.clone(),
             ..Default::default()
         };
         if net.left_hand {

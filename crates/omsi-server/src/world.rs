@@ -412,7 +412,10 @@ impl HostWorld {
     /// Link the nearby CPU lanes into the very same traffic network type used
     /// by the graphical client. Callers control the active tile set.
     pub fn network_for_tiles(&mut self, keys: &[(i32, i32)]) -> Network {
-        let mut network = Network::default();
+        let mut network = Network {
+            map_tiles: self.data.snapshot().tile_files.clone(),
+            ..Default::default()
+        };
         for &key in keys {
             if let Some(lanes) = self.lanes_for_tile(key) {
                 network.extend(lanes, omsi_sim::traffic::LINK_TOLERANCE);

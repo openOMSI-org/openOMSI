@@ -930,7 +930,7 @@ impl Network {
             .iter()
             .filter(|&&j| lane.no_cars || !self.lanes[j].no_cars)
             .filter_map(|&j| self.reach.get(j).copied())
-            .fold(0.0, f32::max);
+            .fold(self.beyond(i), f32::max);
         Some((lane.length() - s + onward).min(REACH_MAX))
     }
 
@@ -954,10 +954,19 @@ impl Network {
             .map_or_else(look, |d| *d.get_or_init(look))
     }
 
+    /// How much farther than its end lane `i` counts as leading: 0 but where it leaves the map.
+    pub(super) fn beyond(&self, i: usize) -> f32 {
+        let l = &self.lanes[i];
+        let ahead = || tile_at(l.end().truncate() + heading_dir(l.end_heading() as f64) * 30.0);
+        let off = l.kind == LaneKind::Street
+            && l.next.is_empty()
+            && (self.map_tiles.as_ref()).is_some_and(|tiles| !tiles.contains(&ahead()));
+        if off { OFF_THE_MAP } else { 0.0 }
+    }
+
     /// Are there lanes of the map tile `p` lies on?
     fn tile_loaded(&self, p: DVec2) -> bool {
-        let key = |v: f64| (v / omsi_map::tile_size()).floor() as i32;
-        let tile = (key(p.x), key(p.y));
+        let tile = tile_at(p);
         (self.lanes.iter()).any(|l| l.key.is_some_and(|k| k.tile == tile))
     }
 
@@ -1009,7 +1018,7 @@ impl Network {
                 .iter()
                 .filter(|&&k| counts(j, k))
                 .map(|&k| reach[k])
-                .fold(0.0f32, f32::max);
+                .fold(self.beyond(j), f32::max);
             reach[j] = (l.length() + best).min(REACH_MAX);
             settled[j] = true;
             for &p in self.prev.get(j).map(|v| v.as_slice()).unwrap_or(&[]) {
@@ -1287,4 +1296,9 @@ impl Network {
         }
         None
     }
+}
+
+fn tile_at(p: DVec2) -> (i32, i32) {
+    let key = |v: f64| (v / omsi_map::tile_size()).floor() as i32;
+    (key(p.x), key(p.y))
 }

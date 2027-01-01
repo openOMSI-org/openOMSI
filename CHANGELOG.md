@@ -1061,7 +1061,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   where they used to brake to 50 km/h. A lay-by or service road beside it keeps the 50 km/h.
 - **AI cars use the roads that leave the map**: where there was another way they never took a road that ends within
   500 m, so a motorway near the map's edge was empty past its last junction. Cars still keep away from a road
-  whose end you can see.
+  whose end you can see, and from dead ends inside the map.
 - **AI cars seldom turn back at a roundabout**, where many went round and back the way they came.
 - **AI cars with a green light get into a stream without a light beside them**: they waited longer than the green
   lasts.

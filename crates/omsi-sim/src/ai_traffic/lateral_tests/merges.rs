@@ -597,8 +597,11 @@ fn a_car_and_a_released_bus_take_the_through_road_across_zero_density_turns() {
     for seed in 1..=8 {
         let mut t = traffic(&f, net_of(lanes.clone(), &[]));
         t.viewer = Some(Viewer::lan_player(DVec3::ZERO, 0.));
-        t.net.mark_visible_ends(|p| p.x > 0.);
-        assert!(t.net.leads_to_visible_end(1));
+        // The first route choice can precede the first camera update.
+        if seed % 2 == 0 {
+            t.net.mark_visible_ends(|p| p.x > 0.);
+            assert!(t.net.leads_to_visible_end(1));
+        }
         let car_id = add_car(&mut t, &f, 0, 40., seed, Some(6.));
         let bus_id = add_car(&mut t, &f, 0, 10., seed, Some(5.));
         t.cars[1].bus = Some(Box::new(BusService::new(Vec::new())));

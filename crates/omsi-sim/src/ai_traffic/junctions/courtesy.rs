@@ -1,33 +1,33 @@
 use super::COURTESY_WAIT;
-use crate::traffic::Network;
+use crate::traffic::{Crossing, Network};
 
-/// `COURTESY_WAIT` (s) for a car at its own green whose lane weaves with another stream: the
-/// green is over long before the other.
+/// `COURTESY_WAIT` (s) for a car at its own green whose lane weaves with a stream without a
+/// light: the green is over long before the other.
 const GREEN_WAIT: f32 = 4.0;
 
-/// How long (s) a car stands at the line of `lane` before others let it in.
-pub(super) fn long_wait(net: &Network, lane: usize) -> f32 {
-    if weaves_at_light(net, lane) {
+/// How long (s) a car on `lane` stands at its line before those on `other` let it in at `c`.
+pub(super) fn long_wait(net: &Network, c: &Crossing, lane: usize, other: usize) -> f32 {
+    if weaves_at_light(net, c, lane, other) {
         GREEN_WAIT
     } else {
         COURTESY_WAIT
     }
 }
 
-pub(super) fn weaves_at_light(net: &Network, lane: usize) -> bool {
-    net.lanes[lane].traffic_light.is_some() && net.crossings[lane].iter().any(|c| c.weaves)
+/// Does `lane`, which has a light, weave at `c` with `other`, which has none?
+pub(super) fn weaves_at_light(net: &Network, c: &Crossing, lane: usize, other: usize) -> bool {
+    let lit = |l: usize| {
+        let mut here = net.prev[l].iter().chain([&l]);
+        here.any(|&l| net.lanes[l].traffic_light.is_some())
+    };
+    c.weaves && lit(lane) && !lit(other)
 }
 
-/// A driver who has waited beyond the courtesy threshold (`limit`) may be let into a slow queue,
+/// A driver who has waited beyond the courtesy threshold may be let into a slow queue,
 /// including when already inside a junction. A queued follower is not a waiter in its own
 /// right; a car already admitted on courtesy keeps that status while it holds its claim.
-pub(super) fn is_long_waiter(
-    queued: bool,
-    (wait, limit): (f32, f32),
-    courtesy: bool,
-    committed: bool,
-) -> bool {
-    (!queued && wait > limit) || (courtesy && committed)
+pub(super) fn is_long_waiter(queued: bool, wait: f32, courtesy: bool, committed: bool) -> bool {
+    (!queued && wait > COURTESY_WAIT) || (courtesy && committed)
 }
 
 /// A long-waiting car already inside a junction may take a safe gap in a slow queue,
