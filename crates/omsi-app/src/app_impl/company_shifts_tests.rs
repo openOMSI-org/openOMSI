@@ -15,6 +15,7 @@ fn the_clock_is_set_five_minutes_before_the_trip_on_its_day() {
         leaves: 36_000.0,
         date: "2006-12-31".into(),
         bus: String::new(),
+        shift: None,
     };
     app.set_clock_for(&d);
     assert_eq!(

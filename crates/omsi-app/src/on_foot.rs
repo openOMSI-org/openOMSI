@@ -1100,6 +1100,9 @@ impl App {
             }
             return;
         }
+        if crate::plugin_io::object::used(self) {
+            return;
+        }
         if let Some(id) = self.parked_cab_near(pos) {
             return self.ask_for_parked(id);
         }

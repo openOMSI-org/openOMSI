@@ -169,6 +169,7 @@ impl ScriptedSet {
                     250.0
                 },
                 rate: sc.lua_rate,
+                usable: sc.usable.clone(),
                 type_name: ty
                     .sco
                     .path

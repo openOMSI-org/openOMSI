@@ -80,6 +80,7 @@ pub struct ObjectLua {
     pub rate: f32,
     /// The type's `.sco`, by which the scripts tell what they drive.
     pub type_name: String,
+    pub usable: Option<omsi_scenery::sco::Usable>,
 }
 
 impl SceneryObject {

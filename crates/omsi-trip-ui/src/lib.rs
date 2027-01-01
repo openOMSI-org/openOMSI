@@ -3,6 +3,8 @@
 //! itself up when it opens; a click or a tap takes it to the end. Settings → Gameplay → "Trip
 //! summary" turns it off; the quick menu's statistics tile shows the last one again.
 
+pub mod depot;
+
 use glam::Vec2;
 use omsi_career::eco::Eco;
 use omsi_career::journey::{TripSummary, hms};

@@ -284,11 +284,12 @@ Comes next, right after what the service needs to open.
       session runs one map. Either the depot is a small room of its own, or the depot stays a place
       each player sees with the others added to it.
 - [ ] Company buses parked in it, the same for everybody, as many as each computer can hold.
-- [ ] Places to walk up to, each doing one thing with one key, for everybody in the depot:
-  - the board: see the day, take a shift, take the keys of a company bus, set out;
-  - the workshop, the wash hall, the pump: the same works as in the office, on the bus that stands there;
-  - the break room: a coffee with the colleagues, a place to sit, the company's news on the wall.
-      They come from the map, like `[openomsi_bays]` and `[openomsi_exit]`, so that a map maker can place them.
+- [ ] Places to walk up to, each doing one thing with one key, for everybody in the depot. They are
+      objects with `[openomsi_use]`, so that a map maker can place them:
+  - [x] the board: see the day, take a shift and a company bus, set out through the gate;
+  - [x] the coffee machine;
+  - [ ] the workshop, the wash hall, the pump: the same works as in the office, on the bus that stands there;
+  - [ ] the break room: a place to sit with the colleagues, the company's news on the wall.
 - [ ] Solo players get the same places for their own company.
 - [ ] Out of the gate and into the session, as #5685 does alone.
 - [ ] The depot grows with the company.

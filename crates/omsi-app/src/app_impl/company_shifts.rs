@@ -41,8 +41,22 @@ impl App {
 
     pub(crate) fn open_company_shifts(&mut self) {
         self.save_session();
-        self.menus.game_panels.company.shifts.look();
+        let shifts = &mut self.menus.game_panels.company.shifts;
+        shifts.look(&self.args.map);
         self.open_list(ListKind::CompanyShifts);
+    }
+
+    /// The board a depot has on its wall.
+    pub(crate) fn open_shift_board(&mut self) {
+        if *(self.menus.game_panels.company.member).get_or_init(game::is_member) {
+            self.open_game_menu();
+            return self.open_company_shifts();
+        }
+        let text = match self.args.next_shift() {
+            Some(shift) => crate::depot_visit::shift_text(&shift),
+            None => omsi_ui::tr("Nothing planned.").to_string(),
+        };
+        self.service_msg = Some((text, 10.0));
     }
 
     pub(crate) fn step_company_shifts(&mut self, dt: f32) {
@@ -58,6 +72,12 @@ impl App {
         };
         match news {
             News::Look => {}
+            News::Drive(Drive { shift: Some(s), .. }) => {
+                self.close_list();
+                self.close_game_menu();
+                // (the bus comes to its bay, and what to do is told)
+                (self.args.shift, self.session.depot_ids.to_park) = (Some(s), None);
+            }
             News::Drive(d) => {
                 self.close_list();
                 self.close_game_menu();
@@ -68,6 +88,7 @@ impl App {
                 self.menus.game_panels.company.next = Some((d, DATE_SETTLES));
             }
             News::Ended { line, tour } => {
+                self.args.shift = None;
                 let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
                 let duty = self.session.duty.as_ref();
                 if duty.is_some_and(|d| same(&d.line, &line) && same(&d.tour, &tour)) {

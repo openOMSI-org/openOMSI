@@ -23,6 +23,8 @@ pub struct Drive {
     pub date: String,
     /// The company's bus in the player's depot; empty for the one they are in.
     pub bus: String,
+    /// What the visit to the depot goes on with (the game's `--shift`), when it starts there.
+    pub shift: Option<String>,
 }
 
 /// A line of the page.
@@ -78,6 +80,8 @@ pub struct Shifts {
     /// The bus to take, one of `Seen::buses` from 1 on; 0 is the one the player is in.
     bus: usize,
     turned: bool,
+    /// The player is at their depot: every shift starts with one of the company's buses.
+    depot: bool,
 }
 
 /// Whether the player is in a company at all.
@@ -114,7 +118,8 @@ impl Shifts {
         }
     }
 
-    pub fn look(&mut self) {
+    pub fn look(&mut self, map: &str) {
+        self.depot = map_key(map) == map_key(core::DEPOT_MAP);
         self.ask(|_| Ok(Found::default()));
     }
 
@@ -133,16 +138,16 @@ impl Shifts {
             });
         }
         if action == "free" {
-            let map = map.to_string();
+            let map = (!self.depot).then(|| map.to_string());
             return self.ask(move |me| {
                 Ok(Found {
-                    free: Some(me.free(&map, now)?),
+                    free: Some(me.free(map.as_deref(), now)?),
                     ..Default::default()
                 })
             });
         }
         if action == "bus" {
-            self.bus = (self.bus + 1) % (self.seen.buses.len() + 1);
+            self.bus = (self.bus + 1) % (self.seen.buses.len() + self.own()).max(1);
             self.turned = true;
             return;
         }
@@ -161,18 +166,27 @@ impl Shifts {
         }
         let chosen = self.chosen().filter(|(company, ..)| company == id);
         let bus = chosen.map(|(_, bus, _)| bus.clone()).unwrap_or_default();
-        let (id, duty) = (id.to_string(), duty.to_string());
+        let (id, duty, depot) = (id.to_string(), duty.to_string(), self.depot);
         self.ask(move |me| {
             let told = me.start_duty(&id, &duty, &bus)?;
+            let mut drive = drive_of(&told, &duty)?;
+            if depot {
+                drive.shift = Some(me.from_depot(&told, &duty, &drive)?);
+            }
             Ok(Found {
-                news: Some(News::Drive(drive_of(&told, &duty)?)),
+                news: Some(News::Drive(drive)),
                 ..Default::default()
             })
         });
     }
 
+    /// How many buses can be chosen before the company's: the one the player is in.
+    fn own(&self) -> usize {
+        usize::from(!self.depot)
+    }
+
     fn chosen(&self) -> Option<&(String, String, String)> {
-        self.seen.buses.get(self.bus.checked_sub(1)?)
+        self.seen.buses.get(self.bus.checked_sub(self.own())?)
     }
 
     /// Once a frame.
@@ -196,7 +210,7 @@ impl Shifts {
                     .buses
                     .iter()
                     .position(|b| Some(b) == kept.as_ref());
-                self.bus = at.map_or(0, |k| k + 1);
+                self.bus = at.map_or(0, |k| k + self.own());
                 Some(found.news.unwrap_or(News::Look))
             }
             Err(why) => {
@@ -245,8 +259,12 @@ impl Shifts {
             let on = self.seen.on.as_ref();
             let mine = on.filter(|(on, _)| *on == d.id).map(|(_, done)| *done);
             // (one at a time, and the map stays the one that is loaded)
-            let ready = map_key(&s.map) == map_key(map)
-                && mine.map_or(on.is_none(), |done| done < s.trips as usize);
+            let here = match self.depot {
+                true if mine.is_some() => !d.bus.is_empty(),
+                true => self.chosen().is_some_and(|b| b.0 == *id),
+                false => map_key(&s.map) == map_key(map),
+            };
+            let ready = here && mine.map_or(on.is_none(), |done| done < s.trips as usize);
             let drive = tr(if mine.is_some() { "Drive on" } else { "Drive" }, &[]);
             rows.push(Row {
                 name: title(s),
@@ -300,7 +318,23 @@ fn drive_of(told: &Value, duty: &str) -> Result<Drive, String> {
         tour: s.number,
         date: told["drive_on"].as_str().unwrap_or_default().into(),
         bus: told["lent"].as_str().unwrap_or_default().into(),
+        shift: None,
     })
+}
+
+/// Who and what is on the road, as the launcher was last told.
+fn usual(dir: &Path) -> core::Duty {
+    let set: Value = stored(&dir.join("launcher-duty.json"))
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    core::Duty {
+        traffic: set["traffic"].as_f64().map(|n| n as u32),
+        passengers: set["passengers"].as_bool(),
+        schedule: set["schedule"].as_bool(),
+        autostart: set["autostart"].as_bool(),
+        ..Default::default()
+    }
 }
 
 fn board_of(told: &Value) -> Vec<Duty> {
@@ -341,7 +375,39 @@ impl Player<'_> {
     }
 
     /// The free shifts of today on `map` in the player's companies, those after `now` first.
-    pub(super) fn free(&self, map: &str, now: f64) -> Result<Vec<Free>, String> {
+    /// The `--shift` with which a duty whose bus stands at the depot goes out of its gate.
+    fn from_depot(&self, told: &Value, duty: &str, drive: &Drive) -> Result<String, String> {
+        let gone = "This bus is not there any more";
+        let d = board_of(told).into_iter().find(|d| d.id == duty);
+        let d = d.filter(|_| !drive.bus.is_empty()).ok_or(gone)?;
+        let firm: Firm =
+            serde_json::from_value(told["company"]["firm"].clone()).unwrap_or_default();
+        let bus = firm.buses.into_iter().find(|b| b.id == d.bus).ok_or(gone)?;
+        let clock = |s: f64| format!("{:02}:{:02}", s as u32 / 3600 % 24, s as u32 / 60 % 60);
+        let from = (drive.leaves - 300.0).max(0.0);
+        let day = campaign::after(&drive.date, (from / 86_400.0) as i64);
+        let args = core::duty_args(&core::Duty {
+            map: d.shift.map,
+            bus: bus.model.bus,
+            depot: Some(drive.bus.clone()),
+            entry: Some(-1),
+            line: Some(drive.line.clone()),
+            tour: Some(drive.tour.clone()),
+            trip: Some((drive.trip + 1).to_string()),
+            whole_tour: true,
+            date: Some(day),
+            time: clock(from),
+            departs: Some(clock(drive.leaves)),
+            own_clock: true,
+            from_depot: true,
+            ..usual(self.dir)
+        })
+        .map_err(err)?;
+        args.into_iter().last().ok_or_else(|| gone.into())
+    }
+
+    /// The free shifts of today on `map`, or on every map of the companies.
+    pub(super) fn free(&self, map: Option<&str>, now: f64) -> Result<Vec<Free>, String> {
         let (mut all, mut wrong) = (Vec::new(), None);
         let today = duties::today();
         for j in joined(self.dir)?.into_iter().filter(|j| !j.waiting) {
@@ -356,7 +422,7 @@ impl Player<'_> {
             let firm: Firm =
                 serde_json::from_value(told["company"]["firm"].clone()).unwrap_or_default();
             for c in firm.contracts {
-                if map_key(&c.map) != map_key(map) {
+                if map.is_some_and(|map| map_key(&c.map) != map_key(map)) {
                     continue;
                 }
                 let day = campaign::shifts_on(&c.map, &today, &c.line, FREE_MINUTES);
@@ -501,6 +567,30 @@ mod tests {
         };
         assert_eq!(answer(&["2", "3"]), "Bus 2");
         assert_eq!(answer(&["3"]), "The bus you are in", "somebody took it");
+    }
+
+    #[test]
+    fn at_the_depot_a_shift_on_any_map_starts_with_a_bus_of_its_company() {
+        let bus = |company: &str| (company.to_string(), "b".to_string(), "Bus".to_string());
+        let mut shifts = Shifts {
+            seen: Seen {
+                duties: vec![("c".into(), "Town".into(), duty("a", "maps/Far/global.cfg"))],
+                ..Default::default()
+            },
+            depot: true,
+            ..Default::default()
+        };
+        let drives = |s: &Shifts| {
+            let rows = s.rows(core::DEPOT_MAP, tr, |s| s.to_string());
+            rows.into_iter()
+                .any(|r| r.button.is_some_and(|b| b.1 == "shift c a"))
+        };
+        assert!(!drives(&shifts), "no bus is at home");
+        shifts.run("bus", "", 0.0);
+        shifts.seen.buses = vec![bus("other"), bus("c")];
+        assert!(!drives(&shifts), "a bus of another company");
+        shifts.run("bus", "", 0.0);
+        assert!(drives(&shifts));
     }
 
     #[test]
