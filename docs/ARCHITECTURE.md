@@ -280,8 +280,9 @@ On a Mac the CPU and the GPU share memory, so both count against one budget.
   that asked for what is still held. `OMSI_HEAP_WATCH=1` traces all the time. The dedicated server
   does the same.
 - **The limit** (`OMSI_RAM_LIMIT` in MB, by default three fifths of the machine's RAM and at least
-  6 GB): once a leak is traced, unused sounds, what was read ahead and freed memory go every
-  minute; above the limit also, and the drive is saved once with a message.
+  6 GB; 0: none): once a leak is traced, unused sounds, what was read ahead and freed memory go
+  every minute; above the limit, or with little of the machine's memory left, also, and the drive
+  is saved once. Above the limit a message says so.
 
 ### Textures
 

@@ -504,7 +504,7 @@ flags! {
     OMSI_PROPS_DIR: Text, Setup, Use, "props in the user folder", "Folder of the models of what people carry (<piece>.glb).";
     OMSI_PUDDLE_F0: Num, Tuning, Use, "0.08", "Puddle reflectance at normal incidence (0.02 to 0.2).";
     OMSI_PUDDLE_THICKNESS: Num, Tuning, Use, "0.12", "Puddle water film thickness.";
-    OMSI_RAM_LIMIT: Num, Tuning, Use, "3/5 of the machine's memory, at least 6000", "Once the game holds more RAM than this many MB it lets go of what it can.";
+    OMSI_RAM_LIMIT: Num, Tuning, Use, "3/5 of the machine's memory, at least 6000", "Once the game holds more RAM than this many MB it lets go of what it can (0: no limit).";
     OMSI_REALISTIC_ROAD: Bool, Switch, Use, "off", "Developer only: drive with the withdrawn realistic road model (slip-angle tyres, surfaces, road roughness, wind) instead of OMSI 2's; not supported for play.";
     OMSI_RECORD: Num, Test, Use, "-", "Offscreen --drive: a picture every 1/this second into <out>_frames/ and the run's mixed sound into <out>.wav (films with sound).";
     OMSI_RECORD_FROM: Num, Test, Use, "0", "With OMSI_RECORD: start the film this many seconds into the drive.";

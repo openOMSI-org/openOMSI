@@ -1,7 +1,7 @@
 //! The once-a-minute look: a leak is traced by itself and told with the code behind it.
 
 use crate::growth::{Growth, Step};
-use crate::{Live, held, live, minute_passed, stop, trace};
+use crate::{Live, held, live, minute_passed, pause, stop, trace};
 
 const EVERY: usize = 1 << 20;
 const TOLD: usize = 8;
@@ -18,6 +18,10 @@ impl Watch {
     /// One minute later the program holds `bytes`, its heap and all else. `forced`: trace all
     /// the time. What there is to say goes to `tell`, a report from a thread of its own.
     pub fn minute(&mut self, bytes: u64, forced: bool, tell: fn(String)) {
+        // (not the program's allocator, as on a phone)
+        if live().total() == 0 {
+            return;
+        }
         minute_passed();
         match self.growth.minute(bytes, forced) {
             Step::Nothing => {}
@@ -35,6 +39,8 @@ impl Watch {
                 let now = live();
                 let head = headline(&before, &now, bytes as i64 - had as i64);
                 let report = move || {
+                    // (or a thread of the game waits while the names are looked up)
+                    pause();
                     let mut lines = vec![head];
                     for (n, h) in (held(1, TOLD).into_iter())
                         .filter(|h| h.bytes >= ENOUGH)

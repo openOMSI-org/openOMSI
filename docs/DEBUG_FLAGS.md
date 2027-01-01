@@ -97,7 +97,7 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | --- | --- | --- |
 | `OMSI_MAX_FPS` | number; default: the setting | Frame rate limit for this run. |
 | `OMSI_VIDEO_MEMORY` | MB; default: the setting | How much the game may hold on the graphics card in total (textures, meshes, render targets). |
-| `OMSI_RAM_LIMIT` | MB; default: three fifths of the machine's memory, at least 6000 | Once the game holds more RAM than this it lets go of what it can: files read ahead, sounds nobody hears and freed memory. |
+| `OMSI_RAM_LIMIT` | MB; default: three fifths of the machine's memory, at least 6000 | Once the game holds more RAM than this it lets go of what it can: files read ahead, sounds nobody hears and freed memory. `0`: no limit. |
 | `OMSI_TEXTURE_MEMORY` | MB; default: the setting | Texture budget. |
 | `OMSI_SIM_THREAD` | `0`/`false`/`off`/`no`, or anything else; default: the `sim_thread` setting (on; off on phones) | Run the AI traffic, people and scenery scripts on their own thread while the picture is drawn (one frame later). The offscreen run ignores it. |
 | `OMSI_FIXED_SCALE` | flag | Keep the render scale fixed (no dynamic resolution). |

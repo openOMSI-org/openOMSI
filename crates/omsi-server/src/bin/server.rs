@@ -35,6 +35,11 @@ fn main() -> Result<()> {
     // Dedicated hosts have no game window to print the normal log to.
     let _ = log::set_logger(&LOGGER);
     log::set_max_level(log::LevelFilter::Info);
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        omsi_heap::pause();
+        default_hook(info);
+    }));
     let mut args = std::env::args().skip(1);
     let build = omsi_server::VERSION;
     if let Some(flag) = args.next() {

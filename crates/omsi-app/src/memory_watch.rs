@@ -10,7 +10,8 @@ const SETTLED_MINUTES: u32 = 5;
 #[derive(Default)]
 pub(crate) struct MemoryWatch {
     leaks: omsi_heap::Watch,
-    warned: bool,
+    saved: bool,
+    told_too_much: bool,
     minutes: u32,
     told: Option<(u32, Counts)>,
 }
@@ -91,9 +92,15 @@ impl App {
             .filter(|_| cfg!(windows)) // (elsewhere it counts what was only reserved, too)
             .map(|c| c.saturating_sub(used));
         let outside = game.saturating_sub(used + kept.unwrap_or(0));
-        parts.push(("the game's other data", used.saturating_sub(counted)));
-        parts.extend(kept.map(|kept| ("freed and kept", kept)));
-        parts.push((outside_name(kept), outside));
+        // (on phones and in the Mac app the heap is not counted)
+        let heap_counted = used > 0;
+        if heap_counted {
+            parts.push(("the game's other data", used.saturating_sub(counted)));
+            parts.extend(kept.map(|kept| ("freed and kept", kept)));
+            parts.push((outside_name(kept), outside));
+        } else {
+            parts.push(("the rest", game.saturating_sub(counted)));
+        }
         if let Some(c) = &card {
             parts.push(("textures", c.textures));
             parts.push(("meshes", c.meshes));
@@ -116,13 +123,22 @@ impl App {
         (watch.leaks).minute(game, forced, |text| log::warn!("memory: {text}"));
         let over = crate::memory::ram_limit().is_some_and(|l| game > l);
         let short = over || crate::memory::nearly_full().is_some();
-        if short && !watch.warned {
-            watch.warned = true;
+        // (each once, and not before there is a drive to save)
+        let driving = self.player.is_some();
+        let save = short && driving && !watch.saved;
+        let tell = over && driving && !watch.told_too_much;
+        watch.saved |= save;
+        watch.told_too_much |= tell;
+        if save {
             log::warn!(
                 "memory: the game holds {} MB, all that can go is let go",
                 game / 1_000_000
             );
             self.save_while_memory_lasts();
+        }
+        if tell {
+            let text = "The game is using too much memory. Save and start it again soon.";
+            self.service_msg = Some((text.into(), 15.0));
         }
         let cut = short || (!forced && omsi_heap::tracing());
         if cut && let Some(a) = self.sound.audio.as_ref() {
@@ -141,12 +157,19 @@ impl App {
         }
         let mb = |b: usize| b / 1_000_000;
         let big = |b: u64| b / 1_000_000;
+        let of_it = if heap_counted {
+            format!(
+                ", of it {} MB in use{}, {} MB {}",
+                big(used),
+                kept.map_or(String::new(), |k| format!(", {} MB freed and kept", big(k))),
+                big(outside),
+                outside_name(kept),
+            )
+        } else {
+            String::new()
+        };
         format!(
-            ", of it {} MB in use{}, {} MB {}, {pages} display pages {} MB and pictures {} MB, {sounds} sounds {} MB, read ahead {} MB",
-            big(used),
-            kept.map_or(String::new(), |k| format!(", {} MB freed and kept", big(k))),
-            big(outside),
-            outside_name(kept),
+            "{of_it}, {pages} display pages {} MB and pictures {} MB, {sounds} sounds {} MB, read ahead {} MB",
             mb(held.page),
             mb(held.pictures),
             mb(sound_bytes),

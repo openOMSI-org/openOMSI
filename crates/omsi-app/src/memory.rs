@@ -59,11 +59,17 @@ pub(crate) fn heap_committed() -> Option<u64> {
 }
 
 /// More than this and the game lets go of what it can: `OMSI_RAM_LIMIT` (MB), else three
-/// fifths of the machine's memory, at least 6 GB.
+/// fifths of the machine's memory, at least 6 GB. None: no limit (`OMSI_RAM_LIMIT=0`).
 pub(crate) fn ram_limit() -> Option<u64> {
-    let set = omsi_cfg::flags::OMSI_RAM_LIMIT.parse::<u64>();
-    set.map(|mb| mb * 1_000_000)
-        .or_else(|| physical_memory().map(|all| (all / 5 * 3).max(6_000_000_000)))
+    limit_of(omsi_cfg::flags::OMSI_RAM_LIMIT.parse(), physical_memory())
+}
+
+fn limit_of(set_mb: Option<u64>, machine: Option<u64>) -> Option<u64> {
+    match set_mb {
+        Some(0) => None,
+        Some(mb) => Some(mb.saturating_mul(1_000_000)),
+        None => machine.map(|all| (all / 5 * 3).max(6_000_000_000)),
+    }
 }
 
 /// The memory left and the machine's, when little is left.
@@ -320,6 +326,16 @@ mod tests {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn the_allocator_tells_what_it_holds() {
         assert!(super::heap_committed().is_some(), "mi_stats_t has changed");
+    }
+
+    #[test]
+    fn the_limit_is_what_was_set_and_0_is_none() {
+        let gb = 1_000_000_000;
+        assert_eq!(super::limit_of(None, Some(32 * gb)), Some(19_200_000_000));
+        assert_eq!(super::limit_of(None, Some(8 * gb)), Some(6 * gb));
+        assert_eq!(super::limit_of(Some(9000), Some(32 * gb)), Some(9 * gb));
+        assert_eq!(super::limit_of(Some(0), Some(32 * gb)), None);
+        assert_eq!(super::limit_of(None, None), None);
     }
 
     #[test]

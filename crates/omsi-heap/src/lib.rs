@@ -241,6 +241,13 @@ pub fn tracing() -> bool {
     EVERY.load(Relaxed) != 0
 }
 
+/// No more blocks are followed; what was noted stays for [`held`]. First of all in a panic
+/// hook: the standard library allocates while it holds the lock of its stack traces, and a
+/// block followed there would wait for that lock for ever.
+pub fn pause() {
+    EVERY.store(0, SeqCst);
+}
+
 pub fn stop() {
     EVERY.store(0, SeqCst);
     FOLLOWING.store(0, SeqCst);
@@ -345,5 +352,11 @@ mod tests {
         stop();
         assert!(held(0, 5).is_empty());
         assert!(left < 1_000_000, "freed on another thread too: {left}");
+        // (every block: without the pause the capture waits for itself)
+        trace(1);
+        pause();
+        let trace = std::backtrace::Backtrace::force_capture().to_string();
+        assert!(!trace.is_empty());
+        stop();
     }
 }
