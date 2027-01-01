@@ -171,6 +171,9 @@ fn make(options: RenderOptions, way: Way, guard: Option<Guard>) -> Making {
                 .unwrap_or_else(|| Err(anyhow::anyhow!("the graphics driver failed")));
             if let Some(g) = &guard {
                 g.end();
+                if made.is_ok() {
+                    g.worked(way);
+                }
             }
             let _ = done_tx.send(made.map_err(|e| format!("{e:#}")));
         });

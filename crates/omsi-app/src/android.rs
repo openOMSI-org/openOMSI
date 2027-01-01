@@ -491,6 +491,7 @@ impl ApplicationHandler for Shell {
         // `previous_run_crash`, and the bus whose preview is being read)
         log::info!("app in the background");
         crate::launcher::placing::clear_placing_mark();
+        crate::launcher::driver_guard::clear_mark();
         if let Some(g) = self.game.as_mut() {
             g.suspended(event_loop);
         }

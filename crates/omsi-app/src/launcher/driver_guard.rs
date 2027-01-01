@@ -51,6 +51,19 @@ impl Guard {
     pub(super) fn end(&self) {
         let _ = std::fs::remove_file(mark_path(&self.dir, self.version));
     }
+
+    /// The shaders are made. On OpenGL that says nothing of the driver that failed before.
+    pub(super) fn worked(&self, way: Way) {
+        let path = deaths_path(&self.dir, self.version);
+        let Ok(deaths) = std::fs::read_to_string(&path) else {
+            return;
+        };
+        if way == Way::Usual {
+            let others = deaths.lines().filter(|l| *l != self.api);
+            let left: String = others.map(|l| format!("{l}\n")).collect();
+            let _ = std::fs::write(path, left);
+        }
+    }
 }
 
 fn mark_path(dir: &Path, version: &str) -> PathBuf {
@@ -61,7 +74,8 @@ fn deaths_path(dir: &Path, version: &str) -> PathBuf {
     dir.join(format!("showroom-driver-{version}.txt"))
 }
 
-pub(super) fn clear_mark() {
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn clear_mark() {
     let _ = std::fs::remove_file(mark_path(
         &omsi_launcher_lib::data_dir(),
         omsi_platform::VERSION,
@@ -138,10 +152,13 @@ mod tests {
     fn a_driver_that_keeps_failing_gets_opengl_then_no_preview() {
         let mut g = guard("driver-steps", "auto");
         let crash = ended("native crash", Some(11), false);
+        dies(&g, &crash);
+        g.worked(Way::Usual);
         let mut ways = vec![g.way()];
         for _ in 0..4 {
             dies(&g, &crash);
             ways.push(g.way());
+            g.worked(Way::OpenGl);
         }
         use Way::*;
         assert_eq!(ways, [Usual, Usual, OpenGl, LeftOut, LeftOut]);
