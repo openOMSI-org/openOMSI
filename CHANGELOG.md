@@ -1070,6 +1070,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
+  whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
+  picture now darkens only a little.
+- **Low beams light the road in Vanilla+**: they reached some 15 m, and only the full beam was of any use. They now
+  reach about twice as far, also in rain and fog. Vanilla keeps OMSI 2's low beam.
+- **Headlights and street lamps light the snow in Vanilla+**: a snow-covered road stayed dark in front of the bus.
+- **Online: the traffic has its lights on at night on a dedicated server**: its cars and buses drove dark.
+- **Phone: the Headlights button is lit with the low beam on**, and the High beam button shows whether it is on.
 - **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
   the old one, with the new trip's stops and times on it. It now says that it is reading.
 - **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while

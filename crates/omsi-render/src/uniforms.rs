@@ -89,7 +89,8 @@ pub(crate) struct CameraUniform {
     /// from (render-origin relative), w its declared range (0: none); [1] xyz its direction,
     /// w the cosine of half its outer cone; [2] rgb its colour, w the cosine of half its inner
     /// cone; [3] xyz the declared spotlight's position (render-origin relative), used for
-    /// its cone and attenuation; [0] remains at the vehicle's face for occlusion.
+    /// its cone and attenuation, w the range it fades by (Vanilla+'s reaches further);
+    /// [0] remains at the vehicle's face for occlusion.
     /// (Every shader's copy of this struct carries it, read or not - see the test
     /// `shaders_validate_and_match_the_uniforms`.)
     pub(crate) spot: [[f32; 4]; 4],
