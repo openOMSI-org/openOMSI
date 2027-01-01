@@ -622,6 +622,12 @@ fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>, middle: f32) -> f32 {
     return leaves_left(uv, left);
 }
 
+// A leaf card's normal points up while the card itself stands: it only catches a dusting of snow.
+fn snow_catch(at: vec3<f32>, leaves: bool) -> f32 {
+    let c = cross(dpdx(at), dpdy(at));
+    return select(1.0, mix(0.3, 1.0, abs(c.z) / max(length(c), 1e-12)), leaves);
+}
+
 fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     let e = draw_list[in.inst];
     let pr = inst_params[e * 2u];
