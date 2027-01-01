@@ -113,7 +113,7 @@ impl Prices {
             credit: firm.map_or(0, Firm::credit),
             currency,
             rate,
-            currencies: currencies().collect(),
+            currencies: super::currencies().collect(),
         }
     }
 }
