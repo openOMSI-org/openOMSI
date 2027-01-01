@@ -65,6 +65,16 @@ export class Book extends DurableObject {
     });
   }
 
+  // (for services/companies: whose sign-in this is, or null)
+  who(token) { return this.friends.whose(token, Date.now()); }
+
+  async signOutOthers(token) {
+    const id = await this.friends.signOutOthers(token, Date.now());
+    if (!id) return;
+    const mine = await sha256(token);
+    for (const ws of this.ctx.getWebSockets(id)) if (!this.ctx.getTags(ws).includes(mine)) this.end(ws);
+  }
+
   signOut(token) {
     return this.#mine(token, async () => {
       const hash = await sha256(token);

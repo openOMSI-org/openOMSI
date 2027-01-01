@@ -78,17 +78,26 @@ const COLOUR_VISION: [(&str, &str); 3] = [
     ("blue_yellow", "Blue and yellow"),
 ];
 
+const VEHICLE_SMOKE: [(&str, &str); 3] = [
+    ("all", "All vehicles"),
+    ("player", "Player only"),
+    ("off", "Off"),
+];
+
+const AI_INCIDENTS: [(&str, &str); 4] = [
+    ("off", "Off"),
+    ("low", "Low"),
+    ("medium", "Medium"),
+    ("high", "High"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
         "street_light" | "light_mode" | "audio_headphones" => AUTO_ON_OFF.to_vec(),
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
         "triple_layout" => TRIPLE_LAYOUTS.to_vec(),
-        "vehicle_smoke" => vec![
-            ("all", "All vehicles"),
-            ("player", "Player only"),
-            ("off", "Off"),
-        ],
+        "vehicle_smoke" => VEHICLE_SMOKE.to_vec(),
         "puddles" => vec![("high", "High"), ("low", "Low"), ("off", "Off")],
         "shadow_distance" => vec![
             ("normal", "Normal"),
@@ -284,6 +293,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         "parking_aid" => PARKING_AID.to_vec(),
         "time_format" => vec![("24h", "24-hour"), ("12h", "12-hour (AM/PM)")],
         "colour_vision" => COLOUR_VISION.to_vec(),
+        "ai_incidents" => AI_INCIDENTS.to_vec(),
         "units" => vec![
             ("metric", "Metric (km/h, km, °C)"),
             ("uk", "British (mph, miles, yards, °C)"),

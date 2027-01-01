@@ -9,6 +9,9 @@ impl App {
         // (first of all: a held button comes back up whatever the cursor is over by now)
         if !pressed {
             self.release_ride_button();
+            if self.release_placed_bus(self.input.buttons_held.1, false) {
+                return;
+            }
         }
         if self.xr.vr_nav_edit.is_some() {
             return;
@@ -70,11 +73,17 @@ impl App {
         if pressed && self.press_ride_button() {
             return;
         }
+        if pressed && crate::game_panels::hand_over::click_driver(self) {
+            return;
+        }
         if pressed && self.pick_up_lost_property() {
             return;
         }
         // a page (`[htmltexture]`) on a scenery object: pressed and released like the bus's own
         if self.html_object_click(pressed) {
+            return;
+        }
+        if pressed && self.placed_bus_click() {
             return;
         }
         if self.scenery_object_click_event(pressed) {

@@ -467,7 +467,8 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     drive(&mut app, 1.0);
     app.settle_depot_switch(false);
     assert_eq!(app.args.depot.as_deref(), Some("first"));
-    app.record_depot_bus();
+    // (an order of the shifts page: the company is told the wear from there)
+    crate::app_impl::company_shifts::run(&mut app, "bus");
     assert_eq!(km(), [2.0, 0.0]);
 
     // One that was to be parked fails: the vehicle placed last is not taken for it.
@@ -535,6 +536,42 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     drive(&mut app, 1.0);
     app.release_player();
     assert_eq!(km(), [5.0, 1.0]);
+}
+
+#[test]
+fn a_company_bus_keeps_its_wear_without_an_end_of_the_drive() {
+    if !in_its_own_process("a_company_bus_keeps_its_wear_without_an_end_of_the_drive") {
+        return;
+    }
+    use crate::spawn::cabin_input_tests::player;
+    use omsi_launcher_lib::depot;
+    let lent = format!("{}-duty7", "0a".repeat(16));
+    let bus = |id: &str| depot::DepotBus {
+        id: id.into(),
+        bus: player().vehicle.ty.def.path.to_string_lossy().into_owned(),
+        ..Default::default()
+    };
+    let buses = vec![bus("mine"), bus(&lent)];
+    depot::save(&depot::Depot {
+        buses,
+        ..Default::default()
+    })
+    .unwrap();
+    let mut app = app();
+    for (id, kept) in [("mine", 0.0), (lent.as_str(), 2000.0)] {
+        app.args.depot = Some(id.into());
+        app.player = Some(player());
+        app.session.depot_base = crate::depot_bus::base_now(&app.session.career);
+        for seconds in [61.0, 5.0] {
+            app.session.career.metres += 2000.0;
+            app.session.career.seconds += seconds;
+            app.keep_lent_bus();
+        }
+        app.session.depot_ids.kept();
+        let d = depot::load().unwrap();
+        let b = d.get(id).unwrap();
+        assert_eq!((b.metres, b.wear.is_empty()), (kept, kept == 0.0), "{id}");
+    }
 }
 
 #[test]

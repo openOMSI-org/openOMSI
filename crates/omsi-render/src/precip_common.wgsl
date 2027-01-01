@@ -41,6 +41,7 @@ struct Camera {
     spot: array<vec4<f32>, 4>,
     // (the `ground_bump` option: unread here; kept so this copy stays the full layout)
     ground: vec4<f32>,
+    windshield: array<vec4<f32>, 16>,
 };
 @group(0) @binding(0) var<uniform> camera: Camera;
 

@@ -152,7 +152,7 @@ pub fn overrides_in(
 /// The same, for the content folder of a running game: the roots as `mount_mod_dirs` left
 /// them, the mods of `Mods/`.
 pub fn overrides(content: &Path, limit: usize) -> Vec<Override> {
-    let mods = crate::mod_dirs(content);
+    let mods = crate::all_mod_dirs(content, &crate::folders::extra_mod_dirs());
     let mut roots = mods.clone();
     for r in crate::content_roots() {
         if !roots.contains(&r) {

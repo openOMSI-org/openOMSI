@@ -299,9 +299,11 @@ impl VehicleInstance {
         crate::timetable_run::apply_pending_destination(self);
         self.apply_scheme_vars_each_frame();
         self.run_control_cables();
+        self.sync_extended_before_scripts();
         let p = self.ty.program.clone();
         let supply = self.supply_before_scripts();
         self.vm.run_frame(&p, &mut self.state, &mut self.host);
+        self.sync_extended_after_scripts();
         self.step_supply(supply, dt);
         // and once more after them: what is drawn is the scheme's (see the method)
         self.apply_scheme_vars_each_frame();
@@ -589,6 +591,7 @@ impl VehicleInstance {
         // scheme's 0 here, and its display read Latin in the other players' games)
         self.apply_scheme_vars_each_frame();
         self.run_control_cables();
+        self.sync_extended_altitude();
         for &(id, v) in inputs.iter().chain(pinned) {
             self.put(Some(id), v);
         }

@@ -18,7 +18,7 @@ impl PeopleView {
                 return None;
             }
             let st = people.get(&p.id)?;
-            let bones = st.skin_bones.as_ref()?;
+            let bones = st.skin_bones.as_ref().filter(|_| !st.meshes.is_empty())?;
             let ty = st.avatar.as_ref().unwrap_or(&p.ty);
             let key = Arc::as_ptr(ty) as usize;
             if !heads.contains_key(&key) {

@@ -600,7 +600,7 @@ fn in_season(
     // the main folder, as OMSI does (`Splines\BS_ADDON_CreativeStreets\Gehwege\texture\
     // BS_Gehweg_Allgemein1.bmp` in a spline of another folder of that add-on).
     let from_root: Vec<PathBuf> = if name.contains('/') {
-        omsi_cfg::content_roots().into_iter().take(1).collect()
+        omsi_cfg::roots_for(dirs.first().copied())
     } else {
         Vec::new()
     };

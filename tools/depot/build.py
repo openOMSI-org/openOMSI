@@ -795,6 +795,27 @@ def hinged_door():
     PLACES.append(("inner_door", HALL[0] + 19.94, HALL[1] - 7.58, 0.0, 90))
 
 
+def coffee():
+    """A cup under the machine in the lobby, while somebody has one made."""
+    cup = Mesh()
+    cup.tube([(0, 0, 0.99), (0, 0, 1.07)], lambda i: (0.028, 0.038)[i], "paint:white", 16, caps=False)
+    cup.cyl(0, 0, 0.99, 0.993, 0.028, "paint:white")
+    drink = Mesh()
+    drink.cyl(0, 0, 0.0, 0.002, 0.034, "paint:brown")
+    write("coffee", "Coffee machine", [("coffee_cup", cup, ""), ("coffee_drink", drink, "")], None, "[lua_script]\ncoffee.lua\n\n[lua_range]\n30\n\n[openomsi_use]\nTake a coffee\n1.6\n-\n\n")
+    PLACES.append(("coffee", HALL[0] + 20.68, HALL[1] - 10.475, 0.0, 0))
+
+
+def shift_board():
+    """The screen beside the departures, where a shift is taken."""
+    m = Mesh()
+    m.box(0, -0.27, 1.2, 0.05, 0.27, 1.56, "paint:black", 0.01)
+    across(m, -0.24, 1.23, 0.24, 1.53, 0.052, sheet(3, 1, 160 / 256))
+    m.box(0, -0.06, 1.08, 0.04, 0.06, 1.17, "paint:orange", 0.008)
+    write("shift_board", "Screen of the shifts", [("shift_board", m, "")], None, "[lua_script]\nshift_board.lua\n\n[lua_range]\n30\n\n[openomsi_use]\nSee your shifts\n1.5\nshifts\n\n")
+    PLACES.append(("shift_board", HALL[0] + 20.12, HALL[1] - 5.97, 0.0, 0))
+
+
 def crane():
     """The bridge crane over the bays: it travels, its trolley and its hook move."""
     bridge, trolley, hook, rope = Mesh(), Mesh(), Mesh(), Mesh()
@@ -1253,6 +1274,8 @@ def main():
         make()
     with open(f"{os.path.dirname(sys.argv[1])}/raw/tex/tree_sizes.json") as f:
         around.make(write, PLACES, json.load(f))
+    coffee()
+    shift_board()
     with open(f"{OUT}/places.json", "w") as f:
         json.dump(PLACES, f)
 

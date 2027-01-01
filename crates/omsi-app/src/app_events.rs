@@ -455,6 +455,7 @@ impl ApplicationHandler for App {
         // port and a public tunnel open)
         crate::lan::close_public_gateway();
         omsi_lan::short_code::wait_given_back();
+        omsi_shared_company::room::end();
         // and the launcher's LAN status file goes (Cmd+Q never returns to main's guard)
         drop(lan::StatusFileGuard);
         omsi_platform::diagnostics::ended("clean", Some(crate::support_bundle::diagnostics(self)));
@@ -588,6 +589,9 @@ impl App {
                     }
                     return;
                 }
+            }
+            if self.placed_bus_wheel(-amount * 40.0) {
+                return;
             }
             if let (Some(w), Some((o, d, spread))) = (self.world.as_ref(), self.cursor_ray_now()) {
                 let blocked = self.player.as_ref().and_then(|p| p.opaque_body_hit(o, d));

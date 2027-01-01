@@ -20,6 +20,9 @@ mod network;
 mod quiet;
 mod rail_points;
 mod sight;
+pub mod slope_load;
+#[cfg(test)]
+mod slope_load_tests;
 mod stop_signs;
 pub use quiet::on_quiet_way;
 use quiet::quiet_ways;
@@ -52,6 +55,7 @@ pub use lights::{
 };
 #[cfg(test)]
 use sight::stopping_speed;
+pub use slope_load::LoadPhysics;
 pub use walk_path::PathFooting;
 
 /// The whole network.
@@ -89,6 +93,9 @@ pub struct Network {
     /// An ambient car taking this lane can only end up at a road end in view.
     /// Rebuilt at population time, independently of timetable routes and reach.
     pub visible_end: Vec<bool>,
+    /// The tiles the map has, loaded or not, but those found without a street: a road that ends
+    /// beside none of them leaves the map.
+    pub map_tiles: Option<std::sync::Arc<hashbrown::HashSet<(i32, i32)>>>,
     /// The map drives on the left (`global.cfg` `[lht]`): priority to the left, the
     /// oncoming lane on the right, turning right across the oncoming traffic.
     pub left_hand: bool,
@@ -101,6 +108,8 @@ pub struct Network {
 pub const REACH_MAX: f32 = 600.0;
 /// A way on that ends within this distance is a dead end to a driver who has a choice (m).
 pub const DEAD_END: f32 = 500.0;
+/// A road that leaves the map counts as this much longer (m): only its last 60 m are a dead end.
+const OFF_THE_MAP: f32 = DEAD_END - 60.0;
 
 /// Where two lanes of a junction meet.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -61,6 +61,7 @@ impl PeopleSim {
         let (alighting, waiting) = self.stop_wishes();
         t.set_stop_wishes(alighting, waiting);
         t.bus_loads = self.bus_loads();
+        self.apply_ai_passenger_mass(t);
         for (id, stop, secs) in self.take_holds() {
             t.hold_boarding(id, stop, secs);
         }
@@ -292,6 +293,34 @@ impl PeopleSim {
             .collect()
     }
 
+    pub(crate) fn apply_ai_passenger_mass(&self, t: &mut TrafficSim) {
+        let weight = t.passenger_weight;
+        if !weight.on() {
+            for car in &mut t.cars {
+                if car.state.load_physics.passenger_mass_kg != 0.0 {
+                    car.set_passenger_mass_kg(0.0);
+                }
+            }
+            return;
+        }
+        let mut mass_by_bus: HashMap<u64, f32> = HashMap::new();
+        for p in &self.people {
+            if let Place::Bus(BusId::Ai(id), _) = p.place {
+                let kg = weight.of(p);
+                if kg > 0.0 {
+                    *mass_by_bus.entry(id).or_insert(0.0) += kg;
+                }
+            }
+        }
+        for car in &mut t.cars {
+            let kg = mass_by_bus.get(&car.id).copied().unwrap_or(0.0);
+            let prev = car.state.load_physics.passenger_mass_kg;
+            if (kg - prev).abs() >= 1.0 || (kg == 0.0 && prev != 0.0) {
+                car.set_passenger_mass_kg(kg);
+            }
+        }
+    }
+
     /// Timetable buses to hold at their stop, for the traffic.
     pub fn take_holds(&mut self) -> Vec<(u64, Option<i64>, f32)> {
         std::mem::take(&mut self.holds)
@@ -380,6 +409,25 @@ impl PeopleSim {
                 if x.inside == Some(BusId::Player) && (x.st == 1 || x.st == 5 || x.st == 9) {
                     if let Some(c) = x.link.and_then(|l| out.get_mut(l)) {
                         *c += 1;
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    pub fn path_link_ids(&self) -> Vec<u32> {
+        let Some(cabin) = self.player_cabin.as_ref() else {
+            return Vec::new();
+        };
+        let mut out = vec![0u32; cabin.links.len()];
+        for p in &self.people {
+            if let State::Pax(x) = &p.state {
+                if x.inside == Some(BusId::Player) && (x.st == 1 || x.st == 5 || x.st == 9) {
+                    if let Some(id) = x.link.and_then(|l| out.get_mut(l)) {
+                        if *id == 0 {
+                            *id = p.id;
+                        }
                     }
                 }
             }

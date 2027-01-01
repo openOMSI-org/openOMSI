@@ -12,6 +12,7 @@ import { CareerPage } from './pages/career.js';
 import { CompaniesPage } from './pages/companies.js';
 import { MultiplayerPage } from './pages/multiplayer.js';
 import { FriendsPage, watchFriends } from './pages/friends.js';
+import { watchCompanies } from './pages/shared-news.js';
 import { ProfilePage } from './pages/profile.js';
 import { ModsPage } from './pages/mods.js';
 import { PluginsPage } from './pages/plugins.js';
@@ -61,6 +62,7 @@ const hasPage = (pages, id) => pages.some((x) => x[0] === id);
 function pageCount(s, id) {
   if (id === 'games') return s.poll.instances?.length || 0;
   if (id === 'friends') return s.friends?.list?.asks.length || 0;
+  if (id === 'companies') return s.companyNotices?.length || 0;
   if (id === 'mods') return s.poll.jobs?.filter(jobRunning).length || 0;
   return id === 'troubleshoot' ? problems(s).length : 0;
 }
@@ -92,6 +94,7 @@ function Sidebar() {
     <button class=${'driver-chip' + (s.page === 'profile' ? ' active' : '')} onClick=${() => set({ page: 'profile' })} title=${t('Profile')}>
       <span class="avatar">${(name[0] || '?').toUpperCase()}</span>
       <span class="who"><b>${name || t('No driver')}</b><span>${p ? t('Level {n}', { n: p.level }) : t('Choose a driver')}</span></span>
+      ${s.friends && html`<span class=${'steam' + (s.friends.signed_in ? ' on' : '')} title=${s.friends.signed_in ? 'Steam' : t('Sign in through Steam')}><${Icon} name="steam" /></span>`}
     </button>
   </nav>`;
 }
@@ -182,7 +185,7 @@ onDrop(
   (over) => over !== S.dropOver && set({ dropOver: over }),
 );
 boot()
-  .then(() => (S.boot?.selftest ? import('./selftest.js').then((m) => m.selftest()) : (startUpdates(), watchFriends())))
+  .then(() => (S.boot?.selftest ? import('./selftest.js').then((m) => m.selftest()) : (startUpdates(), watchFriends(), watchCompanies())))
   .catch((e) => set({ errors: { ...S.errors, boot: String(e.message || e) } }));
 
 // (the page follows the system's light or dark look when asked to)

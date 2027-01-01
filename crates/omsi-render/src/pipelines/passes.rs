@@ -538,6 +538,21 @@ mod tests {
         }
     }
 
+    /// What `parallel::one_of_each_first` relies on.
+    #[test]
+    fn the_compiled_slots_come_in_fours_of_one_shader_code() {
+        for scene in ["fs_main", "fs_enhanced", "fs_vanilla_reflections"] {
+            for plain in [false, true] {
+                for i in 0..SceneBase::PIPELINES {
+                    let first = i & !3;
+                    assert_eq!(own_shader(i, plain, scene), own_shader(first, plain, scene));
+                    assert_eq!(pipe_kind(i as u8), pipe_kind(first as u8));
+                    assert_eq!(dry_glass_slot(i as u8), dry_glass_slot(first as u8));
+                }
+            }
+        }
+    }
+
     #[test]
     fn only_apples_enhanced_plain_slots_share_a_compiled_one() {
         let cut_out = (PIPE_ALPHA_TEST * 16 + PIPE_PLAIN) as usize;

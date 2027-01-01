@@ -15,7 +15,7 @@ fn pause_kind(
         kind if crate::game_lists::bus_preview::is_vehicle_list(kind) => {
             crate::ui::MenuKind::Vehicles
         }
-        Some(ListKind::AdminClassic) => crate::ui::MenuKind::Sections,
+        Some(ListKind::AdminClassic | ListKind::CompanyShifts) => crate::ui::MenuKind::Sections,
         Some(ListKind::Admin) if !remote_admin => crate::ui::MenuKind::Sections,
         _ => original,
     }

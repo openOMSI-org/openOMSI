@@ -62,6 +62,8 @@ pub struct Trip {
     pub line: String,
     pub tour: String,
     pub terminus: String,
+    /// Its place in the tour, from 1; 0 when the game did not say.
+    pub number: usize,
     pub metres: f64,
     pub served: i32,
     pub stops: i32,
@@ -69,11 +71,17 @@ pub struct Trip {
     pub marks: Marks,
 }
 
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[serde(default)]
 pub struct Driven {
     pub time: u64,
     pub terminus: String,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub number: usize,
     pub metres: f64,
     pub served: i32,
     pub stops: i32,
@@ -172,6 +180,43 @@ pub struct Report {
     pub week: Option<Week>,
 }
 
+impl Shift {
+    /// The trips among `trips` that belong to it, driven from `since` on, in their order.
+    pub fn driven<'a>(&self, since: u64, trips: &'a [Trip]) -> Vec<&'a Trip> {
+        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        let map = map_key(&self.map);
+        let mut own: Vec<&Trip> = trips
+            .iter()
+            .filter(|t| {
+                t.time >= since
+                    && map_key(&t.map) == map
+                    && same(&t.line, &self.line)
+                    && same(&t.tour, &self.number)
+            })
+            .collect();
+        own.sort_by_key(|t| t.time);
+        own
+    }
+
+    /// Which trips of it `trips` are, counted from 0, each once: with the number the game gave
+    /// it, else the next one.
+    pub fn places(&self, trips: impl IntoIterator<Item = usize>) -> Vec<Option<usize>> {
+        let mut had = Vec::new();
+        let place = |number: usize| {
+            let k = match number.checked_sub(self.first) {
+                _ if number == 0 => (0..).find(|k| !had.contains(k))?,
+                k => k?,
+            };
+            let new = k < self.trips as usize && !had.contains(&k);
+            new.then(|| {
+                had.push(k);
+                k
+            })
+        };
+        trips.into_iter().map(place).collect()
+    }
+}
+
 impl Campaign {
     /// Go on duty: from `now` on, the trips the game marks on this line count.
     pub fn go(&mut self, now: u64, bus: &str) -> Result<()> {
@@ -226,23 +271,8 @@ impl Campaign {
         let Some(a) = self.active.as_mut() else {
             return 0;
         };
-        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
-        let (map, line, tour) = (
-            map_key(&a.shift.map),
-            a.shift.line.clone(),
-            a.shift.number.clone(),
-        );
-        let mut new: Vec<&Trip> = trips
-            .iter()
-            .filter(|t| {
-                t.time >= a.started
-                    && map_key(&t.map) == map
-                    && same(&t.line, &line)
-                    && same(&t.tour, &tour)
-                    && !a.trips.iter().any(|d| d.time == t.time)
-            })
-            .collect();
-        new.sort_by_key(|t| t.time);
+        let mut new = a.shift.driven(a.started, trips);
+        new.retain(|t| !a.trips.iter().any(|d| d.time == t.time));
         let count = new.len();
         for t in new {
             let mark = if rules.is_empty() {
@@ -253,6 +283,7 @@ impl Campaign {
             a.trips.push(Driven {
                 time: t.time,
                 terminus: t.terminus.clone(),
+                number: t.number,
                 metres: t.metres.max(0.0),
                 served: t.served,
                 stops: t.stops,

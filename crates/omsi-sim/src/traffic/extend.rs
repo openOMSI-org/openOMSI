@@ -296,7 +296,7 @@ impl Network {
                 .iter()
                 .filter(|&&j| counts(i, j))
                 .map(|&j| self.reach[j])
-                .fold(0.0f32, f32::max);
+                .fold(self.beyond(i), f32::max);
             self.reach[i] = (l.length() + best).min(REACH_MAX);
             for &p in &self.prev[i] {
                 if counts(p, i) {

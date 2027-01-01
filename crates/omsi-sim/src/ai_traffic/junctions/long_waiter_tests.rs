@@ -60,3 +60,32 @@ fn consecutive_waiters_cannot_keep_the_priority_road_stopped_forever() {
     assert!(!offers_gap(0.0, true, false));
     assert!(offers_gap(COURTESY_WAIT, true, true));
 }
+
+#[test]
+fn only_a_stream_without_a_light_makes_room_early_for_a_lane_that_has_one() {
+    use crate::traffic::{LaneBuilder, LaneKey, LaneKind, Network};
+    use glam::DVec3;
+    for (lights, room) in [([1, 0], true), ([1, 1], false), ([0, 0], false)] {
+        let line = |k: u16, x0: f64, x1: f64| {
+            let way = vec![DVec3::new(x0, 0., 0.), DVec3::new(x1, 20., 0.)];
+            let mut l = LaneBuilder::polyline(way, LaneKind::Street, 3.);
+            l.source = 2;
+            l.key = Some(LaneKey {
+                tile: (0, 0),
+                id: 7,
+                path: k,
+            });
+            l.traffic_light = (lights[k as usize] == 1).then_some((0, k as usize));
+            l
+        };
+        let mut net = Network {
+            lanes: vec![line(0, 0., 3.2), line(1, 3.2, 0.)],
+            ..Default::default()
+        };
+        net.link(1.5);
+        let c = net.crossings[0][0];
+        assert!(c.weaves);
+        assert_eq!(super::courtesy::weaves_at_light(&net, &c, 0, 1), room);
+        assert!(!super::courtesy::weaves_at_light(&net, &c, 1, 0));
+    }
+}

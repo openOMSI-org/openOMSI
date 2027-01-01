@@ -196,6 +196,9 @@ impl App {
                 .unwrap_or(0.0),
         );
         let curb_kick = ctl.curb_kick(driving.and_then(|p| p.vehicle.rigid.as_ref()));
+        let (script_force, script_resistance) = driving
+            .map(|p| p.vehicle.script_ff())
+            .unwrap_or((None, None));
         ctl.feedback(crate::controllers::FfInput {
             on: driving.is_some(),
             kmh,
@@ -223,6 +226,8 @@ impl App {
                 .unwrap_or(0.0),
             micro: 0.0,
             lock_at: 0.0,
+            script_force,
+            script_resistance,
             dt,
         });
         // (#3555) the same shaking on the cab's wheel, for the eye
@@ -233,6 +238,7 @@ impl App {
                 .step(on, vib, wheel_bump, self.settings.cab_wheel_shake, dt);
         if let Some(p) = self.player.as_mut() {
             p.vehicle.cab_wheel_shake = shake;
+            p.vehicle.set_ff_feedback(ctl.last_ff_force());
         }
         crate::game_controller_menu::frame(self);
         // In the photo mode the wheel, the pedals and the joystick do nothing: its camera
