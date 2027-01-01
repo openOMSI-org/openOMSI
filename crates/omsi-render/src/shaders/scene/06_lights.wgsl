@@ -132,8 +132,6 @@ fn d3d_spot(p: vec3<f32>, n: vec3<f32>, source: vec3<f32>, dir: vec4<f32>, inner
     return array<vec3<f32>, 2>(lit * 0.3 * max(dot(n, to_light / dl), 0.0), lit * 0.1);
 }
 
-const VANILLA_PLUS_SPOT_RANGE: f32 = 200.0;
-
 // The classic picture's headlight: Omsi.exe's one Direct3D spot light, the player's
 // [spotlight] (`camera.spot`, see setup.rs `classic_spot`), lit per pixel. Omsi.exe lights it at
 // the vertices, and a straight road has a row of those every 10 m only: the pool came and went
@@ -147,7 +145,5 @@ fn classic_spot(p: vec3<f32>, n: vec3<f32>) -> array<vec3<f32>, 2> {
     if (s[0].w <= 0.0 || distance(s[3].xyz, p) >= 4.0 * s[0].w || own_vehicle_blocks(p, s[0].xyz)) {
         return none;
     }
-    // (Vanilla+: OMSI 2's low beam, range 100, fades out some 15 m ahead of the bus)
-    let range = select(max(s[0].w, min(2.0 * s[0].w, VANILLA_PLUS_SPOT_RANGE)), s[0].w, classic_picture());
-    return d3d_spot(p, n, s[3].xyz, s[1], s[2].w, range, s[2].rgb);
+    return d3d_spot(p, n, s[3].xyz, s[1], s[2].w, s[3].w, s[2].rgb);
 }

@@ -553,14 +553,14 @@ mod tests {
     /// And the close shadow map beside a near one, the atlas no wider than the two.
     /// And no shadow or occlusion code where a renderer never has them.
     /// And no drop worked out under a fuller one.
-    /// And Vanilla+'s lamps and headlights on the snow, its low beam reaching further.
+    /// And Vanilla+'s lamps and headlights on the snow, the headlight fading by `spot[3].w`.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (221695, 5570617474408935972));
+        assert_eq!((scene.len(), fnv1a(&scene)), (221457, 7158318946807479422));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (180624, 8360739344030065486)
