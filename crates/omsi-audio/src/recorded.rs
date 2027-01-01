@@ -63,7 +63,10 @@ const FILES: [&[&[u8]]; 11] = [
 
 /// Reads the recordings on a thread of its own, so that the first one does not hold up the picture.
 pub(crate) fn prepare() {
-    std::thread::spawn(|| all(Sound::Knock));
+    std::thread::spawn(|| {
+        all(Sound::Knock);
+        crate::siren::two_tone();
+    });
 }
 
 /// Every recording of `sound`.

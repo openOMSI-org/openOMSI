@@ -250,10 +250,10 @@ impl PeopleSim {
             .people
             .iter()
             .filter(|p| p.puppet.is_some() && matches!(p.place, Place::Ground))
-            .map(|p| (p.position, p.vel.length()));
+            .map(|p| (p.position, p.vel));
         for (pos, _) in figures
             .chain(self.walkers_at.iter().copied())
-            .filter(|w| w.1 < WALKER_WAITS_BELOW)
+            .filter(|w| w.1.length() < WALKER_WAITS_BELOW)
         {
             let at = |s: &PaxStop| {
                 (s.pos - pos).truncate().length() < (s.length as f64 * 0.5).max(5.0) + 4.0

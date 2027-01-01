@@ -68,11 +68,16 @@ struct Rival<'a> {
     at_stop: bool,
 }
 
+/// Does a car come beside the road it joins at `c`? Where lanes only weave it does not.
+fn joint(c: &Crossing) -> bool {
+    c.joins && !c.merge && !c.weaves
+}
+
 /// Is `car`, `room` m before `c`, braking to stop before it comes beside the road there? It
 /// has not changed its mind, however late it brakes.
 fn brakes_for(car: &AiCar, c: &Crossing, room: f32) -> bool {
     let v = car.state.speed;
-    c.joins && !c.merge && car.yielding && room > v * v / MAX_BRAKE - 0.5
+    joint(c) && car.yielding && room > v * v / MAX_BRAKE - 0.5
 }
 
 impl Approach<'_> {
@@ -83,7 +88,7 @@ impl Approach<'_> {
             let st = &self.car.state;
             let least = st.front + st.speed * st.speed / MAX_BRAKE - 0.5;
             let pieces = self.jn.lanes.iter().flat_map(|&(l, dl)| {
-                let joints = self.net.crossings[l].iter().filter(|c| c.joins && !c.merge);
+                let joints = self.net.crossings[l].iter().filter(|c| joint(c));
                 joints.map(move |c| dl + c.at - c.before)
             });
             pieces.fold((false, f32::MAX), |(late, first), p| {
