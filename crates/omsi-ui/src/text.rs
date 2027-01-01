@@ -117,6 +117,46 @@ pub struct Fonts {
     faces: &'static [(Weight, FontVec)],
 }
 
+const KEPT_WIDTHS: usize = 4096;
+const KEPT_CAP_HEIGHTS: usize = 256;
+
+/// Widths and capital heights already worked out, by weight and size: an interface asks for
+/// the same ones at every redraw, and the variable font works each glyph out anew.
+#[derive(Default)]
+struct Measures {
+    language: String,
+    widths: hashbrown::HashMap<(Weight, u32), hashbrown::HashMap<String, f32>>,
+    kept_widths: usize,
+    cap_heights: hashbrown::HashMap<(Weight, u32), f32>,
+}
+
+impl Measures {
+    fn width(&mut self, language: &str, text: &str, px: f32, weight: Weight) -> Option<f32> {
+        // (the fallback font of a character goes by the language)
+        if self.language != language {
+            self.language = language.to_string();
+            self.widths.clear();
+            self.kept_widths = 0;
+        }
+        self.widths.get(&(weight, px.to_bits()))?.get(text).copied()
+    }
+
+    fn keep_width(&mut self, text: &str, px: f32, weight: Weight, width: f32) {
+        if self.kept_widths >= KEPT_WIDTHS {
+            self.widths.clear();
+            self.kept_widths = 0;
+        }
+        let of_size = self.widths.entry((weight, px.to_bits())).or_default();
+        if of_size.insert(text.to_string(), width).is_none() {
+            self.kept_widths += 1;
+        }
+    }
+}
+
+thread_local! {
+    static MEASURES: std::cell::RefCell<Measures> = std::cell::RefCell::default();
+}
+
 /// The system's fonts for the scripts Inter has not (Chinese, Japanese, Korean, the
 /// Devanagari of Hindi, Arabic, Thai, Georgian ...): read the first time such a character is drawn,
 /// from where each system keeps them - nothing is shipped, and nothing is read for a
@@ -287,6 +327,18 @@ impl Fonts {
     /// [`Fonts::width`] of a text that is not the interface's own (a Lua plugin's): as it
     /// is, not looked up in the translations.
     pub fn width_as_is(&self, text: &str, px: f32, weight: Weight) -> f32 {
+        let kept = MEASURES.with_borrow_mut(|m| {
+            crate::i18n::with_language(|language| m.width(language, text, px, weight))
+        });
+        if let Some(w) = kept {
+            return w;
+        }
+        let w = self.measured_width(text, px, weight);
+        MEASURES.with_borrow_mut(|m| m.keep_width(text, px, weight, w));
+        w
+    }
+
+    fn measured_width(&self, text: &str, px: f32, weight: Weight) -> f32 {
         let comp = composed(text);
         let text = &*comp;
         let main = self.face(weight);
@@ -315,6 +367,21 @@ impl Fonts {
 
     /// Height of capitals above the baseline at `px` (for centring a line on a box).
     pub fn cap_height(&self, px: f32, weight: Weight) -> f32 {
+        let key = (weight, px.to_bits());
+        if let Some(h) = MEASURES.with_borrow(|m| m.cap_heights.get(&key).copied()) {
+            return h;
+        }
+        let h = self.measured_cap_height(px, weight);
+        MEASURES.with_borrow_mut(|m| {
+            if m.cap_heights.len() >= KEPT_CAP_HEIGHTS {
+                m.cap_heights.clear();
+            }
+            m.cap_heights.insert(key, h);
+        });
+        h
+    }
+
+    fn measured_cap_height(&self, px: f32, weight: Weight) -> f32 {
         let f = self.face(weight).as_scaled(PxScale::from(px));
         let id = f.glyph_id('H');
         let g = id.with_scale(PxScale::from(px));
@@ -435,6 +502,51 @@ mod tests {
             "{cut}"
         );
         assert_eq!(f.fit("Kurz", 16.0, Weight::Regular, 100.0), "Kurz");
+    }
+
+    #[test]
+    fn a_measure_asked_again_is_the_one_worked_out() {
+        let f = Fonts::new();
+        for (text, px, weight) in [
+            ("Rathaus Spandau", 12.5, Weight::Bold),
+            ("350 m", 19.0, Weight::Medium),
+            ("Żółć › 12", 11.0, Weight::Regular),
+        ] {
+            let fresh = f.measured_width(text, px, weight);
+            assert_eq!(f.width_as_is(text, px, weight), fresh);
+            assert_eq!(f.width_as_is(text, px, weight), fresh);
+            assert_ne!(f.width_as_is(text, px * 2.0, weight), fresh);
+            let cap = f.measured_cap_height(px, weight);
+            assert_eq!(f.cap_height(px, weight), cap);
+            assert_eq!(f.cap_height(px, weight), cap);
+        }
+    }
+
+    #[test]
+    fn widths_are_kept_by_size_emptied_when_full_and_dropped_with_the_language() {
+        let mut m = Measures::default();
+        assert_eq!(m.width("", "Bauernhof", 14.0, Weight::Regular), None);
+        m.keep_width("Bauernhof", 14.0, Weight::Regular, 61.5);
+        assert_eq!(m.width("", "Bauernhof", 14.0, Weight::Regular), Some(61.5));
+        assert_eq!(m.width("", "Bauernhof", 15.0, Weight::Regular), None);
+        assert_eq!(m.width("", "Bauernhof", 14.0, Weight::Bold), None);
+        for k in 0..KEPT_WIDTHS + 10 {
+            m.keep_width(&k.to_string(), 14.0, Weight::Regular, k as f32);
+        }
+        assert!(m.kept_widths <= KEPT_WIDTHS, "{}", m.kept_widths);
+        assert_eq!(m.width("", "4100", 14.0, Weight::Regular), Some(4100.0));
+        assert_eq!(m.width("ja", "4100", 14.0, Weight::Regular), None);
+        assert_eq!(m.kept_widths, 0);
+    }
+
+    #[test]
+    fn kept_capital_heights_are_emptied_when_full() {
+        let f = Fonts::new();
+        for k in 0..KEPT_CAP_HEIGHTS + 10 {
+            f.cap_height(8.0 + k as f32 * 0.25, Weight::Regular);
+        }
+        let kept = MEASURES.with_borrow(|m| m.cap_heights.len());
+        assert!((1..=KEPT_CAP_HEIGHTS).contains(&kept), "{kept}");
     }
 }
 
