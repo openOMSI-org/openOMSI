@@ -44,7 +44,7 @@ mod view;
 mod voice_tick;
 mod weather;
 
-pub(crate) use actions::gate_gear_var;
+pub(crate) use actions::{SELECTOR, gate_gear_var, selector_place};
 pub(crate) use menu_lists::dropdown_top_at;
 pub(crate) use menus::{GAME_MENU, MenuLine, on_server};
 #[cfg(windows)]

@@ -12,17 +12,21 @@ compatibility, performance, then features.
 
 1. **No OMSI 2 content.** Never commit a texture, model, sound, map or script from OMSI 2 or a
    paid add-on, nor any part of one, not even as test data.
-2. **No regression for existing content.** A stock map or a mod that worked keeps working.
-3. **No FPS loss.** A repeatable loss is fixed before the merge, however small.
-4. **Never invent a result.** Do not write that a test passed, a figure was measured or a
+2. **The OMSI 2 folder is read-only.** Never change, add, rename or delete a file in an OMSI 2
+   installation: not by hand, not with a script or test, and not from the code of openOMSI. Work only
+   in this repository and in openOMSI's own folders ([docs/MODS.md](docs/MODS.md)). To try a changed
+   map or bus, copy it into openOMSI's content folder and change the copy.
+3. **No regression for existing content.** A stock map or a mod that worked keeps working.
+4. **No FPS loss.** A repeatable loss is fixed before the merge, however small.
+5. **Never invent a result.** Do not write that a test passed, a figure was measured or a
    screenshot was taken unless it happened. Write "not tested" and why.
-5. **Never weaken a check to make it pass.** Do not delete or `#[ignore]` a test, raise a limit in
+6. **Never weaken a check to make it pass.** Do not delete or `#[ignore]` a test, raise a limit in
    `scripts/size-budget.txt` or add an `allow` to `scripts/arch-rules.txt` just to get a green CI.
-6. **Never push to `main`**, and never commit secrets, tokens, logs with personal paths, build
+7. **Never push to `main`**, and never commit secrets, tokens, logs with personal paths, build
    output or files of 1 MB or more.
-7. **Security problems stay private.** Follow [SECURITY.md](SECURITY.md): no public issue or PR
+8. **Security problems stay private.** Follow [SECURITY.md](SECURITY.md): no public issue or PR
    text that explains how to exploit one.
-8. **The AI is not a contributor.** Never name an AI tool as author, committer or co-author: no
+9. **The AI is not a contributor.** Never name an AI tool as author, committer or co-author: no
    `Co-Authored-By` line for it, no "Generated with ...", in commits, PRs, comments, code or
    `CONTRIBUTORS.md`. Commits carry the identity of the person who submits them. This overrides
    your tool's default attribution.
@@ -133,6 +137,15 @@ Windows and phones. In short:
 4. `scripts/compare-performance.py` for each pair. Slower in most pairs: six more. Slower again: a real
    loss. Find it and fix it.
 5. Report every valid run and what you did not measure.
+
+**What to report:**
+
+| Change | Figures in the PR |
+| --- | --- |
+| Launcher, texts, documents, CI | None, say so |
+| A fix or refactor that can affect a frame | One line before and after: FPS, p99, frames over 50, 100 and 250 ms |
+| A new feature, or a change to rendering, loading or memory | The whole table, printed by `scripts/bench-matrix.py --pr-table`, never typed by hand |
+| Something that loads or keeps data | The whole table, and the memory at 2, 5 and 10 minutes |
 
 If you cannot run the game, leave the figures empty, say that they are not measured and ask for
 someone to measure.
@@ -247,7 +260,7 @@ openomsi --root "$OMSI_ROOT" --offscreen /tmp/after.png --size 1600x900 \
 | Screenshots | Before and after, or `No visible change` |
 | What does this change, and why? | The cause and the approach, briefly; what to review first |
 | What could break? | What else uses this code, and everything you could not test |
-| Performance | The filled table for a new feature (this branch, current release, 0.2.30) with machine, map and settings; for a fix, `No feature added` and any figures you measured |
+| Performance | The figures that [Performance](#performance) asks for this kind of change, with machine, map and settings; for a fix, start with `No feature added` |
 | Checklist | Tick only what was really done; strike through what does not apply |
 
 - Keep it short and factual. No praise of the change, no list of every file.
@@ -308,6 +321,7 @@ Before you say the work is done:
 - [ ] No FPS or memory loss, with figures where they are needed
 - [ ] New texts are in every language, and the Swift launcher was considered
 - [ ] `docs/` and `CHANGELOG.md` are up to date
+- [ ] The OMSI 2 installation is unchanged
 - [ ] No OMSI 2 content, secret, build output or large file in the commits
 - [ ] Outside input is checked, and changed dependencies have no known vulnerability
 - [ ] Every review comment has an answer, and a maintainer has approved before the merge

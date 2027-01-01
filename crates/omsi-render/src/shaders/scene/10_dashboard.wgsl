@@ -2,6 +2,9 @@
 // The inside of the bus at the window's size (`Renderer::sharp_dashboard`), and its windows in
 // the small picture: `shade_vanilla` with the light worked out at the vertices, as Direct3D did,
 // and without what light mode or a cab has not: shadows, rain, snow, dirt, PBR maps.
+// false: a material without a night map, a light map or a glow (`cab_code`).
+override CAB_LIGHTS: bool = true;
+
 struct DashboardVary {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv_env: vec4<f32>,
@@ -62,7 +65,7 @@ fn fs_dashboard(in: DashboardVary) -> @location(0) vec4<f32> {
         tex = vec4<f32>(tex.rgb * material.base_color.rgb, tex.a);
     }
     var night = vec4<f32>(0.0);
-    if (material.extra.w > 0.5) {
+    if (CAB_LIGHTS && material.extra.w > 0.5) {
         night = sample_nightmap(still);
         tex.a = night_coverage(tex.a, night.a);
     }
@@ -74,9 +77,9 @@ fn fs_dashboard(in: DashboardVary) -> @location(0) vec4<f32> {
     var lit = tex.rgb * material.color.rgb;
     if (material.params.y > 0.5) {
         lit = lit + tex.rgb * material.emissive.rgb;
-    } else if (material.params2.x > 0.5 || classic_picture()) {
+    } else if ((CAB_LIGHTS && material.params2.x > 0.5) || classic_picture()) {
         var v = clamp(in.light.rgb + in.own.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-        if (material.params2.x > 0.5) {
+        if (CAB_LIGHTS && material.params2.x > 0.5) {
             let lm = srgb_encode(textureSampleBias(t_light, s_diffuse, still, camera.lod.x).rgb) * clamp(in.slot.z, 0.0, 1.0);
             v = v + lm * (vec3<f32>(1.0) - v);
         }
@@ -85,7 +88,7 @@ fn fs_dashboard(in: DashboardVary) -> @location(0) vec4<f32> {
         lit = srgb_decode(base * clamp(in.light.rgb, vec3<f32>(0.0), vec3<f32>(1.0))) + in.light.w + tex.rgb * in.own.rgb;
     }
     lit = lit + night.rgb * in.slot.w;
-    if (material.glow.x > 0.0 || material.emission.w > 0.5) {
+    if (CAB_LIGHTS && (material.glow.x > 0.0 || material.emission.w > 0.5)) {
         let le = srgb_encode(lit);
         let own = min(own_light(still, tex.rgb, in.slot.z), vec3<f32>(1.0));
         lit = srgb_decode(le + srgb_encode(own) * (vec3<f32>(1.0) - le));

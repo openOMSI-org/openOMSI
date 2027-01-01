@@ -1161,8 +1161,15 @@ impl Renderer {
                 });
             main_parts.push(std::mem::replace(&mut enc.picture, rest));
         }
-        let puddles_on =
-            self.encode_scene_reflections(&mut enc.picture, scene, &f, &plan, &cu, &mut timers);
+        let puddles_on = self.encode_scene_reflections(
+            &mut enc.picture,
+            scene,
+            &f,
+            &visible,
+            &plan,
+            &cu,
+            &mut timers,
+        );
         self.encode_fog_lamps(&mut enc.picture, scene, &f, vp_mat, puddles_on, &mut timers);
         self.encode_temporal_glass_mask(&mut enc.picture, scene, &f, &plan);
         self.encode_temporal_late_motion(&mut enc.picture, scene, &f, &plan);

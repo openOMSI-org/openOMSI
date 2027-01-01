@@ -11430,6 +11430,10 @@ _version: 2
   en: "Keep cursor at steering point"
 "When mouse steering ends":
   en: "When mouse steering ends"
+"Minimise window":
+  en: "Minimise window"
+"Maximise or restore window":
+  en: "Maximise or restore window"
 "Copy list":
   en: "Copy list"
 "Server buses":
