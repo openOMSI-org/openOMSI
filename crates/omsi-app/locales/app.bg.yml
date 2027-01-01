@@ -3496,6 +3496,8 @@
 "In a LAN session the host sets the weather": "В LAN сесия хостът задава времето"
 "In a LAN session the livery is chosen before the bus is placed": "В LAN сесия ливърията се избира преди автобуса да бъде поставен"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "В замръзнало време, панелите на автобуса се появяват като бяла пленка, където пада дъждът; топла кабина и размразявачът я изчиства отново"
+"Misted windows": "Запотени прозорци"
+"In cold, wet weather the bus's windows mist over on the inside; the heating and the defroster clear them again. Off: the glass always stays clear": "При студено и влажно време прозорците на автобуса се запотяват отвътре; отоплението и размразителят ги изчистват отново. Изкл.: стъклата винаги остават чисти"
 "In the Finder, select it in the sidebar, then Files.": "В Издирвач, изберете го в страничната лента, след това Файлове."
 "In the game, open Options → Interface → Remote cockpit: the code is shown there.": "В играта отворите опции → интерфейс → дистанционен кабинет: кодът е показан там."
 "In this session: {players}": "В тази сесия: {players}"

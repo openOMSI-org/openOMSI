@@ -452,6 +452,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
+| Misted windows (`window_mist`) | mist on the inside of the bus's panes in cold, wet weather; the heating and the defroster clear it. Off: the glass always stays clear | on |
 | Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
 | Moving tree shadows (`moving_tree_shadows`) | with *Windy trees*, the trees' shadows sway too | off |
 | Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |

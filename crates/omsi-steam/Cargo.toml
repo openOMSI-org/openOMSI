@@ -20,7 +20,7 @@ aes = "0.9"
 cbc = { version = "0.2", features = ["alloc"] }
 base64 = "0.23"
 num-bigint = "0.5"
-getrandom = "0.3"
+getrandom = "0.4"
 # (the chunks of older depots are LZMA, Steam's "VZip")
 lzma-rs = "0.3"
 

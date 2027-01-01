@@ -639,6 +639,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("stars_twinkle", true),
     switch("rain_lights", true).unset(),
     switch("window_frost", false).unset(),
+    switch("window_mist", true),
     switch("windshield_imperfections", false),
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)

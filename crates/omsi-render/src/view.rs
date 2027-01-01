@@ -133,11 +133,11 @@ pub struct Lighting {
     pub rain_lights: f32,
     /// Snow cover on the ground and the roads (0..1).
     pub snow: f32,
-    /// The roads are kept clear of the snow (the weather's "snow on road" off): no cover is
-    /// laid on road surfaces.
-    pub roads_clear: bool,
+    /// The share of `snow` that the roads are kept clear of (0..1; 1 with the weather's "snow
+    /// on road" off: no cover is laid on road surfaces).
+    pub roads_clear: f32,
     /// Snow that builds up on the carriageways (0..1, see road_snow.wgsl): replaces the
-    /// on/off `roads_clear` while it is set.
+    /// `roads_clear` while it is set.
     pub road_snow: Option<f32>,
     /// The snow fallen since the start, in thousandths of a full road cover: a tyre track
     /// fills as more falls on it (see `set_snow_track_rows`).
@@ -358,7 +358,7 @@ impl Default for Lighting {
             air_temp: 12.0,
             rain_lights: 0.0,
             snow: 0.0,
-            roads_clear: false,
+            roads_clear: 0.0,
             road_snow: None,
             snow_fallen: 0.0,
             snow_ruts: 0.0,

@@ -37,6 +37,8 @@ pub struct Member {
     pub free: [bool; 7],
     pub trips: u32,
     pub earned: i64,
+    /// The newest first.
+    pub weeks: Vec<Results>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -70,7 +72,19 @@ pub struct Shared {
     /// How many notes there ever were: the last one's number.
     pub noted: u64,
     pub events: Vec<Event>,
-    done: VecDeque<String>,
+    pub weekly: Vec<Weekly>,
+    pub target: Target,
+    /// The drivers' part of what a trip brings, in percent; none until the company chose one.
+    pub share: Option<u32>,
+    pub about: String,
+    /// "#rrggbb", or empty.
+    pub color: String,
+    /// A PNG in base64. It is long: only who asks for it is told it, and the rest its number.
+    pub logo: String,
+    pub logo_no: u64,
+    /// The bus files whose name, maker and page the service's people have taken away.
+    pub unnamed: Vec<String>,
+    pub(crate) done: VecDeque<String>,
 }
 
 #[derive(Default)]
@@ -173,6 +187,21 @@ pub enum Act {
     DropDuty {
         duty: String,
     },
+    /// The same shift each week from now on.
+    EachWeek {
+        duty: String,
+    },
+    EndWeekly {
+        weekly: String,
+    },
+    /// The sender cannot drive it: who takes it?
+    OfferDuty {
+        duty: String,
+        on: bool,
+    },
+    TakeOver {
+        duty: String,
+    },
     StartDuty {
         duty: String,
         /// The company's bus they take; empty for one of their own.
@@ -190,6 +219,29 @@ pub enum Act {
         paint: String,
         plate: String,
         number: String,
+    },
+    /// A few words in the bus's logbook.
+    WriteOnBus {
+        bus: String,
+        text: String,
+    },
+    EraseOnBus {
+        bus: String,
+        note: u64,
+    },
+    Target {
+        trips: u32,
+        bonus: i64,
+    },
+    Share {
+        percent: u32,
+    },
+    Profile {
+        about: String,
+        color: String,
+    },
+    Logo {
+        logo: String,
     },
     OpenWeek {
         home: String,
@@ -260,9 +312,16 @@ impl Role {
             | Act::Free { .. }
             | Act::TakeDuty { .. }
             | Act::DropDuty { .. }
+            | Act::EachWeek { .. }
+            | Act::EndWeekly { .. }
+            | Act::OfferDuty { .. }
+            | Act::TakeOver { .. }
             | Act::StartDuty { .. }
             | Act::EndDuty { .. } => true,
-            Act::Write { .. } | Act::Erase { .. } => self != Trainee,
+            Act::Write { .. }
+            | Act::Erase { .. }
+            | Act::WriteOnBus { .. }
+            | Act::EraseOnBus { .. } => self != Trainee,
             Act::Service { what, .. } if what == "refuel" => true,
             Act::Service { .. } | Act::SignBus { .. } => {
                 matches!(self, Director | Dispatcher | Workshop)
@@ -313,9 +372,12 @@ impl Shared {
         // (they come with the next week's office)
         (firm.market, firm.applicants) = Default::default();
         (firm.offers, firm.tenders) = Default::default();
-        let mut ledger = self.ledger.clone();
+        let (mut ledger, mut records) = (self.ledger.clone(), self.records.clone());
         for e in &mut ledger {
             e.by.clear();
+        }
+        for r in records.values_mut() {
+            r.notes.clear();
         }
         Ok(Shared {
             schema: SCHEMA,
@@ -323,8 +385,14 @@ impl Shared {
             firm,
             money: self.money,
             difficulty: self.difficulty,
-            records: self.records.clone(),
+            records,
             ledger,
+            target: self.target,
+            share: self.share,
+            about: self.about.clone(),
+            color: self.color.clone(),
+            logo: self.logo.clone(),
+            unnamed: self.unnamed.clone(),
             ..Default::default()
         })
     }
@@ -349,7 +417,10 @@ impl Shared {
             e.company.clone_from(&company);
         }
         (s.firm, s.money, s.records) = (firm, file.money, file.records);
-        s.difficulty = file.difficulty;
+        (s.difficulty, s.target, s.share) = (file.difficulty, file.target, file.share);
+        (s.about, s.color, s.logo) = (file.about, file.color, file.logo);
+        s.unnamed = file.unnamed;
+        s.logo_no = u64::from(!s.logo.is_empty());
         Ok(s)
     }
 
@@ -360,6 +431,7 @@ impl Shared {
         };
         let mut s = self.clone();
         s.seed = 0;
+        s.logo.clear();
         if let Some(now) = day::number(today) {
             s.turn_board(now);
             s.clear_news(now);
@@ -482,6 +554,16 @@ impl Shared {
                 self.take(by, today, member, date, shift)
             }
             Act::DropDuty { duty } => self.give_back(by, duty),
+            Act::EachWeek { duty } => self.each_week(by, today, duty),
+            Act::EndWeekly { weekly } => self.end_weekly(by, weekly),
+            Act::OfferDuty { duty, on } => self.offer(by, duty, *on),
+            Act::TakeOver { duty } => self.take_over(by, duty),
+            Act::WriteOnBus { bus, text } => self.write_on_bus(by, today, bus, text),
+            Act::EraseOnBus { bus, note } => self.erase_on_bus(by, bus, *note),
+            Act::Target { trips, bonus } => self.set_target(*trips, *bonus),
+            Act::Share { percent } => self.set_share(*percent),
+            Act::Profile { about, color } => self.set_profile(about, color),
+            Act::Logo { logo } => self.set_logo(logo),
             Act::StartDuty { duty, bus } => self.set_out(by, today, duty, bus),
             Act::EndDuty { duty, trips, wear } => {
                 self.bring_home(by, today, duty, trips)?;
