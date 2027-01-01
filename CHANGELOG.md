@@ -1077,9 +1077,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **The game starts again by itself after the graphics driver gave up**, as it was meant to: when the driver
-  reset the card in the middle of a frame, the game often crashed instead, before the drive was saved
-  ("Error in Device::poll: Validation Error").
+- **Fireworks in the sky**: on New Year's Eve and the other days a map's fireworks go off, the rockets and their
+  coloured bursts are drawn. They were only heard.
 - **Cars let the other players' buses out too**: in a shared session a car now stops for another player's bus that
   indicates to leave its stop, as it does for yours.
 - **No short freeze when the game sets the ticket machine on a bus you took later**: on a bus from the depot or a
@@ -1095,6 +1094,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Phone: the Headlights button is lit with the low beam on**, and the High beam button shows whether it is on.
 - **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
   the old one, with the new trip's stops and times on it. It now says that it is reading.
+- **The game starts again by itself after the graphics driver gave up**, as it was meant to: when the driver
+  reset the card in the middle of a frame, the game often crashed instead, before the drive was saved
+  ("Error in Device::poll: Validation Error").
 - **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
   the 3D picture of the bus is prepared, that picture is drawn with OpenGL, and left out if it happens again. Your
   graphics settings stay as they are; choosing another *Graphics API* or a new version tries again, and the launcher
