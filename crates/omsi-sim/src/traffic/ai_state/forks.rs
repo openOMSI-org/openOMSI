@@ -255,7 +255,7 @@ mod tests {
             ..Default::default()
         };
         net.link(1.5);
-        assert!(rings::find_rings(&mut net, 0) > 0);
+        assert!(net.lanes[..8].iter().all(|l| l.ring));
         net.compute_reach();
         net
     }

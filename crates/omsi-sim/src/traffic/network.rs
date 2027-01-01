@@ -993,7 +993,6 @@ impl Network {
     /// `compute_reach` without the log line; returns the street lanes that lead into a dead
     /// end.
     pub(super) fn update_reach(&mut self) -> usize {
-        self.visible_end.clear();
         let n = self.lanes.len();
         // a lane closed to cars is no way on for one that is open
         let counts = |i: usize, j: usize| !self.lanes[j].no_cars || self.lanes[i].no_cars;

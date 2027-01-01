@@ -55,6 +55,10 @@ fn a_road_that_ends_out_of_sight_gets_its_share() {
     assert!((25..75).contains(&to_edge(&net)), "{}", to_edge(&net));
     net.mark_visible_ends(|p| p.x < 0.);
     assert_eq!(to_edge(&net), 0);
+    // a tile comes in before the next look
+    net.extend(vec![street(DVec3::new(500., 0., 0.), 0., 100.)], 1.5);
+    net.compute_reach();
+    assert_eq!(to_edge(&net), 0);
 }
 
 #[test]
