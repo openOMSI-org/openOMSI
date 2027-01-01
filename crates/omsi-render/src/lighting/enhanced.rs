@@ -309,11 +309,13 @@ pub(crate) fn view_lamp_light(
             }
         }
     }
-    let mut per_point = vec![0.0f32; points.len()];
+    // ([1]: from the headlamps that shine against the view)
+    let mut per_point = vec![[0.0f32; 2]; points.len()];
     for l in lights {
         if l.intensity <= 0.0 || l.mode == LightMode::Vanilla {
             continue;
         }
+        let facing = shines_against(l, f);
         let p = (l.position - ro).as_vec3();
         let lum = 0.2126 * l.color[0] + 0.7152 * l.color[1] + 0.0722 * l.color[2];
         let core = if l.core > 0.0 {
@@ -350,7 +352,9 @@ pub(crate) fn view_lamp_light(
                 }
                 e
             };
-            per_point[pi] += LAMP_E * l.intensity * lum * e;
+            let e = LAMP_E * l.intensity * lum * e;
+            per_point[pi][0] += e * (1.0 - facing);
+            per_point[pi][1] += e * facing;
         }
     }
     // the log-average, as the eye adapts to a field of view (Reinhard's and Krawczyk's
@@ -358,9 +362,37 @@ pub(crate) fn view_lamp_light(
     // alone, as the plain mean let it (facing a bus's lights, all else went black). The
     // floor is a moonless night's light, which every point has.
     let floor = 2e-6f32;
-    let log_sum: f32 = per_point.iter().map(|v| (v + floor).ln()).sum();
-    (log_sum / per_point.len() as f32).exp() - floor
-        + glare_veil(lights, ro, cam_rel, camera.forward(), seen)
+    let mean = |oncoming: f32| {
+        let log_sum: f32 = per_point
+            .iter()
+            .map(|v| (v[0] + v[1] * oncoming + floor).ln())
+            .sum();
+        (log_sum / per_point.len() as f32).exp() - floor
+    };
+    let veil = glare_veil(lights, ro, cam_rel, camera.forward(), seen);
+    let own = mean(0.0) + veil[0];
+    let all = mean(1.0) + veil[0] + veil[1];
+    // (metered in full, an oncoming car's low beams took three stops off the driver's road)
+    let unlit = 1.0 - atmosphere::smoothstep(0.0, OWN_LIGHT, own);
+    all.min(own * ONCOMING_DARKENS + all * unlit)
+}
+
+/// How many times darker oncoming headlamps may make the picture (`view_lamp_light`).
+pub(crate) const ONCOMING_DARKENS: f32 = 2.0;
+/// The metered light (1 = 10 000 lux) from which the camera's own side counts as lit.
+const OWN_LIGHT: f32 = 1e-5;
+
+/// How far a vehicle's headlamp shines against the view (0 along it, 1 against it).
+fn shines_against(l: &PointLight, forward: Vec3) -> f32 {
+    if l.beam == 0.0 && l.cookie.is_none() {
+        return 0.0;
+    }
+    let along = l
+        .direction
+        .truncate()
+        .normalize_or_zero()
+        .dot(forward.truncate().normalize_or_zero());
+    atmosphere::smoothstep(0.25, -0.25, along)
 }
 
 /// The lamps' and headlights' glare in view as the illuminance whose mid grey has the same
@@ -376,13 +408,15 @@ pub(crate) fn glare_veil(
     cam_rel: Vec3,
     forward: Vec3,
     seen: &dyn Fn(DVec3) -> f32,
-) -> f32 {
-    let veil: f32 = glare_sources(lights, ro, cam_rel, forward)
-        .into_iter()
-        .map(|(at, v)| v * seen(at))
-        .sum();
+) -> [f32; 2] {
+    let mut veil = [0.0f32; 2];
+    for (at, v, facing) in glare_sources(lights, ro, cam_rel, forward) {
+        let v = v * seen(at);
+        veil[0] += v * (1.0 - facing);
+        veil[1] += v * facing;
+    }
     // (the luminance of a mid-grey surface, 18 %, under this illuminance)
-    veil * std::f32::consts::PI / 0.18 / 1e4
+    veil.map(|v| v * std::f32::consts::PI / 0.18 / 1e4)
 }
 
 pub(crate) fn glare_sources(
@@ -390,7 +424,7 @@ pub(crate) fn glare_sources(
     ro: DVec3,
     cam_rel: Vec3,
     forward: Vec3,
-) -> Vec<(DVec3, f32)> {
+) -> Vec<(DVec3, f32, f32)> {
     let f = forward.normalize_or(Vec3::Y);
     let mut sources = Vec::new();
     for l in lights {
@@ -429,7 +463,11 @@ pub(crate) fn glare_sources(
         // the lamp's illuminance at the eye (lux): its core's level, falling off with the
         // square of the distance as on the street
         let e_eye = LAMP_E * 1e4 * l.intensity * lum * k * core * core / d2;
-        sources.push((l.position, 10.0 * e_eye / theta.max(1.5).powi(2)));
+        sources.push((
+            l.position,
+            10.0 * e_eye / theta.max(1.5).powi(2),
+            shines_against(l, forward),
+        ));
     }
     sources
 }
@@ -1257,8 +1295,58 @@ pub(crate) const MOON_RADIUS: f32 = 0.0052;
 
 #[cfg(test)]
 mod beam_tests {
-    use super::headlamp_profile;
-    use glam::Vec3;
+    use super::*;
+
+    #[test]
+    fn oncoming_headlamps_darken_the_picture_by_a_stop_at_the_most() {
+        let lamp = |x: f64, y: f64, ahead: f32| PointLight {
+            position: DVec3::new(x, y, 0.7),
+            direction: Vec3::Y * ahead,
+            radius: 60.0,
+            intensity: 300.0,
+            color: [1.0; 3],
+            core: 1.0,
+            beam: 1.0,
+            mode: LightMode::Enhanced,
+            ..Default::default()
+        };
+        let own = [lamp(-0.9, 2.5, 1.0), lamp(0.9, 2.5, 1.0)];
+        let oncoming = [lamp(-4.1, 25.0, -1.0), lamp(-2.9, 25.0, -1.0)];
+        let meter = |lights: &[PointLight], fov_deg: f32, aspect: f32| {
+            let cam = Camera {
+                position: DVec3::new(-0.6, 2.0, 2.3),
+                yaw: 0.0,
+                pitch: -6.0,
+                roll: 0.0,
+                fov_deg,
+                near: 0.1,
+                far: 1000.0,
+            };
+            let at = cam.position.as_vec3();
+            view_lamp_light(lights, DVec3::ZERO, at, &cam, aspect, Some(0.0), &|_| 1.0)
+        };
+        let both = [own, oncoming].concat();
+        for (fov, aspect) in [(60.0, 16.0 / 9.0), (80.0, 16.0 / 9.0), (70.0, 19.5 / 9.0)] {
+            let alone = meter(&own, fov, aspect);
+            let met = meter(&both, fov, aspect);
+            assert!(
+                met > alone * 1.5 && met <= alone * ONCOMING_DARKENS * 1.001,
+                "{fov} degrees: {alone} alone, {met} with the car"
+            );
+        }
+        // with no light of its own to keep, the camera takes the car's in full
+        assert!(meter(&oncoming, 60.0, 16.0 / 9.0) > 1e-4);
+        // a car that overtakes draws level with the driver without a step in the light
+        let level = |y: f64| {
+            let car = [lamp(-4.1, y, 1.0), lamp(-2.9, y, 1.0)];
+            meter(&[own, car].concat(), 60.0, 16.0 / 9.0)
+        };
+        let (behind, ahead) = (level(1.99), level(2.01));
+        assert!(
+            (behind - ahead).abs() < 0.02 * ahead,
+            "{behind} behind, {ahead} ahead"
+        );
+    }
 
     /// Up a ramp the low beam lights the road along the ramp as it lit the level road (#1897):
     /// its cut-off is the vehicle's floor, not the world's horizon.

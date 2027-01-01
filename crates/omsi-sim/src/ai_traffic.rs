@@ -45,6 +45,9 @@ pub mod horn;
 pub mod horn_room;
 #[cfg(test)]
 mod horn_room_tests;
+pub mod incidents;
+#[cfg(test)]
+mod incidents_tests;
 pub mod jams;
 #[cfg(test)]
 mod jams_tests;
@@ -95,6 +98,7 @@ pub mod reversing;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;
+pub mod script_query;
 #[cfg(test)]
 pub(crate) mod service_tests;
 pub mod setup;
@@ -166,6 +170,7 @@ fn spread_schemes(n: usize, h: u64) -> Vec<usize> {
 pub struct TrafficSim {
     pub net: Network,
     lane_closures: lane_closures::LaneClosures,
+    pub incidents: incidents::WorldIncidents,
     /// Sum of the spawn weights of every street lane, updated only as tiles add lanes.
     pub street_weight: f64,
     /// Parked cars standing in or beside a lane: per lane, (distance along it, signed
@@ -261,6 +266,7 @@ pub struct TrafficSim {
     pub stop_wishes: Option<(hashbrown::HashSet<u64>, hashbrown::HashSet<i64>)>,
     /// How full each timetable bus is (`PeopleSim::bus_loads`), for the departure displays.
     pub bus_loads: hashbrown::HashMap<u64, f32>,
+    pub passenger_weight: crate::people::PassengerWeight,
     /// Seconds the player's vehicle has been standing.
     pub player_still: f32,
     /// The local bus is serving a stop, including a scheduled wait with the doors shut.

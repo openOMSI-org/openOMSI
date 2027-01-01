@@ -446,10 +446,12 @@ impl Network {
                     let joint = ends < 1.5
                         || (ends < MEET_DIST && a.next.iter().any(|n| b.next.contains(n)));
                     let merge = joint && (a.start() - b.start()).truncate().length() > 3.0;
+                    let crossing = if merge { None } else { polyline_crossing(a, b) };
+                    let weave = crossing.is_some_and(|at| weaves(a, b, at));
                     let place = if merge {
                         Some((a.length(), b.length()))
                     } else {
-                        polyline_crossing(a, b).or_else(|| near_pass(a, b))
+                        crossing.or_else(|| near_pass(a, b))
                     };
                     // (`[blockpath]` adds no meeting place: it never had an effect in Omsi.exe,
                     // see `Lane::blocks`)
@@ -477,7 +479,8 @@ impl Network {
                             at: sa,
                             other_at: sb,
                             merge,
-                            joins: merge,
+                            joins: merge || weave,
+                            weaves: weave,
                             before: ab,
                             after: aa,
                             other_before: bb,
@@ -488,7 +491,8 @@ impl Network {
                             at: sb,
                             other_at: sa,
                             merge,
-                            joins: merge,
+                            joins: merge || weave,
+                            weaves: weave,
                             before: bb,
                             after: ba,
                             other_before: ab,
@@ -517,11 +521,49 @@ impl Network {
             }
         }
         let walks: usize = self.walks[first..].iter().map(|w| w.len()).sum();
-        let rings = rings::find_rings(self, first);
+        let mut rings = rings::find_rings(self, first);
+        for lanes in by_object.values() {
+            rings += rings::mark_round(self, lanes) as usize;
+        }
         if rings > 0 {
+            self.weave_no_rings();
             log::info!("path network: {rings} roundabout rings");
         }
         (n, walks)
+    }
+
+    /// On a ring nobody weaves: who goes in or out across it gives way or is given way.
+    fn weave_no_rings(&mut self) {
+        for l in 0..self.lanes.len() {
+            for k in 0..self.crossings[l].len() {
+                let c = self.crossings[l][k];
+                if c.weaves && (self.lanes[l].ring || self.lanes[c.other].ring) {
+                    let joins = self.becomes_one(l, c.other);
+                    let c = &mut self.crossings[l][k];
+                    (c.weaves, c.joins) = (false, joins);
+                }
+            }
+        }
+    }
+
+    /// The metres of street lane within `radius` of `p`, counted by the traffic they carry
+    /// (`Lane::traffic_weight`), and the ways on from one lane as one, since a car takes only
+    /// one of them.
+    pub fn traffic_metres(&self, p: DVec3, radius: f64) -> f32 {
+        let open = |&l: &usize| !self.lanes[l].no_cars && self.lanes[l].density > 0.0;
+        self.lane_spans_within(p, radius)
+            .into_iter()
+            .map(|(i, from, to)| {
+                let l = &self.lanes[i];
+                if l.kind != LaneKind::Street || l.no_cars {
+                    return 0.0;
+                }
+                let before = self.prev.get(i).into_iter().flatten().filter(|&b| open(b));
+                let on = before.map(|&b| self.lanes[b].next.iter().filter(|&n| open(n)).count());
+                let ways = on.max().unwrap_or(1);
+                (to - from) * l.traffic_weight() / ways.max(1) as f32
+            })
+            .sum()
     }
 
     /// The lane after `l` where only one leads on (of several, only one open to the traffic).
@@ -704,6 +746,7 @@ impl Network {
         self.link_ends(tol);
         self.compute_conflicts();
         self.compute_reach();
+        self.carry_limits(0..self.lanes.len());
     }
 
     /// `link` without what only traffic asks for (the meeting places and the reach): a map's picture.
@@ -887,7 +930,7 @@ impl Network {
             .iter()
             .filter(|&&j| lane.no_cars || !self.lanes[j].no_cars)
             .filter_map(|&j| self.reach.get(j).copied())
-            .fold(0.0, f32::max);
+            .fold(self.beyond(i), f32::max);
         Some((lane.length() - s + onward).min(REACH_MAX))
     }
 
@@ -911,10 +954,43 @@ impl Network {
             .map_or_else(look, |d| *d.get_or_init(look))
     }
 
+    /// How much farther than its end lane `i` counts as leading: 0 but where it leaves the map.
+    pub(super) fn beyond(&self, i: usize) -> f32 {
+        let off = (self.map_tiles.as_ref()).is_some_and(|tiles| {
+            (self.tile_past_end(i)).is_some_and(|ahead| !tiles.contains(&ahead))
+        });
+        if off { OFF_THE_MAP } else { 0.0 }
+    }
+
+    /// The tile 30 m past the end of street lane `i`, if nothing goes on there.
+    fn tile_past_end(&self, i: usize) -> Option<(i32, i32)> {
+        let l = &self.lanes[i];
+        (l.kind == LaneKind::Street && l.next.is_empty())
+            .then(|| tile_at(l.end().truncate() + heading_dir(l.end_heading() as f64) * 30.0))
+    }
+
+    /// The lanes of `tiles` are all in: one without a street counts as off the map.
+    pub fn tiles_loaded(&mut self, tiles: &[(i32, i32)]) {
+        let Some(known) = &mut self.map_tiles else {
+            return;
+        };
+        let streets = self.lanes.iter().filter(|l| l.kind == LaneKind::Street);
+        let used: hashbrown::HashSet<_> = streets.filter_map(|l| l.key.map(|k| k.tile)).collect();
+        let empty = |t: &(i32, i32)| known.contains(t) && !used.contains(t);
+        let empty: Vec<_> = tiles.iter().copied().filter(empty).collect();
+        if empty.is_empty() {
+            return;
+        }
+        std::sync::Arc::make_mut(known).retain(|t| !empty.contains(t));
+        if (0..self.lanes.len()).any(|i| self.tile_past_end(i).is_some_and(|t| empty.contains(&t)))
+        {
+            self.update_reach();
+        }
+    }
+
     /// Are there lanes of the map tile `p` lies on?
     fn tile_loaded(&self, p: DVec2) -> bool {
-        let key = |v: f64| (v / omsi_map::tile_size()).floor() as i32;
-        let tile = (key(p.x), key(p.y));
+        let tile = tile_at(p);
         (self.lanes.iter()).any(|l| l.key.is_some_and(|k| k.tile == tile))
     }
 
@@ -950,7 +1026,6 @@ impl Network {
     /// `compute_reach` without the log line; returns the street lanes that lead into a dead
     /// end.
     pub(super) fn update_reach(&mut self) -> usize {
-        self.visible_end.clear();
         let n = self.lanes.len();
         // a lane closed to cars is no way on for one that is open
         let counts = |i: usize, j: usize| !self.lanes[j].no_cars || self.lanes[i].no_cars;
@@ -967,7 +1042,7 @@ impl Network {
                 .iter()
                 .filter(|&&k| counts(j, k))
                 .map(|&k| reach[k])
-                .fold(0.0f32, f32::max);
+                .fold(self.beyond(j), f32::max);
             reach[j] = (l.length() + best).min(REACH_MAX);
             settled[j] = true;
             for &p in self.prev.get(j).map(|v| v.as_slice()).unwrap_or(&[]) {
@@ -1087,6 +1162,16 @@ impl Network {
         let mut out: Vec<(usize, f32, f32)> = Vec::new();
         for i in near {
             let l = &self.lanes[i];
+            let [first, _, ..] = l.points[..] else {
+                continue;
+            };
+            let (off, length) = (first.truncate().distance(c), f64::from(l.length()));
+            if off > radius + length {
+                continue;
+            } else if off + length < radius {
+                out.push((i, 0.0, l.length()));
+                continue;
+            }
             let mut span: Option<(f32, f32)> = None;
             for k in 0..l.points.len().saturating_sub(1) {
                 // the part of the segment inside the circle: |a + t d - c|² <= r²
@@ -1235,4 +1320,9 @@ impl Network {
         }
         None
     }
+}
+
+fn tile_at(p: DVec2) -> (i32, i32) {
+    let key = |v: f64| (v / omsi_map::tile_size()).floor() as i32;
+    (key(p.x), key(p.y))
 }

@@ -412,6 +412,10 @@ impl AudioEngine {
         AudioEngine::with_mixer(rate.max(8000), 2, false, true, false)
     }
 
+    pub fn is_capture(&self) -> bool {
+        self.capture
+    }
+
     /// A capture engine's next `frames` frames of the mix (stereo, interleaved), with the
     /// parameters given since the last call. Nothing on an engine playing on a device.
     pub fn render_capture(&self, frames: usize) -> Vec<f32> {

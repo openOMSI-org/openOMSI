@@ -396,7 +396,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 if let Some(e) = studio.error() {
                     send(
                         &id,
-                        json!({ "ok": true, "busy": false, "failed": true, "error": e, "moving": false, "picture": false, "view": showroom.view.name(), "views": showroom.views() }),
+                        json!({ "ok": true, "busy": false, "failed": true, "left_out": studio.left_out(), "error": e, "moving": false, "picture": false, "view": showroom.view.name(), "views": showroom.views() }),
                         &[],
                     );
                     continue;

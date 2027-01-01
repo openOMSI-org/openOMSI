@@ -241,15 +241,18 @@ impl Default for Kit {
 
 impl Kit {
     /// Measure the figure `ty` of person `p` where their things ask for it: once a figure.
-    pub fn measure(&mut self, p: &PersonFrame, ty: &HumanType) {
+    /// `head_done`: a head was measured in this frame, the next one waits for another.
+    pub fn measure(&mut self, p: &PersonFrame, ty: &HumanType, head_done: &mut bool) {
         let key = ty as *const HumanType as usize;
         if carried::needs_back(p) {
             let fit = || carried::pack::fit(ty);
             self.fits.entry(key).or_insert_with(fit);
         }
-        if things::needs_head(p) {
-            let head = || things::head_of(ty);
-            self.heads.entry(key).or_insert_with(head);
+        if things::needs_head(p)
+            && !self.heads.contains_key(&key)
+            && !std::mem::replace(head_done, true)
+        {
+            self.heads.insert(key, things::head_of(ty));
         }
     }
 

@@ -127,7 +127,7 @@ fn the_night_meter_sees_a_lamp_lit_lot_from_above() {
             eye.position.as_vec3(),
             eye.forward(),
             &|_| 1.0
-        ) > 1e-5
+        )[0] > 1e-5
     );
     assert_eq!(
         glare_veil(
@@ -137,7 +137,7 @@ fn the_night_meter_sees_a_lamp_lit_lot_from_above() {
             eye.forward(),
             &|_| 0.0
         ),
-        0.0
+        [0.0; 2]
     );
 }
 

@@ -13,6 +13,7 @@ pub mod achievements;
 pub mod ai_list_profiles;
 pub mod ai_lists;
 pub mod campaign;
+pub mod characters;
 pub mod company;
 pub mod crash;
 pub mod depot;
@@ -42,7 +43,7 @@ mod settings;
 pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
-use logbook::xp_of;
+use logbook::{level_of, sessions, xp_of};
 pub use settings::*;
 mod situations;
 mod trip_paths;
@@ -432,6 +433,7 @@ fn register_roots(content: &Path) {
     static DONE: std::sync::Once = std::sync::Once::new();
     let content = content.to_path_buf();
     DONE.call_once(|| {
+        omsi_cfg::mount_mod_dirs(&content);
         omsi_cfg::add_content_root(content.clone());
         mount_archives(&content);
     });
@@ -544,11 +546,16 @@ fn resolve_content(rel: &str) -> Result<PathBuf> {
     Ok(omsi_cfg::resolve_path(&root, rel))
 }
 
+pub fn is_installed(rel: &str) -> bool {
+    resolve_content(rel).is_ok_and(|p| omsi_cfg::vfs::is_file(&p))
+}
+
 /// The folders the lists are made of: the content folder first, then the archives used in
 /// place (mounted as folders), then the OMSI folder.
 fn bases() -> Vec<PathBuf> {
     let mut v = Vec::new();
     if let Some(c) = content_dir() {
+        v.extend(omsi_cfg::mount_mod_dirs(&c));
         mount_archives(&c);
         v.push(c.clone());
         v.extend(archive_roots(&c));
@@ -623,7 +630,7 @@ fn merged_folders(rel: &str) -> Vec<(String, Vec<PathBuf>)> {
 /// Is `p` in the content folder (a mod) rather than the OMSI folder?
 /// (An archive used in place lies in the content folder's `Archives` too.)
 fn in_content(p: &Path) -> bool {
-    content_dir().map(|c| p.starts_with(c)).unwrap_or(false)
+    content_dir().map(|c| p.starts_with(c)).unwrap_or(false) || omsi_cfg::is_in_mod_root(p)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -721,6 +728,7 @@ fn inbox_entries(content: &Path) -> Vec<PathBuf> {
                 || name.eq_ignore_ascii_case(mods::DISABLED)
                 || name.eq_ignore_ascii_case(mods::replaced::REPLACED)
                 || name.eq_ignore_ascii_case("README.txt"))
+                && !omsi_cfg::is_structured_mod_dir(p)
                 && (p.is_dir()
                     || p.extension()
                         .map(|x| {
@@ -2803,29 +2811,6 @@ pub struct Profile {
     pub records: Vec<logbook::Trip>,
     pub trips: Vec<logbook::Trip>,
     pub exists: bool,
-}
-
-fn sessions() -> Vec<Session> {
-    let dir = data_dir().join("sessions");
-    let mut out: Vec<Session> = std::fs::read_dir(&dir)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.path())
-                // (not a copy left beside its file by a game that was killed while writing)
-                .filter(|p| p.extension().is_some_and(|e| e == "json"))
-                .filter_map(|p| std::fs::read_to_string(p).ok())
-                .filter_map(|t| serde_json::from_str::<Session>(&t).ok())
-                .collect()
-        })
-        .unwrap_or_default();
-    out.sort_by(|a, b| b.time.cmp(&a.time));
-    out
-}
-
-fn level_of(xp: i64) -> (i64, i64) {
-    let level = ((xp as f64 / 250.0).sqrt().floor() as i64) + 1;
-    let next = (level * level) as i64 * 250;
-    (level, next)
 }
 
 /// Where a driver's personnel file is written: the content folder's `Drivers` (the

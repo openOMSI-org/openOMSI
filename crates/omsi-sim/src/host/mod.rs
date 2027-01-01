@@ -9,6 +9,7 @@ use parking_lot::Mutex;
 use std::sync::Arc;
 
 mod draw;
+pub mod extended;
 pub(crate) mod file_triggers;
 mod info;
 
@@ -184,6 +185,7 @@ pub struct VehicleHost {
     /// The stops the pages asked departures for, taken by the game: the `MAX_HTML_DEPARTURE_STOPS`
     /// asked most recently, the oldest first (see [`VehicleHost::want_departures`]).
     pub html_departure_wants: Vec<String>,
+    pub extended: extended::ExtendedScriptHost,
 }
 
 /// A bus due at a stop (`GetArrBusLine`, `GetArrBusTerminus`, `GetArrBusTimeDiff`).
@@ -283,6 +285,17 @@ callbacks! {
     GetYaw = "getyaw",
     GetRoadGradientPercent = "getroadgradientpercent",
     GetRoadGradientAngle = "getroadgradientangle",
+    GetMass = "getmass",
+    SetMass = "setmass",
+    SetDifflock = "setdifflock",
+    GetDifflock = "getdifflock",
+    RaycastEnvir = "raycast_envir",
+    RaycastAi = "raycast_ai",
+    SetDroppoint = "setdroppoint",
+    GetDroppoint = "getdroppoint",
+    GetReflection = "getreflection",
+    SetReflection = "setreflection",
+    GetHumanIdOnPathLink = "gethumanidonpathlink",
 }
 
 /// The weather's air temperature and humidity (bits of two f32), known before any vehicle
@@ -473,6 +486,7 @@ impl VehicleHost {
             tt_stop_ids: self.tt_stop_ids.clone(),
             tt_terminus_index: self.tt_terminus_index,
             tt_busstop_index: self.tt_busstop_index,
+            extended: self.extended.scratch(),
             ..Default::default()
         }
     }
@@ -756,6 +770,19 @@ impl Host for VehicleHost {
                 | Cb::StCopyColor
                 | Cb::StLoadTex,
             ) => self.draw_callback(cb, stacks),
+            Some(
+                cb_ext @ (Cb::GetMass
+                | Cb::SetMass
+                | Cb::SetDifflock
+                | Cb::GetDifflock
+                | Cb::RaycastEnvir
+                | Cb::RaycastAi
+                | Cb::SetDroppoint
+                | Cb::GetDroppoint
+                | Cb::GetReflection
+                | Cb::SetReflection
+                | Cb::GetHumanIdOnPathLink),
+            ) => self.extended_callback(cb_ext, stacks),
             Some(_) => self.info_callback(cb, stacks, state),
             None => {
                 // numeric callbacks default to 0; say once which one the host lacks

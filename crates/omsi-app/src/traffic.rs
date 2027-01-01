@@ -14,6 +14,7 @@ mod parked;
 mod police;
 mod population;
 mod setup;
+pub(crate) mod signals;
 #[cfg(test)]
 pub(crate) use setup::apply_settings;
 pub(crate) use setup::drive_through_parked;
@@ -34,7 +35,6 @@ use omsi_sim::{VehicleInstance, VehicleType};
 use std::path::Path;
 use std::sync::Arc;
 
-use omsi_sim::ai_traffic::density::*;
 use omsi_sim::ai_traffic::dormant::*;
 use omsi_sim::ai_traffic::lights::*;
 use omsi_sim::ai_traffic::model::*;
@@ -103,16 +103,12 @@ pub struct Traffic {
     /// The stop button the player holds down in the bus ridden in (`on_foot::ride_buttons`).
     pub(crate) held_button: Option<crate::on_foot::ride_buttons::HeldButton>,
     /// `[sound_ai]` configurations by file.
-    pub(crate) sound_cfgs: HashMap<std::path::PathBuf, Option<Arc<omsi_vehicle::SoundCfg>>>,
+    pub(crate) sound_cfgs: crate::view_sync::traffic_audio::SoundCfgs,
     /// The depot file of the random traffic's buses, by vehicle folder (`bus_hof`).
     pub(crate) traffic_hofs: HashMap<std::path::PathBuf, Option<Arc<omsi_vehicle::Hof>>>,
     /// Shared script environment for existing AI and for their next `{init}`.
     script_environment: Option<ScriptEnvironment>,
-    /// What each vehicle definition (by its file) is heard with, its paths resolved once:
-    /// a car waiting for its clips looked them all up on the disk again every frame, and a
-    /// car without a usable sound configuration did so as long as it was near.
-    pub(crate) sound_plans:
-        HashMap<std::path::PathBuf, Option<Arc<crate::view_sync::traffic_audio::SoundPlan>>>,
+    pub(crate) sound_plans: crate::view_sync::traffic_audio::SoundPlans,
     /// The traffic light lamps updated in turns far off (see `view_sync::traffic`): the
     /// frames counted, and the seconds each far lamp's script is owed, by script.
     pub(crate) lamp_turn: u32,
@@ -128,6 +124,11 @@ pub struct Traffic {
     pub(crate) table_meta_t: f32,
     /// How far the frame's time is behind the last tick (s; see `show_on_time`).
     pub(crate) behind: f32,
+    pub(crate) signals: signals::Signals,
+    /// OMSI 2's own police car while a worker reads it.
+    police_reading: Option<police::Reading>,
+    /// What makes its meshes and textures there too, lent for a pass of the population.
+    pub(crate) prefetch: Option<crate::scene::VehiclePrefetch>,
 }
 
 impl std::ops::Deref for Traffic {
@@ -159,10 +160,10 @@ impl Traffic {
             riding_sounds: None,
             held_button: None,
             ridden: None,
-            sound_cfgs: HashMap::new(),
+            sound_cfgs: Default::default(),
             traffic_hofs: HashMap::new(),
             script_environment: None,
-            sound_plans: HashMap::new(),
+            sound_plans: Default::default(),
             lamp_turn: 0,
             lamp_owed: HashMap::new(),
             table: Default::default(),
@@ -170,6 +171,9 @@ impl Traffic {
             table_on: false,
             table_meta_t: f32::NEG_INFINITY,
             behind: 0.0,
+            signals: Default::default(),
+            police_reading: None,
+            prefetch: None,
         }
     }
 

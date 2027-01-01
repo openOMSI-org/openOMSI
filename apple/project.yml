@@ -65,6 +65,12 @@ targets:
         buildPhase: resources
       - path: ../launcher/ui/js/pages/tour-lists.js
         buildPhase: resources
+      - path: ../launcher/ui/js/pages/random-duty.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/roster.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/mod-sets.js
+        buildPhase: resources
       - path: ../launcher/ui/js/network.js
         buildPhase: resources
       - path: ../launcher/ui/js/career-text.js
@@ -72,6 +78,8 @@ targets:
       - path: ../launcher/ui/js/career-model.js
         buildPhase: resources
       - path: ../launcher/ui/js/company-model.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/shared-company-model.js
         buildPhase: resources
     settings:
       base:
@@ -123,6 +131,12 @@ targets:
         buildPhase: resources
       - path: ../launcher/ui/js/pages/tour-lists.js
         buildPhase: resources
+      - path: ../launcher/ui/js/pages/random-duty.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/roster.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/mod-sets.js
+        buildPhase: resources
       - path: ../launcher/ui/js/network.js
         buildPhase: resources
       - path: ../launcher/ui/js/career-text.js
@@ -130,6 +144,8 @@ targets:
       - path: ../launcher/ui/js/career-model.js
         buildPhase: resources
       - path: ../launcher/ui/js/company-model.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/shared-company-model.js
         buildPhase: resources
     settings:
       base:
