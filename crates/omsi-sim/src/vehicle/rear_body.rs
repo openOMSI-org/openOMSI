@@ -33,20 +33,29 @@ impl VehicleInstance {
             return;
         }
         let part = &mut self.trailers[0];
+        if part.virtual_coupled && part.ty.def.axles.is_empty() {
+            return;
+        }
         let followed = part.pivot.is_some() && part.axle_z.is_some();
         if part.body.is_some() || part.remote || part.track.is_some() || !followed {
             return;
         }
+        let hub_base = if part.virtual_coupled {
+            0
+        } else {
+            part.first_axle
+        };
         // (its model's wheels by the train's axle numbers, as the follower finds them: its
         // first axle is the train's `first_axle`, not 0)
-        let mut body = crate::rigid::RigidBody::from_definition(
-            &part.ty.def,
-            &part.ty.hub_heights(part.first_axle),
-        );
+        let mut body =
+            crate::rigid::RigidBody::from_definition(&part.ty.def, &part.ty.hub_heights(hub_base));
         // (`from_definition` takes the front-most axle of its own `.bus` for the steer axle:
         // the steering wheel turns the front's alone, and kerb hits here are no steering kick)
         for wheel in &mut body.wheels {
             wheel.steered = false;
+            if part.virtual_coupled {
+                wheel.driven = false;
+            }
         }
         // (the same for its tyres, which the realistic model corners on)
         body.shoe_for_train(&part.ty.def);
@@ -88,11 +97,14 @@ impl VehicleInstance {
         probe: &dyn Fn(f64, f64, f64) -> crate::rigid::GroundProbe,
     ) -> (crate::rigid::RigidBody, Vec3) {
         let part = &self.trailers[0];
-        let rear_brake: Vec<f32> = part
-            .v_brakes
-            .iter()
-            .map(|var| var.map_or(0.0, |id| self.state.vars[id as usize]))
-            .collect();
+        let rear_brake: Vec<f32> = if part.virtual_coupled {
+            vec![0.0; rear.wheels.len()]
+        } else {
+            part.v_brakes
+                .iter()
+                .map(|var| var.map_or(0.0, |id| self.state.vars[id as usize]))
+                .collect()
+        };
         let front_driven = front.wheels.iter().filter(|wheel| wheel.driven).count() as f32;
         let rear_driven = rear.wheels.iter().filter(|wheel| wheel.driven).count() as f32;
         let all_driven = (front_driven + rear_driven).max(1.0);
@@ -103,31 +115,33 @@ impl VehicleInstance {
         rear.air_density = front.air_density;
         rear.wind = front.wind;
         rear.wheel_walls = front.wheel_walls;
-        // its springs as the scripts set them: the front program's
-        // `Axle_Springfactor_<n>_L/R` of each of its axles, each side's for its wheel
-        let axles = rear.wheel_axle.clone();
-        for (wheel_index, wheel) in rear.wheels.iter_mut().enumerate() {
-            // what the tyre rolls on: the front program's `Axle_SurfaceID_<n>_L/R` of its
-            // axle, which the scene sets each frame as it does the front's
-            let side = usize::from(wheel.attach.x >= 0.0);
-            let axle = axles.get(wheel_index).copied().unwrap_or(wheel_index / 2);
-            if let Some(value) = part
-                .axle_ids
-                .surface
-                .get(axle)
-                .and_then(|ids| ids[side])
-                .and_then(|id| self.state.vars.get(id as usize))
-            {
-                wheel.surface = value.clamp(0.0, 255.0) as u8;
+        if !part.virtual_coupled {
+            // its springs as the scripts set them: the front program's
+            // `Axle_Springfactor_<n>_L/R` of each of its axles, each side's for its wheel
+            let axles = rear.wheel_axle.clone();
+            for (wheel_index, wheel) in rear.wheels.iter_mut().enumerate() {
+                // what the tyre rolls on: the front program's `Axle_SurfaceID_<n>_L/R` of its
+                // axle, which the scene sets each frame as it does the front's
+                let side = usize::from(wheel.attach.x >= 0.0);
+                let axle = axles.get(wheel_index).copied().unwrap_or(wheel_index / 2);
+                if let Some(value) = part
+                    .axle_ids
+                    .surface
+                    .get(axle)
+                    .and_then(|ids| ids[side])
+                    .and_then(|id| self.state.vars.get(id as usize))
+                {
+                    wheel.surface = value.clamp(0.0, 255.0) as u8;
+                }
+                wheel.spring_factor = part
+                    .axle_ids
+                    .spring_factor
+                    .get(axle)
+                    .and_then(|ids| ids[side])
+                    .and_then(|id| self.state.vars.get(id as usize))
+                    .copied()
+                    .unwrap_or(1.0);
             }
-            wheel.spring_factor = part
-                .axle_ids
-                .spring_factor
-                .get(axle)
-                .and_then(|ids| ids[side])
-                .and_then(|id| self.state.vars.get(id as usize))
-                .copied()
-                .unwrap_or(1.0);
         }
         // its riders where they are, as the front's body carries its own (OMSI 2's model takes
         // their weight alone); a weight set without them sits at the centre of gravity
@@ -181,13 +195,20 @@ impl VehicleInstance {
         crate::rigid::joint::Joint {
             front_point: part.coupling_back,
             rear_point: part.coupling_front,
-            character: part.ty.def.coupling_front_character,
-            yaw_damping: part
-                .v_damping
-                .and_then(|id| self.state.vars.get(id as usize))
-                .copied()
-                .filter(|damping| damping.is_finite())
-                .map_or(0.0, |damping| damping.max(0.0)),
+            character: if part.virtual_coupled {
+                None
+            } else {
+                part.ty.def.coupling_front_character
+            },
+            yaw_damping: if part.virtual_coupled {
+                0.0
+            } else {
+                part.v_damping
+                    .and_then(|id| self.state.vars.get(id as usize))
+                    .copied()
+                    .filter(|damping| damping.is_finite())
+                    .map_or(0.0, |damping| damping.max(0.0))
+            },
         }
     }
 
@@ -390,32 +411,20 @@ impl TrailerPart {
     /// road), its travel against the body as the front's (`Axle_Suspension_*`: minus the
     /// spring's compression, never below its rest), and its axle's steering.
     pub(super) fn show_body_wheels(&mut self, main: &mut VehicleInstance) {
+        if self.virtual_coupled {
+            return;
+        }
         let Some(body) = &self.body else {
             return;
         };
-        let wheels = body.wheels.iter().zip(&mut self.wheels_shown);
-        for (index, (wheel, shown)) in wheels.enumerate() {
-            let (axle, side) = (index / 2, index % 2);
-            let step = wheel.turned - std::mem::replace(shown, wheel.turned);
-            let slot = |ids: &[[Option<omsi_script::VarId>; 2]]| {
-                ids.get(axle).and_then(|sides| sides[side])
-            };
-            if let Some(id) = slot(&self.axle_ids.rotation) {
-                main.state.vars[id as usize] += step;
-            }
-            if let Some(id) = slot(&self.axle_ids.rotation_speed) {
-                main.state.vars[id as usize] = wheel.spin * 60.0 / std::f32::consts::TAU;
-            }
-            if let Some(id) = slot(&self.axle_ids.suspension) {
-                main.state.vars[id as usize] = -wheel.compression.max(0.0);
-            }
-        }
-        for (axle, sides) in self.axle_ids.steering.iter().enumerate() {
-            if let Some(angle) = self.axle_steer(axle) {
-                for id in sides.iter().flatten() {
-                    main.state.vars[*id as usize] = angle;
-                }
-            }
-        }
+        let (def, axle_long, kappa, reversed) =
+            (&self.ty.def, self.axle_long, self.kappa, self.reversed);
+        super::virtual_coupler::write_body_wheels(
+            body,
+            &mut self.wheels_shown,
+            &self.axle_ids,
+            &mut main.state.vars,
+            |axle| super::virtual_coupler::wheel_steer(def, axle_long, kappa, reversed, axle),
+        );
     }
 }

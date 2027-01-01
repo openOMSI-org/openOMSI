@@ -11,7 +11,7 @@ Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settin
 | Mode | What it draws |
 | --- | --- |
 | **Vanilla** (`vanilla`) | as OMSI 2 draws it by default, with a finer sky: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
-| **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras |
+| **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras, and a low beam that reaches about twice as far as OMSI 2's |
 | **Enhanced** (`enhanced`) | openOMSI's physically based renderer |
 | **Enhanced + Real-Time Ray Tracing** | Enhanced with hardware ray tracing (the old name: Enhanced+) |
 

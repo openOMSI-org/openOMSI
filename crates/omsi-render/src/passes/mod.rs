@@ -20,6 +20,7 @@ mod shadow;
 mod shadow_plan;
 mod shadow_sweep;
 mod submit;
+pub(crate) mod windshield;
 
 pub(crate) use batch::DrawPlan;
 pub(crate) use ground::GroundPlan;
@@ -30,7 +31,7 @@ pub(crate) use headlamp_shadow::{
 pub(crate) use prepass::occlusion_reach;
 pub(crate) use setup::player_spot;
 #[cfg(test)]
-pub(crate) use setup::{glass_picture_needed, skin_out_of_sight};
+pub(crate) use setup::{glass_picture_needed, skin_out_of_sight, windshield_imperfections_uniform};
 pub(crate) use shadow::{CabinMotion, LampTiles};
 pub(crate) use shadow_plan::ShadowPlan;
 pub(crate) use shadow_sweep::SunSweep;

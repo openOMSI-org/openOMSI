@@ -5,14 +5,17 @@
 use crate::App;
 use crate::driver::{DriverFigure, character, player_type};
 use omsi_sim::human::avatar::AvatarInfo;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-/// The name of character `id`: what it is and which one of those.
+/// The name of character `id`: what it is and which one of those, or the `.hum` label.
 pub(crate) fn name(id: &str) -> Option<String> {
-    let (_, what, n) = character::all().find(|c| c.0 == id)?;
-    Some(format!("{} {n}", omsi_ui::tr(what)))
+    if let Some((_, what, n)) = character::all().find(|c| c.0 == id) {
+        return Some(format!("{} {n}", omsi_ui::tr(what)));
+    }
+    character::human_label(id)
 }
 
 /// Looks for the avatars now and then until they are there; `wanted`: downloads them. Says
@@ -49,20 +52,22 @@ fn look_for_avatars(wanted: bool) -> bool {
 }
 
 /// The character `id` before a picture's bus is made; the avatars are not downloaded for it.
-pub(crate) fn choose_for_picture(id: &str) {
+pub(crate) fn choose_for_picture(id: &str, root: &std::path::Path) {
     crate::driver::wait_for_hands();
     if id.is_empty() {
         return;
     }
-    look_for_avatars(false);
     let late = Instant::now() + Duration::from_secs(20);
-    while !character::known() && Instant::now() < late {
-        std::thread::sleep(Duration::from_millis(20));
-        if omsi_platform::avatars::find_dir().is_none() {
-            return;
+    if character::is_avatar_id(id) {
+        look_for_avatars(false);
+        while !character::known() && Instant::now() < late {
+            std::thread::sleep(Duration::from_millis(20));
+            if omsi_platform::avatars::find_dir().is_none() {
+                return;
+            }
         }
     }
-    character::choose(id);
+    character::choose_in(id, root);
     while character::reading_mine() && Instant::now() < late {
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -72,8 +77,20 @@ impl App {
     /// Once a frame.
     pub(crate) fn frame_character(&mut self) {
         static SEEN: AtomicU64 = AtomicU64::new(0);
-        let wanted = !self.settings.driver_character.is_empty();
-        character::choose(&self.settings.driver_character);
+        static CHOSEN: parking_lot::Mutex<Option<(String, PathBuf, bool)>> =
+            parking_lot::Mutex::new(None);
+        let (pick, root) = (&self.settings.driver_character, &self.args.root);
+        let mut chosen = CHOSEN.lock();
+        let wanted = match chosen.as_ref().filter(|c| c.0 == *pick && c.1 == *root) {
+            Some(c) => c.2,
+            None => {
+                character::choose_in(pick, root);
+                let wanted = character::is_avatar_id(pick);
+                *chosen = Some((pick.clone(), root.clone(), wanted));
+                wanted
+            }
+        };
+        drop(chosen);
         // (another player's character is drawn too where the avatars are, not fetched for it)
         if (wanted || self.net.lan.is_some()) && look_for_avatars(wanted) {
             let text =

@@ -31,6 +31,7 @@ use omsi_vehicle::Vehicle;
 
 mod anchor;
 mod body;
+mod difflock;
 mod frame;
 mod ground_omsi;
 pub mod joined;
@@ -747,6 +748,8 @@ impl TagAxleSteering {
 #[derive(Debug, Clone)]
 pub struct RigidBody {
     pub mass: f32,
+    pub mass_factor: f32,
+    pub axle_difflock: Vec<f32>,
     /// Body-frame inertia (diagonal, kg m²).
     pub inertia: Vec3,
     /// Centre of gravity relative to the model origin (m).

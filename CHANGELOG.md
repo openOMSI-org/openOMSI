@@ -751,6 +751,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   once. On the same laptop the map was ready after 22 seconds instead of 36.
 - **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
 - **No hitch at the first cyclist**: the bicycle is loaded at the start with the other traffic.
+- **A shorter first start after an installation or an update**: the processor's cores no longer wait for each other
+  over the same shader. Seen on a fast PC in Enhanced: 16 seconds instead of 30 with DirectX 12, 13 instead of 17
+  with Vulkan. Macs gain as well.
 - **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
   dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
@@ -1069,6 +1072,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
+  whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
+  picture now darkens only a little.
+- **Low beams light the road in Vanilla+**: they reached some 15 m, and only the full beam was of any use. They now
+  reach about twice as far, also in rain and fog. Vanilla keeps OMSI 2's low beam.
+- **Headlights and street lamps light the snow in Vanilla+**: a snow-covered road stayed dark in front of the bus.
+- **Online: the traffic has its lights on at night on a dedicated server**: its cars and buses drove dark.
+- **Phone: the Headlights button is lit with the low beam on**, and the High beam button shows whether it is on.
 - **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
   the old one, with the new trip's stops and times on it. It now says that it is reading.
 - **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
