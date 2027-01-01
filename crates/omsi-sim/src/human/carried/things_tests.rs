@@ -119,3 +119,15 @@ fn nobody_has_anything_where_people_carry_nothing() {
     pose(&p, &ty, &mut bones, &mut held, &heads, true, DT);
     assert!(held.drink.is_none() && bones == rest(&p));
 }
+
+#[test]
+fn everybody_has_a_mouth_in_front_of_the_neck() {
+    let (p, _, head) = drinker();
+    let bones = rest(&p);
+    let neck = bones[HEAD].transform_point3(p.ty.rig.head_pivot);
+    for head in [Some(&head), None] {
+        let (at, forward) = mouth(head, &p.ty, &bones);
+        assert!((0.03..0.16).contains(&(at - neck).length()), "{at}");
+        assert!((at - neck).dot(forward) > 0.03, "{forward}");
+    }
+}
