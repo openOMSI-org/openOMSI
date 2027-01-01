@@ -1,6 +1,6 @@
 //! OMSI_PROFILE's exit summary (`--exit-after`) measured from the end of the warm-up (15 s
 //! of play after the map has loaded, where the CPU mark is taken): frame-time percentiles
-//! and the frames over 16.7/33.3/50/100 ms in the log, and with OMSI_PROFILE_JSON=<file>
+//! and the frames over 16.7/33.3/50/100/250 ms in the log, and with OMSI_PROFILE_JSON=<file>
 //! the same summary with the stages and the GPU passes as a file, for
 //! `scripts/compare-performance.py` to compare two runs of the same scene. Nothing of it
 //! runs without OMSI_PROFILE: the frame times are kept only while profiling.
@@ -84,17 +84,19 @@ pub(crate) fn log_line(s: &Value) -> String {
     let f = |k: &str| s[k].as_f64().unwrap_or(0.0);
     let e = |k: &str| s["evenness"][k].as_f64().unwrap_or(0.0);
     format!(
-        "profile: since 15 s {} frames, {:.1} fps, frame time p50 {:.1} / p95 {:.1} / p99 {:.1} / worst {:.1} ms, frames over 16.7 / 33.3 / 50 / 100 ms: {} / {} / {} / {}",
+        "profile: since 15 s {} frames, {:.1} fps, frame time p50 {:.1} / p95 {:.1} / p99 {:.1} / p99.9 {:.1} / worst {:.1} ms, frames over 16.7 / 33.3 / 50 / 100 / 250 ms: {} / {} / {} / {} / {}",
         f("frames"),
         f("average_fps"),
         f("p50_ms"),
         f("p95_ms"),
         f("p99_ms"),
+        f("p99_9_ms"),
         f("worst_frame_ms"),
         f("frames_over_16_7_ms"),
         f("frames_over_33_3_ms"),
         f("frames_over_50_ms"),
-        f("frames_over_100_ms")
+        f("frames_over_100_ms"),
+        f("frames_over_250_ms")
     ) + &format!(
         "; evenness: frame-to-frame change {:.2} ms, spread {:.2} ms, frames over twice the median {}, seconds counted {} to {} fps",
         e("jitter_ms"),
@@ -103,6 +105,92 @@ pub(crate) fn log_line(s: &Value) -> String {
         e("slowest_second_fps"),
         e("fastest_second_fps")
     )
+}
+
+const MB: f64 = 1e6;
+
+#[derive(Clone, Copy)]
+struct MemorySample {
+    second: u64,
+    ram: Option<u64>,
+    video: u64,
+}
+
+/// OMSI_PROFILE: how long the start took, and the memory once a second of play.
+#[derive(Default)]
+pub(crate) struct RunTrack {
+    play: Option<std::time::Instant>,
+    load: Value,
+    memory: Vec<MemorySample>,
+    /// What each reading of the memory cost its frame (ms).
+    cost: Vec<f64>,
+}
+
+impl RunTrack {
+    pub(crate) fn frame(
+        &mut self,
+        started: std::time::Instant,
+        r: &omsi_render::Renderer,
+        scene: &omsi_render::Scene,
+    ) {
+        let play = *self.play.get_or_insert_with(|| {
+            let cache = omsi_texture::disk_cache::DiskCache::stats();
+            self.load = json!({
+                "start_to_play_s": started.elapsed().as_secs_f64(),
+                "texture_cache_hits": cache.hits, "texture_cache_misses": cache.misses,
+            });
+            std::time::Instant::now()
+        });
+        let second = play.elapsed().as_secs();
+        if self.memory.last().is_none_or(|s| s.second < second) {
+            let t = std::time::Instant::now();
+            self.memory.push(MemorySample {
+                second,
+                ram: crate::memory::process_memory(),
+                video: r.gpu_memory(scene).total(),
+            });
+            self.cost.push(t.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
+}
+
+/// The highest, the warm-up's last and the run's last memory, and its course every ten seconds.
+fn memory_summary(samples: &[MemorySample]) -> Value {
+    let of = |bytes: fn(&MemorySample) -> Option<u64>| {
+        let mb = |s: Option<&MemorySample>| s.and_then(bytes).map(|b| b as f64 / MB);
+        json!({
+            "peak": samples.iter().filter_map(bytes).max().map(|b| b as f64 / MB),
+            "after_warmup": mb(samples.iter().find(|s| s.second >= 15)),
+            "end": mb(samples.last()),
+        })
+    };
+    let mut course = Vec::new();
+    let mut next = 0;
+    for s in samples {
+        if s.second >= next {
+            course.push(json!([
+                s.second,
+                s.ram.map(|b| b as f64 / MB),
+                s.video as f64 / MB
+            ]));
+            next = s.second / 10 * 10 + 10;
+        }
+    }
+    json!({ "ram_mb": of(|s| s.ram), "video_mb": of(|s| Some(s.video)), "second_ram_video_mb": course })
+}
+
+/// The tiles that came after the first area: how long each was missing, and what
+/// their upload cost the frames.
+fn tile_summary(st: &omsi_scene::tiles::Streamer) -> Value {
+    let mut seconds: Vec<f64> = st.tile_seconds.iter().map(|&s| s as f64).collect();
+    seconds.sort_by(f64::total_cmp);
+    json!({
+        "count": seconds.len(),
+        "p50_s": omsi_bench::percentile(&seconds, 0.5), "p95_s": omsi_bench::percentile(&seconds, 0.95),
+        "worst_s": seconds.last(),
+        "worst_upload_ms": st.worst_upload_ms, "worst_frame_ms": st.worst_frame_ms,
+        "frames_over_16_ms": st.slow_frames,
+    })
 }
 
 /// What each stage took per frame after the warm-up (ms; inclusive: a stage's sub-stages,
@@ -145,6 +233,7 @@ pub(crate) struct Run<'a> {
     pub settings: &'a crate::settings::Settings,
     pub args: &'a crate::cli::Args,
     pub lan: bool,
+    pub streamer: Option<&'a omsi_scene::tiles::Streamer>,
 }
 
 pub(crate) fn report(
@@ -160,6 +249,13 @@ pub(crate) fn report(
     let mut summary = summary;
     summary["stage_average_ms"] = json!(stages);
     summary["gpu_pass_ms"] = json!(gpu);
+    summary["load"] = perf.track.load.clone();
+    summary["memory"] = memory_summary(&perf.track.memory);
+    let mut cost = perf.track.cost.clone();
+    cost.sort_by(f64::total_cmp);
+    summary["memory"]["reading_ms"] =
+        json!({ "p50": omsi_bench::percentile(&cost, 0.5), "worst": cost.last() });
+    summary["tiles"] = json!(run.streamer.map(tile_summary));
     summary["stages_by_frame_time"] = stages_by_frame_time(&perf.frame_times, &perf.frame_stages);
     if let (Some((c0, t0, f0)), Some(c1)) = (perf.cpu_mark, crate::startup::process_cpu_seconds()) {
         let frames = perf.total_frames.saturating_sub(f0).max(1) as f64;
@@ -201,6 +297,37 @@ pub(crate) fn report(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_memory_summary_has_the_peak_the_growth_and_the_course() {
+        let samples: Vec<MemorySample> = (0..=30)
+            .map(|second| MemorySample {
+                second,
+                ram: Some(if second == 20 {
+                    900_000_000
+                } else {
+                    500_000_000 + second * 1_000_000
+                }),
+                video: 200_000_000,
+            })
+            .collect();
+        let s = memory_summary(&samples);
+        assert_eq!(
+            s["ram_mb"],
+            json!({ "peak": 900.0, "after_warmup": 515.0, "end": 530.0 })
+        );
+        assert_eq!(s["video_mb"]["peak"], 200.0);
+        assert_eq!(
+            s["second_ram_video_mb"],
+            json!([
+                [0, 500.0, 200.0],
+                [10, 510.0, 200.0],
+                [20, 900.0, 200.0],
+                [30, 530.0, 200.0]
+            ])
+        );
+        assert!(memory_summary(&[])["ram_mb"]["peak"].is_null());
+    }
 
     #[test]
     fn the_stage_that_grows_in_the_slow_frames_stands_out() {

@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **People's breath shows in the cold**: below about 7 °C small clouds rise from the mouths of the people near
+  you, thicker the colder it is. *Breath in the cold* in the graphics settings turns it off; on phones it is off
+  at first.
 - **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
   is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
   button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.
@@ -69,6 +72,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Weekly roster** on the Drive page: a week of shifts from the map's own timetable, apart from the career's.
 - **Mod sets**: the mods that are on now, saved under a name. One click brings them back and switches the
   others off, and a set can be offered with its map.
+- **The random duty, the weekly roster and the mod sets are in the launcher of iPhone, iPad and Mac too.**
 - **Roads closed for works** (map makers): a map can close a road or a stop, and the traffic and the timetable
   buses take a way round. See [docs/FORMATS.md](docs/FORMATS.md).
 - **Choose a duty in the game as in the launcher**: the pause menu's *Line and tour* now shows the
@@ -1052,6 +1056,24 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   street too.
 - **Dedicated server: traffic stops for players on foot**: the server's cars drove through other players who walked on
   the road. They now brake for them, as in a session hosted from the game.
+- **Sounds no longer click when they stop**: a sound that is stopped while it plays fades out in a few hundredths of a
+  second.
+- **Passing cars change pitch above 250 FPS too**: the Doppler effect was missing at high frame rates.
+- **Fewer cars where there is little road**: a lone country road, or a village with a junction made of many short
+  pieces, got as many random cars as a whole quarter of a town. The number of cars now follows the length of
+  the roads around you: a dense town keeps its number, the edge of a town gets fewer. A fast road nearby gets more
+  of them per kilometre than before, the streets beside it a few less.
+- **AI cars no longer stop where two streams only change places**: lanes that cross at a shallow angle, as before a
+  junction or on a slip road, are now joined one behind the other, not treated as a road to cross. At a
+  roundabout whoever goes in still gives way.
+- **More roundabouts are recognised**, also those built as one object with a path from each entry to each exit:
+  whoever is in the roundabout goes first.
+- **AI cars that meet in a one-lane passage stop before they touch**: they ended up inside each other when one of
+  them came fast.
+- **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
+  where they used to brake to 50 km/h. A lay-by or service road beside it keeps the 50 km/h.
+- **OpenGL on Windows: the game no longer closes while it starts** on computers where preparing the graphics takes
+  more than half a minute.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
   road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
   new look is ready.
