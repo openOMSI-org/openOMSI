@@ -35,8 +35,15 @@ pub(crate) struct GlareSight {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
-    /// The sight texture and the rows it has room for.
-    target: Option<(wgpu::TextureView, u32)>,
+    /// The sight texture, its row capacity, and the cached group 2 bind group for coronas.
+    target: Option<(wgpu::TextureView, u32, wgpu::BindGroup)>,
+    /// Cached bind group for the sight pass itself, keyed by `(depth, coronas, cut)`.
+    test_bg: Option<(
+        wgpu::TextureView,
+        wgpu::Buffer,
+        wgpu::TextureView,
+        wgpu::BindGroup,
+    )>,
     /// The corona pipelines' group 2 pointing at this frame's sight, while it is the
     /// window's picture's (None: the stand-in is bound, and the glare keeps its depth test).
     pub(crate) group: Option<wgpu::BindGroup>,
@@ -107,6 +114,7 @@ impl GlareSight {
                 std::mem::size_of::<GlareSightUniform>() as u64,
             ),
             target: None,
+            test_bg: None,
             group: None,
         }
     }
@@ -159,9 +167,12 @@ impl GlareSight {
                     | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             });
-            self.target = Some((texture.create_view(&Default::default()), room));
+            let view = texture.create_view(&Default::default());
+            let corona_bg =
+                crate::pipelines::coronas::glare_sight_group(device, corona_layout, &view);
+            self.target = Some((view, room, corona_bg));
         }
-        let Some((view, _)) = self.target.as_ref() else {
+        let Some((view, _, corona_bg)) = self.target.as_ref() else {
             return;
         };
         let u = GlareSightUniform {
@@ -170,28 +181,36 @@ impl GlareSight {
             eye: [eye.x, eye.y, eye.z, count as f32],
         };
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
-        let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("glare sight test"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.uniform.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(depth),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: coronas.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(cut),
-                },
-            ],
-        });
+        if self
+            .test_bg
+            .as_ref()
+            .is_none_or(|(d, c, t, _)| d != depth || c != coronas || t != cut)
+        {
+            let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("glare sight test"),
+                layout: &self.layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: self.uniform.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(depth),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: coronas.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(cut),
+                    },
+                ],
+            });
+            self.test_bg = Some((depth.clone(), coronas.clone(), cut.clone(), bg));
+        }
+        let bg = &self.test_bg.as_ref().unwrap().3;
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("glare sight"),
@@ -214,16 +233,12 @@ impl GlareSight {
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &bg, &[]);
+            pass.set_bind_group(0, bg, &[]);
             // (only the rows that hold this frame's coronas)
             pass.set_scissor_rect(0, 0, GLARE_SIGHT_ROW, rows);
             pass.draw(0..3, 0..1);
         }
-        self.group = Some(crate::pipelines::coronas::glare_sight_group(
-            device,
-            corona_layout,
-            view,
-        ));
+        self.group = Some(corona_bg.clone());
     }
 }
 

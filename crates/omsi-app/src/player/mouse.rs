@@ -38,19 +38,21 @@ impl Player {
     fn reach(&self, origin: DVec3, dir: Vec3) -> Reach {
         let (dir, outside) = (dir.normalize_or_zero(), self.occlude_controls);
         let v = &self.vehicle;
+        let v_rot = v.body_rotation();
         let mut reach = reach_into(
             &v.ty,
             &v.mesh_props,
-            |i| v.mesh_local_transform(i),
+            |i| v.mesh_transform_with_rotation(i, v_rot),
             (origin - v.position).as_vec3(),
             dir,
             outside,
         );
         for tr in &v.trailers {
+            let t_rot = tr.body_rotation();
             let part = reach_into(
                 &tr.ty,
                 &tr.mesh_props,
-                |i| tr.mesh_local_transform(i),
+                |i| tr.mesh_transform_with_rotation(i, t_rot),
                 (origin - tr.position).as_vec3(),
                 dir,
                 outside,
@@ -137,11 +139,16 @@ impl Player {
             ),
         };
         let def = &ty.model.meshes[def_idx];
-        let file_low = def.file.to_ascii_lowercase();
-        if file_low.contains("glas")
-            || file_low.contains("scheibe")
-            || file_low.contains("window")
-            || file_low.contains("fenster")
+        let contains_ci = |haystack: &[u8], needle: &[u8]| {
+            haystack
+                .windows(needle.len())
+                .any(|w| w.eq_ignore_ascii_case(needle))
+        };
+        let bytes = def.file.as_bytes();
+        if contains_ci(bytes, b"glas")
+            || contains_ci(bytes, b"scheibe")
+            || contains_ci(bytes, b"window")
+            || contains_ci(bytes, b"fenster")
         {
             return true;
         }
@@ -152,16 +159,17 @@ impl Player {
     pub(crate) fn opaque_body_hit(&self, origin: DVec3, dir: Vec3) -> Option<f32> {
         let mut nearest = f32::INFINITY;
         let o = (origin - self.vehicle.position).as_vec3();
-        for (i, mesh) in self.vehicle.ty.meshes.iter().enumerate() {
+        let v_rot = self.vehicle.body_rotation();
+        for i in 0..self.vehicle.ty.meshes.len() {
             if !self.vehicle.mesh_props[i].visible || self.is_mesh_glass(None, i) {
                 continue;
             }
-            let transform = self.vehicle.mesh_local_transform(i);
+            let transform = self.vehicle.mesh_transform_with_rotation(i, v_rot);
             if ray_reaches(&self.vehicle.ty, i, &transform, o, dir, 0.0).is_none_or(|t| t > nearest)
             {
                 continue;
             }
-            if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
+            if let Some(t) = self.body_mesh_hit(i, o, dir, &transform) {
                 if t > 0.02 && t < nearest {
                     nearest = t;
                 }
@@ -169,11 +177,12 @@ impl Player {
         }
         for (ti, trailer) in self.vehicle.trailers.iter().enumerate() {
             let o = (origin - trailer.position).as_vec3();
+            let t_rot = trailer.body_rotation();
             for (i, mesh) in trailer.ty.meshes.iter().enumerate() {
                 if !trailer.mesh_props[i].visible || self.is_mesh_glass(Some(ti), i) {
                     continue;
                 }
-                let transform = trailer.mesh_local_transform(i);
+                let transform = trailer.mesh_transform_with_rotation(i, t_rot);
                 if ray_reaches(&trailer.ty, i, &transform, o, dir, 0.0).is_none_or(|t| t > nearest)
                 {
                     continue;
@@ -225,15 +234,16 @@ impl Player {
         let mut nearest_control = f32::INFINITY;
         let vehicle = &self.vehicle;
         let o = (origin - vehicle.position).as_vec3();
+        let v_rot = vehicle.body_rotation();
         for (i, mesh) in vehicle.ty.meshes.iter().enumerate() {
             if !vehicle.mesh_props[i].visible {
                 continue;
             }
-            let transform = vehicle.mesh_local_transform(i);
+            let transform = vehicle.mesh_transform_with_rotation(i, v_rot);
             if !ray_may_hit(&vehicle.ty, i, &transform, o, dir, 0.0) {
                 continue;
             }
-            if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
+            if let Some(t) = self.body_mesh_hit(i, o, dir, &transform) {
                 if t > 0.02 {
                     if t < nearest {
                         nearest = t;
@@ -250,11 +260,12 @@ impl Player {
         }
         for trailer in &vehicle.trailers {
             let o = (origin - trailer.position).as_vec3();
+            let t_rot = trailer.body_rotation();
             for (i, mesh) in trailer.ty.meshes.iter().enumerate() {
                 if !trailer.mesh_props[i].visible {
                     continue;
                 }
-                let transform = trailer.mesh_local_transform(i);
+                let transform = trailer.mesh_transform_with_rotation(i, t_rot);
                 if !ray_may_hit(&trailer.ty, i, &transform, o, dir, 0.0) {
                     continue;
                 }
@@ -287,6 +298,7 @@ impl Player {
         origin: DVec3,
         dir: Vec3,
         spread: f32,
+        include_body: bool,
     ) -> (Option<(String, bool)>, bool) {
         if let Some(i) = self.pick(origin, dir, spread) {
             let def = &self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index];
@@ -314,7 +326,29 @@ impl Player {
                 return (Some((ev, true)), true);
             }
         }
-        (self.hovered_body_part(origin, dir), false)
+        if include_body {
+            (self.hovered_body_part(origin, dir), false)
+        } else {
+            (None, false)
+        }
+    }
+
+    /// Fast early-exit check whether the ray hits any visible mesh of the bus.
+    pub(crate) fn any_body_hit(&self, origin: DVec3, dir: Vec3) -> bool {
+        let o = (origin - self.vehicle.position).as_vec3();
+        let v_rot = self.vehicle.body_rotation();
+        for i in 0..self.vehicle.ty.meshes.len() {
+            if !self.vehicle.mesh_props[i].visible {
+                continue;
+            }
+            let xf = self.vehicle.mesh_transform_with_rotation(i, v_rot);
+            if ray_reaches(&self.vehicle.ty, i, &xf, o, dir, 0.0).is_some()
+                && self.body_mesh_hit(i, o, dir, &xf).is_some()
+            {
+                return true;
+            }
+        }
+        false
     }
 
     /// The mesh of the bus under a ray when it is no switch, by its file's name.
@@ -331,6 +365,7 @@ impl Player {
     /// The nearest mesh of the bus under a ray, switch or not.
     pub(crate) fn nearest_part(&self, origin: DVec3, dir: Vec3) -> Option<usize> {
         let o = (origin - self.vehicle.position).as_vec3();
+        let v_rot = self.vehicle.body_rotation();
         let mut best: Option<(f32, usize)> = None;
         for (i, vm) in self.vehicle.ty.meshes.iter().enumerate() {
             let viewpoint = self.vehicle.ty.model.meshes[vm.def_index].viewpoint;
@@ -339,13 +374,13 @@ impl Player {
             {
                 continue;
             }
-            let xf = self.vehicle.mesh_local_transform(i);
+            let xf = self.vehicle.mesh_transform_with_rotation(i, v_rot);
             if ray_reaches(&self.vehicle.ty, i, &xf, o, dir, 0.0)
                 .is_none_or(|t| best.is_some_and(|(b, _)| t > b))
             {
                 continue;
             }
-            if let Some(t) = omsi_geometry::ray_mesh(o, dir, &vm.data, &xf) {
+            if let Some(t) = self.body_mesh_hit(i, o, dir, &xf) {
                 if best.map(|(bt, _)| t < bt).unwrap_or(true) {
                     best = Some((t, i));
                 }

@@ -7,24 +7,34 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static SEEDS: AtomicU64 = AtomicU64::new(0x9e37_79b9_7f4a_7c15);
 
 impl VehicleInstance {
-    /// The fleet number the scripts know as `number` (empty for a vehicle without one).
-    pub fn number(&self) -> String {
+    /// Borrowed fleet number (`number` string var, or `""`).
+    pub fn number_str(&self) -> &str {
         self.ty
             .program
             .str_var("number")
             .and_then(|i| self.state.str_vars.get(i as usize))
-            .cloned()
-            .unwrap_or_default()
+            .map(String::as_str)
+            .unwrap_or("")
     }
 
-    /// The license plate the scripts know as `ident` (empty for a vehicle without one).
-    pub fn ident(&self) -> String {
+    /// The fleet number the scripts know as `number` (empty for a vehicle without one).
+    pub fn number(&self) -> String {
+        self.number_str().to_string()
+    }
+
+    /// Borrowed license plate (`ident` string var, or `""`).
+    pub fn ident_str(&self) -> &str {
         self.ty
             .program
             .str_var("ident")
             .and_then(|i| self.state.str_vars.get(i as usize))
-            .cloned()
-            .unwrap_or_default()
+            .map(String::as_str)
+            .unwrap_or("")
+    }
+
+    /// The license plate the scripts know as `ident` (empty for a vehicle without one).
+    pub fn ident(&self) -> String {
+        self.ident_str().to_string()
     }
 
     /// The compression of every sprung wheel of every coupled part, for force feedback (#3745).
@@ -174,6 +184,7 @@ impl VehicleInstance {
                 .map(|m| &ty.model.meshes[m.def_index])
                 .collect::<Vec<_>>(),
         );
+        let anim_parent_order = crate::anim::parent_order(&animators);
         let n = ty.meshes.len();
         let physics = VehiclePhysics::from_definition(&ty.def);
         let v = |name: &str| program.var(name);
@@ -207,37 +218,7 @@ impl VehicleInstance {
                 ]
             })
             .collect();
-        let rest_sag: Vec<(f32, f32)> = {
-            let rb = crate::rigid::RigidBody::from_definition(&ty.def, &ty.hub_heights(0));
-            (0..physics.wheels.len())
-                .map(|a| {
-                    let w = &rb.wheels[a * 2];
-                    (
-                        w.rest_compression().min(crate::rigid::BUMP),
-                        w.radius - w.attach.z,
-                    )
-                })
-                .collect()
-        };
-        // An AI copy has no rigid body: it stands on the contact plane of its wheels
-        // (`ai_motion::AiBody`), and what the modelled tyre reaches below its hub less than
-        // the model thinks lifts it. An axle the model does not move with `Axle_Suspension`
-        // got the spring sag taken off its hub height (`VehicleType::hub_heights`), which an
-        // AI copy without springs must not stand on.
-        let ai_lift = {
-            let offs: Vec<f32> = rest_sag
-                .iter()
-                .enumerate()
-                .map(|(a, (comp, off))| {
-                    if ty.suspension_axles.contains(&a) {
-                        *off
-                    } else {
-                        off - comp
-                    }
-                })
-                .collect();
-            offs.iter().sum::<f32>() / offs.len().max(1) as f32
-        };
+        let (rest_sag, ai_lift) = rest_sag_and_ai_lift(&ty, physics.wheels.len());
         let seed = SEEDS.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed);
         let trolley = TrolleyGear::for_type(&ty.def.trolley, seed);
         let mut instance = VehicleInstance {
@@ -283,7 +264,13 @@ impl VehicleInstance {
             heading: 0.0,
             pitch: 0.0,
             bank: 0.0,
+            animated_indices: animators
+                .iter()
+                .enumerate()
+                .filter_map(|(i, a)| a.has_animations().then_some(i))
+                .collect(),
             animators,
+            anim_parent_order,
             cab_wheel_rotation: 0,
             cab_wheel: Default::default(),
             cab_wheel_shake: 0.0,
@@ -331,6 +318,7 @@ impl VehicleInstance {
             var_index: std::sync::Arc::new(var_index),
             model_only_vars,
             scheme_overrides: chosen_vars,
+            scheme_vars_cache: None,
             paint_base,
             props_plan: PropsPlan::default(),
             pax_vars: std::sync::OnceLock::new(),
@@ -342,6 +330,7 @@ impl VehicleInstance {
             sway_cars: Vec::new(),
             active_cab: None,
             program_ids: std::sync::OnceLock::new(),
+            engine_running_plan: std::sync::OnceLock::new(),
             glazed_box: std::sync::OnceLock::new(),
             supply: std::sync::OnceLock::new(),
             battery: Default::default(),
@@ -566,10 +555,20 @@ impl VehicleInstance {
         let Some(Some(i)) = self.host.paint_scheme else {
             return;
         };
-        if let Some(s) = self.ty.paint_schemes.get(i) {
-            if s.set_vars.is_empty() {
+        let var_count = self.var_index.len();
+        if let Some((cached_scheme, cached_len, vars)) = self.scheme_vars_cache.as_ref() {
+            if *cached_scheme == Some(i) && *cached_len == var_count {
+                for &(id, v) in vars {
+                    self.state.vars[id as usize] = v;
+                }
                 return;
             }
+        }
+        let Some(s) = self.ty.paint_schemes.get(i) else {
+            return;
+        };
+        let mut resolved = Vec::with_capacity(s.set_vars.len());
+        if !s.set_vars.is_empty() {
             let vars = s.set_vars.clone();
             for (var, v) in vars {
                 let v = self
@@ -578,8 +577,12 @@ impl VehicleInstance {
                     .find(|(n, _)| n.eq_ignore_ascii_case(&var))
                     .map_or(v, |(_, o)| *o);
                 self.set_var(&var, v);
+                if let Some(&id) = self.var_index.get(&var.to_ascii_lowercase()) {
+                    resolved.push((id, v));
+                }
             }
         }
+        self.scheme_vars_cache = Some((Some(i), self.var_index.len(), resolved));
     }
 
     pub fn repaint(&mut self, scheme: Option<usize>) {
@@ -602,6 +605,7 @@ impl VehicleInstance {
             }
         }
         self.host.paint_scheme = Some(scheme);
+        self.scheme_vars_cache = None;
         self.apply_paint_vars(scheme);
         self.set_livery_pages(scheme);
     }
@@ -620,6 +624,7 @@ impl VehicleInstance {
         self.scheme_overrides
             .retain(|(n, _)| !n.eq_ignore_ascii_case(name));
         self.scheme_overrides.push((name.to_string(), v));
+        self.scheme_vars_cache = None;
         true
     }
 }
@@ -742,4 +747,35 @@ fn init_engine_visual_inputs(
         };
         state.vars[id as usize] = value;
     }
+}
+
+fn rest_sag_and_ai_lift(ty: &VehicleType, wheel_count: usize) -> (Vec<(f32, f32)>, f32) {
+    let rb = crate::rigid::RigidBody::from_definition(&ty.def, &ty.hub_heights(0));
+    let rest_sag: Vec<(f32, f32)> = (0..wheel_count)
+        .map(|a| {
+            let w = &rb.wheels[a * 2];
+            (
+                w.rest_compression().min(crate::rigid::BUMP),
+                w.radius - w.attach.z,
+            )
+        })
+        .collect();
+    // An AI copy has no rigid body: it stands on the contact plane of its wheels
+    // (`ai_motion::AiBody`), and what the modelled tyre reaches below its hub less than
+    // the model thinks lifts it. An axle the model does not move with `Axle_Suspension`
+    // got the spring sag taken off its hub height (`VehicleType::hub_heights`), which an
+    // AI copy without springs must not stand on.
+    let ai_lift = rest_sag
+        .iter()
+        .enumerate()
+        .map(|(a, (comp, off))| {
+            if ty.suspension_axles.contains(&a) {
+                *off
+            } else {
+                off - comp
+            }
+        })
+        .sum::<f32>()
+        / rest_sag.len().max(1) as f32;
+    (rest_sag, ai_lift)
 }

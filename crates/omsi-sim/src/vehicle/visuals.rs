@@ -150,13 +150,14 @@ impl VehicleInstance {
         });
         let wheel = self.cab_wheel.step(wheel, self.physics.max_steer_deg, dt);
         let shake = self.cab_wheel_shake;
-        for (i, a) in self.animators.iter_mut().enumerate() {
-            self.mesh_transforms[i] = a.update_shaken(dt, &self.state.vars, wheel, shake);
+        for &i in &self.animated_indices {
+            self.mesh_transforms[i] =
+                self.animators[i].update_shaken(dt, &self.state.vars, wheel, shake);
         }
         if let Some((id, v)) = raw {
             self.state.vars[id] = v;
         }
-        crate::anim::apply_parents(&self.animators, &mut self.mesh_transforms);
+        crate::anim::apply_parent_order(&self.anim_parent_order, &mut self.mesh_transforms);
         self.seat_wheels();
         self.track_wipers(dt);
         if let Some(want) = omsi_cfg::flags::OMSI_DEBUG_ANIM.var() {
@@ -273,7 +274,7 @@ impl VehicleInstance {
                     if !b.is_finite() {
                         *b = target;
                     }
-                    *b = if l.time_const <= 0.001 {
+                    *b = if l.time_const <= 0.001 || (target - *b).abs() <= 1e-5 {
                         target
                     } else {
                         let rate = if target > *b { 1.0 } else { 1.31 } / l.time_const;

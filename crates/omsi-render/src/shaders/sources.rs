@@ -429,6 +429,10 @@ fn scene_shader_forms_with_scene(
             "textureSampleBias(t_night, s_tile, uv, camera.lod.x)",
             &clamped("t_night", "camera.lod.x"),
         )
+        .replace(
+            "ao = ao_at_z(in.clip.xy, in.world, 1.0 / max(in.clip.w, 1e-6));",
+            "ao = 1.0;",
+        )
         .replace("ao = ao_at(in.clip.xy, in.world);", "ao = 1.0;")
         .replace(
             "let ag = ao_gi_at(in.clip.xy, in.world, surface_rt);",
@@ -445,6 +449,7 @@ fn scene_shader_forms_with_scene(
     debug_assert!(!out.contains("s_tile, uv)") && !out.contains("s_tile, uv, "));
     debug_assert!(
         !out.contains("ao_at(in.")
+            && !out.contains("ao_at_z(in.")
             && !out.contains("ao_gi_at(in.")
             && !out.contains("rt_at(in.")
             && !out.contains("gi_at(in.")

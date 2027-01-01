@@ -762,6 +762,7 @@ fn new_player(
         auto_drag: None,
         pressed_trailer_mesh: None,
         unframed_click: None,
+        body_pick: Default::default(),
         occlude_controls: false,
         drawn_outside: false,
         startup: None,

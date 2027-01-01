@@ -139,16 +139,27 @@ impl Navigator {
         cars: &[(DVec3, String)],
         driven: &dyn Fn(DVec3) -> bool,
     ) {
-        // (eased towards the last places in between)
-        let k = ease(dt, 0.6);
-        for v in self.live_drawn.iter_mut() {
-            if let Some(t) = self
-                .live
-                .iter()
-                .find(|t| t.line == v.line && (t.pos - v.pos).truncate().length() < 150.0)
-            {
-                v.pos += (t.pos - v.pos) * k;
-                v.heading += angle_diff(v.heading, t.heading) * k;
+        // (eased towards the last places in between; only rendered while the city map is open)
+        if self.city.open {
+            const MATCH_D2: f64 = 150.0 * 150.0;
+            let k = ease(dt, 0.6);
+            for (idx, v) in self.live_drawn.iter_mut().enumerate() {
+                let matched = self
+                    .live
+                    .get(idx)
+                    .filter(|t| {
+                        t.line == v.line && (t.pos - v.pos).truncate().length_squared() < MATCH_D2
+                    })
+                    .or_else(|| {
+                        self.live.iter().find(|t| {
+                            t.line == v.line
+                                && (t.pos - v.pos).truncate().length_squared() < MATCH_D2
+                        })
+                    });
+                if let Some(t) = matched {
+                    v.pos += (t.pos - v.pos) * k;
+                    v.heading += angle_diff(v.heading, t.heading) * k;
+                }
             }
         }
         self.live_t -= dt;
@@ -232,14 +243,11 @@ impl Navigator {
             }
             let (pos, heading) = path.at(s);
             // (the traffic drives this one itself)
+            let tt_line = tt.line.trim();
             if driven(pos)
                 || cars.iter().any(|(p, l)| {
-                    (*p - pos).truncate().length()
-                        < if l.trim() == tt.line.trim() {
-                            250.0
-                        } else {
-                            25.0
-                        }
+                    let lim = if l.trim() == tt_line { 250.0 } else { 25.0 };
+                    (*p - pos).truncate().length_squared() < lim * lim
                 })
             {
                 continue;
@@ -252,17 +260,30 @@ impl Navigator {
             });
         }
         // new ones appear where they are; the ones drawn take their new places gently
+        if !self.city.open {
+            self.live_drawn.clone_from(&out);
+            self.live = out;
+            return;
+        }
+        const MATCH_D2: f64 = 150.0 * 150.0;
+        let mut by_line: hashbrown::HashMap<&str, Vec<usize>> = hashbrown::HashMap::new();
+        for (idx, d) in self.live_drawn.iter().enumerate() {
+            by_line.entry(d.line.as_str()).or_default().push(idx);
+        }
         let mut drawn = Vec::with_capacity(out.len());
         for v in &out {
-            match self
-                .live_drawn
-                .iter()
-                .find(|d| d.line == v.line && (d.pos - v.pos).truncate().length() < 150.0)
-            {
+            let found = by_line.get(v.line.as_str()).and_then(|indices| {
+                indices.iter().find_map(|&idx| {
+                    let d = &self.live_drawn[idx];
+                    ((d.pos - v.pos).truncate().length_squared() < MATCH_D2).then_some(d)
+                })
+            });
+            match found {
                 Some(d) => drawn.push(d.clone()),
                 None => drawn.push(v.clone()),
             }
         }
+        drop(by_line);
         self.live = out;
         self.live_drawn = drawn;
     }

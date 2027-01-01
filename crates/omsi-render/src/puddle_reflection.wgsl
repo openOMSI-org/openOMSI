@@ -137,16 +137,29 @@ fn ray_footprint(uv: vec2<f32>, world: vec3<f32>, n: vec3<f32>) -> f32 {
     return min(length(p.eye_time.xyz + r * t - world), 1.0);
 }
 
+fn inv_vp_row2() -> vec4<f32> {
+    return vec4<f32>(p.inv_view_proj[0].z, p.inv_view_proj[1].z, p.inv_view_proj[2].z, p.inv_view_proj[3].z);
+}
+fn inv_vp_row3() -> vec4<f32> {
+    return vec4<f32>(p.inv_view_proj[0].w, p.inv_view_proj[1].w, p.inv_view_proj[2].w, p.inv_view_proj[3].w);
+}
+
 // Whether the trace's texel at `q` (its depth `d`) holds water of the same surface as the
-// point `world` (Enhanced): the water lies flat, so a texel of it is at nearly the same
-// height - a kerb, a bus's side or a wall behind is not. Compared by depth, the texels of a
-// road seen at a slant differ more from row to row than the bilateral filters allowed, and
-// the low quality's rays (4x4 pixels each) were kept apart into blocks.
-fn same_water(q: vec2<i32>, d: f32, world: vec3<f32>) -> f32 {
-    let size = vec2<f32>(textureDimensions(t_trace));
-    let w = world_pos((vec2<f32>(q) + vec2<f32>(0.5)) / size, d);
-    let tol = 0.05 + 0.004 * length(world - p.eye_time.xyz);
-    return 1.0 - smoothstep(tol, 2.0 * tol, abs(w.z - world.z));
+// point at height `world_z` (Enhanced): uses only the z and w rows of `inv_view_proj` and
+// a loop-invariant distance tolerance `tol`.
+fn same_water_z(
+    q: vec2<i32>,
+    d: f32,
+    world_z: f32,
+    tol: f32,
+    inv_size: vec2<f32>,
+    row2: vec4<f32>,
+    row3: vec4<f32>,
+) -> f32 {
+    let uv = (vec2<f32>(q) + vec2<f32>(0.5)) * inv_size;
+    let v = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, d, 1.0);
+    let wz = dot(row2, v) / dot(row3, v);
+    return 1.0 - smoothstep(tol, 2.0 * tol, abs(wz - world_z));
 }
 
 @fragment
@@ -160,6 +173,13 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
     var px = clamp(centre, vec2<i32>(0), size - vec2<i32>(1));
     var weight = 0.0;
     let span = clamp(i32(p.quality.z), 1, 8);
+    // At half-res (span == 2) on even framebuffers, in.uv sits at the exact centre of the 2x2
+    // texel block, so a single bilinear fetch < 0.001 guarantees all 4 texels are < 0.004.
+    if (span == 2 && (size.x & 1) == 0 && (size.y & 1) == 0) {
+        if (textureSampleLevel(t_mask, s_linear, in.uv, 0.0).b < 0.001) {
+            return vec4<f32>(0.0);
+        }
+    }
     let half = span / 2;
     let taps = min(span, 3);
     for (var y = 0; y < taps; y++) {
@@ -180,15 +200,17 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
     var surface_normal = p.vehicle_plane.xyz;
     if (!local_vehicle_plane(world)) { surface_normal = receiver_normal(px, uv, world, depth); }
     // (Enhanced's rain rings, as fine as the ray's footprint on the water lets it see them;
-    // Vanilla+'s own)
+    // Vanilla+'s own; both are zero when no rain is falling)
     var ripple = vec3<f32>(0.0);
-    if (p.vehicle_info.w > 0.5) {
-        let span = f32(clamp(i32(p.quality.z), 1, 8));
-        let fp = max(ray_footprint(uv + vec2<f32>(span / f32(size.x), 0.0), world, surface_normal),
-            ray_footprint(uv + vec2<f32>(0.0, span / f32(size.y)), world, surface_normal));
-        ripple = puddle_ripple_seen(world.xy + p.origin_rain.xy, p.eye_time.w, p.origin_rain.z, 1.0, fp);
-    } else {
-        ripple = puddle_ripple_classic(world.xy + p.origin_rain.xy, p.eye_time.w, p.origin_rain.z, 1.0);
+    if (p.origin_rain.z > 0.001) {
+        if (p.vehicle_info.w > 0.5) {
+            let span = f32(clamp(i32(p.quality.z), 1, 8));
+            let fp = max(ray_footprint(uv + vec2<f32>(span / f32(size.x), 0.0), world, surface_normal),
+                ray_footprint(uv + vec2<f32>(0.0, span / f32(size.y)), world, surface_normal));
+            ripple = puddle_ripple_seen(world.xy + p.origin_rain.xy, p.eye_time.w, p.origin_rain.z, 1.0, fp);
+        } else {
+            ripple = puddle_ripple_classic(world.xy + p.origin_rain.xy, p.eye_time.w, p.origin_rain.z, 1.0);
+        }
     }
     // The discrete screen-space hit must stay on the same ray as the ripple
     // moves. Keep the rain distortion in the filtered planar sample below.
@@ -228,8 +250,9 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
     let steps = i32(clamp(ceil(pixels / 8.0), 8.0, p.quality.y));
     let z0 = c0.z / c0.w;
     let z1 = c1.z / c1.w;
+    let dz = z1 - z0;
     var previous = 0.0;
-    var previous_delta = -1.0;
+    var previous_front = true;
     // The steps start at another point of the first one each frame (an interleaved gradient
     // moved on by the golden ratio). At the same places every frame, a thin pole, a branch or
     // a gap in the leaves was met or stepped over as the view moved, all at once, and the
@@ -237,26 +260,36 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
     // and the history (`fs_accumulate`) averages that out.
     let ign = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2<f32>(0.06711056, 0.00583715))));
     let shift = fract(ign + p.history.z * 0.61803399);
+    let dt = end / f32(steps);
+    let dat = duv * dt;
+    let dz_step = dz * dt;
+    var t = shift * dt;
+    var at = uv0 + duv * t;
+    var z_ray = z0 + dz * t;
+    let fsize = vec2<f32>(size);
+    let max_px = size - vec2<i32>(1);
     for (var i = 1; i <= steps; i++) {
-        let t = end * (f32(i) - 1.0 + shift) / f32(steps);
-        let at = uv0 + duv * t;
-        let seen = textureLoad(t_hit_depth, scene_pixel(at), 0);
-        let delta = linear_depth(mix(z0, z1, t)) - linear_depth(seen);
-        if (seen > 0.0 && delta >= 0.0) {
+        let seen = textureLoad(t_hit_depth, clamp(vec2<i32>(at * fsize), vec2<i32>(0), max_px), 0);
+        // Reversed-Z: linear_depth(z_ray) >= linear_depth(seen) iff z_ray <= seen (for seen > 0).
+        let behind = seen > 0.0 && z_ray <= seen;
+        if (behind) {
             var lo = previous;
             var hi = t;
             // Refine a crossing; checking thickness afterwards rejects silhouettes with
             // empty space behind them instead of stretching the object's edge into water.
-            for (var j = 0; j < 5 && previous_delta < 0.0; j++) {
-                let mid = (lo + hi) * 0.5;
-                let md = textureLoad(t_hit_depth, scene_pixel(uv0 + duv * mid), 0);
-                if (md > 0.0 && linear_depth(mix(z0, z1, mid)) >= linear_depth(md)) { hi = mid; }
-                else { lo = mid; }
+            if (previous_front) {
+                for (var j = 0; j < 5; j++) {
+                    let mid = (lo + hi) * 0.5;
+                    let mid_uv = uv0 + duv * mid;
+                    let md = textureLoad(t_hit_depth, clamp(vec2<i32>(mid_uv * fsize), vec2<i32>(0), max_px), 0);
+                    if (md > 0.0 && (z0 + dz * mid) <= md) { hi = mid; }
+                    else { lo = mid; }
+                }
             }
             let hit_uv = uv0 + duv * hi;
-            let hit_depth = textureLoad(t_hit_depth, scene_pixel(hit_uv), 0);
+            let hit_depth = textureLoad(t_hit_depth, clamp(vec2<i32>(hit_uv * fsize), vec2<i32>(0), max_px), 0);
             let hit_linear = linear_depth(hit_depth);
-            let gap = linear_depth(mix(z0, z1, hi)) - hit_linear;
+            let gap = linear_depth(z0 + dz * hi) - hit_linear;
             let hit_world = world_pos(hit_uv, hit_depth);
             // The player vehicle has one consistent planar projection. A screen-space
             // hit outside that silhouette would create a second, offset bumper/window.
@@ -273,7 +306,10 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
             }
         }
         previous = t;
-        previous_delta = select(-1.0, delta, seen > 0.0);
+        previous_front = !behind;
+        t += dt;
+        at += dat;
+        z_ray += dz_step;
     }
     return trace_miss(depth);
 }
@@ -295,19 +331,52 @@ fn filter_reflection(px: vec2<i32>, axis: vec2<i32>) -> vec4<f32> {
     var total = 0.0;
     let enhanced = p.vehicle_info.w > 0.5;
     let radius = select(2, 6, enhanced);
-    var here = vec3<f32>(0.0);
+    let inv_size = vec2<f32>(1.0) / vec2<f32>(size);
+    let row2 = inv_vp_row2();
+    let row3 = inv_vp_row3();
+    var here_z = 0.0;
+    var tol = 0.05;
+    var base2 = 0.0;
+    var base3 = 0.0;
+    var step2 = 0.0;
+    var step3 = 0.0;
+    let is_x = axis.x != 0;
     if (enhanced) {
-        here = world_pos((vec2<f32>(px) + vec2<f32>(0.5)) / vec2<f32>(size), centre.a);
+        let uv0 = (vec2<f32>(px) + vec2<f32>(0.5)) * inv_size;
+        let here = world_pos(uv0, centre.a);
+        here_z = here.z;
+        tol = 0.05 + 0.004 * length(here - p.eye_time.xyz);
+        if (is_x) {
+            let ndc_y = 1.0 - uv0.y * 2.0;
+            base2 = row2.y * ndc_y + row2.w - row2.x;
+            base3 = row3.y * ndc_y + row3.w - row3.x;
+            step2 = row2.x * 2.0 * inv_size.x;
+            step3 = row3.x * 2.0 * inv_size.x;
+        } else {
+            let ndc_x = uv0.x * 2.0 - 1.0;
+            base2 = row2.x * ndc_x + row2.w + row2.y;
+            base3 = row3.x * ndc_x + row3.w + row3.y;
+            step2 = -row2.y * 2.0 * inv_size.y;
+            step3 = -row3.y * 2.0 * inv_size.y;
+        }
     }
+    let max_px = size - vec2<i32>(1);
     for (var i = -radius; i <= radius; i++) {
-        let q = clamp(px + axis * i, vec2<i32>(0), size - vec2<i32>(1));
+        let q = clamp(px + axis * i, vec2<i32>(0), max_px);
         let r = textureLoad(t_trace, q, 0);
-        let difference = abs(r.a - centre.a) / max(centre.a, 1e-6);
-        var same = 1.0 - smoothstep(0.015, 0.06, difference);
-        if (enhanced && r.a > 0.0) { same = same_water(q, r.a, here); }
+        if (r.a <= 0.0) { continue; }
+        var same: f32;
+        if (enhanced) {
+            let coord = f32(select(q.y, q.x, is_x)) + 0.5;
+            let wz = (base2 + step2 * coord + row2.z * r.a) / (base3 + step3 * coord + row3.z * r.a);
+            same = 1.0 - smoothstep(tol, 2.0 * tol, abs(wz - here_z));
+        } else {
+            let difference = abs(r.a - centre.a) / max(centre.a, 1e-6);
+            same = 1.0 - smoothstep(0.015, 0.06, difference);
+        }
         var tap = enhanced_kernel[u32(i + 6)];
         if (!enhanced) { tap = kernel[u32(i + 2)]; }
-        let w = tap * same * select(0.0, 1.0, r.a > 0.0);
+        let w = tap * same;
         sum += r.rgb * w;
         total += w;
     }
@@ -342,13 +411,19 @@ fn fs_accumulate(in: PuddleVertex) -> @location(0) vec4<f32> {
     let uv = clip_uv(before);
     if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) { return current; }
     // what this frame's rays see round the texel, on the same water
+    let distance = length(world - p.eye_time.xyz);
+    let tol = 0.05 + 0.004 * distance;
+    let inv_size = vec2<f32>(1.0) / fsize;
+    let row2 = inv_vp_row2();
+    let row3 = inv_vp_row3();
     var lo = current.rgb;
     var hi = current.rgb;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
+            if (x == 0 && y == 0) { continue; }
             let q = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
             let r = textureLoad(t_trace, q, 0);
-            if (r.a > 0.0 && same_water(q, r.a, world) > 0.5) {
+            if (r.a > 0.0 && same_water_z(q, r.a, world.z, tol, inv_size, row2, row3) > 0.5) {
                 lo = min(lo, r.rgb);
                 hi = max(hi, r.rgb);
             }
@@ -358,8 +433,6 @@ fn fs_accumulate(in: PuddleVertex) -> @location(0) vec4<f32> {
     let q = uv * fsize - vec2<f32>(0.5);
     let origin = vec2<i32>(floor(q));
     let fraction = fract(q);
-    let distance = length(world - p.eye_time.xyz);
-    let tol = 0.05 + 0.004 * distance;
     var sum = vec3<f32>(0.0);
     var total = 0.0;
     for (var y = 0; y < 2; y++) {
@@ -407,21 +480,32 @@ fn fs_resolve(in: PuddleVertex) -> @location(0) vec4<f32> {
     var sum = vec3<f32>(0.0);
     var total = 0.0;
     let enhanced = p.vehicle_info.w > 0.5;
-    var here = vec3<f32>(0.0);
+    let inv_size = vec2<f32>(1.0) / vec2<f32>(size);
+    let row2 = inv_vp_row2();
+    let row3 = inv_vp_row3();
+    var here_z = 0.0;
+    var tol = 0.05;
     if (enhanced) {
-        here = world_pos(in.uv, depth);
+        let here = world_pos(in.uv, depth);
+        here_z = here.z;
+        tol = 0.05 + 0.004 * length(here - p.eye_time.xyz);
     }
     for (var y = 0; y < 2; y++) {
         for (var x = 0; x < 2; x++) {
             let c = clamp(origin + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
             let r = textureLoad(t_trace, c, 0);
+            if (r.a <= 0.0) { continue; }
             let f = select(vec2<f32>(1.0) - fraction, fraction, vec2<bool>(x == 1, y == 1));
             // Bilateral upsampling keeps a half-size ray on its receiver. The full-size
             // material mask keeps reflections off kerbs, bus bodies and dry patches.
-            let difference = abs(r.a - depth) / max(depth, 1e-6);
-            var same = 1.0 - smoothstep(0.01, 0.04, difference);
-            if (enhanced && r.a > 0.0) { same = same_water(c, r.a, here); }
-            let w = f.x * f.y * same * select(0.0, 1.0, r.a > 0.0);
+            var same: f32;
+            if (enhanced) {
+                same = same_water_z(c, r.a, here_z, tol, inv_size, row2, row3);
+            } else {
+                let difference = abs(r.a - depth) / max(depth, 1e-6);
+                same = 1.0 - smoothstep(0.01, 0.04, difference);
+            }
+            let w = f.x * f.y * same;
             sum += r.rgb * w;
             total += w;
         }

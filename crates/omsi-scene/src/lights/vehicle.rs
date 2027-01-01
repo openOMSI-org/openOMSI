@@ -46,7 +46,11 @@ pub fn vehicle_lights(
         v.var(t).unwrap_or(0.0)
     };
     let mesh_xf = |def_index: usize| -> glam::Mat4 {
-        match ty.meshes.iter().position(|m| m.def_index == def_index) {
+        match ty
+            .meshes
+            .binary_search_by_key(&def_index, |m| m.def_index)
+            .ok()
+        {
             Some(i) => v.mesh_local_transform(i),
             None => v.body_rotation(),
         }
@@ -67,7 +71,12 @@ pub fn vehicle_lights(
     // and tail lamps are its own, see `omsi_sim::vehicle::CarRun`)
     for t in &v.trailers {
         let part_mesh_xf = |def_index: usize| -> glam::Mat4 {
-            match t.ty.meshes.iter().position(|m| m.def_index == def_index) {
+            match t
+                .ty
+                .meshes
+                .binary_search_by_key(&def_index, |m| m.def_index)
+                .ok()
+            {
                 Some(i) => t.mesh_local_transform(i),
                 None => t.body_rotation(),
             }

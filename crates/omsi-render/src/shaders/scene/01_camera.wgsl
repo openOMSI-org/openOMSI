@@ -118,12 +118,13 @@ fn near_player_vehicle(world: vec3<f32>) -> f32 {
 // door panes nearly opaque - outside the bus there was nothing of the kind. The box is the
 // one `inside_vehicle` uses; the part of the ray inside it is taken off the fogged distance.
 fn fog_distance(world: vec3<f32>) -> f32 {
-    let full = distance(world, camera.cam_pos.xyz);
+    return fog_distance_d(world, distance(world, camera.cam_pos.xyz));
+}
+
+fn fog_distance_d(world: vec3<f32>, full: f32) -> f32 {
     if (camera.inside_c.w < 0.5) {
         return full;
     }
-    let sh = camera.inside_a.w;
-    let ch = camera.inside_b.x;
     let to_local = fn_box_local(camera.cam_pos.xyz);
     let p1 = fn_box_local(world);
     let d = p1 - to_local;

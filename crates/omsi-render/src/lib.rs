@@ -329,6 +329,9 @@ pub struct Renderer {
     /// `Renderer::render_to_textures`): the per-mirror cull then tests only these
     /// instead of the whole scene, once per mirror.
     cull_restrict: Option<Vec<usize>>,
+    /// Prepared corona state reused across mirrors in one `render_to_textures` batch:
+    /// `(render_origin, camera_in_cab)` when `sun_glow` is off.
+    mirror_coronas_ready: Option<(DVec3, bool)>,
     _device_poller: Option<DevicePoller>,
     /// Vertex data of changed meshes (skinned people, the driver) waiting for the next
     /// picture. Keep the latest pose in its original allocation until upload.
@@ -744,7 +747,20 @@ impl Renderer {
         } else {
             &self.pass
         };
+        if f.enhanced && self.tone.enh_last.exposure[0] <= 0.0 {
+            return full;
+        }
+        let night_no_sun = f.enhanced
+            && !self.lights.cookies.has_active()
+            && self.tone.enh_last.sun[0].max(self.tone.enh_last.sun[1]) <= 1e-5
+            && self.tone.enh_last.moon_light[3] <= 0.5;
         if let Some((d, look)) = self.dry_shading.as_ref().zip(f.rainy) {
+            if night_no_sun && look == pipelines::dry::Look::Enhanced && !f.reflection_frame {
+                return d
+                    .get_night(&self.device, full, true)
+                    .or_else(|| d.ready_rainy(look, false))
+                    .unwrap_or(full);
+            }
             return d
                 .get_rainy(&self.device, full, look, f.reflection_frame)
                 .unwrap_or(full);
@@ -756,11 +772,16 @@ impl Renderer {
         if let Some((d, look)) = self.dry_shading.as_ref().zip(snowy) {
             return d.get_snowy(&self.device, full, look).unwrap_or(full);
         }
-        self.dry_shading
-            .as_ref()
-            .zip(f.dry)
-            .and_then(|(d, look)| d.get(&self.device, full, look, f.simple))
-            .unwrap_or(full)
+        if let Some((d, look)) = self.dry_shading.as_ref().zip(f.dry) {
+            if night_no_sun && look == pipelines::dry::Look::Enhanced {
+                return d
+                    .get_night(&self.device, full, false)
+                    .or_else(|| d.ready(look))
+                    .unwrap_or(full);
+            }
+            return d.get(&self.device, full, look, f.simple).unwrap_or(full);
+        }
+        full
     }
 
     fn prefill_pipelines(&self, f: &passes::FrameCtx) -> Option<&[wgpu::RenderPipeline; 6]> {

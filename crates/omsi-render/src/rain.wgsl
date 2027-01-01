@@ -434,7 +434,10 @@ fn drop_alpha(in: RainOutE) -> f32 {
     // a little brighter at the head (where the drop is now), and a long streak beaded: a
     // falling drop oscillates a few hundred times a second, its glint flickering on its way
     let f = clamp(in.uv.y / max(len, 1.0), 0.0, 1.0);
-    let beads = 1.0 + 0.22 * sin(in.uv.y * (0.35 + 0.3 * in.seed.x) + in.seed.x * 40.0) * smoothstep(12.0, 40.0, len);
+    var beads = 1.0;
+    if (len > 12.0) {
+        beads = 1.0 + 0.22 * sin(in.uv.y * (0.35 + 0.3 * in.seed.x) + in.seed.x * 40.0) * smoothstep(12.0, 40.0, len);
+    }
     return clamp(in.shape.z * across * along * mix(0.75, 1.0, f) * beads, 0.0, 1.0);
 }
 
@@ -460,20 +463,36 @@ fn crown_alpha(in: RainOutE) -> f32 {
     // the droplets the points fling off, on arcs out and up and back down
     var drops = 0.0;
     let fly = max(age - 0.14, 0.0);
-    let rad = max(0.07, px);
-    for (var i = 0u; i < 5u; i = i + 1u) {
-        let hi = hash4(u32(seed * 16777216.0) + i * 977u);
-        let vx = (hi.x * 2.0 - 1.0) * 2.4;
-        let vy = 2.2 + 2.2 * hi.y;
-        let q = vec2<f32>(sign(vx) * r * 0.9 + vx * fly, 0.5 * rise + vy * fly - 14.0 * fly * fly);
-        let a = (1.0 - smoothstep(rad - px, rad + px, length(uv - q))) * step(0.0, q.y) * step(0.05, fly);
-        drops = max(drops, a * (0.07 / rad) * (0.07 / rad) * step(hi.z, 0.8));
+    if (fly >= 0.05) {
+        let rad = max(0.07, px);
+        let rad_scale = (0.07 / rad) * (0.07 / rad);
+        let seed_base = u32(seed * 16777216.0);
+        for (var i = 0u; i < 5u; i = i + 1u) {
+            let hi = hash4(seed_base + i * 977u);
+            if (hi.z > 0.8) {
+                continue;
+            }
+            let vx = (hi.x * 2.0 - 1.0) * 2.4;
+            let vy = 2.2 + 2.2 * hi.y;
+            let q = vec2<f32>(sign(vx) * r * 0.9 + vx * fly, 0.5 * rise + vy * fly - 14.0 * fly * fly);
+            if (q.y < 0.0) {
+                continue;
+            }
+            let a = 1.0 - smoothstep(rad - px, rad + px, length(uv - q));
+            drops = max(drops, a * rad_scale);
+        }
     }
     return clamp(in.shape.z * max(crown, drops) * (1.0 - age * age), 0.0, 1.0);
 }
 
 fn veil_rain_alpha(in: RainOutE) -> f32 {
     let r = in.seed.y;
+    let sweep = in.uv.x;
+    let up = in.pos.z - camera.cam_pos.z;
+    let height = smoothstep(-3.0, 3.0, up) * (1.0 - smoothstep(0.08, 0.3, up / r));
+    if (in.shape.z * sweep * height < 0.002) {
+        return 0.0;
+    }
     let ring = in.seed.z;
     let d = in.pos - camera.cam_pos.xyz;
     let theta = atan2(d.y, d.x);
@@ -482,6 +501,8 @@ fn veil_rain_alpha(in: RainOutE) -> f32 {
     let fall = 7.0;
     // (the wind slants the streaks: so many metres sideways for each metre of fall)
     let slant = dot(rp.wind.xy, tang) / fall;
+    let theta_turn = theta * (1.0 / 6.2831853);
+    let slant_z = slant * in.pos.z;
     // Columns of streaks, a fixed angle apart (a few pixels) and a whole number of them to
     // the ring, so that its seam does not show; each column's drops fall at their own
     // speed, a streak a stretch of it.
@@ -490,7 +511,7 @@ fn veil_rain_alpha(in: RainOutE) -> f32 {
         let fj = f32(j);
         let cols = round((1400.0 + 216.0 * ring) * (1.0 + 0.37 * fj));
         let cw = 6.2831853 * r / cols;
-        let x = theta / 6.2831853 * cols - slant * in.pos.z / cw + 0.5 * fj;
+        let x = theta_turn * cols - slant_z / cw + 0.5 * fj;
         let ci = floor(x);
         let h = cell_hash(vec2<f32>(ci, 97.0 * fj + 13.0 * ring));
         let fx = fract(x) - 0.5 - (h.x - 0.5) * 0.4;
@@ -502,16 +523,6 @@ fn veil_rain_alpha(in: RainOutE) -> f32 {
         let across = 1.0 - smoothstep(0.06, 0.16, abs(fx));
         streaks = max(streaks, along * across * (0.4 + 0.6 * h.y));
     }
-    // the gusts sweep through it as a little denser sheets (at the full swing of 0.3 to 1.9 they
-    // stood in the sky as broad pale bands, sliding across it)
-    let sweep = in.uv.x;
-    // (thinned out towards the ground, where the panel meets it in a line, and above the
-    // horizon: the veil is the far rain seen edgewise along the ground - looked up at, its
-    // panels and their tops stood round the eye as a ring of grey sheets in the sky; what the
-    // rain takes from the view up there is its extinction, the fog's)
-    let up = in.pos.z - camera.cam_pos.z;
-    let height = smoothstep(-3.0, 3.0, up) * (1.0 - smoothstep(0.08, 0.3, up / r));
-    // (the streaks themselves: a flat grey under them read as a sheet of frosted glass)
     return clamp(in.shape.z * (0.12 + 0.88 * streaks) * sweep * height, 0.0, 1.0);
 }
 
@@ -519,18 +530,25 @@ fn veil_rain_alpha(in: RainOutE) -> f32 {
 // it, and the sun's - refracted forwards (a shower lit from behind shines) and, at 42 and
 // 51 degrees round the antisolar point, split into the rainbow's colours.
 fn rain_surround(to_eye: vec3<f32>, sun: f32) -> vec3<f32> {
-    let up = sh_irradiance(vec3<f32>(0.0, 0.0, 1.0)) / PI;
-    let down = sh_irradiance(vec3<f32>(0.0, 0.0, -1.0)) / PI;
-    // (a ball lens gathers the light of half the sky into the eye: a drop's streak is a
-    // little brighter than the overcast behind it - a silvery line - and much brighter
-    // than the street, the trees and the walls)
-    let l = mix(down, up, 0.8) * 1.0;
+    // Exact evaluation of mix(sh_irradiance((0,0,-1)), sh_irradiance((0,0,1)), 0.8) / PI.
+    let c0 = enh.sh[0].rgb * 0.282095;
+    let c2 = enh.sh[2].rgb * 0.488603;
+    let c6 = enh.sh[6].rgb * 0.630784;
+    let up = max(c0 + c2 + c6, vec3<f32>(0.0));
+    let down = max(c0 - c2 + c6, vec3<f32>(0.0));
+    let l = mix(down, up, 0.8) / PI;
+    if (sun <= 0.0 || max(enh.sun.r, enh.sun.g) < 1e-5) {
+        return l;
+    }
     let c = dot(-camera.sun_dir.xyz, to_eye);
     let forward = 0.85 * hg_phase(c, 0.82) + 0.15 / (4.0 * PI);
-    let a = degrees(acos(clamp(-c, -1.0, 1.0)));
-    let b1 = (a - vec3<f32>(42.3, 41.5, 40.7)) / 0.75;
-    let b2 = (a - vec3<f32>(50.3, 51.2, 52.4)) / 1.0;
-    let bow = exp(-b1 * b1) * 0.12 + exp(-b2 * b2) * 0.045;
+    var bow = vec3<f32>(0.0);
+    if (-c > 0.53 && -c < 0.82) {
+        let a = degrees(acos(clamp(-c, -1.0, 1.0)));
+        let b1 = (a - vec3<f32>(42.3, 41.5, 40.7)) / 0.75;
+        let b2 = (a - vec3<f32>(50.3, 51.2, 52.4)) / 1.0;
+        bow = exp(-b1 * b1) * 0.12 + exp(-b2 * b2) * 0.045;
+    }
     return l + enh.sun.rgb * sun * (forward + bow);
 }
 
@@ -548,15 +566,23 @@ fn fs_rain_enhanced(in: RainOutE) -> @location(0) vec4<f32> {
     if (a < 0.002) {
         discard;
     }
-    let to_eye = normalize(camera.cam_pos.xyz - in.pos);
-    var l = rain_surround(to_eye, precip_sun(in.pos));
+    let sunlit = max(enh.sun.r, enh.sun.g) >= 1e-5;
+    var to_eye = vec3<f32>(0.0, 0.0, 1.0);
+    if (sunlit || kind < 1.5) {
+        to_eye = normalize(camera.cam_pos.xyz - in.pos);
+    }
+    var sun_vis = 0.0;
+    if (sunlit) {
+        sun_vis = precip_sun(in.pos);
+    }
+    var l = rain_surround(to_eye, sun_vis);
     // (the lamps for the drops and the crowns alone: the veil's panels cover much of the
     // picture, and the lamps' light in the air is the fog's). A drop sends a lamp's light
     // every way - the glint of its surface, a small mirror ball, besides what it refracts on
     // forwards - so the streaks shine in a street lamp's light however the eye looks at
     // them, as rain is seen at night (`precip_light`'s flake lobe, less the light round it,
     // which `rain_surround` gives already)
-    if (kind < 1.5) {
+    if (kind < 1.5 && camera.light_grid.z > 0.0 && camera.light_grid.w >= 0.5) {
         let round = enh.fog_color.rgb / 0.9 + enh.sun.rgb * (0.25 / PI);
         l = max(precip_light(in.pos, to_eye, true) - round, vec3<f32>(0.0)) * 1.5 + l;
     }

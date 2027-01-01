@@ -47,9 +47,9 @@ fn view_pos(px: vec2<i32>) -> vec3<f32> {
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
     let c = clamp(px, vec2<i32>(0), size - vec2<i32>(1));
     let d = textureLoad(t_depth, c * ao_div(), 0);
+    let z = lin(d);
     let ndc = vec2<f32>((f32(c.x) + 0.5) / p.params.z * 2.0 - 1.0, 1.0 - (f32(c.y) + 0.5) / p.params.w * 2.0);
-    let h = p.inv_proj * vec4<f32>(ndc, d, 1.0);
-    return h.xyz / h.w;
+    return vec3<f32>((ndc.x + p.shift.x) * -z * p.inv_proj[0][0], (ndc.y + p.shift.y) * -z * p.inv_proj[1][1], z);
 }
 
 // view-space depth (negative, metres) of a raw depth value
@@ -257,31 +257,31 @@ fn project(v: vec3<f32>) -> vec2<f32> {
 fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(in.clip.xy);
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
-    let d0 = textureLoad(t_depth, px * ao_div(), 0);
-    let z0 = lin(d0);
+    let center = textureLoad(t_ao, px, 0);
+    let dist0 = center.g;
     // (the sky, and past the reach of the occlusion with all its window: nothing to blur)
-    if (d0 <= 0.0 || -z0 > (p.history.y + 0.5) / 0.9) {
-        return vec4<f32>(1.0, select(-z0, 60000.0, d0 <= 0.0), 0.0, 0.0);
+    if (dist0 >= 50000.0 || dist0 > (p.history.y + 0.5) / 0.9) {
+        return vec4<f32>(1.0, select(dist0, 60000.0, dist0 >= 50000.0), 0.0, 0.0);
     }
     // Without bounced light (every pipeline but the Enhanced one, and the Enhanced with the
     // bounce off) the blur is the plain 4x4 one: as cheap and as it always was.
     if (p.wide.z <= 0.0) {
         var sum0 = 0.0;
         var wsum0 = 0.0;
+        let tol0 = 0.3 + 0.02 * dist0;
         // 4x4 window: every rotation of the 4x4 pattern exactly once, and the depth weight keeps the occlusion from bleeding across an edge (a
         // relative tolerance: far surfaces are allowed a larger step)
         for (var y = -2; y <= 1; y = y + 1) {
             for (var x = -2; x <= 1; x = x + 1) {
                 let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
                 let tap = textureLoad(t_ao, c, 0);
-                let tol0 = 0.3 + 0.02 * abs(z0);
-                let w = select(0.0, 1.0, abs(tap.g + z0) < tol0);
+                let w = select(0.0, 1.0, abs(tap.g - dist0) < tol0);
                 sum0 = sum0 + tap.r * w;
                 wsum0 = wsum0 + w;
             }
         }
         let blurred0 = select(1.0, sum0 / wsum0, wsum0 > 0.0);
-        return vec4<f32>(select(1.0, blurred0, (bitcast<u32>(blurred0) & 0x7f800000u) != 0x7f800000u), select(-z0, 60000.0, d0 <= 0.0), 0.0, 0.0);
+        return vec4<f32>(select(1.0, blurred0, (bitcast<u32>(blurred0) & 0x7f800000u) != 0x7f800000u), dist0, 0.0, 0.0);
     }
     var sum = 0.0;
     var gi_sum = vec3<f32>(0.0);
@@ -294,13 +294,13 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     // hit standing as a square with a hard edge (#5511); with the half rim each of the
     // pattern's sixteen rotations weighs the same, so none of it shows. (A 7x7 tent is softer
     // still, but costs twice the taps: 0.3 ms more at 4K on an RTX 4060 Ti.)
-    let tol = 0.3 + 0.04 * abs(z0);
-    let gtol = 0.5 + 0.1 * abs(z0);
+    let tol = 0.3 + 0.04 * dist0;
+    let gtol = 0.5 + 0.1 * dist0;
     for (var y = -2; y <= 2; y = y + 1) {
         for (var x = -2; x <= 2; x = x + 1) {
             let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
             let tap = textureLoad(t_ao, c, 0);
-            let dz = abs(tap.g + z0);
+            let dz = abs(tap.g - dist0);
             if (x <= 1 && y <= 1) {
                 let w = 1.0 - smoothstep(0.5 * tol, tol, dz);
                 sum = sum + tap.r * w;
@@ -314,5 +314,5 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let blurred = select(1.0, sum / wsum, wsum > 0.0);
     let gi = select(vec3<f32>(0.0), gi_sum / gsum, gsum > 0.0);
     let pk = bounce_pack(gi);
-    return vec4<f32>(select(1.0, blurred, (bitcast<u32>(blurred) & 0x7f800000u) != 0x7f800000u), select(-z0, 60000.0, d0 <= 0.0), pk.x, pk.y);
+    return vec4<f32>(select(1.0, blurred, (bitcast<u32>(blurred) & 0x7f800000u) != 0x7f800000u), dist0, pk.x, pk.y);
 }

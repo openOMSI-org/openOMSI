@@ -101,14 +101,11 @@ fn vf_pixel_ray(at: vec2<f32>) -> vec4<f32> {
     let z = textureLoad(vf_depth, px, 0);
     let ndc = vec2<f32>(at.x / vf.size.x * 2.0 - 1.0, 1.0 - at.y / vf.size.y * 2.0);
     let c = camera.cam_pos.xyz;
-    let mid = vf.inv_view_proj * vec4<f32>(ndc, 0.5, 1.0);
-    let dir = normalize(mid.xyz / mid.w - c);
-    var len = -1.0;
-    if (z > 0.0) {
-        let h = vf.inv_view_proj * vec4<f32>(ndc, z, 1.0);
-        len = distance(h.xyz / h.w, c);
-    }
-    return vec4<f32>(dir, len);
+    let h = vf.inv_view_proj * vec4<f32>(ndc, select(0.5, z, z > 0.0), 1.0);
+    let delta = h.xyz / h.w - c;
+    let dist = length(delta);
+    let dir = delta / max(dist, 1e-6);
+    return vec4<f32>(dir, select(-1.0, dist, z > 0.0));
 }
 
 // A point in the player's vehicle box frame (the scene shader's `fn_box_local`).

@@ -126,12 +126,27 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         // of that file draw another paint, number and plate, the timetable's depot buses
         // leave the player's line of the ailists alone)
         if let Some(p) = cx.player.player.as_ref() {
-            let mine = omsi_sim::livery::PlayerLivery::of(&p.vehicle);
-            // (the random buses of the player's file draw another paint, number and plate)
-            t.sim.set_player_livery(Some(mine.clone()));
-            // (and the timetable's depot buses leave the player's line of the ailists alone)
-            if let Some(s) = cx.traffic.schedule.as_mut() {
-                if s.sim.player_bus.as_ref() != Some(&mine) {
+            let need_traffic = !t
+                .sim
+                .player_livery
+                .as_ref()
+                .is_some_and(|l| l.matches(&p.vehicle));
+            let need_schedule = cx.traffic.schedule.as_ref().is_some_and(|s| {
+                !s.sim
+                    .player_bus
+                    .as_ref()
+                    .is_some_and(|l| l.matches(&p.vehicle))
+            });
+            if need_traffic || need_schedule {
+                let mine = omsi_sim::livery::PlayerLivery::of(&p.vehicle);
+                if need_traffic && need_schedule {
+                    t.sim.set_player_livery(Some(mine.clone()));
+                    if let Some(s) = cx.traffic.schedule.as_mut() {
+                        s.sim.set_player_bus(Some(mine));
+                    }
+                } else if need_traffic {
+                    t.sim.set_player_livery(Some(mine));
+                } else if let Some(s) = cx.traffic.schedule.as_mut() {
                     s.sim.set_player_bus(Some(mine));
                 }
             }
@@ -255,36 +270,15 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         // (riding in an AI bus on foot, standing or seated: that bus is heard and drawn from inside, #1286)
         t.ridden = cx.people.on_foot.as_ref().and_then(|f| f.ridden_ai());
         let __t3 = Instant::now();
-        if let Some(a) = cx.sound.audio.as_ref().filter(|_| view_due) {
-            let street = cx
-                .weather
-                .weather
-                .as_ref()
-                .map(|w| street_condition(w, *cx.weather.wetness))
-                .unwrap_or(0.0);
-            // (a walker in the doorway: muffled by as much as the eyes are in, see `on_foot`)
-            let muffled = cx.view.cam.in_cab || cx.sound.foot_in.is_some_and(|w| w > 0.0);
-            // heard round the camera (the ear), not round the player's bus: a
-            // free camera following an AI bus lost its sound 250 m from the bus
-            let ear = cx
-                .view
-                .camera
-                .as_ref()
-                .map(|c| c.position)
-                .unwrap_or(center);
-            t.update_audio(
-                a,
-                ear,
-                street,
-                muffled || t.ridden.is_some(),
-                t.ridden,
+        if view_due {
+            update_traffic_audio(
+                t,
+                cx.sound,
+                cx.weather,
+                cx.view,
                 cx.common.settings.vol_ai,
+                center,
             );
-        } else if view_due {
-            // (no sound device: nobody takes them)
-            for c in &mut t.cars {
-                c.vehicle.drop_fired_sounds();
-            }
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::TrafficAudio,
@@ -292,6 +286,11 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         );
         let __t4 = Instant::now();
         t.camera = cx.view.camera.as_ref().map(|c| c.position);
+        t.drawn_behind = drawn_behind(
+            *cx.clock.paused,
+            cx.traffic.pipeline,
+            cx.clock.fixed_tick.behind(),
+        );
         // the view sync of the traffic: before the player and the people move, as the
         // cars that parked leave the traffic here (see `view_sync`)
         view_sync::sync(
@@ -305,6 +304,49 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             crate::profile_keys::ProfKey::TrafficSync,
             __t4.elapsed().as_secs_f64(),
         );
+    }
+}
+
+fn update_traffic_audio(
+    t: &mut crate::traffic::Traffic,
+    sound: &crate::SoundPart,
+    weather: &crate::WeatherPart,
+    view: &crate::ViewPart,
+    vol_ai: f32,
+    center: DVec3,
+) {
+    if let Some(a) = sound.audio.as_ref() {
+        let street = weather
+            .weather
+            .as_ref()
+            .map(|w| street_condition(w, *weather.wetness))
+            .unwrap_or(0.0);
+        // (a walker in the doorway: muffled by as much as the eyes are in, see `on_foot`)
+        let muffled = view.cam.in_cab || sound.foot_in.is_some_and(|w| w > 0.0);
+        // heard round the camera (the ear), not round the player's bus: a
+        // free camera following an AI bus lost its sound 250 m from the bus
+        let ear = view.camera.as_ref().map(|c| c.position).unwrap_or(center);
+        t.update_audio(
+            a,
+            ear,
+            street,
+            muffled || t.ridden.is_some(),
+            t.ridden,
+            vol_ai,
+        );
+    } else {
+        // (no sound device: nobody takes them)
+        for c in &mut t.cars {
+            c.vehicle.drop_fired_sounds();
+        }
+    }
+}
+
+fn drawn_behind(paused: bool, pipeline: &crate::sim_thread::Pipeline, behind: f32) -> f32 {
+    if paused {
+        0.0
+    } else {
+        pipeline.traffic_behind(behind)
     }
 }
 

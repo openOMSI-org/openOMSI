@@ -74,7 +74,6 @@ impl Renderer {
             && !f.xr_view
             && !f.eye_color
             && plan.msaa_prepass(self, f)
-            && !plan.presurface_prefill(self, f)
             && !self.shares_prepass_depth(f, plan);
         if want_mask {
             self.ensure_pane_depth(width, height);
@@ -107,7 +106,7 @@ impl Renderer {
         // depth before cutouts/blends saved more hidden shading than the pass cost.
         let msaa_prepass = plan.msaa_prepass(self, f);
         let presurface_prefill = plan.presurface_prefill(self, f);
-        // A discrete Vulkan GPU can keep the attachments between parts cheaply.
+        // Discrete Vulkan and DX12 adapters can keep the attachments between parts cheaply.
         // Leave small views, tile renderers and the extra HDR attachments alone.
         let mut parts = 1;
         if main_bundles.len() >= 2 && !cfg!(target_vendor = "apple") && !crate::gl_backend() {
@@ -123,12 +122,17 @@ impl Renderer {
                     .is_some_and(|p| p.current_num_threads() >= 4)
             {
                 let info = self.device.adapter_info();
-                if info.backend == wgpu::Backend::Vulkan
-                    && info.device_type == wgpu::DeviceType::DiscreteGpu
-                {
-                    parts = (plan.main_batches.len() / if f.with_overlays { 1100 } else { 500 })
+                if info.device_type == wgpu::DeviceType::DiscreteGpu {
+                    // On DX12, extra command lists increase submission and worker
+                    // cost. Split only the large window pass, and only in two.
+                    parts = match info.backend {
+                        wgpu::Backend::Dx12 if f.with_overlays => 2,
+                        wgpu::Backend::Vulkan => (plan.main_batches.len()
+                            / if f.with_overlays { 1000 } else { 500 })
                         .clamp(2, 5)
-                        .min(main_bundles.len());
+                        .min(main_bundles.len()),
+                        _ => 1,
+                    };
                 }
             }
         }
@@ -172,30 +176,37 @@ impl Renderer {
             .then_some(())
             .and(self.prefill_pipelines(f))
             .map(|pipes| (plan.prefill_batches(), pipes));
-        let masked = prefill.filter(|_| want_mask).and_then(|_| {
-            let (panes, cut) = plan.masked.as_ref()?;
-            let mask = self.pane_mask.as_ref()?;
-            let (_, view, bg) = self.pane_depth.as_ref()?;
-            let pass_encoder = lead.as_mut().unwrap_or(&mut *encoder);
-            let mut pass = pass_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("pane depth"),
-                color_attachments: &[],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0.0),
-                        store: wgpu::StoreOp::Store,
+        let masked = (prefill.is_some() || (presurface_prefill && targets.is_some()))
+            .then_some(())
+            .filter(|_| want_mask)
+            .and_then(|_| {
+                let (panes, cut) = plan.masked.as_ref()?;
+                let mask = self.pane_mask.as_ref()?;
+                let (_, view, bg) = self.pane_depth.as_ref()?;
+                let pass_encoder = lead.as_mut().unwrap_or(&mut *encoder);
+                let mut pass = pass_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("pane depth"),
+                    color_attachments: &[],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(0.0),
+                            store: wgpu::StoreOp::Store,
+                        }),
+                        stencil_ops: None,
                     }),
-                    stencil_ops: None,
-                }),
-                timestamp_writes: pass_timer(timers.set.as_ref(), &mut timers.timed, "pane depth"),
-                occlusion_query_set: None,
-                multiview_mask: None,
+                    timestamp_writes: pass_timer(
+                        timers.set.as_ref(),
+                        &mut timers.timed,
+                        "pane depth",
+                    ),
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+                encode_batches(&mut pass, scene, panes, |pipe| &mask.panes[pipe as usize]);
+                Some((&cut[..], &mask.prefill, bg))
             });
-            pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-            encode_batches(&mut pass, scene, panes, |pipe| &mask.panes[pipe as usize]);
-            Some((&cut[..], &mask.prefill, bg))
-        });
         let mut main_parts: Vec<wgpu::CommandEncoder> = Vec::new();
         {
             // The enhanced sky dome was meant to cover everything, so this used to clear to
@@ -353,22 +364,19 @@ impl Renderer {
         let Some(mask) = self.pane_mask.as_ref() else {
             return;
         };
-        if self
-            .pane_depth
-            .as_ref()
-            .is_some_and(|d| d.0 == (width, height))
-        {
+        let (pw, ph) = (width.div_ceil(2), height.div_ceil(2));
+        if self.pane_depth.as_ref().is_some_and(|d| d.0 == (pw, ph)) {
             return;
         }
         let texture = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("pane depth"),
             size: wgpu::Extent3d {
-                width,
-                height,
+                width: pw,
+                height: ph,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
-            sample_count: self.options.msaa,
+            sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: DEPTH_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
@@ -383,7 +391,7 @@ impl Renderer {
                 resource: wgpu::BindingResource::TextureView(&view),
             }],
         });
-        self.pane_depth = Some(((width, height), view, bg));
+        self.pane_depth = Some(((pw, ph), view, bg));
     }
 
     /// The sky dome (see sky.wgsl `vs_main`: it lies on the far plane and is tested against
@@ -553,6 +561,7 @@ impl Renderer {
                     &plan.msaa_safe_batches,
                     self.prefill_pipelines(f).unwrap(),
                 );
+                encode_masked(&mut pass, scene, masked);
                 section_stamp(&mut pass, prefill_timer, true);
             }
             if let Some((batches, pipes)) = prefill {
@@ -738,6 +747,7 @@ impl Renderer {
             let pipes = self.prefill_pipelines(f).unwrap();
             section_stamp(&mut pass, prefill_timer, false);
             self.encode_prefill(&mut pass, scene, f, &plan.msaa_safe_batches, pipes);
+            encode_masked(&mut pass, scene, masked);
             section_stamp(&mut pass, prefill_timer, true);
         } else if let Some((batches, pipes)) = prefill {
             section_stamp(&mut pass, prefill_timer, false);

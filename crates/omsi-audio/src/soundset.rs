@@ -564,8 +564,12 @@ impl SoundSet {
     }
 
     fn ctx(&self, engine: &AudioEngine) -> Ctx {
+        self.ctx_with_listener(engine, engine.listener_position())
+    }
+
+    fn ctx_with_listener(&self, engine: &AudioEngine, listener: Vec3) -> Ctx {
         Ctx {
-            listener: engine.listener_position(),
+            listener,
             headphones: engine.headphones(),
             now: engine.clock(),
             ..self.ctx_without_engine()
@@ -717,15 +721,16 @@ impl SoundSet {
         if !engine.enabled {
             return;
         }
+        let listener = engine.listener_position();
         // `[sound_maxcount]`: a pack too far is silent and not updated (0x74f224)
-        if !self.pack_heard(engine, object_to_world) {
+        if !self.pack_heard_at(engine, object_to_world, listener) {
             self.awaited.clear();
             return;
         }
         if !self.awaited.is_empty() {
             self.play_awaited(engine, var, object_to_world);
         }
-        let ctx = self.ctx(engine);
+        let ctx = self.ctx_with_listener(engine, listener);
         // (every variable the entries read, once)
         if self.vars.is_none() {
             let names = Self::index_vars(&mut self.sounds);
@@ -738,7 +743,7 @@ impl SoundSet {
         // (how near this object is among those sharing an `[onlyone]` sound)
         let only_one_key = if self.sounds.iter().any(|s| s.only_one.is_some()) {
             let at = object_to_world.transform_point3(Vec3::ZERO);
-            (at - ctx.listener).length() / only_one::pack_range(self.sounds.iter().map(|s| &s.def))
+            (at - ctx.listener).length() / self.pack.range
         } else {
             0.0
         };
@@ -760,13 +765,13 @@ impl SoundSet {
                     s.active_since = Some(ctx.now);
                 }
             }
-            let Some(clip) = s.clip.clone() else {
+            if s.clip.is_none() {
                 if let Some(o) = &mut s.only_one {
                     o.release();
                 }
                 continue;
-            };
-            let fired_by = if triggered {
+            }
+            let fired_by = if triggered && !triggers.is_empty() {
                 triggers.iter().find(|t| {
                     s.def
                         .triggers
@@ -783,7 +788,19 @@ impl SoundSet {
             // blinker with `[volume] 2` and a curve low at rest played at that low level, or
             // not at all - #1851, #611, #1268, #1311, #1515, #1900, #1418).
             let looping = !triggered && !s.def.no_loop;
-            let idle = s.voice.is_none_or(|id| !engine.is_playing(id));
+            // Idle one-shot sounds (untriggered, unplayed, non-looping, no `[onlyone]`) have
+            // no persistent state updated by `eval_with`: skip transforms, curves and params.
+            if !looping
+                && !s.def.is_loop
+                && !fired
+                && !rising
+                && s.voice.is_none()
+                && s.only_one.is_none()
+            {
+                continue;
+            }
+            let playing = s.voice.is_some_and(|id| engine.is_playing(id));
+            let idle = !playing;
             let gain_before = s.last_gain;
             if fired || rising || (looping && idle) {
                 s.last_gain = 1.0;
@@ -814,7 +831,6 @@ impl SoundSet {
                 // whether it plays after this update (Omsi.exe's +0x7c): a loop while it is
                 // heard; a one-shot started now, or still playing - one fired again unheard
                 // plays on (below), as does one whose volume has fallen
-                let playing = s.voice.is_some_and(|id| engine.is_playing(id));
                 let plays = if looping {
                     e.audible
                 } else {
@@ -828,13 +844,14 @@ impl SoundSet {
                     continue;
                 }
             }
-            if !triggered && !s.def.no_loop {
+            if looping {
                 let params = ctx.params(s, &e, true, object_to_world);
                 match (s.voice, e.audible) {
                     (Some(id), true) => {
-                        if engine.is_playing(id) {
+                        if playing {
                             engine.set_params(id, params);
                         } else {
+                            let clip = s.clip.as_ref().unwrap().clone();
                             s.voice = Some(engine.play_from_random_place(clip, params));
                         }
                     }
@@ -843,7 +860,10 @@ impl SoundSet {
                         engine.stop(id);
                         s.voice = None;
                     }
-                    (None, true) => s.voice = Some(engine.play_from_random_place(clip, params)),
+                    (None, true) => {
+                        let clip = s.clip.as_ref().unwrap().clone();
+                        s.voice = Some(engine.play_from_random_place(clip, params));
+                    }
                     (None, false) => {}
                 }
                 continue;
@@ -853,7 +873,7 @@ impl SoundSet {
             // moment it fired)
             // Fired again at a volume that is not heard - a door leaf bouncing back off its
             // stop hits it a second time, slowly - the hit that is playing plays on as it was.
-            if fired && !e.audible && s.voice.is_some_and(|id| engine.is_playing(id)) {
+            if fired && !e.audible && playing {
                 s.fired_curves = before;
                 s.last_gain = gain_before;
                 continue;
@@ -863,9 +883,10 @@ impl SoundSet {
                 if let Some(id) = s.voice {
                     engine.stop(id);
                 }
+                let clip = s.clip.as_ref().unwrap().clone();
                 s.voice = Some(engine.play(clip, params));
             } else if let Some(id) = s.voice {
-                if engine.is_playing(id) {
+                if playing {
                     engine.set_params(id, params);
                 } else {
                     s.voice = None;
@@ -1030,7 +1051,12 @@ impl SoundSet {
     /// `[sound_maxcount]`: say where this set is as a sound pack and whether it may be
     /// heard (see `crate::packs`); the sounds of one too far are stopped ("Stopped Sound
     /// ... too far", 0x750340). Its coupled parts are packs of their own.
-    fn pack_heard(&mut self, engine: &AudioEngine, object_to_world: &Mat4) -> bool {
+    fn pack_heard_at(
+        &mut self,
+        engine: &AudioEngine,
+        object_to_world: &Mat4,
+        listener: Vec3,
+    ) -> bool {
         // The user's vehicles go in at 0 (0x751398 with +0x26c): the sets made with `new`
         // are the bus the player drives (and one ridden in, heard from inside - the
         // nearest pack anyway). The others at their distance from the camera over their
@@ -1039,7 +1065,7 @@ impl SoundSet {
             0.0
         } else {
             let at = object_to_world.transform_point3(Vec3::ZERO);
-            (at - engine.listener_position()).length() / self.pack.range
+            (at - listener).length() / self.pack.range
         };
         let heard = engine.pack_heard(crate::packs::Pack {
             id: self.pack.id,
@@ -1326,84 +1352,12 @@ impl Ctx {
     }
 }
 
-/// How bright an outside sound comes into the cab through what is open (`open` as
-/// `Snd_OutsideVol`, 0..1): through closed doors and windows (0) only what is under some
-/// 500 Hz, with more open the corner rising (evenly in octaves) to the whole range, which
-/// is reached at 0.95 - from there on no filter at all.
-pub fn cab_lowpass_hz(open: f32) -> f32 {
-    const OPEN: f32 = 0.95;
-    if !(open < OPEN) {
-        return 0.0;
-    }
-    500.0 * (20_000.0f32 / 500.0).powf(open.max(0.0) / OPEN)
-}
-
-/// Whether an entry with `[viewpoint] vp` is heard in `view` (0x750462): when it names the
-/// view, names none, or is an outside sound of the player's bus heard from its cab while
-/// `Snd_OutsideVol` is over 0.01 (doors or a window open).
-fn passes(vp: i32, view: i32) -> bool {
-    vp == 0 || vp & view != 0 || (vp & 2 == 0 && view == 2 && outside_vol() > 0.01)
-}
-
-/// How far a walker is inside the player's bus (bits of an f32; NaN: nobody walking about
-/// it, see [`set_cab_amount`]).
-static CAB_AMOUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x7fc0_0000);
-
-/// How far a walker's eyes are inside the player's bus (0..1), or None while nobody walks
-/// about it (the camera is then in a cab or not, as the views say). While it is given the
-/// player's bus is heard by that much from inside ([`SoundSet::set_inside_amount`]) and
-/// the traffic's sets heard from a cab (`set_muffled`) are only as muffled as that.
-pub fn set_cab_amount(v: Option<f32>) {
-    let v = match v {
-        Some(x) if x > 0.0 => x.min(1.0),
-        Some(_) => 0.0,
-        None => f32::NAN,
-    };
-    CAB_AMOUNT.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
-}
-
-/// What [`set_cab_amount`] was given last.
-pub fn walker_cab_amount() -> Option<f32> {
-    let v = f32::from_bits(CAB_AMOUNT.load(std::sync::atomic::Ordering::Relaxed));
-    (!v.is_nan()).then_some(v)
-}
-
-/// How muffled a cab makes the traffic: all the way unless a walker is on the way in.
-fn cab_amount() -> f32 {
-    walker_cab_amount().unwrap_or(1.0)
-}
-
-static MASTER_VOLUME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
-
-pub fn set_master_volume(v: f32) {
-    MASTER_VOLUME.store(
-        v.clamp(0.0, 1.0).to_bits(),
-        std::sync::atomic::Ordering::Relaxed,
-    );
-}
-
-fn master_volume() -> f32 {
-    f32::from_bits(MASTER_VOLUME.load(std::sync::atomic::Ordering::Relaxed)).max(1.0e-3)
-}
-
-/// `Snd_OutsideVol` of the player's bus (bits of an f32): Omsi.exe's 0x859a04, 1 while the
-/// player has no vehicle.
-static OUTSIDE_VOL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
-
-/// Set the player's bus's `Snd_OutsideVol` (0 for a bus whose scripts never write it), or
-/// `None` without a bus of one's own.
-pub fn set_outside_open(v: Option<f32>) {
-    let v = match v {
-        Some(x) if x.is_finite() => x,
-        Some(_) => 0.0,
-        None => 1.0,
-    };
-    OUTSIDE_VOL.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
-}
-
-pub(crate) fn outside_vol() -> f32 {
-    f32::from_bits(OUTSIDE_VOL.load(std::sync::atomic::Ordering::Relaxed))
-}
+mod globals;
+pub(crate) use self::globals::outside_vol;
+use self::globals::{cab_amount, master_volume, passes};
+pub use self::globals::{
+    cab_lowpass_hz, set_cab_amount, set_master_volume, set_outside_open, walker_cab_amount,
+};
 
 #[cfg(test)]
 mod tests;

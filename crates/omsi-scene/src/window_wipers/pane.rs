@@ -16,6 +16,16 @@ pub(super) struct PaneStep {
 }
 
 impl Film {
+    /// True when a liquid pane is dry, unwiped, has no drops, and receives no rain or washer.
+    pub(super) fn is_dry_idle(&self, liquid: bool, falling: f32, washer: f32) -> bool {
+        liquid
+            && falling <= 0.0
+            && washer <= 0.0
+            && !self.local
+            && self.unwiped <= 0.0
+            && self.drops.is_idle()
+    }
+
     /// Rain, snow, the washer and the air on the pane over the step: how wet it gets, the
     /// water running down it and its drops. Returns what pulls at the water.
     pub(super) fn soak(
@@ -140,6 +150,9 @@ impl Film {
             let travel = previous[0]
                 .distance(current[0])
                 .max(previous[1].distance(current[1]));
+            if travel < 1e-5 {
+                continue;
+            }
             // (steps narrower than the blade, so the water it pushes up at its ends
             // stays one ridge and does not settle as a comb of separate blobs; but
             // no narrower than a cell of this pane's grid — a finer step cannot be

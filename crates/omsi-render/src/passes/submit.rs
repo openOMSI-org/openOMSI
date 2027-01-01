@@ -16,12 +16,17 @@ impl Renderer {
     ) -> Option<ShadowResult> {
         let pool = self.encoding_pool.as_deref()?;
         if !f.with_overlays
-            || f.masked_frame
             || f.projection.is_some()
-            || plan.main_batches.len() < 2000
+            || plan.main_batches.len() < 500
             || pool.current_num_threads() < 4
-            || self.device.adapter_info().backend != wgpu::Backend::Vulkan
             || pool.current_thread_index().is_some()
+        {
+            return None;
+        }
+        let info = self.device.adapter_info();
+        if info.backend != wgpu::Backend::Vulkan
+            && !(info.backend == wgpu::Backend::Dx12
+                && info.device_type == wgpu::DeviceType::DiscreteGpu)
         {
             return None;
         }

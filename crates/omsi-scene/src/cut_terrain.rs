@@ -113,6 +113,7 @@ impl World {
         }
         let t1 = std::time::Instant::now();
         self.decode_wanted_textures(prepared);
+        self.batch_tile_splines(prepared);
         ((t1 - t0).as_secs_f64(), t1.elapsed().as_secs_f64())
     }
 

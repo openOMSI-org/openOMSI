@@ -2,6 +2,30 @@
 
 use super::*;
 
+/// Build the centre ray plus up to two concentric rings on the stack (no heap allocations).
+fn cone_rays(dir: Vec3, spread: f32) -> ([Vec3; 25], usize) {
+    let mut dirs = [Vec3::ZERO; 25];
+    dirs[0] = dir;
+    if spread <= 0.0 {
+        return (dirs, 1);
+    }
+    let right = Vec3::new(-dir.y, dir.x, 0.0).normalize_or_zero();
+    let up = dir.cross(right).normalize_or_zero();
+    let mut out = 1usize;
+    for ring in 1..=2 {
+        let r = spread * ring as f32;
+        let n = 8 * ring;
+        for k in 0..n {
+            let (s, c) = (k as f32 / n as f32 * std::f32::consts::TAU).sin_cos();
+            dirs[out] = (dir + right * (c * r) + up * (s * r)).normalize();
+            out += 1;
+        }
+    }
+    (dirs, 3)
+}
+
+const RING_RANGES: [std::ops::Range<usize>; 3] = [0..1, 1..9, 9..25];
+
 /// The `[mouseevent]` mesh a ray picks, and whether the ray through the cursor itself found
 /// it (not the rings around it). `reach`: how far along the ray through the cursor and along
 /// the rings a switch may be and still be reached ([`Reach`]).
@@ -14,27 +38,12 @@ pub(crate) fn pick_in(
     outside: bool,
 ) -> Option<(usize, bool)> {
     let o = (origin - vehicle.position).as_vec3();
-    let right = Vec3::new(-dir.y, dir.x, 0.0).normalize_or_zero();
-    let up = dir.cross(right).normalize_or_zero();
-    let mut rings: Vec<Vec<Vec3>> = vec![vec![dir]];
-    if spread > 0.0 {
-        for ring in 1..=2 {
-            let r = spread * ring as f32;
-            let n = 8 * ring;
-            rings.push(
-                (0..n)
-                    .map(|k| {
-                        let a = k as f32 / n as f32 * std::f32::consts::TAU;
-                        (dir + right * (a.cos() * r) + up * (a.sin() * r)).normalize()
-                    })
-                    .collect(),
-            );
-        }
-    }
+    let body_rot = vehicle.body_rotation();
+    let (ray_buf, ring_count) = cone_rays(dir, spread);
     // The same broad-phase applies to every ring. A large cockpit can contain
     // hundreds of meshes; calculating their posed transforms three times made
     // hovering over its controls needlessly expensive.
-    let candidates: Vec<(usize, glam::Mat4, Vec<u32>)> = vehicle
+    let candidates: Vec<(usize, glam::Mat4, f32, Vec<u32>)> = vehicle
         .ty
         .meshes
         .iter()
@@ -47,24 +56,14 @@ pub(crate) fn pick_in(
             {
                 return None;
             }
-            let xf = vehicle.mesh_local_transform(i);
+            let xf = vehicle.mesh_transform_with_rotation(i, body_rot);
             if !ray_may_hit(&vehicle.ty, i, &xf, o, dir, spread * 2.2) {
                 return None;
             }
             let tris = omsi_geometry::cone_triangles(o, dir, spread * 2.0 + 1e-4, &vm.data, &xf);
-            (!tris.is_empty()).then_some((i, xf, tris))
-        })
-        .collect();
-    for (ring, dirs) in rings.iter().enumerate() {
-        let limit = reach.limit(ring);
-        // Collect every hit in this ring, then among surfaces within a depth band of the
-        // nearest prefer the mesh whose centre the ray aims at. Aachen ibox D10/D11/D12 are
-        // tilted, overlap by ~6 mm, and sit ~16 mm apart along Z - a 2 mm depth-only pick
-        // let backspace (D10) steal digit 0 (D11) whenever both boxes were hit.
-        let mut hits: Vec<(f32, f32, usize)> = Vec::new();
-        for (i, xf, tris) in &candidates {
-            let (i, xf) = (*i, *xf);
-            let vm = &vehicle.ty.meshes[i];
+            if tris.is_empty() {
+                return None;
+            }
             let lateral = vehicle
                 .ty
                 .mesh_bounds
@@ -75,9 +74,26 @@ pub(crate) fn pick_in(
                     (p - dir * along).length_squared()
                 })
                 .unwrap_or(0.0);
-            for d in dirs {
-                if let Some(t) =
-                    omsi_geometry::ray_triangles(o, *d, &vm.data, &xf, tris).filter(|&t| t <= limit)
+            Some((i, xf.inverse(), lateral, tris))
+        })
+        .collect();
+    if candidates.is_empty() {
+        return None;
+    }
+    // Collect every hit in the ring and prefer the mesh whose centre lies closest to the
+    // ray (`lateral`): on tilted/overlapping controls (such as Aachen's ibox D10/D11/D12
+    // keypad, where backspace sits right beside digit 0), pure hit distance let a neighbour
+    // steal the click.
+    let mut hits: Vec<(f32, f32, usize)> = Vec::new();
+    for ring in 0..ring_count {
+        let dirs = &ray_buf[RING_RANGES[ring].clone()];
+        let limit = reach.limit(ring);
+        hits.clear();
+        for &(i, inv, lateral, ref tris) in &candidates {
+            let vm = &vehicle.ty.meshes[i];
+            for &d in dirs {
+                if let Some(t) = omsi_geometry::ray_triangles_inv(o, d, &vm.data, &inv, tris)
+                    .filter(|&t| t <= limit)
                 {
                     hits.push((t, lateral, i));
                 }
@@ -261,6 +277,7 @@ pub(crate) fn pick_html_in(
         return None;
     }
     let o = (origin - vehicle.position).as_vec3();
+    let body_rot = vehicle.body_rotation();
     let mut best: Option<(f32, usize, f32, f32)> = None;
     for (i, vm) in vehicle.ty.meshes.iter().enumerate() {
         if !vehicle.mesh_props[i].visible {
@@ -275,7 +292,7 @@ pub(crate) fn pick_html_in(
         {
             continue;
         }
-        let xf = vehicle.mesh_local_transform(i);
+        let xf = vehicle.mesh_transform_with_rotation(i, body_rot);
         if !ray_may_hit(&vehicle.ty, i, &xf, o, dir, 0.0) {
             continue;
         }
@@ -315,29 +332,17 @@ pub(crate) fn pick_trailer_in(
     reach: Reach,
     outside: bool,
 ) -> Option<((usize, usize), bool)> {
-    let right = Vec3::new(-dir.y, dir.x, 0.0).normalize_or_zero();
-    let up = dir.cross(right).normalize_or_zero();
-    let mut rings: Vec<Vec<Vec3>> = vec![vec![dir]];
-    if spread > 0.0 {
-        for ring in 1..=2 {
-            let r = spread * ring as f32;
-            let n = 8 * ring;
-            rings.push(
-                (0..n)
-                    .map(|k| {
-                        let a = k as f32 / n as f32 * std::f32::consts::TAU;
-                        (dir + right * (a.cos() * r) + up * (a.sin() * r)).normalize()
-                    })
-                    .collect(),
-            );
-        }
+    if vehicle.trailers.is_empty() {
+        return None;
     }
-    let candidates: Vec<(usize, usize, glam::Mat4, Vec<u32>)> = vehicle
+    let (ray_buf, ring_count) = cone_rays(dir, spread);
+    let candidates: Vec<(usize, usize, Vec3, glam::Mat4, f32, Vec<u32>)> = vehicle
         .trailers
         .iter()
         .enumerate()
         .flat_map(|(ti, trailer)| {
             let o = (origin - trailer.position).as_vec3();
+            let t_rot = trailer.body_rotation();
             trailer
                 .ty
                 .meshes
@@ -351,38 +356,48 @@ pub(crate) fn pick_trailer_in(
                     {
                         return None;
                     }
-                    let xf = trailer.mesh_local_transform(i);
+                    let xf = trailer.mesh_transform_with_rotation(i, t_rot);
                     if !ray_may_hit(&trailer.ty, i, &xf, o, dir, spread * 2.2) {
                         return None;
                     }
                     let tris =
                         omsi_geometry::cone_triangles(o, dir, spread * 2.0 + 1e-4, &vm.data, &xf);
-                    (!tris.is_empty()).then_some((ti, i, xf, tris))
+                    if tris.is_empty() {
+                        return None;
+                    }
+                    let lateral = trailer
+                        .ty
+                        .mesh_bounds
+                        .get(i)
+                        .map(|&(c, _)| {
+                            let p = xf.transform_point3(c) - o;
+                            let along = p.dot(dir);
+                            (p - dir * along).length_squared()
+                        })
+                        .unwrap_or(0.0);
+                    Some((ti, i, o, xf.inverse(), lateral, tris))
                 })
         })
         .collect();
-    for (ring, dirs) in rings.iter().enumerate() {
+    if candidates.is_empty() {
+        return None;
+    }
+    // Collect every hit in the ring and prefer the mesh whose centre lies closest to the
+    // ray (`lateral`): on tilted/overlapping controls (such as Aachen's ibox D10/D11/D12
+    // keypad, where backspace sits right beside digit 0), pure hit distance let a neighbour
+    // steal the click.
+    let mut hits: Vec<(f32, f32, usize)> = Vec::new();
+    let mut id_of: Vec<(usize, usize)> = Vec::new();
+    for ring in 0..ring_count {
+        let dirs = &ray_buf[RING_RANGES[ring].clone()];
         let limit = reach.limit(ring);
-        let mut hits: Vec<(f32, f32, usize)> = Vec::new();
-        let mut id_of: Vec<(usize, usize)> = Vec::new();
-        for (ti, i, xf, tris) in &candidates {
-            let (ti, i, xf) = (*ti, *i, *xf);
-            let trailer = &vehicle.trailers[ti];
-            let o = (origin - trailer.position).as_vec3();
-            let vm = &trailer.ty.meshes[i];
-            let lateral = trailer
-                .ty
-                .mesh_bounds
-                .get(i)
-                .map(|&(c, _)| {
-                    let p = xf.transform_point3(c) - o;
-                    let along = p.dot(dir);
-                    (p - dir * along).length_squared()
-                })
-                .unwrap_or(0.0);
-            for d in dirs {
-                if let Some(t) =
-                    omsi_geometry::ray_triangles(o, *d, &vm.data, &xf, tris).filter(|&t| t <= limit)
+        hits.clear();
+        id_of.clear();
+        for &(ti, i, o, inv, lateral, ref tris) in &candidates {
+            let vm = &vehicle.trailers[ti].ty.meshes[i];
+            for &d in dirs {
+                if let Some(t) = omsi_geometry::ray_triangles_inv(o, d, &vm.data, &inv, tris)
+                    .filter(|&t| t <= limit)
                 {
                     let id = id_of.len();
                     id_of.push((ti, i));

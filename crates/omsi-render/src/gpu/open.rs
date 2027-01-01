@@ -1299,6 +1299,7 @@ impl Renderer {
             encoding_pool: build_encoding_pool(worker_limit).map(std::sync::Arc::new),
             behind_times: Default::default(),
             cull_restrict: None,
+            mirror_coronas_ready: None,
             pending_meshes: Default::default(),
             pending_skin: Default::default(),
             skin_pipelines: std::cell::OnceCell::new(),

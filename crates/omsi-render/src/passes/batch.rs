@@ -5,12 +5,15 @@ use super::*;
 use crate::pipelines::dry::{Look, Weather};
 use crate::vehicle_dirt::DirtReach;
 
+mod counts;
 mod dashboard;
 mod depth_plan;
 mod order;
+mod range_clip;
 
 use depth_plan::{Depth, prepass_items};
 use order::sort_blended_draws;
+use range_clip::{RangeClip, RangeView};
 
 /// The batches of the camera's passes (the shadow casters' are planned apart, see
 /// `plan_draws`).
@@ -126,15 +129,18 @@ pub(crate) fn warn_invalid_material(mesh: usize, slot: u32, mat_id: usize) {
 // the depth prepass: opaque and alpha-tested, single-sampled
 type MaskedPrefill = Option<(Vec<Batch>, Vec<Batch>)>;
 
-/// The surfaces' covered ground pixels committed to depth, before the normal phase.
+/// Commit covered ground to depth after surface composition, before normal
+/// scenery. Doing this earlier rejects authored road overlaps and on-surface rails.
 fn surface_depth_items(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
+    view: Option<&RangeView>,
     items: &mut Vec<DrawItem>,
 ) {
     for &(i, _, _) in visible {
         let inst = &scene.instances[i];
+        let clip = RangeClip::for_instance(view, scene, i, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -147,6 +153,7 @@ fn surface_depth_items(
                 mat.transmap.is_some(),
                 mat.no_z_check,
             ) || exclude_texture.is_some_and(|t| mat.uses_texture(t))
+                || clip.as_ref().is_some_and(|c| c.outside(ri, mat))
             {
                 continue;
             }
@@ -173,6 +180,7 @@ fn surface_depth_items(
 fn opaque_items(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
+    view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
     dirt: &DirtReach,
     look: Look,
@@ -189,7 +197,8 @@ fn opaque_items(
         let soiled = dirt.on(inst);
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
-        let unlit = unlit_code(scene, inst, unlit_set);
+        let unlit = unlit_code(scene, i, inst, unlit_set);
+        let clip = RangeClip::for_instance(view, scene, i, inst);
         for (ri, (_, _, slot)) in scene.seen_ranges(inst, z).iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -203,6 +212,9 @@ fn opaque_items(
             }
             // a render target cannot be sampled while being drawn into (mirror glass, or a reflection map of it)
             if exclude_texture.is_some_and(|t| mat.uses_texture(t)) {
+                continue;
+            }
+            if clip.as_ref().is_some_and(|c| c.outside(ri, mat)) {
                 continue;
             }
             let plain = plain_material(kind, mat, look);
@@ -228,6 +240,7 @@ fn opaque_items_parts(
     pool: Option<&rayon::ThreadPool>,
     scene: &Scene,
     visible: &[(usize, f32, bool)],
+    view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
     dirt: &DirtReach,
     look: Look,
@@ -243,6 +256,7 @@ fn opaque_items_parts(
         return opaque_items(
             scene,
             visible,
+            view,
             exclude_texture,
             dirt,
             look,
@@ -257,6 +271,7 @@ fn opaque_items_parts(
         opaque_items(
             scene,
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
+            view,
             exclude_texture,
             dirt,
             look,
@@ -276,6 +291,7 @@ fn opaque_items_parts(
 fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
+    view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
     frost_on: bool,
     dirt: &DirtReach,
@@ -289,13 +305,14 @@ fn blended_items(
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
         let soiled = dirt.on(inst);
-        let unlit = unlit_code(scene, inst, unlit_set);
+        let unlit = unlit_code(scene, i, inst, unlit_set);
         let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
         let target = if rank == 2 {
             &mut *cab_items
         } else {
             &mut *items
         };
+        let clip = RangeClip::for_instance(view, scene, i, inst);
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -354,6 +371,9 @@ fn blended_items(
             } else {
                 kind
             };
+            if clip.as_ref().is_some_and(|c| c.outside(ri, mat)) {
+                continue;
+            }
             let plain = plain_material(kind, mat, look);
             let (dirt, bias) = (dirt_draw(plain, soiled), instance_depth_bias(inst, mat));
             let pipe = pipe_code(kind, plain, dirt, cull, bias);
@@ -375,6 +395,34 @@ fn blended_items(
     }
 }
 
+fn commit_surface_depth(
+    scene: &Scene,
+    by_phase: &[Vec<(usize, f32, bool)>; RenderPhase::COUNT],
+    exclude_texture: Option<TextureId>,
+    range_view: Option<&RangeView>,
+    items: &mut Vec<DrawItem>,
+    list: &mut Vec<u32>,
+    main_batches: &mut Vec<Batch>,
+) {
+    // Commit surface depth before `BeforeNormal`, otherwise cutout bushes
+    // below a bridge repaint its asphalt.
+    items.clear();
+    for v in &by_phase[..RenderPhase::BeforeNormal as usize] {
+        surface_depth_items(scene, v, exclude_texture, range_view, items);
+    }
+    batch_items(scene, items, true, list, main_batches);
+}
+
+fn panes_dry_flags(f: &FrameCtx, weather: Weather) -> [bool; 2] {
+    // (only these sets have the panes' own shading, `simple_pane`)
+    let own_panes = f.enhanced || matches!(weather, Weather::Dry | Weather::Rain);
+    if own_panes {
+        panes_dry(f.lighting.wetness, f.lighting.condensation)
+    } else {
+        [false; 2]
+    }
+}
+
 impl Renderer {
     /// The batches of the depth prepass and of the main pass, appended to the draw list.
     pub(crate) fn batch_draws(
@@ -384,6 +432,7 @@ impl Renderer {
         visible: &[(usize, f32, bool)],
         mut draw_list: Vec<u32>,
     ) -> DrawPlan {
+        let range_view = RangeClip::view(f);
         let list = &mut draw_list;
         list.reserve(visible.len() * 3);
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on || self.prefills(f));
@@ -392,12 +441,7 @@ impl Renderer {
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt = &DirtReach::new(&self.vehicle_dirt.list.borrow(), f.lighting.wetness > 0.0);
         let main_set = self.main_pass(f);
-        // (only these sets have the panes' own shading, `simple_pane`)
-        let own_panes = f.enhanced || matches!(main_set.weather, Weather::Dry | Weather::Rain);
-        let panes_dry = match own_panes {
-            true => panes_dry(f.lighting.wetness, f.lighting.condensation),
-            false => [false; 2],
-        };
+        let panes_dry = panes_dry_flags(f, main_set.weather);
         let own = f.lighting.inside.map(|v| v.0);
         let dry_panes = |inst: &Instance, mat: &Material| {
             panes_dry[(own != Some(inst.origin)) as usize]
@@ -418,7 +462,7 @@ impl Renderer {
             by_phase[effective_render_phase(inst) as usize].push(entry);
         }
         let deferred = has_presurface && f.enhanced;
-        let pool = self.encoding_pool.as_deref();
+        let pool = f.pool(self.encoding_pool.as_deref());
         // Both depth and colour consume the same view's depth bands. Build them
         // only if a pass actually needs them, once even with parallel planning.
         let depth_bands = std::sync::OnceLock::new();
@@ -446,10 +490,8 @@ impl Renderer {
         // Keep mesh/material order here: an excavation's floor is drawn before its
         // invisible cover writes depth. Sorting its blended cover after the terrain
         // leaves the terrain's colour in place even though the cover writes depth.
-        // The prepass's batches are planned beside the main pass's on a worker - or by this
-        // thread itself when it is done with the main pass first and no worker has taken
-        // them up yet: it never waits for a job no one started (a worker the system had not
-        // got round to held up the whole frame).
+        // A worker or the caller takes the prepass, whichever reaches it first, so a
+        // slow-starting OS worker thread never stalls the whole frame waiting for prepass.
         let prepass_found = std::sync::Mutex::new(None);
         let prepass_taken = std::sync::atomic::AtomicBool::new(!prepass_on);
         let take_prepass = || {
@@ -469,16 +511,12 @@ impl Renderer {
             let mut items = Vec::new();
             let mut presurface = 0;
             let mut terrain = 0..0;
-            // OMSI draws each authored world phase as its own opaque/cutout pass followed
-            // by that phase's blended draws. Keeping the phase boundary here lets later
-            // surface markings compose over spline blends without changing the depth test.
-            // The blended draws of the scenery that comes after the map's own objects
-            // (`[rendertype]` 3 and 4) are sorted with the normal phase's, far to near,
-            // after the opaque draws of all three: a vehicle's panes write depth (unless
-            // its model says `[matl_noZwrite]`), so a bus shelter of `[rendertype] 4`
-            // drawn after the bus failed the depth test behind its windows - and with the
-            // depth prefilled, the houses behind the shelter were already gone, so the
-            // windows showed the sky's colour in its shape, white (Aachen, Grundorf: #2852).
+            // OMSI draws each authored world phase (`[rendertype]` 3/4, `[matl_noZwrite]`)
+            // as its own opaque/cutout pass followed by its blended pass, so surface
+            // markings compose over spline blends without changing the depth test.
+            // Share the late phases' far-to-near sort: sorting a shelter separately after
+            // depth-writing bus glass left windows showing the sky's white colour in its
+            // shape (Aachen, Grundorf: #2852).
             let late_blend =
                 |p: RenderPhase| matches!(p, RenderPhase::Normal | RenderPhase::AfterNormal);
             let mut late_blended: Vec<usize> = Vec::new();
@@ -487,17 +525,16 @@ impl Renderer {
                 if phase == RenderPhase::Terrain {
                     presurface = main_batches.len();
                 }
-                // Finish surface composition before committing the fully covered ground
-                // pixels to depth. Doing this in the global prepass (or while blending
-                // each spline) would reject authored road overlaps and on-surface rails.
-                // Later scenery must still be occluded by the solid part of the road:
-                // otherwise cutout bushes below a bridge repaint its asphalt.
                 if phase == RenderPhase::BeforeNormal {
-                    items.clear();
-                    for v in &by_phase[..RenderPhase::BeforeNormal as usize] {
-                        surface_depth_items(scene, v, exclude_texture, &mut items);
-                    }
-                    batch_items(scene, &mut items, true, list, main_batches);
+                    commit_surface_depth(
+                        scene,
+                        &by_phase,
+                        exclude_texture,
+                        range_view.as_ref(),
+                        &mut items,
+                        list,
+                        main_batches,
+                    );
                 }
                 let visible = &by_phase[phase as usize];
                 let opaque_from = main_batches.len();
@@ -507,6 +544,7 @@ impl Renderer {
                     pool,
                     scene,
                     visible,
+                    range_view.as_ref(),
                     exclude_texture,
                     dirt,
                     look,
@@ -547,6 +585,7 @@ impl Renderer {
                 blended_items(
                     scene,
                     keyed,
+                    range_view.as_ref(),
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt,
@@ -735,7 +774,11 @@ impl Renderer {
                 if inst.surface {
                     return None;
                 }
-                let (c, r) = Self::bounding_sphere(scene, inst);
+                let (c, r) = if scene.cache_bounds {
+                    scene.view_spheres[i]
+                } else {
+                    Self::bounding_sphere(scene, inst)
+                };
                 Some((inst.origin, (c - cam_rel).length() - r))
             }))
         };
@@ -786,166 +829,6 @@ impl Renderer {
         // can put display glass between two text rows; keep the model's creation order.
         sort_blended_draws(&mut keyed, |i| scene.instances[i].draw_order);
         keyed
-    }
-
-    /// OMSI_PROFILE: the frame's counts, and every ten seconds what each asset costs.
-    pub(crate) fn count_draws(
-        &mut self,
-        scene: &Scene,
-        with_overlays: bool,
-        visible: &[(usize, f32, bool)],
-        plan: &DrawPlan,
-        shadow_batches: &[Vec<Batch>; SHADOW_LISTS],
-        timer_view: usize,
-    ) {
-        let DrawPlan {
-            main_batches,
-            prepass_batches,
-            main_draws,
-            ..
-        } = plan;
-        let visible_count = visible.len();
-        if self.profiling && timer_view >= 2 {
-            let keys = if timer_view == 2 {
-                [
-                    "left eye pictures",
-                    "left eye visible meshes",
-                    "left eye main batches",
-                    "left eye blended draws",
-                    "left eye main ktris",
-                    "left eye prepass ktris",
-                ]
-            } else {
-                [
-                    "right eye pictures",
-                    "right eye visible meshes",
-                    "right eye main batches",
-                    "right eye blended draws",
-                    "right eye main ktris",
-                    "right eye prepass ktris",
-                ]
-            };
-            let tris = |bs: &[Batch]| {
-                bs.iter()
-                    .map(|b| b.count as f64 / 3.0 * b.instances.len() as f64)
-                    .sum::<f64>()
-                    / 1000.0
-            };
-            let values = [
-                1.0,
-                visible_count as f64,
-                (main_batches.len() + plan.cab_batches.len()) as f64,
-                main_draws[1] as f64,
-                tris(main_batches) + tris(&plan.cab_batches),
-                tris(prepass_batches),
-            ];
-            let mut counts = self.counts.borrow_mut();
-            for (key, value) in keys.into_iter().zip(values) {
-                *counts.entry(key).or_default() += value;
-            }
-        }
-        if with_overlays {
-            self.frame_draws.0 += main_batches.len()
-                + prepass_batches.len()
-                + shadow_batches.iter().map(Vec::len).sum::<usize>();
-            self.frame_draws.1 += visible_count;
-        }
-        if self.profiling && timer_view == 0 {
-            let mut c = self.counts.borrow_mut();
-            *c.entry("mirror pictures").or_default() += 1.0;
-            *c.entry("mirror visible instances").or_default() += visible_count as f64;
-        }
-        if self.profiling && with_overlays {
-            let mut c = self.counts.borrow_mut();
-            *c.entry("scene instances").or_default() += scene.instances.len() as f64;
-            *c.entry("visible instances").or_default() += visible_count as f64;
-            *c.entry("bounds users").or_default() += scene.bounds_users.len() as f64;
-            *c.entry("main draws").or_default() += (main_draws[0] + main_draws[1]) as f64;
-            *c.entry("opaque draws").or_default() += main_draws[0] as f64;
-            *c.entry("blended draws").or_default() += main_draws[1] as f64;
-            *c.entry("main batches").or_default() += main_batches.len() as f64;
-            *c.entry("presurface views").or_default() += plan.has_presurface as u8 as f64;
-            *c.entry("terrain paint batches").or_default() += main_batches
-                .iter()
-                .filter(|b| pipe_kind(b.pipe) == PIPE_TERRAIN_PAINT)
-                .count() as f64;
-            // the state the main pass's bundles set (each part starts afresh), and what an
-            // order by material within the opaque runs would set instead
-            let (pipes, binds) = state_changes(&bundle_chunks(scene, main_batches));
-            *c.entry("main pipeline switches").or_default() += pipes as f64;
-            *c.entry("main material binds").or_default() += binds as f64;
-            let (pipes_m, binds_m) = state_changes_by_material(main_batches);
-            *c.entry("main pipeline switches by material").or_default() += pipes_m as f64;
-            *c.entry("main material binds by material").or_default() += binds_m as f64;
-            *c.entry("prepass batches").or_default() += prepass_batches.len() as f64;
-            *c.entry("shadow batches").or_default() +=
-                (shadow_batches[0].len() + shadow_batches[1].len()) as f64;
-            // triangles each pass draws (thousands), the geometry the GPU goes through
-            let tris = |bs: &[Batch]| {
-                bs.iter()
-                    .map(|b| b.count as f64 / 3.0 * b.instances.len() as f64)
-                    .sum::<f64>()
-                    / 1000.0
-            };
-            let cab = &plan.cab_batches;
-            let rain = &plan.rain_batches;
-            let color_batches = main_batches.iter().chain(cab).chain(rain);
-            let ground_tris = if plan.ground.active() {
-                tris(&plan.ground.base) + tris(&plan.ground.paint)
-            } else {
-                0.0
-            };
-            *c.entry("ktris main").or_default() += tris(main_batches);
-            *c.entry("ktris cab").or_default() += tris(cab);
-            *c.entry("ktris rain").or_default() += tris(rain);
-            *c.entry("ktris ground").or_default() += ground_tris;
-            *c.entry("ktris color planned").or_default() +=
-                tris(main_batches) + tris(cab) + tris(rain) + ground_tris;
-            *c.entry("cab batches").or_default() += cab.len() as f64;
-            *c.entry("rain batches").or_default() += rain.len() as f64;
-            let (rich, plain) = color_batches.fold((0, 0), |(rich, plain), b| {
-                if b.pipe & PIPE_PLAIN == 0 {
-                    (rich + 1, plain)
-                } else {
-                    (rich, plain + 1)
-                }
-            });
-            *c.entry("color rich batches planned").or_default() += rich as f64;
-            *c.entry("color plain batches planned").or_default() += plain as f64;
-            *c.entry("ktris prepass").or_default() += tris(prepass_batches);
-            *c.entry("ktris shadow near").or_default() += tris(&shadow_batches[0]);
-            *c.entry("ktris shadow far").or_default() += tris(&shadow_batches[1]);
-            *c.entry("ktris shadow close").or_default() += tris(&shadow_batches[2]);
-        }
-        if self.profiling && with_overlays && self.draw_audit_at.elapsed().as_secs() >= 10 {
-            self.draw_audit_at = std::time::Instant::now();
-            // (batches, draws, triangles) per asset: what the CPU encodes and what the GPU
-            // goes through
-            let mut assets: HashMap<&str, (usize, usize, u64)> = HashMap::new();
-            for b in main_batches {
-                let source = scene.meshes[b.mesh as usize]
-                    .source
-                    .as_deref()
-                    .unwrap_or("procedural / vehicle");
-                let cost = assets.entry(source).or_default();
-                cost.0 += 1;
-                cost.1 += b.instances.len();
-                cost.2 += b.count as u64 / 3 * b.instances.len() as u64;
-            }
-            let mut assets: Vec<_> = assets.into_iter().collect();
-            assets.sort_unstable_by(|a, b| b.1.0.cmp(&a.1.0).then(a.0.cmp(b.0)));
-            for (source, (batches, draws, tris)) in assets.iter().take(12) {
-                log::info!(
-                    "draw audit: {batches} batches, {draws} draws, {tris} triangles: {source}"
-                );
-            }
-            assets.sort_unstable_by(|a, b| b.1.2.cmp(&a.1.2).then(a.0.cmp(b.0)));
-            for (source, (batches, draws, tris)) in assets.iter().take(12) {
-                log::info!(
-                    "triangle audit: {tris} triangles in {draws} draws ({batches} batches): {source}"
-                );
-            }
-        }
     }
 
     /// The main pass's batches recorded as render bundles on several threads (none with
@@ -1009,15 +892,12 @@ impl Renderer {
             // The cab has to play after smoke and flares. Record it with the
             // other chunks, but keep it out of the world's split points.
             let cab = plan.cab_batches.as_slice();
-            let mut cab_part =
-                old_cab.filter(|p| p.batches == cab && same_resources(scene, cab, &p.resources));
+            let mut cab_part = old_cab.filter(|p| p.batches == cab && p.resources.matches(scene));
             let record_cab = (kept || mirror.is_some()) && !cab.is_empty() && cab_part.is_none();
             let mut parts: Vec<Option<BundlePart>> = chunks
                 .iter()
                 .map(|chunk| {
-                    let same = |p: &BundlePart| {
-                        p.batches == **chunk && same_resources(scene, chunk, &p.resources)
-                    };
+                    let same = |p: &BundlePart| p.batches == **chunk && p.resources.matches(scene);
                     last.iter().position(same).map(|k| last.remove(k))
                 })
                 .collect();
@@ -1033,7 +913,7 @@ impl Renderer {
             }
             let mut recorded = record_bundles(
                 &self.device,
-                self.encoding_pool.as_deref(),
+                (!f.secondary()).then_some(self.encoding_pool.as_deref()),
                 scene,
                 &pending,
                 pp,
@@ -1106,7 +986,7 @@ impl MainBundles {
 /// A bundle with the batches it was recorded from and what they bound.
 struct BundlePart {
     batches: Vec<Batch>,
-    resources: Vec<BatchResources>,
+    resources: BatchResources,
     bundle: wgpu::RenderBundle,
     weight: usize,
 }
@@ -1118,7 +998,7 @@ impl BundlePart {
         let (pipes, binds) = state_changes(&[batches]);
         Self {
             batches: batches.to_vec(),
-            resources: batch_resources(scene, batches),
+            resources: BatchResources::new(scene, batches),
             bundle,
             weight: batches.len() + 4 * (binds + pipes),
         }
@@ -1149,48 +1029,54 @@ impl MainBundles {
     }
 }
 
-/// What a recorded batch binds: its mesh's buffers and place in them, and its material's
-/// bind group (a mesh or material slot can be given to another since).
-#[derive(PartialEq)]
-struct BatchResources(wgpu::Buffer, wgpu::Buffer, i32, u32, wgpu::BindGroup);
-
-fn batch_resource<'s>(
-    scene: &'s Scene,
-    b: &Batch,
-) -> (
-    &'s wgpu::Buffer,
-    &'s wgpu::Buffer,
-    i32,
-    u32,
-    &'s wgpu::BindGroup,
-) {
-    let m = &scene.meshes[b.mesh as usize];
-    let bg = &scene.materials[b.material as usize].bind_group;
-    (
-        &m.vertex_buf,
-        &m.index_buf,
-        m.base_vertex,
-        m.first_index,
-        bg,
-    )
+/// Keep one reference per change of binding, as the encoder does. On a
+/// cache hit the batches already match, so their mesh and material indices
+/// also match. Validate the actual resources even if a slot was recycled.
+struct BatchResources {
+    meshes: Vec<(u32, wgpu::Buffer, wgpu::Buffer, i32, u32)>,
+    materials: Vec<(u32, wgpu::BindGroup)>,
 }
 
-fn batch_resources(scene: &Scene, batches: &[Batch]) -> Vec<BatchResources> {
-    batches
-        .iter()
-        .map(|b| {
-            let (v, i, base, first, bg) = batch_resource(scene, b);
-            BatchResources(v.clone(), i.clone(), base, first, bg.clone())
-        })
-        .collect()
-}
+impl BatchResources {
+    fn new(scene: &Scene, batches: &[Batch]) -> Self {
+        let mut meshes = Vec::new();
+        let mut materials = Vec::new();
+        let (mut mesh, mut material) = (u32::MAX, u32::MAX);
+        for b in batches {
+            if b.mesh != mesh {
+                mesh = b.mesh;
+                let m = &scene.meshes[mesh as usize];
+                meshes.push((
+                    mesh,
+                    m.vertex_buf.clone(),
+                    m.index_buf.clone(),
+                    m.base_vertex,
+                    m.first_index,
+                ));
+            }
+            if b.material != material {
+                material = b.material;
+                materials.push((
+                    material,
+                    scene.materials[material as usize].bind_group.clone(),
+                ));
+            }
+        }
+        Self { meshes, materials }
+    }
 
-fn same_resources(scene: &Scene, batches: &[Batch], kept: &[BatchResources]) -> bool {
-    batches.len() == kept.len()
-        && batches.iter().zip(kept).all(|(b, k)| {
-            let (v, i, base, first, bg) = batch_resource(scene, b);
-            *v == k.0 && *i == k.1 && base == k.2 && first == k.3 && *bg == k.4
-        })
+    fn matches(&self, scene: &Scene) -> bool {
+        self.meshes.iter().all(|(id, vertex, index, base, first)| {
+            let m = &scene.meshes[*id as usize];
+            m.vertex_buf == *vertex
+                && m.index_buf == *index
+                && m.base_vertex == *base
+                && m.first_index == *first
+        }) && self
+            .materials
+            .iter()
+            .all(|(id, group)| scene.materials[*id as usize].bind_group == *group)
+    }
 }
 
 #[cfg(test)]
@@ -1256,6 +1142,7 @@ mod tests {
         super::opaque_items(
             &scene,
             &[(inst, 10.0, false)],
+            None,
             None,
             &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
@@ -1461,6 +1348,7 @@ mod tests {
             &scene,
             &visible,
             None,
+            None,
             &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
             crate::UnlitSet::None,
@@ -1471,6 +1359,7 @@ mod tests {
             Some(&pool),
             &scene,
             &visible,
+            None,
             None,
             &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,

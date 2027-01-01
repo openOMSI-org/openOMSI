@@ -73,10 +73,12 @@ impl Renderer {
             let cams: Vec<Camera> = items.iter().map(|(_, c)| *c).collect();
             self.cull_restrict = Some(self.mirror_candidates(scene, &cams, aspect));
         }
+        self.mirror_coronas_ready = None;
         for (id, camera) in items {
             self.render_to_texture(scene, *id, camera, lighting, aspect);
         }
         self.cull_restrict = None;
+        self.mirror_coronas_ready = None;
     }
 
     /// The current size of a render texture slot (the mirrors' dynamic sizing reads

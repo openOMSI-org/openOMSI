@@ -111,6 +111,9 @@ impl Font {
 
     fn exact_glyph(&self, c: char) -> Option<&FontChar> {
         self.chars.iter().find(|g| g.ch == c).or_else(|| {
+            if c.is_ascii() {
+                return None;
+            }
             omsi_cfg::codepage::char_variants(c)
                 .into_iter()
                 .find_map(|v| self.chars.iter().find(|g| g.ch == v))
@@ -120,19 +123,17 @@ impl Font {
     /// A text's width as Omsi.exe measures it (0x5d6c00, the scripts' `TextLength` too):
     /// its glyphs' widths and the font's gap between each two of them.
     pub fn text_width(&self, text: &str) -> i32 {
-        let n = text.chars().count() as i32;
-        let w: i32 = text
-            .chars()
-            .map(|c| {
-                if c.is_whitespace() {
-                    self.space_width()
-                } else {
-                    self.glyph(c)
-                        .map(|g| (g.x1 - g.x0).max(0))
-                        .unwrap_or(self.space_width())
-                }
-            })
-            .sum();
+        let space = self.space_width();
+        let mut n = 0i32;
+        let mut w = 0i32;
+        for c in text.chars() {
+            n += 1;
+            w += if c.is_whitespace() {
+                space
+            } else {
+                self.glyph(c).map(|g| (g.x1 - g.x0).max(0)).unwrap_or(space)
+            };
+        }
         w + (n - 1).max(0) * self.gap
     }
 }
@@ -197,6 +198,37 @@ pub enum MultilineAlignment {
     SharedOrigin,
 }
 
+/// Precomputed O(1) glyph lookup and cached space width for [`FontAtlas`].
+struct GlyphLookup {
+    ascii: [Option<usize>; 128],
+    non_ascii: std::collections::HashMap<char, usize>,
+    space_width: i32,
+}
+
+impl GlyphLookup {
+    fn new(font: &Font) -> Self {
+        let mut ascii = [None; 128];
+        let base = font.chars.as_ptr() as usize;
+        let stride = std::mem::size_of::<FontChar>();
+        for (b, slot) in ascii.iter_mut().enumerate() {
+            if let Some(g) = font.glyph(b as u8 as char) {
+                *slot = Some((g as *const FontChar as usize - base) / stride);
+            }
+        }
+        let mut non_ascii = std::collections::HashMap::new();
+        for (i, g) in font.chars.iter().enumerate() {
+            if !g.ch.is_ascii() {
+                non_ascii.entry(g.ch).or_insert(i);
+            }
+        }
+        Self {
+            ascii,
+            non_ascii,
+            space_width: font.space_width(),
+        }
+    }
+}
+
 /// A loaded font with its glyph bitmaps, ready to draw text into RGBA images.
 pub struct FontAtlas {
     pub font: Font,
@@ -205,6 +237,7 @@ pub struct FontAtlas {
     /// Shared colour and coverage pixels (RGBA8; coverage is in the red channel).
     pub color: Arc<[u8]>,
     pub alpha: Arc<[u8]>,
+    lookup: GlyphLookup,
 }
 
 impl FontAtlas {
@@ -222,28 +255,45 @@ impl FontAtlas {
         color: Arc<[u8]>,
         alpha: Arc<[u8]>,
     ) -> FontAtlas {
+        let lookup = GlyphLookup::new(&font);
         FontAtlas {
             font,
             width,
             height,
             color,
             alpha,
+            lookup,
         }
+    }
+
+    #[inline]
+    fn glyph(&self, ch: char) -> Option<&FontChar> {
+        let code = ch as u32;
+        if code < 128 {
+            return self.lookup.ascii[code as usize].map(|i| &self.font.chars[i]);
+        }
+        if !ch.is_whitespace() {
+            if let Some(&i) = self.lookup.non_ascii.get(&ch) {
+                return Some(&self.font.chars[i]);
+            }
+        }
+        self.font.glyph(ch)
     }
 
     /// Pixel width of `text` in this font (glyph advances including the gap after each).
     pub fn text_width(&self, text: &str) -> i32 {
+        let space = self.lookup.space_width;
+        let gap = self.font.gap;
         text.chars()
             .map(|ch| {
                 let w = if ch.is_whitespace() {
-                    self.font.space_width()
+                    space
                 } else {
-                    self.font
-                        .glyph(ch)
+                    self.glyph(ch)
                         .map(|g| (g.x1 - g.x0).max(0))
-                        .unwrap_or(self.font.space_width())
+                        .unwrap_or(space)
                 };
-                w + self.font.gap
+                w + gap
             })
             .sum()
     }
@@ -421,50 +471,84 @@ impl FontAtlas {
         line_x: Option<i32>,
         out: &mut [u8],
     ) {
-        let glyph_h = self.font.height.max(1) as i32;
+        let glyph_h = self.font.height.max(1);
+        let sw = self.width as i32;
+        let sh = self.height as i32;
+        let dw = w as i32;
+        let dh = h as i32;
+        let space = self.lookup.space_width;
+        let gap = self.font.gap;
         // Trailing spaces count: matrix scripts pad a field with them to place it (#4770).
-        let mut x =
-            line_x.unwrap_or_else(|| align.offset(w as i32, self.text_width(text), self.font.gap));
+        let mut x = line_x.unwrap_or_else(|| align.offset(dw, self.text_width(text), gap));
         for ch in text.chars() {
             // Explicit space glyphs can carry pixels in inverted bitmap fonts.
-            let Some(g) = self.font.glyph(ch) else {
-                x += self.font.space_width() + self.font.gap;
+            let Some(g) = self.glyph(ch) else {
+                x += space + gap;
                 continue;
             };
             let gw = (g.x1 - g.x0).max(0);
-            for gy in 0..glyph_h {
-                let sy = g.y + gy;
-                let dy = y0 + gy;
-                if sy < 0 || sy >= self.height as i32 || dy < 0 || dy >= h as i32 {
-                    continue;
-                }
-                for gx in 0..gw {
-                    let sx = g.x0 + gx;
-                    let dx = x + gx;
-                    if sx < 0 || sx >= self.width as i32 || dx < 0 || dx >= w as i32 {
-                        continue;
+            let gy_start = (-g.y).max(-y0).max(0);
+            let gy_end = glyph_h.min(sh - g.y).min(dh - y0);
+            let gx_start = (-g.x0).max(-x).max(0);
+            let gx_end = gw.min(sw - g.x0).min(dw - x);
+            if gy_start < gy_end && gx_start < gx_end {
+                let alpha = &self.alpha;
+                let color = &self.color;
+                if full_color {
+                    for gy in gy_start..gy_end {
+                        let mut si = (((g.y + gy) as u32 * self.width + (g.x0 + gx_start) as u32)
+                            * 4) as usize;
+                        let mut di = (((y0 + gy) as u32 * w + (x + gx_start) as u32) * 4) as usize;
+                        for _ in gx_start..gx_end {
+                            let a = alpha[si];
+                            if a == 255 {
+                                out[di] = color[si];
+                                out[di + 1] = color[si + 1];
+                                out[di + 2] = color[si + 2];
+                                out[di + 3] = 255;
+                            } else if a != 0 {
+                                let af = a as f32 / 255.0;
+                                let inv = 1.0 - af;
+                                out[di] = (color[si] as f32 * af + out[di] as f32 * inv) as u8;
+                                out[di + 1] =
+                                    (color[si + 1] as f32 * af + out[di + 1] as f32 * inv) as u8;
+                                out[di + 2] =
+                                    (color[si + 2] as f32 * af + out[di + 2] as f32 * inv) as u8;
+                                out[di + 3] = out[di + 3].max(a);
+                            }
+                            si += 4;
+                            di += 4;
+                        }
                     }
-                    let si = ((sy as u32 * self.width + sx as u32) * 4) as usize;
-                    let a = self.alpha[si];
-                    if a == 0 {
-                        continue;
+                } else {
+                    let [r, gcol, b] = rgb;
+                    let (rf, gf, bf) = (r as f32, gcol as f32, b as f32);
+                    for gy in gy_start..gy_end {
+                        let mut si = (((g.y + gy) as u32 * self.width + (g.x0 + gx_start) as u32)
+                            * 4) as usize;
+                        let mut di = (((y0 + gy) as u32 * w + (x + gx_start) as u32) * 4) as usize;
+                        for _ in gx_start..gx_end {
+                            let a = alpha[si];
+                            if a == 255 {
+                                out[di] = r;
+                                out[di + 1] = gcol;
+                                out[di + 2] = b;
+                                out[di + 3] = 255;
+                            } else if a != 0 {
+                                let af = a as f32 / 255.0;
+                                let inv = 1.0 - af;
+                                out[di] = (rf * af + out[di] as f32 * inv) as u8;
+                                out[di + 1] = (gf * af + out[di + 1] as f32 * inv) as u8;
+                                out[di + 2] = (bf * af + out[di + 2] as f32 * inv) as u8;
+                                out[di + 3] = out[di + 3].max(a);
+                            }
+                            si += 4;
+                            di += 4;
+                        }
                     }
-                    let di = ((dy as u32 * w + dx as u32) * 4) as usize;
-                    let (r, gcol, b) = if full_color {
-                        (self.color[si], self.color[si + 1], self.color[si + 2])
-                    } else {
-                        (rgb[0], rgb[1], rgb[2])
-                    };
-                    // alpha-over compositing onto the transparent target
-                    let af = a as f32 / 255.0;
-                    let inv = 1.0 - af;
-                    out[di] = (r as f32 * af + out[di] as f32 * inv) as u8;
-                    out[di + 1] = (gcol as f32 * af + out[di + 1] as f32 * inv) as u8;
-                    out[di + 2] = (b as f32 * af + out[di + 2] as f32 * inv) as u8;
-                    out[di + 3] = out[di + 3].max(a);
                 }
             }
-            x += gw + self.font.gap;
+            x += gw + gap;
         }
     }
 }
@@ -748,5 +832,87 @@ mod tests {
             ],
         };
         assert_eq!(font.text_width("0x1"), font.text_width("0 1"))
+    }
+
+    #[test]
+    fn glyph_lookup_and_rasterizer_cover_ascii_unicode_and_blending() {
+        let font = Font {
+            name: "lookup-blend-test".into(),
+            height: 2,
+            gap: 0,
+            chars: vec![
+                FontChar {
+                    ch: 'A',
+                    x0: 0,
+                    x1: 2,
+                    y: 0,
+                },
+                FontChar {
+                    ch: 'ä',
+                    x0: 2,
+                    x1: 4,
+                    y: 0,
+                },
+                FontChar {
+                    ch: ' ',
+                    x0: 4,
+                    x1: 6,
+                    y: 0,
+                },
+            ],
+            ..Default::default()
+        };
+        let (aw, ah) = (6usize, 2usize);
+        let mut color = vec![0u8; aw * ah * 4];
+        let mut alpha = vec![0u8; aw * ah * 4];
+        // 'A': opaque (a=255) on row 0, semi-transparent (a=128) on row 1
+        for x in 0..2 {
+            color[x * 4..x * 4 + 4].copy_from_slice(&[100, 150, 200, 255]);
+            alpha[x * 4] = 255;
+            color[(aw + x) * 4..(aw + x) * 4 + 4].copy_from_slice(&[100, 150, 200, 255]);
+            alpha[(aw + x) * 4] = 128;
+        }
+        // 'ä': opaque green
+        for y in 0..2 {
+            for x in 2..4 {
+                color[(y * aw + x) * 4..(y * aw + x) * 4 + 4].copy_from_slice(&[10, 220, 30, 255]);
+                alpha[(y * aw + x) * 4] = 255;
+            }
+        }
+        let atlas = FontAtlas::new(font, aw as u32, ah as u32, color, alpha);
+        // Lowercase 'a' falls back to 'A', unknown '?' falls back to ' '.
+        assert_eq!(atlas.text_width("aä?"), 6);
+        assert_eq!(atlas.text_width("Aä "), 6);
+
+        // Full-color render: verify opaque fast path and blended alpha path.
+        let img = atlas.render_aligned(
+            "aä",
+            4,
+            2,
+            true,
+            [255, 255, 255],
+            TextAlign {
+                orientation: 1,
+                grid: 1,
+            },
+        );
+        assert_eq!(&img[0..4], &[100, 150, 200, 255]);
+        assert_eq!(&img[8..12], &[10, 220, 30, 255]);
+        assert_eq!(img[(4 * 4) + 3], 128);
+
+        // Tinted render clipped to narrower width (2 px): must not panic and keeps 'a'.
+        let clipped = atlas.render_aligned(
+            "aä",
+            2,
+            2,
+            false,
+            [40, 80, 120],
+            TextAlign {
+                orientation: 1,
+                grid: 1,
+            },
+        );
+        assert_eq!(&clipped[0..4], &[40, 80, 120, 255]);
+        assert_eq!(clipped[(2 * 4) + 3], 128);
     }
 }

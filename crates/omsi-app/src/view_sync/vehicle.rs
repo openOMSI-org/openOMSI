@@ -536,13 +536,22 @@ pub(crate) fn sync_interior_lamps(
     });
     for (first, set) in blocks {
         for (k, &li) in set.iter().enumerate() {
-            let il = &ty.model.interior_lights[li];
+            let slot = first + k as u32;
             // on or off (`interior_lamp_on`)
             let on = on(li);
+            if !on
+                && scene
+                    .interior_lights
+                    .get(slot as usize)
+                    .is_some_and(|l| l.intensity == 0.0)
+            {
+                continue;
+            }
+            let il = &ty.model.interior_lights[li];
             let at = rotation.transform_vector3(glam::Vec3::from(il.pos));
             renderer.set_interior_light(
                 scene,
-                first + k as u32,
+                slot,
                 omsi_render::PointLight {
                     position: position + at.as_dvec3(),
                     // OMSI's Direct3D light: a point light of the

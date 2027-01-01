@@ -76,6 +76,7 @@ impl TileWants {
         &mut self,
         slots: &WorldSlots,
         eye: &LightEye,
+        view_planes: Option<&FrustumPlanes>,
         l: &PointLight,
         p: Vec3,
         idx: u32,
@@ -100,7 +101,7 @@ impl TileWants {
             let reach = l.radius.min(passes::HEADLAMP_SHADOW_REACH);
             if l.mode == LightMode::Enhanced
                 && d < reach + LAMP_SHADOW_REACH
-                && lights_the_view(eye, p, l.direction, reach)
+                && lights_the_view(view_planes, p, l.direction, reach)
             {
                 self.spots.push(Spot {
                     index: idx,
@@ -327,10 +328,15 @@ impl TileWants {
 /// Whether a headlamp at `p` aimed along `direction` lights anything the picture shows: a car
 /// behind the camera that drives away from it does not. (The beam lies in a sphere ahead of the
 /// lamp, which has to touch the view.)
-fn lights_the_view(eye: &LightEye, p: Vec3, direction: Vec3, reach: f32) -> bool {
-    let Some(vp) = eye.view_proj else { return true };
+fn lights_the_view(
+    view_planes: Option<&FrustumPlanes>,
+    p: Vec3,
+    direction: Vec3,
+    reach: f32,
+) -> bool {
+    let Some(vp) = view_planes else { return true };
     let level = Vec3::new(direction.x, direction.y, 0.0).normalize_or(Vec3::Y);
-    sphere_in_view(&vp, p + level * reach * 0.5, reach * 0.65)
+    vp.contains_sphere(p + level * reach * 0.5, reach * 0.65)
 }
 
 /// The lamps of the player's saloon, the strongest in the camera's reach (a lamp appears once
@@ -472,8 +478,17 @@ mod tests {
             (Vec3::new(0.0, -20.0, 0.8), toward),
             (Vec3::new(50.0, 20.0, 0.8), Vec3::X),
         ];
+        let planes = eye.view_proj.as_ref().map(FrustumPlanes::from_view_proj);
         for (k, (at, dir)) in cars.iter().enumerate() {
-            wants.consider(&slots, &eye, &headlamp(*at, *dir), *at, k as u32, true);
+            wants.consider(
+                &slots,
+                &eye,
+                planes.as_ref(),
+                &headlamp(*at, *dir),
+                *at,
+                k as u32,
+                true,
+            );
         }
         let taken: Vec<u32> = wants.spots.iter().map(|s| s.index).collect();
         assert_eq!(taken, vec![0, 1], "{taken:?}");
@@ -483,6 +498,7 @@ mod tests {
             wants.consider(
                 &slots,
                 &LightEye::at(Vec3::ZERO),
+                None,
                 &headlamp(*at, *dir),
                 *at,
                 k as u32,
@@ -505,6 +521,7 @@ mod tests {
         wants.consider(
             &WorldSlots::default(),
             &LightEye::at(Vec3::ZERO),
+            None,
             &lamp,
             at,
             0,
@@ -513,6 +530,7 @@ mod tests {
         wants.consider(
             &WorldSlots::default(),
             &LightEye::at(Vec3::ZERO),
+            None,
             &PointLight {
                 flash: true,
                 ..lamp

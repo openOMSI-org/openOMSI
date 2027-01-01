@@ -1,6 +1,27 @@
 //! The inside of the bus at the window's size over a scaled picture (`Renderer::sharp_dashboard`).
 
 use super::*;
+use hashbrown::HashMap as FastHashMap;
+
+#[derive(Clone, Copy)]
+struct TotalF32(f32);
+
+impl PartialEq for TotalF32 {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.total_cmp(&other.0).is_eq()
+    }
+}
+impl Eq for TotalF32 {}
+impl PartialOrd for TotalF32 {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl Ord for TotalF32 {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.total_cmp(&other.0)
+    }
+}
 
 /// A pane whose mesh is larger than this (its radius in metres) is a window: it stays in the
 /// small picture, at the window's size it would cost as much as the rest of the bus.
@@ -23,7 +44,7 @@ pub(super) struct Inside {
     /// All but them: in the depth prepass they kept the world from being drawn up to their edges.
     pub prepass: Vec<(usize, f32, bool)>,
     /// How far each of their draw entries is from the eye, and its mesh's radius.
-    entries: HashMap<u32, (f32, f32)>,
+    entries: FastHashMap<u32, (f32, f32)>,
 }
 
 impl Inside {
@@ -36,9 +57,9 @@ impl Inside {
         let bus = (f.lighting.inside.as_ref()).filter(|_| renderer.sharp_dashboard(f))?;
         let mut inside = Inside {
             bus: bus.0,
-            parts: Vec::new(),
-            prepass: Vec::new(),
-            entries: HashMap::new(),
+            parts: Vec::with_capacity(64),
+            prepass: Vec::with_capacity(visible.len()),
+            entries: FastHashMap::with_capacity(128),
         };
         for &v in visible {
             let inst = &scene.instances[v.0];
@@ -83,6 +104,7 @@ impl Inside {
         opaque_items(
             scene,
             &self.parts,
+            None,
             f.exclude_texture,
             dirt,
             look,
@@ -94,10 +116,11 @@ impl Inside {
             let material = &scene.materials[d.material as usize];
             dashboard_pipe(d.pipe).map_or(d.pipe, |p| p | cab_code(unlit, material))
         };
-        solid.sort_by(|a, b| {
-            let cutout = |d: &DrawItem| pipe_kind(d.pipe) != PIPE_OPAQUE;
-            let away = |d: &DrawItem| self.entries[&d.entry].0;
-            (cutout(a).cmp(&cutout(b))).then(away(a).total_cmp(&away(b)))
+        solid.sort_by_cached_key(|d| {
+            (
+                pipe_kind(d.pipe) != PIPE_OPAQUE,
+                TotalF32(self.entries[&d.entry].0),
+            )
         });
         let mut held = solid.clone();
         for d in &mut held {
@@ -112,6 +135,7 @@ impl Inside {
         blended_items(
             scene,
             people.into_iter().map(|i| (0, 0.0, i)).collect(),
+            None,
             f.exclude_texture,
             false,
             dirt,

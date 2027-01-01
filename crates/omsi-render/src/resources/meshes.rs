@@ -25,6 +25,7 @@ pub struct GpuMesh {
     /// lamp's shadow tile kept from an earlier frame is drawn anew when it changes.
     pub(crate) pose: u32,
     pub ranges: Vec<(u32, u32, u32)>,
+    pub(crate) range_bounds: Box<[RangeBounds]>,
     /// How many ranges are drawn from afar, and how close (in the instance's heights) the
     /// rest join them (see `Renderer::set_near_ranges`).
     pub(crate) near: Option<(usize, f32)>,
@@ -420,6 +421,7 @@ impl MeshPage {
             generation: next_gen(),
             pose: 0,
             ranges: data.ranges.clone(),
+            range_bounds: range_bounds(data),
             near: None,
             bounds_center: center,
             bounds_radius: half.length(),
@@ -462,6 +464,7 @@ impl GpuMesh {
             generation: next_gen(),
             pose: 0,
             ranges: Vec::new(),
+            range_bounds: Box::default(),
             near: None,
             bounds_center: Vec3::ZERO,
             bounds_radius: 0.0,
@@ -511,6 +514,54 @@ pub(crate) fn mesh_page_bytes(data: &MeshData, index: wgpu::IndexFormat) -> (u64
         (v * std::mem::size_of::<Vertex>()) as u64,
         (data.indices.len() * index.byte_size()).next_multiple_of(4) as u64,
     )
+}
+
+/// Mesh-local box for a draw range. Retain its index span as the public
+/// range list can change independently of the uploaded buffers.
+pub(crate) struct RangeBounds {
+    pub span: (u32, u32),
+    pub center: Vec3,
+    pub half: Vec3,
+}
+
+fn range_bounds(data: &MeshData) -> Box<[RangeBounds]> {
+    if data.ranges.len() < 2
+        || data.positions.len() > data.normals.len()
+        || data.positions.len() > data.uvs.len()
+    {
+        return Box::default();
+    }
+    let mut boxes = Vec::with_capacity(data.ranges.len());
+    for &(first, count, _) in &data.ranges {
+        let start = first as usize;
+        let Some(indices) = data
+            .indices
+            .get(start..start.saturating_add(count as usize))
+        else {
+            return Box::default();
+        };
+        if indices.is_empty() {
+            return Box::default();
+        }
+        let mut lo = Vec3::splat(f32::MAX);
+        let mut hi = Vec3::splat(f32::MIN);
+        for &index in indices {
+            let Some(&v) = data.positions.get(index as usize) else {
+                return Box::default();
+            };
+            if !v.is_finite() {
+                return Box::default();
+            }
+            lo = lo.min(v);
+            hi = hi.max(v);
+        }
+        boxes.push(RangeBounds {
+            span: (first, count),
+            center: (lo + hi) * 0.5,
+            half: (hi - lo) * 0.5,
+        });
+    }
+    boxes.into_boxed_slice()
 }
 
 pub(crate) fn mesh_bounds(data: &MeshData) -> (Vec3, Vec3) {

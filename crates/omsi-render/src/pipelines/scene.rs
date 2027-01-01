@@ -23,6 +23,9 @@ pub(crate) struct SceneBase {
     /// setting (`road_mip_bias`).
     road_mip_bias: f64,
     light: bool,
+    debug_enhanced: bool,
+    /// Night frame without sun irradiance or moon shadows (`DAYLIGHT` off).
+    pub(crate) night: bool,
     ao: bool,
     /// The shading without the weather's code (`DRY`, see `dry.rs`).
     pub(crate) dry: Option<super::dry::Look>,
@@ -82,8 +85,8 @@ fn conservative_scene_branches(source: String) -> (String, usize) {
             r#"        if (!direct_needed && !ground_needed) {
             continue;
         }
-        // inverse-square"#,
-            r#"        // inverse-square"#,
+        let l_color = lights[li].color;"#,
+            r#"        let l_color = lights[li].color;"#,
         ),
         (
             r#"        if (ground_needed) {
@@ -106,11 +109,13 @@ fn conservative_scene_branches(source: String) -> (String, usize) {
             r#"    let cloud = select(1.0, cloud_shadow_ratio(in.world), enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999));"#,
         ),
         (
-            r#"    var env = vec3<f32>(0.0);
-    if (!thin) {
-        env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w;
-    }"#,
-            r#"    var env = select(vec3<f32>(0.0), textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w, !thin);"#,
+            r#"        var env = vec3<f32>(0.0);
+        if (refl_rough >= 0.88 && metal < 0.05) {
+            env = sh_irradiance(r) / PI;
+        } else {
+            env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w;
+        }"#,
+            r#"        var env = select(textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w, sh_irradiance(r) / PI, refl_rough >= 0.88 && metal < 0.05);"#,
         ),
     ];
     for (from, to) in patterns {
@@ -286,6 +291,8 @@ impl SceneBase {
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
             light: options.light,
+            debug_enhanced: crate::lighting::debug_view() > 0.5,
+            night: false,
             ao: options.ssao,
             dry: options.studio.then_some(if options.classic_only {
                 super::dry::Look::Classic
@@ -368,6 +375,13 @@ impl SceneBase {
                 .contains(&Some(super::dry::Look::Unlit))
                 .then_some(("LAMPS", 0.0)),
         )
+        .chain(
+            (self.debug_enhanced && fs.starts_with("fs_enhanced"))
+                .then_some(("DEBUG_ENHANCED", 1.0)),
+        )
+        .chain((surfaces && fs.starts_with("fs_enhanced")).then_some(("RT_ON", 1.0)))
+        .chain((self.night && fs.starts_with("fs_enhanced")).then_some(("DAYLIGHT", 0.0)))
+        .chain((self.night && fs.starts_with("fs_enhanced")).then_some(("HAS_COOKIES", 0.0)))
         .chain((self.light && !crate::gl_backend()).then_some(("SUN_SHADOWS", 0.0)))
         .chain((!self.ao && !crate::gl_backend()).then_some(("AO", 0.0)))
         .chain(self.simple.then_some(("SIMPLE", 1.0)))
@@ -777,7 +791,7 @@ fn pane_mask(device: &wgpu::Device, scene: &SceneBase, msaa: u32) -> PaneMaskPip
             ty: wgpu::BindingType::Texture {
                 sample_type: wgpu::TextureSampleType::Depth,
                 view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: true,
+                multisampled: false,
             },
             count: None,
         }],
@@ -796,7 +810,7 @@ fn pane_mask(device: &wgpu::Device, scene: &SceneBase, msaa: u32) -> PaneMaskPip
             &pane_layout,
             "fs_depth",
             cull,
-            msaa,
+            1,
             None,
             false,
             bias,

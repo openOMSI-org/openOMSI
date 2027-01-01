@@ -18,17 +18,37 @@ fn body(
     rotation: glam::Mat4,
     dirt: &RoadDirt,
 ) -> VehicleDirt {
-    let mut axles: Vec<&omsi_vehicle::Axle> = def.axles.iter().collect();
-    axles.sort_by(|a, b| b.long.total_cmp(&a.long));
-    let (front, rear) = (
-        axles.first().map_or(3.0, |a| a.long),
-        axles.last().map_or(-3.0, |a| a.long),
-    );
-    let half_track = axles
-        .iter()
-        .map(|a| a.max_width / 2.0)
-        .fold(0.0f32, f32::max)
-        .max(0.8);
+    let mut top = [f32::NEG_INFINITY; 4];
+    let mut top_len = 0usize;
+    let mut rear = f32::INFINITY;
+    let mut half_track = 0.0f32;
+    let mut wheel_radius = 0.5f32;
+    for a in &def.axles {
+        half_track = half_track.max(a.max_width * 0.5);
+        if a.long < rear {
+            rear = a.long;
+        }
+        if top_len == 0 || a.long.total_cmp(&top[0]).is_gt() {
+            wheel_radius = a.wheel_diameter * 0.5;
+        }
+        let mut pos = top_len.min(4);
+        while pos > 0 && a.long.total_cmp(&top[pos - 1]).is_gt() {
+            if pos < 4 {
+                top[pos] = top[pos - 1];
+            }
+            pos -= 1;
+        }
+        if pos < 4 {
+            top[pos] = a.long;
+        }
+        top_len = (top_len + 1).min(4);
+    }
+    let (front, rear) = if top_len == 0 {
+        (3.0, -3.0)
+    } else {
+        (top[0], rear)
+    };
+    let half_track = half_track.max(0.8);
     // the `.bus`'s `[procedural_dirt_box]` or `[boundingbox]` (sizes, then the middle);
     // without one, round the axles
     let (min, max) = match def.procedural_dirt_box.or(def.bounding_box) {
@@ -42,9 +62,7 @@ fn body(
         ),
     };
     let mut ys = [0.0; 4];
-    for (k, a) in axles.iter().take(4).enumerate() {
-        ys[k] = a.long;
-    }
+    ys[..top_len].copy_from_slice(&top[..top_len]);
     VehicleDirt {
         origin,
         right: rotation.transform_vector3(Vec3::X),
@@ -52,8 +70,8 @@ fn body(
         min,
         max,
         axles: ys,
-        axle_count: axles.len().min(4) as u32,
-        wheel_radius: axles.first().map_or(0.5, |a| a.wheel_diameter / 2.0),
+        axle_count: top_len as u32,
+        wheel_radius,
         half_track,
         spray: dirt.spray,
         film: dirt.film,
@@ -109,8 +127,12 @@ fn forced() -> Option<RoadDirt> {
 }
 
 /// The bodies of `v` and its rear sections, with its snow and, with the setting `on`, its dirt.
-fn bodies(v: &VehicleInstance, on: bool) -> impl Iterator<Item = VehicleDirt> + '_ {
-    let d = forced().unwrap_or(v.road_dirt);
+fn bodies(
+    v: &VehicleInstance,
+    on: bool,
+    forced_dirt: Option<RoadDirt>,
+) -> impl Iterator<Item = VehicleDirt> + '_ {
+    let d = forced_dirt.unwrap_or(v.road_dirt);
     // (a body whose file says `[procedural_dirt_off]` keeps its own dirt instead)
     let of = move |def: &omsi_vehicle::Vehicle| {
         if on && !def.procedural_dirt_off {
@@ -142,10 +164,10 @@ fn bodies(v: &VehicleInstance, on: bool) -> impl Iterator<Item = VehicleDirt> + 
 /// that did not keeps its own dirt overlays, a clean one has nothing to lay on.
 pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInstance)]) {
     omsi_sim::vehicle::road_dirt::set_procedural_dirt(on);
-    let forced = forced().is_some();
+    let forced_dirt = forced();
     let mut dirty: Vec<(f64, u64, &VehicleInstance)> = Vec::new();
     for &(key, v) in vehicles {
-        if !forced && (v.road_dirt.clean() || !on && v.road_dirt.snow <= 0.0) {
+        if forced_dirt.is_none() && (v.road_dirt.clean() || !on && v.road_dirt.snow <= 0.0) {
             v.road_dirt_drawn.store(on, Ordering::Relaxed);
         } else {
             dirty.push((v.position.distance_squared(eye), key, v));
@@ -156,7 +178,9 @@ pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInsta
         dirty.into_iter().map(|(_, key, v)| (key, v)),
         r.vehicle_dirt_room(),
         |key, v| {
-            let mut b: Vec<_> = bodies(v, on).filter(VehicleDirt::any).collect();
+            let mut b: Vec<_> = bodies(v, on, forced_dirt)
+                .filter(VehicleDirt::any)
+                .collect();
             // shortcut: without the setting no wiper field is kept, so no windscreen takes
             // snow; track the sweeps by the snow too when that is missed
             if key == 0 || !on {
@@ -175,7 +199,7 @@ fn allot<'a>(
     room: usize,
     bodies_of: impl Fn(u64, &VehicleInstance) -> Vec<VehicleDirt>,
 ) -> Vec<VehicleDirt> {
-    let mut list: Vec<VehicleDirt> = Vec::new();
+    let mut list: Vec<VehicleDirt> = Vec::with_capacity(room);
     for (key, v) in vehicles {
         let b = bodies_of(key, v);
         let fits = list.len() + b.len() <= room;
@@ -215,5 +239,41 @@ mod tests {
         assert_eq!(b.wheel_radius, 0.5);
         assert_eq!(b.spray, 0.5);
         assert_eq!(b.forward, Vec3::Y);
+    }
+
+    #[test]
+    fn body_tracks_top_four_axles_and_widest_track_across_six_axles() {
+        let mut def = omsi_vehicle::Vehicle::default();
+        // 6 unsorted axles: widest (2.6) is the rearmost (-4.0, outside top 4);
+        // frontmost (6.2) has diameter 1.2 and is in the middle of the input list.
+        let specs = [
+            (-4.0f32, 2.6f32, 0.8f32),
+            (1.5, 2.0, 0.9),
+            (6.2, 2.2, 1.2),
+            (-1.0, 2.1, 0.85),
+            (3.4, 2.0, 1.0),
+            (0.2, 2.0, 0.95),
+        ];
+        for (long, max_width, wheel_diameter) in specs {
+            def.axles.push(omsi_vehicle::Axle {
+                long,
+                max_width,
+                wheel_diameter,
+                ..Default::default()
+            });
+        }
+        let b = body(
+            &def,
+            DVec3::ZERO,
+            glam::Mat4::IDENTITY,
+            &RoadDirt::default(),
+        );
+        assert_eq!(b.axle_count, 4);
+        assert_eq!(b.axles, [6.2, 3.4, 1.5, 0.2]);
+        assert!((b.wheel_radius - 0.6).abs() < 1e-6);
+        assert!((b.half_track - 1.3).abs() < 1e-6);
+        // Without a bounding box, min.y/max.y wrap [rear - 2.5, front + 2.5].
+        assert!((b.min.y - (-6.5)).abs() < 1e-6);
+        assert!((b.max.y - 8.7).abs() < 1e-6);
     }
 }

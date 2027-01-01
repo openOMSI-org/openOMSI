@@ -36,7 +36,8 @@ fn the_fog_gather_skips_only_when_all_sixteen_rays_are_dark() {
     assert_eq!(scan.matches("for (var k = 0; k < 4;").count(), 1);
     assert!(
         scan.contains("base + vec2<i32>(k & 1, k >> 1) * 2")
-            && scan.contains("lit = lit || any(textureSampleLevel(t_fog, s_light, at4, 0.0)"),
+            && scan.contains("textureSampleLevel(t_fog, s_light, at4, 0.0)")
+            && scan.contains("!= vec3<f32>(0.0)"),
         "{scan}"
     );
     assert!(

@@ -22,7 +22,7 @@ fn depth_reading_layout(
     history: bool,
 ) -> wgpu::BindGroupLayout {
     let mut entries = vec![
-        uniform_entry(0, wgpu::ShaderStages::FRAGMENT),
+        uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
         texture_entry(
             1,
             wgpu::TextureSampleType::Depth,

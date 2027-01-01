@@ -171,11 +171,27 @@ fn fs_depth_solid(in: DepthIn) {
     }
 }
 
-//MS @group(3) @binding(0) var t_pane_depth: texture_depth_multisampled_2d;
+//MS @group(3) @binding(0) var t_pane_depth: texture_depth_2d;
 
+//MS // Half-resolution single-sampled pane depth: take the nearest (maximum in
+//MS // reversed-Z) of the 2x2 half-res texels bracketing this full-res pixel so
+//MS // pane boundaries stay conservatively masked without a full-res MSAA depth
+//MS // texture or per-sample fragment shading.
 //MS @fragment
-//MS fn fs_depth_masked(in: DepthIn, @builtin(sample_index) sample: u32) {
-//MS     if (in.clip.z <= textureLoad(t_pane_depth, vec2<i32>(in.clip.xy), i32(sample))) {
+//MS fn fs_depth_masked(in: DepthIn) {
+//MS     let px = vec2<i32>(in.clip.xy);
+//MS     let max_c = vec2<i32>(textureDimensions(t_pane_depth)) - vec2<i32>(1);
+//MS     let base = px >> vec2<u32>(1u);
+//MS     let step = select(vec2<i32>(-1), vec2<i32>(1), (px & vec2<i32>(1)) != vec2<i32>(0));
+//MS     let p00 = clamp(base, vec2<i32>(0), max_c);
+//MS     let p10 = clamp(base + vec2<i32>(step.x, 0), vec2<i32>(0), max_c);
+//MS     let p01 = clamp(base + vec2<i32>(0, step.y), vec2<i32>(0), max_c);
+//MS     let p11 = clamp(base + step, vec2<i32>(0), max_c);
+//MS     let pane_z = max(
+//MS         max(textureLoad(t_pane_depth, p00, 0), textureLoad(t_pane_depth, p10, 0)),
+//MS         max(textureLoad(t_pane_depth, p01, 0), textureLoad(t_pane_depth, p11, 0)),
+//MS     );
+//MS     if (in.clip.z <= pane_z) {
 //MS         discard;
 //MS     }
 //MS }

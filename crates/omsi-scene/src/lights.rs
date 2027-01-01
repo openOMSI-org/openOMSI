@@ -43,10 +43,11 @@ pub(crate) fn keep_near_glow_visible(c: &mut Corona, eye: DVec3) {
         return;
     }
     let to_eye = eye - c.position;
-    let dist = to_eye.length();
-    if !(dist > 0.0 && dist < NEAR_GLOW_DIST as f64) {
+    let dist_sq = to_eye.length_squared();
+    if !(dist_sq > 0.0 && dist_sq < (NEAR_GLOW_DIST as f64) * (NEAR_GLOW_DIST as f64)) {
         return;
     }
+    let dist = dist_sq.sqrt();
     let dir = c.direction.normalize_or_zero();
     let cos = (dir.as_dvec3().dot(to_eye) / dist).clamp(-1.0, 1.0) as f32;
     let angle = cos.acos();
@@ -514,30 +515,33 @@ pub fn collect(
     }
     crate::puddles::keep_out_of_cab(vehicles, camera_pos, &mut scene.smoke, vehicle_smoke);
     // A signal approached from below is outside its authored cone; keep enough of its
-    // glare to see the lit lens while it is close (#3795). Fog cones and halos are left
-    // to the weather below.
-    for c in &mut scene.coronas {
-        keep_near_glow_visible(c, camera_pos);
-    }
+    // glare to see the lit lens while it is close (#3795). Fog cones and halos are scaled
+    // or dropped by visibility in the same pass.
     // the lamps' cones in fog: drawn only while the visibility is
     // under 2 km, the fan's radius 2 m times 3 sqrt(100 / visibility) times the glow's
     // strength ((1 - ambient)^2 + 0.8) 0.6 brightness and the light's size; its colour the
     // light's times 0.3 (the viewing angle and the distance take their share in the shader,
     // which is told the visibility in `beam_width`)
     let (vis, night) = cone.get();
+    let vis_clamped = vis.max(1.0);
+    let cone_scale = if vis < 2000.0 {
+        3.0 * (100.0 / vis_clamped).sqrt() * (night * night + 0.8) * 0.6
+    } else {
+        0.0
+    };
     // The halo round a light in fog is half the cone's radius across either way, at 0.2.
     scene.coronas.retain_mut(|c| {
         if !c.beam && !c.halo {
+            keep_near_glow_visible(c, camera_pos);
             return true;
         }
         if vis >= 2000.0 {
             return false;
         }
-        let glow = (night * night + 0.8) * 0.6 * c.brightness;
-        let reach = 3.0 * (100.0 / vis.max(1.0)).sqrt() * glow * c.size;
+        let reach = cone_scale * c.brightness * c.size;
         c.size = if c.beam { 2.0 * reach } else { reach };
         c.brightness = if c.beam { 0.3 } else { 0.2 };
-        c.beam_width = vis.max(1.0);
+        c.beam_width = vis_clamped;
         c.size > 0.05
     });
     scene
@@ -601,7 +605,7 @@ pub fn collect(
     }
     // nearest lights first: the grid cells hold a limited number
     // (total_cmp: a light at a NaN position must not end the game)
-    scene.lights.sort_by(|a, b| {
+    scene.lights.sort_unstable_by(|a, b| {
         (a.position - camera_pos)
             .length_squared()
             .total_cmp(&(b.position - camera_pos).length_squared())

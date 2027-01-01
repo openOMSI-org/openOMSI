@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (180624, 8360739344030065486)
+            (197572, 4820850120262108703)
         );
     }
 
@@ -559,11 +559,69 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (221240, 14178840775710064514));
+        assert_eq!((scene.len(), fnv1a(&scene)), (226423, 1057024146316854643));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (180624, 8360739344030065486)
+            (197572, 4820850120262108703)
         );
+    }
+
+    #[test]
+    fn analytic_ortho_shadow_slope_matches_tangent_basis() {
+        use glam::{Mat4, Vec3};
+        let mut lvp_list = Vec::new();
+        for (sun, span) in [
+            (Vec3::new(0.4, -0.6, 0.7).normalize(), 60.0f32),
+            (Vec3::new(-0.8, 0.2, 0.55).normalize(), 180.0f32),
+            (Vec3::new(0.0, 0.0, 1.0), 30.0f32),
+        ] {
+            let up = if sun.z.abs() > 0.9 { Vec3::Y } else { Vec3::Z };
+            let view = Mat4::look_to_rh(sun * 500.0, -sun, up);
+            let proj = Mat4::orthographic_rh(-span, span, -span, span, 1.0, 2200.0);
+            lvp_list.push(proj * view);
+        }
+        for lvp in lvp_list {
+            for nx in [-0.7f32, 0.0, 0.5] {
+                for ny in [-0.6f32, 0.1, 0.8] {
+                    for nz in [0.3f32, 0.9] {
+                        let n = Vec3::new(nx, ny, nz).normalize();
+                        // Original tangent-basis formula
+                        let a = if n.x.abs() > 0.9 { Vec3::Y } else { Vec3::X };
+                        let t1 = n.cross(a).normalize();
+                        let t2 = n.cross(t1);
+                        let p1 = lvp.transform_vector3(t1);
+                        let p2 = lvp.transform_vector3(t2);
+                        let d1 = Vec3::new(p1.x * 0.5, -p1.y * 0.5, p1.z);
+                        let d2 = Vec3::new(p2.x * 0.5, -p2.y * 0.5, p2.z);
+                        let det = d1.x * d2.y - d2.x * d1.y;
+                        let old = if det.abs() < 1e-12 {
+                            glam::Vec2::ZERO
+                        } else {
+                            (glam::Vec2::new(d1.z * d2.y - d2.z * d1.y, d1.x * d2.z - d2.x * d1.z)
+                                / det)
+                                .clamp(glam::Vec2::splat(-2.0), glam::Vec2::splat(2.0))
+                        };
+                        // Analytic orthographic row formula
+                        let rx = Vec3::new(lvp.x_axis.x, lvp.y_axis.x, lvp.z_axis.x);
+                        let ry = Vec3::new(lvp.x_axis.y, lvp.y_axis.y, lvp.z_axis.y);
+                        let rz = Vec3::new(lvp.x_axis.z, lvp.y_axis.z, lvp.z_axis.z);
+                        let nz_s = n.dot(rz) / rz.length_squared().max(1e-12);
+                        let new = if nz_s.abs() < 1e-6 {
+                            glam::Vec2::ZERO
+                        } else {
+                            let nx_s = n.dot(rx) / rx.length_squared().max(1e-12);
+                            let ny_s = n.dot(ry) / ry.length_squared().max(1e-12);
+                            (glam::Vec2::new(-2.0 * nx_s, 2.0 * ny_s) / nz_s)
+                                .clamp(glam::Vec2::splat(-2.0), glam::Vec2::splat(2.0))
+                        };
+                        assert!(
+                            (old - new).length() < 1e-4,
+                            "slope mismatch for n={n:?}: old={old:?} new={new:?}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     /// No struct of the scene shaders holds a matrix of two rows: naga's HLSL writes one into

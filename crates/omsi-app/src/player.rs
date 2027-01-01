@@ -5,6 +5,7 @@ use omsi_input::auto_shift::GateMemory;
 
 mod head_limits;
 use head_limits::{HEAD_BACK, HEAD_FORWARD, HEAD_SIDE, head_stop};
+mod body_pick;
 mod cameras;
 pub(crate) mod cruise;
 mod doors;
@@ -194,6 +195,7 @@ pub(crate) struct Player {
     /// the player left know it by this, see `Humans::player_bus_swapped`).
     pub(crate) uid: u64,
     pub(crate) vehicle: omsi_sim::VehicleInstance,
+    pub(crate) body_pick: std::sync::Mutex<body_pick::BodyPick>,
     pub(crate) render: scene::VehicleRender,
     /// Renders of the coupled parts, parallel to `vehicle.trailers`.
     pub(crate) trailer_renders: Vec<scene::VehicleRender>,

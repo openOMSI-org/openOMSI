@@ -369,10 +369,6 @@ fn custom_state_names<'a>(v: &'a VehicleInstance, kind: &str) -> Vec<&'a str> {
                             && (n.contains("_on") || n.contains("main") || n.contains("trenner")))
                 }
                 "starter" => n.contains("starter") || n.contains("anlasser"),
-                "engine" => {
-                    (n.contains("engine") || n.contains("motor"))
-                        && (n.ends_with("_on") || n.contains("running"))
-                }
                 _ => false,
             }
         })
@@ -412,44 +408,108 @@ fn engine_caught(v: &VehicleInstance) -> bool {
     engine_running(v) && engine_rpm(v).map(|n| n > 300.0).unwrap_or(true)
 }
 
+const RPM_VARIABLES: [&str; 4] = ["engine_n", "engine_rpm", "motor_n", "motor_rpm"];
+
+/// Per-program precomputed plan for [`engine_running`]: avoids rescanning script bytecode
+/// and lowercasing every variable name on every frame.
+///
 /// A false flag is still authoritative unless its only potential setters are unreachable.
 /// Some script sets include an unused engine macro alongside a different active drivetrain;
 /// its stale flag must not suppress the RPM fallback. Keep explicitly initialized flags
 /// with no enabling code, and follow macro calls from the active entry points.
-fn running_flag_is_authoritative(v: &VehicleInstance, name: &str) -> bool {
-    let p = &v.ty.program;
-    let Some(id) = p.var(name) else { return false };
-    if p.init
-        .iter()
-        .chain(&p.frame)
-        .chain(p.triggers.values())
-        .any(|b| p.block_sets(*b, id))
-    {
-        return true;
+pub(crate) struct EngineRunningPlan {
+    std: [(Option<omsi_script::VarId>, bool); 4],
+    custom: Vec<(omsi_script::VarId, bool)>,
+    rpm: [Option<omsi_script::VarId>; 4],
+}
+
+impl EngineRunningPlan {
+    pub(crate) fn of(p: &omsi_script::Program) -> Self {
+        let is_auth = |id: omsi_script::VarId| {
+            if p.init
+                .iter()
+                .chain(&p.frame)
+                .chain(p.triggers.values())
+                .any(|b| p.block_sets(*b, id))
+            {
+                return true;
+            }
+            !(0..p.blocks.len()).any(|i| p.block_sets(i as omsi_script::BlockId, id))
+        };
+        let std = std::array::from_fn(|i| {
+            let id = p.var(RUNNING_VARIABLES[i]);
+            (id, id.is_some_and(is_auth))
+        });
+        let custom = p
+            .var_names
+            .iter()
+            .enumerate()
+            .filter_map(|(i, name)| {
+                let n = name.to_ascii_lowercase();
+                if n.starts_with("cp_") {
+                    return None;
+                }
+                if (n.contains("engine") || n.contains("motor"))
+                    && (n.ends_with("_on") || n.contains("running"))
+                {
+                    let id = i as omsi_script::VarId;
+                    Some((id, is_auth(id)))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let rpm = std::array::from_fn(|i| p.var(RPM_VARIABLES[i]));
+        Self { std, custom, rpm }
     }
-    !(0..p.blocks.len()).any(|i| p.block_sets(i as omsi_script::BlockId, id))
 }
 
 /// The engine runs. Live script flags are authoritative; RPM is a fallback when flags
 /// are absent or only set by unreachable code. A starter can exceed 350 rpm without firing.
 pub fn engine_running(v: &VehicleInstance) -> bool {
-    let authoritative =
-        |name: &&str| flag(v, name) == Some(true) || running_flag_is_authoritative(v, name);
-    any_flag(v, RUNNING_VARIABLES.iter().copied().filter(authoritative))
-        .or_else(|| {
-            any_flag(
-                v,
-                custom_state_names(v, "engine")
-                    .into_iter()
-                    .filter(authoritative),
-            )
-        })
-        .unwrap_or_else(|| {
-            ["engine_n", "engine_rpm", "motor_n", "motor_rpm"]
-                .into_iter()
-                .filter_map(|n| v.var(n))
-                .any(|n| n > 350.0)
-        })
+    let plan = v
+        .engine_running_plan
+        .get_or_init(|| EngineRunningPlan::of(&v.ty.program));
+    let mut std_known = false;
+    for (i, &(id, auth)) in plan.std.iter().enumerate() {
+        let val = id
+            .and_then(|id| v.state.vars.get(id as usize).copied())
+            .or_else(|| v.var(RUNNING_VARIABLES[i]));
+        if let Some(x) = val {
+            if x > 0.5 {
+                return true;
+            }
+            if auth {
+                std_known = true;
+            }
+        }
+    }
+    if std_known {
+        return false;
+    }
+    let mut custom_known = false;
+    for &(id, auth) in &plan.custom {
+        if let Some(&x) = v.state.vars.get(id as usize) {
+            if x > 0.5 {
+                return true;
+            }
+            if auth {
+                custom_known = true;
+            }
+        }
+    }
+    if custom_known {
+        return false;
+    }
+    for (i, &id) in plan.rpm.iter().enumerate() {
+        let val = id
+            .and_then(|id| v.state.vars.get(id as usize).copied())
+            .or_else(|| v.var(RPM_VARIABLES[i]));
+        if val.is_some_and(|n| n > 350.0) {
+            return true;
+        }
+    }
+    false
 }
 
 /// The engine has come to rest: by its speed where the bus has one (the flags of some

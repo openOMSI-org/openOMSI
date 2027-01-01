@@ -163,6 +163,9 @@ pub struct VehicleInstance {
     seat: (f32, f32, Vec3),
     pub bank: f32,
     pub animators: Vec<MeshAnimator>,
+    pub(super) anim_parent_order: Vec<(usize, usize)>,
+    /// Indices of meshes with animations or a parent link (static meshes keep `Mat4::IDENTITY`).
+    animated_indices: Vec<usize>,
     /// The cab wheel's rotation lock to lock the steering wheel's animations are scaled to
     /// (degrees; 0 = the model's own, see `set_cab_wheel_rotation`).
     cab_wheel_rotation: u32,
@@ -292,6 +295,9 @@ pub struct VehicleInstance {
     /// Values chosen over the paint scheme's own `[setvar]`s (`--setvar`): what
     /// `apply_scheme_vars_each_frame` writes for those variables instead of the scheme's.
     scheme_overrides: Vec<(String, f32)>,
+    /// Cached resolved `(VarId, value)` pairs for `apply_scheme_vars_each_frame`,
+    /// keyed by `(paint_scheme, var_index.len())`.
+    scheme_vars_cache: Option<(Option<usize>, usize, Vec<(omsi_script::VarId, f32)>)>,
     /// The values the paint schemes' `[setvar]` variables have without a scheme, put back
     /// when another livery no longer sets them.
     paint_base: Vec<(String, f32)>,
@@ -343,6 +349,7 @@ pub struct VehicleInstance {
     pub active_cab: Option<usize>,
     /// The program's own variables the engine uses every frame (see `program_ids`).
     program_ids: std::sync::OnceLock<program_ids::ProgramIds>,
+    pub(crate) engine_running_plan: std::sync::OnceLock<crate::startup::EngineRunningPlan>,
     glazed_box: std::sync::OnceLock<Option<[f32; 6]>>,
     supply: std::sync::OnceLock<battery::Supply>,
     battery: Battery,

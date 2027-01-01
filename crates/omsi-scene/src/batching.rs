@@ -16,11 +16,35 @@ pub(super) fn join_spline_ranges(mesh: &mut MeshData) {
     });
 }
 
+impl World {
+    /// Match place_spline's alpha rule using the textures already decoded for this
+    /// upload or resident on the GPU. Unknown textures keep their own sort origins.
+    pub(super) fn batch_tile_splines(&self, tiles: &mut [Prepared]) {
+        let mut alpha = HashMap::new();
+        for tile in tiles {
+            tile.splines = batch_static_splines(std::mem::take(&mut tile.splines), |ty, slot| {
+                *alpha.entry((Arc::as_ptr(ty), slot)).or_insert_with(|| {
+                    let dirs = self.texture_dirs(&self.root, &ty.dir);
+                    let dirs: Vec<_> = dirs.iter().map(PathBuf::as_path).collect();
+                    let file = &ty.def.textures[slot].file;
+                    let path = omsi_texture::find_texture(file, &dirs)?;
+                    let gpu = self.gpu.lock();
+                    gpu.textures
+                        .get(&path)
+                        .map(|t| t.alpha)
+                        .or_else(|| tile.images.get(&path).map(|t| t.has_alpha))
+                })
+            });
+        }
+    }
+}
+
 /// Short static spline segments with matching materials share a mesh within a 48 m cell.
 /// Their coordinates, material order, terrain mapping and shadow flag stay intact; long segments retain
 /// their own culling bounds. The original meshes remain in the staging/collision data.
 pub(super) fn batch_static_splines(
     splines: Vec<(Arc<MeshData>, Arc<SplineType>, bool, DVec3, SplineLayer)>,
+    mut has_alpha: impl FnMut(&Arc<SplineType>, usize) -> Option<bool>,
 ) -> Vec<(Arc<MeshData>, Arc<SplineType>, bool, DVec3, SplineLayer)> {
     if omsi_cfg::flags::OMSI_NO_SPLINE_BATCHING.is_set() {
         return splines;
@@ -50,7 +74,7 @@ pub(super) fn batch_static_splines(
             ty.def
                 .textures
                 .get(r.2 as usize)
-                .is_some_and(|t| t.alpha >= 2)
+                .is_some_and(|t| t.alpha >= 2 && has_alpha(&ty, r.2 as usize) != Some(false))
         });
         let short = !blended && centre.is_finite() && (hi - lo).length() <= 48.0;
         let group = if short {
@@ -67,13 +91,20 @@ pub(super) fn batch_static_splines(
                     *type_materials
                         .entry((Arc::as_ptr(&ty) as usize, slots.clone()))
                         .or_insert_with(|| {
+                            let paint = spline_paint_slots(&ty.def);
                             let signature = (
                                 ty.dir.clone(),
                                 slots
                                     .iter()
                                     .map(|&s| {
                                         let texture = &ty.def.textures[s as usize];
-                                        (s, texture.file.clone(), texture.alpha)
+                                        (
+                                            s,
+                                            texture.file.clone(),
+                                            texture.alpha,
+                                            texture.wet,
+                                            paint.contains(&(s as usize)),
+                                        )
                                     })
                                     .collect::<Vec<_>>(),
                             );

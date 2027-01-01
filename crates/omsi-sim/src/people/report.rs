@@ -189,30 +189,41 @@ impl PeopleSim {
     /// Report the waiting and alighting passengers to the bus script, the way OMSI does.
     pub fn write_pax_vars(&self, b: &mut VehicleInstance) {
         let cabin = self.cabin_made(b);
-        let doors = DoorWants {
-            entry_req: self.entry_req.clone(),
-            exit_req: self.exit_req.clone(),
-            entry_busy: self.entry_busy.clone(),
-            exit_busy: self.exit_busy.clone(),
-            places: self
-                .pax_places
-                .get(&BusId::Player)
-                .cloned()
-                .unwrap_or_default(),
-            ramp_req: cabin.as_ref().is_some_and(|cabin| {
-                cabin.ramp_mode.needs_ready()
-                    && self.people.iter().any(|p| match &p.state {
-                        State::Pax(x) => {
-                            (x.bus == Some(BusId::Player) || x.inside == Some(BusId::Player))
-                                && x.access_phase.wants_ramp()
-                        }
-                        _ => false,
-                    })
-            }),
-        };
+        let places = self
+            .pax_places
+            .get(&BusId::Player)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let ramp_req = cabin.as_ref().is_some_and(|cabin| {
+            cabin.ramp_mode.needs_ready()
+                && self.people.iter().any(|p| match &p.state {
+                    State::Pax(x) => {
+                        (x.bus == Some(BusId::Player) || x.inside == Some(BusId::Player))
+                            && x.access_phase.wants_ramp()
+                    }
+                    _ => false,
+                })
+        });
         match cabin {
-            Some(cabin) => Self::write_door_requests_cabin(b, &doors, &cabin),
-            None => Self::write_door_requests(b, &doors),
+            Some(cabin) => Self::write_door_requests_cabin_slices(
+                b,
+                &self.entry_req,
+                &self.exit_req,
+                &self.entry_busy,
+                &self.exit_busy,
+                places,
+                ramp_req,
+                &cabin,
+            ),
+            None => Self::write_door_requests_slices(
+                b,
+                &self.entry_req,
+                &self.exit_req,
+                &self.entry_busy,
+                &self.exit_busy,
+                places,
+                ramp_req,
+            ),
         }
     }
 

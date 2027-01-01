@@ -22,6 +22,10 @@ pub(crate) struct DryShading {
     rain_sets: [Set; 7],
     /// Enhanced's snow where a lamp reaches, and elsewhere, then the plain picture's.
     snow_sets: [Set; 3],
+    /// Enhanced night without sun/moon shadows (`DAYLIGHT` off): [0] dry, [1] rain.
+    night_sets: [Set; 2],
+    /// Enhanced night unlit (`DAYLIGHT` off, `LAMPS` off): [0] dry, [1] rain.
+    night_unlit_sets: [Set; 2],
     /// The classic and the plain dry picture's, with the `SIMPLE` shading beside it.
     simple_sets: [Set; 2],
 }
@@ -137,8 +141,33 @@ impl DryShading {
             sets: Default::default(),
             rain_sets: Default::default(),
             snow_sets: Default::default(),
+            night_sets: Default::default(),
+            night_unlit_sets: Default::default(),
             simple_sets: Default::default(),
         })
+    }
+
+    /// Already-compiled dry set without starting a background build.
+    pub(crate) fn ready(&self, look: Look) -> Option<&PassPipelines> {
+        let dry = self.sets[look as usize].made.get()?;
+        if look != Look::Enhanced {
+            return Some(dry);
+        }
+        Some(self.sets[Look::Unlit as usize].made.get().unwrap_or(dry))
+    }
+
+    /// Already-compiled rainy set without starting a background build.
+    pub(crate) fn ready_rainy(&self, look: Look, reflections: bool) -> Option<&PassPipelines> {
+        let rainy = self.rain_sets[rain_set(look, reflections)].made.get()?;
+        if look != Look::Enhanced {
+            return Some(rainy);
+        }
+        Some(
+            self.rain_sets[rain_set(Look::Unlit, false)]
+                .made
+                .get()
+                .unwrap_or(rainy),
+        )
     }
 
     /// The dry set standing in for `full`, once it is made; for a `simple` frame with the
@@ -175,8 +204,19 @@ impl DryShading {
         device: &wgpu::Device,
         lit: &'s PassPipelines,
     ) -> &'s PassPipelines {
+        self.unlit_with(set, device, lit, false)
+    }
+
+    fn unlit_with<'s>(
+        &self,
+        set: &'s Set,
+        device: &wgpu::Device,
+        lit: &'s PassPipelines,
+        night: bool,
+    ) -> &'s PassPipelines {
         set.get(|| {
-            let (scene, device, lit) = (self.scene.clone(), device.clone(), lit.clone());
+            let (mut scene, device, lit) = (self.scene.clone(), device.clone(), lit.clone());
+            scene.night = night;
             let msaa = self.msaa;
             move || make_unlit(scene, &device, &lit, msaa)
         })
@@ -201,6 +241,38 @@ impl DryShading {
         }
         let set = &self.rain_sets[rain_set(Look::Unlit, false)];
         Some(self.unlit(set, device, rainy))
+    }
+
+    /// Enhanced night shading with sun shadows compiled out (`DAYLIGHT` off):
+    /// `rainy = false` for dry nights, `true` for rainy nights.
+    pub(crate) fn get_night(
+        &self,
+        device: &wgpu::Device,
+        full: &PassPipelines,
+        rainy: bool,
+    ) -> Option<&PassPipelines> {
+        let (msaa, format) = (self.msaa, self.format);
+        let lit = self.night_sets[usize::from(rainy)].get(|| {
+            let (mut scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
+            scene.night = true;
+            move || {
+                if rainy {
+                    make_rainy(scene, &device, &full, msaa, format, Look::Enhanced, false)
+                } else {
+                    make(
+                        scene,
+                        &device,
+                        &full,
+                        msaa,
+                        format,
+                        Look::Enhanced,
+                        Weather::Dry,
+                    )
+                }
+            }
+        })?;
+        let unlit_set = &self.night_unlit_sets[usize::from(rainy)];
+        Some(self.unlit_with(unlit_set, device, lit, true))
     }
 
     /// The set for a `snowy_frame` standing in for `full`, once it is made.
@@ -354,8 +426,9 @@ fn make_unlit(
         scene.pipeline_at_for(device, HDR_FORMAT, fs, msaa, i, rt_gbuf(), false)
     })?;
     let unlit = take_scene(&mut own.into_iter(), false, fs);
+    let tag = if scene.night { " night" } else { "" };
     log::info!(
-        "renderer: the unlit shading for {:?} weather made in {:.1} s",
+        "renderer: the unlit{tag} shading for {:?} weather made in {:.1} s",
         lit.weather,
         started.elapsed().as_secs_f32()
     );
@@ -463,8 +536,9 @@ fn make_rainy(
     if look != Look::Enhanced {
         add_clear_panes(&scene, device, &mut set.pipelines, format, fs, msaa)?;
     }
+    let tag = if scene.night { " night" } else { "" };
     log::info!(
-        "renderer: the rain's shading ({look:?}) made in {:.1} s",
+        "renderer: the rain's{tag} shading ({look:?}) made in {:.1} s",
         started.elapsed().as_secs_f32()
     );
     Some(set)
@@ -496,8 +570,9 @@ fn make(
     if look != Look::Enhanced && weather == Weather::Dry {
         add_clear_panes(&scene, device, &mut pipelines, format, fs, msaa)?;
     }
+    let tag = if scene.night { " night" } else { "" };
     log::info!(
-        "renderer: the shading for {weather:?} weather ({look:?}) made in {:.1} s",
+        "renderer: the{tag} shading for {weather:?} weather ({look:?}) made in {:.1} s",
         started.elapsed().as_secs_f32()
     );
     Some(PassPipelines {

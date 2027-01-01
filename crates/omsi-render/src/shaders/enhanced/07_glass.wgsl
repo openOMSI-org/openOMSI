@@ -82,19 +82,30 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
             // behind it instead; so does a drop before a wiper lying against the glass, which
             // the sky beside the black blade filled with white specks)
             if (camera.clouds.w > 0.5 && camera.clouds.w < 1.5) {
-                uv = mix(uv0, uv, min(beyond_glass(uv, in.world), beyond_glass(uv0, in.world)));
+                let zg = 1.0 / max(in.clip.w, 1e-6);
+                let b0 = beyond_glass_z(uv0, zg);
+                var b = 0.0;
+                if (b0 > 0.0) {
+                    b = min(b0, beyond_glass_z(uv, zg));
+                }
+                uv = mix(uv0, uv, b);
             }
             seen = finite_or(glass_blur(uv, 0.8 + 1.5 * g.mist), behind);
         }
         let rim = smoothstep(0.55, 1.0, g.rim);
         let facing = dot(g.out, vn) > 0.0;
-        let cosv = clamp(abs(dot(g.n, vn)), 0.0, 1.0);
-        let f = select(0.02, 0.02 + 0.98 * pow(1.0 - cosv, 5.0), facing);
-        let mirrored = rain_env_enhanced(reflect(-vn, g.n), 1.0) * pre;
+        var f = 0.02;
+        if (facing) {
+            let cosv = clamp(abs(dot(g.n, vn)), 0.0, 1.0);
+            let fx = 1.0 - cosv;
+            let fx2 = fx * fx;
+            f = 0.02 + 0.98 * (fx2 * fx2 * fx);
+        }
+        let r = reflect(-vn, g.n);
+        let mirrored = rain_env_enhanced(r, 1.0) * pre;
         var c = seen * (1.0 - 0.45 * rim) * (1.0 - f) + mirrored * f;
         // the sun: a pinpoint where the dome mirrors it
-        if (facing) {
-            let r = reflect(-vn, g.n);
+        if (facing && max(enh.sun.r, enh.sun.g) > 1e-5) {
             c = c + enh.sun.rgb / PI * pre * pow(max(dot(r, camera.sun_dir.xyz), 0.0), 900.0) * f * 60.0;
         }
         // A drop of a pixel or less is no lens one can see: its many ways average to the
@@ -105,7 +116,10 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     }
     // Drops a few pixels across are a pane's sparkle close up; seen from the street they
     // fade out over the first fifteen metres. The haze stays further.
-    let aer = air(-vn, fog_distance(in.world), camera.cam_pos.z - enh.fog.z, in.world.z - enh.fog.z);
+    var aer_a = 1.0;
+    if (!in_cab) {
+        aer_a = air(-vn, fog_distance(in.world), camera.cam_pos.z - enh.fog.z, in.world.z - enh.fog.z).a;
+    }
     a_drop = a_drop * (1.0 - smoothstep(5.0, 15.0, dist));
     // the fine mist of droplets: a faint grey scatter of the light about
     let a_mist = g.mist * 0.5;
@@ -126,11 +140,11 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
         }
         return vec4<f32>(0.0);
     }
-    let col = (drop_col * aer.a * a_drop + under * a_under * (1.0 - a_drop)) / a;
+    let col = (drop_col * aer_a * a_drop + under * a_under * (1.0 - a_drop)) / a;
     // From inside, the rain is seen through the condensation on the glass's inner face
     // (drawn with the pane before this film): a misted pane shows the drops behind it as
     // soft shadows, not sharp lenses.
-    if (in_cab) {
+    if (in_cab && enh.condensation.x + enh.condensation.y + enh.condensation.z > 0.003) {
         a = a * (1.0 - 0.5 * glass_condensation(in.world, g.out));
     }
     if (frost > 0.001) {
@@ -177,31 +191,47 @@ fn pane_dir(d: vec3<f32>) -> vec3<f32> {
 // plane - within a centimetre or two of it, not a wiper's arm a hand's breadth outside - the
 // pane has ended. The nearest such end in each way, averaged over the ways: in a corner
 // two ways find it close, along an edge one, in the middle of a pane none.
+const FRAME_DIRS = array<vec2<f32>, 8>(
+    vec2<f32>(0.98006658, 0.19866933),
+    vec2<f32>(0.55252707, 0.83349495),
+    vec2<f32>(-0.19866933, 0.98006658),
+    vec2<f32>(-0.83349495, 0.55252707),
+    vec2<f32>(-0.98006658, -0.19866933),
+    vec2<f32>(-0.55252707, -0.83349495),
+    vec2<f32>(0.19866933, -0.98006658),
+    vec2<f32>(0.83349495, -0.55252707),
+);
+
 fn glass_frame_near(world: vec3<f32>, n: vec3<f32>) -> f32 {
     if (camera.clouds.w < 0.5 || camera.clouds.w > 1.5) {
         return -1.0;
     }
     let size = vec2<f32>(textureDimensions(t_ao));
+    let max_i = vec2<i32>(size) - vec2<i32>(1);
     let nn = safe_normal(n);
     let up0 = vec3<f32>(0.0, 0.0, 1.0) - nn * nn.z;
     let a = select(vec3<f32>(1.0, 0.0, 0.0), normalize(up0), dot(up0, up0) > 0.04);
     let b = cross(nn, a);
+    // Project origin and each ray direction once: 9 mat4 multiplies instead of 48.
+    let c0 = camera.view_proj * vec4<f32>(world, 1.0);
     var sum = 0.0;
     for (var i = 0; i < 8; i = i + 1) {
-        let ang = f32(i) * 0.7853982 + 0.2;
-        let dir = a * cos(ang) + b * sin(ang);
+        let cs = FRAME_DIRS[i];
+        let dir = a * cs.x + b * cs.y;
+        let dc = camera.view_proj * vec4<f32>(dir, 0.0);
         var near = 0.0;
         for (var k = 0; k < 6; k = k + 1) {
             let dist = 0.03 + 0.046 * f32(k);
-            let c = camera.view_proj * vec4<f32>(world + dir * dist, 1.0);
+            let c = c0 + dc * dist;
             if (c.w <= 0.05) {
                 break;
             }
-            let uv = vec2<f32>(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
+            let inv_w = 1.0 / c.w;
+            let uv = vec2<f32>(c.x * inv_w * 0.5 + 0.5, 0.5 - c.y * inv_w * 0.5);
             if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
                 break;
             }
-            let z = textureLoad(t_ao, min(vec2<i32>(uv * size), vec2<i32>(size) - vec2<i32>(1)), 0).g;
+            let z = textureLoad(t_ao, min(vec2<i32>(uv * size), max_i), 0).g;
             if (z > 0.0 && abs(z - c.w) < 0.015 + 0.006 * c.w) {
                 near = 1.0 - (dist - 0.03) / 0.26;
                 break;

@@ -63,7 +63,9 @@ fn wet_albedo(a: vec3<f32>) -> vec3<f32> {
 }
 
 fn f_schlick(f0: vec3<f32>, c: f32) -> vec3<f32> {
-    let f = pow(1.0 - clamp(c, 0.0, 1.0), 5.0);
+    let x = 1.0 - clamp(c, 0.0, 1.0);
+    let x2 = x * x;
+    let f = x2 * x2 * x;
     return f0 + (vec3<f32>(1.0) - f0) * f;
 }
 
@@ -73,7 +75,7 @@ fn dfg_ab(rough: f32, nv: f32) -> vec2<f32> {
     let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
     let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
     let r = c0 * rough + c1;
-    let a004 = min(r.x * r.x, pow(2.0, -9.28 * nv)) * r.x + r.y;
+    let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
     return vec2<f32>(-1.04, 1.04) * a004 + r.zw;
 }
 
@@ -89,8 +91,7 @@ fn env_brdf(f0: vec3<f32>, rough: f32, nv: f32) -> vec3<f32> {
 // for the diffuse part, so the two never add up to more than came in), w the factor by which
 // the single-scattering lobe of a direct light falls short of it. Without the multiple
 // scattering a rough metal lost up to half its light and went dark grey.
-fn spec_ms(f0: vec3<f32>, rough: f32, nv: f32) -> vec4<f32> {
-    let ab = dfg_ab(rough, nv);
+fn spec_ms_ab(f0: vec3<f32>, ab: vec2<f32>) -> vec4<f32> {
     let ess = clamp(ab.x + ab.y, 0.05, 1.0);
     let fss = f0 * ab.x + vec3<f32>(ab.y);
     let ems = 1.0 - ess;
@@ -98,6 +99,10 @@ fn spec_ms(f0: vec3<f32>, rough: f32, nv: f32) -> vec4<f32> {
     let fms = fss * favg / (vec3<f32>(1.0) - ems * favg);
     let comp = 1.0 + dot(f0, vec3<f32>(0.2126, 0.7152, 0.0722)) * (1.0 / ess - 1.0);
     return vec4<f32>(min(fss + fms * ems, vec3<f32>(1.0)), comp);
+}
+
+fn spec_ms(f0: vec3<f32>, rough: f32, nv: f32) -> vec4<f32> {
+    return spec_ms_ab(f0, dfg_ab(rough, nv));
 }
 
 // Specular antialiasing (Tokuyoshi and Kaplanyan 2019): the spread of the normal across the

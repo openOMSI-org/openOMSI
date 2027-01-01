@@ -152,37 +152,38 @@ impl PeopleSim {
         self.pax_busy = busy;
         // the places' own occupancy variables (#721): the riders at their places, and the
         // players' figures sitting on one (a player on foot, a LAN player's)
-        let sitting: HashSet<(BusId, usize)> = self
-            .people
-            .iter()
-            .filter_map(|p| match &p.state {
-                State::Pax(x) if x.task == Task::SittingInBus => Some((x.inside?, x.seat?)),
-                _ => None,
-            })
-            .chain(self.avatar_cmds.values().filter_map(|c| c.seat))
-            .collect();
-        self.pax_places = buses
-            .iter()
-            .map(|bn| (bn.id, places_taken_in(bn, &sitting)))
-            .collect();
+        if buses.is_empty() {
+            self.pax_places.clear();
+        } else {
+            let sitting: HashSet<(BusId, usize)> = self
+                .people
+                .iter()
+                .filter_map(|p| match &p.state {
+                    State::Pax(x) if x.task == Task::SittingInBus => Some((x.inside?, x.seat?)),
+                    _ => None,
+                })
+                .chain(self.avatar_cmds.values().filter_map(|c| c.seat))
+                .collect();
+            self.pax_places.retain(|id, _| bus_ix.contains_key(id));
+            for bn in buses {
+                self.pax_places.insert(bn.id, places_taken_in(bn, &sitting));
+            }
+        }
         // the player's bus reads its requests from `entry_req` / `exit_req`
         if let Some((e, x)) = self.pax_req.get(&BusId::Player) {
-            self.entry_req = e.clone();
-            self.exit_req = x.clone();
+            self.entry_req.clone_from(e);
+            self.exit_req.clone_from(x);
         }
         if let Some((e, x)) = self.pax_busy.get(&BusId::Player) {
-            self.entry_busy = e.clone();
-            self.exit_busy = x.clone();
+            self.entry_busy.clone_from(e);
+            self.exit_busy.clone_from(x);
         }
         self.ai_requests.clear();
         for (b, (e, x)) in &self.pax_req {
             if let BusId::Ai(id) = b {
                 let (entry_busy, exit_busy) = self.pax_busy.get(b).cloned().unwrap_or_default();
                 let places = self.pax_places.get(b).cloned().unwrap_or_default();
-                let ramp_req = buses
-                    .iter()
-                    .find(|bn| bn.id == *b)
-                    .is_some_and(|bn| self.ramp_wanted(bn));
+                let ramp_req = bus_ix.get(b).is_some_and(|&k| self.ramp_wanted(&buses[k]));
                 self.ai_requests.push((
                     *id,
                     DoorWants {
@@ -303,15 +304,27 @@ impl PeopleSim {
             );
         }
         // (got off: a pedestrian now)
-        let Some(p) = self.pax(i).cloned() else {
+        let Some((task, stop, bus, inside, pos, yaw, st, speed, fallen)) = self.pax(i).map(|p| {
+            (
+                p.task,
+                p.stop,
+                p.bus,
+                p.inside,
+                p.pos,
+                p.yaw,
+                p.st,
+                p.speed,
+                p.fall.is_some(),
+            )
+        }) else {
             return;
         };
         // (0x62d75b) the stop they boarded at is forgotten once the bus has left it
         if matches!(
-            p.task,
+            task,
             Task::InBusToPlace | Task::InBusToExit | Task::SittingInBus
         ) {
-            if let (Some(stop), Some(b)) = (p.stop, p.bus) {
+            if let (Some(stop), Some(b)) = (stop, bus) {
                 if !at_stops.get(&b).is_some_and(|r| r.near.contains(&stop)) {
                     let p = self.pax_mut(i).unwrap();
                     p.stop = None;
@@ -319,17 +332,18 @@ impl PeopleSim {
             }
         }
         // where the person is drawn
-        if let Some((w, h)) = self.pax_world(&p, buses, bus_ix) {
-            let sway = (p.inside).map_or(Mat4::IDENTITY, |b| self.sways(i, b));
+        let world_pose = self.pax(i).and_then(|p| self.pax_world(p, buses, bus_ix));
+        if let Some((w, h)) = world_pose {
+            let sway = inside.map_or(Mat4::IDENTITY, |b| self.sways(i, b));
             let person = &mut self.people[i];
             person.position = w;
             person.heading = h;
-            match p.inside {
+            match inside {
                 Some(b) => {
-                    person.place = Place::Bus(b, p.pos.as_vec3());
-                    person.lheading = p.yaw.to_degrees();
+                    person.place = Place::Bus(b, pos.as_vec3());
+                    person.lheading = yaw.to_degrees();
                     if let Some(bn) = bus_ix.get(&b).map(|k| &buses[*k]) {
-                        person.tilt = sway * bn.tilt_at(p.pos.as_vec3());
+                        person.tilt = sway * bn.tilt_at(pos.as_vec3());
                         person.interior = bn.interior;
                     }
                 }
@@ -338,9 +352,9 @@ impl PeopleSim {
                     person.interior = 0.0;
                 }
             }
-            let yaw = p.yaw;
-            person.vel = if p.fall.is_none() && (p.st == 1 || p.st == 5) {
-                DVec2::new(yaw.sin(), yaw.cos()) * p.speed as f64
+            person.vel = if !fallen && (st == 1 || st == 5) {
+                let (s, c) = yaw.sin_cos();
+                DVec2::new(s, c) * speed as f64
             } else {
                 DVec2::ZERO
             };

@@ -193,6 +193,7 @@ pub struct WindowWipers {
     time: f64,
     /// `drain_water`'s working storage.
     mobile: Vec<(usize, f32)>,
+    mesh_cache: Vec<Option<(glam::Mat4, Vec3, Vec3)>>,
 }
 
 // (one choice for the material uploader and the wipers; a bus's texture rain drew rings, #5018)
@@ -404,6 +405,7 @@ impl WindowWipers {
             films,
             time: vehicle.host.clock.run_time,
             mobile: Vec::new(),
+            mesh_cache: Vec::new(),
         }
     }
 
@@ -459,8 +461,9 @@ impl WindowWipers {
         // One mesh can carry several films (its inner and outer face): its inverse world
         // matrix, the relative airflow and gravity in its frame are the same for all of
         // them, so they are worked out once a frame per mesh, not once per film.
-        let mut mesh_cache: Vec<Option<(glam::Mat4, Vec3, Vec3)>> =
-            vec![None; vehicle.mesh_transforms.len()];
+        let falling = vehicle.host.falling_precip();
+        self.mesh_cache.clear();
+        self.mesh_cache.resize(vehicle.mesh_transforms.len(), None);
         for film in &mut self.films {
             let previous_wetness = film.unwiped;
             // A pane whose mesh is not drawn now (a door-glass variant the script has
@@ -469,15 +472,17 @@ impl WindowWipers {
             // skipped until it is shown again; its state resumes where it left off.
             let film_visible = vehicle.mesh_props[film.mesh].visible
                 && scene.instances[instances[film.mesh]].visible;
-            if dt > 0.0 {
-                let (inverse, air, gravity) = *mesh_cache[film.mesh].get_or_insert_with(|| {
-                    let inverse_world = scene.instances[instances[film.mesh]].transform.inverse();
-                    let air = inverse_world.transform_vector3(
-                        vehicle.host.wind - crate::lights::vehicle_velocity(vehicle),
-                    );
-                    let gravity = inverse_world.transform_vector3(-Vec3::Z);
-                    (vehicle.mesh_transforms[film.mesh].inverse(), air, gravity)
-                });
+            if dt > 0.0 && !film.is_dry_idle(liquid, falling, washer) {
+                let (inverse, air, gravity) =
+                    *self.mesh_cache[film.mesh].get_or_insert_with(|| {
+                        let inverse_world =
+                            scene.instances[instances[film.mesh]].transform.inverse();
+                        let air = inverse_world.transform_vector3(
+                            vehicle.host.wind - crate::lights::vehicle_velocity(vehicle),
+                        );
+                        let gravity = inverse_world.transform_vector3(-Vec3::Z);
+                        (vehicle.mesh_transforms[film.mesh].inverse(), air, gravity)
+                    });
                 let step = PaneStep {
                     dt,
                     liquid,

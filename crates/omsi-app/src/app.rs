@@ -1256,18 +1256,13 @@ pub(crate) fn streaming(cx: StreamingCx) {
         return;
     }
     {
-        let strain = omsi_scene::card_strain(
-            video_memory_limit(&cx.common.settings),
-            r.gpu_memory(scene),
-        );
         if cx.gfx.gfx.window_hidden {
             streamer.pause_pressure();
         } else {
             let limit = cx.common.settings.max_fps;
-            streamer.note_pressure(
-                strain,
-                (1..1000).contains(&limit).then_some(limit as f32),
-            );
+            streamer.sample_pressure((1..1000).contains(&limit).then_some(limit as f32), || {
+                omsi_scene::card_strain(video_memory_limit(&cx.common.settings), r.gpu_memory(scene))
+            });
         }
     }
     let changed = streamer.update(

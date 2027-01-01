@@ -78,6 +78,8 @@ pub(crate) struct DirtState {
     classic: std::cell::Cell<bool>,
     /// The dirt's bytes the enhanced uniform holds: each view's are the same as a rule.
     sent: std::cell::RefCell<Vec<u8>>,
+    /// Reusable staging buffer for `write_vehicle_dirt`.
+    scratch: std::cell::RefCell<Vec<u8>>,
 }
 
 impl DirtState {
@@ -154,19 +156,13 @@ impl VehicleDirt {
         let f = self.forward.normalize_or_zero();
         let u = r.cross(f).normalize_or_zero();
         let (lo, hi) = (self.min - BOX_MARGIN, self.max + BOX_MARGIN);
-        let (mut a, mut b) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
-        for k in 0..8 {
-            let c = Vec3::new(
-                if k & 1 == 0 { lo.x } else { hi.x },
-                if k & 2 == 0 { lo.y } else { hi.y },
-                if k & 4 == 0 { lo.z } else { hi.z },
-            );
-            let w = o + r * c.x + f * c.y + u * c.z;
-            a = [a[0].min(w.x), a[1].min(w.y)];
-            b = [b[0].max(w.x), b[1].max(w.y)];
-        }
+        let mid = (lo + hi) * 0.5;
+        let half = (hi - lo) * 0.5;
+        let c = o + r * mid.x + f * mid.y + u * mid.z;
         // (a tiny margin for the rounding between this sum and the shader's)
-        ([a[0] - 0.01, a[1] - 0.01], [b[0] + 0.01, b[1] + 0.01])
+        let ex = r.x.abs() * half.x + f.x.abs() * half.y + u.x.abs() * half.z + 0.01;
+        let ey = r.y.abs() * half.x + f.y.abs() * half.y + u.y.abs() * half.z + 0.01;
+        ([c.x - ex, c.y - ey], [c.x + ex, c.y + ey])
     }
 
     /// Whether there is anything to draw.
@@ -202,9 +198,16 @@ impl DirtReach {
 
     /// Whether a dirty body reaches an object of `radius` metres about `origin` (0: unknown).
     fn reaches(&self, origin: DVec3, radius: f32) -> bool {
+        if self.bodies.is_empty() {
+            return false;
+        }
+        if radius <= 0.0 {
+            return true;
+        }
+        let rad = radius as f64;
         self.bodies.iter().any(|(at, far)| {
-            let r = far + radius as f64;
-            radius <= 0.0 || at.distance_squared(origin) < r * r
+            let r = far + rad;
+            at.distance_squared(origin) < r * r
         })
     }
 }
@@ -274,9 +277,9 @@ pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Pa
     let mut wipe = [[0.0; 4]; WIPE_FIELDS * WIPE_ROWS];
     let mut n = 0;
     let mut fields = 0;
-    let mut boxes = Vec::with_capacity(DIRT_VEHICLES);
+    let mut boxes = [([0.0; 2], [0.0; 2]); DIRT_VEHICLES];
     for v in list.iter().filter(|v| v.any()).take(DIRT_VEHICLES) {
-        boxes.push(v.plan_box(ro));
+        boxes[n] = v.plan_box(ro);
         let mut packed = v.pack(ro);
         let first = fields;
         for w in v.wipers[..(v.wiper_count as usize).min(WIPERS_PER_BODY)]
@@ -305,7 +308,7 @@ pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Pa
         n: [n as f32, rain, snow, frost],
         rows,
         wipe,
-        grid: DirtGrid::over(&boxes),
+        grid: DirtGrid::over(&boxes[..n]),
     }
 }
 
@@ -370,7 +373,12 @@ impl Renderer {
     /// `DIRT_VEHICLES_CLASSIC` of them); the rest of the uniform is the enhanced picture's.
     pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
         let p = pack_all(&self.vehicle_dirt.list.borrow(), ro, dirt_weather(lighting));
-        let mut bytes = Vec::with_capacity(size_of::<EnhancedUniform>() - DIRT_AT);
+        let mut bytes = self.vehicle_dirt.scratch.borrow_mut();
+        bytes.clear();
+        let need = size_of::<EnhancedUniform>() - DIRT_AT;
+        if bytes.capacity() < need {
+            bytes.reserve(need);
+        }
         bytes.extend_from_slice(bytemuck::bytes_of(&p.n));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.rows));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.wipe));

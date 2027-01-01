@@ -2,6 +2,7 @@
 //! Draw counts, instance ranges and the authored render phases are unchanged.
 
 use super::*;
+use hashbrown::HashMap as FastHashMap;
 
 pub(super) fn sort_blended_draws(
     keyed: &mut [(u8, f32, usize)],
@@ -238,16 +239,16 @@ pub(super) fn balance(
 /// A depth band rather than exact distance avoids continuous reordering as the camera moves.
 const BAND_METRES: f32 = 32.0;
 
-pub(super) struct DepthBands(HashMap<u32, u32>);
+pub(super) struct DepthBands(FastHashMap<u32, u32>);
 
 impl DepthBands {
     pub(super) fn new(scene: &Scene, visible: &[(usize, f32, bool)]) -> Self {
-        let mut bands = HashMap::new();
         if !omsi_cfg::flags::OMSI_OPAQUE_DEPTH_SORT.is_set()
             || omsi_cfg::flags::OMSI_NO_OPAQUE_DEPTH_SORT.is_set()
         {
-            return Self(bands);
+            return Self(FastHashMap::new());
         }
+        let mut bands = FastHashMap::with_capacity(visible.len());
         for &(i, z, inside) in visible {
             let inst = &scene.instances[i];
             if inst.ordered
@@ -350,6 +351,7 @@ pub(super) fn filter_pipelines(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hashbrown::HashMap as FastHashMap;
 
     #[test]
     fn splits_keep_every_part_nonempty_even_with_a_large_cab() {
@@ -382,7 +384,7 @@ mod tests {
 
     #[test]
     fn opaque_colour_order_preserves_material_runs() {
-        let bands = DepthBands(HashMap::from([(0, 8), (1, 4), (2, 1), (3, 0)]));
+        let bands = DepthBands(FastHashMap::from([(0, 8), (1, 4), (2, 1), (3, 0)]));
         let mut batches = [batch(0, 0), batch(0, 1), batch(0, 2), batch(0, 3)];
         batches[2].material = 1;
         batches[3].material = 1;
@@ -393,7 +395,7 @@ mod tests {
 
     #[test]
     fn opaque_order_respects_barriers_and_pipeline_runs() {
-        let bands = DepthBands(HashMap::from([(0, 5), (1, 1), (3, 4), (4, 0), (5, 1)]));
+        let bands = DepthBands(FastHashMap::from([(0, 5), (1, 1), (3, 4), (4, 0), (5, 1)]));
         let mut batches = [
             batch(0, 0),
             batch(0, 1),

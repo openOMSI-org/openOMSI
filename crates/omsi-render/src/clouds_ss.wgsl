@@ -51,10 +51,15 @@ fn cloud_covered(px: vec2<f32>) -> bool {
     }
     let scale = vec2<f32>(dims) / cview.size.xy;
     let c = vec2<i32>((floor(px) + vec2<f32>(0.5)) * scale);
+    // Check the center texel first so open-sky pixels exit in 1 fetch instead of scanning the perimeter.
+    if (textureLoad(t_scene_depth, clamp(c, vec2<i32>(0), dims - vec2<i32>(1)), 0) <= 0.0) {
+        return false;
+    }
     let n = i32(ceil(max(scale.x, scale.y) * 1.5));
-    for (var y = -n; y <= n; y = y + 2) {
-        for (var x = -n; x <= n; x = x + 2) {
-            let q = clamp(c + vec2<i32>(x, y), vec2<i32>(0), dims - vec2<i32>(1));
+    let max_d = dims - vec2<i32>(1);
+    for (var y = -n; y <= n; y = y + 3) {
+        for (var x = -n; x <= n; x = x + 3) {
+            let q = clamp(c + vec2<i32>(x, y), vec2<i32>(0), max_d);
             if (textureLoad(t_scene_depth, q, 0) <= 0.0) {
                 return false;
             }
@@ -115,28 +120,27 @@ fn fs_enhanced_cloud_resolve(in: FsIn) -> @location(0) vec4<f32> {
     let x = uv * ts - trace_jitter(frame);
     let ic = clamp(vec2<i32>(floor(x)), vec2<i32>(0), tsi - vec2<i32>(1));
     let fresh = all(abs(fract(x) - vec2<f32>(0.5)) < vec2<f32>(0.15));
-    var cur = textureSampleLevel(t_trace, s_lin, x / ts, 0.0);
-    if (fresh) {
-        cur = textureLoad(t_trace, ic, 0);
-    }
     // The traced pixels round it: their mean and spread (the geometry's left out), each
     // weighted by how near its centre lies to this pixel (a tent two traced pixels wide).
-    // Taken about the nearest traced pixel alone, every 2x2 of the resolved picture (4x4 of
-    // the window's) shared one box, and on the move, where the box holds the history in,
-    // the clouds showed those boxes: a grain of cells over them, the traced pixels' noise
-    // in a grid.
+    // Because `1.5 - abs(q + 0.5 - x)` is positive only for `q in floor(x) + {-1, 0, 1}`,
+    // the exact 3x3 neighbourhood covers every non-zero tap of the tent filter.
     var m1 = vec4<f32>(0.0);
     var m2 = vec4<f32>(0.0);
     var n = 0.0;
-    let base = vec2<i32>(floor(x - vec2<f32>(0.5))) - vec2<i32>(1);
-    for (var dy = 0; dy < 4; dy = dy + 1) {
-        for (var dx = 0; dx < 4; dx = dx + 1) {
+    var depth = -1.0;
+    let base = vec2<i32>(floor(x)) - vec2<i32>(1);
+    for (var dy = 0; dy < 3; dy = dy + 1) {
+        for (var dx = 0; dx < 3; dx = dx + 1) {
             let q0 = base + vec2<i32>(dx, dy);
             let off = vec2<f32>(q0) + vec2<f32>(0.5) - x;
             let k = max(vec2<f32>(0.0), vec2<f32>(1.5) - abs(off));
             let wq = k.x * k.y;
             let q = clamp(q0, vec2<i32>(0), tsi - vec2<i32>(1));
-            if (wq > 0.0 && textureLoad(t_trace_depth, q, 0).r >= 0.0) {
+            let d_tap = textureLoad(t_trace_depth, q, 0).r;
+            if (q.x == ic.x && q.y == ic.y) {
+                depth = d_tap;
+            }
+            if (wq > 0.0 && d_tap >= 0.0) {
                 let s = textureLoad(t_trace, q, 0);
                 m1 = m1 + s * wq;
                 m2 = m2 + s * s * wq;
@@ -145,7 +149,13 @@ fn fs_enhanced_cloud_resolve(in: FsIn) -> @location(0) vec4<f32> {
         }
     }
     if (n < 1e-3) {
-        return cur;
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    var cur: vec4<f32>;
+    if (fresh) {
+        cur = textureLoad(t_trace, ic, 0);
+    } else {
+        cur = textureSampleLevel(t_trace, s_lin, x / ts, 0.0);
     }
     let mean = m1 / n;
     let spread = sqrt(max(m2 / n - mean * mean, vec4<f32>(0.0)));
@@ -155,7 +165,6 @@ fn fs_enhanced_cloud_resolve(in: FsIn) -> @location(0) vec4<f32> {
         cur = mix(cur, mean, 0.5);
     }
     // where the clouds this pixel sees were in the last frame's picture
-    let depth = textureLoad(t_trace_depth, ic, 0).r;
     let p = cloud_view_dir(uv) * select(1e6, depth, depth > 0.0) + cview.moved.xyz;
     let pc = cview.prev_vp * vec4<f32>(p, 1.0);
     let manual = probe.p.y >= 0.0;

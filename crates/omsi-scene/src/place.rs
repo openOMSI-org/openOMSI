@@ -558,7 +558,7 @@ impl World {
                 // (one program per owning object: the next number is the count so far; handed
                 // over under the lock, so the programs arrive in the order of their numbers)
                 let idx = numbers.len();
-                numbers.insert(o.id, idx);
+                Arc::make_mut(&mut numbers).insert(o.id, idx);
                 self.traffic_inbox.push(TrafficArrival::Light { index: idx, object: o.id, controller: c });
                 if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
                     log::info!("traffic light program {idx}: object {} {} at ({:.1}, {:.1}) cycle {:?} lights {}", o.id, ot.sco.path.display(), pos.x, pos.y, ot.sco.traffic_lights_group, ot.sco.traffic_lights.len());
@@ -927,7 +927,6 @@ impl World {
             }
             (rest, batch_ground_splines(ground))
         };
-        let splines = batch_static_splines(splines);
         (splines, ground_splines)
     }
 }

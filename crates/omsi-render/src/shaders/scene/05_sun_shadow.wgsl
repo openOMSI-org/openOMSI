@@ -15,19 +15,18 @@ const SHADOW_BIAS_CLOSE: f32 = 0.025;
 // within the filter radius (acne), which a big constant bias used to hide. `lvp` is the
 // cascade's light matrix (orthographic, so the map from the world is affine).
 fn shadow_receiver_slope(lvp: mat4x4<f32>, n: vec3<f32>) -> vec2<f32> {
-    let a = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.9);
-    let t1 = normalize(cross(n, a));
-    let t2 = cross(n, t1);
-    let p1 = (lvp * vec4<f32>(t1, 0.0)).xyz;
-    let p2 = (lvp * vec4<f32>(t2, 0.0)).xyz;
-    // (uv = 0.5 x + 0.5, 0.5 - 0.5 y)
-    let d1 = vec3<f32>(p1.x * 0.5, -p1.y * 0.5, p1.z);
-    let d2 = vec3<f32>(p2.x * 0.5, -p2.y * 0.5, p2.z);
-    let det = d1.x * d2.y - d2.x * d1.y;
-    if (abs(det) < 1e-12) {
+    // Orthographic light-view-projection has mutually orthogonal rows (rx, ry, rz):
+    // for any tangent t perp n, (2*du/|rx|^2)*n.rx + (-2*dv/|ry|^2)*n.ry + (dz/|rz|^2)*n.rz = 0.
+    let rx = vec3<f32>(lvp[0][0], lvp[1][0], lvp[2][0]);
+    let ry = vec3<f32>(lvp[0][1], lvp[1][1], lvp[2][1]);
+    let rz = vec3<f32>(lvp[0][2], lvp[1][2], lvp[2][2]);
+    let nz = dot(n, rz) / max(dot(rz, rz), 1e-12);
+    if (abs(nz) < 1e-6) {
         return vec2<f32>(0.0);
     }
-    let g = vec2<f32>(d1.z * d2.y - d2.z * d1.y, d1.x * d2.z - d2.x * d1.z) / det;
+    let nx = dot(n, rx) / max(dot(rx, rx), 1e-12);
+    let ny = dot(n, ry) / max(dot(ry, ry), 1e-12);
+    let g = vec2<f32>(-2.0 * nx, 2.0 * ny) / nz;
     // a surface seen edge-on by the sun: keep the slope finite (it is in shadow of itself
     // there anyway, by its normal)
     return clamp(g, vec2<f32>(-2.0), vec2<f32>(2.0));

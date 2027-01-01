@@ -380,7 +380,7 @@ fn a_lit_saloon_and_a_grainy_ground_keep_the_full_shading() {
     let wall = renderer.add_instance(&mut scene, mesh, at.0, at.1, vec![0]);
     let road = renderer.add_surface_instance(&mut scene, mesh, at.0, at.1, vec![0]);
     let simple = |scene: &Scene, i: usize, grain: bool| {
-        unlit_code(scene, &scene.instances[i], UnlitSet::Simple { grain }) == PIPE_UNLIT
+        unlit_code(scene, i, &scene.instances[i], UnlitSet::Simple { grain }) == PIPE_UNLIT
     };
     assert!(simple(&scene, wall, true) && simple(&scene, road, false));
     assert!(!simple(&scene, road, true), "the road's grain");

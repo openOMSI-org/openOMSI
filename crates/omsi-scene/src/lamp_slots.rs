@@ -132,29 +132,38 @@ impl LampSlots {
         l
     }
 
-    /// The slots' light values with the driven emissive slots at `levels` (parallel to
-    /// `emit`), the others at 1 (full, as a slot nothing drives).
-    pub fn emit_values(&self, levels: &[f32], value: &dyn Fn(&str) -> Option<f32>) -> Vec<f32> {
-        let mut light = vec![1.0; self.count.max(1)];
+    /// Fill `out` with the slots' light values with driven emissive slots at `levels`.
+    pub fn emit_values_into(
+        &self,
+        levels: &[f32],
+        value: &dyn Fn(&str) -> Option<f32>,
+        out: &mut Vec<f32>,
+    ) {
+        out.clear();
+        out.resize(self.count.max(1), 1.0);
         for (e, &level) in self.emit.iter().zip(levels) {
-            if let Some(l) = light.get_mut(e.slot) {
+            if let Some(l) = out.get_mut(e.slot) {
                 *l = e.value(level, value);
             }
         }
+    }
+
+    /// The slots' light values with the driven emissive slots at `levels` (parallel to
+    /// `emit`), the others at 1 (full, as a slot nothing drives).
+    pub fn emit_values(&self, levels: &[f32], value: &dyn Fn(&str) -> Option<f32>) -> Vec<f32> {
+        let mut light = Vec::new();
+        self.emit_values_into(levels, value, &mut light);
         light
     }
 
-    pub fn uv_values(&self, value: &dyn Fn(&str) -> Option<f32>) -> Vec<[f32; 2]> {
-        let mut uv = vec![
-            [0.0; 2];
-            if self.uv.is_empty() {
-                0
-            } else {
-                self.count.max(1)
-            }
-        ];
+    pub fn uv_values_into(&self, value: &dyn Fn(&str) -> Option<f32>, out: &mut Vec<[f32; 2]>) {
+        out.clear();
+        if self.uv.is_empty() {
+            return;
+        }
+        out.resize(self.count.max(1), [0.0; 2]);
         for (slot, x, y) in &self.uv {
-            if let Some(u) = uv.get_mut(*slot) {
+            if let Some(u) = out.get_mut(*slot) {
                 if let Some(x) = x {
                     u[0] = value(x).unwrap_or(0.0);
                 }
@@ -163,7 +172,23 @@ impl LampSlots {
                 }
             }
         }
+    }
+
+    pub fn uv_values(&self, value: &dyn Fn(&str) -> Option<f32>) -> Vec<[f32; 2]> {
+        let mut uv = Vec::new();
+        self.uv_values_into(value, &mut uv);
         uv
+    }
+
+    /// Fill `out` with only the slots' alpha values (skipping light-map evaluation).
+    pub fn alpha_values_into(&self, value: &dyn Fn(&str) -> Option<f32>, out: &mut Vec<f32>) {
+        out.clear();
+        out.resize(self.count.max(1), 1.0);
+        for (slot, v) in &self.alpha {
+            if let (Some(a), Some(x)) = (out.get_mut(*slot), value(v)) {
+                *a = x.clamp(0.0, 1.0);
+            }
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -191,5 +216,58 @@ impl LampSlots {
             }
         }
         (alpha, light)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn into_helpers_match_allocating_methods_across_reused_buffers() {
+        let slots = LampSlots {
+            count: 3,
+            alpha: vec![(0, "a0".into()), (2, "a2".into())],
+            light: vec![(1, "l1".into())],
+            uv: vec![
+                (0, Some("ux".into()), None),
+                (2, Some("ux".into()), Some("uy".into())),
+            ],
+            emit: vec![EmitSlot {
+                slot: 1,
+                level: Some("e1".into()),
+                kelvin: Some("k1".into()),
+                filament: None,
+                fade: [0.0, 0.0],
+            }],
+        };
+        let lookup = |name: &str| match name {
+            "a0" => Some(0.25),
+            "a2" => Some(1.5),
+            "l1" => Some(0.0),
+            "ux" => Some(0.4),
+            "uy" => Some(-0.2),
+            "e1" => Some(0.8),
+            "k1" => Some(3200.0),
+            _ => None,
+        };
+        let mut alpha_buf = vec![99.0; 7];
+        slots.alpha_values_into(&lookup, &mut alpha_buf);
+        assert_eq!(alpha_buf, slots.values(&lookup).0);
+
+        let mut uv_buf = vec![[9.0, 9.0]; 5];
+        slots.uv_values_into(&lookup, &mut uv_buf);
+        assert_eq!(uv_buf, slots.uv_values(&lookup));
+
+        let mut emit_buf = vec![-5.0; 6];
+        slots.emit_values_into(&[0.8], &lookup, &mut emit_buf);
+        assert_eq!(emit_buf, slots.emit_values(&[0.8], &lookup));
+
+        let empty_uv = LampSlots {
+            count: 2,
+            ..Default::default()
+        };
+        empty_uv.uv_values_into(&lookup, &mut uv_buf);
+        assert!(uv_buf.is_empty());
     }
 }

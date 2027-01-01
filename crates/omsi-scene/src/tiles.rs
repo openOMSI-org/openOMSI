@@ -280,6 +280,7 @@ pub struct Streamer {
     level_changed: std::time::Instant,
     last_frame: Option<std::time::Instant>,
     frame_ema: f32,
+    strain_sample: Option<(std::time::Instant, Option<f32>)>,
     tx: std::sync::mpsc::Sender<Batch>,
     rx: std::sync::mpsc::Receiver<Batch>,
     inflight: bool,
@@ -409,6 +410,7 @@ impl Streamer {
             level_changed: std::time::Instant::now(),
             last_frame: None,
             frame_ema: 0.0,
+            strain_sample: None,
             tx,
             rx,
             inflight: false,
@@ -583,8 +585,26 @@ impl Streamer {
 
     /// No frame rate to judge by for a while (the window is hidden, the first area just came).
     pub fn pause_pressure(&mut self) {
+        self.strain_sample = None;
         (self.last_frame, self.frame_ema) = (None, 0.0);
         (self.pressure_since, self.relief_since) = (None, None);
+    }
+
+    /// Frame pacing needs every frame. The tile count reacts to at least five
+    /// seconds of pressure, so scanning every mesh and texture ten times a
+    /// second suffices here. Upload and eviction checks still use live totals.
+    pub fn sample_pressure(&mut self, limit: Option<f32>, measure: impl FnOnce() -> Option<f32>) {
+        let now = std::time::Instant::now();
+        let strain = match self.strain_sample {
+            _ if self.force_minimum => None,
+            Some((at, value)) if now.duration_since(at).as_millis() < 100 => value,
+            _ => {
+                let value = measure();
+                self.strain_sample = Some((now, value));
+                value
+            }
+        };
+        self.note_pressure(strain, limit);
     }
 
     /// This frame's pressure, from the frame rate the streamer itself sees, the frame `limit`

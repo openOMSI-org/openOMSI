@@ -56,7 +56,7 @@ struct KeptRoof {
 }
 
 /// How many frames in a row take one drawing of the map, and how far (m) the camera may go in them.
-const ROOF_FRAMES: u32 = 3;
+const ROOF_FRAMES: u32 = 6;
 const ROOF_DRIFT: f64 = 3.0;
 
 /// The roof map of a frame.
@@ -226,8 +226,8 @@ mod tests {
             map.plan(Vec3::new(x, 0.0, 2.0), origin).drawn().is_some()
         };
         assert_eq!(
-            [0.0, 0.5, 1.0, 1.5].map(|x| drawn(x, 0.0)),
-            [true, false, false, true]
+            [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2].map(|x| drawn(x, 0.0)),
+            [true, false, false, false, false, false, true]
         );
         assert!(drawn(9.0, 0.0), "the camera left the map's middle");
         assert!(

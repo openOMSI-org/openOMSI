@@ -192,6 +192,10 @@ impl Drops {
         ]
     }
 
+    pub fn is_idle(&self) -> bool {
+        self.drops.is_empty() && self.arrivals < 1.0
+    }
+
     /// Surface resistance decreases with size; drag grows with relative airspeed
     /// squared. The coefficients approximate ordinary glass, not a CFD solver.
     pub fn advance(
@@ -203,9 +207,12 @@ impl Drops {
         spread: f32,
         wetness: impl Fn(Vec2) -> f32,
     ) {
+        self.look = look(rain);
+        if rain <= 0.0 && self.is_idle() {
+            return;
+        }
         let steps = (dt / (1.0 / 60.0)).ceil().max(1.0) as usize;
         let step = dt / steps as f32;
-        self.look = look(rain);
         for drop in &mut self.drops {
             drop.previous = drop.pos;
         }
@@ -256,7 +263,12 @@ impl Drops {
     }
 
     fn merge(&mut self, step: f32) {
-        self.heads.fill(-1);
+        if self.drops.len() < 2 {
+            return;
+        }
+        let mut touched = [0usize; LIMIT];
+        let mut n_touched = 0usize;
+        let mut overflow = false;
         let padding = self
             .drops
             .iter()
@@ -302,9 +314,25 @@ impl Drops {
                 }
             }
             let [x, y] = self.cell(self.drops[i].pos);
-            let head = &mut self.heads[y * self.grid[0] + x];
+            let idx = y * self.grid[0] + x;
+            let head = &mut self.heads[idx];
+            if *head < 0 {
+                if n_touched < LIMIT {
+                    touched[n_touched] = idx;
+                    n_touched += 1;
+                } else {
+                    overflow = true;
+                }
+            }
             self.next[i] = *head;
             *head = i as i32;
+        }
+        if overflow {
+            self.heads.fill(-1);
+        } else {
+            for &idx in &touched[..n_touched] {
+                self.heads[idx] = -1;
+            }
         }
         self.drops.retain(|d| d.water > 0.0);
     }
