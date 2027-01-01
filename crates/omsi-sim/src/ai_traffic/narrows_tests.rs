@@ -137,6 +137,120 @@ fn junction_before_a_narrow_place(deep: f64) {
     }
 }
 
+/// A narrow place on each side of a junction, without room to wait in between: cars from both
+/// sides and from the side road all get through.
+#[test]
+fn narrow_places_on_both_sides_of_a_junction_do_not_block_each_other() {
+    let f = Fixture::new();
+    let length = 320.0;
+    let side = |back: bool| {
+        let turn = |p: DVec3| match back {
+            true => DVec3::new(-p.x, length - p.y, 0.0),
+            false => p,
+        };
+        let narrow = [(0.6, 110.0), (0.6, 116.0), (0.6, 122.0), (1.6, 132.0)];
+        let mirrored = narrow.iter().rev().map(|&(x, y)| (x, length - y));
+        let mut points = vec![(1.6, 0.0), (1.6, 100.0)];
+        points.extend(narrow);
+        points.extend([(1.6, 152.0), (1.6, 168.0)]);
+        points.extend(mirrored);
+        points.extend([(1.6, 220.0), (1.6, length)]);
+        let lane = |w: &[(f64, f64)]| {
+            let (a, b) = (
+                DVec3::new(w[0].0, w[0].1, 0.0),
+                DVec3::new(w[1].0, w[1].1, 0.0),
+            );
+            let (a, d) = (turn(a), turn(b) - turn(a));
+            let mut l = street(a, d.x.atan2(d.y).to_degrees(), d.length());
+            if w[0].1 == 152.0 {
+                l.source = 2;
+                l.key = Some(LaneKey {
+                    tile: (0, 0),
+                    id: 1,
+                    path: back as u16,
+                });
+            }
+            l
+        };
+        points.windows(2).map(lane).collect::<Vec<_>>()
+    };
+    let mut lanes = side(false);
+    let north = lanes.len();
+    lanes.extend(side(true));
+    let west = lanes.len();
+    lanes.push(street(DVec3::new(-108.0, 160.0, 0.0), 90.0, 100.0));
+    let mut path = street(DVec3::new(-8.0, 160.0, 0.0), 90.0, 16.0);
+    (path.source, path.key) = (2, lanes[6].key.map(|k| LaneKey { path: 2, ..k }));
+    lanes.extend([path, street(DVec3::new(8.0, 160.0, 0.0), 90.0, 100.0)]);
+    for later in [0.0, 6.0, 15.0, 30.0] {
+        let mut t = traffic(&f, lanes.clone());
+        let mut cars = Vec::new();
+        for k in 0..3 {
+            let s = 90.0 - 15.0 * k as f32;
+            cars.push((add_car(&mut t, &f, 0, s, 0x51 + k, Some(8.0)), false));
+            let s = s - later;
+            cars.push((add_car(&mut t, &f, north, s, 0x61 + k, Some(8.0)), false));
+        }
+        cars.push((add_car(&mut t, &f, west, 50.0, 0x71, Some(8.0)), false));
+        for _ in 0..(90.0 / DT) as usize {
+            t.tick(DT, None);
+            for (k, (id, through)) in cars.iter_mut().enumerate() {
+                *through |= get(&t, *id).is_none_or(|c| {
+                    let p = c.vehicle.position;
+                    match k {
+                        6 => p.x > 12.0,
+                        _ if k % 2 == 0 => p.y > 225.0,
+                        _ => p.y < 95.0,
+                    }
+                });
+            }
+        }
+        let stuck: Vec<_> = (cars.iter().filter(|c| !c.1))
+            .filter_map(|c| get(&t, c.0).map(|c| (c.id, c.vehicle.position.truncate())))
+            .collect();
+        assert!(stuck.is_empty(), "{later} m later: {stuck:?}");
+    }
+}
+
+/// Narrow places in a row, 8 m apart: taken as one up to 120 m, and never cut inside a place.
+#[test]
+fn a_long_row_of_narrow_places_is_not_taken_as_one() {
+    let f = Fixture::new();
+    let row = |places: usize| {
+        let length = 200.0 + 40.0 * places as f64;
+        let mut lanes = Vec::new();
+        for back in [false, true] {
+            let mut y = 0.0;
+            let mut lane = |x: f64, long: f64| {
+                let (a, h) = match back {
+                    true => (DVec3::new(-x, length - 8.0 - y, 0.0), 180.0),
+                    false => (DVec3::new(x, y, 0.0), 0.0),
+                };
+                lanes.push(street(a, h, long));
+                y += long;
+            };
+            lane(1.5, 100.0);
+            for k in 0..places {
+                lane(0.6, 32.0);
+                lane(1.5, if k + 1 == places { 100.0 } else { 8.0 });
+            }
+        }
+        traffic(&f, lanes)
+    };
+    let first = |t: &TrafficSim| {
+        let mut way = vec![(0, 0.0)];
+        while let Some(&n) = t.net.lanes[way[way.len() - 1].0].next.first() {
+            let (l, d) = way[way.len() - 1];
+            way.push((n, d + t.net.lanes[l].length()));
+        }
+        let jn = t.junction_ahead(&way).expect("a narrow place");
+        jn.exit.expect("a way out").1 - jn.lanes[0].1
+    };
+    assert_eq!(first(&row(1)), 32.0);
+    assert_eq!(first(&row(3)), 112.0);
+    assert_eq!(first(&row(4)), 112.0);
+}
+
 /// A road of one lane for 100 m is no place to wait before, and neither is an ordinary one.
 #[test]
 fn only_a_short_narrow_place_is_one() {

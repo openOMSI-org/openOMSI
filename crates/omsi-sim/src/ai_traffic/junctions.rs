@@ -674,10 +674,25 @@ impl TrafficSim {
                 .filter(|_| self.net.lanes[l].source == 2)
                 .map(|k| (k.tile, k.id))
         };
-        // A narrow place close behind belongs to it: nobody waits before that inside the junction.
-        let narrow_close = |k: usize, d: f32| {
-            let mut near = way[k..].iter().take_while(|w| w.1 < d + WAITING_ROOM);
-            near.any(|w| self.net.is_narrow(w.0))
+        // A narrow place close behind belongs to it, also over a further junction: nobody waits
+        // for it inside the junction or in another narrow place.
+        let end = |k: usize| way[k].1 + self.net.lanes[way[k].0].length();
+        let narrow_close = |start: f32, k: usize| {
+            let mut road = way[k].1;
+            for n in k..way.len() {
+                if way[n].1 >= road + WAITING_ROOM {
+                    return false;
+                }
+                if self.net.is_narrow(way[n].0) {
+                    let rest = (n..way.len()).take_while(|&m| self.net.is_narrow(way[m].0));
+                    let inside = n == k && k > 0 && self.net.is_narrow(way[k - 1].0);
+                    return inside || rest.last().is_some_and(|m| end(m) - start <= LONGEST_CHAIN);
+                }
+                if has(way[n].0) {
+                    road = end(n);
+                }
+            }
+            false
         };
         let mut j: Option<Junction> = None;
         for (k, &(l, d)) in way.iter().enumerate().skip(first) {
@@ -700,8 +715,9 @@ impl TrafficSim {
                     }
                 }
                 Some(jn) => {
-                    let same = object(l).is_some() && object(l) == object(jn.lanes[0].0);
-                    if same || narrow_close(k, d) {
+                    let same =
+                        object(l).is_some() && object(l) == object(jn.lanes[jn.lanes.len() - 1].0);
+                    if same || narrow_close(jn.lanes[0].1, k) {
                         jn.lanes.push((l, d));
                     } else {
                         jn.exit = Some((l, d));
@@ -1358,6 +1374,9 @@ impl TrafficSim {
 
 /// Road a vehicle needs between a junction and a narrow place to wait there (m).
 const WAITING_ROOM: f32 = 12.0;
+/// Junctions and narrow places in a row are one up to this length (m): over it the next place is
+/// waited for where it is, or one car would keep the whole street to itself.
+const LONGEST_CHAIN: f32 = 120.0;
 
 // vehicles on the other lane, or coming to it
 pub(super) fn vehicles_toward<'a>(
