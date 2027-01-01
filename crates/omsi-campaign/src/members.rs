@@ -227,6 +227,9 @@ pub enum Act {
     Borrow {
         amount: i64,
     },
+    Currency {
+        code: String,
+    },
     Build {
         site: String,
         what: String,
@@ -457,6 +460,7 @@ impl Shared {
                 Act::GiveUp { contract } => o.give_up(contract),
                 Act::Bid { tender, bid } => o.bid(tender, bid),
                 Act::Borrow { amount } => o.borrow(*amount),
+                Act::Currency { code } => o.firm.set_currency(code),
                 Act::Build { site, what, name } => o.build(site, what, name),
                 _ => bail!("The office does not know this order"),
             }),

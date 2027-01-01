@@ -11,7 +11,7 @@ import { logoUrl } from '../company-model.js';
 import { CHARACTERS } from '../career-text.js';
 import { initials, weekBars, inspectionLeft, repairPrice } from '../career-model.js';
 import { VisitDepot } from './depot.js';
-import { act, Bar, cash, Entries, LineSign } from './career.js';
+import { act, Bar, cash, currencyNames, Entries, LineSign } from './career.js';
 
 export const TABS = [['accounts', 'Accounts'], ['buses', 'Buses'], ['staff', 'Drivers'], ['lines', 'Lines'], ['depots', 'Depots']];
 const AIMS = { punctual: 'Punctuality', comfort: 'Smoothness' };
@@ -80,6 +80,7 @@ function Accounts({ view, desk }) {
         <div class="stack">
           <div class="row"><span class="grow">${t('Loan')}</span><b class="num">${cash(f.loan)}</b></div>
           <div class="row"><span class="grow">${t('The bank would still lend')}</span><b class="num">${cash(view.prices.credit)}</b></div>
+          ${desk.may('currency') && html`<${Field} label="Currency" help="Only the way amounts are shown changes. The rate is the game's own and never moves."><${Select} raw value=${view.prices.currency} options=${currencyNames(view.prices.currencies)} onChange=${(code) => desk.act('currency', { code })} /></${Field}>`}
           ${desk.may('borrow') && html`<div class="row wrap">
             <${Button} label=${t('Borrow {money}', { money: cash(step) })} disabled=${step <= 0} onClick=${() => desk.act('borrow', { amount: step })} />
             <${Button} label="Give back" disabled=${!f.loan || c.money <= 0} onClick=${() => desk.act('borrow', { amount: -Math.min(5000, f.loan) })} />

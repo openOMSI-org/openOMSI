@@ -130,6 +130,10 @@ impl Campaign {
         self.decide(|o| o.bid(tender, bid))
     }
 
+    pub fn set_currency(&mut self, code: &str) -> Result<()> {
+        self.decide(|o| o.firm.set_currency(code))
+    }
+
     pub fn borrow(&mut self, amount: i64) -> Result<()> {
         self.decide(|o| o.borrow(amount))
     }

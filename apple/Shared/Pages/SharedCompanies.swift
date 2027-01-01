@@ -58,7 +58,7 @@ struct SharedTold: Decodable, Sendable {
     var lent: String?
 }
 
-private struct SharedList: Decodable, Sendable { var open: Bool }
+private struct SharedList: Decodable, Sendable { var open: Bool; var currencies: [String] }
 private struct SharedCode: Decodable, Sendable { var code: String }
 
 private let roles = [("director", "Director"), ("dispatcher", "Planner"), ("workshop", "Mechanic"), ("driver", "Driver"), ("trainee", "Trainee")]
@@ -79,6 +79,8 @@ struct SharedCompanies: View {
     @State private var form: Form?
     @State private var code: String?
     @State private var fields = ["", "", ""]
+    @State private var currencies: [String] = []
+    @State private var currency = "EUR"
     @State private var busy = false
 
     var body: some View {
@@ -92,7 +94,8 @@ struct SharedCompanies: View {
             }
         }
         .task {
-            open = (try? await offMain { try Bridge.api(SharedList.self, "shared_company_list") })?.open == true
+            let list = try? await offMain { try Bridge.api(SharedList.self, "shared_company_list") }
+            (open, currencies) = (list?.open == true, list?.currencies ?? [])
             if open { await look() }
         }
         .task(id: told?.id) {
@@ -172,6 +175,9 @@ struct SharedCompanies: View {
             ForEach(labels.indices, id: \.self) { i in
                 Field(labels[i]) { InputField(prompt: "", text: $fields[i]) { if ready { send(form) } } }
             }
+            if form == .found {
+                Field("Currency") { SelectField(options: Money.names(currencies), selection: currency, onChange: { currency = $0 }) }
+            }
             HStack(spacing: 8) {
                 Spacer()
                 Button("Cancel") { self.form = nil }.buttonStyle(.secondary)
@@ -191,7 +197,7 @@ struct SharedCompanies: View {
         busy = true
         Task {
             let done = switch f {
-            case .found: await show("found", ["name": fields[0], "depot": fields[1], "player": fields[2]])
+            case .found: await show("found", ["name": fields[0], "depot": fields[1], "player": fields[2], "currency": currency])
             case .join: await show("join", ["invitation": fields[0], "player": fields[1]])
             case .code: await player("device", ["code": fields[0]])
             }
@@ -263,6 +269,7 @@ private struct SharedDetail: View {
     var body: some View {
         let role = c.members.first { $0.id == told.me }?.role ?? ""
         let today = told.today ?? ""
+        let _ = Money.count(in: told.prices)
         HStack(spacing: 8) {
             Text(verbatim: c.name).font(.inter(20, .bold)).lineLimit(1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)

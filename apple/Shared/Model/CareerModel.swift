@@ -232,6 +232,9 @@ struct CareerView: Decodable {
         var inspection: Int
         var repair_point: Int
         var credit: Int
+        var currency: String
+        var rate: Double
+        var currencies: [String]
     }
 
     var career: CareerFile
@@ -273,7 +276,23 @@ extension Encodable {
 }
 
 /// Euros as the career counts them.
-func cash(_ n: Int) -> String { n.formatted(.currency(code: "EUR").precision(.fractionLength(0))) }
+func cash(_ n: Int) -> String {
+    (Double(n) * Money.rate).formatted(.currency(code: Money.currency).precision(.fractionLength(0)))
+}
+
+/// The currency of the company on the page.
+enum Money {
+    nonisolated(unsafe) static var currency = "EUR"
+    nonisolated(unsafe) static var rate = 1.0
+
+    @MainActor static func count(in prices: CareerView.Prices?) {
+        (currency, rate) = (prices?.currency ?? "EUR", prices?.rate ?? 1)
+    }
+
+    static func names(_ codes: [String]) -> [(value: String, label: String)] {
+        codes.map { (value: $0, label: "\(Locale.current.localizedString(forCurrencyCode: $0) ?? $0) (\($0))") }.sorted { $0.label.localizedCompare($1.label) == .orderedAscending }
+    }
+}
 
 /// A day of the career's calendar ("1989-05-30"), at noon.
 func careerDay(_ iso: String) -> Date {

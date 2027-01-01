@@ -43,7 +43,7 @@ test('every order of the office is one the rules know, with the fields they want
   const acts = rust.slice(rust.indexOf('pub enum Act {'), rust.indexOf('impl Role {'));
   const office = {
     buy: { id: 'x', paint: 'p' }, sell: { id: 'x' }, service: { id: 'x', what: 'wash' }, hire: { id: 'x' }, dismiss: { id: 'x' }, assign: { id: 'x', contract: 'c', bus: 'b', hours: 'late' },
-    care: { id: 'x', what: 'raise' }, sign: { id: 'x' }, give_up: { id: 'x' }, bid: { id: 'x', bid: 'low' }, sign_bus: { id: 'x', paint: 'p', plate: 'a', number: '1' }, borrow: { amount: 5 }, build: { id: 'x', what: 'place' },
+    care: { id: 'x', what: 'raise' }, sign: { id: 'x' }, give_up: { id: 'x' }, bid: { id: 'x', bid: 'low' }, sign_bus: { id: 'x', paint: 'p', plate: 'a', number: '1' }, borrow: { amount: 5 }, currency: { code: 'JPY' }, build: { id: 'x', what: 'place' },
   };
   for (const [op, args] of Object.entries(office)) {
     const { do: name, ...fields } = orderOf(op, args);

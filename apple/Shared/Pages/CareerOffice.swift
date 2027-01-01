@@ -164,6 +164,11 @@ private struct Accounts: View {
             Block(title: "Bank") {
                 line("Loan", f.loan)
                 line("The bank would still lend", desk.prices.credit)
+                if desk.may("currency") {
+                    Field("Currency", help: String(localized: "Only the way amounts are shown changes. The rate is the game's own and never moves.")) {
+                        SelectField(options: Money.names(desk.prices.currencies), selection: desk.prices.currency, onChange: { code in Task { _ = await desk.act("currency", ["code": code]) } })
+                    }
+                }
                 if desk.may("borrow") {
                     Actions {
                         Button(tr("Borrow {money}", ["money": cash(step)])) { Task { _ = await desk.act("borrow", ["amount": step]) } }.buttonStyle(.secondary).disabled(step <= 0)

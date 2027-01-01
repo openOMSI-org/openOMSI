@@ -60,7 +60,7 @@ pub(super) struct Seen {
 #[derive(Default)]
 struct Found {
     news: Option<News>,
-    paid: Option<i64>,
+    paid: Option<String>,
     free: Option<Vec<Free>>,
 }
 
@@ -72,7 +72,7 @@ pub struct Shifts {
     asked: Option<Receiver<Result<(Found, Seen), String>>>,
     seen: Seen,
     wrong: Option<String>,
-    paid: Option<i64>,
+    paid: Option<String>,
     /// Today's free shifts, once the player has asked for them.
     free: Option<Vec<Free>>,
     /// The bus to take, one of `Seen::buses` from 1 on; 0 is the one the player is in.
@@ -123,7 +123,7 @@ impl Shifts {
         let action = action.trim();
         if action == "end" {
             return self.ask(|me| {
-                let Duty { shift, pay, .. } = me.end()?;
+                let (Duty { shift, .. }, pay) = me.end()?;
                 let (line, tour) = (shift.line, shift.number);
                 Ok(Found {
                     news: Some(News::Ended { line, tour }),
@@ -227,11 +227,8 @@ impl Shifts {
             }
         };
         let mut rows: Vec<Row> = self.wrong.iter().map(|e| note(e)).collect();
-        rows.extend(self.paid.map(|n| Row {
-            name: tr(
-                "The company paid you {pay}",
-                &[("{pay}", &format!("{n} €"))],
-            ),
+        rows.extend(self.paid.as_ref().map(|n| Row {
+            name: tr("The company paid you {pay}", &[("{pay}", n)]),
             ..Default::default()
         }));
         if !self.seen.buses.is_empty() && self.seen.on.is_none() && !self.seen.duties.is_empty() {
@@ -330,11 +327,17 @@ fn buses_of(told: &Value, id: &str, name: &str) -> Vec<(String, String, String)>
 }
 
 impl Player<'_> {
-    fn end(&self) -> Result<Duty, String> {
+    fn end(&self) -> Result<(Duty, String), String> {
         let on = self.on_duty()?;
         let told = self.end_duty()?;
         let paid = board_of(&told).into_iter().find(|d| on["duty"] == d.id);
-        Ok(paid.unwrap_or_default())
+        let paid = paid.unwrap_or_default();
+        let firm: Firm =
+            serde_json::from_value(told["company"]["firm"].clone()).unwrap_or_default();
+        let (rate, currency) = firm.currency();
+        let sign = if currency == "EUR" { "€" } else { currency };
+        let pay = format!("{} {sign}", (paid.pay as f64 * rate).round());
+        Ok((paid, pay))
     }
 
     /// The free shifts of today on `map` in the player's companies, those after `now` first.

@@ -92,10 +92,15 @@ pub struct Prices {
     pub inspection: i64,
     pub repair_point: i64,
     pub credit: i64,
+    pub currency: &'static str,
+    /// What an amount is multiplied by to be shown.
+    pub rate: f64,
+    pub currencies: Vec<&'static str>,
 }
 
 impl Prices {
     pub fn of(firm: Option<&Firm>) -> Prices {
+        let (rate, currency) = firm.map_or((1.0, "EUR"), Firm::currency);
         Prices {
             place: PLACE,
             workshop: WORKSHOP,
@@ -106,6 +111,9 @@ impl Prices {
             inspection: INSPECTION,
             repair_point: firm.map_or(REPAIR_POINT, Firm::repair_point),
             credit: firm.map_or(0, Firm::credit),
+            currency,
+            rate,
+            currencies: currencies().collect(),
         }
     }
 }

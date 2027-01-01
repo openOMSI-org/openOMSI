@@ -8,7 +8,7 @@ import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Dialog, Empty, Field, Input, Notice, Select, Spinner, Tabs, Tag, Toggle, useConfirm } from '../ui.js';
 import { mapName } from '../data.js';
-import { cash } from './career.js';
+import { cash, countIn, currencyNames } from './career.js';
 import { OfficePage, TABS } from './career-office.js';
 import { Board } from './shared-board.js';
 import { roleChoices, newCode, officeOpen, orderOf, roleMay, outWith } from '../shared-company-model.js';
@@ -40,7 +40,7 @@ function Ask({ title, note, fields, yes, onSave, onClose }) {
       <${Button} kind="primary" icon="check" label=${yes} disabled=${!ready} onClick=${save} />`}>
     <form class="stack" onSubmit=${save}>
       ${note && html`<p class="dim">${t(note)}</p>`}
-      ${fields.map((f, i) => html`<${Field} label=${f.label}><${Input} value=${values[f.id]} maxlength=${f.max} autofocus=${i === 0} onInput=${(v) => setValues((old) => ({ ...old, [f.id]: v }))} /></${Field}>`)}
+      ${fields.map((f, i) => html`<${Field} label=${f.label}>${f.options ? html`<${Select} raw value=${values[f.id]} options=${f.options} onChange=${(v) => setValues((old) => ({ ...old, [f.id]: v }))} />` : html`<${Input} value=${values[f.id]} maxlength=${f.max} autofocus=${i === 0} onInput=${(v) => setValues((old) => ({ ...old, [f.id]: v }))} />`}</${Field}>`)}
       <button type="submit" hidden></button>
     </form>
   </${Dialog}>`;
@@ -82,6 +82,7 @@ function Detail({ told, act, onTold }) {
   const c = told.company;
   const role = c.members.find((m) => m.id === told.me)?.role;
   const desk = { shared: true, record: (bus) => c.records?.[bus] || {}, out: (bus) => c.members.find((m) => m.id === outWith(c.board, bus)?.member)?.name, may: (op) => roleMay(role, op), act: (op, args) => act(orderOf(op, args)) };
+  countIn(told.prices);
   const view = { prices: told.prices, career: { firm: c.firm, money: c.money, ledger: c.ledger, date: told.today, map: '', chapter: 6 } };
   return html`<div class="stack career shared-office">
     <div class="row wrap"><h2 class="grow ellipsis" style="margin:0">${c.name}</h2><span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></div>
@@ -161,6 +162,7 @@ function Devices({ player, run }) {
 
 export function SharedCompanies() {
   const [open, setOpen] = useState(false);
+  const [currencies, setCurrencies] = useState([]);
   const [player, setPlayer] = useState(null);
   const [told, setTold] = useState(null);
   const [dialog, setDialog] = useState(null);
@@ -173,6 +175,7 @@ export function SharedCompanies() {
   useEffect(() => {
     call('shared_company_list').then((l) => {
       setOpen(l.open);
+      setCurrencies(l.currencies);
       if (l.open) look();
     }, () => {});
   }, []);
@@ -202,7 +205,7 @@ export function SharedCompanies() {
     </${Card}>
     ${told && html`<${Detail} key=${id} told=${told} act=${act} onTold=${setTold} />`}
     ${player && html`<${Devices} player=${player} run=${run} />`}
-    ${dialog === 'found' && html`<${Ask} title="Found a company" yes="Create" fields=${[{ id: 'name', label: 'Company name', max: 48 }, { id: 'depot', label: 'Depot name', max: 48 }, you]} onSave=${(v) => call('shared_company_found', v).then(show)} onClose=${() => setDialog(null)} />`}
+    ${dialog === 'found' && html`<${Ask} title="Found a company" yes="Create" fields=${[{ id: 'name', label: 'Company name', max: 48 }, { id: 'depot', label: 'Depot name', max: 48 }, { id: 'currency', label: 'Currency', value: 'EUR', options: currencyNames(currencies) }, you]} onSave=${(v) => call('shared_company_found', v).then(show)} onClose=${() => setDialog(null)} />`}
     ${dialog === 'join' && html`<${Ask} title="Join a company" yes="Join" fields=${[{ id: 'invitation', label: 'Invitation', max: 120 }, you]} onSave=${(v) => call('shared_company_join', v).then(show)} onClose=${() => setDialog(null)} />`}
   </div>`;
 }

@@ -268,6 +268,8 @@ The players still meet in a session that one of them hosts, as today.
       has it. While it is driven the bus stands in the player's own depot, so the game treats it like one of theirs.
 - [x] Setting out with a bus locks it until the duty is over, put back or missed; the end of the duty writes its state.
 - [ ] A game that crashes loses the wear of that session: the state goes to the company at the end of the duty only.
+- [x] Each company, solo or shared, has its currency (`currency.rs`): a fixed rate of the game's own, for the display
+      only. Chosen when it is founded, changed by a director under *Accounts*.
 - [x] Livery, number and plate are set by the company, not by the driver.
 - [x] A bus of the company can be chosen in the pause menu too, else a shift begun there is driven with the one the player is in.
 - [ ] Bus not installed: the table above. So far such buses are named and not offered; who made them is not told yet.

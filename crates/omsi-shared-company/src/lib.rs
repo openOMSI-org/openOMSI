@@ -54,7 +54,11 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
     let me = Player::of(&dir)?;
     match what {
         // (as last known, without asking the service)
-        "list" => Ok(json!({ "open": is_open(), "companies": joined(&dir)? })),
+        "list" => Ok(json!({
+            "open": is_open(),
+            "companies": joined(&dir)?,
+            "currencies": core::campaign::currencies().collect::<Vec<_>>(),
+        })),
         "player" => me.player("", json!({ "name": device_name() })),
         "code" => me.player("/code", json!({ "name": device_name() })),
         "device" => me.player(
@@ -74,6 +78,7 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
             "name": arg::<String>(args, "name")?,
             "depot": arg::<String>(args, "depot")?,
             "player": arg::<String>(args, "player")?,
+            "currency": args["currency"],
         })),
         "join" => me.join(
             &arg::<String>(args, "invitation")?,
@@ -128,6 +133,11 @@ impl Player<'_> {
         let id = told["id"].as_str().unwrap_or_default().to_string();
         self.remember(&id, &told)?;
         duties::add_facts(&mut told);
+        if let Some(code) = new["currency"].as_str().filter(|c| *c != "EUR") {
+            let chosen = self.ask(&id, Some(json!({ "do": "currency", "code": code })));
+            // (the company is there: a director can still choose it in the office)
+            return Ok(chosen.unwrap_or(told));
+        }
         Ok(told)
     }
 

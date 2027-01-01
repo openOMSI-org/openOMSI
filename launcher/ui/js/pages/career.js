@@ -14,7 +14,11 @@ import { Office, FoundCompany } from './career-office.js';
 import { CHAPTERS, STEPS, GOALS, ENDINGS, DIFFICULTIES, ENTRIES, ROLES } from '../career-text.js';
 import { words, speaker, initials, money, gradeOf, dutyOf, fitBuses, knownLines, closeRegulars } from '../career-model.js';
 
-export const cash = (n) => money(n, language());
+let shown;
+/** The prices of the company on the page: its amounts are in its currency. */
+export const countIn = (prices) => (shown = prices);
+export const cash = (n) => money(n, language(), shown);
+export const currencyNames = (codes) => codes.map((c) => [c, `${new Intl.DisplayNames(language(), { type: 'currency' }).of(c)} (${c})`]).sort((a, b) => a[1].localeCompare(b[1]));
 const KINDS = { early: 'Early shift', day: 'Day shift', late: 'Late shift', night: 'Night shift' };
 export const LENGTHS = [['30', 'About half an hour'], ['60', 'About an hour'], ['120', 'About two hours'], ['240', 'A real working day']];
 
@@ -465,6 +469,7 @@ export function CareerPage() {
   const error = s.errors.career && html`<${Notice} kind="danger">${t(s.errors.career)}</${Notice}>`;
   if (view === undefined && !error) return html`<div class="splash"><${Spinner} /></div>`;
   if (!view) return html`<h1 class="sr-only">${t('Career')}</h1>${error}<${Begin} />`;
+  countIn(view.prices);
   const tabs = [['today', 'Today'], ...(c.firm ? [['office', 'Office']] : []), ['journal', 'Journal']];
   const shown = tabs.some(([id]) => id === tab) ? tab : 'today';
   return html`<div class="career">

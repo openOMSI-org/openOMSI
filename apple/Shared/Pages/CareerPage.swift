@@ -28,6 +28,7 @@ struct CareerPage: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if let e = m.error { Notice(text: e, kind: .danger) }
                     if let v = m.view {
+                        let _ = Money.count(in: v.prices)
                         page(v)
                     } else if m.loaded {
                         CareerBegin(height: geo.size.height)
@@ -53,7 +54,9 @@ struct CareerPage: View {
         .sheet(item: $m.report) { ReportSheet(report: $0).launcherSheet(store) }
     }
 
-    @ViewBuilder private func page(_ v: CareerView) -> some View {
+    @ViewBuilder
+
+private func page(_ v: CareerView) -> some View {
         let c = v.career
         let tabs: [(String, LocalizedStringKey)] = [("today", "Today")] + (c.firm == nil ? [] : [("office", "Office")]) + [("journal", "Journal")]
         let tab = tabs.contains { $0.0 == m.tab } ? m.tab : "today"

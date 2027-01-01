@@ -20,6 +20,8 @@ pub struct Model {
 pub struct Firm {
     /// The id of the company in `companies.json`.
     pub company: String,
+    /// Its code ("JPY"); empty for the euro.
+    pub currency: String,
     pub founded: String,
     pub depots: Vec<Site>,
     pub buses: Vec<Bus>,
