@@ -1128,6 +1128,7 @@ impl PeopleView {
             HashMap::new()
         };
         let t_measure = std::time::Instant::now();
+        let mut head_done = false;
         for ((p, st), _) in frame
             .people
             .iter()
@@ -1135,7 +1136,8 @@ impl PeopleView {
             .zip(&due)
             .filter(|(_, go)| **go)
         {
-            self.kit.measure(p, st.avatar.as_ref().unwrap_or(&p.ty));
+            self.kit
+                .measure(p, st.avatar.as_ref().unwrap_or(&p.ty), &mut head_done);
         }
         let ms = t_measure.elapsed().as_secs_f64() * 1e3;
         if ms > 20.0 {
