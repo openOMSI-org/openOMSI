@@ -1,12 +1,14 @@
 // The companies of openOMSI (see README.md beside this file).
 //
 //   POST /v1/companies        {nonce, name, depot, player}  -> {id, company}
+//   POST /v1/companies        {nonce, player, file}        -> the same, from a file of {save}
+//   POST /v1/companies/<id>   {save: true}                 -> {file}, for a director (`sealed` in logic.js)
 //   POST /v1/companies/<id>   {}                            -> {company}
 //   POST /v1/companies/<id>   {order: {id, act}}            -> {company}, {closed: true} once the last member has left
 //   POST /v1/companies/<id>   {room: {do, map, ...}}        -> where its members drive together (rooms.js)
 //   Refused: {error}, with gone: true when the company does not exist or who asks is not in it
 //
-//   POST /v1/moderate         {company, do: "look" | "rename" | "remove" | "close", member, bus, duty}, with the secret MODERATE_TOKEN (moderate.js)
+//   POST /v1/moderate         {company, do: "look" | "rename" | "remove" | "close", member, bus, duty, note}, with the secret MODERATE_TOKEN (moderate.js)
 //
 //   POST /v1/player           {name}                        -> {me, steam, devices, companies}
 //   POST /v1/player/code      {name}                        -> {code, until}, to type on another device
@@ -19,7 +21,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { sourceKey } from "../serverlist/logic.js";
 import { readCapped } from "../tunnels/logic.js";
-import { Counts, KEEP_MS, MAX_BODY, Refused, companyId, dayOf, newSeed, oneSpelling, rulesOf, whoAsks } from "./logic.js";
+import { Counts, KEEP_MS, MAX_BODY, MAX_FILE, Refused, companyId, dayOf, newSeed, oneSpelling, rulesOf, sealed, unsealed, whoAsks } from "./logic.js";
 import { mayModerate, moderate } from "./moderate.js";
 import { Players } from "./players.js";
 import { Rooms } from "./rooms.js";
@@ -27,6 +29,7 @@ import module from "./rules.wasm";
 
 const DAY_MS = 24 * 3600 * 1000;
 const A_DAY = { found: 5, join: 20, code: 20, link: 20 }; // by one address
+const closedForGood = () => new Refused(410, "This company does not exist any more");
 const ask = rulesOf(() => new WebAssembly.Instance(module, {}).exports);
 
 // (an exception loses its class on its way out of the object)
@@ -80,14 +83,16 @@ export class Company extends DurableObject {
     if (Number.isFinite(next) && (at === null || next < at)) await this.ctx.storage.setAlarm(next);
   }
 
-  async found(id, by, { name, depot, player }) {
+  async found(id, by, { name, depot, player }, saved) {
+    if (await this.ctx.storage.get("closed")) return told(() => { throw closedForGood(); });
     const r = told(() => {
       let company = this.#read();
       if (!company) {
-        ({ company } = ask({ ask: "found", id, name, depot, player, by, today: dayOf(Date.now()), seed: newSeed() }));
+        const about = { id, player, by, today: dayOf(Date.now()), seed: newSeed() };
+        ({ company } = ask(saved ? { ask: "restore", file: saved.company, ...about } : { ask: "found", name, depot, ...about }));
         this.#keep(company);
-        this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS self (id TEXT NOT NULL)");
-        this.ctx.storage.sql.exec("INSERT INTO self VALUES (?)", id);
+        this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS self (id TEXT NOT NULL, origin TEXT NOT NULL)");
+        this.ctx.storage.sql.exec("INSERT INTO self VALUES (?, ?)", id, saved?.from ?? id);
       }
       return { id, company: ask({ ask: "view", company, by, today: dayOf(Date.now()) }).view };
     });
@@ -119,6 +124,27 @@ export class Company extends DurableObject {
     return r;
   }
 
+  #self() { return this.ctx.storage.sql.exec("SELECT id, origin FROM self").one(); }
+
+  async save(by) {
+    const r = told(() => {
+      const company = this.#read();
+      if (!company) throw new Refused(404, "This company does not exist any more", true);
+      return asked(company, by, null, { ask: "save", company, by });
+    });
+    if (r.status !== 200) return r;
+    try {
+      return { status: 200, body: { file: await sealed(this.env.SAVE_KEY, this.#self().origin, r.body.file, Date.now()) } };
+    } catch (e) {
+      return told(() => { throw e; });
+    }
+  }
+
+  /** Files of it from before now bring nothing back any more: a name or a whole company was taken down. */
+  async outdate() { await this.ctx.storage.put("outdated", Date.now()); }
+
+  async reads(savedAt) { return savedAt > ((await this.ctx.storage.get("outdated")) ?? 0); }
+
   async moderate(order) {
     let gone = false;
     const r = told(() => {
@@ -133,8 +159,15 @@ export class Company extends DurableObject {
       const people = (list) => list.map(({ id, name, role }) => ({ id, name, role }));
       const buses = company.firm.buses.map(({ id, model }) => ({ id, model: model.name, number: company.records?.[id]?.number, plate: company.records?.[id]?.plate }));
       const duties = company.board.map(({ id, member, shift: { line, from, to } }) => ({ id, member, line, from, to }));
-      return { name: company.name, depots: company.firm.depots.map((d) => d.name), buses, duties, members: people(company.members), waiting: people(company.waiting) };
+      return { name: company.name, origin: this.#self().origin, depots: company.firm.depots.map((d) => d.name), notes: company.notes, buses, duties, members: people(company.members), waiting: people(company.waiting) };
     });
+    if (gone) await this.ctx.storage.put("closed", true);
+    // (members are not in the file)
+    if (gone || (r.status === 200 && order.do === "rename" && order.member === undefined)) {
+      await this.outdate();
+      const { id, origin } = this.#self();
+      if (origin !== id) await only(this.env.COMPANY, origin).outdate();
+    }
     if (gone) await this.#delete();
     return r;
   }
@@ -154,10 +187,17 @@ export class Company extends DurableObject {
   // (nobody may come in between: they would be told yes by a company that is about to go)
   #delete() {
     return this.ctx.blockConcurrencyWhile(async () => {
-      const { id } = this.ctx.storage.sql.exec("SELECT id FROM self").one();
+      const { id } = this.#self();
       await only(this.env.PLAYERS, "everybody").closed(id);
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
+      const { storage } = this.ctx;
+      await storage.deleteAlarm();
+      if (!(await storage.get(["closed", "outdated"])).size) return storage.deleteAll();
+      // (the marks have to stay: nowhere is it said that deleteAll and a put after it happen together)
+      storage.transactionSync(() => {
+        const tables = storage.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").toArray();
+        for (const { name } of tables) storage.sql.exec(`DROP TABLE "${name}"`);
+        storage.kv.delete("until");
+      });
     });
   }
 
@@ -252,18 +292,21 @@ async function moderated(request, source, env) {
 async function company(key, id, body, source, env) {
   const everybody = only(env.PLAYERS, "everybody"), door = only(env.DOOR, "door");
   const act = id && body.order?.act;
+  const saved = !id && body.file ? await unsealed(env.SAVE_KEY, body.file) : null;
   const what = !id ? "found" : act?.do === "join" ? "join" : null;
   if (what && !(await door.may(what, source))) throw new Refused(429, what === "join" ? "Too many requests to join today." : "Too many companies founded today.");
   const by = what ? await everybody.enter(key) : await everybody.who(key);
   if (!by) return { status: 403, body: { error: "You are not a member of this company", gone: true } };
   if (id && body.room) return only(env.COMPANY, id).room(by, body.room);
+  if (id && body.save) return only(env.COMPANY, id).save(by);
   let r;
   if (id) {
     if (what === "join") act.name = oneSpelling(act.name);
     r = await only(env.COMPANY, id).act(by, body.order);
   } else {
     id = await companyId(by, body.nonce);
-    r = await only(env.COMPANY, id).found(id, by, { ...body, player: oneSpelling(body.player) });
+    if (saved && !(await only(env.COMPANY, saved.from).reads(saved.at))) throw closedForGood();
+    r = await only(env.COMPANY, id).found(id, by, { ...body, player: oneSpelling(body.player) }, saved);
   }
   const { members = [], waiting = [] } = r.body.company ?? {};
   const steam = await everybody.note(by, id, r.body, [...members, ...waiting].map((m) => m.id));
@@ -280,7 +323,7 @@ export default {
     if (moderating) return moderated(request, source, env);
     try {
       if (!(await env.LIMIT.limit({ key: source })).success) throw new Refused(429, "Too many requests. Try again in a minute.");
-      const text = await readCapped(request, MAX_BODY);
+      const text = await readCapped(request, pathname === "/v1/companies" ? MAX_FILE : MAX_BODY);
       if (text === null) throw new Refused(413, "This order is too long.");
       const key = await whoAsks(request.headers, pathname, text, Date.now());
       let body = null;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { boardRows, busesAtHome, officeOpen, openDuties, orderOf, roleMay, roomMaps, weekdayOf } from '../ui/js/shared-company-model.js';
+import { EVENTS, boardRows, busesAtHome, eventKey, noteRights, officeOpen, openDuties, orderOf, roleMay, roomMaps, weekdayOf } from '../ui/js/shared-company-model.js';
 
 const shift = (tour, first, trips, start) => ({ map: 'maps/Town/global.cfg', line: '5', tour, first, trips, start });
 const duty = (id, state, s, more = {}) => ({ id, state, date: '2027-01-04', member: 'a', shift: s, ...more });
@@ -14,6 +14,7 @@ test('a trip somebody has is not free, a missed one is', () => {
   assert.deepEqual(ids([duty('d', 'reserved', shift('t1', 2, 2, 150))]), ['d', 't2/1'], 'it shares a trip with both');
   assert.deepEqual(ids([duty('d', 'missed', shift('t1', 1, 2, 100))]), ['t1/1', 'd', 't2/1', 't1/3']);
   assert.deepEqual(ids([duty('d', 'done', shift('t1', 1, 4, 100), { trips: 2 })]), ['d', 't2/1', 't1/3'], 'ended half way');
+  assert.deepEqual(ids([duty('d', 'done', shift('t1', 1, 4, 100), { trips: 2, driven: [2, 3] })]), ['t1/1', 'd', 't2/1'], 'the first two left out');
   assert.deepEqual(ids([duty('d', 'done', shift('t1', 1, 2, 100), { date: '2027-01-05' })]).length, 3, 'another day');
   assert.equal(ids([duty('d', 'done', { ...shift('t1', 1, 2, 100), line: '6' })]).length, 3, 'another line');
 });
@@ -69,4 +70,15 @@ test('nobody is shown a button their role cannot use', () => {
   assert.equal(roleMay('dispatcher', 'plan'), true);
   assert.equal(roleMay('dispatcher', 'buy'), false);
   assert.equal(roleMay('director', 'buy'), true);
+});
+
+test('each thing the rules remember has its words, a newer one is left out', async () => {
+  const rules = await readFile(new URL('../../crates/omsi-campaign/src/news.rs', import.meta.url), 'utf8');
+  const kinds = [...rules.slice(rules.indexOf('fn event_of'), rules.indexOf('fn remember')).matchAll(/\("([a-z_]+)", /g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(kinds)].sort(), Object.keys(EVENTS).sort());
+  assert.equal(eventKey('constructor'), null);
+});
+
+test('a planner deletes any message, a driver their own', () => {
+  assert.deepEqual([['dispatcher', false], ['driver', true], ['driver', false], ['trainee', true]].map((a) => noteRights(...a)), [true, true, false, false]);
 });

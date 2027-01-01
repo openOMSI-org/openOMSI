@@ -268,8 +268,8 @@ impl Navigator {
         let far = self.city.mpp > 1.6;
         if let Some(t) = f.traffic.filter(|_| self.show_ai) {
             for car in t.cars.iter().filter(|c| !c.gone && !in_the_air(c, &t.net)) {
-                let (color, line) = traffic_kind(car);
-                let at = self.smoothed_position(car);
+                let (at, signs) = self.drawn_car(car);
+                let (color, line) = traffic_kind(car, signs);
                 if color == DOT {
                     if !far && self.show_cars {
                         car_dot(p, view.rel(at), self.light);
