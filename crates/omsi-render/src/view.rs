@@ -323,12 +323,6 @@ impl Lighting {
     }
 }
 
-impl Lighting {
-    pub(crate) fn glass_overlay_on(&self) -> bool {
-        self.glass_frost > 0.001 || self.windshield_imperfections > 0.001
-    }
-}
-
 impl Default for Lighting {
     fn default() -> Self {
         Self {

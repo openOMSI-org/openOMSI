@@ -642,6 +642,19 @@ impl Renderer {
                 lighting.fog_color,
             ]);
         let skin_out_of_sight = skin_out_of_sight(camera.position, lighting);
+        let inside_b = match lighting.inside {
+            Some((_, h, bb)) => {
+                let bb = lighting.inside_glass.unwrap_or(bb);
+                [
+                    (h as f32).to_radians().cos(),
+                    bb[0] * 0.5,
+                    bb[1] * 0.5,
+                    bb[2] * 0.5,
+                ]
+            }
+            None => [1.0, 0.0, 0.0, 0.0],
+        };
+        let glass = glass_uniform(lighting);
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
@@ -748,18 +761,7 @@ impl Renderer {
                 }
                 None => [0.0; 4],
             },
-            inside_b: match lighting.inside {
-                Some((_, h, bb)) => {
-                    let bb = lighting.inside_glass.unwrap_or(bb);
-                    [
-                        (h as f32).to_radians().cos(),
-                        bb[0] * 0.5,
-                        bb[1] * 0.5,
-                        bb[2] * 0.5,
-                    ]
-                }
-                None => [1.0, 0.0, 0.0, 0.0],
-            },
+            inside_b,
             inside_c: match lighting.inside {
                 Some(v @ (_, _, bb)) => {
                     let block = !f.env.no_own_vehicle_lamp_block
@@ -845,9 +847,10 @@ impl Renderer {
                 lighting.road_glare.clamp(0.0, 2.0),
                 lighting.air_temp.clamp(-40.0, 45.0),
             ],
-            glass: glass_uniform(lighting),
+            glass,
             spot: classic_spot(&scene.lights, ro),
             ground: ground_uniform(lighting, camera.position),
+            windshield: super::windshield::windshield_pattern(glass[3], inside_b),
         }
     }
 

@@ -813,13 +813,19 @@ fn imp_seg_dist(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
     return length(p - (a + ab * t));
 }
 
-fn imp_jagged_seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, seed: f32, amp: f32) -> f32 {
-    let ab = b - a;
+fn imp_jagged_seg(p: vec2<f32>, leg: vec4<f32>, seed: f32, amp: f32, reach: f32) -> f32 {
+    let a = leg.xy;
+    let ab = leg.zw - a;
     let len_sq = max(dot(ab, ab), 1e-8);
     let t = clamp(dot(p - a, ab) / len_sq, 0.0, 1.0);
+    let straight = p - (a + ab * t);
+    let limit = reach + amp;
+    if (dot(straight, straight) > limit * limit) {
+        return 10.0;
+    }
     let perp = vec2<f32>(-ab.y, ab.x) * inverseSqrt(len_sq);
     let wobble = (sin(t * 17.3 + seed * 5.7) * 0.6 + sin(t * 41.1 + seed * 11.3) * 0.4) * amp * sin(t * 3.14159265);
-    return length(p - (a + ab * t + perp * wobble));
+    return length(straight - perp * wobble);
 }
 
 fn imp_chip(p: vec2<f32>, center: vec2<f32>, radius: f32, seed: f32, px: f32) -> vec2<f32> {
@@ -864,64 +870,47 @@ fn glass_imperfections_at(in: FsIn) -> vec2<f32> {
     if (fade <= 0.001) {
         return vec2<f32>(0.0);
     }
-    let half_w = max(camera.inside_b.y, 0.8);
-    let half_h = max(camera.inside_b.w * 0.65, 0.6);
     let p = vec2<f32>(b.l.x - camera.inside_c.x, b.l.z - camera.inside_c.z);
     let px = max(b.px_area, 0.0008);
     let seed = floor(raw - 0.5);
-    let r0 = rain_hash4(vec2<f32>(seed, 1.0));
-    let r1 = rain_hash4(vec2<f32>(seed, 2.0));
-    let r2 = rain_hash4(vec2<f32>(seed, 3.0));
-    let sx = select(-1.0, 1.0, r0.x > 0.5);
-    let c0 = vec2<f32>(sx * half_w * 0.94, (-0.38 + 0.52 * r0.y) * half_h);
-    let c1 = vec2<f32>(sx * half_w * (0.48 + 0.14 * r0.z), c0.y + (0.08 + 0.2 * r0.w) * half_h);
-    let c2 = vec2<f32>(sx * half_w * (0.12 + 0.16 * r1.x), c1.y + (-0.06 + 0.22 * r1.y) * half_h);
-    let c3 = vec2<f32>(c2.x - sx * (0.14 + 0.14 * r1.z) * half_w, c2.y + (0.05 + 0.16 * r1.w) * half_h);
-    let fork = vec2<f32>(c1.x - sx * (0.1 + 0.12 * r2.x) * half_w, c1.y + (-0.16 - 0.12 * r2.y) * half_h);
-    var crack_d = imp_jagged_seg(p, c0, c1, seed + 1.0, 0.012);
-    crack_d = min(crack_d, imp_jagged_seg(p, c1, c2, seed + 2.0, 0.014));
-    crack_d = min(crack_d, imp_jagged_seg(p, c2, c3, seed + 3.0, 0.01));
-    crack_d = min(crack_d, imp_jagged_seg(p, c1, fork, seed + 4.0, 0.008));
-    let u0 = vec2<f32>(-sx * half_w * (0.35 + 0.35 * r2.z), (0.18 + 0.3 * r2.w) * half_h);
-    let r3 = rain_hash4(vec2<f32>(seed, 4.0));
-    let u1 = u0 + vec2<f32>(sx * (0.22 + 0.16 * r3.x) * half_w, (-0.08 + 0.16 * r3.y) * half_h);
-    crack_d = min(crack_d, imp_jagged_seg(p, u0, u1, seed + 5.0, 0.009));
+    let crack_reach = 0.0024 + px * 1.6;
+    let around = camera.windshield[5];
+    let margin = vec2<f32>(crack_reach + 0.014);
+    var crack_d = 10.0;
+    if (all(p >= around.xy - margin) && all(p <= around.zw + margin)) {
+        crack_d = imp_jagged_seg(p, camera.windshield[0], seed + 1.0, 0.012, crack_reach);
+        crack_d = min(crack_d, imp_jagged_seg(p, camera.windshield[1], seed + 2.0, 0.014, crack_reach));
+        crack_d = min(crack_d, imp_jagged_seg(p, camera.windshield[2], seed + 3.0, 0.01, crack_reach));
+        crack_d = min(crack_d, imp_jagged_seg(p, camera.windshield[3], seed + 4.0, 0.008, crack_reach));
+        crack_d = min(crack_d, imp_jagged_seg(p, camera.windshield[4], seed + 5.0, 0.009, crack_reach));
+    }
     let crack_core = 1.0 - smoothstep(0.00085, 0.00085 + px * 1.15, crack_d);
-    let crack_halo = 1.0 - smoothstep(0.0024, 0.0024 + px * 1.6, crack_d);
+    let crack_halo = 1.0 - smoothstep(0.0024, crack_reach, crack_d);
     let crack_a = max(crack_core * 0.72, crack_halo * 0.18);
     var chip = vec2<f32>(0.0);
-    for (var i = 0; i < 3; i = i + 1) {
-        let fi = f32(i);
-        let ch = rain_hash4(vec2<f32>(seed + fi * 13.0, 10.0 + fi));
-        let pos = vec2<f32>((-0.72 + 1.44 * ch.x) * half_w, (-0.42 + 0.87 * ch.y) * half_h);
-        let rad = 0.0045 + 0.003 * ch.z;
-        let hit = imp_chip(p, pos, rad, seed + fi * 7.3 + ch.w * 5.0, px);
-        chip = max(chip, hit);
+    for (var i = 6; i < 9; i = i + 1) {
+        let c = camera.windshield[i];
+        chip = max(chip, imp_chip(p, c.xy, c.z, c.w, px));
     }
+    let scratch_reach = 0.00055 + px * 1.1;
     var scratch_d = 10.0;
-    for (var j = 0; j < 4; j = j + 1) {
-        let fj = f32(j);
-        let sh = rain_hash4(vec2<f32>(seed + fj * 19.0, 20.0 + fj));
-        let a = vec2<f32>((-0.8 + 1.6 * sh.x) * half_w, (-0.5 + 1.0 * sh.y) * half_h);
-        let ang = sh.z * 3.14159265;
-        let len = 0.12 + 0.2 * sh.w;
-        scratch_d = min(scratch_d, imp_seg_dist(p, a, a + vec2<f32>(cos(ang), sin(ang)) * len));
+    for (var j = 9; j < 13; j = j + 1) {
+        let s = camera.windshield[j];
+        scratch_d = min(scratch_d, imp_seg_dist(p, s.xy, s.zw));
     }
     for (var k = 0; k < 2; k = k + 1) {
-        let fk = f32(k);
-        let ah = rain_hash4(vec2<f32>(seed + fk * 23.0, 30.0 + fk));
-        let pivot = vec2<f32>((-0.55 + 1.1 * fk + (ah.x - 0.5) * 0.2) * half_w, -half_h * 0.92);
-        let dp = p - pivot;
+        let arc = camera.windshield[13 + k];
+        let dp = p - arc.xy;
         let r = length(dp);
-        let rad = (0.62 + 0.3 * ah.y) * half_h;
-        let ang = atan2(dp.y, select(dp.x, 1e-6, r < 1e-6));
-        let a0 = 0.65 + 0.6 * ah.z;
-        let a1 = a0 + 0.45 + 0.4 * ah.w;
-        if (ang > a0 && ang < a1) {
-            scratch_d = min(scratch_d, abs(r - rad));
+        let off = abs(r - arc.z);
+        if (off < scratch_reach) {
+            let ang = atan2(dp.y, select(dp.x, 1e-6, r < 1e-6));
+            if (ang > arc.w && ang < camera.windshield[15][k]) {
+                scratch_d = min(scratch_d, off);
+            }
         }
     }
-    let scratch_a = (1.0 - smoothstep(0.00055, 0.00055 + px * 1.1, scratch_d)) * 0.22;
+    let scratch_a = (1.0 - smoothstep(0.00055, scratch_reach, scratch_d)) * 0.22;
     let alpha = clamp(max(crack_a, max(chip.x, scratch_a)) * fade, 0.0, 0.88);
     let core = clamp(max(crack_core, chip.y), 0.0, 1.0);
     return vec2<f32>(alpha, core);

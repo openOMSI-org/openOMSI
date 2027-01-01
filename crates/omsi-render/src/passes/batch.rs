@@ -277,7 +277,7 @@ fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
     exclude_texture: Option<TextureId>,
-    keep_film_on: bool,
+    keep_film: &dyn Fn(&Instance) -> bool,
     dirt: &DirtReach,
     look: Look,
     unlit_set: UnlitSet,
@@ -312,7 +312,7 @@ fn blended_items(
             // original, whose blend takes it out whole; drawn anyway it ran the full
             // shading over the whole windscreen for nothing - a bus's cab view had
             // three or four such screen-sized layers.
-            let keep_film = keep_film_on && inst.ordered && mat.uniform.emissive[3] > 1.5;
+            let keep_film = inst.ordered && mat.uniform.emissive[3] > 1.5 && keep_film(inst);
             if !keep_film
                 && mat.alpha == AlphaMode::Blend
                 && inst
@@ -406,6 +406,11 @@ impl Renderer {
                 } else {
                     simple_pane(&mat.uniform)
                 }
+        };
+        let keep_film = |inst: &Instance| {
+            f.with_overlays
+                && (f.lighting.glass_frost > 0.001
+                    || f.lighting.windshield_imperfections > 0.001 && own == Some(inst.origin))
         };
         let rain_free_set = main_set.rain_free;
         let unlit_set = UnlitSet::of(main_set, f);
@@ -548,7 +553,7 @@ impl Renderer {
                     scene,
                     keyed,
                     exclude_texture,
-                    f.with_overlays && f.lighting.glass_overlay_on(),
+                    &keep_film,
                     dirt,
                     look,
                     unlit_set,

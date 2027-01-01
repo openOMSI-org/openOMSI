@@ -98,6 +98,8 @@ pub(crate) struct CameraUniform {
     /// y: how far behind the front of the `inside_*` box the roof of a van starts, seen from
     /// outside; else -1. z: 1 where the trees' shadows sway with them. w is free.
     pub(crate) ground: [f32; 4],
+    /// The cracks, chips and scratches on the windshield (`passes/windshield.rs`).
+    pub(crate) windshield: [[f32; 4]; crate::passes::windshield::PATTERN_ROWS],
 }
 
 /// The period the sky's cloud patterns repeat with (m): 5 x the cloud field (14 km), 8 x

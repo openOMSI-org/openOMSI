@@ -20,6 +20,7 @@ mod shadow;
 mod shadow_plan;
 mod shadow_sweep;
 mod submit;
+pub(crate) mod windshield;
 
 pub(crate) use batch::DrawPlan;
 pub(crate) use ground::GroundPlan;
