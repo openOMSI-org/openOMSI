@@ -60,14 +60,16 @@ The on-screen buttons fire the same actions as the keys in `Inputs/keyboard.cfg`
 
 | Where | Controls |
 |---|---|
-| Top left | Game menu, camera, look straight ahead (and the camera arrows, when they are chosen) |
+| Top left | Game menu, camera, look straight ahead, headlights, wipers (and the camera arrows, when they are chosen) |
 | Top right | Show/hide the controls, cab panel, city map, timetable (on a duty) |
 | Bottom left | Steering wheel |
 | Above the wheel | Indicator left, hazard lights, indicator right |
-| In the wheel's hub | Horn (beside the wheel with **Older screen wheel**) |
+| Right of the wheel, by the indicator | Headlight flash (hold it) |
+| Middle of the wheel | Horn, without a picture (a button beside the wheel with **Older screen wheel**, or where you moved it) |
 | Bottom right | Brake and accelerator pedals |
 | Left of the brake | Parking brake, stop brake / door release |
-| Above the pedals | Gearbox and door buttons |
+| Above the brakes | Lever of an automatic gearbox |
+| Above the pedals | Door buttons, kneeling (on a bus that has it), the gears of any other gearbox |
 
 **Camera** cycles driver's view → outside view → passenger view (when the bus has passenger cameras) → driver's view.
 
@@ -78,7 +80,7 @@ The on-screen buttons fire the same actions as the keys in `Inputs/keyboard.cfg`
 - **Drag** a control to move it. **Tap** it to choose it: then make it **Smaller** or **Larger**, **Remove** it, or **Reset** it to its own place.
 - **Add a button** puts a removed control back, or any button of the cab panel straight onto the screen.
 - With nothing chosen, **Reset all** (tap twice) puts everything back, the older wheel and pedals included.
-- The horn and the indicators go with the wheel until you move them on their own. The menu button can be moved but not removed.
+- The horn, the indicators and the headlight flash go with the wheel until you move them on their own, and the kneeling button with the doors. The menu button can be moved but not removed.
 
 The places are kept on this device as a share of its screen. They apply while driving, not on foot or in the free camera.
 
@@ -95,6 +97,7 @@ The places are kept on this device as a share of its screen. They apply while dr
 ### Pedals
 
 - The higher up the pedal you press, the harder it acts.
+- The coloured part of the pedal shows how far it is pressed.
 - The foot of each pedal is a rest zone that presses nothing, so a finger put down does not brake hard at once.
 - On a manual bus with **Automatic clutch** off, a clutch pedal appears left of the brake buttons.
 
@@ -104,7 +107,7 @@ The gear buttons match the bus's gearbox:
 
 | Gearbox | Buttons |
 |---|---|
-| Automatic | R, N, D |
+| Automatic | A small lever, R, N and D from the top: slide it or tap a letter. The knob shows the gear the bus is in |
 | Sequential | −, N, + |
 | Manual | The whole gate: R, N and every gear the bus has, in two rows as on the lever (R 1 3 5 over N 2 4 6) |
 

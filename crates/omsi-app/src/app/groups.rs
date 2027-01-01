@@ -229,6 +229,7 @@ pub(crate) struct PerfState {
     /// OMSI_PROFILE: the stages when the warm-up ended (15 s of play), and every frame's time
     /// since then (s), for the exit summary's percentiles (see `perf_report`).
     pub(crate) profile_mark: Option<crate::perf_report::ProfileMark>,
+    pub(crate) track: crate::perf_report::RunTrack,
     pub(crate) gpu_reported: bool,
     pub(crate) frame_times: Vec<f32>,
     /// Each kept frame's stage times, `ProfKey::ALL` in order (seconds; OMSI_PROFILE only).
@@ -311,6 +312,7 @@ impl PerfState {
             thread_cpu_mark: None,
             instructions_mark: None,
             profile_mark: None,
+            track: Default::default(),
             gpu_reported: false,
             profile_written: false,
             frame_times: Vec::new(),

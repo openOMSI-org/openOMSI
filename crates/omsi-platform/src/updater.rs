@@ -867,6 +867,14 @@ pub fn downloaded(r: &Release) -> bool {
     }
 }
 
+fn changed_within(file: &Path, seconds: u64) -> bool {
+    std::fs::metadata(file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age < std::time::Duration::from_secs(seconds))
+}
+
 /// Download the release file to `to`, with the progress in `status`, and check it. A break
 /// in the middle (a timeout, a dropped connection) goes on from where it stopped, a few
 /// times, before the download counts as failed.
@@ -875,12 +883,7 @@ fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()
         return Ok(());
     }
     let part = to.with_extension("part");
-    if std::fs::metadata(&part)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.elapsed().ok())
-        .is_some_and(|age| age < std::time::Duration::from_secs(15))
-    {
+    if changed_within(&part, 15) {
         let v = &r.version;
         anyhow::bail!("another download of openOMSI {v} is under way; try again in a moment");
     }
@@ -1448,8 +1451,24 @@ pub fn cleanup_now() {
     }
 }
 
+/// Downloads that were never installed and are no newer than the version running.
+fn drop_old_downloads(dir: &Path, current: &str) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name();
+        let version = (name.to_str())
+            .and_then(|n| n.strip_prefix("openOMSI-"))
+            .and_then(|n| n.split('-').next())
+            .filter(|v| v.starts_with(|c: char| c.is_ascii_digit()));
+        // (an older version may be on its way in another window)
+        if version.is_some_and(|v| !newer(v, current)) && !changed_within(&e.path(), 600) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// After an update: the version this start was updated to (once), for the launcher to say.
 pub fn just_updated() -> Option<String> {
+    drop_old_downloads(&download_dir(), current_version());
     let p = download_dir().join("updating-to");
     let v = std::fs::read_to_string(&p).ok()?.trim().to_string();
     if v.is_empty() {

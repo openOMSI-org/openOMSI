@@ -9,7 +9,16 @@ impl App {
     pub(crate) fn finish_session(&mut self) {
         crate::game_lists::flush_settings(true);
         self.write_session_log(true);
-        self.exiting = true;
+        self.save_drive();
+        if !std::mem::replace(&mut self.exiting, true) {
+            omsi_cfg::writes_done();
+            // (what follows - plugins, the driver, the network - can hang or crash)
+            omsi_platform::diagnostics::ended(
+                "clean",
+                Some(crate::support_bundle::diagnostics(self)),
+            );
+            log::info!("everything is saved, the game ends");
+        }
         // Free-drive diagnostics also need the GPU summary when the player quits
         // normally. The existing timed-run report alone required --exit-after.
         // Print already collected timestamps; shutdown adds no profiling work or fence.
@@ -34,6 +43,9 @@ impl App {
         if let Some(mut p) = self.integrations.plugins.take() {
             p.finalize();
         }
+    }
+
+    fn save_drive(&mut self) {
         // (without a bus now - the AI drives it, or it was removed - what was driven counts)
         if self.session.career.seconds <= 0.0 {
             return;

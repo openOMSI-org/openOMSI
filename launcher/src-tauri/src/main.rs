@@ -1,7 +1,7 @@
 //! openOMSI's desktop launcher: a Tauri window whose page (`launcher/ui`) puts the duty
 //! together, keeps the driver's profile, the settings, key bindings and mods, and starts the
 //! game. Everything it knows comes from `omsi-launcher-core` (the same functions the old
-//! launcher window and `openomsi-launcher --cli` use), called here as Tauri commands.
+//! launcher window and `--cli` use), called here as Tauri commands.
 //!
 //! The game program finds this launcher beside itself and opens it on a plain start; when
 //! the webview cannot start here (no WebView2 runtime, a WebView2 that refuses the window,
@@ -19,6 +19,7 @@ mod protocol;
 mod service;
 mod webkit;
 mod webview2;
+mod window_size;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -35,7 +36,13 @@ pub(crate) fn selftest() -> bool {
 /// folder) is set aside - a broken one stops WebView2 from starting - and where that folder
 /// cannot be written at all, one in the temporary folder is used. None: Tauri's own place.
 fn fresh_webview_profile(app: &tauri::App) -> Option<std::path::PathBuf> {
-    if !cfg!(windows) || std::env::var_os("OPENOMSI_WEBVIEW_FRESH").is_none() {
+    if !cfg!(windows) {
+        return None;
+    }
+    if std::env::var_os("OPENOMSI_WEBVIEW_FRESH").is_none() {
+        if let Ok(dir) = app.path().app_local_data_dir() {
+            std::thread::spawn(move || drop_old_profiles(&dir));
+        }
         return None;
     }
     let temp = std::env::temp_dir().join("openOMSI-webview");
@@ -71,6 +78,15 @@ fn fresh_webview_profile(app: &tauri::App) -> Option<std::path::PathBuf> {
         ));
     }
     Some(dir)
+}
+
+fn drop_old_profiles(dir: &std::path::Path) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let old = (e.file_name().to_str()).is_some_and(|n| n.starts_with("EBWebView.old-"));
+        if old && e.file_type().is_ok_and(|t| t.is_dir()) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
 }
 
 /// Tell the games started from now on which screen this window stands on (#1959, #2025: the
@@ -128,10 +144,8 @@ fn open_window(
     if let Some(args) = args {
         builder = builder.additional_browser_args(args);
     }
-    builder
+    window_size::shape(builder)
         .title("openOMSI")
-        .inner_size(1280.0, 800.0)
-        .min_inner_size(960.0, 620.0)
         .center()
         .prevent_overflow()
         // (the page's own background: no white window before the first picture)
@@ -190,6 +204,23 @@ fn game_program() -> Option<std::path::PathBuf> {
 /// The page drew its first frame (`page_ready`, from `ui/js/app.js`).
 pub(crate) static PAGE_READY: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
+
+static CLOSING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// What a request to close does: whether the window stays, and whether the delayed exit starts.
+fn close_asked(
+    installing: bool,
+    selftest: bool,
+    closing: &std::sync::atomic::AtomicBool,
+) -> (bool, bool) {
+    if installing || selftest {
+        return (installing, false);
+    }
+    (
+        true,
+        !closing.swap(true, std::sync::atomic::Ordering::Relaxed),
+    )
+}
 
 /// Set on a launcher started again by `webkit::watch_first_frame`.
 const RETRY_ENV: &str = "OPENOMSI_WEBVIEW_RETRY";
@@ -349,6 +380,7 @@ fn main() {
             }
             remember_screen(&window.as_ref().window());
             webkit::watch_first_frame();
+            window_size::watch_page(window.clone());
             commands::start_watch(app.handle().clone());
             if !selftest() {
                 discord::start();
@@ -359,9 +391,26 @@ fn main() {
             if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } | tauri::WindowEvent::Focused(true)) {
                 remember_screen(window);
             }
+            if let tauri::WindowEvent::Resized(_) = event {
+                window_size::resized(window);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if omsi_launcher_api::installing() {
+                window_size::save(window);
+                let (stays, exit) = close_asked(omsi_launcher_api::installing(), selftest(), &CLOSING);
+                if stays {
                     api.prevent_close();
+                }
+                if exit {
+                    // (the page saves a choice or a note up to 0.6 s after it was made)
+                    let _ = window.hide();
+                    let app = window.app_handle().clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                        while omsi_launcher_api::installing() {
+                            std::thread::sleep(std::time::Duration::from_millis(200));
+                        }
+                        app.exit(0);
+                    });
                 }
             }
             // the window closed while it rests behind a game: the program ends with it
@@ -373,9 +422,12 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .map(|app| {
-            app.run(|_, e| match e {
+            app.run(|app, e| match e {
                 tauri::RunEvent::ExitRequested { api, .. } if omsi_launcher_api::installing() => api.prevent_exit(),
                 tauri::RunEvent::Exit => {
+                    if let Some(window) = app.get_webview_window("main") {
+                        window_size::save(&window.as_ref().window());
+                    }
                     omsi_launcher_api::friends_end();
                     service::stop();
                 }
@@ -388,5 +440,29 @@ fn main() {
             omsi_launcher_lib::launcher_exit::WEBVIEW_FAILED,
             &e.to_string(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn closing_twice_waits_for_the_one_exit() {
+        let closing = std::sync::atomic::AtomicBool::new(false);
+        assert_eq!(super::close_asked(true, false, &closing), (true, false));
+        assert_eq!(super::close_asked(false, true, &closing), (false, false));
+        assert_eq!(super::close_asked(false, false, &closing), (true, true));
+        assert_eq!(super::close_asked(false, false, &closing), (true, false));
+    }
+
+    #[test]
+    fn only_profiles_set_aside_go() {
+        let dir = std::env::temp_dir().join(format!("omsi_profiles_{}", std::process::id()));
+        for name in ["EBWebView", "EBWebView-safe", "EBWebView.old-17"] {
+            std::fs::create_dir_all(dir.join(name).join("Default")).unwrap();
+        }
+        super::drop_old_profiles(&dir);
+        assert!(dir.join("EBWebView/Default").exists() && dir.join("EBWebView-safe").exists());
+        assert!(!dir.join("EBWebView.old-17").exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
