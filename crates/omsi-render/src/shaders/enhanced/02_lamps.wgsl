@@ -281,7 +281,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         return sum;
     }
     let base = (u32(y) * side + u32(x)) * CELL_CAP;
-    if (grid[base] == 0xffffffffu) {
+    if (grid[base] >= AIR_ONLY) {
         return sum;
     }
     let seen = select((1.0 - clamp(n.z, -1.0, 1.0)) * 0.5, 0.5, thin);
@@ -298,7 +298,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     }
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
-        if (li == 0xffffffffu) {
+        if (li >= AIR_ONLY) {
             break;
         }
         let l = lights[li];

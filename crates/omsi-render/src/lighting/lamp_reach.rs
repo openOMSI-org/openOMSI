@@ -202,6 +202,24 @@ impl LampReach {
     }
 }
 
+/// Set on a grid entry whose headlamp lights the air over the cell, but no surface in it
+/// (the shaders compare with 0x80000000, which an empty slot passes too).
+pub(crate) const AIR_ONLY: u32 = 1 << 31;
+
+pub(crate) fn beam_heading(l: &PointLight) -> Option<glam::Vec2> {
+    l.direction
+        .truncate()
+        .try_normalize()
+        .filter(|_| l.beam != 0.0)
+}
+
+/// `headlamp_road` gives nothing past 45 degrees to either side.
+pub(crate) fn beam_misses_cell(heading: glam::Vec2, to_cell: glam::Vec2) -> bool {
+    [heading + heading.perp(), heading - heading.perp()]
+        .iter()
+        .any(|n| n.dot(to_cell) + (n.x.abs() + n.y.abs()) * LIGHT_CELL * 0.5 < -0.1)
+}
+
 /// Whether a light of the grid that shows in the picture reaches the sphere.
 pub(crate) fn lamp_reaches(scene: &Scene, centre: Vec3, radius: f32, on: Lit) -> bool {
     scene

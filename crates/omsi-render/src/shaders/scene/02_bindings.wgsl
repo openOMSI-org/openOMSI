@@ -296,6 +296,8 @@ struct PointLight {
 // per cell CELL_CAP light indices, 0xffffffff = empty
 @group(0) @binding(4) var<storage, read> grid: array<u32>;
 const CELL_CAP: u32 = 32u;
+// (lamp_reach.rs: from here on, lamps that light only the air over the cell)
+const AIR_ONLY: u32 = 0x80000000u;
 // The cutout of `[matl_alpha] 1`: Omsi.exe sets ALPHAREF 0x80 with ALPHAFUNC GREATER, so a
 // texel of alpha 128 is thrown away. Painters' window layers (a bus's glass unwrapped on its
 // own texture to draw on) mark the clear glass with exactly 128: cut below one half, those
