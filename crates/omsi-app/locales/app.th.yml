@@ -5695,6 +5695,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ผู้ดูแลเซิร์ฟเวอร์นี้ปฏิเสธรถบัสของคุณ ({name}): ผู้เล่นอื่นเห็นคันอื่นแทน"
 "Keep cursor at steering point": "คงเคอร์เซอร์ไว้ที่จุดบังคับเลี้ยว"
 "When mouse steering ends": "เมื่อปิดการบังคับเลี้ยวด้วยเมาส์"
+"Random traffic incidents": "เหตุการณ์จราจรแบบสุ่ม"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "สุ่มให้เกิดรถเสีย อุบัติเหตุ หรือการปิดช่องทางชั่วคราวซึ่งจะขวางช่องทางไว้จนกว่าจะเคลียร์เสร็จ"
 "Minimise window": "ย่อหน้าต่าง"
 "Maximise or restore window": "ขยายหรือคืนขนาดหน้าต่าง"
 "Last game": "เกมล่าสุด"

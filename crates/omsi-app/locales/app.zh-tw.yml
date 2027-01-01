@@ -5694,6 +5694,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "此伺服器的管理員拒絕了你的公車（{name}）：其他人看到的是另一輛"
 "Keep cursor at steering point": "將游標留在轉向位置"
 "When mouse steering ends": "關閉滑鼠轉向時"
+"Random traffic incidents": "隨機交通事件"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "偶爾產生車輛故障、事故或臨時封道，在清除前占用一條車道"
 "Minimise window": "最小化視窗"
 "Maximise or restore window": "最大化或還原視窗"
 "Last game": "上次遊戲"

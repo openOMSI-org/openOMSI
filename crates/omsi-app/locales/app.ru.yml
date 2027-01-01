@@ -5703,6 +5703,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Администратор этого сервера отклонил ваш автобус ({name}): другие видят вместо него другой"
 "Keep cursor at steering point": "Оставлять курсор в точке управления"
 "When mouse steering ends": "При отключении управления мышью"
+"Random traffic incidents": "Случайные дорожные происшествия"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Время от времени создаёт поломку, аварию или временное перекрытие полосы, блокируя её до расчистки"
 "Minimise window": "Свернуть окно"
 "Maximise or restore window": "Развернуть или восстановить окно"
 "Last game": "Последняя игра"

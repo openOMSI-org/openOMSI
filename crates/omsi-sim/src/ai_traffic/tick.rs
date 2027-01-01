@@ -180,6 +180,7 @@ impl TrafficSim {
         self.stats_before();
         self.cars.iter_mut().for_each(|c| c.tail = body_tail(c));
         self.find_joiners();
+        self.step_incidents();
         self.update_lane_closures();
         self.berths_begin_step();
         self.greeting_flashes(dt);

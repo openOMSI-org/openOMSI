@@ -5695,6 +5695,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Administrator tego serwera odrzucił twój autobus ({name}): inni widzą w jego miejscu inny"
 "Keep cursor at steering point": "Pozostaw kursor w punkcie sterowania"
 "When mouse steering ends": "Po wyłączeniu sterowania myszą"
+"Random traffic incidents": "Losowe zdarzenia drogowe"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Co jakiś czas powoduje awarię, wypadek lub tymczasowe zamknięcie pasa, blokujące pas do czasu usunięcia"
 "Minimise window": "Minimalizuj okno"
 "Maximise or restore window": "Maksymalizuj lub przywróć okno"
 "Last game": "Ostatnia gra"

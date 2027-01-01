@@ -640,3 +640,142 @@ fn a_mod_that_adds_buses_to_a_pack_still_replaces_its_files() {
     std::fs::remove_dir_all(&dir).ok();
     content_changed();
 }
+
+#[test]
+fn mod_folders_support_extra_dirs_and_same_mod_priority() {
+    let dir = std::env::temp_dir().join(format!("omsi-mod-priority-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let content = dir.join("content");
+    let extra = dir.join("extra_mods");
+    let omsi = dir.join("omsi");
+    let sandbox = dir.join("sandbox");
+    let w = |path: PathBuf, bytes: &[u8]| {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    };
+
+    let mod_a = content.join("mods/Issue2135ModA");
+    let mod_b = extra.join("Issue2135ModB");
+    w(
+        mod_a.join("Sceneryobjects/Issue2135Obj/texture/wall.dds"),
+        b"mod_a",
+    );
+    w(
+        mod_a.join("Sceneryobjects/Issue2135Obj/texture/only_a.dds"),
+        b"only_a",
+    );
+    w(
+        mod_b.join("Sceneryobjects/Issue2135Obj/obj.sco"),
+        b"[mesh]\n",
+    );
+    w(
+        mod_b.join("Sceneryobjects/Issue2135Obj/texture/wall.dds"),
+        b"mod_b",
+    );
+    w(
+        content.join("Sceneryobjects/Issue2135Obj/texture/wall.dds"),
+        b"content",
+    );
+    w(
+        content.join("Sceneryobjects/Issue2135Obj/texture/only_content.dds"),
+        b"only_content",
+    );
+    w(
+        omsi.join("Sceneryobjects/Issue2135Obj/texture/wall.dds"),
+        b"omsi",
+    );
+    w(
+        omsi.join("Sceneryobjects/Issue2135Obj/texture/only_omsi.dds"),
+        b"only_omsi",
+    );
+
+    assert_eq!(
+        all_mod_dirs(&content, std::slice::from_ref(&extra)),
+        vec![mod_a.clone(), mod_b.clone()]
+    );
+    add_content_root(content.clone());
+    add_content_root(omsi.clone());
+    let mounted = mount_mod_dirs_with(&content, std::slice::from_ref(&extra));
+    assert_eq!(mounted, vec![mod_a.clone(), mod_b.clone()]);
+    assert!(is_mod_root(&mod_a) && is_mod_root(&mod_b) && !is_mod_root(&content));
+
+    let base_b = mod_b.join("Sceneryobjects/Issue2135Obj");
+    assert_eq!(
+        vfs::read(&resolve_path(&base_b, "texture/wall.dds")).unwrap(),
+        b"mod_b"
+    );
+    assert_eq!(
+        vfs::read(&resolve_path(&base_b, "texture/only_a.dds")).unwrap(),
+        b"only_a"
+    );
+    assert_eq!(
+        vfs::read(&resolve_path(&base_b, "texture/only_content.dds")).unwrap(),
+        b"only_content"
+    );
+    assert_eq!(
+        vfs::read(&resolve_path(&base_b, "texture/only_omsi.dds")).unwrap(),
+        b"only_omsi"
+    );
+    assert_eq!(
+        vfs::read(&resolve_path(
+            &omsi.join("Sceneryobjects/Issue2135Obj"),
+            "texture/wall.dds"
+        ))
+        .unwrap(),
+        b"mod_a"
+    );
+    assert_eq!(
+        roots_for(Some(&base_b)).first().map(PathBuf::as_path),
+        Some(mod_b.as_path())
+    );
+
+    w(
+        sandbox.join("Sceneryobjects/Issue2135Obj/texture/wall.dds"),
+        b"sandbox",
+    );
+    mark_sandbox(sandbox.clone());
+    add_content_root_first(sandbox.clone());
+    assert_eq!(
+        vfs::read(&resolve_path(&base_b, "texture/wall.dds")).unwrap(),
+        b"sandbox"
+    );
+    assert_eq!(
+        roots_for(Some(&base_b)).first().map(PathBuf::as_path),
+        Some(sandbox.as_path())
+    );
+
+    remove_content_root(&sandbox);
+    remove_content_root(&mod_a);
+    remove_content_root(&mod_b);
+    remove_content_root(&content);
+    remove_content_root(&omsi);
+    assert!(!is_mod_root(&mod_a) && !is_mod_root(&mod_b));
+    std::fs::remove_dir_all(&dir).ok();
+    content_changed();
+}
+
+#[test]
+fn structured_mod_dirs_are_told_apart_from_inbox_drops() {
+    let dir = std::env::temp_dir().join(format!("omsi-mod-structured-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let w = |rel: &str| {
+        let f = dir.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, b"x").unwrap();
+    };
+    w("Mods/Structured/Vehicles/Bus/bus.bus");
+    w("Mods/Wrapped/Wrapped/maps/M/global.cfg");
+    w("Mods/LoneBus/big.bus");
+    w("Mods/LoneBus/Texture/body.dds");
+    w("Mods/LoneMap/global.cfg");
+    w("Mods/TexOnly/Texture/snow.dds");
+    w("Mods/disabled/Off/Vehicles/Off/off.bus");
+
+    assert!(is_structured_mod_dir(&dir.join("Mods/Structured")));
+    assert!(is_structured_mod_dir(&dir.join("Mods/Wrapped")));
+    assert!(!is_structured_mod_dir(&dir.join("Mods/LoneBus")));
+    assert!(!is_structured_mod_dir(&dir.join("Mods/LoneMap")));
+    assert!(!is_structured_mod_dir(&dir.join("Mods/TexOnly")));
+    assert!(!is_structured_mod_dir(&dir.join("Mods/disabled")));
+    std::fs::remove_dir_all(&dir).ok();
+}

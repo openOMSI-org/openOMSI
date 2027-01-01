@@ -1238,7 +1238,12 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             None
         }
         ListKind::SwitchTo => {
-            if let Ok(k) = arg.trim().parse::<usize>() {
+            if verb == "switchai" {
+                if let Ok(id) = arg.trim().parse::<u64>() {
+                    app.close_game_menu();
+                    crate::game_panels::take_control::ask(app, id);
+                }
+            } else if let Ok(k) = arg.trim().parse::<usize>() {
                 app.close_game_menu();
                 app.switch_vehicle_to(k);
             }
