@@ -378,7 +378,7 @@ fn blended_items(
 /// Is a clear pane of `inst` still drawn, for the frost or the wear of the glass on it?
 fn keeps_film(f: &FrameCtx, own: Option<glam::DVec3>, inst: &Instance) -> bool {
     let worn = f.lighting.windshield_imperfections > 0.001 && own == Some(inst.origin);
-    f.with_overlays && (f.lighting.glass_frost > 0.001 || worn)
+    (f.with_overlays && f.lighting.glass_frost > 0.001) || ((f.with_overlays || f.xr_view) && worn)
 }
 
 impl Renderer {

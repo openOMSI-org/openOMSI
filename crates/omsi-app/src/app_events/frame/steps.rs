@@ -774,9 +774,13 @@ pub(crate) fn picture_lighting(
     } else {
         0.0
     };
-    if settings.windshield_imperfections {
+    // (another bus the camera rides in keeps its own glass)
+    if settings.windshield_imperfections
+        && let (Some(seen), Some(own)) = (inside, driven)
+        && std::ptr::eq(seen, own)
+    {
         lighting.windshield_imperfections = 1.0;
-        lighting.windshield_imperfections_seed = driven.map_or(0, |v| v.windshield_seed());
+        lighting.windshield_imperfections_seed = own.windshield_seed();
     }
     lighting.glass_defrost = omsi_weather::condensation::defrost(cabin_air);
     lighting.glass_snow = driven.is_some_and(|v| v.glass_holds_snow());

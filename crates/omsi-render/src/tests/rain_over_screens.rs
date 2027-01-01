@@ -464,7 +464,8 @@ fn windshield_imperfections_render_on_front_pane_and_skip_when_off() {
         far: 100.0,
     };
     for enhanced in [false, true] {
-        let mut render = |amount: f32| {
+        let mut render = |amount: f32, pane: bool| {
+            scene.instances[film_inst].visible = pane;
             let lighting = Lighting {
                 enhanced,
                 shadows: false,
@@ -486,8 +487,13 @@ fn windshield_imperfections_render_on_front_pane_and_skip_when_off() {
             r.render_to_image(&mut scene, SIZE as u32, SIZE as u32, &camera, &lighting)
                 .unwrap()
         };
-        let off = render(0.0);
-        let on = render(1.0);
+        let off = render(0.0, true);
+        assert_eq!(
+            off,
+            render(0.0, false),
+            "enhanced {enhanced}: off costs the pane"
+        );
+        let on = render(1.0, true);
         let changed = off
             .chunks_exact(4)
             .zip(on.chunks_exact(4))
