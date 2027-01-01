@@ -288,6 +288,7 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.drive_through_parked = settings.ai_drive_through_parked;
     sim.reaction_factor = settings.ai_reaction;
     sim.honk_factor = settings.ai_honk_factor;
+    sim.passenger_weight = settings.passenger_weight();
 }
 
 /// Whether the AI drives through parked cars (`TrafficSim::drive_through_parked`) with the

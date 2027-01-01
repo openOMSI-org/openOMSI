@@ -183,6 +183,7 @@ impl TrafficSim {
             joiners: Vec::new(),
             stop_wishes: None,
             bus_loads: hashbrown::HashMap::new(),
+            passenger_weight: crate::people::PassengerWeight::Off,
             player_still: 0.0,
             player_at_stop: false,
             day_time: 0.0,

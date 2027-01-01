@@ -265,6 +265,7 @@ pub struct TrafficSim {
     pub stop_wishes: Option<(hashbrown::HashSet<u64>, hashbrown::HashSet<i64>)>,
     /// How full each timetable bus is (`PeopleSim::bus_loads`), for the departure displays.
     pub bus_loads: hashbrown::HashMap<u64, f32>,
+    pub passenger_weight: crate::people::PassengerWeight,
     /// Seconds the player's vehicle has been standing.
     pub player_still: f32,
     /// The local bus is serving a stop, including a scheduled wait with the doors shut.
