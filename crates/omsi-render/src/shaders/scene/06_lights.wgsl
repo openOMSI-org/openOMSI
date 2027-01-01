@@ -148,6 +148,6 @@ fn classic_spot(p: vec3<f32>, n: vec3<f32>) -> array<vec3<f32>, 2> {
         return none;
     }
     // (Vanilla+: OMSI 2's low beam, range 100, fades out some 15 m ahead of the bus)
-    let range = select(max(s[0].w, VANILLA_PLUS_SPOT_RANGE), s[0].w, classic_picture());
+    let range = select(max(s[0].w, min(2.0 * s[0].w, VANILLA_PLUS_SPOT_RANGE)), s[0].w, classic_picture());
     return d3d_spot(p, n, s[3].xyz, s[1], s[2].w, range, s[2].rgb);
 }
