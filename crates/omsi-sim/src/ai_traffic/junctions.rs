@@ -662,6 +662,11 @@ impl TrafficSim {
     /// The junction on car `i`'s way within `within` metres: its lanes that cross or meet
     /// others (or a footpath), and the lane after it.
     pub fn junction_ahead(&self, way: &[(usize, f32)]) -> Option<Junction> {
+        self.junction_from(way, 0)
+    }
+
+    /// The same, looking from the lane `first` of the way on.
+    fn junction_from(&self, way: &[(usize, f32)], first: usize) -> Option<Junction> {
         let has = |l: usize| !self.net.crossings[l].is_empty() || !self.net.walks[l].is_empty();
         let object = |l: usize| {
             self.net.lanes[l]
@@ -675,7 +680,7 @@ impl TrafficSim {
             near.any(|w| self.net.is_narrow(w.0))
         };
         let mut j: Option<Junction> = None;
-        for (k, &(l, d)) in way.iter().enumerate() {
+        for (k, &(l, d)) in way.iter().enumerate().skip(first) {
             match j.as_mut() {
                 None => {
                     if has(l) {
@@ -706,6 +711,43 @@ impl TrafficSim {
             }
         }
         j
+    }
+
+    /// `junction_stop` at `jn`; going through a narrow place, the car gives way at the junction
+    /// behind it as well, before it is out.
+    #[allow(clippy::too_many_arguments)]
+    pub fn junctions_stop(
+        &mut self,
+        i: usize,
+        jn: &Junction,
+        way: &[(usize, f32)],
+        lead: Option<Lead>,
+        on_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
+        coming: &HashMap<usize, Vec<(usize, f32)>>,
+        book: &mut ClaimBook,
+        walkers: &HashMap<usize, Vec<f32>>,
+    ) -> Option<f32> {
+        let at = self.junction_stop(i, jn, way, lead, on_lane, coming, book, walkers);
+        let (first, last) = (jn.lanes[0].0, jn.lanes[jn.lanes.len() - 1]);
+        if at.is_some() || !self.net.is_narrow(last.0) || !self.cars[i].reserved.contains(&first) {
+            return at;
+        }
+        let from = way.iter().position(|w| *w == last)? + 1;
+        let light = self.cars[i].light_at;
+        let next = self
+            .junction_from(way, from)
+            .filter(|n| light.is_none_or(|l| n.lanes[0].1 < l - 0.5))?;
+        let at = self.junction_stop(i, &next, way, lead, on_lane, coming, book, walkers);
+        // (waiting there it lets all its claims go, and it is in the narrow place)
+        let lanes: Vec<usize> = jn.lanes.iter().map(|x| x.0).collect();
+        book.claim(i, &lanes);
+        let reserved = &mut self.cars[i].reserved;
+        for l in lanes {
+            if !reserved.contains(&l) {
+                reserved.push(l);
+            }
+        }
+        at
     }
 
     /// Right of way at the junction ahead of car `i`: where it has to wait (distance from
