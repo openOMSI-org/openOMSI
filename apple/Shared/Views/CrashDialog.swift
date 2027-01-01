@@ -17,10 +17,12 @@ struct CrashReport: Decodable, Equatable {
         let about = machine.isEmpty ? "" : "The computer:\n```\n\(machine)\n```\n\n"
         let body = { (lines: [String]) in "openOMSI \(version) on \(os)\n\n```\n\(what)\n```\n\n\(about)The end of the log:\n```\n\(lines.joined(separator: "\n"))\n```\n" }
         let lines = end.components(separatedBy: "\n")
-        var shown = 0
-        while shown < lines.count, encode(body(Array(lines.suffix(shown + 1)))).count <= 6500 { shown += 1 }
         let title = "Crash: \(String(what.prefix(80)))"
-        return "https://github.com/openOMSI-org/openOMSI/issues/new?title=\(encode(title))&body=\(encode(body(Array(lines.suffix(shown)))))"
+        let url = { (shown: Int) in "https://github.com/openOMSI-org/openOMSI/issues/new?title=\(encode(title))&body=\(encode(body(Array(lines.suffix(shown)))))" }
+        // GitHub's sign-in page gets the address encoded once more, and drops it from about 7000.
+        var shown = 0
+        while shown < lines.count, encode(url(shown + 1)).count <= 6800 { shown += 1 }
+        return url(shown)
     }
 
     private func encode(_ s: String) -> String {

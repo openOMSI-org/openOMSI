@@ -24,7 +24,8 @@ const HEAT: &str = "The phone got hot, so the game lowered its frame rate. Let i
 const MISSING: &str = "This map uses objects or roads that are not installed. The game leaves them out. Install the add-ons they come from.";
 const ISSUES: &str = "https://github.com/openOMSI-org/openOMSI/issues/new";
 /// GitHub refuses a longer address.
-const URL_ROOM: usize = 7000;
+/// GitHub's sign-in page gets the address encoded once more, and drops it from about 7000.
+const URL_ROOM: usize = 6800;
 const REPORT_ROOM: usize = 4500;
 const ISSUE_LINES: usize = 150;
 const CRASH: &str = "The game closed on an error";
@@ -216,6 +217,12 @@ fn report(log: &str, found: &[Finding]) -> String {
     core::crash::redact(&out)
 }
 
+fn signed_out_len(url: &str) -> usize {
+    url::form_urlencoded::byte_serialize(url.as_bytes())
+        .map(str::len)
+        .sum()
+}
+
 /// A new GitHub issue with the report and as much of the log's end as an address holds.
 fn issue_url(log: &str, crash: Option<&str>, report: &str) -> String {
     let fenced = |text: &str| text.replace("```", "~~~");
@@ -242,7 +249,7 @@ fn issue_url(log: &str, crash: Option<&str>, report: &str) -> String {
     let mut short = String::new();
     for line in report.lines() {
         let longer = format!("{short}{line}\n");
-        if url(&longer, lines.len()).len() > REPORT_ROOM {
+        if signed_out_len(&url(&longer, lines.len())) > REPORT_ROOM {
             short.push_str("...\n");
             break;
         }
@@ -251,7 +258,7 @@ fn issue_url(log: &str, crash: Option<&str>, report: &str) -> String {
     let mut out = url(&short, lines.len());
     for from in (0..lines.len()).rev() {
         let longer = url(&short, from);
-        if longer.len() > URL_ROOM {
+        if signed_out_len(&longer) > URL_ROOM {
             break;
         }
         out = longer;
@@ -444,7 +451,7 @@ mod tests {
         let mut log = "[t INFO g] /home/isaac/é ``` & more\n".repeat(5000);
         log.push_str("[t INFO g] the very end\n");
         let issue = issue_url(&log, Some("panicked"), "openOMSI 1");
-        assert!(issue.len() <= URL_ROOM, "{}", issue.len());
+        assert!(signed_out_len(&issue) <= URL_ROOM, "{issue}");
         let url = url::Url::parse(&issue).unwrap();
         let of = |key| url.query_pairs().find(|(k, _)| k == key).unwrap().1;
         assert_eq!(of("title"), "Crash: panicked");
@@ -455,7 +462,7 @@ mod tests {
         assert!(issue_url("", None, "x").contains("title=Problem+in+the+last+game"));
         let long = "Дорога ".repeat(15) + "\n";
         let issue = issue_url(&long.repeat(200), Some(&long), &long.repeat(40));
-        assert!(issue.len() <= URL_ROOM, "{}", issue.len());
+        assert!(signed_out_len(&issue) <= URL_ROOM, "{issue}");
     }
 
     #[test]
