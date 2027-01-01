@@ -125,6 +125,7 @@ pub fn apply_free_roam_update(
         update.keys.clone(),
         0,
     );
+    next_traffic.laws = sim.traffic.laws.clone();
     next_traffic.lights = update.signals.controllers;
     next_traffic.controller_of_object = update.signals.controller_of_object;
     next_traffic.day_time = sim.traffic.day_time;

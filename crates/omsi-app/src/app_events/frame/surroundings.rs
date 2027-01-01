@@ -289,6 +289,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             );
         }
         drop(vehicles);
+        traffic::signals::blue_lights(cx.traffic.traffic.as_mut(), scene, cam);
         if cx.view.cam.flashlight {
             match cx.view.cam.flashlight_aim {
                 Some(d) => lights::flashlight_toward(scene, cam, d),
@@ -769,22 +770,8 @@ fn play_scrape(cx: &mut LightsCx) {
         .filter(|_| !*cx.clock.paused)
         .and_then(|p| p.vehicle.rubbing());
     let Some((at, speed)) = rubbing else {
-        // (faded out over a frame: stopped at once, it clicks)
-        match playing.and_then(|voice| Some((voice, a.voice_state(voice)?.0))) {
-            Some((voice, params)) if params.gain > 0.0 => {
-                a.set_params(
-                    voice,
-                    omsi_audio::VoiceParams {
-                        gain: 0.0,
-                        ..params
-                    },
-                );
-            }
-            Some((voice, _)) => {
-                a.stop(voice);
-                *playing = None;
-            }
-            None => *playing = None,
+        if let Some(voice) = playing.take() {
+            a.stop(voice);
         }
         return;
     };

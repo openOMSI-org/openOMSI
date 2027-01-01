@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
+  at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
+  its own blue lights or siren uses those. In a shared session the other players see and hear it too.
+- **Call the police from the Alt menu**: after an accident the call is a wide blue button over the tiles, chosen as
+  the menu opens (mouse, arrow keys and Enter, or gamepad). It then says that the police are on their way.
 - **People's breath shows in the cold**: below about 7 °C small clouds rise from the mouths of the people near
   you, thicker the colder it is. *Breath in the cold* in the graphics settings turns it off; on phones it is off
   at first.
@@ -1050,6 +1055,20 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while
+  the picture is drawn.
+- **A shorter hitch when the police are called**: OMSI 2's police van is no longer read while the picture is drawn.
+- **Phones: a single hitch no longer makes the picture less sharp**: one long frame made the game draw at a lower
+  resolution for ten seconds or more.
+- **Dedicated server: traffic follows the map's rules**: on a map that drives on the left, the server's cars turned
+  right without waiting for oncoming traffic, and many passengers waited on the wrong side of the stop. Both are put
+  right, and the server's cars now obey the map's own traffic laws and its stop signs, and use junctions set along a
+  street too.
+- **Dedicated server: traffic stops for players on foot**: the server's cars drove through other players who walked on
+  the road. They now brake for them, as in a session hosted from the game.
+- **Sounds no longer click when they stop**: a sound that is stopped while it plays fades out in a few hundredths of a
+  second.
+- **Passing cars change pitch above 250 FPS too**: the Doppler effect was missing at high frame rates.
 - **Fewer cars where there is little road**: a lone country road, or a village with a junction made of many short
   pieces, got as many random cars as a whole quarter of a town. The number of cars now follows the length of
   the roads around you: a dense town keeps its number, the edge of a town gets fewer. A fast road nearby gets more
