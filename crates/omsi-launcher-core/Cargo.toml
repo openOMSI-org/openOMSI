@@ -47,4 +47,5 @@ rfd.workspace = true
 
 [dev-dependencies]
 serde-saphyr = "3.2"
+sevenz-rust2 = { version = "0.30", default-features = false, features = ["compress"] }
 omsi-script = { path = "../omsi-script" }

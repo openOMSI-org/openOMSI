@@ -122,7 +122,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys",
  "num_enum",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -487,7 +487,7 @@ dependencies = [
  "tag_ptr",
  "tap",
  "thin-vec",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "time",
 ]
 
@@ -530,7 +530,7 @@ dependencies = [
  "cow-utils",
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
  "synstructure",
 ]
 
@@ -599,7 +599,7 @@ checksum = "6a1f896587b6f2c069c73d2f0913e2d590c3990285cd2f0b6aa02b786b4c679c"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -761,7 +761,7 @@ dependencies = [
  "heck",
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1193,7 +1193,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "scratch",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1207,7 +1207,7 @@ dependencies = [
  "indexmap",
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1225,7 +1225,7 @@ dependencies = [
  "indexmap",
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1394,7 +1394,7 @@ checksum = "c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1808,7 +1808,7 @@ checksum = "ea5190182e6915eb873ddbc16e23b711b6eb1f9c00a0d0a3a91b5f6228475225"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -2099,7 +2099,7 @@ dependencies = [
  "hashbrown 0.16.1",
  "log",
  "presser",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "windows",
 ]
 
@@ -2563,7 +2563,7 @@ dependencies = [
  "jiff-core",
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -2594,7 +2594,7 @@ dependencies = [
  "jni-sys 0.4.1",
  "log",
  "simd_cesu8",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "walkdir 2.5.1",
  "windows-link 0.2.1",
 ]
@@ -2748,12 +2748,11 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "libmimalloc-sys"
-version = "3.7.3"
+version = "0.1.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c332fe7553efa50a4235f786c4d1c4f84c7d22ad125e0d5eeaaaf2bea28bbd2"
+checksum = "6a45a52f43e1c16f667ccfe4dd8c85b7f7c204fd5e3bf46c5b0db9a5c3c0b8e9"
 dependencies = [
  "cc",
- "rustversion",
 ]
 
 [[package]]
@@ -2924,12 +2923,11 @@ dependencies = [
 
 [[package]]
 name = "mimalloc"
-version = "3.7.3"
+version = "0.1.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e946aba5f3f43cc5637f603fb533f7506a17908d3a0a23a9c034892fb6602217"
+checksum = "2d4139bb28d14ad1facf21d5eb8825051b326e172d216b39f6d31df53cc97862"
 dependencies = [
  "libmimalloc-sys",
- "rustversion",
 ]
 
 [[package]]
@@ -3058,7 +3056,7 @@ dependencies = [
  "once_cell",
  "rustc-hash 1.1.0",
  "spirv",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "unicode-ident",
 ]
 
@@ -3759,7 +3757,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "unicode-normalization",
  "windows",
 ]
@@ -4047,7 +4045,7 @@ dependencies = [
  "log",
  "memmap2",
  "omsi-cfg",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -4152,7 +4150,7 @@ dependencies = [
  "log",
  "omsi-cfg",
  "serde_json",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "ufbx",
 ]
 
@@ -4544,7 +4542,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "rayon",
  "texture2ddecoder",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -5285,9 +5283,9 @@ dependencies = [
 
 [[package]]
 name = "reedsolomon-rs"
-version = "0.6.2"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "26b56a880a2271f3ee729a5dbe8af557ed984726a4139ed7e192d826c09367f2"
+checksum = "189996b630c5c9ee71eec3bc9518809973f062f51a4a0a7acee699cb0014c71d"
 dependencies = [
  "memmap2",
  "rayon",
@@ -5738,7 +5736,7 @@ checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -6039,7 +6037,7 @@ dependencies = [
  "bitflags 2.13.2",
  "paste",
  "steamworks-sys",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -6324,9 +6322,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.15"
+version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6748d478e5cb88a3b8c8c10c8fc0923473780cb4dd5daab8a4218d868aa75347"
+checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6341,7 +6339,7 @@ checksum = "901704edd0dfe137f1987838ee4f259e4e063c31371bdb423f7ae38ec6f77f02"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -6363,7 +6361,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
@@ -6404,11 +6402,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.30"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e72bd5725cd8a3a56d81a92de131c7ee547b4197a9936e3002faa58f2ab4fbf9"
+checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
 dependencies = [
- "thiserror-impl 2.0.30",
+ "thiserror-impl 2.0.24",
 ]
 
 [[package]]
@@ -6424,14 +6422,13 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.30"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ae202eebd806adbad2b4f062a93543f8994f95f6fb710b3a6a57b4b1a3f6b38"
+checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
- "unicode-ident",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -6588,7 +6585,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spm_precompiled",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "unicode-normalization-alignments",
  "unicode-segmentation",
  "unicode_categories",
@@ -6618,7 +6615,7 @@ checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -6764,7 +6761,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "sha1",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "webpki-roots 0.26.11",
 ]
 
@@ -6869,7 +6866,7 @@ dependencies = [
  "sha2",
  "subtle",
  "tempfile",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "tracing",
  "unicode-normalization",
  "windows-sys 0.61.2",
@@ -6999,7 +6996,7 @@ dependencies = [
  "cc",
  "libc",
  "same-file",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -7059,7 +7056,7 @@ dependencies = [
  "bumpalo",
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
  "wasm-bindgen-shared",
 ]
 
@@ -7369,7 +7366,7 @@ dependencies = [
  "raw-window-handle",
  "rustc-hash 1.1.0",
  "smallvec",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "wgpu-core-deps-apple",
  "wgpu-core-deps-emscripten",
  "wgpu-core-deps-windows-linux-android",
@@ -7444,7 +7441,7 @@ dependencies = [
  "raw-window-metal",
  "renderdoc-sys",
  "smallvec",
- "thiserror 2.0.30",
+ "thiserror 2.0.24",
  "wasm-bindgen",
  "wayland-sys",
  "web-sys",
@@ -7957,7 +7954,7 @@ checksum = "ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
  "synstructure",
 ]
 
@@ -7998,7 +7995,7 @@ checksum = "f75b4683f6c7f45248d4d64056a24298c6281e0993356d7d1b4a1a962ef10d4a"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
  "synstructure",
 ]
 
@@ -8052,7 +8049,7 @@ checksum = "34df6fc39dbd26ddc9c10e6a2984476e13acce22e64e4487636ef494369225da"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -8070,7 +8067,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
  "zopfli",
 ]
