@@ -570,6 +570,11 @@ pub(crate) fn lookup_host(session: u64) -> Vec<SocketAddr> {
     )
 }
 
+/// Whether the relay knows a host for this session code.
+pub fn is_hosted(code: &str) -> bool {
+    crate::SessionCode::decode(code).is_ok_and(|c| !lookup_host(c.session).is_empty())
+}
+
 fn host_of(session: u64, body: &str, now: u64) -> Vec<SocketAddr> {
     body.lines()
         .filter_map(|l| json_field(l, "message"))

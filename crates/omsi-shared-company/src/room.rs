@@ -163,6 +163,12 @@ struct Room {
     code: Option<String>,
     asked: Option<Instant>,
     goes_on: bool,
+    /// The company's room went on with another player than this one.
+    apart: bool,
+    /// The one hosted here was the company's at some time.
+    known: bool,
+    /// Its code is to be asked for.
+    asks: bool,
 }
 
 impl Room {
@@ -188,12 +194,19 @@ impl Room {
             };
         }
         if text("role") == "client" {
-            if self.hosted.is_empty() && status["connected"] == true {
+            if (self.hosted.is_empty() || self.apart) && status["connected"] == true {
                 self.joined = session;
+                self.hosted.clear();
+                self.known = false;
+                self.apart = false;
             }
             return self.enter(self.code.is_some(), ASK_AGAIN, at);
         }
         let code = text("code");
+        if self.asks && self.hosted == session {
+            self.asks = false;
+            return Some(json!({ "do": "enter", "map": self.map, "hosts": false }));
+        }
         if text("role") != "host"
             || code.is_empty()
             || !(self.hosted.is_empty() || self.hosted == session)
@@ -233,6 +246,15 @@ impl Room {
     }
 
     fn heard(&mut self, told: &Value) -> Option<Next> {
+        if !self.hosted.is_empty() {
+            if let Some(known) = told["known"].as_bool() {
+                self.known |= known;
+                self.apart = !known && (self.known || !self.joined.is_empty());
+                self.asks = self.apart;
+            }
+            let code = told["code"].as_str().filter(|c| *c != self.invite)?;
+            return Some(Next::Join(code.into()));
+        }
         let code = self.code.as_mut()?;
         if told["host"] == true {
             self.code = None;
@@ -369,6 +391,52 @@ mod tests {
             (&json!("tell"), &json!("CODE-A1"))
         );
         assert!(room.look(&old, NOW + 60, at + SAY_EVERY).is_none());
+    }
+
+    #[test]
+    fn a_game_beside_the_companys_room_goes_back_to_it() {
+        let at = Instant::now();
+        let mut room = Room {
+            goes_on: true,
+            ..Default::default()
+        };
+        room.look(&status("client", "A1", 2), NOW, at);
+        let mine = status("host", "C3", 0);
+        assert_eq!(room.look(&mine, NOW, at).unwrap()["after"], "A1");
+        assert_eq!(room.heard(&json!({ "known": true })), None);
+        assert!(room.look(&mine, NOW, at).is_none());
+        let later = at + SAY_EVERY;
+        room.look(&mine, NOW, later).unwrap();
+        assert_eq!(room.heard(&json!({ "known": false })), None);
+        let asks = room.look(&mine, NOW, later).unwrap();
+        assert_eq!(
+            (&asks["do"], &asks["hosts"]),
+            (&json!("enter"), &json!(false))
+        );
+        let theirs = room.heard(&json!({ "code": "CODE-B2" }));
+        assert_eq!(theirs, Some(Next::Join("CODE-B2".into())));
+        assert!(room.look(&mine, NOW, later).is_none(), "once a minute");
+        assert!(room.look(&status("client", "B2", 1), NOW, later).is_none());
+        assert_eq!((room.joined.as_str(), room.hosted.as_str()), ("B2", ""));
+        let next = room.look(&status("host", "D4", 0), NOW, later + SAY_EVERY);
+        assert_eq!(next.unwrap()["after"], "B2", "the next host in its turn");
+    }
+
+    #[test]
+    fn a_room_opened_beside_the_companys_stays() {
+        let at = Instant::now();
+        let mut room = Room {
+            opens: true,
+            ..Default::default()
+        };
+        let mine = status("host", "C3", 0);
+        room.look(&mine, NOW, at).unwrap();
+        assert_eq!(room.heard(&json!({ "known": false })), None);
+        assert!(room.look(&mine, NOW, at).is_none());
+        room.heard(&json!({ "known": true }));
+        room.heard(&json!({ "known": false }));
+        let asks = room.look(&mine, NOW, at).unwrap();
+        assert_eq!(asks["do"], "enter", "it was the company's");
     }
 
     #[test]
