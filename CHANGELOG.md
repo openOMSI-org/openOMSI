@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **People's breath shows in the cold**: below about 7 °C small clouds rise from the mouths of the people near
+  you, thicker the colder it is. *Breath in the cold* in the graphics settings turns it off; on phones it is off
+  at first.
 - **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
   is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
   button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.
@@ -69,6 +72,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Weekly roster** on the Drive page: a week of shifts from the map's own timetable, apart from the career's.
 - **Mod sets**: the mods that are on now, saved under a name. One click brings them back and switches the
   others off, and a set can be offered with its map.
+- **The random duty, the weekly roster and the mod sets are in the launcher of iPhone, iPad and Mac too.**
 - **Roads closed for works** (map makers): a map can close a road or a stop, and the traffic and the timetable
   buses take a way round. See [docs/FORMATS.md](docs/FORMATS.md).
 - **Choose a duty in the game as in the launcher**: the pause menu's *Line and tour* now shows the
@@ -1046,6 +1050,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **OpenGL on Windows: the game no longer closes while it starts** on computers where preparing the graphics takes
+  more than half a minute.
+- **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
+  road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
+  new look is ready.
+- **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
+  stop at its start, and snow began and ended as rain. From rain to snow, the rain dies down before the first flakes
+  fall. The drops and flakes no longer race sideways while the wind changes, and the wind turns the short way
+  round.
 - **AI buses climb the pavement less at stops**: they pull in without swinging their front wheels over the
   kerb.
 - **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through

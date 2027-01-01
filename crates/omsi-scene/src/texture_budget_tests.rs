@@ -1380,7 +1380,7 @@ fn a_tile_on_its_way_in_ranks_its_textures_by_its_own_distance() {
     states.insert((0, 10), far);
     let bus = [DVec3::new(tile_size() / 2.0, tile_size() / 2.0, 0.0)];
     let rank = |incoming| {
-        let (entries, _) = texture_budget_entries(&states, &gpu, &bus, incoming);
+        let (entries, _) = texture_budget_entries(states.iter(), &gpu, &bus, incoming);
         let of = |p: &PathBuf| entries.iter().find(|e| e.1 == *p).unwrap().0;
         (of(&placed), of(&unplaced))
     };
@@ -1403,7 +1403,7 @@ fn what_is_just_behind_the_camera_is_near_all_the_same() {
     gpu.textures.insert(house, whole(0));
     let away = |x: f64| {
         let at = [DVec3::new(x, 150.0, 0.0)];
-        texture_budget_entries(&states, &gpu, &at, None).0[0].0
+        texture_budget_entries(states.iter(), &gpu, &at, None).0[0].0
     };
     assert_eq!(away(100.0), 100.0, "seen in the mirrors");
     assert_eq!(away(200.0), 1000.0, "behind and far");

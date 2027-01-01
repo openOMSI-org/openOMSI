@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 pub mod arc_fx;
 pub mod barriers;
+pub mod breath;
 pub mod camera_arm;
 mod crossing;
 pub mod driver;
@@ -77,6 +78,7 @@ mod spline_layers;
 mod stage;
 mod staging;
 mod terrain_paint;
+mod tile_swap;
 mod tree_shape;
 mod upload;
 mod world;
@@ -142,6 +144,8 @@ mod navigation_road_tests;
 #[cfg(test)]
 mod object_path_tests;
 
+#[cfg(test)]
+mod season_reload_tests;
 #[cfg(test)]
 mod terrain_mapping_tests;
 
