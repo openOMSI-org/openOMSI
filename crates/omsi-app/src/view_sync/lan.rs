@@ -188,10 +188,14 @@ pub(crate) fn apply_lan(
         }
         v.reduced = reduced;
         // (their character, not on this computer or not read yet: the map's driver)
-        let figure = match crate::driver::character::id_of(&rv.last.figure) {
-            Some(id) if crate::driver::character::get(id).is_none() => "",
-            _ => rv.last.figure.as_str(),
+        let told = rv.last.figure.as_str();
+        let settled = v.driver_for.as_deref() == Some(told);
+        let named = if settled || reduced {
+            None
+        } else {
+            crate::driver::others_type(w, told)
         };
+        let figure = if settled || named.is_some() { told } else { "" };
         if !reduced
             && v.driver_for.as_deref() != Some(figure)
             && !rv.stand_in
@@ -209,7 +213,7 @@ pub(crate) fn apply_lan(
                 r,
                 scene,
                 rv.vehicle(),
-                omsi_net::human_path(figure).as_deref(),
+                named,
                 1000 + *id as u64,
             );
         }
