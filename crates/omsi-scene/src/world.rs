@@ -153,6 +153,9 @@ pub struct World {
     /// Placed objects with particle systems (chimney smoke, the fireworks, a memorial's
     /// flame) by tile.
     pub particle_objects: Mutex<HashMap<(i32, i32), Vec<ParticleObject>>>,
+    /// Those with nothing to do (`ParticleSet::quiet`), with their tile: asked again in
+    /// turn, and new ones start here.
+    pub particle_sleepers: Mutex<Vec<((i32, i32), ParticleObject)>>,
     /// The camera `omsi_sim::particles::set_eye` was last given.
     pub particle_eye: Mutex<Option<DVec3>>,
     /// Parked cars standing in the loaded tiles, and the options' `[AIMaxCountParked]`
@@ -234,6 +237,25 @@ pub struct ParticleObject {
 }
 
 impl ParticleObject {
+    /// A map's object, and the variables its emitters read.
+    pub fn placed(
+        map_id: i64,
+        pos: DVec3,
+        rot: Mat4,
+        defs: Vec<omsi_model::ParticleSystemDef>,
+    ) -> (ParticleObject, Vec<String>) {
+        let mut names: Vec<String> = defs
+            .iter()
+            .flat_map(|d| d.variables())
+            .map(str::to_string)
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        let set = omsi_sim::particles::ParticleSet::new(defs, (map_id as u64) ^ 0x51ed_2701)
+            .out_of_step();
+        (ParticleObject::new(map_id, pos, rot, set), names)
+    }
+
     pub fn new(
         map_id: i64,
         pos: DVec3,

@@ -9,3 +9,4 @@ description = "openOMSI's career: the roster, the pay, the reputation, the day's
 serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
+omsi-company = { path = "../omsi-company" }

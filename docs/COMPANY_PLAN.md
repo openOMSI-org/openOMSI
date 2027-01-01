@@ -252,8 +252,10 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [ ] A trip driven on a dedicated server is **witnessed**: the server checks time, stops and distance itself.
       Any other trip counts as **declared**: paid if the company allows it, never in a public ranking.
 - [ ] The company chooses its clock: one for all, or free.
-- [ ] After the first version: *I have 20 minutes*. One button finds a free trip that fits the time, the maps and the
-      buses installed here and the buses at home, and says where it ends.
+- [x] *I have a little time*: one button finds a free trip of today that is over in 10 to 45 minutes, on the maps
+      installed here, and sets out with a company bus that is at home, or one of the player's.
+- [x] The same shift each week, two weeks ahead like all others. A week on which somebody has it already is left out.
+- [x] *I cannot drive this one*: the others are told and asked. It stays its driver's until somebody takes it.
 
 *Done when* the evening above works from step 3 to step 6 without the shared bus and the depot.
 The players still meet in a session that one of them hosts, as today.
@@ -281,10 +283,11 @@ The players still meet in a session that one of them hosts, as today.
       only. Chosen when it is founded, changed by a director under *Accounts*.
 - [x] Livery, number and plate are set by the company, not by the driver.
 - [x] A bus of the company can be chosen in the pause menu too, else a shift begun there is driven with the one the player is in.
-- [ ] Bus not installed: the table above. So far such buses are named and not offered; who made them is not told yet.
+- [x] Bus not installed: named and not offered, with its author and their page when the bus says so (`openomsi-share.txt`),
+      else with its folder. The member who opens the office for the week tells it to the company.
 - [x] Wash, repair, inspection: paid by the company, for the workshop and who plans. Everybody may refuel, which costs
       nothing more, as the company pays the fuel by the kilometre. The next driver's game does the work to the bus.
-- [ ] After the first version: **the bus's logbook**. A driver leaves a note ("rear door sticks now and then"), the
+- [x] **The bus's logbook**. A driver leaves a note ("rear door sticks now and then"), the
       workshop writes what it did about it, and the next driver reads both when they take the bus.
 - [ ] After the first version: **relief at the terminus**. A colleague in the room takes the bus over for the trips
       that are left, with its fuel, faults and real delay. The first driver keeps it until the other has accepted; the
@@ -318,7 +321,10 @@ Pick by what players ask for. Each is small once stages 1 to 5 stand.
 - [ ] Stand-in for a colleague, cancelling a shift, points that make it fair.
 - [ ] Damage reported by the driver, looked for and repaired by hand in the workshop.
 - [ ] Training and permits by bus and by map, with a test drive.
-- [ ] Weekly targets, tasks, bonuses.
+- [x] Each member's last eight weeks, a ranking within the company, and a weekly target with a bonus.
+- [x] The drivers' share of the pay is the company's choice, for shifts taken from then on. 35 % until it chooses.
+- [x] A few words, a colour and a picture of the company.
+- [ ] Tasks.
 - [ ] Insurance, invoices, concessions.
 - [ ] Speed cameras and red lights that count in the pay, for everybody alike.
 - [ ] Hired drivers seen on the road, in the company's buses, on trips no member took.

@@ -642,7 +642,8 @@ impl World {
         scripts: &omsi_sim::scenery::SceneryOutputs,
     ) {
         let mut objs = self.particle_objects.lock();
-        if objs.is_empty() {
+        let mut asleep = self.particle_sleepers.lock();
+        if objs.is_empty() && asleep.is_empty() {
             return;
         }
         // (an environment switch read once per process)
@@ -651,6 +652,7 @@ impl World {
             let mut near: Vec<(f64, &ParticleObject)> = objs
                 .values()
                 .flatten()
+                .chain(asleep.iter().map(|(_, po)| po))
                 .map(|po| ((po.pos - center).length(), po))
                 .collect();
             near.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -665,16 +667,48 @@ impl World {
                 );
             }
         }
+        if !scripts.woken.is_empty() {
+            let mut i = 0;
+            while i < asleep.len() {
+                let po = &asleep[i].1;
+                let woken = scripts.woken.binary_search(&po.map_id).is_ok();
+                if woken && (po.pos - center).length() <= 1500.0 {
+                    let (key, po) = asleep.swap_remove(i);
+                    objs.entry(key).or_default().push(po);
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        // (Berlin-Spandau has 2031 fireworks objects: a 64th of the sleepers is asked a frame)
+        static TURN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let mut turn = TURN.load(std::sync::atomic::Ordering::Relaxed);
+        for _ in 0..asleep.len().div_ceil(64) {
+            turn = if turn + 1 < asleep.len() { turn + 1 } else { 0 };
+            let po = &asleep[turn].1;
+            let value = |n: &str| scripts.watched_var(po.map_id, n).unwrap_or(0.0);
+            if (po.pos - center).length() <= 1500.0 && po.set.wakes(po.pos, po.rot, &value) {
+                let (key, po) = asleep.swap_remove(turn);
+                objs.entry(key).or_default().push(po);
+            }
+        }
+        TURN.store(turn, std::sync::atomic::Ordering::Relaxed);
         // (the scripted object whose variables an emitter reads: the first of its id, as a
         // search would find it, with its variables before this frame's scripts ran)
         let eye = *self.particle_eye.lock();
-        for list in objs.values_mut() {
-            for po in list.iter_mut() {
-                if (po.pos - center).length() > 1500.0 || eye.is_some_and(|e| po.at_rest(e)) {
-                    continue;
+        for (key, list) in objs.iter_mut() {
+            let mut i = 0;
+            while i < list.len() {
+                let po = &mut list[i];
+                if (po.pos - center).length() <= 1500.0 && !eye.is_some_and(|e| po.at_rest(e)) {
+                    let value = |n: &str| scripts.watched_var(po.map_id, n).unwrap_or(0.0);
+                    po.set.update(dt, po.pos, po.rot, &value);
                 }
-                let value = |n: &str| scripts.watched_var(po.map_id, n).unwrap_or(0.0);
-                po.set.update(dt, po.pos, po.rot, &value);
+                if po.set.quiet() {
+                    asleep.push((*key, list.swap_remove(i)));
+                } else {
+                    i += 1;
+                }
             }
         }
     }
