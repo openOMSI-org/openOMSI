@@ -146,19 +146,17 @@ pub fn drawn_wetness(wetness: f32) -> f32 {
     wetness.min((wetness - DAMP) * 2.0).max(0.0)
 }
 
-/// The share of the road's water that shows beside snow that covers the ground in part: none in
-/// a frost or while it snows, as under a full cover; it goes over the first tenth of the cover.
-/// Snow and water together cost the renderer its cheaper shadings.
-pub fn wet_beside_snow(w: &Weather, cover: f32) -> f32 {
-    if cover <= 0.0 || cover >= 1.0 {
-        return 1.0;
+/// The snow cover and the wetness the picture is drawn with: the water goes over the first tenth
+/// of the cover, then the snow comes. Both at once cost an integrated GPU 15 % of its frames.
+pub fn snow_or_water(cover: f32, wetness: f32) -> (f32, f32) {
+    const TRACE: f32 = 0.1;
+    if cover >= 1.0 {
+        (cover, wetness)
+    } else if cover > TRACE {
+        ((cover - TRACE) / (1.0 - TRACE), 0.0)
+    } else {
+        (0.0, wetness * (1.0 - cover.max(0.0) / TRACE))
     }
-    let snowing = match precip_of(w) {
-        (2, rate) => (rate / 0.05).min(1.0),
-        _ => 0.0,
-    };
-    let thawing = (w.temp.0 / 0.5).clamp(0.0, 1.0) * (1.0 - snowing);
-    1.0 + (thawing - 1.0) * (cover / 0.1).min(1.0)
 }
 
 /// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
@@ -557,21 +555,17 @@ mod tests {
     }
 
     #[test]
-    fn thin_snow_shows_water_only_as_it_thaws() {
-        let w = |temp: f32, kind: f32, rate: f32| Weather {
-            temp: (temp, 4.0),
-            precip: vec![kind, rate * 255.0],
-            ..Default::default()
-        };
-        let snowing = w(1.0, 2.0, 0.4);
-        assert_eq!(wet_beside_snow(&snowing, 0.5), 0.0);
-        assert_eq!(wet_beside_snow(&w(-2.0, 0.0, 0.0), 0.5), 0.0);
-        let thaw = w(2.0, 0.0, 0.0);
-        assert_eq!(wet_beside_snow(&thaw, 0.5), 1.0);
-        assert_eq!(wet_beside_snow(&w(2.0, 1.0, 0.4), 0.5), 1.0);
-        assert_eq!(wet_beside_snow(&snowing, 0.0), 1.0);
-        assert!((wet_beside_snow(&snowing, 0.05) - 0.5).abs() < 1e-6);
-        assert_eq!(wet_beside_snow(&snowing, 0.1), 0.0);
-        assert_eq!(wet_beside_snow(&snowing, 1.0), 1.0);
+    fn snow_takes_over_from_the_water_without_a_jump() {
+        assert_eq!(snow_or_water(0.0, 0.8), (0.0, 0.8));
+        assert_eq!(snow_or_water(1.0, 0.8), (1.0, 0.8));
+        let mut was = snow_or_water(0.0, 0.8);
+        for step in 1..200 {
+            let now = snow_or_water(step as f32 / 200.0, 0.8);
+            assert!(now.0 == 0.0 || now.1 == 0.0, "{step}: both at once");
+            assert!(now.0 >= was.0 && now.0 - was.0 < 0.01, "{step}");
+            assert!(now.1 <= was.1 && was.1 - now.1 < 0.05, "{step}");
+            was = now;
+        }
+        assert!(was.0 > 0.99);
     }
 }

@@ -771,11 +771,12 @@ pub(crate) fn picture_lighting(
         lighting.cloud_density = 0.0;
         lighting.cloud_layer = None;
     }
-    lighting.wetness = omsi_weather::conditions::drawn_wetness(
-        omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
-    ) * weather.map_or(1.0, |w| {
-        omsi_weather::conditions::wet_beside_snow(w, lighting.snow)
-    });
+    (lighting.snow, lighting.wetness) = omsi_weather::conditions::snow_or_water(
+        lighting.snow,
+        omsi_weather::conditions::drawn_wetness(
+            omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
+        ),
+    );
     dress_lighting(&mut lighting, world, inside, settings);
     // (the air the glass meets: the bus's own speed against the weather's wind)
     lighting.glass_wind = driven
