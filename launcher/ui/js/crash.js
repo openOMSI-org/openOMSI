@@ -16,8 +16,8 @@ function report(c) {
   return `openOMSI ${c.version} (${c.os})\n${c.what}\n\n${c.tail}`;
 }
 
-// GitHub's sign-in page gets the address encoded once more, and drops it from about 7000.
-const URL_ROOM = 6800;
+// GitHub's sign-in page gets the address encoded once more, and fails on it from about 6000.
+const URL_ROOM = 5000;
 
 export function issueUrl(c) {
   const cut = c.tail.indexOf(`\n${c.gap}\n`);

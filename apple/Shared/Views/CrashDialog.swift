@@ -19,9 +19,9 @@ struct CrashReport: Decodable, Equatable {
         let lines = end.components(separatedBy: "\n")
         let title = "Crash: \(String(what.prefix(80)))"
         let url = { (shown: Int) in "https://github.com/openOMSI-org/openOMSI/issues/new?title=\(encode(title))&body=\(encode(body(Array(lines.suffix(shown)))))" }
-        // GitHub's sign-in page gets the address encoded once more, and drops it from about 7000.
+        // GitHub's sign-in page gets the address encoded once more, and fails on it from about 6000.
         var shown = 0
-        while shown < lines.count, encode(url(shown + 1)).count <= 6800 { shown += 1 }
+        while shown < lines.count, encode(url(shown + 1)).count <= 5000 { shown += 1 }
         return url(shown)
     }
 

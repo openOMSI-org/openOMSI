@@ -24,9 +24,9 @@ const HEAT: &str = "The phone got hot, so the game lowered its frame rate. Let i
 const MISSING: &str = "This map uses objects or roads that are not installed. The game leaves them out. Install the add-ons they come from.";
 const ISSUES: &str = "https://github.com/openOMSI-org/openOMSI/issues/new";
 /// GitHub refuses a longer address.
-/// GitHub's sign-in page gets the address encoded once more, and drops it from about 7000.
-const URL_ROOM: usize = 6800;
-const REPORT_ROOM: usize = 4500;
+/// GitHub's sign-in page gets the address encoded once more, and fails on it from about 6000.
+const URL_ROOM: usize = 5000;
+const REPORT_ROOM: usize = 3500;
 const ISSUE_LINES: usize = 150;
 const CRASH: &str = "The game closed on an error";
 
