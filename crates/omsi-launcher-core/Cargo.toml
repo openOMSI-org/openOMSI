@@ -23,7 +23,7 @@ anyhow.workspace = true
 sha2.workspace = true
 rayon.workspace = true
 zip.workspace = true
-sevenz-rust2 = { version = "0.25", default-features = false, features = ["util", "deflate"] }
+sevenz-rust2 = { version = "0.30", default-features = false, features = ["util", "deflate"] }
 unrar-rs = { version = "0.16", default-features = false, features = ["crypto-rust"] }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-map = { path = "../omsi-map" }
@@ -46,5 +46,6 @@ windows = { workspace = true, features = ["Win32_Foundation", "Win32_System_Syst
 rfd.workspace = true
 
 [dev-dependencies]
-serde-saphyr = "2.2"
+serde-saphyr = "3.2"
+sevenz-rust2 = { version = "0.30", default-features = false, features = ["compress"] }
 omsi-script = { path = "../omsi-script" }
