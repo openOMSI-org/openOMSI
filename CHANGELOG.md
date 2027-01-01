@@ -1070,6 +1070,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Fireworks in the sky**: on New Year's Eve and the other days a map's fireworks go off, the rockets and their
+  coloured bursts are drawn. They were only heard.
 - **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
   whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
   picture now darkens only a little.

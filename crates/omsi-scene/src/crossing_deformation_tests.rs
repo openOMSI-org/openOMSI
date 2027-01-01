@@ -861,6 +861,32 @@ fn editor_only_surface_with_a_render_mesh_stays_hidden() {
     );
 }
 
+#[test]
+fn an_editor_only_object_still_sends_its_particles_off() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "global.cfg",
+        "[name]\nEditor-only emitter\n[map]\n0\n0\ntile_0_0.map\n",
+    );
+    fixture.write(
+        "rockets.sco",
+        "[onlyeditor]\n[mesh]\nrockets.x\n[particle_emitter]\n0\n0\n0\n0\n0\n1\n--PS_freq--\n1\n0\n",
+    );
+    fixture.write(
+        "rockets.x",
+        &strip_with_surface(&[(0.0, 0.1), (2.0, 0.1)], "kopfstein.bmp"),
+    );
+    fixture.write(
+        "tile_0_0.map",
+        "[version]\n14\n[object]\n0\nrockets.sco\n1\n100\n100\n0\n0\n0\n0\n0\n\n",
+    );
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    let (prepared, _) = world.prepare_tiles(&[(0, 0, fixture.0.join("tile_0_0.map"))]);
+    assert!(prepared[0].objects.is_empty(), "its mesh stays hidden");
+    let particles = world.particle_objects.lock();
+    assert_eq!(particles.get(&(0, 0)).map(Vec::len), Some(1));
+}
+
 /// A bridge deck high over the ground under it (London Bridge over the Thames) is
 /// draped by its `[crossing_heightdeformation]` as one lying on the ground is: Omsi.exe
 /// does it in the object's own frame, wherever the map puts the object (#961).

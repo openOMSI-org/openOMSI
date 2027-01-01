@@ -313,6 +313,22 @@ impl World {
                 trees.push(tree);
                 continue;
             }
+            if !ot.model.smokes.is_empty() || !ot.model.particle_emitters.is_empty() {
+                let set = omsi_sim::particles::ParticleSet::new(
+                    ot.model.particle_systems(),
+                    (o.id as u64) ^ 0x51ed_2701,
+                );
+                self.particle_objects
+                    .lock()
+                    .entry(key)
+                    .or_default()
+                    .push(ParticleObject::new(o.id, pos, xf, set));
+                // (its emitters read the variables of the scripted object of the same id)
+                self.scripted
+                    .lock()
+                    .inbox
+                    .push(omsi_sim::scenery::SceneryChange::Watch(o.id));
+            }
             // Stock junctions carry a light program even where the map places no signals.
             // Use the map-wide index so lamps on an unloaded neighbouring tile still count.
             let controller = self.object_controller(&ot, o, pos, &index);
@@ -401,22 +417,6 @@ impl World {
                 ));
             }
             self.object_collision(&mut state, &st, &ot, o, (pos, xf, heading), is_surface);
-            if !ot.model.smokes.is_empty() || !ot.model.particle_emitters.is_empty() {
-                let set = omsi_sim::particles::ParticleSet::new(
-                    ot.model.particle_systems(),
-                    (o.id as u64) ^ 0x51ed_2701,
-                );
-                self.particle_objects
-                    .lock()
-                    .entry(key)
-                    .or_default()
-                    .push(ParticleObject::new(o.id, pos, xf, set));
-                // (its emitters read the variables of the scripted object of the same id)
-                self.scripted
-                    .lock()
-                    .inbox
-                    .push(omsi_sim::scenery::SceneryChange::Watch(o.id));
-            }
             for tb in &ot.sco.trigger_boxes {
                 if let Some((time, fade)) = tb.reverb {
                     let bb = [

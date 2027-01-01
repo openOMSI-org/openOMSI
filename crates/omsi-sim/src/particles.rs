@@ -325,7 +325,9 @@ impl ParticleSet {
                 }
                 Some(_) => {}
                 None => {
-                    let bursts = !self.emitters[i].burst_done && def.burst.is_some();
+                    // (the fireworks' controller: its script holds the frequency at 0 most days)
+                    let timed = def.freq.0 != PsValue::Const(0.0);
+                    let bursts = !self.emitters[i].burst_done && def.burst.is_some() && !timed;
                     // (asked for only when something will be set off from here)
                     let floor = if freq > 0.0 || bursts {
                         let g = *plane.get_or_insert_with(ground);
@@ -634,6 +636,23 @@ mod tests {
             s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 500.0);
         }
         assert!(s.particles().count() <= MAX_PER_EMITTER);
+    }
+
+    #[test]
+    fn a_burst_emitter_with_a_frequency_waits_for_it() {
+        let mut p = smoke(0.0);
+        p.freq.0 = PsValue::Var("frequency".into());
+        p.burst = Some((PsValue::Const(1.0), PsValue::Const(0.0)));
+        p.life.0 = PsValue::Const(15.0);
+        let mut s = ParticleSet::new(vec![p], 3);
+        for _ in 0..30 {
+            s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 0.0);
+        }
+        assert_eq!(s.particles().count(), 0, "nothing goes off at the start");
+        for _ in 0..40 {
+            s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 2.0);
+        }
+        assert_eq!(s.particles().count(), 2);
     }
 
     /// A wheel's `[smoke]` spray, which the scripts switch on for any wet road, sprays only
