@@ -5695,6 +5695,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Pentadbir pelayan ini menolak bas anda ({name}): pemain lain melihat bas lain di tempatnya"
 "Keep cursor at steering point": "Kekalkan kursor pada titik stereng"
 "When mouse steering ends": "Apabila stereng tetikus dimatikan"
+"Random traffic incidents": "Insiden trafik rawak"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Sekali-sekala memunculkan kerosakan, kemalangan, atau penutupan lorong sementara yang menghalang satu lorong sehingga selesai"
 "Minimise window": "Minimumkan tetingkap"
 "Maximise or restore window": "Maksimumkan atau pulihkan tetingkap"
 "Last game": "Permainan terakhir"

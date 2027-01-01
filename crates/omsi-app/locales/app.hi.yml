@@ -5695,6 +5695,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "इस सर्वर के एडमिन ने आपकी बस ({name}) अस्वीकार कर दी: दूसरे उसकी जगह दूसरी बस देखते हैं"
 "Keep cursor at steering point": "कर्सर को स्टीयरिंग बिंदु पर रखें"
 "When mouse steering ends": "माउस से स्टीयरिंग बंद करने पर"
+"Random traffic incidents": "यादृच्छिक यातायात घटनाएँ"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "कभी-कभी ख़राबी, दुर्घटना या अस्थायी लेन बंदी उत्पन्न करता है जो साफ़ होने तक एक लेन को रोकती है"
 "Minimise window": "विंडो छोटी करें"
 "Maximise or restore window": "विंडो बड़ी करें या पहले जैसी करें"
 "Last game": "पिछला गेम"

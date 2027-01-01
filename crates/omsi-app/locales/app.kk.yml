@@ -5694,6 +5694,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Осы сервердің әкімшісі автобусыңызды ({name}) қабылдамады: басқалар оның орнына басқасын көреді"
 "Keep cursor at steering point": "Меңзерді басқару нүктесінде қалдыру"
 "When mouse steering ends": "Тінтуірмен басқаруды өшіргенде"
+"Random traffic incidents": "Кездейсоқ жол оқиғалары"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Кейде ақауды, апатты немесе жолақты уақытша жабуды тудырып, тазартылғанға дейін жолақты жабады"
 "Minimise window": "Терезені кішірейту"
 "Maximise or restore window": "Терезені жаю немесе қалпына келтіру"
 "Last game": "Соңғы ойын"

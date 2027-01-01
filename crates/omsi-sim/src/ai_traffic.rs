@@ -45,6 +45,9 @@ pub mod horn;
 pub mod horn_room;
 #[cfg(test)]
 mod horn_room_tests;
+pub mod incidents;
+#[cfg(test)]
+mod incidents_tests;
 pub mod jams;
 #[cfg(test)]
 mod jams_tests;
@@ -166,6 +169,7 @@ fn spread_schemes(n: usize, h: u64) -> Vec<usize> {
 pub struct TrafficSim {
     pub net: Network,
     lane_closures: lane_closures::LaneClosures,
+    pub incidents: incidents::WorldIncidents,
     /// Sum of the spawn weights of every street lane, updated only as tiles add lanes.
     pub street_weight: f64,
     /// Parked cars standing in or beside a lane: per lane, (distance along it, signed

@@ -5695,6 +5695,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "En admin på den här servern nekade din buss ({name}): de andra ser en annan i dess ställe"
 "Keep cursor at steering point": "Låt pekaren stå kvar vid styrpunkten"
 "When mouse steering ends": "När musstyrningen stängs av"
+"Random traffic incidents": "Slumpmässiga trafikhändelser"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Skapar då och då ett driftstopp, en olycka eller en tillfällig körfältsavstängning som blockerar ett körfält tills det är fritt"
 "Minimise window": "Minimera fönstret"
 "Maximise or restore window": "Maximera eller återställ fönstret"
 "Last game": "Senaste spelet"

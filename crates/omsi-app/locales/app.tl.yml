@@ -5695,6 +5695,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Tinanggihan ng admin ng server na ito ang bus mo ({name}): iba ang nakikita ng iba kapalit nito"
 "Keep cursor at steering point": "Panatilihin ang cursor sa puwesto ng pagliko"
 "When mouse steering ends": "Kapag pinatay ang pagmamaneho gamit ang mouse"
+"Random traffic incidents": "Mga random na insidente sa trapiko"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Paminsan-minsang naglalagay ng sirang sasakyan, aksidente, o pansamantalang pagsasara ng linya na humaharang dito hanggang malinis"
 "Minimise window": "I-minimize ang window"
 "Maximise or restore window": "I-maximize o ibalik ang window"
 "Last game": "Huling laro"

@@ -5694,6 +5694,8 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Адміністратор цього сервера відхилив ваш автобус ({name}): інші бачать замість нього інший"
 "Keep cursor at steering point": "Залишати курсор у точці керування"
 "When mouse steering ends": "Після вимкнення керування мишею"
+"Random traffic incidents": "Випадкові дорожні події"
+"Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Час від часу створює поломку, аварію або тимчасове перекриття смуги, яке блокує її до розчищення"
 "Minimise window": "Згорнути вікно"
 "Maximise or restore window": "Розгорнути або відновити вікно"
 "Last game": "Остання гра"

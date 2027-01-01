@@ -135,6 +135,7 @@ impl TrafficSim {
         let mut t = TrafficSim {
             net,
             lane_closures: Default::default(),
+            incidents: Default::default(),
             street_weight: 0.0,
             parked,
             parked_waiting: Vec::new(),
