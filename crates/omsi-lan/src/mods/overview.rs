@@ -27,7 +27,19 @@ struct State {
     looked: Option<(Vec<SessionMod>, Vec<SessionMod>, Vec<SessionMod>)>,
     looking: bool,
     hashes: HashMap<String, String>,
-    hashes_ready: bool,
+    /// The folders still to be hashed, and all that ever were to be.
+    to_hash: Vec<String>,
+    hash_seen: HashSet<String>,
+    hashing: bool,
+}
+
+impl State {
+    fn queue_hash(&mut self, folder: String) {
+        let room = self.hash_seen.len() < 4 * omsi_net::ws::MOST;
+        if room && self.hash_seen.insert(folder.to_lowercase()) {
+            self.to_hash.push(folder);
+        }
+    }
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -105,9 +117,19 @@ pub fn driven<'a>(buses: impl Iterator<Item = (&'a str, &'a str)>) {
 }
 
 fn answer() -> SessionMods {
-    let (epoch, source, vehicles, buses, passed_on, looked, hashes, hashes_ready, look) =
+    let (epoch, source, vehicles, buses, passed_on, looked, hashes, hashes_ready, look, hash) =
         with(|s| {
             let look = s.looked.is_none() && !std::mem::replace(&mut s.looking, true);
+            let driven: Vec<String> = s
+                .buses
+                .iter()
+                .filter_map(|(b, _)| omsi_net::ws::mod_folder(b))
+                .collect();
+            for folder in driven {
+                s.queue_hash(folder);
+            }
+            let hash = s.looked.is_some() && !s.hashing && !s.to_hash.is_empty();
+            s.hashing |= hash;
             (
                 s.epoch,
                 s.source.clone(),
@@ -116,8 +138,9 @@ fn answer() -> SessionMods {
                 s.passed_on.clone(),
                 s.looked.clone(),
                 s.hashes.clone(),
-                s.hashes_ready,
+                s.looked.is_some() && !s.hashing,
                 look,
+                hash,
             )
         });
     // (a player's game that hosts passes nothing on)
@@ -136,41 +159,13 @@ fn answer() -> SessionMods {
                     if s.epoch == epoch {
                         s.looked = Some((parts, traffic, sounds));
                         s.looking = false;
+                        s.hashing = true;
+                        for folder in to_hash {
+                            s.queue_hash(folder);
+                        }
                     }
                 });
-                let mut fresh = HashMap::new();
-                for folder in to_hash {
-                    if with(|s| s.epoch != epoch) {
-                        return;
-                    }
-                    let hash = omsi_net::ws::folder_hash(
-                        &folder,
-                        |p, len, mtime| {
-                            hash_remembered(&p.to_string_lossy())
-                                .filter(|(l, m, _)| *l == len && *m == mtime)
-                                .map(|(_, _, h)| h)
-                        },
-                        |p, len, mtime, h| {
-                            fresh.insert(
-                                p.to_string_lossy().into_owned(),
-                                (len, mtime, h.to_string()),
-                            );
-                        },
-                    );
-                    if let Some(hash) = hash {
-                        with(|s| {
-                            if s.epoch == epoch {
-                                s.hashes.insert(folder.to_lowercase(), hash);
-                            }
-                        });
-                    }
-                }
-                save_hash_cache(&fresh);
-                with(|s| {
-                    if s.epoch == epoch {
-                        s.hashes_ready = true;
-                    }
-                });
+                hash_queued(epoch);
             });
         if spawned.is_err() {
             with(|s| {
@@ -178,6 +173,14 @@ fn answer() -> SessionMods {
                     s.looking = false;
                 }
             });
+        }
+    }
+    if hash {
+        let spawned = std::thread::Builder::new()
+            .name("session mods".into())
+            .spawn(move || hash_queued(epoch));
+        if spawned.is_err() {
+            with(|s| s.hashing = false);
         }
     }
     let ready = looked.is_some();
@@ -217,7 +220,7 @@ fn answer() -> SessionMods {
             hash: map_hash,
         },
         ready,
-        hashes_ready,
+        hashes_ready: Some(hashes_ready),
         parts,
         traffic,
         sounds,
@@ -227,6 +230,44 @@ fn answer() -> SessionMods {
             .collect(),
         vehicles: vehicle_items,
     }
+}
+
+/// Hashes what is queued until nothing is left of it, the buses players join with included.
+fn hash_queued(epoch: u64) {
+    let mut fresh = HashMap::new();
+    loop {
+        let next = with(|s| {
+            if s.epoch != epoch {
+                return None;
+            }
+            let next = (!s.to_hash.is_empty()).then(|| s.to_hash.remove(0));
+            s.hashing = next.is_some();
+            next
+        });
+        let Some(folder) = next else { break };
+        let hash = omsi_net::ws::folder_hash(
+            &folder,
+            |p, len, mtime| {
+                hash_remembered(&p.to_string_lossy())
+                    .filter(|(l, m, _)| *l == len && *m == mtime)
+                    .map(|(_, _, h)| h)
+            },
+            |p, len, mtime, h| {
+                fresh.insert(
+                    p.to_string_lossy().into_owned(),
+                    (len, mtime, h.to_string()),
+                );
+            },
+        );
+        if let Some(hash) = hash {
+            with(|s| {
+                if s.epoch == epoch {
+                    s.hashes.insert(folder.to_lowercase(), hash);
+                }
+            });
+        }
+    }
+    save_hash_cache(&fresh);
 }
 
 fn server_vehicle(path: &str, hashes: &HashMap<String, String>) -> SessionMod {

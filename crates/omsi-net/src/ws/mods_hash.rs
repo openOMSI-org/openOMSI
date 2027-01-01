@@ -43,6 +43,13 @@ fn ignored_meta_file(name: &str) -> bool {
     )
 }
 
+/// A game saved in the map's folder (`laststn.osn`, `Slot 1.osn`) and what lies beside it
+/// (`laststn.osn.journey`, `laststn.osn.scripttex`).
+fn saved_game(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.ends_with(".osn") || name.contains(".osn.")
+}
+
 fn modified_secs(meta: &std::fs::Metadata) -> u64 {
     meta.modified()
         .ok()
@@ -131,6 +138,9 @@ fn walk_folder(
     };
     for (name, is_dir) in entries {
         let name = name.to_string_lossy();
+        if saved_game(&name) {
+            continue;
+        }
         let child = dir.join(name.as_ref());
         let is_virtual = omsi_cfg::vfs::is_virtual(&child);
         if !is_virtual {
@@ -311,6 +321,10 @@ mod tests {
 
         std::fs::write(pack.join("openomsi-share.txt"), b"share = yes\n").unwrap();
         std::fs::write(pack.join(".DS_Store"), b"junk").unwrap();
+        std::fs::write(pack.join("laststn.osn"), b"saved").unwrap();
+        std::fs::write(pack.join("laststn.osn.journey"), b"log").unwrap();
+        std::fs::create_dir_all(pack.join("laststn.osn.scripttex")).unwrap();
+        std::fs::write(pack.join("laststn.osn.scripttex/0.png"), b"png").unwrap();
         let same = folder_hash(
             "sceneryobjects/testpack",
             |p, l, m| cache.borrow().get(&(p.to_path_buf(), l, m)).cloned(),

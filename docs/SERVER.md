@@ -611,7 +611,7 @@ The web port (`web_port`, also behind the tunnel) answers:
 |---|---|
 | `GET /` | A small page with the name, message, map and players. |
 | `GET /status` | JSON: `name`, `motd`, `map`, `players`, `max_players`, `version`, `date`, `time`, `weather`, `protocol`, `vehicles`, the announced fleet, `plugins` (the suggested catalog ids, when there are any), and `world` (AI cars, buses, parked cars, people walking, waiting and aboard, traffic and passenger density). |
-| `GET /mods` | JSON: `sharing`, `map`, `buses`, `parts` and `traffic`, each mod with `path`, `share` (a player who lacks it can get it), `bytes`, `author` and `link`. `ready` is `false` until what the map uses has been looked up. No player is named. |
+| `GET /mods` | JSON: `sharing`, `map`, `buses` (the players' buses), `vehicles` (the server's own list), `parts`, `traffic` and `sounds`, each mod with `path`, `share` (a player who lacks it can get it), `bytes`, `author`, `link` and, once it is worked out, `hash` (which version of the folder the server has). `ready` is `false` until what the map uses has been looked up, `hashes_ready` until the folders have been compared. No player is named. |
 | `GET /icon.png` | The server icon. |
 | `GET /players` | Only with `share_positions = 1`, else `404`. |
 | `GET /buses` | Only with `share_ai = 1`, else `404`. |

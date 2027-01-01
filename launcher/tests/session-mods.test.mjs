@@ -50,6 +50,7 @@ test('a player may say yes before anything can be downloaded', () => {
   assert.equal(wants({ sharing: true }, true, () => false, s), false);
   assert.equal(wants({ sharing: false }, true, () => true, s), false);
   assert.match(web, /\$\{mods\.sharing \? html`<\$\{Toggle\} checked=\$\{wants\}/);
+  assert.match(web, /\$\{!\(session\.manual && mods\.sharing\) && choice\}/);
 });
 
 test('missingReport lists missing and different-version items with folder names and hashes', () => {

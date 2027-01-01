@@ -35,7 +35,9 @@ pub struct SessionMods {
     pub map: SessionMod,
     /// `parts` and `traffic` are worked out (they are looked up when first asked for).
     pub ready: bool,
-    pub hashes_ready: bool,
+    /// The folders are compared (None: a server from before they were).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hashes_ready: Option<bool>,
     pub parts: Vec<SessionMod>,
     pub traffic: Vec<SessionMod>,
     pub sounds: Vec<SessionMod>,
@@ -192,7 +194,7 @@ mod tests {
         assert!(
             !odd.buses[0].share
                 && !odd.ready
-                && !odd.hashes_ready
+                && odd.hashes_ready.is_none()
                 && odd.sounds.is_empty()
                 && odd.vehicles.is_empty()
         );

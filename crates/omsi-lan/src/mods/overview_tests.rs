@@ -36,6 +36,7 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
         "link = https://example.org/b\n",
     );
     write("Sounds/OvSound/beep.wav", "RIFF");
+    write("Vehicles/OvGuest/g.bus", "[friendlyname]\ng\nh\n");
     write("Vehicles/OvCar/c.bus", "[friendlyname]\nc\nd\n");
     omsi_cfg::add_content_root(content.clone());
 
@@ -52,7 +53,7 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
         let t0 = Instant::now();
         loop {
             let m = answer();
-            if (m.ready && m.hashes_ready) || t0.elapsed() > Duration::from_secs(20) {
+            if (m.ready && m.hashes_ready == Some(true)) || t0.elapsed() > Duration::from_secs(20) {
                 return m;
             }
             std::thread::sleep(Duration::from_millis(5));
@@ -64,7 +65,7 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
     let _word = guard::needs_word_for_test();
     passes_on(&collect(&source, false).0);
     let m = told();
-    assert!(m.ready && m.hashes_ready && !m.sharing && !m.map.share);
+    assert!(m.ready && m.hashes_ready == Some(true) && !m.sharing && !m.map.share);
     assert_eq!(m.map.path, map);
     assert!(omsi_net::ws::is_folder_hash(&m.map.hash));
     assert!(m.parts.iter().chain(&m.traffic).all(|x| !x.share));
@@ -84,6 +85,11 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
         ..Default::default()
     };
     assert_eq!(m.buses, [bus]);
+
+    // (somebody joins with another bus once all was compared)
+    driven([("Vehicles/OvGuest/g.bus", "v1-none")].into_iter());
+    let joined = told();
+    assert!(omsi_net::ws::is_folder_hash(&joined.buses[0].hash));
 
     // agreed: what its author allows, and only that
     let _travel = upload::let_buses_travel();

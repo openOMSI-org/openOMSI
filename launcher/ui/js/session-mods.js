@@ -178,8 +178,8 @@ export function SessionMods() {
   const [terms, setTerms] = useState(false);
   const [take, setTake] = useState(false);
   const [nonce, setNonce] = useState(0);
+  useEffect(() => { setMods(null); setTake(false); setTerms(false); }, [session]);
   useEffect(() => {
-    setMods(null); setTake(false); setTerms(false);
     if (!at) return;
     let gone = false, tries = 0, timer;
     const ask = (refresh) => call('session_mods', refresh ? { address: at, refresh: true } : { address: at }).then((m) => {
@@ -207,6 +207,11 @@ export function SessionMods() {
   const cancel = () => { if (!session?.manual) cancelJoin(); set({ sessionMods: null }); };
   const copy = () => navigator.clipboard?.writeText(missingReport(mods))
     .then(() => toast(t('Copied'), 'ok'), (e) => toast(t(e.message), 'error'));
+  // (looked at without joining, there is no session to download for)
+  const choice = html`${mods.sharing ? html`<${Toggle} checked=${wants} onChange=${(on) => { setTake(on); if (on && !agreed(s.settings)) setTerms(true); }}
+      label=${can ? t('Download what the authors allow ({n}, {size})', { n: o.offered.length, size: size(o.bytes) }) : t('Download what the authors allow')}
+      help=${can ? 'Kept apart from your own mods, for multiplayer only.' : "Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it."} />`
+  : o.issues > 0 && html`<p class="muted small">${t('This host passes no mods on.')}</p>`}`;
   return html`<${Dialog} modal wide title="Mods of this session" onClose=${cancel} class="session-mods" footer=${html`
     <${Button} kind="ghost" icon="refresh" label="Check again" onClick=${() => setNonce((n) => n + 1)} />
     ${o.issues > 0 && html`<${Button} kind="ghost" icon="copy" label="Copy list" onClick=${copy} />`}
@@ -224,10 +229,7 @@ export function SessionMods() {
       : mods.late ? html`<p class="muted small">${t('The host could not say what its map uses.')}</p>`
       : html`<div class="row muted small" role="status"><${Spinner} />${t('Looking up what the map uses...')}</div>`}
       ${mods.ready && (mods.hashes_ready === false || o.checking) && html`<div class="row muted small" role="status"><${Spinner} />${t('Checking installed versions...')}</div>`}
-      ${mods.sharing ? html`<${Toggle} checked=${wants} onChange=${(on) => { setTake(on); if (on && !agreed(s.settings)) setTerms(true); }}
-          label=${can ? t('Download what the authors allow ({n}, {size})', { n: o.offered.length, size: size(o.bytes) }) : t('Download what the authors allow')}
-          help=${can ? 'Kept apart from your own mods, for multiplayer only.' : "Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it."} />`
-      : o.issues > 0 && html`<p class="muted small">${t('This host passes no mods on.')}</p>`}
+      ${!(session.manual && mods.sharing) && choice}
     </div>
     ${terms && html`<${ModTerms} onClose=${() => setTerms(false)} />`}
   </${Dialog}>`;
