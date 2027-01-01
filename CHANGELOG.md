@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
+  settings turns them off; on phones they are off at first.
 - **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
   when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
   nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*

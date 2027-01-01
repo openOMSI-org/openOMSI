@@ -48,6 +48,7 @@ pub const GRAPHICS_PROFILE_KEYS: [&str; 70] = [
     "window_frost",
     "windshield_imperfections",
     "detailed_trees",
+    "fallen_leaves",
     "sun_glow",
     "enhanced_sky",
     "road_snow",

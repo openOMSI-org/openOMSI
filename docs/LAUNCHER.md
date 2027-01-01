@@ -454,6 +454,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
 | Moving tree shadows (`moving_tree_shadows`) | with *Windy trees*, the trees' shadows sway too | off |
 | Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |
+| Fallen leaves (`fallen_leaves`) | in autumn, leaves lie under the trees and along the kerbs; a change shows in the parts of the map loaded after it | on, off on a phone |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
 | Road dirt on the vehicles (`procedural_dirt`) | Enhanced: road dirt where it lands, washed by rain; off: the bus's own dirt as in OMSI 2 | on |
 

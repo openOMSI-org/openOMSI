@@ -562,6 +562,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     word("rain_quality", "high", rain_quality),
     switch("tyre_dust", false),
     switch("cold_breath", true),
+    switch("fallen_leaves", true),
     switch("auto_lighten", true),
     word("vehicle_smoke", "all", vehicle_smoke),
     word("puddles", "high", puddles),

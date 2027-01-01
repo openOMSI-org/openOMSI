@@ -413,6 +413,7 @@ pub(super) fn restore_runtime_graphics(
     target.window_frost = source.window_frost;
     target.windshield_imperfections = source.windshield_imperfections;
     target.detailed_trees = source.detailed_trees;
+    target.fallen_leaves = source.fallen_leaves;
     target.sun_glow = source.sun_glow;
     target.enhanced_sky = source.enhanced_sky;
     target.road_snow = source.road_snow.clone();

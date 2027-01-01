@@ -304,7 +304,7 @@ impl World {
     pub(super) fn strew_leaves(&self, p: &Prepared, ts: &TileSurface) {
         let key = (p.tx, p.ty);
         self.litter.lock().remove(&key);
-        if !is_fall() {
+        if !is_fall() || !self.settings.fallen_leaves() {
             return;
         }
         let trees = self.autumn_trees(p);
