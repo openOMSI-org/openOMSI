@@ -1282,6 +1282,7 @@ pub struct Peer {
     voice: Bucket,
     tacks: Bucket,
     messages: Bucket,
+    hellos: Bucket,
     chat: Bucket,
     sound_acks: Bucket,
     string_acks: Bucket,
@@ -1343,6 +1344,7 @@ impl Peer {
             voice: Bucket::new(VOICE_RATE.1),
             tacks: Bucket::new(traffic_net::TACK_RATE.1),
             messages: Bucket::new(MESSAGE_RATE.1),
+            hellos: Bucket::new(MESSAGE_RATE.1),
             chat: Bucket::new(CHAT_RATE.1),
             sound_acks: Bucket::new(SOUND_ACK_RATE.1),
             string_acks: Bucket::new(STRING_ACK_RATE.1),
@@ -3258,7 +3260,7 @@ impl LanSession {
                 let id = *id;
                 if let Some(p) = self.peers.get_mut(&id)
                     && p.addr == Some(from)
-                    && !p.messages.take(MESSAGE_RATE)
+                    && !p.hellos.take(MESSAGE_RATE)
                 {
                     return;
                 }

@@ -116,7 +116,7 @@ fn a_game_restarted_on_its_socket_again_and_again_leaves_few_nonces() {
     let id = id_of(&host, 1).unwrap();
     for nonce in 2..1000 {
         host.joins.1.clear();
-        host.peers.get_mut(&id).unwrap().messages = Bucket::new(MESSAGE_RATE.1);
+        host.peers.get_mut(&id).unwrap().hellos = Bucket::new(MESSAGE_RATE.1);
         say_hello(&mut host, from, "p", nonce);
     }
     assert_eq!(host.peers[&id].nonce, Some(999));
