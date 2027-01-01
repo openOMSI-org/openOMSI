@@ -15,7 +15,7 @@ import { act, Bar, cash, currencyNames, Entries, LineSign } from './career.js';
 
 export const TABS = [['accounts', 'Accounts'], ['buses', 'Buses'], ['staff', 'Drivers'], ['lines', 'Lines'], ['depots', 'Depots']];
 const AIMS = { punctual: 'Punctuality', comfort: 'Smoothness' };
-const km = (n) => `${Math.round(n).toLocaleString(language())} km`;
+export const km = (n) => `${Math.round(n).toLocaleString(language())} km`;
 const day = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(language(), { day: 'numeric', month: 'short' });
 
 /** A career's own office; the buses it changes are the depot's too. */
@@ -120,7 +120,7 @@ function Buses({ view, desk }) {
               </div>
               <div><label class="gauge"><span>${t('Condition')}</span><${Bar} value=${b.condition} kind=${b.condition < 40 ? 'low' : ''} /><b class="num">${Math.round(b.condition)}</b></label>
               <label class="gauge"><span>${t('Clean')}</span><${Bar} value=${b.clean} kind=${b.clean < 35 ? 'low' : ''} /><b class="num">${Math.round(b.clean)}</b></label></div>
-              <div class="row wrap">${desk.shared && !out && html`
+              <div class="row wrap">${desk.log?.(b)}${desk.shared && !out && html`
                 ${desk.may('refuel') && html`<${Button} small icon=${b.model.electric ? 'bolt' : 'fuel'} title=${`${t(b.model.electric ? 'Charge' : 'Refuel')} (${t('The company pays the fuel by the kilometre')})`} disabled=${sign.works?.includes('refuel')} onClick=${() => desk.act('service', { id: b.id, what: 'refuel' })} />`}
                 ${desk.may('sign_bus') && html`<${Button} small icon="edit" title="Livery, number and plate" onClick=${() => setSigning(b)} />`}`}
                 ${!out && desk.may('service') && html`

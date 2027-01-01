@@ -287,16 +287,7 @@ pub(super) fn switch_driver(app: &mut App, name: &str) {
             log::warn!("writing the personnel file: {e}");
         }
     }
-    if app.session.career.seconds > 0.0 {
-        if let Err(e) = app.session.career.write_session(
-            &app.args.map,
-            app.args.bus.as_deref().unwrap_or_default(),
-            app.args.line.as_deref(),
-            app.args.tour.as_deref(),
-        ) {
-            log::warn!("writing the session summary: {e}");
-        }
-    }
+    app.save_session();
     let rel = format!("Drivers/{name}.odr");
     let mut next = crate::career::Career::load(&app.args.root, &rel);
     // (the distance and the clock of the run go on; the counters start with the new file;

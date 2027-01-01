@@ -10,6 +10,7 @@ impl World {
             return;
         };
         self.particle_objects.lock().remove(&key);
+        self.particle_sleepers.lock().retain(|(k, _)| *k != key);
         self.scripted.lock().drop_tile(key, audio);
         self.forget_records(key, &state);
         self.leaving.lock().insert(key, state);

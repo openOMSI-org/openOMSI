@@ -237,7 +237,8 @@ impl Traffic {
                     (0..list.len()).min_by(|&a, &b| off(list[a]).total_cmp(&off(list[b])))
                 {
                     if off(list[j]) < 3.0 {
-                        list.swap_remove(j);
+                        let (at, _) = list.swap_remove(j);
+                        self.sim.speed_cameras.set_parked_away(l, at, true);
                     }
                 }
             }
