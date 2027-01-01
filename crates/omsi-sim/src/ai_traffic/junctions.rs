@@ -1375,7 +1375,8 @@ impl TrafficSim {
 /// Road a vehicle needs between a junction and a narrow place to wait there (m).
 const WAITING_ROOM: f32 = 12.0;
 /// Junctions and narrow places in a row are one up to this length (m): over it the next place is
-/// waited for where it is, or one car would keep the whole street to itself.
+/// waited for where it is, or one car would keep the whole street to itself. A car sees its way
+/// for 200 m and decides at most 70 m before, so it never sees only a part of one.
 const LONGEST_CHAIN: f32 = 120.0;
 
 // vehicles on the other lane, or coming to it
