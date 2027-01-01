@@ -407,7 +407,7 @@ or names a separate one with `[model]`.
 | `[trafficlight]`, `[signal]` | A lamp or rail signal |
 | `[model]` | A separate `model.cfg` |
 | `[script]`, `[constfile]`, `[varnamelist]`, `[stringvarnamelist]`, `[scriptshare]` | Scripts (see [Scripts](#scripts-osc)) |
-| `[lua_script]`, `[lua_range]`, `[lua_rate]` | openOMSI object scripts (see [Scripts of map objects](OBJECT_SCRIPTS.md)) |
+| `[lua_script]`, `[lua_range]`, `[lua_rate]`, `[openomsi_use]` | openOMSI object scripts (see [Scripts of map objects](OBJECT_SCRIPTS.md)) |
 | `[sound]`, `[sound_ai]` | A sound.cfg, driven by the object's variables and triggers |
 | `[paths]`, `[passengercabin]` | Walking paths and places |
 | `[busstop]`, `[entrypoint]`, `[depot]`, `[petrolstation]` | Function of the object |

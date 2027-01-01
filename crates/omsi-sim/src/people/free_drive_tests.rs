@@ -206,7 +206,7 @@ fn a_worked_timetable_fills_a_stop_to_the_share_its_trips_ask_for() {
     );
     h.stop_targets = Some(targets);
     let mut due = crate::timetable_run::DueTrips::default();
-    due.dests.insert(42, HashSet::from(["Centrum".to_string()]));
+    due.dests.insert(42, HashSet::from(["Centrum".into()]));
     let call = |departure, share| crate::timetable_run::DueVisit {
         tour: 1,
         departure,

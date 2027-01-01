@@ -373,6 +373,22 @@ impl Lane {
         self.curvature[i] + (self.curvature[i + 1] - self.curvature[i]) * t
     }
 
+    pub fn grade_at(&self, s: f32) -> f32 {
+        if self.points.len() < 2 {
+            return 0.0;
+        }
+        let (i, _) = self.locate(s);
+        let ds = self.dist[i + 1] - self.dist[i];
+        if ds <= 1e-4 || !ds.is_finite() {
+            return 0.0;
+        }
+        let dz = (self.points[i + 1].z - self.points[i].z) as f32;
+        if !dz.is_finite() {
+            return 0.0;
+        }
+        (dz / ds).clamp(-1.0, 1.0)
+    }
+
     /// How sharply the lane bends over `span` metres about `s` (1/m, unsigned), as a train's
     /// bogies feel it: taken at a point, the kink where a switch's lanes meet read as the
     /// sharpest curve there is. A lane shorter than that: its curvature at `s`.

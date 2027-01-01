@@ -40,6 +40,11 @@ impl RoomSwitch {
         self.ready = None;
         self.accept = false;
     }
+
+    pub(crate) fn look_anew(&mut self) {
+        self.cancel();
+        self.late_tried = false;
+    }
 }
 
 pub(crate) fn different_map(current: &str, host: &str) -> bool {
@@ -66,7 +71,7 @@ impl App {
         }
     }
 
-    fn room_player(&self) -> (String, omsi_net::WorldInfo, omsi_net::Pose) {
+    pub(super) fn room_player(&self) -> (String, omsi_net::WorldInfo, omsi_net::Pose) {
         let config = self.args.lan_config();
         let name = lan::player_name(&config);
         let world = lan::world_info(&config);
@@ -85,17 +90,16 @@ impl App {
     /// The host did not answer while the game started: its tunnel may still be coming up or
     /// being replaced. Once a game, only for a session code.
     fn look_for_late_host(&mut self) {
-        let unanswered = self.net.lan.as_ref().is_some_and(|lan| {
-            lan.role == omsi_net::Role::Client
-                && lan.welcome.is_none()
-                && lan.rejected.is_some()
-                && lan.turned_away.is_none()
-        });
+        // (the code of a company's room may not even have been found)
+        let unanswered = (self.net.lan.as_ref())
+            .map_or(omsi_shared_company::room::is_kept(), |lan| {
+                lan.host_silent() && lan.rejected.is_some()
+            });
         let target = self.args.lan_join.clone().unwrap_or_default();
         if !unanswered
             || self.net.room.late_tried
             || self.net.room.busy()
-            || omsi_net::SessionCode::decode(&target).is_err()
+            || !omsi_net::official::is_code(&target)
         {
             return;
         }
@@ -127,7 +131,7 @@ impl App {
             return;
         };
         // (it answered the waiting session itself meanwhile)
-        if self.net.lan.as_ref().is_none_or(|lan| lan.connected) {
+        if self.net.lan.as_ref().is_some_and(|lan| lan.connected) {
             return;
         }
         match rx.try_recv() {
@@ -189,6 +193,7 @@ impl App {
     pub(crate) fn tick_room_switch(&mut self, elapsed: f32) {
         if self.net.room.leave && !self.net.room.busy() {
             self.net.room.leave = false;
+            omsi_shared_company::room::leave();
             self.net.room.cancel();
             self.leave_room();
             self.room_notice("Left the room; continuing offline");
