@@ -858,12 +858,13 @@ pub(crate) struct SessionSettings {
     pub(crate) pax_stop_numbers_exact: bool,
     /// The `object_complexity` setting, read as the tiles are placed.
     pub(crate) object_complexity: u8,
+    pub(crate) fallen_leaves: bool,
 }
 
 #[rustfmt::skip]
 impl Default for SessionSettings {
     fn default() -> SessionSettings {
-        SessionSettings { enhanced_plus: false, enhanced: false, classic: false, enhanced_sky: false, clouds: true, sound_scenery: 1.0, mirror_size: 256, rain_quality: 2, pax_stop_numbers_exact: false, object_complexity: omsi_scene::complexity::ALL }
+        SessionSettings { enhanced_plus: false, enhanced: false, classic: false, enhanced_sky: false, clouds: true, sound_scenery: 1.0, mirror_size: 256, rain_quality: 2, pax_stop_numbers_exact: false, object_complexity: omsi_scene::complexity::ALL, fallen_leaves: true }
     }
 }
 
@@ -885,6 +886,7 @@ impl SessionSettings {
             rain_quality: crate::rain::quality_of(&settings.rain_quality),
             pax_stop_numbers_exact: settings.pax_stop_numbers_exact,
             object_complexity: settings.object_complexity,
+            fallen_leaves: settings.fallen_leaves,
         }
     }
 
@@ -918,6 +920,7 @@ impl SessionSettings {
         world.settings.set_rain_quality(self.rain_quality);
         world.settings.set_stop_numbers_exact(self.pax_stop_numbers_exact);
         world.settings.set_object_complexity(self.object_complexity);
+        world.settings.set_fallen_leaves(self.fallen_leaves);
     }
 
     /// The scene's graphics kind (Vanilla before Enhanced, as the showroom may ask both).

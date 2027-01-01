@@ -278,7 +278,11 @@ impl World {
                 .collect(),
             signal_routes,
             particle_objects: Mutex::new(HashMap::new()),
+            particle_sleepers: Mutex::new(Vec::new()),
             particle_eye: Mutex::new(None),
+            fireworks: std::sync::atomic::AtomicU8::new(Fireworks::All as u8),
+            fireworks_live: std::sync::atomic::AtomicUsize::new(0),
+            particle_turn: std::sync::atomic::AtomicUsize::new(0),
             fonts: {
                 // (the fonts' sheets and the vehicles' bitmaps are read through it; a world
                 // opened by a test or a tool has not been through `run`)
@@ -296,6 +300,8 @@ impl World {
             near_lights: Mutex::new(Default::default()),
             cookie_fades: Mutex::new(Default::default()),
             season_extra: Mutex::new(Default::default()),
+            litter: Mutex::new(HashMap::new()),
+            near_leaves: Default::default(),
             tree_shapes: Mutex::new(HashMap::new()),
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),

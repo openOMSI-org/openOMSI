@@ -202,6 +202,45 @@ impl LampReach {
     }
 }
 
+/// Set on a grid entry whose headlamp lights the air over the cell, but no surface in it
+/// (the shaders compare with 0x80000000, which an empty slot passes too).
+pub(crate) const AIR_ONLY: u32 = 1 << 31;
+
+pub(crate) fn beam_heading(l: &PointLight) -> Option<glam::Vec2> {
+    l.direction
+        .truncate()
+        .try_normalize()
+        .filter(|_| l.beam != 0.0)
+}
+
+/// `headlamp_road` gives nothing past 45 degrees to either side.
+pub(crate) fn beam_misses_cell(heading: glam::Vec2, to_cell: glam::Vec2) -> bool {
+    [heading, heading + heading.perp(), heading - heading.perp()]
+        .iter()
+        .any(|n| n.dot(to_cell) + (n.x.abs() + n.y.abs()) * LIGHT_CELL * 0.5 < -0.1)
+}
+
+#[test]
+fn a_cell_the_beam_misses_has_no_point_within_45_degrees_of_it() {
+    let (mut missed, mut lit) = (0, 0);
+    for turn in 0..48 {
+        let heading = glam::Vec2::from_angle(turn as f32 * std::f32::consts::TAU / 48.0);
+        for k in 0..81 {
+            let to_cell = glam::Vec2::new((k % 9) as f32 - 4.3, (k / 9) as f32 - 4.1) * LIGHT_CELL;
+            let in_beam = (0..441).any(|p| {
+                let share = glam::Vec2::new((p % 21) as f32, (p / 21) as f32) / 20.0 - 0.5;
+                let at = to_cell + share * LIGHT_CELL;
+                at.dot(heading) > at.perp_dot(heading).abs()
+            });
+            let misses = beam_misses_cell(heading, to_cell);
+            assert!(!(misses && in_beam), "{heading} {to_cell}");
+            missed += i32::from(misses);
+            lit += i32::from(in_beam);
+        }
+    }
+    assert!(missed > 48 * 81 / 2 && lit > 48 * 81 / 5, "{missed} {lit}");
+}
+
 /// Whether a light of the grid that shows in the picture reaches the sphere.
 pub(crate) fn lamp_reaches(scene: &Scene, centre: Vec3, radius: f32, on: Lit) -> bool {
     scene

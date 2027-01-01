@@ -410,16 +410,6 @@ impl World {
         freed > 0
     }
 
-    pub(super) fn drop_ground(&self, key: (i32, i32)) {
-        let with_tile = self.data.snapshot();
-        self.data.update(|d| {
-            let g = Arc::make_mut(&mut d.ground);
-            g.terrains.remove(&key);
-            g.surfaces.remove(&key);
-        });
-        crate::threads::drop_later(with_tile);
-    }
-
     pub(super) fn forget_records(&self, key: (i32, i32), state: &TileState) {
         let _ = self.parked_live.try_update(
             std::sync::atomic::Ordering::Relaxed,
@@ -539,6 +529,7 @@ impl World {
     /// The scripted objects of tile `key` go (their sounds stop).
     pub(super) fn drop_scripted(&self, key: (i32, i32), audio: Option<&omsi_audio::AudioEngine>) {
         self.particle_objects.lock().remove(&key);
+        self.particle_sleepers.lock().retain(|(k, _)| *k != key);
         self.light_maps.lock().remove(&key);
         self.scripted.lock().drop_tile(key, audio);
     }

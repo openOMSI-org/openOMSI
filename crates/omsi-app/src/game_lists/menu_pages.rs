@@ -178,6 +178,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ]).chain(announce_rows(app)).chain([
         pick("boarding", "Boarding", "How passengers get their tickets"),
         switch_row(app, "rear_door_boarding", "Rear door boarding", "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)"),
+        switch_row(app, "pax_conductor", "Conductor mode", "Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab"),
         pick("standing_chance", "Standing passengers", "The chance a passenger stands although a seat is free"),
         pick("maintenance", "Maintenance", later),
         pick("autosave", "Autosave", "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer"),
@@ -221,12 +222,14 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "tyre_dust", "Tyre dust", "Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low"),
         switch_row(app, "cold_breath", "Breath in the cold", "In cold weather the breath of the people near you shows as small clouds in the air"),
         pick("vehicle_smoke", "Vehicle smoke", "Controls the vehicles' smoke particles, not scenery effects or glowing particles."),
+        pick("fireworks", "Fireworks", "The rockets and bursts over a map on New Year's Eve and its other festive nights. With fewer sparks in the air the processor has less to do; Automatic shows all of them in Enhanced and fewer otherwise. The bangs are heard either way."),
         pick("puddles", if shown("ray_tracing") { "Real-Time Reflections" } else { "Puddles" }, "The wet roads' reflections in the rain: Low only near the bus and in fewer rays, much cheaper; Off none (the reflections on paint and glass stay)").filter(|_| app.settings.reflections > 0.0),
         switch_row(app, "rain_lights", "Lights on in a downpour", "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on"),
         switch_row(app, "window_frost", "Frosted windows", "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"),
         switch_row(app, "window_mist", "Misted windows", "In cold, wet weather the bus's windows mist over on the inside; the heating and the defroster clear them again. Off: the glass always stays clear"),
         switch_row(app, "windshield_imperfections", "Windshield imperfections", "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them"),
         switch_row(app, "windy_trees", "Windy trees", "The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm"), switch_row(app, "moving_tree_shadows", "Moving tree shadows", "With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus").filter(|_| s.shadows && s.windy_trees), switch_row(app, "stars_twinkle", "Twinkling stars", "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)"), switch_row(app, "detailed_trees", "Detailed trees", "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn"),
+        switch_row(app, "fallen_leaves", "Fallen leaves", "In autumn, leaves lie under the trees and along the kerbs. A change shows in the parts of the map loaded after it"),
         switch_row(app, "road_snow", "Built-up snow on roads and roofs", "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2").filter(|_| shown("road_snow")),
         switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
     ]

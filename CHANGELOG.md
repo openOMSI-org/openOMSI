@@ -8,6 +8,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
+  settings turns them off; on phones they are off at first.
+- **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,
+  *Fewer sparks* and *Off* for the rockets of New Year's Eve and a map's other festive nights. The fireworks of a
+  whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
+  of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
+  and flames are left alone.
+- **Nights in Enhanced graphics draw faster**: the light of the lamps in mist and rain costs the graphics card less,
+  and the road no longer works through headlights that point away from it. The picture stays the same.
 - **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
   bus never mists over inside, whatever the weather and however full the bus is. It is on by default, as before.
 - **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
@@ -1081,6 +1090,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cars no longer stand nose to nose where a road narrows**: where a planter or an island leaves room for one car
+  only, two AI cars drove in from both sides and blocked the road. The one that comes second now waits before it.
+- **Fireworks in the sky**: on New Year's Eve and the other days a map's fireworks go off, the rockets and their
+  coloured bursts are drawn. They were only heard.
 - **Cars let the other players' buses out too**: in a shared session a car now stops for another player's bus that
   indicates to leave its stop, as it does for yours.
 - **No short freeze when the game sets the ticket machine on a bus you took later**: on a bus from the depot or a
@@ -1096,6 +1109,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Phone: the Headlights button is lit with the low beam on**, and the High beam button shows whether it is on.
 - **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
   the old one, with the new trip's stops and times on it. It now says that it is reading.
+- **The game starts again by itself after the graphics driver gave up**, as it was meant to: when the driver
+  reset the card in the middle of a frame, the game often crashed instead, before the drive was saved
+  ("Error in Device::poll: Validation Error").
 - **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
   the 3D picture of the bus is prepared, that picture is drawn with OpenGL, and left out if it happens again. Your
   graphics settings stay as they are; choosing another *Graphics API* or a new version tries again, and the launcher
@@ -1191,6 +1207,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
   turning lane at the last moment, and a car behind another that joins from the side follows it instead of
   braking for the junction again and again.
+- **A dedicated server needs less memory as its players drive on**: with every new piece of the map it read all
+  the others again and laid out their roads and obstacles anew beside the old ones, which ran servers with little
+  memory out of it. New pieces are now added to what is there, a few at a time, so a big town's roads and stops
+  are ready much sooner around the players too.
+- **A dedicated server lets go of the bus files it has sent**: up to 512 MB of them stayed in its memory until
+  it was stopped, long after the players had them. As in a game that hosts, they now go after two minutes.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
