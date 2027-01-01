@@ -30,6 +30,7 @@ struct HomePage: View {
                     if let wheel { offer(wheel) }
                     #endif
                     HomeHero().frame(minHeight: min(440, max(260, geo.size.height * 0.42)))
+                    NextShift()
                     if geo.size.width > 900 {
                         HStack(alignment: .top, spacing: 16) {
                             main

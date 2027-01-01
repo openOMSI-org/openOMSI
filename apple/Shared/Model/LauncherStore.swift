@@ -164,6 +164,7 @@ final class LauncherStore {
     private var overviewKey = ""
     /// The line chosen on another map's network: taken once that map's timetable is read.
     private var wantedLine: String?
+    @ObservationIgnored var dutyRolls = 0
 
     init() {}
 
