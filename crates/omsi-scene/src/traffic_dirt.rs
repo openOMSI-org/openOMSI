@@ -44,6 +44,8 @@ pub struct BodyKin {
     pub speed: f32,
     pub half_w: f32,
     pub half_l: f32,
+    /// How far its coupled sections reach behind its own back.
+    pub tail: f32,
     pub height: f32,
     pub heavy: f32,
     pub puddle_l: f32,
@@ -101,6 +103,20 @@ pub fn emitter_heavy(half_w: f32, height: f32, mass_kg: f32, has_trailers: bool)
     (if has_trailers { base * 1.15 } else { base }).clamp(0.8, 2.4)
 }
 
+/// How far the back ends of the `sections` (place, forward, half length) lie behind the back of
+/// the body at `pos`.
+pub(crate) fn tail_behind(
+    pos: DVec3,
+    forward: Vec3,
+    half_l: f32,
+    sections: impl Iterator<Item = (DVec3, Vec3, f32)>,
+) -> f32 {
+    sections
+        .map(|(p, f, l)| -((p - pos).as_vec3() - f * l).dot(forward) - half_l)
+        .filter(|t| t.is_finite())
+        .fold(0.0, f32::max)
+}
+
 fn snapshot(key: u64, v: &VehicleInstance) -> BodyKin {
     let rot = v.body_rotation();
     let f3 = rot.transform_vector3(Vec3::Y);
@@ -113,6 +129,15 @@ fn snapshot(key: u64, v: &VehicleInstance) -> BodyKin {
     };
     let (half_w, half_l, height) = body_shape(&v.ty.def);
     let heavy = emitter_heavy(half_w, height, v.physics.mass_kg, !v.trailers.is_empty());
+    let tail = tail_behind(
+        v.position,
+        forward,
+        half_l,
+        v.trailers.iter().map(|t| {
+            let f = t.body_rotation().transform_vector3(Vec3::Y);
+            (t.position, f, body_shape(&t.ty.def).1)
+        }),
+    );
     BodyKin {
         key,
         pos: v.position,
@@ -122,6 +147,7 @@ fn snapshot(key: u64, v: &VehicleInstance) -> BodyKin {
         speed: speed_signed.abs(),
         half_w,
         half_l,
+        tail,
         height,
         heavy,
         offroad: v.host.offroad.clamp(0.0, 1.0),
@@ -192,7 +218,8 @@ pub fn deposit_from(rx: &BodyKin, em: &BodyKin, wind: Vec3) -> TrafficDirt {
 
     let em_travel = em.vel / em.speed;
     let em_right = Vec3::new(em_travel.y, -em_travel.x, 0.0);
-    let em_back_dist = -d_xy.dot(em_travel) - em.half_l;
+    let forwards = em.forward.dot(em_travel) > 0.0;
+    let em_back_dist = -d_xy.dot(em_travel) - em.half_l - if forwards { em.tail } else { 0.0 };
     let rx_ext_along =
         (rx.forward.dot(em_travel)).abs() * rx.half_l + (rx.right.dot(em_travel)).abs() * rx.half_w;
     let gap_behind = em_back_dist - rx_ext_along;

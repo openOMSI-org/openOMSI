@@ -638,6 +638,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("stars_twinkle", true),
     switch("rain_lights", true).unset(),
     switch("window_frost", false).unset(),
+    switch("window_mist", true),
     switch("windshield_imperfections", false),
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
@@ -727,6 +728,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     // cars stopping with their hazards on (#2372)
     number("ai_double_parking", 0.0, 0.0, 100.0),
     number("ai_recklessness", 0.0, 0.0, 100.0),
+    switch("speed_cameras", false),
+    number("speed_camera_chance", 5.0, 0.0, 100.0),
+    number("speed_camera_tolerance", -1.0, -1.0, 50.0),
     one_of("ai_incidents", "off", &["low", "medium", "high"]),
     word("pax_free_drive", "auto", free_drive),
     switch("pax_board_when_stopped", false),

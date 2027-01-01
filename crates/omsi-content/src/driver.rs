@@ -20,6 +20,7 @@ pub struct Driver {
     /// Hectometres driven in each bus (`[perbusinfo]`, one block per bus): the bus as its
     /// `[friendlyname]` names it, manufacturer and type with a space between.
     pub per_bus: Vec<(String, i64)>,
+    pub speed_camera_fines: i32,
 }
 
 impl Driver {
@@ -59,6 +60,12 @@ impl Driver {
         for (bus, hm) in self.per_bus.iter().filter(|(_, hm)| *hm != 0) {
             t.push_str(&format!("\r\n[perbusinfo]\r\n{bus}\r\n{hm}\r\n"));
         }
+        if self.speed_camera_fines > 0 {
+            t.push_str(&format!(
+                "\r\n[speedcameras]\r\n{}\r\n",
+                self.speed_camera_fines
+            ));
+        }
         let mut bytes = vec![0xFF, 0xFE];
         for u in t.encode_utf16() {
             bytes.extend_from_slice(&u.to_le_bytes());
@@ -94,6 +101,7 @@ impl Driver {
                     let hm = r.f64().round() as i64;
                     d.add_bus_hektom(&bus, hm);
                 }
+                "speedcameras" => d.speed_camera_fines = r.i32().max(0),
                 _ => {}
             }
         }
@@ -215,5 +223,20 @@ mod tests {
                 ("MAN NG 272".to_string(), 3)
             ]
         );
+    }
+
+    #[test]
+    fn speed_camera_fines_round_trip() {
+        let path =
+            std::env::temp_dir().join(format!("omsi_driver_cameras_{}.odr", std::process::id()));
+        let d = Driver {
+            name: "Test".into(),
+            speed_camera_fines: 4,
+            ..Default::default()
+        };
+        d.save(&path).unwrap();
+        let back = Driver::load(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(back.speed_camera_fines, 4);
     }
 }

@@ -69,6 +69,7 @@ impl TrafficSim {
             .entry(plan.lane)
             .or_default()
             .push((plan.s, plan.lat));
+        self.speed_cameras.set_parked_away(plan.lane, plan.s, false);
     }
 
     /// Take the car of id `id` off the road (`cause`), if it is on it.

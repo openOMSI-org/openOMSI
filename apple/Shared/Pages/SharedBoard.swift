@@ -22,6 +22,8 @@ struct SharedDuty: Codable, Equatable, Identifiable, Sendable {
     var shift: CareerShift
     var pay: Int
     var bus: String
+    var offered: Bool?
+    var weekly: String?
 }
 
 private struct BoardRow: Codable, Identifiable {
@@ -43,7 +45,7 @@ private func states(_ s: String) -> (String, Tag.Kind) {
 
 private func dayName(_ iso: String) -> String { careerDay(iso).formatted(.dateTime.weekday(.wide).day().month(.abbreviated)) }
 
-@MainActor private func shared<T: Decodable>(_ type: T.Type, _ name: String, _ args: Any...) -> T? {
+@MainActor func shared<T: Decodable>(_ type: T.Type, _ name: String, _ args: Any...) -> T? {
     (try? JSONEncoder().encode(CareerModel.shared.model(name, with: args))).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
 }
 
@@ -66,15 +68,50 @@ private struct TripRow<Content: View>: View {
     }
 }
 
+/// "I have 20 minutes": what is free, leaves next and is over by then.
+private struct Quick: View {
+    var id: String
+    var disabled: Bool
+    var drive: (CareerShift) -> Void
+    @Environment(LauncherStore.self) private var store
+    @State private var minutes = "20"
+    @State private var found: [CareerShift]?
+
+    var body: some View {
+        CareerSheet(title: String(localized: "I have a little time")) {
+            SelectField(options: ["10", "20", "30", "45"].map { (value: $0, label: tr("{n} minutes", ["n": $0])) }, selection: minutes, onChange: { minutes = $0 })
+            if let found {
+                if found.isEmpty { EmptyState(icon: "calendar", text: "No free trip of the company is that short today.") }
+                ForEach(Array(found.enumerated()), id: \.offset) { _, s in
+                    TripRow(shift: s) {
+                        Text(verbatim: store.mapTitle(s.map)).font(.inter(12.5)).foregroundStyle(Theme.muted)
+                        Button("Drive") { drive(s) }.buttonStyle(.launcher(.primary, small: true)).disabled(disabled)
+                    }
+                }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        } foot: {}
+        .task(id: minutes) {
+            found = nil
+            let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
+            let all = await store.ask([CareerShift].self, "shared_company_quick", ["id": id, "minutes": Int(minutes) ?? 20, "now": (now.hour ?? 0) * 3600 + (now.minute ?? 0) * 60])
+            if !Task.isCancelled { found = all ?? [] }
+        }
+    }
+}
+
 struct SharedBoard: View {
     var id: String
     var told: SharedTold
     var c: SharedTold.Company
     var role: String
     var act: ([String: Any]) -> Void
+    var ask: @MainActor ([String: Any]) async -> SharedTold?
     var onTold: (SharedTold) -> Void
     @Environment(LauncherStore.self) private var store
     @State private var m = CareerModel.shared
+    @State private var quick = false
     @State private var on: OnDuty?
     @State private var busy = false
     /// The company's bus to take; empty for one of the player's own, nil for the first there is.
@@ -105,6 +142,7 @@ struct SharedBoard: View {
             .task(id: "\(c.board.map { "\($0.id)\($0.state)" }) \(m.running)") {
                 on = (try? await offMain { try Bridge.api(OnDuty?.self, "shared_company_on_duty") }) ?? nil
             }
+        offered
         plan
         free
     }
@@ -196,6 +234,10 @@ struct SharedBoard: View {
         let duties = shared([SharedDuty].self, "openDuties", c.board.plain, told.me ?? "") ?? []
         let missing = store.lists.vehicles.isEmpty ? [] : home.filter { store.vehicle($0.model.bus) == nil }
         return Block(title: "Your shifts") {
+            if out == nil, !c.firm.contracts.isEmpty {
+                Button { quick = true } label: { Label("I have a little time", systemImage: "clock") }.buttonStyle(.launcher(.plain, small: true)).disabled(busy || m.running || store.lists.vehicles.isEmpty)
+                    .sheet(isPresented: $quick) { Quick(id: id, disabled: busy) { s in once { await driveNow(s) } } }
+            }
             if duties.isEmpty {
                 EmptyState(icon: "calendar", text: "Nothing planned. Take a trip on the board below.")
             } else {
@@ -207,9 +249,10 @@ struct SharedBoard: View {
                         Button { store.picker = .bus } label: { Label { ChosenBus() } icon: { Image(systemName: "bus.fill") } }.buttonStyle(.launcher(.plain, small: true))
                     }
                 }
-                if !missing.isEmpty {
-                    Text(verbatim: tr("Buses of the company you have not installed: {names}", ["names": Set(missing.map(\.model.name)).sorted().joined(separator: ", ")])).font(.inter(12.5)).foregroundStyle(Theme.muted)
+                if let b = c.firm.buses.first(where: { $0.id == bus }) {
+                    Logbook(id: id, told: told, c: c, bus: b.id, name: title(b), newest: true) { await ask($0) != nil }
                 }
+                MissingBuses(models: missing.map(\.model))
             }
             Rows(items: duties) { d in
                 let driven = on?.company == id && on?.duty == d.id ? on?.driven ?? 0 : 0
@@ -230,6 +273,16 @@ struct SharedBoard: View {
                             .buttonStyle(.launcher(.plain, small: true)).disabled(busy || m.running || store.lists.vehicles.isEmpty)
                             .help("In the company's room on this map. The clock is that of whoever opened it.")
                     }
+                    if d.offered == true { Tag(text: "Looking for somebody else", kind: .warn) }
+                    if d.state == "reserved", c.members.count > 1 {
+                        Button(d.offered == true ? "I can drive it after all" : "I cannot drive this one") { act(["do": "offer_duty", "duty": d.id, "on": d.offered != true]) }
+                            .buttonStyle(.launcher(.ghost, small: true)).help("The others are asked who takes it. It stays yours until somebody does.")
+                    }
+                    if let w = d.weekly, !w.isEmpty {
+                        Button("No longer each week") { act(["do": "end_weekly", "weekly": w]) }.buttonStyle(.launcher(.ghost, small: true)).help("What is on the board already stays there.")
+                    } else {
+                        Button("Each week") { act(["do": "each_week", "duty": d.id]) }.buttonStyle(.launcher(.ghost, small: true)).help("The same shift on this day of every week, two weeks ahead")
+                    }
                     if driven == 0 {
                         Button("Put the shift back") { act(["do": "drop_duty", "duty": d.id]) }.buttonStyle(.launcher(.ghost, small: true)).disabled(busy || m.running)
                     }
@@ -238,12 +291,21 @@ struct SharedBoard: View {
         }
     }
 
+    private func driveNow(_ s: CareerShift) async {
+        guard !bus.isEmpty || store.bus != nil else { return store.say(String(localized: "Choose a bus"), error: true) }
+        guard let now = await ask(["do": "take_duty", "member": told.me ?? "", "date": today, "shift": s.plain]) else { return }
+        let taken = now.company?.board.first { $0.member == told.me && $0.state == "reserved" && $0.date == today && $0.shift.map == s.map && $0.shift.tour == s.tour && $0.shift.first == s.first }
+        guard let taken else { return }
+        quick = false
+        await drive(taken)
+    }
+
     private func drive(_ d: SharedDuty, together: Bool = false) async {
         guard !d.bus.isEmpty || !bus.isEmpty || store.bus != nil else { return store.say(String(localized: "Choose a bus"), error: true) }
         guard let now = await store.ask(SharedTold.self, "shared_company_start_duty", ["id": id, "duty": d.id, "bus": bus]) else { return }
         onTold(now)
         guard let room = together ? await room(d.shift.map) : [:] else { return }
-        m.driveShared(store, d.shift, now.drive_on ?? d.date, done: min(now.driven ?? 0, d.shift.trips - 1), lent: now.lent ?? "", room: room)
+        m.driveShared(store, d.shift, now.drive_on ?? d.date, done: min(now.next ?? 0, d.shift.trips - 1), lent: now.lent ?? "", room: room)
     }
 
     private func once(_ f: @escaping () async -> Void) {
@@ -255,6 +317,24 @@ struct SharedBoard: View {
     }
 
     // --- everybody's ---------------------------------------------------------------------
+
+    private var offered: some View {
+        let duties = shared([SharedDuty].self, "offeredDuties", c.board.plain, told.me ?? "") ?? []
+        return Group {
+            if !duties.isEmpty {
+                Block(title: "Who takes these shifts?") {
+                    Text("Their drivers cannot drive them.").font(.inter(12.5)).foregroundStyle(Theme.muted)
+                    Rows(items: duties) { d in
+                        TripRow(shift: d.shift) {
+                            Tag(text: dayName(d.date))
+                            Text(verbatim: name(d.member)).font(.inter(14, .semibold)).lineLimit(1)
+                            Button("Take it over") { act(["do": "take_over", "duty": d.id]) }.buttonStyle(.launcher(.primary, small: true))
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private var plan: some View {
         Block(title: "Who drives what") {

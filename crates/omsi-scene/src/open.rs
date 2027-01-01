@@ -278,6 +278,7 @@ impl World {
                 .collect(),
             signal_routes,
             particle_objects: Mutex::new(HashMap::new()),
+            particle_sleepers: Mutex::new(Vec::new()),
             particle_eye: Mutex::new(None),
             fonts: {
                 // (the fonts' sheets and the vehicles' bitmaps are read through it; a world

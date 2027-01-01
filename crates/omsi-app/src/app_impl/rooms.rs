@@ -351,6 +351,7 @@ pub(super) fn forget_the_bus(args: &mut Args) {
     args.situation_strvars.clear();
     args.situation_cars.clear();
     args.situation_odometer_km = None;
+    args.road_dirt = None;
     if std::mem::take(&mut args.same_bus) {
         args.dirt = None;
     }

@@ -990,11 +990,11 @@ fn toggle_set_environment_and_graphics(
             Some(("metar_sync", bit))
         }
         "snow_cover" => {
-            app.edit_weather(|w| w.snow = on);
+            app.edit_weather(|w| w.set_snow(on));
             None
         }
         "snow_road" => {
-            app.edit_weather(|w| w.snow_on_road = on);
+            app.edit_weather(|w| w.set_snow_on_road(on));
             None
         }
         "fps" => {

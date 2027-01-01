@@ -107,6 +107,50 @@ impl App {
             ];
             crate::plugins::queue_event(&mut self.integrations.plugin_events, "jolt", args);
         }
+        if let Some(events) = self
+            .session
+            .traffic
+            .as_mut()
+            .map(|t| t.sim.speed_cameras.take_events())
+        {
+            use omsi_plugin::InfoValue::{Bool, Num, Text};
+            let units = omsi_ui::units::Units::now();
+            for ev in events {
+                if ev.is_player && ev.count_fine {
+                    self.session.career.caught_by_speed_camera();
+                    let note = if ev.kind == "red_light" {
+                        omsi_ui::tr("Red-light camera!").into_owned()
+                    } else if ev.limit_kmh > 0.0 {
+                        omsi_ui::i18n::tr_fill(
+                            "Speed camera: {speed} in a {limit} zone",
+                            &[
+                                ("{speed}", &units.speed_text(ev.speed_kmh)),
+                                ("{limit}", &units.speed_text(ev.limit_kmh)),
+                            ],
+                        )
+                    } else {
+                        omsi_ui::tr("Speed camera!").into_owned()
+                    };
+                    self.service_msg = Some((note, 5.0));
+                }
+                crate::plugins::queue_event(
+                    &mut self.integrations.plugin_events,
+                    "speed_camera",
+                    vec![
+                        Num(ev.camera_id as f64),
+                        Text(ev.kind),
+                        Text(ev.label),
+                        Bool(ev.is_player),
+                        Num(ev.vehicle_id as f64),
+                        Num(ev.speed_kmh as f64),
+                        Num(ev.limit_kmh as f64),
+                        Num(ev.pos.x),
+                        Num(ev.pos.y),
+                        Num(ev.pos.z),
+                    ],
+                );
+            }
+        }
         if !self.paused {
             crate::admin::guard_fall(self, dt);
         }

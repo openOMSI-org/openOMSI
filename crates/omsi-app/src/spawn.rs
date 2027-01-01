@@ -442,6 +442,7 @@ pub(crate) fn spawn_player_prepared(
         .map(|k| k.with_game_defaults().vehicles)
         .unwrap_or_default();
     let mut p = new_player(vehicle, render, trailer_renders, bindings, rail_bound, &vt);
+    p.ibis_background = args.offscreen.is_none();
     if let Some(net) = wires {
         p.trolley_view = Some(Box::new(omsi_scene::trolley_view::TrolleyView::new(
             renderer, scene, net,
@@ -488,7 +489,9 @@ pub(crate) fn spawn_player_prepared(
     // a situation remembers how dirty the bus was; --dirt sets it for a test run
     if let Some(d) = args.dirt {
         p.vehicle.dirt = d.clamp(0.0, 1.0);
-        p.vehicle.road_dirt = omsi_sim::vehicle::RoadDirt::from_dirt_norm(p.vehicle.dirt);
+        p.vehicle.road_dirt = args
+            .road_dirt
+            .unwrap_or_else(|| omsi_sim::vehicle::RoadDirt::from_dirt_norm(p.vehicle.dirt));
     }
     if args.is_resuming() {
         let (numeric, textual) = p

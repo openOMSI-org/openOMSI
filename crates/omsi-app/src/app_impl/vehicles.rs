@@ -96,6 +96,7 @@ impl App {
         if let Some(old) = sw.record {
             let outing = crate::depot_bus::outing_since(career, &self.args, base);
             let wear = std::mem::take(&mut self.menus.swapped.out);
+            self.session.depot_ids.kept();
             crate::depot_bus::record_wear(&old, &outing, wear);
         }
         let (id, bus) = sw.next.unzip();
@@ -157,6 +158,7 @@ impl App {
         if let (Some(q), Some(id)) = (left, id) {
             let (career, base) = (&self.session.career, &self.session.depot_base);
             let outing = crate::depot_bus::outing_since(career, &self.args, base);
+            self.session.depot_ids.kept();
             crate::depot_bus::record(&q.vehicle, &id, &outing);
             self.session.depot_ids.standing.push((q.uid, id));
         }
@@ -170,6 +172,7 @@ impl App {
     /// The depot bus driven, written into the depot as it is now; its next outing counts from
     /// here.
     pub(crate) fn record_depot_bus(&mut self) {
+        self.session.depot_ids.kept();
         self.follow_depot_bus();
         if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
             let (career, base) = (&self.session.career, &self.session.depot_base);
@@ -815,6 +818,7 @@ pub(crate) fn placement_args(
         situation_odometer_km: None,
         situation_others: Vec::new(),
         dirt: args.dirt.filter(|_| !args.same_bus),
+        road_dirt: None,
         line: None,
         tour: None,
         trip: None,
@@ -850,6 +854,7 @@ mod identity_tests {
         ];
         args.situation_vars = vec![("engine".into(), 1.0)];
         args.situation_odometer_km = Some(1234.0);
+        args.road_dirt = Some(omsi_sim::vehicle::RoadDirt::from_dirt_norm(0.5));
         for bus in ["Vehicles/new.bus", "Vehicles/old.bus"] {
             let placed = placement_args(
                 &args,
@@ -874,6 +879,7 @@ mod identity_tests {
             assert!(placed.situation_strvars.is_empty());
             assert!(placed.situation_vars.is_empty());
             assert_eq!(placed.situation_odometer_km, None);
+            assert_eq!(placed.road_dirt, None);
             assert_eq!(placed.bus.as_deref(), Some(bus));
             assert_eq!(placed.spawn.as_deref(), Some("1,2,90"));
             assert_eq!(placed.paint.as_deref(), Some("new-paint"));

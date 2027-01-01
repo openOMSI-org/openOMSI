@@ -343,7 +343,10 @@ impl super::VehicleInstance {
         if self.wiper_sweeps.is_empty() && self.road_dirt.clean() {
             return;
         }
-        let blades = blades(&self.ty);
+        let blades = self
+            .wiper_blades
+            .get_or_insert_with(|| blades(&self.ty))
+            .clone();
         if self.wiper_sweeps.len() != blades.len() {
             self.wiper_sweeps = vec![WiperSweep::default(); blades.len()];
         }

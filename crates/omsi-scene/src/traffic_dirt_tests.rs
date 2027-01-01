@@ -1,6 +1,6 @@
 use glam::{DVec3, Vec3};
 
-use crate::traffic_dirt::{BodyKin, deposit_from, emitter_heavy};
+use crate::traffic_dirt::{BodyKin, deposit_from, emitter_heavy, tail_behind};
 
 fn bus(key: u64, pos: DVec3, speed: f32) -> BodyKin {
     BodyKin {
@@ -156,4 +156,28 @@ fn a_dirt_track_that_gets_wet_is_still_a_dirt_track() {
         assert_eq!(wet, crate::traffic_dirt::surface_offroad(Some(s)));
     }
     assert_eq!(crate::traffic_dirt::surface_offroad(Some(0x23)), 1.0);
+}
+
+#[test]
+fn an_articulated_bus_sprays_from_the_back_of_its_last_section() {
+    let at = DVec3::new(0.0, 100.0, 0.0);
+    let rear = (at - DVec3::new(0.0, 10.0, 0.0), Vec3::Y, 4.0);
+    let tail = tail_behind(at, Vec3::Y, 6.0, [rear].into_iter());
+    assert!((tail - 8.0).abs() < 1e-4, "{tail}");
+    assert_eq!(tail_behind(at, Vec3::Y, 6.0, std::iter::empty()), 0.0);
+
+    let mut front = bus(1, at, 13.9);
+    front.wet_road = 1.0;
+    let mut whole = front;
+    whole.tail = tail;
+    let behind = |gap: f64| car(0, at - DVec3::new(0.0, 14.0 + 2.2 + gap, 0.0), 13.9);
+    let near = deposit_from(&behind(3.0), &whole, Vec3::ZERO).front;
+    assert!(near > deposit_from(&behind(3.0), &front, Vec3::ZERO).front * 1.2);
+
+    (front.vel, whole.vel) = (-front.vel, -whole.vel);
+    let ahead = car(0, at + DVec3::new(0.0, 12.0, 0.0), 0.0);
+    assert_eq!(
+        deposit_from(&ahead, &whole, Vec3::ZERO),
+        deposit_from(&ahead, &front, Vec3::ZERO)
+    );
 }

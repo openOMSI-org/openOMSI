@@ -27,6 +27,9 @@ pub struct Weather {
     /// While one weather goes over into another: whether snow lies on the road yet. `None`: a
     /// snowfall says so at once, as in OMSI 2.
     pub snow_lies: Option<bool>,
+    /// While the snow builds up or thaws: how much of the ground and of the roads it covers
+    /// (0..1). `snow` and `snow_on_road` are the full covers.
+    pub snow_lying: Option<(f32, f32)>,
     /// The clouds are only drawn, no part of the weather: openOMSI's few fair-weather
     /// cumulus in a sky that no weather was chosen for. Omsi.exe's daylight (the street
     /// lamps, `Envir_Brightness`) sees the clear sky the weather is.
@@ -101,6 +104,34 @@ fn read_precip(r: &mut omsi_cfg::CfgReader<'_>) -> Vec<f32> {
         p.extend([omsi_cfg::parse_f32(third), read(r), read(r)]);
     }
     p
+}
+
+impl Weather {
+    pub fn snow_cover(&self) -> f32 {
+        if self.snow {
+            1.0
+        } else {
+            self.snow_lying.map_or(0.0, |(cover, _)| cover)
+        }
+    }
+
+    /// Snow set by hand: all of it or none.
+    pub fn set_snow(&mut self, on: bool) {
+        self.snow = on;
+        self.snow_lying = None;
+    }
+
+    pub fn set_snow_on_road(&mut self, on: bool) {
+        self.snow_on_road = on;
+        if let Some((_, roads)) = &mut self.snow_lying {
+            *roads = f32::from(u8::from(on));
+        }
+    }
+
+    pub fn road_snow_cover(&self) -> f32 {
+        self.snow_lying
+            .map_or(f32::from(u8::from(self.snow_on_road)), |(_, roads)| roads)
+    }
 }
 
 /// The absolute humidity (g/m³) of air at `temp` °C with the dew point `dew` °C, as OMSI 2
@@ -384,6 +415,28 @@ mod owt_tests {
 
     fn parse(text: &str) -> Weather {
         Weather::parse(&omsi_cfg::CfgFile::from_str("x.owt", text))
+    }
+
+    #[test]
+    fn snow_switched_off_by_hand_leaves_bare_ground() {
+        let natural = Weather {
+            snow: true,
+            snow_on_road: true,
+            snow_lying: Some((1.0, 1.0)),
+            ..Default::default()
+        };
+        let mut w = natural.clone();
+        w.set_snow_on_road(false);
+        assert_eq!((w.snow_cover(), w.road_snow_cover()), (1.0, 0.0));
+        w.set_snow(false);
+        assert_eq!((w.snow_cover(), w.road_snow_cover()), (0.0, 0.0));
+        let mut thawing = Weather {
+            snow: false,
+            snow_lying: Some((0.5, 0.2)),
+            ..natural
+        };
+        thawing.set_snow(false);
+        assert_eq!(thawing.snow_cover(), 0.0);
     }
 
     #[test]
