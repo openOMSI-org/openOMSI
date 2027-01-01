@@ -669,6 +669,17 @@ impl World {
                 .map(|po| ((po.pos - center).length(), po))
                 .collect();
             near.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let (mut all, mut trails, mut rockets) = (0, 0, 0);
+            for (_, po) in near.iter().filter(|(_, po)| po.fireworks) {
+                let unburst = po.set.emitters.iter().filter(|e| e.def.burst.is_none());
+                trails += unburst.map(|e| e.particles.len()).sum::<usize>();
+                all += po.set.live();
+                rockets += 1;
+            }
+            log::info!(
+                "fireworks: {all} particles, {trails} not from bursts, {rockets} of {} objects",
+                near.len()
+            );
             for (d, po) in near.iter().take(3) {
                 log::info!(
                     "particle object {} at ({:.1}, {:.1}, {:.1}), {d:.0} m: {} particles",
@@ -717,11 +728,11 @@ impl World {
             let mut i = 0;
             while i < list.len() {
                 let po = &mut list[i];
-                if off && po.fireworks {
+                let near = (po.pos - center).length() <= 1500.0;
+                // (left behind, its particles would stand still and fill the ceiling)
+                if po.fireworks && (off || !near) {
                     po.set.clear();
-                } else if (po.pos - center).length() <= 1500.0
-                    && !eye.is_some_and(|e| po.at_rest(e))
-                {
+                } else if near && !eye.is_some_and(|e| po.at_rest(e)) {
                     if po.fireworks {
                         po.set.burst_room = room;
                     }

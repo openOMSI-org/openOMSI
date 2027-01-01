@@ -995,6 +995,15 @@ fn fireworks_switched_off_stay_asleep_and_other_particles_go_on() {
     };
     assert_eq!(frames(Fireworks::Off), vec![2]);
     assert_eq!(frames(Fireworks::All), vec![1, 2]);
+    let live = || {
+        world
+            .fireworks_live
+            .load(std::sync::atomic::Ordering::Relaxed)
+    };
+    assert!(live() > 0);
+    world.update_particles(0.02, pos + DVec3::new(2000.0, 0.0, 0.0), &out);
+    assert_eq!(live(), 0, "the sparks left behind are gone");
+    assert_eq!(frames(Fireworks::All), vec![1, 2]);
     assert_eq!(frames(Fireworks::Off), vec![2]);
     let asleep = world.particle_sleepers.lock();
     assert_eq!(asleep.len(), 1);

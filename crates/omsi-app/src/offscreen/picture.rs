@@ -169,6 +169,7 @@ impl Offscreen<'_> {
             ref renderer,
             ref mut scene,
             ref camera,
+            ref settings,
             ..
         } = *self;
         {

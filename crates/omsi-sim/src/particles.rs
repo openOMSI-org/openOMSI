@@ -33,12 +33,14 @@ const BURST_FULL: f32 = 250.0;
 /// The share of a burst's particles set off this far from the camera: a town's fireworks
 /// put over 100 000 sparks in the air at once, most of them a pixel wide.
 fn burst_share(dist: f32, room: f32) -> f32 {
-    (BURST_FULL * room / dist.max(1.0)).clamp(0.25 * room, 1.0)
+    // (a rocket over the camera still opens when the sky is full)
+    let near = if dist <= BURST_FULL { 0.5 } else { 0.0 };
+    (BURST_FULL * room / dist.max(1.0)).clamp((0.25 * room).max(near), 1.0)
 }
 
 /// The room left for bursts (1 to 0) with `live` particles in the air and a ceiling of
 /// `most`: all of it up to half the ceiling, none at the ceiling. The far bursts thin out
-/// first (`burst_share`).
+/// first, and the near ones keep half of theirs (`burst_share`).
 pub fn burst_room(live: usize, most: usize) -> f32 {
     (2.0 - 2.0 * live as f32 / most.max(1) as f32).clamp(0.0, 1.0)
 }
@@ -752,7 +754,9 @@ mod tests {
         assert_eq!(burst_share(100.0, 0.5), 1.0);
         assert_eq!(burst_share(500.0, 0.5), 0.25);
         assert_eq!(burst_share(5000.0, 0.5), 0.125);
-        assert_eq!(burst_share(10.0, 0.0), 0.0);
+        assert_eq!(burst_share(10.0, 0.0), 0.5);
+        assert_eq!(burst_share(250.0, 0.0), 0.5);
+        assert_eq!(burst_share(300.0, 0.0), 0.0);
     }
 
     #[test]
