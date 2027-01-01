@@ -28,7 +28,7 @@ const WAKE_FRONT: f32 = 12.0;
 
 pub fn street_lane_weight(l: &crate::traffic::Lane) -> Option<f64> {
     (l.kind == LaneKind::Street && !l.no_cars && l.density > 0.0 && l.length() >= 8.0)
-        .then(|| l.length() as f64 * l.density.clamp(0.05, 4.0) as f64)
+        .then(|| l.length() as f64 * l.traffic_weight().max(0.05) as f64)
 }
 
 impl TrafficSim {

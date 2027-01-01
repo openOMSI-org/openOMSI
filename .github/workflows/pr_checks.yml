@@ -104,6 +104,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/traffic-gate-test.py
 
+      - name: Performance table tests
+        if: ${{ !cancelled() }}
+        run: python3 scripts/bench-matrix-test.py
+
       - name: Drive page layouts
         if: ${{ !cancelled() }}
         run: |

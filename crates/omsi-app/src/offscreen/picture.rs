@@ -225,6 +225,7 @@ impl Offscreen<'_> {
             ref camera,
             ref mut scene,
             ref spray,
+            ref sim_view,
             ref settings,
             ..
         } = *self;
@@ -265,6 +266,10 @@ impl Offscreen<'_> {
             // the tyres' spray as the drive left it (OMSI_DRIVE_V0=S moves the bus without a
             // full engine-start sequence)
             spray.sprites(camera.position, &mut scene.smoke);
+            sim_view
+                .people
+                .breath
+                .sprites(camera.position, &mut scene.smoke);
             log::info!(
                 "spray: {} puffs; at the end {} tyres threw water, {} of them in a puddle",
                 spray.len(),

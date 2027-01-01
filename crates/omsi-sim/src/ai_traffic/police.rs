@@ -53,6 +53,8 @@ struct Asked {
 pub struct Police {
     /// There is a police car to send (set by the game).
     pub available: bool,
+    /// The game is reading it still: a call waits for that, and its time does not run.
+    pub reading: bool,
     calls: Vec<Call>,
     arrived: bool,
     /// LAN client: the host's police cars on a call, and whether each still drives there.
@@ -313,7 +315,9 @@ impl TrafficSim {
 
     /// One step of a call; false once it is over.
     fn attend(&mut self, call: &mut Call, dt: f32) -> bool {
-        call.left -= dt;
+        if call.police.is_some() || !self.police.reading {
+            call.left -= dt;
+        }
         let car = call.police.and_then(|id| self.index_of.get(&id).copied());
         if let Some(i) = car.filter(|_| !call.there) {
             let c = &self.cars[i];

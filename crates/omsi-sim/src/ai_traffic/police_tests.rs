@@ -225,3 +225,17 @@ fn a_guest_is_told_of_its_own_call_only_and_shown_the_nearest_police() {
     let shown: Vec<u64> = t.police.on_duty().map(|c| c.0).collect();
     assert_eq!(shown, cars[..3], "a few, the nearest");
 }
+
+#[test]
+fn a_call_does_not_run_out_while_the_police_car_is_read() {
+    let f = Fixture::new();
+    let (mut t, hit) = accident(&f);
+    assert_eq!(t.clear_accidents(), 1);
+    t.police.reading = true;
+    run(&mut t, 30.0);
+    assert!(get(&t, hit).body.is_loose() && !t.police.waiting().is_empty());
+    t.police.reading = false;
+    run(&mut t, 7.0);
+    let police = send(&mut t, &f);
+    assert!(t.police.on_call(police));
+}

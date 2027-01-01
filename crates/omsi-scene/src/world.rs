@@ -202,6 +202,8 @@ pub struct World {
     pub(super) index: Mutex<Option<Arc<MapIndex>>>,
     /// What each loaded tile added (see [`TileState`]).
     pub tile_state: Mutex<HashMap<(i32, i32), TileState>>,
+    /// The old selves of the tiles being read again, until the new ones stand.
+    pub(super) leaving: Mutex<HashMap<(i32, i32), TileState>>,
     /// The tile the streamer left half uploaded: its textures are on the card before
     /// `tile_state` names it.
     pub(super) incoming_tile: Mutex<Option<(i32, i32)>>,

@@ -35,7 +35,6 @@ use omsi_sim::{VehicleInstance, VehicleType};
 use std::path::Path;
 use std::sync::Arc;
 
-use omsi_sim::ai_traffic::density::*;
 use omsi_sim::ai_traffic::dormant::*;
 use omsi_sim::ai_traffic::lights::*;
 use omsi_sim::ai_traffic::model::*;
@@ -130,6 +129,10 @@ pub struct Traffic {
     /// How far the frame's time is behind the last tick (s; see `show_on_time`).
     pub(crate) behind: f32,
     pub(crate) signals: signals::Signals,
+    /// OMSI 2's own police car while a worker reads it.
+    police_reading: Option<police::Reading>,
+    /// What makes its meshes and textures there too, lent for a pass of the population.
+    pub(crate) prefetch: Option<crate::scene::VehiclePrefetch>,
 }
 
 impl std::ops::Deref for Traffic {
@@ -173,6 +176,8 @@ impl Traffic {
             table_meta_t: f32::NEG_INFINITY,
             behind: 0.0,
             signals: Default::default(),
+            police_reading: None,
+            prefetch: None,
         }
     }
 

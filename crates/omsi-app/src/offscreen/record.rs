@@ -209,6 +209,10 @@ impl Offscreen<'_> {
             p.panto_fx.push_effects(&mut self.scene);
         }
         self.spray.sprites(cam.position, &mut self.scene.smoke);
+        self.sim_view
+            .people
+            .breath
+            .sprites(cam.position, &mut self.scene.smoke);
         let lighting = self.lighting_now(&cam);
         self.world
             .finish_texture_upgrades(&self.renderer, &mut self.scene);
