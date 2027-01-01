@@ -6,6 +6,7 @@
 //! the map sets no priorities (`Network::must_yield`).
 
 use super::{LaneKind, Network, wrap_deg};
+use glam::DVec2;
 use hashbrown::HashSet;
 
 /// A ring is at most this long all round (m): the largest roundabouts of the stock maps
@@ -19,6 +20,13 @@ const SEARCH_MAX: usize = 2000;
 /// way round, a block of streets driven round by its corners is mostly straight.
 const STRAIGHT_TURN: f32 = 15.0;
 const STRAIGHT_SHARE: f32 = 0.15;
+
+/// The largest roundabout whose ring is one junction object (its radius, m), and how far apart
+/// the centres its paths turn round may lie.
+const ROUND_MAX: f64 = 60.0;
+const ROUND_OFF: f64 = 2.5;
+/// The paths of such a ring go at least this far round (degrees).
+const ROUND_LEAST: f64 = 300.0;
 
 /// Heading change along lane `l` from its start to its end (degrees, + to the right).
 fn lane_turn(net: &Network, l: usize) -> f32 {
@@ -215,6 +223,53 @@ pub fn find_rings(net: &mut Network, first: usize) -> usize {
     found
 }
 
+/// The centre lane `l` turns round the way a roundabout's traffic does, and from which angle to
+/// which it does so there (degrees, clockwise from north as headings are).
+fn turns_round(net: &Network, l: usize) -> Option<(DVec2, [f64; 2])> {
+    let lane = &net.lanes[l];
+    let turn = lane_turn(net, l) as f64;
+    let side = if net.left_hand { 1.0 } else { -1.0 };
+    let radius = lane.length() as f64 / turn.to_radians().abs();
+    if turn * side < 5.0 || !(3.0..=ROUND_MAX).contains(&radius) {
+        return None;
+    }
+    let out = lane.start_heading() as f64 - side * 90.0;
+    let (sin, cos) = out.to_radians().sin_cos();
+    let centre = lane.start().truncate() - DVec2::new(sin, cos) * radius;
+    Some((centre, [out.min(out + turn), out.max(out + turn)]))
+}
+
+/// Mark the ring of a roundabout that is one junction object with a way of its own from each
+/// entry to each exit: they lie on one circle and go all the way round it, but no loop of
+/// linked lanes does (#5773). `lanes`: the lanes of the object.
+pub fn mark_round(net: &mut Network, lanes: &[usize]) -> bool {
+    let round: Vec<_> = lanes
+        .iter()
+        .filter(|&&l| net.lanes[l].kind == LaneKind::Street)
+        .filter_map(|&l| turns_round(net, l).map(|r| (l, r)))
+        .collect();
+    for (_, (centre, _)) in &round {
+        let ring = round
+            .iter()
+            .filter(|(_, (c, _))| (*c - *centre).length() < ROUND_OFF);
+        let mut covered = [false; 72];
+        for (_, (_, [from, to])) in ring.clone() {
+            for a in (from / 5.0).round() as i32..(to / 5.0).round() as i32 {
+                covered[a.rem_euclid(72) as usize] = true;
+            }
+        }
+        if covered.iter().filter(|c| **c).count() as f64 * 5.0 >= ROUND_LEAST {
+            let ring: Vec<usize> = ring.map(|(l, _)| *l).collect();
+            let new = ring.iter().any(|&l| !net.lanes[l].ring);
+            for l in ring {
+                net.lanes[l].ring = true;
+            }
+            return new;
+        }
+    }
+    false
+}
+
 /// A length ordered as `f32::total_cmp` orders it.
 #[derive(PartialEq)]
 struct OrdLen(f32);
@@ -274,6 +329,38 @@ mod tests {
     }
 
     #[test]
+    fn who_goes_in_across_a_ring_at_a_shallow_angle_does_not_weave() {
+        let way_in = |lanes: &[crate::traffic::Lane]| {
+            let (p, h) = lanes[0].at(0.5 * lanes[0].length());
+            let h = h as f64 + 20.0;
+            let dir = DVec3::new(h.to_radians().sin(), h.to_radians().cos(), 0.0);
+            LaneBuilder::arc(p - dir * 8.0, h, 16.0, 0.0, 0.0, LaneKind::Street, 3.0)
+        };
+        for whole in [true, false] {
+            let mut lanes = ring(15.0, 4, true);
+            lanes.push(way_in(&lanes));
+            if !whole {
+                lanes.remove(2);
+            }
+            for (k, l) in lanes.iter_mut().enumerate() {
+                l.source = 2;
+                l.key = Some(crate::traffic::LaneKey {
+                    tile: (0, 0),
+                    id: 1,
+                    path: k as u16,
+                });
+            }
+            let way_in = lanes.len() - 1;
+            let net = network(lanes, false);
+            assert_eq!(net.lanes[0].ring, whole);
+            for (l, m) in [(0, way_in), (way_in, 0)] {
+                let c = net.crossings[l].iter().find(|c| c.other == m).unwrap();
+                assert_eq!((c.weaves, c.joins), (!whole, !whole));
+            }
+        }
+    }
+
+    #[test]
     fn a_loop_driven_the_wrong_way_round_is_no_ring() {
         let net = network(ring(15.0, 4, false), false);
         assert!(net.lanes.iter().all(|l| !l.ring));
@@ -282,6 +369,71 @@ mod tests {
         assert!(net.lanes.iter().all(|l| l.ring));
         let net = network(ring(15.0, 4, true), true);
         assert!(net.lanes.iter().all(|l| !l.ring));
+    }
+
+    /// The lanes as the paths of one junction object.
+    fn object(mut lanes: Vec<crate::traffic::Lane>) -> Vec<crate::traffic::Lane> {
+        for (k, l) in lanes.iter_mut().enumerate() {
+            l.source = 2;
+            l.key = Some(crate::traffic::LaneKey {
+                tile: (0, 0),
+                id: 1,
+                path: k as u16,
+            });
+        }
+        lanes
+    }
+
+    /// The way from the entry at `from` degrees round a ring of 15 m to the exit `by` degrees on.
+    fn way_round(from: f64, by: f64) -> [crate::traffic::Lane; 2] {
+        let out = |a: f64| DVec3::new(a.to_radians().sin(), a.to_radians().cos(), 0.0);
+        let length = 15.0 * by.to_radians();
+        let ring = LaneBuilder::arc(
+            out(from) * 15.0,
+            from - 90.0,
+            length,
+            -15.0,
+            0.0,
+            LaneKind::Street,
+            3.0,
+        );
+        let entry = LaneBuilder::arc(
+            out(from) * 15.0 + out(from + 240.0) * -12.0,
+            from + 240.0,
+            12.0,
+            0.0,
+            0.0,
+            LaneKind::Street,
+            3.0,
+        );
+        [entry, ring]
+    }
+
+    #[test]
+    fn a_ring_of_ways_from_each_entry_to_each_exit_goes_first() {
+        let ways = [0.0, 90.0, 180.0, 270.0].map(|a| way_round(a, 160.0));
+        let net = network(object(ways.into_iter().flatten().collect()), false);
+        for (k, l) in net.lanes.iter().enumerate() {
+            assert_eq!(l.ring, k % 2 == 1, "lane {k}");
+        }
+        let (entry, round) = (6, 1);
+        assert!(net.crossings[entry].iter().any(|c| c.other == round));
+        assert!(net.must_yield(entry, round) && !net.must_yield(round, entry));
+    }
+
+    #[test]
+    fn the_left_turns_of_a_crossroads_are_no_ring() {
+        let turns = [0.0f64, 90.0, 180.0, 270.0].map(|h| {
+            let (sin, cos) = h.to_radians().sin_cos();
+            let from = DVec3::new(-sin * 12.0 + cos * 1.5, -cos * 12.0 - sin * 1.5, 0.0);
+            let length = 13.5 * std::f64::consts::FRAC_PI_2;
+            LaneBuilder::arc(from, h, length, -13.5, 0.0, LaneKind::Street, 3.0)
+        });
+        let net = network(object(turns.into()), false);
+        assert!(net.lanes.iter().all(|l| !l.ring));
+        let half = [0.0, 90.0].map(|a| way_round(a, 90.0));
+        let net = network(object(half.into_iter().flatten().collect()), false);
+        assert!(net.lanes.iter().all(|l| !l.ring), "half a circle");
     }
 
     #[test]

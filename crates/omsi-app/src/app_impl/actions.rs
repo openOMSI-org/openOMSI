@@ -265,6 +265,9 @@ impl App {
             "flashlight" => self.toggle_flashlight(),
             "wave" => self.wave_to_drivers(),
             "cabin_temperature" => self.shortcut_services(None, true, false, false, false),
+            "answer_1" => crate::game_panels::question::answer(self, 0),
+            "answer_2" => crate::game_panels::question::answer(self, 1),
+            "answer_3" => crate::game_panels::question::answer(self, 2),
             "timetable" => self.menus.timetable = !self.menus.timetable,
             "timetable_camera" => {
                 if !self.special_camera(true) {
@@ -979,11 +982,11 @@ impl App {
 }
 
 /// An automatic's selector, as its three triggers (`automatic_R` ...) name it.
-const SELECTOR: [&str; 3] = ["R", "N", "D"];
+pub(crate) const SELECTOR: [&str; 3] = ["R", "N", "D"];
 
 /// Where the selector stands: `antrieb_getr_gangvorwahl` (0 R, 1 N, then the forward gears and D),
 /// else the place chosen last, else N.
-fn selector_place(script: Option<f32>, chosen: Option<&str>) -> usize {
+pub(crate) fn selector_place(script: Option<f32>, chosen: Option<&str>) -> usize {
     match script {
         Some(v) => (v.round().max(0.0) as usize).min(2),
         None => SELECTOR

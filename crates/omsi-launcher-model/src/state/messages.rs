@@ -438,6 +438,7 @@ impl State {
                     }
                 }
                 self.instances = p.instances;
+                self.ended = p.ended;
                 // the game started from here is in the list: whether it runs is known
                 // (one that ended at once left the launcher blank until the 15 s were out)
                 if game_listed(self.launched_pid, &self.instances) {
@@ -460,11 +461,7 @@ impl State {
                     Some(p.stamp)
                 };
                 if changed || installed {
-                    if self.loading_content {
-                        self.reload_content = true;
-                    } else {
-                        self.load_content();
-                    }
+                    self.load_content();
                     self.load_mods();
                 }
                 for pid in self.open_logs.clone() {

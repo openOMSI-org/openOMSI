@@ -12,14 +12,13 @@ command -v cargo >/dev/null 2>&1 || { echo "Install Rust from https://rustup.rs,
 target="${OPENOMSI_TARGET:-$(rustc -vV | sed -n 's/^host: //p')}"
 version="${OPENOMSI_VERSION:-$(sh scripts/version.sh 2>/dev/null || echo 0.0.0)}"
 export OPENOMSI_VERSION="$version"
-cargo build --locked --release --target "$target" -p omsi-app -p omsi-launcher-core
+cargo build --locked --release --target "$target" -p omsi-app
 out=dist/macos
 app="$out/openOMSI.app"
 # (only the bundle is replaced: the folders beside it are the content folder with the mods)
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "target/$target/release/openomsi" "$app/Contents/MacOS/openomsi"
-cp "target/$target/release/openomsi-launcher" "$app/Contents/MacOS/openomsi-launcher"
 cp "assets/steam_redist/libsteam_api.dylib" "$app/Contents/MacOS/"
 # the desktop launcher (launcher/, Tauri on WebKit), stamped with the release version (its
 # About window and the Info.plist inside it said tauri.conf.json's)
@@ -32,7 +31,7 @@ python3 scripts/stage-notices.py "$app/Contents/Resources/notices"
 # Use the same local signing identity across rebuilds so Keychain can recognise
 # the game and its launchers. Leave it unset for the usual ad hoc build.
 identity=${OPENOMSI_MAC_SIGN_IDENTITY:--}
-for helper in libsteam_api.dylib openomsi-launcher openomsi-launcher-app; do
+for helper in libsteam_api.dylib openomsi-launcher-app; do
     codesign --force --sign "$identity" "$app/Contents/MacOS/$helper"
 done
 codesign --force --sign "$identity" "$app"

@@ -30,6 +30,13 @@ export function settingValue(setting, values) {
   return v === undefined || v === null ? setting.default : v;
 }
 
+/** The catalog's entry with a newer version of an installed plugin, or undefined. */
+export function updateOf(plugin, entries) {
+  if (!plugin.catalog) return undefined;
+  const id = plugin.name.replace(/\/$/, '').toLowerCase();
+  return entries.find((e) => e.update && e.id === id && e.installed === plugin.catalog);
+}
+
 /** One control of a plugin's settings form. */
 function SettingControl({ s, value, onChange }) {
   const label = s.label || s.key;
@@ -159,6 +166,22 @@ export function PluginsPage() {
     read();
   }, []);
   const list = status?.plugins || [];
+  const [entries, setEntries] = useState([]);
+  const versions = list.filter((p) => p.catalog).map((p) => p.name + p.catalog).join('|');
+  useEffect(() => {
+    if (versions) call('plugin_catalog').then((c) => setEntries(c.plugins || [])).catch(() => {});
+  }, [versions]);
+  const update = async (p, entry) => {
+    setBusy((b) => ({ ...b, [p.name]: true }));
+    try {
+      await call('plugin_install', { id: entry.id });
+      toast(t('{name} updated', { name: p.title }), 'ok');
+      await read();
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    setBusy((b) => ({ ...b, [p.name]: false }));
+  };
   const toggle = async (p, on) => {
     setBusy((b) => ({ ...b, [p.name]: true }));
     try {
@@ -209,15 +232,18 @@ export function PluginsPage() {
           ? html`<${Empty} icon="puzzle" text="No plugin yet. Put a .lua file, a plugin folder or a .oop file into the plugins folder." />`
           : html`<div class="list" style="margin:0 -8px">${list.map((p) => {
               const state = p.enabled ? STATE[p.state] : null;
+              const newer = updateOf(p, entries);
               return html`<div class="list-item" key=${p.name + p.kind}>
                 <${Icon} name=${state?.[0] === 'danger' ? 'alert' : 'puzzle'} />
                 <div class="grow" style="min-width:0">
                   <div class="title ellipsis" style=${p.enabled ? '' : 'opacity:.55'}>${p.title}</div>
                   <div class="sub ellipsis" title=${p.path}>${[KIND[p.kind] || p.kind, p.catalog && `v${p.catalog}`, p.path].filter(Boolean).join(' - ')}</div>
+                  ${newer && html`<div class="row" style="margin-top:4px"><${Tag} kind="warn">${t('Update available')}: ${p.catalog} → ${newer.version}</${Tag}></div>`}
                   ${state && html`<div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><${Tag} kind=${state[0]}>${t(state[1])}</${Tag}>${p.error && html`<span class="small selectable" style="color:var(--danger);overflow-wrap:anywhere">${p.error}</span>`}</div>`}
                   ${accessTag(p.access) && html`<div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><${Tag} kind=${accessTag(p.access)[0]}>${t(accessTag(p.access)[1])}</${Tag}>${p.access.fingerprint && html`<span class="small dim selectable ellipsis" title=${p.access.fingerprint}>${p.access.fingerprint.slice(0, 23)}…</span>`}</div>`}
                 </div>
                 ${busy[p.name] && html`<${Spinner} />`}
+                ${newer && html`<${Button} small kind="primary" icon="download" label="Update" disabled=${!!busy[p.name]} onClick=${() => update(p, newer)} />`}
                 ${p.access && (p.access.granted
                   ? html`<${Button} small kind="ghost" icon="x" title="Take full access away" disabled=${!!busy[p.name]} onClick=${() => setAccess(p, false)} />`
                   : html`<${Button} small kind="ghost" icon="alert" title=${p.access.fingerprint ? 'Allow full access' : 'Start the game once with this plugin: it checks the plugin\'s code first'} disabled=${!!busy[p.name] || !p.access.fingerprint} onClick=${() => setAccess(p, true)} />`)}

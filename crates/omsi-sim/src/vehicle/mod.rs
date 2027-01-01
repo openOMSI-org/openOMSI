@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 mod battery;
 pub use battery::{Battery, Charge, Used};
+mod coupled;
 mod damage;
 mod engine_vars;
 mod hits;
@@ -42,6 +43,7 @@ use device::Joined;
 pub use device::{Fitting, Place};
 mod drive;
 mod emission;
+mod extended_vars;
 mod glazed_box;
 pub mod road_dirt;
 pub use road_dirt::{DirtWeather, RoadDirt};
@@ -72,11 +74,13 @@ mod trolley;
 mod types;
 mod update;
 mod vars;
+mod virtual_coupler;
 mod visuals;
 pub(crate) mod weather;
 
 pub use car_run::CarRun;
 pub use contact::*;
+pub use coupled::load_coupled_types;
 pub use coupling::*;
 #[cfg(test)]
 use drive::*;
@@ -341,6 +345,7 @@ pub struct VehicleInstance {
     pub active_cab: Option<usize>,
     /// The program's own variables the engine uses every frame (see `program_ids`).
     program_ids: std::sync::OnceLock<program_ids::ProgramIds>,
+    extended: extended_vars::ExtendedOverrides,
     glazed_box: std::sync::OnceLock<Option<[f32; 6]>>,
     supply: std::sync::OnceLock<battery::Supply>,
     battery: Battery,

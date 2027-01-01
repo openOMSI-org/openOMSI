@@ -10,7 +10,7 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     let cell = camera.light_grid.z;
     let side = u32(camera.light_grid.w);
-    if (cell <= 0.0 || side == 0u) {
+    if (SIMPLE || cell <= 0.0 || side == 0u) {
         return sum;
     }
     let f = (p.xy - camera.light_grid.xy) / cell;
@@ -87,6 +87,9 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
 // 1 / (d² / core²) with `core` the lamp's [interiorlight] range, no cut-off short of 100 m,
 // times N·L; the sum saturates, as Direct3D's vertex colour does.
 fn interior_lamps(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
+    if (SIMPLE) {
+        return vec3<f32>(0.0);
+    }
     if (code < 1.0) {
         return vec3<f32>(1.0, 0.96, 0.84) * clamp(code, 0.0, 1.0);
     }
@@ -142,5 +145,5 @@ fn classic_spot(p: vec3<f32>, n: vec3<f32>) -> array<vec3<f32>, 2> {
     if (s[0].w <= 0.0 || distance(s[3].xyz, p) >= 4.0 * s[0].w || own_vehicle_blocks(p, s[0].xyz)) {
         return none;
     }
-    return d3d_spot(p, n, s[3].xyz, s[1], s[2].w, s[0].w, s[2].rgb);
+    return d3d_spot(p, n, s[3].xyz, s[1], s[2].w, s[3].w, s[2].rgb);
 }

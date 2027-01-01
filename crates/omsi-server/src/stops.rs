@@ -9,7 +9,7 @@ use glam::{DVec2, DVec3, Vec3};
 use omsi_scenery::SceneryObject;
 use omsi_sim::world_data::WaitingPlace;
 use omsi_vehicle::PassengerCabin;
-use omsi_world::map_index::{Pose, row_starts_before_its_spline, tile_row_objects};
+use omsi_world::map_index::{Pose, tile_row_objects};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -117,13 +117,8 @@ impl HostWorld {
                 key.1 as f64 * omsi_map::tile_size(),
             );
             for row in &tile.spline_attachments {
-                let bounded = row.interval.is_finite()
-                    && row.range.is_finite()
-                    && !(row.interval > 0.0 && row.range / row.interval > 4096.0);
-                if row.file.trim().is_empty() || !bounded || !self.waits_at(&root, &row.file) {
-                    continue;
-                }
-                if row.repeater.is_none() && row_starts_before_its_spline(row, &tile.splines) {
+                if !crate::world::row_stands(row, &tile.splines) || !self.waits_at(&root, &row.file)
+                {
                     continue;
                 }
                 placed.extend(

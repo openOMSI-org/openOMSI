@@ -77,6 +77,14 @@ pub fn population_seed(session: &LanSession) -> u64 {
     session.session ^ 0x4F4D_5349_4C41_4E31
 }
 
+/// What the timetable's vehicles are drawn from: it stays when the room changes hands, so that
+/// each tour keeps its bus.
+pub fn tour_seed(session: &LanSession) -> u64 {
+    session
+        .tour_seed
+        .unwrap_or_else(|| population_seed(session))
+}
+
 // ---------------------------------------------------------------------------------------
 // what of a vehicle goes over the network
 
@@ -450,8 +458,8 @@ mod friends;
 mod session;
 use session::{adopt_at_runtime, date_of, runtime_weather_changed};
 pub use session::{
-    adopt_host_world, answering_while, host_weather, player_name, share_mods, start, take_host_map,
-    turned_away, world_info,
+    adopt_host_world, answering_while, host_on, host_weather, player_name, share_mods, start,
+    take_host_map, turned_away, world_info,
 };
 
 /// Days since 1 January of year 0 (for comparing two dates).

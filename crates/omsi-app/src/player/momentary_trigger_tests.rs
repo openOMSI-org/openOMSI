@@ -123,6 +123,35 @@ fn a_high_beam_flash_on_a_plain_toggle_bus_restores_the_old_state() {
 }
 
 #[test]
+fn a_high_beam_flash_ends_on_a_lever_that_latches_with_the_headlights_on() {
+    for lamp in ["lights_fern", "C2_Fernlicht"] {
+        let mut vehicle = crate::schedule::tests::script_test_vehicle(
+            &format!(
+                "{{trigger:kw_fernlicht_toggle}}\n(L.L.beam) ! (S.L.beam)\n{{end}}\n\
+                 {{trigger:kw_fernlicht_toggle_off}}\n(L.L.headlights) ! {{if}} 0 (S.L.beam) {{endif}}\n{{end}}\n\
+                 {{frame}}\n(L.L.beam) (S.L.{lamp})\n{{end}}\n"
+            ),
+            &format!("beam\nheadlights\n{lamp}\n"),
+            "",
+        );
+        vehicle.host.clock.timegap = 1.0 / 60.0;
+        let mut p = crate::spawn::test_player(vehicle, vec![]);
+        let frame = |p: &mut Player| {
+            p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+            p.vehicle.var(lamp)
+        };
+        for headlights in [1.0, 0.0] {
+            p.vehicle.set_var("headlights", headlights);
+            p.high_beam_flash(true);
+            assert_eq!(frame(&mut p), Some(1.0));
+            p.high_beam_flash(false);
+            frame(&mut p);
+            assert_eq!(frame(&mut p), Some(0.0), "{lamp}, headlights {headlights}");
+        }
+    }
+}
+
+#[test]
 fn a_high_beam_flash_does_not_undo_an_already_on_plain_toggle_high_beam() {
     let mut p = high_beam_toggle_player();
     p.vehicle.set_var("beam", 1.0);
@@ -213,4 +242,23 @@ fn several_door_triggers_tapped_together_all_wait_for_the_next_frame() {
         p.queued_trigger_releases.is_empty(),
         "all released names were consumed"
     );
+}
+
+#[test]
+fn the_low_beam_alone_counts_as_headlights_on() {
+    let mut vehicle =
+        crate::schedule::tests::script_test_vehicle("", "lights_fern\nlights_abbl\n", "");
+    vehicle.set_var("lights_abbl", 1.0);
+    let p = crate::spawn::test_player(vehicle, vec![]);
+    assert!(p.headlights_are_on());
+    assert!(!p.high_beam_is_on());
+}
+
+#[test]
+fn a_bus_without_lamp_variables_shows_its_light_switch() {
+    let vehicle = || crate::schedule::tests::script_test_vehicle("", "lights_sw_licht\n", "");
+    assert!(!crate::spawn::test_player(vehicle(), vec![]).headlights_are_on());
+    let mut on = vehicle();
+    on.set_var("lights_sw_licht", 1.0);
+    assert!(crate::spawn::test_player(on, vec![]).headlights_are_on());
 }

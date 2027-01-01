@@ -3,6 +3,9 @@
 use omsi_net::{LanSession, Pose, WorldInfo};
 use std::time::{Duration, Instant};
 
+/// A host posts its short code again and again; the post may be missed for a while.
+const LOOK_UP_FOR: Duration = Duration::from_secs(60);
+
 pub struct PreparedJoin {
     pub session: LanSession,
     target: String,
@@ -50,7 +53,7 @@ impl PreparedJoin {
         Ok(candidate)
     }
 
-    /// The room of the session code `target` through its host's tunnel, looked for as long as
+    /// The room of the code `target`, in the end through its host's tunnel, looked for as long as
     /// the host may take to post or replace one (minutes), while `wanted` says so.
     pub fn connect_late(
         target: &str,
@@ -59,7 +62,11 @@ impl PreparedJoin {
         planned: &Pose,
         wanted: impl Fn() -> bool,
     ) -> Result<Self, String> {
-        let code = omsi_net::SessionCode::decode(target.trim())?;
+        let target = &looked_up(target, &wanted, omsi_net::official::resolve_target)?;
+        let code = omsi_net::SessionCode::decode(target)?;
+        if let Ok(room) = Self::connect(target, name, world.clone(), planned) {
+            return Ok(room);
+        }
         let refresh = crate::gateway::tunnel_refresh(code.session);
         Self::connect_late_with(target, name, world, planned, wanted, code.session, refresh)
     }
@@ -242,6 +249,23 @@ impl PreparedJoin {
         let offers = crate::gateway::new_offers_session();
         crate::gateway::ask_server_offers(&self.target, offers);
         self.session
+    }
+}
+
+/// `target`, or the session code a short one stands for.
+fn looked_up(
+    target: &str,
+    wanted: impl Fn() -> bool,
+    look: impl Fn(&str) -> Result<String, String>,
+) -> Result<String, String> {
+    let until = Instant::now() + LOOK_UP_FOR;
+    loop {
+        match look(target.trim()) {
+            Err(_) if wanted() && Instant::now() < until => {
+                std::thread::sleep(Duration::from_secs(2));
+            }
+            found => return found,
+        }
     }
 }
 

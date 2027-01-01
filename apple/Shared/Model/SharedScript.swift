@@ -1,13 +1,16 @@
 import Foundation
 import JavaScriptCore
 
-/// Files of the other systems' launcher (`launcher/ui/js`) that hold no page, run as they are.
+/// Files of the other systems' launcher (`launcher/ui/js`), run as they are for what they work out.
 final class SharedScript {
     // shortcut: read as one script, without modules; an import over several lines or two files with a name in common need a real loader
     static let settings = ["settings-values", "settings-schema", "settings-layout", "settings-native"]
     static let controllers = ["device-match", "dead-zones", "action-names", "controller-model", "wheel-to-test"]
     static let network = ["tour-lists", "network"]
-    static let career = ["career-text", "career-model", "company-model"]
+    static let career = ["career-text", "career-model", "company-model", "shared-company-model"]
+
+    static let duty = ["tour-lists", "random-duty", "roster"]
+    static let modSets = ["mod-sets"]
 
     private let context = JSContext()
 
@@ -30,6 +33,12 @@ final class SharedScript {
     /// The answer of the function `name`; null when it gave none.
     func call(_ name: String, _ args: Any...) -> JSON { call(name, with: args) }
     func call(_ name: String, with args: [Any]) -> JSON { Self.json(value(name)?.call(withArguments: args)) }
+
+    /// The answer of `function`, which gives it as JSON text.
+    func decode<T: Decodable>(_ type: T.Type, _ function: String, _ args: Any...) throws -> T {
+        let text = value(function)?.call(withArguments: args)?.toString() ?? ""
+        return try JSONDecoder().decode(T.self, from: Data(text.utf8))
+    }
 
     func read(_ name: String) -> JSON { Self.json(value(name)) }
 

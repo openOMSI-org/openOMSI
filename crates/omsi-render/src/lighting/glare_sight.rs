@@ -83,6 +83,11 @@ impl GlareSight {
                     },
                     count: None,
                 },
+                texture_entry(
+                    3,
+                    wgpu::TextureSampleType::Depth,
+                    wgpu::TextureViewDimension::D2,
+                ),
             ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -113,7 +118,7 @@ impl GlareSight {
     }
 
     /// Tests the frame's `count` coronas in `coronas` against `depth` (the window's depth
-    /// prepass) and points `group` at the result.
+    /// prepass) and `cut` (what it left out), and points `group` at the result.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn encode(
         &mut self,
@@ -121,7 +126,7 @@ impl GlareSight {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         corona_layout: &wgpu::BindGroupLayout,
-        depth: &wgpu::TextureView,
+        [depth, cut]: [&wgpu::TextureView; 2],
         coronas: &wgpu::Buffer,
         count: u32,
         view_proj: Mat4,
@@ -181,6 +186,10 @@ impl GlareSight {
                     binding: 2,
                     resource: coronas.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(cut),
+                },
             ],
         });
         {
@@ -228,6 +237,7 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         f: &crate::passes::FrameCtx,
+        cut: Option<&wgpu::TextureView>,
         vp_mat: Mat4,
         timers: &mut crate::passes::PassTimers,
     ) {
@@ -253,7 +263,7 @@ impl Renderer {
                 &self.queue,
                 encoder,
                 &self.lights.glare_sight_layout,
-                &ao.depth_view,
+                [&ao.depth_view, cut.unwrap_or(&ao.depth_view)],
                 cb,
                 scene.corona_count,
                 vp_mat,

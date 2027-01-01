@@ -37,8 +37,13 @@ A fault keeps its place in the list from one version to the next (it is named by
 message, not its line), so one that is fixed stops at the version before the fix.
 
 The released Windows and phone builds carry no debug symbols: their reports name the file and line
-of a Rust error, often without the functions that led there. A crash outside Rust (a driver) has
-only its exit code.
+of a Rust error, often without the functions that led there. A crash outside Rust (a driver, a DLL)
+on Windows names the module and the offset in it (`nvwgf2umx.dll+0x1f2a`), first the place, then
+its callers. A lost device says why (`device lost: hung`), and on Android 11 or later a game that
+vanished has the system's reason as its message (`low memory`, `not responding`).
+
+Left out as no fault of the game: exit code `0x00000000`, `0x40010004` (Windows was shut down), and
+an app the player closed or Android updated. `0xcfffffff` is a game Windows closed because it hung.
 
 ## Deploy
 

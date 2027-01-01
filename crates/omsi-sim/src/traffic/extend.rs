@@ -124,6 +124,8 @@ impl Network {
         // every lane now leads (a dead end may go on into the new tiles)
         self.conflicts_from(first);
         self.update_reach_from(first);
+        let reopened = self.reopened.clone();
+        self.carry_limits((first..end).chain(reopened));
         first..end
     }
 
@@ -165,6 +167,7 @@ impl Network {
                     x.density = y.density;
                     x.group_density = y.group_density;
                     x.speed_limit_kmh = y.speed_limit_kmh;
+                    x.limit_carried = y.limit_carried;
                     x.priority = y.priority;
                     x.no_cars = y.no_cars;
                     x.rule_bus = y.rule_bus;
@@ -298,7 +301,7 @@ impl Network {
                 .iter()
                 .filter(|&&j| counts(i, j))
                 .map(|&j| self.reach[j])
-                .fold(0.0f32, f32::max);
+                .fold(self.beyond(i), f32::max);
             self.reach[i] = (l.length() + best).min(REACH_MAX);
             for &p in &self.prev[i] {
                 if counts(p, i) {

@@ -120,6 +120,8 @@ fn main() -> Result<()> {
         tile_keys,
         0,
     );
+    traffic.laws =
+        omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
     traffic.lights = signal_network.controllers;
     traffic.controller_of_object = signal_network.controller_of_object;
     let mut simulation = CpuSimulation::new(&opts.root, Arc::clone(&world.data), traffic, 0);

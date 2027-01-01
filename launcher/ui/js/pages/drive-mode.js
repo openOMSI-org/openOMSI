@@ -7,6 +7,7 @@ import { Button, Notice } from '../ui.js';
 import { Icon } from '../icons.js';
 import { JoinSessionDialog } from './join-session.js';
 import { cancelSession } from './session-selection.js';
+import { DriverCharacterButton } from './driver-character.js';
 
 // Friends can join from anywhere only once the game confirms it: its tunnel answered from
 // outside and the relay took the address. A game from before `internet_ready` has only
@@ -47,6 +48,7 @@ export function DriveMode() {
       <b>${s.choice.lan_server?.name || t('Choose a bus and start')}</b>
       <div class="muted small">${t('The session is selected, not connected yet. Choose your bus and press Join and drive.')}</div>
       ${mapMissing && html`<div class="muted small">${t('The server plays {}, which is not installed here: it is fetched from the server on joining.', [mapName(remoteMap)])}</div>`}
+      <div class="drive-character row wrap"><span class="small muted">${t("Driver's character")}</span><${DriverCharacterButton} map=${remoteMap || s.choice.map || ''} /></div>
     </div><${Button} small kind="ghost" label="Cancel" onClick=${cancelSession} /></div></${Notice}>` : html`
       <div class="drive-mode-title small muted">${t('Play mode')}</div>
       <div class="drive-mode-toolbar">
@@ -67,6 +69,8 @@ export function DriveMode() {
       <input id="drive-session-buses" type="text" class="input" value=${s.choice.session_buses || ''}
         placeholder=${t('every bus')} title=${t('The buses your players may drive, separated by ; : their folders such as MAN_SD200, or a bus file such as Vehicles/MAN_SD200/MAN_SD77.bus. A player who drives another bus is sent away and told the list. Empty: every bus.')}
         onInput=${(e) => choose({ session_buses: e.currentTarget.value })} />
+      <span class="small muted">${t("Driver's character")}</span>
+      <${DriverCharacterButton} map=${s.choice.map || ''} />
     </div>`}
     ${(mode === 'host' || session) && html`<${Notice} icon="users">${t("As the host, your game receives your players' driver names, network addresses, chat and voice. You are responsible for what you keep of it, such as logs and bans.")}</${Notice}>`}
     ${mode !== 'join' && session && html`<div class="drive-session">

@@ -13,7 +13,6 @@ mod gears;
 mod high_beam;
 mod ibis;
 mod mouse;
-#[cfg(test)]
 pub(crate) use mouse::ClickTarget;
 mod mouse_drive;
 pub(crate) use mouse_drive::{mouse_follow, mouse_pedal, mouse_pedal_target, mouse_steering};
@@ -252,6 +251,8 @@ pub(crate) struct Player {
     /// Releases held until the next real frame, so the frame script runs with a positive
     /// `Timegap` before the `_off` clears the flag (#3800, #3905).
     pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
+    /// The bus has a kneeling button.
+    pub(crate) kneels: bool,
     /// The kneeling button the quick menu holds down, and for how many seconds more.
     pub(crate) kneel_held: Option<(String, f32)>,
     /// A flash press ignored because the high beam was already on: its release must not
@@ -453,6 +454,8 @@ pub(crate) enum QueuedTriggerRelease {
     Engine(omsi_sim::EngineAction),
     /// The momentary high-beam flash: a tap is undone only after the frame saw it (#2184).
     HighBeamFlash,
+    /// A lever that latched the beam at the flash's end: seen one frame later.
+    HighBeamLatched,
 }
 
 impl Player {
@@ -565,8 +568,8 @@ impl Player {
                     QueuedTriggerRelease::Engine(a) => {
                         (a.name() != key.as_str()).then_some(QueuedTriggerRelease::Engine(a))
                     }
-                    QueuedTriggerRelease::HighBeamFlash => {
-                        Some(QueuedTriggerRelease::HighBeamFlash)
+                    QueuedTriggerRelease::HighBeamFlash | QueuedTriggerRelease::HighBeamLatched => {
+                        Some(r)
                     }
                 })
                 .collect();
@@ -1444,7 +1447,31 @@ impl Player {
             self.vehicle.var("lights_sw_blinker"),
             self.vehicle.host.trigger_mark(),
         );
+        let sync_mirrors = self.vehicle.wants_reflections();
+        if sync_mirrors {
+            self.vehicle.sync_reflection_base(
+                &self.mirror_shifts,
+                &self.mirror_offsets,
+                &self.mirror_fovs,
+            );
+        }
         self.vehicle.update_with_physical_wheel(dt, wheel);
+        if sync_mirrors {
+            for (i, shift, offset, dfov) in self.vehicle.take_reflection_writes() {
+                if self.mirror_shifts.len() <= i {
+                    self.mirror_shifts.resize(i + 1, [0.0; 3]);
+                }
+                if self.mirror_offsets.len() <= i {
+                    self.mirror_offsets.resize(i + 1, [0.0; 2]);
+                }
+                if self.mirror_fovs.len() <= i {
+                    self.mirror_fovs.resize(i + 1, 0.0);
+                }
+                self.mirror_shifts[i] = shift;
+                self.mirror_offsets[i] = offset;
+                self.mirror_fovs[i] = dfov;
+            }
+        }
         self.settle_click();
         self.let_go_after_frame(dt);
         if let Some(keep) = kept_indicator(

@@ -42,7 +42,7 @@ fn wrap_deg(a: f32) -> f32 {
 /// stand-in for section B, in the same place. None for a part that is no cab (the NF6D's
 /// joints and bogies have a driver's camera each, up on the roof).
 pub fn part_cab_seat(main: &VehicleInstance, k: usize) -> Option<omsi_vehicle::cabin::PassPos> {
-    let t = main.trailers.get(k)?;
+    let t = main.trailers.get(k).filter(|t| !t.virtual_coupled)?;
     let def = &t.ty.def;
     let cams = &def.cameras_driver;
     let std = cams.get(def.camera_std.min(cams.len().checked_sub(1)?))?;

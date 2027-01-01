@@ -48,7 +48,9 @@ export function checked(body) {
 export function titleOf(r) {
   if (r.file) return `${r.end}: ${r.message ?? "error"} in ${r.file}`;
   const gpu = (r.gpu ?? "unknown").split(" ")[0];
-  return `${r.end}${r.exit ? ` (${r.exit})` : ""} while ${r.phase}, ${r.os}, ${gpu}`;
+  const module = r.stack?.map((s) => /^([\w.\-]+)\+0x/.exec(s)?.[1]).find(Boolean);
+  const where = `${r.message ? `: ${r.message}` : ""}${module ? ` in ${module}` : ""}`;
+  return `${r.end}${r.exit ? ` (${r.exit})` : ""}${where} while ${r.phase}, ${r.os}, ${gpu}`;
 }
 
 export const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);

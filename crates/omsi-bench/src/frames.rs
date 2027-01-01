@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 /// The frame times kept at most (about two hours at 144 fps).
 pub const MAX_FRAMES: usize = 1 << 20;
 
-fn percentile(sorted: &[f64], p: f64) -> f64 {
+/// Nearest rank: the smallest value that `p` of them do not exceed.
+pub fn percentile(sorted: &[f64], p: f64) -> f64 {
     if sorted.is_empty() {
         return 0.0;
     }
@@ -60,9 +61,11 @@ pub fn frame_summary(frame_times: &[f32]) -> Value {
         "frames": ms.len(), "measured_seconds": seconds,
         "average_fps": if seconds > 0.0 { ms.len() as f64 / seconds } else { 0.0 },
         "p50_ms": percentile(&ms, 0.5), "p95_ms": percentile(&ms, 0.95), "p99_ms": percentile(&ms, 0.99),
+        "p99_9_ms": percentile(&ms, 0.999),
         "worst_frame_ms": ms.last().copied().unwrap_or(0.0),
         "frames_over_16_7_ms": over(16.7), "frames_over_33_3_ms": over(33.3),
         "frames_over_50_ms": over(50.0), "frames_over_100_ms": over(100.0),
+        "frames_over_250_ms": over(250.0),
         "frame_limit_reached": frame_times.len() >= MAX_FRAMES,
         "evenness": evenness(&in_order, percentile(&ms, 0.5)),
     })
@@ -91,6 +94,17 @@ mod tests {
         // (the frame rate is the frames over their time, not an average of rates)
         assert!((ms("average_fps") - 20.0).abs() < 1e-3);
         assert_eq!(frame_summary(&[])["average_fps"], 0.0);
+    }
+
+    #[test]
+    fn one_freeze_in_a_thousand_frames_shows_beyond_p99() {
+        let mut times = vec![0.010; 998];
+        times.extend([0.300, 0.400]);
+        let s = frame_summary(&times);
+        let ms = |k: &str| s[k].as_f64().unwrap();
+        assert!((ms("p99_ms") - 10.0).abs() < 1e-3);
+        assert!((ms("p99_9_ms") - 300.0).abs() < 1e-3);
+        assert_eq!(s["frames_over_250_ms"], 2);
     }
 
     #[test]

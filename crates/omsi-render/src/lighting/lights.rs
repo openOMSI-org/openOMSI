@@ -30,7 +30,7 @@ pub(crate) struct GpuCorona {
 }
 
 // Internal sprite flag, above the model's effects and the generated star flag.
-const VEHICLE_LAMP: u8 = 16;
+pub(crate) const VEHICLE_LAMP: u8 = 16;
 
 /// A point light in world space (`[maplight]`, `[interiorlight]`, headlights).
 #[derive(Debug, Clone, Copy)]
@@ -756,6 +756,10 @@ impl Renderer {
             if !drawn_by(l, enhanced) {
                 continue;
             }
+            let picture = l.cookie.filter(|_| enhanced).map(|c| c.picture);
+            if picture.is_some_and(|id| self.lights.cookies.waits_for(id)) {
+                continue;
+            }
             // The enhanced path's own marks in `pos.w`, which the classic shader reads as a
             // radius of none (these lights are the enhanced path's alone): 1 + its layer for
             // a lamp with a picture of its beam (without a free layer, its cone lights it),
@@ -787,9 +791,11 @@ impl Renderer {
             // light's invariant data once, and the Y distance once per row.
             let radius2 = radius * radius;
             if eye.view_proj.is_none_or(|m| sphere_in_view(&m, p, radius)) {
-                scene
-                    .grid_lights
-                    .push(LampReach::new(l, p, radius, cam_rel, exposure));
+                scene.grid_lights.push(if enhanced {
+                    LampReach::new(l, p, radius, cam_rel, exposure)
+                } else {
+                    LampReach::round(p, radius)
+                });
             }
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
@@ -1137,9 +1143,22 @@ impl Renderer {
         self.lights.pictures_taken = taken;
     }
 
+    /// The pictures a worker reads for this renderer now.
+    pub fn pictures_coming(&self) -> Option<&LightPicturesComing> {
+        self.lights.pictures_coming.as_ref()
+    }
+
+    pub fn set_pictures_coming(&mut self, coming: Option<LightPicturesComing>) {
+        self.lights.pictures_coming = coming;
+    }
+
     /// A light cookie's picture (`PointLight::cookie`), under the number its lamps name.
-    pub fn set_cookie_picture(&self, id: u16, img: &omsi_texture::Image) {
-        self.lights.cookies.set_picture(id, img);
+    /// None for a file that cannot be read: its lamps shine as plain cones.
+    pub fn set_cookie_picture(&self, id: u16, img: Option<&omsi_texture::Image>) {
+        match img {
+            Some(img) => self.lights.cookies.set_picture(id, img),
+            None => self.lights.cookies.set_unreadable(id),
+        }
     }
 
     /// The picture of a smoke particle: the game's `Texture/rauch.tga` (OMSI's default
@@ -1314,6 +1333,7 @@ pub(crate) struct LightRes {
     /// How far this renderer has come through the numbered corona and cookie pictures its
     /// caller keeps (see [`Renderer::pictures_taken`]).
     pub(crate) pictures_taken: (usize, usize),
+    pub(crate) pictures_coming: Option<LightPicturesComing>,
     /// The light cookies' pictures and the frame's layers of them.
     pub(crate) cookies: cookies::CookieAtlas,
     pub(crate) corona_layout: wgpu::BindGroupLayout,

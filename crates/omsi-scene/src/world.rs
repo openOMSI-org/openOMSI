@@ -178,7 +178,6 @@ pub struct World {
     pub ticket_pack: String,
     /// Fonts for text and script textures, shared by all vehicles.
     pub fonts: Arc<Mutex<omsi_sim::texttex::FontLibrary>>,
-    pub(super) fonts_warmed: std::sync::Once,
     /// Scenery material variants switched by `NightlightA`: (instance, slot, material on, off).
     pub night_slots: Mutex<Vec<(usize, usize, MaterialId, MaterialId)>>,
     /// Objects whose night textures follow a `[NightMapMode]` timetable (see `update_night_modes`).
@@ -203,6 +202,8 @@ pub struct World {
     pub(super) index: Mutex<Option<Arc<MapIndex>>>,
     /// What each loaded tile added (see [`TileState`]).
     pub tile_state: Mutex<HashMap<(i32, i32), TileState>>,
+    /// The old selves of the tiles being read again, until the new ones stand.
+    pub(super) leaving: Mutex<HashMap<(i32, i32), TileState>>,
     /// The tile the streamer left half uploaded: its textures are on the card before
     /// `tile_state` names it.
     pub(super) incoming_tile: Mutex<Option<(i32, i32)>>,

@@ -20,6 +20,7 @@ mod shadow;
 mod shadow_plan;
 mod shadow_sweep;
 mod submit;
+pub(crate) mod windshield;
 
 pub(crate) use batch::DrawPlan;
 pub(crate) use ground::GroundPlan;
@@ -28,8 +29,9 @@ pub(crate) use headlamp_shadow::{
 };
 #[cfg(test)]
 pub(crate) use prepass::occlusion_reach;
+pub(crate) use setup::player_spot;
 #[cfg(test)]
-pub(crate) use setup::{glass_picture_needed, skin_out_of_sight};
+pub(crate) use setup::{glass_picture_needed, skin_out_of_sight, windshield_imperfections_uniform};
 pub(crate) use shadow::{CabinMotion, LampTiles};
 pub(crate) use shadow_plan::ShadowPlan;
 pub(crate) use shadow_sweep::SunSweep;
@@ -192,6 +194,8 @@ pub(crate) struct FrameCtx<'a> {
     pub dry: Option<crate::pipelines::dry::Look>,
     /// Rain without snow (`rainy_frame`).
     pub rainy: Option<crate::pipelines::dry::Look>,
+    /// Not Enhanced, and nothing but the day lights it (`simple_frame`).
+    pub simple: bool,
     pub masked_frame: bool,
     /// The classic pictures' window: the sun's glow drawn, its sight counted
     /// (lighting/sun_glow.rs).

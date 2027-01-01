@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (180624, 8360739344030065486)
+            (181011, 4782838594297603094)
         );
     }
 
@@ -551,16 +551,19 @@ mod tests {
     /// And the tufts leaf by leaf at their own place, from farther off.
     /// And no dark lines from the edges behind a part left out of the depth prepass.
     /// And the close shadow map beside a near one, the atlas no wider than the two.
+    /// And no shadow or occlusion code where a renderer never has them.
+    /// And no drop worked out under a fuller one.
+    /// And Vanilla+'s lamps and headlights on the snow, the headlight fading by `spot[3].w`.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (220685, 8091115509027149995));
+        assert_eq!((scene.len(), fnv1a(&scene)), (227133, 10880335476134483612));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (180624, 8360739344030065486)
+            (181011, 4782838594297603094)
         );
     }
 

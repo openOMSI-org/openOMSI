@@ -119,3 +119,83 @@ fn nobody_has_anything_where_people_carry_nothing() {
     pose(&p, &ty, &mut bones, &mut held, &heads, true, DT);
     assert!(held.drink.is_none() && bones == rest(&p));
 }
+
+#[test]
+fn everybody_has_a_mouth_in_front_of_the_neck() {
+    let (p, _, head) = drinker();
+    let bones = rest(&p);
+    let neck = bones[HEAD].transform_point3(p.ty.rig.head_pivot);
+    for head in [Some(&head), None] {
+        let (at, forward) = mouth(head, &p.ty, &bones);
+        assert!((0.03..0.16).contains(&(at - neck).length()), "{at}");
+        assert!((at - neck).dot(forward) > 0.03, "{forward}");
+    }
+}
+
+/// A head with its nose at 0.06 over the pivot, and something `worn` that reaches forward at
+/// (x, z).
+fn with_face(worn: impl Fn(f32, f32) -> Option<f32>, alpha: i32) -> HumanType {
+    let (p, ..) = drinker();
+    let mut ty = std::sync::Arc::into_inner(p.ty).unwrap();
+    let face = |x: f32, z: f32| {
+        let up = ((0.1 - z) / 0.04).clamp(0.0, 1.0) * ((z - 0.045) / 0.015).clamp(0.0, 1.0);
+        Some(0.06 - 6.0 * x * x + 0.025 * up * (1.0 - x.abs() / 0.015).max(0.0))
+    };
+    let mut mesh = |at: &dyn Fn(f32, f32) -> Option<f32>, alpha: i32| {
+        let mut data = omsi_geometry::MeshData::default();
+        const WIDE: i32 = 33;
+        for (row, column) in (0..50).flat_map(|r| (0..WIDE).map(move |c| (r, c))) {
+            let (x, z) = ((column - 16) as f32 * 0.005, row as f32 * 0.005 - 0.04);
+            let y = at(x, z);
+            let pivot = ty.rig.head_pivot;
+            data.positions
+                .push(pivot + Vec3::new(x, y.unwrap_or(-0.1), z));
+            if y.is_some() && column + 1 < WIDE && row < 49 && at(x, z + 0.005).is_some() {
+                let i = (row * WIDE + column) as u32;
+                let up = i + WIDE as u32;
+                data.indices.extend([i, i + 1, up, up, i + 1, up + 1]);
+            }
+        }
+        let (ear, crown) = (Vec3::new(0.075, -0.033, 0.072), Vec3::new(0.0, -0.033, 0.2));
+        let sides = [ear, ear.with_x(-ear.x), crown];
+        data.positions.extend(sides.map(|v| ty.rig.head_pivot + v));
+        data.ranges = vec![(0, data.indices.len() as u32, 0)];
+        let on_head = super::super::super::Influence {
+            n: 1,
+            slot: [HEAD as u8, 0, 0, 0],
+            weight: [1.0, 0.0, 0.0, 0.0],
+        };
+        ty.meshes.push(crate::human::HumanMesh {
+            skin: vec![on_head; data.positions.len()],
+            data,
+            materials: Vec::new(),
+            bones: Vec::new(),
+            alpha: vec![alpha],
+            morphs: Vec::new(),
+        });
+    };
+    mesh(&face, 0);
+    mesh(&worn, alpha);
+    ty
+}
+
+#[test]
+fn hair_and_hats_do_not_move_the_mouth() {
+    type Worn = fn(f32, f32) -> Option<f32>;
+    let fringe: Worn = |_, z| (0.1..0.16).contains(&z).then_some(0.1);
+    let peak: Worn = |x, z| (0.12..0.14).contains(&z).then_some(0.16 - 8.0 * x * x);
+    let visor: Worn = |x, z| (-0.03..0.14).contains(&z).then_some(0.12 - 4.0 * x * x);
+    for (what, worn, alpha) in [
+        ("nothing", (|_, _| None) as Worn, 0),
+        ("a fringe", fringe, 1),
+        ("a fringe of the face's own texture", fringe, 0),
+        ("a cap", peak, 0),
+        ("a visor", visor, 2),
+    ] {
+        let ty = with_face(worn, alpha);
+        let head = head_of(&ty).unwrap_or_else(|| panic!("{what}: no head"));
+        let mouth = head.mouth - ty.rig.head_pivot;
+        let lips = Vec3::new(0.0, 0.06, 0.06 - MOUTH_BELOW_NOSE * ty.rig.scale);
+        assert!(mouth.distance(lips) < 0.006, "{what}: {mouth}");
+    }
+}

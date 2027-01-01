@@ -82,6 +82,10 @@ final class DriveData {
             _ = try? Bridge.api("notes_save", ["key": key, "text": text])
         }
     }
+
+    func saveNotesNow() {
+        for key in saving.keys { _ = try? Bridge.api("notes_save", ["key": key, "text": notes[key] ?? ""]) }
+    }
 }
 
 struct NotesBox: View {

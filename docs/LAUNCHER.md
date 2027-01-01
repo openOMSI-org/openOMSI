@@ -6,13 +6,19 @@ and is the complete reference of every setting with its default.
 
 ## The window
 
-The menu on the left groups the pages:
+The menu on the left has one entry per subject. An entry with several pages shows them as tabs above
+the page:
 
-| Group | Pages |
+| Entry | Pages |
 | --- | --- |
-| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
-| **Content** | Mods, Plugins, Timetable, Add-ons |
-| **Options** | Settings, Controls, Setup |
+| **Home** | Home |
+| **Drive** | Drive |
+| **Career** | Career |
+| **Depot** | Depot, Companies |
+| **Multiplayer** | Servers, Friends |
+| **Running games** | Running games (only while a game runs, and for half an hour after it) |
+| **Content** | Mods, Plugins, Add-ons, Timetable |
+| **Settings** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
 
 The driver's **Profile** is at the foot of the menu. The arrow at the bottom collapses the menu to
@@ -353,7 +359,8 @@ They come from OMSI 2's `Tutorials` folder.
 
 **Help → Troubleshooting** has two tabs (phones have the Overview only):
 
-- **Overview**: problems by content (packs waiting for their bus, buses missing parts, map depot
+- **Overview**: what went wrong in the **last game**, as its log tells it, with a button for the
+  setting that helps and **Copy report**; problems by content (packs waiting for their bus, buses missing parts, map depot
   files, failed installs), with a fresh scan. **Disk cache and multiplayer downloads** shows
   their size, with **Clean to limits**, **Clear local cache…** and **Clear multiplayer
   downloads…** (close the games first; mods, saves and settings stay).
@@ -440,6 +447,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Volumetric fog (`volumetric_fog`) | Enhanced: fog you can see light in | on |
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
+| Breath in the cold (`cold_breath`) | below about 7 °C the breath of people outside shows within 25 m, thicker the colder it is | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
@@ -592,7 +600,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | --- | --- | --- |
 | Camera collisions (`camera_collision`) | outside view: objects stop the camera (the ground always does) | on |
 | Driver at the wheel (`driver`) | outside views | on |
-| Driver's character (`driver_character`) | who you are at the wheel and on foot, seen by the other players too: one of 58 of the high quality people, or the map's driver. Not on phones | the map's driver |
+| Driver's character (`driver_character`) | who you are at the wheel and on foot, seen by the other players too: one of 58 of the high quality people, a character from the map's `drivers.txt` or `humans.txt`, an installed `Humans` `.hum` file, or the map's driver | the map's driver |
 | Head tracking (`head_tracking`) | TrackIR / opentrack, natively | off |
 | Head tracking with (`head_tracking_source`) | Automatic, Tobii eye tracker, opentrack (UDP 4242) | Automatic |
 | Look further at the screen's edges (`tobii_edges`) | Tobii | off |
@@ -694,7 +702,8 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
 people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
-the people stay the content's own.
+the people stay the content's own. On Android the passengers are twelve of them, with smaller
+pictures and still faces, to spare the phone's memory.
 
 **Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
 a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk
@@ -852,7 +861,8 @@ version and the kind of system, nothing else; no addresses are kept. A dedicated
 counted.
 
 **Crash reports.** The launcher asks once whether to send them (on the last page of the first start, or in a window if you played before), and sends nothing before you say yes.
-After that, a game that ended on an error sends a short report: where the program failed, the
+After that, a game that ended on an error sends a short report: where the program failed (for a crash outside openOMSI's own code, the file
+name of the program part it was in, such as the graphics driver's), on a phone the reason the system gives, the
 version, the system, the graphics card and driver, the memory, the graphics preset, the map and the
 bus (their folder names), and how long the game ran. A game that ended well sends nothing. **See
 exactly what is sent** shows the reports that wait, or an example from this computer. Your files,

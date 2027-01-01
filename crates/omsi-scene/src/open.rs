@@ -31,7 +31,9 @@ impl<T: Clone> OnceByKey<T> {
 
 impl World {
     pub fn open(root: &Path, global_cfg: &Path, date: i32) -> Result<World> {
-        World::open_as(root, global_cfg, date, true)
+        let world = World::open_as(root, global_cfg, date, true)?;
+        world.read_traffic_lists();
+        Ok(world)
     }
 
     /// [`World::open`] for a preview: a map being driven keeps its grid, its side of the
@@ -281,9 +283,12 @@ impl World {
                 // (the fonts' sheets and the vehicles' bitmaps are read through it; a world
                 // opened by a test or a tool has not been through `run`)
                 super::host::install_sim_decoder();
-                Arc::new(Mutex::new(omsi_sim::texttex::FontLibrary::new(root)))
+                let fonts = Arc::new(Mutex::new(omsi_sim::texttex::FontLibrary::new(root)));
+                // (the first sign with a text waits for every font file: read while the shaders compile)
+                let warmed = fonts.clone();
+                rayon::spawn(move || warmed.lock().warm());
+                fonts
             },
-            fonts_warmed: std::sync::Once::new(),
             night_slots: Mutex::new(Vec::new()),
             night_modes: Mutex::new(Vec::new()),
             static_coronas: Mutex::new(Vec::new()),
@@ -295,6 +300,7 @@ impl World {
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),
             tile_state: Mutex::new(HashMap::new()),
+            leaving: Mutex::new(HashMap::new()),
             incoming_tile: Mutex::new(None),
             seeded: Mutex::new(Default::default()),
             gpu: Mutex::new(GpuCache::default()),

@@ -69,6 +69,11 @@ omsi.on("object_gone", function(id) state[id] = nil end)
 | `[lua_script]` | Path of a `.lua` or `.oop` file, relative to the `.sco`. Repeat the block for more scripts. | None |
 | `[lua_range]` | How close the camera must be for the script to run, in m. At most 800. | 250 (also for 0) |
 | `[lua_rate]` | How many times per second the script's frame runs | Every game frame (also for 0) |
+| `[openomsi_use]` | What a player on foot can do here. Three lines: the text, how near they stand (m, at most 5), and the game's page it opens: `shifts` for the shifts of their company, `-` for none | None |
+
+Beside an object with `[openomsi_use]` the game shows the text, and the key G (on a phone the
+*Use* button) gives its scripts an `object_click` whose event is `use`. The object needs a
+`[lua_script]`. The coffee machine of the map *openOMSI Depot* is an example.
 
 ## How it runs
 
@@ -85,7 +90,7 @@ omsi.on("object_gone", function(id) state[id] = nil end)
 |---|---|---|
 | `object_init` | `id, type, x, y, z, heading` | An object comes into range for the first time |
 | `object_frame` | `id, dt` | Every frame (or at `[lua_rate]`) while the object is in range. `dt` is the game time since its last frame. |
-| `object_click` | `id, event` | The player clicks a mesh of the object that has a `[mouseevent]` |
+| `object_click` | `id, event` | The player clicks a mesh of the object that has a `[mouseevent]`, or uses the object on foot (`use`) |
 | `object_gone` | `id` | The object leaves the range or is unloaded |
 
 `heading` is in compass degrees: north 0, east 90.

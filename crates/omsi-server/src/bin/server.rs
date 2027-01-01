@@ -115,7 +115,12 @@ fn main() -> Result<()> {
     // The map and its .sco entrypoint objects may live in an overlay.
     if let Some(content) = omsi_cfg::content_dir() {
         match omsi_cfg::ensure_content_layout(&content) {
-            Ok(()) => omsi_cfg::add_content_root(content.clone()),
+            Ok(()) => {
+                for r in omsi_cfg::mount_mod_dirs(&content) {
+                    log::info!("mod folder: {}", r.display());
+                }
+                omsi_cfg::add_content_root(content.clone());
+            }
             Err(error) => log::warn!("content folder {}: {error}", content.display()),
         }
     }

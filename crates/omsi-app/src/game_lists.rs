@@ -72,6 +72,8 @@ pub(crate) enum ListKind {
     Spots,
     /// The map's driving exercises (#5334).
     Exercises,
+    /// The shifts the player has in the companies they share with others.
+    CompanyShifts,
     /// Events near a stop (#5340).
     CrowdEvents,
     /// Help after a breakdown (#5335).
@@ -743,6 +745,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         ListKind::CrowdEvents => out = crate::app_impl::events::rows(app),
         ListKind::DepartureCheck => out = crate::app_impl::departure_check::rows(app),
         ListKind::Breakdown => out = crate::app_impl::breakdown::rows(app),
+        ListKind::CompanyShifts => out = crate::app_impl::company_shifts::rows(app),
         ListKind::PlaceMaker => out = place_list::rows(app),
         ListKind::PlaceLivery(bus) => out = list_rows::paints(app, bus),
         ListKind::PlaceHof(bus, _) => out = list_rows::place_depot_files(app, bus),
@@ -1049,6 +1052,7 @@ pub(crate) fn menu_extras(
         ListKind::Exercises => (MenuKind::List, head("Driving exercises..."), None),
         ListKind::DepartureCheck => (MenuKind::List, head("Departure check"), None),
         ListKind::Breakdown => (MenuKind::List, head("Call the control centre..."), None),
+        ListKind::CompanyShifts => (MenuKind::Options, head("Company shifts..."), None),
         ListKind::Replays => (MenuKind::List, head("Saved replays..."), None),
         ListKind::CrowdEvents => (MenuKind::List, head("Events at stops..."), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),
@@ -1183,6 +1187,10 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             crate::app_impl::breakdown::run(app, arg);
             None
         }
+        ListKind::CompanyShifts => {
+            crate::app_impl::company_shifts::run(app, arg);
+            Some(ListKind::CompanyShifts)
+        }
         ListKind::Drivers => {
             switch_driver(app, arg);
             Some(ListKind::Drivers)
@@ -1230,7 +1238,12 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             None
         }
         ListKind::SwitchTo => {
-            if let Ok(k) = arg.trim().parse::<usize>() {
+            if verb == "switchai" {
+                if let Ok(id) = arg.trim().parse::<u64>() {
+                    app.close_game_menu();
+                    crate::game_panels::take_control::ask(app, id);
+                }
+            } else if let Ok(k) = arg.trim().parse::<usize>() {
                 app.close_game_menu();
                 app.switch_vehicle_to(k);
             }

@@ -43,7 +43,7 @@ pub(crate) fn trim_fleet(
 ) {
     keep.extend(
         traffic
-            .random_sets()
+            .standing_sets()
             .into_iter()
             .map(|(t, s)| (t.def.path.clone(), s)),
     );

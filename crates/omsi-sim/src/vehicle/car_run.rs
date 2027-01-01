@@ -974,8 +974,33 @@ impl CarRun {
         true
     }
 
-    /// The car's own string variable `name` (one its program declares).
+    /// The slot of `name`, from now on the car's own and never the leading vehicle's.
+    pub(super) fn claim_var(&mut self, name: &str) -> VarId {
+        let key = name.to_ascii_lowercase();
+        let slot = self.names.get(&key).copied().unwrap_or_else(|| {
+            let slot = self.state.vars.len() as VarId;
+            self.state.vars.push(0.0);
+            Arc::make_mut(&mut self.names).insert(key, slot);
+            slot
+        });
+        let at = slot as usize;
+        if self.local.len() <= at {
+            self.local.resize(at + 1, false);
+        }
+        if !self.local[at] {
+            self.local[at] = true;
+            self.state.vars[at] = 0.0;
+            self.lead_len = None;
+        }
+        slot
+    }
+
+    /// The car's own string variable `name` (one its program declares); none with
+    /// `[scriptshare]`, whose strings are the leading vehicle's.
     pub fn get_str(&self, name: &str) -> Option<&str> {
+        if self.script_share {
+            return None;
+        }
         let slot = self.prog.str_var(name)?;
         self.state.str_vars.get(slot as usize).map(String::as_str)
     }

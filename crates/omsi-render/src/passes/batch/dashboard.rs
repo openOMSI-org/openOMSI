@@ -75,7 +75,7 @@ impl Inside {
         &self,
         scene: &Scene,
         f: &FrameCtx,
-        (dirt, look, unlit): (&DirtReach, Look, bool),
+        (dirt, look, unlit): (&DirtReach, Look, UnlitSet),
         list: &mut Vec<u32>,
         cab: &mut Vec<DrawItem>,
     ) -> Sharp {
@@ -90,6 +90,10 @@ impl Inside {
             &mut solid,
             &mut people,
         );
+        let cab_pipe = |d: &DrawItem| {
+            let material = &scene.materials[d.material as usize];
+            dashboard_pipe(d.pipe).map_or(d.pipe, |p| p | cab_code(unlit, material))
+        };
         solid.sort_by(|a, b| {
             let cutout = |d: &DrawItem| pipe_kind(d.pipe) != PIPE_OPAQUE;
             let away = |d: &DrawItem| self.entries[&d.entry].0;
@@ -100,7 +104,7 @@ impl Inside {
             d.pipe = dashboard_depth_pipe(d.pipe);
         }
         for d in &mut solid {
-            d.pipe = dashboard_pipe(d.pipe).unwrap_or(d.pipe);
+            d.pipe = cab_pipe(d);
         }
         // the bus's own wait in `cab`: what is left is the people's hair and glasses
         people.retain(|i| scene.instances[*i].origin != self.bus);
@@ -109,7 +113,7 @@ impl Inside {
             scene,
             people.into_iter().map(|i| (0, 0.0, i)).collect(),
             f.exclude_texture,
-            false,
+            &|_| false,
             dirt,
             look,
             unlit,
@@ -118,7 +122,7 @@ impl Inside {
             &mut Vec::new(),
         );
         for d in &mut blended {
-            d.pipe = dashboard_pipe(d.pipe).unwrap_or(d.pipe);
+            d.pipe = cab_pipe(d);
         }
         cab.retain_mut(|d| {
             let u = &scene.materials[d.material as usize].uniform;
@@ -126,11 +130,11 @@ impl Inside {
             let film = u.emissive[3] > 1.5 || u.wipe_bounds[2] != 0.0;
             if film || large && (u.is_glass_pane() || u.params2[1] > 0.0) {
                 if dry_glass_slot(d.pipe) && !f.reflection_frame {
-                    d.pipe = dashboard_pipe(d.pipe).unwrap_or(d.pipe);
+                    d.pipe = cab_pipe(d);
                 }
                 return true;
             }
-            d.pipe = dashboard_pipe(d.pipe).unwrap_or(d.pipe);
+            d.pipe = cab_pipe(d);
             blended.push(*d);
             false
         });

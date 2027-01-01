@@ -15,11 +15,11 @@ if errorlevel 1 (
   echo Install Rust from https://rustup.rs using the MSVC toolchain, then run this script again.
   exit /b 1
 )
-cargo build --locked --release --target %TARGET% -p omsi-app -p omsi-launcher-core
+cargo build --locked --release --target %TARGET% -p omsi-app
 if errorlevel 1 goto :failed
 if not exist "dist\windows" mkdir "dist\windows"
 copy /y "target\%TARGET%\release\openomsi.exe" "dist\windows\openomsi.exe" >nul || goto :failed
-copy /y "target\%TARGET%\release\openomsi-launcher.exe" "dist\windows\openomsi-launcher.exe" >nul || goto :failed
+if exist "dist\windows\openomsi-launcher.exe" del "dist\windows\openomsi-launcher.exe"
 rustup target add i686-pc-windows-msvc || goto :failed
 set "CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static"
 cargo build --locked --release --target i686-pc-windows-msvc -p omsi-plugin --bin omsi-plugin-host

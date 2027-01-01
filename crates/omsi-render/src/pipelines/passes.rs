@@ -170,6 +170,7 @@ fn take(made: &mut impl Iterator<Item = Made>, scene: &str, studio: bool) -> Pas
             (Some(seen), Some(all)) => Some([seen, all]),
             _ => None,
         },
+        prefill: None,
         weather: Default::default(),
         unlit: Vec::new(),
         dashboard: Vec::new(),
@@ -333,11 +334,16 @@ impl PassKit<'_> {
             rt_gbuf(),
             &mut jobs,
         );
-        take(
+        let pass = take(
             &mut compile(self.device, jobs).into_iter(),
             scene,
             self.studio,
-        )
+        );
+        PassPipelines {
+            prefill: super::scene::plain_prefill()
+                .then(|| super::scene::prefill(self.device, self.scene, self.msaa, HDR_FORMAT)),
+            ..pass
+        }
     }
 
     pub(crate) fn build(
@@ -529,6 +535,21 @@ mod tests {
         assert_eq!(of(true, true), "fs_main");
         if !sixteen_texture_units() {
             assert_eq!(of(true, false), "fs_enhanced_plain");
+        }
+    }
+
+    /// What `parallel::one_of_each_first` relies on.
+    #[test]
+    fn the_compiled_slots_come_in_fours_of_one_shader_code() {
+        for scene in ["fs_main", "fs_enhanced", "fs_vanilla_reflections"] {
+            for plain in [false, true] {
+                for i in 0..SceneBase::PIPELINES {
+                    let first = i & !3;
+                    assert_eq!(own_shader(i, plain, scene), own_shader(first, plain, scene));
+                    assert_eq!(pipe_kind(i as u8), pipe_kind(first as u8));
+                    assert_eq!(dry_glass_slot(i as u8), dry_glass_slot(first as u8));
+                }
+            }
         }
     }
 

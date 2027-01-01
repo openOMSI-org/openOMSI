@@ -86,6 +86,23 @@ struct PhotoLayer: View {
     }
 }
 
+/// The chosen map's own picture; it is small (370 x 280 in OMSI 2), so sharp over a blurred one.
+struct MapCover: View {
+    var image: CGImage
+
+    var body: some View {
+        Color.clear
+            .overlay { Image(decorative: image, scale: 1).resizable().scaledToFill().blur(radius: 18, opaque: true).brightness(-0.15) }
+            .overlay(alignment: .trailing) {
+                Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.35)], startPoint: .leading, endPoint: .trailing) }
+            }
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 struct PhotoCredit: View {
     @State private var photos = Photos.shared
 

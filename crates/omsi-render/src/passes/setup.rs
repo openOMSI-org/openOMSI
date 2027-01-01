@@ -292,12 +292,11 @@ impl Renderer {
         // Rain reflections belong to all graphics modes. Classic shading uses the same
         // scene/mask targets, then presents their linear colour without Enhanced grading.
         let puddles_wanted = with_overlays
-            && self.puddles.is_some()
             && self.options.reflections
             && self.options.puddle_reflections
             && lighting.puddles > 0
             && lighting.wetness * (1.0 - lighting.snow.clamp(0.0, 1.0)) > 0.05
-            && scene.materials.iter().any(|m| m.uniform.params2[2] > 0.0)
+            && self.puddles.as_ref().is_some_and(|p| p.some_water(scene))
             && debug_view() == 0.0
             && !env.no_puddle_reflections;
         // (asked for by every classic picture, so that it is there when the rain comes)
@@ -507,6 +506,7 @@ impl Renderer {
             reflection_frame,
             dry: crate::pipelines::dry::dry_frame(lighting, enhanced),
             rainy: crate::pipelines::dry::rainy_frame(lighting, enhanced),
+            simple: !enhanced && simple_frame(lighting, &scene.lights),
             masked_frame,
             grid,
             lamp_shadows,
@@ -642,6 +642,19 @@ impl Renderer {
                 lighting.fog_color,
             ]);
         let skin_out_of_sight = skin_out_of_sight(camera.position, lighting);
+        let inside_b = match lighting.inside {
+            Some((_, h, bb)) => {
+                let bb = lighting.inside_glass.unwrap_or(bb);
+                [
+                    (h as f32).to_radians().cos(),
+                    bb[0] * 0.5,
+                    bb[1] * 0.5,
+                    bb[2] * 0.5,
+                ]
+            }
+            None => [1.0, 0.0, 0.0, 0.0],
+        };
+        let glass = glass_uniform(lighting);
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
@@ -748,18 +761,7 @@ impl Renderer {
                 }
                 None => [0.0; 4],
             },
-            inside_b: match lighting.inside {
-                Some((_, h, bb)) => {
-                    let bb = lighting.inside_glass.unwrap_or(bb);
-                    [
-                        (h as f32).to_radians().cos(),
-                        bb[0] * 0.5,
-                        bb[1] * 0.5,
-                        bb[2] * 0.5,
-                    ]
-                }
-                None => [1.0, 0.0, 0.0, 0.0],
-            },
+            inside_b,
             inside_c: match lighting.inside {
                 Some(v @ (_, _, bb)) => {
                     let block = !f.env.no_own_vehicle_lamp_block
@@ -845,9 +847,16 @@ impl Renderer {
                 lighting.road_glare.clamp(0.0, 2.0),
                 lighting.air_temp.clamp(-40.0, 45.0),
             ],
-            glass: glass_uniform(lighting),
-            spot: classic_spot(&scene.lights, ro),
+            glass,
+            spot: {
+                let mut spot = classic_spot(&scene.lights, ro);
+                if !lighting.classic {
+                    spot[3][3] = vanilla_plus_range(spot[3][3]);
+                }
+                spot
+            },
             ground: ground_uniform(lighting, camera.position),
+            windshield: super::windshield::windshield_pattern(glass[3], inside_b),
         }
     }
 
@@ -1032,6 +1041,14 @@ impl Renderer {
     }
 }
 
+pub(crate) fn windshield_imperfections_uniform(amount: f32, seed: u32) -> f32 {
+    if amount > 0.001 {
+        1.0 + (seed % 1024) as f32
+    } else {
+        0.0
+    }
+}
+
 /// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
 /// panes, how far its defroster has cleared the windscreen, and whether it holds snow.
 fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
@@ -1040,7 +1057,10 @@ fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
         lighting.glass_frost.clamp(0.0, 1.0),
         lighting.glass_defrost.clamp(0.0, 1.0),
         f32::from(frozen),
-        0.0,
+        windshield_imperfections_uniform(
+            lighting.windshield_imperfections,
+            lighting.windshield_imperfections_seed,
+        ),
     ]
 }
 
@@ -1059,6 +1079,16 @@ fn ground_uniform(lighting: &Lighting, eye: DVec3) -> [f32; 4] {
     ]
 }
 
+/// The player's `[spotlight]` while it is on.
+pub(crate) fn player_spot(
+    lights: &[crate::PointLight],
+) -> Option<(&crate::PointLight, crate::D3dSpot)> {
+    lights.iter().find_map(|l| {
+        let s = l.d3d_spot?;
+        (s.player && l.mode == crate::LightMode::Vanilla && l.intensity > 0.0).then_some((l, s))
+    })
+}
+
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot
 /// (the scene gives the player's alone, as Omsi.exe lights the road by it alone, 0x708acc);
 /// none while it is off or in a frame without a player's vehicle.
@@ -1066,11 +1096,7 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
     // Omsi.exe's coarse vertices spread the usual 70 degree cone over the whole road; lit per
     // pixel from a lamp at the bus's face it is a strip narrower than the lane.
     const OUTER_COS_AT_MOST: f32 = 0.6428; // half of 100 degrees
-    let spot = lights.iter().find_map(|l| {
-        let s = l.d3d_spot?;
-        (s.player && l.mode == crate::LightMode::Vanilla && l.intensity > 0.0).then_some((l, s))
-    });
-    let Some((l, s)) = spot else {
+    let Some((l, s)) = player_spot(lights) else {
         return [[0.0; 4]; 4];
     };
     let at = (l.position - ro).as_vec3();
@@ -1086,8 +1112,13 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
             c[2] * l.intensity,
             l.cone[0],
         ],
-        [source.x, source.y, source.z, 0.0],
+        [source.x, source.y, source.z, s.range],
     ]
+}
+
+/// OMSI 2's low beam, range 100, fades out some 15 m ahead of the bus.
+fn vanilla_plus_range(declared: f32) -> f32 {
+    declared.max((2.0 * declared).min(200.0))
 }
 
 impl Renderer {
@@ -1138,7 +1169,7 @@ mod tests {
         let p = (face - origin).as_vec3();
         let s = (source - origin).as_vec3();
         assert_eq!(spot[0], [p.x, p.y, p.z, 100.0]);
-        assert_eq!(spot[3], [s.x, s.y, s.z, 0.0]);
+        assert_eq!(spot[3], [s.x, s.y, s.z, 100.0]);
         assert_eq!(spot[2], [0.5, 0.45, 0.4, 0.95]);
         let d = direction.normalize_or_zero();
         assert_eq!(spot[1], [d.x, d.y, d.z, 0.6428]);
@@ -1146,6 +1177,19 @@ mod tests {
         let shift = DVec3::new(512.0, -256.0, 16.0);
         let moved = classic_spot(&[lamp], origin + shift);
         assert!((Vec3::from_slice(&moved[3]) - (s - shift.as_vec3())).length() < 1e-4);
+    }
+
+    #[test]
+    fn vanilla_plus_doubles_a_spot_range_up_to_200() {
+        for (declared, reach) in [
+            (0.0, 0.0),
+            (10.0, 20.0),
+            (100.0, 200.0),
+            (150.0, 200.0),
+            (500.0, 500.0),
+        ] {
+            assert_eq!(vanilla_plus_range(declared), reach);
+        }
     }
 
     #[test]

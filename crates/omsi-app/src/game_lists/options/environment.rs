@@ -186,6 +186,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "ai_varied_days" => s.ai_varied_days,
         "player_collisions" => s.player_collisions,
         "tyre_dust" => s.tyre_dust,
+        "cold_breath" => s.cold_breath,
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
@@ -202,6 +203,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "notes_tickets_right" => s.notes_tickets_right,
         "notes_change" => s.notes_change,
         "window_frost" => s.window_frost,
+        "windshield_imperfections" => s.windshield_imperfections,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
         "driving_motion_blur" => s.driving_motion_blur,
@@ -264,6 +266,10 @@ pub(super) fn toggle_set_more(
         "player_collisions" => {
             app.settings.player_collisions = on;
             Some(("player_collisions", bit))
+        }
+        "cold_breath" => {
+            app.settings.cold_breath = on;
+            Some(("cold_breath", bit))
         }
         "tyre_dust" => {
             app.settings.tyre_dust = on;
@@ -357,6 +363,10 @@ pub(super) fn toggle_set_more(
         "window_frost" => {
             app.settings.window_frost = on;
             Some(("window_frost", bit))
+        }
+        "windshield_imperfections" => {
+            app.settings.windshield_imperfections = on;
+            Some(("windshield_imperfections", bit))
         }
         "moving_tree_shadows" => {
             app.settings.moving_tree_shadows = on;

@@ -75,6 +75,9 @@ fn android_main(app: AndroidApp) {
         }
     }
     init_log();
+    let ends = system_ends();
+    crate::launcher::driver_guard::settle(&ends);
+    omsi_platform::crash_reports::set_system_ends(ends);
     rescue_update();
     // the content folder (mods, archives, screenshots): on the shared storage when the
     // app may write there, else in the app's own folder on it
@@ -488,6 +491,7 @@ impl ApplicationHandler for Shell {
         // `previous_run_crash`, and the bus whose preview is being read)
         log::info!("app in the background");
         crate::launcher::placing::clear_placing_mark();
+        crate::launcher::driver_guard::clear_mark();
         if let Some(g) = self.game.as_mut() {
             g.suspended(event_loop);
         }
@@ -758,6 +762,51 @@ fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> 
     }
     std::mem::forget(activity);
     r.ok()
+}
+
+/// How Android says the app's last processes ended (`ApplicationExitInfo`, since Android 11).
+#[rustfmt::skip]
+fn system_ends() -> Vec<omsi_platform::crash_reports::SystemEnd> {
+    if prop("ro.build.version.sdk").parse::<u32>().unwrap_or(0) < 30 {
+        return Vec::new();
+    }
+    with_activity(|env, activity| {
+        let service = env.new_string("activity")?;
+        let manager = env.call_method(activity, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &[(&service).into()])?.l()?;
+        let none = jni::objects::JObject::null();
+        let list = env.call_method(&manager, "getHistoricalProcessExitReasons", "(Ljava/lang/String;II)Ljava/util/List;", &[(&none).into(), 0.into(), 0.into()])?.l()?;
+        let mut ends = Vec::new();
+        for i in 0..env.call_method(&list, "size", "()I", &[])?.i()? {
+            ends.push(env.with_local_frame(8, |env| -> jni::errors::Result<_> {
+                let end = env.call_method(&list, "get", "(I)Ljava/lang/Object;", &[i.into()])?.l()?;
+                let pid = env.call_method(&end, "getPid", "()I", &[])?.i()? as u32;
+                let ended = env.call_method(&end, "getTimestamp", "()J", &[])?.j()? as u64 / 1000;
+                let reason = env.call_method(&end, "getReason", "()I", &[])?.i()?;
+                let status = env.call_method(&end, "getStatus", "()I", &[])?.i()?;
+                let (harmless, why) = end_reason(reason, status);
+                let signal = (matches!(reason, 2 | 5) && (1..=64).contains(&status)).then_some(status);
+                Ok(omsi_platform::crash_reports::SystemEnd { pid, ended, harmless, signal, why })
+            })?);
+        }
+        Ok(ends)
+    }).unwrap_or_default()
+}
+
+/// `ApplicationExitInfo.REASON_*`: whether nobody is to blame, and the words for the report.
+fn end_reason(reason: i32, status: i32) -> (bool, &'static str) {
+    match reason {
+        1 => (status == 0, "exit of its own"),
+        2 => (false, "ended by a signal"),
+        3 => (false, "low memory"),
+        4 => (false, "java crash"),
+        5 => (false, "native crash"),
+        6 => (false, "not responding"),
+        7 => (false, "failed to start"),
+        9 => (false, "excessive resource usage"),
+        // (a permission changed, closed by the player, the user stopped, the app updated)
+        8 | 10 | 11 | 15 | 16 => (true, "closed"),
+        _ => (false, "other reason"),
+    }
 }
 
 #[rustfmt::skip]
