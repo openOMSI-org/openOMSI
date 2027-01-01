@@ -124,14 +124,10 @@ pub(crate) fn set_weather(app: &mut App, c: &op::WeatherChange) -> Result<(), St
                 w.precip[1] = (r.clamp(0.0, 1.0) * 255.0).round();
             }
             if let Some(v) = c.snow_cover {
-                w.snow = v;
-                w.snow_lying = None;
+                w.set_snow(v);
             }
             if let Some(v) = c.snow_on_road {
-                w.snow_on_road = v;
-                w.snow_lying = w
-                    .snow_lying
-                    .map(|(ground, _)| (ground, f32::from(u8::from(v))));
+                w.set_snow_on_road(v);
             }
         });
     }

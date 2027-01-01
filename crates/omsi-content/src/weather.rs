@@ -115,6 +115,19 @@ impl Weather {
         }
     }
 
+    /// Snow set by hand: all of it or none.
+    pub fn set_snow(&mut self, on: bool) {
+        self.snow = on;
+        self.snow_lying = None;
+    }
+
+    pub fn set_snow_on_road(&mut self, on: bool) {
+        self.snow_on_road = on;
+        if let Some((_, roads)) = &mut self.snow_lying {
+            *roads = f32::from(u8::from(on));
+        }
+    }
+
     pub fn road_snow_cover(&self) -> f32 {
         self.snow_lying
             .map_or(f32::from(u8::from(self.snow_on_road)), |(_, roads)| roads)
@@ -402,6 +415,28 @@ mod owt_tests {
 
     fn parse(text: &str) -> Weather {
         Weather::parse(&omsi_cfg::CfgFile::from_str("x.owt", text))
+    }
+
+    #[test]
+    fn snow_switched_off_by_hand_leaves_bare_ground() {
+        let natural = Weather {
+            snow: true,
+            snow_on_road: true,
+            snow_lying: Some((1.0, 1.0)),
+            ..Default::default()
+        };
+        let mut w = natural.clone();
+        w.set_snow_on_road(false);
+        assert_eq!((w.snow_cover(), w.road_snow_cover()), (1.0, 0.0));
+        w.set_snow(false);
+        assert_eq!((w.snow_cover(), w.road_snow_cover()), (0.0, 0.0));
+        let mut thawing = Weather {
+            snow: false,
+            snow_lying: Some((0.5, 0.2)),
+            ..natural
+        };
+        thawing.set_snow(false);
+        assert_eq!(thawing.snow_cover(), 0.0);
     }
 
     #[test]
