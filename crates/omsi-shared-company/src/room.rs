@@ -14,7 +14,9 @@ const SAY_EVERY: Duration = Duration::from_secs(60);
 const STALE: u64 = 20;
 const GOODBYE: Duration = Duration::from_secs(2);
 
-static KEPT: OnceLock<Mutex<Option<(Sender<()>, JoinHandle<()>)>>> = OnceLock::new();
+type Keeper = (Sender<()>, JoinHandle<()>);
+
+static KEPT: OnceLock<Mutex<Option<Keeper>>> = OnceLock::new();
 
 /// Whether this game was started into its company's room.
 pub fn is_kept() -> bool {
