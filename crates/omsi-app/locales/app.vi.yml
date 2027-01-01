@@ -4767,6 +4767,7 @@
 "No map found": "Không tìm thấy bản đồ"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Không có mods. Chọn một thư mục hoặc một lưu trữ ở bên phải, hoặc thả một trong số đó vào cửa sổ."
 "No preview of this bus": "Không có bản xem trước của xe buýt này"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Trình điều khiển đồ họa đã làm dừng bản xem trước. Chọn API đồ họa khác trong Cài đặt để thử lại."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Không có đài phát thanh (xem ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Không có chỗ trên đĩa cho mô hình dịch"
 "No route numbers in the depot file or the timetable": "Không có số tuyến đường trong tệp kho hoặc lịch trình"

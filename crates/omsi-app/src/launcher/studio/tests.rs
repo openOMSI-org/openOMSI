@@ -112,3 +112,14 @@ fn no_gpu() -> Gpu {
         mesh_pages: false,
     }
 }
+
+#[test]
+fn only_a_preview_left_out_for_its_driver_is_said_so() {
+    let (mut s, _ends) = studio(RenderOptions::default());
+    s.error = Some("no driver".into());
+    assert!(!s.left_out());
+    s.error = Some(LEFT_OUT.into());
+    assert!(s.left_out());
+    s.retry();
+    assert!(!s.left_out());
+}

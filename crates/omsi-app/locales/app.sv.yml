@@ -1825,6 +1825,7 @@
 "Choose a bus on the left": "Välj en buss till vänster"
 "Preparing the preview…": "Förbereder förhandsvisningen…"
 "No preview of this bus": "Ingen förhandsvisning av denna buss"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Grafikdrivrutinen stoppade förhandsvisningen. Välj ett annat Grafik-API i Inställningar för att försöka igen."
 "Drag to turn, scroll to zoom": "Dra för att rotera, rulla för att zooma"
 "Reading the keys…": "Läser in tangenterna…"
 "Reset to defaults": "Återställ standardvärden"
