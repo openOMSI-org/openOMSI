@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **People's breath shows in the cold**: below about 7 °C small clouds rise from the mouths of the people near
+  you, thicker the colder it is. *Breath in the cold* in the graphics settings turns it off; on phones it is off
+  at first.
 - **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
   is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
   button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.
