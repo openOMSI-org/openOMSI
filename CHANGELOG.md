@@ -1070,6 +1070,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cars no longer stand nose to nose where a road narrows**: where a planter or an island leaves room for one car
+  only, two AI cars drove in from both sides and blocked the road. The one that comes second now waits before it.
 - **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
   whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
   picture now darkens only a little.

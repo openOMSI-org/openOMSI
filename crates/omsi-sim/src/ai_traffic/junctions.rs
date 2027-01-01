@@ -664,6 +664,9 @@ impl TrafficSim {
     pub fn junction_ahead(&self, way: &[(usize, f32)]) -> Option<Junction> {
         let has = |l: usize| !self.net.crossings[l].is_empty() || !self.net.walks[l].is_empty();
         let object = |l: usize| {
+            if self.net.is_narrow(l) {
+                return Some(((0, 0), i64::MIN));
+            }
             self.net.lanes[l]
                 .key
                 .filter(|_| self.net.lanes[l].source == 2)

@@ -69,6 +69,8 @@ mod manners_tests;
 pub mod mirror;
 pub mod model;
 pub mod motorway;
+#[cfg(test)]
+mod narrows_tests;
 pub mod obstacles;
 pub mod overtake;
 #[cfg(test)]
