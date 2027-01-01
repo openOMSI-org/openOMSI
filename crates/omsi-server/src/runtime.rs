@@ -1260,7 +1260,7 @@ fn run(
             if let Some(timetable) = schedule.as_ref() {
                 omsi_lan::gateway::update_server_ai_buses(&timetable.sim.ai_bus_rows(&sim.traffic));
             }
-            omsi_lan::game::mind_kept(net.session(), "");
+            omsi_lan::game::buses::mind_kept(net.session(), "");
             admin::publish_status(
                 net.session_mut(),
                 &mut admin_state,
