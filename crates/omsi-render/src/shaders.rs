@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (181011, 4782838594297603094)
+            (181827, 9679213198113125769)
         );
     }
 
@@ -339,6 +339,18 @@ mod tests {
             wet_at < sheen_at && sheen_at < return_at,
             "the mirror must be wetted before its early return"
         );
+    }
+
+    /// A wet road's film of water is smooth in the road's hollows and wheel tracks only. Smooth
+    /// all over, every lamp lay on the whole road as on ice.
+    #[test]
+    fn wet_road_film_is_smooth_in_hollows_only() {
+        let shader = super::ENHANCED.replace("\r\n", "\n");
+        assert!(shader.contains("mix(mix(0.36, 0.24, film_closed) + stir, 0.16, puddle)"));
+        assert!(shader.contains("mix(max(rough, 0.2), film_rough, wet_road), wet_only);"));
+        assert!(shader.contains("smoothstep(0.2, 0.85, puddle_broad * 1.6667)"));
+        assert!(super::SCENE.contains("puddle_broad = broad;"));
+        assert!(shader.contains("+ 0.3 * worn)"));
     }
 
     /// The wet film is for a vehicle's outside, not its panes, the ground, or a slot
@@ -560,10 +572,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (227133, 10880335476134483612));
+        assert_eq!((scene.len(), fnv1a(&scene)), (227307, 12471654229188803358));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (181011, 4782838594297603094)
+            (181827, 9679213198113125769)
         );
     }
 

@@ -13,6 +13,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*
   gives you a short summary for Discord or GitHub. When no answer helps, *Report on GitHub* opens an issue with
   the report and the end of the log already in it. The message after a crash leads there too.
+- **Wet roads at night no longer look like ice** (Enhanced): the lamps shine in the road's hollows and wheel
+  tracks instead of over the whole road, the wet asphalt between is dark, and a damp road darkens before it shines.
 - **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
   at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
   its own blue lights or siren uses those. In a shared session the other players see and hear it too.
