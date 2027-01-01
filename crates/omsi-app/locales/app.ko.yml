@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "거울에 비친 화면의 선명도와 그리는 빈도"
 "Graphics style": "그래픽 스타일"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "“기본”은 OMSI 2와 같은 모습이며 가장 빠릅니다. “향상”은 새로운 빛, 하늘, 반사를 갖추고 그래픽 카드를 더 많이 사용합니다"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "계단처럼 보이는 가장자리를 부드럽게 합니다. 값이 높을수록 깔끔하지만 프레임이 낮아집니다"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "화면의 선명도. 값이 낮을수록 흐려지지만 프레임이 높아집니다"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "보이는 거리. 멀수록 메모리를 쓰고 프레임이 낮아집니다. 다음 게임 실행부터 적용"
+"The size of the window when the game is not fullscreen; from the next start of the game": "전체 화면이 아닐 때의 창 크기. 다음 게임 실행부터 적용"
+"Keeps the picture from tearing by waiting for the screen": "화면을 기다려 화면이 찢어져 보이는 것을 막습니다"

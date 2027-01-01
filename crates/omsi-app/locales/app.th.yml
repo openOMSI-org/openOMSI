@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "ความคมชัดของภาพในกระจกและความถี่ในการวาด"
 "Graphics style": "สไตล์กราฟิก"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "“ดั้งเดิม” ดูเหมือน OMSI 2 และเร็วที่สุด “ปรับปรุง” มีแสง ท้องฟ้า และเงาสะท้อนแบบใหม่ และใช้การ์ดจอมากกว่า"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "ทำให้ขอบหยักเรียบขึ้น ค่าสูงดูสะอาดกว่าแต่ลดเฟรมเรต"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "ความคมชัดของภาพ ค่าต่ำจะเบลอกว่าแต่เพิ่มเฟรมเรต"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "มองเห็นได้ไกลแค่ไหน ยิ่งไกลยิ่งใช้หน่วยความจำและลดเฟรมเรต มีผลเมื่อเปิดเกมครั้งถัดไป"
+"The size of the window when the game is not fullscreen; from the next start of the game": "ขนาดหน้าต่างเมื่อเกมไม่ได้เต็มจอ มีผลเมื่อเปิดเกมครั้งถัดไป"
+"Keeps the picture from tearing by waiting for the screen": "ป้องกันภาพฉีกขาดโดยรอหน้าจอ"

@@ -11496,3 +11496,13 @@ _version: 2
   en: "Graphics style"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card":
   en: "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate":
+  en: "Smooths jagged edges. A higher value looks cleaner and costs frame rate"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate":
+  en: "How sharp the picture is. A lower value is blurrier and raises the frame rate"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game":
+  en: "How far you can see. Farther costs memory and frame rate; from the next start of the game"
+"The size of the window when the game is not fullscreen; from the next start of the game":
+  en: "The size of the window when the game is not fullscreen; from the next start of the game"
+"Keeps the picture from tearing by waiting for the screen":
+  en: "Keeps the picture from tearing by waiting for the screen"

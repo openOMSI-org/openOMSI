@@ -10,7 +10,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
   screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
-  the mirrors. Every single setting is still there under *Advanced graphics*, and your settings stay as they are.
+  the mirrors, and every option there says in plain words what it does. Every single setting is still there under
+  *Advanced graphics*, and your settings stay as they are.
 - **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
   when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
   nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*

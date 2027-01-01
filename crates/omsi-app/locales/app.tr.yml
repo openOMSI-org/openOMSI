@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "Aynalardaki görüntünün ne kadar keskin olduğu ve ne sıklıkla çizildiği"
 "Graphics style": "Grafik stili"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "Vanilla OMSI 2 gibi görünür ve en hızlısıdır. “Geliştirilmiş” yeni ışık, gökyüzü ve yansımalar sunar ve ekran kartını daha çok zorlar"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Tırtıklı kenarları yumuşatır. Yüksek değer daha temiz görünür ve FPS düşürür"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "Görüntünün ne kadar keskin olduğu. Düşük değer daha bulanıktır ve FPS artırır"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Ne kadar uzağı gördüğünüz. Daha uzak, bellek harcar ve FPS düşürür; oyunun bir sonraki başlatılışından itibaren"
+"The size of the window when the game is not fullscreen; from the next start of the game": "Oyun tam ekran değilken pencerenin boyutu; oyunun bir sonraki başlatılışından itibaren"
+"Keeps the picture from tearing by waiting for the screen": "Ekranı bekleyerek görüntünün yırtılmasını önler"

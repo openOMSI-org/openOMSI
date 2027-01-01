@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "Gaano kalinaw ang larawan sa mga salamin at gaano kadalas iginuguhit"
 "Graphics style": "Estilo ng graphics"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "Kamukha ng OMSI 2 ang Vanilla at ito ang pinakamabilis. May bagong ilaw, langit at repleksiyon ang “Pinahusay” at mas mabigat ito sa graphics card"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Pinapakinis ang mga gilid na parang ngipin ng lagari. Mas malinis ang mas mataas pero bumababa ang FPS"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "Gaano kalinaw ang larawan. Mas malabo ang mas mababa pero tumataas ang FPS"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Gaano kalayo ang nakikita mo. Mas malayo, mas maraming memory at mas mababang FPS; mula sa susunod na bukas ng laro"
+"The size of the window when the game is not fullscreen; from the next start of the game": "Ang laki ng window kapag hindi fullscreen ang laro; mula sa susunod na bukas ng laro"
+"Keeps the picture from tearing by waiting for the screen": "Iniiwasang mapunit ang larawan sa paghihintay sa screen"

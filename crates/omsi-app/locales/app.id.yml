@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "Seberapa tajam gambar di kaca spion dan seberapa sering digambar"
 "Graphics style": "Gaya grafis"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "Vanilla tampak seperti OMSI 2 dan paling cepat. “Ditingkatkan” memiliki cahaya, langit, dan pantulan baru serta lebih membebani kartu grafis"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Menghaluskan tepi bergerigi. Nilai lebih tinggi tampak lebih bersih dan menurunkan FPS"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "Seberapa tajam gambarnya. Nilai lebih rendah lebih buram dan menaikkan FPS"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Seberapa jauh Anda bisa melihat. Lebih jauh memakai memori dan menurunkan FPS; mulai saat game dibuka berikutnya"
+"The size of the window when the game is not fullscreen; from the next start of the game": "Ukuran jendela saat game tidak layar penuh; mulai saat game dibuka berikutnya"
+"Keeps the picture from tearing by waiting for the screen": "Mencegah gambar terlihat robek dengan menunggu layar"

@@ -5725,3 +5725,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "Наколькі выразная выява ў люстэрках і як часта яна абнаўляецца"
 "Graphics style": "Стыль графікі"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "Vanilla выглядае як OMSI 2 і працуе найхутчэй. У рэжыме «Палепшаная» новыя святло, неба і адбіткі, але ён мацней нагружае відэакарту"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Згладжвае зубчастыя краі. Чым вышэй значэнне, тым чысцейшая карцінка і ніжэйшая частата кадраў"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "Наколькі выразная карцінка. Чым ніжэй значэнне, тым яна больш размытая і вышэйшая частата кадраў"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Як далёка відаць. Чым далей, тым больш памяці і ніжэйшая частата кадраў; з наступнага запуску гульні"
+"The size of the window when the game is not fullscreen; from the next start of the game": "Памер акна, калі гульня не на ўвесь экран; з наступнага запуску гульні"
+"Keeps the picture from tearing by waiting for the screen": "Не дае карцінцы разрывацца, чакаючы экран"

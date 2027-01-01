@@ -62,6 +62,15 @@ export async function run(root) {
     assert(!root.querySelector('.settings-subtabs'), 'The short graphics page has no topic strip');
     assert(root.querySelector('[data-setting-key="shadows"]'), 'The short graphics page must show the shadow levels');
     assert(root.querySelector('[data-setting-key="lighting"]'), 'Light is a level in Enhanced');
+    const unexplained = [...root.querySelectorAll('.settings-entry.control')].filter((row) => row.querySelector('.settings-inline-help')?.textContent.includes('No additional description'));
+    assert(!unexplained.length, 'Options without a help text on the short page: ' + unexplained.map((row) => row.dataset.settingKey).join(', '));
+    const body = root.querySelector('.settings-body');
+    const panel = root.querySelector('#settings-description');
+    if (panel.offsetHeight) {
+      body.scrollTop = body.scrollHeight;
+      assert(panel.getBoundingClientRect().bottom > body.getBoundingClientRect().top + 40, 'The help must stay in view at the bottom of the page');
+      body.scrollTop = 0;
+    }
     assert(!root.querySelector('[data-setting-key="led_mips"]'), 'Fine tuning stays off the short graphics page');
     assert(root.querySelectorAll('.settings-entry.control').length <= 24, 'The short graphics page must stay short');
     await click('[data-setting-key="shadows"] .settings-help');

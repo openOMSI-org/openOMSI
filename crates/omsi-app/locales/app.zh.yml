@@ -5724,3 +5724,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "后视镜画面的清晰度和刷新频率"
 "Graphics style": "图形风格"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "“原版”的画面与 OMSI 2 相同,运行最快。“增强”有全新的光照、天空和反射,对显卡要求更高"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "平滑锯齿边缘。数值越高画面越干净,但帧率越低"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "画面的清晰度。数值越低越模糊,但帧率越高"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "能看多远。越远越占内存并降低帧率;下次启动游戏时生效"
+"The size of the window when the game is not fullscreen; from the next start of the game": "非全屏时窗口的大小;下次启动游戏时生效"
+"Keeps the picture from tearing by waiting for the screen": "等待屏幕刷新,防止画面撕裂"

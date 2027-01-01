@@ -184,8 +184,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .flatten().collect();
     game.extend(traffic_rows(app, &file, later));
     let mut graphics: Vec<(String, String)> = vec![
-        pick("msaa", "Anti-aliasing", later).filter(|_| s.temporal_upscaling().is_none()), // (DLSS, FSR 3 and MetalFX take the place of both)
-        pick("render_scale", "Render scale", if s.upscaler == "fsr1" { "With FSR 1 it changes at once" } else { later }).filter(|_| s.temporal_upscaling().is_none()),
+        pick("msaa", "Anti-aliasing", "Smooths jagged edges. A higher value looks cleaner and costs frame rate").filter(|_| s.temporal_upscaling().is_none()), // (DLSS, FSR 3 and MetalFX take the place of both)
+        pick("render_scale", "Render scale", "How sharp the picture is. A lower value is blurrier and raises the frame rate").filter(|_| s.temporal_upscaling().is_none()),
         pick("anisotropy", "Anisotropic", later),
         switch_row(app, "ray_tracing", "Real-Time Ray Tracing", "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)").filter(|_| shown("ray_tracing")),
         switch_row(app, "rt_gi", "Ray-traced global illumination (experimental)", "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion").filter(|_| shown("rt_gi")),
@@ -235,7 +235,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         )
         .filter(|_| !crate::platform::MOBILE),
         fullscreen_resolution_row(&file),
-        pick("resolution", "Window size", later).filter(|_| !crate::platform::MOBILE),
+        pick("resolution", "Window size", "The size of the window when the game is not fullscreen; from the next start of the game").filter(|_| !crate::platform::MOBILE),
         hud_safe_area_row(app),
         switch_row(
             app,
@@ -246,14 +246,14 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ];
     extend_display_controls(app, &file, shown("colour_grade"), &mut display);
     let display: Vec<(String, String)> = display.into_iter().chain([
-        switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
+        switch_row(app, "vsync", "V-sync", "Keeps the picture from tearing by waiting for the screen"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
         pick("min_fps", "Minimum frame rate", "Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are"),
         switch_row(app, "fps", "Frame rate", "Show the frames per second in the top right corner"),
         pick("perf_overlay", "Performance details", "Where each frame's time goes, how busy the processor is and what slows the game down, with live graphs"),
         switch_row(app, "bench_log", "Benchmark recording", "While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder"),
         switch_row(app, "sim_thread", "Simulation on its own thread", "The AI traffic, the people and the scenery scripts run beside the drawing, on another processor core (the AI cars one frame later); from the next start"),
-        pick("view_distance", "View distance", later),
+        pick("view_distance", "View distance", "How far you can see. Farther costs memory and frame rate; from the next start of the game"),
         pick("max_obj_dist", "Object distance", later),
         pick("min_obj_size", "Small objects", later),
         pick("object_complexity", "Object complexity", "Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start"),

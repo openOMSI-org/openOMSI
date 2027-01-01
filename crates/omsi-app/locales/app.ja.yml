@@ -5725,3 +5725,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "ミラーの映像の鮮明さと描き直す頻度"
 "Graphics style": "グラフィックのスタイル"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "「バニラ」は OMSI 2 と同じ見た目で最も軽快です。「強化」は新しい光、空、反射を備え、グラフィックカードの負荷が高くなります"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "ギザギザの縁をなめらかにします。値が高いほどきれいですが、フレームレートが下がります"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "映像の鮮明さ。値が低いほどぼやけますが、フレームレートが上がります"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "見える距離。遠くするほどメモリを使い、フレームレートが下がります。次回のゲーム起動から有効"
+"The size of the window when the game is not fullscreen; from the next start of the game": "全画面でないときのウィンドウの大きさ。次回のゲーム起動から有効"
+"Keeps the picture from tearing by waiting for the screen": "画面の更新を待って、映像のずれを防ぎます"

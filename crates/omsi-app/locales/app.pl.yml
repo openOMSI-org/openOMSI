@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "Jak ostry jest obraz w lusterkach i jak często jest rysowany"
 "Graphics style": "Styl grafiki"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "Vanilla wygląda jak OMSI 2 i działa najszybciej. “Ulepszona” ma nowe światło, niebo i odbicia i bardziej obciąża kartę graficzną"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Wygładza poszarpane krawędzie. Wyższa wartość wygląda czyściej i kosztuje FPS"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "Jak ostry jest obraz. Niższa wartość jest bardziej rozmyta i podnosi FPS"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Jak daleko widać. Dalej kosztuje pamięć i FPS; od następnego uruchomienia gry"
+"The size of the window when the game is not fullscreen; from the next start of the game": "Rozmiar okna, gdy gra nie jest na pełnym ekranie; od następnego uruchomienia gry"
+"Keeps the picture from tearing by waiting for the screen": "Zapobiega rozrywaniu obrazu, czekając na ekran"

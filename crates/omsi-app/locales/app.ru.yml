@@ -5734,3 +5734,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "Насколько чёткая картинка в зеркалах и как часто она обновляется"
 "Graphics style": "Стиль графики"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "«Ванильная» выглядит как OMSI 2 и работает быстрее всего. В режиме «Улучшенная» новые свет, небо и отражения, но он сильнее нагружает видеокарту"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Сглаживает зубчатые края. Чем выше значение, тем чище картинка и ниже частота кадров"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "Насколько чёткая картинка. Чем ниже значение, тем она размытее и выше частота кадров"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Как далеко видно. Чем дальше, тем больше расход памяти и ниже частота кадров; со следующего запуска игры"
+"The size of the window when the game is not fullscreen; from the next start of the game": "Размер окна, когда игра не на весь экран; со следующего запуска игры"
+"Keeps the picture from tearing by waiting for the screen": "Не даёт картинке разрываться, дожидаясь экрана"

@@ -5725,3 +5725,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "Koliko je oštra slika u ogledalima i koliko često se crta"
 "Graphics style": "Stil grafike"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "Vanila izgleda kao OMSI 2 i radi najbrže. Enhanced ima novo svetlo, nebo i odsjaje i više opterećuje grafičku karticu"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Ublažava nazubljene ivice. Veća vrednost izgleda čistije i troši FPS"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "Koliko je slika oštra. Manja vrednost je mutnija i podiže FPS"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Koliko daleko se vidi. Dalje troši memoriju i FPS; od sledećeg pokretanja igre"
+"The size of the window when the game is not fullscreen; from the next start of the game": "Veličina prozora kada igra nije preko celog ekrana; od sledećeg pokretanja igre"
+"Keeps the picture from tearing by waiting for the screen": "Sprečava cepanje slike tako što čeka ekran"

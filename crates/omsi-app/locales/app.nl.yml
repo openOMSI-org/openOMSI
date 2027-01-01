@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "Hoe scherp het beeld in de spiegels is en hoe vaak het wordt getekend"
 "Graphics style": "Grafische stijl"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "Vanilla ziet eruit als OMSI 2 en is het snelst. “Verbeterd” heeft nieuw licht, een nieuwe lucht en nieuwe weerspiegelingen en vraagt meer van de grafische kaart"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Maakt kartelige randen glad. Een hogere waarde ziet er netter uit en kost framerate"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "Hoe scherp het beeld is. Een lagere waarde is waziger en verhoogt de framerate"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Hoe ver je kunt kijken. Verder kost geheugen en framerate; vanaf de volgende start van het spel"
+"The size of the window when the game is not fullscreen; from the next start of the game": "De grootte van het venster als het spel niet op volledig scherm staat; vanaf de volgende start van het spel"
+"Keeps the picture from tearing by waiting for the screen": "Voorkomt dat het beeld scheurt door op het scherm te wachten"

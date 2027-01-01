@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "शीशों की तस्वीर कितनी साफ़ है और कितनी बार बनाई जाती है"
 "Graphics style": "ग्राफ़िक्स शैली"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "“वैनिला” OMSI 2 जैसा दिखता है और सबसे तेज़ चलता है। “एन्हांस्ड” में नई रोशनी, आसमान और प्रतिबिंब हैं और यह ग्राफ़िक्स कार्ड से ज़्यादा माँगता है"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "खुरदरे किनारों को चिकना करता है। ऊँचा मान साफ़ दिखता है पर FPS घटाता है"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "तस्वीर कितनी साफ़ है। कम मान धुंधला होता है पर FPS बढ़ाता है"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "आप कितनी दूर देख सकते हैं। ज़्यादा दूरी मेमोरी और FPS खर्च करती है; गेम के अगली बार शुरू होने से"
+"The size of the window when the game is not fullscreen; from the next start of the game": "फ़ुलस्क्रीन न होने पर विंडो का आकार; गेम के अगली बार शुरू होने से"
+"Keeps the picture from tearing by waiting for the screen": "स्क्रीन का इंतज़ार करके तस्वीर को फटने से बचाता है"

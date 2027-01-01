@@ -5726,3 +5726,8 @@
 "How sharp the picture in the mirrors is and how often it is drawn": "La nitidesa de la imatge als miralls i amb quina freqüència es dibuixa"
 "Graphics style": "Estil gràfic"
 "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card": "“Original” es veu com OMSI 2 i és el més ràpid. “Millorat” té llum, cel i reflexos nous i exigeix més a la targeta gràfica"
+"Smooths jagged edges. A higher value looks cleaner and costs frame rate": "Suavitza les vores dentades. Un valor més alt es veu més net i costa FPS"
+"How sharp the picture is. A lower value is blurrier and raises the frame rate": "La nitidesa de la imatge. Un valor més baix es veu més borrós i apuja els FPS"
+"How far you can see. Farther costs memory and frame rate; from the next start of the game": "Fins on es veu. Més lluny costa memòria i FPS; des del pròxim inici del joc"
+"The size of the window when the game is not fullscreen; from the next start of the game": "La mida de la finestra quan el joc no és a pantalla completa; des del pròxim inici del joc"
+"Keeps the picture from tearing by waiting for the screen": "Evita que la imatge es vegi tallada, esperant la pantalla"
