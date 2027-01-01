@@ -5699,7 +5699,7 @@
 "Mobile speed camera chance": "Šansa za mobilni radar"
 "Share of parked cars beside the road carrying a mobile speed camera": "Udeo parkiranih automobila pored puta sa mobilnim radarom"
 "Speed camera tolerance": "Tolerancija radara"
-"Speed allowed above the path limit before a camera flashes": "Dozvoljeno prekoračenje ograničenja pre blica kamere"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Dozvoljeno prekoračenje ograničenja pre blica kamere. Auto: tolerancija zemlje mape"
 "speed cameras": "radari"
 "Speed camera!": "Radar za brzinu!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Radar za brzinu: {speed} km/h u zoni od {limit} km/h"

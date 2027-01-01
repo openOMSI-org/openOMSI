@@ -5699,7 +5699,7 @@
 "Mobile speed camera chance": "Probabilité de radar mobile"
 "Share of parked cars beside the road carrying a mobile speed camera": "Part des voitures garées au bord de la route équipées d'un radar mobile"
 "Speed camera tolerance": "Tolérance du radar"
-"Speed allowed above the path limit before a camera flashes": "Dépassement autorisé avant le déclenchement du radar"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Dépassement autorisé avant le déclenchement du radar. Auto : la tolérance du pays de la carte"
 "speed cameras": "radars"
 "Speed camera!": "Radar !"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Radar : {speed} km/h au lieu de {limit} km/h"

@@ -5684,7 +5684,7 @@
 "Mobile speed camera chance": "Шанс за мобилна камера за скорост"
 "Share of parked cars beside the road carrying a mobile speed camera": "Дял на паркираните коли край пътя с мобилна камера за скорост"
 "Speed camera tolerance": "Толеранс на камерата за скорост"
-"Speed allowed above the path limit before a camera flashes": "Допустима скорост над ограничението преди светкавицата на камерата"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Допустима скорост над ограничението преди светкавицата на камерата. Авто: допускът на държавата от картата"
 "speed cameras": "камери за скорост"
 "Speed camera!": "Камера за скорост!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Камера за скорост: {speed} км/ч при ограничение {limit} км/ч"

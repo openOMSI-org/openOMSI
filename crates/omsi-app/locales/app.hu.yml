@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "Mobil traffipax esélye"
 "Share of parked cars beside the road carrying a mobile speed camera": "Az út szélén parkoló autók hányada mobil traffipaxszal"
 "Speed camera tolerance": "Traffipax-tolerancia"
-"Speed allowed above the path limit before a camera flashes": "Megengedett sebességtúllépés a villanás előtt"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Megengedett sebességtúllépés a villanás előtt. Auto: a térkép országának tűréshatára"
 "speed cameras": "traffipaxok"
 "Speed camera!": "Traffipax!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Traffipax: {speed} km/h, a megengedett {limit} km/h"

@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "이동식 카메라 확률"
 "Share of parked cars beside the road carrying a mobile speed camera": "도로변 주차 차량 중 이동식 과속 카메라를 장착한 비율"
 "Speed camera tolerance": "과속 카메라 허용 오차"
-"Speed allowed above the path limit before a camera flashes": "카메라가 작동하기 전 허용되는 초과 속도"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "카메라가 작동하기 전 허용되는 초과 속도. 자동: 맵 국가의 허용 오차"
 "speed cameras": "과속 카메라"
 "Speed camera!": "과속 단속!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "과속 단속: 제한 {limit} km/h 구간에서 {speed} km/h"

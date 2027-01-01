@@ -5699,7 +5699,7 @@
 "Mobile speed camera chance": "移動式取締機の確率"
 "Share of parked cars beside the road carrying a mobile speed camera": "路肩に駐車中の車のうち移動式取締機を積む割合"
 "Speed camera tolerance": "取締機の許容誤差"
-"Speed allowed above the path limit before a camera flashes": "フラッシュが光る前に許可される超過速度"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "フラッシュが光る前に許可される超過速度。自動: マップの国の許容値"
 "speed cameras": "速度取締機"
 "Speed camera!": "速度違反撮影！"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "速度違反撮影：制限 {limit} km/h のところ {speed} km/h"

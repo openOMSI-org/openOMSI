@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "मोबाइल स्पीड कैमरा संभावना"
 "Share of parked cars beside the road carrying a mobile speed camera": "सड़क किनारे खड़ी कारों का हिस्सा जिनमें मोबाइल स्पीड कैमरा है"
 "Speed camera tolerance": "स्पीड कैमरा छूट"
-"Speed allowed above the path limit before a camera flashes": "कैमरा फ्लैश होने से पहले सीमा से अधिक अनुमत गति"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "कैमरा फ्लैश होने से पहले सीमा से अधिक अनुमत गति. ऑटो: मानचित्र के देश की छूट"
 "speed cameras": "स्पीड कैमरे"
 "Speed camera!": "स्पीड कैमरा!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "स्पीड कैमरा: {limit} किमी/घं की सीमा में {speed} किमी/घं"

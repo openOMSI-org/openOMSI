@@ -1027,7 +1027,7 @@ fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String
         switch_row(app, "ai_varied_days", "Quiet and busy days", "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"),
         switch_row(app, "speed_cameras", "Speed cameras", "Some parked cars flash passing vehicles driving above the speed limit, and record catches in the driver's file"),
         slider_row(app, "speed_camera_chance", "Mobile speed camera chance", "Share of parked cars beside the road carrying a mobile speed camera", &|v| format!("{v:.0}%")),
-        slider_row(app, "speed_camera_tolerance", "Speed camera tolerance", "Speed allowed above the path limit before a camera flashes (Auto: regional TrafficLaws tolerance, or 5 km/h for the default region)", &|v| if v < 0.0 { "Auto".to_string() } else { format!("{v:.0} km/h") }),
+        slider_row(app, "speed_camera_tolerance", "Speed camera tolerance", "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country", &|v| if v < 0.0 { omsi_ui::tr("Auto").into_owned() } else { format!("{v:.0} km/h") }),
         pick("ai_max_scheduled", "Timetable vehicles", later),
         pick("ai_max_parked", "Parked cars", later),
         pick("ai_max_humans", "People at once", later),

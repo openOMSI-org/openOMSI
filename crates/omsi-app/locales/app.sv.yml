@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "Risk för mobil fartkamera"
 "Share of parked cars beside the road carrying a mobile speed camera": "Andel parkerade bilar längs vägen med mobil fartkamera"
 "Speed camera tolerance": "Fartkameratolerans"
-"Speed allowed above the path limit before a camera flashes": "Tillåten hastighet över gränsen innan kameran blixtrar"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Tillåten hastighet över gränsen innan kameran blixtrar. Auto: toleransen i kartans land"
 "speed cameras": "fartkameror"
 "Speed camera!": "Fartkamera!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Fartkamera: {speed} km/h på en {limit}-sträcka"

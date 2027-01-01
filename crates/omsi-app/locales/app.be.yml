@@ -5699,7 +5699,7 @@
 "Mobile speed camera chance": "Імавернасць мабільнай камеры хуткасці"
 "Share of parked cars beside the road carrying a mobile speed camera": "Доля прыпаркаваных машын ля дарогі з мабільнай камерай хуткасці"
 "Speed camera tolerance": "Допуск камеры хуткасці"
-"Speed allowed above the path limit before a camera flashes": "Дазволенае перавышэнне ліміту хуткасці перад успышкай камеры"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Дазволенае перавышэнне ліміту хуткасці перад успышкай камеры. Аўта: допуск краіны карты"
 "speed cameras": "камеры хуткасці"
 "Speed camera!": "Камера хуткасці!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Камера хуткасці: {speed} км/г пры ліміце {limit} км/г"

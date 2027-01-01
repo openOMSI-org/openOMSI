@@ -5698,7 +5698,7 @@
 "Mobile speed camera chance": "流动测速概率"
 "Share of parked cars beside the road carrying a mobile speed camera": "路边停放车辆中配备流动测速仪的比例"
 "Speed camera tolerance": "测速容差"
-"Speed allowed above the path limit before a camera flashes": "触发拍照前允许超过限速的速度"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "触发拍照前允许超过限速的速度。自动：地图所在国家的宽限值"
 "speed cameras": "测速次数"
 "Speed camera!": "超速抓拍！"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "超速抓拍：限速 {limit} 公里/小时，车速 {speed} 公里/小时"

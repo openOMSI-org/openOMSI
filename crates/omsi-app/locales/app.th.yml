@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "โอกาสพบกล้องจับความเร็วเคลื่อนที่"
 "Share of parked cars beside the road carrying a mobile speed camera": "สัดส่วนของรถที่จอดข้างทางที่มีกล้องจับความเร็วเคลื่อนที่"
 "Speed camera tolerance": "ค่าเผื่อกล้องจับความเร็ว"
-"Speed allowed above the path limit before a camera flashes": "ความเร็วที่อนุญาตให้เกินกำหนดก่อนกล้องจะทำงาน"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "ความเร็วที่อนุญาตให้เกินกำหนดก่อนกล้องจะทำงาน. อัตโนมัติ: ค่าผ่อนผันของประเทศในแผนที่"
 "speed cameras": "กล้องจับความเร็ว"
 "Speed camera!": "กล้องจับความเร็ว!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "กล้องจับความเร็ว: {speed} กม./ชม. ในเขตจำกัด {limit} กม./ชม."

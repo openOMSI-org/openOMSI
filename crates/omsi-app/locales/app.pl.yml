@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "Szansa na mobilny fotoradar"
 "Share of parked cars beside the road carrying a mobile speed camera": "Odsetek zaparkowanych samochodów przy drodze wyposażonych w mobilny fotoradar"
 "Speed camera tolerance": "Tolerancja fotoradaru"
-"Speed allowed above the path limit before a camera flashes": "Dozwolone przekroczenie limitu drogi przed uruchomieniem flesza"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Dozwolone przekroczenie limitu drogi przed uruchomieniem flesza. Auto: tolerancja kraju mapy"
 "speed cameras": "fotoradary"
 "Speed camera!": "Fotoradar!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Fotoradar: {speed} km/h przy ograniczeniu do {limit} km/h"

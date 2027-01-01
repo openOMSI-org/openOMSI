@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "Probabilitat de radar mòbil"
 "Share of parked cars beside the road carrying a mobile speed camera": "Proporció de cotxes estacionats a la vora de la carretera amb un radar mòbil"
 "Speed camera tolerance": "Tolerància del radar"
-"Speed allowed above the path limit before a camera flashes": "Velocitat permesa per sobre del límit abans que el radar faci flaix"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Velocitat permesa per sobre del límit abans que el radar faci flaix. Automàtic: la tolerància del país del mapa"
 "speed cameras": "radars de velocitat"
 "Speed camera!": "Radar de velocitat!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Radar de velocitat: {speed} km/h en una zona de {limit} km/h"

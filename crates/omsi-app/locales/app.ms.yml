@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "Peluang kamera kelajuan mudah alih"
 "Share of parked cars beside the road carrying a mobile speed camera": "Peratusan kereta diparkir di tepi jalan yang membawa kamera kelajuan mudah alih"
 "Speed camera tolerance": "Toleransi kamera kelajuan"
-"Speed allowed above the path limit before a camera flashes": "Kelajuan yang dibenarkan melebihi had laluan sebelum kamera menyala"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Kelajuan yang dibenarkan melebihi had laluan sebelum kamera menyala. Auto: had terima negara peta"
 "speed cameras": "kamera kelajuan"
 "Speed camera!": "Kamera kelajuan!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Kamera kelajuan: {speed} km/j di zon {limit} km/j"

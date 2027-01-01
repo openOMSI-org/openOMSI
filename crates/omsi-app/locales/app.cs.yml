@@ -5700,7 +5700,7 @@
 "Mobile speed camera chance": "Šance na mobilní radar"
 "Share of parked cars beside the road carrying a mobile speed camera": "Podíl zaparkovaných aut u silnice s mobilním radarem"
 "Speed camera tolerance": "Tolerance radaru"
-"Speed allowed above the path limit before a camera flashes": "Povolená rychlost nad limit cesty před bliknutím radaru"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Povolená rychlost nad limit cesty před bliknutím radaru. Auto: tolerance země mapy"
 "speed cameras": "radary"
 "Speed camera!": "Radar!"
 "Speed camera: {speed} km/h in a {limit} km/h zone": "Radar: {speed} km/h v úseku s limitem {limit} km/h"
