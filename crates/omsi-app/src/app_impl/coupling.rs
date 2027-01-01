@@ -44,6 +44,9 @@ impl App {
                     return None;
                 }
                 let use_virtual = !lead_is_rail && (!lead_declared || !car_declared);
+                if use_virtual && !q.vehicle.trailers.is_empty() {
+                    return None;
+                }
                 let (back_local, front_local) = if use_virtual {
                     omsi_sim::vehicle::virtual_coupling_points(
                         lead_ty,

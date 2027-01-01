@@ -623,13 +623,13 @@ fn turn_place(p: &omsi_vehicle::cabin::PassPos, turned: bool) -> omsi_vehicle::c
 }
 
 /// The sections of `v` passengers can walk through, front first: the vehicle and every coupled
-/// part behind it. A part coupled the wrong way round (hung on by its back) is turned round into
-/// the cabin.
+/// part behind it, up to a towed vehicle. A part coupled the wrong way round (hung on by its back)
+/// is turned round into the cabin.
 pub fn train_parts(v: &VehicleInstance) -> Vec<TrainPart<'_>> {
     let lead_turn = crate::vehicle::body_reversed(&v.ty.def, false);
     let mut out: Vec<TrainPart<'_>> = vec![(&v.ty.def, Vec3::ZERO, f32::INFINITY, false)];
     let (mut origin, mut prev_turned) = (Vec3::ZERO, false);
-    for t in &v.trailers {
+    for t in v.trailers.iter().take_while(|t| !t.virtual_coupled) {
         let turned = crate::vehicle::body_reversed(&t.ty.def, t.reversed) != lead_turn;
         let (back, front) = t.couplings();
         let joint = origin + turn_point(back, prev_turned);

@@ -212,3 +212,32 @@ fn a_towed_bus_without_scripts_of_its_own_turns_its_own_wheels() {
         assert!(steer.abs() > 0.001 && (steer - lead_steer).abs() > 0.001);
     }
 }
+
+#[test]
+fn a_towed_bus_is_no_part_of_the_cabin_and_offers_no_cab() {
+    let dir = std::env::temp_dir().join(format!("openomsi-towed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("cabin.cfg"),
+        "[drivpos]\n-0.7\n5\n1.0\n0.45\n0\n[passpos]\n-0.5\n-2\n1.0\n0.45\n0\n",
+    )
+    .unwrap();
+    let mut ty = solo_bus_type("with_cabin", None, None);
+    ty.def.path = dir.join("bus.bus");
+    ty.def.passenger_cabin = Some("cabin.cfg".into());
+    ty.def.cameras_driver = vec![omsi_vehicle::vehicle::Camera {
+        pos: [-0.7, 5.0, 1.8],
+        ..Default::default()
+    }];
+    let ty = Arc::new(ty);
+    let mut bus = flat_bus(ty.clone());
+    bus.attach_trailer_ex(ty.clone(), false);
+    assert_eq!(crate::people::cabin::train_parts(&bus).len(), 2);
+    assert!(crate::vehicle::part_cab_seat(&bus, 0).is_some());
+
+    let mut bus = flat_bus(ty.clone());
+    bus.attach_virtual_trailer(ty);
+    assert_eq!(crate::people::cabin::train_parts(&bus).len(), 1);
+    assert!(crate::vehicle::part_cab_seat(&bus, 0).is_none());
+    std::fs::remove_dir_all(&dir).ok();
+}
