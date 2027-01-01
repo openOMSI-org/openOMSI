@@ -72,6 +72,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Weekly roster** on the Drive page: a week of shifts from the map's own timetable, apart from the career's.
 - **Mod sets**: the mods that are on now, saved under a name. One click brings them back and switches the
   others off, and a set can be offered with its map.
+- **The random duty, the weekly roster and the mod sets are in the launcher of iPhone, iPad and Mac too.**
 - **Roads closed for works** (map makers): a map can close a road or a stop, and the traffic and the timetable
   buses take a way round. See [docs/FORMATS.md](docs/FORMATS.md).
 - **Choose a duty in the game as in the launcher**: the pause menu's *Line and tour* now shows the
