@@ -94,7 +94,7 @@ mod admission;
 pub use admission::BanMark;
 pub use admission::source_ip;
 mod paths;
-pub use paths::{human_path, vehicle_path};
+pub use paths::{human_path, object_path, vehicle_path};
 mod hardware_id;
 mod join_target;
 pub use hardware_id::*;
