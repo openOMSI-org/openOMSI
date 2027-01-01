@@ -4,6 +4,11 @@ private struct RoomEntered: Decodable, Sendable {
     var code, opening: String?
 }
 
+private struct Rooms: Decodable, Sendable { var goes_on: Bool? }
+
+private let goesOnTitle: LocalizedStringKey = "My game may go on with the room"
+private let goesOnText: LocalizedStringKey = "When whoever hosts leaves, another player's game goes on with it. For that, the other players in the room are told your game's internet address."
+
 private struct RoomMap: Codable, Identifiable {
     var file: String
     var room: SharedTold.Room?
@@ -77,13 +82,24 @@ struct SharedBoard: View {
     @State private var day = ""
     @State private var contract = ""
     @State private var minutes = "60"
+    /// Whether this game may host the room when its host leaves; nil before the player was asked.
+    @State private var goesOn: Bool?
+    /// What goes on once that question is answered.
+    @State private var asking: Waiting?
     @State private var read: (asked: String, shifts: [CareerShift], error: String?) = ("", [], nil)
+
+    private struct Waiting { var then: () async -> Void }
 
     private var today: String { told.today ?? "" }
     private var date: String { max(day, today) }
 
     var body: some View {
         together
+            .task { goesOn = (try? await offMain { try Bridge.api(Rooms.self, "shared_company_list") })?.goes_on }
+            .confirm(goesOnTitle, item: $asking) { w in
+                Button("Yes") { answer(true, w) }
+                Button("No") { answer(false, w) }
+            } message: { _ in Text(goesOnText) }
         mine
             .background { GameWatch() }
             .task(id: "\(c.board.map { "\($0.id)\($0.state)" }) \(m.running)") {
@@ -111,17 +127,36 @@ struct SharedBoard: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: store.mapTitle(x.file)).font(.inter(14, .medium)).lineLimit(1)
                                 if let r = x.room {
-                                    Text(verbatim: r.opening ? opening(r.host) : "\(tr("Players")): \(r.players)").font(.inter(12.5)).foregroundStyle(Theme.muted)
+                                    Text(verbatim: r.opening ? opening(r.host) : tr("Players") + ": \(r.players)").font(.inter(12.5)).foregroundStyle(Theme.muted)
                                 }
                             }
                             Spacer(minLength: 8)
-                            Button(x.room == nil ? "Open the company's map" : "Join") { once { await enter(x.file) } }
+                            Button(x.room == nil ? "Open the company's map" : "Join") { inRoom { await enter(x.file) } }
                                 .buttonStyle(.launcher(x.room == nil ? .plain : .primary, small: true)).disabled(busy || m.running || store.lists.vehicles.isEmpty)
                         }
+                    }
+                    if let goesOn {
+                        ToggleRow(label: goesOnTitle, help: goesOnText, isOn: goesOn) { on in Task { await keep(on) } }
                     }
                 }
             }
         }
+    }
+
+    private func keep(_ on: Bool) async {
+        if let now = await store.ask(Bool.self, "shared_company_goes_on", ["on": on]) { goesOn = now }
+    }
+
+    private func answer(_ on: Bool, _ w: Waiting) {
+        once {
+            await keep(on)
+            await w.then()
+        }
+    }
+
+    /// Into a room: the first time, the player is asked what their game may do there.
+    private func inRoom(_ f: @escaping () async -> Void) {
+        if goesOn == nil { asking = Waiting(then: f) } else { once(f) }
     }
 
     /// Opens the company's room on a map, or joins it; nil while somebody else opens it.
@@ -147,7 +182,10 @@ struct SharedBoard: View {
 
     private var home: [FirmBus] { shared([FirmBus].self, "busesAtHome", c.firm.plain, c.board.plain, today) ?? [] }
     private var freeBuses: [FirmBus] { home.filter { store.vehicle($0.model.bus) != nil } }
+    /// The shift on the road keeps its bus.
+    private var out: SharedDuty? { c.board.first { $0.state == "driving" && $0.member == told.me } }
     private var bus: String {
+        if let out { return out.bus }
         let free = freeBuses
         return wanted.flatMap { w in w.isEmpty || free.contains { $0.id == w } ? w : nil } ?? free.first?.id ?? ""
     }
@@ -162,7 +200,7 @@ struct SharedBoard: View {
                 EmptyState(icon: "calendar", text: "Nothing planned. Take a trip on the board below.")
             } else {
                 Actions {
-                    if !freeBuses.isEmpty {
+                    if out == nil, !freeBuses.isEmpty {
                         SelectField(options: freeBuses.map { (value: $0.id, label: title($0)) } + [(value: "", label: String(localized: "A bus of my own"))], selection: bus, onChange: { wanted = $0 }).frame(maxWidth: 320)
                     }
                     if bus.isEmpty {
@@ -188,7 +226,7 @@ struct SharedBoard: View {
                     if driven < d.shift.trips {
                         Button(d.state == "driving" ? "Drive on" : "Drive") { once { await drive(d) } }
                             .buttonStyle(.launcher(driven > 0 ? .plain : .primary, small: true)).disabled(busy || m.running || store.lists.vehicles.isEmpty)
-                        Button("With the others") { once { await drive(d, together: true) } }
+                        Button("With the others") { inRoom { await drive(d, together: true) } }
                             .buttonStyle(.launcher(.plain, small: true)).disabled(busy || m.running || store.lists.vehicles.isEmpty)
                             .help("In the company's room on this map. The clock is that of whoever opened it.")
                     }
@@ -202,9 +240,9 @@ struct SharedBoard: View {
 
     private func drive(_ d: SharedDuty, together: Bool = false) async {
         guard !d.bus.isEmpty || !bus.isEmpty || store.bus != nil else { return store.say(String(localized: "Choose a bus"), error: true) }
-        guard let room = together ? await room(d.shift.map) : [:] else { return }
         guard let now = await store.ask(SharedTold.self, "shared_company_start_duty", ["id": id, "duty": d.id, "bus": bus]) else { return }
         onTold(now)
+        guard let room = together ? await room(d.shift.map) : [:] else { return }
         m.driveShared(store, d.shift, now.drive_on ?? d.date, done: min(now.driven ?? 0, d.shift.trips - 1), lent: now.lent ?? "", room: room)
     }
 

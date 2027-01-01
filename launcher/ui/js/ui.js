@@ -247,7 +247,7 @@ export function useConfirm() {
   const [q, setQ] = useState(null);
   const ask = (opts) => new Promise((resolve) => setQ({ ...opts, resolve }));
   const node = q && html`<${Dialog} title=${q.title} onClose=${() => (q.resolve(false), setQ(null))} footer=${html`
-      <${Button} label="Cancel" onClick=${() => (q.resolve(false), setQ(null))} />
+      <${Button} label=${q.no || 'Cancel'} onClick=${() => (q.resolve(false), setQ(null))} />
       <${Button} kind=${q.danger ? 'danger' : 'primary'} label=${q.yes || 'OK'} onClick=${() => (q.resolve(true), setQ(null))} />`}>
     ${[].concat(q.text).map((x) => html`<p class="dim">${t(x)}</p>`)}
   </${Dialog}>`;

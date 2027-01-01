@@ -1569,6 +1569,8 @@ pub struct LanSession {
     /// Hardware bans (host): (identifier, reason). A hello carrying one of these is turned
     /// away at the door (`hardware_ban`).
     hw_bans: Vec<(String, String)>,
+    /// The machines sent away from here (host), and where they were.
+    machines_sent_away: Vec<(String, BanMark)>,
     /// Without a hardware identifier a hello is turned away (host; `require_hardware_id`).
     hw_required: bool,
     /// The revision of the ban lists this session was last given (kept by `omsi-lan`'s `bans`).
@@ -1727,6 +1729,7 @@ impl LanSession {
             #[cfg(test)]
             plain: false,
             hw_bans: Vec::new(),
+            machines_sent_away: Vec::new(),
             hw_required: false,
             hw_ban_revision: 0,
             hardware_id: None,
@@ -2132,6 +2135,7 @@ impl LanSession {
         let Some(p) = self.peers.remove(&id) else {
             return;
         };
+        self.machine_sent_away(p.hwid.as_deref(), p.addr);
         let reason = clean_text(reason, 200);
         if let Some(a) = p.addr {
             self.send(format!("KICK|{reason}").as_bytes(), a);
@@ -3307,6 +3311,7 @@ impl LanSession {
                     .find(|b| Some(b.0.as_str()) == hwid.as_deref())
                     .map(|b| b.1.clone())
                     .unwrap_or_default();
+                self.machine_sent_away(hwid.as_deref(), Some(from));
                 log::info!(
                     "LAN: '{name}' at {from} is banned on this machine's hardware list; turned away"
                 );

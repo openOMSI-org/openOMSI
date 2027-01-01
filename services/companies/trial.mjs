@@ -140,6 +140,7 @@ const judge = async (order, token = "only-here") => {
 };
 assert.equal((await judge({ do: "look" }, "guessed")).status, 401);
 assert.equal((await judge({ do: "look" })).name, "Town buses");
+assert.equal((await judge({ do: "remove", member: "" })).status, 404, "an empty word removes nobody");
 assert.match((await judge({ do: "rename" })).name, /^Company /);
 assert.match((await ann.send(at, {})).company.name, /^Company /);
 assert.deepEqual(await ann.order(at, { do: "leave" }), { status: 200, closed: true });

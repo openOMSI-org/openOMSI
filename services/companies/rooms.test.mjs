@@ -14,7 +14,7 @@ const rooms = () => {
       s.run(...values);
     },
   });
-  return (by, what, more = {}, now = NOW, members = ALL) => (what === "list" ? r.list(members, now) : r.act(by, { do: what, map: MAP, ...more }, members, now));
+  return (by, what, more = {}, now = NOW, members = ALL) => (what === "list" ? r.list(members, now) : what === "sweep" ? (r.sweep(members, now), r.next()) : r.act(by, { do: what, map: MAP, ...more }, members, now));
 };
 const told = (session, more) => ({ code: "ABCD-EFGH", session, players: 1, ...more });
 
@@ -51,6 +51,17 @@ test("a room goes on with its next host at once, and no other takes its place", 
   assert.equal(go("cid", "enter").code, "NEXT-NEXT", "closed by who no longer has it");
   go("bob", "close", { session: "s2" });
   assert.deepEqual(go("cid", "enter"), { host: true });
+});
+
+test("nothing is kept of a room that is over or whose host has left", () => {
+  const go = rooms();
+  assert.equal(go("", "sweep"), null);
+  go("ann", "enter");
+  go("ann", "tell", told("s1"));
+  go("bob", "enter", { map: "maps/Far/global.cfg" });
+  assert.equal(go("", "sweep"), NOW + ALIVE_MS);
+  assert.equal(go("", "sweep", {}, NOW, new Set(["bob"])), NOW + OPENING_MS);
+  assert.equal(go("", "sweep", {}, NOW + OPENING_MS), null);
 });
 
 test("nonsense is refused", () => {

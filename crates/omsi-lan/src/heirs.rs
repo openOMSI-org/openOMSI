@@ -48,8 +48,15 @@ pub struct Heirs {
 }
 
 impl Heirs {
-    /// The host's part, once a frame.
-    pub fn tick_host(&mut self, lan: &mut LanSession, dt: f32, population: Population) {
+    /// Once a frame; `willing` is whether this game would host the room.
+    pub fn tick(&mut self, lan: &mut LanSession, dt: f32, population: Population, willing: bool) {
+        self.tick_host(lan, dt, population);
+        if !willing {
+            self.withdraw(lan);
+        }
+    }
+
+    fn tick_host(&mut self, lan: &mut LanSession, dt: f32, population: Population) {
         if lan.role != Role::Host {
             return;
         }
@@ -189,7 +196,7 @@ impl Heirs {
     }
 
     /// This game will not host any more.
-    pub fn withdraw(&mut self, lan: &mut LanSession) {
+    fn withdraw(&mut self, lan: &mut LanSession) {
         if lan.role == Role::Client && self.seat.take().is_some() {
             lan.command(1, "heir-no");
         }
@@ -314,19 +321,30 @@ impl Search {
             self.next();
         } else if !busy && self.tried.is_none_or(|t| t.elapsed() >= TRY_AGAIN) {
             self.tried = Some(Instant::now());
-            let (tx, rx) = channel();
             let (code, (name, world, planned)) = (heir.code.clone(), player());
-            let started = std::thread::Builder::new()
-                .name("room-heir".into())
-                .spawn(move || {
-                    let _ = tx.send(PreparedJoin::connect(&code, &name, world, &planned));
-                });
-            match started {
-                Ok(_) => self.trying = Some(rx),
-                Err(e) => log::warn!("LAN: cannot look for the next host: {e}"),
-            }
+            self.trying = on_thread("room-heir", move || {
+                PreparedJoin::connect(&code, &name, world, &planned)
+            });
         }
         Step::Wait
+    }
+}
+
+/// What `work` gives, once it is done; none when no thread can be started for it.
+pub fn on_thread<T: Send + 'static>(
+    name: &str,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<Receiver<T>> {
+    let (tx, rx) = channel();
+    let started = std::thread::Builder::new()
+        .name(name.into())
+        .spawn(move || drop(tx.send(work())));
+    match started {
+        Ok(_) => Some(rx),
+        Err(e) => {
+            log::warn!("LAN: {name} did not start: {e}");
+            None
+        }
     }
 }
 

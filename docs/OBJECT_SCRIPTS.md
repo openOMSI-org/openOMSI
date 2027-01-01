@@ -72,7 +72,7 @@ omsi.on("object_gone", function(id) state[id] = nil end)
 | `[openomsi_use]` | What a player on foot can do here. Three lines: the text, how near they stand (m, at most 5), and the game's page it opens: `shifts` for the shifts of their company, `-` for none | None |
 
 Beside an object with `[openomsi_use]` the game shows the text, and the key G (on a phone the
-*Drive* button) gives its scripts an `object_click` whose event is `use`. The object needs a
+*Use* button) gives its scripts an `object_click` whose event is `use`. The object needs a
 `[lua_script]`. The coffee machine of the map *openOMSI Depot* is an example.
 
 ## How it runs

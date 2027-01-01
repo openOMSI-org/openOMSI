@@ -3,7 +3,7 @@
 use crate::app::App;
 use omsi_launcher_lib::{campaign::depot_fleet, depot::DepotBus};
 use omsi_map::bays::free_bays;
-use omsi_trip_ui::depot::{depot_text, without_key};
+use omsi_trip_ui::depot::depot_text;
 
 /// The depot bus a vehicle of a saved session is: a situation keeps its plate, not its id.
 fn known_again(v: &omsi_sim::VehicleInstance) -> Option<String> {
@@ -76,10 +76,7 @@ impl App {
             ));
             self.service_msg = Some(match &shift {
                 Some(s) => (shift_text(s), 15.0),
-                None => {
-                    let (text, seconds) = depot_text(here + buses.len(), all);
-                    (for_these_controls(&text), seconds)
-                }
+                None => depot_text(here + buses.len(), all, crate::platform::touch_controls()),
             });
             self.session.depot_ids.to_park = Some(buses.into());
             return;
@@ -118,19 +115,10 @@ impl App {
 }
 
 pub(crate) fn shift_text(shift: &crate::cli::Args) -> String {
-    // (the key first: a bus's name may have a G of its own)
-    for_these_controls(&omsi_ui::tr(
-        "Your shift: line {line} at {time}. Take {bus}: G at its driver's door, then out through the gate",
-    ))
-    .replace("{line}", shift.line.as_deref().unwrap_or_default())
-    .replace("{time}", shift.departs.as_ref().unwrap_or(&shift.time))
-    .replace("{bus}", &told(shift.depot.as_deref().unwrap_or_default()))
-}
-
-pub(crate) fn for_these_controls(text: &str) -> String {
-    if crate::platform::touch_controls() {
-        without_key(text, &omsi_ui::tr("Drive"))
-    } else {
-        text.to_string()
-    }
+    omsi_trip_ui::depot::shift_text(
+        shift.line.as_deref().unwrap_or_default(),
+        shift.departs.as_ref().unwrap_or(&shift.time),
+        &told(shift.depot.as_deref().unwrap_or_default()),
+        crate::platform::touch_controls(),
+    )
 }

@@ -454,3 +454,23 @@ fn a_ban_goes_on_with_the_room_without_telling_the_address() {
     third.inherit_bans(&next.ban_marks());
     assert!(out(&third, "203.0.113.9"));
 }
+
+#[test]
+fn a_banned_machine_goes_on_with_the_room_as_its_address_until_it_is_let_in_again() {
+    let hw = |n: u8| format!("{n:032x}");
+    let host = || crate::LanSession::host(0, "host", Default::default(), true).unwrap();
+    let from = |ip: &str| std::net::SocketAddr::new(ip.parse().unwrap(), 27015);
+    let out = |s: &crate::LanSession| banned(&s.banned, None, from("203.0.113.9")).is_some();
+    let mut first = host();
+    first.set_hardware_bans(vec![(hw(1), "rude".into())]);
+    for n in [1, 2] {
+        let at = from(&format!("203.0.113.{}", 8 + n));
+        first.machine_sent_away(Some(&hw(n)), Some(at));
+    }
+    assert_eq!(first.ban_marks().len(), 1, "the other was only sent away");
+    let mut next = host();
+    next.inherit_bans(&first.ban_marks());
+    assert!(out(&next));
+    first.set_hardware_bans(Vec::new());
+    assert!(first.ban_marks().is_empty());
+}

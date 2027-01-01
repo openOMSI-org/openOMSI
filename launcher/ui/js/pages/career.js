@@ -80,9 +80,9 @@ export function Says({ note, cast, children }) {
   </div>`;
 }
 
-function Gain({ icon, value, of }) {
+function Gain({ icon, value, of, show = String }) {
   if (!value) return null;
-  return html`<span class=${'gain ' + (value > 0 ? 'up' : 'down')} title=${t(of)}><${Icon} name=${icon} size=${15} />${value > 0 ? '+' : ''}${value}</span>`;
+  return html`<span class=${'gain ' + (value > 0 ? 'up' : 'down')} title=${t(of)}><${Icon} name=${icon} size=${15} />${value > 0 ? '+' : ''}${show(value)}</span>`;
 }
 
 // --- the first page: what a career is, and how to begin one ---------------------------
@@ -219,7 +219,7 @@ function Incident({ incident, cast }) {
       <b>${incident.answers[incident.chosen].text || words({ kind: incident.answers[incident.chosen].id, vars: incident.note.vars }, cast, t)}</b>
       <p>${words(incident.reply, cast, t, cash)}</p>
       <${Gain} icon="star" of="Reputation" value=${Number(incident.reply.vars?.reputation || 0)} />
-      <${Gain} icon="balance" of="Money" value=${Number(incident.reply.vars?.money || 0)} />
+      <${Gain} icon="balance" of="Money" value=${Number(incident.reply.vars?.money || 0)} show=${cash} />
     </div>`}
   </section>`;
 }

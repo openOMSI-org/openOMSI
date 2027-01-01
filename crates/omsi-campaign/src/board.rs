@@ -202,6 +202,15 @@ impl Shared {
         if self.board[k].state == DutyState::Driving {
             return Ok(());
         }
+        // (it is tomorrow already elsewhere on earth)
+        let days = number(&self.board[k].date).zip(number(today));
+        if days.is_none_or(|(d, t)| d > t + 1) {
+            bail!("This shift is on another day");
+        }
+        let out = |d: &Duty| d.member == by && d.state == DutyState::Driving;
+        if self.board.iter().any(out) {
+            bail!("End the shift you are driving first");
+        }
         if !bus.is_empty() {
             self.lend(bus, today)?;
             self.board[k].bus = bus.into();

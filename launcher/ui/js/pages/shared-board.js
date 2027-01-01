@@ -5,7 +5,7 @@ import { S, toast, useStore } from '../store.js';
 import { t, clockTime, language } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
-import { Button, Card, Empty, Field, Notice, Select, Spinner, Tag } from '../ui.js';
+import { Button, Card, Empty, Field, Notice, Select, Spinner, Tag, Toggle, useConfirm } from '../ui.js';
 import { busFile, busName, choose, curBus, loadDepot, mapName, start } from '../data.js';
 import { BusPicker } from './bus-picker.js';
 import { LineSign, LENGTHS, cash, drive, takeKept } from './career.js';
@@ -30,6 +30,14 @@ function Trip({ shift, children }) {
 
 const nameOf = (told, id) => told.company.members.find((m) => m.id === id)?.name || '';
 
+const GOES_ON = ['My game may go on with the room', "When whoever hosts leaves, another player's game goes on with it. For that, the other players in the room are told your game's internet address."];
+
+/** Asked once, before the first room; the switch beside the rooms changes the answer. */
+async function askGoesOn(ask) {
+  const { goes_on } = await call('shared_company_list');
+  if (goes_on == null) await call('shared_company_goes_on', { on: await ask({ title: GOES_ON[0], text: GOES_ON[1], yes: 'Yes', no: 'No' }) });
+}
+
 /** Into the company's room on a map: opened when nobody is there. Null while somebody else opens it. */
 async function enterRoom(told, map) {
   const r = await call('shared_company_enter', { id: told.id, map });
@@ -41,13 +49,18 @@ function Together({ told }) {
   const s = useStore();
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [goesOn, setGoesOn] = useState(null);
+  const [ask, question] = useConfirm();
   const running = s.poll.instances?.length > 0;
+  const look = () => call('shared_company_list').then((r) => setGoesOn(r.goes_on), () => {});
+  useEffect(() => void look(), [busy]);
   const maps = roomMaps(told.company, told.rooms || [], (s.maps || []).map((m) => m.file));
   if (!maps.length) return null;
   const go = async (map) => {
     if (!curBus()) return toast(t('Choose a bus'), 'error');
     setBusy(true);
     try {
+      await askGoesOn(ask);
       const room = await enterRoom(told, map);
       if (room) {
         choose({ map, entry: -1, start_trip: null, lan_mode: 'off', lan_ws_fallback: null });
@@ -65,7 +78,9 @@ function Together({ told }) {
         ${room && html`<div class="sub">${room.opening ? t('{name} is opening this map. Try again in a minute.', { name: nameOf(told, room.host) }) : `${t('Players')}: ${room.players}`}</div>`}</div>
       <${Button} small kind=${room ? 'primary' : ''} icon="play" label=${room ? 'Join' : "Open the company's map"} disabled=${busy || running || !s.vehicles} onClick=${() => go(file)} />
     </div>`)}</div>
+    ${goesOn != null && html`<${Toggle} checked=${goesOn} label=${GOES_ON[0]} help=${GOES_ON[1]} onChange=${(on) => call('shared_company_goes_on', { on }).then(look, (e) => toast(t(e.message), 'error'))} />`}
     ${picking && html`<${BusPicker} onTake=${choose} onClose=${() => setPicking(false)} />`}
+    ${question}
   </${Card}>`;
 }
 
@@ -75,6 +90,7 @@ function Mine({ told, act, onTold }) {
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   const [wanted, setWanted] = useState(null);
+  const [ask, question] = useConfirm();
   const running = s.poll.instances?.length > 0;
   useEffect(() => {
     let here = true;
@@ -88,10 +104,11 @@ function Mine({ told, act, onTold }) {
   };
   const go = async (duty, together) => {
     if (!duty.bus && !bus && !curBus()) return toast(t('Choose a bus'), 'error');
-    const room = together ? await enterRoom(told, duty.shift.map) : {};
-    if (!room) return;
+    if (together) await askGoesOn(ask);
     const now = await call('shared_company_start_duty', { id: told.id, duty: duty.id, bus });
     onTold(now);
+    const room = together ? await enterRoom(told, duty.shift.map) : {};
+    if (!room) return;
     if (now.lent) await loadDepot();
     const own = now.lent ? takeKept(S.depot.find((b) => b.id === now.lent), now.lent) : {};
     if (own) await drive(duty.shift, now.drive_on, Math.min(now.driven, duty.shift.trips - 1), { ...own, ...room });
@@ -102,10 +119,12 @@ function Mine({ told, act, onTold }) {
   const home = busesAtHome(firm, board, told.today);
   const free = home.filter(here);
   const missing = s.vehicles ? home.filter((b) => !here(b)) : [];
-  const bus = free.some((b) => b.id === wanted) || wanted === '' ? wanted : free[0]?.id || '';
+  // (the shift on the road keeps its bus)
+  const out = duties.find((d) => d.state === 'driving');
+  const bus = out ? out.bus : free.some((b) => b.id === wanted) || wanted === '' ? wanted : free[0]?.id || '';
   const title = (b) => [b.model.name, records?.[b.id]?.number].filter(Boolean).join(' | ');
   return html`<${Card} title="Your shifts" actions=${duties.length > 0 && html`
-      ${free.length > 0 && html`<${Select} raw value=${bus} aria=${t('Bus')} options=${[...free.map((b) => [b.id, title(b)]), ['', t('A bus of my own')]]} onChange=${setWanted} />`}
+      ${!out && free.length > 0 && html`<${Select} raw value=${bus} aria=${t('Bus')} options=${[...free.map((b) => [b.id, title(b)]), ['', t('A bus of my own')]]} onChange=${setWanted} />`}
       ${!bus && html`<${Button} small icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>`}`}>
     ${duties.length > 0 && missing.length > 0 && html`<p class="muted small">${t('Buses of the company you have not installed: {names}', { names: [...new Set(missing.map((b) => b.model.name))].join(', ') })}</p>`}
     ${!duties.length ? html`<${Empty} icon="calendar" text="Nothing planned. Take a trip on the board below." />` : html`<div class="list" style="margin:0 -8px">${duties.map((d) => {
@@ -121,6 +140,7 @@ function Mine({ told, act, onTold }) {
       </${Trip}>`;
     })}</div>`}
     ${picking && html`<${BusPicker} onTake=${choose} onClose=${() => setPicking(false)} />`}
+    ${question}
   </${Card}>`;
 }
 

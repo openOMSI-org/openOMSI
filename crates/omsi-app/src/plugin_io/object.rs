@@ -23,7 +23,7 @@ pub(crate) struct ObjectScripts {
     known: HashMap<i64, Known>,
     failed: HashSet<PathBuf>,
     /// The object the walker can use (`[openomsi_use]`).
-    at: Option<i64>,
+    pub(crate) at: Option<(i64, omsi_sim::scenery::Usable)>,
 }
 
 /// The plugin name a script file runs under.
@@ -62,7 +62,7 @@ pub(crate) fn drive(app: &mut App, plugins: &mut Plugins, dt: f32) {
             if let (Some(u), Some(feet)) = (&l.usable, feet)
                 && o.pos.distance(feet) < f64::from(u.reach)
             {
-                at = Some((o.map_id, l.clone()));
+                at = Some((o.map_id, u.clone()));
             }
             near.push(Seen {
                 id: o.map_id,
@@ -75,12 +75,12 @@ pub(crate) fn drive(app: &mut App, plugins: &mut Plugins, dt: f32) {
         }
     }
     let state = &mut app.integrations.object_scripts;
-    if state.at != at.as_ref().map(|a| a.0) {
-        state.at = at.as_ref().map(|a| a.0);
-        if let Some(u) = at.as_ref().and_then(|a| a.1.usable.as_ref()) {
-            let text = format!("G: {}", omsi_ui::tr(&u.text));
-            app.service_msg = Some((crate::depot_visit::for_these_controls(&text), 5.0));
+    if state.at.as_ref().map(|a| a.0) != at.as_ref().map(|a| a.0) {
+        if let Some((_, u)) = &at {
+            let text = omsi_trip_ui::depot::to_use(&u.text, crate::platform::touch_controls());
+            app.service_msg = Some((text, 5.0));
         }
+        state.at = at;
     }
     let now: HashSet<i64> = near.iter().map(|s| s.id).collect();
     // gone: out of range, or unloaded with their tile
@@ -150,13 +150,11 @@ pub(crate) fn drive(app: &mut App, plugins: &mut Plugins, dt: f32) {
 
 /// G on foot beside an object with `[openomsi_use]`: false when there is none.
 pub(crate) fn used(app: &mut App) -> bool {
-    let Some(id) = app.integrations.object_scripts.at else {
+    let Some((id, u)) = app.integrations.object_scripts.at.clone() else {
         return false;
     };
     clicked(app, id, "use");
-    let s = &app.session.scenery;
-    let lua = s.find(id).and_then(|i| s.get(i).lua.as_ref());
-    if lua.is_some_and(|l| l.usable.as_ref().is_some_and(|u| u.page == "shifts")) {
+    if u.page == "shifts" {
         app.open_shift_board();
     }
     true

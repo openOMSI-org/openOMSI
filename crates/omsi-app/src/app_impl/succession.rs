@@ -2,9 +2,10 @@
 //! on, on the map it has open, and the others follow without being asked.
 
 use super::*;
-use omsi_lan::heirs::{Heirs, Population, Search, Step};
-use omsi_net::Role;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use omsi_lan::heirs::{self, Heirs, Population, Search, Step};
+use omsi_net::{LanSession, Role};
+use omsi_shared_company::room::{self, Next};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Default)]
 pub(crate) struct Succession {
@@ -14,14 +15,15 @@ pub(crate) struct Succession {
 }
 
 fn wanted() -> bool {
-    omsi_shared_company::room::is_kept() || omsi_cfg::flags::OMSI_LAN_HANDOVER.is_set()
+    room::is_kept() || omsi_cfg::flags::OMSI_LAN_HANDOVER.is_set()
 }
 
 impl App {
     /// How fit this game is to host the room; none when it will not. (In streamer mode the address
     /// is not to be told to anybody.)
     pub(crate) fn heir_score(&self) -> Option<u8> {
-        (wanted() && !self.settings.streamer_mode).then_some(if platform::MOBILE { 1 } else { 2 })
+        let agreed = room::goes_on() || omsi_cfg::flags::OMSI_LAN_HANDOVER.is_set();
+        (agreed && !self.settings.streamer_mode).then_some(if platform::MOBILE { 1 } else { 2 })
     }
 
     fn own_population(&self) -> Population {
@@ -37,6 +39,7 @@ impl App {
         if !wanted() {
             return;
         }
+        self.replace_silent_host();
         let population = self.own_population();
         let willing = self.heir_score().is_some();
         let state = &mut self.net.succession;
@@ -44,10 +47,7 @@ impl App {
             state.lost = None;
             return;
         };
-        state.heirs.tick_host(lan, dt, population);
-        if !willing {
-            state.heirs.withdraw(lan);
-        }
+        state.heirs.tick(lan, dt, population, willing);
         if !lan.host_missed() {
             state.lost = None;
             return;
@@ -66,6 +66,19 @@ impl App {
                 self.net.room.ready = Some(*room);
                 self.net.room.accept = true;
             }
+        }
+    }
+
+    /// The room this game was started into ended before it was let in.
+    fn replace_silent_host(&mut self) {
+        let silent = self.net.lan.as_ref().is_some_and(LanSession::host_silent);
+        let Some(next) = room::next().filter(|_| silent) else {
+            return;
+        };
+        self.net.room.look_anew();
+        match next {
+            Next::Host => self.take_over_room(),
+            Next::Join(code) => self.args.lan_join = Some(code),
         }
     }
 
@@ -97,11 +110,7 @@ impl App {
             },
         );
         before.heirs.hand_on(&mut lan);
-        lan.clock_speed = if self.settings.time_sync {
-            1.0
-        } else {
-            self.settings.time_speed.clamp(1.0, 30.0)
-        };
+        lan.set_clock_speed(self.settings.time_sync, self.settings.time_speed);
         self.net.mods_server = lan::share_mods(&mut config, &mut lan);
         self.args.lan_host = lan.local_addr().map(|a| a.port());
         self.net.lan = Some(lan);
@@ -134,18 +143,11 @@ impl App {
             return;
         };
         let (root, clock) = (self.args.root.clone(), self.clock.clone());
-        let (tx, rx) = channel();
-        self.net.succession.timetable = Some(rx);
-        let started = std::thread::Builder::new()
-            .name("room-timetable".into())
-            .spawn(move || {
-                let mut read = schedule::Schedule::new(&root, &world, &clock);
-                read.start_transit(world);
-                let _ = tx.send(read);
-            });
-        if let Err(e) = started {
-            log::warn!("LAN: cannot read the timetable: {e}");
-        }
+        self.net.succession.timetable = heirs::on_thread("room-timetable", move || {
+            let mut read = schedule::Schedule::new(&root, &world, &clock);
+            read.start_transit(world);
+            read
+        });
     }
 
     fn take_late_timetable(&mut self) {

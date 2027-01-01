@@ -329,13 +329,13 @@ impl App {
             .filter(|f| f.cam == crate::on_foot::FootCam::First && f.seat.is_none())
         {
             let kr = 26.0 * u;
-            if f.can_touch_sit() || at_a_cab {
+            if f.can_touch_sit() || at_a_cab.is_some() {
                 push(
                     b,
                     Btn::Sit,
                     rb(w - pad - kr, h - pad - kr * 3.0 - 12.0 * u, kr),
                     "airline_seat_recline_normal",
-                    if at_a_cab { "Drive" } else { "Sit down" },
+                    at_a_cab.unwrap_or("Sit down"),
                     false,
                     true,
                 );

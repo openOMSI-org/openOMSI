@@ -444,6 +444,7 @@ final class CareerModel {
     func driveShared(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, lent: String, room: [String: String] = [:]) {
         loadDepot()
         let kept = depot.first { $0.id == lent }
+        guard lent.isEmpty || kept != nil else { return store.say(String(localized: "This bus is not there any more"), error: true) }
         guard let v = store.vehicle(kept?.bus ?? store.choice.bus) else { return store.say(String(localized: "Choose a bus"), error: true) }
         _ = drive(store, shift, day, done: done, Look(file: v.file, kept: kept, lent: false), room: room)
     }

@@ -6,7 +6,7 @@
 //   POST /v1/companies/<id>   {room: {do, map, ...}}        -> where its members drive together (rooms.js)
 //   Refused: {error}, with gone: true when the company does not exist or who asks is not in it
 //
-//   POST /v1/moderate         {company, do: "look" | "rename" | "remove", member}, with the secret MODERATE_TOKEN (moderate.js)
+//   POST /v1/moderate         {company, do: "look" | "rename" | "remove" | "close", member, bus}, with the secret MODERATE_TOKEN (moderate.js)
 //
 //   POST /v1/player           {name}                        -> {me, steam, devices, companies}
 //   POST /v1/player/code      {name}                        -> {code, until}, to type on another device
@@ -64,12 +64,20 @@ export class Company extends DurableObject {
     const { sql } = this.ctx.storage;
     sql.exec("CREATE TABLE IF NOT EXISTS company (one INTEGER PRIMARY KEY CHECK (one = 1), body TEXT NOT NULL)");
     sql.exec("INSERT OR REPLACE INTO company VALUES (1, ?)", JSON.stringify(company));
+    this.#rooms().sweep(membersOf(company), Date.now());
   }
 
   async #opened() {
-    const at = await this.ctx.storage.getAlarm();
     const until = Date.now() + KEEP_MS;
-    if (at === null || at < until - DAY_MS) await this.ctx.storage.setAlarm(until);
+    if (((await this.ctx.storage.get("until")) ?? 0) < until - DAY_MS) await this.ctx.storage.put("until", until);
+    await this.#wake();
+  }
+
+  // The one alarm: for the first room that ends, or the company nobody has looked at any more.
+  async #wake() {
+    const next = Math.min(this.#rooms().next() ?? Infinity, (await this.ctx.storage.get("until")) ?? Infinity);
+    const at = await this.ctx.storage.getAlarm();
+    if (Number.isFinite(next) && (at === null || next < at)) await this.ctx.storage.setAlarm(next);
   }
 
   async found(id, by, { name, depot, player }) {
@@ -123,7 +131,8 @@ export class Company extends DurableObject {
         this.#keep(company);
       }
       const people = (list) => list.map(({ id, name, role }) => ({ id, name, role }));
-      return { name: company.name, depots: company.firm.depots.map((d) => d.name), members: people(company.members), waiting: people(company.waiting) };
+      const buses = Object.entries(company.records ?? {}).map(([id, { number, plate }]) => ({ id, number, plate }));
+      return { name: company.name, depots: company.firm.depots.map((d) => d.name), buses, members: people(company.members), waiting: people(company.waiting) };
     });
     if (gone) await this.#delete();
     return r;
@@ -131,12 +140,14 @@ export class Company extends DurableObject {
 
   #rooms() { return new Rooms(this.ctx.storage.sql); }
 
-  room(by, what) {
-    return told(() => {
+  async room(by, what) {
+    const r = told(() => {
       const company = this.#read(), members = membersOf(company);
       if (!members.has(by)) throw new Refused(403, "You are not a member of this company", true);
       return this.#rooms().act(by, what, members, Date.now());
     });
+    if (r.status === 200) await this.#wake();
+    return r;
   }
 
   // (nobody may come in between: they would be told yes by a company that is about to go)
@@ -149,7 +160,13 @@ export class Company extends DurableObject {
     });
   }
 
-  alarm() { return this.#delete(); }
+  async alarm() {
+    const company = this.#read();
+    if (!company) return;
+    if (((await this.ctx.storage.get("until")) ?? Infinity) <= Date.now()) return this.#delete();
+    this.#rooms().sweep(membersOf(company), Date.now());
+    await this.#wake();
+  }
 }
 
 export class Door extends DurableObject {

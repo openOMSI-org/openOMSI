@@ -5,6 +5,7 @@ use ring::hmac;
 use ring::rand::{SecureRandom, SystemRandom};
 
 const BUCKET: Duration = Duration::from_secs(30);
+const MACHINES_MAX: usize = 64;
 
 pub(crate) struct Ban {
     pub nonce: Option<u64>,
@@ -35,13 +36,27 @@ impl BanMark {
 }
 
 impl crate::LanSession {
-    /// The host's bans, for whoever goes on with the room.
+    /// The host's bans, for whoever goes on with the room. (Another host is told other
+    /// identifiers: a machine goes on as the address it was last seen at.)
     pub fn ban_marks(&self) -> Vec<BanMark> {
         let own = |b: &Ban| b.ip.map(|ip| BanMark::of(self.session, ip));
-        self.banned
-            .iter()
-            .filter_map(|b| b.mark.or(own(b)))
+        let machines = self.machines_sent_away.iter();
+        let machines = machines.filter(|(h, _)| self.hw_bans.iter().any(|b| b.0 == *h));
+        (self.banned.iter().filter_map(|b| b.mark.or(own(b))))
+            .chain(machines.map(|(_, mark)| *mark))
             .collect()
+    }
+
+    pub(crate) fn machine_sent_away(&mut self, hwid: Option<&str>, from: Option<SocketAddr>) {
+        let (Some(hwid), Some(ip)) = (hwid, from.and_then(source_ip)) else {
+            return;
+        };
+        let seen = (hwid.to_string(), BanMark::of(self.session, ip));
+        let list = &mut self.machines_sent_away;
+        if !list.contains(&seen) {
+            list.truncate(MACHINES_MAX - 1);
+            list.insert(0, seen);
+        }
     }
 
     pub fn inherit_bans(&mut self, marks: &[BanMark]) {

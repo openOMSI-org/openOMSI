@@ -6,6 +6,8 @@ const town = () => ({
   name: "Rude", invitation: "come-in", firm: { depots: [{ name: "Ruder" }, { name: "North" }] },
   members: [{ id: "ann", name: "Ann", role: "director" }, { id: "bob", name: "Bob", role: "driver" }, { id: "cid", name: "Cid", role: "dispatcher" }],
   waiting: [{ id: "dan", name: "Dan" }],
+  records: { b1: { number: "Rude", plate: "RU-DE", wear: [1] } },
+  board: [["ann", "driving"], ["ann", "done"], ["bob", "reserved"]].map(([member, state]) => ({ member, state })),
 });
 
 test("a name is replaced, a person is put out, and a director is left", () => {
@@ -15,7 +17,11 @@ test("a name is replaced, a person is put out, and a director is left", () => {
   const left = moderate(town(), { do: "remove", member: "ann" }, "ab12");
   assert.deepEqual(left.members.map((m) => [m.id, m.role]), [["bob", "driver"], ["cid", "director"]]);
   assert.equal(left.invitation, "");
-  assert.equal(moderate(town(), { do: "remove" }, "ab12"), null);
+  assert.deepEqual(left.board.map((d) => [d.member, d.state]), [["ann", "done"], ["bob", "reserved"]], "nobody's bus stays out");
+  assert.deepEqual(moderate(town(), { do: "rename", bus: "b1" }, "ab12").records.b1, { number: "", plate: "", wear: [1] });
+  assert.throws(() => moderate(town(), { do: "rename", bus: "" }, "ab12"));
+  assert.equal(moderate(town(), { do: "close" }, "ab12"), null);
+  for (const order of [{ do: "remove" }, { do: "remove", member: "" }, { do: "remove", bus: "b1" }, { do: "close", member: "" }, { do: "close", member: "ann" }, { do: "close", bus: "b1" }]) assert.throws(() => moderate(town(), order, "ab12"), undefined, JSON.stringify(order));
   assert.equal(moderate({ ...town(), members: [town().members[0]] }, { do: "remove", member: "ann" }, "ab12"), null);
   assert.throws(() => moderate(town(), { do: "remove", member: "eve" }, "ab12"), /not in the company/);
   assert.throws(() => moderate(town(), { do: "fly" }, "ab12"));

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_lists::{ListKind, button, row};
+use crate::units::ClockFormat;
 use omsi_shared_company::game::{self, Drive, News, Shifts};
 use omsi_ui::i18n::tr_fill;
 
@@ -16,7 +17,7 @@ pub(crate) struct CompanyShifts {
 }
 
 pub(crate) fn rows(app: &App) -> Vec<(String, String)> {
-    let clock = crate::units::ClockFormat::now();
+    let clock = ClockFormat::now();
     let page = &app.menus.game_panels.company.shifts;
     let rows = page.rows(&app.args.map, tr_fill, |s| clock.time(s, false));
     rows.into_iter()
@@ -29,6 +30,8 @@ pub(crate) fn rows(app: &App) -> Vec<(String, String)> {
 
 pub(crate) fn run(app: &mut App, arg: &str) {
     app.save_session();
+    // (the end of a shift tells the company how its bus comes back)
+    app.record_depot_bus();
     let shifts = &mut app.menus.game_panels.company.shifts;
     shifts.run(arg, &app.args.map, app.clock.time);
 }
@@ -55,7 +58,8 @@ impl App {
         }
         let text = match self.args.next_shift() {
             Some(shift) => crate::depot_visit::shift_text(&shift),
-            None => omsi_ui::tr("Nothing planned.").to_string(),
+            None => game::career_shift(tr_fill, |s| ClockFormat::now().time(s, false))
+                .unwrap_or_else(|| tr_fill("Nothing planned.", &[])),
         };
         self.service_msg = Some((text, 10.0));
     }

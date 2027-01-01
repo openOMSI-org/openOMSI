@@ -438,11 +438,10 @@ impl App {
             return;
         }
         let score = self.heir_score();
-        if let Some(lan) = self.net.lan.as_mut() {
-            let heirs = &mut self.net.succession.heirs;
-            if heirs.on_command(lan, from, text, score) {
-                return;
-            }
+        let heirs = &mut self.net.succession.heirs;
+        let heard = |lan| heirs.on_command(lan, from, text, score);
+        if self.net.lan.as_mut().is_some_and(heard) {
+            return;
         }
         if from == 1 && self.parked_answer(text) {
             return;

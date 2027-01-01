@@ -40,6 +40,11 @@ impl RoomSwitch {
         self.ready = None;
         self.accept = false;
     }
+
+    pub(crate) fn look_anew(&mut self) {
+        self.cancel();
+        self.late_tried = false;
+    }
 }
 
 pub(crate) fn different_map(current: &str, host: &str) -> bool {
@@ -189,6 +194,7 @@ impl App {
     pub(crate) fn tick_room_switch(&mut self, elapsed: f32) {
         if self.net.room.leave && !self.net.room.busy() {
             self.net.room.leave = false;
+            omsi_shared_company::room::leave();
             self.net.room.cancel();
             self.leave_room();
             self.room_notice("Left the room; continuing offline");

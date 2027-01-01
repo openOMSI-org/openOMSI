@@ -926,18 +926,21 @@ impl App {
         best.map(|b| b.0)
     }
 
-    /// Outside, where G would take a wheel: a phone shows its button there.
-    pub(crate) fn at_a_cab(&mut self) -> bool {
+    /// Outside, where G would take a wheel or use an object: a phone shows its button there.
+    pub(crate) fn at_a_cab(&mut self) -> Option<&'static str> {
         let Some(pos) = (self.session.on_foot.as_ref())
             .filter(|f| f.cam == FootCam::First && f.seat.is_none())
             .filter(|f| f.inside.is_none() && f.transit.is_none())
             .map(|f| f.pos)
         else {
-            return false;
+            return None;
         };
         let own = (self.player.as_ref().zip(self.session.humans.as_mut()))
             .is_some_and(|(p, h)| cab::entrance(h, &p.vehicle, pos) < DOOR_REACH);
-        own || self.parked_cab_near(pos).is_some() || self.placed_cab_near(pos).is_some()
+        if own || self.parked_cab_near(pos).is_some() || self.placed_cab_near(pos).is_some() {
+            return Some("Drive");
+        }
+        (self.integrations.object_scripts.at.is_some()).then_some("Use")
     }
 
     /// Take the wheel of placed vehicle `k` (the one driven now, if any, stays placed).
@@ -1100,7 +1103,7 @@ impl App {
             }
             return;
         }
-        if crate::plugin_io::object::used(self) {
+        if self.at_a_cab() != Some("Drive") && crate::plugin_io::object::used(self) {
             return;
         }
         if let Some(id) = self.parked_cab_near(pos) {

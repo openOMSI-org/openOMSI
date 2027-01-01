@@ -285,7 +285,7 @@ private struct ReportName: View {
                     store.say(String(localized: "Your mail program opens. Read the message, complete it and send it."), error: false)
                 }
             }
-        } label: { Image(systemName: "exclamationmark.triangle") }.buttonStyle(.launcher(.ghost, small: true)).help("Report this name")
+        } label: { Image(systemName: "exclamationmark.triangle") }.buttonStyle(.launcher(.ghost, small: true)).help("Report this name").accessibilityLabel("Report this name")
     }
 }
 

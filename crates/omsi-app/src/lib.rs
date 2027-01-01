@@ -640,7 +640,7 @@ fn build_app(mut args: Args) -> Result<Option<Box<App>>> {
         log::info!("sim thread: {}", if sim_thread { "the AI traffic, the people and the scenery scripts step beside the picture" } else { "off: every step on the main thread" });
     }
     let _lan_status = lan::StatusFileGuard;
-    omsi_shared_company::room::keep(args.company_room.as_deref(), omsi_lan::status_path());
+    omsi_shared_company::room::keep(args.company_room.as_deref(), &args.map, args.lan_join.as_deref(), omsi_lan::status_path());
     // (a resumed bus loads its saved sheet by full path before any sheet is made this run)
     omsi_scene::schedule_paper::trust_cache_dir();
     // OMSI's tutorials: the lesson's own situation
@@ -720,7 +720,7 @@ fn build_app(mut args: Args) -> Result<Option<Box<App>>> {
     // a host's clock runs at its time speed
     if let Some(l) = lan.as_mut() {
         if l.role == omsi_net::Role::Host {
-            l.clock_speed = if settings.time_sync { 1.0 } else { settings.time_speed.clamp(1.0, 30.0) };
+            l.set_clock_speed(settings.time_sync, settings.time_speed);
         }
     }
     let mut lan_game = lan::LanGame::default();

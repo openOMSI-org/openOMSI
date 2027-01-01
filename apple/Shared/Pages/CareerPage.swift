@@ -228,15 +228,16 @@ private struct Gain: View {
     var icon: String
     var value: Int
     var of: LocalizedStringKey
+    var show: (Int) -> String = { "\($0)" }
 
     var body: some View {
         if value != 0 {
             HStack(spacing: 5) {
                 Image(systemName: icon).font(.system(size: 13))
-                Text(verbatim: value > 0 ? "+\(value)" : "\(value)").font(.inter(14, .bold).monospacedDigit())
+                Text(verbatim: (value > 0 ? "+" : "") + show(value)).font(.inter(14, .bold).monospacedDigit())
             }
             .foregroundStyle(value > 0 ? Theme.ok : Theme.danger)
-            .help(of).accessibilityElement(children: .ignore).accessibilityLabel(Text(of)).accessibilityValue(Text(verbatim: "\(value)"))
+            .help(of).accessibilityElement(children: .ignore).accessibilityLabel(Text(of)).accessibilityValue(Text(verbatim: show(value)))
         }
     }
 }
@@ -614,7 +615,7 @@ private struct IncidentBlock: View {
                     Text(verbatim: m.words(r)).font(.inter(14)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 14) {
                         Gain(icon: "star.fill", value: Int(r.vars["reputation"] ?? "") ?? 0, of: "Reputation")
-                        Gain(icon: "eurosign", value: Int(r.vars["money"] ?? "") ?? 0, of: "Money")
+                        Gain(icon: "banknote", value: Int(r.vars["money"] ?? "") ?? 0, of: "Money", show: cash)
                     }
                 }
                 .padding(.leading, 50)

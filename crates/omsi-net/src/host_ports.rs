@@ -345,6 +345,16 @@ impl LanSession {
                 && self.host_seen.elapsed() >= super::HOST_MISSED
     }
 
+    /// How fast a host's clock runs, unless it is the real one.
+    pub fn set_clock_speed(&mut self, real: bool, chosen: f64) {
+        self.clock_speed = if real { 1.0 } else { chosen.clamp(1.0, 30.0) };
+    }
+
+    /// A client nobody has answered yet.
+    pub fn host_silent(&self) -> bool {
+        self.role == Role::Client && self.welcome.is_none() && self.turned_away.is_none()
+    }
+
     /// A client whose host left, or stayed silent for `HOST_GRACE` more (not one that was sent away).
     pub fn host_lost(&self) -> bool {
         self.role == Role::Client

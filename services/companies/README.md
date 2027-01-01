@@ -45,10 +45,11 @@ host left takes its place here at once; a room nobody speaks for is forgotten af
 
 Each name in a company has a button that writes an e-mail to the project, as for a player in a session. It names the
 company, and the member if it is about one. With the secret `MODERATE_TOKEN` (`wrangler secret put`), whoever answers it can look at the
-names, replace one, put a person out, or delete the company:
+names, replace one, put a person out (`remove`), or delete the whole company (`close`):
 
     curl https://companies.openomsi.org/v1/moderate -H "Authorization: Bearer $TOKEN" \
-      -d '{"company": "<number>", "do": "look"}'        # or "rename", "remove"; with "member": "<number>" for one person
+      -d '{"company": "<number>", "do": "look"}'        # or "rename", with "member" or "bus": "<number>" for one;
+                                                         # "remove" with "member"; "close"
 
 Without the secret nobody can.
 
@@ -57,7 +58,7 @@ Without the secret nobody can.
 * **For each company**: its name, depots, buses, hired drivers, contracts, purse, the last 400 entries of its books, its
   members and those who wait (the player's number, chosen name, role, day of joining), and the numbers of the last 1000 orders.
 * **For each map its members drive on now**: who hosts, how many they are, and the session's code, which can hold the host's
-  address as any code does. Only members are told it. It is deleted when a member looks at the company after the room is over.
+  address as any code does. Only members are told it. It is deleted a few minutes after the room is over, and at once when that member leaves.
 * **For each player who linked a device**: the public keys and kinds of their devices with the day of last use, and the friends
   service's number for their Steam account, not the SteamID. For everybody, the companies they are in. A player in no
   company can have all of it deleted (`/v1/player/forget`); it goes by itself after two years without use. A company that

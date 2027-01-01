@@ -277,6 +277,20 @@ mod tests {
     }
 
     #[test]
+    fn one_shift_at_a_time_and_none_before_its_day() {
+        let mut s = company();
+        s.board[1].member = "ann".into();
+        s.board[0].date = after(DAY, 2);
+        assert!(start(&mut s, "ann", "duty1", "b1").is_err());
+        s.board[0].date = after(DAY, 1);
+        start(&mut s, "ann", "duty1", "b1").unwrap();
+        assert!(start(&mut s, "ann", "duty2", "b2").is_err());
+        assert_eq!(s.buses_at_home(DAY).count(), 1);
+        end(&mut s, "ann", "duty1", &[]);
+        start(&mut s, "ann", "duty2", "b2").unwrap();
+    }
+
+    #[test]
     fn the_company_signs_its_buses_and_no_two_alike() {
         let mut s = company();
         let sign = |bus: &str, plate: &str| Act::SignBus {

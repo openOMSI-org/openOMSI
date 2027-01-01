@@ -96,7 +96,8 @@ Tried the same way with a driver on line 76, once as the next host and once as a
 people on board stayed, and some got off at their stops before the trial ended. Still to try: two computers, and the internet.
 
 The address of a game in line is told to the other players, as a host's is today. A player must have agreed to
-that, and a game in streamer mode is never in line.
+that: the launcher asks before the first room, and a switch beside the rooms changes the answer. A game in streamer
+mode is never in line.
 
 A new session has its own key, so nothing secret is passed on. Bans belong to the company and come from the service.
 The change of hands does not depend on the service.
@@ -259,7 +260,7 @@ The players still meet in a session that one of them hosts, as today.
       In streamer mode a game does not host: it plays on alone when it has looked for the host for a minute, as today.
 - [x] Timetable buses go on after the change: each tour keeps its bus, at the place the timetable puts it then.
 - [x] A crash is noticed after eight seconds when two players miss the host. Through the tunnel it still takes thirty.
-- [x] A ban holds in every session of the room. Somebody put out of the company is told no room any more.
+- [x] A ban holds in every session of the room, that of a machine as the address it was last seen at. Somebody put out of the company is told no room any more.
 - [x] *Open the company's map* joins the room when there is one, else opens it.
 
 *Done when* three players drive, the first one leaves, and the other two finish their trips.

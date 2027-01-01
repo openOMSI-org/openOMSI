@@ -57,6 +57,7 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
         // (as last known, without asking the service)
         "list" => Ok(json!({
             "open": is_open(),
+            "goes_on": room::agreed(&dir),
             "companies": joined(&dir)?,
             "currencies": core::campaign::currencies().collect::<Vec<_>>(),
         })),
@@ -95,6 +96,7 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
             &arg::<String>(args, "bus").unwrap_or_default(),
         ),
         "end_duty" => me.end_duty(),
+        "goes_on" => room::agree(&dir, arg(args, "on")?),
         "enter" => me.enter_room(&arg::<String>(args, "id")?, &arg::<String>(args, "map")?),
         "do" => me.ask(&arg::<String>(args, "id")?, Some(arg(args, "act")?)),
         _ => Err(err(format!("unknown command shared_company_{what}"))),

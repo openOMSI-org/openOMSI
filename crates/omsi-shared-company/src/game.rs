@@ -171,7 +171,7 @@ impl Shifts {
             let told = me.start_duty(&id, &duty, &bus)?;
             let mut drive = drive_of(&told, &duty)?;
             if depot {
-                drive.shift = Some(me.from_depot(&told, &duty, &drive)?);
+                drive.shift = Some(me.out_of_depot(&told, &duty, &drive)?);
             }
             Ok(Found {
                 news: Some(News::Drive(drive)),
@@ -228,11 +228,7 @@ impl Shifts {
         if self.asked.is_some() {
             return vec![note("Loading")];
         }
-        let title = |s: &Shift| {
-            let line = tr("Line", &[]);
-            let start = time(s.start);
-            format!("{start}   {line} {}   {} – {}", s.line, s.from, s.to)
-        };
+        let title = |s: &Shift| title(s, tr, &time);
         let trips = |s: &Shift| {
             let km = s.km.round();
             match s.trips {
@@ -306,6 +302,19 @@ impl Shifts {
     }
 }
 
+fn title(s: &Shift, tr: Fill, time: &impl Fn(f64) -> String) -> String {
+    let line = tr("Line", &[]);
+    let start = time(s.start);
+    format!("{start}   {line} {}   {} – {}", s.line, s.from, s.to)
+}
+
+/// Today's shift of the player's own career, which starts on the launcher's page.
+pub fn career_shift(tr: Fill, time: impl Fn(f64) -> String) -> Option<String> {
+    let career = campaign::load().ok()??;
+    let day = career.today().filter(|d| !d.done)?;
+    Some(title(day.shift.as_ref()?, tr, &time))
+}
+
 fn drive_of(told: &Value, duty: &str) -> Result<Drive, String> {
     let d = board_of(told).into_iter().find(|d| d.id == duty);
     let s = d.ok_or("This trip is not there any more")?.shift;
@@ -374,9 +383,8 @@ impl Player<'_> {
         Ok((paid, pay))
     }
 
-    /// The free shifts of today on `map` in the player's companies, those after `now` first.
     /// The `--shift` with which a duty whose bus stands at the depot goes out of its gate.
-    fn from_depot(&self, told: &Value, duty: &str, drive: &Drive) -> Result<String, String> {
+    fn out_of_depot(&self, told: &Value, duty: &str, drive: &Drive) -> Result<String, String> {
         let gone = "This bus is not there any more";
         let d = board_of(told).into_iter().find(|d| d.id == duty);
         let d = d.filter(|_| !drive.bus.is_empty()).ok_or(gone)?;
@@ -406,7 +414,7 @@ impl Player<'_> {
         args.into_iter().last().ok_or_else(|| gone.into())
     }
 
-    /// The free shifts of today on `map`, or on every map of the companies.
+    /// The free shifts of today on `map`, or on every map of the companies: those after `now` first.
     pub(super) fn free(&self, map: Option<&str>, now: f64) -> Result<Vec<Free>, String> {
         let (mut all, mut wrong) = (Vec::new(), None);
         let today = duties::today();

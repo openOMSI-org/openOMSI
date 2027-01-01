@@ -20,10 +20,19 @@ export class Rooms {
     return this.sql.exec("SELECT * FROM rooms WHERE until > ?", now).toArray().filter((r) => members.has(r.host));
   }
 
+  /** Nothing is kept of a room that is over or whose host is no longer a member. */
+  sweep(members, now) {
+    for (const { key, host, until } of this.sql.exec("SELECT key, host, until FROM rooms").toArray()) {
+      if (until <= now || !members.has(host)) this.sql.exec("DELETE FROM rooms WHERE key = ?", key);
+    }
+  }
+
+  /** When the first room is over if nobody speaks for it; null without one. */
+  next() { return this.sql.exec("SELECT MIN(until) AS until FROM rooms").toArray()[0].until; }
+
   #put(...room) { this.sql.exec("INSERT OR REPLACE INTO rooms VALUES (?, ?, ?, ?, ?, ?, ?)", ...room); }
 
   list(members, now) {
-    if (this.sql.exec("SELECT 1 FROM rooms WHERE until <= ?", now).toArray().length) this.sql.exec("DELETE FROM rooms WHERE until <= ?", now);
     return this.#open(members, now).map(({ map, host, code, players }) => ({ map, host, players, opening: !code }));
   }
 
