@@ -234,6 +234,7 @@ impl TrafficSim {
         self.set_visibility();
         let t_par = std::time::Instant::now();
         self.step_bodies(dt, &mut frames);
+        self.step_speed_cameras(dt);
         self.cars_hit_cars(dt);
         self.tick_split = [
             (t_plan - t_start).as_secs_f64(),
@@ -1351,7 +1352,7 @@ impl TrafficSim {
                 && l.next.is_empty()
                 && d + l.length() < 150.0
                 && (!self.cars[i].is_bus() || self.cars[i].gone)
-                && !self.unseen(l.end(), 4.0, |_| false)
+                && !self.every_eye(|v| v.clears_road_end(l.end(), 4.0))
         });
         // the end of the way: a timetable bus at the end of its trip drives on as
         // ordinary traffic until it is out of sight; a dead end is a place to stop

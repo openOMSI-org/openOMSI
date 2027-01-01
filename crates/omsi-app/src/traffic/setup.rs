@@ -41,12 +41,14 @@ impl Traffic {
             lanes,
             // (`[lht]`: priority to the left, passing on the right, keeping left)
             left_hand: world.global.left_hand_traffic,
+            map_tiles: world.data().tile_files.clone(),
             ..Default::default()
         };
         if net.left_hand {
             log::info!("traffic: the map drives on the left");
         }
         net.link(1.5);
+        net.tiles_loaded(&lane_tiles);
         // which rail lane is tram track, railway or metro, and how fast its curves allow
         let rail_lanes = omsi_sim::rail::classify(
             &mut net,
@@ -237,6 +239,7 @@ impl Traffic {
             );
         }
         if !tiles.is_empty() {
+            self.sim.net.tiles_loaded(&tiles);
             self.sim.lane_tiles.extend(tiles);
             self.sim.lanes_generation += 1;
         }
@@ -288,6 +291,10 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.drive_through_parked = settings.ai_drive_through_parked;
     sim.reaction_factor = settings.ai_reaction;
     sim.honk_factor = settings.ai_honk_factor;
+    sim.speed_cameras.enabled = settings.speed_cameras;
+    sim.speed_cameras.mobile_chance = (settings.speed_camera_chance / 100.0).clamp(0.0, 1.0);
+    sim.speed_cameras.tolerance_kmh = (settings.speed_camera_tolerance >= 0.0)
+        .then(|| settings.speed_camera_tolerance.clamp(0.0, 50.0));
     sim.passenger_weight = settings.passenger_weight();
 }
 

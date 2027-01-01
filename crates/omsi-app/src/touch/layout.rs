@@ -713,12 +713,14 @@ impl App {
                 Btn::Headlights,
                 "light",
                 "Headlights",
-                p.vehicle
-                    .var("lights_fern")
-                    .or_else(|| p.vehicle.var("lights_sw_licht"))
-                    .is_some_and(|v| v > 0.5),
+                p.headlights_are_on(),
             ),
-            (Btn::HighBeam, "flashlight_on", "High beam", false),
+            (
+                Btn::HighBeam,
+                "flashlight_on",
+                "High beam",
+                p.high_beam_is_on(),
+            ),
             (
                 Btn::Wipers,
                 "water_drop",

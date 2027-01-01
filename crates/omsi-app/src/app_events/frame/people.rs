@@ -107,6 +107,50 @@ impl App {
             ];
             crate::plugins::queue_event(&mut self.integrations.plugin_events, "jolt", args);
         }
+        if let Some(events) = self
+            .session
+            .traffic
+            .as_mut()
+            .map(|t| t.sim.speed_cameras.take_events())
+        {
+            use omsi_plugin::InfoValue::{Bool, Num, Text};
+            let units = omsi_ui::units::Units::now();
+            for ev in events {
+                if ev.is_player && ev.count_fine {
+                    self.session.career.caught_by_speed_camera();
+                    let note = if ev.kind == "red_light" {
+                        omsi_ui::tr("Red-light camera!").into_owned()
+                    } else if ev.limit_kmh > 0.0 {
+                        omsi_ui::i18n::tr_fill(
+                            "Speed camera: {speed} in a {limit} zone",
+                            &[
+                                ("{speed}", &units.speed_text(ev.speed_kmh)),
+                                ("{limit}", &units.speed_text(ev.limit_kmh)),
+                            ],
+                        )
+                    } else {
+                        omsi_ui::tr("Speed camera!").into_owned()
+                    };
+                    self.service_msg = Some((note, 5.0));
+                }
+                crate::plugins::queue_event(
+                    &mut self.integrations.plugin_events,
+                    "speed_camera",
+                    vec![
+                        Num(ev.camera_id as f64),
+                        Text(ev.kind),
+                        Text(ev.label),
+                        Bool(ev.is_player),
+                        Num(ev.vehicle_id as f64),
+                        Num(ev.speed_kmh as f64),
+                        Num(ev.limit_kmh as f64),
+                        Num(ev.pos.x),
+                        Num(ev.pos.y),
+                        Num(ev.pos.z),
+                    ],
+                );
+            }
+        }
         if !self.paused {
             crate::admin::guard_fall(self, dt);
         }
@@ -380,6 +424,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
+            if p.vehicle.wants_path_link_ids() {
+                p.vehicle.host.extended.humans_id_on_path_link = h.path_link_ids();
+            }
             p.vehicle.host.humans_on_seat = h.seat_counts();
             let mut coins: Vec<usize> = std::mem::take(&mut p.vehicle.host.change_coins);
             // (#3719) the change shortcuts: the piece of that value, if the map has one

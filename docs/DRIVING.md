@@ -440,7 +440,8 @@ what you drive, and **Resume**. The mouse works it, and so do `Up` / `Down`, `En
 | **End the session** | back to the launcher |
 
 **Vehicle options** also lets you drive another placed vehicle, place any vehicle of the
-installation, couple and uncouple, get out, swap or reload the vehicle. Its service part refuels
+installation, couple and uncouple (including road vehicles without declared couplings, using a
+virtual tow-bar coupler behind the body), get out, swap or reload the vehicle. Its service part refuels
 and washes (only at a petrol station or in the depot's wash yard, as in OMSI), repairs, puts the
 bus back on its wheels and moves it on the map.
 

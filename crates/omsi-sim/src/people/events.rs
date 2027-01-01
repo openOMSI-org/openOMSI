@@ -135,7 +135,7 @@ fn random(date: i32, stops: &[String]) -> Option<Event> {
 }
 
 /// Days since 1970-01-01 for `YYYYMMDD` (Howard Hinnant's `days_from_civil`).
-fn day_number(date: i32) -> i32 {
+pub(super) fn day_number(date: i32) -> i32 {
     let y = date / 10_000 - i32::from((date / 100) % 100 <= 2);
     let m = (date / 100) % 100;
     let d = date % 100;

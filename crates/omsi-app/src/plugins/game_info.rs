@@ -31,6 +31,10 @@ pub(crate) fn game_info(app: &crate::App) -> Vec<(&'static str, InfoValue)> {
     v.push(("crashes", Num(app.session.career.crashes[0] as f64)));
     v.push(("heavy_crashes", Num(app.session.career.crashes[3] as f64)));
     v.push(("pedestrians_hit", Num(app.session.career.crashes[1] as f64)));
+    v.push((
+        "speed_cameras",
+        Num(app.session.career.speed_cameras as f64),
+    ));
     if let Some(t) = app.session.traffic.as_ref() {
         v.push(("traffic", Num(t.cars.len() as f64)));
     }

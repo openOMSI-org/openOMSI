@@ -1,4 +1,29 @@
 use super::COURTESY_WAIT;
+use crate::traffic::{Crossing, Network};
+
+/// `COURTESY_WAIT` (s) for a car at its own green whose lane weaves with a stream without a
+/// light: the green is over long before the other.
+const GREEN_WAIT: f32 = 4.0;
+
+/// Has a car on `lane` stood at its line for so long (s) that those on `other` let it in at `c`?
+pub(super) fn waits_long(
+    wait: f32,
+    net: &Network,
+    c: &Crossing,
+    lane: usize,
+    other: usize,
+) -> bool {
+    wait > COURTESY_WAIT || wait > GREEN_WAIT && weaves_at_light(net, c, lane, other)
+}
+
+/// Does `lane`, which has a light, weave at `c` with `other`, which has none?
+pub(super) fn weaves_at_light(net: &Network, c: &Crossing, lane: usize, other: usize) -> bool {
+    let lit = |l: usize| {
+        let mut here = net.prev[l].iter().chain([&l]);
+        here.any(|&l| net.lanes[l].traffic_light.is_some())
+    };
+    c.weaves && lit(lane) && !lit(other)
+}
 
 /// A driver who has waited beyond the courtesy threshold may be let into a slow queue,
 /// including when already inside a junction. A queued follower is not a waiter in its own

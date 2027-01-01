@@ -32,6 +32,62 @@ pub(super) fn body_rotation(heading: f64, pitch: f32, bank: f32, reversed: bool)
     )
 }
 
+pub const VIRTUAL_COUPLER_REACH: f32 = 0.6;
+pub const VIRTUAL_COUPLER_Z: f32 = 0.45;
+pub const VIRTUAL_COUPLE_DIST: f32 = 2.5;
+pub const VIRTUAL_COUPLE_ANGLE: f64 = 35.0;
+
+pub fn has_declared_coupling(def: &Vehicle, front: bool) -> bool {
+    if front {
+        def.coupling_front.is_some()
+    } else {
+        def.coupling_back.is_some()
+    }
+}
+
+pub fn virtual_coupler_point(ty: &VehicleType, front: bool, z: f32) -> Vec3 {
+    let (min_y, max_y, cx) = match ty.body_box() {
+        Some(b) if b.iter().all(|v| v.is_finite()) && b[1] > 0.0 => {
+            let half = b[1] * 0.5;
+            let cx = if b[3].abs() < 0.5 { b[3] } else { 0.0 };
+            (b[4] - half, b[4] + half, cx)
+        }
+        _ => (-4.0, 4.0, 0.0),
+    };
+    let y = if front {
+        max_y + VIRTUAL_COUPLER_REACH
+    } else {
+        min_y - VIRTUAL_COUPLER_REACH
+    };
+    let p = Vec3::new(cx, y, z);
+    if body_reversed(&ty.def, false) {
+        Vec3::new(-p.x, -p.y, p.z)
+    } else {
+        p
+    }
+}
+
+pub fn virtual_coupling_points(
+    lead: &VehicleType,
+    lead_reversed: bool,
+    car: &VehicleType,
+    car_reversed: bool,
+) -> (Vec3, Vec3) {
+    let back_raw = has_declared_coupling(&lead.def, lead_reversed)
+        .then(|| declared_coupling(&lead.def, lead_reversed));
+    let front_raw = has_declared_coupling(&car.def, !car_reversed)
+        .then(|| declared_coupling(&car.def, !car_reversed));
+    let z = back_raw
+        .or(front_raw)
+        .map(|p| p.z)
+        .filter(|z| z.is_finite())
+        .unwrap_or(VIRTUAL_COUPLER_Z)
+        .clamp(0.2, 1.2);
+    let back = back_raw.unwrap_or_else(|| virtual_coupler_point(lead, lead_reversed, z));
+    let front = front_raw.unwrap_or_else(|| virtual_coupler_point(car, !car_reversed, z));
+    (back, front)
+}
+
 pub(super) fn declared_coupling(def: &Vehicle, front: bool) -> Vec3 {
     let coupling = if front {
         &def.coupling_front

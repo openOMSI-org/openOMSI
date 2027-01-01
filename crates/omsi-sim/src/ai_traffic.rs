@@ -98,12 +98,16 @@ pub mod reversing;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;
+pub mod script_query;
 #[cfg(test)]
 pub(crate) mod service_tests;
 pub mod setup;
 #[cfg(test)]
 mod signal_tests;
 mod signals;
+pub mod speed_cameras;
+#[cfg(test)]
+mod speed_cameras_tests;
 pub mod stats;
 #[cfg(test)]
 mod tests;
@@ -125,7 +129,7 @@ use crate::vehicle::AiFrame;
 use crate::{VehicleInstance, VehicleType};
 use bus_service::{BusService, Phase};
 use glam::{DVec2, DVec3};
-use hashbrown::HashMap;
+use hashbrown::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -179,7 +183,7 @@ pub struct TrafficSim {
     /// Parked cars no lane has been found beside yet: the lane may come with a tile that is
     /// not loaded yet (a road spline often starts in the next tile). Most stand in car parks
     /// and stay here.
-    pub parked_waiting: Vec<DVec3>,
+    pub parked_waiting: Vec<(DVec3, f64)>,
     /// A car drives on through a parked car standing in the middle of its lane, as Omsi.exe's
     /// traffic does - only when asked (`--ai-drive-through-parked`, `server.cfg`'s
     /// `ai_drive_through_parked = 1`). By default it stops behind it and goes round it when it
@@ -472,6 +476,7 @@ pub struct TrafficSim {
     pub retired: Vec<u64>,
     pub accident: accident::Accidents,
     pub police: police::Police,
+    pub speed_cameras: speed_cameras::SpeedCameras,
     /// The cars that honked since the game last asked (`horn`): id and whether it is a heavy
     /// vehicle. The stock cars' sounds have nothing on `ev_AI_Horn`, so the game plays
     /// OMSI's own AI horn for them.
