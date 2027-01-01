@@ -1,6 +1,16 @@
 use super::{Settings, bounded_float};
 
 impl Settings {
+    /// The setting `fireworks`: `auto` is all of them in Enhanced on a computer, fewer otherwise.
+    pub fn fireworks(&self) -> omsi_scene::Fireworks {
+        let auto = self.mode().starts_with("enhanced") && !crate::platform::MOBILE;
+        omsi_scene::Fireworks::from_setting(match self.fireworks.as_str() {
+            "auto" if auto => "all",
+            "auto" => "fewer",
+            chosen => chosen,
+        })
+    }
+
     /// The lit LEDs' glow and mipmaps, the nightmap glow, the world's and the night's
     /// brightness and the graphics interface (`from_text`): an unreadable number keeps the
     /// default.

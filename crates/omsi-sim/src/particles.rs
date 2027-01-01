@@ -32,8 +32,15 @@ const BURST_FULL: f32 = 250.0;
 
 /// The share of a burst's particles set off this far from the camera: a town's fireworks
 /// put over 100 000 sparks in the air at once, most of them a pixel wide.
-fn burst_share(dist: f32) -> f32 {
-    (BURST_FULL / dist.max(1.0)).clamp(0.25, 1.0)
+fn burst_share(dist: f32, room: f32) -> f32 {
+    (BURST_FULL * room / dist.max(1.0)).clamp(0.25 * room, 1.0)
+}
+
+/// The room left for bursts (1 to 0) with `live` particles in the air and a ceiling of
+/// `most`: all of it up to half the ceiling, none at the ceiling. The far bursts thin out
+/// first (`burst_share`).
+pub fn burst_room(live: usize, most: usize) -> f32 {
+    (2.0 - 2.0 * live as f32 / most.max(1) as f32).clamp(0.0, 1.0)
 }
 
 /// Where the camera is: emitters farther than their `calc_dist` send no new particles.
@@ -159,6 +166,8 @@ pub struct ParticleSet {
     pub emitters: Vec<Emitter>,
     rng: u64,
     quiet: bool,
+    /// See [`burst_room`]: 1 unless the owner shares a ceiling with others.
+    pub burst_room: f32,
 }
 
 fn eval(v: &PsValue, value: &dyn Fn(&str) -> f32) -> f32 {
@@ -191,6 +200,7 @@ impl ParticleSet {
             emitters: defs.into_iter().map(Emitter::new).collect(),
             rng: seed | 1,
             quiet: false,
+            burst_room: 1.0,
         }
     }
 
@@ -247,6 +257,19 @@ impl ParticleSet {
     /// An emitter of glass crumbs whose burst has gone off and left nothing.
     pub(crate) fn spent_glass(&mut self) -> Option<&mut Emitter> {
         (self.emitters.iter_mut()).find(|e| e.def.glass && e.burst_done && e.particles.is_empty())
+    }
+
+    pub fn live(&self) -> usize {
+        self.emitters.iter().map(|e| e.particles.len()).sum()
+    }
+
+    /// Nothing in the air any more (its owner is switched off).
+    pub fn clear(&mut self) {
+        for e in &mut self.emitters {
+            e.particles.clear();
+            e.ended.clear();
+        }
+        self.quiet = true;
     }
 
     /// Live particles of every emitter, and whether each glows (`--PS_emissive--`) and its
@@ -409,7 +432,8 @@ impl ParticleSet {
             }
             if let Some(b) = &def.burst {
                 for s in &burst_sources {
-                    let share = eye.map_or(1.0, |e| burst_share((s.0 - e).length() as f32));
+                    let room = self.burst_room;
+                    let share = eye.map_or(room, |e| burst_share((s.0 - e).length() as f32, room));
                     let count = (self.draw(b, value) * share).round().max(0.0) as usize;
                     spawn.extend(std::iter::repeat(*s).take(count));
                 }
@@ -712,10 +736,23 @@ mod tests {
 
     #[test]
     fn a_far_burst_has_fewer_particles() {
-        assert_eq!(burst_share(0.0), 1.0);
-        assert_eq!(burst_share(250.0), 1.0);
-        assert_eq!(burst_share(500.0), 0.5);
-        assert_eq!(burst_share(5000.0), 0.25);
+        assert_eq!(burst_share(0.0, 1.0), 1.0);
+        assert_eq!(burst_share(250.0, 1.0), 1.0);
+        assert_eq!(burst_share(500.0, 1.0), 0.5);
+        assert_eq!(burst_share(5000.0, 1.0), 0.25);
+    }
+
+    #[test]
+    fn the_far_bursts_go_first_as_the_sky_fills() {
+        assert_eq!(burst_room(0, 1000), 1.0);
+        assert_eq!(burst_room(500, 1000), 1.0);
+        assert_eq!(burst_room(750, 1000), 0.5);
+        assert_eq!(burst_room(1000, 1000), 0.0);
+        assert_eq!(burst_room(5000, 1000), 0.0);
+        assert_eq!(burst_share(100.0, 0.5), 1.0);
+        assert_eq!(burst_share(500.0, 0.5), 0.25);
+        assert_eq!(burst_share(5000.0, 0.5), 0.125);
+        assert_eq!(burst_share(10.0, 0.0), 0.0);
     }
 
     #[test]

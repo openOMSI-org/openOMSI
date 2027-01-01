@@ -564,6 +564,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("cold_breath", true),
     switch("auto_lighten", true),
     word("vehicle_smoke", "all", vehicle_smoke),
+    word("fireworks", "auto", fireworks),
     word("puddles", "high", puddles),
     word("shadow_distance", "normal", shadow_distance),
     number("road_glare", 1.0, 0.0, 2.0),

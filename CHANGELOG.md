@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,
+  *Fewer sparks* and *Off* for the rockets of New Year's Eve and a map's other festive nights. The fireworks of a
+  whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
+  of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
+  and flames are left alone.
 - **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
   bus never mists over inside, whatever the weather and however full the bus is. It is on by default, as before.
 - **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
