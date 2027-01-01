@@ -38,10 +38,10 @@ fn drawn(scene: &Scene) -> hashbrown::HashSet<(i32, i32)> {
         .collect()
 }
 
-#[test]
-fn a_change_of_season_leaves_no_hole_in_the_map() {
+/// A map of twelve empty tiles.
+fn small_map(name: &str) -> (Folder, Arc<World>, Vec<(i32, i32)>) {
     let folder =
-        Folder(std::env::temp_dir().join(format!("openomsi-season-reload-{}", std::process::id())));
+        Folder(std::env::temp_dir().join(format!("openomsi-{name}-{}", std::process::id())));
     std::fs::create_dir_all(&folder.0).unwrap();
     let mut global = "[name]\nSeason\n".to_string();
     let all: Vec<(i32, i32)> = (0..4).flat_map(|x| (0..3).map(move |y| (x, y))).collect();
@@ -55,7 +55,12 @@ fn a_change_of_season_leaves_no_hole_in_the_map() {
     }
     std::fs::write(folder.0.join("global.cfg"), global).unwrap();
     let world = World::open(&folder.0, &folder.0.join("global.cfg"), 20261101).unwrap();
-    let world = Arc::new(world);
+    (folder, Arc::new(world), all)
+}
+
+#[test]
+fn a_change_of_season_leaves_no_hole_in_the_map() {
+    let (_folder, world, all) = small_map("season-reload");
     let renderer = renderer();
     let mut scene = renderer.new_scene();
     let at = [DVec3::new(150.0, 150.0, 0.0)];
@@ -83,6 +88,31 @@ fn a_change_of_season_leaves_no_hole_in_the_map() {
             .count()
     };
     assert_eq!(ground(&scene), all.len(), "the old tiles are still drawn");
+}
+
+#[test]
+fn a_tile_whose_loader_never_started_goes_once_out_of_view() {
+    let (_folder, world, all) = small_map("season-unread");
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let near = [DVec3::new(150.0, 150.0, 0.0)];
+    let mut streamer = tiles::Streamer::new(world.clone(), &near, 1200.0, false, || ());
+    let mut run = |at: &[DVec3], done: &dyn Fn(&tiles::Streamer) -> bool| {
+        let began = Instant::now();
+        while !done(&streamer) {
+            streamer.update(&renderer, &mut scene, at, Duration::from_millis(5), None);
+            assert!(began.elapsed() < Duration::from_secs(60), "never done");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        drawn(&scene).len()
+    };
+    assert_eq!(run(&near, &|s| s.loaded_total == all.len()), all.len());
+    world.retire_tile((0, 0), None);
+    let far = [DVec3::new(60_000.0, 60_000.0, 0.0)];
+    let left = run(&far, &|_| {
+        world.loaded_tiles().is_empty() && world.leaving.lock().is_empty()
+    });
+    assert_eq!(left, 0, "the old tile is still drawn");
 }
 
 #[test]

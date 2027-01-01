@@ -130,6 +130,7 @@ fn preview() {
     let state = quick_menu::TileState {
         off: vec!["map"],
         lit: vec!["arrows", "duty", "ai"],
+        police: None,
     };
     picture(
         "game-panels-quick.png",
@@ -154,6 +155,7 @@ fn preview() {
                 &quick_menu::TileState {
                     off: vec!["skipstop", "endduty", "players", "admin", "tobus"],
                     lit: vec![],
+                    police: None,
                 },
                 Palette::OPENOMSI,
             ),
@@ -190,6 +192,33 @@ fn preview() {
             Some("yes"),
         )],
     );
+}
+
+#[test]
+#[ignore]
+fn police_line_preview() {
+    use quick_menu::{PoliceLine, QuickMenu, TileState};
+    for (name, page, police) in [
+        ("none", 0, None),
+        ("call", 0, Some(PoliceLine::Call)),
+        ("call-bus-page", 2, Some(PoliceLine::Call)),
+        ("coming", 0, Some(PoliceLine::Coming)),
+    ] {
+        let state = TileState {
+            off: vec![],
+            lit: vec!["duty", "ai"],
+            police,
+        };
+        let q = QuickMenu {
+            page,
+            police: true,
+            ..Default::default()
+        };
+        picture(
+            &format!("game-panels-police-{name}.png"),
+            &[(q.panel_of(&state, Palette::OPENOMSI), None)],
+        );
+    }
 }
 
 #[test]
