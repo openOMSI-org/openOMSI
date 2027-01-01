@@ -23,6 +23,8 @@ mod editor;
 mod layout;
 mod paint;
 mod panels;
+mod pedals;
+mod quick;
 #[cfg(test)]
 mod tests;
 
@@ -51,6 +53,10 @@ enum Btn {
     BlinkRight,
     Hazard,
     Horn,
+    /// The high beam while held.
+    Flash,
+    /// The bus kneels, or rises again.
+    BusKneel,
     // the cab panel
     Battery,
     Engine,
@@ -106,6 +112,7 @@ impl Btn {
             Btn::Door(_)
                 | Btn::DirectDoor(_)
                 | Btn::Horn
+                | Btn::Flash
                 | Btn::Engine
                 | Btn::Announce
                 | Btn::VoiceNearby
@@ -163,6 +170,8 @@ enum Role {
     Throttle,
     Brake,
     Clutch,
+    /// The selector's lever, slid to this gear.
+    Lever(Btn),
     /// Walking or flying the free camera (W A S D from the stick).
     Stick,
     /// A switch of the cockpit held by the finger.
@@ -230,6 +239,8 @@ pub struct Touch {
     driving: bool,
     /// The older look: the wheel, the pedals.
     classic: [bool; 2],
+    /// The gears are an automatic's lever.
+    lever: bool,
     edit: Option<editor::Edit>,
     camera_offset: f32,
     /// The two fingers of a pinch: their last distance.
@@ -315,6 +326,7 @@ impl Touch {
             touched: false,
             driving: false,
             classic: [false; 2],
+            lever: false,
             edit: None,
             camera_offset: 0.0,
             pinch: None,
@@ -721,6 +733,11 @@ impl App {
                 }
                 self.input.touch.fingers[k].role = Role::Wheel(a, d.length());
             }
+            Role::Button(_, b @ Btn::Gear(..)) | Role::Lever(b)
+                if self.input.touch.fingers[k].moved =>
+            {
+                self.lever_follow(k, b, p.y)
+            }
             Role::Throttle | Role::Brake => self
                 .input
                 .touch_pedals(p, self.settings.touch_pedal_deadzone),
@@ -916,7 +933,7 @@ impl App {
                 }
             }
             Role::Panel(true) => self.panel_let_go(),
-            Role::Panel(false) => {}
+            Role::Panel(false) | Role::Lever(_) => {}
             Role::Navigator => {
                 if f.moved {
                     self.on_cursor(p.x, p.y);
@@ -1190,9 +1207,7 @@ impl App {
                 self.vehicle_action("parking_brake_toggle", false);
             }
             Btn::Gear(action, letter) => {
-                self.input.touch.gear = Some(letter);
-                self.vehicle_action(action, true);
-                self.vehicle_action(action, false);
+                self.pick_gear(action, letter);
             }
             // (the lever itself, not the Z / C / X keys: those are the simple layouts' only,
             // and with OMSI's keys chosen the phone's indicator buttons did nothing)
@@ -1200,6 +1215,12 @@ impl App {
             Btn::BlinkRight => self.blinker(2),
             Btn::Hazard => self.blinker(3),
             Btn::Horn => self.vehicle_action("horn", down),
+            Btn::Flash => {
+                self.game_action_pressed("headlight_flash", down);
+            }
+            Btn::BusKneel => {
+                crate::game_panels::bus_tiles::press(self, "bus_kneel");
+            }
             Btn::Engine => self.vehicle_action("kw_m_enginestart", down),
             Btn::Battery => {
                 self.vehicle_action("cp_batterietrennschalter_toggle", true);
@@ -1457,41 +1478,4 @@ fn touch_menu_scroll_lines(delta_y: f32, scale: f32) -> f32 {
 /// faster as the finger went on round).
 fn steer_curve(s: f32) -> f32 {
     s
-}
-
-/// How far a screen pedal is pressed with a finger at `at` of its height (0 its foot, 1 its
-/// top): nothing in the rest zone, then a curve that gives the first part of the travel to
-/// gentle presses (a car's pedal does the same with its progressive spring) - a soft brake
-/// is a third of the way up, full braking the top.
-fn pedal_press(at: f32, rest: f32) -> f32 {
-    let u = ((at - rest) / (1.0 - rest).max(0.05)).clamp(0.0, 1.0);
-    u.powf(1.6)
-}
-
-impl InputState {
-    /// The pedals from where the fingers on them are: the higher up the pedal, the harder
-    /// it is pressed - nothing at all in the rest zone at its foot (#1458: a finger put on the
-    /// brake pressed a fifth of it at once, a hard stop where a gentle one was meant).
-    /// `rest`: the rest zone's share of the pedal (Settings, `touch_pedal_deadzone`).
-    fn touch_pedals(&mut self, _p: Vec2, rest: f32) {
-        let rest = rest.clamp(0.0, 0.4);
-        let t = &mut self.touch;
-        let depth =
-            |r: Rect, y: f32| pedal_press(((r.bottom() - y) / r.h.max(1.0)).clamp(0.0, 1.0), rest);
-        for f in &t.fingers {
-            match f.role {
-                Role::Throttle => t.throttle = depth(t.throttle_r, f.pos.y),
-                Role::Brake => t.brake = depth(t.brake_r, f.pos.y),
-                // (the clutch pushed in most of the way is in: the gearboxes want it at 1
-                // to take a gear, see `pedal_ends`, and a thumb seldom sits at the top edge)
-                // (the clutch as it was: no rest zone, straight up the pedal)
-                Role::Clutch => {
-                    let c = (0.2 + 0.8 * ((t.clutch_r.bottom() - f.pos.y) / t.clutch_r.h.max(1.0)))
-                        .clamp(0.2, 1.0);
-                    t.clutch = if c >= 0.75 { 1.0 } else { c };
-                }
-                _ => {}
-            }
-        }
-    }
 }

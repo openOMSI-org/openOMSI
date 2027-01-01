@@ -90,8 +90,10 @@ impl PeopleSim {
             return false;
         }
         let priority = self.wants_priority_seat(j);
-        let Some(away) = self.reserve_place_as(bn.id, &bn.cabin.seats, &bn.places_off, priority)
-        else {
+        let masked = (self.people[j].carry == Carry::Pram)
+            .then(|| belongings::off_for_pram(&bn.cabin.seats, &bn.places_off));
+        let off = masked.as_deref().unwrap_or(&bn.places_off);
+        let Some(away) = self.reserve_place_as(bn.id, &bn.cabin.seats, off, priority) else {
             return false;
         };
         self.move_to_place(j, away, bn);

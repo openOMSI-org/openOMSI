@@ -59,7 +59,7 @@ impl Navigator {
             .city
             .ground
             .map(|g| g.anchor)
-            .unwrap_or(self.city.center);
+            .unwrap_or_else(|| crate::build::anchor_without_ground(self.city.center));
         let route_verts = self.city_route(net, f, anchor, s, &pal).map(|p| p.verts);
         // the ways of the ticked lines (buffer 18)
         let ln_verts = self.lines_mesh(anchor, w, h, s);

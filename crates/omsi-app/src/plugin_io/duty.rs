@@ -402,7 +402,7 @@ pub(crate) fn lane(app: &App, x: f64, y: f64) -> Option<op::Lane> {
     Some(op::Lane {
         index: i,
         distance: dist,
-        speed_limit_kmh: l.speed_limit_kmh,
+        speed_limit_kmh: l.speed_limit_kmh.unwrap_or(t.laws.default_speed_limit_kmh),
         name: l.name.clone(),
         has_light: l.traffic_light.is_some(),
     })

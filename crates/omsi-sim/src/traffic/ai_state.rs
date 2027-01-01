@@ -1,12 +1,16 @@
 //! An AI road vehicle's driving: the lanes it plans ahead, lane and route changes, the speed
 //! it wants (curves, leads, lights, stops) and the command it gives its body.
 
+use crate::ai_traffic::laws::TrafficLaws;
+
 use super::*;
 mod forks;
 mod laid_way;
 mod reversing;
+mod trailing;
 use laid_way::LaneSeq;
 pub use laid_way::Way;
+use trailing::trailing;
 
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
 /// time and for the steering to look beyond the junction.
@@ -91,6 +95,10 @@ pub struct AiState {
     pub lateral_target: f32,
     /// The S-curve in progress: (from, to, odometer at its start, its length in m).
     pub lateral_ramp: (f32, f32, f32, f32),
+    /// The S-curve to this place that begins at this odometer reading is the front axle's, so
+    /// far (m) ahead of the rear one the body turns about (`trailing`): the nose does not swing
+    /// past its end.
+    pub lateral_trail: (f32, f32, f32),
     /// A turn the car has taken a turn lane for (1 left, 2 right): the way out of the
     /// junction is chosen to match.
     pub turn_wish: i32,
@@ -168,6 +176,10 @@ pub struct AiState {
     /// `P / (m v)` once the starting effort is no longer what limits it. None for a road vehicle.
     pub rail_power: Option<f32>,
     pub bend: BendCache,
+    /// Traffic laws that the AI vehicle is driving under
+    pub laws: TrafficLaws,
+    /// If the driver has non-ordinary speed habit
+    pub has_speed_habit: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -367,7 +379,7 @@ pub(super) fn smooth01(t: f32) -> f32 {
 const TRAP_DEPTH: u32 = 3;
 
 impl AiState {
-    pub fn new(lane: usize, s: f32, seed: u64) -> AiState {
+    pub fn new(lane: usize, s: f32, seed: u64, laws: &TrafficLaws) -> AiState {
         AiState {
             traffic_pool: None,
             veh_type: 0,
@@ -402,6 +414,7 @@ impl AiState {
             lateral: 0.0,
             lateral_target: 0.0,
             lateral_ramp: (0.0, 0.0, 0.0, 1.0),
+            lateral_trail: (0.0, 0.0, 0.0),
             turn_wish: 0,
             signal: 0,
             signal_time: 0.0,
@@ -434,6 +447,8 @@ impl AiState {
             speed_cap: None,
             rail_power: None,
             bend: BendCache::default(),
+            laws: laws.clone(),
+            has_speed_habit: false,
         }
     }
 
@@ -444,6 +459,19 @@ impl AiState {
         x ^= x >> 27;
         self.rng = x;
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+
+    /// Wanted speed along a `lane`.
+    pub fn wanted_speed(&self, lane: &Lane) -> f32 {
+        if self.priority_drive {
+            (lane.nominal_speed_limit_kmh(&self.laws) * EMERGENCY_LIMIT_FACTOR)
+                .min(lane.nominal_speed_limit_kmh(&self.laws) + EMERGENCY_LIMIT_PLUS)
+        } else if self.laws.uncapped || self.has_speed_habit {
+            lane.nominal_speed_limit_kmh(&self.laws) * self.desire.max(self.pace)
+        } else {
+            (lane.nominal_speed_limit_kmh(&self.laws) * self.desire.max(self.pace))
+                .min(lane.adjusted_speed_limit_kmh(&self.laws))
+        }
     }
 
     /// The lanes ahead, nearest first: `planned_next`, then the rest of the plan.
@@ -923,7 +951,12 @@ impl AiState {
         if from == to {
             return from;
         }
-        from + (to - from) * smooth01((x - x0) / len.max(0.1))
+        let (t, len) = ((x - x0) / len.max(0.1), len.max(0.1));
+        let along = match self.lateral_trail {
+            (end, at, arm) if end == to && at == x0 && arm > 0.0 => trailing(t, arm / len),
+            _ => smooth01(t),
+        };
+        from + (to - from) * along
     }
 
     /// The body's nudge within the lane when the odometer reads `x` (see `nudge_ramp`).
@@ -1042,12 +1075,7 @@ impl AiState {
         let limit = |l: &Lane| {
             // (the bonus is the driver's whole margin: his own liking for speed on top of it
             // would take him past it)
-            let wanted = if self.priority_drive {
-                (l.speed_limit_kmh * EMERGENCY_LIMIT_FACTOR)
-                    .min(l.speed_limit_kmh + EMERGENCY_LIMIT_PLUS)
-            } else {
-                l.speed_limit_kmh * self.desire.max(self.pace)
-            };
+            let wanted = self.wanted_speed(l);
             let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
             if l.kind == LaneKind::Air {
                 return v; // (an aircraft flies by its instruments, and on no road)
@@ -1132,7 +1160,9 @@ impl AiState {
             // does not propagate a second brake demand down the queue.
             let closing = v - vl;
             if lane.kind == LaneKind::Street
-                && lane.speed_limit_kmh < crate::ai_traffic::motorway::FAST_KMH
+                && lane
+                    .speed_limit_kmh
+                    .map_or(true, |v| v < crate::ai_traffic::motorway::FAST_KMH)
                 && !self.priority_drive
                 && (closing > 0.0 || al < 0.0)
             {
@@ -1465,18 +1495,4 @@ pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
 mod power_tests;
 
 #[cfg(test)]
-mod bend_tests {
-    use super::*;
-
-    /// A bend just out of its reach never asks for less than the speed the car has.
-    #[test]
-    fn a_car_looks_as_far_for_bends_as_it_needs_to_brake() {
-        for kmh in 20..=130 {
-            let mut car = AiState::new(0, 0.0, 7);
-            car.speed = kmh as f32 / 3.6;
-            let reach = car.bend_reach();
-            assert!(bend_approach(2.5, reach - 2.5) >= car.speed || reach == 280.0);
-            assert!(bend_approach(2.5, 280.0) >= car.speed * 0.95, "{kmh} km/h");
-        }
-    }
-}
+mod bend_tests;

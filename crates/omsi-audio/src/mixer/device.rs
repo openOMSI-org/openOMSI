@@ -61,8 +61,24 @@ impl DeviceThread {
     /// Play on the system's default output device from now on: the name of the device
     /// played on, `None` when no stream plays.
     pub(super) fn open(&self) -> Option<String> {
-        self.open.as_ref()?.send(()).ok()?;
+        if !self.request_open() {
+            return None;
+        }
         self.opened.recv().ok().flatten()
+    }
+
+    pub(super) fn request_open(&self) -> bool {
+        self.open
+            .as_ref()
+            .is_some_and(|sender| sender.send(()).is_ok())
+    }
+
+    pub(super) fn try_opened(&self) -> std::task::Poll<Option<String>> {
+        match self.opened.try_recv() {
+            Ok(name) => std::task::Poll::Ready(name),
+            Err(mpsc::TryRecvError::Empty) => std::task::Poll::Pending,
+            Err(mpsc::TryRecvError::Disconnected) => std::task::Poll::Ready(None),
+        }
     }
 }
 
@@ -177,6 +193,13 @@ fn open_default(
     let Some(dev) = host.default_output_device() else {
         return Err("no output device".into());
     };
+    // cpal's own default device cannot be opened again after a change (RustAudio/cpal#1402)
+    #[cfg(windows)]
+    let dev = dev
+        .id()
+        .ok()
+        .and_then(|id| host.device_by_id(&id))
+        .unwrap_or(dev);
     let name = dev
         .description()
         .map(|d| d.name().to_string())
@@ -221,7 +244,10 @@ fn open_default(
             }
             let step = errors.on(
                 Instant::now(),
-                e.kind() == cpal::ErrorKind::DeviceNotAvailable,
+                matches!(
+                    e.kind(),
+                    cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated
+                ),
             );
             if step.lost {
                 lost.store(true, Ordering::Relaxed);
@@ -375,6 +401,60 @@ impl StreamErrors {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_device_does_not_hold_the_frame_or_lose_a_second_change() {
+        let engine = super::super::AudioEngine::silent();
+        let (request, requests) = mpsc::channel();
+        let (reply, replies) = mpsc::channel();
+        let ready = || Instant::now() - Duration::from_secs(2);
+        {
+            let mut state = engine.device.lock();
+            state.thread = Some(DeviceThread {
+                open: Some(request),
+                opened: replies,
+                join: None,
+            });
+            state.opened = ready();
+        }
+        engine.reopen.store(true, Ordering::Relaxed);
+        // Withhold the device reply until the frame returns. On a regression,
+        // drop the reply sender on timeout so the worker can exit.
+        let (done, frame) = mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            engine.follow_device();
+            done.send(()).unwrap();
+            engine
+        });
+        requests.recv_timeout(Duration::from_secs(5)).unwrap();
+        frame.recv_timeout(Duration::from_secs(5)).unwrap();
+        let engine = worker.join().unwrap();
+        assert!(engine.device.lock().opening);
+        engine.reopen.store(true, Ordering::Relaxed);
+        engine.device.lock().opened = ready();
+        engine.follow_device();
+        assert!(requests.try_recv().is_err());
+        reply.send(Some("headphones".into())).unwrap();
+        engine.follow_device();
+        assert_eq!(engine.device.lock().name, "headphones");
+        assert!(engine.reopen.load(Ordering::Relaxed));
+        engine.follow_device();
+        requests.try_recv().unwrap();
+        reply.send(None).unwrap();
+        engine.follow_device();
+        assert!(!engine.device.lock().playing);
+        assert!(!engine.device.lock().opening);
+        engine.reopen.store(true, Ordering::Relaxed);
+        engine.follow_device();
+        assert!(requests.try_recv().is_err());
+        engine.device.lock().opened = ready();
+        engine.follow_device();
+        requests.try_recv().unwrap();
+        drop(reply);
+        engine.follow_device();
+        assert!(!engine.device.lock().opening);
+        assert!(!engine.device.lock().playing);
+    }
 
     #[test]
     fn an_app_in_the_background_is_silent_and_mixes_nothing() {

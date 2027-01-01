@@ -560,8 +560,8 @@ impl World {
                 }
             }
             let mut wanted: Vec<(String, Vec<PathBuf>)> = prepared
-                .iter()
-                .flat_map(|p| self.wanted_textures(p))
+                .par_iter_mut()
+                .flat_map_iter(|p| self.wanted_textures(p))
                 .collect();
             wanted.sort();
             wanted.dedup();
@@ -925,7 +925,7 @@ impl World {
             for (kind, speed, points) in &q.sound_lines {
                 g.lines.push(omsi_geometry::SoundLine {
                     kind: *kind,
-                    speed: *speed,
+                    speed: speed.unwrap_or(50.0),
                     points: points.iter().map(|w| local(*w)).collect(),
                 });
             }

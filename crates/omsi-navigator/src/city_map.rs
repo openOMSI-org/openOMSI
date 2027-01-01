@@ -744,21 +744,6 @@ impl Navigator {
                     mpp as f32,
                 )
             };
-            if self.city.ground.is_none() {
-                // (the first picture at once: nothing to show meanwhile)
-                let b = job();
-                let [verts, houses @ ..] = b.counts.map(|n| n as u32);
-                self.city.ground = Some(CityGround {
-                    key,
-                    anchor: b.anchor,
-                    centre,
-                    radius,
-                    mpp,
-                    verts,
-                    houses,
-                });
-                return Some(b.made_on(device));
-            }
             let device = device.clone();
             self.city_job = Some(super::build::Job::start(
                 CityJob {

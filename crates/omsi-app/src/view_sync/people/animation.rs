@@ -27,6 +27,13 @@ pub(super) fn enabled() -> bool {
     is_procedural_mode(&mode)
 }
 
+/// From how far on a move between two pictures is a jump (m) and not somebody's own way: a
+/// runner covers more than 0.1 m between two pictures at 30 fps (#5612).
+fn least_jump(puppet: bool, speed: f32, dt: f32) -> f32 {
+    let least = if puppet { 0.5 } else { 0.1 };
+    (2.0 * speed * dt).max(least)
+}
+
 /// The previous foot-planted / IK pose system, driven by the current people's state (as
 /// the frame has it: `PersonFrame::facts`). This changes only how bodies are skinned,
 /// never boarding, movement or ticket logic. `st`: the person as drawn (the pose's own
@@ -86,8 +93,7 @@ pub(super) fn bones(
         match st.last_place {
             Some((f, last)) if f == frame => {
                 let jump = ((last - origin).as_vec3()) * glam::Vec3::new(1.0, 1.0, 0.0);
-                // (a running player covers more than that between two slow pictures)
-                let least = if p.puppet { 0.5 } else { 0.1 };
+                let least = least_jump(p.puppet, p.vel.length() as f32, dt);
                 if (least..3.0).contains(&jump.length()) {
                     st.glide += jump;
                 }
@@ -252,6 +258,29 @@ pub(super) fn keep_seated_arms_inside(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rider_does_not_glide_from_the_pavement_after_a_gap_in_the_pictures() {
+        let mut st = PersonView {
+            last_place: Some((0, DVec3::new(2.5, 4.0, 0.0))),
+            since_posed_secs: 1.0 / 60.0,
+            ..Default::default()
+        };
+        st.pose_step();
+        assert!(st.last_place.is_some(), "a normal step keeps the glide");
+        st.since_posed_secs = 0.5;
+        st.pose_step();
+        assert!(st.last_place.is_none(), "they have already boarded");
+    }
+
+    #[test]
+    fn a_runner_is_no_jump_at_any_frame_rate_but_a_seat_is() {
+        for fps in [15.0, 30.0, 60.0, 144.0] {
+            let dt = 1.0 / fps;
+            assert!(3.6 * dt < least_jump(false, 3.6, dt), "{fps}");
+            assert!(least_jump(false, 1.1, dt) < 0.7, "{fps}");
+        }
+    }
 
     #[test]
     fn enhanced_pose_requires_explicit_opt_in() {

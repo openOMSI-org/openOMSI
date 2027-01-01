@@ -108,13 +108,12 @@ its own (`launcher/src-tauri`), excluded from the main one.
 
 ### Desktop
 
-The scripts build three programs:
+The scripts build two programs:
 
 | Program | Source | What it is |
 | --- | --- | --- |
 | `openomsi` | `crates/omsi-app` | The game |
 | `openomsi-launcher-app` | `launcher/src-tauri` | The desktop launcher (Tauri) |
-| `openomsi-launcher` | `crates/omsi-launcher-core` | The launcher's commands for a terminal |
 
 `openomsi` decides what to do from its arguments:
 
@@ -123,21 +122,21 @@ The scripts build three programs:
 - Session arguments: it starts a session directly. See [Command line](COMMAND_LINE.md).
 - The dedicated server is a program of its own: `openomsi-server` (see below).
 
-`openomsi-launcher --cli <command> [json]` runs one launcher command in a terminal, for example
-`openomsi-launcher --cli maps` or `--cli install '{"path":"mod.zip"}'`. Without `--cli` it starts
-the game beside it with the same arguments.
+`openomsi-launcher-app --cli <command> [json]` runs one launcher command in a terminal, for example
+`openomsi-launcher-app --cli maps` or `--cli install '{"path":"mod.zip"}'`. Without the webview's
+libraries, `cargo run -p omsi-launcher-core -- --cli maps` does the same.
 
 Per platform, the scripts also copy:
 
 - **macOS**: the bundle with `libsteam_api.dylib`, ad-hoc signed. `OPENOMSI_TARGET` picks the
   Rust target (default: the Mac's own).
-- **Windows**: `openomsi.exe`, `openomsi-launcher.exe`, `openomsi-launcher-app.exe` and the 32-bit
-  plugin host `omsi-plugin-host32.exe`; `steam_api64.dll` on x64. For ARM64 run
+- **Windows**: `openomsi.exe`, `openomsi-launcher-app.exe` and the 32-bit plugin host
+  `omsi-plugin-host32.exe`; `steam_api64.dll` on x64. For ARM64 run
   `scripts\build-windows.cmd aarch64-pc-windows-msvc`.
 - **Windows cross build**: needs MinGW (`brew install mingw-w64` or `apt install mingw-w64`); the
-  script adds the `x86_64-pc-windows-gnu` target. It builds the game and `openomsi-launcher.exe`,
-  without debug info.
-- **Linux**: the three programs, `openomsi.png`, `openomsi.desktop`, and `libsteam_api.so` on
+  script adds the `x86_64-pc-windows-gnu` target. It builds the game only, without
+  debug info.
+- **Linux**: the two programs, `openomsi.png`, `openomsi.desktop`, and `libsteam_api.so` on
   x86-64.
 
 > **Note:** The release packages for Windows also carry Google's ANGLE (`libEGL.dll`,

@@ -49,7 +49,7 @@ async function mock(cmd) {
 }
 
 // (the desktop window's own commands; every other one is the launcher's, `omsi-launcher-api`)
-const OWN = new Set(['graphics_profile_import', 'graphics_profile_export', 'pick_folder', 'pick_file', 'pick_mod', 'pick_hofs', 'open_path', 'open_url', 'update_relaunch', 'selftest_done', 'page_ready', 'fit_zoom', 'nvidia_dlss_status', 'nvidia_dlss_install']);
+const OWN = new Set(['graphics_profile_import', 'graphics_profile_export', 'pick_folder', 'pick_file', 'pick_mod', 'pick_hofs', 'open_path', 'open_url', 'update_relaunch', 'selftest_done', 'page_ready', 'fit_zoom', 'assistant_window', 'nvidia_dlss_status', 'nvidia_dlss_install']);
 // (commands answering bytes rather than JSON)
 const BYTES = new Set(['preview_frame', 'route_map', 'map_ground', 'backdrop_photo']);
 
@@ -62,6 +62,8 @@ export function call(cmd, args = {}) {
     throw new Error(typeof e === 'string' ? e : e?.message || String(e));
   });
 }
+
+export const ownWindow = () => tauri.window.getCurrentWindow();
 
 /** Listen to an event of the launcher's (returns the function that stops listening). */
 export function on(event, fn) {

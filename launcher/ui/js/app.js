@@ -34,26 +34,42 @@ import { StoreUpdateDialog, UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
 import { HomePage } from './pages/home.js';
 import { Backdrop, restPhotos } from './backdrop.js';
+import { WindowButtons } from './window-buttons.js';
 import { onPhone, onDrop, inTauri, call } from './api.js';
 
 // (the phone app, or `?phone` for a look at it in a browser)
 const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
 if (PHONE) document.documentElement.classList.add('phone');
 
-const GROUPS = [
-  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['career', 'Career', 'badge', CareerPage], ['depot', 'Depot', 'garage', DepotPage], ['companies', 'Companies', 'building', CompaniesPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['friends', 'Friends', 'users', FriendsPage], ['games', 'Running games', 'gamepad', GamesPage]]],
-  ['Content', [['mods', 'Mods', 'puzzle', ModsPage], ['plugins', 'Plugins', 'power', PluginsPage], ['timetable', 'Timetable', 'clock', TimetablePage], ['addons', 'Add-ons', 'box', AddonsPage]]],
-  ['Options', [['settings', 'Settings', 'sliders', SettingsPage], ['controls', 'Controls', 'keyboard', ControlsPage], ['setup', 'Setup', 'folder', SetupPage]]],
-  ['Help', [['tutorials', 'Tutorials', 'book', TutorialsPage], ['troubleshoot', 'Troubleshooting', 'alert', TroubleshootPage]]],
+// The menu's entries; the pages of one share it as tabs.
+const SECTIONS = [
+  ['Home', 'home', [['home', 'Home', HomePage]]],
+  ['Drive', 'bus', [['drive', 'Drive', DrivePage]]],
+  ['Career', 'badge', [['career', 'Career', CareerPage]]],
+  ['Depot', 'garage', [['depot', 'Depot', DepotPage], ['companies', 'Companies', CompaniesPage]]],
+  ['Multiplayer', 'globe', [['multiplayer', 'Servers', MultiplayerPage], ['friends', 'Friends', FriendsPage]]],
+  ['Running games', 'gamepad', [['games', 'Running games', GamesPage]]],
+  ['Content', 'puzzle', [['mods', 'Mods', ModsPage], ['plugins', 'Plugins', PluginsPage], ['addons', 'Add-ons', AddonsPage], ['timetable', 'Timetable', TimetablePage]]],
+  ['Settings', 'sliders', [['settings', 'Settings', SettingsPage], ['controls', 'Controls', ControlsPage], ['setup', 'Setup', SetupPage]]],
+  ['Help', 'book', [['tutorials', 'Tutorials', TutorialsPage], ['troubleshoot', 'Troubleshooting', TroubleshootPage]]],
 ];
 
-const PAGES = [...GROUPS.flatMap(([, pages]) => pages), ['profile', 'Profile', 'user', ProfilePage]];
+const PAGES = [...SECTIONS.flatMap(([, , pages]) => pages), ['profile', 'Profile', ProfilePage]];
+
+const hasPage = (pages, id) => pages.some((x) => x[0] === id);
+
+function pageCount(s, id) {
+  if (id === 'games') return s.poll.instances?.length || 0;
+  if (id === 'friends') return s.friends?.list?.asks.length || 0;
+  if (id === 'mods') return s.poll.jobs?.filter(jobRunning).length || 0;
+  return id === 'troubleshoot' ? problems(s).length : 0;
+}
 
 function Sidebar() {
   const s = useStore();
-  const running = s.poll.instances?.length || 0;
-  const installing = s.poll.jobs?.filter(jobRunning).length || 0;
   const p = s.profile;
+  const played = s.poll.instances?.length > 0 || s.poll.ended?.length > 0;
+  const sections = SECTIONS.filter(([, , pages]) => pages[0][0] !== 'games' || played || s.page === 'games');
   const name = s.config?.profile || '';
   const [icons, setIcons] = useState(() => remembered('sidebar', window.innerWidth < 1380 ? 'icons' : 'full') === 'icons');
   const flip = () => {
@@ -62,15 +78,13 @@ function Sidebar() {
   };
   return html`<nav class=${'sidebar' + (icons ? ' icons' : '')}>
     <div class="brand"><img src="logo.svg" alt="" /><img class="wordmark" src="wordmark.svg" alt="openOMSI" /><div><b>open<em>OMSI</em></b><small>${t('Launcher')} ${s.boot?.version || ''}</small></div></div>
-    ${GROUPS.map(([title, pages]) => html`<div class="nav-group" role="group" aria-label=${t(title)}>
-      <div class="nav-title">${t(title)}</div>
-      ${pages.map(([id, label, icon]) => {
-        const count = id === 'games' ? running : id === 'friends' ? s.friends?.list?.asks.length || 0 : id === 'mods' ? installing : id === 'troubleshoot' ? problems(s).length : 0;
-        return html`<button class=${'nav-item' + (s.page === id ? ' active' : '')} onClick=${() => set({ page: id })} title=${t(label)}>
-          <${Icon} name=${icon} /><span class="label">${t(label)}</span>${count > 0 && html`<span class="count">${count}</span>`}
-        </button>`;
-      })}
-    </div>`)}
+    ${sections.map(([label, icon, pages]) => {
+      const count = pages.reduce((n, [id]) => n + pageCount(s, id), 0);
+      const on = hasPage(pages, s.page);
+      return html`<button key=${label} class=${'nav-item' + (on ? ' active' : '')} aria-current=${on ? 'page' : undefined} onClick=${() => set({ page: pages[0][0] })} title=${t(label)}>
+        <${Icon} name=${icon} /><span class="label">${t(label)}</span>${count > 0 && html`<span class="count">${count}</span>`}
+      </button>`;
+    })}
     <div class="nav-fill"></div>
     <button class="nav-item sidebar-toggle" onClick=${flip} title=${t(icons ? 'Expand the menu' : 'Collapse the menu')} aria-expanded=${!icons}>
       <${Icon} name=${icons ? 'right' : 'left'} /><span class="label">${t('Collapse the menu')}</span>
@@ -79,6 +93,18 @@ function Sidebar() {
       <span class="avatar">${(name[0] || '?').toUpperCase()}</span>
       <span class="who"><b>${name || t('No driver')}</b><span>${p ? t('Level {n}', { n: p.level }) : t('Choose a driver')}</span></span>
     </button>
+  </nav>`;
+}
+
+function SectionTabs() {
+  const s = useStore();
+  const [label, , pages] = SECTIONS.find((x) => hasPage(x[2], s.page)) || ['', '', []];
+  if (pages.length < 2) return null;
+  return html`<nav class="segmented section-tabs" aria-label=${t(label)}>
+    ${pages.map(([id, name]) => {
+      const count = pageCount(s, id);
+      return html`<button key=${id} class=${s.page === id ? 'on' : ''} aria-current=${s.page === id ? 'page' : undefined} onClick=${() => set({ page: id })}>${t(name)}${count > 0 && html`<span class="count">${count}</span>`}</button>`;
+    })}
   </nav>`;
 }
 
@@ -105,19 +131,23 @@ function useFocused() {
 function App() {
   const s = useStore();
   const focused = useFocused();
+  useEffect(() => {
+    if (inTauri && (s.ready || s.errors.boot)) call('assistant_window', { on: s.ready && !!s.onboarding }).catch(() => {});
+  }, [s.ready, s.onboarding, s.errors.boot]);
   if (!s.ready) {
-    return html`<div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
+    return html`<${WindowButtons} /><div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }
   if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${AutoSetupDialog} /><${GameEndDialogs} /><${CrashReportsQuestion} /><${SessionMods} /><${UpdateDialog} /><${StoreUpdateDialog} /><${Toasts} />`;
   if (s.onboarding) return html`<${FirstStart} /><${Toasts} />`;
-  const page = PAGES.find((x) => x && x[0] === s.page) || PAGES[0];
-  const Page = page[3];
+  const page = PAGES.find((x) => x[0] === s.page) || PAGES[0];
+  const Page = page[2];
   const resting = !s.boot?.selftest && s.settings?.launcher_rest !== false && s.poll.instances?.length > 0 && !focused;
   restPhotos(resting);
-  return html`<div class="shell">
+  return html`<${WindowButtons} /><div class="shell">
     <${Sidebar} />
     <main class="main">
       <${Backdrop} hidden=${resting || page[0] === 'home' || page[0] === 'career' || (page[0] === 'drive' && launcherLayout() === 'v2')} />
+      ${!resting && html`<${SectionTabs} />`}
       <div class=${'page page-' + page[0]} key=${s.page} hidden=${resting}><${Page} /></div>
       ${resting && html`<div class="splash resting"><${Icon} name="bus" size=${40} /><p>${t('The launcher rests while you drive, so that the game has the graphics card to itself. It is back as soon as the game ends.')}</p></div>`}
     </main>

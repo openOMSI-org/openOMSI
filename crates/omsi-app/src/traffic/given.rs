@@ -44,7 +44,7 @@ impl Traffic {
             a.0.def.path == b.0.def.path && a.1 == b.1
         };
         if parts.len() != has.len() || !parts.iter().zip(&has).all(|(a, b)| same(a, b)) {
-            self.set_trailers(ci, &parts);
+            self.set_trailers(world, ci, &parts);
         }
         let car = &mut self.sim.cars[ci].vehicle;
         if v.host.hof.is_some() {

@@ -6,13 +6,19 @@ and is the complete reference of every setting with its default.
 
 ## The window
 
-The menu on the left groups the pages:
+The menu on the left has one entry per subject. An entry with several pages shows them as tabs above
+the page:
 
-| Group | Pages |
+| Entry | Pages |
 | --- | --- |
-| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
-| **Content** | Mods, Plugins, Timetable, Add-ons |
-| **Options** | Settings, Controls, Setup |
+| **Home** | Home |
+| **Drive** | Drive |
+| **Career** | Career |
+| **Depot** | Depot, Companies |
+| **Multiplayer** | Servers, Friends |
+| **Running games** | Running games (only while a game runs, and for half an hour after it) |
+| **Content** | Mods, Plugins, Add-ons, Timetable |
+| **Settings** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
 
 The driver's **Profile** is at the foot of the menu. The arrow at the bottom collapses the menu to
@@ -200,6 +206,9 @@ stay at the wheel to the end.
   trip: every trip the game has marked since the start appears on the page, and **End the day**
   brings the report with your pay, your reputation on the line and a word from someone. A trip that
   went wrong through no fault of yours can be left out of the count.
+- **From the depot**, beside it when the shift is driven with a bus of your depot, begins the shift in the
+  yard: walk to the bus, get in and drive out of the gate. The shift's map loads and the same bus stands
+  at its start. The clock there is a few minutes before the departure, however long you took in the yard.
 - **About one shift in three brings an incident** (a missed connection, a sick colleague, a door
   that sticks, the first snow) with a choice to make. What you choose changes your pay, your
   reputation or how the day's trips are marked. It does not change the traffic or the roads in the game.
@@ -580,6 +589,7 @@ gamepad is used** (`touch_hide_with_pad`, default on).
 | The mouse works the pedals (`mouse_pedals`) | off: the mouse only steers | on |
 | Hold the cursor while the mouse steers (`mouse_hold`) | off: system crosshair, window edges are the lock | on |
 | A right click ends the mouse steering (`mouse_right_off`) | as in OMSI | off |
+| Keep cursor at steering point (`mouse_keep_cursor`) | Leave the pointer at the steering cross when mouse steering ends | off |
 | Indicators cancel themselves (`blinker_cancel`) | as the bus's script does | on |
 | The keyboard brake stays on until the throttle (`brake_hold`) | as in OMSI | on |
 | Pedal keys speed (`key_pedal_speed`) | 25–200 %, 100 % = OMSI | 100 % |
@@ -764,7 +774,8 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
 people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
-the people stay the content's own.
+the people stay the content's own. On Android the passengers are twelve of them, with smaller
+pictures and still faces, to spare the phone's memory.
 
 **Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
 a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk
@@ -922,7 +933,8 @@ version and the kind of system, nothing else; no addresses are kept. A dedicated
 counted.
 
 **Crash reports.** The launcher asks once whether to send them (on the last page of the first start, or in a window if you played before), and sends nothing before you say yes.
-After that, a game that ended on an error sends a short report: where the program failed, the
+After that, a game that ended on an error sends a short report: where the program failed (for a crash outside openOMSI's own code, the file
+name of the program part it was in, such as the graphics driver's), on a phone the reason the system gives, the
 version, the system, the graphics card and driver, the memory, the graphics preset, the map and the
 bus (their folder names), and how long the game ran. A game that ended well sends nothing. **See
 exactly what is sent** shows the reports that wait, or an example from this computer. Your files,

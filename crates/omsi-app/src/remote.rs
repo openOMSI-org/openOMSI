@@ -80,8 +80,13 @@ impl App {
                 a.physical_wheel = None;
             }
             a.stick = false;
-            a.throttle = Some(a.throttle.unwrap_or(0.0).max(d.throttle));
-            a.brake = Some(a.brake.unwrap_or(0.0).max(d.brake));
+            //fix by becabdev: kickdown issues
+            let (throttle, brake) = (
+                omsi_input::pedal::pedal_ends(d.throttle.clamp(0.0, 1.0)),
+                omsi_input::pedal::pedal_ends(d.brake.clamp(0.0, 1.0)),
+            );
+            a.throttle = Some(a.throttle.unwrap_or(0.0).max(throttle));
+            a.brake = Some(a.brake.unwrap_or(0.0).max(brake));
         }
     }
 

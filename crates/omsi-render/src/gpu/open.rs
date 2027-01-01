@@ -893,6 +893,7 @@ impl Renderer {
             None => vec![(options.msaa, false), (1, false), (1, true)],
         };
         attempts.dedup();
+        pipelines::compare::settle(device, queue);
         let mut made: Result<Renderer> = Err(anyhow!("renderer pipelines: not built"));
         let mut tried: Vec<String> = Vec::new();
         for (msaa, basic) in attempts {
@@ -1012,10 +1013,7 @@ impl Renderer {
         options: RenderOptions,
         report: &(dyn Fn(usize) + Sync),
     ) -> Result<Renderer> {
-        use pipelines::{
-            coronas, defaults, enhanced, errors, mip, overlays, passes, post, scene, sky, ssao,
-            upscale,
-        };
+        use pipelines::{coronas, defaults, errors, others, passes, scene, sky};
         let msaa = options.msaa;
         RT_GBUF.store(options.ray_tracing, std::sync::atomic::Ordering::Relaxed);
         GI_BINDING.store(
@@ -1055,46 +1053,38 @@ impl Renderer {
             plain_sky: passes::plain_sky(&options),
             studio: options.studio,
         };
-        let passes = kit.build(format, hdr_format, &options);
-        report(2);
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
-        let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
         let no_picture = leave_out_enhanced || passes::only_the_sky(&options);
-        let picture = if no_picture { format } else { hdr_format };
-        let ssao = ssao::ssao(&device, !gl && options.ssao, !leave_out_enhanced);
-        let fog_lamps = ssao::fog_lamps(&device, &scene, hdr_format, gl || no_picture);
-        let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced, picture);
-        // (the prepass with motion vectors: only when temporal upscaling is asked for)
-        let temporal_pipes =
-            pipelines::temporal::build(&device, &scene, options.temporal.map(|t| t.upscaler));
-        let ground_pipelines = (!gl && !leave_out_enhanced && !sixteen_texture_units())
-            .then(|| std::array::from_fn(|i| scene.ground_pipeline_at(&device, i)));
-        let mip = mip::build(&device);
-        let post = post::build(
-            &device,
-            format,
-            hdr_format,
-            &defaults.white_texture,
-            !leave_out_enhanced,
-        );
-        let enhanced = enhanced::build(
-            &device,
-            &queue,
-            hdr_format,
-            &defaults.camera_buf,
-            &sky,
-            !leave_out_enhanced,
-        );
+        // The scene's many pipelines keep every core busy; the others are made one by one beside them.
+        let (mut passes, mut others) = (None, None);
+        let jobs: [pipelines::parallel::Job<()>; 2] = [
+            Box::new(|| passes = Some(kit.build(format, hdr_format, &options))),
+            Box::new(|| {
+                others = Some(others::build(
+                    &kit, &queue, &sky, &defaults, &options, format, hdr_format,
+                ));
+            }),
+        ];
+        pipelines::parallel::compile_both(&device, jobs);
+        let passes = passes.expect("the scene's pipelines");
+        let others::Others {
+            overlays,
+            ssao,
+            fog_lamps,
+            prepass,
+            temporal_pipes,
+            ground_pipelines,
+            mip,
+            post,
+            enhanced,
+            dashboard,
+            overlay_pipeline_1x,
+            xr_ui_pipeline,
+            upscale,
+            puddles,
+        } = others.expect("the other pipelines");
         report(3);
-        let dashboard = scene.dashboard_pipelines(&device, format);
-        let (overlay_pipeline_1x, xr_ui_pipeline) = overlays.single_sampled(&device, format);
-        let upscale = upscale::build(
-            &device,
-            format,
-            options.fsr1 || crate::fsr1_enabled(),
-            options.light,
-        );
         // (asked for at the start and refused: not tried again from the menu)
         let fsr_refused = (options.fsr1 || crate::fsr1_enabled()) && upscale.fsr.is_none();
         // (OMSI_FSR1: FSR 1 from the start whatever the settings say - the menu can still turn
@@ -1113,8 +1103,6 @@ impl Renderer {
             } else {
                 8
             };
-        // GLES cannot reliably read the depth buffer (the same limitation as SSAO).
-        let puddles = build_puddle_pipelines(&device, &scene, &options, !leave_out_enhanced);
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
         let cookie_atlas = cookies::CookieAtlas::new();
         report(4);
@@ -1125,6 +1113,7 @@ impl Renderer {
                 scale_targets: HashMap::new(),
                 triple_targets: None,
                 glass_picture: None,
+                sight_depth: None,
                 glass_mips: None,
                 target_use: HashMap::new(),
                 evicted_at: std::time::Instant::now(),
@@ -1427,21 +1416,4 @@ fn new_gpu_errors(errors: pipelines::errors::ErrorFlags) -> GpuErrors {
         refused_submits: errors.refused_submits,
         rejected: Default::default(),
     }
-}
-
-fn build_puddle_pipelines(
-    device: &wgpu::Device,
-    scene: &pipelines::scene::SceneBase,
-    options: &RenderOptions,
-    enhanced: bool,
-) -> Option<puddles::Pipelines> {
-    pipelines::passes::reflections_wanted(options).then(|| {
-        puddles::Pipelines::new(
-            device,
-            &scene.shader,
-            &scene.camera_layout,
-            &scene.material_layout,
-            enhanced,
-        )
-    })
 }

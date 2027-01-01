@@ -985,12 +985,13 @@ pub fn resolve_path(base: &Path, rel: &str) -> PathBuf {
     // names differing in case alone: it then follows the spelling asked for, and the rest of
     // the path may lie under the other one. Looking the whole path up at once weighs the
     // spellings against what is inside them (see `resolve_existing`).
-    if !vfs::exists(&cur) {
-        if let Some(p) = resolve_existing(base, rel) {
-            return p;
-        }
+    if vfs::exists(&cur) {
+        return cur;
     }
-    if let (Some(owner), false) = (&owner, vfs::exists(&cur)) {
+    if let Some(p) = resolve_existing(base, rel) {
+        return p;
+    }
+    if let Some(owner) = &owner {
         // not in `base`'s root either: another root may still have it - a lower-priority
         // one, or another version of the pack that was passed over above
         for r in roots.iter().filter(|r| *r != owner) {
@@ -1001,7 +1002,7 @@ pub fn resolve_path(base: &Path, rel: &str) -> PathBuf {
             }
         }
     }
-    cur
+    publisher::map_data_path(base, rel).unwrap_or(cur)
 }
 
 /// What an installation of the original OMSI 2 must have for openOMSI to run on it: the

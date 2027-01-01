@@ -941,16 +941,7 @@ impl Traffic {
                     .map(|i| (i.width, i.height, i.rgba))
             });
         }
-        // a rear section's plates and numbers are `[texttexture]`s of its own reading the
-        // leading vehicle's strings (`TrailerPart::update_text_textures`), so they need the
-        // same fonts the front's do
-        for t in vehicle.trailers.iter_mut() {
-            t.init_text_textures(&mut world.fonts.lock(), &|p| {
-                omsi_texture::decode_file(p)
-                    .ok()
-                    .map(|i| (i.width, i.height, i.rgba))
-            });
-        }
+        super::trains::load_part_fonts(&world.fonts, &mut vehicle);
         let id = self.place_car(vehicle, kind, lane, s, ty, seed, scheme, id, speed, bus);
         if let Some(h) = &traffic_hof {
             self.show_service_trip(id, h);
@@ -993,8 +984,22 @@ impl Traffic {
 
     /// The vehicle/paint sets the random traffic draws from.
     pub fn random_sets(&self) -> Vec<(Arc<VehicleType>, Option<usize>)> {
+        self.sets_of(self.sim.types.iter().map(|(ty, ..)| ty))
+    }
+
+    /// The sets loaded at the start and kept: the random traffic's, and the cyclists' bicycle.
+    pub fn standing_sets(&self) -> Vec<(Arc<VehicleType>, Option<usize>)> {
+        let cyclists = &self.sim.cyclists;
+        let bicycle = cyclists.bicycle.iter().filter(|_| cyclists.on);
+        self.sets_of(self.sim.types.iter().map(|(ty, ..)| ty).chain(bicycle))
+    }
+
+    fn sets_of<'t>(
+        &self,
+        types: impl Iterator<Item = &'t Arc<VehicleType>>,
+    ) -> Vec<(Arc<VehicleType>, Option<usize>)> {
         let mut sets: Vec<(Arc<VehicleType>, Option<usize>)> = Vec::new();
-        for (ty, ..) in &self.sim.types {
+        for ty in types {
             let set = self.sim.ai_schemes(ty);
             let schemes: Vec<Option<usize>> = if set.is_empty() {
                 vec![None]

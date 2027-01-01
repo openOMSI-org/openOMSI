@@ -1,8 +1,19 @@
 //! Artificial object paths.
 use super::*;
 use omsi_sim::ai_motion::{AiBody, MotionKind};
+use omsi_sim::ai_traffic::laws::TrafficLaws;
 use omsi_sim::traffic::{AiState, Network};
 use omsi_vehicle::{Axle, Vehicle};
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 fn path(
     keyword: &str,
@@ -562,7 +573,7 @@ fn descending_object_path_joins_do_not_lift_the_rear_axle() {
             for i in 0..net.lanes.len() - 1 {
                 net.lanes[i].next = vec![i + 1];
             }
-            let mut state = AiState::new(0, 5.0, 1);
+            let mut state = AiState::new(0, 5.0, 1, &LAWS);
             state.plan_next(&net);
             let mut def = Vehicle {
                 mass: 1.2,

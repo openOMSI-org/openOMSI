@@ -761,6 +761,8 @@ pub(crate) struct Targets {
     pub(crate) triple_targets: Option<((u32, u32), Vec<(wgpu::TextureView, wgpu::BindGroup)>)>,
     /// Full-resolution current scene before rain films, in its original colour format.
     pub(crate) glass_picture: Option<wgpu::TextureView>,
+    /// See `encode_sight_depth`.
+    pub(crate) sight_depth: Option<wgpu::TextureView>,
     /// What makes the smaller levels of `glass_picture` (enhanced: the wet panes' blur).
     pub(crate) glass_mips: Option<crate::glass_mips::GlassMips>,
     /// When each size of the size-keyed targets (scale, MSAA, HDR) was last asked for.

@@ -30,6 +30,7 @@ struct Snapshot: Decodable {
     var mod_busy: String?
     var mod_info: ModInfoReply?
     var instances: [Instance] = []
+    var ended: [Instance] = []
     var in_game = false
     var crash: Crash?
     var disconnected: String?
@@ -65,7 +66,7 @@ struct Snapshot: Decodable {
         real_time = v("real_time", false); config = v("config", Config()); root_ok = v("root_ok", false)
         root_problem = v("root_problem", ""); content_dir = v("content_dir", nil as String?); data_dir = v("data_dir", ""); profiles = v("profiles", [])
         profile = v("profile", nil as Profile?); settings = v("settings", [:]); mods = v("mods", nil as ModsStatus?)
-        jobs = v("jobs", []); mod_busy = v("mod_busy", nil as String?); mod_info = v("mod_info", nil as ModInfoReply?); instances = v("instances", [])
+        jobs = v("jobs", []); mod_busy = v("mod_busy", nil as String?); mod_info = v("mod_info", nil as ModInfoReply?); instances = v("instances", []); ended = v("ended", [])
         in_game = v("in_game", false); crash = v("crash", nil as Crash?); disconnected = v("disconnected", nil as String?)
         servers = v("servers", []); joined_server = v("joined_server", nil as String?); join = v("join", Join())
         saved = v("saved", []); save_pick = v("save_pick", 0); ibis = v("ibis", nil as IbisReply?)
@@ -356,6 +357,7 @@ struct Instance: Decodable, Identifiable, Hashable {
     var running: Bool?
     var ended: UInt64?
     var exit_code: Int?
+    var killed: Bool?
     var stopping: UInt64?
     var lan_status: JSON?
     var last_line: String?

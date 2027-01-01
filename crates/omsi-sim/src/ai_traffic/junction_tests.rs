@@ -1,8 +1,19 @@
 use super::emergency_tests::{car, get, show, ticks};
 use super::scenario_tests::{Fixture, crossroads, street};
 use super::*;
+use crate::ai_traffic::laws::TrafficLaws;
 use crate::ai_traffic::setup::RandomTypes;
 use crate::traffic::{LaneBuilder, LaneKey, TrafficLightController};
+
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
 
 /// Lanes 0 (150 m north to the line), 1 (the crossing object's path, 20 m, light 0), 2
 /// (300 m on). With `second`: lane 1 leads into lane 3 of the same object (10 m, light 1,
@@ -1101,13 +1112,23 @@ fn a_turn_starts_before_its_first_conflicting_arc() {
 
 #[test]
 fn creeping_turner_still_waits_for_the_next_oncoming_car() {
+    check_braking_turner(0.95, 1.3);
+}
+
+#[test]
+fn a_turner_already_braking_does_not_release_the_crossing_at_speed() {
+    check_braking_turner(2.6, 2.1);
+}
+
+fn check_braking_turner(speed: f32, room: f32) {
     let f = Fixture::new();
     let mut t = plain(&f, left_turn(false));
     let conflict = t.net.crossings[1].iter().find(|c| c.other == 4).unwrap();
     let meet = conflict.at - conflict.before;
     let entry = conflict.other_at - conflict.other_before;
-    let pos = meet - 2.3 - 1.3;
-    let turn = car(&mut t, &f, 1, pos, 101, 0.95);
+    let pos = meet - 2.3 - room;
+    assert!(pos >= 0.0);
+    let turn = car(&mut t, &f, 1, pos, 101, speed);
     let through = car(&mut t, &f, 3, 180., 202, 13.5);
     t.cars[0].state.front = 2.3;
     t.cars[0].reserved = vec![1];

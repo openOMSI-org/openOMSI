@@ -121,6 +121,23 @@ mod tests {
     }
 
     #[test]
+    fn none_of_our_own_vehicles_is_offered_to_the_player() {
+        let vehicles =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../omsi-cfg/src/builtin/Vehicles");
+        let mut files = Vec::new();
+        for folder in std::fs::read_dir(vehicles).unwrap() {
+            for file in std::fs::read_dir(folder.unwrap().path()).unwrap() {
+                let path = file.unwrap().path();
+                if path.extension().is_some_and(|e| e == "bus" || e == "ovh") {
+                    files.push(path);
+                }
+            }
+        }
+        assert!(!files.is_empty());
+        assert!(omsi_vehicle::vehicle::offered_vehicles(&files).is_empty());
+    }
+
+    #[test]
     fn both_lamps_are_lit_with_the_lights_on() {
         let host = crate::VehicleHost::new(crate::SimClock::default());
         let mut v = VehicleInstance::new(Arc::new(bicycle()), host);
@@ -163,7 +180,7 @@ mod tests {
             ],
             &[(1, 2)],
         );
-        net.lanes[0].speed_limit_kmh = 50.0;
+        net.lanes[0].speed_limit_kmh = Some(50.0);
         let mut t = traffic(&f, net);
         let rider = add_car(&mut t, &f, 0, 30.0, 0xb1, Some(5.0));
         car_mut(&mut t, rider).state.cyclist = true;
@@ -184,7 +201,7 @@ mod tests {
     fn cyclists_keep_to_the_kerb_of_quiet_streets() {
         let lane = |limit: f32| {
             let mut l = LaneBuilder::arc(DVec3::ZERO, 0.0, 200.0, 0.0, 0.0, LaneKind::Street, 3.0);
-            l.speed_limit_kmh = limit;
+            l.speed_limit_kmh = Some(limit);
             l
         };
         let mut net = Network {

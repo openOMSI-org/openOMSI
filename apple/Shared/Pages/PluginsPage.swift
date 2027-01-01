@@ -14,6 +14,13 @@ struct Plugin: Decodable, Identifiable, Sendable {
     var catalog: String?
     var id: String { name + "/" + kind }
 
+    /// The catalog's entry with a newer version of this plugin.
+    func update(in entries: [PluginEntry]) -> PluginEntry? {
+        guard let catalog else { return nil }
+        let id = (name.hasSuffix("/") ? String(name.dropLast()) : name).lowercased()
+        return entries.first { $0.update == true && $0.id == id && $0.installed == catalog }
+    }
+
     struct Setting: Decodable, Sendable {
         var key: String
         var label: String?
@@ -30,6 +37,27 @@ struct Plugin: Decodable, Identifiable, Sendable {
         var fingerprint: String?
         var granted: Bool?
         var stale: Bool?
+    }
+}
+
+struct PluginEntry: Decodable, Identifiable, Sendable {
+    var id: String
+    var name: String
+    var version: String?
+    var author: String?
+    var description: String?
+    var tags: [String]?
+    var license: String?
+    var installed: String?
+    var update: Bool?
+    var source: String?
+    var removed: Bool?
+    var official: Bool?
+
+    private struct Reply: Decodable, Sendable { var plugins: [PluginEntry] }
+
+    static func all() async throws -> [PluginEntry] {
+        try await offMain { try Bridge.api(Reply.self, "plugin_catalog").plugins }
     }
 }
 
@@ -52,6 +80,7 @@ struct PluginsPage: View {
     @State private var busy: Set<String> = []
     @State private var editing: Plugin?
     @State private var granting: Plugin?
+    @State private var entries: [PluginEntry] = []
 
     private static let kinds = ["lua": "Lua", "oop": ".oop", "opl": "OMSI", "native": "Native"]
 
@@ -67,6 +96,9 @@ struct PluginsPage: View {
             if tab == "browse" { PluginCatalog { Task { await read() } } } else { installed }
         }
         .task { await read() }
+        .task(id: versions) {
+            if !store.storeBuild, !versions.isEmpty, let all = try? await PluginEntry.all() { entries = all }
+        }
         .sheet(item: $editing) { p in
             PluginSettings(plugin: p) { Task { await read() } }.launcherSheet(store)
         }
@@ -80,6 +112,10 @@ struct PluginsPage: View {
                 p.access?.fingerprint ?? "",
             ].joined(separator: "\n\n"))
         }
+    }
+
+    private var versions: [String] {
+        (status?.plugins ?? []).compactMap { p in p.catalog.map { p.name + $0 } }
     }
 
     @ViewBuilder
@@ -115,19 +151,24 @@ struct PluginsPage: View {
     }
 
     private func row(_ p: Plugin) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        let newer = p.update(in: entries)
+        return HStack(alignment: .top, spacing: 12) {
             Image(systemName: p.enabled && p.state == "failed" ? "exclamationmark.triangle.fill" : Page.plugins.icon)
                 .foregroundStyle(p.enabled && p.state == "failed" ? Theme.danger : Theme.text2).frame(width: 22).padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: p.title).font(.inter(14, .medium)).opacity(p.enabled ? 1 : 0.55)
                 Text(verbatim: [Self.kinds[p.kind] ?? p.kind, p.catalog.map { "v\($0)" }, p.path].compactMap { $0 }.joined(separator: " - "))
                     .font(.inter(12)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
+                if let newer { Tag(text: "\(String(localized: "Update available")): \(p.catalog ?? "") → \(newer.version ?? "")", kind: .warn) }
                 if p.enabled { state(p) }
                 if let a = p.access { accessTag(a) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 4) {
                 if busy.contains(p.name) { ProgressView().controlSize(.small) }
+                if let newer {
+                    Button { update(p, newer) } label: { Label("Update", systemImage: "arrow.down.circle") }.buttonStyle(.launcher(.primary, small: true))
+                }
                 if let a = p.access {
                     if a.granted == true {
                         icon("xmark", "Take full access away") { access(p.name, p.title, false) }
@@ -168,21 +209,25 @@ struct PluginsPage: View {
 
     private func read() async { if let s = await store.ask(PluginsStatus.self, "plugins_status") { status = s } }
 
-    private func run(_ name: String, _ cmd: String, _ on: Bool, _ done: String) {
+    private func run(_ name: String, _ cmd: String, _ args: [String: Any], _ done: String) {
         busy.insert(name)
         Task {
-            if await store.ask(JSON.self, cmd, ["name": name, "on": on]) != nil { store.say(done, error: false) }
+            if await store.ask(JSON.self, cmd, args) != nil { store.say(done, error: false) }
             await read()
             busy.remove(name)
         }
     }
 
+    private func update(_ p: Plugin, _ entry: PluginEntry) {
+        run(p.name, "plugin_install", ["id": entry.id], tr("{name} updated", ["name": p.title]))
+    }
+
     private func toggle(_ p: Plugin, _ on: Bool) {
-        run(p.name, "plugin_set_enabled", on, tr(on ? "{name} switched on" : "{name} switched off", ["name": p.title]))
+        run(p.name, "plugin_set_enabled", ["name": p.name, "on": on], tr(on ? "{name} switched on" : "{name} switched off", ["name": p.title]))
     }
 
     private func access(_ name: String, _ title: String, _ on: Bool) {
-        run(name, "plugin_full_access", on, tr(on ? "{name} has full access" : "{name} no longer has full access", ["name": title]))
+        run(name, "plugin_full_access", ["name": name, "on": on], tr(on ? "{name} has full access" : "{name} no longer has full access", ["name": title]))
     }
 }
 
@@ -245,30 +290,13 @@ private struct PluginCatalog: View {
     @Environment(LauncherStore.self) private var store
     @Environment(\.compactLayout) private var compact
     var changed: () -> Void
-    @State private var list: [Entry]?
+    @State private var list: [PluginEntry]?
     @State private var error = ""
     @State private var pictures: [String: String] = [:]
     @State private var query = ""
     @State private var busy: Set<String> = []
-    @State private var installing: Entry?
-    @State private var removing: Entry?
-
-    struct Entry: Decodable, Identifiable, Sendable {
-        var id: String
-        var name: String
-        var version: String?
-        var author: String?
-        var description: String?
-        var tags: [String]?
-        var license: String?
-        var installed: String?
-        var update: Bool?
-        var source: String?
-        var removed: Bool?
-        var official: Bool?
-    }
-
-    private struct Reply: Decodable, Sendable { var plugins: [Entry] }
+    @State private var installing: PluginEntry?
+    @State private var removing: PluginEntry?
 
     var body: some View {
         let shown = (list ?? []).filter { p in query.isEmpty || ([p.name, p.author ?? "", p.description ?? ""] + (p.tags ?? [])).joined(separator: " ").localizedCaseInsensitiveContains(query) }
@@ -303,7 +331,7 @@ private struct PluginCatalog: View {
         }
     }
 
-    private func card(_ p: Entry) -> some View {
+    private func card(_ p: PluginEntry) -> some View {
         Card {
             DataPicture(url: pictures[p.id], icon: Page.plugins.icon).frame(height: 130).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 6))
             HStack(spacing: 6) {
@@ -335,14 +363,14 @@ private struct PluginCatalog: View {
 
     private func read() async {
         error = ""
-        do { list = try await offMain { try Bridge.api(Reply.self, "plugin_catalog").plugins } } catch { self.error = error.localizedDescription }
+        do { list = try await PluginEntry.all() } catch { self.error = error.localizedDescription }
     }
 
-    private func install(_ p: Entry) {
+    private func install(_ p: PluginEntry) {
         run(p, "plugin_install", tr(p.installed == nil ? "{name} installed" : "{name} updated", ["name": p.name]))
     }
 
-    private func run(_ p: Entry, _ cmd: String, _ done: String) {
+    private func run(_ p: PluginEntry, _ cmd: String, _ done: String) {
         busy.insert(p.id)
         Task {
             if await store.ask(JSON.self, cmd, ["id": p.id]) != nil { store.say(done, error: false) }

@@ -131,10 +131,13 @@ impl SessionSetup {
         if self.camera.is_none() {
             self.camera = Some(cam);
         }
+        let laws =
+            omsi_sim::ai_traffic::laws::TrafficLaws::for_map(w.global.traffic_rules.as_deref());
         self.navigator = Some(navigator::Navigator::new(
             settings.navigator,
             settings.ui_opacity,
             &settings.navigator_corner,
+            &laws,
         ));
         if let Some(n) = self.navigator.as_mut() {
             n.arrows = settings.nav_dynamic_arrows;
@@ -276,7 +279,7 @@ impl SessionSetup {
                             if let Some(k) = args.duty_trip {
                                 d.start_at(k, args.duty_first_stop);
                             }
-                            if args.is_resuming() {
+                            if args.is_resuming() && !args.same_bus {
                                 d.resume(
                                     &mut p.vehicle,
                                     parse_time(&args.time),
@@ -303,9 +306,10 @@ impl SessionSetup {
                     // --autostart in the window puts the duty on the IBIS as well
                     // (it only ever did offscreen: the duty did not exist yet when
                     // the start-up began, and the displays stayed dark)
-                    if let (true, Some(d)) =
-                        (args.autostart && !args.is_resuming(), self.duty.as_mut())
-                    {
+                    if let (true, Some(d)) = (
+                        args.autostart && (args.same_bus || !args.is_resuming()),
+                        self.duty.as_mut(),
+                    ) {
                         d.update(&mut p.vehicle, parse_time(&args.time));
                         let (trip, stop) = d.trip_for_ibis();
                         p.set_duty_destination(trip, stop);

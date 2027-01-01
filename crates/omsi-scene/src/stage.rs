@@ -326,11 +326,6 @@ impl World {
     ) -> (Vec<Prepared>, LoadStats) {
         let profile = omsi_cfg::flags::OMSI_PROFILE.is_set();
         let t0 = std::time::Instant::now();
-        // (the first sign with a text reads every font file: 0.4 s on the thread that draws)
-        self.fonts_warmed.call_once(|| {
-            let fonts = self.fonts.clone();
-            rayon::spawn(move || fonts.lock().warm());
-        });
         let index = self.index();
         let layout = self.layout();
         let t1 = std::time::Instant::now();
@@ -787,7 +782,7 @@ impl World {
                 let n = (curve.length / SOUND_LINE_STEP as f64).ceil().max(1.0) as usize;
                 out.sound_lines.push((
                     kind,
-                    0.0,
+                    Some(0.0),
                     (0..=n)
                         .map(|k| curve.point_at(curve.length * k as f64 / n as f64))
                         .collect(),

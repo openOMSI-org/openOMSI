@@ -16,7 +16,7 @@ fn hosted(cars: usize, speed: f32) -> Traffic {
     let lane = |i: usize| {
         let at = DVec3::new(i as f64 * 4.0, 0.0, 0.0);
         let mut lane = LaneBuilder::arc(at, 0.0, 4000.0, 0.0, 0.0, LaneKind::Street, 3.0);
-        lane.speed_limit_kmh = speed * 3.6;
+        lane.speed_limit_kmh = Some(speed * 3.6);
         lane
     };
     let mut net = Network {
@@ -104,4 +104,15 @@ fn a_guest_sees_a_car_drive_evenly_whatever_the_hosts_frames() {
     println!("{seen} steps, off by {worst:.3} m at most");
     assert!(seen > 500, "the guest saw the car {seen} times");
     assert!(worst < 0.06, "a step off by {worst} m");
+}
+
+#[test]
+fn the_bicycle_is_loaded_with_the_cyclists_on_and_never_drawn_as_a_car() {
+    let mut t = hosted(0, 10.0);
+    let ty = omsi_lan::mods::placeholder::green(&std::env::temp_dir(), [0.6, 1.8, 1.5]);
+    t.sim.cyclists.bicycle = ty;
+    t.sim.cyclists.on = true;
+    assert_eq!((t.random_sets().len(), t.standing_sets().len()), (0, 1));
+    t.sim.cyclists.on = false;
+    assert!(t.standing_sets().is_empty());
 }

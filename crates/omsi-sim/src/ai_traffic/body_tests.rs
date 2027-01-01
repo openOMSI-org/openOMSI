@@ -124,7 +124,7 @@ fn traffic_pedals_drive_script_engine_load_and_braking() {
     assert!(c.vehicle.var("engine_throttle_injection").unwrap() > 0.0);
     assert_eq!(c.vehicle.var("brake_seen"), Some(0.0));
 
-    t.net.lanes[0].speed_limit_kmh = 3.0;
+    t.net.lanes[0].speed_limit_kmh = Some(3.0);
     for _ in 0..10 {
         t.advance(0.02, None);
     }
@@ -172,7 +172,7 @@ fn bicycle_script_keeps_pedalling_at_cruise_but_not_when_braking() {
     assert!(c.state.cmd.abs() < 0.01);
     assert_eq!(c.vehicle.var("pedalling"), Some(0.85));
 
-    t.net.lanes[0].speed_limit_kmh = 3.0;
+    t.net.lanes[0].speed_limit_kmh = Some(3.0);
     for _ in 0..10 {
         t.advance(0.02, None);
     }

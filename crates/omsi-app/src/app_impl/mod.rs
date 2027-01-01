@@ -10,6 +10,7 @@ mod clock;
 mod coupling;
 pub(crate) mod departure_check;
 mod depot;
+pub(crate) mod depot_leave;
 pub(crate) mod directions;
 mod editor_ops;
 pub(crate) mod events;
@@ -43,7 +44,7 @@ mod view;
 mod voice_tick;
 mod weather;
 
-pub(crate) use actions::gate_gear_var;
+pub(crate) use actions::{SELECTOR, gate_gear_var, selector_place};
 pub(crate) use menu_lists::dropdown_top_at;
 pub(crate) use menus::{GAME_MENU, MenuLine, on_server};
 #[cfg(windows)]

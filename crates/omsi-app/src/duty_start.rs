@@ -44,7 +44,11 @@ pub(crate) fn place_on_duty(args: &mut Args) {
     let Some(line) = args.line.clone() else {
         return;
     };
-    if !args.schedule || args.bus.is_none() || args.spawn.is_some() || args.is_resuming() {
+    if !args.schedule
+        || args.bus.is_none()
+        || args.spawn.is_some()
+        || args.is_resuming() && !args.same_bus
+    {
         return;
     }
     let t0 = Instant::now();

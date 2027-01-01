@@ -45,6 +45,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         page_ready,
         page_error,
         fit_zoom,
+        assistant_window,
         nvidia_dlss_status,
         nvidia_dlss_install
     ]
@@ -251,6 +252,12 @@ fn fit_zoom(window: tauri::WebviewWindow, size: f64) -> Answer {
 }
 
 #[tauri::command]
+fn assistant_window(window: tauri::WebviewWindow, on: bool) -> Answer {
+    crate::window_size::set_assistant(&window, on).map_err(err)?;
+    Ok(json!(true))
+}
+
+#[tauri::command]
 fn update_relaunch(app: AppHandle) -> Answer {
     let place = omsi_platform::updater::install_place().map_err(err)?;
     let game = place.exe.with_file_name(if cfg!(windows) {
@@ -278,19 +285,21 @@ fn update_relaunch(app: AppHandle) -> Answer {
 /// The page drew its first frame (`ui/js/app.js`): the launcher's watch for a window that
 /// stays empty (`webkit::watch_first_frame`, #2713) is satisfied.
 #[tauri::command]
-fn page_ready() {
+fn page_ready(window: tauri::WebviewWindow) {
     if !crate::PAGE_READY.swap(true, std::sync::atomic::Ordering::Relaxed) {
         core::log_to_file("webview: the page drew its first frame");
         crate::webkit::first_frame();
+        crate::window_size::page_drawn(&window);
     }
 }
 
 /// An error in the page (`ui/js/page-guard.js`), into launcher.log: a script this web view
 /// cannot run leaves an empty window, and the log then says which (#2713).
 #[tauri::command]
-fn page_error(what: String) {
+fn page_error(window: tauri::WebviewWindow, what: String) {
     let what: String = what.chars().take(500).collect();
     core::log_to_file(&format!("webview: page error: {what}"));
+    crate::window_size::page_missing(&window);
 }
 
 /// The page's self-check is over: its report on stdout, and the program ends (failed checks:

@@ -13,7 +13,7 @@ const PIECES: usize = 3;
 /// One lane each way, in town.
 fn is_quiet(lane: &Lane) -> bool {
     lane.kind == LaneKind::Street
-        && lane.speed_limit_kmh <= LIMIT
+        && lane.speed_limit_kmh.map_or(true, |v| v <= LIMIT)
         && !lane.no_cars
         && lane.left.is_none()
         && lane.right.is_none()
@@ -54,7 +54,7 @@ mod tests {
         let lane = |len: f32, next: Vec<usize>| {
             let mut l =
                 LaneBuilder::arc(DVec3::ZERO, 0.0, len as _, 0.0, 0.0, LaneKind::Street, 3.0);
-            l.speed_limit_kmh = 50.0;
+            l.speed_limit_kmh = Some(50.0);
             l.next = next;
             l
         };

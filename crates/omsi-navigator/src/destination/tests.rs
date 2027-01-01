@@ -2,6 +2,16 @@ use super::*;
 use crate::destination::{DestinationStatus, EntryMarker, route_to_destination};
 use omsi_sim::traffic::{Lane, LaneBuilder};
 
+const LAWS: TrafficLaws = TrafficLaws {
+    let_bus_out: false,
+    turn_on_red: false,
+    all_way_stop: false,
+    default_speed_limit_kmh: 50.0,
+    speeding_tolerance_kmh: 0.0,
+    speeding_tolerance_percentage: 0.0,
+    uncapped: true,
+};
+
 fn road(a: (f64, f64), b: (f64, f64)) -> Lane {
     LaneBuilder::polyline(
         vec![DVec3::new(a.0, a.1, 0.0), DVec3::new(b.0, b.1, 0.0)],
@@ -88,7 +98,7 @@ fn destination_disconnected_roads_do_not_make_a_fake_route() {
 
 #[test]
 fn destination_cancelling_restores_the_latest_duty_route() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     n.set_route("first", vec![1, 2], true, 1);
     n.set_destination(DVec2::new(20.0, 30.0), None);
     assert!(n.route.lanes.is_empty());
@@ -103,7 +113,7 @@ fn destination_cancelling_restores_the_latest_duty_route() {
 
 #[test]
 fn destination_survives_free_drive_clear_route_and_replacement() {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     n.set_destination(DVec2::new(20.0, 30.0), None);
     n.clear_route();
     n.set_destination(DVec2::new(40.0, 50.0), Some("Depot".into()));
@@ -114,7 +124,7 @@ fn destination_survives_free_drive_clear_route_and_replacement() {
 }
 
 fn map() -> Navigator {
-    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
     n.city.open = true;
     n.city.rect = [100.0, 100.0, 900.0, 700.0];
     n.city.center = DVec2::new(1000.0, 1000.0);

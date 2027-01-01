@@ -536,3 +536,123 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     app.release_player();
     assert_eq!(km(), [5.0, 1.0]);
 }
+
+#[test]
+fn a_shift_from_the_depot_counts_from_its_gate() {
+    if !in_its_own_process("a_shift_from_the_depot_counts_from_its_gate") {
+        return;
+    }
+    use crate::app_impl::depot_leave::Leaving;
+    use omsi_launcher_lib::depot;
+    let dir = PathBuf::from(std::env::var_os("OMSI_USER_DIR").unwrap());
+    let first = crate::spawn::cabin_input_tests::player();
+    depot::save(&depot::Depot {
+        buses: vec![depot::DepotBus {
+            id: "first".into(),
+            bus: first.vehicle.ty.def.path.to_string_lossy().into_owned(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    })
+    .unwrap();
+    let mine = || {
+        let b = depot::load().unwrap().buses.remove(0);
+        (b.metres, b.sessions)
+    };
+    let mut app = app();
+    app.args.shift = Some(r#"["--map","maps/Gone/global.cfg","--depot","first"]"#.into());
+    app.args.depot = Some("first".into());
+    app.args.paint = Some("the launcher's".into());
+    app.player = Some(first);
+    app.player.as_mut().unwrap().vehicle.host.paint_scheme = Some(Some(3));
+    app.follow_depot_bus();
+    app.session.autosave.at = 900.0;
+    app.session.career.metres = 3000.0;
+    app.session.career.seconds = 900.0;
+    assert!(app.leave_for_the_shift());
+    assert_eq!(mine(), (3000.0, 1));
+    assert_eq!(std::fs::read_dir(dir.join("sessions")).unwrap().count(), 1);
+    assert_eq!(app.session.autosave.at, 0.0);
+
+    let Some(Leaving::Placing(job)) = app.session.depot_ids.leaving.take() else {
+        panic!("the shift is not on its way");
+    };
+    app.args = job.join().unwrap();
+    assert!(app.args.same_bus && app.args.is_resuming());
+    assert!(app.args.shift.is_some() && !app.args.on_foot);
+    assert_eq!(app.args.paint.as_deref(), Some("3"), "painted in the yard");
+
+    let fresh =
+        |a| crate::app_impl::vehicles::placement_args(a, "b".into(), "0,0,0".into(), None, None);
+    assert!(app.args.dirt.is_some() && fresh(&app.args).dirt.is_none());
+    let mut in_a_room = app.args.clone();
+    crate::app_impl::rooms::forget_the_bus(&mut in_a_room);
+    assert!(!in_a_room.is_resuming() && !in_a_room.same_bus && in_a_room.dirt.is_none());
+    in_a_room.dirt = Some(0.5);
+    crate::app_impl::rooms::forget_the_bus(&mut in_a_room);
+    assert_eq!(
+        fresh(&in_a_room).dirt,
+        Some(0.5),
+        "--dirt of the command line"
+    );
+
+    // (shorter than the yard: it counts whole all the same)
+    app.player = Some(crate::spawn::cabin_input_tests::player());
+    app.session.career.metres += 1000.0;
+    app.session.career.seconds += 60.0;
+    app.finish_session();
+    assert_eq!(mine(), (4000.0, 2));
+    assert_eq!(std::fs::read_dir(dir.join("sessions")).unwrap().count(), 2);
+}
+
+#[test]
+fn a_save_knows_its_depot_bus_on_the_depots_map_only() {
+    let root = temp("depot-bus");
+    for (map, bays) in [
+        ("yard", "[openomsi_bays]\n1\n0\n0\n0\n0\n12\n0\n"),
+        ("town", ""),
+    ] {
+        let dir = root.join("maps").join(map);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("global.cfg"), format!("[name]\n{map}\n\n{bays}")).unwrap();
+    }
+    let load = |map: &str, saved: Option<&str>| {
+        let mut args =
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi", "--depot", "given"]);
+        args.root = root.clone();
+        crate::situation::apply_situation_parsed(
+            &omsi_content::Situation {
+                map: format!("maps\\{map}\\global.cfg"),
+                vehicles: vec![omsi_content::situation::SituationVehicle {
+                    is_my_vehicle: true,
+                    depot: saved.map(Into::into),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            &mut args,
+        );
+        args.depot
+    };
+    assert_eq!(load("yard", Some("b7")).as_deref(), Some("b7"));
+    assert_eq!(load("yard", None), None, "another bus");
+    assert_eq!(load("town", Some("b7")).as_deref(), Some("given"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_closed_game_is_no_crash_whatever_follows() {
+    if !in_its_own_process("a_closed_game_is_no_crash_whatever_follows") {
+        return;
+    }
+    omsi_platform::diagnostics::start(serde_json::json!({}));
+    let end = || {
+        let file = std::fs::read_dir(omsi_platform::diagnostics::dir()).unwrap();
+        let file = file.flatten().next().unwrap().path();
+        let record = std::fs::read(file).unwrap();
+        serde_json::from_slice::<serde_json::Value>(&record).unwrap()["end"].clone()
+    };
+    let mut app = app();
+    app.finish_session();
+    assert_eq!(end(), "clean");
+}

@@ -69,6 +69,16 @@ impl AiState {
 mod tests {
     use super::*;
 
+    const LAWS: TrafficLaws = TrafficLaws {
+        let_bus_out: false,
+        turn_on_red: false,
+        all_way_stop: false,
+        default_speed_limit_kmh: 50.0,
+        speeding_tolerance_kmh: 0.0,
+        speeding_tolerance_percentage: 0.0,
+        uncapped: true,
+    };
+
     /// A ring of eight arcs (0-7, `radius` m) with an exit (8-11) after every other one, and
     /// a car standing on each exit.
     fn busy_ring(radius: f64) -> Network {
@@ -113,7 +123,7 @@ mod tests {
             let net = busy_ring(radius);
             assert_eq!(net.lanes[1].next.len(), 2);
             for seed in 1..20u64 {
-                let mut car = AiState::new((seed % 8) as usize, 0.0, seed);
+                let mut car = AiState::new((seed % 8) as usize, 0.0, seed, &LAWS);
                 car.plan_next(&net);
                 while car.lane < 8 {
                     assert!(car.drive(&net, 0.1, None, None));
@@ -132,7 +142,9 @@ mod tests {
         let mut net = busy_ring(20.0);
         net.refresh_load(Vec::<(usize, u32, Vec<usize>)>::new());
         let left = (1..101u64)
-            .filter(|&seed| AiState::new(1, 0.0, seed * 7919).choose_after(&net, 1, &[]) == Some(8))
+            .filter(|&seed| {
+                AiState::new(1, 0.0, seed * 7919, &LAWS).choose_after(&net, 1, &[]) == Some(8)
+            })
             .count();
         assert!((25..75).contains(&left), "{left} of 100 left the ring");
     }

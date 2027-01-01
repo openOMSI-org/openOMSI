@@ -303,7 +303,7 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
 }
 
 /// `args` place `v` again just as it is: its scripts, its coupled cars, its odometer, its dirt.
-fn as_it_is(args: &mut crate::cli::Args, v: &omsi_sim::VehicleInstance) {
+pub(crate) fn as_it_is(args: &mut crate::cli::Args, v: &omsi_sim::VehicleInstance) {
     (args.situation_vars, args.situation_strvars) = v.script_state();
     args.situation_cars = v.car_states();
     args.situation_odometer_km = Some(v.odometer_km());
