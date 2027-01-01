@@ -194,7 +194,7 @@ impl Room {
             };
         }
         if text("role") == "client" {
-            if (self.hosted.is_empty() || self.apart) && status["connected"] == true {
+            if self.hosted != session && status["connected"] == true {
                 self.joined = session;
                 self.hosted.clear();
                 self.known = false;
@@ -416,6 +416,7 @@ mod tests {
         let theirs = room.heard(&json!({ "code": "CODE-B2" }));
         assert_eq!(theirs, Some(Next::Join("CODE-B2".into())));
         assert!(room.look(&mine, NOW, later).is_none(), "once a minute");
+        room.heard(&json!({ "known": true }));
         assert!(room.look(&status("client", "B2", 1), NOW, later).is_none());
         assert_eq!((room.joined.as_str(), room.hosted.as_str()), ("B2", ""));
         let next = room.look(&status("host", "D4", 0), NOW, later + SAY_EVERY);

@@ -93,6 +93,7 @@ fn the_timetable_buses_on_their_way_go_on_with_the_room() {
 fn a_host_that_goes_back_to_the_companys_room_keeps_its_drive() {
     let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
     let own = omsi_net::LanSession::host(0, "own", Default::default(), false).unwrap();
+    let left = own.session;
     app.net.lan = Some(own);
     app.args.depot = Some("bus-7".into());
     app.session.career.metres = 4200.0;
@@ -109,7 +110,13 @@ fn a_host_that_goes_back_to_the_companys_room_keeps_its_drive() {
         }
     });
     let (tx, rx) = std::sync::mpsc::channel();
-    app.net.succession.back = Some(rx);
+    app.net.succession.back = Some((left ^ 1, std::sync::mpsc::channel().1));
+    app.go_back();
+    assert!(
+        app.net.succession.back.is_none(),
+        "the way out of another room"
+    );
+    app.net.succession.back = Some((left, rx));
     app.go_back();
     assert_eq!(app.net.lan.as_ref().unwrap().role, Role::Host, "not yet");
     let room = PreparedJoin::connect(&address, "me", Default::default(), &Default::default());

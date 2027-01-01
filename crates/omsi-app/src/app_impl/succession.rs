@@ -13,8 +13,8 @@ pub(crate) struct Succession {
     pub(crate) heirs: Heirs,
     lost: Option<Search>,
     timetable: Option<Receiver<schedule::Schedule>>,
-    /// The way from a room beside the company's back into that one.
-    back: Option<Receiver<Result<PreparedJoin, String>>>,
+    /// The way from a room beside the company's back into that one, and the session it leaves.
+    back: Option<(u64, Receiver<Result<PreparedJoin, String>>)>,
     said: Option<Instant>,
 }
 
@@ -43,6 +43,7 @@ impl App {
     pub(crate) fn tick_succession(&mut self, dt: f32) {
         self.take_late_timetable();
         if !wanted() {
+            self.net.succession.back = None;
             return;
         }
         self.replace_silent_host();
@@ -56,7 +57,7 @@ impl App {
         };
         state.heirs.tick(lan, dt, population, willing);
         if !lan.host_missed() {
-            state.lost = None;
+            (state.lost, state.said) = (None, None);
             return;
         }
         let (me, knocked) = (lan.my_id, state.heirs.knocked());
@@ -86,19 +87,21 @@ impl App {
 
     fn go_back(&mut self) {
         let Some(lan) = (self.net.lan.as_ref()).filter(|l| l.role == Role::Host) else {
+            self.net.succession.back = None;
             return;
         };
         if self.net.room.busy() {
             return;
         }
-        if let Some(rx) = self.net.succession.back.take() {
+        let way = self.net.succession.back.take();
+        if let Some((own, rx)) = way.filter(|(own, _)| *own == lan.session) {
             match rx.try_recv() {
                 Ok(Ok(room)) => {
                     self.net.room.ready = Some(room);
                     self.net.room.accept = true;
                 }
                 Ok(Err(why)) => log::info!("LAN: no way back to the company's room yet: {why}"),
-                Err(TryRecvError::Empty) => self.net.succession.back = Some(rx),
+                Err(TryRecvError::Empty) => self.net.succession.back = Some((own, rx)),
                 Err(TryRecvError::Disconnected) => {}
             }
             return;
@@ -107,9 +110,10 @@ impl App {
             return;
         };
         let (own, (name, world, planned)) = (lan.session, self.room_player());
-        self.net.succession.back = heirs::on_thread("room-back", move || {
+        let way = heirs::on_thread("room-back", move || {
             PreparedJoin::connect_for_handover(&code, &name, world, &planned, Some(own))
         });
+        self.net.succession.back = way.map(|rx| (own, rx));
     }
 
     /// The room this game was started into ended before it was let in.
