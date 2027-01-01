@@ -63,6 +63,7 @@ fn the_police_come_stop_short_of_the_scene_and_clear_it_when_done() {
     let police = send(&mut t, &f);
     assert!(emergency::active(get(&t, police)));
     assert!(t.police.on_call(police), "the population keeps it");
+    assert!(t.police.on_duty().eq([(police, true)]), "siren on");
 
     let mut arrived = false;
     for _ in 0..(120.0 / DT) as usize {
@@ -78,6 +79,7 @@ fn the_police_come_stop_short_of_the_scene_and_clear_it_when_done() {
     let gap = (c.vehicle.position - get(&t, hit).vehicle.position).length();
     assert!((8.0..40.0).contains(&gap), "{gap:.1} m from the scene");
     assert!(!emergency::active(c), "siren off");
+    assert!(t.police.on_duty().eq([(police, false)]), "blue light on");
 
     run(&mut t, STAY - 5.0);
     let c = get(&t, police);
@@ -87,7 +89,7 @@ fn the_police_come_stop_short_of_the_scene_and_clear_it_when_done() {
     let s = get(&t, police).vehicle.position.y;
     run(&mut t, 20.0);
     assert!(t.cars.iter().all(|c| !c.body.is_loose()), "cleared");
-    assert!(!t.police.on_call(police));
+    assert!(!t.police.on_call(police) && t.police.on_duty().next().is_none());
     assert!(
         (t.cars.iter().find(|c| c.id == police))
             .is_none_or(|c| c.vehicle.position.y > s + 5.0 && !c.state.hazards),
@@ -177,4 +179,63 @@ fn a_car_that_runs_into_a_wreck_waits_for_the_police_as_well() {
     assert!(!get(&t, police).body.is_loose());
     assert!(get(&t, hit).body.is_loose() && get(&t, other).body.is_loose());
     assert!(!get(&t, hit).gone, "kept until the police are done");
+}
+
+#[test]
+fn a_guest_is_told_of_its_own_call_only_and_shown_the_nearest_police() {
+    let f = Fixture::new();
+    let net = Network {
+        lanes: vec![street(DVec3::ZERO, 0.0, 400.0)],
+        ..Default::default()
+    };
+    let mut t = traffic(&f, net);
+    t.mirror = true;
+    t.police.available = true;
+    let cars: Vec<u64> = (0..5)
+        .map(|k| add_car(&mut t, &f, 0, 20.0 + 60.0 * k as f32, 7, None))
+        .collect();
+    let (other, ours) = (cars[0], cars[1]);
+    let var = |t: &TrafficSim, id, n: &str| get(t, id).vehicle.var(n).unwrap_or(0.0);
+    for &id in &cars {
+        let c = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+        c.vehicle.set_engine_var("TrafficPriority", 0.0);
+    }
+
+    t.police_from_host(vec![(other, true)], DVec3::ZERO);
+    assert!(!t.police.coming(), "somebody else's");
+    assert!(t.police.drives_to_call(other));
+    assert_eq!(var(&t, other, "TrafficPriority"), 1.0);
+
+    t.police_asked();
+    assert!(t.police.coming());
+    t.police_from_host(vec![(other, true), (ours, true)], DVec3::ZERO);
+    t.police_from_host(vec![(other, false), (ours, true)], DVec3::ZERO);
+    assert!(t.police.coming());
+    assert_eq!(var(&t, other, "TrafficPriority"), 0.0);
+    t.police_from_host(vec![(ours, false)], DVec3::ZERO);
+    assert!(!t.police.coming(), "it is there");
+
+    t.police_asked();
+    t.time += 20.0;
+    t.police_from_host(vec![], DVec3::ZERO);
+    assert!(!t.police.coming(), "the host sent none");
+
+    let all = cars.iter().rev().map(|&id| (id, true)).collect();
+    t.police_from_host(all, DVec3::ZERO);
+    let shown: Vec<u64> = t.police.on_duty().map(|c| c.0).collect();
+    assert_eq!(shown, cars[..3], "a few, the nearest");
+}
+
+#[test]
+fn a_call_does_not_run_out_while_the_police_car_is_read() {
+    let f = Fixture::new();
+    let (mut t, hit) = accident(&f);
+    assert_eq!(t.clear_accidents(), 1);
+    t.police.reading = true;
+    run(&mut t, 30.0);
+    assert!(get(&t, hit).body.is_loose() && !t.police.waiting().is_empty());
+    t.police.reading = false;
+    run(&mut t, 7.0);
+    let police = send(&mut t, &f);
+    assert!(t.police.on_call(police));
 }

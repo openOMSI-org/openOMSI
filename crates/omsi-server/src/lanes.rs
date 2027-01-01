@@ -281,12 +281,11 @@ pub fn object_lanes(
 pub(crate) fn place_object_paths(
     lanes: &mut [Lane],
     origin: DVec3,
-    raw_rotation: [f64; 3],
+    xf: glam::Mat4,
+    heading: f64,
     deformation: Option<&omsi_geometry::MeshData>,
 ) {
-    let rotation = omsi_geometry::map_rotation(raw_rotation);
-    let xf = omsi_geometry::object_rotation(rotation);
-    let yaw = omsi_geometry::object_rotation([rotation[0], 0.0, 0.0]);
+    let yaw = omsi_geometry::object_rotation([heading, 0.0, 0.0]);
     let tilt = xf * yaw.inverse();
     let tilted = !tilt.abs_diff_eq(glam::Mat4::IDENTITY, 1e-5);
     let inverse = deformation.map(|_| xf.inverse());
@@ -353,7 +352,8 @@ mod tests {
             LaneKind::Street,
             3.0,
         )];
-        place_object_paths(&mut lanes, DVec3::ZERO, [0.0, 30.0, 0.0], None);
+        let xf = omsi_geometry::object_rotation(omsi_geometry::map_rotation([0.0, 30.0, 0.0]));
+        place_object_paths(&mut lanes, DVec3::ZERO, xf, 0.0, None);
         assert!(
             lanes[0].points[1].z.abs() > 1.0,
             "a pitched crossing must not keep a flat AI path"
@@ -377,7 +377,13 @@ mod tests {
             LaneKind::Street,
             3.0,
         )];
-        place_object_paths(&mut lanes, DVec3::ZERO, [0.0; 3], Some(&field));
+        place_object_paths(
+            &mut lanes,
+            DVec3::ZERO,
+            glam::Mat4::IDENTITY,
+            0.0,
+            Some(&field),
+        );
         assert!((lanes[0].points[0].z - 1.5).abs() < 1e-5);
         assert!(lanes[0].points[1].z.abs() < 1e-5);
     }

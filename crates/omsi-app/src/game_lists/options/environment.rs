@@ -186,6 +186,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "ai_varied_days" => s.ai_varied_days,
         "player_collisions" => s.player_collisions,
         "tyre_dust" => s.tyre_dust,
+        "cold_breath" => s.cold_breath,
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
@@ -264,6 +265,10 @@ pub(super) fn toggle_set_more(
         "player_collisions" => {
             app.settings.player_collisions = on;
             Some(("player_collisions", bit))
+        }
+        "cold_breath" => {
+            app.settings.cold_breath = on;
+            Some(("cold_breath", bit))
         }
         "tyre_dust" => {
             app.settings.tyre_dust = on;

@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 mod animation;
 mod avatars;
+mod breath;
 mod late_figures;
 pub(crate) use avatars::{set_hour, speak};
 use omsi_scene::people_props as belongings;
@@ -99,6 +100,7 @@ pub(crate) struct PeopleView {
     pub(crate) ticket_blocks: Option<crate::money::TicketBlocks>,
     /// What people carry and move with (see `belongings`).
     kit: belongings::Kit,
+    pub(crate) breath: omsi_scene::breath::Breath,
 }
 
 /// Local visual-only treatment for a compatible bus, separate from actual boarding.
@@ -297,6 +299,7 @@ impl PeopleView {
                 }),
             ticket_blocks: None,
             kit: belongings::Kit::default(),
+            breath: Default::default(),
         }
     }
 
