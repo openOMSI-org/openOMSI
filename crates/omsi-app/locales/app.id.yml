@@ -5700,6 +5700,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Sesekali memunculkan mogok, kecelakaan, atau penutupan lajur sementara yang memblokir satu lajur hingga bersih"
 "Minimise window": "Kecilkan jendela"
 "Maximise or restore window": "Maksimalkan atau pulihkan jendela"
+"Dynamic map-wide passenger demand": "Permintaan penumpang dinamis di seluruh peta"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Penumpang datang di seluruh peta berdasarkan waktu, hari dalam seminggu, dan halte alih-alih menunggu satu perjalanan saja. Mereka naik bus pertama yang sesuai arahnya, menumpuk saat bus terlambat, dan pergi setelah menunggu terlalu lama. Halte yang jarang dilayani bus menjadi lebih ramai"
 "Last game": "Permainan terakhir"
 "No game has left a log yet.": "Belum ada permainan yang meninggalkan log."
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "Tidak ada masalah yang dikenal pada permainan terakhir. Jika ada yang tidak beres, salin laporan dan gunakan untuk meminta bantuan."

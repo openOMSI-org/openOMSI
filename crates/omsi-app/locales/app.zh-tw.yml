@@ -5699,6 +5699,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "偶爾產生車輛故障、事故或臨時封道，在清除前占用一條車道"
 "Minimise window": "最小化視窗"
 "Maximise or restore window": "最大化或還原視窗"
+"Dynamic map-wide passenger demand": "全地圖動態乘客需求"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "乘客會依時段、星期幾與站點在整張地圖出現，而非只等待單一班次。他們會搭上第一班往目的地的公車，誤點時會累積更多乘客，等太久則會離開。班次少的站點會更擁擠"
 "Last game": "上次遊戲"
 "No game has left a log yet.": "目前還沒有遊戲留下記錄檔。"
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "上次遊戲中未發現已知問題。如果出了狀況，請複製報告並附上它尋求協助。"

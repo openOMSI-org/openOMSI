@@ -5699,6 +5699,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "De vez en cuando genera una avería, un accidente o un cierre temporal que bloquea un carril hasta que se despeja"
 "Minimise window": "Minimizar la ventana"
 "Maximise or restore window": "Maximizar o restaurar la ventana"
+"Dynamic map-wide passenger demand": "Demanda dinámica de pasajeros en todo el mapa"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Los pasajeros llegan en todo el mapa según la hora del día, el día de la semana y la parada en lugar de esperar un solo viaje. Suben al primer autobús hacia su destino, se acumulan si hay retrasos y se marchan tras esperar demasiado. Las paradas con pocos autobuses se llenan más"
 "Last game": "Última partida"
 "No game has left a log yet.": "Ninguna partida ha dejado todavía un registro."
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "No se ha encontrado ningún problema conocido en la última partida. Si algo ha ido mal, copia el informe y pide ayuda con él."
