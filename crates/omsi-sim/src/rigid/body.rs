@@ -145,6 +145,8 @@ impl RigidBody {
         let body_freq = (springs / (mass / 1000.0)).max(0.0).sqrt();
         RigidBody {
             mass,
+            mass_factor: 1.0,
+            axle_difflock: Vec::new(),
             inertia,
             cog,
             position: DVec3::ZERO,
@@ -629,6 +631,8 @@ impl RigidBody {
                 lift: d.lever,
             });
         }
+        self.apply_difflock_drive(&mut contacts);
+        let m_long = self.mass * self.mass_factor.clamp(0.1, 10.0);
         // Tyre forces as OMSI has them.
         // Along the tyre: a rolling one passes on the drive and the brake, a slipping one
         // the sliding friction. Tyres that stand hold like static friction - but
@@ -659,7 +663,7 @@ impl RigidBody {
             })
             .collect();
         // (OMSI 2's model holds a braked body that stands as a whole: see `stand`)
-        let stands = self.stands(&contacts, &standing, outer, rot, (self.mass + towed) / h);
+        let stands = self.stands(&contacts, &standing, outer, rot, (m_long + towed) / h);
         let hold = |axis: Vec3, mass: f32, cap: &dyn Fn(&Contact) -> f32| -> Vec<f32> {
             let need = -outer.dot(axis) - self.velocity.dot(axis) * mass / h;
             let total: f32 = standing.iter().map(|&k| cap(&contacts[k])).sum();
@@ -678,7 +682,7 @@ impl RigidBody {
         let hold_long = if stands {
             vec![0.0; standing.len()]
         } else {
-            hold(body_fwd, self.mass + towed, &|c| c.brake)
+            hold(body_fwd, m_long + towed, &|c| c.brake)
         };
         // (the tyres' pull along the body, for the pitch lever below)
         let mut long_sum = 0.0f32;
@@ -708,6 +712,7 @@ impl RigidBody {
                 .mul_vec3(c.r)
                 .cross(rot.inverse().mul_vec3(f_world));
         }
+        self.apply_difflock_spin();
         torque.x += self.drive_pitch(long_sum, body_fwd);
         if !stands {
             (force, torque) = self.hold_across(
@@ -718,7 +723,7 @@ impl RigidBody {
         // integrate
         let along = force.dot(train_axis);
         let acc =
-            (force - train_axis * along) / self.mass + train_axis * (along / (self.mass + towed));
+            (force - train_axis * along) / self.mass + train_axis * (along / (m_long + towed));
         let accel_body = rot.inverse().mul_vec3(acc - Vec3::new(0.0, 0.0, -9.81));
         self.velocity += acc * h;
         let iw = self.inertia * self.omega;
@@ -945,7 +950,8 @@ impl RigidBody {
     /// part up, which the push alone overstated. Not while the body stands held by its brakes:
     /// the force left in it then is a slope's pull the hold takes away, not an acceleration.
     fn towed_pitch(&self, rot: Quat, train_axis: Vec3, force: Vec3, towed: f32) -> Vec3 {
-        let accel = force.dot(train_axis) / (self.mass + towed);
+        let m_long = self.mass * self.mass_factor.clamp(0.1, 10.0);
+        let accel = force.dot(train_axis) / (m_long + towed);
         let back = rot.inverse().mul_vec3(train_axis * -accel);
         self.coupled
             .iter()
@@ -998,7 +1004,10 @@ impl RigidBody {
             (force, torque) = self.slip_across(contacts, longs, force, torque, rot, h);
             return self.hold_stuck(contacts, stuck, force, torque, rot, body_fwd, towed, h);
         }
-        let (m, mt) = (self.mass, self.mass + towed);
+        let (m, mt) = (
+            self.mass,
+            self.mass * self.mass_factor.clamp(0.1, 10.0) + towed,
+        );
         let ax = train_axis;
         let lin = |p: Vec3| (p - ax * p.dot(ax)) / m + ax * (p.dot(ax) / mt);
         let mut v = self.velocity + lin(force) * h;

@@ -209,6 +209,7 @@ impl VehicleInstance {
         }
         rb.place(self.position, self.heading);
         self.rigid = Some(rb);
+        self.sync_extended_physics_inputs();
     }
 
     /// `Axle_Springfactor_<axle>_<side>` as the scripts left it.
@@ -272,7 +273,8 @@ impl VehicleInstance {
         self.step_trolley(dt);
         self.step_pantograph(dt);
         let c = self.physics.controls;
-        let steering = self.damaged_steering(c.steering, dt);
+        self.sync_extended_physics_inputs();
+        let steering = self.effective_steering(c.steering, dt);
         self.put(self.v_throttle, c.throttle);
         self.put(self.v_brake, c.brake);
         self.put(self.v_clutch, c.clutch);
@@ -601,7 +603,9 @@ impl VehicleInstance {
                 crate::rigid::CoupledPart {
                     point: first.coupling_back,
                     dir,
-                    mass: def.mass_kg().max(0.0) + t.load_kg,
+                    mass: t
+                        .mass_override_kg
+                        .unwrap_or_else(|| def.mass_kg().max(0.0) + t.load_kg),
                     driven_wheels: driven.len() * 2,
                     radius: driven
                         .first()

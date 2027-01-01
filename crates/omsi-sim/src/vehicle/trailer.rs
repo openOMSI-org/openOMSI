@@ -115,6 +115,7 @@ pub struct TrailerPart {
     /// The weight of the people aboard this part (kg, the `passenger_mass` setting; see
     /// `VehicleInstance::set_passenger_load`).
     pub load_kg: f32,
+    pub(crate) mass_override_kg: Option<f32>,
     /// Those people one by one: each one's weight (kg) and centre of gravity in this part's own
     /// model frame (m), as `PeopleSim::loads` gives them. A rear section body carries them where
     /// they are, as the front's body does its own.
@@ -680,6 +681,7 @@ impl TrailerPart {
             remote: false,
             reversed,
             load_kg: 0.0,
+            mass_override_kg: None,
             riders: Vec::new(),
             body: None,
             crash: None,
