@@ -18,8 +18,10 @@ impl crate::App {
         }
         let Some(t) = self.session.traffic.as_mut() else {
             self.menus.game_panels.accident_open = false;
+            self.menus.game_panels.police_coming = false;
             return;
         };
+        self.menus.game_panels.police_coming = t.police.coming();
         let (new, fled) = (t.take_accidents(), t.take_fled());
         self.menus.game_panels.accident_open = t.accident_open();
         let msg = if fled > 0 {
@@ -52,8 +54,7 @@ impl crate::App {
             let n = t.clear_accidents();
             self.menus.game_panels.accident_open = false;
             log::info!("the police were called to {n} vehicles");
-            // (the host sends the car: a client only knows that this content has one)
-            if t.police.coming() || (t.mirror && t.police.available) {
+            if t.police.coming() {
                 "The police are on their way"
             } else {
                 "The police have taken up the accident"

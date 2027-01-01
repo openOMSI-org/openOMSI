@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 pub mod arc_fx;
 pub mod barriers;
+pub mod beacons;
 pub mod breath;
 pub mod camera_arm;
 mod crossing;

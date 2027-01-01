@@ -14,6 +14,9 @@
 //! the menu starts, and the multiplayer session's two. A tile whose line the game menu does not offer now is
 //! greyed and takes no clicks. The statistics tile shows the last trip's summary again, or
 //! the personnel file when there is none.
+//!
+//! While an accident is open a line over the grid, on every page and chosen as the menu opens,
+//! calls the police; it then says that they are on their way until they are there.
 
 use super::{card, el, note, text, theme_color};
 use omsi_plugin::ui::{Align, Anchor, Element, Kind, Panel, Rgba, RowAlign, Weight};
@@ -22,6 +25,8 @@ use omsi_ui::tr;
 
 /// OMSI 2's lit tile: a deep orange-brown, the white icon on it.
 const LIT: Rgba = Rgba([138, 72, 26, 255]);
+const POLICE: Rgba = Rgba([24, 78, 168, 255]);
+const POLICE_CHOSEN: Rgba = Rgba([52, 122, 236, 255]);
 pub(crate) const COLUMNS: usize = 5;
 pub(crate) const PER_PAGE: usize = 15;
 /// Five tiles of 84 and four gaps of 4, with the card's padding round them.
@@ -106,6 +111,8 @@ fn name(label: &str) -> String {
 pub(crate) struct QuickMenu {
     pub(crate) page: usize,
     pub(crate) focus: usize,
+    /// The line that calls the police is chosen, not a tile (while it shows).
+    pub(crate) police: bool,
     /// Where the cursor was when it last chose a tile: the keys' choice stays until it moves.
     pub(crate) cursor: Option<(f32, f32)>,
     pub(crate) mouse_kept: bool,
@@ -117,6 +124,30 @@ pub(crate) struct QuickMenu {
 pub(crate) struct TileState {
     pub(crate) off: Vec<&'static str>,
     pub(crate) lit: Vec<&'static str>,
+    pub(crate) police: Option<PoliceLine>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PoliceLine {
+    Call,
+    Coming,
+}
+
+impl PoliceLine {
+    fn of(app: &crate::App) -> Option<PoliceLine> {
+        let gp = &app.menus.game_panels;
+        match app.player.is_some() && gp.accident_open {
+            true => Some(PoliceLine::Call),
+            false => gp.police_coming.then_some(PoliceLine::Coming),
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            PoliceLine::Call => "Call the police",
+            PoliceLine::Coming => "The police are on their way",
+        }
+    }
 }
 
 impl TileState {
@@ -141,7 +172,8 @@ impl TileState {
             lit.push("ai");
         }
         super::bus_tiles::state(app, &mut off, &mut lit);
-        TileState { off, lit }
+        let police = PoliceLine::of(app);
+        TileState { off, lit, police }
     }
 }
 
@@ -162,6 +194,7 @@ impl QuickMenu {
     pub(crate) fn panel_of(&self, state: &TileState, pal: Palette) -> Panel {
         let muted = theme_color(pal.text_dim);
         let tiles = page_tiles(self.page);
+        let calls = self.police && state.police == Some(PoliceLine::Call);
         let mut children: Vec<Element> = tiles
             .chunks(COLUMNS)
             .enumerate()
@@ -170,7 +203,7 @@ impl QuickMenu {
                     .iter()
                     .enumerate()
                     .map(|(c, (id, _, icon))| {
-                        let focus = r * COLUMNS + c == self.focus;
+                        let focus = !calls && r * COLUMNS + c == self.focus;
                         let off = state.off.contains(id);
                         // (no text: a square of the icon alone, its name under the grid)
                         let kind = Kind::Tile {
@@ -195,7 +228,20 @@ impl QuickMenu {
                 )
             })
             .collect();
+        if let Some(line) = state.police {
+            let icon = Some("omsi_police".to_string());
+            let text = tr(line.label()).into_owned();
+            let row = Element {
+                color: Some(if calls { POLICE_CHOSEN } else { POLICE }),
+                ..el(
+                    (line == PoliceLine::Call).then_some("police"),
+                    Kind::Button { text, icon },
+                )
+            };
+            children.insert(0, row);
+        }
         let (caption, off) = match tiles.get(self.focus) {
+            _ if calls => (name(PoliceLine::Call.label()), false),
             Some((id, label, _)) => (name(label), state.off.contains(id)),
             None => (String::new(), false),
         };
@@ -312,8 +358,13 @@ impl QuickMenu {
         if self.cursor == Some(cursor) {
             return;
         }
+        if id == "police" {
+            self.police = true;
+            self.cursor = Some(cursor);
+        }
         if let Some(i) = page_tiles(self.page).iter().position(|t| t.0 == id) {
             self.focus = i;
+            self.police = false;
             self.cursor = Some(cursor);
         }
     }
@@ -327,6 +378,7 @@ pub(crate) fn toggle(app: &mut crate::App) {
         .as_ref()
         .filter(|c| c.pad.any_held())
         .map(|c| crate::game_controller_menu::pad_kind(app, &c.connected()));
+    let police = PoliceLine::of(app) == Some(PoliceLine::Call);
     let gp = &mut app.menus.game_panels;
     gp.trip = None;
     gp.quick = match gp.quick.take() {
@@ -334,6 +386,7 @@ pub(crate) fn toggle(app: &mut crate::App) {
         None => Some(QuickMenu {
             cursor: Some(app.input.cursor),
             page: by_pad.map_or(0, |_| BUS_PAGE),
+            police,
             pad: by_pad.map(|kind| kind.label(gilrs::Button::East)),
             ..Default::default()
         }),
@@ -354,6 +407,7 @@ pub(crate) fn pad(app: &mut crate::App, code: winit::keyboard::KeyCode) {
 /// the page keys turn the page. True when the key was the menu's.
 pub(crate) fn key(app: &mut crate::App, code: winit::keyboard::KeyCode) -> bool {
     use winit::keyboard::KeyCode as K;
+    let offered = PoliceLine::of(app) == Some(PoliceLine::Call);
     let Some(q) = app
         .menus
         .game_panels
@@ -363,7 +417,11 @@ pub(crate) fn key(app: &mut crate::App, code: winit::keyboard::KeyCode) -> bool 
     else {
         return false;
     };
+    q.police &= offered;
     match code {
+        K::ArrowDown if q.police => q.police = false,
+        K::ArrowLeft | K::ArrowRight | K::ArrowUp if q.police => {}
+        K::ArrowUp if offered && q.focus < COLUMNS => q.police = true,
         K::ArrowLeft => q.step(-1, 0),
         K::ArrowRight => q.step(1, 0),
         K::ArrowUp => q.step(0, -1),
@@ -371,7 +429,7 @@ pub(crate) fn key(app: &mut crate::App, code: winit::keyboard::KeyCode) -> bool 
         K::Tab | K::PageDown => q.turn(1),
         K::PageUp => q.turn(-1),
         K::Enter | K::NumpadEnter => {
-            let chosen = q.chosen();
+            let chosen = if q.police { Some("police") } else { q.chosen() };
             if let Some(id) = chosen.filter(|id| !TileState::of(app).off.contains(id)) {
                 start(app, id, false);
             }
