@@ -6,10 +6,12 @@ use crate::ai_traffic::laws::TrafficLaws;
 use super::*;
 mod forks;
 mod laid_way;
+mod power;
 mod reversing;
 mod trailing;
 use laid_way::LaneSeq;
 pub use laid_way::Way;
+use power::power_limited;
 use trailing::trailing;
 
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
@@ -175,6 +177,7 @@ pub struct AiState {
     /// A rail vehicle's traction as power over mass (W/kg): its acceleration falls with speed as
     /// `P / (m v)` once the starting effort is no longer what limits it. None for a road vehicle.
     pub rail_power: Option<f32>,
+    pub load_physics: LoadPhysics,
     pub bend: BendCache,
     /// Traffic laws that the AI vehicle is driving under
     pub laws: TrafficLaws,
@@ -446,6 +449,7 @@ impl AiState {
             priority_drive: false,
             speed_cap: None,
             rail_power: None,
+            load_physics: LoadPhysics::default(),
             bend: BendCache::default(),
             laws: laws.clone(),
             has_speed_habit: false,
@@ -587,16 +591,9 @@ impl AiState {
         }
         // Zero-density turns can also lead to a visible road end. Check them
         // after restoring the legal choices, before picking a turn at random.
-        if choices.len() > 1 && choices.iter().any(|&n| !net.leads_to_visible_end(n)) {
-            choices.retain(|&n| !net.leads_to_visible_end(n));
-        }
-        // Prefer a through road even before the camera marks visible ends.
-        if choices.len() > 1
-            && l.kind == LaneKind::Street
-            && net.reach.len() == net.lanes.len()
-            && choices.iter().any(|&n| net.reach[n] >= DEAD_END)
-        {
-            choices.retain(|&n| net.reach[n] >= DEAD_END);
+        forks::prefer(&mut choices, |n| !net.leads_to_visible_end(n));
+        if l.kind == LaneKind::Street && net.reach.len() == net.lanes.len() {
+            forks::prefer(&mut choices, |n| net.reach[n] >= DEAD_END);
         }
         if self.turn_wish != 0 {
             let wished: Vec<usize> = choices
@@ -614,6 +611,10 @@ impl AiState {
         }
         if l.kind == LaneKind::Street {
             choices = self.not_driven(choices, plan); // (before the detours: a ring's exit may be one)
+            let on = self.ways_on(net, &choices, plan, &open_for);
+            if !on.is_empty() && self.rand() % forks::TURNS_BACK != 0 {
+                choices = on;
+            }
         }
         if matches!(veh_type, 0 | 1 | 3) && l.kind == LaneKind::Street {
             choices = super::detour::not_detours(net, choices, veh_type); // (past a bus bay, #4632)
@@ -1068,9 +1069,13 @@ impl AiState {
         } else {
             1.0
         };
-        let (a, b) = (self.accel.max(0.1) * eager, self.decel.max(0.5));
+        let (a, b, grade) = self.load_physics.lane_params(
+            lane,
+            self.s,
+            self.accel.max(0.1) * eager,
+            self.decel.max(0.5),
+        );
         let v = self.speed;
-        // a rail vehicle's pull falls with speed at constant power (and its adhesion with it)
         let a = power_limited(a, self.rail_power, v);
         let limit = |l: &Lane| {
             // (the bonus is the driver's whole margin: his own liking for speed on top of it
@@ -1192,6 +1197,7 @@ impl AiState {
             let a_stop = idm + (constant - idm) * k;
             out = out.min(a_stop);
         }
+        out = self.load_physics.apply_climb_cap(lane, grade, v, out);
         out.clamp(-MAX_BRAKE, a)
     }
 
@@ -1232,11 +1238,12 @@ impl AiState {
         };
         let want = self.desired_accel_bend(net, lead, stop, &|| bend);
         let was = self.emergency;
-        let limit = -self.ordinary_brake.max(self.decel);
+        let ratio = self.load_physics.lane_mass_ratio(net.lanes.get(self.lane));
+        let limit = -self.ordinary_brake.max(self.decel) * ratio;
         self.emergency = want < limit || (was && want < limit + EMERGENCY_HYSTERESIS);
         self.emergency_began = self.emergency && !was;
         if self.emergency {
-            return want.max(-self.emergency_brake.max(self.ordinary_brake));
+            return want.max(-self.emergency_brake.max(self.ordinary_brake) * ratio.max(0.75));
         }
         let mut target = want.max(limit);
         let from = if was { want.max(self.cmd) } else { self.cmd };
@@ -1480,15 +1487,6 @@ fn beside_successor(net: &Network, lane: usize, next: usize) -> Option<f32> {
         d < 5.0 && crate::traffic::wrap_deg(n.start_heading() - to.start_heading()).abs() < 20.0
     })?;
     Some((from.end() - to.start()).dot(right) as f32)
-}
-
-/// The pull of a vehicle at constant power: at most `p / v` (W/kg over m/s) once that is below the
-/// starting effort `a`, never below 0.08 m/s² so that it does not stall on a long climb.
-pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
-    match power {
-        Some(p) => a.min((p / v.max(1.0)).max(0.08)),
-        None => a,
-    }
 }
 
 #[cfg(test)]

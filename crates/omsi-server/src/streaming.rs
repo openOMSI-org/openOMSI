@@ -125,6 +125,7 @@ pub fn apply_free_roam_update(
         update.keys.clone(),
         0,
     );
+    next_traffic.laws = sim.traffic.laws.clone();
     next_traffic.lights = update.signals.controllers;
     next_traffic.controller_of_object = update.signals.controller_of_object;
     next_traffic.day_time = sim.traffic.day_time;
@@ -192,6 +193,7 @@ pub fn apply_populated_update(
         .net
         .extend(signals.network.lanes, omsi_sim::traffic::LINK_TOLERANCE);
     sim.traffic.lanes_added(range.clone());
+    sim.traffic.net.tiles_loaded(&update.keys);
     for &key in &update.keys {
         sim.traffic.lane_tiles.insert(key);
     }

@@ -116,6 +116,7 @@ fn the_panel_shows_the_chosen_tiles_name_and_the_lit_and_greyed_ones() {
             &TileState {
                 off: vec!["ai"],
                 lit: vec!["arrows"],
+                police: None,
             },
             Palette::OPENOMSI,
         );
@@ -310,4 +311,75 @@ fn an_open_panel_in_a_headset_keeps_the_mouse_off_the_cab() {
         assert_eq!(near == far, open, "the wheel");
     }
     crate::app::TEST_HEADSET.set(false);
+}
+
+fn with_accident() -> crate::App {
+    let mut app = app();
+    let v = crate::schedule::tests::script_test_vehicle("", "", "");
+    app.player = Some(crate::spawn::test_player(v, vec![]));
+    app.menus.game_panels.accident_open = true;
+    app
+}
+
+#[test]
+fn an_open_accident_puts_the_call_to_the_police_over_every_page() {
+    use winit::keyboard::KeyCode as K;
+    let mut app = with_accident();
+    toggle(&mut app);
+    let line = |app: &crate::App| {
+        let panel = app.menus.game_panels.quick.as_ref().unwrap().panel(app);
+        let first = panel.children[0].clone();
+        (panel.children.len(), first)
+    };
+    for _ in 0..pages() {
+        let (rows, first) = line(&app);
+        assert_eq!(first.id.as_deref(), Some("police"));
+        assert_eq!(first.color, Some(POLICE_CHOSEN), "chosen as the menu opens");
+        assert!(first.takes_clicks() && rows > 2);
+        assert!(key(&mut app, K::Tab));
+    }
+    // down into the grid and up again
+    assert!(key(&mut app, K::ArrowDown));
+    let q = app.menus.game_panels.quick.as_ref().unwrap();
+    assert_eq!((q.police, q.chosen()), (false, Some("place")));
+    assert_eq!(line(&app).1.color, Some(POLICE));
+    assert!(key(&mut app, K::ArrowUp));
+    assert!(app.menus.game_panels.quick.as_ref().unwrap().police);
+
+    app.menus.game_panels.accident_open = false;
+    app.menus.game_panels.police_coming = true;
+    let (_, first) = line(&app);
+    assert_eq!(first.id, None, "nothing left to press");
+    assert!(matches!(&first.kind, Kind::Button { text, .. }
+        if *text == tr("The police are on their way")));
+    assert!(key(&mut app, K::ArrowDown));
+    assert_eq!(app.menus.game_panels.quick.as_ref().unwrap().focus, 5);
+
+    app.menus.game_panels.police_coming = false;
+    assert!(line(&app).1.id.is_none() && !matches!(line(&app).1.kind, Kind::Button { .. }));
+}
+
+#[test]
+fn enter_and_a_click_on_the_line_call_the_police() {
+    use winit::keyboard::KeyCode as K;
+    let root = std::env::temp_dir().join(format!("omsi_quick_police_{}", std::process::id()));
+    let map = root.join("maps/test/global.cfg");
+    std::fs::create_dir_all(map.parent().unwrap()).unwrap();
+    std::fs::write(&map, "[name]\nPolice\n").unwrap();
+    let world = crate::scene::World::open(&root, &map, 20270101).unwrap();
+    for by_key in [true, false] {
+        let mut app = with_accident();
+        app.session.traffic = Some(crate::traffic::Traffic::new(&root, &world, 0).unwrap());
+        toggle(&mut app);
+        app.service_msg = None;
+        if by_key {
+            pad(&mut app, K::Enter);
+        } else {
+            click(&mut app, "police");
+        }
+        let msg = app.service_msg.as_ref().map(|m| m.0.as_str());
+        assert_eq!(msg, Some("No accident to report"), "by key: {by_key}");
+        assert!(app.menus.game_panels.quick.is_some(), "the menu stays open");
+    }
+    let _ = std::fs::remove_dir_all(&root);
 }

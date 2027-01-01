@@ -91,6 +91,7 @@
 pub const LEFT_SERVER: &str = "LAN: disconnected from the server: ";
 
 mod admission;
+pub use admission::BanMark;
 pub use admission::source_ip;
 mod paths;
 pub use paths::{human_path, vehicle_path};
@@ -118,7 +119,7 @@ pub mod bundle;
 pub use walker::{Aboard, Walker};
 mod discovery;
 pub mod friend_seat;
-mod host_ports;
+pub mod host_ports;
 pub mod hostkey;
 pub mod official;
 pub mod ping;
@@ -187,6 +188,10 @@ pub const TIMEOUT: Duration = Duration::from_secs(15);
 pub const JOIN_TIMEOUT: Duration = Duration::from_secs(10);
 /// A client that lost its host tries to reach it again for this long, then plays on alone.
 pub const RECONNECT_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a silent host is looked for before the room goes on without it: the line may be back.
+pub const HOST_GRACE: Duration = Duration::from_secs(15);
+/// A host silent for this long is missed: two players who both miss it go on without it.
+pub const HOST_MISSED: Duration = Duration::from_secs(8);
 /// A player who joined but has sent no state yet is loading the map: it may stay silent
 /// this long.
 pub const LOAD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -1386,6 +1391,7 @@ pub struct LanSession {
     /// A server still loading its world: new players wait (`set_starting`).
     starting: bool,
     lost_at: Option<Instant>,
+    host_said_bye: bool,
     /// The client gave up (no answer / host lost) but keeps saying hello now and then: a
     /// welcome brings it back without restarting the game (see `reconnect`).
     timed_out: bool,
@@ -1547,6 +1553,8 @@ pub struct LanSession {
     bridge: Option<bridge::Bridge>,
     /// Streamer mode: the host's address is told to nobody (`host_hidden`).
     pub hidden: bool,
+    /// What the timetable's vehicles are drawn from, in a room that had another host before.
+    pub tour_seed: Option<u64>,
     host_key: Option<std::sync::Arc<hostkey::HostKey>>,
     host_mods: Option<std::net::TcpListener>,
     /// Players who went lately (host): (nonce, name, id, when). One who comes back soon
@@ -1561,6 +1569,8 @@ pub struct LanSession {
     /// Hardware bans (host): (identifier, reason). A hello carrying one of these is turned
     /// away at the door (`hardware_ban`).
     hw_bans: Vec<(String, String)>,
+    /// The machines sent away from here (host), and where they were.
+    machines_sent_away: Vec<(String, BanMark)>,
     /// Without a hardware identifier a hello is turned away (host; `require_hardware_id`).
     hw_required: bool,
     /// The revision of the ban lists this session was last given (kept by `omsi-lan`'s `bans`).
@@ -1605,6 +1615,7 @@ impl LanSession {
             waiting_for_slot: false,
             starting: false,
             lost_at: None,
+            host_said_bye: false,
             timed_out: false,
             join_timeout: omsi_cfg::flags::OMSI_LAN_JOIN_TIMEOUT
                 .live_var()
@@ -1709,6 +1720,7 @@ impl LanSession {
             world_received: 0,
             bridge: None,
             hidden: false,
+            tour_seed: None,
             host_key: None,
             host_mods: None,
             gone_lately: Vec::new(),
@@ -1717,6 +1729,7 @@ impl LanSession {
             #[cfg(test)]
             plain: false,
             hw_bans: Vec::new(),
+            machines_sent_away: Vec::new(),
             hw_required: false,
             hw_ban_revision: 0,
             hardware_id: None,
@@ -2122,6 +2135,7 @@ impl LanSession {
         let Some(p) = self.peers.remove(&id) else {
             return;
         };
+        self.machine_sent_away(p.hwid.as_deref(), p.addr);
         let reason = clean_text(reason, 200);
         if let Some(a) = p.addr {
             self.send(format!("KICK|{reason}").as_bytes(), a);
@@ -2131,6 +2145,7 @@ impl LanSession {
                 nonce: p.nonce,
                 ip: p.addr.and_then(admission::source_ip),
                 why: reason.clone(),
+                mark: None,
             });
         }
         self.broadcast(format!("BYE|{id}").as_bytes(), None);
@@ -2714,6 +2729,7 @@ impl LanSession {
         self.refused = 0;
         self.trying = 0.0;
         self.lost_at = Some(Instant::now());
+        self.host_said_bye = false;
         self.hello_acc = 1.0;
         if self.candidates.len() > 1 {
             self.host = None;
@@ -3175,6 +3191,7 @@ impl LanSession {
             // the host ended the session: look for it again (it may restart)
             self.connected = false;
             self.lost_at = Some(Instant::now());
+            self.host_said_bye = true;
             self.events
                 .push(LanEvent::Notice("the host ended the session".into()));
         }
@@ -3294,6 +3311,7 @@ impl LanSession {
                     .find(|b| Some(b.0.as_str()) == hwid.as_deref())
                     .map(|b| b.1.clone())
                     .unwrap_or_default();
+                self.machine_sent_away(hwid.as_deref(), Some(from));
                 log::info!(
                     "LAN: '{name}' at {from} is banned on this machine's hardware list; turned away"
                 );
@@ -3507,6 +3525,7 @@ impl LanSession {
         self.badge_welcome(parts, from);
         self.waiting_for_slot = false;
         self.lost_at = None;
+        self.host_said_bye = false;
         if was_timed_out {
             // the host is back after we had given up
             self.timed_out = false;

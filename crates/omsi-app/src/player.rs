@@ -13,7 +13,6 @@ mod gears;
 mod high_beam;
 mod ibis;
 mod mouse;
-#[cfg(test)]
 pub(crate) use mouse::ClickTarget;
 mod mouse_drive;
 pub(crate) use mouse_drive::{mouse_follow, mouse_pedal, mouse_pedal_target, mouse_steering};
@@ -1448,7 +1447,31 @@ impl Player {
             self.vehicle.var("lights_sw_blinker"),
             self.vehicle.host.trigger_mark(),
         );
+        let sync_mirrors = self.vehicle.wants_reflections();
+        if sync_mirrors {
+            self.vehicle.sync_reflection_base(
+                &self.mirror_shifts,
+                &self.mirror_offsets,
+                &self.mirror_fovs,
+            );
+        }
         self.vehicle.update_with_physical_wheel(dt, wheel);
+        if sync_mirrors {
+            for (i, shift, offset, dfov) in self.vehicle.take_reflection_writes() {
+                if self.mirror_shifts.len() <= i {
+                    self.mirror_shifts.resize(i + 1, [0.0; 3]);
+                }
+                if self.mirror_offsets.len() <= i {
+                    self.mirror_offsets.resize(i + 1, [0.0; 2]);
+                }
+                if self.mirror_fovs.len() <= i {
+                    self.mirror_fovs.resize(i + 1, 0.0);
+                }
+                self.mirror_shifts[i] = shift;
+                self.mirror_offsets[i] = offset;
+                self.mirror_fovs[i] = dfov;
+            }
+        }
         self.settle_click();
         self.let_go_after_frame(dt);
         if let Some(keep) = kept_indicator(

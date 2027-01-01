@@ -180,6 +180,7 @@ impl TrafficSim {
         self.stats_before();
         self.cars.iter_mut().for_each(|c| c.tail = body_tail(c));
         self.find_joiners();
+        self.step_incidents();
         self.update_lane_closures();
         self.berths_begin_step();
         self.greeting_flashes(dt);
@@ -1350,7 +1351,7 @@ impl TrafficSim {
                 && l.next.is_empty()
                 && d + l.length() < 150.0
                 && (!self.cars[i].is_bus() || self.cars[i].gone)
-                && !self.unseen(l.end(), 4.0, |_| false)
+                && !self.every_eye(|v| v.clears_road_end(l.end(), 4.0))
         });
         // the end of the way: a timetable bus at the end of its trip drives on as
         // ordinary traffic until it is out of sight; a dead end is a place to stop
@@ -1736,7 +1737,8 @@ impl TrafficSim {
             high_beam: self.greeting_flash.lit(car.id),
             at_station: car.at_station() as i32,
             at_station_side: car.at_station_side(),
-            priority_warning,
+            // (the police sound it all the way to an accident)
+            priority_warning: priority_warning || self.police.drives_to_call(car.id),
             engine_off: car
                 .bus
                 .as_ref()

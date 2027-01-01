@@ -23,6 +23,8 @@ pub const STAY: f32 = 45.0;
 /// appear (s).
 const COMING_MAX: f32 = 150.0;
 const NO_PLACE_MAX: f32 = 8.0;
+/// LAN client: the police cars seen and heard as such, the nearest ones.
+const SHOWN: usize = 3;
 /// Accidents this close together (m) are one scene.
 const SAME_SCENE: f64 = 100.0;
 
@@ -38,12 +40,26 @@ struct Call {
     left: f32,
 }
 
+/// LAN client: this game's call, which the host carries out.
+#[derive(Debug)]
+struct Asked {
+    at: f32,
+    /// Police cars already on the road for somebody else.
+    others: Vec<u64>,
+    car: Option<u64>,
+}
+
 #[derive(Debug, Default)]
 pub struct Police {
     /// There is a police car to send (set by the game).
     pub available: bool,
+    /// The game is reading it still: a call waits for that, and its time does not run.
+    pub reading: bool,
     calls: Vec<Call>,
     arrived: bool,
+    /// LAN client: the host's police cars on a call, and whether each still drives there.
+    mirrored: Vec<(u64, bool)>,
+    asked: Option<Asked>,
 }
 
 impl Police {
@@ -68,7 +84,26 @@ impl Police {
 
     /// The police are on their way to this game's player.
     pub fn coming(&self) -> bool {
-        self.calls.iter().any(|c| c.local && !c.there)
+        self.asked.is_some() || self.calls.iter().any(|c| c.local && !c.there)
+    }
+
+    /// The police cars on a call, and whether each still drives there.
+    pub fn on_duty(&self) -> impl Iterator<Item = (u64, bool)> + '_ {
+        let ours = self
+            .calls
+            .iter()
+            .filter_map(|c| Some((c.police?, !c.there)));
+        ours.chain(self.mirrored.iter().copied())
+    }
+
+    /// LAN client: the session began or ended.
+    pub(super) fn session_changed(&mut self) {
+        self.mirrored.clear();
+        self.asked = None;
+    }
+
+    pub fn drives_to_call(&self, car: u64) -> bool {
+        self.on_duty().any(|c| c == (car, true))
     }
 
     /// The police have arrived at an accident of this game's player since the last call, or
@@ -100,6 +135,53 @@ pub struct PoliceWay {
 }
 
 impl TrafficSim {
+    /// LAN client: the host was asked for the police.
+    pub(super) fn police_asked(&mut self) {
+        if self.police.available {
+            self.police.asked = Some(Asked {
+                at: self.time,
+                others: self.police.mirrored.iter().map(|c| c.0).collect(),
+                car: None,
+            });
+        }
+    }
+
+    /// LAN client: the police cars `told` by the host in this step (as `Police::on_duty`).
+    /// `eye`: where the player looks from.
+    pub fn police_from_host(&mut self, mut told: Vec<(u64, bool)>, eye: DVec3) {
+        let police = &mut self.police;
+        if let Some(a) = &mut police.asked {
+            let new = |c: &&(u64, bool)| c.1 && !a.others.contains(&c.0);
+            a.car = a.car.or(told.iter().find(new).map(|c| c.0));
+            let waited = self.time - a.at;
+            let comes = match a.car {
+                Some(car) => told.contains(&(car, true)) && waited < COMING_MAX,
+                None => waited < 2.0 * NO_PLACE_MAX,
+            };
+            if !comes {
+                police.asked = None;
+            }
+        }
+        if told.len() > SHOWN {
+            let far = |id: u64| {
+                let car = self.cars.iter().find(|c| c.id == id);
+                car.map_or(f64::MAX, |c| c.vehicle.position.distance(eye))
+            };
+            told.sort_by(|a, b| far(a.0).total_cmp(&far(b.0)));
+            told.truncate(SHOWN);
+        }
+        let before = std::mem::replace(&mut police.mirrored, told);
+        for (id, _) in before.iter().chain(&police.mirrored) {
+            let drives = police.mirrored.contains(&(*id, true));
+            if let Some(c) = self.cars.iter_mut().find(|c| c.id == *id) {
+                c.vehicle.set_var("TrafficPriority", drives as i32 as f32);
+                if !drives {
+                    c.vehicle.set_var("Folgetonhorn_timer", 0.0);
+                }
+            }
+        }
+    }
+
     pub(super) fn call_police(&mut self, cars: Vec<u64>, local: bool) {
         let first = cars.first().and_then(|&id| self.car_pose(id));
         let Some((at, _)) = first.filter(|_| self.police.available) else {
@@ -233,7 +315,9 @@ impl TrafficSim {
 
     /// One step of a call; false once it is over.
     fn attend(&mut self, call: &mut Call, dt: f32) -> bool {
-        call.left -= dt;
+        if call.police.is_some() || !self.police.reading {
+            call.left -= dt;
+        }
         let car = call.police.and_then(|id| self.index_of.get(&id).copied());
         if let Some(i) = car.filter(|_| !call.there) {
             let c = &self.cars[i];

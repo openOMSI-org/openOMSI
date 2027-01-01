@@ -163,6 +163,7 @@ impl App {
         self.step_events();
         self.step_departure_check(dt);
         self.step_breakdown(dt);
+        self.step_company_shifts(dt);
         self.step_barriers();
         self.frame_game_panels(dt, hud);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes

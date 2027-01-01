@@ -318,6 +318,24 @@ impl AiCar {
             .as_ref()
             .map_or(parked, |b| b.standing_for(day_time))
     }
+
+    pub fn set_passenger_mass_kg(&mut self, kg: f32) {
+        let kg = if kg.is_finite() { kg.max(0.0) } else { 0.0 };
+        self.state.load_physics.passenger_mass_kg = kg;
+        let base = self.state.load_physics.base_mass_kg;
+        if base > 0.0 && self.vehicle.rigid.is_none() {
+            let pos_mass = |d: &omsi_vehicle::Vehicle| {
+                let m = d.mass_kg();
+                if m.is_finite() && m > 0.0 { m } else { 0.0 }
+            };
+            let front_base = pos_mass(&self.vehicle.ty.def);
+            let share = |m: f32| kg * (m / base).clamp(0.0, 1.0);
+            self.vehicle.physics.mass_kg = front_base.max(500.0) + share(front_base);
+            for t in &mut self.vehicle.trailers {
+                t.load_kg = share(pos_mass(&t.ty.def));
+            }
+        }
+    }
 }
 
 /// Where a vehicle's body stands, for the checks that go by geometry rather than by lanes:
@@ -1226,6 +1244,29 @@ impl TrafficSim {
             if let Some(class) = crate::rail::RailClass::of(&ty.def) {
                 state.rail_power = Some(class.performance().kw_per_tonne * 0.85);
             }
+        }
+        if kind == LaneKind::Street {
+            let pos_mass = |d: &omsi_vehicle::Vehicle| {
+                let m = d.mass_kg();
+                if m.is_finite() && m > 0.0 { m } else { 0.0 }
+            };
+            let base_mass = pos_mass(&vehicle.ty.def)
+                + vehicle
+                    .trailers
+                    .iter()
+                    .map(|t| pos_mass(&t.ty.def))
+                    .sum::<f32>();
+            let is_bus = bus.is_some() || ty.def.ai_veh_type == 2;
+            state.load_physics = crate::traffic::LoadPhysics {
+                base_mass_kg: base_mass,
+                passenger_mass_kg: 0.0,
+                power_w: crate::traffic::LoadPhysics::wheel_power_for(
+                    base_mass,
+                    is_bus,
+                    heavy,
+                    state.is_bicycle,
+                ),
+            };
         }
         // lorries and vans take bends more gently than cars
         state.lat_accel = if kind == LaneKind::Air {

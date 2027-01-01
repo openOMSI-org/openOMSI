@@ -650,6 +650,22 @@ impl SoundSet {
         })
     }
 
+    /// An entry whose file is there sounds a siren by a variable the vehicle has.
+    pub fn has_siren(&self, has: &dyn Fn(&str) -> bool) -> bool {
+        let siren = |v: &str| {
+            let l = v.to_ascii_lowercase();
+            ["folgetonhorn", "martinshorn", "siren"]
+                .iter()
+                .any(|w| l.contains(w))
+                && has(v.trim())
+        };
+        self.sounds.iter().filter(|s| s.clip.is_some()).any(|s| {
+            siren(&s.def.pitch_variable)
+                || s.def.vol_curves.iter().any(|c| siren(&c.variable))
+                || s.def.conditions.iter().any(|c| siren(&c.variable))
+        })
+    }
+
     /// The triggers (lower case) whose entries read script variables in a volume curve:
     /// what [`SoundSet::update_fired`] wants the values of at the moment they fire.
     pub fn curve_triggers(&self) -> Vec<String> {

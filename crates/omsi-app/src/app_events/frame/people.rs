@@ -62,6 +62,9 @@ impl App {
             }
         }
         self.autopilot_step(dt);
+        if let Some(t) = self.session.traffic.as_mut() {
+            t.sim.passenger_weight = self.settings.passenger_weight();
+        }
         if let Some(p) = self.player.as_mut() {
             let riders = self
                 .session
@@ -206,6 +209,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         // bus's height, not up in the sky of the map view. Kept at the player's bus, the stops
         // an AI bus was watched at from the free camera stood empty: nobody got on or off
         // after its first stop, #2319)
+        cx.gfx.gfx.sim_view.people.pictures_later = true;
         let bus = cx.player.player.as_ref().map(|p| p.vehicle.position);
         let center = match (cx.view.camera.as_ref().map(|c| c.position), bus) {
             (Some(c), Some(b)) => DVec3::new(c.x, c.y, b.z),
@@ -376,6 +380,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
+            if p.vehicle.wants_path_link_ids() {
+                p.vehicle.host.extended.humans_id_on_path_link = h.path_link_ids();
+            }
             p.vehicle.host.humans_on_seat = h.seat_counts();
             let mut coins: Vec<usize> = std::mem::take(&mut p.vehicle.host.change_coins);
             // (#3719) the change shortcuts: the piece of that value, if the map has one

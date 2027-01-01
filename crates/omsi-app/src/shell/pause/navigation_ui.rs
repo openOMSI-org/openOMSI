@@ -597,6 +597,7 @@ fn action_hint(id: &str) -> &'static str {
         "map" => "View the city and your position",
         "streets" => "Look a street up by its name on the city map",
         "duty" => "Choose a line and a tour",
+        "company" => "Your shifts in the companies you share with others",
         "replays" => "Watch a drive you saved again",
         "save" | "saveslot" | "load" => "Manage your saved situations",
         "options" | "controls" => "Adjust your game preferences",

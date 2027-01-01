@@ -24,6 +24,7 @@ use omsi_admin::{metrics::TickMeter, profiler::Profiler};
 use omsi_lan::admin::{ServerAdmin, ServerRules};
 use omsi_lan::server_cfg::ServerCfg;
 use omsi_net::{WorldInfo, ws::WorldCounts};
+use omsi_sim::ai_traffic::laws::TrafficLaws;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::Arc;
@@ -378,6 +379,11 @@ pub(crate) fn make_cpu_sim(
         map.global.traffic_density_road.clone(),
         keys.to_vec(),
         if simulated { cfg.traffic } else { 0 },
+    );
+    ai.laws = TrafficLaws::for_map(map.global.traffic_rules.as_deref());
+    omsi_sim::people::LEFT_HAND.store(
+        map.global.left_hand_traffic,
+        std::sync::atomic::Ordering::Relaxed,
     );
     ai.lights = signals.controllers;
     ai.controller_of_object = signals.controller_of_object;

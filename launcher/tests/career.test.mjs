@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 import { SENTENCES, STEPS, GOALS, ENDINGS, ENTRIES, CHARACTERS } from '../ui/js/career-text.js';
-import { words, speaker, dutyOf, weekBars, gradeOf, fitBuses, inspectionLeft, repairPrice, knownLines, closeRegulars } from '../ui/js/career-model.js';
+import { words, speaker, dutyOf, weekBars, gradeOf, fitBuses, inspectionLeft, repairPrice, knownLines, closeRegulars, money } from '../ui/js/career-model.js';
 
 const src = new URL('../../crates/omsi-campaign/src/', import.meta.url);
 const files = (await readdir(src)).filter((f) => f !== 'tests.rs');
@@ -27,6 +27,11 @@ test('every sentence of the rules has words', () => {
     ...[0, 1, 2, 3, 4, 5].flatMap((k) => [0, 1, 2, 3].map((n) => `regular.${k}.${n}`)),
   ];
   assert.deepEqual(wanted.filter((k) => !SENTENCES[k]), []);
+});
+
+test('a company counts in its own currency', () => {
+  assert.equal(money(10, 'en'), '€10');
+  assert.equal(money(10, 'en', { currency: 'JPY', rate: 150 }), '¥1,500');
 });
 
 test('every key the page puts into words is known', () => {
