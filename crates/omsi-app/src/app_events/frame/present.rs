@@ -1317,7 +1317,10 @@ impl App {
 fn gpu_ready_by(device: &wgpu::Device, deadline: Instant) -> Option<Instant> {
     let step = std::time::Duration::from_micros(400);
     while Instant::now() < deadline {
-        if omsi_render::poll_gpu(device, wgpu::PollType::Poll).ok()?.is_queue_empty() {
+        if omsi_render::poll_gpu(device, wgpu::PollType::Poll)
+            .ok()?
+            .is_queue_empty()
+        {
             let now = Instant::now();
             return (now <= deadline).then_some(now);
         }
