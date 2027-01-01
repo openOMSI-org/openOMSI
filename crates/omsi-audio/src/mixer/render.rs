@@ -21,6 +21,8 @@ pub(super) struct Voice {
     pub(super) params: VoiceParams,
     pub(super) pos: f64,
     pub(super) finished: bool,
+    /// Stopped by the game: it ends once it has faded out.
+    stopping: bool,
     /// Smoothed gain to avoid clicks.
     pub(super) cur_gain: f32,
     /// One-pole low-pass filter state, left/right.
@@ -54,6 +56,7 @@ impl Voice {
             params,
             pos: start,
             finished: false,
+            stopping: false,
             cur_gain: 0.0,
             lp: [0.0, 0.0],
             lp_fresh: false,
@@ -369,7 +372,7 @@ impl Mixer {
             match cmd {
                 Cmd::Play(v) => self.voices.push(v),
                 Cmd::Params(id, params, at, seq) => {
-                    if let Some(k) = find(&self.voices, id) {
+                    if let Some(k) = find(&self.voices, id).filter(|&k| !self.voices[k].stopping) {
                         apply_params(
                             &mut self.voices[k],
                             params,
@@ -382,7 +385,10 @@ impl Mixer {
                 }
                 Cmd::Stop(id) => {
                     if let Some(k) = find(&self.voices, id) {
-                        self.voices[k].finished = true;
+                        let v = &mut self.voices[k];
+                        // (a stream's buffer may run dry, and then it would never fade)
+                        v.finished |= v.stream.is_some();
+                        (v.stopping, v.params.gain) = (true, 0.0);
                     }
                 }
                 Cmd::RadioFx(id, params, fresh) => {
@@ -482,6 +488,7 @@ impl Mixer {
                 }
                 if pass_unheard(v, frames, rate, &listener) {
                     self.space.leave(&mut v.space);
+                    v.finished |= v.stopping;
                 } else if spaced && v.params.position.is_some() {
                     self.space.mix(v, out, ch, frames, rate, &listener, stereo);
                 } else {
@@ -856,17 +863,19 @@ pub(super) fn apply_params(
         params.doppler && doppler,
     ) {
         let dist = (p - listener).length();
-        let (last, at, factor) = v.doppler;
-        let mut f = factor;
-        if let Some(at) = at {
-            let dt = now.saturating_duration_since(at).as_secs_f32();
-            if (0.004..0.5).contains(&dt) {
+        let (last, at, mut f) = v.doppler;
+        let dt = at.map_or(f32::MAX, |at| {
+            now.saturating_duration_since(at).as_secs_f32()
+        });
+        // (sooner, the speed is measured from the same place next time)
+        if dt >= 0.004 {
+            if dt < 0.5 {
                 let radial = ((dist - last) / dt).clamp(-60.0, 60.0);
                 let target = 343.0 / (343.0 + radial);
                 f += (target - f) * (dt / 0.25).min(1.0);
             }
+            v.doppler = (dist, Some(now), f);
         }
-        v.doppler = (dist, Some(now), f);
     } else {
         v.doppler = (0.0, None, 1.0);
     }

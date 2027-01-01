@@ -1050,6 +1050,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Sounds no longer click when they stop**: a sound that is stopped while it plays fades out in a few hundredths of a
+  second.
+- **Passing cars change pitch above 250 FPS too**: the Doppler effect was missing at high frame rates.
 - **Fewer cars where there is little road**: a lone country road, or a village with a junction made of many short
   pieces, got as many random cars as a whole quarter of a town. The number of cars now follows the length of
   the roads around you: a dense town keeps its number, the edge of a town gets fewer. A fast road nearby gets more
