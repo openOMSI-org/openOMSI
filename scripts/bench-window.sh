@@ -54,7 +54,7 @@ drive="t=44 key .; t=45 keydown W; t=48.5 keyup W; t=48.5 keydown S"
 [ "${BENCH_STILL:-0}" = 1 ] && drive="t=99999 key ."
 if [ "${BENCH_FLY:-0}" = 1 ]; then
   drive="t=44 keydown W"
-  view=free; extra+=(--cam 891700,4196845,100,90,-10)
+  view=free; extra+=(--cam 892500,4196700,100,180,-10)
 fi
 env HOME="$home" OMSI_SEED=1 OMSI_HIDDEN_WINDOW=1 OMSI_NO_UPDATE=1 OMSI_MAX_FPS="${BENCH_FPS:-1000}" \
   OMSI_PROFILE=1 OMSI_PROFILE_JSON="$out.json" \
