@@ -2,6 +2,30 @@
 
 import { fitBuses } from './career-model.js';
 
+/** What is new, and its icon. */
+export const NOTICES = {
+  duty: ['{who} gave you a shift on line {about}', 'calendar'],
+  offer: ['{who} cannot drive line {about}. Who takes it?', 'help'],
+  asks: ['{who} asks to join', 'users'],
+  accepted: ['You are a member now', 'check'],
+  note: ['{who}: {about}', 'info'],
+};
+
+/** What was done in a company (`crates/omsi-campaign/src/news.rs`). */
+export const EVENTS = {
+  join: '{name} joined', accept: '{name} let {member} in', leave: 'Somebody left the company', exclude: '{name} removed a member',
+  set_role: '{member} has a new role: {about} ({name})', hand_over: '{name} handed the company over to {member}', drove: '{name} drove on line {about} (trips: {n})',
+  buy_bus: '{name} bought a bus: {about}', sell_bus: '{name} sold a bus: {about}', service: '{name} had {about} worked on',
+  hire: '{name} hired {about}', dismiss: '{name} let {about} go', sign: '{name} took on line {about}', give_up: '{name} gave up line {about}', build: '{name} had the depot extended',
+  take_over: '{name} took over a shift on line {about} from {member}', target: '{name} set a weekly target (trips: {n})', share: "{name} changed the drivers' share to {n} %", bonus: '{name} reached the weekly target',
+};
+
+// (what a newer service tells is left out)
+export const eventKey = (what) => (Object.hasOwn(EVENTS, what) ? EVENTS[what] : null);
+export const noticeKey = (kind) => NOTICES[kind][0];
+
+export const noteRights = (role, own) => roleMay(role, 'plan') || (own && role !== 'trainee');
+
 /** The roles a member with this role may give. */
 export const roleChoices = (mine) => (mine === 'director' ? ['director', 'dispatcher', 'workshop', 'driver', 'trainee'] : []);
 
@@ -53,9 +77,9 @@ export const sameLine = (a, b) => plain(a.map) === plain(b.map) && plain(a.line)
 /** The board of a line on a day: the trips somebody has, and those of the timetable still free. */
 export function boardRows(shifts, board, date, contract) {
   const held = board.filter((d) => d.date === date && sameLine(d.shift, contract));
-  const end = (s) => s.first + s.trips;
-  const until = ({ state, trips, shift: h }) => (state === 'done' ? h.first + trips : end(h));
-  const taken = (s) => held.some((d) => d.state !== 'missed' && d.shift.tour === s.tour.trim() && d.shift.first < end(s) && s.first < until(d));
+  const upTo = (n) => Array.from({ length: n }, (_, k) => k);
+  const places = ({ state, trips, driven, shift: h }) => (state !== 'done' ? upTo(h.trips) : driven?.length ? driven : upTo(trips)).map((k) => h.first + k);
+  const taken = (s) => held.some((d) => d.state !== 'missed' && d.shift.tour === s.tour.trim() && places(d).some((n) => n >= s.first && n < s.first + s.trips));
   return [...shifts.filter((s) => !taken(s)).map((shift) => ({ shift })), ...held.map((duty) => ({ shift: duty.shift, duty }))].sort((a, b) => a.shift.start - b.shift.start);
 }
 
@@ -68,3 +92,22 @@ export const busesAtHome = (firm, board, today) => fitBuses(firm, today).filter(
 /** What a member still has to drive, the next one first. */
 export const openDuties = (board, member) => board.filter((d) => d.member === member && ['reserved', 'driving'].includes(d.state))
   .sort((a, b) => a.date.localeCompare(b.date) || a.shift.start - b.shift.start);
+
+/** Who takes a shift its driver cannot drive: those of the others, the next one first. */
+export const offeredDuties = (board, member) => board.filter((d) => d.offered && d.state === 'reserved' && d.member !== member)
+  .sort((a, b) => a.date.localeCompare(b.date) || a.shift.start - b.shift.start);
+
+export const mondayOf = (day) => daysAfter(day, -weekdayOf(day));
+
+/** This week and those somebody drove in, the newest first. */
+export const weeksOf = (members, today) => [...new Set([mondayOf(today), ...members.flatMap((m) => (m.weeks || []).map((w) => w.from))])].sort().reverse();
+
+/** The members who drove in a week, the best first: by `trips`, `metres` or `mark`. Equal ones share a place. */
+export function ranking(members, week, by = 'trips') {
+  const rows = members.flatMap((m) => (m.weeks || []).filter((w) => w.from === week && w.trips > 0).map((w) => ({ id: m.id, name: m.name, ...w })));
+  rows.sort((a, b) => b[by] - a[by] || a.name.localeCompare(b.name));
+  return rows.map((r) => ({ ...r, place: rows.findIndex((x) => x[by] === r[by]) + 1 }));
+}
+
+/** The folder of a bus, to look for it where its author said nothing. */
+export const folderOf = (bus) => bus.replace(/\\/g, '/').split('/').slice(-2, -1)[0] || '';

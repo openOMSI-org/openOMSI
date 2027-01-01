@@ -95,7 +95,7 @@ impl Offscreen<'_> {
         *weather = sky
             .model
             .as_mut()
-            .map(|m| m.refresh(clock))
+            .map(|m| m.refresh(clock, f32::INFINITY))
             .unwrap_or(std::mem::take(weather));
         // (the roads as wet as the run left them: a run starts with them in the state this
         // weather would leave them; OMSI_WETNESS in their place)
@@ -144,7 +144,7 @@ impl Offscreen<'_> {
                 "condensation after {minutes} min, {people} aboard: {cabin:?} -> {:?}",
                 cabin.appearance()
             );
-            lighting.condensation = cabin.appearance();
+            lighting.condensation = cabin.appearance_with(settings.window_mist);
         }
         // OMSI_GLASS_WIND=<m/s>: the rain on the glass as the bus would meet it at that speed
         if let (Some(v), Some(p)) = (

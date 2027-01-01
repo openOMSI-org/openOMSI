@@ -117,7 +117,16 @@ pub(super) fn unpack_archive(
     match kind {
         ArchiveKind::SevenZip => {
             let mut done = 0u64;
-            sevenz_rust2::decompress_file_with_extract_fn(src, dest, |entry, reader, _| {
+            // the library's helper fails the whole archive on a name that is only skipped here
+            let mut archive =
+                sevenz_rust2::ArchiveReader::open(src, sevenz_rust2::Password::empty())
+                    .with_context(|| {
+                        trf(
+                            "{name} is not a readable 7z archive",
+                            &[("name", &src.display())],
+                        )
+                    })?;
+            let unpacked = archive.for_each_entries(|entry, reader| {
                 if job.cancelled() {
                     return Err(sevenz_rust2::Error::Io(
                         std::io::Error::new(std::io::ErrorKind::Interrupted, "cancelled"),
@@ -138,7 +147,10 @@ pub(super) fn unpack_archive(
                     }
                     return Ok(true);
                 };
-                let wrote = sevenz_rust2::default_entry_extract_fn(entry, reader, &target)?;
+                // the archive's own file mode must not reach the content folder
+                let mut plain = entry.clone();
+                plain.has_windows_attributes = false;
+                let wrote = sevenz_rust2::default_entry_extract_fn(&plain, reader, &target)?;
                 if wrote && entry.has_stream && !entry.is_directory {
                     done += 1;
                     job.files_done.store(done, Ordering::Relaxed);
@@ -153,8 +165,8 @@ pub(super) fn unpack_archive(
                     }
                 }
                 Ok(wrote)
-            })
-            .with_context(|| {
+            });
+            unpacked.with_context(|| {
                 trf(
                     "unpacking {name} (the archive may be damaged or encrypted)",
                     &[("name", &src.display())],

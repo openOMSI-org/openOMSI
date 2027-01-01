@@ -91,7 +91,8 @@ def shared_texts():
         if f.endswith(".js") and f.startswith(("settings-", "action-names", "controller-model")):
             for single, double in lit.findall(open(os.path.join(pages, f), encoding="utf-8").read()):
                 texts.add(re.sub(r"\\(['\"\\])", r"\1", single or double))
-    return texts
+    companies = open(os.path.join(ROOT, "launcher", "ui", "js", "shared-company-model.js"), encoding="utf-8").read()
+    return texts | {single or double for single, double in lit.findall(companies)}
 
 
 def grade_titles():

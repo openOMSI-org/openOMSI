@@ -2,6 +2,7 @@
 //! on, on the map it has open, and the others follow without being asked.
 
 use super::*;
+use omsi_lan::handover::PreparedJoin;
 use omsi_lan::heirs::{self, Heirs, Population, Search, Step};
 use omsi_net::{LanSession, Role};
 use omsi_shared_company::room::{self, Next};
@@ -12,7 +13,12 @@ pub(crate) struct Succession {
     pub(crate) heirs: Heirs,
     lost: Option<Search>,
     timetable: Option<Receiver<schedule::Schedule>>,
+    /// The way from a room beside the company's back into that one, and the session it leaves.
+    back: Option<(u64, Receiver<Result<PreparedJoin, String>>)>,
+    said: Option<Instant>,
 }
+
+const SAY_AGAIN: std::time::Duration = std::time::Duration::from_secs(30);
 
 fn wanted() -> bool {
     room::is_kept() || omsi_cfg::flags::OMSI_LAN_HANDOVER.is_set()
@@ -37,9 +43,11 @@ impl App {
     pub(crate) fn tick_succession(&mut self, dt: f32) {
         self.take_late_timetable();
         if !wanted() {
+            self.net.succession.back = None;
             return;
         }
         self.replace_silent_host();
+        self.go_back();
         let population = self.own_population();
         let willing = self.heir_score().is_some();
         let state = &mut self.net.succession;
@@ -49,7 +57,7 @@ impl App {
         };
         state.heirs.tick(lan, dt, population, willing);
         if !lan.host_missed() {
-            state.lost = None;
+            (state.lost, state.said) = (None, None);
             return;
         }
         let (me, knocked) = (lan.my_id, state.heirs.knocked());
@@ -58,7 +66,15 @@ impl App {
         let mut search =
             (state.lost.take()).unwrap_or_else(|| Search::new(state.heirs.order(), me));
         let step = search.tick(self.net.room.busy(), gone, || self.room_player());
-        self.net.succession.lost = Some(search);
+        let state = &mut self.net.succession;
+        if gone && search.waits() && state.said.is_none_or(|t| t.elapsed() > SAY_AGAIN) {
+            state.said = Some(Instant::now());
+            self.service_msg = Some((
+                "The host has left. Looking for the player who goes on with the room".into(),
+                8.0,
+            ));
+        }
+        state.lost = Some(search);
         match step {
             Step::Host if willing => self.take_over_room(),
             Step::Host | Step::Wait => {}
@@ -67,6 +83,37 @@ impl App {
                 self.net.room.accept = true;
             }
         }
+    }
+
+    fn go_back(&mut self) {
+        let Some(lan) = (self.net.lan.as_ref()).filter(|l| l.role == Role::Host) else {
+            self.net.succession.back = None;
+            return;
+        };
+        if self.net.room.busy() {
+            return;
+        }
+        let way = self.net.succession.back.take();
+        if let Some((own, rx)) = way.filter(|(own, _)| *own == lan.session) {
+            match rx.try_recv() {
+                Ok(Ok(room)) => {
+                    self.net.room.ready = Some(room);
+                    self.net.room.accept = true;
+                }
+                Ok(Err(why)) => log::info!("LAN: no way back to the company's room yet: {why}"),
+                Err(TryRecvError::Empty) => self.net.succession.back = Some((own, rx)),
+                Err(TryRecvError::Disconnected) => {}
+            }
+            return;
+        }
+        let Some(Next::Join(code)) = room::next() else {
+            return;
+        };
+        let (own, (name, world, planned)) = (lan.session, self.room_player());
+        let way = heirs::on_thread("room-back", move || {
+            PreparedJoin::connect_for_handover(&code, &name, world, &planned, Some(own))
+        });
+        self.net.succession.back = way.map(|rx| (own, rx));
     }
 
     /// The room this game was started into ended before it was let in.
