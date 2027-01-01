@@ -50,11 +50,8 @@ impl SwapchainSync {
         // wgpu submit. An empty submission signals wgpu's fence on the same queue.
         // This wait must finish BEFORE destroying the OpenXR swapchain/session.
         let submitted = self.queue.submit([]);
-        if let Err(error) = self.device.poll(wgpu::PollType::Wait {
-            submission_index: Some(submitted),
-            timeout: None,
-        }) {
-            log::error!("OpenXR shutdown GPU wait failed: {error}");
+        if let Err(error) = omsi_render::wait_gpu(&self.device, Some(submitted)) {
+            log::error!("OpenXR shutdown GPU wait failed: {error:?}");
         }
     }
 }

@@ -86,8 +86,7 @@ impl ExposureLog {
     ) {
         self.frame += 1;
         if self.waiting && self.ready.swap(false, std::sync::atomic::Ordering::Relaxed) {
-            {
-                let view = self.buf.slice(0..8).get_mapped_range();
+            if let Some(view) = crate::mapped(self.buf.slice(0..8)) {
                 let bits = u16::from_le_bytes([view[0], view[1]]);
                 let metered = atmosphere::half_to_f32(bits);
                 let (pre, m) = self.pending;
@@ -114,7 +113,7 @@ impl ExposureLog {
                     );
                 }
             }
-            self.buf.unmap();
+            unmap(&self.buf);
             self.waiting = false;
         }
         if self.waiting || self.frame % 8 != 0 {
@@ -1386,7 +1385,7 @@ impl Renderer {
         rx.recv()
             .context("map")?
             .map_err(|e| anyhow!("map: {e:?}"))?;
-        let data = slice.get_mapped_range();
+        let data = mapped(slice).context("the graphics device was lost")?;
         let mut out = Vec::with_capacity((row_bytes * height) as usize);
         for row in 0..height {
             let start = (row * bpr) as usize;
