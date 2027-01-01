@@ -214,7 +214,18 @@ mod tests {
                         "getpitch",
                         "getyaw",
                         "getroadgradientpercent",
-                        "getroadgradientangle"
+                        "getroadgradientangle",
+                        "getmass",
+                        "setmass",
+                        "setdifflock",
+                        "getdifflock",
+                        "raycast_envir",
+                        "raycast_ai",
+                        "setdroppoint",
+                        "getdroppoint",
+                        "getreflection",
+                        "setreflection",
+                        "gethumanidonpathlink"
                     ]
                     .contains(name),
                 "missing getter {name}"

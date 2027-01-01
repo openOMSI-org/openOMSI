@@ -785,6 +785,7 @@ impl TrafficSim {
             committed,
             patience,
             long_waiter,
+            if queued { 0.0 } else { wait },
             explain,
             stop_at,
         );

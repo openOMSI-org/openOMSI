@@ -749,6 +749,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   once. On the same laptop the map was ready after 22 seconds instead of 36.
 - **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
 - **No hitch at the first cyclist**: the bicycle is loaded at the start with the other traffic.
+- **A shorter first start after an installation or an update**: the processor's cores no longer wait for each other
+  over the same shader. Seen on a fast PC in Enhanced: 16 seconds instead of 30 with DirectX 12, 13 instead of 17
+  with Vulkan. Macs gain as well.
 - **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
   dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
@@ -1067,6 +1070,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
+  whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
+  picture now darkens only a little.
+- **Low beams light the road in Vanilla+**: they reached some 15 m, and only the full beam was of any use. They now
+  reach about twice as far, also in rain and fog. Vanilla keeps OMSI 2's low beam.
+- **Headlights and street lamps light the snow in Vanilla+**: a snow-covered road stayed dark in front of the bus.
+- **Online: the traffic has its lights on at night on a dedicated server**: its cars and buses drove dark.
+- **Phone: the Headlights button is lit with the low beam on**, and the High beam button shows whether it is on.
 - **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
   the old one, with the new trip's stops and times on it. It now says that it is reading.
 - **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
@@ -1104,6 +1115,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   them came fast.
 - **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
   where they used to brake to 50 km/h. A lay-by or service road beside it keeps the 50 km/h.
+- **AI cars use the roads that leave the map**: where there was another way they never took a road that ends within
+  500 m, so a motorway near the map's edge was empty past its last junction. Cars still keep away from a road
+  whose end you can see, and from dead ends inside the map.
+- **AI cars seldom turn back at a roundabout**, where many went round and back the way they came.
+- **AI cars with a green light get into a stream without a light beside them**: they waited longer than the green
+  lasts.
 - **OpenGL on Windows: the game no longer closes while it starts** on computers where preparing the graphics takes
   more than half a minute.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every

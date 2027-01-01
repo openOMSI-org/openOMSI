@@ -145,5 +145,5 @@ fn classic_spot(p: vec3<f32>, n: vec3<f32>) -> array<vec3<f32>, 2> {
     if (s[0].w <= 0.0 || distance(s[3].xyz, p) >= 4.0 * s[0].w || own_vehicle_blocks(p, s[0].xyz)) {
         return none;
     }
-    return d3d_spot(p, n, s[3].xyz, s[1], s[2].w, s[0].w, s[2].rgb);
+    return d3d_spot(p, n, s[3].xyz, s[1], s[2].w, s[3].w, s[2].rgb);
 }

@@ -113,7 +113,7 @@ impl Inside {
             scene,
             people.into_iter().map(|i| (0, 0.0, i)).collect(),
             f.exclude_texture,
-            false,
+            &|_| false,
             dirt,
             look,
             unlit,
