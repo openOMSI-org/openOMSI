@@ -98,6 +98,7 @@ fn summary(grade: Grade) -> TripSummary {
             .into(),
         line: "137".into(),
         terminus: "S+U Rathaus Spandau".into(),
+        number: 3,
         rows,
         km: Some(6.4),
         served: (served, 7),

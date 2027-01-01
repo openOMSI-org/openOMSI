@@ -16,9 +16,13 @@ const HEIRS_MAX: usize = 4;
 const BANS_MAX: usize = 32;
 /// Each command is one datagram that may be lost: everything is said again this often.
 const SAY_EVERY: f32 = 5.0;
-/// How long the others look for one heir: its tunnel takes some twenty seconds to be found.
+/// How long the others look for one heir.
 const LOOK_FOR: Duration = Duration::from_secs(45);
+/// The same when the relay knows it as a host, and once a search when the relay is silent: its tunnel may need a second or third start.
+const LOOK_FOR_SEEN: Duration = Duration::from_secs(180);
 const TRY_AGAIN: Duration = Duration::from_secs(1);
+/// After `LOOK_FOR`: each try asks the relay, which counts.
+const TRY_AGAIN_LATE: Duration = Duration::from_secs(10);
 
 /// What the host simulates, for the heir to go on with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -265,9 +269,12 @@ pub struct Search {
     me: u32,
     at: usize,
     hosted: bool,
+    /// Whether the relay knows this heir as a host; none when it did not answer.
+    seen: Option<bool>,
+    began: Instant,
     since: Instant,
     tried: Option<Instant>,
-    trying: Option<Receiver<Result<PreparedJoin, String>>>,
+    trying: Option<Receiver<Result<PreparedJoin, (String, Option<bool>)>>>,
 }
 
 impl Search {
@@ -278,14 +285,22 @@ impl Search {
             me,
             at: 0,
             hosted: false,
+            seen: Some(false),
+            began: Instant::now(),
             since: Instant::now(),
             tried: None,
             trying: None,
         }
     }
 
+    /// Whether somebody else's turn to host is waited for.
+    pub fn waits(&self) -> bool {
+        self.order.get(self.at).is_some_and(|h| h.id != self.me)
+    }
+
     fn next(&mut self) {
         self.at += 1;
+        self.seen = Some(false);
         self.since = Instant::now();
         self.tried = None;
         self.trying = None;
@@ -301,6 +316,7 @@ impl Search {
     ) -> Step {
         if !gone {
             self.since = Instant::now();
+            self.began = self.since;
         }
         // (whoever is not in line, or heard of none, goes on by itself in the end)
         let Some(heir) = self.order.get(self.at).filter(|h| h.id != self.me) else {
@@ -319,20 +335,39 @@ impl Search {
                     log::info!("LAN: found the next host of the room");
                     return Step::Join(Box::new(room));
                 }
-                Ok(Err(why)) => log::info!("LAN: the next host does not answer yet: {why}"),
+                Ok(Err((why, seen))) => {
+                    self.seen = seen;
+                    log::info!("LAN: the next host does not answer yet: {why}");
+                }
                 Err(TryRecvError::Empty) => self.trying = Some(rx),
                 Err(TryRecvError::Disconnected) => {}
             }
             return Step::Wait;
         }
-        if self.since.elapsed() > LOOK_FOR {
+        let patience = match self.seen {
+            Some(true) => LOOK_FOR_SEEN,
+            None if self.began.elapsed() < LOOK_FOR_SEEN => LOOK_FOR_SEEN,
+            _ => LOOK_FOR,
+        };
+        let pause = match self.since.elapsed() > LOOK_FOR {
+            true => TRY_AGAIN_LATE,
+            false => TRY_AGAIN,
+        };
+        if self.since.elapsed() > patience {
             log::info!("LAN: the next host never came; on to the one after");
             self.next();
-        } else if !busy && self.tried.is_none_or(|t| t.elapsed() >= TRY_AGAIN) {
+        } else if !busy && self.tried.is_none_or(|t| t.elapsed() >= pause) {
             self.tried = Some(Instant::now());
-            let (code, (name, world, planned)) = (heir.code.clone(), player());
+            let (code, seen) = (heir.code.clone(), self.seen);
+            let (name, world, planned) = player();
             self.trying = on_thread("room-heir", move || {
-                PreparedJoin::connect(&code, &name, world, &planned)
+                PreparedJoin::connect(&code, &name, world, &planned).map_err(|why| {
+                    (
+                        why,
+                        seen.filter(|s| *s)
+                            .or_else(|| omsi_net::bridge::is_hosted(&code)),
+                    )
+                })
             });
         }
         Step::Wait
@@ -513,6 +548,35 @@ mod tests {
         fifth.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
         assert!(matches!(fifth.tick(true, true, player), Step::Wait));
         assert!(matches!(fifth.tick(true, true, player), Step::Host));
+    }
+
+    #[test]
+    fn an_heir_the_relay_knows_is_looked_for_until_its_tunnel_is_there() {
+        let player = || ("Eve".to_string(), WorldInfo::default(), driver());
+        let host = LanSession::host(0, "heir", WorldInfo::default(), true).unwrap();
+        let code = host.code().unwrap().encode();
+        let line = [2, 3].map(|id| Heir {
+            id,
+            code: code.clone(),
+        });
+        let mut third = Search::new(line.to_vec(), 7);
+        let (tx, rx) = channel();
+        third.trying = Some(rx);
+        tx.send(Err(("silent".into(), Some(true)))).unwrap();
+        third.tick(true, true, player);
+        third.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
+        third.tick(true, true, player);
+        assert_eq!(third.at, 0);
+        third.since = Instant::now().checked_sub(LOOK_FOR_SEEN * 2).unwrap();
+        third.tick(true, true, player);
+        assert_eq!((third.at, third.seen), (1, Some(false)));
+        third.seen = None;
+        third.since = Instant::now().checked_sub(LOOK_FOR * 2).unwrap();
+        third.tick(true, true, player);
+        assert_eq!(third.at, 1, "a silent relay is given time");
+        third.began = third.since.checked_sub(LOOK_FOR_SEEN).unwrap();
+        third.tick(true, true, player);
+        assert_eq!(third.at, 2, "once");
     }
 
     #[test]
