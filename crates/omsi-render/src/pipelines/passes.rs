@@ -246,7 +246,7 @@ impl PassKit<'_> {
             (Want::Sun { all: true }, sun),
         ]);
         for (want, there) in wants {
-            let make = move || {
+            jobs.push(Box::new(move || {
                 if !there {
                     return None;
                 }
@@ -256,14 +256,7 @@ impl PassKit<'_> {
                     }
                     None => Some(self.make(f, fs, surfaces, want)),
                 }
-            };
-            jobs.push(match want {
-                Want::Scene { slot, film } => {
-                    let set = if film { SceneBase::PIPELINES } else { 0 };
-                    Job::of((fs.scene, set + SceneBase::shader_code(slot)), make)
-                }
-                _ => Job::new(make),
-            });
+            }));
         }
     }
 
@@ -358,15 +351,11 @@ impl PassKit<'_> {
         format: wgpu::TextureFormat,
         hdr_format: wgpu::TextureFormat,
         options: &RenderOptions,
-        beside: impl FnOnce() + Send,
     ) -> Passes {
         let leave_out_enhanced = leave_out_enhanced(options, "");
         let enhanced = !leave_out_enhanced;
         let whole = enhanced && !only_the_sky(options);
-        let mut jobs: Vec<Job<Made>> = vec![Job::new(|| {
-            beside();
-            None
-        })];
+        let mut jobs: Vec<Job<Made>> = Vec::new();
         // (the Enhanced studio has no mirror, the only plain picture there)
         let plain = !(self.studio && whole);
         if plain {
@@ -386,7 +375,7 @@ impl PassKit<'_> {
             );
         }
         if enhanced {
-            jobs.push(Job::new(move || {
+            jobs.push(Box::new(move || {
                 Some(
                     self.sky
                         .pipeline(self.device, format, "fs_enhanced_mirror", self.msaa),
@@ -409,7 +398,7 @@ impl PassKit<'_> {
                 &mut jobs,
             );
         }
-        let mut made = compile_all(self.device, jobs).into_iter().skip(1);
+        let mut made = compile_all(self.device, jobs).into_iter();
         let pass = plain.then(|| take(&mut made, "fs_main", self.studio));
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
         let hdr_pass = whole.then(|| take(&mut made, "fs_enhanced", self.studio));
@@ -549,20 +538,15 @@ mod tests {
         }
     }
 
+    /// What `parallel::one_of_each_first` relies on.
     #[test]
-    fn slots_of_one_shader_code_compile_the_same_shader() {
+    fn the_compiled_slots_come_in_fours_of_one_shader_code() {
         for scene in ["fs_main", "fs_enhanced", "fs_vanilla_reflections"] {
             for plain in [false, true] {
                 for i in 0..SceneBase::PIPELINES {
-                    let first = SceneBase::shader_code(i);
+                    let first = i & !3;
                     assert_eq!(own_shader(i, plain, scene), own_shader(first, plain, scene));
-                    let kind = match pipe_kind(i as u8) {
-                        PIPE_BLEND_NO_WRITE => PIPE_BLEND,
-                        kind => kind,
-                    };
-                    assert_eq!(pipe_kind(first as u8), kind);
-                    let bits = |i: usize| i as u8 & (PIPE_PLAIN | PIPE_DIRT);
-                    assert_eq!(bits(i), bits(first));
+                    assert_eq!(pipe_kind(i as u8), pipe_kind(first as u8));
                     assert_eq!(dry_glass_slot(i as u8), dry_glass_slot(first as u8));
                 }
             }

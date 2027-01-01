@@ -127,7 +127,7 @@ fn auxiliary_adapter_state_device_open_does_not_publish_metadata_body() {
         );
         let jobs: Vec<crate::pipelines::parallel::Job<bool>> = (0..16)
             .map(|_| -> crate::pipelines::parallel::Job<bool> {
-                crate::pipelines::parallel::Job::new(|| auxiliary_context().is_some())
+                Box::new(|| auxiliary_context().is_some())
             })
             .collect();
         assert!(

@@ -408,11 +408,11 @@ impl Pipelines {
         let mut jobs: Vec<Job<wgpu::RenderPipeline>> = Vec::new();
         for kind in 0..PIPE_KINDS {
             for cull in [false, true] {
-                jobs.push(Job::new(move || capture(kind, cull)));
+                jobs.push(Box::new(move || capture(kind, cull)));
             }
         }
         for cull in [false, true] {
-            jobs.push(Job::new(move || glass(cull)));
+            jobs.push(Box::new(move || glass(cull)));
         }
         for entry in [
             "fs_trace",
@@ -421,9 +421,9 @@ impl Pipelines {
             "fs_accumulate",
             "fs_resolve",
         ] {
-            jobs.push(Job::new(move || pipeline(entry)));
+            jobs.push(Box::new(move || pipeline(entry)));
         }
-        jobs.push(Job::new(chassis));
+        jobs.push(Box::new(chassis));
         let mut made = compile_all(device, jobs).into_iter();
         let mut next = || made.next().expect("a puddle pipeline");
         let mut vehicle = Vec::new();

@@ -1056,13 +1056,18 @@ impl Renderer {
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
         let no_picture = leave_out_enhanced || passes::only_the_sky(&options);
-        // (the others first: last, or on a thread beside the scene's, the start waited for them)
-        let mut others = None;
-        let passes = kit.build(format, hdr_format, &options, || {
-            others = Some(others::build(
-                &kit, &queue, &sky, &defaults, &options, format, hdr_format,
-            ));
-        });
+        // The scene's many pipelines keep every core busy; the others are made one by one beside them.
+        let (mut passes, mut others) = (None, None);
+        let jobs: [pipelines::parallel::Job<()>; 2] = [
+            Box::new(|| passes = Some(kit.build(format, hdr_format, &options))),
+            Box::new(|| {
+                others = Some(others::build(
+                    &kit, &queue, &sky, &defaults, &options, format, hdr_format,
+                ));
+            }),
+        ];
+        pipelines::parallel::compile_both(&device, jobs);
+        let passes = passes.expect("the scene's pipelines");
         let others::Others {
             overlays,
             ssao,

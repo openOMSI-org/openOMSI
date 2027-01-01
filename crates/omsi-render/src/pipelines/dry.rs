@@ -328,7 +328,7 @@ fn make_slots(
         made
     };
     let one = &one;
-    let jobs = slots.map(|i| Job::of(("later", SceneBase::shader_code(i)), move || one(i)));
+    let jobs = slots.map(|i| Box::new(move || one(i)) as Job<Made>);
     let made = compile_later(device, jobs.collect());
     made.iter().all(|m| m.is_some()).then_some(made)
 }
