@@ -782,6 +782,9 @@ pub(crate) fn picture_lighting(
         - weather.map(crate::rain::weather_wind).unwrap_or_default();
     lighting.animation_time = Some(animation_time);
     lighting.condensation = cabin_air.appearance();
+    if !settings.window_mist {
+        lighting.condensation[..3].fill(0.0);
+    }
     // (the cabin's air against the street's cold decides how much ice grows on the panes;
     // the defroster's reach is how far up the windscreen it has cleared)
     let outside = weather.map_or(cabin_air.temp, |w| w.temp.0);

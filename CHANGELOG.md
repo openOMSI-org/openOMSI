@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
+  bus never mists over inside, whatever the weather and however full the bus is. It is on by default, as before.
 - **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
   when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
   nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*
@@ -1070,6 +1072,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No bright patch with hard edges on a misted windscreen** (Enhanced): with the saloon lights on, their light
+  drew a pale shape with straight, stepped edges on the misted glass. The mist now takes that light evenly.
 - **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
   whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
   picture now darkens only a little.
