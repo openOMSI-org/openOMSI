@@ -1070,6 +1070,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cars let the other players' buses out too**: in a shared session a car now stops for another player's bus that
+  indicates to leave its stop, as it does for yours.
 - **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
   whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
   picture now darkens only a little.

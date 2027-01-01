@@ -400,6 +400,10 @@ pub struct TrafficSim {
     pub player_signal_age: f32,
     /// ... and for how long it has been indicating so (s).
     pub player_signalling: f32,
+    /// The same two times for each of `others`, by id.
+    pub others_signal: HashMap<u32, (f32, f32)>,
+    /// The buses people drive that indicate out of their stop, as of this tick (`letting_out`).
+    pub pulling_out: Vec<PlayerBox>,
     pub player_beam_on: f32,
     pub player_waved: f32,
     /// How often cars stop in the road with their hazards on (0 never, 1 the most;
