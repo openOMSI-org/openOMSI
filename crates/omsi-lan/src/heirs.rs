@@ -5,6 +5,7 @@
 //! The words are session commands, so a game that does not know them only ignores them.
 
 use crate::handover::PreparedJoin;
+use omsi_net::BanMark;
 use omsi_net::host_ports::HostSeat;
 use omsi_net::{LanSession, Pose, Role, SessionCode, WorldInfo, is_parked};
 use std::collections::BTreeMap;
@@ -12,6 +13,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 const HEIRS_MAX: usize = 4;
+const BANS_MAX: usize = 32;
 /// Each command is one datagram that may be lost: everything is said again this often.
 const SAY_EVERY: f32 = 5.0;
 /// How long the others look for one heir: its tunnel takes some twenty seconds to be found.
@@ -40,6 +42,8 @@ pub struct Heirs {
     /// A client's: the order as far as it was heard.
     order: Vec<Option<Heir>>,
     population: Option<Population>,
+    tour_seed: Option<u64>,
+    bans: Vec<BanMark>,
     said: f32,
 }
 
@@ -61,6 +65,8 @@ impl Heirs {
             .collect();
         self.offers.retain(|id, _| players.contains(id));
         let order = self.ranked();
+        let (seed, bans) = (crate::game::tour_seed(lan), lan.ban_marks());
+        let newest = bans.len().saturating_sub(BANS_MAX);
         for id in players {
             if !self.offers.contains_key(&id) {
                 lan.command(id, "heir?");
@@ -75,13 +81,18 @@ impl Heirs {
             lan.command(
                 id,
                 &format!(
-                    "heir-world {} {} {} {}",
+                    "heir-world {} {} {} {} {seed:x}",
                     population.traffic,
                     u8::from(population.timetable),
                     u8::from(population.passengers),
                     order.len()
                 ),
             );
+            if order.iter().any(|h| h.id == id) {
+                for b in &bans[newest..] {
+                    lan.command(id, &format!("heir-ban {:x} {:x}", b.salt, b.mark));
+                }
+            }
         }
     }
 
@@ -109,7 +120,7 @@ impl Heirs {
         let word = words.next().unwrap_or_default();
         if !matches!(
             word,
-            "heir?" | "heir-offer" | "heir-no" | "heir" | "heir-world"
+            "heir?" | "heir-offer" | "heir-no" | "heir" | "heir-world" | "heir-ban"
         ) {
             return false;
         }
@@ -147,6 +158,17 @@ impl Heirs {
                         timetable: timetable == 1,
                         passengers: passengers == 1,
                     });
+                    self.tour_seed = words.next().and_then(|w| u64::from_str_radix(w, 16).ok());
+                }
+            }
+            ("heir-ban", Role::Client) if from == 1 => {
+                let salt = words.next().and_then(|w| u64::from_str_radix(w, 16).ok());
+                let mark = words.next().and_then(|w| u32::from_str_radix(w, 16).ok());
+                if let (Some(salt), Some(mark)) = (salt, mark) {
+                    let ban = BanMark { salt, mark };
+                    if self.bans.len() < BANS_MAX && !self.bans.contains(&ban) {
+                        self.bans.push(ban);
+                    }
                 }
             }
             _ => {}
@@ -199,6 +221,12 @@ impl Heirs {
     /// Whether another player looks for the room at this game's place since the last call.
     pub fn knocked(&self) -> bool {
         self.seat.as_ref().is_some_and(HostSeat::knocked)
+    }
+
+    /// What the old host's room had and the new one keeps.
+    pub fn hand_on(&self, lan: &mut LanSession) {
+        lan.tour_seed = self.tour_seed;
+        lan.inherit_bans(&self.bans);
     }
 
     /// The place kept ready, or a new one for a game that never was in line.
@@ -459,6 +487,7 @@ mod tests {
         assert_eq!(order[0].id, computer.lan.my_id, "a computer before a phone");
         assert_eq!(computer.heirs.population().unwrap().traffic, 40);
 
+        let seed = crate::game::tour_seed(&host.lan);
         drop(host);
         until(
             &mut [&mut phone, &mut computer],
@@ -466,7 +495,13 @@ mod tests {
             |g| g.iter().all(|g| g.lan.host_lost()),
         );
         let seat = computer.heirs.take_seat().unwrap();
-        let next = LanSession::host_on(seat, "computer", WorldInfo::default());
+        let mut next = LanSession::host_on(seat, "computer", WorldInfo::default());
+        computer.heirs.hand_on(&mut next);
+        assert_eq!(
+            crate::game::tour_seed(&next),
+            seed,
+            "each tour keeps its bus"
+        );
         let code = SessionCode::decode(&order[0].code).unwrap();
         assert_eq!(next.session, code.session);
         let mut next = Game::new(next, None);

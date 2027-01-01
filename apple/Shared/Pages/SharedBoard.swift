@@ -1,5 +1,15 @@
 import SwiftUI
 
+private struct RoomEntered: Decodable, Sendable {
+    var code, opening: String?
+}
+
+private struct RoomMap: Codable, Identifiable {
+    var file: String
+    var room: SharedTold.Room?
+    var id: String { file }
+}
+
 /// The board of a company with several players (`launcher/ui/js/pages/shared-board.js`): who
 /// drives which trip, and when each can drive.
 struct SharedDuty: Codable, Equatable, Identifiable, Sendable {
@@ -73,6 +83,7 @@ struct SharedBoard: View {
     private var date: String { max(day, today) }
 
     var body: some View {
+        together
         mine
             .background { GameWatch() }
             .task(id: "\(c.board.map { "\($0.id)\($0.state)" }) \(m.running)") {
@@ -80,6 +91,56 @@ struct SharedBoard: View {
             }
         plan
         free
+    }
+
+    // --- the room ------------------------------------------------------------------------
+
+    private func name(_ member: String) -> String { c.members.first { $0.id == member }?.name ?? "" }
+    private func opening(_ member: String) -> String { tr("{name} is opening this map. Try again in a minute.", ["name": name(member)]) }
+
+    private var together: some View {
+        let company: [String: Any] = ["firm": c.firm.plain, "lines": c.lines.plain]
+        let maps = shared([RoomMap].self, "roomMaps", company, (told.rooms ?? []).plain, store.lists.maps.map(\.file)) ?? []
+        return Group {
+            if !maps.isEmpty {
+                Block(title: "Drive together") {
+                    Text("Whoever opens the company's map finds the others there. When one leaves, the rest drive on.").font(.inter(12.5)).foregroundStyle(Theme.muted)
+                    Button { store.picker = .bus } label: { Label { ChosenBus() } icon: { Image(systemName: "bus.fill") } }.buttonStyle(.launcher(.plain, small: true))
+                    Rows(items: maps) { x in
+                        Actions {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: store.mapTitle(x.file)).font(.inter(14, .medium)).lineLimit(1)
+                                if let r = x.room {
+                                    Text(verbatim: r.opening ? opening(r.host) : "\(tr("Players")): \(r.players)").font(.inter(12.5)).foregroundStyle(Theme.muted)
+                                }
+                            }
+                            Spacer(minLength: 8)
+                            Button(x.room == nil ? "Open the company's map" : "Join") { once { await enter(x.file) } }
+                                .buttonStyle(.launcher(x.room == nil ? .plain : .primary, small: true)).disabled(busy || m.running || store.lists.vehicles.isEmpty)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Opens the company's room on a map, or joins it; nil while somebody else opens it.
+    private func room(_ map: String) async -> [String: String]? {
+        guard let r = await store.ask(RoomEntered.self, "shared_company_enter", ["id": id, "map": map]) else { return nil }
+        if let host = r.opening {
+            store.say(opening(host), error: true)
+            return nil
+        }
+        return ["lan": r.code.map { "join:\($0)" } ?? "host", "company_room": id]
+    }
+
+    private func enter(_ map: String) async {
+        guard store.bus != nil else { return store.say(String(localized: "Choose a bus"), error: true) }
+        guard let room = await room(map) else { return }
+        store.act("lan", ["mode": "off"])
+        store.act("select_map", ["file": map])
+        store.act("entry", ["entry": -1])
+        _ = store.start(duty: (["line": NSNull(), "tour": NSNull(), "trip": NSNull(), "whole_tour": false] as [String: Any]).merging(room) { $1 })
     }
 
     // --- one's own shifts ----------------------------------------------------------------
@@ -127,6 +188,9 @@ struct SharedBoard: View {
                     if driven < d.shift.trips {
                         Button(d.state == "driving" ? "Drive on" : "Drive") { once { await drive(d) } }
                             .buttonStyle(.launcher(driven > 0 ? .plain : .primary, small: true)).disabled(busy || m.running || store.lists.vehicles.isEmpty)
+                        Button("With the others") { once { await drive(d, together: true) } }
+                            .buttonStyle(.launcher(.plain, small: true)).disabled(busy || m.running || store.lists.vehicles.isEmpty)
+                            .help("In the company's room on this map. The clock is that of whoever opened it.")
                     }
                     if driven == 0 {
                         Button("Put the shift back") { act(["do": "drop_duty", "duty": d.id]) }.buttonStyle(.launcher(.ghost, small: true)).disabled(busy || m.running)
@@ -136,11 +200,12 @@ struct SharedBoard: View {
         }
     }
 
-    private func drive(_ d: SharedDuty) async {
+    private func drive(_ d: SharedDuty, together: Bool = false) async {
         guard !d.bus.isEmpty || !bus.isEmpty || store.bus != nil else { return store.say(String(localized: "Choose a bus"), error: true) }
+        guard let room = together ? await room(d.shift.map) : [:] else { return }
         guard let now = await store.ask(SharedTold.self, "shared_company_start_duty", ["id": id, "duty": d.id, "bus": bus]) else { return }
         onTold(now)
-        m.driveShared(store, d.shift, now.drive_on ?? d.date, done: min(now.driven ?? 0, d.shift.trips - 1), lent: now.lent ?? "")
+        m.driveShared(store, d.shift, now.drive_on ?? d.date, done: min(now.driven ?? 0, d.shift.trips - 1), lent: now.lent ?? "", room: room)
     }
 
     private func once(_ f: @escaping () async -> Void) {

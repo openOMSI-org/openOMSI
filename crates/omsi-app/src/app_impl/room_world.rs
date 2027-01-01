@@ -162,7 +162,7 @@ impl App {
         if let (Some(schedule), Some(lan)) = (self.session.schedule.as_mut(), self.net.lan.as_ref())
         {
             schedule.sim.vehicle_seed =
-                omsi_script::mix_seed(lan::population_seed(lan) ^ 0x746f_7572_5f62_7573);
+                omsi_script::mix_seed(lan::tour_seed(lan) ^ 0x746f_7572_5f62_7573);
         }
     }
 

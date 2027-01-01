@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { boardRows, busesAtHome, officeOpen, openDuties, orderOf, roleMay, weekdayOf } from '../ui/js/shared-company-model.js';
+import { boardRows, busesAtHome, officeOpen, openDuties, orderOf, roleMay, roomMaps, weekdayOf } from '../ui/js/shared-company-model.js';
 
 const shift = (tour, first, trips, start) => ({ map: 'maps/Town/global.cfg', line: '5', tour, first, trips, start });
 const duty = (id, state, s, more = {}) => ({ id, state, date: '2027-01-04', member: 'a', shift: s, ...more });
@@ -28,6 +28,14 @@ test('a bus is taken when it is in order, at home and nobody\'s', () => {
   const firm = { buses: [bus('home'), bus('out'), bus('hired'), bus('broken', { broken: true })], staff: [{ bus: 'hired' }] };
   const board = [duty('d', 'driving', shift('t', 1, 1, 1), { bus: 'out' }), duty('e', 'done', shift('t', 2, 1, 1), { bus: 'home' })];
   assert.deepEqual(busesAtHome(firm, board, '2027-01-04').map((b) => b.id), ['home']);
+});
+
+test('a room is offered on the maps the company drives on and the player has', () => {
+  const company = { firm: { contracts: [contract] }, lines: [{ map: 'maps/Far/global.cfg' }] };
+  const room = { map: 'MAPS/town/global.cfg', host: 'a', players: 2, opening: false };
+  const maps = roomMaps(company, [room], ['maps/Town/global.cfg', 'maps/Other/global.cfg']);
+  assert.deepEqual(maps, [{ file: 'maps/Town/global.cfg', room }]);
+  assert.equal(roomMaps(company, [], ['maps/Far/global.cfg'])[0].room, undefined);
 });
 
 test('the office opens from Monday on', () => {

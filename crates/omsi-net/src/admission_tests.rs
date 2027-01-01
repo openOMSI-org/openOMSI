@@ -431,3 +431,24 @@ fn gateway_players_are_their_own_source() {
         Some("2001:db8:1:2::".parse().unwrap())
     );
 }
+
+#[test]
+fn a_ban_goes_on_with_the_room_without_telling_the_address() {
+    let world = crate::WorldInfo::default;
+    let mut first = crate::LanSession::host(0, "first", world(), true).unwrap();
+    let from = |ip: &str| std::net::SocketAddr::new(ip.parse().unwrap(), 27015);
+    first.banned.push(Ban {
+        nonce: Some(7),
+        ip: source_ip(from("203.0.113.9")),
+        why: "rude".into(),
+        mark: None,
+    });
+    let mut next = crate::LanSession::host(0, "next", world(), true).unwrap();
+    next.inherit_bans(&first.ban_marks());
+    assert!(next.banned[0].ip.is_none() && next.banned[0].mark.unwrap().mark < 1 << 24);
+    let out = |s: &crate::LanSession, ip| banned(&s.banned, Some(1), from(ip)).is_some();
+    assert!(out(&next, "203.0.113.9") && !out(&next, "203.0.113.10"));
+    let mut third = crate::LanSession::host(0, "third", world(), true).unwrap();
+    third.inherit_bans(&next.ban_marks());
+    assert!(out(&third, "203.0.113.9"));
+}

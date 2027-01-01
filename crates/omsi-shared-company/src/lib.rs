@@ -16,6 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 mod duties;
 pub mod game;
+pub mod room;
 
 type Answer = Result<Value, String>;
 
@@ -94,6 +95,7 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
             &arg::<String>(args, "bus").unwrap_or_default(),
         ),
         "end_duty" => me.end_duty(),
+        "enter" => me.enter_room(&arg::<String>(args, "id")?, &arg::<String>(args, "map")?),
         "do" => me.ask(&arg::<String>(args, "id")?, Some(arg(args, "act")?)),
         _ => Err(err(format!("unknown command shared_company_{what}"))),
     }
@@ -563,8 +565,6 @@ mod tests {
         assert_eq!(got.join().unwrap().len(), 3);
     }
 
-    /// Against the real service: `OMSI_COMPANIES_URL=http://127.0.0.1:8787`, started by
-    /// `node services/companies/trial.mjs serve`.
     #[test]
     fn a_duty_is_driven_here_until_the_board_says_otherwise() {
         let dir = folder("duty");
@@ -674,7 +674,7 @@ mod tests {
         let take = json!({ "do": "take_duty", "member": me, "date": today, "shift": shift });
         let seen = bob.ask(id, Some(take)).unwrap();
         let duty = seen["company"]["board"][0]["id"].as_str().unwrap();
-        bob.start_duty(id, duty).unwrap();
+        bob.start_duty(id, duty, "").unwrap();
         assert_eq!(bob.on_duty().unwrap()["duty"], duty);
         let end = json!({ "do": "end_duty", "duty": duty, "trips": [{ "total": 90.0, "metres": 8000.0 }] });
         let seen = bob.ask(id, Some(end.clone())).unwrap();
@@ -684,6 +684,8 @@ mod tests {
         assert!(bob.on_duty().unwrap().is_null());
     }
 
+    /// Against the real service: `OMSI_COMPANIES_URL=http://127.0.0.1:8787`, started by
+    /// `node services/companies/trial.mjs serve`.
     #[test]
     #[ignore = "needs the service"]
     fn two_players_run_a_company_at_the_real_service() {

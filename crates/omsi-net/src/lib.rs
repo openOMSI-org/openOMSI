@@ -91,6 +91,7 @@
 pub const LEFT_SERVER: &str = "LAN: disconnected from the server: ";
 
 mod admission;
+pub use admission::BanMark;
 pub use admission::source_ip;
 mod paths;
 pub use paths::{human_path, vehicle_path};
@@ -1552,6 +1553,8 @@ pub struct LanSession {
     bridge: Option<bridge::Bridge>,
     /// Streamer mode: the host's address is told to nobody (`host_hidden`).
     pub hidden: bool,
+    /// What the timetable's vehicles are drawn from, in a room that had another host before.
+    pub tour_seed: Option<u64>,
     host_key: Option<std::sync::Arc<hostkey::HostKey>>,
     host_mods: Option<std::net::TcpListener>,
     /// Players who went lately (host): (nonce, name, id, when). One who comes back soon
@@ -1715,6 +1718,7 @@ impl LanSession {
             world_received: 0,
             bridge: None,
             hidden: false,
+            tour_seed: None,
             host_key: None,
             host_mods: None,
             gone_lately: Vec::new(),
@@ -2137,6 +2141,7 @@ impl LanSession {
                 nonce: p.nonce,
                 ip: p.addr.and_then(admission::source_ip),
                 why: reason.clone(),
+                mark: None,
             });
         }
         self.broadcast(format!("BYE|{id}").as_bytes(), None);

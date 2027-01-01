@@ -24,7 +24,14 @@ struct SharedTold: Decodable, Sendable {
         var free: [Bool]?
     }
 
-    struct Line: Decodable, Sendable { var map: String }
+    struct Line: Codable, Sendable { var map: String }
+
+    /// Where members drive right now; `opening` while the first one loads the map.
+    struct Room: Codable, Sendable {
+        var map, host: String
+        var players: Int
+        var opening: Bool
+    }
 
     struct BusRecord: Decodable, Sendable {
         var paint, plate, number: String
@@ -49,6 +56,7 @@ struct SharedTold: Decodable, Sendable {
     var me: String?
     var steam: [String]?
     var company: Company?
+    var rooms: [Room]?
     var prices: CareerView.Prices?
     var today: String?
     /// With the start of a duty: the day to drive on, and how many of its trips are done.

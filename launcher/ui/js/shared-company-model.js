@@ -41,6 +41,12 @@ export const weekdayOf = (day) => (new Date(Date.parse(day)).getUTCDay() + 6) % 
 /** The office opens once a week, from Monday on. */
 export const officeOpen = (company, today) => company.opened === daysAfter(today, -weekdayOf(today));
 
+/** The maps the company drives on and the player has: where a room can be opened or joined. */
+export function roomMaps(company, rooms, installed) {
+  const all = [...rooms.map((r) => r.map), ...company.firm.contracts.map((c) => c.map), ...company.lines.map((l) => l.map)].map(plain);
+  return installed.filter((file) => all.includes(plain(file))).map((file) => ({ file, room: rooms.find((r) => plain(r.map) === plain(file)) }));
+}
+
 const plain = (text) => text.replace(/\\/g, '/').trim().toLowerCase();
 export const sameLine = (a, b) => plain(a.map) === plain(b.map) && plain(a.line) === plain(b.line);
 

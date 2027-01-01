@@ -445,6 +445,7 @@ impl ApplicationHandler for App {
         // port and a public tunnel open)
         crate::lan::close_public_gateway();
         omsi_lan::short_code::wait_given_back();
+        omsi_shared_company::room::end();
         // and the launcher's LAN status file goes (Cmd+Q never returns to main's guard)
         drop(lan::StatusFileGuard);
         omsi_platform::diagnostics::ended("clean", Some(crate::support_bundle::diagnostics(self)));

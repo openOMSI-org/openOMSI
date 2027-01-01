@@ -80,6 +80,14 @@ assert.match((await ann.order(at, { do: "fly" })).error, /cannot be read/);
 
 assert.match((await cid.order(at, { do: "join", name: "ANN", invitation: "" })).error, /name/, "nobody passes for Ann");
 
+const room = (who, what) => who.send(at, { room: { map: "maps/Town/global.cfg", ...what } });
+assert.deepEqual(await room(ann, { do: "enter" }), { status: 200, host: true });
+assert.equal((await room(bob, { do: "enter" })).opening, (await ann.send(at, {})).rooms[0].host);
+await room(ann, { do: "tell", code: "ABCD-EFGH", session: "s1", players: 1 });
+assert.deepEqual(await room(bob, { do: "enter" }), { status: 200, code: "ABCD-EFGH" });
+assert.deepEqual([(await room(cid, { do: "enter" })).status, (await room(cid, { do: "fly" })).gone], [403, true], "a stranger is told no room");
+assert.equal((await bob.send("/v1/player", {})).companies.length, 1, "a room's answer takes nobody off the list");
+
 const phone = await player();
 const { code } = await ann.send("/v1/player/code", { name: "PC" });
 assert.equal((await phone.send("/v1/player/device", { code: "AAAAA-AAAAA", name: "Phone" })).status, 409);

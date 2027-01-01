@@ -441,11 +441,11 @@ final class CareerModel {
 
     /// A shift of a shared company, with the bus chosen under Drive
     /// or the company's (`lent`), which stands in the player's depot by now.
-    func driveShared(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, lent: String) {
+    func driveShared(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, lent: String, room: [String: String] = [:]) {
         loadDepot()
         let kept = depot.first { $0.id == lent }
         guard let v = store.vehicle(kept?.bus ?? store.choice.bus) else { return store.say(String(localized: "Choose a bus"), error: true) }
-        _ = drive(store, shift, day, done: done, Look(file: v.file, kept: kept, lent: false))
+        _ = drive(store, shift, day, done: done, Look(file: v.file, kept: kept, lent: false), room: room)
     }
 
     private struct Look { var file: String; var kept: DepotBus?; var lent: Bool }
@@ -463,7 +463,7 @@ final class CareerModel {
         return Look(file: v.file, kept: own, lent: c.firm != nil && own == nil)
     }
 
-    private func drive(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, _ look: Look, fromDepot: Bool = false) -> Bool {
+    private func drive(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, _ look: Look, fromDepot: Bool = false, room: [String: String] = [:]) -> Bool {
         let d = model("dutyOf", shift.plain, day, done)
         guard case .object(var extra)? = d["extra"], let choice = d["choice"] else { return false }
         store.act("lan", ["mode": "off"])
@@ -481,7 +481,7 @@ final class CareerModel {
         store.act("hof", ["hof": ""])
         if let b = look.kept { extra["depot"] = .string(b.id) }
         if fromDepot { extra["from_depot"] = .bool(true) }
-        return store.start(duty: extra.mapValues(\.any))
+        return store.start(duty: extra.mapValues(\.any).merging(room) { $1 })
     }
 
     /// The day ends: its report is shown, and a new week is planned when it is due.

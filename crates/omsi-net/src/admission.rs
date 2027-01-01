@@ -10,6 +10,48 @@ pub(crate) struct Ban {
     pub nonce: Option<u64>,
     pub ip: Option<IpAddr>,
     pub why: String,
+    /// One made by an earlier host of the room.
+    pub mark: Option<BanMark>,
+}
+
+/// An address as the next host of a room is told it: salted with the session it was banned in,
+/// and short, so that many addresses have the same and nobody reads the one meant out of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BanMark {
+    pub salt: u64,
+    pub mark: u32,
+}
+
+impl BanMark {
+    fn of(salt: u64, ip: IpAddr) -> BanMark {
+        let hash = ring::digest::digest(
+            &ring::digest::SHA256,
+            format!("openomsi-ban|{salt:x}|{ip}").as_bytes(),
+        );
+        let b = hash.as_ref();
+        let mark = u32::from_be_bytes([0, b[0], b[1], b[2]]);
+        BanMark { salt, mark }
+    }
+}
+
+impl crate::LanSession {
+    /// The host's bans, for whoever goes on with the room.
+    pub fn ban_marks(&self) -> Vec<BanMark> {
+        let own = |b: &Ban| b.ip.map(|ip| BanMark::of(self.session, ip));
+        self.banned
+            .iter()
+            .filter_map(|b| b.mark.or(own(b)))
+            .collect()
+    }
+
+    pub fn inherit_bans(&mut self, marks: &[BanMark]) {
+        self.banned.extend(marks.iter().map(|m| Ban {
+            nonce: None,
+            ip: None,
+            why: String::new(),
+            mark: Some(*m),
+        }));
+    }
 }
 
 /// Who a datagram comes from, as bans and locks count it: the player behind the web
@@ -23,7 +65,12 @@ pub fn source_ip(from: SocketAddr) -> Option<IpAddr> {
 pub(crate) fn banned(bans: &[Ban], nonce: Option<u64>, from: SocketAddr) -> Option<&str> {
     let ip = source_ip(from);
     bans.iter()
-        .find(|b| (b.nonce.is_some() && b.nonce == nonce) || (b.ip.is_some() && b.ip == ip))
+        .find(|b| {
+            (b.nonce.is_some() && b.nonce == nonce)
+                || (b.ip.is_some() && b.ip == ip)
+                || (b.mark.is_some()
+                    && b.mark == b.mark.and_then(|m| ip.map(|ip| BanMark::of(m.salt, ip))))
+        })
         .map(|b| b.why.as_str())
 }
 

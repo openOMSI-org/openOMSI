@@ -3,6 +3,7 @@
 //   POST /v1/companies        {nonce, name, depot, player}  -> {id, company}
 //   POST /v1/companies/<id>   {}                            -> {company}
 //   POST /v1/companies/<id>   {order: {id, act}}            -> {company}, {closed: true} once the last member has left
+//   POST /v1/companies/<id>   {room: {do, map, ...}}        -> where its members drive together (rooms.js)
 //   Refused: {error}, with gone: true when the company does not exist or who asks is not in it
 //
 //   POST /v1/player           {name}                        -> {me, steam, devices, companies}
@@ -18,6 +19,7 @@ import { sourceKey } from "../serverlist/logic.js";
 import { readCapped } from "../tunnels/logic.js";
 import { Counts, KEEP_MS, MAX_BODY, Refused, companyId, dayOf, newSeed, oneSpelling, rulesOf, whoAsks } from "./logic.js";
 import { Players } from "./players.js";
+import { Rooms } from "./rooms.js";
 import module from "./rules.wasm";
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -43,6 +45,8 @@ function asked(company, by, act, question) {
     throw new Refused(403, e.message, true);
   }
 }
+
+const membersOf = (company) => new Set(company?.members.map((m) => m.id));
 
 export class Company extends DurableObject {
   #read() {
@@ -96,11 +100,22 @@ export class Company extends DurableObject {
         const waiting = company.waiting.some((m) => m.id === by);
         if (order || waiting) return { waiting };
       }
-      return { company: asked(company, by, null, { ask: "view", company, by, today: dayOf(Date.now()) }).view };
+      const view = asked(company, by, null, { ask: "view", company, by, today: dayOf(Date.now()) }).view;
+      return { company: view, rooms: this.#rooms().list(membersOf(company), Date.now()) };
     });
     if (closed) await this.#delete();
     else if (r.status === 200) await this.#opened();
     return r;
+  }
+
+  #rooms() { return new Rooms(this.ctx.storage.sql); }
+
+  room(by, what) {
+    return told(() => {
+      const company = this.#read(), members = membersOf(company);
+      if (!members.has(by)) throw new Refused(403, "You are not a member of this company", true);
+      return this.#rooms().act(by, what, members, Date.now());
+    });
   }
 
   // (nobody may come in between: they would be told yes by a company that is about to go)
@@ -194,6 +209,7 @@ async function company(key, id, body, source, env) {
   if (what && !(await door.may(what, source))) throw new Refused(429, what === "join" ? "Too many requests to join today." : "Too many companies founded today.");
   const by = what ? await everybody.enter(key) : await everybody.who(key);
   if (!by) return { status: 403, body: { error: "You are not a member of this company", gone: true } };
+  if (id && body.room) return only(env.COMPANY, id).room(by, body.room);
   let r;
   if (id) {
     if (what === "join") act.name = oneSpelling(act.name);

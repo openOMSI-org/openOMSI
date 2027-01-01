@@ -74,6 +74,14 @@ pub fn population_seed(session: &LanSession) -> u64 {
     session.session ^ 0x4F4D_5349_4C41_4E31
 }
 
+/// What the timetable's vehicles are drawn from: it stays when the room changes hands, so that
+/// each tour keeps its bus.
+pub fn tour_seed(session: &LanSession) -> u64 {
+    session
+        .tour_seed
+        .unwrap_or_else(|| population_seed(session))
+}
+
 // ---------------------------------------------------------------------------------------
 // what of a vehicle goes over the network
 

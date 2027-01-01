@@ -6,10 +6,10 @@ import { t, clockTime, language } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Empty, Field, Notice, Select, Spinner, Tag } from '../ui.js';
-import { busFile, busName, choose, curBus, loadDepot, mapName } from '../data.js';
+import { busFile, busName, choose, curBus, loadDepot, mapName, start } from '../data.js';
 import { BusPicker } from './bus-picker.js';
 import { LineSign, LENGTHS, cash, drive, takeKept } from './career.js';
-import { boardRows, busesAtHome, daysAfter, openDuties, roleMay, weekdayOf } from '../shared-company-model.js';
+import { boardRows, busesAtHome, daysAfter, openDuties, roleMay, roomMaps, weekdayOf } from '../shared-company-model.js';
 
 const DAYS_SHOWN = 15;
 const STATES = { reserved: ['Reserved'], driving: ['On the road', 'warn'], done: ['Driven', 'ok'], missed: ['Missed', 'danger'] };
@@ -26,6 +26,47 @@ function Trip({ shift, children }) {
     </div>
     ${children}
   </div>`;
+}
+
+const nameOf = (told, id) => told.company.members.find((m) => m.id === id)?.name || '';
+
+/** Into the company's room on a map: opened when nobody is there. Null while somebody else opens it. */
+async function enterRoom(told, map) {
+  const r = await call('shared_company_enter', { id: told.id, map });
+  if (r.opening) return toast(t('{name} is opening this map. Try again in a minute.', { name: nameOf(told, r.opening) }), 'error'), null;
+  return { lan: r.host ? 'host' : `join:${r.code}`, company_room: told.id };
+}
+
+function Together({ told }) {
+  const s = useStore();
+  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const running = s.poll.instances?.length > 0;
+  const maps = roomMaps(told.company, told.rooms || [], (s.maps || []).map((m) => m.file));
+  if (!maps.length) return null;
+  const go = async (map) => {
+    if (!curBus()) return toast(t('Choose a bus'), 'error');
+    setBusy(true);
+    try {
+      const room = await enterRoom(told, map);
+      if (room) {
+        choose({ map, entry: -1, start_trip: null, lan_mode: 'off', lan_ws_fallback: null });
+        await start({ line: null, tour: null, trip: null, whole_tour: false, ...room });
+      }
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    setBusy(false);
+  };
+  return html`<${Card} title="Drive together" hint="Whoever opens the company's map finds the others there. When one leaves, the rest drive on." actions=${html`
+      <${Button} small icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>`}>
+    <div class="list" style="margin:0 -8px">${maps.map(({ file, room }) => html`<div class="list-item" key=${file} style="flex-wrap:wrap">
+      <${Icon} name="map" /><div class="grow" style="min-width:130px"><div class="title ellipsis">${mapName(file)}</div>
+        ${room && html`<div class="sub">${room.opening ? t('{name} is opening this map. Try again in a minute.', { name: nameOf(told, room.host) }) : `${t('Players')}: ${room.players}`}</div>`}</div>
+      <${Button} small kind=${room ? 'primary' : ''} icon="play" label=${room ? 'Join' : "Open the company's map"} disabled=${busy || running || !s.vehicles} onClick=${() => go(file)} />
+    </div>`)}</div>
+    ${picking && html`<${BusPicker} onTake=${choose} onClose=${() => setPicking(false)} />`}
+  </${Card}>`;
 }
 
 function Mine({ told, act, onTold }) {
@@ -45,13 +86,15 @@ function Mine({ told, act, onTold }) {
     await f().catch((e) => toast(t(e.message), 'error'));
     setBusy(false);
   };
-  const go = async (duty) => {
+  const go = async (duty, together) => {
     if (!duty.bus && !bus && !curBus()) return toast(t('Choose a bus'), 'error');
+    const room = together ? await enterRoom(told, duty.shift.map) : {};
+    if (!room) return;
     const now = await call('shared_company_start_duty', { id: told.id, duty: duty.id, bus });
     onTold(now);
     if (now.lent) await loadDepot();
     const own = now.lent ? takeKept(S.depot.find((b) => b.id === now.lent), now.lent) : {};
-    if (own) await drive(duty.shift, now.drive_on, Math.min(now.driven, duty.shift.trips - 1), own);
+    if (own) await drive(duty.shift, now.drive_on, Math.min(now.driven, duty.shift.trips - 1), { ...own, ...room });
   };
   const { firm, board, records } = told.company;
   const duties = openDuties(board, told.me);
@@ -72,7 +115,8 @@ function Mine({ told, act, onTold }) {
         ${d.bus && html`<${Tag}>${title(firm.buses.find((b) => b.id === d.bus) || { model: { name: t('Bus') } })}</${Tag}>`}
         ${d.state === 'driving' && html`<span class="muted small">${driven ? t('{n} of {all} trips driven', { n: driven, all: d.shift.trips }) : t(running ? STATES.driving[0] : 'No trip finished yet.')}</span>`}
         ${driven > 0 && html`<${Button} small kind="primary" icon="check" label="End the shift" title="The company and you are paid for the trips you have driven" disabled=${busy || running} onClick=${once(async () => onTold(await call('shared_company_end_duty')))} />`}
-        ${driven < d.shift.trips && html`<${Button} small kind=${driven ? '' : 'primary'} icon="play" label=${d.state === 'driving' ? 'Drive on' : 'Drive'} disabled=${busy || running || !s.vehicles} onClick=${once(() => go(d))} />`}
+        ${driven < d.shift.trips && html`<${Button} small kind=${driven ? '' : 'primary'} icon="play" label=${d.state === 'driving' ? 'Drive on' : 'Drive'} disabled=${busy || running || !s.vehicles} onClick=${once(() => go(d))} />
+          <${Button} small icon="users" label="With the others" title="In the company's room on this map. The clock is that of whoever opened it." disabled=${busy || running || !s.vehicles} onClick=${once(() => go(d, true))} />`}
         ${!driven && html`<${Button} small kind="ghost" label="Put the shift back" disabled=${busy || running} onClick=${() => act({ do: 'drop_duty', duty: d.id })} />`}
       </${Trip}>`;
     })}</div>`}
@@ -137,7 +181,8 @@ function Free({ told, act }) {
 }
 
 export const Board = ({ told, act, onTold, role }) => html`<div class="stack">
-  <${Mine} told=${told} act=${act} onTold=${onTold} />
+  <${Together} told=${told} />
+    <${Mine} told=${told} act=${act} onTold=${onTold} />
   <${Plan} told=${told} act=${act} role=${role} />
   <${Free} told=${told} act=${act} />
 </div>`;

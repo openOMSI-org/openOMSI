@@ -14,7 +14,7 @@ pub(crate) struct Succession {
 }
 
 fn wanted() -> bool {
-    omsi_cfg::flags::OMSI_LAN_HANDOVER.is_set()
+    omsi_shared_company::room::is_kept() || omsi_cfg::flags::OMSI_LAN_HANDOVER.is_set()
 }
 
 impl App {
@@ -84,14 +84,10 @@ impl App {
         self.args.no_timetable_buses = !population.timetable;
         self.args.passengers = population.passengers;
         self.leave_room();
-        self.net.succession = Default::default();
+        let before = std::mem::take(&mut self.net.succession);
 
         let mut config = self.args.lan_config();
-        let (day, month) = self.clock.day_month();
-        config.date = Some(format!("{:04}-{month:02}-{day:02}", self.clock.year));
-        config.day_of_year = None;
-        let s = self.clock.time as u32;
-        config.time = format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60);
+        config.set_clock(&self.clock);
         let mut lan = lan::host_on(
             seat,
             &config,
@@ -100,6 +96,7 @@ impl App {
                 world: self.world.as_deref(),
             },
         );
+        before.heirs.hand_on(&mut lan);
         lan.clock_speed = if self.settings.time_sync {
             1.0
         } else {
