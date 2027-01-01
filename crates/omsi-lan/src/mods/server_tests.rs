@@ -22,6 +22,9 @@ fn hosting_with_accept(
 
 #[test]
 fn dropping_room_server_releases_its_listening_port() {
+    let _turn = vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let (server, address) = hosting();
     drop(server);
     let deadline = Instant::now() + Duration::from_secs(1);
@@ -39,6 +42,9 @@ fn dropping_room_server_releases_its_listening_port() {
 
 #[test]
 fn dropping_room_server_disconnects_existing_file_clients() {
+    let _turn = vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let (server, address) = hosting();
     let mut client = TcpStream::connect(address).unwrap();
     client
@@ -71,6 +77,9 @@ fn dropping_room_server_disconnects_existing_file_clients() {
 
 #[test]
 fn accept_errors_back_off_and_keep_the_room_server_alive() {
+    let _turn = vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     use std::io::{Error, ErrorKind};
 
     let mut errors = [
@@ -117,6 +126,9 @@ fn accept_errors_back_off_and_keep_the_room_server_alive() {
 /// but the client's selected path must not silently substitute it for LISTBUS.
 #[test]
 fn selected_bus_request_is_rejected_without_an_authorized_fleet() {
+    let _turn = vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let address = listener.local_addr().unwrap();
     let key = Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
