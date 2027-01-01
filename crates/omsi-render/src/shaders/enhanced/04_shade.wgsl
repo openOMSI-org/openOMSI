@@ -523,16 +523,16 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let wet_road = select(wet_soaked * (1.0 - 0.6 * ruts.y), 0.0, DRY || !WET);
     let wet_any = select(camera.shadow.w * rain_reach * select(0.35, 0.0, glass) * dry_snow, 0.0, PANE || DRY || !WET);
     var puddle = 0.0;
-    var film_share = 0.0;
+    var film_closed = 0.0;
     if (wet_road > 0.0) {
         // (pores fill first: a damp road is dark before it shines)
         let soak = min(wet_road * 1.6, 1.0);
         albedo = albedo * mix(1.0, 0.5, soak);
         ambient_albedo = ambient_albedo * mix(1.0, 0.5, soak);
         let pattern_xy = world_pattern_xy(in.world);
-        // The film closes in hollows and wheel tracks only: closed all over, every lamp lay
-        // on the road as on ice.
-        film_share = min(smoothstep(0.5, 0.95, wet_road)
+        // The film lies smooth in hollows and wheel tracks only: smooth all over, every lamp
+        // lay on the road as on ice.
+        film_closed = min(smoothstep(0.5, 0.95, wet_road)
             * (mix(0.08, 0.6, smoothstep(0.2, 0.85, grain_noise(pattern_xy, 0.35))) + 0.3 * worn)
             * clamp(1.0 - (detail_factor - 1.0) * 5.0, 0.0, 2.0), 1.0);
         rough = mix(rough, 0.12, wet_road);
@@ -922,7 +922,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let wet_only = !(reflective_env || glass || is_water || (RICH && !PANE && pbr_reflective() && !terrain));
     // (thin over the stones and stirred by the rain the film is wavy: a lamp's streak, not its picture)
     let stir = 0.06 * enh.weather.z * (1.0 - enh.weather.y);
-    let film_rough = mix(mix(0.36, 0.24, film_share) + stir, 0.16, puddle);
+    let film_rough = mix(mix(0.36, 0.24, film_closed) + stir, 0.16, puddle);
     let refl_rough = select(rough, mix(max(rough, 0.2), film_rough, wet_road), wet_only);
     let wet_share = select(1.0, mix(0.6, 1.0, puddle), wet_only);
     let lod = refl_rough * (enh.lights.x - 1.0);
@@ -1141,7 +1141,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // the tile light map on top)
     // (no shadows inside the player's own vehicle, whose cab the depth hardly shows, nor in
     // the probe's capture)
-    let film = select(vec3<f32>(0.0), vec3<f32>(wet_road, refl_rough, mix(film_share, 1.0, puddle)), wet_only && wet_road > 0.0);
+    let film = select(vec3<f32>(0.0), vec3<f32>(wet_road, refl_rough, wet_share), wet_only && wet_road > 0.0);
     // A clear pane scatters nothing: what lights it shows only in what it mirrors (the
     // lamps' glints, the sky, the street) and in the little its tint takes from the daylight
     // through it. Lit as a grey Lambertian layer, every lamp and the cab's own lamps laid a

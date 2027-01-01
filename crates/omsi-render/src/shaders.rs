@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (181419, 11091707117746868507)
+            (181408, 16657195320492919122)
         );
     }
 
@@ -341,14 +341,13 @@ mod tests {
         );
     }
 
-    /// A wet road's lamps take the share of its film of water, patchy over the road. With the
-    /// sky's even share every lamp lay on the whole road as on ice.
+    /// A wet road's film of water is smooth in the road's hollows and wheel tracks only. Smooth
+    /// all over, every lamp lay on the whole road as on ice.
     #[test]
-    fn wet_road_lamps_take_the_patchy_film() {
+    fn wet_road_film_is_smooth_in_hollows_only() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
-        assert!(shader.contains(
-            "vec3<f32>(wet_road, refl_rough, mix(film_share, 1.0, puddle)), wet_only && wet_road > 0.0);"
-        ));
+        assert!(shader.contains("mix(mix(0.36, 0.24, film_closed) + stir, 0.16, puddle)"));
+        assert!(shader.contains("mix(max(rough, 0.2), film_rough, wet_road), wet_only);"));
         assert!(shader.contains("grain_noise(pattern_xy, 0.35)"));
         assert!(shader.contains("+ 0.3 * worn)"));
     }
@@ -574,7 +573,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (221240, 14178840775710064514));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (181419, 11091707117746868507)
+            (181408, 16657195320492919122)
         );
     }
 
