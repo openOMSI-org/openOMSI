@@ -380,3 +380,128 @@ fn frost_is_dark_where_the_night_is() {
         assert!(night < 60, "enhanced {enhanced}: {night} at night");
     }
 }
+
+#[test]
+fn windshield_imperfections_are_off_at_zero_and_keep_their_seed() {
+    assert_eq!(
+        crate::passes::windshield_imperfections_uniform(0.0, 42),
+        0.0
+    );
+    assert_eq!(
+        crate::passes::windshield_imperfections_uniform(1.0, 42),
+        43.0
+    );
+    assert_eq!(
+        crate::passes::windshield_imperfections_uniform(1.0, 1024),
+        1.0
+    );
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn windshield_imperfections_render_on_front_pane_and_skip_when_off() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            shadow_size: 1024,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    r.instant_exposure = true;
+    let mut scene = r.new_scene();
+    let film = r.add_material_extra(
+        &mut scene,
+        None,
+        AlphaMode::Blend,
+        [1.0; 4],
+        false,
+        None,
+        None,
+        None,
+        None,
+        [0.0; 3],
+        MaterialExtra {
+            rain_film: true,
+            no_z_write: true,
+            ..Default::default()
+        },
+    );
+    let black = [0.0, 0.0, 0.0, 1.0];
+    let wall = r.add_material(&mut scene, None, AlphaMode::Opaque, black, false);
+    let wall_mesh = r.add_mesh(&mut scene, &quad(8.0, 8.0));
+    r.add_instance(
+        &mut scene,
+        wall_mesh,
+        DVec3::ZERO,
+        Mat4::IDENTITY,
+        vec![wall],
+    );
+    let film_mesh = r.add_mesh(&mut scene, &quad(1.6, 3.0));
+    let film_inst = r.add_instance(
+        &mut scene,
+        film_mesh,
+        DVec3::ZERO,
+        Mat4::IDENTITY,
+        vec![film],
+    );
+    scene.instances[film_inst].ordered = true;
+    scene.instances[film_inst].slot_alpha = vec![0.0];
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    for enhanced in [false, true] {
+        let mut render = |amount: f32, pane: bool| {
+            scene.instances[film_inst].visible = pane;
+            let lighting = Lighting {
+                enhanced,
+                shadows: false,
+                fog_density: 0.0,
+                sun_dir: Vec3::new(0.0, 0.5, 0.8).normalize(),
+                sun_intensity: 1.0,
+                sun_color: Vec3::ONE,
+                ambient: Vec3::splat(0.6),
+                sky_color: Vec3::new(0.25, 0.4, 0.65),
+                secondary: Vec3::splat(0.15),
+                fog_color: Vec3::splat(0.6),
+                night: 0.0,
+                windshield_imperfections: amount,
+                windshield_imperfections_seed: 7,
+                animation_time: Some(10.0),
+                inside: Some((DVec3::ZERO, 0.0, [2.6, 8.0, 3.0, 0.0, 0.0, 0.0])),
+                ..Default::default()
+            };
+            r.render_to_image(&mut scene, SIZE as u32, SIZE as u32, &camera, &lighting)
+                .unwrap()
+        };
+        let off = render(0.0, true);
+        assert_eq!(
+            off,
+            render(0.0, false),
+            "enhanced {enhanced}: off costs the pane"
+        );
+        let on = render(1.0, true);
+        let changed = off
+            .chunks_exact(4)
+            .zip(on.chunks_exact(4))
+            .filter(|(a, b)| a[0] != b[0] || a[1] != b[1] || a[2] != b[2])
+            .count();
+        assert!(
+            changed > 0,
+            "enhanced {enhanced}: no visible windshield imperfections"
+        );
+    }
+}

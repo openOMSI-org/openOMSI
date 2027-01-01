@@ -32,6 +32,6 @@ mod tests;
 pub use client::{ClientTable, Event, Pose};
 pub use ids::{REUSE_DELAY, TrafficId};
 pub use playback::{Glide, HostTime};
-pub use row::{Kind, Look, Meta, Row};
+pub use row::{Kind, Look, Meta, ON_CALL, Row};
 pub use server::ClientSync;
 pub use table::TrafficTable;

@@ -35,6 +35,9 @@ pub const NEAR_HIDE: f64 = 350.0;
 /// view (m): the mirrors look behind, and a car beside the view throws its shadow into it.
 pub const UNSEEN_NEAR: f64 = 80.0;
 pub const MIRROR_REACH: f64 = 250.0;
+/// Seen with a field of view narrower than this (radians), a car at a road's end shows from
+/// farther away than `NEAR_HIDE`.
+const ROAD_END_FOV: f64 = 0.87;
 /// Beyond this distance a car out of the view runs its script only a few times a second (m).
 pub const UNSEEN_SCRIPT_RANGE: f64 = 150.0;
 
@@ -83,7 +86,13 @@ impl Viewer {
     /// road. Protect the whole vehicle in the mirrors and the closer camera view.
     pub fn clears_road_end(&self, p: DVec3, r: f64) -> bool {
         let distance = (p - self.pos).length() - r;
-        distance >= NEAR_HIDE || (distance >= MIRROR_REACH && !self.frames(p, r))
+        if distance < MIRROR_REACH {
+            return false;
+        }
+        distance >= VISIBLE_RANGE || !self.frames(p, r) || {
+            let zoom = (0.5 * ROAD_END_FOV).tan() / (0.5 * self.fov).tan();
+            distance >= NEAR_HIDE * zoom.max(1.0)
+        }
     }
 
     /// As [`Viewer::hides`] for a vehicle deep under the ground (`Traffic::hidden`).
@@ -358,6 +367,9 @@ mod tests {
         assert!(v.clears_road_end(-DVec3::Y * 290.0, 3.0));
         assert!(!v.clears_road_end(DVec3::Y * 290.0, 3.0));
         assert!(v.clears_road_end(DVec3::Y * (NEAR_HIDE + 5.0), 3.0));
+        let zoomed = Viewer { fov: 0.35, ..v };
+        assert!(!zoomed.clears_road_end(DVec3::Y * 800.0, 3.0));
+        assert!(zoomed.clears_road_end(DVec3::Y * (VISIBLE_RANGE + 5.0), 3.0));
     }
 
     #[test]

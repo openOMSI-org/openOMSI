@@ -649,6 +649,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "pax_loud" => s.pax_loud,
         "pax_school" => s.pax_school,
         "pax_questions" => s.pax_questions,
+        "pax_dynamic_demand" => s.pax_dynamic_demand,
         "pax_ride_back" => s.pax_ride_back,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
@@ -794,6 +795,7 @@ fn toggle_set_gameplay(
         | "pax_loud"
         | "pax_school"
         | "pax_questions"
+        | "pax_dynamic_demand"
         | "pax_ask_early"
         | "pax_ride_back" => toggle_set_passengers(app, id, on, bit),
         "passenger_full_bus_reaction" => {
@@ -960,11 +962,7 @@ fn toggle_set_gameplay(
                 .as_mut()
                 .filter(|l| l.role == omsi_net::Role::Host)
             {
-                l.clock_speed = if on {
-                    1.0
-                } else {
-                    app.settings.time_speed.clamp(1.0, 30.0)
-                };
+                l.set_clock_speed(on, app.settings.time_speed);
             }
             app.sync_real_time();
             Some(("time_sync", bit))

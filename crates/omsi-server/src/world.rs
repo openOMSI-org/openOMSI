@@ -8,11 +8,11 @@ use anyhow::{Context, Result};
 use glam::{DVec2, DVec3};
 use omsi_geometry::{MeshData, SplineCurve};
 use omsi_map::global::GlobalCfg;
-use omsi_map::{Terrain, tile::Tile, tile_size};
+use omsi_map::{MapSpline, SplineAttachment, Terrain, tile::Tile, tile_size};
 use omsi_scenery::{SceneryObject, Spline};
 use omsi_sim::traffic::{Lane, Network};
 use omsi_sim::world_data::{MapFacts, WorldCell, WorldData};
-use omsi_world::map_index::MapIndex;
+use omsi_world::map_index::{MapIndex, row_starts_before_its_spline, tile_row_objects};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -123,6 +123,15 @@ pub(crate) fn resolve_entry_point(
         (Some(f), _) => Some(f),
         (None, r) => r,
     }
+}
+
+/// Whether the objects of `row` are there at all, as in the game, and not endlessly many.
+pub(crate) fn row_stands(row: &SplineAttachment, splines: &[MapSpline]) -> bool {
+    let bounded = row.interval.is_finite()
+        && row.range.is_finite()
+        && !(row.interval > 0.0 && row.range / row.interval > 4096.0);
+    let misplaced = row.repeater.is_none() && row_starts_before_its_spline(row, splines);
+    !row.file.trim().is_empty() && bounded && !misplaced
 }
 
 impl HostWorld {
@@ -402,22 +411,82 @@ impl HostWorld {
                 object.id,
                 &object.rules,
             );
-            crate::lanes::place_object_paths(&mut made, place, object.rot, field.as_deref());
+            let rotation = omsi_geometry::map_rotation(object.rot);
+            let xf = omsi_geometry::object_rotation(rotation);
+            let field = field.as_deref();
+            crate::lanes::place_object_paths(&mut made, place, xf, rotation[0], field);
             lanes.extend(made);
         }
+        for row in &tile.spline_attachments {
+            if !row_stands(row, &tile.splines) {
+                continue;
+            }
+            let Some(def) = self.scenery(&root, &row.file) else {
+                continue;
+            };
+            if def.paths.is_empty() {
+                continue;
+            }
+            let Ok(field) = self.crossing_field(&def) else {
+                log::warn!(
+                    "dedicated AI: skipped row paths with unavailable deformation {}",
+                    def.path.display()
+                );
+                continue;
+            };
+            for (_, o) in tile_row_objects(row, &tile.splines, origin, Some(&self.index)) {
+                let (pos, xf, heading) = (o.pose.pos, o.pose.rot, o.pose.heading());
+                if !pos.is_finite() || !xf.is_finite() {
+                    continue;
+                }
+                let turn = [heading, 0.0, 0.0];
+                let mut made =
+                    crate::lanes::object_lanes(&def, pos, turn, None, key, row.id, &row.rules);
+                crate::lanes::place_object_paths(&mut made, pos, xf, heading, field.as_deref());
+                lanes.extend(made);
+            }
+        }
+        let signs = self.stop_signs(&root, key, &tile);
+        omsi_sim::traffic::mark_stop_signs(&mut lanes, &signs);
         self.data.snapshot().map.closures.mark(&mut lanes);
         Some(lanes)
+    }
+
+    fn stop_signs(&mut self, root: &Path, key: (i32, i32), tile: &Tile) -> Vec<(DVec3, f64)> {
+        let origin = DVec2::new(key.0 as f64 * tile_size(), key.1 as f64 * tile_size());
+        let all = || tile.objects.iter().chain(&tile.attach_objects);
+        let is_sign = |file: &str| omsi_sim::traffic::is_stop_sign(file);
+        let mut signs = Vec::new();
+        if all().any(|o| is_sign(&o.file)) {
+            let objects: HashMap<_, _> = all().map(|o| (o.id, o)).collect();
+            let mut poses = HashMap::new();
+            for o in all().filter(|o| is_sign(&o.file)) {
+                signs.extend(self.scenery_pose(root, key, tile, &objects, &mut poses, o, 0));
+            }
+        }
+        for row in &tile.spline_attachments {
+            if is_sign(&row.file) && row_stands(row, &tile.splines) {
+                let placed = tile_row_objects(row, &tile.splines, origin, Some(&self.index));
+                signs.extend(placed.into_iter().map(|(_, o)| o.pose));
+            }
+        }
+        signs.iter().map(|p| (p.pos, p.heading())).collect()
     }
 
     /// Link the nearby CPU lanes into the very same traffic network type used
     /// by the graphical client. Callers control the active tile set.
     pub fn network_for_tiles(&mut self, keys: &[(i32, i32)]) -> Network {
-        let mut network = Network::default();
+        let mut network = Network {
+            map_tiles: self.data.snapshot().tile_files.clone(),
+            left_hand: self.global.left_hand_traffic,
+            ..Default::default()
+        };
         for &key in keys {
             if let Some(lanes) = self.lanes_for_tile(key) {
                 network.extend(lanes, omsi_sim::traffic::LINK_TOLERANCE);
             }
         }
+        network.tiles_loaded(keys);
         network
     }
 
@@ -536,5 +605,47 @@ mod tests {
     fn cpu_tile_cache_restricts_untrusted_capacity() {
         assert_eq!(HostTileCache::new(0).limit, 1);
         assert_eq!(HostTileCache::new(usize::MAX).limit, 512);
+    }
+
+    #[test]
+    fn a_left_hand_map_keeps_left_and_its_rows_of_junctions_have_lanes() {
+        let root = std::env::temp_dir().join(format!("openomsi-rows-{}", std::process::id()));
+        let map = root.join("maps/Left");
+        std::fs::create_dir_all(&map).unwrap();
+        let text = "[name]\nLeft\n[LHT]\n[map]\n0\n0\ntile_0_0.map\n[map]\n1\n0\ntile_1_0.map\n";
+        std::fs::write(map.join("global.cfg"), text).unwrap();
+        let path = "[path]\n0\n0\n0\n0\n0\n10\n0\n0\n0\n3\n0\n0\n[use_traffic_light]\n0\n";
+        let light =
+            "[trafficlight]\n[traffic_lights_group]\n20\n[traffic_light]\nA\n[phase]\n0\n10\n";
+        std::fs::write(root.join("junction.sco"), format!("{light}{path}")).unwrap();
+        let spline = "[spline]\n0\nroad.sli\n10\n0\n0\n0\n0\n0\n0\n50\n0\n10\n10\n0\n0\n0\n0\n0\n";
+        let row = "junction.sco\n20\n0\n0\n0\n5\n0\n0\n0\n20\n20\n1\n0\n";
+        let sign = "[splineAttachement]\n0\nSigns\\stop.sco\n30\n0\n4\n0\n5\n0\n0\n0\n0\n0\n0\n0\n";
+        let master = format!("[version]\n14\n{spline}[splineAttachement]\n0\n{row}{sign}");
+        let rest = format!("[version]\n14\n{spline}[splineAttachement_repeater]\n0\n0\n0\n{row}");
+        std::fs::write(map.join("tile_0_0.map"), master).unwrap();
+        std::fs::write(map.join("tile_1_0.map"), rest).unwrap();
+        let mut world = HostWorld::open(&root, &map.join("global.cfg"), 20260101).unwrap();
+        let network = world.network_with_traffic_lights(&[(0, 0), (1, 0)]).network;
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(network.left_hand);
+        let starts: Vec<_> = network
+            .lanes
+            .iter()
+            .map(|l| l.points[0].y.round())
+            .collect();
+        assert_eq!(starts, [5.0, 25.0, 5.0, 25.0]);
+        let stops: Vec<_> = network.lanes.iter().map(|l| l.stop_sign).collect();
+        assert_eq!(stops, [true, false, false, false]);
+        for lane in &network.lanes {
+            let climb = lane.points.last().unwrap().z - lane.points[0].z;
+            assert!((climb - 1.0).abs() < 0.05, "{climb}");
+        }
+        assert!(
+            network
+                .lanes
+                .iter()
+                .all(|l| l.traffic_light == Some((0, 0)))
+        );
     }
 }

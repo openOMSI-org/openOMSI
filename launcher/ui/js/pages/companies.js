@@ -12,6 +12,7 @@ import { busFile, busName, choose, fitDateToMap, mapName, loadCompanies, start, 
 import { dutyOf } from '../career-model.js';
 import { BusPicker } from './bus-picker.js';
 import { NameDialog } from './depot.js';
+import { SharedCompanies } from './shared-companies.js';
 import {
   WEEK, hasDay, toggleDay, toTime, fromTime, daysSummary, fitLogo, coverCrop, logoUrl, numberOptions, otherNumbers, newLine,
   nextDeparture,
@@ -294,6 +295,7 @@ export function CompaniesPage() {
           </${Card}>
           ${c && html`<${Detail} key=${c.id} c=${c} />`}
         </div>`}
+    <div style="margin-top:20px"><${SharedCompanies} /></div>
     ${naming && html`<${NameDialog} title="New company" label="Company name" placeholder="Grand Paris Bus" onSave=${create} onClose=${() => setNaming(false)} />`}
   `;
 }

@@ -169,8 +169,9 @@ impl App {
             }
             self.perf.governor.0 += raw_dt;
             self.perf.governor.1 += 1;
+            self.perf.governor.3 = self.perf.governor.3.max(raw_dt);
             if self.in_background() {
-                self.perf.governor = (0.0, 0, 0.0);
+                self.perf.governor = (0.0, 0, 0.0, 0.0);
             } else if self.perf.governor.0 >= 5.0 {
                 self.governor_reading();
             }
@@ -247,9 +248,10 @@ impl App {
 
     /// Five seconds of frames are in: the render scale, and what goes when it is not enough.
     fn governor_reading(&mut self) {
-        let fps = self.perf.governor.1 as f32 / self.perf.governor.0;
-        let wait_share = self.perf.governor.2 / self.perf.governor.0;
-        self.perf.governor = (0.0, 0, 0.0);
+        let (secs, frames, waited, longest) = self.perf.governor;
+        let fps = frames as f32 / secs;
+        let wait_share = waited / secs;
+        self.perf.governor = (0.0, 0, 0.0, 0.0);
         if crate::memory::short_of_memory() {
             crate::memory::system_short_of_memory(Some(self));
         }
@@ -311,6 +313,11 @@ impl App {
                 1..=60 => limit as f32,
                 _ => 60.0,
             });
+            let fps = if crate::platform::MOBILE {
+                fps_but_for_a_hitch(secs, frames, longest)
+            } else {
+                fps
+            };
             let mut step = render_scale_step(fps, wait_share, aim);
             // (up only after two readings in a row ask for it, 10 s: a step down
             // takes the wait for the card away, and the next reading alone asked
@@ -409,6 +416,7 @@ impl App {
         dt: f32,
         raw_dt: f32,
     ) -> bool {
+        self.tick_succession(raw_dt);
         self.tick_room_switch(raw_dt);
         if !self.tick_leaving(event_loop, raw_dt) {
             return false;

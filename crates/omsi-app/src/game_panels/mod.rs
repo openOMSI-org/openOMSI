@@ -49,10 +49,12 @@ pub(crate) struct GamePanels {
     pub(crate) events: crate::app_impl::events::OwnEvents,
     /// (copied in the integrations stage: the stages that draw the menu do not hold the traffic)
     pub(crate) accident_open: bool,
+    pub(crate) police_coming: bool,
     pub(crate) exercises: crate::app_impl::exercises::Exercises,
     pub(crate) departure_check: crate::app_impl::departure_check::DepartureCheck,
     pub(crate) lost: crate::app_impl::lost_property::LostDrawn,
     pub(crate) breakdown: crate::app_impl::breakdown::Breakdown,
+    pub(crate) company: crate::app_impl::company_shifts::CompanyShifts,
     ui: UiState,
     draw: crate::plugin_ui::PluginPanels,
     /// A slider the left button holds: its panel, id and track on the window (physical

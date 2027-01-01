@@ -122,6 +122,11 @@ pub fn is_looked_up(target: &str) -> bool {
     is_alias(target) || crate::short_code::is_short_code(target)
 }
 
+/// A session code in either form, or a name to look up: no address.
+pub fn is_code(target: &str) -> bool {
+    crate::SessionCode::decode(target).is_ok() || is_looked_up(target)
+}
+
 /// `target` as an address the game connects to: the official server's current one for its
 /// name, the session code of a short code, else `target` itself.
 pub fn resolve_target(target: &str) -> Result<String, String> {
@@ -167,6 +172,14 @@ pub fn generate_key() -> Result<(Vec<u8>, String), String> {
 mod tests {
     use super::*;
     use ring::signature::KeyPair;
+
+    #[test]
+    fn a_late_host_is_looked_for_by_either_form_of_its_code() {
+        let host = crate::LanSession::host(0, "host", Default::default(), false).unwrap();
+        assert!(is_code(&host.code().unwrap().encode()));
+        assert!(is_code("OPENOMSI-K7M4XY"));
+        assert!(!is_code("") && !is_code("192.168.1.30:27015"));
+    }
 
     #[test]
     fn only_the_key_s_recent_posts_count() {

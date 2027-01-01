@@ -90,6 +90,12 @@ pub(crate) fn compile_later<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a
     compile_on(threads, omsi_cfg::par::lower_thread_priority, device, jobs)
 }
 
+/// Four scene pipelines in a row share their shader code: started together, three threads only
+/// wait for the first to compile it.
+fn one_of_each_first(jobs: usize) -> impl Iterator<Item = usize> {
+    (0..4).flat_map(move |first| (first..jobs).step_by(4))
+}
+
 fn compile_on<'a, T: Send>(
     threads: usize,
     worker_start: fn(),
@@ -110,11 +116,12 @@ fn compile_on<'a, T: Send>(
     let jobs: Vec<Mutex<Option<Job<'a, T>>>> =
         jobs.into_iter().map(|j| Mutex::new(Some(j))).collect();
     let made: Vec<Mutex<Option<T>>> = (0..n).map(|_| Mutex::new(None)).collect();
+    let order: Vec<usize> = one_of_each_first(n).collect();
     let next = AtomicUsize::new(0);
-    let work = || loop {
-        let k = next.fetch_add(1, Ordering::Relaxed);
-        let Some(slot) = jobs.get(k) else { break };
-        if let Some(job) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
+    let work = || {
+        while let Some(&k) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let job = jobs[k].lock().unwrap_or_else(|e| e.into_inner()).take();
+            let Some(job) = job else { continue };
             let out = run(job);
             *made[k].lock().unwrap_or_else(|e| e.into_inner()) = Some(out);
         }
@@ -238,6 +245,19 @@ mod tests {
             (0..97).map(|i| i * 3).collect::<Vec<_>>()
         );
         assert!(FINISHED.load(Ordering::Relaxed) >= before + 97);
+    }
+
+    #[test]
+    fn threads_start_on_different_shader_code() {
+        for n in [0, 1, 7, 64, 203] {
+            let order: Vec<usize> = one_of_each_first(n).collect();
+            let mut all = order.clone();
+            all.sort_unstable();
+            assert_eq!(all, (0..n).collect::<Vec<_>>());
+            let codes: std::collections::HashSet<usize> =
+                order[..n.div_ceil(4)].iter().map(|k| k / 4).collect();
+            assert_eq!(codes.len(), n.div_ceil(4), "{n} jobs");
+        }
     }
 
     #[test]

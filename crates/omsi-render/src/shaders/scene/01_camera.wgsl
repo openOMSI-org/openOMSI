@@ -54,6 +54,7 @@ struct Camera {
     // normal map is supplied (Enhanced only)
     // z: 1 where the trees' shadows sway with them (`Lighting::moving_tree_shadows`)
     ground: vec4<f32>,
+    windshield: array<vec4<f32>, 16>,
 };
 
 // 1 when the point lies inside the player's vehicle (its [boundingbox], shrunk a little so

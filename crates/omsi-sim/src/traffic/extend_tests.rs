@@ -414,6 +414,7 @@ fn lane_spans_within_are_where_the_lanes_run() {
         ),
         // (far off, and long enough that the grid is looked in rather than every lane)
         straight(5000.0, 0.0, 10_000.0, 5, (0, 0)),
+        straight(-20.0, 0.0, 300.0, 6, (0, 0)),
     ];
     let check = |net: &Network| {
         let spans = net.lane_spans_within(DVec3::ZERO, 400.0);
@@ -442,6 +443,7 @@ fn lane_spans_within_are_where_the_lanes_run() {
             of(3)
         );
         assert!(of(4).is_empty(), "{:?}", of(4));
+        assert!(near(of(5), &[(0.0, 300.0)]), "{:?}", of(5));
     };
     let mut net = Network {
         lanes,

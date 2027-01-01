@@ -26,7 +26,7 @@ const say = (message) => act('say', { message });
 export function watchFriends() {
   const look = () => call('friends_status').then(keep).catch(() => {});
   look();
-  setInterval(() => (S.page === 'friends' || S.friends?.signed_in) && look(), 2000);
+  setInterval(() => (['friends', 'profile'].includes(S.page) || S.friends?.signed_in) && look(), 2000);
 }
 
 /** Those first who can be joined, then who drives, who is there, and the others by name. */
@@ -55,6 +55,20 @@ export function FriendsPage() {
         ${st.lost ? html`<${Offline} />` : html`<div class="row muted"><${Spinner} />${t('Connecting to the friends service...')}</div>`}
         <div><${Button} small kind="ghost" label="Sign out" onClick=${() => act('sign_out')} /></div>
       </div></${Card}>` : html`<${List} st=${st} />`}
+  </div>`;
+}
+
+/** On the Profile: the sign-in, or one quiet line under the driver once it is done. */
+export function SteamSignIn() {
+  const { friends: st } = useStore();
+  return st && !st.signed_in && html`<${SignIn} st=${st} />`;
+}
+
+export function SteamLine() {
+  const { friends: st } = useStore();
+  return st?.signed_in && html`<div class="row muted small" style="margin-top:12px">
+    <${Icon} name="steam" size=${16} /><span>${st.list?.me.name || 'Steam'}</span>
+    <${Button} small kind="ghost" label="Sign out" onClick=${() => act('sign_out')} />
   </div>`;
 }
 

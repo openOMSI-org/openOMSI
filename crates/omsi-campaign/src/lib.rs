@@ -5,9 +5,14 @@
 //! No sentence is written here: people and incidents are named by keys (`Note`) the launcher
 //! puts into words, so that they follow its language.
 
+mod board;
+mod currency;
 mod day;
 mod events;
 mod firm;
+mod fleet;
+mod members;
+mod owner;
 mod people;
 mod rates;
 mod roster;
@@ -16,12 +21,16 @@ mod store;
 #[cfg(test)]
 mod tests;
 
+pub use board::{Duty, DutyState, is_free};
+pub use currency::currencies;
 pub use day::{after, number, text, weekday};
 pub use events::{Answer, Incident, PackAnswer, PackEvent};
 pub use firm::*;
+pub use fleet::BusRecord;
+pub use members::*;
 pub use people::{Cast, Pack, Regular};
 pub use rates::*;
-pub use roster::{Day, LineFact, Shift, ShiftKind, Tour, TourTrip, WeekInput};
+pub use roster::{Day, LineFact, Shift, ShiftKind, Tour, TourTrip, WeekInput, cuts};
 pub use shift::{Active, Driven, Entry, Goal, Marks, Report, Rule, Trip};
 pub use store::{load_from, set_damaged_aside, update_in};
 
@@ -266,26 +275,19 @@ impl Campaign {
                 .map(|f| f.company.clone())
                 .unwrap_or_default(),
         };
-        self.money += amount;
-        if amount > 0 {
-            self.stats.earned += amount;
-        }
-        self.stats.best_money = self.stats.best_money.max(self.money);
         if let Some(f) = self.firm.as_mut() {
             f.count(&e);
         }
-        self.ledger.insert(0, e.clone());
-        self.ledger.truncate(400);
+        self.enter(e.clone());
         e
     }
 
-    pub(crate) fn pay_for(&mut self, kind: &str, amount: i64, about: &str) -> Result<()> {
-        if self.money < amount {
-            bail!("There is not enough money for this");
-        }
-        let by = self.player.id.clone();
-        self.book(kind, &by, -amount, about);
-        Ok(())
+    fn enter(&mut self, e: Entry) {
+        self.money += e.amount;
+        self.stats.earned += e.amount.max(0);
+        self.stats.best_money = self.stats.best_money.max(self.money);
+        self.ledger.insert(0, e);
+        self.ledger.truncate(400);
     }
 
     pub fn read_mail(&mut self) {
@@ -466,7 +468,7 @@ impl Campaign {
             needs_week: self.needs_week(),
             good: self.difficulty.good(),
             great: self.difficulty.great(),
-            prices: Prices::of(self),
+            prices: Prices::of(self.firm.as_ref()),
         }
     }
 }

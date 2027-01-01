@@ -4,6 +4,29 @@
 use super::Session;
 use serde::{Deserialize, Serialize};
 
+pub(crate) fn sessions() -> Vec<Session> {
+    let dir = crate::data_dir().join("sessions");
+    let mut out: Vec<Session> = std::fs::read_dir(&dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                // (not a copy left beside its file by a game that was killed while writing)
+                .filter(|p| p.extension().is_some_and(|e| e == "json"))
+                .filter_map(|p| std::fs::read_to_string(p).ok())
+                .filter_map(|t| serde_json::from_str::<Session>(&t).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by(|a, b| b.time.cmp(&a.time));
+    out
+}
+
+pub(crate) fn level_of(xp: i64) -> (i64, i64) {
+    let level = ((xp as f64 / 250.0).sqrt().floor() as i64) + 1;
+    let next = (level * level) as i64 * 250;
+    (level, next)
+}
+
 /// A finished trip, as `Career::log_trip` writes it.
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[serde(default)]

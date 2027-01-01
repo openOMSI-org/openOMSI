@@ -254,9 +254,9 @@ pub(crate) fn brightest_glare(
     forward: Vec3,
     view_proj: Mat4,
 ) -> Vec<DVec3> {
-    let mut sources: Vec<(DVec3, f32)> = glare_sources(lights, ro, cam_rel, forward)
+    let mut sources: Vec<(DVec3, f32, f32)> = glare_sources(lights, ro, cam_rel, forward)
         .into_iter()
-        .filter(|(at, _)| {
+        .filter(|(at, ..)| {
             let clip = view_proj * (*at - ro).as_vec3().extend(1.0);
             clip.w > 0.0 && clip.x.abs() <= clip.w && clip.y.abs() <= clip.w
         })

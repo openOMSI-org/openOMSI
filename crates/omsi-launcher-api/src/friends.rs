@@ -107,6 +107,11 @@ fn saved() -> Option<Saved> {
     stored().filter(|s| !s.token.is_empty())
 }
 
+/// The sign-in, for the service that keeps the companies: it asks this one who it belongs to.
+pub(crate) fn token() -> Option<String> {
+    saved().map(|s| s.token)
+}
+
 fn save(saved: &Saved) -> Result<(), String> {
     auth::save_private(&path(), saved).map_err(crate::err)
 }

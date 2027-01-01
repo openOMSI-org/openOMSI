@@ -53,7 +53,11 @@ fn button_in(v: &omsi_sim::VehicleInstance, ray: (DVec3, Vec3, f32)) -> Option<B
 /// The ray as it would run had the bus been drawn where the simulation has it. The picture shows
 /// the traffic a little behind its last step, and the rider's eye with it: at 20 km/h the bus is
 /// drawn some 20 cm back, several times the size of a button.
-fn in_the_simulation(ray: (DVec3, Vec3, f32), drawn_eye: DVec3, eye: DVec3) -> (DVec3, Vec3, f32) {
+pub(crate) fn in_the_simulation(
+    ray: (DVec3, Vec3, f32),
+    drawn_eye: DVec3,
+    eye: DVec3,
+) -> (DVec3, Vec3, f32) {
     (ray.0 + (eye - drawn_eye), ray.1, ray.2)
 }
 

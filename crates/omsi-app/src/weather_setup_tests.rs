@@ -121,3 +121,22 @@ fn a_failed_midway_cache_write_keeps_the_existing_cache() {
     assert!(!tmp.exists(), "the temp file must be cleaned up");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn model_overcast_keeps_broken_skies_blue_and_closed_decks_grey() {
+    assert_eq!(model_overcast(0.0), 0.0);
+    assert_eq!(model_overcast(0.15), 0.0);
+    assert!(model_overcast(0.5) < 0.3);
+    assert!((model_overcast(0.85) - 0.85).abs() < 1e-6);
+    assert!((model_overcast(0.99) - 0.99).abs() < 1e-6);
+}
+
+#[test]
+fn weather_seed_flag_is_parsed_without_changing_default() {
+    let default_args = Args::try_parse_from(["openomsi"]).unwrap();
+    assert_eq!(default_args.weather_seed, None);
+    let seeded = Args::try_parse_from(["openomsi", "--weather-seed", "42"]).unwrap();
+    assert_eq!(seeded.weather_seed.as_deref(), Some("42"));
+    let random = Args::try_parse_from(["openomsi", "--weather-seed", "random"]).unwrap();
+    assert_eq!(random.weather_seed.as_deref(), Some("random"));
+}
