@@ -37,9 +37,11 @@ async function copy(c) {
   }
 }
 
+const canUseDx12 = (c) => c.lost && S.boot?.platform === 'windows' && S.settings?.graphics_api !== 'dx12' && /graphics adapter: .*, Vulkan/.test(c.tail);
+
 function hint(c) {
   if (c.lost) {
-    return S.boot?.platform === 'windows'
+    return canUseDx12(c)
       ? 'The graphics driver stopped the game. Updating the graphics driver usually helps; you can also let the game draw with DirectX 12 instead of Vulkan (the button below, or Settings → Graphics API).'
       : 'The graphics driver stopped the game. Updating the graphics driver usually helps; Settings → Graphics API can switch to OpenGL.';
   }
@@ -62,7 +64,7 @@ export function GameEndDialogs() {
   const c = s.crash;
   if (!c) return null;
   const close = () => set({ crash: null });
-  const dx12 = c.lost && S.boot?.platform === 'windows' && s.settings?.graphics_api !== 'dx12';
+  const dx12 = canUseDx12(c);
   const footer = html`
     ${c.silent
       ? html`<${Button} kind="ghost" icon="sliders" label="Settings" onClick=${() => set({ crash: null, page: 'settings' })} />`

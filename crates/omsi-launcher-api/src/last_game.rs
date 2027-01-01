@@ -25,6 +25,7 @@ const MISSING: &str = "This map uses objects or roads that are not installed. Th
 const ISSUES: &str = "https://github.com/openOMSI-org/openOMSI/issues/new";
 /// GitHub refuses a longer address.
 const URL_ROOM: usize = 7000;
+const REPORT_ROOM: usize = 4500;
 const ISSUE_LINES: usize = 150;
 const CRASH: &str = "The game closed on an error";
 
@@ -44,13 +45,17 @@ struct Finding {
     fix: Option<Fix>,
 }
 
-fn read(path: &Path) -> std::io::Result<String> {
+fn read(path: &Path, phone: bool) -> std::io::Result<String> {
     let mut file = std::fs::File::open(path)?;
     let len = file.metadata()?.len();
     let mut bytes = Vec::new();
     if len > HEAD + TAIL {
         file.by_ref().take(HEAD).read_to_end(&mut bytes)?;
         bytes.push(b'\n');
+        if phone {
+            // (without a later start, what follows the cut is all of the last game)
+            bytes.extend_from_slice(format!("{PHONE_START} (cut)\n").as_bytes());
+        }
         file.seek(SeekFrom::Start(len - TAIL))?;
     }
     file.take(HEAD + TAIL).read_to_end(&mut bytes)?;
@@ -71,7 +76,7 @@ fn newest(dir: &Path, phone: bool) -> Option<(PathBuf, u64, String)> {
         .collect();
     logs.sort_by(|a, b| b.cmp(a));
     logs.into_iter().find_map(|(at, path)| {
-        let text = read(&path).ok()?;
+        let text = read(&path, phone).ok()?;
         // (a phone's launcher writes the same file, without a game too)
         (!text.is_empty() && (!phone || text.contains(PHONE_START))).then(|| {
             let at = at.duration_since(std::time::UNIX_EPOCH).ok();
@@ -114,7 +119,17 @@ fn findings(
     };
     let fix = |key, value, label| Some(Fix { key, value, label });
 
-    let lost = last(&|l| l.contains("device lost (") || l.contains("graphics device was lost ("));
+    let lost_at = lines.iter().rposition(|l| {
+        (l.contains("device lost (") || l.contains("graphics device was lost ("))
+            && !l.contains("this run was started again after")
+    });
+    let lost = lost_at.map(|i| lines[i]);
+    // (the game starts again on another interface: the one in use when the card was lost)
+    let vulkan = lines[..lost_at.unwrap_or(0)]
+        .iter()
+        .rev()
+        .find(|l| l.contains("graphics adapter: "))
+        .is_some_and(|l| l.contains(", Vulkan"));
     let full = lost
         .filter(|l| l.to_ascii_lowercase().contains("out of memory"))
         .or_else(|| last(&|l| l.contains("put down to the card being out of memory")));
@@ -127,7 +142,7 @@ fn findings(
         );
         add(level, CARD_MEMORY, line, less, &[]);
     } else if let Some(line) = lost {
-        if windows && settings["graphics_api"] != "dx12" {
+        if windows && vulkan && settings["graphics_api"] != "dx12" {
             let dx12 = fix("graphics_api", json!("dx12"), "Use DirectX 12");
             add("error", DRIVER_DX12, line, dx12, &[]);
         } else {
@@ -211,10 +226,10 @@ fn issue_url(log: &str, crash: Option<&str>, report: &str) -> String {
     let end = lines[lines.len().saturating_sub(ISSUE_LINES)..].join("\n");
     let end = fenced(&core::crash::redact(&end));
     let lines: Vec<&str> = end.lines().collect();
-    let url = |from: usize| {
+    let url = |report: &str, from: usize| {
         let body = format!(
             "**What happened?**\n\n\n```\n{}\n```\n\nThe end of the log:\n```\n{}\n```\n",
-            fenced(report).trim_end(),
+            report.trim_end(),
             lines[from..].join("\n")
         );
         let query = url::form_urlencoded::Serializer::new(String::new())
@@ -223,9 +238,19 @@ fn issue_url(log: &str, crash: Option<&str>, report: &str) -> String {
             .finish();
         format!("{ISSUES}?{query}")
     };
-    let mut out = url(lines.len());
+    let report = fenced(report);
+    let mut short = String::new();
+    for line in report.lines() {
+        let longer = format!("{short}{line}\n");
+        if url(&longer, lines.len()).len() > REPORT_ROOM {
+            short.push_str("...\n");
+            break;
+        }
+        short = longer;
+    }
+    let mut out = url(&short, lines.len());
     for from in (0..lines.len()).rev() {
-        let longer = url(from);
+        let longer = url(&short, from);
         if longer.len() > URL_ROOM {
             break;
         }
@@ -244,7 +269,7 @@ pub(crate) fn last_game() -> Answer {
         .iter()
         .any(|i| i.running && (PHONE || Path::new(&i.log) == path));
     let crash = (!running).then(|| core::crash::crash_of(&path)).flatten();
-    let missing = read(&dir.join("missing_content.txt")).unwrap_or_default();
+    let missing = read(&dir.join("missing_content.txt"), false).unwrap_or_default();
     let crash = crash.as_ref().map(|c| c.0.as_str());
     let found = findings(
         &log,
@@ -290,7 +315,7 @@ mod tests {
             ),
             (
                 "[t WARN g] device lost (Unknown): the game goes on in a new start",
-                DRIVER_DX12,
+                DRIVER,
             ),
             (
                 "[t ERROR g] no graphics device could be opened (no adapter can show a window); updating",
@@ -339,14 +364,36 @@ mod tests {
         }
     }
 
+    const ON_VULKAN: &str = "[t INFO r] graphics adapter: RX 7900 (DiscreteGpu, Vulkan, 20000 MB of its own), texture memory taken for it: 9 MB\n";
+    const ON_DX12: &str = "[t INFO r] graphics adapter: RX 7900 (DiscreteGpu, Dx12, 20000 MB of its own), texture memory taken for it: 9 MB\n";
+    const AGAIN: &str = "[t WARN g] this run was started again after the graphics device was lost (1): lighter graphics for this run\n";
+
+    #[test]
+    fn a_restart_does_not_hide_why_the_card_was_lost() {
+        let log = format!(
+            "{ON_VULKAN}[t WARN g] device lost (Unknown: Out of memory): the game goes on in a new start\n{ON_DX12}{AGAIN}"
+        );
+        assert_eq!(said(&log, None), [CARD_MEMORY]);
+    }
+
+    #[test]
+    fn directx_12_is_offered_only_when_vulkan_was_in_use() {
+        let lost = "[t WARN g] device lost (Unknown): the game goes on in a new start\n";
+        assert_eq!(
+            said(&format!("{ON_VULKAN}{lost}{ON_DX12}{AGAIN}"), None),
+            [DRIVER_DX12]
+        );
+        assert_eq!(
+            said(&format!("{ON_DX12}{lost}{ON_VULKAN}{AGAIN}"), None),
+            [DRIVER]
+        );
+    }
+
     #[test]
     fn an_unknown_crash_is_named_only_when_nothing_else_explains_it() {
         assert_eq!(said("", Some("panicked at a.rs")), [CRASH]);
         let lost = "[t ERROR g] ending the session: the graphics device was lost (Unknown)";
-        assert_eq!(
-            said(lost, Some("the graphics device was lost")),
-            [DRIVER_DX12]
-        );
+        assert_eq!(said(lost, Some("the graphics device was lost")), [DRIVER]);
     }
 
     #[test]
@@ -391,6 +438,9 @@ mod tests {
         assert!(!body.contains("isaac"), "{body}");
         assert_eq!(body.matches("```").count(), 4);
         assert!(issue_url("", None, "x").contains("title=Problem+in+the+last+game"));
+        let long = "Дорога ".repeat(15) + "\n";
+        let issue = issue_url(&long.repeat(200), Some(&long), &long.repeat(40));
+        assert!(issue.len() <= URL_ROOM, "{}", issue.len());
     }
 
     #[test]
@@ -407,6 +457,9 @@ mod tests {
         assert!(path.ends_with("game-2.log"));
         assert!(text.starts_with("first\n") && text.ends_with("\nlast"));
         assert_eq!(text.len() as u64, HEAD + TAIL + 1);
+        let (_, _, text) = newest(&dir, true).unwrap();
+        assert!(!last_run(&text).contains("first") && text.ends_with("\nlast"));
+        std::fs::write(dir.join("game-2.log"), "launcher only").unwrap();
         assert!(newest(&dir, true).is_none());
         std::fs::remove_dir_all(&dir).ok();
     }
