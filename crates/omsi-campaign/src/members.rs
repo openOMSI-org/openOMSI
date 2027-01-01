@@ -82,7 +82,7 @@ pub struct Shared {
     /// A PNG in base64. It is long: only who asks for it is told it, and the rest its number.
     pub logo: String,
     pub logo_no: u64,
-    done: VecDeque<String>,
+    pub(crate) done: VecDeque<String>,
 }
 
 #[derive(Default)]
