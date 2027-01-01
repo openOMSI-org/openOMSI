@@ -26,5 +26,10 @@ fn a_mapped_buffer_of_a_lost_device_is_no_end_of_the_game() {
     device.destroy();
     let _ = poll_gpu(&device, wgpu::PollType::Poll);
     assert!(mapped(buffer.slice(8..16)).is_none());
+    unmap(&buffer);
+    // (the sun's glow maps its buffer again in the same call)
+    let _ = crate::catch(|| buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {}));
+    assert!(!crate::catching());
+    unmap(&buffer);
     assert!(!crate::catching());
 }

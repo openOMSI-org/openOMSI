@@ -110,7 +110,7 @@ impl MirrorOcclusion {
                 )
             })
             .unwrap_or_default();
-        self.read.unmap();
+        crate::unmap(&self.read);
         hidden
     }
 }

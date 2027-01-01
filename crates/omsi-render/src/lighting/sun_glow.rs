@@ -92,7 +92,7 @@ impl SunSight {
                     self.seen = (counts[0] as f32 / counts[1] as f32).clamp(0.0, 1.0);
                 }
             }
-            self.read.unmap();
+            crate::unmap(&self.read);
             self.waiting = false;
         }
         if self.counted.replace(false) {

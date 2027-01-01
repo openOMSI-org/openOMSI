@@ -693,6 +693,12 @@ pub fn mapped(slice: wgpu::BufferSlice<'_>) -> Option<wgpu::BufferView> {
     crate::catch(|| slice.get_mapped_range())
 }
 
+/// Ends the mapping of a buffer read with [`mapped`]. Where that gave None, wgpu still counts
+/// the bytes as being read, and its own `unmap` ends the program over it.
+pub fn unmap(buffer: &wgpu::Buffer) {
+    crate::catch(|| buffer.unmap());
+}
+
 /// The longest a single wait for the GPU holds the GL context (see [`wait_gpu`]).
 pub(crate) const GL_WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(20);
 

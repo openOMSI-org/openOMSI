@@ -144,7 +144,7 @@ impl LampSight {
                         .map(|(i, p)| (*p, bytes[i * 4] as f32 / 255.0))
                         .collect();
                 }
-                self.readback.unmap();
+                crate::unmap(&self.readback);
                 self.waiting = None;
                 self.frames_waiting = 0;
             }

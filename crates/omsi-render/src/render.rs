@@ -113,7 +113,7 @@ impl ExposureLog {
                     );
                 }
             }
-            self.buf.unmap();
+            unmap(&self.buf);
             self.waiting = false;
         }
         if self.waiting || self.frame % 8 != 0 {

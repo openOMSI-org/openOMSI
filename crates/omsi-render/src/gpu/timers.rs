@@ -322,7 +322,7 @@ impl GpuTimers {
                 e.1 += 1;
             }
         }
-        t.read.unmap();
+        crate::unmap(&t.read);
         if let Some(ms) = shadow_ms {
             t.shadow_budget.sample(ms);
         }
