@@ -98,6 +98,7 @@ fn a_host_that_goes_back_to_the_companys_room_keeps_its_drive() {
     app.session.career.metres = 4200.0;
     app.session.depot_base.began = 9;
     let mut host = omsi_net::LanSession::host(0, "theirs", Default::default(), false).unwrap();
+    let _mods = lan::share_mods(&mut app.args.lan_config(), &mut host);
     let theirs = host.session;
     let address = format!("127.0.0.1:{}", host.local_addr().unwrap().port());
     let (stop, done) = std::sync::mpsc::channel::<()>();
