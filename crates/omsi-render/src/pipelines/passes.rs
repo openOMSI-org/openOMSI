@@ -358,11 +358,15 @@ impl PassKit<'_> {
         format: wgpu::TextureFormat,
         hdr_format: wgpu::TextureFormat,
         options: &RenderOptions,
+        beside: impl FnOnce() + Send,
     ) -> Passes {
         let leave_out_enhanced = leave_out_enhanced(options, "");
         let enhanced = !leave_out_enhanced;
         let whole = enhanced && !only_the_sky(options);
-        let mut jobs: Vec<Job<Made>> = Vec::new();
+        let mut jobs: Vec<Job<Made>> = vec![Job::new(|| {
+            beside();
+            None
+        })];
         // (the Enhanced studio has no mirror, the only plain picture there)
         let plain = !(self.studio && whole);
         if plain {
@@ -405,7 +409,7 @@ impl PassKit<'_> {
                 &mut jobs,
             );
         }
-        let mut made = compile_all(self.device, jobs).into_iter();
+        let mut made = compile_all(self.device, jobs).into_iter().skip(1);
         let pass = plain.then(|| take(&mut made, "fs_main", self.studio));
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
         let hdr_pass = whole.then(|| take(&mut made, "fs_enhanced", self.studio));

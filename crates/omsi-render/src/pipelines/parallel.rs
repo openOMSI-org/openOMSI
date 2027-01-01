@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -34,6 +34,7 @@ pub(crate) static ONE_AT_A_TIME: crate::AdapterBool = crate::AdapterBool::new(9)
 
 thread_local! {
     static CAUGHT: RefCell<Option<Vec<wgpu::Error>>> = const { RefCell::new(None) };
+    static IN_A_JOB: Cell<bool> = const { Cell::new(false) };
 }
 
 struct Restore(Option<Option<Vec<wgpu::Error>>>);
@@ -90,16 +91,15 @@ fn threads() -> usize {
 }
 
 pub(crate) fn compile_all<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, T>>) -> Vec<T> {
-    compile_on(threads(), || (), device, jobs)
-}
-
-/// Two jobs that compile on `threads()` threads each: at once only where no cap on them is meant
-/// for the memory or the driver.
-pub(crate) fn compile_both(device: &wgpu::Device, jobs: [Job<'_, ()>; 2]) {
-    let capped = cfg!(any(target_os = "android", target_os = "ios"))
-        || threads() == 1
-        || MOST.load(Ordering::Relaxed) < USUAL;
-    compile_on(if capped { 1 } else { 2 }, || (), device, jobs.into());
+    // (a job's own jobs, beside the others: no more threads where a cap is meant for the memory)
+    let capped =
+        cfg!(any(target_os = "android", target_os = "ios")) || MOST.load(Ordering::Relaxed) < USUAL;
+    let threads = if capped && IN_A_JOB.get() {
+        1
+    } else {
+        threads()
+    };
+    compile_on(threads, || (), device, jobs)
 }
 
 /// `compile_all` beside the running game: on half the cores, and those give way to its frames.
@@ -129,7 +129,9 @@ fn compile_on<'a, T: Send>(
     jobs: Vec<Job<'a, T>>,
 ) -> Vec<T> {
     let run = |job: Job<'a, T>| {
+        let outer = IN_A_JOB.replace(true);
         let out = (job.make)();
+        IN_A_JOB.set(outer);
         FINISHED.fetch_add(1, Ordering::Relaxed);
         out
     };
