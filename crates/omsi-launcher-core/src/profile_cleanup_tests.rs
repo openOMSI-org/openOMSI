@@ -217,6 +217,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
         ("cold_breath", json!(false)),
         ("pigeons", json!(false)),
         ("street_pets", json!(false)),
+        ("bird_flocks", json!(false)),
     ] {
         assert_eq!(phone[k], x, "{k}");
         assert_eq!(saved[k], x, "{k}");
@@ -256,6 +257,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "cold_breath",
             "pigeons",
             "street_pets",
+            "bird_flocks",
         ]
         .contains(&k.as_str())
         {

@@ -4,6 +4,7 @@
 pub mod pets;
 pub mod pigeons;
 pub mod shape;
+pub mod sky;
 #[cfg(test)]
 mod town;
 

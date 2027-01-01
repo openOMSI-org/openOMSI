@@ -5,6 +5,7 @@ use crate::World;
 use glam::{DVec2, DVec3, Mat4};
 use omsi_animals::pets::{self, Pets, Stroller};
 use omsi_animals::pigeons::{self, Pigeons};
+use omsi_animals::sky::{self, Sky};
 use omsi_animals::{Air, Danger, Figure, Moment, Surroundings, Wardrobe};
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
 use omsi_sim::traffic::{LaneKind, Network};
@@ -58,6 +59,8 @@ pub struct Around<'a> {
     pub pigeons: bool,
     /// Who may have a dog; none, and no cats either, with the setting off.
     pub strollers: Option<&'a [Stroller]>,
+    /// The day of the year for the birds in the sky; none with the setting off.
+    pub sky: Option<i32>,
 }
 
 #[derive(Default)]
@@ -66,10 +69,12 @@ pub struct Animals {
     scene: u64,
     pigeons: Pigeons,
     pets: Pets,
+    sky: Sky,
     urban: Option<f32>,
     looked: f32,
     birds: Troupe<{ pigeons::PARTS }>,
     four_legged: Troupe<{ pets::PARTS }>,
+    high: Troupe<{ sky::PARTS }>,
 }
 
 impl Animals {
@@ -81,8 +86,8 @@ impl Animals {
                 ..Default::default()
             };
         }
-        let any = a.pigeons || a.strollers.is_some();
-        let shown = !self.pigeons.is_empty() || !self.pets.is_empty();
+        let any = a.pigeons || a.strollers.is_some() || a.sky.is_some();
+        let shown = !self.pigeons.is_empty() || !self.pets.is_empty() || !self.sky.is_empty();
         if !any && !shown {
             return;
         }
@@ -92,6 +97,9 @@ impl Animals {
         if a.strollers.is_none() && !self.pets.is_empty() {
             self.pets = Pets::default();
         }
+        if a.sky.is_none() && !self.sky.is_empty() {
+            self.sky = Sky::default();
+        }
         if any && dt > 0.0 {
             self.live(dt, a);
         }
@@ -99,6 +107,8 @@ impl Animals {
             .draw(self.pigeons.figures(), pigeons::wardrobe, renderer, scene);
         self.four_legged
             .draw(self.pets.figures(), pets::wardrobe, renderer, scene);
+        self.high
+            .draw(self.sky.figures(), sky::model::wardrobe, renderer, scene);
     }
 
     fn live(&mut self, dt: f32, a: &Around) {
@@ -125,6 +135,9 @@ impl Animals {
         if let Some(strollers) = a.strollers {
             let cats = pets::cats_wanted(air);
             self.pets.step(&moment(a.dangers), &map, strollers, cats);
+        }
+        if let Some(day) = a.sky {
+            self.sky.step(&moment(a.dangers), &map, day, air);
         }
         if a.pigeons {
             let wanted = pigeons::wanted(air);
@@ -154,6 +167,10 @@ impl Animals {
                     "cat"
                 };
                 log::info!("animals: a {kind} at {:.1}", f.at);
+            }
+            for f in self.sky.figures() {
+                let kind = sky::model::KINDS[f.look];
+                log::info!("animals: a {kind:?} at {:.1}", f.at);
             }
         }
     }

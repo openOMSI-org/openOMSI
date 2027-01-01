@@ -898,7 +898,7 @@ impl Offscreen<'_> {
                 net: self.traffic.as_ref().map(|t| &t.sim.net),
                 people: self.humans_off.as_ref(),
                 weather: &self.weather,
-                sun: sun.altitude_deg,
+                sun_and_day: (sun.altitude_deg, self.run_clock.day_of_year),
                 eye: eye.position,
                 on_foot: false,
             },

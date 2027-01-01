@@ -157,6 +157,7 @@ const graphics = {
         { type: 'toggle', key: 'cold_breath', label: 'Breath in the cold', help: 'In cold weather the breath of the people near you shows as small clouds in the air' },
         { type: 'toggle', key: 'pigeons', label: 'Pigeons', help: 'Small flocks of pigeons walk about on the pavements and fly off when a bus or you come near' },
         { type: 'toggle', key: 'street_pets', label: 'Cats and dogs', help: 'Some people walk a dog on a lead, and cats sit and stroll by the houses and run off when you come near' },
+        { type: 'toggle', key: 'bird_flocks', label: 'Birds in the sky', help: 'Flocks of birds cross the sky by day, wild geese in autumn and spring, swifts in summer' },
         { type: 'select', key: 'vehicle_smoke', label: 'Vehicle smoke', options: [['all', 'All vehicles'], ['player', 'Player only'], ['off', 'Off']], help: 'Controls the vehicles\' smoke particles, not scenery effects or glowing particles.' },
         // (the wet roads' reflections need the reflection maps on)
         // (the same setting, named for what Enhanced makes of it)

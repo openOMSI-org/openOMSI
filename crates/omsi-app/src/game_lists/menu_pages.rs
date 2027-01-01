@@ -222,6 +222,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "cold_breath", "Breath in the cold", "In cold weather the breath of the people near you shows as small clouds in the air"),
         switch_row(app, "pigeons", "Pigeons", "Small flocks of pigeons walk about on the pavements and fly off when a bus or you come near"),
         switch_row(app, "street_pets", "Cats and dogs", "Some people walk a dog on a lead, and cats sit and stroll by the houses and run off when you come near"),
+        switch_row(app, "bird_flocks", "Birds in the sky", "Flocks of birds cross the sky by day, wild geese in autumn and spring, swifts in summer"),
         pick("vehicle_smoke", "Vehicle smoke", "Controls the vehicles' smoke particles, not scenery effects or glowing particles."),
         pick("puddles", if shown("ray_tracing") { "Real-Time Reflections" } else { "Puddles" }, "The wet roads' reflections in the rain: Low only near the bus and in fewer rays, much cheaper; Off none (the reflections on paint and glass stay)").filter(|_| app.settings.reflections > 0.0),
         switch_row(app, "rain_lights", "Lights on in a downpour", "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on"),

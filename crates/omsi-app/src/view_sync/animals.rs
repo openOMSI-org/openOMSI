@@ -13,8 +13,8 @@ pub(crate) struct Street<'a> {
     pub(crate) net: Option<&'a omsi_sim::traffic::Network>,
     pub(crate) people: Option<&'a Humans>,
     pub(crate) weather: &'a omsi_content::weather::Weather,
-    /// The sun's height (degrees).
-    pub(crate) sun: f32,
+    /// The sun's height (degrees) and the day of the year.
+    pub(crate) sun_and_day: (f32, i32),
     pub(crate) eye: DVec3,
     /// The player walks: the animals see them.
     pub(crate) on_foot: bool,
@@ -69,12 +69,13 @@ pub(crate) fn step(
         dangers: &dangers,
         air: Air {
             temp: s.weather.temp.0,
-            sun: s.sun,
+            sun: s.sun_and_day.0,
             falling: omsi_weather::conditions::precip_of(s.weather).1,
             urban: 0.0,
         },
         pigeons: settings.pigeons,
         strollers: settings.street_pets.then_some(&strollers[..]),
+        sky: settings.bird_flocks.then_some(s.sun_and_day.1),
     };
     animals.step(dt, &around, renderer, scene);
 }

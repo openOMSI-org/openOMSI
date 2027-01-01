@@ -296,7 +296,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                     net: cx.traffic.traffic.as_ref().map(|t| &t.sim.net),
                     people: cx.people.humans.as_ref(),
                     weather: wt,
-                    sun: daylight.altitude_deg,
+                    sun_and_day: (daylight.altitude_deg, cx.clock.clock.day_of_year),
                     eye: cam.position,
                     on_foot: cx.view.view == "foot",
                 },

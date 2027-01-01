@@ -564,6 +564,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("cold_breath", true),
     switch("pigeons", true),
     switch("street_pets", true),
+    switch("bird_flocks", true),
     switch("auto_lighten", true),
     word("vehicle_smoke", "all", vehicle_smoke),
     word("puddles", "high", puddles),
