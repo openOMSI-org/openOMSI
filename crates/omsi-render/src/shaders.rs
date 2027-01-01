@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (180624, 8360739344030065486)
+            (181419, 11091707117746868507)
         );
     }
 
@@ -339,6 +339,18 @@ mod tests {
             wet_at < sheen_at && sheen_at < return_at,
             "the mirror must be wetted before its early return"
         );
+    }
+
+    /// A wet road's lamps take the share of its film of water, patchy over the road. With the
+    /// sky's even share every lamp lay on the whole road as on ice.
+    #[test]
+    fn wet_road_lamps_take_the_patchy_film() {
+        let shader = super::ENHANCED.replace("\r\n", "\n");
+        assert!(shader.contains(
+            "vec3<f32>(wet_road, refl_rough, mix(film_share, 1.0, puddle)), wet_only && wet_road > 0.0);"
+        ));
+        assert!(shader.contains("grain_noise(pattern_xy, 0.35)"));
+        assert!(shader.contains("+ 0.3 * worn)"));
     }
 
     /// The wet film is for a vehicle's outside, not its panes, the ground, or a slot
@@ -562,7 +574,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (221240, 14178840775710064514));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (180624, 8360739344030065486)
+            (181419, 11091707117746868507)
         );
     }
 
