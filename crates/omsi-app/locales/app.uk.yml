@@ -5006,6 +5006,7 @@
 "No map found": "Ніякої карти не знайдено"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Не існує модифікацій. Виберіть папку або архів справа, або виведіть один на вікно."
 "No preview of this bus": "Ніякі попередні перегляди цього автобусу"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Графічний драйвер зупинив перегляд. Виберіть інший Графічний API у Налаштуваннях, щоб спробувати знову."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Ніяких радіостанцій (див. ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Немає місця на диску для моделі перекладу"
 "No saved profiles": "Ніяких збережений профілів"

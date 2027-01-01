@@ -4767,6 +4767,7 @@
 "No map found": "ไม่พบแผนที่"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "ยังไม่มี mods เลือกโฟลเดอร์หรืออาร์คไอฟด้านขวา หรือโยนที่หน้าต่าง"
 "No preview of this bus": "ไม่มีภาพล่วงหน้าของรถบัสนี้"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "ไดรเวอร์กราฟิกหยุดพรีวิว เลือก API กราฟิก อื่นในการตั้งค่าเพื่อลองอีกครั้ง"
 "No radio stations (see ~/.openomsi/radio.cfg)": "ไม่มีสถานีวิทยุ (ดู ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "ไม่มีพื้นที่บนแผ่นสําหรับแบบการแปล"
 "No route numbers in the depot file or the timetable": "ไม่มีหมายเลขเส้นทางในไฟล์ฝากหรือตารางเวลา"

@@ -4946,6 +4946,7 @@
 "No map found": "कोई नक्शा नहीं मिला"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "अभी तक कोई मॉड नहीं. दाईं ओर फ़ोल्डर या संग्रह चुनें, या विंडो पर एक ड्रॉप करें।"
 "No preview of this bus": "इस बस का कोई पूर्वावलोकन नहीं"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "ग्राफ़िक्स ड्राइवर ने प्रीव्यू रोक दिया। फिर से कोशिश करने के लिए सेटिंग्स में दूसरा ग्राफ़िक्स API चुनें।"
 "No radio stations (see ~/.openomsi/radio.cfg)": "कोई रेडियो स्टेशन नहीं (देखें ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "अनुवाद मॉडल के लिए डिस्क पर कोई स्थान नहीं"
 "No saved profiles": "कोई सहेजी गई प्रोफाइल नहीं"
