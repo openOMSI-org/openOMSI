@@ -296,6 +296,43 @@ fn reconnect_tries_again_after_the_host_sent_us_away() {
 }
 
 #[test]
+fn a_host_is_lost_at_its_goodbye_or_after_a_long_silence_only() {
+    let mut host = LanSession::host(0, "host", world("m"), true).unwrap();
+    let port = host.local_addr().unwrap().port();
+    let mut c =
+        LanSession::join(&port.to_string(), "c", world("m"), Duration::from_secs(1)).unwrap();
+    assert!(until_connected(&mut c, &mut host));
+    assert!(c.reconnect());
+    assert!(!c.host_lost(), "the player looks for a host that is there");
+    assert!(until_connected(&mut c, &mut host));
+    assert!(!c.host_lost());
+
+    c.timeout = Duration::from_millis(100);
+    let t0 = Instant::now();
+    while c.connected && t0.elapsed() < Duration::from_secs(3) {
+        std::thread::sleep(Duration::from_millis(20));
+        c.tick(0.0, &Pose::default());
+    }
+    assert!(!c.connected && !c.host_lost(), "the line may be back");
+    assert!(!c.host_missed());
+    c.host_seen = c.host_seen.checked_sub(HOST_MISSED).unwrap();
+    assert!(c.host_missed() && !c.host_lost());
+    c.lost_at = c.lost_at.and_then(|at| at.checked_sub(HOST_GRACE));
+    assert!(c.host_lost());
+
+    c.timeout = TIMEOUT;
+    assert!(until_connected(&mut c, &mut host));
+    assert!(!c.host_lost());
+    drop(host);
+    let t0 = Instant::now();
+    while c.connected && t0.elapsed() < Duration::from_secs(3) {
+        c.tick(0.05, &Pose::default());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(c.host_lost(), "it said goodbye");
+}
+
+#[test]
 fn a_banned_player_hears_why_at_the_door() {
     let mut host = LanSession::host(28230, "host", world("m"), false).unwrap();
     let mut c = LanSession::join(

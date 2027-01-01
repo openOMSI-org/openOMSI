@@ -17,6 +17,16 @@ use serde::{Deserialize, Serialize};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Instant;
 
+/// Whether a reading of the content starts now: not while another runs, which is followed by one more.
+fn starts_reading(reading: &mut bool, again: &mut bool) -> bool {
+    if *reading {
+        *again = true;
+        return false;
+    }
+    *reading = true;
+    true
+}
+
 /// Results of background work.
 pub enum Msg {
     Content(
@@ -553,7 +563,9 @@ impl State {
     }
 
     pub fn load_content(&mut self) {
-        self.loading_content = true;
+        if !starts_reading(&mut self.loading_content, &mut self.reload_content) {
+            return;
+        }
         // the first reading shows what it has read as it goes: a big installation's buses
         // (thousands of folders) took minutes, with nothing on the page all that time
         self.content_first = self.maps.is_empty() && self.vehicles.is_empty();
@@ -989,6 +1001,7 @@ impl State {
             departs: None,
             own_clock: false,
             depot: None,
+            company_room: None,
         }
     }
 

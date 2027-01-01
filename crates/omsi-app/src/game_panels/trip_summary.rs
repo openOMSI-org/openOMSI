@@ -82,21 +82,27 @@ impl App {
                 )],
             });
         }
-        if report.just_opened() {
+        let just_opened = report.just_opened();
+        if just_opened {
             // (a click meant for the bus answers nothing here)
             self.shell.ui.discard_input();
             self.shell.ui.dismiss_popups();
             self.shell.ui.input.down = false;
             self.shell.ui.active = None;
             // (the report takes the release of a switch held in the cab)
-            if let Some(player) = self.player.as_mut() {
-                player.release_for_menu(vr_active);
+            if !self.release_placed_bus(false, vr_active) {
+                if let Some(player) = self.player.as_mut() {
+                    player.release_for_menu(vr_active);
+                }
             }
             self.input.dragging = false;
             if let Some(window) = &self.window {
                 window.set_cursor_visible(true);
             }
         }
+        let Some(report) = self.menus.game_panels.trip.as_mut() else {
+            return false;
+        };
         self.shell.begin_on(area, w as f32, scale, dt);
         self.shell.opaque = false;
         let k = 1.0 / self.shell.scale;

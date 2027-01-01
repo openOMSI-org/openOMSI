@@ -235,3 +235,22 @@ fn people_not_handed_over_are_asked_for_again_soon() {
     }
     assert_eq!(asked, vec![0, 1, 3, 7, 15, 25]);
 }
+
+/// A game that joined and then hosts itself: its people's numbers fit a host's messages again.
+#[test]
+fn a_client_that_becomes_the_host_numbers_its_people_from_the_start() {
+    let (mut h, _, _) = client("mirror-host", "Elsewhere", 3);
+    h.mirror = false;
+    h.people.truncate(1);
+    h.people[0].remote = false;
+    h.people[0].state = setup("mirror-host-rider", None).0.people.remove(0).state;
+    if let State::Pax(x) = &mut h.people[0].state {
+        x.bus = Some(BusId::Player);
+    }
+    h.set_mirror(true);
+    assert_eq!(h.people.len(), 1, "our rider stays");
+    assert!(h.people[0].id >= 1 << 30);
+    h.set_mirror(false);
+    assert_eq!(h.people.len(), 1);
+    assert_eq!((h.people[0].id, h.next_id), (1, 2));
+}

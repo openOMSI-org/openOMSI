@@ -92,7 +92,7 @@ impl TrafficSim {
             let mut t = crate::traffic::LaneBuilder::polyline(pts, o.kind, o.width);
             t.key = o.key;
             t.reversed = !o.reversed;
-            t.speed_limit_kmh = o.speed_limit_kmh;
+            t.speed_limit_kmh = o.speed_limit_kmh.filter(|_| !o.limit_carried);
             t.source = o.source;
             t.offset = o.offset;
             t.name = o.name.clone();

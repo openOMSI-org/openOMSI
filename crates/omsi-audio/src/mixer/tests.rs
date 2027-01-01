@@ -290,6 +290,62 @@ fn listener_vehicle_keeps_spatial_sound_at_its_original_pitch() {
     assert!(passing.doppler.2 < 1.0);
 }
 
+#[test]
+fn a_passing_car_sounds_the_same_at_any_frame_rate() {
+    let clip = Arc::new(Clip {
+        sample_rate: 48_000,
+        channels: 1,
+        samples: vec![0; 5],
+    });
+    let shift = |frame_ms: u64| {
+        let mut v = voice(clip.clone(), 1.0);
+        let start = std::time::Instant::now();
+        for ms in (0..1_500).step_by(frame_ms as usize) {
+            let position = Some(Vec3::new(5.0 + 0.02 * ms as f32, 0.0, 0.0));
+            let params = VoiceParams {
+                position,
+                ..v.params
+            };
+            let at = start + std::time::Duration::from_millis(ms);
+            apply_params(&mut v, params, at, Vec3::ZERO, true);
+        }
+        v.doppler.2
+    };
+    let at_50_fps = shift(20);
+    assert!(at_50_fps < 0.95, "{at_50_fps}");
+    for frame_ms in [1, 2, 3, 7] {
+        let other = shift(frame_ms);
+        assert!((other - at_50_fps).abs() < 2e-3, "{frame_ms} ms: {other}");
+    }
+}
+
+#[test]
+fn a_stopped_sound_fades_out_without_a_click() {
+    let clip = Arc::new(Clip {
+        sample_rate: 48_000,
+        channels: 1,
+        samples: vec![16_384; 5],
+    });
+    let (mut s, mut cmds, mut back) = shared();
+    s.voices.push(voice(clip, 1.0));
+    let mut out = vec![0.0f32; 480];
+    s.render(&mut out);
+    let mut last = out[479];
+    assert!((last - 0.5).abs() < 1e-3);
+    assert!(cmds.push(Cmd::Stop(1)).is_ok());
+    let late = Cmd::Params(1, s.voices[0].params, std::time::Instant::now(), 1);
+    assert!(cmds.push(late).is_ok());
+    for _ in 0..10 {
+        s.render(&mut out);
+        for x in &out {
+            assert!((x - last).abs() < 0.01, "a click: {last} to {x}");
+            last = *x;
+        }
+    }
+    assert_eq!(last, 0.0);
+    assert!(s.voices.is_empty() && matches!(back.pop(), Some(Back::Ended(_))));
+}
+
 /// A recording's clock is the sound it mixed, not the wall clock: a fade-in by seconds
 /// played comes out the same however slowly the run goes.
 #[test]

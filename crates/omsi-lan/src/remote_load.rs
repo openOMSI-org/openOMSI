@@ -51,10 +51,14 @@ const KEEP: Duration = Duration::from_secs(120);
 /// One that could not be read is tried again after this long.
 pub const RETRY: Duration = Duration::from_secs(60);
 
+/// The parts coupled behind a bus, each with whether it is turned round.
+type Rear = Vec<(Arc<VehicleType>, bool)>;
+
 enum State {
     Reading,
-    /// The bus, what reading it read (`mods::vehicles::audit`), and when it was last asked for.
-    Ready(Arc<VehicleType>, Vec<PathBuf>, Instant),
+    /// The bus, its rear sections, what reading them read (`mods::vehicles::audit`), and when
+    /// it was last asked for.
+    Ready(Arc<VehicleType>, Rear, Vec<PathBuf>, Instant),
     Failed(String, Instant),
 }
 
@@ -102,7 +106,7 @@ pub fn get(root: &Path, path: &Path, paint: &str) -> Got {
     let map = g.get_or_insert_with(HashMap::new);
     let_go_of_unused(map);
     match map.get_mut(&key) {
-        Some(State::Ready(ty, reads, at)) => {
+        Some(State::Ready(ty, _, reads, at)) => {
             *at = Instant::now();
             return Got::Ready(ty.clone(), reads.clone());
         }
@@ -144,11 +148,20 @@ pub fn get(root: &Path, path: &Path, paint: &str) -> Got {
     Got::Reading
 }
 
+/// The rear sections read with the bus `ty`; None for a bus that was not read here.
+pub fn rear_of(ty: &Arc<VehicleType>) -> Option<Rear> {
+    let buses = BUSES.lock().unwrap_or_else(|e| e.into_inner());
+    buses.as_ref()?.values().find_map(|s| match s {
+        State::Ready(t, rear, ..) if Arc::ptr_eq(t, ty) => Some(rear.clone()),
+        _ => None,
+    })
+}
+
 /// The buses nobody drives any more go; one that failed is tried again.
 fn let_go_of_unused(map: &mut HashMap<(PathBuf, String), State>) -> usize {
     let before = map.len();
     map.retain(|_, s| match s {
-        State::Ready(ty, _, at) => Arc::strong_count(ty) > 1 || at.elapsed() < KEEP,
+        State::Ready(ty, _, _, at) => Arc::strong_count(ty) > 1 || at.elapsed() < KEEP,
         State::Failed(_, at) => at.elapsed() < RETRY,
         State::Reading => true,
     });
@@ -182,12 +195,18 @@ fn read(root: &Path, path: &Path, paint: &str) -> State {
     let audit = omsi_cfg::vfs::Audit::begin();
     // (read under a guard: a file that would stop the reader makes the bus a box that says
     // so, not the end of this game)
-    let loaded = std::panic::catch_unwind(|| VehicleType::load(root, path))
-        .map_err(|_| "its files could not be read".to_string())
-        .and_then(|r| r.map_err(|e| e.to_string()));
+    let loaded = std::panic::catch_unwind(|| {
+        VehicleType::load(root, path).map(|t| {
+            let ty = Arc::new(t);
+            let rear = omsi_sim::vehicle::load_coupled_types(root, ty.clone());
+            (ty, rear)
+        })
+    })
+    .map_err(|_| "its files could not be read".to_string())
+    .and_then(|r| r.map_err(|e| e.to_string()));
     let reads = audit.end();
-    let ty = match loaded {
-        Ok(t) => Arc::new(t),
+    let (ty, rear) = match loaded {
+        Ok(t) => t,
         Err(why) => return State::Failed(why, Instant::now()),
     };
     let t1 = Instant::now();
@@ -216,7 +235,12 @@ fn read(root: &Path, path: &Path, paint: &str) -> State {
     let prefetcher = PREFETCHER.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if let Some(p) = prefetcher {
         // (a picture that would stop the reader leaves it to the frame's upload, as before)
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| p(&ty, scheme)));
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            p(&ty, scheme);
+            for (part, _) in &rear {
+                p(part, scheme.filter(|i| *i < part.paint_schemes.len()));
+            }
+        }));
     }
     log::info!(
         "LAN: {} read off the frame in {:.0} ms, its paint in {:.0} ms",
@@ -224,7 +248,7 @@ fn read(root: &Path, path: &Path, paint: &str) -> State {
         (t1 - t0).as_secs_f64() * 1000.0,
         t1.elapsed().as_secs_f64() * 1000.0
     );
-    State::Ready(ty, reads, Instant::now())
+    State::Ready(ty, rear, reads, Instant::now())
 }
 
 #[cfg(test)]
@@ -240,7 +264,8 @@ mod tests {
         let before = generation();
         assert!(matches!(get(&root, &path, ""), Got::Reading));
         let t0 = Instant::now();
-        while generation() == before && t0.elapsed() < Duration::from_secs(10) {
+        while (generation() == before || !due(&path, "")) && t0.elapsed() < Duration::from_secs(10)
+        {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(generation() > before, "the box is told the bus is done");
@@ -249,5 +274,35 @@ mod tests {
             matches!(get(&root, &path, ""), Got::Failed(_)),
             "a bus that cannot be read says why"
         );
+    }
+
+    #[test]
+    fn a_bus_brings_the_rear_section_read_with_it() {
+        let root =
+            std::env::temp_dir().join(format!("openomsi-remote-rear-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let (front, rear) = (root.join("front.bus"), root.join("rear.bus"));
+        std::fs::write(
+            &front,
+            "[couple_back]\nrear.bus\nfalse\n[model]\nnone.cfg\n",
+        )
+        .unwrap();
+        std::fs::write(&rear, "[model]\nnone.cfg\n").unwrap();
+        std::fs::write(root.join("none.cfg"), "").unwrap();
+        let t0 = Instant::now();
+        let ty = loop {
+            match get(&root, &front, "") {
+                Got::Ready(ty, _) => break ty,
+                Got::Failed(why) => panic!("{why}"),
+                Got::Reading => assert!(t0.elapsed() < Duration::from_secs(10)),
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        std::fs::remove_dir_all(&root).unwrap();
+        let parts = rear_of(&ty).expect("read with the bus");
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].0.def.path, rear);
+        assert!(!parts[0].1);
     }
 }

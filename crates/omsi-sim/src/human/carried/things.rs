@@ -187,6 +187,17 @@ pub struct Head {
     top: f32,
 }
 
+/// Where the mouth of `ty` is with its head turned by `bones`, and which way it faces: an
+/// average figure's where its `head` could not be measured.
+pub fn mouth(head: Option<&Head>, ty: &HumanType, bones: &[Affine3A; SLOTS]) -> (Vec3, Vec3) {
+    let average = || ty.rig.head_pivot + Vec3::new(0.0, 0.06, 0.036) * ty.rig.scale;
+    let turned = &bones[HEAD];
+    (
+        turned.transform_point3(head.map_or_else(average, |h| h.mouth)),
+        turned.transform_vector3(Vec3::Y).normalize_or_zero(),
+    )
+}
+
 /// The heads of the figures that need them, by type (`Arc` address).
 pub type Heads = HashMap<usize, Option<Head>>;
 

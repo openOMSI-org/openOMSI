@@ -562,6 +562,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("volumetric_fog", true),
     word("rain_quality", "high", rain_quality),
     switch("tyre_dust", false),
+    switch("cold_breath", true),
     switch("auto_lighten", true),
     word("vehicle_smoke", "all", vehicle_smoke),
     word("puddles", "high", puddles),
@@ -725,6 +726,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     // cars stopping with their hazards on (#2372)
     number("ai_double_parking", 0.0, 0.0, 100.0),
     number("ai_recklessness", 0.0, 0.0, 100.0),
+    one_of("ai_incidents", "off", &["low", "medium", "high"]),
     word("pax_free_drive", "auto", free_drive),
     switch("pax_board_when_stopped", false),
     switch("pax_board_at_standstill", false),

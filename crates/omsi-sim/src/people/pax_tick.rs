@@ -110,6 +110,7 @@ impl PeopleSim {
         }
         self.finish_ticket_inspection(buses, bus_ix, world);
         self.merge_manual_door_requests(dt, buses);
+        self.avatar_stop_entry_requests(buses);
         self.scratch.drop_blockers();
         self.scratch.gone = gone;
         // (where every passenger stands: in a bus's frame, or the world's - and the people
@@ -231,6 +232,9 @@ impl PeopleSim {
                 }
             }
         }
+        let mut holds = std::mem::take(&mut self.holds);
+        self.avatar_door_holds(buses, &mut holds);
+        self.holds = holds;
     }
 
     /// One person's tick (sub_62a6a0 without the street walk).

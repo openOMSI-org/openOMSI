@@ -887,6 +887,9 @@ pub(super) fn sync_live(app: &mut App) {
     if let Some(a) = app.sound.audio.as_ref() {
         a.set_doppler(s.doppler);
     }
+    if let Some(t) = app.session.traffic.as_mut() {
+        t.set_incidents_frequency(omsi_sim::incidents::Frequency::parse(&s.ai_incidents));
+    }
     if let Some(n) = app.menus.navigator.as_mut() {
         n.arrows = s.nav_dynamic_arrows;
         n.light = s.is_light_theme();

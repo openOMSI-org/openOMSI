@@ -359,7 +359,8 @@ They come from OMSI 2's `Tutorials` folder.
 
 **Help → Troubleshooting** has two tabs (phones have the Overview only):
 
-- **Overview**: problems by content (packs waiting for their bus, buses missing parts, map depot
+- **Overview**: what went wrong in the **last game**, as its log tells it, with a button for the
+  setting that helps and **Copy report**; problems by content (packs waiting for their bus, buses missing parts, map depot
   files, failed installs), with a fresh scan. **Disk cache and multiplayer downloads** shows
   their size, with **Clean to limits**, **Clear local cache…** and **Clear multiplayer
   downloads…** (close the games first; mods, saves and settings stay).
@@ -446,6 +447,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Volumetric fog (`volumetric_fog`) | Enhanced: fog you can see light in | on |
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
+| Breath in the cold (`cold_breath`) | below about 7 °C the breath of people outside shows within 25 m, thicker the colder it is | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |

@@ -8,7 +8,7 @@ use omsi_sim::traffic::{LaneBuilder, LaneKind, Network};
 use omsi_sim::{SimClock, VehicleHost, VehicleInstance};
 
 /// A host whose cars drive on straight roads of their own, at `speed`.
-fn hosted(cars: usize, speed: f32) -> Traffic {
+pub(in crate::traffic) fn hosted(cars: usize, speed: f32) -> Traffic {
     let ty = omsi_lan::mods::placeholder::green(&std::env::temp_dir(), [4.3, 1.8, 1.5]);
     let ty = ty.expect("a box");
     // (a guest is only told of cars whose file lies in the content folder)

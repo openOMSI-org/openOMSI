@@ -16,6 +16,7 @@ mod door_requests;
 mod ground;
 mod others;
 mod parked;
+pub(crate) mod placed_controls;
 pub(crate) mod ride_buttons;
 mod wheel;
 pub(crate) use others::remote_walkers;
@@ -926,18 +927,21 @@ impl App {
         best.map(|b| b.0)
     }
 
-    /// Outside, where G would take a wheel: a phone shows its button there.
-    pub(crate) fn at_a_cab(&mut self) -> bool {
+    /// Outside, where G would take a wheel or use an object: a phone shows its button there.
+    pub(crate) fn at_a_cab(&mut self) -> Option<&'static str> {
         let Some(pos) = (self.session.on_foot.as_ref())
             .filter(|f| f.cam == FootCam::First && f.seat.is_none())
             .filter(|f| f.inside.is_none() && f.transit.is_none())
             .map(|f| f.pos)
         else {
-            return false;
+            return None;
         };
         let own = (self.player.as_ref().zip(self.session.humans.as_mut()))
             .is_some_and(|(p, h)| cab::entrance(h, &p.vehicle, pos) < DOOR_REACH);
-        own || self.parked_cab_near(pos).is_some() || self.placed_cab_near(pos).is_some()
+        if own || self.parked_cab_near(pos).is_some() || self.placed_cab_near(pos).is_some() {
+            return Some("Drive");
+        }
+        (self.integrations.object_scripts.at.is_some()).then_some("Use")
     }
 
     /// Take the wheel of placed vehicle `k` (the one driven now, if any, stays placed).
@@ -1070,24 +1074,35 @@ impl App {
             };
             let eye = f.eye.unwrap_or(pos + DVec3::Z * 1.62);
             let look = Look::new(eye, f.yaw as f64, f.pitch as f64);
-            let own = self.player.as_ref().filter(|_| bus == BusId::Player);
-            let Some(h) = self.session.humans.as_mut() else {
+            let wheel = match bus {
+                BusId::Player => {
+                    self.player
+                        .as_ref()
+                        .zip(self.session.humans.as_mut())
+                        .map(|(p, h)| {
+                            h.driver_floor(&p.vehicle)
+                                .and_then(|floor| h.vehicle_cabin_world(&p.vehicle, floor))
+                                .unwrap_or(pos)
+                        })
+                }
+                BusId::Ai(id) => crate::game_panels::hand_over::ai_wheel_floor(self, id),
+            };
+            let Some(h) = self.session.humans.as_ref() else {
                 return;
             };
-            // (without a cabin to go by, the wheel is where they stand)
-            let wheel = own.map(|p| {
-                h.driver_floor(&p.vehicle)
-                    .and_then(|floor| h.vehicle_cabin_world(&p.vehicle, floor))
-                    .unwrap_or(pos)
-            });
             // (any bus: the own, a timetable bus, another player's)
             match h.place_looked_at(bus, pos, look, wheel, 2.5) {
-                Some(Place::Wheel) => {
-                    if let Some(p) = self.player.as_mut() {
-                        seat_in_cab(p, None);
+                Some(Place::Wheel) => match bus {
+                    BusId::Player => {
+                        if let Some(p) = self.player.as_mut() {
+                            seat_in_cab(p, None);
+                        }
+                        self.sit_at_the_wheel();
                     }
-                    self.sit_at_the_wheel();
-                }
+                    BusId::Ai(id) => {
+                        crate::game_panels::take_control::ask(self, id);
+                    }
+                },
                 Some(Place::Seat(k)) => {
                     let f = self.session.on_foot.as_mut().unwrap();
                     f.seat = Some((bus, k));
@@ -1098,6 +1113,9 @@ impl App {
                 }
                 None => self.service_msg = Some(("No free seat near: walk up to one".into(), 3.0)),
             }
+            return;
+        }
+        if self.at_a_cab() != Some("Drive") && crate::plugin_io::object::used(self) {
             return;
         }
         if let Some(id) = self.parked_cab_near(pos) {
