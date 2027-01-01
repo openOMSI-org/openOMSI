@@ -363,3 +363,30 @@ fn a_dispatchers_duty_reaches_the_player_picked() {
     );
     assert!(audit.iter().all(|e| !e.detail.contains("not mine")));
 }
+
+/// A player who moves their own bus over and over is noted once, and still moved each time; an
+/// admin's moves are all noted.
+#[test]
+fn a_players_moves_are_noted_once_and_an_admins_each() {
+    let port = 28768;
+    omsi_lan::admin::allow_player_teleport(true);
+    let mut s = Server::new(port);
+    let mut player = Player::join(&mut s, port, "Ann");
+    let move_on = |s: &mut Server, player: &mut Player| {
+        player.heard.clear();
+        for n in 0..5 {
+            player.lan.command(1, &format!("tp-request {n} 2 3 90"));
+        }
+        assert!(until(s, &mut [player], |_, ps| {
+            let moved = ps[0].heard.iter().filter(|h| h.starts_with("teleport "));
+            moved.count() == 5
+        }));
+        let all = s.hub.audit_since(0, 100);
+        all.iter().filter(|e| e.action == "self-teleport").count()
+    };
+    assert_eq!(move_on(&mut s, &mut player), 1);
+    assert_eq!(move_on(&mut s, &mut player), 1);
+    login(&mut s, &mut player, &mut [], "admin secret");
+    assert_eq!(move_on(&mut s, &mut player), 6);
+    omsi_lan::admin::allow_player_teleport(false);
+}
