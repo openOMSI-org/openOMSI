@@ -279,6 +279,7 @@ struct ProfilePage: View {
                     StatTile(icon: "ticket.fill", value: "\(Int(p.tickets))", label: "tickets sold")
                     StatTile(icon: "banknote.fill", value: String(format: "%.2f", p.cash), label: "takings")
                     StatTile(icon: "exclamationmark.triangle.fill", value: "\(p.crashes)", label: "crashes")
+                    StatTile(icon: "camera.fill", value: "\(p.speed_cameras ?? 0)", label: "speed cameras")
                     StatTile(icon: "figure.walk", value: "\(p.hurt)", label: "pedestrians hurt")
                     StatTile(icon: "bus.fill", value: "\(Int(p.rating_driving)) %", label: "driving")
                     StatTile(icon: "person.2.fill", value: "\(Int(p.rating_comfort)) %", label: "comfort")

@@ -96,6 +96,7 @@ impl App {
         if let Some(old) = sw.record {
             let outing = crate::depot_bus::outing_since(career, &self.args, base);
             let wear = std::mem::take(&mut self.menus.swapped.out);
+            self.session.depot_ids.kept();
             crate::depot_bus::record_wear(&old, &outing, wear);
         }
         let (id, bus) = sw.next.unzip();
@@ -157,6 +158,7 @@ impl App {
         if let (Some(q), Some(id)) = (left, id) {
             let (career, base) = (&self.session.career, &self.session.depot_base);
             let outing = crate::depot_bus::outing_since(career, &self.args, base);
+            self.session.depot_ids.kept();
             crate::depot_bus::record(&q.vehicle, &id, &outing);
             self.session.depot_ids.standing.push((q.uid, id));
         }
@@ -170,6 +172,7 @@ impl App {
     /// The depot bus driven, written into the depot as it is now; its next outing counts from
     /// here.
     pub(crate) fn record_depot_bus(&mut self) {
+        self.session.depot_ids.kept();
         self.follow_depot_bus();
         if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
             let (career, base) = (&self.session.career, &self.session.depot_base);

@@ -2,7 +2,10 @@
 
 use super::{def, multi, o, p, rec};
 use crate::api::{ApiError, ApiFn, Ctx, Value};
-use crate::io::{AiCar, Person, TicketAsk, TicketChange, TicketKind};
+use crate::io::{
+    AiCar, Person, SpeedCameraInfo, SpeedCameraSpec, SpeedCameraTrigger, TicketAsk, TicketChange,
+    TicketKind,
+};
 
 const NEW: &str = crate::api::VERSION;
 /// The passengers' tickets (`people.get`, `people.set_ticket`, the `passenger_ticket` event).
@@ -189,6 +192,207 @@ fn ticket_change(t: &Value) -> Result<TicketChange, ApiError> {
     })
 }
 
+fn camera_color(v: Option<&Value>, fallback: [f32; 3]) -> Result<[f32; 3], ApiError> {
+    let Some(t) = v.filter(|x| !x.is_nil()) else {
+        return Ok(fallback);
+    };
+    let bad = || ApiError("color must be {r, g, b} or {r, g, b} list in 0..1".into());
+    let read = |i: usize, k: &str| match t {
+        Value::List(items) => items.get(i).and_then(Value::as_f64),
+        Value::Map(_) => t.get(k).and_then(Value::as_f64),
+        _ => None,
+    };
+    let mut out = [0.0f32; 3];
+    for (i, k) in ["r", "g", "b"].into_iter().enumerate() {
+        let c = read(i, k).ok_or_else(bad)?;
+        if !c.is_finite() {
+            return Err(bad());
+        }
+        out[i] = c.clamp(0.0, 1.0) as f32;
+    }
+    Ok(out)
+}
+
+fn camera_spec(t: &Value) -> Result<SpeedCameraSpec, ApiError> {
+    let bad = |k: &str, want: &str| {
+        ApiError(format!(
+            "omsi.traffic.add_speed_camera: `{k}` must be {want}"
+        ))
+    };
+    let field = |k: &str| t.get(k).filter(|v| !v.is_nil());
+    let num = |k: &str| {
+        field(k)
+            .ok_or_else(|| bad(k, "a number"))?
+            .as_f64()
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| bad(k, "a finite number"))
+    };
+    let opt_num = |k: &str| {
+        field(k)
+            .map(|v| {
+                v.as_f64()
+                    .filter(|n| n.is_finite())
+                    .ok_or_else(|| bad(k, "a finite number"))
+            })
+            .transpose()
+    };
+    let kind = field("kind")
+        .map(|v| v.to_text().ok_or_else(|| bad("kind", "a string")))
+        .transpose()?
+        .unwrap_or_else(|| "fixed".into());
+    if !matches!(
+        kind.trim().to_ascii_lowercase().as_str(),
+        "fixed" | "red_light" | "redlight" | "custom"
+    ) {
+        return Err(bad("kind", "\"fixed\", \"red_light\" or \"custom\""));
+    }
+    let label = field("label")
+        .map(|v| v.to_text().ok_or_else(|| bad("label", "a string")))
+        .transpose()?
+        .unwrap_or_default()
+        .chars()
+        .take(64)
+        .collect();
+    let pos = [num("x")?, num("y")?, num("z")?];
+    let flash_pos = [
+        opt_num("flash_x")?.unwrap_or(pos[0]),
+        opt_num("flash_y")?.unwrap_or(pos[1]),
+        opt_num("flash_z")?.unwrap_or(pos[2] + 1.5),
+    ];
+    let radius = opt_num("radius")?.unwrap_or(18.0).clamp(2.0, 100.0) as f32;
+    let speed_limit_kmh = opt_num("speed_limit")?
+        .map(|v| {
+            if (0.0..=300.0).contains(&v) {
+                Ok(v as f32)
+            } else {
+                Err(bad("speed_limit", "between 0 and 300"))
+            }
+        })
+        .transpose()?;
+    let tolerance_kmh = opt_num("tolerance")?
+        .map(|v| {
+            if (0.0..=50.0).contains(&v) {
+                Ok(v as f32)
+            } else {
+                Err(bad("tolerance", "between 0 and 50"))
+            }
+        })
+        .transpose()?;
+    let bidirectional = field("bidirectional")
+        .map(|v| match v {
+            Value::Bool(b) => Ok(*b),
+            _ => Err(bad("bidirectional", "a boolean")),
+        })
+        .transpose()?
+        .unwrap_or(true);
+    let flash_color = camera_color(field("color"), [1.0, 0.12, 0.06])?;
+    Ok(SpeedCameraSpec {
+        kind,
+        label,
+        pos,
+        heading_deg: opt_num("heading")?,
+        radius,
+        speed_limit_kmh,
+        tolerance_kmh,
+        bidirectional,
+        flash_color,
+        flash_pos,
+    })
+}
+
+fn camera_trigger(t: &Value) -> Result<SpeedCameraTrigger, ApiError> {
+    let bad = |k: &str, want: &str| {
+        ApiError(format!(
+            "omsi.traffic.trigger_speed_camera: `{k}` must be {want}"
+        ))
+    };
+    let field = |k: &str| t.get(k).filter(|v| !v.is_nil());
+    let opt_num = |k: &str| {
+        field(k)
+            .map(|v| {
+                v.as_f64()
+                    .filter(|n| n.is_finite())
+                    .ok_or_else(|| bad(k, "a finite number"))
+            })
+            .transpose()
+    };
+    let camera_id = field("id")
+        .map(|v| {
+            v.as_i64()
+                .filter(|&id| id > 0)
+                .map(|id| id as u64)
+                .ok_or_else(|| bad("id", "a positive integer"))
+        })
+        .transpose()?;
+    let kind = field("kind")
+        .map(|v| v.to_text().ok_or_else(|| bad("kind", "a string")))
+        .transpose()?
+        .unwrap_or_default();
+    let label = field("label")
+        .map(|v| v.to_text().ok_or_else(|| bad("label", "a string")))
+        .transpose()?
+        .unwrap_or_default();
+    let pos = [
+        opt_num("x")?.unwrap_or(0.0),
+        opt_num("y")?.unwrap_or(0.0),
+        opt_num("z")?.unwrap_or(0.0),
+    ];
+    let is_player = field("is_player")
+        .map(|v| match v {
+            Value::Bool(b) => Ok(*b),
+            _ => Err(bad("is_player", "a boolean")),
+        })
+        .transpose()?
+        .unwrap_or(true);
+    let count_fine = field("count_fine")
+        .map(|v| match v {
+            Value::Bool(b) => Ok(*b),
+            _ => Err(bad("count_fine", "a boolean")),
+        })
+        .transpose()?
+        .unwrap_or(is_player);
+    let vehicle_id = field("vehicle_id")
+        .map(|v| {
+            v.as_i64()
+                .filter(|&id| id >= 0)
+                .map(|id| id as u64)
+                .ok_or_else(|| bad("vehicle_id", "a non-negative integer"))
+        })
+        .transpose()?
+        .unwrap_or(0);
+    Ok(SpeedCameraTrigger {
+        camera_id,
+        kind: kind.chars().take(64).collect(),
+        label: label.chars().take(64).collect(),
+        pos,
+        color: camera_color(field("color"), [1.0, 0.12, 0.06])?,
+        speed_kmh: opt_num("speed_kmh")?.unwrap_or(0.0).max(0.0) as f32,
+        limit_kmh: opt_num("limit_kmh")?.unwrap_or(0.0).max(0.0) as f32,
+        is_player,
+        vehicle_id,
+        count_fine,
+    })
+}
+
+fn camera_info(c: SpeedCameraInfo) -> Value {
+    rec(vec![
+        ("id", Value::Int(c.id as i64)),
+        ("kind", c.kind.into()),
+        ("label", c.label.into()),
+        ("x", c.pos[0].into()),
+        ("y", c.pos[1].into()),
+        ("z", c.pos[2].into()),
+        ("flash_x", c.flash_pos[0].into()),
+        ("flash_y", c.flash_pos[1].into()),
+        ("flash_z", c.flash_pos[2].into()),
+        ("radius", (c.radius as f64).into()),
+        ("speed_limit", c.speed_limit_kmh.map(|v| v as f64).into()),
+        ("tolerance", c.tolerance_kmh.map(|v| v as f64).into()),
+        ("bidirectional", c.bidirectional.into()),
+        ("active", c.active.into()),
+    ])
+}
+
 /// The cars within `r` m of the player's bus (all, without a bus or without `r`).
 fn cars(c: &mut Ctx<'_>, r: Option<f64>) -> Vec<(f64, AiCar)> {
     let io = c.io();
@@ -350,6 +554,76 @@ pub static FNS: &[ApiFn] = &[
             let owner = c.state().owner;
             let rows = closure_rows(a.table(0)?)?;
             Ok::<_, ApiError>(c.io().traffic_set_lane_closures(owner, &rows))
+        }
+    ),
+    def!(
+        "traffic.add_speed_camera",
+        "traffic",
+        [p("spec", "table")],
+        "integer id, or false and the reason",
+        "Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `\"fixed\"`, `\"red_light\"` or `\"custom\"`; `x`, `y` and `z` are required). A red-light camera flashes who drives over the stop line on red: one must lie within `radius` of it. The cameras go when the plugin stops.",
+        NEW,
+        TrafficWrite,
+        true,
+        |c, a| {
+            let owner = c.state().owner;
+            let spec = camera_spec(a.table(0)?)?;
+            Ok::<_, ApiError>(id_or_reason(c.io().speed_camera_add(owner, &spec)))
+        }
+    ),
+    def!(
+        "traffic.remove_speed_camera",
+        "traffic",
+        [p("id", "integer")],
+        "boolean",
+        "Removes a speed camera registered by this plugin.",
+        NEW,
+        TrafficWrite,
+        false,
+        |c, a| {
+            let owner = c.state().owner;
+            let id = u64::try_from(a.int(0)?).unwrap_or(0);
+            Ok::<_, ApiError>(c.io().speed_camera_remove(owner, id))
+        }
+    ),
+    def!(
+        "traffic.speed_cameras",
+        "traffic",
+        [],
+        "list of tables",
+        "The active speed cameras (native mobile cameras and plugin-registered fixed, red-light or custom cameras).",
+        NEW,
+        None,
+        false,
+        |c, _a| {
+            Value::List(
+                c.io()
+                    .speed_camera_list()
+                    .into_iter()
+                    .map(camera_info)
+                    .collect(),
+            )
+        }
+    ),
+    def!(
+        "traffic.trigger_speed_camera",
+        "traffic",
+        [p("spec", "table")],
+        "true, or false and the reason",
+        "Triggers a speed camera flash and event (for custom camera types): `{id, kind, label, x, y, z, color, speed_kmh, limit_kmh, is_player, vehicle_id, count_fine}`.",
+        NEW,
+        TrafficWrite,
+        true,
+        |c, a| {
+            let req = camera_trigger(a.table(0)?)?;
+            let res = c.io().speed_camera_trigger(&req).and_then(|ok| {
+                if ok {
+                    Ok(())
+                } else {
+                    Err("camera not found".into())
+                }
+            });
+            Ok::<_, ApiError>(super::core::ok_or_reason(res))
         }
     ),
     def!(

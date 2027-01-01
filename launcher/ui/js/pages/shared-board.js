@@ -112,7 +112,7 @@ function Mine({ told, act, onTold }) {
     if (!room) return;
     if (now.lent) await loadDepot();
     const own = now.lent ? takeKept(S.depot.find((b) => b.id === now.lent), now.lent) : {};
-    if (own) await drive(duty.shift, now.drive_on, Math.min(now.driven, duty.shift.trips - 1), { ...own, ...room });
+    if (own) await drive(duty.shift, now.drive_on, Math.min(now.next, duty.shift.trips - 1), { ...own, ...room });
   };
   const { firm, board, records } = told.company;
   const duties = openDuties(board, told.me);

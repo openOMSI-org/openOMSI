@@ -71,6 +71,7 @@ pub fn marked_trips(since: u64) -> Vec<Trip> {
             line: t.line,
             tour: t.tour,
             terminus: t.terminus,
+            number: t.number,
             metres: t.metres,
             served: t.served,
             stops: t.stops,
