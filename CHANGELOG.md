@@ -1050,6 +1050,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Dedicated server: traffic follows the map's rules**: on a map that drives on the left, the server's cars turned
+  right without waiting for oncoming traffic, and many passengers waited on the wrong side of the stop. Both are put
+  right, and the server's cars now obey the map's own traffic laws and its stop signs, and use junctions set along a
+  street too.
+- **Dedicated server: traffic stops for players on foot**: the server's cars drove through other players who walked on
+  the road. They now brake for them, as in a session hosted from the game.
 - **Sounds no longer click when they stop**: a sound that is stopped while it plays fades out in a few hundredths of a
   second.
 - **Passing cars change pitch above 250 FPS too**: the Doppler effect was missing at high frame rates.
