@@ -375,6 +375,12 @@ fn blended_items(
     }
 }
 
+/// Is a clear pane of `inst` still drawn, for the frost or the wear of the glass on it?
+fn keeps_film(f: &FrameCtx, own: Option<glam::DVec3>, inst: &Instance) -> bool {
+    let worn = f.lighting.windshield_imperfections > 0.001 && own == Some(inst.origin);
+    f.with_overlays && (f.lighting.glass_frost > 0.001 || worn)
+}
+
 impl Renderer {
     /// The batches of the depth prepass and of the main pass, appended to the draw list.
     pub(crate) fn batch_draws(
@@ -406,11 +412,6 @@ impl Renderer {
                 } else {
                     simple_pane(&mat.uniform)
                 }
-        };
-        let keep_film = |inst: &Instance| {
-            f.with_overlays
-                && (f.lighting.glass_frost > 0.001
-                    || f.lighting.windshield_imperfections > 0.001 && own == Some(inst.origin))
         };
         let rain_free_set = main_set.rain_free;
         let unlit_set = UnlitSet::of(main_set, f);
@@ -553,7 +554,7 @@ impl Renderer {
                     scene,
                     keyed,
                     exclude_texture,
-                    &keep_film,
+                    &|inst| keeps_film(f, own, inst),
                     dirt,
                     look,
                     unlit_set,
