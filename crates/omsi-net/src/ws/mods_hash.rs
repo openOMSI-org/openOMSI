@@ -123,6 +123,7 @@ fn owner_root(dir: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
         .cloned()
 }
 
+/// `false` when not all of the folder can be told: a part of it makes no hash.
 fn walk_folder(
     dir: &Path,
     canon_root: Option<&Path>,
@@ -131,10 +132,10 @@ fn walk_folder(
     files: &mut BTreeMap<String, PathBuf>,
 ) -> bool {
     if depth > MAX_HASH_DEPTH {
-        return true;
+        return false;
     }
     let Some(entries) = omsi_cfg::vfs::list_dir(dir) else {
-        return true;
+        return depth == 0;
     };
     for (name, is_dir) in entries {
         let name = name.to_string_lossy();
@@ -358,6 +359,34 @@ mod tests {
         )
         .unwrap();
         assert_ne!(first, changed);
+
+        omsi_cfg::remove_content_root(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_deeper_than_the_limit_has_no_hash() {
+        let dir = std::env::temp_dir().join(format!("openomsi-moddeep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let pack = dir.join("Sceneryobjects/DeepPack");
+        let nested = |levels: usize| (0..levels).fold(pack.clone(), |p, _| p.join("d"));
+        std::fs::create_dir_all(nested(MAX_HASH_DEPTH)).unwrap();
+        std::fs::write(pack.join("a.sco"), b"alpha").unwrap();
+        omsi_cfg::add_content_root(dir.clone());
+        let hash = || folder_hash("Sceneryobjects/DeepPack", |_, _, _| None, |_, _, _, _| {});
+
+        let deepest = nested(MAX_HASH_DEPTH).join("b.dds");
+        std::fs::write(&deepest, b"one").unwrap();
+        let first = hash().unwrap();
+        std::fs::write(&deepest, b"two").unwrap();
+        assert_ne!(first, hash().unwrap());
+
+        let below = nested(MAX_HASH_DEPTH + 1);
+        std::fs::create_dir_all(&below).unwrap();
+        for content in [b"one", b"two"] {
+            std::fs::write(below.join("c.dds"), content).unwrap();
+            assert_eq!(hash(), None);
+        }
 
         omsi_cfg::remove_content_root(&dir);
         let _ = std::fs::remove_dir_all(&dir);

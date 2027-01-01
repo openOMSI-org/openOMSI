@@ -78,10 +78,12 @@ fn run_hash_worker() {
     // (both closures below reach it: one looks up, the other stores)
     let file_cache: RefCell<HashMap<(PathBuf, u64, u64), String>> = RefCell::default();
     loop {
-        let Some(folder) = with_cache(|s| s.queue.pop_front()) else {
-            with_cache(|s| s.running = false);
-            return;
-        };
+        let next = with_cache(|s| {
+            let next = s.queue.pop_front();
+            s.running = next.is_some();
+            next
+        });
+        let Some(folder) = next else { return };
         let computed = mod_folder(&folder)
             .and_then(|f| {
                 folder_hash(
