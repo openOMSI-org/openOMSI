@@ -27,6 +27,15 @@ const BRAKE_RATE: f32 = 20.0;
 /// The lowest brake factor Omsi.exe takes (0x5a145c).
 const BRAKE_MIN: f32 = 0.1;
 
+/// A burst has all its particles up to here (m); farther off, fewer.
+const BURST_FULL: f32 = 250.0;
+
+/// The share of a burst's particles set off this far from the camera: a town's fireworks
+/// put over 100 000 sparks in the air at once, most of them a pixel wide.
+fn burst_share(dist: f32) -> f32 {
+    (BURST_FULL / dist.max(1.0)).clamp(0.25, 1.0)
+}
+
 /// Where the camera is: emitters farther than their `calc_dist` send no new particles.
 static EYE: RwLock<Option<DVec3>> = RwLock::new(None);
 
@@ -183,6 +192,36 @@ impl ParticleSet {
             rng: seed | 1,
             quiet: false,
         }
+    }
+
+    /// Each emitter starts somewhere in its period: neighbours do not fire together.
+    pub fn out_of_step(mut self) -> ParticleSet {
+        // (the first numbers of seeds that differ in a low bit are the same)
+        for _ in 0..8 {
+            self.rand();
+        }
+        for i in 0..self.emitters.len() {
+            self.emitters[i].carry = (self.rand() + 1.0) * 0.5;
+        }
+        self
+    }
+
+    /// Whether an update would send anything off: a free emitter within reach of the camera
+    /// has a frequency above 0, or its burst still to come.
+    pub fn wakes(&self, origin: DVec3, rot: Mat4, value: &dyn Fn(&str) -> f32) -> bool {
+        let eye = eye();
+        self.emitters.iter().any(|e| {
+            let def = &e.def;
+            if def.attach.is_some() {
+                return false;
+            }
+            let own = origin + rot.transform_vector3(Vec3::from(def.pos)).as_dvec3();
+            if eye.is_some_and(|eye| (own - eye).length() > def.calc_dist.max(50.0) as f64) {
+                return false;
+            }
+            let timed = def.freq.0 != PsValue::Const(0.0);
+            (def.burst.is_some() && !e.burst_done && !timed) || eval(&def.freq.0, value) > 0.0
+        })
     }
 
     /// The last update left nothing in the air and no emitter could send anything off.
@@ -370,7 +409,8 @@ impl ParticleSet {
             }
             if let Some(b) = &def.burst {
                 for s in &burst_sources {
-                    let count = self.draw(b, value).round().max(0.0) as usize;
+                    let share = eye.map_or(1.0, |e| burst_share((s.0 - e).length() as f32));
+                    let count = (self.draw(b, value) * share).round().max(0.0) as usize;
                     spawn.extend(std::iter::repeat(*s).take(count));
                 }
             }
@@ -660,12 +700,38 @@ mod tests {
         }
         assert_eq!(s.particles().count(), 0, "nothing goes off at the start");
         assert!(s.quiet());
+        assert!(!s.wakes(DVec3::ZERO, Mat4::IDENTITY, &|_| 0.0));
+        assert!(s.wakes(DVec3::ZERO, Mat4::IDENTITY, &|_| 2.0));
         s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 2.0);
         assert!(!s.quiet(), "a particle is on its way");
         for _ in 0..39 {
             s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 2.0);
         }
         assert_eq!(s.particles().count(), 2);
+    }
+
+    #[test]
+    fn a_far_burst_has_fewer_particles() {
+        assert_eq!(burst_share(0.0), 1.0);
+        assert_eq!(burst_share(250.0), 1.0);
+        assert_eq!(burst_share(500.0), 0.5);
+        assert_eq!(burst_share(5000.0), 0.25);
+    }
+
+    #[test]
+    fn sets_out_of_step_do_not_fire_together() {
+        let first = |seed| {
+            let mut p = smoke(0.0);
+            p.freq.0 = PsValue::Const(0.5);
+            let mut s = ParticleSet::new(vec![p], seed).out_of_step();
+            (1..200)
+                .find(|_| {
+                    s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 0.0);
+                    s.particles().count() > 0
+                })
+                .unwrap()
+        };
+        assert_ne!(first(3), first(4));
     }
 
     #[test]

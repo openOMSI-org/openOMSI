@@ -314,20 +314,16 @@ impl World {
                 continue;
             }
             if !ot.model.smokes.is_empty() || !ot.model.particle_emitters.is_empty() {
-                let set = omsi_sim::particles::ParticleSet::new(
-                    ot.model.particle_systems(),
-                    (o.id as u64) ^ 0x51ed_2701,
-                );
-                self.particle_objects
-                    .lock()
-                    .entry(key)
-                    .or_default()
-                    .push(ParticleObject::new(o.id, pos, xf, set));
+                let defs = ot.model.particle_systems();
+                let (po, names) = ParticleObject::placed(o.id, pos, xf, defs);
+                self.particle_sleepers.lock().push((key, po));
                 // (its emitters read the variables of the scripted object of the same id)
-                self.scripted
-                    .lock()
-                    .inbox
-                    .push(omsi_sim::scenery::SceneryChange::Watch(o.id));
+                if !names.is_empty() {
+                    self.scripted
+                        .lock()
+                        .inbox
+                        .push(omsi_sim::scenery::SceneryChange::Watch(o.id, names));
+                }
             }
             // Stock junctions carry a light program even where the map places no signals.
             // Use the map-wide index so lamps on an unloaded neighbouring tile still count.
