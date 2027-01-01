@@ -5692,3 +5692,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Un administrador de este servidor rechazó tu autobús ({name}): los demás ven otro en su lugar"
 "Keep cursor at steering point": "Mantener el cursor en el punto de giro"
 "When mouse steering ends": "Al desactivar la conducción con ratón"
+"Minimise window": "Minimizar la ventana"
+"Maximise or restore window": "Maximizar o restaurar la ventana"

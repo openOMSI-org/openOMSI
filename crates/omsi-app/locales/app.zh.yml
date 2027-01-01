@@ -5691,3 +5691,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "此服务器的管理员拒绝了你的公交车（{name}）：其他人看到的是另一辆"
 "Keep cursor at steering point": "将光标留在转向位置"
 "When mouse steering ends": "关闭鼠标转向时"
+"Minimise window": "最小化窗口"
+"Maximise or restore window": "最大化或还原窗口"

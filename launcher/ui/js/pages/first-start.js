@@ -3,7 +3,7 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import { S, set, toast, remember, useStore } from '../store.js';
 import { t } from '../i18n.js';
-import { call } from '../api.js';
+import { call, ownWindow, inTauri } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Notice, Select, Spinner } from '../ui.js';
 import { cached, curBus, loadContent, mapName, saveSettings, start } from '../data.js';
@@ -148,10 +148,11 @@ export function FirstStart() {
   const title = step === 0 ? 'Welcome to openOMSI' : last ? 'All set!' : QUESTIONS[step - 1][1];
   const ready = !setup.busy && setup.plans && reports !== 'ask';
   const canDrive = ready && s.maps?.length > 0 && s.vehicles?.length > 0 && !!curBus();
-  return html`<div class="fs">
+  return html`<div class=${'fs' + (inTauri ? ' fs-window' : '')}>
     <main class="fs-card">
-      <div class="fs-banner"><img src="first-start.jpg" alt="" /><${PhotoCredit} class="home-credit" photo=${BANNER} /></div>
-      <header class="fs-head">
+      ${inTauri && html`<button type="button" class="fs-close" title=${t('Close')} aria-label=${t('Close')} onClick=${() => ownWindow().close()}><${Icon} name="x" size=${18} /></button>`}
+      <div class="fs-banner" data-tauri-drag-region="deep"><img src="first-start.jpg" alt="" /><${PhotoCredit} class="home-credit" photo=${BANNER} /></div>
+      <header class="fs-head" data-tauri-drag-region="deep">
         <img class="fs-logo" src="logo.svg" alt="" />
         <${Route} step=${step} />
         <div class="fs-language"><${Select} raw value=${s.settings.language} options=${(s.boot.languages || []).map((l) => [l.code, l.name])} onChange=${(language) => saveSettings({ language })} /></div>

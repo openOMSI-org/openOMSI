@@ -531,6 +531,7 @@ flags! {
     OMSI_SHADER_HOT: Text, Test, Use, "-", "Read the renderer's WGSL from this copy of a renderer crate's `src` folder (1: the source tree the game was built from), not the copy compiled in: trying shaders without a rebuild.";
     OMSI_SHADOW_FAR_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the far shadow map every frame.";
     OMSI_SHADOW_NEAR_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the near shadow map every frame.";
+    OMSI_SHADOW_SMOOTHING: Text, Switch, Once, "measured", "Who smooths the edges of shadows: own (the shaders), none (nobody, as on a graphics driver that leaves it out; to see the fault). Unset: the graphics card, or the shaders where the card does not. No effect on OpenGL (A/B).";
     OMSI_SIM_THREAD: Text, Switch, Use, "the setting", "Window: the AI traffic's, the people's and the scenery scripts' steps on a thread of their own while the picture is drawn (one frame later): 0 / false / off / no: on the main thread, anything else: on their thread, over the `sim_thread` setting (on by default, off on phones); the offscreen run ignores it.";
     OMSI_SKIN_CPU: Bool, Test, Use, "off", "Skin people on the CPU again and upload their vertices, as before the GPU skinning (A/B).";
     OMSI_SKIN_GPU: Bool, Test, Use, "off", "Skin people on the GPU even where the automatic choice keeps them on the CPU (A/B: integrated graphics, original animation).";
@@ -576,7 +577,7 @@ flags! {
     OMSI_TRACE_VARS: Text, Debug, Use, "-", "a,b,$c: the listed variables every half second of the run.";
     OMSI_TRACKIR_NATIVE: Text, Switch, Use, "on", "0 turns the native TrackIR interface off.";
     OMSI_TRAFFIC_ALL_GROUPS: Bool, Switch, Use, "off", "Let restricted AI groups (aircraft, depot fleets) drive everywhere.";
-    OMSI_TRAFFIC_STATS: Text, Debug, Use, "-", "CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end.";
+    OMSI_TRAFFIC_STATS: Text, Debug, Use, "-", "CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end (with the kerbs climbed).";
     OMSI_TRIGGER_ALL: Bool, Test, Use, "off", "Check: fire every [mouseevent] of the model and compare the variables before and after.";
     OMSI_TROLLEY_DEAD: Text, Debug, Use, "-", "Section ids of the overhead wire (comma separated) that carry no current, whatever trolley.txt says.";
     OMSI_TROLLEY_DEAD_AT: Text, Test, Use, "-", "x,y,r;...: the overhead wire the map derives within r metres of each point carries no current (a dead section between two insulators).";

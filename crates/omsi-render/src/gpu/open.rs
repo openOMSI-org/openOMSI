@@ -893,6 +893,7 @@ impl Renderer {
             None => vec![(options.msaa, false), (1, false), (1, true)],
         };
         attempts.dedup();
+        pipelines::compare::settle(device, queue);
         let mut made: Result<Renderer> = Err(anyhow!("renderer pipelines: not built"));
         let mut tried: Vec<String> = Vec::new();
         for (msaa, basic) in attempts {

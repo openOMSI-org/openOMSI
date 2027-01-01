@@ -336,7 +336,7 @@ frame by frame.
 | `OMSI_TRACE_PAX` | text | File: trace the passengers. |
 | `OMSI_TRACE_REMOTE` | text | LAN CSV: where each other player's bus is drawn every frame. |
 | `OMSI_TRACE_STEER` | text | CSV: the mouse steering frame by frame. |
-| `OMSI_TRAFFIC_STATS` | text | CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end. |
+| `OMSI_TRAFFIC_STATS` | text | CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end (with the kerbs climbed). |
 
 ### Debug views
 
@@ -602,6 +602,7 @@ comparing the two.
 | `OMSI_SERIAL_PIPELINES` | flag | Compile the renderer's pipelines one after the other on one thread, as before (A/B). |
 | `OMSI_SHADOW_FAR_EVERY_FRAME` | flag | Redraw the far shadow map every frame. |
 | `OMSI_SHADOW_NEAR_EVERY_FRAME` | flag | Redraw the near shadow map every frame. |
+| `OMSI_SHADOW_SMOOTHING` | text; unset: measured | Who smooths the edges of shadows: own (the shaders), none (nobody, as on a graphics driver that leaves it out; to see the fault). Unset: the graphics card, or the shaders where the card does not. No effect on OpenGL (A/B). |
 | `OMSI_SKIN_CPU` | flag | Skin people on the CPU again and upload their vertices, as before the GPU skinning (A/B). |
 | `OMSI_SKIN_GPU` | flag | Skin people on the GPU even where the automatic choice keeps them on the CPU (A/B: integrated graphics, original animation). |
 | `OMSI_SKY_CUBE_EVERY_FRAME` | flag | Enhanced: redraw a slice of the sky cube every frame again, not at most 60 a second (A/B). |

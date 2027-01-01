@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "इस सर्वर के एडमिन ने आपकी बस ({name}) अस्वीकार कर दी: दूसरे उसकी जगह दूसरी बस देखते हैं"
 "Keep cursor at steering point": "कर्सर को स्टीयरिंग बिंदु पर रखें"
 "When mouse steering ends": "माउस से स्टीयरिंग बंद करने पर"
+"Minimise window": "विंडो छोटी करें"
+"Maximise or restore window": "विंडो बड़ी करें या पहले जैसी करें"

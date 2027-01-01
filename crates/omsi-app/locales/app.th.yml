@@ -5693,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "ผู้ดูแลเซิร์ฟเวอร์นี้ปฏิเสธรถบัสของคุณ ({name}): ผู้เล่นอื่นเห็นคันอื่นแทน"
 "Keep cursor at steering point": "คงเคอร์เซอร์ไว้ที่จุดบังคับเลี้ยว"
 "When mouse steering ends": "เมื่อปิดการบังคับเลี้ยวด้วยเมาส์"
+"Minimise window": "ย่อหน้าต่าง"
+"Maximise or restore window": "ขยายหรือคืนขนาดหน้าต่าง"
