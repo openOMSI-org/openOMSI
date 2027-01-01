@@ -5714,6 +5714,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "偶爾產生車輛故障、事故或臨時封道，在清除前占用一條車道"
 "Minimise window": "最小化視窗"
 "Maximise or restore window": "最大化或還原視窗"
+"Conductor mode": "售票員模式"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "乘客從所有開啟的車門上車，售票員在車廂內自動收取車費，無需在駕駛室前排隊"
 "Windshield imperfections": "擋風玻璃瑕疵"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "為玩家巴士的擋風玻璃加入外觀裂紋、石子撞痕與細微刮痕；雨刷不會將其清除"
 "Dynamic map-wide passenger demand": "全地圖動態乘客需求"

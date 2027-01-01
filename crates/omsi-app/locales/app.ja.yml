@@ -5714,6 +5714,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "故障、事故、一時的な車線規制をときどき発生させ、解除されるまで車線をふさぎます"
 "Minimise window": "ウィンドウを最小化"
 "Maximise or restore window": "ウィンドウを最大化または元に戻す"
+"Conductor mode": "車掌モード"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "乗客は開いているすべてのドアから乗車し、運転席前に並ばず車内で車掌が自動的に運賃を徴収します"
 "Windshield imperfections": "フロントガラスの傷"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "プレイヤーのバスのフロントガラスに装飾的なひび割れ、飛び石跡、細かい擦り傷を追加します。ワイパーでは消えません"
 "Dynamic map-wide passenger demand": "マップ全体の動的な乗客需要"

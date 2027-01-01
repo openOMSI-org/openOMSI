@@ -5714,6 +5714,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Час від часу створює поломку, аварію або тимчасове перекриття смуги, яке блокує її до розчищення"
 "Minimise window": "Згорнути вікно"
 "Maximise or restore window": "Розгорнути або відновити вікно"
+"Conductor mode": "Режим кондуктора"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Пасажири заходять через усі відчинені двері, а кондуктор автоматично збирає оплату в салоні, без черги біля кабіни водія"
 "Windshield imperfections": "Дефекти лобового скла"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Додає косметичні тріщини, сколи від каменів і дрібні подряпини на лобове скло автобуса гравця; двірники їх не видаляють"
 "Dynamic map-wide passenger demand": "Динамічний попит пасажирів по всій карті"

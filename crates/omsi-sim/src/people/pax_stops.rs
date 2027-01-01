@@ -719,10 +719,8 @@ impl PeopleSim {
             r -= tp.stamper_prop;
         }
         // (the sale also needs the option on, `boarding` not "walk")
-        if bn.cabin.sale.is_some()
-            && r < tp.ticketbuy_prop
-            && !self.boarding.eq_ignore_ascii_case("walk")
-        {
+        let sells = bn.cabin.sale.is_some() || (self.conductor && bn.id == BusId::Player);
+        if sells && r < tp.ticketbuy_prop && !self.boarding.eq_ignore_ascii_case("walk") {
             let age = self.people[i].age;
             if let Some(t) = self.pick_ticket(age) {
                 return (TICKET_BUY, (t + 1).min(255) as u8);

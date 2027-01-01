@@ -216,6 +216,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_hide_with_pad" => s.touch_hide_with_pad,
         "touch_on_foot_hud" => s.touch_on_foot_hud,
         "rear_door_boarding" => s.rear_door_boarding,
+        "pax_conductor" => s.pax_conductor,
         "lan_player_teleport" => s.lan_player_teleport,
         "streamer_mode" => s.streamer_mode,
         "pax_stand_near_stop" => s.pax_stand_near_stop,
@@ -353,6 +354,13 @@ pub(super) fn toggle_set_more(
                 h.rear_door_boarding = on;
             }
             Some(("rear_door_boarding", bit))
+        }
+        "pax_conductor" => {
+            app.settings.pax_conductor = on;
+            if let Some(h) = app.session.humans.as_mut() {
+                h.conductor = on;
+            }
+            Some(("pax_conductor", bit))
         }
         "touch_classic_wheel" => {
             app.settings.touch_hud.classic_wheel = on;

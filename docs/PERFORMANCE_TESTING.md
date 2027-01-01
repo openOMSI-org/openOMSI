@@ -80,6 +80,13 @@ Throw the runs away and start again if one of these is not true:
 - `compare-performance.py` gives no "Comparison warnings".
 - `grep "scene drawn at" "$out"/*.log` shows the same size in every run.
 - The first line of each log names the build you meant to test.
+- The weather's own shaders were ready early in every run. The game starts with one shader for all
+  weathers and changes to the faster one for dry weather, rain or snow when a thread has made it. A
+  changed shader is not in the cache, so a short run can end before that while `main` runs on the
+  fast one. In each log, look for `the rain's shading (Enhanced) made in` and
+  `the unlit shading for Rain weather made in` (or the dry and snow ones). If they are late or
+  missing, let a longer warm-up run finish them: nothing is kept of a shader set that was not
+  finished.
 - Two runs of the *same* version are close together. If they differ more than the two versions do,
   something else is using the computer.
 

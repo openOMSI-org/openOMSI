@@ -71,7 +71,8 @@ impl PeopleSim {
     /// the rear door alone chosen, those at a doorway without an `[entry]`. Most buses give
     /// their rear doors as exits only, and the settings did nothing on them (#5480).
     pub(super) fn exits_let_in(&self, bn: &BusNow) -> Vec<usize> {
-        let wanted = self.rear_door_boarding || self.entry_doors == EntryDoors::Last;
+        let wanted =
+            self.conductor || self.rear_door_boarding || self.entry_doors == EntryDoors::Last;
         if !wanted || bn.id != BusId::Player {
             return Vec::new();
         }
@@ -160,7 +161,7 @@ impl PeopleSim {
             })
         };
         // (rear door boarding is for every door, whatever the other setting says)
-        let doors = match self.rear_door_boarding {
+        let doors = match (self.conductor && is_player) || self.rear_door_boarding {
             true => EntryDoors::AsBus,
             false => self.entry_doors,
         };
@@ -226,6 +227,7 @@ impl PeopleSim {
             .collect();
         // on the bay's path the ticket is already dealt with (see `set_task`)
         let is_buying = p.ticket == TICKET_BUY
+            && !(self.conductor && is_player)
             && !(access_point.is_some()
                 || (self.wheelchair(i) && p.seat.is_some_and(|k| bn.cabin.bay_path(k).is_some())));
         // A buyer skips the `{noticketsale}` doors only as `omsi_nearest` does (sub_625b98
@@ -290,6 +292,25 @@ impl PeopleSim {
                 entry(true)
             } else {
                 pt
+            }
+        } else if self.conductor && is_player {
+            let any_open = search_list
+                .iter()
+                .enumerate()
+                .any(|(k, pt)| pt.is_some() && open.get(k).copied().unwrap_or(false));
+            if any_open {
+                let open_flags: Vec<_> = flags.iter().map(|f| (f.0, false)).collect();
+                bn.cabin.omsi_nearest(
+                    here,
+                    &search_list,
+                    false,
+                    false,
+                    Some(&open_flags),
+                    Some(&open),
+                )
+            } else {
+                bn.cabin
+                    .omsi_nearest(here, &search_list, false, false, Some(&flags), None)
             }
         } else {
             bn.cabin

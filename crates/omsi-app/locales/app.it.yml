@@ -5715,6 +5715,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Ogni tanto genera un guasto, un incidente o una chiusura temporanea che blocca una corsia finché non viene liberata"
 "Minimise window": "Riduci a icona la finestra"
 "Maximise or restore window": "Ingrandisci o ripristina la finestra"
+"Conductor mode": "Modalità bigliettaio"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "I passeggeri salgono da tutte le porte aperte e un bigliettaio riscuote automaticamente le tariffe nell'abitacolo, senza fare fila alla cabina del conducente"
 "Windshield imperfections": "Imperfezioni del parabrezza"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Aggiunge crepe estetiche, scheggiature da pietrisco e graffi sottili al parabrezza del bus del giocatore; i tergicristalli non li rimuovono"
 "Dynamic map-wide passenger demand": "Domanda dinamica di passeggeri su tutta la mappa"

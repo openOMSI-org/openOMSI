@@ -5714,6 +5714,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Provoque parfois une panne, un accident ou une fermeture temporaire qui bloque une voie jusqu’à son dégagement"
 "Minimise window": "Réduire la fenêtre"
 "Maximise or restore window": "Agrandir ou restaurer la fenêtre"
+"Conductor mode": "Mode receveur"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Les passagers montent par toutes les portes ouvertes et un receveur encaisse les titres automatiquement dans l'habitacle, sans faire la queue à la cabine du conducteur"
 "Windshield imperfections": "Imperfections du pare-brise"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Ajoute des fissures cosmétiques, des éclats de pierre et de fines rayures sur le pare-brise du bus du joueur; les essuie-glaces ne les enlèvent pas"
 "Dynamic map-wide passenger demand": "Demande dynamique de passagers sur toute la carte"

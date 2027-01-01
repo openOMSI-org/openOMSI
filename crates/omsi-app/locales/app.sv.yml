@@ -5715,6 +5715,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Skapar då och då ett driftstopp, en olycka eller en tillfällig körfältsavstängning som blockerar ett körfält tills det är fritt"
 "Minimise window": "Minimera fönstret"
 "Maximise or restore window": "Maximera eller återställ fönstret"
+"Conductor mode": "Konduktörsläge"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Passagerare kliver på genom alla öppna dörrar och en konduktör tar betalt automatiskt i kupén, utan kö vid förarhytten"
 "Windshield imperfections": "Skavanker på vindrutan"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Lägger till kosmetiska sprickor, stenskott och fina repor på spelarbussens vindruta; torkarna tar inte bort dem"
 "Dynamic map-wide passenger demand": "Dynamisk passagerarefterfrågan på hela kartan"
