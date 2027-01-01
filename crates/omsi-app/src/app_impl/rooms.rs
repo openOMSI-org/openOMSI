@@ -90,17 +90,16 @@ impl App {
     /// The host did not answer while the game started: its tunnel may still be coming up or
     /// being replaced. Once a game, only for a session code.
     fn look_for_late_host(&mut self) {
-        let unanswered = self.net.lan.as_ref().is_some_and(|lan| {
-            lan.role == omsi_net::Role::Client
-                && lan.welcome.is_none()
-                && lan.rejected.is_some()
-                && lan.turned_away.is_none()
-        });
+        // (the code of a company's room may not even have been found)
+        let unanswered = (self.net.lan.as_ref())
+            .map_or(omsi_shared_company::room::is_kept(), |lan| {
+                lan.host_silent() && lan.rejected.is_some()
+            });
         let target = self.args.lan_join.clone().unwrap_or_default();
         if !unanswered
             || self.net.room.late_tried
             || self.net.room.busy()
-            || omsi_net::SessionCode::decode(&target).is_err()
+            || !omsi_net::official::is_code(&target)
         {
             return;
         }
@@ -132,7 +131,7 @@ impl App {
             return;
         };
         // (it answered the waiting session itself meanwhile)
-        if self.net.lan.as_ref().is_none_or(|lan| lan.connected) {
+        if self.net.lan.as_ref().is_some_and(|lan| lan.connected) {
             return;
         }
         match rx.try_recv() {

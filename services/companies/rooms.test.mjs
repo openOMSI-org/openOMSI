@@ -40,6 +40,19 @@ test("a room that is never opened, or whose host is silent or excluded, is free 
   assert.deepEqual(go("ann", "list", {}, later + OPENING_MS), []);
 });
 
+test("who will not host reserves nothing, and who cannot gives the room back", () => {
+  const go = rooms();
+  assert.deepEqual(go("bob", "enter", { hosts: false }), {});
+  assert.deepEqual(go("ann", "enter", { hosts: true }), { host: true });
+  go("bob", "close", { session: "" });
+  assert.deepEqual(go("bob", "enter", { hosts: false }), { opening: "ann" });
+  go("ann", "close", { session: "" });
+  assert.deepEqual(go("bob", "enter"), { host: true });
+  go("bob", "tell", told("s1"));
+  go("bob", "close", { session: "" });
+  assert.deepEqual(go("ann", "enter", { hosts: false }), { code: "ABCD-EFGH" });
+});
+
 test("a room goes on with its next host at once, and no other takes its place", () => {
   const go = rooms();
   go("ann", "enter");

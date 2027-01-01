@@ -623,6 +623,7 @@ pub(crate) fn make_app(args: Args) -> Result<Option<Box<App>>> {
     // (turned away by a server, or its bus did not come: said to the player, not a crash)
     if !matches!(app, Ok(Some(_))) {
         omsi_platform::diagnostics::ended("clean", None);
+        omsi_shared_company::room::leave();
     }
     app
 }

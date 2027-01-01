@@ -3,8 +3,9 @@
 
 use super::*;
 use std::path::PathBuf;
-use std::sync::MutexGuard;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
@@ -28,7 +29,7 @@ struct Keeper {
     /// The thread ends when this goes.
     tx: Sender<()>,
     thread: JoinHandle<()>,
-    goes_on: bool,
+    goes_on: Arc<AtomicBool>,
     next: Receiver<Next>,
 }
 
@@ -44,9 +45,11 @@ pub fn is_kept() -> bool {
     kept().is_some()
 }
 
-/// Whether it may host that room when its host leaves: the player has agreed to it.
+/// Whether it may host that room when its host leaves: the player has agreed to it, as of now.
 pub fn goes_on() -> bool {
-    kept().as_ref().is_some_and(|k| k.goes_on)
+    kept()
+        .as_ref()
+        .is_some_and(|k| k.goes_on.load(Ordering::Relaxed))
 }
 
 pub fn next() -> Option<Next> {
@@ -64,6 +67,13 @@ pub(super) fn agree(dir: &Path, on: bool) -> Answer {
     Ok(json!(on))
 }
 
+/// (The launcher may change the answer while the game runs; streamer mode tells no address.)
+fn may_go_on(dir: &Path) -> bool {
+    let settings = std::fs::read_to_string(dir.join("settings.cfg")).ok();
+    let settings = core::settings_from_text(settings.as_deref());
+    agreed(dir) == Some(true) && settings["streamer_mode"] != true
+}
+
 /// Until `end` or `leave`: `map` is opened, or the room there joined with the code `join`;
 /// `status` is the game's file about its session.
 pub fn keep(company: Option<&str>, map: &str, join: Option<&str>, status: Option<PathBuf>) {
@@ -71,12 +81,12 @@ pub fn keep(company: Option<&str>, map: &str, join: Option<&str>, status: Option
     let (Some(id), Some(status)) = (company.filter(|id| is_number(id)), status) else {
         return;
     };
-    let goes_on = agreed(&core::data_dir()) == Some(true);
+    let goes_on = Arc::new(AtomicBool::new(may_go_on(&core::data_dir())));
+    let now = goes_on.clone();
     let mut room = Room {
         map: map.into(),
         code: join.map(str::to_string),
         opens: join.is_none(),
-        goes_on,
         ..Default::default()
     };
     let (id, (tx, rx), (found, next)) = (id.to_string(), channel(), channel());
@@ -86,6 +96,8 @@ pub fn keep(company: Option<&str>, map: &str, join: Option<&str>, status: Option
             let dir = core::data_dir();
             loop {
                 let over = rx.recv_timeout(LOOK_EVERY) != Err(RecvTimeoutError::Timeout);
+                room.goes_on = may_go_on(&dir);
+                now.store(room.goes_on, Ordering::Relaxed);
                 let say = if over {
                     room.close()
                 } else {
@@ -143,7 +155,9 @@ struct Room {
     hosted: String,
     map: String,
     players: usize,
-    said: Option<(Instant, String)>,
+    /// How the others join the one hosted here.
+    invite: String,
+    said: Option<Instant>,
     opens: bool,
     /// What this game joins with, until it has to host itself.
     code: Option<String>,
@@ -156,9 +170,22 @@ impl Room {
     fn look(&mut self, status: &Value, now: u64, at: Instant) -> Option<Value> {
         let text = |name: &str| status[name].as_str().unwrap_or_default().to_string();
         let session = text("session");
-        if session.is_empty() || status["updated"].as_u64().is_none_or(|u| u + STALE < now) {
-            // (a big map: the room stays reserved while it loads)
-            return self.enter(self.opens, SAY_EVERY, at);
+        let old = status["updated"].as_u64().is_none_or(|u| u + STALE < now);
+        if !old && self.opens && text("role") == "none" {
+            // (it could not host: the next one may)
+            let over = self.close();
+            self.opens = false;
+            return over;
+        }
+        if session.is_empty() || old {
+            // (nobody writes the status while a map loads, and a big one takes minutes)
+            return if !self.hosted.is_empty() {
+                self.tell(at)
+            } else if self.opens {
+                self.enter(true, SAY_EVERY, at)
+            } else {
+                self.enter(self.code.is_some(), ASK_AGAIN, at)
+            };
         }
         if text("role") == "client" {
             if self.hosted.is_empty() && status["connected"] == true {
@@ -175,14 +202,20 @@ impl Room {
             return None;
         }
         self.players = status["players"].as_array().map_or(0, Vec::len) + 1;
-        let fresh = |s: &(Instant, String)| s.1 == code && at < s.0 + SAY_EVERY;
-        if self.said.as_ref().is_some_and(fresh) {
+        if code != self.invite {
+            self.said = None;
+        }
+        (self.hosted, self.map, self.invite) = (session, text("map"), code);
+        self.tell(at)
+    }
+
+    fn tell(&mut self, at: Instant) -> Option<Value> {
+        if self.said.is_some_and(|s| at < s + SAY_EVERY) {
             return None;
         }
-        (self.hosted, self.map) = (session, text("map"));
-        self.said = Some((at, code.clone()));
+        self.said = Some(at);
         Some(json!({
-            "do": "tell", "map": self.map, "code": code, "session": self.hosted,
+            "do": "tell", "map": self.map, "code": self.invite, "session": self.hosted,
             "after": self.joined, "players": self.players,
         }))
     }
@@ -195,7 +228,8 @@ impl Room {
             return None;
         }
         self.asked = Some(at);
-        Some(json!({ "do": "enter", "map": self.map }))
+        let hosts = self.opens || self.goes_on;
+        Some(json!({ "do": "enter", "map": self.map, "hosts": hosts }))
     }
 
     fn heard(&mut self, told: &Value) -> Option<Next> {
@@ -209,10 +243,15 @@ impl Room {
         Some(Next::Join(new.into()))
     }
 
-    /// With others in it the next host goes on with the room.
+    /// With others in it the next host goes on with the room. One that was never opened is no
+    /// longer reserved.
     fn close(&self) -> Option<Value> {
-        (!self.hosted.is_empty() && self.players < 2)
-            .then(|| json!({ "do": "close", "map": self.map, "session": self.hosted }))
+        let alone = if self.hosted.is_empty() {
+            self.opens
+        } else {
+            self.players < 2
+        };
+        alone.then(|| json!({ "do": "close", "map": self.map, "session": self.hosted }))
     }
 }
 
@@ -314,8 +353,72 @@ mod tests {
         assert!(room.look(&Value::Null, NOW, at).is_none());
         let again = room.look(&Value::Null, NOW, at + SAY_EVERY).unwrap();
         assert_eq!(again["do"], "enter");
+        assert_eq!(again["hosts"], true);
+        assert_eq!(room.close().unwrap()["session"], "", "given back");
         room.look(&status("host", "A1", 0), NOW, at).unwrap();
-        assert!(room.look(&Value::Null, NOW, at + SAY_EVERY * 3).is_none());
+        assert!(room.look(&Value::Null, NOW + 60, at).is_none());
+        let old = status("host", "A1", 0);
+        let said = room.look(&old, NOW + 60, at + SAY_EVERY).unwrap();
+        assert_eq!(
+            (&said["do"], &said["code"]),
+            (&json!("tell"), &json!("CODE-A1"))
+        );
+        assert!(room.look(&old, NOW + 60, at + SAY_EVERY).is_none());
+    }
+
+    #[test]
+    fn a_game_that_cannot_host_gives_the_room_back() {
+        let at = Instant::now();
+        let mut room = Room {
+            opens: true,
+            ..Default::default()
+        };
+        let failed = json!({ "role": "none", "error": "cannot host", "updated": NOW });
+        assert!(
+            room.look(&failed, NOW + 60, at).is_none(),
+            "of an earlier game"
+        );
+        let over = room.look(&failed, NOW, at).unwrap();
+        assert_eq!(
+            (&over["do"], &over["session"]),
+            (&json!("close"), &json!(""))
+        );
+        assert!(room.look(&failed, NOW, at + SAY_EVERY * 9).is_none());
+        assert!(room.close().is_none());
+    }
+
+    #[test]
+    fn a_game_that_could_not_join_at_all_asks_who_drives_there_now() {
+        let at = Instant::now();
+        let mut room = Room {
+            code: Some("OPENOMSI-ABCDEF".into()),
+            ..Default::default()
+        };
+        let failed = json!({ "role": "none", "error": "cannot join", "updated": NOW });
+        assert!(room.look(&failed, NOW, at).is_none());
+        let asks = room.look(&failed, NOW, at + ASK_AGAIN).unwrap();
+        assert_eq!(
+            (&asks["do"], &asks["hosts"]),
+            (&json!("enter"), &json!(false)),
+            "not agreed to"
+        );
+        assert_eq!(room.heard(&json!({})), None);
+        room.goes_on = true;
+        let asks = room.look(&failed, NOW, at + ASK_AGAIN * 2).unwrap();
+        assert_eq!(asks["hosts"], true);
+        assert_eq!(room.heard(&json!({ "host": true })), Some(Next::Host));
+    }
+
+    #[test]
+    fn the_answer_counts_as_it_is_now_and_not_in_streamer_mode() {
+        let dir = std::env::temp_dir().join(format!("openomsi-may-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!may_go_on(&dir));
+        agree(&dir, true).unwrap();
+        assert!(may_go_on(&dir));
+        std::fs::write(dir.join("settings.cfg"), "streamer_mode=1\n").unwrap();
+        assert!(!may_go_on(&dir));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -344,7 +447,7 @@ mod tests {
     }
 
     #[test]
-    fn a_session_hosted_later_or_over_is_not_told() {
+    fn a_session_hosted_later_is_not_told() {
         let (mut room, at) = (Room::default(), Instant::now());
         room.look(&status("host", "A1", 0), NOW, at).unwrap();
         let later = at + SAY_EVERY * 2;
@@ -352,10 +455,5 @@ mod tests {
             room.look(&status("host", "FRIENDS", 0), NOW, later)
                 .is_none()
         );
-        assert!(
-            room.look(&status("host", "A1", 0), NOW + 60, later)
-                .is_none()
-        );
-        assert!(room.look(&Value::Null, NOW, later).is_none());
     }
 }

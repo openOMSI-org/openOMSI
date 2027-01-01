@@ -6,7 +6,7 @@
 //   POST /v1/companies/<id>   {room: {do, map, ...}}        -> where its members drive together (rooms.js)
 //   Refused: {error}, with gone: true when the company does not exist or who asks is not in it
 //
-//   POST /v1/moderate         {company, do: "look" | "rename" | "remove" | "close", member, bus}, with the secret MODERATE_TOKEN (moderate.js)
+//   POST /v1/moderate         {company, do: "look" | "rename" | "remove" | "close", member, bus, duty}, with the secret MODERATE_TOKEN (moderate.js)
 //
 //   POST /v1/player           {name}                        -> {me, steam, devices, companies}
 //   POST /v1/player/code      {name}                        -> {code, until}, to type on another device
@@ -131,8 +131,9 @@ export class Company extends DurableObject {
         this.#keep(company);
       }
       const people = (list) => list.map(({ id, name, role }) => ({ id, name, role }));
-      const buses = Object.entries(company.records ?? {}).map(([id, { number, plate }]) => ({ id, number, plate }));
-      return { name: company.name, depots: company.firm.depots.map((d) => d.name), buses, members: people(company.members), waiting: people(company.waiting) };
+      const buses = company.firm.buses.map(({ id, model }) => ({ id, model: model.name, number: company.records?.[id]?.number, plate: company.records?.[id]?.plate }));
+      const duties = company.board.map(({ id, member, shift: { line, from, to } }) => ({ id, member, line, from, to }));
+      return { name: company.name, depots: company.firm.depots.map((d) => d.name), buses, duties, members: people(company.members), waiting: people(company.waiting) };
     });
     if (gone) await this.#delete();
     return r;

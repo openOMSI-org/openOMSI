@@ -97,7 +97,8 @@ people on board stayed, and some got off at their stops before the trial ended. 
 
 The address of a game in line is told to the other players, as a host's is today. A player must have agreed to
 that: the launcher asks before the first room, and a switch beside the rooms changes the answer. A game in streamer
-mode is never in line.
+mode is never in line. Whoever said no, or is in streamer mode, still joins rooms and opens one with *Open the
+company's map*, but never takes one over: without somebody else in line, the room ends with its host.
 
 A new session has its own key, so nothing secret is passed on. Bans belong to the company and come from the service.
 The change of hands does not depend on the service.

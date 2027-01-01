@@ -2,15 +2,23 @@
 
 import { Refused, sha256 } from "./logic.js";
 
-/** `member` or `bus` stands for one in it, neither for the company itself. Null: nothing is left of the company. */
-export function moderate(company, { do: what, member, bus }, number) {
+/** `member`, `bus` or `duty` stands for one in it, neither for the company itself. Null: nothing is left of the company. */
+export function moderate(company, { do: what, member, bus, duty }, number) {
   const person = [...company.members, ...company.waiting].find((m) => m.id === member);
   if (member !== undefined && !person) throw new Refused(404, "This person is not in the company");
-  if (bus !== undefined && (person || what !== "rename" || !Object.hasOwn(company.records ?? {}, bus))) throw new Refused(404, "This bus has no number or plate");
+  const coach = company.firm.buses?.find((b) => b.id === bus), record = Object.hasOwn(company.records ?? {}, bus) && company.records[bus];
+  if (bus !== undefined && (person || what !== "rename" || !(coach || record))) throw new Refused(404, "This bus is not in the company");
+  if (duty !== undefined) {
+    if (person || bus !== undefined || what !== "remove" || !company.board.some((d) => d.id === duty)) throw new Refused(404, "This shift is not on the board");
+    company.board = company.board.filter((d) => d.id !== duty);
+    return company;
+  }
   if (what === "rename") {
     if (person) person.name = `Driver ${number}`;
-    else if (bus !== undefined) Object.assign(company.records[bus], { number: "", plate: "" });
-    else {
+    else if (bus !== undefined) {
+      if (record) Object.assign(record, { number: "", plate: "" });
+      if (coach) coach.model.name = "Bus";
+    } else {
       company.name = `Company ${number}`;
       company.firm.depots.forEach((d, n) => { d.name = `Depot ${n + 1}`; });
     }

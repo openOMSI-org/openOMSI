@@ -43,7 +43,8 @@ pub struct Heirs {
     order: Vec<Option<Heir>>,
     population: Option<Population>,
     tour_seed: Option<u64>,
-    bans: Vec<BanMark>,
+    /// As the host last said them, and the time before: one may be on its way.
+    bans: [Vec<BanMark>; 2],
     said: f32,
 }
 
@@ -166,6 +167,7 @@ impl Heirs {
                         passengers: passengers == 1,
                     });
                     self.tour_seed = words.next().and_then(|w| u64::from_str_radix(w, 16).ok());
+                    self.bans[1] = std::mem::take(&mut self.bans[0]);
                 }
             }
             ("heir-ban", Role::Client) if from == 1 => {
@@ -173,8 +175,8 @@ impl Heirs {
                 let mark = words.next().and_then(|w| u32::from_str_radix(w, 16).ok());
                 if let (Some(salt), Some(mark)) = (salt, mark) {
                     let ban = BanMark { salt, mark };
-                    if self.bans.len() < BANS_MAX && !self.bans.contains(&ban) {
-                        self.bans.push(ban);
+                    if self.bans[0].len() < BANS_MAX && !self.bans[0].contains(&ban) {
+                        self.bans[0].push(ban);
                     }
                 }
             }
@@ -233,7 +235,14 @@ impl Heirs {
     /// What the old host's room had and the new one keeps.
     pub fn hand_on(&self, lan: &mut LanSession) {
         lan.tour_seed = self.tour_seed;
-        lan.inherit_bans(&self.bans);
+        lan.inherit_bans(&self.banned());
+    }
+
+    fn banned(&self) -> Vec<BanMark> {
+        let [now, before] = &self.bans;
+        let mut all = now.clone();
+        all.extend(before.iter().filter(|b| !now.contains(b)));
+        all
     }
 
     /// The place kept ready, or a new one for a game that never was in line.
@@ -409,6 +418,24 @@ mod tests {
             games.iter_mut().for_each(|g| g.step());
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn a_ban_that_was_lifted_does_not_stay_with_the_heirs() {
+        let at = std::net::SocketAddr::from(([127, 0, 0, 1], 9));
+        let mut lan =
+            LanSession::join_addr(vec![at], Some(1), "heir", WorldInfo::default()).unwrap();
+        let mut heirs = Heirs::default();
+        let mut hear = |words: &[&str]| {
+            for w in words {
+                assert!(heirs.on_command(&mut lan, 1, w, Some(2)));
+            }
+            heirs.banned().iter().map(|b| b.mark).collect::<Vec<_>>()
+        };
+        let world = "heir-world 0 0 0 1 0";
+        assert_eq!(hear(&[world, "heir-ban 1 a", "heir-ban 1 b"]), [0xa, 0xb]);
+        assert_eq!(hear(&[world, "heir-ban 1 b"]), [0xb, 0xa], "once more");
+        assert_eq!(hear(&[world, "heir-ban 1 b"]), [0xb]);
     }
 
     #[test]

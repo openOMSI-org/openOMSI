@@ -36,12 +36,14 @@ export class Rooms {
     return this.#open(members, now).map(({ map, host, code, players }) => ({ map, host, players, opening: !code }));
   }
 
-  act(by, { do: what, map, code, session, after, players }, members, now) {
+  act(by, { do: what, map, code, session, after, players, hosts }, members, now) {
     if (!is(map, /^[^\p{C}]{1,200}$/u)) throw new Refused(400, "This order cannot be read");
     const key = keyOf(map), open = this.#open(members, now), room = open.find((r) => r.key === key);
     if (what === "enter") {
       if (room?.code) return { code: room.code };
       if (room && room.host !== by) return { opening: room.host };
+      // (who will not host only asks for the code)
+      if (hosts === false) return {};
       if (!room && open.length >= MAX_ROOMS) throw new Refused(409, "This company has too many maps open");
       this.#put(key, map, by, "", "", 0, now + OPENING_MS);
       return { host: true };

@@ -49,7 +49,7 @@ names, replace one, put a person out (`remove`), or delete the whole company (`c
 
     curl https://companies.openomsi.org/v1/moderate -H "Authorization: Bearer $TOKEN" \
       -d '{"company": "<number>", "do": "look"}'        # or "rename", with "member" or "bus": "<number>" for one;
-                                                         # "remove" with "member"; "close"
+                                                         # "remove" with "member", or with "duty" for a shift; "close"
 
 Without the secret nobody can.
 

@@ -60,8 +60,8 @@ impl App {
         let step = search.tick(self.net.room.busy(), gone, || self.room_player());
         self.net.succession.lost = Some(search);
         match step {
-            Step::Wait => {}
-            Step::Host => self.take_over_room(),
+            Step::Host if willing => self.take_over_room(),
+            Step::Host | Step::Wait => {}
             Step::Join(room) => {
                 self.net.room.ready = Some(*room);
                 self.net.room.accept = true;
@@ -71,8 +71,9 @@ impl App {
 
     /// The room this game was started into ended before it was let in.
     fn replace_silent_host(&mut self) {
-        let silent = self.net.lan.as_ref().is_some_and(LanSession::host_silent);
-        let Some(next) = room::next().filter(|_| silent) else {
+        let silent = self.net.lan.as_ref().is_none_or(LanSession::host_silent);
+        let now = silent && !self.net.room.busy();
+        let Some(next) = now.then(room::next).flatten() else {
             return;
         };
         self.net.room.look_anew();

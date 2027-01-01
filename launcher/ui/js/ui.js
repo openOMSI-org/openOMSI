@@ -242,11 +242,11 @@ export function Dialog({ title, onClose, children, footer, wide, modal = false, 
   </div>`;
 }
 
-/** A question with two answers; resolves true for the first. */
+/** A question with two answers; resolves true for the first. With a `no` of its own, closing it answers null. */
 export function useConfirm() {
   const [q, setQ] = useState(null);
   const ask = (opts) => new Promise((resolve) => setQ({ ...opts, resolve }));
-  const node = q && html`<${Dialog} title=${q.title} onClose=${() => (q.resolve(false), setQ(null))} footer=${html`
+  const node = q && html`<${Dialog} title=${q.title} onClose=${() => (q.resolve(q.no ? null : false), setQ(null))} footer=${html`
       <${Button} label=${q.no || 'Cancel'} onClick=${() => (q.resolve(false), setQ(null))} />
       <${Button} kind=${q.danger ? 'danger' : 'primary'} label=${q.yes || 'OK'} onClick=${() => (q.resolve(true), setQ(null))} />`}>
     ${[].concat(q.text).map((x) => html`<p class="dim">${t(x)}</p>`)}
