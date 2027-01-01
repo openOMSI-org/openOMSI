@@ -1050,6 +1050,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   right without waiting for oncoming traffic, and many passengers waited on the wrong side of the stop. Both are put
   right, and the server's cars now obey the map's own traffic laws and its stop signs, and use junctions set along a
   street too.
+- **Dedicated server: traffic stops for players on foot**: the server's cars drove through other players who walked on
+  the road. They now brake for them, as in a session hosted from the game.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
   road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
   new look is ready.
