@@ -19,10 +19,10 @@ impl App {
             if let Some(t) = self.session.traffic.as_mut() {
                 t.time_scale = speed;
             }
-            self.tick_weather(dt * speed as f32);
+            self.tick_weather(dt * speed as f32, dt);
         } else if self.session.weather_blend.is_some() {
             // (a preset picked in the paused menu: the change goes over in real time)
-            self.tick_weather(dt);
+            self.tick_weather(dt, dt);
         }
         let daylight = omsi_sim::Daylight::compute_with_location(
             &self.clock,

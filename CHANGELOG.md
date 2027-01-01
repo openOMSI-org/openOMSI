@@ -9,8 +9,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### New and improved
 
 - **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
-  ground whitens as the snow gets deeper, and fades back as it thaws. The same goes for a weather that changes over
-  minutes. In the Vanilla graphics the snowy textures still come in one go, but only once enough snow lies.
+  ground whitens as the snow gets deeper, and the last of it fades away in half a minute instead of at once. The same
+  goes for a weather that changes over minutes. In the Vanilla graphics the snowy textures still come in one go, but only once enough snow lies.
 - **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
   when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
   nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*

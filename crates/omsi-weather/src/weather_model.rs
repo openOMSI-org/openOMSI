@@ -35,6 +35,7 @@ use crate::conditions::standing_water;
 use omsi_content::weather::Weather;
 mod observations;
 mod seed;
+mod shown_snow;
 #[cfg(test)]
 mod snow_tests;
 #[cfg(test)]
@@ -149,6 +150,7 @@ pub struct ModelRun {
     climate_stats: Option<ClimateStats>,
     climate_cache: Option<[f32; 366]>,
     at: (i32, i32, f64),
+    snow_shown: f32,
 }
 
 pub use omsi_content::weather_choice::is_natural;
@@ -191,6 +193,7 @@ impl ModelRun {
         );
         (
             ModelRun {
+                snow_shown: model.snow_wanted(),
                 model,
                 year: clock.year,
                 seed_offset,
@@ -210,8 +213,8 @@ impl ModelRun {
 
     /// Carry the model on to `clock` (started again where the map's place differs from the
     /// one it was started for, or the clock jumped back or more than a day on) and give its
-    /// weather.
-    pub fn refresh(&mut self, clock: &omsi_sim::SimClock) -> Weather {
+    /// weather. `real_secs`: the player's seconds since the last call.
+    pub fn refresh(&mut self, clock: &omsi_sim::SimClock, real_secs: f32) -> Weather {
         let s = self;
         let place = omsi_sim::daylight::place();
         let elapsed = elapsed_seconds(s.at.0, (s.at.1, s.at.2), clock);
@@ -228,11 +231,14 @@ impl ModelRun {
             s.year = clock.year;
             s.lat_deg = place.lat_deg;
             s.lon_deg = place.lon_deg;
+            s.snow_shown = s.model.snow_wanted();
         } else if elapsed > 0.0 {
             s.model.step(s.year, &place, (elapsed / 3600.0) as f32);
+            let wanted = s.model.snow_wanted();
+            s.snow_shown = shown_snow::follow(s.snow_shown, wanted, elapsed, real_secs);
         }
         s.at = (clock.year, clock.day_of_year, clock.time);
-        s.model.weather()
+        s.model.weather_under(s.snow_shown)
     }
 
     /// The sky the model shows now (for `weather_lighting`).
@@ -845,8 +851,7 @@ impl WeatherModel {
 
     /// How much of the ground and of the roads is white (0..1): each is full once `snow` and
     /// `snow_on_road` hold.
-    fn snow_lying(&self) -> (f32, f32) {
-        let ground = (self.snow_cover / WINTER_LOOK).min(1.0);
+    fn snow_lying(&self, ground: f32) -> (f32, f32) {
         let deep = smoothstep(1.0, 2.0, self.snow_depth) * (1.0 - smoothstep(0.5, 1.5, self.temp));
         let falling = smoothstep(0.15, 0.3, self.precip) * (1.0 - smoothstep(0.0, 1.0, self.temp));
         (ground, ground.min(deep.max(falling)))
@@ -855,6 +860,10 @@ impl WeatherModel {
     /// The weather as OMSI's `.owt` values (what the vehicles, the sounds, the roads and the
     /// vanilla sky go by).
     pub fn weather(&self) -> Weather {
+        self.weather_under(self.snow_wanted())
+    }
+
+    fn weather_under(&self, snow_shown: f32) -> Weather {
         let rh = self.humidity();
         let growth = (1.0 - rh.min(0.93)).powf(-0.45);
         // visibility (m): the aerosol and its growth, fog, rain or snow
@@ -900,9 +909,9 @@ impl WeatherModel {
                 255.0,
                 standing_water(self.ground_wet),
             ],
-            snow: self.snow_cover >= WINTER_LOOK,
+            snow: snow_shown >= 1.0,
             snow_on_road,
-            snow_lying: Some(self.snow_lying()),
+            snow_lying: Some(self.snow_lying(snow_shown)),
             ..Default::default()
         }
     }
@@ -1296,7 +1305,7 @@ mod run_tests {
         let mut steps = 0;
         let check = |before: &mut Before, run: &mut Option<ModelRun>, clock: &SimClock| {
             let old = before.refresh(clock);
-            let new = run.as_mut().map(|r| r.refresh(clock));
+            let new = run.as_mut().map(|r| r.refresh(clock, 1.0 / 60.0));
             assert_eq!(
                 format!("{old:?}"),
                 format!("{new:?}"),

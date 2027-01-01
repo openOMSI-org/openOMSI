@@ -491,7 +491,9 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // wet road: a surface whose texture carries [moisture] darkens under rain and starts
     // to mirror the sky, strongest where you look along it (the Fresnel sheen that makes a
     // wet street read as wet)
-    if (!DRY) {
+    // (walls and the sides of the vehicles take no snow: see `cover` below)
+    let takes_snow = n.z > 0.78 || material.extra.x > 0.5 || material.params2.z > 0.0;
+    if (!DRY && (WET || takes_snow)) {
         let outside = weather_outside_n(in.world, n, material.extra.x > 0.5, in.params2.w);
         // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
         // brush mask laid down the road; `[moisture]` paint and roads keep the whole film.
