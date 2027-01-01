@@ -277,7 +277,7 @@ fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
     exclude_texture: Option<TextureId>,
-    frost_on: bool,
+    keep_film: &dyn Fn(&Instance) -> bool,
     dirt: &DirtReach,
     look: Look,
     unlit_set: UnlitSet,
@@ -312,8 +312,8 @@ fn blended_items(
             // original, whose blend takes it out whole; drawn anyway it ran the full
             // shading over the whole windscreen for nothing - a bus's cab view had
             // three or four such screen-sized layers.
-            let keep_frost = frost_on && inst.ordered && mat.uniform.emissive[3] > 1.5;
-            if !keep_frost
+            let keep_film = inst.ordered && mat.uniform.emissive[3] > 1.5 && keep_film(inst);
+            if !keep_film
                 && mat.alpha == AlphaMode::Blend
                 && inst
                     .slot_alpha
@@ -373,6 +373,12 @@ fn blended_items(
             target.push(item);
         }
     }
+}
+
+/// Is a clear pane of `inst` still drawn, for the frost or the wear of the glass on it?
+fn keeps_film(f: &FrameCtx, own: Option<glam::DVec3>, inst: &Instance) -> bool {
+    let worn = f.lighting.windshield_imperfections > 0.001 && own == Some(inst.origin);
+    (f.with_overlays && f.lighting.glass_frost > 0.001) || ((f.with_overlays || f.xr_view) && worn)
 }
 
 impl Renderer {
@@ -548,7 +554,7 @@ impl Renderer {
                     scene,
                     keyed,
                     exclude_texture,
-                    f.with_overlays && f.lighting.glass_frost > 0.001,
+                    &|inst| keeps_film(f, own, inst),
                     dirt,
                     look,
                     unlit_set,

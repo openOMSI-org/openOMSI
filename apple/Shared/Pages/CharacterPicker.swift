@@ -64,12 +64,16 @@ struct DriverCharacterRow: View {
     @State private var open = false
 
     var body: some View {
-        let mine = DriverCharacter.all.first { $0.id == store.setting("driver_character")?.string }
-        LabeledRow("Driver's character", detail: NSLocalizedString("Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)", comment: "")) {
+        let set = store.setting("driver_character")?.string ?? ""
+        let mine = DriverCharacter.all.first { $0.id == set }
+        // (a figure file picked in the game)
+        let file = ((set as NSString).lastPathComponent as NSString).deletingPathExtension
+        let name = mine?.name ?? (file.isEmpty ? NSLocalizedString("The map's driver", comment: "") : file)
+        LabeledRow("Driver's character", detail: NSLocalizedString("Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)", comment: "")) {
             Button { open = true } label: {
                 HStack(spacing: 8) {
                     CharacterFace(character: mine).frame(height: 32).clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    Text(mine?.name ?? NSLocalizedString("The map's driver", comment: "")).font(.inter(14)).foregroundStyle(Theme.text).lineLimit(1)
+                    Text(name).font(.inter(14)).foregroundStyle(Theme.text).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 6)
@@ -79,7 +83,7 @@ struct DriverCharacterRow: View {
             }
             .buttonStyle(.padPlain)
         }
-        .sheet(isPresented: $open) { CharacterPicker(mine: mine?.id ?? "").launcherSheet(store) }
+        .sheet(isPresented: $open) { CharacterPicker(mine: set).launcherSheet(store) }
     }
 }
 

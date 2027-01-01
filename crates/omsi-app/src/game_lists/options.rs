@@ -649,6 +649,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "pax_loud" => s.pax_loud,
         "pax_school" => s.pax_school,
         "pax_questions" => s.pax_questions,
+        "pax_dynamic_demand" => s.pax_dynamic_demand,
         "pax_ride_back" => s.pax_ride_back,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
@@ -794,6 +795,7 @@ fn toggle_set_gameplay(
         | "pax_loud"
         | "pax_school"
         | "pax_questions"
+        | "pax_dynamic_demand"
         | "pax_ask_early"
         | "pax_ride_back" => toggle_set_passengers(app, id, on, bit),
         "passenger_full_bus_reaction" => {
@@ -988,11 +990,11 @@ fn toggle_set_environment_and_graphics(
             Some(("metar_sync", bit))
         }
         "snow_cover" => {
-            app.edit_weather(|w| w.snow = on);
+            app.edit_weather(|w| w.set_snow(on));
             None
         }
         "snow_road" => {
-            app.edit_weather(|w| w.snow_on_road = on);
+            app.edit_weather(|w| w.set_snow_on_road(on));
             None
         }
         "fps" => {

@@ -4919,6 +4919,22 @@
       "permission": null
     },
     {
+      "name": "traffic.add_speed_camera",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `\"fixed\"`, `\"red_light\"` or `\"custom\"`; `x`, `y` and `z` are required). A red-light camera flashes who drives over the stop line on red: one must lie within `radius` of it. The cameras go when the plugin stops.",
+      "params": [
+        {
+          "name": "spec",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "integer id, or false and the reason",
+      "multi": true,
+      "permission": "traffic_write"
+    },
+    {
       "name": "traffic.ahead",
       "group": "traffic",
       "since": "0.2.22",
@@ -5045,6 +5061,22 @@
       "permission": "traffic_write"
     },
     {
+      "name": "traffic.remove_speed_camera",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Removes a speed camera registered by this plugin.",
+      "params": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "traffic_write"
+    },
+    {
       "name": "traffic.set_density",
       "group": "traffic",
       "since": "0.2.22",
@@ -5125,6 +5157,32 @@
         }
       ],
       "returns": "vehicle id, or false and the reason",
+      "multi": true,
+      "permission": "traffic_write"
+    },
+    {
+      "name": "traffic.speed_cameras",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "The active speed cameras (native mobile cameras and plugin-registered fixed, red-light or custom cameras).",
+      "params": [],
+      "returns": "list of tables",
+      "multi": false,
+      "permission": null
+    },
+    {
+      "name": "traffic.trigger_speed_camera",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Triggers a speed camera flash and event (for custom camera types): `{id, kind, label, x, y, z, color, speed_kmh, limit_kmh, is_player, vehicle_id, count_fine}`.",
+      "params": [
+        {
+          "name": "spec",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
       "multi": true,
       "permission": "traffic_write"
     },
@@ -6865,6 +6923,23 @@
         "event"
       ],
       "doc": "The player clicked the `[mouseevent]` of a mesh of an object this script drives.",
+      "since": "0.2.22"
+    },
+    {
+      "name": "speed_camera",
+      "args": [
+        "id",
+        "kind",
+        "label",
+        "is_player",
+        "vehicle_id",
+        "speed_kmh",
+        "limit_kmh",
+        "x",
+        "y",
+        "z"
+      ],
+      "doc": "A speed camera flashed the player's bus or an AI vehicle.",
       "since": "0.2.22"
     }
   ]

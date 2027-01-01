@@ -105,13 +105,18 @@ fn off_duty(dir: &Path) -> Result<(), String> {
     }
 }
 
-fn driven(d: &OnDuty) -> Vec<Driven> {
+/// The trips that count, and the first one still to drive (from 0).
+fn driven(d: &OnDuty) -> (Vec<Driven>, usize) {
     let trips = campaign::marked_trips(d.started);
     let own = d.shift.driven(d.started, &trips);
-    own.into_iter()
-        .map(|t| Driven {
+    let places = d.shift.places(own.iter().map(|t| t.number));
+    let next = (0..).find(|k| !places.contains(&Some(*k))).unwrap_or(0);
+    let own = own.into_iter().zip(&places).filter(|(_, k)| k.is_some());
+    let trips = own
+        .map(|(t, _)| Driven {
             time: t.time,
             terminus: t.terminus.clone(),
+            number: t.number,
             metres: t.metres,
             served: t.served,
             stops: t.stops,
@@ -119,7 +124,8 @@ fn driven(d: &OnDuty) -> Vec<Driven> {
             marks: t.marks,
             ..Default::default()
         })
-        .collect()
+        .collect();
+    (trips, next)
 }
 
 /// The shifts of about `minutes` the timetable has on a line, for the board.
@@ -137,11 +143,53 @@ pub(super) fn shifts(args: &Value) -> Answer {
     Ok(json!(all))
 }
 
+const QUICK_SHOWN: usize = 5;
+
+/// The shifts nobody has that are over within `minutes`: what leaves next after `now` (seconds of
+/// the day) first, and of those that leave together the longest.
+fn quick(all: Vec<Shift>, board: &[Duty], today: &str, minutes: u32, now: f64) -> Vec<Shift> {
+    let fits = |s: &Shift| s.end - s.start <= f64::from(minutes) * 60.0;
+    let free = |s: &Shift| campaign::is_free(board, today, s);
+    let mut all: Vec<Shift> = all.into_iter().filter(|s| fits(s) && free(s)).collect();
+    let wait = |s: &Shift| (s.start - now).rem_euclid(86_400.0);
+    all.sort_by(|a, b| (wait(a).total_cmp(&wait(b))).then(b.trips.cmp(&a.trips)));
+    let mut seen = std::collections::BTreeSet::new();
+    all.retain(|s| seen.insert((s.map.clone(), s.tour.clone(), s.first)));
+    all.truncate(QUICK_SHOWN);
+    for s in &mut all {
+        s.stops.clear();
+    }
+    all
+}
+
 impl Player<'_> {
+    /// Free shifts of today for somebody who has `minutes`, on the maps installed here.
+    pub(super) fn quick(&self, id: &str, minutes: u32, now: f64) -> Answer {
+        let told = self.ask(id, None)?;
+        let read = |v: &Value| v.clone();
+        let firm: Firm = serde_json::from_value(read(&told["company"]["firm"])).map_err(err)?;
+        let board: Vec<Duty> =
+            serde_json::from_value(read(&told["company"]["board"])).map_err(err)?;
+        let (today, mut all) = (today(), Vec::new());
+        for c in &firm.contracts {
+            if !inside(&c.map) || !core::is_installed(&c.map) {
+                continue;
+            }
+            // (single trips too: two of them may be too long already)
+            for length in [minutes, 1] {
+                let found = campaign::shifts_on(&c.map, &today, &c.line, length);
+                all.extend(found.unwrap_or_default());
+            }
+        }
+        Ok(json!(quick(all, &board, &today, minutes, now)))
+    }
+
     /// The duty driven on this computer and how many of its trips are done; null without one.
     pub(super) fn on_duty(&self) -> Answer {
         Ok(match on_duty(self.dir)? {
-            Some(d) => json!({ "company": d.company, "duty": d.duty, "driven": driven(&d).len() }),
+            Some(d) => {
+                json!({ "company": d.company, "duty": d.duty, "driven": driven(&d).0.len() })
+            }
             None => Value::Null,
         })
     }
@@ -151,7 +199,9 @@ impl Player<'_> {
         let mut models = campaign::models();
         // (a big collection: some of everything, not the first makers of the alphabet)
         let step = models.len().div_ceil(MODELS_SENT).max(1);
-        models = models.into_iter().step_by(step).collect();
+        models = (models.into_iter().step_by(step))
+            .map(campaign::with_author)
+            .collect();
         let act = json!({ "do": "open_week", "home": map, "lines": lines, "models": models });
         self.ask(id, Some(act))
     }
@@ -197,7 +247,8 @@ impl Player<'_> {
             }
         };
         told["drive_on"] = json!(campaign::game_date(&kept.shift.map, &d.date).unwrap_or(d.date));
-        told["driven"] = json!(driven(&kept).len());
+        let (trips, next) = driven(&kept);
+        (told["driven"], told["next"]) = (json!(trips.len()), json!(next));
         told["lent"] = json!(kept.lent);
         Ok(told)
     }
@@ -206,7 +257,7 @@ impl Player<'_> {
         let Some(d) = on_duty(self.dir)? else {
             return Err("This trip is not there any more".into());
         };
-        let trips = driven(&d);
+        let (trips, _) = driven(&d);
         if trips.is_empty() {
             return Err("No trip was driven".into());
         }
@@ -231,5 +282,52 @@ impl Player<'_> {
             None => told["gone"] == true || !told["error"].is_string(),
         };
         if over { off_duty(self.dir) } else { Ok(()) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shift(tour: &str, first: usize, trips: u32, start: f64) -> Shift {
+        Shift {
+            tour: tour.into(),
+            first,
+            trips,
+            start,
+            end: start + 720.0 * f64::from(trips),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn twenty_minutes_are_enough_for_what_is_offered() {
+        let all = vec![
+            shift("1", 1, 2, 36_000.0),
+            shift("1", 1, 1, 36_000.0),
+            shift("2", 1, 1, 30_000.0),
+            shift("3", 1, 1, 35_000.0),
+            shift("4", 1, 1, 40_000.0),
+        ];
+        let held = Duty {
+            date: "2026-12-31".into(),
+            shift: shift("4", 1, 1, 40_000.0),
+            ..Default::default()
+        };
+        let of = |minutes| {
+            let found = quick(
+                all.clone(),
+                std::slice::from_ref(&held),
+                "2026-12-31",
+                minutes,
+                34_000.0,
+            );
+            let found = found.into_iter().map(|s| (s.tour, s.trips));
+            found.collect::<Vec<_>>()
+        };
+        let one = |tour: &str, trips| (tour.to_string(), trips);
+        assert_eq!(of(20), [one("3", 1), one("1", 1), one("2", 1)]);
+        assert_eq!(of(30), [one("3", 1), one("1", 2), one("2", 1)]);
+        assert!(of(5).is_empty());
     }
 }

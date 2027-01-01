@@ -37,6 +37,8 @@ pub struct FfInput {
     /// Where on the wheel's axis the bus's full lock lies (1: at the wheel's own end). The
     /// caller leaves it at 0: no end stop.
     pub lock_at: f32,
+    pub script_force: Option<f32>,
+    pub script_resistance: Option<f32>,
     pub dt: f32,
 }
 
@@ -630,10 +632,11 @@ pub(super) fn tuned_wheel_force(
         * 0.46
         * (std::f32::consts::TAU * f.wheel_bump_age * 6.5).cos();
     let tune = tune.clamped();
+    let resist = f.script_resistance.map_or(1.0, |r| r.clamp(0.0, 1.0));
     let mut steering = ((spring + road_align) * tune.centring * lock_assist * assist
-        + drag * tune.parking)
+        + drag * tune.parking * resist)
         * moving_steering_gain
-        + damping * tune.damping;
+        + damping * tune.damping * resist;
     // A belt- or gear-driven wheel loses the first few per cent of its force in its own
     // friction, so the last degrees of a return and the light pull of a gentle curve never
     // reach the hands. Lift every force past that by `min_force`, eased in over the first
@@ -652,7 +655,9 @@ pub(super) fn tuned_wheel_force(
     *smoothed = steering;
     let curb = f.curb_kick.clamp(-1.0, 1.0) * 0.65;
     let extra = curb + end_stop(f.lock_at, x, turning_speed);
-    let steer = if extra == 0.0 {
+    let steer = if let Some(sf) = f.script_force {
+        sf.clamp(-1.0, 1.0)
+    } else if extra == 0.0 {
         steering
     } else {
         steering + extra
@@ -660,6 +665,49 @@ pub(super) fn tuned_wheel_force(
     let micro = f.micro.clamp(-1.0, 1.0);
     (steer * k_springs.clamp(0.0, 2.0) + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
         .clamp(-1.0, 1.0)
+}
+
+/// The wheel force without the script's `FF_Force`, worked out while a script sets one.
+#[derive(Default)]
+pub(super) struct OwnForce {
+    pub(super) force: Option<f32>,
+    t: f32,
+    smooth: f32,
+}
+
+impl Controllers {
+    /// The force as it is without a script's `FF_Force`.
+    pub fn last_ff_force(&self) -> f32 {
+        self.ff_own.force.unwrap_or(self.ff_last_force)
+    }
+
+    pub(super) fn step_own_force(&mut self, f: &FfInput, on: bool) {
+        if f.script_force.is_none() {
+            self.ff_own = OwnForce {
+                force: None,
+                t: self.ff_t,
+                smooth: self.ff_smooth,
+            };
+            return;
+        }
+        if !on {
+            self.ff_own.force = Some(0.0);
+            return;
+        }
+        let (x, x0) = self.steer.as_ref().map_or((0.0, 0.0), |s| (s.1, s.2));
+        let cfg = self
+            .steer
+            .as_ref()
+            .and_then(|s| super::find_device_cfg_for(&self.cfg, self.steer_guid.as_deref(), &s.0));
+        let (k_s, k_e) = cfg.and_then(|d| d.ff_scale).unwrap_or((1.0, 1.0));
+        let tune = cfg.and_then(|d| d.ff_tune).unwrap_or_default();
+        let own = FfInput {
+            script_force: None,
+            ..*f
+        };
+        let (t, smooth) = (&mut self.ff_own.t, &mut self.ff_own.smooth);
+        self.ff_own.force = Some(tuned_wheel_force(&own, x, x0, t, smooth, k_s, k_e, &tune));
+    }
 }
 
 #[cfg(test)]

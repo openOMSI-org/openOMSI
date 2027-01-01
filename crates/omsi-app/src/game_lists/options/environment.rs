@@ -104,6 +104,27 @@ pub(super) fn option_set_environment(
             app.settings.ai_recklessness = v.round().clamp(0.0, 100.0);
             Some(("ai_recklessness", app.settings.ai_recklessness.to_string()))
         }
+        "speed_camera_chance" => {
+            app.settings.speed_camera_chance = v.round().clamp(0.0, 100.0);
+            if let Some(t) = app.session.traffic.as_mut() {
+                t.speed_cameras.mobile_chance = app.settings.speed_camera_chance / 100.0;
+            }
+            Some((
+                "speed_camera_chance",
+                app.settings.speed_camera_chance.to_string(),
+            ))
+        }
+        "speed_camera_tolerance" => {
+            app.settings.speed_camera_tolerance = v.round().clamp(-1.0, 50.0);
+            if let Some(t) = app.session.traffic.as_mut() {
+                t.speed_cameras.tolerance_kmh = (app.settings.speed_camera_tolerance >= 0.0)
+                    .then_some(app.settings.speed_camera_tolerance);
+            }
+            Some((
+                "speed_camera_tolerance",
+                app.settings.speed_camera_tolerance.to_string(),
+            ))
+        }
         "driving_motion_blur_intensity" => {
             app.settings.driving_motion_blur_intensity = v.clamp(0.0, 1.0);
             Some((
@@ -183,6 +204,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "ai_greet" => s.ai_greet,
         "ai_greet_flash" => s.ai_greet_flash,
         "ai_cyclists" => s.ai_cyclists,
+        "speed_cameras" => s.speed_cameras,
         "ai_varied_days" => s.ai_varied_days,
         "player_collisions" => s.player_collisions,
         "tyre_dust" => s.tyre_dust,
@@ -203,6 +225,8 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "notes_tickets_right" => s.notes_tickets_right,
         "notes_change" => s.notes_change,
         "window_frost" => s.window_frost,
+        "window_mist" => s.window_mist,
+        "windshield_imperfections" => s.windshield_imperfections,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
         "driving_motion_blur" => s.driving_motion_blur,
@@ -251,6 +275,13 @@ pub(super) fn toggle_set_more(
                 t.cyclists.on = on;
             }
             Some(("ai_cyclists", bit))
+        }
+        "speed_cameras" => {
+            app.settings.speed_cameras = on;
+            if let Some(t) = app.session.traffic.as_mut() {
+                t.speed_cameras.enabled = on;
+            }
+            Some(("speed_cameras", bit))
         }
         "ai_varied_days" => {
             app.settings.ai_varied_days = on;
@@ -363,6 +394,14 @@ pub(super) fn toggle_set_more(
             app.settings.window_frost = on;
             Some(("window_frost", bit))
         }
+        "window_mist" => {
+            app.settings.window_mist = on;
+            Some(("window_mist", bit))
+        }
+        "windshield_imperfections" => {
+            app.settings.windshield_imperfections = on;
+            Some(("windshield_imperfections", bit))
+        }
         "moving_tree_shadows" => {
             app.settings.moving_tree_shadows = on;
             Some(("moving_tree_shadows", bit))
@@ -402,6 +441,8 @@ pub(super) fn option_now_more(app: &App, verb: &str, arg: &str) -> Option<f32> {
             .unwrap_or(-0.01),
         "nightmap_glow" => s.nightmap_glow,
         "ai_recklessness" => s.ai_recklessness,
+        "speed_camera_chance" => s.speed_camera_chance,
+        "speed_camera_tolerance" => s.speed_camera_tolerance,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
         "vol_announce" => s.vol_announce,
         "vol_own_bus" => s.vol_own_bus,

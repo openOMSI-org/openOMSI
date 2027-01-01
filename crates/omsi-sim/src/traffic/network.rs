@@ -930,7 +930,7 @@ impl Network {
             .iter()
             .filter(|&&j| lane.no_cars || !self.lanes[j].no_cars)
             .filter_map(|&j| self.reach.get(j).copied())
-            .fold(0.0, f32::max);
+            .fold(self.beyond(i), f32::max);
         Some((lane.length() - s + onward).min(REACH_MAX))
     }
 
@@ -954,10 +954,43 @@ impl Network {
             .map_or_else(look, |d| *d.get_or_init(look))
     }
 
+    /// How much farther than its end lane `i` counts as leading: 0 but where it leaves the map.
+    pub(super) fn beyond(&self, i: usize) -> f32 {
+        let off = (self.map_tiles.as_ref()).is_some_and(|tiles| {
+            (self.tile_past_end(i)).is_some_and(|ahead| !tiles.contains(&ahead))
+        });
+        if off { OFF_THE_MAP } else { 0.0 }
+    }
+
+    /// The tile 30 m past the end of street lane `i`, if nothing goes on there.
+    fn tile_past_end(&self, i: usize) -> Option<(i32, i32)> {
+        let l = &self.lanes[i];
+        (l.kind == LaneKind::Street && l.next.is_empty())
+            .then(|| tile_at(l.end().truncate() + heading_dir(l.end_heading() as f64) * 30.0))
+    }
+
+    /// The lanes of `tiles` are all in: one without a street counts as off the map.
+    pub fn tiles_loaded(&mut self, tiles: &[(i32, i32)]) {
+        let Some(known) = &mut self.map_tiles else {
+            return;
+        };
+        let streets = self.lanes.iter().filter(|l| l.kind == LaneKind::Street);
+        let used: hashbrown::HashSet<_> = streets.filter_map(|l| l.key.map(|k| k.tile)).collect();
+        let empty = |t: &(i32, i32)| known.contains(t) && !used.contains(t);
+        let empty: Vec<_> = tiles.iter().copied().filter(empty).collect();
+        if empty.is_empty() {
+            return;
+        }
+        std::sync::Arc::make_mut(known).retain(|t| !empty.contains(t));
+        if (0..self.lanes.len()).any(|i| self.tile_past_end(i).is_some_and(|t| empty.contains(&t)))
+        {
+            self.update_reach();
+        }
+    }
+
     /// Are there lanes of the map tile `p` lies on?
     fn tile_loaded(&self, p: DVec2) -> bool {
-        let key = |v: f64| (v / omsi_map::tile_size()).floor() as i32;
-        let tile = (key(p.x), key(p.y));
+        let tile = tile_at(p);
         (self.lanes.iter()).any(|l| l.key.is_some_and(|k| k.tile == tile))
     }
 
@@ -993,7 +1026,6 @@ impl Network {
     /// `compute_reach` without the log line; returns the street lanes that lead into a dead
     /// end.
     pub(super) fn update_reach(&mut self) -> usize {
-        self.visible_end.clear();
         let n = self.lanes.len();
         // a lane closed to cars is no way on for one that is open
         let counts = |i: usize, j: usize| !self.lanes[j].no_cars || self.lanes[i].no_cars;
@@ -1010,7 +1042,7 @@ impl Network {
                 .iter()
                 .filter(|&&k| counts(j, k))
                 .map(|&k| reach[k])
-                .fold(0.0f32, f32::max);
+                .fold(self.beyond(j), f32::max);
             reach[j] = (l.length() + best).min(REACH_MAX);
             settled[j] = true;
             for &p in self.prev.get(j).map(|v| v.as_slice()).unwrap_or(&[]) {
@@ -1288,4 +1320,9 @@ impl Network {
         }
         None
     }
+}
+
+fn tile_at(p: DVec2) -> (i32, i32) {
+    let key = |v: f64| (v / omsi_map::tile_size()).floor() as i32;
+    (key(p.x), key(p.y))
 }

@@ -13,6 +13,7 @@ pub mod achievements;
 pub mod ai_list_profiles;
 pub mod ai_lists;
 pub mod campaign;
+pub mod characters;
 pub mod company;
 pub mod crash;
 pub mod depot;
@@ -44,7 +45,7 @@ pub mod storage;
 pub use graphics_levels::{GraphicsLevel, graphics_levels};
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
-use logbook::xp_of;
+use logbook::{level_of, sessions, xp_of};
 pub use settings::*;
 mod situations;
 mod trip_paths;
@@ -2780,6 +2781,8 @@ pub struct Session {
     pub cash: f64,
     pub crashes: i32,
     pub hurt: i32,
+    #[serde(default)]
+    pub speed_cameras: i32,
     pub jolts: i32,
     pub driving: f64,
     pub comfort: f64,
@@ -2804,6 +2807,7 @@ pub struct Profile {
     pub cash: f64,
     pub crashes: i32,
     pub hurt: i32,
+    pub speed_cameras: i32,
     pub rating_driving: f64,
     pub rating_comfort: f64,
     pub rating_tickets: f64,
@@ -2812,29 +2816,6 @@ pub struct Profile {
     pub records: Vec<logbook::Trip>,
     pub trips: Vec<logbook::Trip>,
     pub exists: bool,
-}
-
-fn sessions() -> Vec<Session> {
-    let dir = data_dir().join("sessions");
-    let mut out: Vec<Session> = std::fs::read_dir(&dir)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.path())
-                // (not a copy left beside its file by a game that was killed while writing)
-                .filter(|p| p.extension().is_some_and(|e| e == "json"))
-                .filter_map(|p| std::fs::read_to_string(p).ok())
-                .filter_map(|t| serde_json::from_str::<Session>(&t).ok())
-                .collect()
-        })
-        .unwrap_or_default();
-    out.sort_by(|a, b| b.time.cmp(&a.time));
-    out
-}
-
-fn level_of(xp: i64) -> (i64, i64) {
-    let level = ((xp as f64 / 250.0).sqrt().floor() as i64) + 1;
-    let next = (level * level) as i64 * 250;
-    (level, next)
 }
 
 /// Where a driver's personnel file is written: the content folder's `Drivers` (the
@@ -2958,6 +2939,7 @@ pub fn get_profile(name: &str) -> Result<Profile> {
         cash,
         crashes,
         hurt,
+        speed_cameras: logbook::camera_fines(driver.as_ref(), &mine),
         rating_driving: rating[0],
         rating_comfort: rating[1],
         rating_tickets: rating[2],

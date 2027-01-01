@@ -18,12 +18,19 @@ pub(crate) fn type_in(
     root: &std::path::Path,
     pick: u64,
 ) -> Option<Arc<HumanType>> {
+    let paths = driver_files(map_dir, root);
+    let path = paths.get((pick % paths.len().max(1) as u64) as usize)?;
+    cached_type(path)
+}
+
+/// The figure files the map's drivers are picked from.
+fn driver_files(map_dir: &std::path::Path, root: &std::path::Path) -> Vec<std::path::PathBuf> {
     let listed: Vec<std::path::PathBuf> =
         omsi_map::ailists::load_list(&map_dir.join("drivers.txt"))
             .iter()
             .map(|l| omsi_cfg::resolve_path(root, l))
             .collect();
-    let path = if listed.is_empty() {
+    if listed.is_empty() {
         let mut found: Vec<std::path::PathBuf> = Vec::new();
         for r in omsi_cfg::content_dirs("Humans") {
             for (group, is_dir) in omsi_cfg::vfs::list_dir(&r).unwrap_or_default() {
@@ -47,11 +54,11 @@ pub(crate) fn type_in(
                 .to_ascii_lowercase();
             (!n.starts_with("dbc_man04"), n)
         });
-        found.into_iter().next()?
+        found.truncate(1);
+        found
     } else {
-        listed[(pick % listed.len() as u64) as usize].clone()
-    };
-    cached_type(&path)
+        listed
+    }
 }
 
 /// The player's own figure, at the wheel and on foot, so that getting out of the bus or having
@@ -60,15 +67,49 @@ pub fn player_type(world: &crate::World) -> Option<Arc<HumanType>> {
     character::mine().or_else(|| driver_type(world, 0))
 }
 
-/// The figure another player's game names (`Pose::figure`), where this computer has it.
-pub fn named_type(root: &std::path::Path, figure: &str) -> Option<Arc<HumanType>> {
-    if let Some(id) = character::id_of(figure) {
-        return character::get(id);
+/// The figure another player's game names (`Pose::figure`), where this computer has it. One of the
+/// map's own drivers is there at once, any other file is read in the background.
+pub fn others_type(world: &crate::World, figure: &str) -> Option<Arc<HumanType>> {
+    match own_driver(&world.map_dir, &world.root, figure) {
+        Some(path) => cached_type(&path),
+        None => character::ready_figure(&world.root, figure),
     }
-    let path = omsi_cfg::resolve_path(root, figure);
-    omsi_cfg::vfs::exists(&path)
-        .then(|| cached_type(&path))
-        .flatten()
+}
+
+/// The file of `figure`, if the map's drivers are picked from it.
+fn own_driver(
+    map_dir: &std::path::Path,
+    root: &std::path::Path,
+    figure: &str,
+) -> Option<std::path::PathBuf> {
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    type Known = (PathBuf, Vec<PathBuf>, HashMap<String, Option<PathBuf>>);
+    static KNOWN: std::sync::Mutex<Option<Known>> = std::sync::Mutex::new(None);
+    const MOST: usize = 256;
+    let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if known.as_ref().is_none_or(|k| k.0 != map_dir) {
+        *known = Some((
+            map_dir.to_path_buf(),
+            driver_files(map_dir, root),
+            HashMap::new(),
+        ));
+    }
+    let (_, files, asked) = known.as_mut()?;
+    if let Some(own) = asked.get(figure) {
+        return own.clone();
+    }
+    let own = match character::id_of(figure) {
+        Some(_) => None,
+        None => character::human_file(figure)
+            .map(|rel| omsi_cfg::resolve_path(root, &rel))
+            .filter(|path| files.contains(path)),
+    };
+    if asked.len() >= MOST {
+        asked.clear();
+    }
+    asked.insert(figure.to_string(), own.clone());
+    own
 }
 
 /// A driver figure's type, read once per file.
@@ -88,4 +129,29 @@ pub fn cached_type(path: &std::path::Path) -> Option<Arc<HumanType>> {
                 .map(Arc::new)
         })
         .clone()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_driver_of_the_map_is_told_from_a_file_picked_by_hand() {
+        let root = std::env::temp_dir().join(format!("openomsi-drivers-{}", std::process::id()));
+        let map = root.join("maps/M");
+        std::fs::create_dir_all(&map).unwrap();
+        std::fs::create_dir_all(root.join("Humans/A")).unwrap();
+        for f in ["one", "two", "other"] {
+            std::fs::write(root.join(format!("Humans/A/{f}.hum")), "").unwrap();
+        }
+        std::fs::write(
+            map.join("drivers.txt"),
+            "Humans\\A\\one.hum\r\nHumans\\A\\two.hum\r\n",
+        )
+        .unwrap();
+        for _ in 0..2 {
+            let own = |f: &str| super::own_driver(&map, &root, f).is_some();
+            assert!(own("Humans/A/one.hum") && own("Humans/A/two.hum"));
+            assert!(!own("Humans/A/other.hum") && !own("../A/one.hum") && !own(""));
+        }
+        std::fs::remove_dir_all(&root).ok();
+    }
 }

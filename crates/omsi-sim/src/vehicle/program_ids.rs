@@ -51,6 +51,7 @@ pub(crate) struct ProgramIds {
     pub(super) mp3_track: Option<StrVarId>,
     /// The latched stop request and its lamp (see `stop_requested`).
     stop_request: [Option<VarId>; 2],
+    pub(super) ext: super::extended_vars::ExtendedVarIds,
 }
 
 impl ProgramIds {
@@ -86,6 +87,7 @@ impl ProgramIds {
             } else {
                 [passenger_request_var(p), None]
             },
+            ext: super::extended_vars::ExtendedVarIds::of(p),
         }
     }
 }

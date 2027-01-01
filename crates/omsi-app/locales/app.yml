@@ -9959,6 +9959,10 @@ _version: 2
   en: "Frosted windows"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again":
   en: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"
+"Misted windows":
+  en: "Misted windows"
+"In cold, wet weather the bus's windows mist over on the inside; the heating and the defroster clear them again. Off: the glass always stays clear":
+  en: "In cold, wet weather the bus's windows mist over on the inside; the heating and the defroster clear them again. Off: the glass always stays clear"
 "Flash high beams":
   en: "Flash high beams"
 "Every date (the map)":
@@ -10464,8 +10468,8 @@ _version: 2
   en: "Driver's character"
 "The map's driver":
   en: "The map's driver"
-"Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)":
-  en: "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)"
+"Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)":
+  en: "Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)"
 "Downloading the characters (about 250 MB): yours appears when they are here":
   en: "Downloading the characters (about 250 MB): yours appears when they are here"
 "Man":
@@ -11436,6 +11440,26 @@ _version: 2
   en: "Keep cursor at steering point"
 "When mouse steering ends":
   en: "When mouse steering ends"
+"Speed cameras":
+  en: "Speed cameras"
+"Some parked cars flash passing vehicles driving above the speed limit, and record catches in the driver's file":
+  en: "Some parked cars flash passing vehicles driving above the speed limit, and record catches in the driver's file"
+"Mobile speed camera chance":
+  en: "Mobile speed camera chance"
+"Share of parked cars beside the road carrying a mobile speed camera":
+  en: "Share of parked cars beside the road carrying a mobile speed camera"
+"Speed camera tolerance":
+  en: "Speed camera tolerance"
+"Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country":
+  en: "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country"
+"speed cameras":
+  en: "speed cameras"
+"Speed camera!":
+  en: "Speed camera!"
+"Speed camera: {speed} in a {limit} zone":
+  en: "Speed camera: {speed} in a {limit} zone"
+"Red-light camera!":
+  en: "Red-light camera!"
 "Random traffic incidents":
   en: "Random traffic incidents"
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears":
@@ -11444,6 +11468,14 @@ _version: 2
   en: "Minimise window"
 "Maximise or restore window":
   en: "Maximise or restore window"
+"Windshield imperfections":
+  en: "Windshield imperfections"
+"Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them":
+  en: "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them"
+"Dynamic map-wide passenger demand":
+  en: "Dynamic map-wide passenger demand"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier":
+  en: "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier"
 "Last game":
   en: "Last game"
 "No game has left a log yet.":
