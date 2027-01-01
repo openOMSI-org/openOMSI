@@ -43,6 +43,8 @@ pub struct SceneSettings {
     stop_numbers_exact: AtomicBool,
     /// The `object_complexity` setting (see `complexity`). Read as a tile is placed.
     object_complexity: AtomicU8,
+    /// The `fallen_leaves` setting. Read as a tile is prepared.
+    fallen_leaves: AtomicBool,
 }
 
 impl Default for SceneSettings {
@@ -54,6 +56,7 @@ impl Default for SceneSettings {
             snow: AtomicBool::new(false),
             stop_numbers_exact: AtomicBool::new(false),
             object_complexity: AtomicU8::new(crate::complexity::ALL),
+            fallen_leaves: AtomicBool::new(true),
         }
     }
 }
@@ -90,6 +93,14 @@ impl SceneSettings {
 
     pub fn set_object_complexity(&self, v: u8) {
         self.object_complexity.store(v, Relaxed);
+    }
+
+    pub fn fallen_leaves(&self) -> bool {
+        self.fallen_leaves.load(Relaxed)
+    }
+
+    pub fn set_fallen_leaves(&self, v: bool) {
+        self.fallen_leaves.store(v, Relaxed);
     }
 
     pub fn rain_quality(&self) -> u8 {

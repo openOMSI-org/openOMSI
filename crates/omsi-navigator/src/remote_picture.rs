@@ -62,7 +62,9 @@ fn copier() -> Option<(Sender<Readback>, Receiver<(wgpu::Buffer, RemoteFrame)>)>
         .name("navigator remote picture".into())
         .spawn(move || {
             for r in inbox {
-                let data = r.buffer.slice(..).get_mapped_range().to_vec();
+                let Some(data) = omsi_render::mapped(r.buffer.slice(..)).map(|d| d.to_vec()) else {
+                    break;
+                };
                 r.buffer.unmap();
                 if outbox
                     .send((
@@ -115,7 +117,7 @@ impl Navigator {
             return;
         };
         if r.state.load(Ordering::Acquire) == 0 {
-            let _ = device.poll(wgpu::PollType::Poll);
+            let _ = omsi_render::poll_gpu(device, wgpu::PollType::Poll);
         }
         match r.state.load(Ordering::Acquire) {
             0 => {}

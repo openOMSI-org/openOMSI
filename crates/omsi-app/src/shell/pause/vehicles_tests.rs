@@ -267,7 +267,7 @@ fn in_game_bus_preview_render_real_vehicle() {
         });
         sh.render(&renderer, &target.create_view(&Default::default()), w, h);
         let encoder = renderer.device.create_command_encoder(&Default::default());
-        let pixels = crate::shell::read_back(&renderer, encoder, &target, w, h);
+        let pixels = crate::shell::read_back(&renderer, encoder, &target, w, h).unwrap();
         image::save_buffer(
             out.join(format!("{name}.png")),
             &pixels,

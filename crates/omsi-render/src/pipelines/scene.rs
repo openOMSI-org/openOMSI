@@ -72,7 +72,7 @@ fn conservative_scene_branches(source: String) -> (String, usize) {
     let mut applied = 0;
     let patterns = [
         (
-            r#"    if (grid[base] == 0xffffffffu) {
+            r#"    if (grid[base] >= AIR_ONLY) {
         return sum;
     }
     let seen ="#,

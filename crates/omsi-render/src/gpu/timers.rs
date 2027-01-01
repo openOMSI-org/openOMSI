@@ -165,7 +165,9 @@ impl DevicePoller {
                 // for the queue's lock - a third of its time was spent spinning on it)
                 let pause = std::time::Duration::from_millis(4);
                 while !flag.load(std::sync::atomic::Ordering::Relaxed) {
-                    let _ = device.poll(wgpu::PollType::Poll);
+                    if crate::poll_gpu(&device, wgpu::PollType::Poll).is_err() {
+                        break;
+                    }
                     std::thread::sleep(pause);
                 }
             })
@@ -270,8 +272,7 @@ impl GpuTimers {
         }
         let n = t.pending.len() * 2;
         let mut shadow_ms = None;
-        {
-            let view = t.read.slice(0..n as u64 * 8).get_mapped_range();
+        if let Some(view) = crate::mapped(t.read.slice(0..n as u64 * 8)) {
             let stamps: &[u64] = bytemuck::cast_slice(&view[..n * 8]);
             // The passes in the order the GPU finished them, each counted from where the one
             // before it ended (the untimed passes in between go to the next timed one). A
@@ -321,7 +322,7 @@ impl GpuTimers {
                 e.1 += 1;
             }
         }
-        t.read.unmap();
+        crate::unmap(&t.read);
         if let Some(ms) = shadow_ms {
             t.shadow_budget.sample(ms);
         }

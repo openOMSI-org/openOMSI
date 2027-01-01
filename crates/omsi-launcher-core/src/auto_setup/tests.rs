@@ -167,6 +167,7 @@ fn each_style_sets_its_own_world() {
     assert_eq!(of(Omsi), [false; 7]);
     assert_eq!(Omsi.settings()["ai_cyclists"], false);
     assert_eq!(Omsi.settings()["cold_breath"], false);
+    assert_eq!(Omsi.settings()["fallen_leaves"], false);
     assert_eq!(Realistic.settings()["ai_cyclists"], true);
     assert_eq!(of(Realistic), [false, true, true, true, true, true, true]);
 }

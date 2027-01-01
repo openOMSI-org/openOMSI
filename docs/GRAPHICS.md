@@ -303,6 +303,16 @@ dark. A damp road darkens before it starts to shine.
 *Off*. It hides the vehicles' non-glowing smoke particles only. Scenery smoke, glowing effects
 and spray keep their own settings. It works at once.
 
+### Fireworks
+
+**Fireworks** (`fireworks`): *Automatic*, *All*, *Fewer sparks* or *Off*. It is about the rockets of a
+map's festive nights only: an object counts as fireworks when one of its glowing particle
+emitters sets a burst off from the particles of another. Chimneys, fountains and flames are left
+alone, and the bangs are heard in every case. All the fireworks of a map share a ceiling on the
+particles in the air, 30 000 with *All* and 8 000 with *Fewer sparks*; as the sky fills, the far bursts
+get thinner first. *Automatic* is *All* in Enhanced on a computer and *Fewer sparks* otherwise. *Off*
+updates and draws none of them. It works at once.
+
 ### Snow
 
 **Built-up snow on roads and roofs** (`road_snow`, off by default, not in Vanilla): while it

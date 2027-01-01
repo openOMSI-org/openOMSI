@@ -15,6 +15,8 @@ pub(crate) use auxiliary::{
 
 #[cfg(test)]
 mod isolation_tests;
+#[cfg(test)]
+mod lost_tests;
 
 pub use fallbacks::*;
 pub use open::*;
@@ -648,24 +650,53 @@ pub(crate) fn material_layout_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
 pub fn wait_gpu(
     device: &wgpu::Device,
     submission: Option<wgpu::SubmissionIndex>,
-) -> Result<(), wgpu::PollError> {
-    if !gl_backend() {
-        return device
-            .poll(wgpu::PollType::Wait {
-                submission_index: submission,
-                timeout: None,
-            })
-            .map(|_| ());
-    }
+) -> Result<(), GpuPollError> {
+    let timeout = gl_backend().then_some(GL_WAIT_SLICE);
     loop {
-        match device.poll(wgpu::PollType::Wait {
-            submission_index: submission.clone(),
-            timeout: Some(GL_WAIT_SLICE),
-        }) {
-            Err(wgpu::PollError::Timeout) => std::thread::yield_now(),
+        match poll_gpu(
+            device,
+            wgpu::PollType::Wait {
+                submission_index: submission.clone(),
+                timeout,
+            },
+        ) {
+            Err(GpuPollError::Wait(wgpu::PollError::Timeout)) if timeout.is_some() => {
+                std::thread::yield_now()
+            }
             r => return r.map(|_| ()),
         }
     }
+}
+
+#[derive(Debug)]
+pub enum GpuPollError {
+    Wait(wgpu::PollError),
+    /// wgpu gave up: the device was lost.
+    Lost,
+}
+
+/// `Device::poll`, which ends the program when it finds the device lost: that is an error here,
+/// so that the game can save the session and start again.
+pub fn poll_gpu(
+    device: &wgpu::Device,
+    how: wgpu::PollType,
+) -> Result<wgpu::PollStatus, GpuPollError> {
+    match crate::catch(|| device.poll(how)) {
+        Some(r) => r.map_err(GpuPollError::Wait),
+        None => Err(GpuPollError::Lost),
+    }
+}
+
+/// The bytes of a mapped buffer, None where the device was lost since it was mapped (another
+/// thread can find that out at any moment, and wgpu then takes every buffer away).
+pub fn mapped(slice: wgpu::BufferSlice<'_>) -> Option<wgpu::BufferView> {
+    crate::catch(|| slice.get_mapped_range())
+}
+
+/// Ends the mapping of a buffer read with [`mapped`]. Where that gave None, wgpu still counts
+/// the bytes as being read, and its own `unmap` ends the program over it.
+pub fn unmap(buffer: &wgpu::Buffer) {
+    crate::catch(|| buffer.unmap());
 }
 
 /// The longest a single wait for the GPU holds the GL context (see [`wait_gpu`]).
@@ -696,7 +727,7 @@ impl Renderer {
     /// timetable's preloading) held all of it until the first frame.
     pub fn flush_uploads(&self) {
         self.queue.submit([]);
-        let _ = self.device.poll(wgpu::PollType::Poll);
+        let _ = poll_gpu(&self.device, wgpu::PollType::Poll);
     }
 
     /// Whether the card ran out of memory since the last call (the game then keeps fewer
