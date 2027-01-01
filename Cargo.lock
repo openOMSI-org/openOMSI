@@ -3904,7 +3904,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "omsi-campaign",
  "omsi-cfg",
  "omsi-company",
@@ -4227,7 +4227,7 @@ dependencies = [
 name = "omsi-relay"
 version = "0.1.0"
 dependencies = [
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "ring",
  "socket2",
  "tokio",
@@ -4399,7 +4399,7 @@ name = "omsi-shared-company"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "omsi-cfg",
  "omsi-launcher-core",
  "ring",
@@ -4476,7 +4476,7 @@ dependencies = [
  "cbc",
  "clap",
  "flate2",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "libc",
  "lzma-rs",
  "num-bigint",
