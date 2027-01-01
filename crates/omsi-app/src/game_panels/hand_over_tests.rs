@@ -198,3 +198,17 @@ fn the_questions_speak_the_games_language() {
         }
     });
 }
+
+#[test]
+fn ai_swap_helpers_guard_against_missing_traffic_and_lan_clients() {
+    let mut a = app();
+    assert!(!has_switchable_ai_bus(&a));
+    assert!(ai_wheel_floor(&mut a, 7).is_none());
+    assert!(!click_driver(&mut a));
+    let mut lan = omsi_net::LanSession::host(0, "host", Default::default(), false).unwrap();
+    lan.role = omsi_net::Role::Client;
+    a.net.lan = Some(lan);
+    assert!(!has_switchable_ai_bus(&a));
+    assert!(ai_wheel_floor(&mut a, 7).is_none());
+    assert!(!click_driver(&mut a));
+}

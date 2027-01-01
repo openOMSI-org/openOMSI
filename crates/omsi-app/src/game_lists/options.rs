@@ -960,11 +960,7 @@ fn toggle_set_gameplay(
                 .as_mut()
                 .filter(|l| l.role == omsi_net::Role::Host)
             {
-                l.clock_speed = if on {
-                    1.0
-                } else {
-                    app.settings.time_speed.clamp(1.0, 30.0)
-                };
+                l.set_clock_speed(on, app.settings.time_speed);
             }
             app.sync_real_time();
             Some(("time_sync", bit))

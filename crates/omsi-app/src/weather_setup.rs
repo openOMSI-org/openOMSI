@@ -191,10 +191,21 @@ pub(crate) fn load_weather_run(
     // no weather chosen, or `natural`: the physical model (weather_model.rs)
     if crate::weather_model::is_natural(args.weather.as_deref()) {
         let (climate_stats, climate_cache) = load_map_climate(args);
-        let (run, w) = crate::weather_model::ModelRun::start(
+        let seed = match args.weather_seed.as_deref() {
+            None => 0,
+            Some(raw) => match omsi_weather::weather_model::parse_seed(raw) {
+                Some(s) => s,
+                None => {
+                    log::warn!("invalid --weather-seed {raw:?}; using default seed 0");
+                    0
+                }
+            },
+        };
+        let (run, w) = crate::weather_model::ModelRun::start_with_seed(
             &crate::situation::start_clock(args),
             &climate_stats,
             &climate_cache,
+            seed,
         );
         omsi_sim::host::set_ambient_weather(w.temp.0, w.temp.1);
         crate::weather_setup::publish_page_weather(&w);
@@ -640,6 +651,12 @@ pub(crate) fn vanilla_sky(
     }
 }
 
+pub(crate) fn model_overcast(deck: f32) -> f32 {
+    let deck = deck.clamp(0.0, 1.0);
+    let t = ((deck - 0.15) / 0.70).clamp(0.0, 1.0);
+    deck * t * t * (3.0 - 2.0 * t)
+}
+
 /// The renderer's lighting for this weather at this moment: the daylight, then what the
 /// cloud cover, the rain and the snow make of it.
 pub(crate) fn weather_lighting(
@@ -725,7 +742,7 @@ pub(crate) fn weather_lighting(
         if sky.look.clouds {
             lighting.cloud_density = m.cumulus.max(m.deck * 0.95);
         }
-        lighting.overcast = m.deck;
+        lighting.overcast = model_overcast(m.deck);
         lighting.sun_intensity = 1.0 - closed;
         lighting.veil = m.veil;
         lighting.air = Some([m.haze, m.angstrom, m.aerosol_height]);

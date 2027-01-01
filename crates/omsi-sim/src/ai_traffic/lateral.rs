@@ -643,6 +643,11 @@ impl TrafficSim {
                     }
                     c.length = c.length.min((left - c.wait * hyp.speed) * 0.85).max(8.0);
                 }
+                if let (Some(room), Some(c)) = (self.incident_room(i), hyp.change)
+                    && c.wait * hyp.speed + c.length * 0.4 > room
+                {
+                    hyp.start_bypass(&self.net, to, dir);
+                }
             }
             ChangeKind::Required(Need::TurnLane) => {
                 hyp.turn_wish = dir;
