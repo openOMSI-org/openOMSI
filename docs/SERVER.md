@@ -659,6 +659,9 @@ The address is the one a proxy or tunnel on this machine forwards: the last `X-F
 
 With Cloudflare's proxy in front of a proxy of yours, the last `X-Forwarded-For` is a Cloudflare edge, and players would share a few addresses (16 connections each at most). Set `gateway_proxy_header = cf-connecting-ip` then, and only then.
 
+The web port serves `max_players` players and 16 requests at once, and answers `503` to more. Four further places are for requests made on this machine itself, through no proxy or tunnel, so a tool there still reads `/status` and the admin API. Of one address, at most 8 WebSockets may wait longer than two minutes without their player being in the session.
+A request whose header lines are longer than 16 KB is answered `431`.
+
 The same gateway and tunnel also open for a player hosting by code. A joining game that cannot reach the code's addresses joins through the tunnel.
 
 ## Running as a service
