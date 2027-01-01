@@ -3,6 +3,7 @@
 
 use super::*;
 use omsi_launcher_lib::campaign::{self, Duty, Firm, Shared, Shift, map_key};
+use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
@@ -55,6 +56,8 @@ pub(super) struct Seen {
     pub(super) on: Option<(String, usize)>,
     /// What a shift can be driven with: the company's number, the bus's and what it is called.
     pub(super) buses: Vec<(String, String, String)>,
+    /// The newest note in the logbook of each, by the bus.
+    pub(super) notes: BTreeMap<String, String>,
     pub(super) new: Vec<notices::Notice>,
     pub(super) wrong: Option<String>,
 }
@@ -260,6 +263,12 @@ impl Shifts {
                     .map_or_else(|| tr("The bus you are in", &[]), |b| b.2.clone()),
                 button: Some((tr("Change", &[]), "shift bus".into())),
             });
+            let note = self.chosen().and_then(|b| self.seen.notes.get(&b.1));
+            rows.extend(note.map(|text| Row {
+                name: tr("Logbook", &[]),
+                detail: text.clone(),
+                button: None,
+            }));
         }
         for (id, company, d) in &self.seen.duties {
             let s = &d.shift;
@@ -492,6 +501,10 @@ impl Player<'_> {
                     let mine = mine.map(|d| (id.clone(), name.to_string(), d));
                     seen.duties.extend(mine);
                     seen.buses.extend(buses_of(&told, &id, name));
+                    let records = told["company"]["records"].as_object().into_iter().flatten();
+                    seen.notes.extend(records.filter_map(|(bus, r)| {
+                        Some((bus.clone(), r["notes"][0]["text"].as_str()?.to_string()))
+                    }));
                 }
                 Err(why) if joined(self.dir)?.iter().any(|j| j.id == id) => seen.wrong = Some(why),
                 // (it is gone, and its shifts with it)

@@ -13,6 +13,9 @@ import { OfficePage, TABS } from './career-office.js';
 import { Board } from './shared-board.js';
 import { News, Notices, seen } from './shared-news.js';
 import { Report } from './shared-report.js';
+import { Logbook } from './shared-logbook.js';
+import { Profile } from './shared-profile.js';
+import { Results } from './shared-results.js';
 import { roleChoices, newCode, officeOpen, orderOf, roleMay, outWith } from '../shared-company-model.js';
 
 const ROLES = { director: 'Director', dispatcher: 'Planner', workshop: 'Mechanic', driver: 'Driver', trainee: 'Trainee' };
@@ -84,15 +87,16 @@ function Detail({ told, act, onTold }) {
   const [tab, setTab] = useState('board');
   const c = told.company;
   const role = c.members.find((m) => m.id === told.me)?.role;
-  const desk = { shared: true, record: (bus) => c.records?.[bus] || {}, out: (bus) => c.members.find((m) => m.id === outWith(c.board, bus)?.member)?.name, may: (op) => roleMay(role, op), act: (op, args) => act(orderOf(op, args)) };
+  const desk = { shared: true, record: (bus) => c.records?.[bus] || {}, out: (bus) => c.members.find((m) => m.id === outWith(c.board, bus)?.member)?.name, may: (op) => roleMay(role, op), log: (b) => html`<${Logbook} told=${told} act=${act} bus=${b.id} name=${b.model.name} />`, act: (op, args) => act(orderOf(op, args)) };
   countIn(told.prices);
   const view = { prices: told.prices, career: { firm: c.firm, money: c.money, ledger: c.ledger, date: told.today, map: '', chapter: 6 } };
   return html`<div class="stack career shared-office">
-    <div class="row wrap"><h2 class="grow ellipsis" style="margin:0">${c.name}</h2>${c.members.length > 1 && html`<${Report} told=${told} name=${c.name} />`}<span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></div>
+    <${Profile} told=${told} act=${act} role=${role}><span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></${Profile}>
     ${!officeOpen(c, told.today) && roleMay(role, 'plan') && html`<${OpenOffice} told=${told} onTold=${onTold} />`}
-    <${Tabs} value=${tab} options=${[['board', 'Board'], ['news', 'News'], ['members', 'Members'], ...TABS]} onChange=${setTab} />
+    <${Tabs} value=${tab} options=${[['board', 'Board'], ['news', 'News'], ['results', 'Results'], ['members', 'Members'], ...TABS]} onChange=${setTab} />
     ${tab === 'board' ? html`<${Board} told=${told} act=${act} onTold=${onTold} role=${role} />`
       : tab === 'news' ? html`<${News} told=${told} act=${act} role=${role} roles=${ROLES} />`
+      : tab === 'results' ? html`<${Results} told=${told} act=${act} role=${role} />`
       : tab === 'members' ? html`<${Members} told=${told} act=${act} />`
       : html`<${OfficePage} tab=${tab} view=${view} desk=${desk} />`}
   </div>`;

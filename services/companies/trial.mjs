@@ -82,6 +82,15 @@ assert.match((await ann.order(at, { do: "fly" })).error, /cannot be read/);
 
 assert.match((await cid.order(at, { do: "join", name: "ANN", invitation: "" })).error, /name/, "nobody passes for Ann");
 
+const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+assert.match((await ann.order(at, { do: "logo", logo: "PHN2Zz4=" })).error, /PNG/, "no other kind of file");
+const shown = (await ann.order(at, { do: "logo", logo: pixel })).company;
+assert.deepEqual([shown.logo, shown.logo_no], ["", 1], "told apart from the company, which is asked for often");
+assert.equal((await bob.send(at, { logo: true })).logo, pixel);
+assert.deepEqual([(await cid.send(at, { logo: true })).status, (await cid.send(at, { logo: true })).gone], [403, true], "who waits sees no picture");
+assert.match((await bob.order(at, { do: "share", percent: 80 })).error, /role/);
+assert.equal((await ann.order(at, { do: "share", percent: 40 })).company.share, 40);
+
 const room = (who, what) => who.send(at, { room: { map: "maps/Town/global.cfg", ...what } });
 assert.deepEqual(await room(ann, { do: "enter" }), { status: 200, host: true });
 assert.equal((await room(bob, { do: "enter" })).opening, (await ann.send(at, {})).rooms[0].host);

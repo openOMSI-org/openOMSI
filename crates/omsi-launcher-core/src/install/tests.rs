@@ -2,6 +2,7 @@ use super::*;
 
 mod reinstall_off;
 mod replaced_stack;
+mod seven_zip;
 
 fn entries(names: &[&str]) -> Vec<Entry> {
     names

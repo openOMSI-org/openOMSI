@@ -135,7 +135,7 @@ private struct CompanyDetail: View {
             HStack(spacing: 16) {
                 CompanyLogo(logo: c.logo, color: c.color, size: 88)
                 VStack(alignment: .leading, spacing: 8) {
-                    Button { chooseLogo() } label: { Label("Choose a picture...", systemImage: "photo") }.buttonStyle(.launcher(.plain, small: true))
+                    Button { m.pickLogo(store) { logo($0) } } label: { Label("Choose a picture...", systemImage: "photo") }.buttonStyle(.launcher(.plain, small: true))
                     if c.logo != nil { Button { logo(nil) } label: { Label("Remove the picture", systemImage: "trash") }.buttonStyle(.launcher(.plain, small: true)) }
                 }
             }
@@ -283,23 +283,6 @@ private struct CompanyDetail: View {
         Task {
             _ = await store.ask(JSON.self, "company_logo", ["id": c.id, "logo": png ?? NSNull()])
             m.loadCompanies(store)
-        }
-    }
-
-    private func chooseLogo() {
-        Platform.pick(folder: false, types: ["png", "jpg", "jpeg", "heic", "webp"]) { url in
-            guard let url else { return }
-            let path = Platform.importForInstall(url)
-            defer { url.stopAccessingSecurityScopedResource() }
-            guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)), let image = CGImage.of(data) else {
-                store.say(String(localized: "This file is not a picture the launcher can read."), error: true)
-                return
-            }
-            guard let png = m.logo(image) else {
-                store.say(String(localized: "This picture is too detailed for a logo. Try a simpler one."), error: true)
-                return
-            }
-            logo(png)
         }
     }
 
