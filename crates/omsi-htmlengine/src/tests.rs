@@ -1317,10 +1317,7 @@ fn a_list_that_holds_itself_still_has_a_text() {
     let mut r = EngineRenderer::new(16, 16, "<body><p id=n></p>");
     r.js.run("var a = [1]; a.push(a); document.getElementById('n').textContent = ('' + a).length;")
         .unwrap();
-    assert_eq!(
-        r.text_of("n"),
-        Some((2 * (DEPTH_LIMIT + 1)).to_string())
-    );
+    assert_eq!(r.text_of("n"), Some((2 * (DEPTH_LIMIT + 1)).to_string()));
 }
 
 #[test]
