@@ -51,7 +51,7 @@ const KEEP: Duration = Duration::from_secs(120);
 /// One that could not be read is tried again after this long.
 pub const RETRY: Duration = Duration::from_secs(60);
 /// A paint the bus did not have is looked for again after this long: it may have been installed.
-const LOOK_AGAIN: Duration = Duration::from_secs(10);
+const LOOK_AGAIN: Duration = Duration::from_secs(120);
 
 /// The parts coupled behind a bus, each with whether it is turned round.
 type Rear = Vec<(Arc<VehicleType>, bool)>;
@@ -262,21 +262,23 @@ fn look_for_paint(root: &Path, path: &Path, bus: &mut Bus, name: &str) -> bool {
         .name("remote-paint".into())
         .spawn(move || {
             let again = read(&root, &path, &name);
+            let found = matches!(&again, State::Ready(new) if paint_of(&new.ty, &name).is_some());
             let mut g = BUSES.lock().unwrap_or_else(|e| e.into_inner());
             let map = g.get_or_insert_with(HashMap::new);
-            match (again, map.get_mut(&path)) {
-                (State::Ready(new), _) if paint_of(&new.ty, &name).is_some() => {
-                    map.insert(path, State::Ready(new));
-                }
-                (_, Some(State::Ready(bus))) => {
+            let spare = if found {
+                map.insert(path, again)
+            } else {
+                if let Some(State::Ready(bus)) = map.get_mut(&path) {
                     let now = Some(Instant::now());
                     bus.listed = now;
                     // (what was read ahead is the bus without a paint)
                     bus.paints.insert(None, now);
                 }
-                _ => {}
-            }
+                Some(again)
+            };
             drop(g);
+            // (freeing a bus takes a while, and the frame waits for the lock)
+            drop(spare);
             READING.fetch_sub(1, Ordering::AcqRel);
             READY.fetch_add(1, Ordering::AcqRel);
         });
@@ -380,7 +382,7 @@ fn read(root: &Path, path: &Path, paint: &str) -> State {
         reads,
         at: now,
         paints: HashMap::from([(scheme, Some(now))]),
-        listed: Some(t0),
+        listed: Some(now),
     })
 }
 

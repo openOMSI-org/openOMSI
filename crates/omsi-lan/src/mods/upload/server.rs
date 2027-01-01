@@ -236,7 +236,6 @@ impl Incoming {
         if crate::mods::vehicles::word_on(&m.fingerprint()) == Some(false) {
             return Ok(Err(says::REFUSED.into()));
         }
-        crate::mods::vehicles::tidy_unused();
         // (the kept offer and lease are held against the kept lists' budget for the
         // connection's life; the body's own hold above is given back when this returns)
         let Some(held) = kept_lists().hold(m.memory()) else {
@@ -244,6 +243,8 @@ impl Incoming {
         };
         self.held = Some(held);
         self.lease = Some(crate::mods::vehicles::lease(&m));
+        // (after the lease: an upload taken up again keeps the files it had sent)
+        crate::mods::vehicles::tidy_unused();
         // (what the server has itself in the same version - a stock bus, a pack installed
         // here - is taken from its own files, not sent)
         let adopted = crate::mods::vehicles::adopt_local(&m);
