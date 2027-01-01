@@ -1046,6 +1046,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Sounds no longer click when they stop**: a sound that is stopped while it plays fades out in a few hundredths of a
+  second.
+- **Passing cars change pitch above 250 FPS too**: the Doppler effect was missing at high frame rates.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
   road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
   new look is ready.
