@@ -110,6 +110,9 @@ pub(crate) struct Args {
     /// LAN play: join the host at ip[:port], or `auto` to find one on the local network.
     #[arg(long)]
     pub(crate) lan_join: Option<String>,
+    /// The session is the room of this company (its number): its members are told where it is.
+    #[arg(long)]
+    pub(crate) company_room: Option<String>,
     /// Discovered gateway to try if a direct UDP join gets no answer.
     #[arg(long)]
     pub(crate) lan_ws_fallback: Option<String>,

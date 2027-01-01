@@ -245,8 +245,8 @@ pub struct Touch {
     camera_offset: f32,
     /// The two fingers of a pinch: their last distance.
     pinch: Option<f32>,
-    /// At a driver's door; kept, as the people may be on the sim thread during the picture.
-    at_a_cab: bool,
+    /// What can be done at a driver's door or an object here; kept, as the people may be on the sim thread during the picture.
+    at_a_cab: Option<&'static str>,
     /// Keys the stick holds (free camera, on foot).
     stick_keys: Vec<KeyCode>,
     stick_at: Option<(Vec2, Vec2)>,
@@ -330,7 +330,7 @@ impl Touch {
             edit: None,
             camera_offset: 0.0,
             pinch: None,
-            at_a_cab: false,
+            at_a_cab: None,
             stick_keys: Vec::new(),
             stick_at: None,
             buttons: Vec::new(),
@@ -1078,7 +1078,7 @@ impl App {
             Btn::Kneel => self.kneel(),
             Btn::Sit => {
                 let inside = (self.session.on_foot.as_ref()).is_some_and(|f| f.can_touch_sit());
-                if down && (inside || self.at_a_cab()) {
+                if down && (inside || self.at_a_cab().is_some()) {
                     self.use_seat();
                 }
             }

@@ -27,6 +27,11 @@ pub fn is_wear_var(name: &str) -> bool {
         || n.ends_with("_failure_general")
 }
 
+/// Whether a depot bus may carry this variable at all: its wear, or an electric bus's charge.
+pub fn is_kept(name: &str) -> bool {
+    is_wear_var(name) || name == CHARGE || name == CAPACITY
+}
+
 /// Whether a wear variable's value is worth keeping: a bulb's hours or a door's cycles drawn
 /// with "Maintenance: Infinite" (`wearlifespan` 1.5e6) are no wear at all, and kept they would
 /// stay endless once the setting wears again (OMSI's longest, "Good", is 20000 hours).

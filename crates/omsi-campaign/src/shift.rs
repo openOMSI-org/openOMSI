@@ -172,6 +172,25 @@ pub struct Report {
     pub week: Option<Week>,
 }
 
+impl Shift {
+    /// The trips among `trips` that belong to it, driven from `since` on, in their order.
+    pub fn driven<'a>(&self, since: u64, trips: &'a [Trip]) -> Vec<&'a Trip> {
+        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        let map = map_key(&self.map);
+        let mut own: Vec<&Trip> = trips
+            .iter()
+            .filter(|t| {
+                t.time >= since
+                    && map_key(&t.map) == map
+                    && same(&t.line, &self.line)
+                    && same(&t.tour, &self.number)
+            })
+            .collect();
+        own.sort_by_key(|t| t.time);
+        own
+    }
+}
+
 impl Campaign {
     /// Go on duty: from `now` on, the trips the game marks on this line count.
     pub fn go(&mut self, now: u64, bus: &str) -> Result<()> {
@@ -226,23 +245,8 @@ impl Campaign {
         let Some(a) = self.active.as_mut() else {
             return 0;
         };
-        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
-        let (map, line, tour) = (
-            map_key(&a.shift.map),
-            a.shift.line.clone(),
-            a.shift.number.clone(),
-        );
-        let mut new: Vec<&Trip> = trips
-            .iter()
-            .filter(|t| {
-                t.time >= a.started
-                    && map_key(&t.map) == map
-                    && same(&t.line, &line)
-                    && same(&t.tour, &tour)
-                    && !a.trips.iter().any(|d| d.time == t.time)
-            })
-            .collect();
-        new.sort_by_key(|t| t.time);
+        let mut new = a.shift.driven(a.started, trips);
+        new.retain(|t| !a.trips.iter().any(|d| d.time == t.time));
         let count = new.len();
         for t in new {
             let mark = if rules.is_empty() {
