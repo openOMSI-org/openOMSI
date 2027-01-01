@@ -3,7 +3,7 @@
 //! that hosts a session takes none in and passes none on.
 
 use super::*;
-use crate::mods::budget::{Held, kept_lists, transfers};
+use crate::mods::budget::{Budget, Held, kept_lists, transfers};
 use crate::mods::failure::says;
 
 /// The server's side of the players' buses: whether it takes them, the files that came in
@@ -59,15 +59,40 @@ pub(super) fn skip(input: &mut impl Read, len: u64) -> std::io::Result<()> {
     Ok(())
 }
 
-/// `len` bytes of the request, read as they come (nothing held for bytes that never come).
-pub(super) fn read_body(input: &mut impl Read, len: u64) -> std::io::Result<Vec<u8>> {
-    let mut body = Vec::with_capacity(len.min(1 << 20) as usize);
-    input.take(len).read_to_end(&mut body)?;
-    if body.len() as u64 != len {
-        return Err(std::io::ErrorKind::UnexpectedEof.into());
+/// How much of a body is read at a time, and how long the next part waits for room.
+const PART: u64 = 1 << 20;
+const PART_WAIT: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 20 });
+
+/// `len` bytes of the request, held against `budget` as they come. None without room for them
+/// (they are read past).
+pub(super) fn read_body<'a>(
+    input: &mut impl Read,
+    len: u64,
+    budget: &'a Budget,
+) -> std::io::Result<Option<(Vec<u8>, Held<'a>)>> {
+    let Some(mut held) = budget.hold_as_it_comes(len) else {
+        skip(input, len)?;
+        return Ok(None);
+    };
+    let mut body = Vec::new();
+    while (body.len() as u64) < len {
+        let here = body.len() as u64;
+        let part = PART.min(len - here);
+        if !budget.grow(&mut held, part, PART_WAIT) {
+            drop((body, held));
+            skip(input, len - here)?;
+            return Ok(None);
+        }
+        input.by_ref().take(part).read_to_end(&mut body)?;
+        if body.len() as u64 != here + part {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
     }
-    Ok(body)
+    Ok(Some((body, held)))
 }
+
+/// The most a bus's files may come to: many times the heaviest there are (about 800 MB).
+pub(super) const MAX_BUS: u64 = 16 << 30;
 
 /// One connection's upload: the bus it offered, which of its files the server wants, and
 /// which have come (each kept in the store as it comes: a file is a file, whichever bus).
@@ -84,9 +109,17 @@ pub(in crate::mods) struct Incoming {
     held: Option<Held<'static>>,
     wanted: HashSet<usize>,
     got: usize,
+    from: Option<std::net::IpAddr>,
 }
 
 impl Incoming {
+    pub(super) fn of(from: Option<std::net::IpAddr>) -> Incoming {
+        Incoming {
+            from,
+            ..Default::default()
+        }
+    }
+
     /// `OFFER <len>`: a player's bus (its manifest). Answers which of its files the server
     /// lacks - by their content: a file of the same path in another version is another file.
     /// An empty list only asks whether the server takes uploads at all.
@@ -135,7 +168,10 @@ impl Incoming {
         };
         let plan: Vec<(usize, Vec<u64>)> = wanted
             .iter()
-            .map(|k| (*k, crate::mods::vehicles::missing_pieces(&m.entries[*k])))
+            .map(|k| {
+                let e = &m.entries[*k];
+                (*k, crate::mods::vehicles::missing_pieces_of(e, self.from))
+            })
             .collect();
         let body = serde_json::to_vec(&plan).unwrap_or_default();
         writeln!(out, "OK {}", body.len())?;
@@ -154,11 +190,9 @@ impl Incoming {
             skip(input, len)?;
             return Ok(Err(says::TAKES_NO_UPLOADS.into()));
         }
-        let Some(_held) = transfers().hold(len) else {
-            skip(input, len)?;
+        let Some((body, _held)) = read_body(input, len, transfers())? else {
             return Ok(Err(says::BUSY.into()));
         };
-        let body = read_body(input, len)?;
         let Ok(m) = serde_json::from_slice::<VehicleManifest>(&body) else {
             return Ok(Err("bad list".into()));
         };
@@ -196,9 +230,13 @@ impl Incoming {
                 crate::mods::refuse_path(&bad.path).unwrap_or_else(|| "too large".into())
             )));
         }
+        if m.size() > MAX_BUS {
+            return Ok(Err(format!("{}: too large", m.bus)));
+        }
         if crate::mods::vehicles::word_on(&m.fingerprint()) == Some(false) {
             return Ok(Err(says::REFUSED.into()));
         }
+        crate::mods::vehicles::tidy_unused();
         // (the kept offer and lease are held against the kept lists' budget for the
         // connection's life; the body's own hold above is given back when this returns)
         let Some(held) = kept_lists().hold(m.memory()) else {
@@ -295,7 +333,7 @@ impl Incoming {
             Ok(d) => d,
             Err(why) => return writeln!(out, "ERR {}: {why}", e.path),
         };
-        match crate::mods::vehicles::put_piece_sent(&e, i, &data) {
+        match crate::mods::vehicles::put_piece_sent(&e, i, &data, self.from) {
             Ok(whole) => {
                 if whole && self.wanted.remove(&idx) {
                     // (counted for the bus, whichever of its connections the file came on)
@@ -332,11 +370,9 @@ impl Incoming {
         };
         // (against the transfers' budget alone: the offer this connection keeps is not in it,
         // so a file larger than all of it still comes - alone - while the offer is kept)
-        let Some(_held) = transfers().hold(len) else {
-            skip(input, len)?;
+        let Some((data, _held)) = read_body(input, len, transfers())? else {
             return writeln!(out, "ERR {}", says::BUSY);
         };
-        let data = read_body(input, len)?;
         self.wanted.remove(&idx);
         if crate::mods::sha256_of(&data) != e.sha256 {
             return writeln!(out, "ERR {}: not the file the list names", e.path);
@@ -369,7 +405,8 @@ impl Incoming {
         let got = got + uploads().take_came(&bus);
         let files: Vec<String> = m.entries.iter().map(|e| e.sha256.clone()).collect();
         let offered = m.clone();
-        let kept = crate::mods::vehicles::commit(m);
+        let kept =
+            crate::mods::vehicles::place_for(&m).and_then(|()| crate::mods::vehicles::commit(m));
         self.lease = None;
         let (fp, new) = match kept {
             Ok(r) => r,
@@ -569,7 +606,11 @@ pub(in crate::mods) fn send_blob(out: &mut impl Write, sha: &Sha256) -> std::io:
     if let Some(busy) = unvetted(out) {
         return busy;
     }
-    match crate::mods::vehicles::blob(sha).filter(|_| crate::mods::vehicles::file_may_go(sha)) {
+    // (asked before the file is read, and read once for all who ask)
+    let file = crate::mods::vehicles::file_may_go(sha)
+        .then(|| crate::mods::vehicles::served(sha))
+        .flatten();
+    match file {
         Some(_) if !crate::mods::vehicles::vetted() => writeln!(out, "ERR {}", says::BUSY),
         Some(data) => {
             writeln!(out, "OK {}", data.len())?;

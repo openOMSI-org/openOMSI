@@ -53,6 +53,8 @@ use std::time::{Duration, Instant};
 mod kept_back_tests;
 #[cfg(test)]
 pub(in crate::mods) use kept_back_tests::server as test_server;
+#[cfg(test)]
+mod limit_tests;
 mod notices;
 mod own_bus;
 mod requests;

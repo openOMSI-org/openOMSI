@@ -1,9 +1,10 @@
 //! The memory a server's work for its players may hold at once, in two budgets kept apart:
 //!
-//! - **transfers** (`transfers`): what one request holds while it is served - a list read in,
-//!   a pieces plan, a file sent whole, a list answered (`MANIFEST`), a file put together from
-//!   its pieces. One that would pass the budget is told `ERR busy` (or waits for room), and one
-//!   larger than all of it (no size is refused) comes when no other transfer holds anything.
+//! - **transfers** (`transfers`): what one request holds while it is served - a list read in
+//!   and a file sent whole (both as far as they have come), a pieces plan, a list answered
+//!   (`MANIFEST`), a file put together from its pieces. One that would pass the budget is told
+//!   `ERR busy` (or waits for room), and one larger than all of it (no size is refused) comes
+//!   when no other transfer holds anything.
 //! - **kept lists** (`kept_lists`): the offer each connection keeps for its life (its list,
 //!   its lease, the files it still wants). Kept apart so that a connection's own list never
 //!   stands in the way of its transfers: a file of a GB sent whole by a connection holding
@@ -69,6 +70,33 @@ impl Budget {
         }
     }
 
+    /// A hold for a request of `n` bytes that comes over the line, if there is room for it now:
+    /// nothing yet, and more with every part that comes (`grow`).
+    pub(crate) fn hold_as_it_comes(&self, n: u64) -> Option<Held<'_>> {
+        let h = self.held.load(Ordering::Acquire);
+        (h + n <= self.max || h == 0).then_some(Held(&self.held, 0))
+    }
+
+    /// `n` bytes more for `held`, waiting up to `wait` for them. One alone may pass the budget.
+    pub(crate) fn grow(&self, held: &mut Held<'_>, n: u64, wait: Duration) -> bool {
+        let until = Instant::now() + wait;
+        loop {
+            let more = self
+                .held
+                .try_update(Ordering::AcqRel, Ordering::Acquire, |h| {
+                    (h + n <= self.max || h == held.1).then_some(h + n)
+                });
+            if more.is_ok() {
+                held.1 += n;
+                return true;
+            }
+            if Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     /// Bytes held now.
     #[cfg(test)]
     pub(crate) fn held(&self) -> u64 {
@@ -113,5 +141,23 @@ mod tests {
         });
         assert_eq!(b.held(), 0);
         assert!(b.hold_waiting(1, Duration::ZERO).is_some());
+    }
+
+    #[test]
+    fn a_request_holds_what_has_come_of_it() {
+        let b = Budget::new(100);
+        let now = Duration::ZERO;
+        let mut slow = b.hold_as_it_comes(90).unwrap();
+        assert!(b.grow(&mut slow, 10, now));
+        assert_eq!(b.held(), 10);
+        let other = b.hold(80).expect("room for what is here");
+        assert!(!b.grow(&mut slow, 20, now), "none for the rest meanwhile");
+        assert!(b.hold_as_it_comes(50).is_none());
+        drop(other);
+        // alone, it may be larger than the budget
+        assert!(b.grow(&mut slow, 200, now));
+        assert!(b.hold(1).is_none());
+        drop(slow);
+        assert_eq!(b.held(), 0);
     }
 }
