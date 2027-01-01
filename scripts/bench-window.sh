@@ -49,17 +49,18 @@ trap 'rm -rf "$home"' EXIT
 mkdir -p "$home/.openomsi"
 # (the swaying trees move with the wall clock)
 printf 'version=8\nmin_fps=0\nwindy_trees=0\nvolume=0\nvol_ai=0\nvol_ambient=0\nambient=0\nvsync=0' >"$home/.openomsi/settings.cfg"
+view=driver
 drive="t=44 key .; t=45 keydown W; t=48.5 keyup W; t=48.5 keydown S"
 [ "${BENCH_STILL:-0}" = 1 ] && drive="t=99999 key ."
 if [ "${BENCH_FLY:-0}" = 1 ]; then
   drive="t=44 keydown W"
-  extra+=(--view free --cam 891700,4196845,100,90,-10)
+  view=free; extra+=(--cam 891700,4196845,100,90,-10)
 fi
 env HOME="$home" OMSI_SEED=1 OMSI_HIDDEN_WINDOW=1 OMSI_NO_UPDATE=1 OMSI_MAX_FPS="${BENCH_FPS:-1000}" \
   OMSI_PROFILE=1 OMSI_PROFILE_JSON="$out.json" \
   OMSI_INPUT="$drive" \
   "$bin" --root "$root" --no-menu --map maps/Berlin-Spandau/global.cfg \
-  --bus Vehicles/MAN_NL_NG/MAN_EN92_main.bus --autostart --view driver \
+  --bus Vehicles/MAN_NL_NG/MAN_EN92_main.bus --autostart --view "$view" \
   --traffic "${BENCH_TRAFFIC:-30}" --passengers --schedule --time "${BENCH_TIME:-08:00}" --size 1280x720 \
   --exit-after "$secs" ${extra[@]+"${extra[@]}"} ${@+"$@"} >"$out.log" 2>&1
 grep -E "profile: (since|window)" "$out.log" | sed 's/^.*profile: /profile: /'
