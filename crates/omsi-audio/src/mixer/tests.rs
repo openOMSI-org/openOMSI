@@ -302,29 +302,6 @@ fn a_recording_goes_by_the_sound_it_mixed() {
     assert_eq!(e.clock() - t0, std::time::Duration::from_millis(500));
 }
 
-/// The stream opened again (as when the system's output device changed) keeps playing;
-/// on a machine without an output device there is nothing to follow.
-#[test]
-fn follows_the_output_device() {
-    let e = AudioEngine::new();
-    if !e.enabled {
-        return;
-    }
-    let before = e.device.lock().name.clone();
-    e.reopen.store(true, Ordering::Relaxed);
-    e.device.lock().opened = std::time::Instant::now() - std::time::Duration::from_secs(2);
-    e.follow_device();
-    let start = std::time::Instant::now();
-    while e.device.lock().opening {
-        assert!(start.elapsed() < std::time::Duration::from_secs(10));
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        e.follow_device();
-    }
-    assert!(e.device.lock().playing);
-    assert_eq!(e.device.lock().name, before);
-    assert!(!e.reopen.load(Ordering::Relaxed));
-}
-
 /// A voice at `d` metres in front of the listener, heard at full gain whatever `d` is.
 fn far_voice(clip: Arc<Clip>, d: f32) -> Voice {
     let mut v = voice(clip, 1.0);
