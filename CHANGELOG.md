@@ -1071,7 +1071,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the old one, with the new trip's stops and times on it. It now says that it is reading.
 - **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
   the 3D picture of the bus is prepared, that picture is drawn with OpenGL, and left out if it happens again. Your
-  graphics settings stay as they are; choosing another *Graphics API* or a new version tries again.
+  graphics settings stay as they are; choosing another *Graphics API* or a new version tries again, and the launcher
+  says so.
 - **iPhone and iPad: the message after a game that closed shows once**: it came up twice and had to be closed
   twice.
 - **Mac: the question about your local network says why it is asked**: to find and join other players' sessions, and

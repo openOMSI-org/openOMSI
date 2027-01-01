@@ -4947,6 +4947,7 @@
 "No map found": "Nem találtak térképeket"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Még nincs modold. Válasszon egy mappát vagy egy archívumot a jobb oldalon, vagy dobjon egyet az ablakra."
 "No preview of this bus": "Nincs előnézet a buszról."
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "A grafikus illesztőprogram leállította az előnézetet. Egy másik Grafikai API a Beállításokban újra megpróbálja."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Nincs rádióállomás (lásd ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Nincs hely a lemezen a fordítási modellre"
 "No saved profiles": "Nem mentett profilok"

@@ -31,6 +31,8 @@ const HUNG_AFTER: Duration = Duration::from_secs(120);
 /// A driver that keeps losing the device is not asked for ever.
 const MOST_LOSSES: u32 = 2;
 
+const LEFT_OUT: &str = "the graphics driver ends the app on the preview";
+
 #[derive(Default)]
 pub(crate) struct Studio {
     renderer: Option<Renderer>,
@@ -67,7 +69,7 @@ impl Studio {
                         "launcher preview: left out, the graphics driver ends the app on it"
                     );
                     self.options = Some(options);
-                    self.error = Some("the graphics driver failed".into());
+                    self.error = Some(LEFT_OUT.into());
                 }
                 way => self.making = Some(make(options, way, guard)),
             }
@@ -136,6 +138,10 @@ impl Studio {
 
     pub(crate) fn error(&self) -> Option<&str> {
         self.error.as_deref()
+    }
+
+    pub(crate) fn left_out(&self) -> bool {
+        self.error() == Some(LEFT_OUT)
     }
 
     /// The player asks for the preview again: a failure is no answer for good.

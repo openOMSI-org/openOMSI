@@ -3697,6 +3697,8 @@ _version: 2
   en: "Preparing the preview…"
 "No preview of this bus":
   en: "No preview of this bus"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.":
+  en: "The graphics driver stopped the preview. Another Graphics API in Settings tries it again."
 "Drag to turn, scroll to zoom":
   en: "Drag to turn, scroll to zoom"
 "Reading the keys…":

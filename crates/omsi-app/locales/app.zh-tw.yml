@@ -1831,6 +1831,7 @@
 "Choose a bus on the left": "在左側選擇巴士"
 "Preparing the preview…": "正在準備預覽……"
 "No preview of this bus": "沒有此巴士的預覽"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "顯示驅動程式使預覽停止。請在設定中選擇其他圖形 API 以再試一次。"
 "Drag to turn, scroll to zoom": "拖曳以旋轉，滾動以縮放"
 "Reading the keys…": "正在讀取按鍵……"
 "Reset to defaults": "恢復預設值"
