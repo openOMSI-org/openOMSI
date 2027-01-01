@@ -502,9 +502,13 @@ pub fn game_ended(game: &core::instances::Instance) -> Option<(&'static str, Val
     Some(("game-crashed", crash_json(&what, &tail)))
 }
 
+fn silent(what: &str) -> bool {
+    what.contains("closed without a word")
+}
+
 /// A crash as the page's crash dialog takes it.
 fn crash_json(what: &str, tail: &str) -> Value {
-    let silent = what.contains("closed without a word");
+    let silent = silent(what);
     json!({
         "what": what,
         "tail": tail,
@@ -1222,7 +1226,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<u32>(args, "pid")?,
             arg::<Option<usize>>(args, "lines")?,
         ),
-        "last_game" => last_game::last_game(),
+        "last_game" => last_game::last_game(p),
         "model_check" => content_check(arg::<String>(args, "bus")?, false),
         "content_check" => content_check(
             arg::<String>(args, "path")?,

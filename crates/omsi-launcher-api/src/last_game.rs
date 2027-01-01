@@ -28,6 +28,7 @@ const URL_ROOM: usize = 5000;
 const REPORT_ROOM: usize = 3500;
 const ISSUE_LINES: usize = 150;
 const CRASH: &str = "The game closed on an error";
+const SYSTEM: &str = "The system closed the game while it was running, typically because the device ran out of memory (RAM). Lowering texture resolution or reducing AI traffic in Settings helps prevent memory exhaustion.";
 
 #[derive(Serialize, Debug, PartialEq)]
 struct Fix {
@@ -157,7 +158,8 @@ fn findings(
         add("error", NO_CARD, line, None, &[]);
     }
     if let Some(what) = crash.filter(|_| lost.is_none() && no_card.is_none()) {
-        add("error", CRASH, what, None, &[]);
+        let text = if crate::silent(what) { SYSTEM } else { CRASH };
+        add("error", text, what, None, &[]);
     }
     if let Some(line) = last(&|l| {
         l.contains("the frame's stage 'integrations' has been running for")
@@ -273,7 +275,7 @@ fn answered(found: &[Finding], crash: Option<&str>) -> bool {
 }
 
 /// The last game's findings in the launcher's language, or null when no game has left a log.
-pub(crate) fn last_game() -> Answer {
+pub(crate) fn last_game(p: &dyn crate::Platform) -> Answer {
     let dir = core::data_dir();
     let Some((path, at, log)) = newest(&dir, PHONE) else {
         return Ok(Value::Null);
@@ -281,7 +283,16 @@ pub(crate) fn last_game() -> Answer {
     let running = core::instances::list()
         .iter()
         .any(|i| i.running && (PHONE || Path::new(&i.log) == path));
-    let crash = (!running).then(|| core::crash::crash_of(&path)).flatten();
+    let crash = (!running)
+        .then(|| {
+            core::crash::crash_of(&path).or_else(|| {
+                // (a game played since then has a log of its own)
+                path.ends_with("game-prev.log")
+                    .then(|| p.previous_run_crash())
+                    .flatten()
+            })
+        })
+        .flatten();
     let missing = read(&dir.join("missing_content.txt"), false).unwrap_or_default();
     let crash = crash.as_ref().map(|c| c.0.as_str());
     let found = findings(
@@ -421,6 +432,15 @@ mod tests {
     fn a_phones_log_counts_from_its_last_game() {
         let log = "[t WARN g] memory: 1 MB of 8000 MB left\n[t INFO g] starting the game: two\n";
         assert!(said(log, None).is_empty());
+    }
+
+    #[test]
+    fn a_game_closed_by_the_system_is_said_so() {
+        let what = "the game closed without a word while it was running (the last it said: x)";
+        assert_eq!(
+            said("[t INFO g] starting the game: a\n", Some(what)),
+            [SYSTEM]
+        );
     }
 
     #[test]

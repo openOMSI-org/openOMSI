@@ -309,14 +309,11 @@ struct DriverChip: View {
 /// A crash of the last game, a server that sent the player away, a newer version in the App Store.
 struct Dialogs: View {
     @Environment(LauncherStore.self) private var store
-    @State private var bootCrash: CrashReport?
 
     var body: some View {
         Group {
             if let c = store.snapshot.crash {
                 crashDialog(CrashReport(what: c.why, tail: c.log)) { store.act("dismiss_crash") }
-            } else if let c = bootCrash {
-                crashDialog(c) { bootCrash = nil }
             } else if let d = store.snapshot.disconnected {
                 dialog(title: "Disconnected from the server", text: d, detail: nil) {
                     store.act("dismiss_disconnected")
@@ -333,10 +330,6 @@ struct Dialogs: View {
                 }
             }
         }
-        .task(id: store.platform) {
-            guard store.platform == "ios", bootCrash == nil else { return }
-            bootCrash = (try? await offMain { try Bridge.api(BootCrash.self, "bootstrap") })?.crash
-        }
     }
 
     private func crashDialog(_ c: CrashReport, close: @escaping () -> Void) -> some View {
@@ -344,7 +337,6 @@ struct Dialogs: View {
             CrashContent(crash: c)
         } buttons: {
             CrashButtons(crash: c, close: close)
-            Button("Close", action: close).buttonStyle(.secondary)
         }
     }
 
@@ -373,7 +365,7 @@ struct Dialogs: View {
             .frame(maxWidth: 560)
             .surface(radius: 10)
             .shadow(color: .black.opacity(0.35), radius: 15, y: 10)
-            .padding(32)
+            .padding(.horizontal, 32).padding(.vertical, 12)
         }
     }
 }

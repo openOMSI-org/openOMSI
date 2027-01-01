@@ -55,19 +55,26 @@ struct CrashButtons: View {
     var close: () -> Void
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { links; answers }
+            VStack(alignment: .trailing, spacing: 8) { HStack(spacing: 8) { links }; HStack(spacing: 8) { answers } }
+        }
+    }
+
+    @ViewBuilder private var links: some View {
         if crash.silent {
             Button { close(); store.page = .settings; store.phoneTab = "settings" } label: { Label("Settings", systemImage: "slider.horizontal.3") }.buttonStyle(.ghost)
         } else {
             Button { copyText(report); Platform.openURL(crash.issueURL(version: store.version, os: store.platform)) } label: { Label("Report on GitHub", systemImage: "arrow.up.forward.square") }.buttonStyle(.ghost)
         }
         Button("Troubleshooting") { close(); store.show(.troubleshoot) }.buttonStyle(.ghost)
+    }
+
+    @ViewBuilder private var answers: some View {
         Button { copyText(report); store.say(String(localized: "The report is copied: paste it into a GitHub issue or a message."), error: false) } label: { Label("Copy report", systemImage: "doc.on.doc") }
             .buttonStyle(.primary)
+        Button("Close", action: close).buttonStyle(.secondary)
     }
 
     private var report: String { crash.report(version: store.version, os: store.platform) }
-}
-
-struct BootCrash: Decodable {
-    var crash: CrashReport?
 }
