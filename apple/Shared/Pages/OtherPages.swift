@@ -594,6 +594,7 @@ struct ModsPage: View {
             }
         }
         .onAppear { store.act("mods") }
+        .modifier(ModSetReading())
         .onDrop(of: dropTypes, isTargeted: $dropOver, perform: drop)
         .fileImporter(isPresented: $choosingHofs, allowedContentTypes: [UTType(filenameExtension: "hof") ?? .data], allowsMultipleSelection: true, onCompletion: addHofs)
         .confirm("Delete this mod?", item: $removing) { m in

@@ -71,6 +71,7 @@ private struct DutyPanel: View {
             }
             StartAt()
         }
+        .modifier(ModSetReading())
     }
 
     @ViewBuilder private var mapRow: some View {

@@ -111,10 +111,9 @@ private struct ModSwitch {
     }
 }
 
-/// Reads the sets, compares them again when something changed, and asks before it switches.
-private struct ModSwitching: ViewModifier {
+/// On the page, not on the card or the offer: a view that shows nothing yet runs no task.
+struct ModSetReading: ViewModifier {
     @Environment(LauncherStore.self) private var store
-    @Binding var item: ModSwitch?
 
     func body(content: Content) -> some View {
         let model = ModSetsModel.shared
@@ -124,8 +123,17 @@ private struct ModSwitching: ViewModifier {
                 await model.load()
             }
             .onChange(of: model.facts(store), initial: true) { model.compare(store) }
+    }
+}
+
+private struct ModSwitching: ViewModifier {
+    @Environment(LauncherStore.self) private var store
+    @Binding var item: ModSwitch?
+
+    func body(content: Content) -> some View {
+        content
             .confirm("Mod sets", item: $item) { x in
-                Button("Switch") { Task { await model.apply(x.plan, map: x.map, store) } }
+                Button("Switch") { Task { await ModSetsModel.shared.apply(x.plan, map: x.map, store) } }
             } message: { x in
                 Text(verbatim: x.changes)
             }

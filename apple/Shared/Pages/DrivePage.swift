@@ -72,6 +72,7 @@ struct DrivePage: View {
                 }
             }
         }
+        .modifier(ModSetReading())
     }
 }
 

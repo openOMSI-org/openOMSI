@@ -17,18 +17,28 @@ struct DutyTools: View {
     private var wish: DutyWish { (try? JSONDecoder().decode(DutyWish.self, from: Data(saved.utf8))) ?? DutyWish() }
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { random; roster }
+            VStack(alignment: .leading, spacing: 8) { random; roster }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear { DriveData.shared.load() }
+        .sheet(isPresented: $limits) { limitsSheet }
+        .sheet(isPresented: $week) { RosterWeek { week = false }.launcherSheet(store) }
+    }
+
+    private var random: some View {
         HStack(spacing: 8) {
             roll
             Button { limits = true } label: { Image(systemName: "slider.horizontal.3") }
                 .buttonStyle(.launcher(.plain, small: true)).help("Limits of the random duty").accessibilityLabel(Text("Limits of the random duty"))
-            if store.choice.lan_mode != "join" {
-                Button { week = true } label: { Label("Weekly roster", systemImage: "calendar") }.buttonStyle(.launcher(.plain, small: true))
-            }
-            Spacer(minLength: 0)
         }
-        .onAppear { DriveData.shared.load() }
-        .sheet(isPresented: $limits) { limitsSheet }
-        .sheet(isPresented: $week) { RosterWeek { week = false }.launcherSheet(store) }
+    }
+
+    @ViewBuilder private var roster: some View {
+        if store.choice.lan_mode != "join" {
+            Button { week = true } label: { Label("Weekly roster", systemImage: "calendar") }.buttonStyle(.launcher(.plain, small: true))
+        }
     }
 
     private var roll: some View {
