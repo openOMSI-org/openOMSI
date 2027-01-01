@@ -11488,8 +11488,10 @@ _version: 2
   en: "How sharp roads and walls look, close up and far away"
 "High: full crowns of leaves that move in the wind. Low: flat pictures, as in OMSI 2":
   en: "High: full crowns of leaves that move in the wind. Low: flat pictures, as in OMSI 2"
-"How many small and distant objects of the map are drawn":
-  en: "How many small and distant objects of the map are drawn"
+"How many small and distant objects of the map are drawn. Small decorations follow at the next start of the game":
+  en: "How many small and distant objects of the map are drawn. Small decorations follow at the next start of the game"
+"NVIDIA's own files for DLSS on RTX cards. Once they are installed, DLSS is in the Upscaling list":
+  en: "NVIDIA's own files for DLSS on RTX cards. Once they are installed, DLSS is in the Upscaling list"
 "How sharp the picture in the mirrors is and how often it is drawn":
   en: "How sharp the picture in the mirrors is and how often it is drawn"
 "Graphics style":

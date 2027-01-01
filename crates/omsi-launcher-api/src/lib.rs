@@ -366,7 +366,7 @@ fn graphics_levels(mode: &str) -> Answer {
     Ok(json!(
         core::graphics_levels(mode)
             .iter()
-            .map(|l| json!({ "id": l.id, "label": l.label, "help": l.help, "steps": steps(l) }))
+            .map(|l| json!({ "id": l.id, "label": l.label, "help": l.help, "steps": steps(l), "also": l.also }))
             .collect::<Vec<_>>()
     ))
 }

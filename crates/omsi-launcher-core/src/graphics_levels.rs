@@ -8,6 +8,8 @@ pub struct GraphicsLevel {
     pub label: &'static str,
     pub help: &'static str,
     pub steps: Vec<(&'static str, Value)>,
+    /// Values that stand for a step's own too: a phone's defaults, and what *Set up my game* sets.
+    pub also: Value,
 }
 
 /// The levels that mean something in this graphics mode (`graphics` of the settings).
@@ -30,6 +32,7 @@ pub fn graphics_levels(mode: &str) -> Vec<GraphicsLevel> {
             id: "shadows",
             label: "Sun shadows",
             help: "How sharp the sun's shadows are and how far away they are still drawn",
+            also: json!({}),
             steps: vec![
                 ("Off", json!({"shadows": false})),
                 ("Low", shadows(1024, "normal")),
@@ -42,6 +45,7 @@ pub fn graphics_levels(mode: &str) -> Vec<GraphicsLevel> {
             id: "lighting",
             label: "Lighting",
             help: "Shadows of lamps and clouds, light thrown back by walls and roads, and the glow of lights",
+            also: json!({}),
             steps: vec![
                 ("Low", lighting("off", "off", false)),
                 ("Medium", lighting("street", "off", false)),
@@ -53,6 +57,7 @@ pub fn graphics_levels(mode: &str) -> Vec<GraphicsLevel> {
             id: "textures",
             label: "Textures",
             help: "How sharp roads and walls look, close up and far away",
+            also: json!({"anisotropy": [4, 8]}),
             steps: vec![
                 ("Low", textures(2, false)),
                 ("Medium", textures(8, true)),
@@ -63,6 +68,7 @@ pub fn graphics_levels(mode: &str) -> Vec<GraphicsLevel> {
             id: "trees",
             label: "Trees",
             help: "High: full crowns of leaves that move in the wind. Low: flat pictures, as in OMSI 2",
+            also: json!({}),
             steps: vec![
                 (
                     "Low",
@@ -74,7 +80,8 @@ pub fn graphics_levels(mode: &str) -> Vec<GraphicsLevel> {
         GraphicsLevel {
             id: "scenery",
             label: "Scenery detail",
-            help: "How many small and distant objects of the map are drawn",
+            help: "How many small and distant objects of the map are drawn. Small decorations follow at the next start of the game",
+            also: json!({"max_obj_dist": ["auto", "900"]}),
             steps: vec![
                 ("Low", scenery(0.03, "300", false)),
                 ("Medium", scenery(0.013, "auto", true)),
@@ -86,6 +93,7 @@ pub fn graphics_levels(mode: &str) -> Vec<GraphicsLevel> {
             id: "mirrors",
             label: "Mirrors",
             help: "How sharp the picture in the mirrors is and how often it is drawn",
+            also: json!({"mirror_refresh": ["eco", "full"]}),
             steps: vec![
                 ("Off", json!({"mirror_size": 0})),
                 ("Low", mirrors(128, "eco", "standard")),
@@ -108,9 +116,21 @@ pub fn graphics_levels(mode: &str) -> Vec<GraphicsLevel> {
 impl GraphicsLevel {
     /// The level the settings stand for; none when they were set one by one.
     pub fn at(&self, settings: &Value) -> Option<usize> {
-        self.steps.iter().position(|(_, step)| {
-            values(step).is_some_and(|o| o.iter().all(|(k, v)| same(settings.get(k), v)))
-        })
+        let close = |k: &str, have| {
+            let list = self.also.get(k).and_then(Value::as_array);
+            list.is_some_and(|list| list.iter().any(|v| same(have, v)))
+        };
+        let find = |loose: bool| {
+            self.steps.iter().position(|(_, step)| {
+                values(step).is_some_and(|o| {
+                    o.iter().all(|(k, v)| {
+                        let have = settings.get(k);
+                        same(have, v) || (loose && close(k, have))
+                    })
+                })
+            })
+        };
+        find(false).or_else(|| find(true))
     }
 }
 
@@ -132,6 +152,7 @@ mod tests {
     use super::*;
     use crate::{
         GRAPHICS_PROFILE_KEYS, apply_graphics_profile, graphics_presets, settings_from_text,
+        settings_from_text_on,
     };
 
     fn names(settings: &Value) -> Vec<(&'static str, Option<&'static str>)> {
@@ -144,15 +165,17 @@ mod tests {
 
     #[test]
     fn a_new_installation_and_every_preset_stand_on_a_level() {
-        let fresh = settings_from_text(None);
-        for (id, level) in names(&fresh) {
-            assert!(level.is_some(), "a new installation: {id}");
-        }
-        for (name, preset) in graphics_presets() {
-            let mut settings = fresh.clone();
-            apply_graphics_profile(&preset, &mut settings);
-            for (id, level) in names(&settings) {
-                assert!(level.is_some(), "{name}: {id}");
+        for phone in [false, true] {
+            let fresh = settings_from_text_on(None, phone);
+            for (id, level) in names(&fresh) {
+                assert!(level.is_some(), "a new installation, phone {phone}: {id}");
+            }
+            for (name, preset) in graphics_presets() {
+                let mut settings = fresh.clone();
+                apply_graphics_profile(&preset, &mut settings);
+                for (id, level) in names(&settings) {
+                    assert!(level.is_some(), "{name}, phone {phone}: {id}");
+                }
             }
         }
     }

@@ -75,7 +75,7 @@ function SelectRow({ row, compact }) {
   const match = options.find(([v]) => same(cur, v) || String(cur) === String(v));
   const value = match ? match[0] : row.unknown ?? (cur == null ? '' : typeof cur === 'boolean' ? (cur ? '1' : '0') : String(cur));
   return html`<div class="setting-row">
-    <${Name} label=${row.label} help=${!compact && (typeof row.help === 'function' ? row.help(s) : row.help)} warn=${row.heavy?.(value, s) && 'Heavy: can cost many frames per second on most graphics cards'} />
+    <${Name} label=${row.label} help=${!compact && (typeof row.help === 'function' ? row.help(s) : row.help)} warn=${row.heavy?.(value, s) && HEAVY} />
     <${Select} value=${value} options=${options} raw=${row.raw || row.choices} always=${!match && row.unknown != null} onChange=${async (v) => (await saveSettings({ [row.key]: asStored(cur, v) })) && row.recheckUpdates && checkUpdates()} />
   </div>`;
 }
@@ -158,7 +158,7 @@ function ButtonRow({ row }) {
 const CUSTOM = {
   preset: ({ simple }) => html`<${PresetRow} simple=${simple} />`,
   optimise: () => html`<${OptimiseBlock} />`,
-  nvidia_dlss_install: () => html`<${NvidiaDlssInstall} />`,
+  nvidia_dlss_install: ({ simple }) => html`<${NvidiaDlssInstall} simple=${simple} />`,
   profiles: ({ ask }) => html`<${ProfilesBlock} ask=${ask} />`,
   theme: () => html`<${ThemeRow} />`,
   driver_character: ({ row }) => html`<${DriverCharacterRow} help=${row.help} />`,
@@ -181,8 +181,9 @@ const NVIDIA_STREAMLINE_LICENSE = 'https://github.com/NVIDIA-RTX/Streamline/blob
 const NVIDIA_NGX_LICENSE = 'https://github.com/NVIDIA-RTX/Streamline/blob/v2.14.1/external/ngx-sdk/license.txt';
 const NVIDIA_REFLEX_LICENSE = 'https://github.com/NVIDIA-RTX/Streamline/blob/v2.14.1/external/reflex-sdk-vk/reflex.license.txt';
 
-function NvidiaDlssInstall() {
+function NvidiaDlssInstall({ simple }) {
   const [status, setStatus] = useState(null);
+  const [shown, setShown] = useState(!simple);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -196,6 +197,8 @@ function NvidiaDlssInstall() {
   const open = (url) => call('open_url', { url }).catch((e) => toast(e.message, 'error'));
   const installed = !!status?.installed;
   if (status && !status.supported) return null;
+  // (the short page only says how to get DLSS)
+  if (simple && (!status || installed || status.upscaling)) return null;
   const install = async () => {
     if (!accepted || busy || installed) return;
     setBusy(true);
@@ -218,13 +221,14 @@ function NvidiaDlssInstall() {
           : installed ? 'NVIDIA DLSS runtime is installed.'
           : status.upscaling ? 'DLSS is installed without frame generation. Install again to add it.'
           : 'DLSS files are not installed. The game works without them.')}</p>
-        <div class="grid-2">
+        ${!shown && html`<${Button} kind="ghost" icon="download" label="Install NVIDIA DLSS" onClick=${() => setShown(true)} />`}
+        ${shown && html`<div class="grid-2">
           <${Button} kind="ghost" icon="external" label="NVIDIA RTX/NGX license" onClick=${() => open(NVIDIA_NGX_LICENSE)} />
           <${Button} kind="ghost" icon="external" label="Streamline MIT license" onClick=${() => open(NVIDIA_STREAMLINE_LICENSE)} />
           <${Button} kind="ghost" icon="external" label="NVIDIA Reflex license" onClick=${() => open(NVIDIA_REFLEX_LICENSE)} />
         </div>
-        <${Button} kind="ghost" icon="external" label="View official NVIDIA SDK 2.14.1" onClick=${() => open(NVIDIA_STREAMLINE_URL)} />
-        ${!installed && html`
+        <${Button} kind="ghost" icon="external" label="View official NVIDIA SDK 2.14.1" onClick=${() => open(NVIDIA_STREAMLINE_URL)} />`}
+        ${shown && !installed && html`
           <label class="small" style="display:flex;align-items:flex-start;gap:10px">
             <input type="checkbox" checked=${accepted} onChange=${(e) => setAccepted(e.currentTarget.checked)} />
             <span>${t("I have read and agree to NVIDIA's applicable Streamline, RTX/NGX and Reflex license terms. The launcher will download the SDK directly from NVIDIA and install the eight verified DLSS and DLSS frame generation DLLs plus notices.")}</span>
@@ -263,14 +267,21 @@ export function PresetRow({ simple }) {
   </div>`;
 }
 
-const stepNow = (steps, s) => steps.find((step) => Object.entries(step.settings).every(([k, v]) => same(s[k], v)));
+/** The step the settings stand for, as `GraphicsLevel::at`: its own values, else ones `also` names. */
+const stepNow = (steps, s, also = {}) => {
+  const at = (loose) => steps.find((step) => Object.entries(step.settings).every(([k, v]) => same(s[k], v) || (loose && also[k]?.some((x) => same(s[k], x)))));
+  return at(false) || at(true);
+};
+const heavyRows = SETTINGS_TABS.flatMap((tab) => tab.cols.flatMap((col) => col.rows)).filter((row) => row.heavy);
+const HEAVY = 'Heavy: can cost many frames per second on most graphics cards';
 
 /** One thing seen (the shadows, the mirrors) in steps, each of them several settings at once. */
 function LevelRow({ row }) {
-  const now = stepNow(row.steps, S.settings);
+  const now = stepNow(row.steps, S.settings, row.also);
+  const heavy = heavyRows.some((r) => row.steps.some((step) => r.key in step.settings) && r.heavy(S.settings[r.key], S.settings));
   const options = [...row.steps.map((step) => [step.name, step.name]), ...(now ? [] : [['', 'Custom']])];
   return html`<div class="setting-row">
-    <${Name} label=${row.label} />
+    <${Name} label=${row.label} warn=${heavy && HEAVY} />
     <${Select} value=${now ? now.name : ''} options=${options} onChange=${(name) => {
       const step = row.steps.find((x) => x.name === name);
       if (step) saveSettings(step.settings);

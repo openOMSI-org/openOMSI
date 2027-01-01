@@ -6,7 +6,7 @@ its default is listed in [Launcher and settings](LAUNCHER.md#graphics-settings).
 
 ## Graphics modes
 
-Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settings.cfg`).
+Choose the mode in **Settings → Graphics → Graphics style** (`graphics` in `settings.cfg`).
 
 | Mode | What it draws |
 | --- | --- |
@@ -24,7 +24,7 @@ OMSI 2 (white in the sun, pink at sunset, frayed edges) and add stars on clear n
 Vanilla and Vanilla+ draw the sun's glow as OMSI 2 does with *Sun glow* on: a glow and a star
 round the sun, over the whole picture, while the sun is in sight. A building, a tree, a vehicle
 or an overcast sky hides it, and a cloud in front of the sun weakens it. It is on by default;
-**Settings → Graphics → Sun glow** (`sun_glow`) turns it off.
+**Settings → Graphics → Advanced graphics → Sun glow** (`sun_glow`) turns it off.
 
 **Enhanced sky** (`enhanced_sky`, Vanilla+ only, off by default, from the next start) draws the
 sky, the moving clouds and the sunlight of Enhanced over the Vanilla+ picture. The world keeps its
@@ -147,7 +147,9 @@ with them off, the others with them on.
 
 The *Graphics* page of the launcher and the game is short. Below the preset and the screen it has one
 level for each thing you see. A level sets several of the single options at once, and shows *Custom*
-when those options fit none of its steps. All the single options are under **Advanced graphics**.
+when those options fit none of its steps. A step with a costly option in it is marked **Heavy** in the
+launcher. Part of *Scenery detail* (`object_complexity`) changes at the next start of the game. All
+the single options are under **Advanced graphics**.
 
 | Level | Steps | Sets |
 |---|---|---|
@@ -362,10 +364,10 @@ picture is drawn without it.
 DLSS is offered only when NVIDIA's DLLs are beside `openomsi.exe`. They are not part of the
 openOMSI download. On Windows with an RTX card:
 
-1. Open **Settings → Graphics**. Under **NVIDIA DLSS runtime (optional)**, read NVIDIA's licences
-   (the buttons open them).
+1. Open **Settings → Graphics**. **NVIDIA DLSS runtime (optional)** stands under *Upscaling*; press
+   **Install NVIDIA DLSS** and read NVIDIA's licences (the buttons open them).
 2. Tick the box to accept NVIDIA's Streamline and RTX/NGX terms.
-3. Press **Install NVIDIA DLSS**.
+3. Press **Install NVIDIA DLSS** below it.
 
 The launcher downloads NVIDIA's official Streamline SDK 2.14.1 from NVIDIA's GitHub release,
 checks its SHA-256 and each DLL's NVIDIA signature, and installs only `sl.interposer.dll`,
@@ -435,8 +437,8 @@ It is switched in the game's menu without a restart.
 
 ## Graphics API
 
-**Settings → Graphics → Graphics API** (`graphics_api`, not on a Mac) names the interface the
-game asks for first. The others follow, so a machine without it still starts.
+**Settings → Graphics → Advanced graphics → Graphics API** (`graphics_api`, not on a Mac) names the
+interface the game asks for first. The others follow, so a machine without it still starts.
 
 | Platform | Automatic tries |
 | --- | --- |

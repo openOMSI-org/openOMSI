@@ -51,7 +51,7 @@ const groups = {
 export const SIMPLE_GRAPHICS = [
   ['Quality and presets', '@preset graphics'],
   ['Screen and output', 'fullscreen fullscreen_resolution resolution vsync max_fps brightness'],
-  ['Scene detail', 'msaa upscaler upscale_quality fsr_quality render_scale level:shadows level:lighting puddles level:textures level:trees level:scenery view_distance level:mirrors'],
+  ['Scene detail', 'msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality render_scale level:shadows level:lighting puddles level:textures level:trees level:scenery view_distance level:mirrors'],
 ].map(([label, keys]) => ({ label, keys: keys.split(' ') }));
 
 /** The entries of the short page: the schema's own rows, and a row for each level. */

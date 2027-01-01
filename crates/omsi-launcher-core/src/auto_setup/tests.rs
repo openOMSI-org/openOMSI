@@ -354,3 +354,29 @@ fn slow_drives_bring_a_lighter_picture_and_another_computers_do_not() {
     assert!(slower.fps.unwrap() >= 60);
     assert_eq!(after(0.05).preset, first.preset);
 }
+
+#[test]
+fn every_setup_stands_on_the_levels_of_the_short_page() {
+    for phone in [false, true] {
+        let now = crate::settings_from_text_on(None, phone);
+        for look in [Look::Beautiful, Look::Balanced, Look::Smooth] {
+            for n in 0..80 {
+                let c = computer(0.02 * 1.1f64.powi(n), 110_000.0, "discrete", 16_000);
+                let plan = plan_on(&c, &wish(look), &now, phone);
+                let mut set = now.clone();
+                for change in &plan.changes {
+                    set[&change.key] = change.to.clone();
+                }
+                for level in crate::graphics_levels(set["graphics"].as_str().unwrap()) {
+                    let at = level.at(&set);
+                    assert!(
+                        at.is_some(),
+                        "{} {n}, phone {phone}: {}",
+                        plan.preset,
+                        level.id
+                    );
+                }
+            }
+        }
+    }
+}

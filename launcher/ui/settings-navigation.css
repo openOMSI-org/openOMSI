@@ -140,3 +140,4 @@
 .settings-options.simple .settings-entry { padding-block: 9px; }
 .settings-options.simple .settings-entry.structural { padding-top: 18px; }
 @media (max-width: 600px) { .settings-advanced { flex-direction: column; align-items: stretch; } }
+.settings-entry:has(> .settings-entry-content:empty) { display: none; }
