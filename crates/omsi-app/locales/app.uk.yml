@@ -5699,7 +5699,7 @@
 "Minimise window": "Згорнути вікно"
 "Maximise or restore window": "Розгорнути або відновити вікно"
 "Dynamic map-wide passenger demand": "Динамічний попит пасажирів по всій карті"
-"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Пасажири приходять по всій карті залежно від часу доби, дня тижня та зупинки, а не чекають на один конкретний рейс. Вони сідають у перший автобус у своєму напрямку, накопичуються під час запізнень і йдуть після тривалого очікування"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Пасажири приходять по всій карті залежно від часу доби, дня тижня та зупинки, а не чекають на один конкретний рейс. Вони сідають у перший автобус у своєму напрямку, накопичуються під час запізнень і йдуть після тривалого очікування. Зупинки з рідкими автобусами стають люднішими"
 "Last game": "Остання гра"
 "No game has left a log yet.": "Жодна гра ще не залишила журналу."
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "В останній грі відомих проблем не знайдено. Якщо щось пішло не так, скопіюйте звіт і попросіть із ним допомоги."

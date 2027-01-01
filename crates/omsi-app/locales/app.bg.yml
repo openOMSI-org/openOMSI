@@ -5684,7 +5684,7 @@
 "Minimise window": "Минимизиране на прозореца"
 "Maximise or restore window": "Увеличаване или възстановяване на прозореца"
 "Dynamic map-wide passenger demand": "Динамично търсене на пътници в цялата карта"
-"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Пътниците пристигат по цялата карта според часа, деня от седмицата и спирката, вместо да чакат конкретен курс. Качват се на първия автобус в тяхната посока, струпват се при закъснения и си тръгват след дълго чакане"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Пътниците пристигат по цялата карта според часа, деня от седмицата и спирката, вместо да чакат конкретен курс. Качват се на първия автобус в тяхната посока, струпват се при закъснения и си тръгват след дълго чакане. Спирките с малко автобуси стават по-оживени"
 "Last game": "Последна игра"
 "No game has left a log yet.": "Още никоя игра не е оставила дневник."
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "В последната игра не е открит познат проблем. Ако нещо се е объркало, копирайте доклада и поискайте помощ с него."

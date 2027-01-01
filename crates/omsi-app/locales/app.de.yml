@@ -5700,7 +5700,7 @@
 "Minimise window": "Fenster minimieren"
 "Maximise or restore window": "Fenster maximieren oder wiederherstellen"
 "Dynamic map-wide passenger demand": "Dynamische Fahrgastnachfrage auf der gesamten Karte"
-"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Fahrgäste kommen auf der gesamten Karte nach Tageszeit, Wochentag und Haltestelle statt nur für eine einzelne Fahrt. Sie steigen in den ersten passenden Bus, stauen sich bei Verspätung an und gehen nach langem Warten"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Fahrgäste kommen auf der gesamten Karte nach Tageszeit, Wochentag und Haltestelle statt nur für eine einzelne Fahrt. Sie steigen in den ersten passenden Bus, stauen sich bei Verspätung an und gehen nach langem Warten. An Haltestellen mit wenigen Bussen wird es voller"
 "Last game": "Letztes Spiel"
 "No game has left a log yet.": "Noch hat kein Spiel ein Protokoll hinterlassen."
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "Im letzten Spiel wurde kein bekanntes Problem gefunden. Falls etwas schiefgelaufen ist, kopiere den Bericht und bitte damit um Hilfe."

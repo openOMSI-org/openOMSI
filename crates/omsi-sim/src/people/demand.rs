@@ -1,5 +1,4 @@
 use super::*;
-use omsi_map::global::curve_at;
 
 const DAY: f64 = 86_400.0;
 const UPDATE_INTERVAL_S: f32 = 1.0;
@@ -15,21 +14,6 @@ const INITIAL_WAIT_MIN_RANGE: (f32, f32) = (3.0, 12.0);
 pub const PATIENCE_MIN_S: f32 = 12.0 * 60.0;
 pub const PATIENCE_MAX_S: f32 = 30.0 * 60.0;
 const MEAN_PATIENCE_S: f64 = 21.0 * 60.0;
-
-const TOD_CURVE: [(f32, f32); 12] = [
-    (0.0, 0.60),
-    (4.0, 0.55),
-    (6.0, 0.85),
-    (7.5, 1.25),
-    (8.5, 1.20),
-    (11.0, 0.90),
-    (13.0, 1.05),
-    (15.5, 1.25),
-    (17.5, 1.30),
-    (20.0, 0.85),
-    (22.5, 0.65),
-    (24.0, 0.60),
-];
 
 #[derive(Clone, Copy, Debug, Default)]
 struct StopDemand {
@@ -149,11 +133,6 @@ fn unit_hash(seed: u64) -> f32 {
     (omsi_script::mix_seed(seed) >> 40) as f32 / (1u64 << 24) as f32
 }
 
-pub(super) fn time_of_day_factor(hour: f32, today: crate::day_shape::Today) -> f32 {
-    let h = today.like_hour(hour.rem_euclid(24.0)).rem_euclid(24.0);
-    curve_at(&TOD_CURVE, h)
-}
-
 pub(super) fn stop_bias(id: i64, salt: u64) -> f32 {
     let u = unit_hash(salt ^ (id as u64).rotate_left(13) ^ 0x51a7_3c91);
     0.8 + 0.4 * u
@@ -181,8 +160,7 @@ pub(super) fn stop_rate_per_min(
     density: f32,
     tod_sec: f64,
     day_index: i64,
-    today: crate::day_shape::Today,
-    varied_days: bool,
+    today: Option<crate::day_shape::Today>,
     salt: u64,
 ) -> f32 {
     if !mean.is_finite() || !density.is_finite() || mean <= 0.0 || density <= 0.0 {
@@ -190,16 +168,11 @@ pub(super) fn stop_rate_per_min(
     }
     let tod = tod_sec.rem_euclid(DAY);
     let hour = (tod / 3600.0) as f32;
-    let tod_mul = time_of_day_factor(hour, today);
-    let weekday_mul = if varied_days {
-        1.0
-    } else {
-        today.passengers(hour)
-    };
+    let weekday_mul = today.map_or(1.0, |t| t.passengers(hour));
     let minute_key = day_index * 1440 + tod.div_euclid(60.0) as i64;
     let wave = minute_wave(id, minute_key, salt);
     let bias = stop_bias(id, salt);
-    let rate = (mean / REFERENCE_HEADWAY_MIN) * density * tod_mul * weekday_mul * bias * wave;
+    let rate = (mean / REFERENCE_HEADWAY_MIN) * density * weekday_mul * bias * wave;
     if rate.is_finite() { rate.max(0.0) } else { 0.0 }
 }
 
@@ -243,9 +216,8 @@ fn update_stop_entry(
     seed: bool,
     tod_sec: f64,
     day_index: i64,
-    today: crate::day_shape::Today,
+    today: Option<crate::day_shape::Today>,
     density: f32,
-    varied_days: bool,
     salt: u64,
     stamp: u64,
 ) {
@@ -263,16 +235,7 @@ fn update_stop_entry(
         return;
     }
     entry.stamp = stamp;
-    let rate = stop_rate_per_min(
-        id,
-        mean,
-        density,
-        tod_sec,
-        day_index,
-        today,
-        varied_days,
-        salt,
-    );
+    let rate = stop_rate_per_min(id, mean, density, tod_sec, day_index, today, salt);
     if seed {
         entry.backlog = initial_seed_backlog(id, rate, cap, day_index, salt);
         return;
@@ -330,12 +293,17 @@ impl PeopleSim {
             self.demand.salt = self.rand() | 1;
         }
         let (date, tod) = (self.events.date, self.time_of_day);
-        let (today, varied_days, salt) = (self.today, self.varied_days, self.demand.salt);
+        let (today, salt) = (self.varied_days.then_some(self.today), self.demand.salt);
         let density = if self.players_only {
             self.focused_density()
         } else {
             self.density.max(0.0)
         };
+        let mood = match self.varied_days {
+            true => self.mood.passengers(self.wet),
+            false => 1.0,
+        };
+        let density = density * mood;
         let free = self.stops_fill_by_numbers();
         let elapsed = match self.demand.clock {
             None => None,
@@ -356,18 +324,7 @@ impl PeopleSim {
         self.demand.clock = Some((date, tod));
         match elapsed {
             None => {
-                self.advance_demand_stops(
-                    world,
-                    0.0,
-                    true,
-                    tod,
-                    date,
-                    today,
-                    density,
-                    varied_days,
-                    free,
-                    salt,
-                );
+                self.advance_demand_stops(world, 0.0, true, tod, date, today, density, free, salt);
             }
             Some(total) => {
                 let start_tod = tod - total;
@@ -376,16 +333,7 @@ impl PeopleSim {
                     let chunk = remaining.min(MAX_CHUNK_S);
                     let cur_tod = start_tod + (total - remaining);
                     self.advance_demand_stops(
-                        world,
-                        chunk,
-                        false,
-                        cur_tod,
-                        date,
-                        today,
-                        density,
-                        varied_days,
-                        free,
-                        salt,
+                        world, chunk, false, cur_tod, date, today, density, free, salt,
                     );
                     remaining -= chunk;
                 }
@@ -403,9 +351,8 @@ impl PeopleSim {
         seed: bool,
         tod_sec: f64,
         date: i32,
-        today: crate::day_shape::Today,
+        today: Option<crate::day_shape::Today>,
         density: f32,
-        varied_days: bool,
         free: bool,
         salt: u64,
     ) {
@@ -437,7 +384,6 @@ impl PeopleSim {
                 day_index,
                 today,
                 density,
-                varied_days,
                 salt,
                 stamp,
             );
@@ -460,7 +406,6 @@ impl PeopleSim {
                 day_index,
                 today,
                 density,
-                varied_days,
                 salt,
                 stamp,
             );
@@ -536,7 +481,7 @@ impl PeopleSim {
                 continue;
             };
             match x.task {
-                Task::WaitingForBus if x.bus.is_none() && x.seat.is_none() => {
+                Task::WaitingForBus if x.seat.is_none() => {
                     let bus_here = self.stops.get(&stop).is_some_and(|s| !s.buses.is_empty());
                     if !bus_here {
                         w.waited_s += elapsed as f32;

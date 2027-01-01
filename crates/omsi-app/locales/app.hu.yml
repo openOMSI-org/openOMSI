@@ -5700,7 +5700,7 @@
 "Minimise window": "Ablak kis méretre"
 "Maximise or restore window": "Ablak teljes méretre vagy vissza"
 "Dynamic map-wide passenger demand": "Dinamikus, teljes térképes utasforgalom"
-"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Az utasok napszak, a hét napja és megálló szerint érkeznek a teljes térképen egyetlen járat helyett. Az első, az irányukba tartó buszra szállnak fel, késéskor feltorlódnak, és túl hosszú várakozás után elmennek"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Az utasok napszak, a hét napja és megálló szerint érkeznek a teljes térképen egyetlen járat helyett. Az első, az irányukba tartó buszra szállnak fel, késéskor feltorlódnak, és túl hosszú várakozás után elmennek. A ritkán kiszolgált megállók zsúfoltabbak lesznek"
 "Last game": "Legutóbbi játék"
 "No game has left a log yet.": "Még egyetlen játék sem hagyott naplót."
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "A legutóbbi játékban nem találtunk ismert problémát. Ha valami elromlott, másold ki a jelentést, és kérj vele segítséget."

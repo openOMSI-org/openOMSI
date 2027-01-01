@@ -51,48 +51,41 @@ fn waiting_at(h: &PeopleSim, stop: i64) -> usize {
 }
 
 #[test]
-fn arrival_rate_varies_by_time_of_day_and_weekday() {
+fn arrival_rate_varies_by_weekday() {
     let work = Today {
         weekday: 1,
         holiday: false,
         school_holiday: false,
     };
-    let fri = Today { weekday: 4, ..work };
     let sat = Today { weekday: 5, ..work };
     let sun = Today { weekday: 6, ..work };
-    assert!(time_of_day_factor(8.0, work) > time_of_day_factor(3.0, work));
-    assert!(time_of_day_factor(17.0, work) > time_of_day_factor(11.0, work));
-    assert!(time_of_day_factor(15.0, fri) > time_of_day_factor(15.0, work));
     let avg = |today: Today, hour: f64| -> f32 {
         (0..20)
-            .map(|id| stop_rate_per_min(id, 6.0, 1.0, hour * 3600.0, 20_817, today, false, 77))
+            .map(|id| stop_rate_per_min(id, 6.0, 1.0, hour * 3600.0, 20_817, Some(today), 77))
             .sum::<f32>()
             / 20.0
     };
     let work_am = avg(work, 7.5);
     let sat_am = avg(sat, 7.5);
     let sun_am = avg(sun, 7.5);
-    let night = avg(work, 3.0);
     assert!(
         work_am > sat_am && sat_am > sun_am,
         "{work_am} {sat_am} {sun_am}"
     );
-    assert!(work_am > night, "{work_am} {night}");
     assert_eq!(
-        stop_rate_per_min(1, f32::NAN, 1.0, 3600.0, 20_817, work, false, 1),
+        stop_rate_per_min(1, f32::NAN, 1.0, 3600.0, 20_817, None, 1),
         0.0
     );
     assert_eq!(
-        stop_rate_per_min(1, 5.0, -1.0, 3600.0, 20_817, work, false, 1),
+        stop_rate_per_min(1, 5.0, -1.0, 3600.0, 20_817, None, 1),
         0.0
     );
 }
 
 #[test]
 fn stops_and_minutes_vary_dynamically() {
-    let work = Today::default();
     let rates_by_stop: Vec<f32> = (1..=6)
-        .map(|id| stop_rate_per_min(id, 6.0, 1.0, 8.0 * 3600.0, 20_817, work, false, 99))
+        .map(|id| stop_rate_per_min(id, 6.0, 1.0, 8.0 * 3600.0, 20_817, None, 99))
         .collect();
     let first = rates_by_stop[0];
     assert!(rates_by_stop.iter().any(|&r| (r - first).abs() > 0.05));
@@ -104,8 +97,7 @@ fn stops_and_minutes_vary_dynamically() {
                 1.0,
                 8.0 * 3600.0 + m as f64 * 60.0,
                 20_817,
-                work,
-                false,
+                None,
                 99,
             )
         })
@@ -186,6 +178,8 @@ fn waiting_passengers_give_up_and_leave_after_patience() {
     let pid = h.people[i].id;
     let spot = h.pax(i).unwrap().spot.unwrap();
     h.set_task(i, Task::WaitingForBus, &[], &HashMap::new(), &world);
+    // (a bus that left without them stays on record)
+    h.pax_mut(i).unwrap().bus = Some(BusId::Ai(7));
     assert_eq!(h.demand.waiter_count(), 1);
     h.time_of_day += 60.0;
     h.demand_tick(60.0, &world);
@@ -226,4 +220,26 @@ fn eviction_and_backward_clock_jump_preserve_or_reseed_cleanly() {
     h.time_of_day -= 7200.0;
     h.demand_tick(1.0, &world);
     assert!(h.demand.backlog(42) <= max_backlog(4.0));
+}
+
+#[test]
+fn the_day_and_the_rain_weigh_on_the_demand_only_with_varied_days() {
+    let world = super::super::stuck_tests::Bare::default();
+    let backlog = |varied_days: bool, weekday: i32, wet: bool| {
+        let mut h = setup_demand_stop("demand-varied", 10, 12.0, 12.0);
+        h.stops.get_mut(&42).unwrap().near = true;
+        (h.varied_days, h.wet) = (varied_days, wet);
+        h.mood = crate::day_mood::DayMood::from_seed(3);
+        h.today = Today {
+            weekday,
+            ..Default::default()
+        };
+        h.demand.set_enabled(true);
+        h.demand_tick(0.0, &world);
+        h.demand.backlog(42)
+    };
+    let tuesday = backlog(true, 1, false);
+    assert!(tuesday > backlog(true, 6, false));
+    assert!(backlog(true, 1, true) > tuesday);
+    assert_eq!(backlog(false, 1, false), backlog(false, 6, true));
 }

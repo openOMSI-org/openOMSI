@@ -5700,7 +5700,7 @@
 "Minimise window": "창 최소화"
 "Maximise or restore window": "창 최대화 또는 복원"
 "Dynamic map-wide passenger demand": "지도 전체의 동적 승객 수요"
-"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "승객이 특정 운행 하나만 기다리는 대신 시간대, 요일, 정류장에 따라 지도 전체에 나타납니다. 자신의 방향으로 가는 첫 버스에 타고, 지연이 생기면 쌓이며, 너무 오래 기다리면 떠납니다"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "승객이 특정 운행 하나만 기다리는 대신 시간대, 요일, 정류장에 따라 지도 전체에 나타납니다. 자신의 방향으로 가는 첫 버스에 타고, 지연이 생기면 쌓이며, 너무 오래 기다리면 떠납니다. 버스가 드문 정류장은 더 붐빕니다"
 "Last game": "지난 게임"
 "No game has left a log yet.": "아직 로그를 남긴 게임이 없습니다."
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "지난 게임에서 알려진 문제가 발견되지 않았습니다. 문제가 있었다면 보고서를 복사해 도움을 요청하세요."

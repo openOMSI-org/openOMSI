@@ -473,7 +473,9 @@ impl PeopleSim {
             if !changed {
                 let r = self.rand_f() as f32;
                 let s = &self.stops[&id];
-                let ready = self.demand.on && (self.demand.ready(id) > 0 || forced.is_some());
+                let ready = self.demand.on
+                    && count < s.spots.len()
+                    && (self.demand.ready(id) > 0 || forced.is_some());
                 // (a crowd comes together)
                 let more = self.events.crowd(s, self.time_of_day, 0);
                 let crowd = more > 0 && more + event_waiting > 4;

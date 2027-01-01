@@ -5699,7 +5699,7 @@
 "Minimise window": "Réduire la fenêtre"
 "Maximise or restore window": "Agrandir ou restaurer la fenêtre"
 "Dynamic map-wide passenger demand": "Demande dynamique de passagers sur toute la carte"
-"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long": "Les passagers arrivent sur toute la carte selon l'heure, le jour de la semaine et l'arrêt au lieu d'attendre une seule course. Ils montent dans le premier bus qui va vers leur destination, s'accumulent en cas de retard et partent après une trop longue attente"
+"Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier": "Les passagers arrivent sur toute la carte selon l'heure, le jour de la semaine et l'arrêt au lieu d'attendre une seule course. Ils montent dans le premier bus qui va vers leur destination, s'accumulent en cas de retard et partent après une trop longue attente. Les arrêts peu desservis se remplissent davantage"
 "Last game": "Dernière partie"
 "No game has left a log yet.": "Aucune partie n'a encore laissé de journal."
 "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.": "Aucun problème connu n'a été trouvé dans la dernière partie. Si quelque chose s'est mal passé, copiez le rapport et demandez de l'aide avec."
