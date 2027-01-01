@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn seven_zip_skips_a_refused_name_and_ignores_stored_file_modes() {
+fn seven_zip_skips_refused_names_and_ignores_stored_file_modes() {
     let dir = tmp("7zodd");
     let src = dir.join("pack.7z");
     let mut writer = sevenz_rust2::ArchiveWriter::create(&src).unwrap();
@@ -14,6 +14,12 @@ fn seven_zip_skips_a_refused_name_and_ignores_stored_file_modes() {
     writer
         .push_archive_entry(
             sevenz_rust2::ArchiveEntry::new_file("Vehicles/Foo/notes."),
+            Some(&b"x"[..]),
+        )
+        .unwrap();
+    writer
+        .push_archive_entry(
+            sevenz_rust2::ArchiveEntry::new_file("../outside.txt"),
             Some(&b"x"[..]),
         )
         .unwrap();
@@ -46,6 +52,7 @@ fn seven_zip_skips_a_refused_name_and_ignores_stored_file_modes() {
             .count(),
         1
     );
-    assert_eq!(job.snapshot().warnings.len(), 1);
+    assert!(!dir.join("outside.txt").exists());
+    assert_eq!(job.snapshot().warnings.len(), 2);
     let _ = std::fs::remove_dir_all(&dir);
 }
