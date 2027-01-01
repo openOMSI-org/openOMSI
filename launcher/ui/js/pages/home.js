@@ -56,7 +56,7 @@ function Hero() {
   const service = c.free ? t('Free drive') : [line && `${t('Line')} ${line.name}`, tour && `${t('Tour')} ${tour.number}`].filter(Boolean).join(' | ');
   const when = joined ? `${c.lan_server?.time || ''} ${t("(the server's clock)")}` : `${clockTime(c.time, s.settings?.time_format)}, ${longDate(c.date)}`;
   const weather = joined ? c.lan_server?.weather || t("the map's (the server's)") : weatherName(c.weather, s.weather);
-  return html`<header class="home-hero">
+  return html`<header class="home-hero" data-tauri-drag-region="deep">
     <${HeroPhoto} src=${mapPicture(file)} credit="home-credit" />
     <div class="home-hero-body">
       ${s.config?.profile && html`<span class="home-eyebrow ellipsis">${s.config.profile}</span>`}

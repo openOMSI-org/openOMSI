@@ -130,11 +130,12 @@ fn roof_clearance(p: vec3<f32>, m: mat4x4<f32>, on: f32) -> f32 {
 // over the ground as a wave some 70 m long, so that neighbouring drops and flakes are blown
 // together and a gust is seen to sweep through the rain. x: the time's worth of the mean
 // wind the gusts have added to a particle's way by `t` (the swell's integral, s), y: the
-// swell now (a share of the mean wind).
-fn precip_gust(x: vec2<f32>, t: f32, wind: vec2<f32>, strength: f32) -> vec2<f32> {
-    let speed = length(wind);
-    let along = dot(x, wind / max(speed, 1e-3)) * (6.2831853 / 70.0);
-    let across = dot(x, vec2<f32>(-wind.y, wind.x) / max(speed, 1e-3)) * (6.2831853 / 160.0);
+// swell now (a share of the mean wind). `way`: where the swells run (radians), which stays as
+// it was when it began to fall.
+fn precip_gust(x: vec2<f32>, t: f32, way: f32, strength: f32) -> vec2<f32> {
+    let dir = vec2<f32>(cos(way), sin(way));
+    let along = dot(x, dir) * (6.2831853 / 70.0);
+    let across = dot(x, vec2<f32>(-dir.y, dir.x)) * (6.2831853 / 160.0);
     let w1 = 0.42;
     let w2 = 1.17;
     let a1 = 0.38 * strength;

@@ -592,8 +592,8 @@ pub(super) const NEAR: f64 = 150.0;
 pub(super) const NEAR_RESTORES: usize = 24;
 
 /// Rank scenery pictures by their nearest tile while preserving shared texture users.
-pub(super) fn texture_budget_entries(
-    states: &HashMap<(i32, i32), TileState>,
+pub(super) fn texture_budget_entries<'a>(
+    states: impl Iterator<Item = (&'a (i32, i32), &'a TileState)>,
     gpu: &GpuCache,
     centers: &[DVec3],
     incoming: Option<(i32, i32)>,
@@ -645,7 +645,7 @@ pub(super) fn texture_budget_entries(
         hashbrown::HashMap<&str, f64>,
         hashbrown::HashMap<&PathBuf, f64>,
     ) = Default::default();
-    for (key, st) in states.iter() {
+    for (key, st) in states {
         let d = tile_distance(key);
         let nearer = |e: &mut f64| *e = e.min(d);
         st.gpu

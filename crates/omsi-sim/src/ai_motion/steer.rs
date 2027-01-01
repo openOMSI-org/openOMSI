@@ -1,47 +1,86 @@
-//! What the steering of an AI body allows for beyond pure pursuit: the way's own bend.
+//! What a driver's steering allows for beyond pure pursuit: the way's own bend.
 
-use super::AiBody;
+use super::dir;
 use glam::{DVec2, DVec3};
 use std::f32::consts::FRAC_PI_2;
 
-impl AiBody {
-    /// The way's curvature (1/m, + = to the right) at the rear axle's place a little ahead,
-    /// for the wheel's lag, over half the look and 3 m at least: a junction's kink is steered
-    /// as a short bend, not as one jump of the wheel, and a pull-out from right behind a bus
-    /// (an 8 m lane change from standing) is not followed so exactly that the nose swings
-    /// round into the bus's corner - read over 1 m, it did.
-    pub(super) fn track_curvature(&self, speed: f32, look: f32, way: &dyn Fn(f32) -> DVec3) -> f32 {
-        let at = self.rot_long + 0.15 * speed.max(0.0);
-        let h = (0.5 * look).max(3.0);
-        let (a, b, c) = (
-            way(at - h).truncate(),
-            way(at).truncate(),
-            way(at + h).truncate(),
-        );
-        let (u, w) = (b - a, c - b);
-        if u.length() < 1e-3 || w.length() < 1e-3 {
-            return 0.0;
-        }
-        let turn = (u.x * w.y - u.y * w.x).atan2(u.dot(w));
-        // (x·y' - y·x' is + for a turn to the left in east/north; the heading turns right)
-        (-turn / (0.5 * (u.length() + w.length()))) as f32
+/// The way's curvature (1/m, + = to the right) at the rear axle's place (`rot_long` along the
+/// body) `lag` seconds ahead, for the wheel's, over half the look and 3 m at least: a junction's
+/// kink is steered as a short bend, not as one jump of the wheel, and a pull-out from right
+/// behind a bus (an 8 m lane change from standing) is not followed so exactly that the nose
+/// swings round into the bus's corner - read over 1 m, it did.
+fn track_curvature(
+    rot_long: f32,
+    (speed, lag): (f32, f32),
+    look: f32,
+    way: &dyn Fn(f32) -> DVec3,
+) -> f32 {
+    let at = rot_long + lag * speed.max(0.0);
+    let h = (0.5 * look).max(3.0);
+    let (a, b, c) = (
+        way(at - h).truncate(),
+        way(at).truncate(),
+        way(at + h).truncate(),
+    );
+    let (u, w) = (b - a, c - b);
+    if u.length() < 1e-3 || w.length() < 1e-3 {
+        return 0.0;
     }
+    let turn = (u.x * w.y - u.y * w.x).atan2(u.dot(w));
+    // (x·y' - y·x' is + for a turn to the left in east/north; the heading turns right)
+    (-turn / (0.5 * (u.length() + w.length()))) as f32
+}
 
-    /// What pure pursuit steers for (1/m) with the rear axle exactly on its way, heading
-    /// along it: the circle through the way here, `p`, and the point `aim` on it ahead.
-    pub(super) fn chord_curvature(&self, p: DVec2, aim: DVec2, way: &dyn Fn(f32) -> DVec3) -> f32 {
-        let t = way(self.rot_long + 0.5).truncate() - way(self.rot_long - 0.5).truncate();
-        let g = aim - p;
-        if t.length() < 1e-3 || g.length() < 1e-3 {
-            return 0.0;
-        }
-        let fwd = t.normalize();
-        let right = DVec2::new(fwd.y, -fwd.x);
-        let alpha = (g.dot(right) as f32)
-            .atan2(g.dot(fwd) as f32)
-            .clamp(-FRAC_PI_2, FRAC_PI_2);
-        2.0 * alpha.sin() / (g.length() as f32).max(1.0)
+/// What pure pursuit steers for (1/m) with the rear axle exactly on its way, heading
+/// along it: the circle through the way here, `p`, and the point `aim` on it ahead.
+fn chord_curvature(rot_long: f32, p: DVec2, aim: DVec2, way: &dyn Fn(f32) -> DVec3) -> f32 {
+    let t = way(rot_long + 0.5).truncate() - way(rot_long - 0.5).truncate();
+    let g = aim - p;
+    if t.length() < 1e-3 || g.length() < 1e-3 {
+        return 0.0;
     }
+    let fwd = t.normalize();
+    let right = DVec2::new(fwd.y, -fwd.x);
+    let alpha = (g.dot(right) as f32)
+        .atan2(g.dot(fwd) as f32)
+        .clamp(-FRAC_PI_2, FRAC_PI_2);
+    2.0 * alpha.sin() / (g.length() as f32).max(1.0)
+}
+
+/// Pure pursuit alone steers for the chord to its aim point, not for the bend: it turns in
+/// early, cuts the inside by about look²/8R (0.35 m on a 12 m bend at 19 km/h, more as the look
+/// grows with speed) and runs out wide where the bend ends. What it would steer standing
+/// exactly on its way is taken out again and the way's own curvature put in: on the way, it
+/// steers the bend; beside it, pure pursuit still pulls it back. This is what to add
+/// (1/m); `here` and `aim` are the way's points at the rear axle and at the look ahead.
+pub(crate) fn bend_correction(
+    rot_long: f32,
+    speed_lag: (f32, f32),
+    look: f32,
+    (here, aim): (DVec2, DVec2),
+    way: &dyn Fn(f32) -> DVec3,
+) -> f32 {
+    track_curvature(rot_long, speed_lag, look, way) - chord_curvature(rot_long, here, aim, way)
+}
+
+/// The curvature (1/m) that takes a rear axle at `rear`, heading `heading` (deg), along its way.
+pub(crate) fn pursue(
+    rear: DVec2,
+    heading: f64,
+    rot_long: f32,
+    speed_lag: (f32, f32),
+    look: f32,
+    way: &dyn Fn(f32) -> DVec3,
+) -> f32 {
+    let fwd = dir(heading);
+    let right = DVec2::new(fwd.y, -fwd.x);
+    let (here, aim) = (way(rot_long).truncate(), way(rot_long + look).truncate());
+    let g = aim - rear;
+    let alpha = (g.dot(right) as f32)
+        .atan2(g.dot(fwd) as f32)
+        .clamp(-FRAC_PI_2, FRAC_PI_2);
+    2.0 * alpha.sin() / (g.length() as f32).max(1.0)
+        + bend_correction(rot_long, speed_lag, look, (here, aim), way)
 }
 
 #[cfg(test)]

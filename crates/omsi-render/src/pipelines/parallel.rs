@@ -43,7 +43,8 @@ pub(crate) fn crashes_compiling(info: &wgpu::AdapterInfo) -> bool {
 }
 
 /// The most threads that compile at once (`crate::compile_on_at_most`).
-pub(crate) static MOST: AtomicUsize = AtomicUsize::new(16);
+pub(crate) static MOST: AtomicUsize = AtomicUsize::new(USUAL);
+const USUAL: usize = 16;
 
 /// Jobs finished since the program started (`crate::pipelines_made`).
 pub(crate) static FINISHED: AtomicUsize = AtomicUsize::new(0);
@@ -67,6 +68,15 @@ fn threads() -> usize {
 
 pub(crate) fn compile_all<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, T>>) -> Vec<T> {
     compile_on(threads(), || (), device, jobs)
+}
+
+/// Two jobs that compile on `threads()` threads each: at once only where no cap on them is meant
+/// for the memory or the driver.
+pub(crate) fn compile_both(device: &wgpu::Device, jobs: [Job<'_, ()>; 2]) {
+    let capped = cfg!(any(target_os = "android", target_os = "ios"))
+        || threads() == 1
+        || MOST.load(Ordering::Relaxed) < USUAL;
+    compile_on(if capped { 1 } else { 2 }, || (), device, jobs.into());
 }
 
 /// `compile_all` beside the running game: on half the cores, and those give way to its frames.
@@ -129,18 +139,21 @@ fn compile_on<'a, T: Send>(
                                 ]
                                 .map(|f| device.push_error_scope(f))
                             });
-                            work();
+                            // (a job may compile on threads of its own: theirs are caught too)
+                            let ((), nested) = if scoped {
+                                catching(work)
+                            } else {
+                                (work(), Vec::new())
+                            };
                             scopes.map_or_else(Vec::new, |[internal, memory, validation]| {
-                                pollster::block_on(async {
+                                let own = pollster::block_on(async {
                                     [
                                         validation.pop().await,
                                         memory.pop().await,
                                         internal.pop().await,
                                     ]
-                                })
-                                .into_iter()
-                                .flatten()
-                                .collect()
+                                });
+                                own.into_iter().flatten().chain(nested).collect()
                             })
                         })
                     })

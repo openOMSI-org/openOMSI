@@ -15,7 +15,8 @@ Without them, do not estimate: write "not measured" in the pull request and ask 
 | Anything that runs in a frame (simulation, scripts, traffic, people, sound, interface) | [Quick comparison](#quick-comparison) in Vanilla |
 | Rendering, shaders, lights, weather | Quick comparison in every graphics mode it touches, Vanilla included |
 | A new option | Quick comparison with it off (must cost nothing), then [off against on](#compare-an-option) |
-| Loading, textures, caches, anything kept in memory | Quick comparison and [memory](#memory) |
+| Loading, tiles, textures, caches, anything kept in memory | Quick comparison, [flight](#new-tiles) and [memory](#memory) |
+| A new feature | Everything for its [table](#the-table): quick comparison, flight |
 | Phones and tablets | [On a phone](#on-a-phone) |
 
 ## Prepare
@@ -51,7 +52,6 @@ out=/tmp/bench; mkdir -p "$out"
 run() { OMSI_CACHE_DIR="$out/cache-$1" scripts/bench-window.sh "$2" "$out/$1-natural-$3" plain 75; }
 
 run base "$base" warmup; run branch "$branch" warmup
-rm "$out"/*-warmup.json
 
 run base "$base" 1;     run branch "$branch" 1
 run branch "$branch" 2; run base "$base" 2
@@ -59,7 +59,8 @@ run base "$base" 3;     run branch "$branch" 3
 ```
 
 - The script gives each run an empty home folder. `OMSI_CACHE_DIR` keeps the compiled shaders and
-  textures between runs; the warm-up runs fill it and are not counted.
+  textures between runs; the warm-up runs fill it. They do not count, except for the time of a first
+  start with an empty cache.
 - For Enhanced graphics, put `enhanced` in the place of `plain` and use another `out` folder.
 - For other weather, add `--weather "Weather/Schmuddelwetter.owt"` after `75`.
 
@@ -89,6 +90,11 @@ Throw the runs away and start again if one of these is not true:
 | `average_fps` | Overall speed |
 | `p50_ms` | A normal frame |
 | `p99_ms`, `worst_frame_ms` | Stutter: the slowest 1 % of frames, and the slowest one |
+| `p99_9_ms` | The slowest 0.1 %. At 60 FPS a minute has only 3 or 4 of them: look at it, do not decide on it |
+| `frames_over_50_ms`, `_100_ms`, `_250_ms` | Hitches the player sees; over 250 ms the game stands still |
+| `load.start_to_play_s` | From the start of the program to the first frame of play. With texture cache misses it is a first start |
+| `tiles` | The tiles that came after the first area: how long each was missing, from the moment it was in range (`p50_s`, `worst_s`), and the longest share of one frame (`worst_frame_ms`) |
+| `memory` | RAM and video memory, read once a second of play: highest, after the warm-up, at the end, and every ten seconds |
 | `main_thread_cpu_ms_per_frame` | The processor's work in the frame's own thread; steadier than FPS |
 | `stage_average_ms` | Time per part of the frame. `a.b` is a part of `a`: do not add them up |
 
@@ -99,6 +105,24 @@ Throw the runs away and start again if one of these is not true:
   0.11 ms, from 60 to 54 FPS costs 1.85 ms.
 - Report every valid run. Never pick the best one, and never call a loss "noise" without the extra
   pairs.
+
+Only a repeatable FPS loss blocks a merge by itself. The other figures vary more from run to run and
+have no limit yet: explain a clear change for the worse, and let the reviewer decide.
+
+## New tiles
+
+In the quick comparison the bus hardly moves, so few new tiles come in. With `BENCH_FLY=1` the camera
+flies over the town at 30 m/s and new ones keep coming:
+
+```bash
+fly() { BENCH_FLY=1 OMSI_CACHE_DIR="$out/cache-$1" scripts/bench-window.sh "$2" "$out/$1-fly-$3" plain 110; }
+
+fly base "$base" warmup; fly branch "$branch" warmup
+fly base "$base" 1;      fly branch "$branch" 1
+fly branch "$branch" 2;  fly base "$base" 2
+```
+
+Look at the time until a tile is ready and at the frames over 50, 100 and 250 ms.
 
 ## Find the cause of a loss
 
@@ -154,13 +178,17 @@ $env:OMSI_PROFILE = "1"; $env:OMSI_PROFILE_JSON = "C:\bench\base-natural-1.json"
 
 ## Memory
 
-- **After 2 minutes** (the figure in the pull request's table): use `--exit-after 150` and read the
-  game's memory at 120 s. Windows: Task Manager, *Memory* column. macOS: Activity Monitor. Linux:
-  `RssAnon` in `/proc/<pid>/status`.
-- **Video memory:** with `OMSI_PROFILE=1` the log has the graphics memory by kind every ten seconds.
-- **Leaks:** one figure does not show a leak. Note the memory at 2, 5 and 10 minutes, then change the
-  bus, change the map, and go back to the menu. It must stop growing, and come back down after
-  a change.
+- **The highest and the change during the run** are in every summary, under `memory`. They cover play,
+  not the loading before it. The log has the graphics memory by kind every ten seconds.
+- **Over time**, for a change that loads or keeps data: a run of ten minutes for each version, for
+  example `scripts/bench-window.sh "$branch" "$out/branch-long-1" plain 660`. In
+  `second_ram_video_mb` of its JSON the memory must stop growing after the first minutes. Give the
+  figures at 2, 5 and 10 minutes.
+- **Leaks:** also change the bus, change the map and go back to the menu. The memory must come back
+  down after a change.
+- **A version from before this report** has no `memory` in its JSON. Read it from Windows' Task
+  Manager, macOS' Activity Monitor or `VmRSS` in `/proc/<pid>/status` at the end of the run, for both
+  versions the same way.
 - If your branch uses more, find out what holds it. Do not report it as normal variation.
 
 ## On a phone
@@ -175,13 +203,33 @@ began at a different temperature.
 
 ## Report it
 
-Fill in the *Performance* table of the pull request:
+What a pull request needs depends on what it changes:
 
-- Same machine and scene for all three columns: your branch, the current release and 0.2.30. The two
-  releases come from the [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
-- Give the averages and the number of runs, then the processor, graphics card, memory, system, map,
-  bus, graphics mode and picture size.
-- For a fix or a refactor, a line is enough: "Vanilla, 3 pairs: 142.1 → 142.6 FPS, p99 9.8 → 9.7 ms".
+| Your change | Figures |
+| --- | --- |
+| Launcher, texts, documents, CI | None, say so |
+| A fix or refactor that can affect a frame | One line before and after: FPS, p99, frames over 50, 100 and 250 ms |
+| A new feature, or a change to rendering, loading or memory | The whole table |
+| Something that loads or keeps data | The whole table, and the memory at 2, 5 and 10 minutes |
+
+If you cannot measure, write "not measured" and ask for it. Nobody has to buy a faster computer to
+contribute, and a made-up figure is worse than none.
+
+### The table
+
+Do not type it. Name the runs of the three versions `branch`, `release` and `0.2.30` as above (the two
+releases come from the [Releases](https://github.com/openOMSI-org/openOMSI/releases) page), on the same
+machine and with the same scene. This prints the averages, ready to paste:
+
+```bash
+python3 scripts/bench-matrix.py "$out" branch=- release=- 0.2.30=- --scenarios natural --pr-table
+```
+
+- "not reported" or "?" means that the version is too old to write the figure, "not measured" that the run is
+  missing. Leave both as they are.
+- Add the processor and the memory of the machine to the line below the table.
+- For a fix, a line is enough: "Vanilla, 3 pairs: 142.1 → 142.6 FPS, p99 9.8 → 9.7 ms, frames over
+  50/100/250 ms 2/0/0 → 2/0/0".
 - Say what you did not measure.
 - Never commit result files, logs or pictures, and remove personal paths from what you paste.
 
