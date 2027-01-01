@@ -165,7 +165,6 @@ impl World {
                 }
                 2 => {
                     if only_object || pl.next >= p.trees.len() {
-                        self.place_leaves(renderer, scene, gpu, tg, key);
                         pl.phase = 3;
                         pl.next = 0;
                         continue;

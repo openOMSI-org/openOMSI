@@ -7,6 +7,10 @@ const PATCHES_PER_TILE: usize = 6000;
 const CELL: f32 = 25.0;
 /// How far from such a square its leaves are drawn (m).
 const REACH: f32 = 60.0;
+/// Squares whose leaves go onto the card in one frame.
+const SQUARES_PER_FRAME: usize = 2;
+/// More snow than this hides the leaves.
+const SNOWED_UNDER: f32 = 0.15;
 /// Above the surface, so that it does not show through (m).
 const LIFT: f32 = 0.015;
 /// A step up of this much ends a road: its kerb (m).
@@ -32,7 +36,7 @@ const OCTAGON: [(f32, f32); 8] = {
 };
 
 pub(super) struct Litter {
-    meshes: Mutex<Vec<(DVec3, MeshData)>>,
+    squares: Vec<(DVec3, Vec<Lying>)>,
     spots: hashbrown::HashMap<(i32, i32), Vec<Vec2>>,
 }
 
@@ -42,6 +46,19 @@ struct Patch {
     half: f32,
     turn: f32,
     heap: bool,
+}
+
+/// A patch on the ground: the heights of its corners over its square's origin.
+struct Lying {
+    patch: Patch,
+    up: [f32; OCTAGON.len()],
+}
+
+/// The squares on the card.
+#[derive(Default)]
+pub(super) struct NearLeaves {
+    squares: hashbrown::HashMap<((i32, i32), usize), (Arc<Litter>, TileGpu)>,
+    looked: Option<(DVec3, std::time::Instant)>,
 }
 
 /// Where a tree stands and how big it is.
@@ -135,37 +152,47 @@ fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>
     out
 }
 
-/// Where the camera stands to see the leaves of the square round `middle` (x0, y0, x1, y1).
-fn seen_from(middle: DVec3) -> [f64; 4] {
-    let far = (CELL * 0.5 + REACH) as f64;
-    [
-        middle.x - far,
-        middle.y - far,
-        middle.x + far,
-        middle.y + far,
-    ]
+impl Patch {
+    fn corners(&self) -> [Vec2; OCTAGON.len()] {
+        let along = Vec2::from_angle(self.turn) * self.half;
+        OCTAGON.map(|(x, y)| self.at + along * x + along.perp() * y)
+    }
 }
 
-fn patch_meshes(
-    patches: &[Patch],
-    ground: impl Fn(Vec2) -> Option<(f32, bool)>,
-) -> Vec<(Vec3, MeshData)> {
-    let mut cells: std::collections::BTreeMap<(i32, i32), (Vec3, MeshData)> = Default::default();
+/// From the camera to a square round `middle`, over the ground (m).
+fn away(eye: DVec3, middle: DVec3) -> f64 {
+    let off = (eye - middle).truncate().abs() - DVec2::splat(CELL as f64 * 0.5);
+    off.max(DVec2::ZERO).length()
+}
+
+/// The patches by square, with the middle of each.
+fn lay(patches: &[Patch], ground: impl Fn(Vec2) -> Option<(f32, bool)>) -> Vec<(Vec3, Vec<Lying>)> {
+    let mut squares: std::collections::BTreeMap<(i32, i32), (Vec3, Vec<Lying>)> =
+        Default::default();
     for p in patches {
         let Some((z, _)) = ground(p.at) else { continue };
         let c = (p.at / CELL).floor();
-        let (origin, m) = cells.entry((c.x as i32, c.y as i32)).or_insert_with(|| {
-            let middle = (c + 0.5) * CELL;
-            (middle.extend(z), MeshData::default())
-        });
-        let base = m.positions.len() as u32;
-        let along = Vec2::from_angle(p.turn) * p.half;
-        for (x, y) in OCTAGON {
-            let at = p.at + along * x + along.perp() * y;
+        let (origin, lying) = squares
+            .entry((c.x as i32, c.y as i32))
+            .or_insert_with(|| (((c + 0.5) * CELL).extend(z), Vec::new()));
+        let up = p.corners().map(|at| {
             let up = ground(at).map_or(z, |g| g.0.clamp(z - 0.15, z + 0.15));
-            m.positions.push(at.extend(up + LIFT) - *origin);
+            up + LIFT - origin.z
+        });
+        lying.push(Lying { patch: *p, up });
+    }
+    squares.into_values().collect()
+}
+
+fn mesh_of(lying: &[Lying]) -> MeshData {
+    let mut m = MeshData::default();
+    for l in lying {
+        let base = m.positions.len() as u32;
+        let side = if l.patch.heap { 0.5 } else { 0.0 };
+        for ((at, up), (x, y)) in l.patch.corners().into_iter().zip(l.up).zip(OCTAGON) {
+            let c = (l.patch.at / CELL).floor();
+            m.positions.push((at - (c + 0.5) * CELL).extend(up));
             m.normals.push(Vec3::Z);
-            let side = if p.heap { 0.5 } else { 0.0 };
             m.uvs
                 .push(Vec2::new(side + (x + 1.0) * 0.25, (y + 1.0) * 0.5));
         }
@@ -173,13 +200,8 @@ fn patch_meshes(
             m.indices.extend([base, base + i, base + i + 1]);
         }
     }
-    cells
-        .into_values()
-        .map(|(origin, mut m)| {
-            m.ranges = vec![(0, m.indices.len() as u32, 0)];
-            (origin, m)
-        })
-        .collect()
+    m.ranges = vec![(0, m.indices.len() as u32, 0)];
+    m
 }
 
 /// Leaves seen from above: scattered ones on the left, a heap on the right.
@@ -353,46 +375,92 @@ impl World {
         for patch in &patches {
             spots.entry(spot_cell(patch.at)).or_default().push(patch.at);
         }
-        let meshes = patch_meshes(&patches, ground)
-            .into_iter()
-            .map(|(origin, m)| (p.origin + origin.as_dvec3(), m))
+        let squares = (lay(&patches, ground).into_iter())
+            .map(|(origin, lying)| (p.origin + origin.as_dvec3(), lying))
             .collect();
-        let litter = Litter {
-            meshes: Mutex::new(meshes),
-            spots,
-        };
+        let litter = Litter { squares, spots };
         self.litter.lock().insert(key, Arc::new(litter));
     }
 
-    pub(super) fn place_leaves(
+    /// The leaves near the camera go onto the card, `most` squares at a time, and those it
+    /// has left behind or `snow` (0..1) has covered go from it.
+    fn tend_leaves(
         &self,
         renderer: &Renderer,
         scene: &mut Scene,
-        gpu: &mut GpuCache,
-        tg: &mut TileGpu,
-        key: (i32, i32),
+        eye: DVec3,
+        snow: f32,
+        most: usize,
     ) {
-        let Some(litter) = self.litter.lock().get(&key).cloned() else {
+        let mut near = self.near_leaves.lock();
+        let near = &mut *near;
+        if near.squares.is_empty() && !self.has_leaves()
+            || (near.looked).is_some_and(|(at, when)| {
+                at.distance_squared(eye) < 9.0 && when.elapsed().as_millis() < 250
+            })
+            || omsi_render::no_device(&renderer.device)
+        {
             return;
-        };
+        }
+        near.looked = Some((eye, std::time::Instant::now()));
+        let shown = snow <= SNOWED_UNDER;
+        let litter = self.litter.lock();
+        let mut guard = self.gpu.lock();
+        let gpu = &mut *guard;
+        let gone = near.squares.extract_if(|(tile, k), (from, _)| {
+            !shown
+                || !litter.get(tile).is_some_and(|l| Arc::ptr_eq(l, from))
+                || away(eye, from.squares[*k].0) > REACH as f64 + 5.0
+        });
+        for (_, (_, tg)) in gone {
+            gpu.release_tile(renderer, scene, tg);
+        }
         let Some(material) = gpu.ground.as_ref().and_then(|g| g.leaves_mat) else {
             return;
         };
-        if omsi_render::no_device(&renderer.device) {
-            return;
-        }
-        let meshes = std::mem::take(&mut *litter.meshes.lock());
-        for (origin, mesh) in meshes {
-            let id = gpu.add_mesh(renderer, scene, &mesh);
-            tg.meshes.push(id);
+        let side = tile_size() + (CELL + REACH) as f64;
+        let wanted = (litter.iter())
+            .filter(|(key, _)| {
+                let middle = (DVec2::new(key.0 as f64, key.1 as f64) + 0.5) * tile_size();
+                shown && (eye.truncate() - middle).abs().max_element() < side
+            })
+            .flat_map(|(key, l)| (0..l.squares.len()).map(move |k| ((*key, k), l)))
+            .filter(|((_, k), l)| away(eye, l.squares[*k].0) < REACH as f64);
+        let mut room = most;
+        for (key, from) in wanted {
+            if near.squares.contains_key(&key) {
+                continue;
+            }
+            if room == 0 {
+                near.looked = None;
+                break;
+            }
+            room -= 1;
+            let (origin, lying) = &from.squares[key.1];
+            let mesh = gpu.add_mesh(renderer, scene, &mesh_of(lying));
             let new =
-                renderer.add_surface_instance(scene, id, origin, Mat4::IDENTITY, vec![material]);
+                renderer.add_surface_instance(scene, mesh, *origin, Mat4::IDENTITY, vec![material]);
             let i = gpu.instance(renderer, scene, new);
             scene.instances[i].render_phase = RenderPhase::BeforeNormal;
             scene.instances[i].decal = true;
-            renderer.set_near_only(scene, i, Some(seen_from(origin)));
-            tg.instances.push(i);
+            let tg = TileGpu {
+                instances: vec![i],
+                meshes: vec![mesh],
+                ..Default::default()
+            };
+            near.squares.insert(key, (from.clone(), tg));
         }
+    }
+
+    /// One frame's share of the leaves near the camera (see `tend_leaves`).
+    pub fn leaves_near(&self, renderer: &Renderer, scene: &mut Scene, eye: DVec3, snow: f32) {
+        self.tend_leaves(renderer, scene, eye, snow, SQUARES_PER_FRAME);
+    }
+
+    /// All the leaves near the camera at once, for a picture.
+    pub fn all_leaves_near(&self, renderer: &Renderer, scene: &mut Scene, eye: DVec3) {
+        self.near_leaves.lock().looked = None;
+        self.tend_leaves(renderer, scene, eye, 0.0, usize::MAX);
     }
 
     pub fn has_leaves(&self) -> bool {
@@ -463,23 +531,31 @@ mod tests {
         };
         let patches = strew(&[edge, TREE], 300.0, slope);
         assert!(patches.iter().all(|p| p.at.min_element() >= p.half));
-        let meshes = patch_meshes(&patches, slope);
-        let corners: usize = meshes.iter().map(|m| m.1.positions.len()).sum();
-        assert_eq!(corners, patches.len() * OCTAGON.len());
-        for (origin, m) in &meshes {
-            let [x0, y0, x1, y1] = seen_from(origin.as_dvec3());
+        let squares = lay(&patches, slope);
+        let lying: usize = squares.iter().map(|s| s.1.len()).sum();
+        assert_eq!(lying, patches.len());
+        for (origin, lying) in &squares {
+            let m = mesh_of(lying);
+            assert_eq!(m.positions.len(), lying.len() * OCTAGON.len());
             for t in m.indices.chunks_exact(3) {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| m.positions[i as usize]);
                 assert!((b - a).cross(c - a).z > 0.0, "seen from above");
             }
             for v in &m.positions {
                 let at = *origin + *v;
-                let far = (REACH - 2.0) as f64;
-                assert!(at.x as f64 - x0 > far && x1 - at.x as f64 > far);
-                assert!(at.y as f64 - y0 > far && y1 - at.y as f64 > far);
+                assert!(away(at.as_dvec3(), origin.as_dvec3()) < 2.0);
                 assert!((at.z - LIFT - 0.1 * at.x).abs() < 1e-3);
             }
         }
+    }
+
+    #[test]
+    fn a_square_is_as_far_as_its_nearest_edge() {
+        let middle = DVec3::new(1000.0, 2000.0, 30.0);
+        let at = |x: f64, y: f64| away(middle + DVec3::new(x, y, 5.0), middle);
+        assert_eq!(at(0.0, 12.0), 0.0);
+        assert_eq!(at(-72.5, 0.0), 60.0);
+        assert_eq!(at(42.5, 52.5), 50.0);
     }
 
     #[test]

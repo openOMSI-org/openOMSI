@@ -688,6 +688,7 @@ impl Offscreen<'_> {
             }
         }
         world.finish_texture_upgrades(renderer, scene);
+        world.all_leaves_near(renderer, scene, camera.position);
         // OMSI_WARM_FRAMES=n: n frames drawn before the picture, for what reads the frame
         // before it (the rain on the glass looks through the last picture)
         // OMSI_CAM_SWEEP=yaw[,jump]: the warm frames come from a camera that turns `yaw`

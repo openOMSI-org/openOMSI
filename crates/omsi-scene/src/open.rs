@@ -298,6 +298,7 @@ impl World {
             cookie_fades: Mutex::new(Default::default()),
             season_extra: Mutex::new(Default::default()),
             litter: Mutex::new(HashMap::new()),
+            near_leaves: Default::default(),
             tree_shapes: Mutex::new(HashMap::new()),
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),
