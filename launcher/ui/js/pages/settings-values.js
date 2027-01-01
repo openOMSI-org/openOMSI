@@ -25,3 +25,13 @@ export function asStored(cur, v) {
   }
   return v;
 }
+
+/** The step of a level (or a preset) the settings stand for, as `GraphicsLevel::at`: its own values,
+ * else ones `also` names. */
+export function stepNow(steps, s, also = {}) {
+  const at = (loose) => steps.find((step) => Object.entries(step.settings).every(([k, v]) => same(s[k], v) || (loose && also[k]?.some((x) => same(s[k], x)))));
+  return at(false) || at(true);
+}
+
+/** Whether one of a level's settings is marked as costly (`heavy` of the schema's `rows`). */
+export const isLevelHeavy = (level, rows, s) => rows.some((row) => row.heavy && level.steps.some((step) => row.key in step.settings) && row.heavy(s[row.key], s));

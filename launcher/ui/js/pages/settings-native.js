@@ -5,8 +5,8 @@
 
 import { t } from '../i18n.js';
 import { SETTINGS_TABS } from './settings-schema.js';
-import { settingsGroups, settingToken, settingLabel, settingId, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting } from './settings-layout.js';
-import { num, same, asStored } from './settings-values.js';
+import { settingsGroups, settingToken, settingLabel, settingId, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting, simpleGraphics } from './settings-layout.js';
+import { num, same, asStored, stepNow, isLevelHeavy } from './settings-values.js';
 
 const WEB_ONLY = ['@launcher_layout', '@launcher_size', '@nvidia_dlss_install', 'graphics_api', 'update_auto'];
 // (an iPhone or iPad has no wheel, no window, no head tracker and no second screen)
@@ -18,7 +18,8 @@ const NOT_ON_IOS = [
 const FAVOURITES = '["graphics:resolution","graphics:max_fps","sound:volume","driving:wheel_range"]';
 
 const named = (token, names) => names.some((name) => (name.endsWith('*') ? token.startsWith(name.slice(0, -1)) : name === token));
-const nativeRows = SETTINGS_TABS.flatMap((tab) => settingsGroups(tab).flatMap((group) => group.rows.map((row) => ({ tab, group, row, id: settingId(tab, row) }))));
+const nativeRows = SETTINGS_TABS.flatMap((tab) => settingsGroups(tab).flatMap((group) => group.rows.map((row) => ({ tab, group, row, id: settingId(tab, row) })))).map((entry, index) => ({ ...entry, index }));
+const HEAVY_TEXT = 'Heavy: can cost many frames per second on most graphics cards';
 const keyOf = (row, s) => (typeof row.key === 'function' ? row.key(s) : row.key);
 const textOf = (text, s) => (typeof text === 'function' ? text(s) : text) || '';
 
@@ -39,17 +40,17 @@ function optionsOf(row, s, env) {
 function describe(entry, s, env) {
   const { tab, group, row, id } = entry;
   const key = keyOf(row, s);
-  const out = { index: nativeRows.indexOf(entry), id, type: row.type, key: key || row.id || '', label: t(settingLabel(row) || row.text || ''), help: t(textOf(row.help, s)), path: `${t(tab.label)} / ${t(group.label)}`, icon: row.icon || '', control: isSettingControl(row) };
+  const out = { index: entry.index ?? -1, id, type: row.type, key: key || row.id || '', label: t(settingLabel(row) || row.text || ''), help: t(textOf(row.help, s)), path: `${t(tab.label)} / ${t(group.label)}`, icon: row.icon || '', control: isSettingControl(row) };
   const cur = s[key];
   if (row.type === 'select') {
     out.options = optionsOf(row, s, env);
     const hit = out.options.find(([v]) => same(cur, v) || String(cur) === String(v));
     out.value = hit ? hit[0] : row.unknown ?? (cur == null ? '' : typeof cur === 'boolean' ? (cur ? '1' : '0') : String(cur));
-    if (row.heavy?.(out.value, s)) out.warn = t('Heavy: can cost many frames per second on most graphics cards');
+    if (row.heavy?.(out.value, s)) out.warn = t(HEAVY_TEXT);
     out.choices = !!row.choices;
   } else if (row.type === 'toggle') {
     out.on = !!cur;
-    if (row.heavy?.(out.on, s)) out.warn = t('Heavy: can cost many frames per second on most graphics cards');
+    if (row.heavy?.(out.on, s)) out.warn = t(HEAVY_TEXT);
   } else if (row.type === 'slider') {
     const v = num(row.get ? row.get(s) : cur);
     Object.assign(out, { number: isNaN(v) ? row.def : v, min: row.min, max: row.max, step: row.step });
@@ -57,12 +58,17 @@ function describe(entry, s, env) {
     Object.assign(out, { value: cur || '', placeholder: row.placeholder || '', check: row.check || '' });
   } else if (row.type === 'button') {
     if (row.controls != null) out.controls = row.controls;
+  } else if (row.type === 'level') {
+    // (drawn as a choice; each step brings the settings it stands for)
+    const now = stepNow(row.steps, s, row.also);
+    Object.assign(out, { type: 'select', steps: row.steps, value: now ? now.name : '', options: [...row.steps.map((step) => [step.name, t(step.name)]), ...(now ? [] : [['', t('Custom')]])] });
+    if (isLevelHeavy(row, nativeRows.map((e) => e.row), s)) out.warn = t(HEAVY_TEXT);
   }
   return out;
 }
 
 /** What the page shows. `view`: `tab`, `group`, `query`, `favourites` (the kept JSON text), or
- * `keys` for these rows alone. */
+ * `keys` for these rows alone. With `levels` (the answer of `graphics_levels`) Graphics is the short page. */
 function nativeSettingsPage(s, env, view) {
   const rows = nativeRows.filter((entry) => onSystem(entry, s, env));
   if (view.keys) return { tabs: [], groups: [], tab: '', group: '', rows: view.keys.flatMap((key) => rows.filter((e) => settingToken(e.row) === key).map((e) => describe(e, s, env))) };
@@ -73,7 +79,8 @@ function nativeSettingsPage(s, env, view) {
   const mine = rows.filter((e) => e.tab === tab);
   const groups = [...new Set(mine.filter((e) => isSettingControl(e.row)).map((e) => e.group))];
   const group = groups.find((x) => x.id === view.group) || groups[0];
-  const shown = words.length
+  const simple = !words.length && tab?.id === 'graphics' && !!view.levels;
+  const shown = simple ? simpleGraphics(tab, rows, view.levels) : words.length
     ? rows.filter((e) => isSettingControl(e.row) && matchesSetting(e, words, s, t))
     : tab
       ? mine.filter((e) => e.group === group && !(e.row.type === 'section' && e.row.title === group.label))
@@ -83,6 +90,7 @@ function nativeSettingsPage(s, env, view) {
     groups: groups.map((x) => ({ id: x.id, label: t(x.label) })),
     tab: tab ? tab.id : 'favourites',
     group: group?.id || '',
+    simple,
     favourites: rows.filter((e) => favourites.has(e.id)).map((e) => e.id),
     rows: shown.map((e) => describe(e, s, env)),
   };

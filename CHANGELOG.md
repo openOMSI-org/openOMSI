@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
+  screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
+  the mirrors, and every option there says in plain words what it does. Every single setting is still there under
+  *Advanced graphics*, and your settings stay as they are.
 - **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
   settings turns them off; on phones they are off at first.
 - **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,

@@ -131,7 +131,7 @@ window) or put into the `Mods` folder next to the game.
   saved, the message says what the chosen folder lacks.
 * **The game closes after a few seconds, or "the graphics device was lost"** - update the
   graphics driver (from NVIDIA, AMD or Intel, not the one Windows installs). On Windows,
-  **Settings → Graphics → Graphics API** can switch to DirectX 12, OpenGL or ANGLE (DirectX 11).
+  **Settings → Graphics → Advanced graphics → Graphics API** can switch to DirectX 12, OpenGL or ANGLE (DirectX 11).
 * **An older graphics card** - openOMSI falls back to another graphics API by itself; the same
   setting chooses one by hand.
 * **Stuck at a bridge or an invisible wall** on a mod map - Esc → Options → *Collisions with
