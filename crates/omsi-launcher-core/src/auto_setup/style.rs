@@ -77,6 +77,7 @@ impl Style {
             "passenger_connections": realistic,
             "ai_varied_days": !omsi,
             "ai_cyclists": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
+            "cold_breath": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
         }))
     }
 }
