@@ -2,7 +2,7 @@
 use super::*;
 use glam::{Vec2, Vec3};
 
-const PATCHES_PER_TILE: usize = 4000;
+const PATCHES_PER_TILE: usize = 6000;
 /// Side of the square whose patches are drawn together (m).
 const CELL: f32 = 50.0;
 const REACH: f32 = 90.0;
@@ -12,6 +12,8 @@ const LIFT: f32 = 0.015;
 const KERB: f32 = 0.05;
 const STRIDE: f32 = 0.2;
 const SPOT_CELL: f32 = 2.0;
+/// What is no taller is a bush or a hedge (m).
+const LOWEST_TREE: f32 = 3.0;
 const TEXELS: usize = 256;
 
 pub(super) struct Litter {
@@ -89,7 +91,7 @@ fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>
         let foot = t.foot.truncate();
         let mut dice = Dice::of(t.foot);
         let much = 0.4 + 1.2 * dice.roll();
-        let count = ((t.height * 1.5).clamp(4.0, 20.0) * much) as usize;
+        let count = ((t.height * 2.5).clamp(8.0, 36.0) * much) as usize;
         let reach = t.width * 0.5 + 1.5;
         for _ in 0..count {
             let way = Vec2::from_angle(dice.roll() * std::f32::consts::TAU);
@@ -200,6 +202,28 @@ fn leaves_picture() -> omsi_texture::Image {
     }
 }
 
+/// The trees of a plant's 3D model, in its own frame: one, or a row along its longer side.
+fn model_trees(ot: &ObjectType) -> Vec<Tree> {
+    let points = || ot.meshes.iter().flat_map(|m| &m.0.positions);
+    let lo = points().fold(Vec3::MAX, |a, p| a.min(*p));
+    let hi = points().fold(Vec3::MIN, |a, p| a.max(*p));
+    let size = hi - lo;
+    if !size.is_finite() || size.z <= LOWEST_TREE || size.max_element() > 200.0 {
+        return Vec::new();
+    }
+    let (width, long) = (size.x.min(size.y), size.x.max(size.y));
+    let row = if size.x > size.y { Vec3::X } else { Vec3::Y };
+    let n = (long / width.max(1.0)).round().clamp(1.0, 12.0) as usize;
+    let middle = ((lo + hi) * 0.5).with_z(0.0);
+    (0..n)
+        .map(|k| Tree {
+            foot: middle + row * (long * ((k as f32 + 0.5) / n as f32 - 0.5)),
+            height: size.z,
+            width: long / n as f32,
+        })
+        .collect()
+}
+
 pub(super) fn is_fall() -> bool {
     omsi_texture::season_folder().is_some_and(|s| s.eq_ignore_ascii_case("fall"))
 }
@@ -218,23 +242,22 @@ pub(super) fn leaves_material(renderer: &Renderer, scene: &mut Scene) -> Materia
 }
 
 impl World {
-    /// Strew the leaves of a tile whose surfaces are known.
-    pub(super) fn strew_leaves(&self, p: &Prepared, ts: &TileSurface) {
-        let key = (p.tx, p.ty);
-        self.litter.lock().remove(&key);
-        if !is_fall() {
-            return;
-        }
-        let mut drops: hashbrown::HashMap<&str, bool> = Default::default();
-        let trees: Vec<Tree> = (p.trees.iter())
-            .filter(|t| t.3 > 3.0)
+    fn shows_autumn(&self, ot: &ObjectType, texture: &str) -> bool {
+        let dirs = self.object_texture_dirs(ot);
+        let dirs: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
+        omsi_texture::find_texture(texture, &dirs)
+            .is_some_and(|path| crate::tree_shape::drops_leaves(&path))
+    }
+
+    /// The trees of a tile that lose their leaves, in its frame.
+    fn autumn_trees(&self, p: &Prepared) -> Vec<Tree> {
+        let mut cards: hashbrown::HashMap<&str, bool> = Default::default();
+        let mut trees: Vec<Tree> = (p.trees.iter())
+            .filter(|t| t.3 > LOWEST_TREE as f64)
             .filter(|(ot, texture, ..)| {
-                *drops.entry(texture).or_insert_with(|| {
-                    let dirs = self.object_texture_dirs(ot);
-                    let dirs: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
-                    omsi_texture::find_texture(texture, &dirs)
-                        .is_some_and(|path| crate::tree_shape::drops_leaves(&path))
-                })
+                *cards
+                    .entry(texture)
+                    .or_insert_with(|| self.shows_autumn(ot, texture))
             })
             .map(|(_, _, pos, height, width, _)| Tree {
                 foot: (*pos - p.origin).as_vec3(),
@@ -242,6 +265,36 @@ impl World {
                 width: *width as f32,
             })
             .collect();
+        let mut models: hashbrown::HashMap<*const ObjectType, Vec<Tree>> = Default::default();
+        for o in &p.objects {
+            let own = models.entry(Arc::as_ptr(&o.ot)).or_insert_with(|| {
+                let autumn = vegetation_give_of(&o.ot.sco).is_some()
+                    && (o.ot.meshes.iter())
+                        .flat_map(|m| &m.1)
+                        .any(|m| self.shows_autumn(&o.ot, &m.texture));
+                if autumn {
+                    model_trees(&o.ot)
+                } else {
+                    Vec::new()
+                }
+            });
+            let at = (o.pos - p.origin).as_vec3();
+            trees.extend(own.iter().map(|t| Tree {
+                foot: at + o.xf.transform_vector3(t.foot),
+                ..*t
+            }));
+        }
+        trees
+    }
+
+    /// Strew the leaves of a tile whose surfaces are known.
+    pub(super) fn strew_leaves(&self, p: &Prepared, ts: &TileSurface) {
+        let key = (p.tx, p.ty);
+        self.litter.lock().remove(&key);
+        if !is_fall() {
+            return;
+        }
+        let trees = self.autumn_trees(p);
         if trees.is_empty() {
             return;
         }
