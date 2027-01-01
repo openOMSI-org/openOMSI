@@ -146,30 +146,42 @@ impl App {
             p.occlude_controls = outside;
             p.drawn_outside = !self.cam.in_cab;
         }
-        let found = match (
-            self.player.as_ref(),
-            self.camera.as_ref(),
-            self.gfx.surface.as_ref(),
-        ) {
-            (Some(p), Some(cam), Some(s))
-                if self.view != "free"
-                    && (self.view != "foot" || self.foot_reaches_bus())
-                    && !(self.vr_active()
-                        && self.input.mouse_drive
-                        && matches!(self.view.as_str(), "driver" | "pax")) =>
-            {
-                let (o, d, spread) =
-                    self.cockpit_cursor_ray(cam, (s.config.width, s.config.height));
-                p.hovered_part(o, d, spread)
+        let ray = self.cursor_ray_now();
+        let inside_placed = self.inside_placed_uid().is_some();
+        let (found, hand) = if inside_placed && let Some(hit) = self.placed_hover(ray, false) {
+            (hit.label.map(|ev| (ev, true)), true)
+        } else {
+            let (found, hand) = match (
+                self.player.as_ref(),
+                self.camera.as_ref(),
+                self.gfx.surface.as_ref(),
+            ) {
+                (Some(p), Some(cam), Some(s))
+                    if self.view != "free"
+                        && (self.view != "foot" || self.foot_reaches_bus())
+                        && !(self.vr_active()
+                            && self.input.mouse_drive
+                            && matches!(self.view.as_str(), "driver" | "pax")) =>
+                {
+                    let (o, d, spread) =
+                        self.cockpit_cursor_ray(cam, (s.config.width, s.config.height));
+                    p.hovered_part(o, d, spread)
+                }
+                // (in another player's bus nothing is offered: its switches are the driver's)
+                _ => (None, false),
+            };
+            match if inside_placed {
+                None
+            } else {
+                self.placed_hover(ray, hand)
+            } {
+                Some(hit) => (hit.label.map(|ev| (ev, true)), true),
+                None => (found, hand),
             }
-            // (in another player's bus nothing is offered: its switches are the driver's)
-            _ => (None, false),
         };
-        let (found, hand) = found;
-        let (found, hand) = if let (Some(found), true) = (found.as_ref(), hand) {
-            (Some(found.clone()), true)
-        } else if let (Some(w), Some((o, d, spread))) = (self.world.as_ref(), self.cursor_ray_now())
-        {
+        let (found, hand) = if hand {
+            (found, true)
+        } else if let (Some(w), Some((o, d, spread))) = (self.world.as_ref(), ray) {
             // Only a scenery hit needs a second ray through the entire bus for occlusion.
             if let Some(hit) = w
                 .scenery_object_hit(o, d, crate::input_script::SCENERY_OBJECT_REACH, spread)

@@ -154,6 +154,7 @@ const graphics = {
         { type: 'toggle', key: 'volumetric_fog', label: 'Volumetric fog', help: 'Enhanced: fog you can see the light in - the sun\'s shafts, drifting banks of mist, the clouds\' shadows in the air', when: enhanced },
         { type: 'select', key: 'rain_quality', label: 'Rain quality', options: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']] },
         { type: 'toggle', key: 'tyre_dust', label: 'Tyre dust', help: 'Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low' },
+        { type: 'toggle', key: 'cold_breath', label: 'Breath in the cold', help: 'In cold weather the breath of the people near you shows as small clouds in the air' },
         { type: 'select', key: 'vehicle_smoke', label: 'Vehicle smoke', options: [['all', 'All vehicles'], ['player', 'Player only'], ['off', 'Off']], help: 'Controls the vehicles\' smoke particles, not scenery effects or glowing particles.' },
         // (the wet roads' reflections need the reflection maps on)
         // (the same setting, named for what Enhanced makes of it)
@@ -549,6 +550,7 @@ const gameplay = {
         // (#2372: a honk from behind moves them on)
         { type: 'slider', key: 'ai_double_parking', label: 'Cars double-parked with their hazards on', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little' },
         { type: 'slider', key: 'ai_recklessness', label: 'AI driver recklessness', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded' },
+        { type: 'select', key: 'ai_incidents', label: 'Random traffic incidents', options: [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], help: 'Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears' },
       ],
     },
     {

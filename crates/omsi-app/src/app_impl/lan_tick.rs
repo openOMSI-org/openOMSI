@@ -446,6 +446,12 @@ impl App {
             }
             return;
         }
+        let score = self.heir_score();
+        let heirs = &mut self.net.succession.heirs;
+        let heard = |lan| heirs.on_command(lan, from, text, score);
+        if self.net.lan.as_mut().is_some_and(heard) {
+            return;
+        }
         if from == 1 && self.parked_answer(text) {
             return;
         }
@@ -740,29 +746,10 @@ impl omsi_lan::host::LanHost for AppLanHost<'_> {
         }
         vehicle.apply_paint_vars(scheme);
         // the coupled sections of an articulated bus (drawn by the view as they are attached)
-        let mut lead = ty.clone();
-        let mut lead_rev = false;
-        let mut seen = vec![lead.def.path.clone()];
-        for _ in 0..crate::spawn::MAX_COUPLED_PARTS {
-            let Some((path, rev)) = crate::spawn::next_coupled(&lead.def, lead_rev, true) else {
-                break;
-            };
-            if crate::spawn::chain_has_part(&seen, &path) {
-                break;
-            }
-            match omsi_sim::VehicleType::load(&args.root, &path) {
-                Ok(t) => {
-                    let t = std::sync::Arc::new(t);
-                    vehicle.attach_trailer_ex(t.clone(), rev);
-                    seen.push(path);
-                    lead = t;
-                    lead_rev = rev;
-                }
-                Err(e) => {
-                    log::warn!("LAN: rear section {}: {e}", path.display());
-                    break;
-                }
-            }
+        let rear = omsi_lan::remote_load::rear_of(&ty)
+            .unwrap_or_else(|| crate::spawn::load_coupled_types(&args.root, ty));
+        for (part, reversed) in rear {
+            vehicle.attach_trailer_ex(part, reversed);
         }
         crate::traffic::load_part_fonts(&fonts, &mut vehicle);
         (vehicle, hof)

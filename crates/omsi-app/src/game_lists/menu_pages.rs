@@ -218,6 +218,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "cloud_shadows", "Cloud shadows and light shafts", "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky").filter(|_| shown("cloud_shadows")), switch_row(app, "light_glow", "Glow of lights", "Enhanced: the glare round bright lights and the lamps' halo in the night air").filter(|_| shown("light_glow")), switch_row(app, "volumetric_fog", "Volumetric fog", "Enhanced: fog you can see the light in - the sun's shafts, drifting banks of mist, the clouds' shadows in the air").filter(|_| shown("volumetric_fog")),
         pick("rain_quality", "Rain quality", "Lower is faster: the drops on the glass painted less often, less spray and fewer streaks; Low shows OMSI 2's own rain on the glass (from the next bus loaded)"),
         switch_row(app, "tyre_dust", "Tyre dust", "Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low"),
+        switch_row(app, "cold_breath", "Breath in the cold", "In cold weather the breath of the people near you shows as small clouds in the air"),
         pick("vehicle_smoke", "Vehicle smoke", "Controls the vehicles' smoke particles, not scenery effects or glowing particles."),
         pick("puddles", if shown("ray_tracing") { "Real-Time Reflections" } else { "Puddles" }, "The wet roads' reflections in the rain: Low only near the bus and in fewer rays, much cheaper; Off none (the reflections on paint and glass stay)").filter(|_| app.settings.reflections > 0.0),
         switch_row(app, "rain_lights", "Lights on in a downpour", "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on"),
@@ -1011,6 +1012,7 @@ fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String
     [
         pick("ai_unsched_factor", "Random traffic", later),
         slider_row(app, "ai_recklessness", "AI driver recklessness", "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded", &|v| if v < 1.0 { "Off".to_string() } else { format!("{v:.0}%") }),
+        pick("ai_incidents", "Random traffic incidents", "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears"),
         pick("ai_traffic_00", "Traffic at 00:00", later),
         pick("ai_traffic_06", "Traffic at 06:00", later),
         pick("ai_traffic_09", "Traffic at 09:00", later),

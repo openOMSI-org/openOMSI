@@ -581,3 +581,36 @@ fn a_career_file_survives_a_failed_change_and_refuses_a_newer_one() {
     assert!(dir.join("career-damaged.json").exists());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A company without a career behind it: two people run it from one purse, and the books say
+/// who did what.
+#[test]
+fn a_company_is_run_by_several_people_from_its_own_purse() {
+    let w = week(1);
+    let mut o = Office {
+        firm: Office::found("company", "Depot", "1989-05-30"),
+        today: "1989-05-30".into(),
+        money: 100_000,
+        seed: 7,
+        lines: w.lines,
+        ..Default::default()
+    };
+    let known = Standing {
+        home: MAP,
+        trust: 0,
+        trainee: None,
+    };
+    o.open_week(&w.models, &known);
+    o.by = "ann".into();
+    let bus = o.buy_bus(&o.firm.market[2].id.clone()).unwrap();
+    o.sign(&o.firm.offers[0].id.clone()).unwrap();
+    o.by = "bob".into();
+    o.service_bus(&bus.id, "wash").unwrap();
+    let by: Vec<&str> = o.entries.iter().map(|e| e.by.as_str()).collect();
+    assert_eq!(by, ["ann", "bob"]);
+    let spent: i64 = o.entries.iter().map(|e| e.amount).sum();
+    assert_eq!(o.money, 100_000 + spent);
+    o.money = 0;
+    assert!(o.service_bus(&bus.id, "inspect").is_err());
+    assert_eq!(o.entries.len(), 2, "what is refused is not in the books");
+}

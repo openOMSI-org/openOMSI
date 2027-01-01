@@ -109,7 +109,9 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             heavy = true;
             let __t5 = Instant::now();
             let view = cx.view.camera.as_ref().map(|c| c.forward().as_dvec3());
+            t.prefetch = Some(w.vehicle_prefetch(r));
             t.populate_seen(w, center, view);
+            t.prefetch = None;
             view_sync::apply_traffic(t, &mut cx.gfx.gfx.sim_view.traffic, w, r, scene);
             // (a timetable's own look, `Schedule::fleet`, does it otherwise)
             if cx.traffic.schedule.is_none() {

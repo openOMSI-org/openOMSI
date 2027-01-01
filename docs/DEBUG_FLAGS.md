@@ -152,10 +152,12 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_ROOT` | folder; default: found automatically | The OMSI 2 installation folder. Tests that need real content also use it as content root. |
+| `OMSI_COMPANIES_URL` | URL; default: built-in | Base URL of the service that keeps shared companies. |
 | `OMSI_CONTENT` | folder; default: beside the game | The content folder (mods, archives, screenshots). Android and iOS set it at runtime. |
 | `OMSI_CACHE_DIR` | folder; default `cache` in the settings folder | The cache folder (textures, map pictures, the shader cache), instead of the settings folder's or the one `openomsi-folders.cfg` beside the program names (see [LAUNCHER.md](LAUNCHER.md)). |
 | `OMSI_USER_DIR` | folder; default `~/.openomsi` | The settings folder (settings, logs, caches), instead of `~/.openomsi` or the one `openomsi-folders.cfg` beside the program names (see [LAUNCHER.md](LAUNCHER.md)). |
 | `OMSI_CONTENT_ZIP` | paths, separated like `PATH` | Extra content archives, as `--content-zip`. |
+| `OMSI_MOD_DIRS` | paths, separated like `PATH` | Extra folders whose subfolders are mounted as per-mod content roots, in addition to `mods =` lines in `openomsi-folders.cfg` (see [MODS.md](MODS.md)). |
 | `OMSI_AMBIENCE_DIR` | folder | Folder of the ambience recordings (with its `pack.json`), instead of `ambience` beside the program or in `~/.openomsi`. |
 | `OMSI_AVATARS_DIR` | folder | Folder of the passenger avatars (with its `pack.json`), instead of `avatars` beside the program or in `~/.openomsi`. |
 | `OMSI_TROLLEY_FILE` | file | An overhead wire description to use instead of the map's own `trolley.txt`. |
@@ -175,6 +177,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 
 | Variable | Values / default | What it does |
 | --- | --- | --- |
+| `OMSI_LAN_HANDOVER` | flag | Trial: when the host of a room leaves, the room goes on in the game of another player who has the flag. That game's addresses are told to the other players. |
 | `OMSI_LAN_IP` | `a.b.c.d[,e.f.g.h]` | LAN addresses to offer first, when the detection gets them wrong. |
 | `OMSI_LAN_JOIN_TIMEOUT` | seconds; default: built-in | How long to wait when joining a LAN game. |
 | `OMSI_MOD_UPLOAD_KIB_PER_SEC` | KiB/s; default `10240`; `0` disables the limit | Aggregate encrypted mod-upload rate shared by all workers. Positive values are clamped to `64`–`1048576`; invalid values use the default. Below it, a host with players sends as fast as the line allows: slower when the way to the players gets longer, faster when it is free. Read when the first mod frame is sent; restart to change it. Gameplay UDP uses a separate transport. |
@@ -336,7 +339,7 @@ frame by frame.
 | `OMSI_TRACE_PAX` | text | File: trace the passengers. |
 | `OMSI_TRACE_REMOTE` | text | LAN CSV: where each other player's bus is drawn every frame. |
 | `OMSI_TRACE_STEER` | text | CSV: the mouse steering frame by frame. |
-| `OMSI_TRAFFIC_STATS` | text | CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end. |
+| `OMSI_TRAFFIC_STATS` | text | CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end (with the kerbs climbed). |
 
 ### Debug views
 
@@ -573,7 +576,7 @@ comparing the two.
 | `OMSI_NO_MIRROR_OCCLUSION` | flag | Render all requested mirrors without GPU visibility queries for A/B profiling. |
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
 | `OMSI_NO_MSAA_PREPASS` | flag | No depth prepass with multisampling, and none before the plain picture's colours. |
-| `OMSI_PLAIN_PREPASS` | flag | Vanilla and Vanilla+ lay the scenery's depth before its colours, as on Android (A/B). |
+| `OMSI_PLAIN_PREPASS` | flag | Apple: Vanilla and Vanilla+ lay the scenery's depth before its colours, as everywhere else (A/B; `OMSI_NO_MSAA_PREPASS` turns it off elsewhere). |
 | `OMSI_NO_NAV_CULL` | flag | The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B). |
 | `OMSI_NO_OPAQUE_DEPTH_SORT` | flag | Force original material batch ordering even when depth sorting is enabled. |
 | `OMSI_OPAQUE_DEPTH_SORT` | flag | Opt into front-to-back opaque batch ordering for controlled GPU-overdraw benchmarks. |
@@ -602,6 +605,7 @@ comparing the two.
 | `OMSI_SERIAL_PIPELINES` | flag | Compile the renderer's pipelines one after the other on one thread, as before (A/B). |
 | `OMSI_SHADOW_FAR_EVERY_FRAME` | flag | Redraw the far shadow map every frame. |
 | `OMSI_SHADOW_NEAR_EVERY_FRAME` | flag | Redraw the near shadow map every frame. |
+| `OMSI_SHADOW_SMOOTHING` | text; unset: measured | Who smooths the edges of shadows: own (the shaders), none (nobody, as on a graphics driver that leaves it out; to see the fault). Unset: the graphics card, or the shaders where the card does not. No effect on OpenGL (A/B). |
 | `OMSI_SKIN_CPU` | flag | Skin people on the CPU again and upload their vertices, as before the GPU skinning (A/B). |
 | `OMSI_SKIN_GPU` | flag | Skin people on the GPU even where the automatic choice keeps them on the CPU (A/B: integrated graphics, original animation). |
 | `OMSI_SKY_CUBE_EVERY_FRAME` | flag | Enhanced: redraw a slice of the sky cube every frame again, not at most 60 a second (A/B). |

@@ -378,17 +378,26 @@ impl PeopleSim {
             self.retire(&p);
         }
         // our own people from now on are numbered far above the host's (those riding with
-        // us already too)
-        if on {
-            self.next_id = self.next_id.max(1 << 30);
-            for p in self.people.iter_mut().filter(|p| p.puppet.is_none()) {
-                self.bodies.ops.push(BodyOp::Renamed {
-                    from: p.id,
-                    to: self.next_id,
-                });
-                p.id = self.next_id;
-                self.next_id += 1;
-            }
+        // us already too), and from the start again once we simulate them all: a host's
+        // numbers must fit its messages
+        const OURS: u32 = 1 << 30;
+        self.next_id = if on {
+            self.next_id.max(OURS)
+        } else {
+            let kept = self.people.iter().filter(|p| p.puppet.is_some());
+            kept.map(|p| p.id)
+                .filter(|id| *id < OURS)
+                .max()
+                .unwrap_or(0)
+                + 1
+        };
+        for p in self.people.iter_mut().filter(|p| p.puppet.is_none()) {
+            self.bodies.ops.push(BodyOp::Renamed {
+                from: p.id,
+                to: self.next_id,
+            });
+            p.id = self.next_id;
+            self.next_id += 1;
         }
         for s in self.stops.values_mut() {
             for t in s.taken.iter_mut() {

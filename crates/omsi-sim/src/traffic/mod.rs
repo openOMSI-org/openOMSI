@@ -15,10 +15,14 @@ mod detour;
 mod extend;
 mod lane;
 mod lights;
+mod limits;
 mod network;
 mod quiet;
 mod rail_points;
 mod sight;
+pub mod slope_load;
+#[cfg(test)]
+mod slope_load_tests;
 mod stop_signs;
 pub use quiet::on_quiet_way;
 use quiet::quiet_ways;
@@ -51,6 +55,7 @@ pub use lights::{
 };
 #[cfg(test)]
 use sight::stopping_speed;
+pub use slope_load::LoadPhysics;
 pub use walk_path::PathFooting;
 
 /// The whole network.
@@ -110,8 +115,11 @@ pub struct Crossing {
     pub other_at: f32,
     /// Both lanes end in the same place (one road runs into the other) rather than crossing.
     pub merge: bool,
-    /// They run into one lane there, or side by side and into one a little further on.
+    /// They run into one lane there, or side by side and into one a little further on, or
+    /// weave.
     pub joins: bool,
+    /// They only change places there (see `weaves`).
+    pub weaves: bool,
     /// The meeting place: how far before and after `at` this lane's centre line stays
     /// closer than `MEET_DIST` to the other's (where two vehicles on them would touch),
     /// and the same along the other lane. Two paths that cross at a shallow angle, or two
@@ -173,6 +181,22 @@ fn polyline_crossing(a: &Lane, b: &Lane) -> Option<(f32, f32)> {
     }
     None
 }
+
+/// Do lanes `a` and `b`, which cross at `at` (along each), only change places there, as where
+/// two streams of traffic weave? Their cars go in one behind the other, as into one lane: taken
+/// for a road to cross, they stopped there for each other (#5774).
+fn weaves(a: &Lane, b: &Lane, (sa, sb): (f32, f32)) -> bool {
+    let inner = |s: f32, l: &Lane| s >= 2.5 && s <= l.length() - 2.5;
+    let street = |l: &Lane| l.kind == LaneKind::Street && !l.crossing_problem;
+    street(a)
+        && street(b)
+        && inner(sa, a)
+        && inner(sb, b)
+        && wrap_deg(a.at(sa).1 - b.at(sb).1).abs() < WEAVE_ANGLE
+}
+
+/// Two paths that cross at less than this weave (degrees).
+const WEAVE_ANGLE: f32 = 30.0;
 
 /// Where two lanes of a junction that do not cross pass so close that two vehicles on
 /// them would touch (centre lines nearer than `NEAR_PASS`): two turns from opposite sides

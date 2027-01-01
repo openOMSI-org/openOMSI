@@ -63,6 +63,60 @@ fn ridden(app: &crate::App) -> Option<u64> {
     cars.iter().any(|c| c.id == id && !c.gone).then_some(id)
 }
 
+pub(crate) fn has_switchable_ai_bus(app: &crate::App) -> bool {
+    !lan_client(app)
+        && app
+            .session
+            .traffic
+            .as_ref()
+            .is_some_and(|t| t.cars.iter().any(|c| !c.gone && c.is_bus()))
+}
+
+pub(crate) fn ai_wheel_floor(app: &mut crate::App, id: u64) -> Option<glam::DVec3> {
+    if lan_client(app) {
+        return None;
+    }
+    let h = app.session.humans.as_mut()?;
+    let v = &app
+        .session
+        .traffic
+        .as_ref()?
+        .cars
+        .iter()
+        .find(|c| c.id == id && !c.gone && c.is_bus())?
+        .vehicle;
+    let floor = h.driver_floor(v)?;
+    h.vehicle_cabin_world(v, floor)
+}
+
+pub(crate) fn click_driver(app: &mut crate::App) -> bool {
+    if app.view != "foot" || lan_client(app) {
+        return false;
+    }
+    let Some(id) = ridden(app) else {
+        return false;
+    };
+    let Some(mut ray) = app.cursor_ray_now() else {
+        return false;
+    };
+    let eye = app.session.on_foot.as_ref().and_then(|f| f.eye_aboard());
+    if let Some((cam, eye)) = app.camera.as_ref().zip(eye) {
+        ray = crate::on_foot::ride_buttons::in_the_simulation(ray, cam.position, eye);
+    }
+    let hit = match (app.session.humans.as_mut(), app.session.traffic.as_ref()) {
+        (Some(h), Some(t)) => t
+            .cars
+            .iter()
+            .find(|c| c.id == id && !c.gone && c.is_bus())
+            .is_some_and(|c| h.driver_swap_hit(&c.vehicle, ray.0, ray.1, 2.8)),
+        _ => false,
+    };
+    if hit {
+        super::take_control::ask(app, id);
+    }
+    hit
+}
+
 /// The line of the game menu and the tile: what it does now. None where it does nothing (a
 /// LAN client's traffic is the host's; without a bus there is none to give).
 pub(crate) fn line(app: &crate::App) -> Option<&'static str> {

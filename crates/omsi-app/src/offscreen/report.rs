@@ -744,7 +744,9 @@ impl Offscreen<'_> {
                 }
             }
             // their view goes with the people (an `OMSI_TRACE_PAX` trace written out now)
+            let breath = std::mem::take(&mut sim_view.people.breath);
             sim_view.people = Default::default();
+            sim_view.people.breath = breath;
         }
     }
 }

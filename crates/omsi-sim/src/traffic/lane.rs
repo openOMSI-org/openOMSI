@@ -56,6 +56,9 @@ pub struct Lane {
     pub dist: Vec<f32>,
     /// Speed limit in km/h (None means that the default value per kind or country will be used).
     pub speed_limit_kmh: Option<f32>,
+    /// The map sets no limit here, `speed_limit_kmh` is that of the road beside it
+    /// (`Network::carry_limits`).
+    pub limit_carried: bool,
     /// Lanes reachable from the end of this one.
     pub next: Vec<usize>,
     /// Traffic light controlling entry into this lane: (object instance, light index).
@@ -176,6 +179,13 @@ impl Lane {
     /// [`pool_density`]).
     pub fn pool_density(&self, defaults: &[i32], pool: usize) -> f32 {
         pool_density(&self.group_density, defaults, pool)
+    }
+
+    /// The traffic a metre of this lane carries: its `trafficdensity`, up to twice that on a fast
+    /// road.
+    pub fn traffic_weight(&self) -> f32 {
+        let fast = (self.speed_limit_kmh.unwrap_or(50.0) / 50.0).clamp(1.0, 2.0);
+        self.density.clamp(0.0, 4.0) * fast
     }
 
     /// Closest point of the lane's polyline to `p`: (distance along the lane, distance to it).
@@ -363,6 +373,22 @@ impl Lane {
         self.curvature[i] + (self.curvature[i + 1] - self.curvature[i]) * t
     }
 
+    pub fn grade_at(&self, s: f32) -> f32 {
+        if self.points.len() < 2 {
+            return 0.0;
+        }
+        let (i, _) = self.locate(s);
+        let ds = self.dist[i + 1] - self.dist[i];
+        if ds <= 1e-4 || !ds.is_finite() {
+            return 0.0;
+        }
+        let dz = (self.points[i + 1].z - self.points[i].z) as f32;
+        if !dz.is_finite() {
+            return 0.0;
+        }
+        (dz / ds).clamp(-1.0, 1.0)
+    }
+
     /// How sharply the lane bends over `span` metres about `s` (1/m, unsigned), as a train's
     /// bogies feel it: taken at a point, the kink where a switch's lanes meet read as the
     /// sharpest curve there is. A lane shorter than that: its curvature at `s`.
@@ -504,6 +530,7 @@ impl LaneBuilder {
             curvature,
             dist,
             speed_limit_kmh: None,
+            limit_carried: false,
             next: Vec::new(),
             traffic_light: None,
             turn: 0,
