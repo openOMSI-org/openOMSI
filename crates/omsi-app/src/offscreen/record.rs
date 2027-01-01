@@ -196,6 +196,8 @@ impl Offscreen<'_> {
                 &self.settings.vehicle_smoke,
                 self.player.is_some(),
             );
+            let (t, scene) = (self.traffic.as_mut(), &mut self.scene);
+            crate::traffic::signals::blue_lights(t, scene, &cam);
             if omsi_cfg::flags::OMSI_FLASHLIGHT.is_set() {
                 lights::flashlight_ahead(&mut self.scene, &cam);
             }

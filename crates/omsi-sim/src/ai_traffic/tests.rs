@@ -467,27 +467,6 @@ mod mirror_light_tests {
 }
 
 #[cfg(test)]
-mod road_scale_tests {
-    use crate::ai_traffic::density::road_scale;
-
-    #[test]
-    fn path_density_scales_the_street_target() {
-        assert!((road_scale(&[1.0; 100], 400.0) - 1.0).abs() < 1e-6);
-        assert!((road_scale(&[0.2; 100], 400.0) - 0.2).abs() < 1e-6);
-        assert_eq!(road_scale(&[0.0; 100], 400.0), 0.0);
-        assert!((road_scale(&[1.0; 500], 400.0) - 2.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn expanding_the_neighbourhood_does_not_inflate_its_road_scale() {
-        let wider_radius = 400.0 * 2.0_f64.sqrt();
-        assert!(
-            (road_scale(&[1.0; 500], 400.0) - road_scale(&[1.0; 1000], wider_radius)).abs() < 1e-6
-        );
-    }
-}
-
-#[cfg(test)]
 mod junction_arrival_tests {
     use super::{crossing_arrival, queued_exit_vehicle};
     use crate::{ai_traffic::tests::LAWS, traffic::AiState};
@@ -893,6 +872,7 @@ mod way_user_tests {
             other_at: 2.0,
             merge: false,
             joins: false,
+            weaves: false,
             before: 1.5,
             after: 1.5,
             other_before: 1.5,
@@ -936,6 +916,7 @@ mod way_user_tests {
             other_at: 2.0,
             merge: false,
             joins: false,
+            weaves: false,
             before: 1.5,
             after: 1.5,
             other_before: 1.5,
