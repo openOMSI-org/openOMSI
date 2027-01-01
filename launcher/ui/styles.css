@@ -109,6 +109,22 @@ img { -webkit-user-drag: none; }
 
 #app { height: 100%; }
 .shell { display: flex; height: 100%; }
+/* The window has no title bar: its buttons float in the corner, and its top edge moves it. */
+.framed { --window-edge: 26px; --list-room: calc(260px + var(--window-edge)); }
+.framed .main { padding-top: var(--window-edge); }
+.framed .main:has(> .page-home) { padding-top: 0; }
+.framed .page-home { padding-top: 0; scrollbar-gutter: auto; }
+.framed .page-home .home-hero { margin: 0 -24px; border-radius: 0; }
+.framed:has(.page-home) .window-drag { height: 12px; }
+.window-drag { position: fixed; inset: 0 0 auto; height: var(--window-edge); z-index: 70; }
+.window-buttons { position: fixed; top: 0; right: 0; z-index: 71; display: flex; gap: 4px; padding: 6px 8px 0 28px; }
+.window-buttons button { display: grid; place-items: center; width: 34px; height: 28px; border-radius: 8px; background: transparent; color: var(--text-2); transition: opacity 0.15s; }
+.window-buttons button:not(.close) { opacity: 0; }
+.window-buttons:is(:hover, :has(:focus-visible)) button { opacity: 1; }
+@media (hover: none) { .window-buttons button:not(.close) { opacity: 1; } }
+.window-buttons button:hover { background: var(--surface-3); color: var(--text); }
+.framed:has(.page-home) .window-buttons button { background: rgba(0, 0, 0, 0.45); color: #fff; }
+.framed .window-buttons .close:hover { background: #c42b1c; color: #fff; }
 
 .sidebar {
   width: var(--sidebar-w);
@@ -939,6 +955,11 @@ table.table { width: 100%; border-collapse: collapse; }
 /* The first start on a computer (first-start.js): the steps are the stops of a bus line. */
 .fs { height: 100%; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow: hidden; }
 .fs-card { display: flex; flex-direction: column; width: min(920px, 100%); height: min(720px, 100%); min-height: 0; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.fs-window { padding: 0; }
+.fs-window .fs-card { position: relative; width: 100%; height: 100%; border-radius: 0; }
+.fs-window .photo-credit { right: auto; left: 16px; }
+.fs-close { position: absolute; z-index: 2; top: 10px; right: 10px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; }
+.fs-close:hover { background: #c42b1c; }
 .fs-banner { position: relative; flex: none; height: 170px; }
 .fs-banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; }
 .fs-banner::after { content: ""; position: absolute; inset: 60% 0 0; background: linear-gradient(transparent, var(--surface)); }

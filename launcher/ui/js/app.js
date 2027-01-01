@@ -34,6 +34,7 @@ import { StoreUpdateDialog, UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
 import { HomePage } from './pages/home.js';
 import { Backdrop, restPhotos } from './backdrop.js';
+import { WindowButtons } from './window-buttons.js';
 import { onPhone, onDrop, inTauri, call } from './api.js';
 
 // (the phone app, or `?phone` for a look at it in a browser)
@@ -131,8 +132,11 @@ function useFocused() {
 function App() {
   const s = useStore();
   const focused = useFocused();
+  useEffect(() => {
+    if (inTauri && (s.ready || s.errors.boot)) call('assistant_window', { on: s.ready && !!s.onboarding }).catch(() => {});
+  }, [s.ready, s.onboarding, s.errors.boot]);
   if (!s.ready) {
-    return html`<div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
+    return html`<${WindowButtons} /><div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }
   if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${AutoSetupDialog} /><${GameEndDialogs} /><${CrashReportsQuestion} /><${SessionMods} /><${UpdateDialog} /><${StoreUpdateDialog} /><${Toasts} />`;
   if (s.onboarding) return html`<${FirstStart} /><${Toasts} />`;
@@ -140,7 +144,7 @@ function App() {
   const Page = page[2];
   const resting = !s.boot?.selftest && s.settings?.launcher_rest !== false && s.poll.instances?.length > 0 && !focused;
   restPhotos(resting);
-  return html`<div class="shell">
+  return html`<${WindowButtons} /><div class="shell">
     <${Sidebar} />
     <main class="main">
       <${Backdrop} hidden=${resting || page[0] === 'home' || page[0] === 'career' || (page[0] === 'drive' && launcherLayout() === 'v2')} />

@@ -706,6 +706,13 @@ fn a_download_no_newer_than_this_version_goes() {
         std::fs::write(dir.join(format!("{name}.zip")), "x").unwrap();
         std::fs::write(dir.join(format!("{name}.checked")), "x").unwrap();
     }
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let file = std::fs::File::options().write(true).open(e.unwrap().path());
+        file.unwrap().set_modified(hour_ago).unwrap();
+    }
+    let under_way = "openOMSI-0.3.60-macos-arm64.part";
+    std::fs::write(dir.join(under_way), "x").unwrap();
     std::fs::write(dir.join("updating-to"), "0.3.71").unwrap();
     drop_old_downloads(&dir, "0.3.70");
     let mut left: Vec<_> = std::fs::read_dir(&dir)
@@ -716,6 +723,7 @@ fn a_download_no_newer_than_this_version_goes() {
     assert_eq!(
         left,
         [
+            under_way.into(),
             format!("{new}.checked"),
             format!("{new}.zip"),
             "updating-to".into()

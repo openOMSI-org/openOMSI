@@ -144,7 +144,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // One night-map read supplies both coverage and lighting. Keep the tile map
     // in its north-up UVs; vehicle maps use the unscrolled material UVs.
     var night_sample = vec4<f32>(0.0);
-    if (!PANE && material.extra.w > 0.5) {
+    if (!PANE && !SIMPLE && material.extra.w > 0.5) {
         let nuv = select(buv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), material.extra.x > 0.5);
         night_sample = sample_nightmap(nuv);
     }
@@ -203,7 +203,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     var ao = 1.0;
     // (not on a blended surface: the AO is the opaque depth's, and a translucent door
     // showed the shade of what stood behind it)
-    if (!PANE && camera.clouds.w > 0.5 && mode < 1.5) {
+    if (AO && !PANE && camera.clouds.w > 0.5 && mode < 1.5) {
         ao = ao_at(in.clip.xy, in.world);
     }
     // (and the PBR set's own occlusion map, on the same indirect light)
@@ -216,7 +216,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // without it a model whose colour is the factor alone stood white in these pictures
         albedo = albedo * material.base_color.rgb;
     }
-    if (!PANE && camera.flags.x > 0.5 && (material.extra.x > 0.5 || in.params2.w > 0.5)) {
+    if (!PANE && !SIMPLE && camera.flags.x > 0.5 && (material.extra.x > 0.5 || in.params2.w > 0.5)) {
         // detail texturing (setting): procedural grain on the ground and the roads, fading out with distance
         let dist0 = distance(in.world, camera.cam_pos.xyz);
         let k = clamp(1.0 - (dist0 - 25.0) / 120.0, 0.0, 1.0);
@@ -253,7 +253,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // ([nomaplighting]: params.y 0.25 - not lit by the map's lamps)
     // (a light-mapped road or plate takes the map's lamps only in Vanilla+: as OMSI 2 shows
     // it, the vanilla picture lights it from the tile light map alone)
-    let lm_only = light_map_mapped(material.params) && classic_picture();
+    let lm_only = !SIMPLE && light_map_mapped(material.params) && classic_picture();
     // (and a [tree]'s leaf cards, params.y 0.15: OMSI 2 leaves a tree dark even right under
     // a street lamp, where the lamp's 40 m core lit the crown up yellow-green)
     let tree_unlamped = classic_picture() && material.params.y > 0.1 && material.params.y < 0.2;
@@ -261,7 +261,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     let lamp_light = point_lights(in.world, n, map_lamps);
     // (never on our own body or cabin)
     var spot = array<vec3<f32>, 2>(vec3<f32>(0.0), vec3<f32>(0.0));
-    if (camera.spot[0].w > 0.0 && !(in.params2.w < -500.0 && near_player_vehicle(in.world) > 0.5)) {
+    if (!SIMPLE && camera.spot[0].w > 0.0 && !(in.params2.w < -500.0 && near_player_vehicle(in.world) > 0.5)) {
         spot = classic_spot(in.world, n);
     }
     var light = diffuse + lamp_light + spot[0] + spot[1];
@@ -271,7 +271,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // texture on a green material shows white in the shade, not green.
     let ambient_light = camera.ambient.xyz * ao + spot[1];
     let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
-    let light_mapped = !PANE && material.params2.x > 0.5 && material.extra.x < 0.5;
+    let light_mapped = !PANE && !SIMPLE && material.params2.x > 0.5 && material.extra.x < 0.5;
     // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the
     // diffuse light before modulating the texture, as the classic path does:
     // overlapping lamps must not clip a coloured texture into a white patch.
@@ -297,7 +297,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // (the snow on a pane lies outside: lit as a wall of the cabin it hid the road, #4965)
     let lamp_code = select(in.params2.z, 0.0, !PANE && is_snow_pane());
     // (the terrain's night map is its tile light map: light, not a glow - see below)
-    let terrain_map = !PANE && material.params.y < 0.5
+    let terrain_map = !PANE && !SIMPLE && material.params.y < 0.5
         && material.extra.x > 0.5
         && material.extra.w > 0.5
         && material.extra.w < 1.5;
@@ -356,7 +356,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
             is_encoded = true;
         }
         encoded = min(encoded + specular, vec3<f32>(1.0));
-        let linear_stage = (material.extra.w > 0.5 && !terrain_map) || material.glow.x > 0.0 || material.emission.w > 0.5
+        let linear_stage = (!SIMPLE && ((material.extra.w > 0.5 && !terrain_map) || material.glow.x > 0.0 || material.emission.w > 0.5))
             || pbr_lit || (RICH && material.params2.y > 0.0) || dirt.a > 0.0 || camera.shadow.w * material.params2.z > 0.0;
         if (linear_stage || material.params.y > 0.5) {
             lit = srgb_decode(encoded);
@@ -380,7 +380,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         lit = lit + tex.rgb * material.color.rgb * interior_lamps(in.world, n, lamp_code);
     }
     // (Vanilla+: the map's lamps light the ground, as they light the roads)
-    if (!PANE && material.extra.w > 0.5 && !terrain_map) {
+    if (!PANE && !SIMPLE && material.extra.w > 0.5 && !terrain_map) {
         // [matl_nightmap]: self-illumination that fades in with the night
         // terrain: the tile light map in tile space (north at the top row)
         // a [matl_item] night map is switched by its variable (warning lamps, displays):
@@ -394,7 +394,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // Enhanced draws them in HDR, where they bloom; this low-range picture holds them at
     // white. Without them, a mod's lamp or display that has only these stayed dark here.
     var own = vec3<f32>(0.0);
-    if (!PANE) {
+    if (!PANE && !SIMPLE) {
         own = own_light(buv, tex.rgb, in.params2.x);
     }
     if (!is_encoded && any(own > vec3<f32>(0.0))) {

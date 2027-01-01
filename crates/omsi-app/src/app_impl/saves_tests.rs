@@ -640,3 +640,20 @@ fn a_save_knows_its_depot_bus_on_the_depots_map_only() {
     assert_eq!(load("town", Some("b7")).as_deref(), Some("given"));
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn a_closed_game_is_no_crash_whatever_follows() {
+    if !in_its_own_process("a_closed_game_is_no_crash_whatever_follows") {
+        return;
+    }
+    omsi_platform::diagnostics::start(serde_json::json!({}));
+    let end = || {
+        let file = std::fs::read_dir(omsi_platform::diagnostics::dir()).unwrap();
+        let file = file.flatten().next().unwrap().path();
+        let record = std::fs::read(file).unwrap();
+        serde_json::from_slice::<serde_json::Value>(&record).unwrap()["end"].clone()
+    };
+    let mut app = app();
+    app.finish_session();
+    assert_eq!(end(), "clean");
+}
