@@ -109,7 +109,9 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             heavy = true;
             let __t5 = Instant::now();
             let view = cx.view.camera.as_ref().map(|c| c.forward().as_dvec3());
+            t.prefetch = Some(w.vehicle_prefetch(r));
             t.populate_seen(w, center, view);
+            t.prefetch = None;
             view_sync::apply_traffic(t, &mut cx.gfx.gfx.sim_view.traffic, w, r, scene);
             // (a timetable's own look, `Schedule::fleet`, does it otherwise)
             if cx.traffic.schedule.is_none() {
@@ -247,6 +249,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         );
         // the blind spot the traffic sees beside and behind the bus (#2090)
         steps::blind_spot(t, cx.player.player.as_mut());
+        steps::script_traffic_queries(t, cx.player.player.as_mut());
         // (the sounds and the picture only in the frame's last tick: the triggers the cars
         // fire wait in them until then, and only the last tick's state is drawn)
         let view_due = cx.clock.fixed_tick.view_due();

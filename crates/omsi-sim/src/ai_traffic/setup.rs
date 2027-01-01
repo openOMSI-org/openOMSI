@@ -135,6 +135,7 @@ impl TrafficSim {
         let mut t = TrafficSim {
             net,
             lane_closures: Default::default(),
+            incidents: Default::default(),
             street_weight: 0.0,
             parked,
             parked_waiting: Vec::new(),
@@ -182,6 +183,7 @@ impl TrafficSim {
             joiners: Vec::new(),
             stop_wishes: None,
             bus_loads: hashbrown::HashMap::new(),
+            passenger_weight: crate::people::PassengerWeight::Off,
             player_still: 0.0,
             player_at_stop: false,
             since_player_at_stop: f32::MAX,

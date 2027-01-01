@@ -248,7 +248,7 @@ pub(crate) fn set_route(t: &mut TrafficSim, id: u64, route: Vec<usize>, s: f32) 
 }
 
 /// Do two AI vehicles' bodies overlap (by more than `slack` m)?
-fn any_overlap(t: &TrafficSim, slack: f64) -> Option<(u64, u64)> {
+pub(super) fn any_overlap(t: &TrafficSim, slack: f64) -> Option<(u64, u64)> {
     let feet = t.footprints();
     for (a, fa) in feet.iter().enumerate() {
         for fb in feet.iter().skip(a + 1) {
@@ -1483,3 +1483,4 @@ fn a_bus_whose_stop_lies_at_its_lane_end_neither_stands_nor_jumps() {
 
 /// Passing in fog (`lateral_tests/fog.rs`).
 mod fog;
+mod road_ends;

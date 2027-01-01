@@ -20,6 +20,7 @@ pub mod duties;
 pub mod game;
 pub mod gateway;
 pub mod handover;
+pub mod heirs;
 pub mod host;
 mod join;
 pub mod logmask;

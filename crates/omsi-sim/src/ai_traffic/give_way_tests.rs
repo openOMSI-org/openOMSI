@@ -378,3 +378,29 @@ fn a_car_braking_in_the_junction_for_the_players_bus_lets_it_by() {
     }
     assert!(waited > 0, "none had to brake in the junction");
 }
+
+/// Both directions share a one-lane passage of the map: the cars that meet there stop before
+/// they touch, however fast the one comes that the other already waits for, and without braking
+/// and speeding up by turns.
+#[test]
+fn cars_that_meet_in_a_one_lane_passage_do_not_touch() {
+    use super::lateral_tests::{any_overlap, two_way};
+    let f = super::lateral_tests::Fixture::new();
+    for (first, second) in [(2.0, 8.0), (8.0, 8.0), (8.0, 2.0), (13.0, 13.0)] {
+        let mut t = super::lateral_tests::traffic(&f, two_way(0.4, None));
+        super::lateral_tests::add_car(&mut t, &f, 0, 150.0, 0x101, Some(first));
+        let id = super::lateral_tests::add_car(&mut t, &f, 1, 150.0, 0x202, Some(second));
+        let (mut braking, mut turns) = (false, 0);
+        for k in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+            t.tick(super::fixed_step::SIM_DT, None);
+            let hit = any_overlap(&t, 0.0);
+            assert!(hit.is_none(), "at {first} and {second} m/s, step {k}");
+            let st = &super::lateral_tests::car(&t, id).unwrap().state;
+            if st.speed > 0.5 && st.acc.abs() > 0.3 && braking != (st.acc < 0.0) {
+                braking = !braking;
+                turns += 1;
+            }
+        }
+        assert!(turns <= 1, "{turns} turns at {first} and {second} m/s");
+    }
+}

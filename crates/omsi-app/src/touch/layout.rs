@@ -337,13 +337,13 @@ impl App {
             .filter(|f| f.cam == crate::on_foot::FootCam::First && f.seat.is_none())
         {
             let kr = 26.0 * u;
-            if f.can_touch_sit() || at_a_cab {
+            if f.can_touch_sit() || at_a_cab.is_some() {
                 push(
                     b,
                     Btn::Sit,
                     rb(w - pad - kr, h - pad - kr * 3.0 - 12.0 * u, kr),
                     "airline_seat_recline_normal",
-                    if at_a_cab { "Drive" } else { "Sit down" },
+                    at_a_cab.unwrap_or("Sit down"),
                     false,
                     true,
                 );
@@ -713,12 +713,14 @@ impl App {
                 Btn::Headlights,
                 "light",
                 "Headlights",
-                p.vehicle
-                    .var("lights_fern")
-                    .or_else(|| p.vehicle.var("lights_sw_licht"))
-                    .is_some_and(|v| v > 0.5),
+                p.headlights_are_on(),
             ),
-            (Btn::HighBeam, "flashlight_on", "High beam", false),
+            (
+                Btn::HighBeam,
+                "flashlight_on",
+                "High beam",
+                p.high_beam_is_on(),
+            ),
             (
                 Btn::Wipers,
                 "water_drop",

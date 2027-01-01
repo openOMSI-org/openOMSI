@@ -56,9 +56,19 @@ def stock(name):
 
 for x, y, turn, length, radius in around.ROAD:
     spline("Splines\\openOMSI Test Track\\street.sli", x, y, 0, turn, length, radius)
-for name, x, y, z, turn in json.load(open(sys.argv[1])):
-    # (a map's headings go clockwise)
-    obj(f"Sceneryobjects\\openOMSI Depot\\{name}.sco", x, y, Z + z, -turn % 360)
+# (placed last, so that the numbers of the older objects stay)
+LATER = ("coffee", "shift_board")
+places = json.load(open(sys.argv[1]))
+
+
+def place(later):
+    for name, x, y, z, turn in places:
+        if (name in LATER) == later:
+            # (a map's headings go clockwise)
+            obj(f"Sceneryobjects\\openOMSI Depot\\{name}.sco", x, y, Z + z, -turn % 360)
+
+
+place(False)
 
 LAMP = stock("sodiumlight_4L_break_L.sco")
 for x, y in ((116, 158), (146, 142), (176, 158), (128, 118), (214, 160), (214, 96)):
@@ -83,6 +93,7 @@ half = math.radians(START[2]) / 2
 entries.append(
     [str(len(objects) - 1), objects[-1][3], "0", num(START[0]), num(Z), num(START[1]), "0", num(math.sin(half)), "0", num(math.cos(half)), "0", "Depot yard"]
 )
+place(True)
 
 port = [(94 + 4.2 * (i + 0.5), 179.6, 180, 13.5, 0) for i in range(19)]
 port.sort(key=lambda b: abs(b[0] - 150))

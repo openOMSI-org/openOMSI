@@ -893,6 +893,7 @@ impl Renderer {
             None => vec![(options.msaa, false), (1, false), (1, true)],
         };
         attempts.dedup();
+        pipelines::compare::settle(device, queue);
         let mut made: Result<Renderer> = Err(anyhow!("renderer pipelines: not built"));
         let mut tried: Vec<String> = Vec::new();
         for (msaa, basic) in attempts {
@@ -1174,6 +1175,7 @@ impl Renderer {
                 smoke_bind_group: coronas.smoke_bind_group,
                 corona_textures: Vec::new(),
                 pictures_taken: (0, 0),
+                pictures_coming: None,
                 cookies: cookie_atlas,
                 corona_layout: scene.corona_layout,
                 corona_sampler: coronas.sampler,

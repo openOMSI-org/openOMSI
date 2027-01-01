@@ -163,6 +163,17 @@ pub struct ScriptSet {
     pub lua_range: f32,
     /// `[lua_rate]`: how often a frame of theirs runs (per second); 0: every frame.
     pub lua_rate: f32,
+    /// `[openomsi_use]`: what somebody on foot can do here.
+    pub usable: Option<Usable>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Usable {
+    pub text: String,
+    /// How near they stand (m).
+    pub reach: f32,
+    /// The game's own page it opens (`shifts`); any other word opens none.
+    pub page: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -494,6 +505,13 @@ impl SceneryObject {
                 }
                 "lua_range" => o.scripts.lua_range = r.f32().max(0.0),
                 "lua_rate" => o.scripts.lua_rate = r.f32().max(0.0),
+                "openomsi_use" => {
+                    o.scripts.usable = Some(Usable {
+                        text: r.str().trim().chars().take(80).collect(),
+                        reach: r.f32().clamp(0.0, 5.0),
+                        page: r.str().trim().to_string(),
+                    })
+                }
                 "constfile" => o.scripts.constfiles.extend(read_list(&mut r, &base)),
                 "sound" => o.sound = Some(r.str().to_string()),
                 "sound_ai" => o.sound_ai = Some(r.str().to_string()),
@@ -822,6 +840,23 @@ mod tests {
         assert_eq!((o.scripts.lua_range, o.scripts.lua_rate), (120.0, 20.0));
         let plain = SceneryObject::parse(&CfgFile::from_str("objects/x.sco", "[mesh]\na.o3d\n"));
         assert!(plain.scripts.lua.is_empty() && plain.scripts.lua_range == 0.0);
+    }
+
+    #[test]
+    fn what_can_be_done_at_an_object_is_read_within_limits() {
+        let read = |text: &str, reach: &str| {
+            let sco = format!("[openomsi_use]\n{text}\n{reach}\nshifts\n[mesh]\na.o3d\n");
+            let o = SceneryObject::parse(&CfgFile::from_str("objects/x.sco", &sco));
+            assert_eq!(o.model.meshes.len(), 1);
+            o.scripts.usable.unwrap()
+        };
+        let board = read("See your shifts", "1.5");
+        assert_eq!(
+            (board.text.as_str(), board.reach, board.page.as_str()),
+            ("See your shifts", 1.5, "shifts")
+        );
+        let broken = read(&"x".repeat(500), "9000");
+        assert_eq!((broken.text.len(), broken.reach), (80, 5.0));
     }
 
     #[test]

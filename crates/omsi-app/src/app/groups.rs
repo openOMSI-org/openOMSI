@@ -115,6 +115,7 @@ pub(crate) struct NetState {
     pub(crate) conductors: std::collections::HashMap<u32, u32>,
 
     pub(crate) mods_server: Option<omsi_lan::mods::Server>,
+    pub(crate) succession: crate::app_impl::succession::Succession,
     pub(crate) remotes: lan::LanGame,
     /// The shared world: the host's traffic and people, sent (host) or mirrored (client).
     pub(crate) lan_world: crate::lan_world::LanWorld,
@@ -206,8 +207,8 @@ pub(crate) struct PerfState {
     pub(crate) stutter_logged: Option<Instant>,
     pub(crate) worst_ms: f32,
     /// The frame-rate governor's two-second window.
-    /// Window seconds, frames, and time waiting on presentation/GPU in that window.
-    pub(crate) governor: (f32, u32, f32),
+    /// Window seconds, frames, time waiting on presentation/GPU and longest frame in that window.
+    pub(crate) governor: (f32, u32, f32, f32),
     /// Readings in a row at the smallest render scale still waiting for the card.
     pub(crate) governor_low: u32,
     /// Readings in a row under the frame limit (two: the screen at its fastest, see `frame_pace`).
@@ -229,6 +230,7 @@ pub(crate) struct PerfState {
     /// OMSI_PROFILE: the stages when the warm-up ended (15 s of play), and every frame's time
     /// since then (s), for the exit summary's percentiles (see `perf_report`).
     pub(crate) profile_mark: Option<crate::perf_report::ProfileMark>,
+    pub(crate) track: crate::perf_report::RunTrack,
     pub(crate) gpu_reported: bool,
     pub(crate) frame_times: Vec<f32>,
     /// Each kept frame's stage times, `ProfKey::ALL` in order (seconds; OMSI_PROFILE only).
@@ -301,7 +303,7 @@ impl PerfState {
             spikes: 0,
             stutter_logged: None,
             worst_ms: 0.0,
-            governor: (0.0, 0, 0.0),
+            governor: (0.0, 0, 0.0, 0.0),
             governor_low: 0,
             under_limit: 0,
             governor_wait_prev: 0.0,
@@ -311,6 +313,7 @@ impl PerfState {
             thread_cpu_mark: None,
             instructions_mark: None,
             profile_mark: None,
+            track: Default::default(),
             gpu_reported: false,
             profile_written: false,
             frame_times: Vec::new(),
@@ -581,6 +584,7 @@ pub(crate) struct InputState {
     pub(crate) html_object_pressed: Option<(i64, usize, f32, f32)>,
     /// The currently held scenery object switch: its map id and event name.
     pub(crate) pressed_scenery_object: Option<(i64, String)>,
+    pub(crate) pressed_placed: Option<u64>,
     /// Cursor movement (logical pixels) while dragging a switch, not yet handed to the
     /// script: `<event>_drag` fires once a frame with it (see `Player::drag`).
     pub(crate) drag_delta: (f32, f32),

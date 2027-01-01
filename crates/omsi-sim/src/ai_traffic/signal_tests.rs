@@ -362,6 +362,7 @@ fn on_red_at(b: Build, country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u
                         other_at,
                         merge: true,
                         joins: true,
+                        weaves: false,
                         before: 3.0,
                         after: 0.0,
                         other_before: 3.0,
@@ -712,5 +713,69 @@ fn nobody_in_a_queue_backs_up_when_the_light_turns_green() {
                 "car {k} of {n} rolled back {back:.1} m (behind the player: {player:?})"
             );
         }
+    }
+}
+
+/// Two lanes change places in a junction and only one has a light: while it is red the cars of
+/// the other go on, and at its green both streams go in without touching.
+#[test]
+fn a_stream_without_a_light_weaves_with_one_that_has_one() {
+    for (len, lit) in [(20.0, 0), (20.0, 1), (14.0, 0), (14.0, 1)] {
+        let line = |x0: f64, y0: f64, x1: f64, y1: f64| {
+            let (a, b) = (DVec3::new(x0, y0, 0.0), DVec3::new(x1, y1, 0.0));
+            LaneBuilder::polyline(vec![a, b], LaneKind::Street, 3.0)
+        };
+        let (w, e) = (3.2, 150.0 + len);
+        let mut lanes = vec![
+            line(0.0, 0.0, 0.0, 150.0),
+            line(w, 0.0, w, 150.0),
+            line(0.0, 150.0, w, e),
+            line(w, 150.0, 0.0, e),
+            line(w, e, w, e + 300.0),
+            line(0.0, e, 0.0, e + 300.0),
+        ];
+        for (k, l) in lanes[2..4].iter_mut().enumerate() {
+            l.source = 2;
+            l.key = Some(LaneKey {
+                tile: (0, 0),
+                id: 7,
+                path: k as u16,
+            });
+        }
+        lanes[2 + lit].traffic_light = Some((0, 0));
+        let mut net = Network {
+            lanes,
+            ..Default::default()
+        };
+        net.link(1.5);
+        assert!(net.crossings[2][0].weaves);
+        let f = Fixture::new();
+        let mut t = traffic(&f, net);
+        t.lights[0] = TrafficLightController::new(vec![vec![(0, 25.0), (6, 20.0)]], 45.0);
+        let (mut seed, mut at_red, mut at_green, mut waiting) = (0x400, 0, 0, Vec::new());
+        for k in 0..(180.0 / super::fixed_step::SIM_DT) as usize {
+            for lane in [0, 1] {
+                let free = |c: &AiCar| c.state.lane != lane || c.state.s > 25.0;
+                if t.cars.iter().all(free) {
+                    seed += 0x13;
+                    waiting.push((add_car(&mut t, &f, lane, 2.0, seed, Some(10.0)), lane));
+                }
+            }
+            t.tick(super::fixed_step::SIM_DT, None);
+            let hit = super::lateral_tests::any_overlap(&t, 0.0);
+            assert!(hit.is_none(), "{len} m, light on {lit}: {hit:?}");
+            let red = (k as f32 * super::fixed_step::SIM_DT) % 45.0 < 25.0;
+            waiting.retain(|&(id, lane)| {
+                let waits = (t.cars.iter()).any(|c| c.id == id && c.state.lane == lane);
+                at_red += (!waits && red && lane != lit) as usize;
+                at_green += (!waits && lane == lit) as usize;
+                waits
+            });
+        }
+        assert!(at_red > 20, "{len} m, light on {lit}: {at_red} went at red");
+        assert!(
+            at_green > 10,
+            "{len} m, light on {lit}: {at_green} went at green"
+        );
     }
 }
