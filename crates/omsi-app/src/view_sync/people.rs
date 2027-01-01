@@ -91,6 +91,7 @@ pub(crate) struct PeopleView {
     warm: avatars::Warm,
     /// Somebody whose pictures are not read yet appears once they are, not in this frame.
     pub(crate) pictures_later: bool,
+    first: Option<(std::time::Instant, bool)>,
     /// `OMSI_TRACE_PAX=<csv>`: every person near the eye, every frame (see `sync`).
     pub(crate) trace: Option<std::io::BufWriter<std::fs::File>>,
     /// The tear-off ticket blocks of the player's bus (`money::TicketBlocks`).
@@ -279,6 +280,7 @@ impl PeopleView {
             pbr_done: hashbrown::HashSet::new(),
             warm: avatars::Warm::default(),
             pictures_later: false,
+            first: None,
             trace: omsi_cfg::flags::OMSI_TRACE_PAX
                 .var()
                 .and_then(|f| std::fs::File::create(f).ok())

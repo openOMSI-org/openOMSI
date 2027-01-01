@@ -417,9 +417,9 @@ type FigurePictures = ((usize, usize), Vec<(std::path::PathBuf, Prepared)>);
 #[derive(Default)]
 pub(crate) struct Warm {
     /// Figures (by `Arc` address and clothes) whose pictures are read.
-    ready: hashbrown::HashSet<(usize, usize)>,
+    pub(super) ready: hashbrown::HashSet<(usize, usize)>,
     /// Figures being read, kept alive so that no other takes their address.
-    reading: hashbrown::HashMap<(usize, usize), Arc<HumanType>>,
+    pub(super) reading: hashbrown::HashMap<(usize, usize), Arc<HumanType>>,
     /// What the workers finished: the figure and its pictures by file.
     done: Arc<Mutex<Vec<FigurePictures>>>,
     /// Where the pictures of the figures lie, and what the workers found last.
@@ -512,14 +512,6 @@ impl Warm {
         }
     }
 
-    pub(super) fn is_read(&self, key: (usize, usize)) -> bool {
-        self.ready.contains(&key)
-    }
-
-    pub(super) fn is_reading(&self, key: (usize, usize)) -> bool {
-        self.reading.contains_key(&key)
-    }
-
     /// Look on a worker for the files of figure `ty` (`key`: its address and clothes).
     pub(super) fn look_up(
         &mut self,
@@ -529,7 +521,7 @@ impl Warm {
     ) {
         self.reading.insert(key, ty.clone());
         let (ty, root, found) = (ty.clone(), root.to_path_buf(), self.found.clone());
-        crate::view_sync::reading_pool().spawn(move || {
+        omsi_scene::threads::reading_pool().spawn(move || {
             let files = omsi_cfg::panic_guard::catch(|| figure_files(&ty, &root, key.1));
             found.lock().push((key, files.unwrap_or_default()));
         });
@@ -544,7 +536,7 @@ impl Warm {
     ) {
         self.reading.insert(key, ty);
         let done = self.done.clone();
-        crate::view_sync::reading_pool().spawn(move || {
+        omsi_scene::threads::reading_pool().spawn(move || {
             let list = paths
                 .into_iter()
                 .map(|path| {

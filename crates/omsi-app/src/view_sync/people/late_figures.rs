@@ -1,6 +1,12 @@
 //! People whose pictures are not read yet: drawn once a worker has read them.
 
 use super::*;
+use std::time::{Duration, Instant};
+
+const WAIT_FOR_ALL: Duration = Duration::from_secs(1);
+const FRAME_SHARE: Duration = Duration::from_millis(2);
+
+type Waiting = (u32, Arc<HumanType>, usize, DVec3);
 
 impl PeopleView {
     /// Whether person `id` keeps their body for now, as the pictures of the new clothes are
@@ -34,14 +40,14 @@ impl PeopleView {
         root: &std::path::Path,
     ) -> bool {
         let tkey = Arc::as_ptr(ty) as usize;
-        if self.warm.is_read((tkey, variant)) {
+        if self.warm.ready.contains(&(tkey, variant)) {
             return true;
         }
         let made = |mi| self.gpu_materials.contains_key(&(tkey, variant, mi));
         if (0..ty.meshes.len()).all(made) {
             return true;
         }
-        if self.warm.is_reading((tkey, variant)) {
+        if self.warm.reading.contains_key(&(tkey, variant)) {
             return false;
         }
         let Some(files) = self.warm.files.get(&(tkey, variant)) else {
@@ -63,22 +69,40 @@ impl PeopleView {
         }
     }
 
-    /// Those who waited for their pictures get their meshes, all in one frame: entering one by
-    /// one between the map's tiles and cars, they made every later frame slower.
+    /// Who of those `waiting` enters the scene now, and the time a frame has for it. The first
+    /// people enter together, in one frame: one by one between the map's tiles and cars, they
+    /// made every later frame slower.
+    fn entering(
+        &mut self,
+        mut waiting: Vec<Waiting>,
+        now: Instant,
+        root: &std::path::Path,
+    ) -> (Vec<Waiting>, Option<Duration>) {
+        let everybody = waiting.len();
+        waiting.retain(|(_, ty, variant, _)| self.pictures_read(ty, *variant, root));
+        let (until, entered) = self.first.get_or_insert((now + WAIT_FOR_ALL, false));
+        if waiting.len() < everybody && now < *until && !*entered {
+            return (Vec::new(), None);
+        }
+        (
+            waiting,
+            std::mem::replace(entered, true).then_some(FRAME_SHARE),
+        )
+    }
+
+    /// Those who waited for their pictures get their meshes.
     pub(super) fn late_figures(&mut self, world: &World, renderer: &Renderer, scene: &mut Scene) {
+        let started = Instant::now();
         let waits = |p: &omsi_sim::view_events::PersonFrame| {
             let (ty, variant) = self.people.get(&p.id)?.waits.clone()?;
             Some((p.id, ty, variant, p.position))
         };
         let waiting: Vec<_> = self.frame.people.iter().filter_map(waits).collect();
-        let mut all_read = true;
-        for (_, ty, variant, _) in &waiting {
-            all_read &= self.pictures_read(ty, *variant, &world.root);
-        }
-        if !all_read {
+        if waiting.is_empty() {
             return;
         }
-        for (id, ty, variant, position) in waiting {
+        let (entering, share) = self.entering(waiting, started, &world.root);
+        for (id, ty, variant, position) in entering {
             if let Some(st) = self.people.get_mut(&id) {
                 st.put_away(&mut self.spare, renderer, scene);
             }
@@ -87,6 +111,9 @@ impl PeopleView {
                 st.waits = None;
                 st.made_as = (Arc::as_ptr(&ty) as usize, variant);
                 st.change_meshes(meshes);
+            }
+            if share.is_some_and(|s| started.elapsed() >= s) {
+                break;
             }
         }
     }

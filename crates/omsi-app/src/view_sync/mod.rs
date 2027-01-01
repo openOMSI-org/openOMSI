@@ -163,18 +163,3 @@ pub(crate) fn sync(
         humans.sync(&mut view.people, world, renderer, scene, camera);
     }
 }
-
-/// For what is not seen or heard until it is read. Apart from the shared background pool,
-/// which may be busy with textures for seconds.
-fn reading_pool() -> &'static rayon::ThreadPool {
-    static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
-    POOL.get_or_init(|| {
-        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
-        rayon::ThreadPoolBuilder::new()
-            .num_threads((cores / 4).clamp(1, 4))
-            .thread_name(|i| format!("view reading {i}"))
-            .start_handler(|_| omsi_cfg::par::lower_thread_priority())
-            .build()
-            .expect("reading pool")
-    })
-}

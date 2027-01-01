@@ -107,7 +107,7 @@ fn start_plan(cfgs: &SoundCfgs, def: &omsi_vehicle::Vehicle, wait: bool) -> Plan
     }
     let (tx, rx) = std::sync::mpsc::channel();
     let (cfgs, dir, rel) = (cfgs.clone(), def.dir().to_path_buf(), rel.to_string());
-    super::reading_pool().spawn(move || {
+    omsi_scene::threads::reading_pool().spawn(move || {
         if let Some(plan) = omsi_cfg::panic_guard::catch(|| make_plan(&cfgs, &dir, &rel)) {
             let _ = tx.send(plan);
         }

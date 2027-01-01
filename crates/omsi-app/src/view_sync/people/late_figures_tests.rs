@@ -51,8 +51,37 @@ fn nobody_vanishes_while_their_new_clothes_are_read() {
         view.warm.take_done();
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(view.warm.is_read(key));
+    assert!(view.warm.ready.contains(&key));
 
     view.retire_meshes(7);
     assert!(view.spare.contains_key(&(key.0, 0, 0)));
+}
+
+#[test]
+fn a_figure_still_being_read_holds_nobody_back_for_long() {
+    let dir = std::env::temp_dir().join(format!("openomsi_late_group_{}", std::process::id()));
+    let (read, unread) = (figure(&dir.join("read")), figure(&dir.join("unread")));
+    let mut view = PeopleView::new();
+    let until = Instant::now() + Duration::from_secs(20);
+    while !view.pictures_read(&read, 0, &dir) {
+        assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(2));
+        view.warm.take_done();
+    }
+    let both = || {
+        vec![
+            (7, unread.clone(), 0, DVec3::ZERO),
+            (8, read.clone(), 0, DVec3::ZERO),
+        ]
+    };
+    let mut entering = |now| {
+        let (who, share) = view.entering(both(), now, &dir);
+        (who.iter().map(|w| w.0).collect::<Vec<_>>(), share)
+    };
+
+    let start = Instant::now();
+    assert_eq!(entering(start), (vec![], None));
+    assert_eq!(entering(start + WAIT_FOR_ALL), (vec![8], None));
+    assert_eq!(entering(start + WAIT_FOR_ALL), (vec![8], Some(FRAME_SHARE)));
+    let _ = std::fs::remove_dir_all(&dir);
 }
