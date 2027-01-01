@@ -279,11 +279,17 @@ The players still meet in a session that one of them hosts, as today.
 *Done when* two members drive the same bus one after the other and the second finds what the first left.
 
 ### 6. The depot together
+Comes next, right after what the service needs to open.
 - [ ] Try first, in a short test: how players go from the depot to the map and back, since a
       session runs one map. Either the depot is a small room of its own, or the depot stays a place
       each player sees with the others added to it.
 - [ ] Company buses parked in it, the same for everybody, as many as each computer can hold.
-- [ ] A board on the wall, a workshop, a wash hall that act on the shared fleet.
+- [ ] Places to walk up to, each doing one thing with one key, for everybody in the depot:
+  - the board: see the day, take a shift, take the keys of a company bus, set out;
+  - the workshop, the wash hall, the pump: the same works as in the office, on the bus that stands there;
+  - the break room: a coffee with the colleagues, a place to sit, the company's news on the wall.
+      They come from the map, like `[openomsi_bays]` and `[openomsi_exit]`, so that a map maker can place them.
+- [ ] Solo players get the same places for their own company.
 - [ ] Out of the gate and into the session, as #5685 does alone.
 - [ ] The depot grows with the company.
 
