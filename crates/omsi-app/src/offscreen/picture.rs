@@ -169,6 +169,7 @@ impl Offscreen<'_> {
             ref renderer,
             ref mut scene,
             ref camera,
+            ref settings,
             ..
         } = *self;
         {
@@ -181,6 +182,7 @@ impl Offscreen<'_> {
             };
             let dt = 1.0 / 30.0;
             let mut n = 0;
+            world.set_fireworks(settings.fireworks());
             for _ in 0..(args.drive.unwrap_or(1.0) / dt).max(3.0) as usize {
                 // the time of day and the departure displays' boards (the first pass says which
                 // stops have displays)

@@ -449,6 +449,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
 | Breath in the cold (`cold_breath`) | below about 7 °C the breath of people outside shows within 25 m, thicker the colder it is | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
+| Fireworks (`fireworks`) | the rockets and bursts of a map's festive nights: Automatic, All, Fewer sparks, Off; the bangs stay | Automatic (All in Enhanced on a computer, Fewer sparks otherwise) |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
 | Misted windows (`window_mist`) | mist on the inside of the bus's panes in cold, wet weather; the heating and the defroster clear it. Off: the glass always stays clear | on |
