@@ -78,6 +78,7 @@ fn session_graphics_options(
     options.compress_textures = active.compress_textures;
     options.xr_scale = active.xr_scale;
     options.max_scene = active.max_scene;
+    options.in_window = active.in_window;
     // Never switch the active Vanilla/Vanilla+/Enhanced renderer during the drive.
     if !session.enhanced {
         options.ray_tracing = false;
