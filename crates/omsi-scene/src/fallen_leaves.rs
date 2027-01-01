@@ -169,7 +169,7 @@ fn leaves_picture() -> omsi_texture::Image {
             let uneven = 0.75 + 0.25 * (3.0 * angle).sin();
             (1.5, 0.42 * uneven * dice.roll(), 0.05)
         } else {
-            (0.5, 0.46 * dice.roll().sqrt(), 0.021)
+            (0.5, 0.47 * dice.roll().powf(0.85), 0.021)
         };
         let middle = (Vec2::from_angle(angle) * far + Vec2::new(left, 0.5)) * TEXELS as f32;
         let length = TEXELS as f32 * length * (0.8 + 0.5 * dice.roll());
