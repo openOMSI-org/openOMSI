@@ -360,6 +360,8 @@ pub struct Outing {
     pub tickets: i32,
     pub takings: f64,
     pub crashes: i32,
+    /// A part of this drive is written already: what follows adds to its row.
+    pub goes_on: bool,
 }
 
 pub fn path() -> PathBuf {
@@ -437,24 +439,39 @@ pub fn record_in(p: &Path, id: &str, outing: &Outing, wear: Vec<(String, f32)>) 
         let energy = used(b.charge(), ended(CHARGE)) * ended(CAPACITY).unwrap_or(0.0) as f64;
         b.fuel_used += fuel;
         b.energy_used += energy;
-        b.history.insert(
-            0,
-            Run {
-                time: now_secs(),
-                map: outing.map.clone(),
-                line: outing.line.clone(),
-                tour: outing.tour.clone(),
-                metres: outing.metres,
-                seconds: outing.seconds,
-                stops: outing.stops,
-                tickets: outing.tickets,
-                crashes: outing.crashes,
-                fuel,
-                energy,
-            },
-        );
-        b.history.truncate(HISTORY);
-        b.sessions += 1;
+        let newest = b.history.first_mut().filter(|r| {
+            outing.goes_on
+                && (&r.map, &r.line, &r.tour) == (&outing.map, &outing.line, &outing.tour)
+        });
+        if let Some(r) = newest {
+            r.time = now_secs();
+            r.metres += outing.metres;
+            r.seconds += outing.seconds;
+            r.stops += outing.stops;
+            r.tickets += outing.tickets;
+            r.crashes += outing.crashes;
+            r.fuel += fuel;
+            r.energy += energy;
+        } else {
+            b.history.insert(
+                0,
+                Run {
+                    time: now_secs(),
+                    map: outing.map.clone(),
+                    line: outing.line.clone(),
+                    tour: outing.tour.clone(),
+                    metres: outing.metres,
+                    seconds: outing.seconds,
+                    stops: outing.stops,
+                    tickets: outing.tickets,
+                    crashes: outing.crashes,
+                    fuel,
+                    energy,
+                },
+            );
+            b.history.truncate(HISTORY);
+        }
+        b.sessions += u32::from(!outing.goes_on);
         b.metres += outing.metres;
         b.seconds += outing.seconds;
         b.stops += outing.stops;
@@ -595,6 +612,30 @@ mod tests {
             ),
             (1, "1", 11.5)
         );
+    }
+
+    #[test]
+    fn a_drive_written_in_parts_is_one_row() {
+        let p = scratch("parts");
+        let mut d = Depot::default();
+        d.buses.push(DepotBus {
+            id: "a".into(),
+            ..Default::default()
+        });
+        save_to(&p, &d).unwrap();
+        for (line, goes_on) in [("5", false), ("5", true), ("7", true), ("7", false)] {
+            let part = Outing {
+                line: line.into(),
+                metres: 1000.0,
+                goes_on,
+                ..Default::default()
+            };
+            record_in(&p, "a", &part, vec![]).unwrap();
+        }
+        let b = load_from(&p).unwrap().buses.remove(0);
+        let rows: Vec<_> = b.history.iter().map(|r| (&*r.line, r.metres)).collect();
+        assert_eq!(rows, [("7", 1000.0), ("7", 1000.0), ("5", 2000.0)]);
+        assert_eq!((b.sessions, b.metres), (2, 4000.0));
     }
 
     #[test]

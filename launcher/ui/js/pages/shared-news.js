@@ -18,11 +18,11 @@ const dayOf = (day) => new Date(day + 'T12:00:00').toLocaleDateString(language()
 export async function lookForNotices() {
   const { open, companies } = await call('shared_company_list').catch(() => ({}));
   set({ companyNotices: open && companies.length ? await call('shared_company_notices').catch(() => S.companyNotices || []) : [] });
+  return open;
 }
 
-export function watchCompanies() {
-  lookForNotices();
-  setInterval(() => !S.poll.instances?.length && lookForNotices(), LOOK_MS);
+export async function watchCompanies() {
+  if (await lookForNotices()) setInterval(() => !S.poll.instances?.length && lookForNotices(), LOOK_MS);
 }
 
 /** The player looks at a company now. */
@@ -32,7 +32,7 @@ export function Notices({ onOpen }) {
   const all = useStore().companyNotices || [];
   if (!all.length) return null;
   return html`<${Card} title="New for you"><div class="list" style="margin:0 -8px">${all.map((n) => html`<div class="list-item" role="button" tabindex="0" onClick=${() => onOpen(n.company)} onKeyDown=${(e) => e.key === 'Enter' && onOpen(n.company)}>
-    <${Icon} name=${NOTICES[n.kind][1]} /><div class="grow" style="min-width:0"><div class="title">${t(noticeKey(n.kind), n)}</div><div class="sub ellipsis">${[n.name, n.date && dayOf(n.date)].filter(Boolean).join(' | ')}</div></div>
+    <${Icon} name=${NOTICES[n.kind][1]} /><div class="grow" style="min-width:0"><div class="title">${t(noticeKey(n.kind), { ...n, who: n.who || t('Somebody who has left') })}</div><div class="sub ellipsis">${[n.name, n.date && dayOf(n.date)].filter(Boolean).join(' | ')}</div></div>
   </div>`)}</div></${Card}>`;
 }
 

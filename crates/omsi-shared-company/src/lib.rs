@@ -55,15 +55,17 @@ pub fn dispatch(cmd: &str, args: &Value, token: fn() -> Option<String>) -> Optio
 
 fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
     let dir = core::data_dir();
-    let me = Player::of(&dir)?;
-    match what {
-        // (as last known, without asking the service)
-        "list" => Ok(json!({
+    if what == "list" {
+        // (as last known, without asking the service; a player who never looks gets no key)
+        return Ok(json!({
             "open": is_open(),
             "goes_on": room::agreed(&dir),
             "companies": joined(&dir)?,
             "currencies": core::campaign::currencies().collect::<Vec<_>>(),
-        })),
+        }));
+    }
+    let me = Player::of(&dir)?;
+    match what {
         "player" => me.player("", json!({ "name": device_name() })),
         "code" => me.player("/code", json!({ "name": device_name() })),
         "device" => me.player(

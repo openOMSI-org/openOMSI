@@ -41,11 +41,12 @@ test("the same founding request names the same company, another player's another
 
 test("only a file of this service is read back, and only as it was written", async () => {
   const file = await sealed("secret", "first", { name: "Bus" }, 0);
-  assert.deepEqual(await unsealed("secret", file), { from: "first", day: "1970-01-01", company: { name: "Bus" } });
+  assert.deepEqual(await unsealed("secret", file), { from: "first", at: 0, company: { name: "Bus" } });
   for (const bad of [null, {}, "x", { ...file, saved: file.saved + " " }, { ...file, seal: "AAAA" }, { ...file, saved: 7 }]) await assert.rejects(unsealed("secret", bad), /changed/);
   await assert.rejects(unsealed("another", file), /changed/);
   await assert.rejects(unsealed(undefined, file), /moment/);
   await assert.rejects(sealed("", "first", {}, 0), /moment/);
+  await assert.rejects(sealed("secret", "first", { name: "\"".repeat(600_000) }, 0), /moment/, "too long to be read back");
 });
 
 test("a seed is exact as a JSON number and longer than 32 bits", () => {

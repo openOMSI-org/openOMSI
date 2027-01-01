@@ -29,6 +29,8 @@ import module from "./rules.wasm";
 
 const DAY_MS = 24 * 3600 * 1000;
 const A_DAY = { found: 5, join: 20, code: 20, link: 20 }; // by one address
+const MARKS = ["closed", "renamed"];
+const closedForGood = () => new Refused(410, "This company does not exist any more");
 const ask = rulesOf(() => new WebAssembly.Instance(module, {}).exports);
 
 // (an exception loses its class on its way out of the object)
@@ -83,6 +85,7 @@ export class Company extends DurableObject {
   }
 
   async found(id, by, { name, depot, player }, saved) {
+    if (!(await this.allows())) return told(() => { throw closedForGood(); });
     const r = told(() => {
       let company = this.#read();
       if (!company) {
@@ -138,10 +141,14 @@ export class Company extends DurableObject {
     }
   }
 
-  // (kept after the company is gone: no file of it opens it again)
-  async closeForGood() { await this.ctx.storage.put("closed", true); }
+  // (both stay when the company is gone: a file of it brings back neither the company nor a name that was taken from it)
+  async mark(what) { await this.ctx.storage.put(what, Date.now()); }
 
-  async isClosed() { return (await this.ctx.storage.get("closed")) === true; }
+  /** Whether it may be there, and a file of it that was saved at `savedAt` may be read. */
+  async allows(savedAt = Infinity) {
+    const marks = await this.ctx.storage.get(MARKS);
+    return !marks.has("closed") && savedAt > (marks.get("renamed") ?? 0);
+  }
 
   async moderate(order) {
     let gone = false;
@@ -159,12 +166,18 @@ export class Company extends DurableObject {
       const duties = company.board.map(({ id, member, shift: { line, from, to } }) => ({ id, member, line, from, to }));
       return { name: company.name, depots: company.firm.depots.map((d) => d.name), notes: company.notes, buses, duties, members: people(company.members), waiting: people(company.waiting) };
     });
+    if (r.status === 200 && order.do === "rename") await this.#markOrigin("renamed");
     if (gone) {
-      const { origin } = this.#self();
+      await this.#markOrigin("closed");
       await this.#delete();
-      await only(this.env.COMPANY, origin).closeForGood();
     }
     return r;
+  }
+
+  async #markOrigin(what) {
+    const { id, origin } = this.#self();
+    await this.mark(what);
+    if (origin !== id) await only(this.env.COMPANY, origin).mark(what);
   }
 
   #rooms() { return new Rooms(this.ctx.storage.sql); }
@@ -184,8 +197,10 @@ export class Company extends DurableObject {
     return this.ctx.blockConcurrencyWhile(async () => {
       const { id } = this.#self();
       await only(this.env.PLAYERS, "everybody").closed(id);
+      const marks = await this.ctx.storage.get(MARKS);
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
+      if (marks.size) await this.ctx.storage.put(Object.fromEntries(marks));
     });
   }
 
@@ -293,7 +308,7 @@ async function company(key, id, body, source, env) {
     r = await only(env.COMPANY, id).act(by, body.order);
   } else {
     id = await companyId(by, body.nonce);
-    if (saved && (await only(env.COMPANY, saved.from).isClosed())) throw new Refused(410, "This company does not exist any more");
+    if (saved && !(await only(env.COMPANY, saved.from).allows(saved.at))) throw closedForGood();
     r = await only(env.COMPANY, id).found(id, by, { ...body, player: oneSpelling(body.player) }, saved);
   }
   const { members = [], waiting = [] } = r.body.company ?? {};

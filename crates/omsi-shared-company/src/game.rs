@@ -483,7 +483,8 @@ impl Player<'_> {
         for id in ids {
             match self.ask(&id, None) {
                 Ok(told) => {
-                    seen.new.extend(notices::of(self.dir, &id, &told, false)?);
+                    seen.new
+                        .extend(notices::of(self.dir, &id, &told, false).unwrap_or_default());
                     let name = told["company"]["name"].as_str().unwrap_or_default();
                     let mine = board_of(&told)
                         .into_iter()

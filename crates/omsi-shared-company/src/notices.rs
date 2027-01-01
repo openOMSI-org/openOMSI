@@ -30,7 +30,11 @@ impl Notice {
             "accepted" => "You are a member now",
             _ => "{who}: {about}",
         };
-        tr(text, &[("{who}", &self.who), ("{about}", &self.about)])
+        let who = match self.who.as_str() {
+            "" => tr("Somebody who has left", &[]),
+            who => who.to_string(),
+        };
+        tr(text, &[("{who}", &who), ("{about}", &self.about)])
     }
 }
 
@@ -87,7 +91,8 @@ const WAITING: &str = "waiting";
 pub(super) fn of(dir: &Path, id: &str, told: &Value, look: bool) -> Result<Vec<Notice>, String> {
     let _one = FILES.lock().unwrap_or_else(|e| e.into_inner());
     let path = dir.join(SEEN);
-    let mut seen: Seen = stored(&path)?.unwrap_or_default();
+    // (a damaged file only forgets what was seen)
+    let mut seen: Seen = stored(&path).ok().flatten().unwrap_or_default();
     let before = seen.get(id).cloned();
     let mut new = Vec::new();
     let now = if told["company"].is_object() {
@@ -199,6 +204,8 @@ mod tests {
         }
         assert!(new(&json!({ "error": "busy" }), false).is_empty());
         assert_eq!(new(&more, false), both, "an error forgets nothing");
+        std::fs::write(dir.join(SEEN), "{").unwrap();
+        assert!(new(&more, false).is_empty());
         new(&json!({ "gone": true }), false);
         assert!(
             new(&more, false).is_empty(),

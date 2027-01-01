@@ -17,6 +17,8 @@ use omsi_content::Driver;
 use omsi_sim::VehicleInstance;
 use omsi_sim::vehicle::Used;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// Jolts: smoothed acceleration across over 3 m/s² or along over 5 m/s² weighing 0.1, at
 /// most one a second; openOMSI only registers them with passengers aboard (#3898).
@@ -97,6 +99,8 @@ pub struct Career {
     session_file: Option<PathBuf>,
     /// A trip ended since that file was written.
     pub trip_unsaved: bool,
+    /// Writing it failed: the next autosave tries again.
+    unwritten: Arc<AtomicBool>,
     taken_over: TakenOver,
 }
 
@@ -193,6 +197,7 @@ impl Default for Career {
             trips: Vec::new(),
             session_file: None,
             trip_unsaved: false,
+            unwritten: Default::default(),
             taken_over: TakenOver::default(),
         }
     }
@@ -760,6 +765,13 @@ fn ticket_percent(points: i32, requests: i32) -> f64 {
     100.0 * points as f64 / (2.0 * requests as f64)
 }
 
+/// Whether the frame waits for the disk.
+#[derive(Clone, Copy)]
+pub enum Write {
+    Now,
+    Later,
+}
+
 impl Career {
     /// Write this session into `~/.openomsi/sessions/<time>-<process>.json`, where the
     /// launcher adds it up into the driver's hours, experience and level (the process id
@@ -770,11 +782,19 @@ impl Career {
         bus: &str,
         line: Option<&str>,
         tour: Option<&str>,
+        when: Write,
     ) -> std::io::Result<()> {
         let dir = omsi_cfg::folders::user_dir()
             .unwrap_or_default()
             .join("sessions");
-        self.write_session_in(&dir, map, bus, line, tour)
+        let written = self.write_session_in(&dir, map, bus, line, tour, when);
+        self.unwritten.fetch_or(written.is_err(), Relaxed);
+        written
+    }
+
+    /// Whether a trip is not in the session's file yet.
+    pub fn must_write(&self) -> bool {
+        self.trip_unsaved || self.unwritten.load(Relaxed)
     }
 
     fn write_session_in(
@@ -784,7 +804,12 @@ impl Career {
         bus: &str,
         line: Option<&str>,
         tour: Option<&str>,
+        when: Write,
     ) -> std::io::Result<()> {
+        // (an older copy of the file must not come after this one)
+        if matches!(when, Write::Now) {
+            omsi_cfg::writes_done();
+        }
         std::fs::create_dir_all(dir)?;
         let now = unix_now();
         let driver = self
@@ -841,9 +866,18 @@ impl Career {
                 .find(|p| !p.exists())
                 .unwrap_or_default()
         });
-        omsi_cfg::write_whole(path, &serde_json::to_vec_pretty(&v)?)?;
+        let (path, failed) = (path.clone(), self.unwritten.clone());
+        let write = move || -> std::io::Result<()> {
+            let written = omsi_cfg::write_whole(&path, &serde_json::to_vec_pretty(&v)?);
+            failed.store(written.is_err(), Relaxed);
+            log::info!("session written to {}: {written:?}", path.display());
+            written
+        };
+        match when {
+            Write::Now => write()?,
+            Write::Later => omsi_cfg::write_later(move || drop(write())),
+        }
         self.trip_unsaved = false;
-        log::info!("session written to {}", path.display());
         Ok(())
     }
 }
@@ -1055,6 +1089,29 @@ mod tests {
     }
 
     #[test]
+    fn a_trip_that_could_not_be_written_later_is_still_to_be_written() {
+        let dir = std::env::temp_dir().join(format!("omsi_later_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut c = Career::default();
+        // (a folder stands where the file should go)
+        let file = dir.join("1.json");
+        std::fs::create_dir_all(file.join("x")).unwrap();
+        c.session_file = Some(file.clone());
+        let mut write = |when| {
+            c.trip_unsaved = true;
+            let _ = c.write_session_in(&dir, "", "", None, None, when);
+            omsi_cfg::writes_done();
+            c.must_write()
+        };
+        assert!(write(Write::Later));
+        std::fs::remove_dir_all(&file).unwrap();
+        assert!(!write(Write::Later));
+        assert!(file.is_file());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn the_session_file_keeps_each_finished_trip_once() {
         let dir = std::env::temp_dir().join(format!("omsi_logbook_{}", std::process::id()));
         let trip = |tally, punctuality| TripSummary {
@@ -1073,13 +1130,13 @@ mod tests {
         let mut c = Career::default();
         c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 20.0));
         assert!(c.trip_unsaved);
-        c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
+        c.write_session_in(&dir, "maps/M/global.cfg", "", None, None, Write::Now)
             .unwrap();
         assert!(!c.trip_unsaved);
         c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 100.0));
         c.log_trip(2, "5", "1", "Vehicles/A/A.bus", &trip(None, 100.0));
         c.log_trip(3, "7", "2", "Vehicles/B/B.bus", &trip(driven, 0.0));
-        c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
+        c.write_session_in(&dir, "maps/M/global.cfg", "", None, None, Write::Now)
             .unwrap();
         let files: Vec<serde_json::Value> = std::fs::read_dir(&dir)
             .unwrap()
@@ -1126,7 +1183,8 @@ mod tests {
             ..Default::default()
         };
         anna.log_trip(1, "5", "1", "", &trip);
-        anna.write_session_in(&dir, "", "", None, None).unwrap();
+        anna.write_session_in(&dir, "", "", None, None, Write::Now)
+            .unwrap();
         let mut ben = Career {
             path: Some("Drivers/Ben.odr".into()),
             seconds: anna.seconds,
@@ -1136,7 +1194,8 @@ mod tests {
         (ben.seconds, ben.metres, ben.tickets) = (900.0, 2000.0, (7, 16.0));
         (ben.boarded, ben.served) = (8, 7);
         ben.log_trip(2, "5", "2", "", &trip);
-        ben.write_session_in(&dir, "", "", None, None).unwrap();
+        ben.write_session_in(&dir, "", "", None, None, Write::Now)
+            .unwrap();
         let read = |c: &Career| -> serde_json::Value {
             serde_json::from_slice(&std::fs::read(c.session_file.as_ref().unwrap()).unwrap())
                 .unwrap()
@@ -1169,7 +1228,9 @@ mod tests {
         second.go_on_from(&mut first);
         (second.stepped_in, second.content) = (14, 3);
         (second.ticket_requests, second.ticket_points) = (6, 2);
-        second.write_session_in(&dir, "", "", None, None).unwrap();
+        second
+            .write_session_in(&dir, "", "", None, None, Write::Now)
+            .unwrap();
         let file = std::fs::read(second.session_file.as_ref().unwrap()).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         let v: serde_json::Value = serde_json::from_slice(&file).unwrap();

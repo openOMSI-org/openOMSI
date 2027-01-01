@@ -22,19 +22,19 @@ private func shortDay(_ iso: String) -> String { careerDay(iso).formatted(.dateT
 
 extension LauncherStore {
     /// Nobody in a company asks nothing.
-    func lookForNotices() async {
+    @discardableResult func lookForNotices() async -> Bool {
         struct List: Decodable, Sendable { var open: Bool; var companies: [JSON] }
-        guard let list = try? await offMain({ try Bridge.api(List.self, "shared_company_list") }), list.open, !list.companies.isEmpty else {
-            companyNotices = []
-            return
-        }
-        if let now = try? await offMain({ try Bridge.api([CompanyNotice].self, "shared_company_notices") }) { companyNotices = now }
+        guard let list = try? await offMain({ try Bridge.api(List.self, "shared_company_list") }), list.open else { return false }
+        if list.companies.isEmpty { companyNotices = [] }
+        else if let now = try? await offMain({ try Bridge.api([CompanyNotice].self, "shared_company_notices") }) { companyNotices = now }
+        return true
     }
 
     func watchCompanies() async {
+        guard await lookForNotices() else { return }
         while !Task.isCancelled {
-            if snapshot.instances.isEmpty, !(inProcess && snapshot.in_game) { await lookForNotices() }
             try? await Task.sleep(for: .seconds(300))
+            if snapshot.instances.isEmpty, !(inProcess && snapshot.in_game) { await lookForNotices() }
         }
     }
 
@@ -61,7 +61,7 @@ struct SharedNotices: View {
 
     private func text(_ n: CompanyNotice) -> String {
         let key = CareerModel.shared.model("noticeKey", n.kind).string ?? ""
-        return tr(key, ["who": n.who, "about": n.about])
+        return tr(key, ["who": n.who.isEmpty ? String(localized: "Somebody who has left") : n.who, "about": n.about])
     }
 
     private func icon(_ kind: String) -> String {

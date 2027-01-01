@@ -51,9 +51,12 @@ const sealKey = (secret) => crypto.subtle.importKey("raw", new TextEncoder().enc
 // `from` is the company it was first saved from, so that one closed for what it is does not come back.
 export async function sealed(secret, from, company, now) {
   if (!secret) throw new Refused(503, "Companies cannot be saved at the moment.");
-  const saved = JSON.stringify({ from, day: dayOf(now), company });
+  const saved = JSON.stringify({ from, at: now, company });
   const seal = await crypto.subtle.sign("HMAC", await sealKey(secret), new TextEncoder().encode(saved));
-  return { format: "openomsi-shared-company", saved, seal: encode(new Uint8Array(seal)) };
+  const file = { format: "openomsi-shared-company", saved, seal: encode(new Uint8Array(seal)) };
+  // (with room for what is sent along with it)
+  if (new TextEncoder().encode(JSON.stringify(file)).length > MAX_FILE - 2000) throw new Refused(413, "Companies cannot be saved at the moment.");
+  return file;
 }
 
 export async function unsealed(secret, file) {

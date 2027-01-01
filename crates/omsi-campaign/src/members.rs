@@ -415,6 +415,8 @@ impl Shared {
             _ => {}
         }
         self.catch_up(today)?;
+        let now = day::number(today).unwrap_or_default();
+        self.clear_news(now);
         let event = self.event_of(by, today, &order.act);
         self.carry_out(by, today, &order.act)?;
         if let Some(e) = event {
@@ -422,7 +424,7 @@ impl Shared {
         }
         self.clear_board();
         self.clear_records();
-        self.clear_news(day::number(today).unwrap_or_default());
+        self.clear_news(now);
         self.done.push_back(key);
         if self.done.len() > DONE_MAX {
             self.done.pop_front();

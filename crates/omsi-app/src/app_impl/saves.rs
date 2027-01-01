@@ -62,6 +62,10 @@ impl App {
 
     /// The session summary so far; the drive can go on after it.
     pub(crate) fn save_session(&mut self) {
+        self.write_session(omsi_career::career::Write::Now);
+    }
+
+    fn write_session(&mut self, when: omsi_career::career::Write) {
         if self.session.career.seconds <= 0.0 {
             return;
         }
@@ -71,6 +75,7 @@ impl App {
             &bus,
             self.args.line.as_deref(),
             self.args.tour.as_deref(),
+            when,
         ) {
             log::warn!("writing the session summary: {e}");
         }
@@ -141,7 +146,7 @@ impl App {
         if kmh < 0.1 {
             // (a crash later on does not lose the trips driven, nor what a company's bus went through)
             if std::mem::take(&mut self.session.career.trip_unsaved) {
-                self.save_session();
+                self.write_session(omsi_career::career::Write::Later);
             }
             self.keep_lent_bus();
         }
@@ -154,7 +159,7 @@ impl App {
             };
             self.autosave_last_situation();
             self.save_career();
-            if self.session.career.trip_unsaved {
+            if self.session.career.must_write() {
                 self.save_session();
             }
         }
@@ -182,6 +187,7 @@ impl App {
         };
         let id = id.to_string();
         self.session.depot_base = crate::depot_bus::base_now(&self.session.career);
+        self.session.depot_base.goes_on = true;
         self.session
             .depot_ids
             .keep(move || crate::depot_bus::record_wear(&id, &outing, wear));

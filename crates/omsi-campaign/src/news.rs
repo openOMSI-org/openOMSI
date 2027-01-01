@@ -9,6 +9,8 @@ const NOTE_CHARS: usize = 280;
 const NOTE_DAYS: i64 = 60;
 const EVENTS_MAX: usize = 200;
 const EVENT_DAYS: i64 = 30;
+/// In place of who gave a shift and has left; nobody's id.
+const GONE: &str = "-";
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[serde(default)]
@@ -84,7 +86,7 @@ impl Shared {
             Act::Accept { .. } => ("accept", String::new()),
             Act::SetRole { role, .. } => ("set_role", role.word().into()),
             Act::HandOver { .. } => ("hand_over", String::new()),
-            Act::Leave => ("leave", String::new()),
+            Act::Leave if self.member(by).is_some() => ("leave", String::new()),
             Act::Exclude { .. } => ("exclude", String::new()),
             Act::EndDuty { duty, .. } => {
                 let d = self.board.iter().find(|d| d.id == *duty)?;
@@ -151,6 +153,13 @@ impl Shared {
         self.ledger.iter_mut().for_each(|e| gone(&mut e.by));
         let over = self.board.iter_mut().filter(|d| !d.open());
         over.for_each(|d| gone(&mut d.member));
+        for d in self.board.iter_mut().filter(|d| !d.given.is_empty()) {
+            gone(&mut d.given);
+            // (an open shift is still one that somebody gave)
+            if d.given.is_empty() {
+                d.given = GONE.into();
+            }
+        }
     }
 }
 
@@ -242,12 +251,45 @@ mod tests {
     }
 
     #[test]
+    fn who_gave_a_shift_and_left_is_nobody_but_the_shift_was_given() {
+        let mut s = company();
+        let duty = |given: &str| board::Duty {
+            id: "duty1".into(),
+            member: "bob".into(),
+            given: given.into(),
+            date: DAY.into(),
+            ..Default::default()
+        };
+        s.board = vec![duty("cem"), duty("")];
+        send(&mut s, "cem", DAY, Act::Leave).unwrap();
+        let given: Vec<&str> = s.board.iter().map(|d| d.given.as_str()).collect();
+        assert_eq!(given, [GONE, ""]);
+    }
+
+    #[test]
+    fn who_only_asked_leaves_no_trace() {
+        let mut s = company();
+        s.open = true;
+        let before = s.events.clone();
+        let (name, invitation) = ("Dan".into(), String::new());
+        send(&mut s, "dan", DAY, Act::Join { name, invitation }).unwrap();
+        send(&mut s, "dan", DAY, Act::Leave).unwrap();
+        assert_eq!(s.events, before);
+    }
+
+    #[test]
     fn old_news_go() {
         let mut s = company();
         write(&mut s, "bob", "Hello").unwrap();
         let seen = s.seen_by("bob", "2027-02-15").unwrap();
         assert_eq!((seen.notes.len(), seen.events.len()), (1, 0));
         assert!(s.seen_by("bob", "2027-03-15").unwrap().notes.is_empty());
+        for _ in 1..NOTES_EACH {
+            write(&mut s, "bob", "Hello").unwrap();
+        }
+        let text = "An old one does not count".into();
+        send(&mut s, "bob", "2027-03-15", Act::Write { text }).unwrap();
+        assert_eq!(s.notes.len(), 1);
     }
 
     #[test]

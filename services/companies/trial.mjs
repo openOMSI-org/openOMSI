@@ -41,6 +41,7 @@ if (serve) {
 }
 const text = (b) => Buffer.from(b).toString("base64url");
 
+let from = "192.0.2.1";
 async function player() {
   const { publicKey, privateKey } = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
   const key = text(await crypto.subtle.exportKey("raw", publicKey));
@@ -48,7 +49,7 @@ async function player() {
   const send = async (path, body, time = Date.now()) => {
     const b = JSON.stringify(body);
     const sign = await crypto.subtle.sign("Ed25519", privateKey, new TextEncoder().encode(await signedText(path, time, b)));
-    const r = await service.dispatchFetch("http://x" + path, { method: "POST", body: b, headers: { "X-Key": key, "X-Time": String(time), "X-Sign": text(sign) } });
+    const r = await service.dispatchFetch("http://x" + path, { method: "POST", body: b, headers: { "X-Key": key, "X-Time": String(time), "X-Sign": text(sign), "CF-Connecting-IP": from } });
     const { me, steam, ...told } = await r.json();
     return path.startsWith("/v1/player") ? { status: r.status, me, steam, ...told } : { status: r.status, ...told };
   };
@@ -135,8 +136,14 @@ const judge = async (order, token = "only-here") => {
   const r = await service.dispatchFetch("http://x/v1/moderate", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ company: founded.id, ...order }) });
   return { status: r.status, ...(await r.json()) };
 };
+assert.match((await judge({ do: "rename", company: back.id })).name, /^Company /);
+assert.equal((await again(ann, { nonce: "renamed-at-origin" })).status, 410, "an older file does not bring the name back");
+from = "192.0.2.2";
+const fresh = (await ann.send(at, { save: true })).file;
+assert.equal((await again(bob, { nonce: "a-newer-file-000", file: fresh })).status, 200);
 assert.deepEqual(await judge({ do: "close", company: back.id }), { status: 200, closed: true });
-assert.deepEqual([(await again(ann, { nonce: "closed-for-good-1" })).status], [410], "what was closed does not come back from a file");
+assert.equal((await cid.send("/v1/companies", { ...new_, nonce: "from-the-file-00" })).status, 410, "nor does its founder found it anew");
+from = "192.0.2.1";
 assert.equal((await ann.send("/v1/companies", { ...new_, nonce: "another-company-1" })).status, 429, "five a day");
 await service.dispose();
 service = open();
@@ -156,6 +163,8 @@ assert.match((await ann.send(at, {})).company.name, /^Company /);
 assert.deepEqual(await ann.order(at, { do: "leave" }), { status: 200, closed: true });
 const nothing = await ann.send(at, {});
 assert.deepEqual([nothing.status, nothing.gone], [404, true], "nothing is left of it");
+from = "192.0.2.3";
+assert.equal((await again(ann, { nonce: "after-it-has-gone", file: fresh })).status, 410, "the mark outlives the company");
 assert.equal((await ann.send("/v1/companies/" + "0".repeat(32), {})).status, 404);
 await service.dispose();
 rmSync(kept, { recursive: true, force: true });
