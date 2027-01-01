@@ -34,7 +34,6 @@ use omsi_sim::{VehicleInstance, VehicleType};
 use std::path::Path;
 use std::sync::Arc;
 
-use omsi_sim::ai_traffic::density::*;
 use omsi_sim::ai_traffic::dormant::*;
 use omsi_sim::ai_traffic::lights::*;
 use omsi_sim::ai_traffic::model::*;

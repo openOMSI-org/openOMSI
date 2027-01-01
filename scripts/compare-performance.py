@@ -24,6 +24,22 @@ FPS_METRIC = "average_fps"
 EVENNESS_METRICS = ("jitter_ms", "stdev_ms", "frames_over_2x_median", "slowest_second_fps", "fastest_second_fps")
 
 
+# (summaries of older versions have none of these)
+EXTRA_METRICS = {
+    "p99.9 frame time (ms)": ("p99_9_ms",),
+    "Frames over 50 ms": ("frames_over_50_ms",),
+    "Frames over 100 ms": ("frames_over_100_ms",),
+    "Frames over 250 ms": ("frames_over_250_ms",),
+    "Start to play (s)": ("load", "start_to_play_s"),
+    "Tile ready after, median (s)": ("tiles", "p50_s"),
+    "Tile ready after, worst (s)": ("tiles", "worst_s"),
+    "Highest RAM (MB)": ("memory", "ram_mb", "peak"),
+    "RAM at the end (MB)": ("memory", "ram_mb", "end"),
+    "Highest video memory (MB)": ("memory", "video_mb", "peak"),
+    "Video memory at the end (MB)": ("memory", "video_mb", "end"),
+}
+
+
 def number(value: Any, name: str) -> float:
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise ValueError(f"{name} is not numeric")
@@ -31,6 +47,12 @@ def number(value: Any, name: str) -> float:
     if not math.isfinite(value):
         raise ValueError(f"{name} is not finite")
     return value
+
+
+def dig(value: Any, path: tuple[str, ...]) -> float | None:
+    for key in path:
+        value = value.get(key) if isinstance(value, dict) else None
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
 def load_summary(path: Path) -> dict[str, Any]:
@@ -126,7 +148,13 @@ def compare(base: dict[str, Any], candidate: dict[str, Any]) -> dict[str, Any]:
         if isinstance(b, (int, float)) and isinstance(c, (int, float)):
             evenness[key] = {"base": float(b), "candidate": float(c), "change_percent": percent_change(float(b), float(c))}
 
-    return {"metrics": metrics, "evenness": evenness, "stages": stages, "mismatches": mismatches}
+    extra = {}
+    for label, path in EXTRA_METRICS.items():
+        b, c = dig(bs, path), dig(cs, path)
+        if b is not None and c is not None:
+            extra[label] = {"base": b, "candidate": c, "change_percent": percent_change(b, c)}
+
+    return {"metrics": metrics, "extra": extra, "evenness": evenness, "stages": stages, "mismatches": mismatches}
 
 
 def print_report(result: dict[str, Any], max_stages: int) -> None:
@@ -146,7 +174,7 @@ def print_report(result: dict[str, Any], max_stages: int) -> None:
             f"| {labels[metric]} | {row['base']:.3f} | {row['candidate']:.3f} | "
             f"{fmt_change(row['change_percent'])} |"
         )
-    for key, row in result.get("evenness", {}).items():
+    for key, row in (*result.get("extra", {}).items(), *result.get("evenness", {}).items()):
         print(f"| {key} | {row['base']:.3f} | {row['candidate']:.3f} | {fmt_change(row['change_percent'])} |")
     stages = result["stages"][: max(0, max_stages)]
     if stages:

@@ -300,6 +300,10 @@ pub struct Streamer {
     /// lists), in ms, and how often it took more than 16 ms.
     pub worst_frame_ms: f64,
     pub slow_frames: usize,
+    /// OMSI_PROFILE: seconds from first missing a tile to having it in the world, for each that
+    /// came after the first area.
+    pub tile_seconds: Vec<f32>,
+    missing_since: hashbrown::HashMap<(i32, i32), std::time::Instant>,
     started: std::time::Instant,
     last_summary: std::time::Instant,
     /// First-area diagnostics are deliberately tiny: one progress line per tile and a
@@ -350,6 +354,19 @@ fn upload_budget(
         budget.min(EDGE_BUDGET)
     } else {
         budget
+    }
+}
+
+/// Since when each tile is missing. One that went out of range before it came is forgotten.
+fn note_missing(
+    since: &mut hashbrown::HashMap<(i32, i32), std::time::Instant>,
+    missing: &[(i32, i32)],
+    requested: &hashbrown::HashSet<(i32, i32)>,
+    now: std::time::Instant,
+) {
+    since.retain(|k, _| requested.contains(k) || missing.contains(k));
+    for k in missing {
+        since.entry(*k).or_insert(now);
     }
 }
 
@@ -406,6 +423,8 @@ impl Streamer {
             worst_upload_ms: 0.0,
             worst_frame_ms: 0.0,
             slow_frames: 0,
+            tile_seconds: Vec::new(),
+            missing_since: Default::default(),
             started: std::time::Instant::now(),
             last_summary: std::time::Instant::now(),
             initial_last_done: 0,
@@ -521,6 +540,24 @@ impl Streamer {
             again(s).cmp(&again(t)).then(a.total_cmp(b))
         });
         out
+    }
+
+    /// OMSI_PROFILE: since when the tiles around `centers` are missing.
+    fn profile_missing(&mut self, centers: &[DVec3]) {
+        if self.initial.is_some() || !omsi_cfg::flags::OMSI_PROFILE.is_set() {
+            return;
+        }
+        let missing: Vec<(i32, i32)> = self
+            .missing(centers)
+            .into_iter()
+            .map(|(_, t)| (t.0, t.1))
+            .collect();
+        note_missing(
+            &mut self.missing_since,
+            &missing,
+            &self.requested,
+            std::time::Instant::now(),
+        );
     }
 
     /// Work the neighbours out again when a centre went to another tile or the level changed.
@@ -853,6 +890,9 @@ impl Streamer {
             self.stats.splines += stats.splines;
             self.stats.tiles += 1;
             self.loaded_total += 1;
+            if let Some(since) = self.missing_since.remove(&key) {
+                self.tile_seconds.push(since.elapsed().as_secs_f32());
+            }
             if let Some((_, done)) = self.initial.as_mut().filter(|(set, _)| set.contains(&key)) {
                 *done += 1;
             }
@@ -1035,6 +1075,9 @@ impl Streamer {
             (true, false) => Some(std::time::Instant::now()),
             (false, false) => self.looked,
         };
+        if look {
+            self.profile_missing(centers);
+        }
         if !self.inflight && look {
             let missing = self.missing(centers);
             if !missing.is_empty() {
@@ -1102,6 +1145,20 @@ impl Streamer {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_tile_is_missing_from_the_first_look_until_it_comes_or_is_left_behind() {
+        let t = std::time::Instant::now();
+        let later = t + std::time::Duration::from_secs(3);
+        let (a, b, c) = ((0, 0), (1, 0), (2, 0));
+        let mut since = hashbrown::HashMap::new();
+        note_missing(&mut since, &[a, b, c], &Default::default(), t);
+        // a is being loaded, b still waits for its turn, c went out of range
+        note_missing(&mut since, &[b], &hashbrown::HashSet::from([a]), later);
+        assert_eq!((since.get(&a), since.get(&b)), (Some(&t), Some(&t)));
+        note_missing(&mut since, &[b, c], &Default::default(), later);
+        assert_eq!(since.get(&c), Some(&later));
+    }
+
     #[test]
     fn a_view_distance_is_a_square_of_tiles_no_bigger_than_its_circle() {
         assert_eq!(neighbours_for_distance(300.0), 1);

@@ -138,6 +138,15 @@ Windows and phones. In short:
    loss. Find it and fix it.
 5. Report every valid run and what you did not measure.
 
+**What to report:**
+
+| Change | Figures in the PR |
+| --- | --- |
+| Launcher, texts, documents, CI | None, say so |
+| A fix or refactor that can affect a frame | One line before and after: FPS, p99, frames over 50, 100 and 250 ms |
+| A new feature, or a change to rendering, loading or memory | The whole table, printed by `scripts/bench-matrix.py --pr-table`, never typed by hand |
+| Something that loads or keeps data | The whole table, and the memory at 2, 5 and 10 minutes |
+
 If you cannot run the game, leave the figures empty, say that they are not measured and ask for
 someone to measure.
 
@@ -251,7 +260,7 @@ openomsi --root "$OMSI_ROOT" --offscreen /tmp/after.png --size 1600x900 \
 | Screenshots | Before and after, or `No visible change` |
 | What does this change, and why? | The cause and the approach, briefly; what to review first |
 | What could break? | What else uses this code, and everything you could not test |
-| Performance | The filled table for a new feature (this branch, current release, 0.2.30) with machine, map and settings; for a fix, `No feature added` and any figures you measured |
+| Performance | The figures that [Performance](#performance) asks for this kind of change, with machine, map and settings; for a fix, start with `No feature added` |
 | Checklist | Tick only what was really done; strike through what does not apply |
 
 - Keep it short and factual. No praise of the change, no list of every file.

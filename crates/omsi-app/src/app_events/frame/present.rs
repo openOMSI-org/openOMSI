@@ -1112,6 +1112,9 @@ impl App {
         // 15 s, and the summary then held the first heavy frames of play; marked whether or not
         // the CPU time can be read)
         let playing = *self.perf.play_started.get_or_insert_with(Instant::now);
+        if let (true, Some(scene)) = (profiling, self.scene.as_ref()) {
+            self.perf.track.frame(self.started, r, scene);
+        }
         if profiling && self.perf.profile_mark.is_none() && playing.elapsed().as_secs_f32() > 15.0 {
             self.perf.cpu_mark =
                 process_cpu_seconds().map(|c| (c, Instant::now(), self.perf.total_frames));
@@ -1291,6 +1294,7 @@ impl App {
                     settings: &self.settings,
                     args: &self.args,
                     lan: self.net.lan.is_some(),
+                    streamer: self.gfx.streamer.as_ref(),
                 },
                 r,
                 (s.config.width, s.config.height),
