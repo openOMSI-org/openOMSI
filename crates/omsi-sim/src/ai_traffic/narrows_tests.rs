@@ -68,9 +68,16 @@ fn cars_meeting_at_a_narrow_place_all_get_through() {
 /// A narrow place 2 m behind a junction: who has to wait for it waits before the junction.
 #[test]
 fn nobody_waits_for_a_narrow_place_inside_a_junction() {
+    for deep in [12.0, 26.0] {
+        junction_before_a_narrow_place(deep);
+    }
+}
+
+fn junction_before_a_narrow_place(deep: f64) {
     let f = Fixture::new();
+    let (from, middle) = (148.0 - deep, 148.0 - deep / 2.0);
     let path = |start, heading, path| {
-        let mut l = street(start, heading, 12.0);
+        let mut l = street(start, heading, deep);
         l.source = 2;
         l.key = Some(LaneKey {
             tile: (0, 0),
@@ -81,8 +88,8 @@ fn nobody_waits_for_a_narrow_place_inside_a_junction() {
     };
     let p = |x: f64, y: f64| DVec3::new(x, y, 0.0);
     let mut lanes = vec![
-        street(p(1.6, 0.0), 0.0, 136.0),
-        path(p(1.6, 136.0), 0.0, 0),
+        street(p(1.6, 0.0), 0.0, from),
+        path(p(1.6, from), 0.0, 0),
         street(p(1.6, 148.0), 0.0, 2.0),
     ];
     lanes.extend(direction(3, false).into_iter().skip(1));
@@ -92,18 +99,18 @@ fn nobody_waits_for_a_narrow_place_inside_a_junction() {
     lanes.extend([
         street(p(-1.6, 150.0), 180.0, 2.0),
         path(p(-1.6, 148.0), 180.0, 1),
-        street(p(-1.6, 136.0), 180.0, 136.0),
+        street(p(-1.6, from), 180.0, from),
     ]);
     let west = lanes.len();
     lanes.extend([
-        street(p(-106.0, 142.0), 90.0, 100.0),
-        path(p(-6.0, 142.0), 90.0, 2),
-        street(p(6.0, 142.0), 90.0, 100.0),
+        street(p(-100.0 - deep / 2.0, middle), 90.0, 100.0),
+        path(p(-deep / 2.0, middle), 90.0, 2),
+        street(p(deep / 2.0, middle), 90.0, 100.0),
     ]);
     let mut t = traffic(&f, lanes);
-    let south = add_car(&mut t, &f, 0, 90.0, 0x51, Some(9.0));
+    let south = add_car(&mut t, &f, 0, 102.0 - deep as f32, 0x51, Some(9.0));
     let mut others = vec![add_car(&mut t, &f, west, 20.0, 0x71, Some(9.0))];
-    for (k, s) in [140.0, 128.0, 116.0].into_iter().enumerate() {
+    for (k, s) in (0..6).map(|k| 140.0 - 12.0 * k as f32).enumerate() {
         others.push(add_car(&mut t, &f, north, s, 0x61 + k as u64, Some(3.0)));
     }
     let mut waited = false;
@@ -112,7 +119,7 @@ fn nobody_waits_for_a_narrow_place_inside_a_junction() {
         let Some(c) = get(&t, south) else { break };
         let (y, st) = (c.vehicle.position.y as f32, &c.state);
         waited |= st.speed < 0.3;
-        let inside = y + st.front > 137.0 && y - c.tail < 147.0;
+        let inside = y + st.front > from as f32 + 1.0 && y - c.tail < 147.0;
         assert!(
             !inside || st.speed > 0.3,
             "stands at {y:.1} m, in the junction"
@@ -126,7 +133,7 @@ fn nobody_waits_for_a_narrow_place_inside_a_junction() {
         y(south)
     );
     for &id in &others[1..] {
-        assert!(y(id).is_none_or(|y| y < 130.0), "stuck at {:?}", y(id));
+        assert!(y(id).is_none_or(|y| y < from - 6.0), "stuck at {:?}", y(id));
     }
 }
 
