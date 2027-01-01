@@ -4942,9 +4942,11 @@
 "Give change: 50.00": "找零：50.00"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Breath in the cold": "寒冷时的呼气"
+"In cold weather the breath of the people near you shows as small clouds in the air": "天气寒冷时，你附近的人呼出的气会在空气中形成小小的白雾"
 "Frosted windows": "结霜的车窗"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "严寒天气下，车窗上原本会有雨滴的地方会结出一层白霜；温暖的驾驶室和除霜器会再次将其清除"
-"Flash high beams": "Flash high beams"
+"Flash high beams": "闪远光灯"
 "Dry weather": "无降水"
 "Fog": "雾"
 "measured: {before} → {after} fps": "实测：{before} → {after} fps"
@@ -5691,3 +5693,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "此服务器的管理员拒绝了你的公交车（{name}）：其他人看到的是另一辆"
 "Keep cursor at steering point": "将光标留在转向位置"
 "When mouse steering ends": "关闭鼠标转向时"
+"Minimise window": "最小化窗口"
+"Maximise or restore window": "最大化或还原窗口"

@@ -822,7 +822,9 @@ impl Offscreen<'_> {
                 p.vehicle.host.humans_on_path_link = h.path_link_counts();
                 p.vehicle.host.humans_on_seat = h.seat_counts();
             }
-            if sim_view.people.tracing() {
+            let temp = self.weather.temp.0;
+            let breath = settings.cold_breath && omsi_scene::breath::strength(temp) > 0.0;
+            if breath || sim_view.people.tracing() {
                 // OMSI_TRACE_PAX wants every frame as a window would draw it
                 view_sync::sync(
                     ViewSync::people(h, None, eye_cam.position),
@@ -831,6 +833,9 @@ impl Offscreen<'_> {
                     renderer,
                     scene,
                 );
+                let wind = steps::spray_wind(&self.weather);
+                let eye = eye_cam.position;
+                sim_view.people.breathe(breath, dt, temp, wind, eye);
             }
             if let Some(m) = h.take_message() {
                 log::info!("HUD: {m}");

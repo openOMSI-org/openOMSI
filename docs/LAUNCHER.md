@@ -446,6 +446,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Volumetric fog (`volumetric_fog`) | Enhanced: fog you can see light in | on |
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
+| Breath in the cold (`cold_breath`) | below about 7 °C the breath of people outside shows within 25 m, thicker the colder it is | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
@@ -700,7 +701,8 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
 people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
-the people stay the content's own.
+the people stay the content's own. On Android the passengers are twelve of them, with smaller
+pictures and still faces, to spare the phone's memory.
 
 **Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
 a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk

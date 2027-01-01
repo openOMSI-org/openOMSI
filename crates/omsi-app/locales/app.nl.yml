@@ -4113,9 +4113,11 @@
 "Give change: 50.00": "Wisselgeld: 50.00"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Breath in the cold": "Adem in de kou"
+"In cold weather the breath of the people near you shows as small clouds in the air": "Bij koud weer is de adem van de mensen bij je in de buurt te zien als kleine wolkjes in de lucht"
 "Frosted windows": "Bevroren ramen"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Bij vriesweer vormt zich op de ramen van de bus een witte film waar anders regendruppels zouden zitten; een warme cabine en de ontdooier verwijderen die weer"
-"Flash high beams": "Flash high beams"
+"Flash high beams": "Grootlichtsignaal"
 "Dry weather": "Droog weer"
 "Fog": "Mist"
 "measured: {before} → {after} fps": "gemeten: {before} → {after} fps"
@@ -5693,3 +5695,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Een beheerder van deze server heeft je bus ({name}) geweigerd: de anderen zien er een andere voor in de plaats"
 "Keep cursor at steering point": "Cursor op het stuurpunt laten staan"
 "When mouse steering ends": "Bij uitschakelen van muisbesturing"
+"Minimise window": "Venster minimaliseren"
+"Maximise or restore window": "Venster maximaliseren of herstellen"

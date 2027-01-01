@@ -11,7 +11,7 @@
 use omsi_plugin::ui::{Align, Element, Kind, Panel, Rgba, RowAlign, UiState, Weight};
 use omsi_ui::theme::Palette;
 
-mod bus_tiles;
+pub(crate) mod bus_tiles;
 mod dest_form;
 pub(crate) mod device_editor;
 mod follow_vehicle;
@@ -49,6 +49,7 @@ pub(crate) struct GamePanels {
     pub(crate) events: crate::app_impl::events::OwnEvents,
     /// (copied in the integrations stage: the stages that draw the menu do not hold the traffic)
     pub(crate) accident_open: bool,
+    pub(crate) police_coming: bool,
     pub(crate) exercises: crate::app_impl::exercises::Exercises,
     pub(crate) departure_check: crate::app_impl::departure_check::DepartureCheck,
     pub(crate) lost: crate::app_impl::lost_property::LostDrawn,

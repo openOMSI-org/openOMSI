@@ -3458,9 +3458,11 @@
 "Give change: 50.00": "Beri kembalian: 50.00"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Breath in the cold": "Uap napas saat dingin"
+"In cold weather the breath of the people near you shows as small clouds in the air": "Saat cuaca dingin, napas orang di dekat Anda terlihat sebagai awan kecil di udara"
 "Frosted windows": "Jendela berais"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Saat cuaca membeku, kaca bus membentuk lapisan putih di tempat tetesan hujan seharusnya; kabin yang hangat dan defroster membersihkannya lagi"
-"Flash high beams": "Flash high beams"
+"Flash high beams": "Kedipkan lampu jauh"
 "Dry weather": "Cuaca kering"
 "Fog": "Kabut"
 "measured: {before} → {after} fps": "terukur: {before} → {after} fps"
@@ -5693,3 +5695,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Admin server ini menolak bus Anda ({name}): pemain lain melihat bus lain sebagai gantinya"
 "Keep cursor at steering point": "Pertahankan kursor di titik kemudi"
 "When mouse steering ends": "Saat kemudi dengan mouse dinonaktifkan"
+"Minimise window": "Kecilkan jendela"
+"Maximise or restore window": "Maksimalkan atau pulihkan jendela"

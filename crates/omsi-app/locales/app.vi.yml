@@ -3458,9 +3458,11 @@
 "Give change: 50.00": "Trả tiền thừa: 50.00"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Breath in the cold": "Hơi thở trong trời lạnh"
+"In cold weather the breath of the people near you shows as small clouds in the air": "Khi trời lạnh, hơi thở của những người gần bạn hiện ra như những đám mây nhỏ trong không khí"
 "Frosted windows": "Kính đóng băng"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Trời đóng băng, kính xe buýt hình thành một lớp màng trắng ở nơi lẽ ra có hạt mưa; cabin ấm và thiết bị rã băng sẽ làm sạch lại"
-"Flash high beams": "Flash high beams"
+"Flash high beams": "Nháy đèn pha"
 "Dry weather": "Trời khô ráo"
 "Fog": "Sương mù"
 "measured: {before} → {after} fps": "đo được: {before} → {after} fps"
@@ -5693,3 +5695,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Quản trị viên của máy chủ này đã từ chối xe buýt của bạn ({name}): người khác thấy một xe khác thay thế"
 "Keep cursor at steering point": "Giữ con trỏ tại điểm lái"
 "When mouse steering ends": "Khi tắt điều khiển lái bằng chuột"
+"Minimise window": "Thu nhỏ cửa sổ"
+"Maximise or restore window": "Phóng to hoặc khôi phục cửa sổ"

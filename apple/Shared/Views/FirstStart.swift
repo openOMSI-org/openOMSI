@@ -11,11 +11,13 @@ struct FirstStart: View {
     @State private var level = ""
     @State private var reports = "ask"
 
+    static let size = CGSize(width: 820, height: 700)
+
     private static let stops: [LocalizedStringKey] = ["OMSI 2", "Graphics", "Controls", "Driving", "Start"]
 
     var body: some View {
         ZStack {
-            Theme.bg.ignoresSafeArea()
+            Theme.surface.ignoresSafeArea()
             VStack(spacing: 0) {
                 banner
                 route.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 8)
@@ -25,12 +27,13 @@ struct FirstStart: View {
                 default: ready
                 }
             }
-            .frame(maxWidth: 820, maxHeight: 740)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface).shadow(color: .black.opacity(0.35), radius: 15, y: 10) }
-            .padding(24)
+            .ignoresSafeArea()
         }
-        .onAppear { step = store.onboardingStep }
+        .onAppear {
+            step = store.onboardingStep
+            Self.resizeWindow(small: true)
+        }
+        .onDisappear { Self.resizeWindow(small: false) }
         .onDrop(of: [.fileURL], isTargeted: nil) { items in
             guard step == 0, let item = items.first else { return false }
             _ = item.loadObject(ofClass: URL.self) { url, _ in
@@ -41,6 +44,25 @@ struct FirstStart: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if step == 0, !store.snapshot.root_ok { store.act("root", ["path": ""]) }
+        }
+    }
+
+    private static var frameBefore: NSRect?
+
+    private static func resizeWindow(small: Bool) {
+        // (the window's own minimum follows the page first)
+        DispatchQueue.main.async {
+            guard let window = NSApp.windows.first(where: { $0.canBecomeMain }), !window.styleMask.contains(.fullScreen),
+                let screen = (window.screen ?? NSScreen.main)?.visibleFrame
+            else { return }
+            if small {
+                frameBefore = window.frame
+                window.setFrame(NSRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2, width: size.width, height: size.height), display: true)
+            } else {
+                // (closed in the assistant, the window comes back at the assistant's size)
+                window.setFrame(frameBefore.flatMap { $0.width > size.width ? $0 : nil } ?? screen, display: true)
+                frameBefore = nil
+            }
         }
     }
 

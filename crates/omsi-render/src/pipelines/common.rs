@@ -39,6 +39,15 @@ pub(crate) fn compile_shader(
     descriptor: wgpu::ShaderModuleDescriptor<'_>,
 ) -> wgpu::ShaderModule {
     let label = descriptor.label.unwrap_or("unnamed").to_string();
+    let descriptor = wgpu::ShaderModuleDescriptor {
+        label: descriptor.label,
+        source: match descriptor.source {
+            wgpu::ShaderSource::Wgsl(s) => {
+                wgpu::ShaderSource::Wgsl(super::compare::shader_source(s))
+            }
+            other => other,
+        },
+    };
     logged(
         || format!("shader begin {label}"),
         || format!("shader end {label}"),

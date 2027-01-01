@@ -3750,9 +3750,11 @@
 "Give change: 50.00": "Visszajáró: 50.00"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Breath in the cold": "Lehelet a hidegben"
+"In cold weather the breath of the people near you shows as small clouds in the air": "Hideg időben a közeledben lévő emberek lehelete kis felhőkként látszik a levegőben"
 "Frosted windows": "Fagyos ablakok"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Fagyos időben a busz üvegein fehér réteg jelenik meg ott, ahol az esőcseppek lennének; a meleg utastér és a jégmentesítő újra eltávolítja"
-"Flash high beams": "Flash high beams"
+"Flash high beams": "Fénykürt"
 "Dry weather": "Száraz idő"
 "Fog": "Köd"
 "measured: {before} → {after} fps": "mérve: {before} → {after} fps"
@@ -5693,3 +5695,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "A szerver egyik adminja elutasította a buszodat ({name}): a többiek egy másikat látnak helyette"
 "Keep cursor at steering point": "A kurzor maradjon a kormányzás helyén"
 "When mouse steering ends": "Az egérkormányzás kikapcsolásakor"
+"Minimise window": "Ablak kis méretre"
+"Maximise or restore window": "Ablak teljes méretre vagy vissza"

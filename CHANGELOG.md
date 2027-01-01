@@ -8,6 +8,35 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
+  at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
+  its own blue lights or siren uses those. In a shared session the other players see and hear it too.
+- **Call the police from the Alt menu**: after an accident the call is a wide blue button over the tiles, chosen as
+  the menu opens (mouse, arrow keys and Enter, or gamepad). It then says that the police are on their way.
+- **People's breath shows in the cold**: below about 7 °C small clouds rise from the mouths of the people near
+  you, thicker the colder it is. *Breath in the cold* in the graphics settings turns it off; on phones it is off
+  at first.
+- **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
+  is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
+  button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.
+- **Buttons that are on stay see-through on the phone's screen**: a coloured icon and edge instead of a solid
+  block of colour.
+- **Messages keep out of the way on the phone's screen**: they stand at the very top, between the buttons, smaller
+  and see-through, instead of over the road.
+- **The headlight flash ends when you let go**: with the headlights on, some buses stayed at high beam.
+- **Automatic gearbox as a small lever on the phone's screen**: slide it or tap R, N or D. It takes less room
+  than the three buttons and shows the gear the bus is really in.
+- **Gentler screen pedals**: a light press does a little less, and the green and red are fainter and follow the
+  shape of the pedal.
+- **One program less in the download**: `openomsi-launcher` is gone. Its terminal commands are in
+  `openomsi-launcher-app --cli`; start the game with `openomsi` as before.
+- **Less left on the disk**: update downloads that were never installed are deleted once they are out of date, and
+  so are the small files every drive left in the settings folder. The Linux program is much smaller.
+- **The launcher opens maximised**, and from then on the way you left it: maximised, or at the size you gave it.
+  On the very first start, the setup assistant has a small window of its own instead.
+- **No title bar on the launcher's window** on Windows and Linux: the page fills it, with the cross in its corner.
+  Point there for the buttons to minimise and maximise; the top edge and Home's photo move the window.
+- **Closing the launcher right after a change keeps the change**: what you chose in the last half second was lost.
 - **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
   tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
   plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
@@ -17,6 +46,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
+- **High quality passengers on Android** (off by default): *Settings → Passengers → Character models* works on
+  phones and tablets now, with twelve different people. They are downloaded once (about 250 MB).
 - **Lost property** (off by default): now and then a passenger leaves an umbrella, a bag or a phone on their
   seat. Walk through the bus and click it to pick it up; it is handed in at the end of the duty.
 - **Pupils on school days** (off by default): small groups ride to school in the morning and home after
@@ -46,6 +77,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Weekly roster** on the Drive page: a week of shifts from the map's own timetable, apart from the career's.
 - **Mod sets**: the mods that are on now, saved under a name. One click brings them back and switches the
   others off, and a set can be offered with its map.
+- **The random duty, the weekly roster and the mod sets are in the launcher of iPhone, iPad and Mac too.**
 - **Roads closed for works** (map makers): a map can close a road or a stop, and the traffic and the timetable
   buses take a way round. See [docs/FORMATS.md](docs/FORMATS.md).
 - **Choose a duty in the game as in the launcher**: the pause menu's *Line and tour* now shows the
@@ -692,6 +724,21 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Faster sun shadows on Android**: they are read once instead of four times, as on the iPhone. Their edges
   are sharper and a little jagged. At the wheel in Berlin-Spandau in Vanilla, the same phone draws about 9 %
   more frames with it.
+- **More frames by day in Vanilla and Vanilla+**: with the headlights off, what no lamp lights is drawn
+  without the code for lamps and lit windows. In Berlin-Spandau, Vanilla draws 16 % more frames at the wheel
+  on a laptop with an RTX 3050 Ti, 13 % more on an iPhone 16 Pro Max and 4 % more on a Radeon 680M. A phone
+  with a Mali-G57 in light mode draws 16 % more.
+- **More frames in Vanilla and Vanilla+ on Windows and Linux**: what stands behind something else is no longer
+  shaded, in pictures of 1280x720 and more. Together with the change above, Berlin-Spandau by day draws 21 to
+  25 % more frames at the wheel on a laptop with an RTX 3050 Ti, and some 10 % in the rain.
+- **No more jerk when the rain starts**: the game no longer stands still for a quarter of a second
+  while it writes its prepared shaders to the disk.
+- **Windows: a shorter first start after an update** with DirectX 12: a shader used in several places is compiled
+  once. On the same laptop the map was ready after 22 seconds instead of 36.
+- **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
+- **No hitch at the first cyclist**: the bicycle is loaded at the start with the other traffic.
+- **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
+  dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
   frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
   Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
@@ -1008,6 +1055,56 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while
+  the picture is drawn.
+- **A shorter hitch when the police are called**: OMSI 2's police van is no longer read while the picture is drawn.
+- **Phones: a single hitch no longer makes the picture less sharp**: one long frame made the game draw at a lower
+  resolution for ten seconds or more.
+- **Dedicated server: traffic follows the map's rules**: on a map that drives on the left, the server's cars turned
+  right without waiting for oncoming traffic, and many passengers waited on the wrong side of the stop. Both are put
+  right, and the server's cars now obey the map's own traffic laws and its stop signs, and use junctions set along a
+  street too.
+- **Dedicated server: traffic stops for players on foot**: the server's cars drove through other players who walked on
+  the road. They now brake for them, as in a session hosted from the game.
+- **Sounds no longer click when they stop**: a sound that is stopped while it plays fades out in a few hundredths of a
+  second.
+- **Passing cars change pitch above 250 FPS too**: the Doppler effect was missing at high frame rates.
+- **Fewer cars where there is little road**: a lone country road, or a village with a junction made of many short
+  pieces, got as many random cars as a whole quarter of a town. The number of cars now follows the length of
+  the roads around you: a dense town keeps its number, the edge of a town gets fewer. A fast road nearby gets more
+  of them per kilometre than before, the streets beside it a few less.
+- **AI cars no longer stop where two streams only change places**: lanes that cross at a shallow angle, as before a
+  junction or on a slip road, are now joined one behind the other, not treated as a road to cross. At a
+  roundabout whoever goes in still gives way.
+- **More roundabouts are recognised**, also those built as one object with a path from each entry to each exit:
+  whoever is in the roundabout goes first.
+- **AI cars that meet in a one-lane passage stop before they touch**: they ended up inside each other when one of
+  them came fast.
+- **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
+  where they used to brake to 50 km/h. A lay-by or service road beside it keeps the 50 km/h.
+- **OpenGL on Windows: the game no longer closes while it starts** on computers where preparing the graphics takes
+  more than half a minute.
+- **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
+  road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
+  new look is ready.
+- **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
+  stop at its start, and snow began and ended as rain. From rain to snow, the rain dies down before the first flakes
+  fall. The drops and flakes no longer race sideways while the wind changes, and the wind turns the short way
+  round.
+- **AI buses climb the pavement less at stops**: they pull in without swinging their front wheels over the
+  kerb.
+- **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through
+  a bend instead of cutting it, and no longer jerks at a change of lanes.
+- **No more square blocks in the shadows** (some NVIDIA cards, driver 621.47): where the graphics driver leaves out
+  the smoothing of shadow edges, the shadows of the sun and of lamps came out as blocks since 0.3.65. The game
+  now checks this when it starts and smooths them itself there.
+- **Closing the game with the cross or Alt+F4 saves the drive first**, before the plugins are closed, and is never
+  reported as a crash, even when a plugin or the graphics driver fails on the way out.
+- **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
+  or a stair of the bus, with the natural animations (#5751).
+- **The wipers clear the windscreen of the Urbanway 18** and of other buses whose files give a body
+  much shorter than it is: drops that no wiper reached lay on the glass (#5734).
+- **openOMSI's bicycle is no longer among the vehicles you can drive**: it is only there for the traffic.
 - **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
   outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
   game you closed yourself, or that ended with Windows, no longer sends one.

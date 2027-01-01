@@ -137,6 +137,7 @@ impl Renderer {
             transmap: None,
             address: TexAddressing::Wrap,
             plain: plain_looks(&uniform),
+            simple: simple_material(&uniform),
             uniform,
             buf,
             bind_group,

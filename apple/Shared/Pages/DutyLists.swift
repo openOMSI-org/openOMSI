@@ -285,19 +285,25 @@ struct TourList: View {
     }
 }
 
+struct TourBus: Decodable, Hashable, Sendable {
+    var file: String
+    var paint: String
+    var number: String
+
+    func installed(in buses: [VehicleInfo]) -> (vehicle: VehicleInfo, paint: String, number: String)? {
+        guard let v = buses.first(where: { busFile($0.file) == busFile(file) }) else { return nil }
+        return (v, v.paints.contains(paint) ? paint : "", (v.numbers ?? []).contains { $0.first == number } ? number : "")
+    }
+}
+
 struct TourBuses: View {
     @Environment(LauncherStore.self) private var store
     var tour: TourInfo
-    @State private var found: [Found] = []
-
-    struct Found: Decodable, Hashable { var file: String; var paint: String; var number: String }
+    @State private var found: [TourBus] = []
 
     var body: some View {
         let c = store.choice
-        let buses = found.compactMap { f -> (v: VehicleInfo, paint: String, number: String)? in
-            guard let v = store.offeredVehicles.first(where: { busFile($0.file) == busFile(f.file) }) else { return nil }
-            return (v, v.paints.contains(f.paint) ? f.paint : "", (v.numbers ?? []).contains { $0.first == f.number } ? f.number : "")
-        }.prefix(10)
+        let buses = found.compactMap { $0.installed(in: store.offeredVehicles) }.prefix(10)
         Group {
             if !buses.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -305,9 +311,9 @@ struct TourBuses: View {
                     Scroll(.horizontal) {
                         HStack(spacing: 6) {
                             ForEach(Array(buses.enumerated()), id: \.offset) { _, b in
-                                let on = b.v.file == c.bus && c.paint == b.paint
-                                Button { take(b.v, b.paint, b.number) } label: {
-                                    Label([b.v.name, b.paint].filter { !$0.isEmpty }.joined(separator: " - "), systemImage: on ? "checkmark" : "bus.fill").lineLimit(1)
+                                let on = b.vehicle.file == c.bus && c.paint == b.paint
+                                Button { store.takeBus(b.vehicle, paint: b.paint, number: b.number) } label: {
+                                    Label([b.vehicle.name, b.paint].filter { !$0.isEmpty }.joined(separator: " - "), systemImage: on ? "checkmark" : "bus.fill").lineLimit(1)
                                 }
                                 .buttonStyle(.launcher(on ? .primary : .plain, small: true))
                             }
@@ -321,16 +327,9 @@ struct TourBuses: View {
             found = []
             guard !tour.ai_group.isEmpty, !c.map.isEmpty else { return }
             let args: [String: Any] = ["map": c.map, "group": tour.ai_group, "date": c.date]
-            let r = await Task.detached(priority: .utility) { try? Bridge.api([Found].self, "tour_buses", args) }.value
+            let r = await Task.detached(priority: .utility) { try? Bridge.api([TourBus].self, "tour_buses", args) }.value
             found = r ?? []
         }
-    }
-
-    private func take(_ v: VehicleInfo, _ paint: String, _ number: String) {
-        if v.file != store.choice.bus { store.act("select_bus", ["file": v.file]) }
-        store.act("paint", ["paint": paint])
-        store.act("number", ["number": number])
-        if store.choice.hof_manual { store.act("hof", ["hof": ""]) }
     }
 }
 

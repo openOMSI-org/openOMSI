@@ -44,6 +44,7 @@ fn bus_at(y: f64) -> Bus {
         pivot: -3.0,
         wheelbase: 6.0,
         lock: 0.12,
+        steering: 0.0,
         doors_open: false,
         key_doors_open: false,
         released: None,
@@ -53,6 +54,7 @@ fn bus_at(y: f64) -> Bus {
 
 /// The bus's own part: speed, heading and doors.
 fn drive(b: &mut Bus, d: &Drive) {
+    b.steering = d.steering;
     let a = d.throttle * 1.3 - d.brake * 6.0 - 0.05;
     b.speed = (b.speed + a * DT).max(0.0);
     let h = b.heading.to_radians();
@@ -674,4 +676,132 @@ fn a_car_passing_on_a_separate_lane_does_not_hold_the_bus() {
     let mut pilot = Autopilot::new(vec![0]);
     let d = pilot.step(&t, &bus_at(30.0), None, DT).unwrap();
     assert!(d.throttle > 0.0 && d.brake == 0.0);
+}
+
+/// The wheel is turned as by hands: no jumps, no sawing to and fro, and neither axle strays far
+/// from the lane through a junction laid in short straight pieces that meet at an angle.
+#[test]
+fn it_turns_the_wheel_smoothly_through_a_junction_of_short_pieces() {
+    let f = Fixture::new();
+    let mut lanes = vec![road(0.0, 0.0, 0.0, 100.0, 0.0)];
+    let mut at = lanes[0].end();
+    for heading in [15.0, 45.0, 75.0, 90.0] {
+        let length = if heading == 90.0 { 120.0 } else { 7.0 };
+        lanes.push(road(at.x, at.y, heading, length, 0.0));
+        at = lanes[lanes.len() - 1].end();
+    }
+    let t = traffic(&f, net_of(lanes, &[]));
+    let mut b = bus_at(40.0);
+    let mut a = Autopilot::new(vec![0, 1, 2, 3, 4]);
+    let (mut last, mut speed, mut worst) = (0.0f32, 0.0f32, [0.0f64; 2]);
+    let (mut most, mut turned) = (0.0f32, 0.0f32);
+    while b.position.x < 80.0 {
+        let d = a.step(&t, &b, None, DT).expect("it is on its way");
+        let now = (d.steering - last) / DT;
+        assert!(
+            now.abs() < 0.7,
+            "the wheel turns at {now:.2} locks a second"
+        );
+        assert!(
+            (now - speed).abs() / DT < 8.0,
+            "a jerk of the wheel from {speed:.2} to {now:.2} at {:?}",
+            b.position
+        );
+        most = most.max(d.steering.abs());
+        turned += (d.steering - last).abs();
+        (last, speed) = (d.steering, now);
+        drive(&mut b, &d);
+        let h = b.heading.to_radians();
+        let ahead = DVec3::new(h.sin(), h.cos(), 0.0);
+        for (worst, long) in worst.iter_mut().zip([b.pivot + b.wheelbase, b.pivot]) {
+            let axle = b.position + ahead * long as f64;
+            let off = (t.net.lanes.iter())
+                .filter_map(|l| l.nearest_point(axle))
+                .map(|n| n.1)
+                .fold(f64::MAX, f64::min);
+            *worst = worst.max(off);
+        }
+    }
+    // (the front swings out: with the rear axle on the lane it was 1.4 m, too much in a real street)
+    assert!(
+        worst[0] < 1.3 && worst[1] < 0.7,
+        "front and rear axle {worst:.2?} m off their lane"
+    );
+    // (into the bend and out of it again)
+    let sawing = turned / (2.0 * most);
+    assert!(
+        sawing < 1.3,
+        "the wheel turned {sawing:.2} times as far as it had to"
+    );
+}
+
+/// A change of lanes begun shortly before the two part is finished: the bus does not turn back
+/// to its old lane half over.
+#[test]
+fn it_finishes_a_change_of_lanes_where_the_lanes_part() {
+    let f = Fixture::new();
+    let line = |ends: &[(f64, f64)]| {
+        // (a point every 2 m or so: a lane is a curve through its points)
+        let at = |e: (f64, f64)| DVec3::new(e.0, e.1, 0.0);
+        let mut points = vec![at(ends[0])];
+        for e in ends.windows(2) {
+            let n = ((at(e[1]) - at(e[0])).length() / 2.0).ceil() as usize;
+            points.extend((1..=n).map(|k| at(e[0]).lerp(at(e[1]), k as f64 / n as f64)));
+        }
+        LaneBuilder::polyline(points, LaneKind::Street, 3.0)
+    };
+    let lanes = vec![
+        line(&[(0.0, 0.0), (0.0, 150.0)]),
+        line(&[(3.5, 0.0), (3.5, 68.0), (13.5, 98.0), (13.5, 190.0)]),
+        line(&[(13.5, 190.0), (13.5, 300.0)]),
+        line(&[(0.0, 150.0), (13.5, 190.0)]),
+    ];
+    let t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    let mut b = bus_at(60.0);
+    b.speed = 8.0;
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    while b.position.y < 140.0 {
+        let d = a.step(&t, &b, None, DT).expect("it is on its way");
+        drive(&mut b, &d);
+    }
+    assert!((b.position.x - 13.5).abs() < 0.8, "{:?}", b.position);
+}
+
+/// The new lane turns off into a bend before the change is over: the bus goes round with it.
+#[test]
+fn it_follows_a_new_lane_that_turns_off_during_the_change() {
+    let f = Fixture::new();
+    let bend = 12.0 * std::f64::consts::FRAC_PI_2;
+    let pieces = [
+        road(3.5, 0.0, 0.0, 75.0, 0.0),
+        road(3.5, 75.0, 0.0, bend, 12.0),
+        road(15.5, 87.0, 90.0, 150.0, 0.0),
+    ];
+    // (the bend is a part of the new lane, as in a junction)
+    let points = |l: &Lane| -> Vec<DVec3> {
+        (0..=20)
+            .map(|k| l.at(l.length() * k as f32 / 20.0).0)
+            .collect()
+    };
+    let mut way: Vec<DVec3> = pieces.iter().flat_map(points).collect();
+    way.dedup_by(|p, q| (*p - *q).length() < 0.1);
+    let lanes = vec![
+        road(0.0, 0.0, 0.0, 200.0, 0.0),
+        LaneBuilder::polyline(way, LaneKind::Street, 3.5),
+    ];
+    let t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    let mut b = bus_at(60.0);
+    b.speed = 8.0;
+    let mut a = Autopilot::new(vec![0, 1]);
+    let mut worst = 0.0f64;
+    for _ in 0..(60.0 / DT) as usize {
+        let d = a.step(&t, &b, None, DT).expect("it is on its way");
+        drive(&mut b, &d);
+        worst = worst.max(t.net.lanes[1].nearest_point(b.position).unwrap().1);
+        if b.position.x > 80.0 {
+            break;
+        }
+    }
+    assert!(b.position.x > 80.0, "it never got round: {:?}", b.position);
+    assert!(worst < 3.8, "{worst:.1} m off its new lane");
 }

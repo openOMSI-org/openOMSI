@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 mod battery;
 pub use battery::{Battery, Charge, Used};
+mod coupled;
 mod damage;
 mod engine_vars;
 mod hits;
@@ -77,6 +78,7 @@ pub(crate) mod weather;
 
 pub use car_run::CarRun;
 pub use contact::*;
+pub use coupled::load_coupled_types;
 pub use coupling::*;
 #[cfg(test)]
 use drive::*;

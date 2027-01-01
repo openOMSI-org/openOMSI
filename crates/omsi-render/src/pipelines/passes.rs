@@ -170,6 +170,7 @@ fn take(made: &mut impl Iterator<Item = Made>, scene: &str, studio: bool) -> Pas
             (Some(seen), Some(all)) => Some([seen, all]),
             _ => None,
         },
+        prefill: None,
         weather: Default::default(),
         unlit: Vec::new(),
         dashboard: Vec::new(),
@@ -333,11 +334,16 @@ impl PassKit<'_> {
             rt_gbuf(),
             &mut jobs,
         );
-        take(
+        let pass = take(
             &mut compile(self.device, jobs).into_iter(),
             scene,
             self.studio,
-        )
+        );
+        PassPipelines {
+            prefill: super::scene::plain_prefill()
+                .then(|| super::scene::prefill(self.device, self.scene, self.msaa, HDR_FORMAT)),
+            ..pass
+        }
     }
 
     pub(crate) fn build(

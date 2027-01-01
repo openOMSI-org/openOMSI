@@ -3764,9 +3764,11 @@
 "Give change: 50.00": "Vrátit: 50.00"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Breath in the cold": "Dech v chladu"
+"In cold weather the breath of the people near you shows as small clouds in the air": "Za chladného počasí je dech lidí ve vaší blízkosti vidět jako malé obláčky ve vzduchu"
 "Frosted windows": "Námrazová okna"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Za mrazu se na sklech autobusu objeví bílý film tam, kde by byly kapky deště; teplá kabina a odmražovač jej znovu odstraní"
-"Flash high beams": "Flash high beams"
+"Flash high beams": "Světelná houkačka"
 "Dry weather": "Suché počasí"
 "Fog": "Mlha"
 "measured: {before} → {after} fps": "naměřeno: {before} → {after} fps"
@@ -5693,3 +5695,5 @@
 "An admin of this server refused your bus ({name}): the others see another one in its place": "Správce tohoto serveru odmítl tvůj autobus ({name}): ostatní místo něj vidí jiný"
 "Keep cursor at steering point": "Ponechat kurzor v bodě řízení"
 "When mouse steering ends": "Při vypnutí řízení myší"
+"Minimise window": "Minimalizovat okno"
+"Maximise or restore window": "Maximalizovat nebo obnovit okno"
