@@ -424,6 +424,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
+            if p.vehicle.wants_path_link_ids() {
+                p.vehicle.host.extended.humans_id_on_path_link = h.path_link_ids();
+            }
             p.vehicle.host.humans_on_seat = h.seat_counts();
             let mut coins: Vec<usize> = std::mem::take(&mut p.vehicle.host.change_coins);
             // (#3719) the change shortcuts: the piece of that value, if the map has one

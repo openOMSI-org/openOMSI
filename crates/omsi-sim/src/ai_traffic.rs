@@ -98,6 +98,7 @@ pub mod reversing;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;
+pub mod script_query;
 #[cfg(test)]
 pub(crate) mod service_tests;
 pub mod setup;

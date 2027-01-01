@@ -66,7 +66,7 @@ pub(crate) fn remote_walkers(cx: &mut OnFootCx, dt: f32) {
         // drivers that stands in for it - not a passenger picked by their id, who got off the
         // bus in someone else's clothes
         let figure = omsi_net::human_path(&figure)
-            .and_then(|rel| crate::driver::named_type(&cx.common.args.root, &rel))
+            .and_then(|rel| crate::driver::others_type(w, &rel))
             .or(at_wheel)
             // (on foot with no bus: the map's driver their bus would get here)
             .or_else(|| crate::driver::driver_type(w, 1000 + id as u64));

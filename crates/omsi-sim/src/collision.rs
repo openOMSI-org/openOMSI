@@ -7,7 +7,9 @@
 use glam::{DVec2, DVec3};
 use hashbrown::HashMap;
 
+mod ray;
 pub mod strip;
+pub use ray::obb_ray_hit;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Obb {
