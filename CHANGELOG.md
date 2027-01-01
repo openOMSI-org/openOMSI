@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
+  settings turns them off; on phones they are off at first.
 - **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,
   *Fewer sparks* and *Off* for the rockets of New Year's Eve and a map's other festive nights. The fireworks of a
   whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all

@@ -201,6 +201,9 @@ pub struct World {
     pub(crate) cookie_fades: Mutex<crate::lights::CookieFades>,
     /// What a season's second look costs, for the log (see `season_looks`).
     pub(crate) season_extra: Mutex<crate::season_looks::SeasonExtra>,
+    /// The fallen leaves of the tiles.
+    pub(super) litter: Mutex<HashMap<(i32, i32), Arc<crate::fallen_leaves::Litter>>>,
+    pub(super) near_leaves: Mutex<crate::fallen_leaves::NearLeaves>,
     /// Where the `[tree]` pictures have leaves, by file.
     pub(super) tree_shapes: Mutex<HashMap<PathBuf, Arc<crate::tree_shape::TreeShape>>>,
     /// OMSI_CHECK_SPLINES: the ends of the splines staged (see `stage::SplineEnds`).

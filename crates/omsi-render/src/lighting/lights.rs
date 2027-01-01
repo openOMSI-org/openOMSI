@@ -145,6 +145,8 @@ pub enum Glass {
     Falling,
     /// Flat on the road.
     Lying,
+    /// No glass: a fallen leaf in the air, drawn by the shader as well.
+    Leaf,
 }
 
 /// How high over its ground a smoke puff of half width `size` fades out into it (m): a fifth
