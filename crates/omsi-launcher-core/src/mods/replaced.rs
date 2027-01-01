@@ -258,6 +258,7 @@ pub(super) fn throw_away(content: &Path, id: &str) {
 /// good, the files of one that was not go back into their places. One whose place is taken
 /// stays where it is.
 pub(crate) fn clean_up_deletes(content: &Path, alive: impl Fn(u32) -> bool) -> Vec<String> {
+    let _changing = super::changing();
     let mut out = Vec::new();
     for (dir, name) in aside(content) {
         if name.starts_with(DELETED) {
@@ -465,6 +466,7 @@ pub(crate) fn keep(content: &Path, name: &str, backup: &Path, own: &[String]) {
         let _ = std::fs::remove_dir_all(backup);
         return;
     }
+    let _changing = super::changing();
     let mut r = load(content);
     // (an install that only replaced files made no folder, so `record` noted nothing)
     let k = super::note_of(&mut r, name);

@@ -57,6 +57,7 @@ struct DrivePage: View {
     private var cards: some View {
         VStack(spacing: 16) {
             MultiplayerDutyNotice()
+            ModSetOffer()
             MapCard()
             BusCard()
             DutyCard()
@@ -71,6 +72,7 @@ struct DrivePage: View {
                 }
             }
         }
+        .modifier(ModSetReading())
     }
 }
 
@@ -311,6 +313,7 @@ struct DutyCard: View {
             } else if store.snapshot.loading_lines && store.lines.isEmpty {
                 LoadingRow(text: "Reading the timetable…")
             } else if lines.isEmpty {
+                DutyTools()
                 Notice(text: String(localized: "This map has no lines to drive on this date. Choose a free drive, or another date."))
                 startAt
             } else {
@@ -324,6 +327,7 @@ struct DutyCard: View {
 
     @ViewBuilder
     private var timetable: some View {
+        DutyTools()
         if compact {
             LineList(lines: lines)
             if let l = store.pickedLine { TourList(line: l) }

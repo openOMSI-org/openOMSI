@@ -278,3 +278,13 @@ fn pax_ask_early_is_off_at_first_and_survives_both_settings_writers() {
         assert_eq!(Settings::from_text(&text).pax_ask_early, on);
     }
 }
+
+#[test]
+fn cold_breath_is_on_at_first_and_off_survives_a_save() {
+    assert!(Settings::default().cold_breath);
+    let off = Settings {
+        cold_breath: false,
+        ..Default::default()
+    };
+    assert!(!Settings::from_text(&off.to_text()).cold_breath);
+}
