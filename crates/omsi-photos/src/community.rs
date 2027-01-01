@@ -102,6 +102,8 @@ fn photo_agent() -> ureq::Agent {
             rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         let (added, _) = roots.add_parsable_certificates(certificates.filter_map(Result::ok));
         if added != 0 {
+            // rustls 0.23.49 deprecates every way to build this with ring
+            #[allow(deprecated)]
             let tls = rustls::ClientConfig::builder()
                 .with_root_certificates(roots)
                 .with_no_client_auth();
