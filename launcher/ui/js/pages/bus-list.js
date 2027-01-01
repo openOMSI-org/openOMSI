@@ -126,7 +126,7 @@ export function BusList() {
     return html`<div class="row muted"><${Spinner} /> ${s.vehiclesProgress ? t('Reading the buses… {done} of {total}', s.vehiclesProgress) : t('Reading the buses…')}</div>`;
   }
   if (s.errors.vehicles) return html`<${Notice} kind="danger">${s.errors.vehicles}</${Notice}>`;
-  if (!all.length) return html`<${Notice} kind="warn"><div class="stack" style="gap:6px"><span>${t(joined ? 'The server offers none of the vehicles installed here' : 'No bus is installed.')}</span>${joined && html`<${MissingServerBuses} server=${s.choice.lan_server} />`}</div></${Notice}>`;
+  if (!all.length) return html`<${Notice} kind="warn"><div class="stack missing-buses"><span>${t(joined ? 'The server offers none of the vehicles installed here' : 'No bus is installed.')}</span>${joined && html`<${MissingServerBuses} server=${s.choice.lan_server} />`}</div></${Notice}>`;
   const everything = !!ql || show !== 'all';
   return html`<div class="bus-pick">
     <${Search} value=${q} onInput=${setQ} placeholder="Search buses" />

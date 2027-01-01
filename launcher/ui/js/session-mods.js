@@ -163,7 +163,7 @@ export function MissingServerBuses({ server }) {
   const buses = server.vehicles || [];
   const shown = buses.slice(0, 5);
   const more = buses.length - shown.length;
-  return html`<div class="stack" style="gap:6px">
+  return html`<div class="stack missing-buses">
     ${shown.length > 0 && html`<div class="muted small selectable">${t('Required by this server: {buses}', { buses: shown.join(', ') + (more > 0 ? ` (+${more})` : '') })}</div>`}
     ${server.reached_at && html`<div><${Button} small icon="search" label="Show missing content" onClick=${() => set({ sessionMods: { address: server.reached_at, manual: true } })} /></div>`}
   </div>`;
