@@ -1090,6 +1090,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Applying graphics settings no longer keeps video memory** (Windows, Vulkan): each *Apply now* held 25 MB more at
+  1360x768, and more in a larger window, until the game was closed. An apply that changes nothing in the renderer
+  is now done at once instead of building it again.
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after

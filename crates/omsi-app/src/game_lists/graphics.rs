@@ -98,7 +98,6 @@ pub(crate) enum GraphicsApply {
         device: wgpu::Device,
         queue: wgpu::Queue,
         format: wgpu::TextureFormat,
-        native: bool,
     },
 }
 
@@ -159,12 +158,19 @@ pub(crate) fn drive_graphics_apply(
                                 )
                             })
                     });
-            if can_build_off_thread
+            let rebuilds = app
+                .renderer
+                .as_ref()
+                .zip(options)
+                .is_some_and(|(r, options)| r.rebuilds_for(options));
+            if !rebuilds {
+                app.menus.graphics_apply = Some(GraphicsApply::Finalizing);
+            } else if can_build_off_thread
                 && app.renderer.is_some()
                 && app.scene.is_some()
                 && let Some(options) = options
             {
-                let native = app.separate_loading_drawable();
+                // (the window's surface stays: made again at each apply, Vulkan kept its memory)
                 let mut renderer = app.renderer.take().expect("renderer");
                 let mut scene = app.scene.take().expect("scene");
                 let device = renderer.device.clone();
@@ -183,7 +189,6 @@ pub(crate) fn drive_graphics_apply(
                             device,
                             queue,
                             format,
-                            native,
                         });
                     }
                     Err(error) => {
@@ -210,24 +215,20 @@ pub(crate) fn drive_graphics_apply(
             device,
             queue,
             format,
-            native,
         } => {
             if !job.is_finished() {
-                if let Some(window) = app.window.as_ref() {
-                    if native {
-                        app.gfx.loading.present_native(window);
-                    } else if let Some(surface) = app.gfx.surface.as_mut() {
-                        app.gfx
-                            .loading
-                            .present(surface, &device, &queue, format, window);
-                    }
+                if let (Some(window), Some(surface)) =
+                    (app.window.as_ref(), app.gfx.surface.as_mut())
+                {
+                    app.gfx
+                        .loading
+                        .present(surface, &device, &queue, format, window);
                 }
                 app.menus.graphics_apply = Some(GraphicsApply::Building {
                     job,
                     device,
                     queue,
                     format,
-                    native,
                 });
             } else {
                 match job.join() {
@@ -240,19 +241,7 @@ pub(crate) fn drive_graphics_apply(
                             omsi_ui::tr("Restoring the game window"),
                             omsi_loading::Progress::count(1, 2),
                         );
-                        if native {
-                            if let Some(window) = app.window.as_ref() {
-                                app.gfx.loading.present_native(window);
-                            }
-                            if let Err(error) = app.restore_loading_drawable() {
-                                log::error!("could not restore the game window: {error:#}");
-                                app.gfx.loading.finish();
-                                crate::platform::exit(event_loop);
-                                return true;
-                            }
-                        } else {
-                            app.present_loading();
-                        }
+                        app.present_loading();
                         app.menus.graphics_apply = Some(GraphicsApply::Finalizing);
                     }
                     Err(_) => {
