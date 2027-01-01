@@ -412,7 +412,8 @@ impl App {
             && !omsi_cfg::flags::OMSI_HIDDEN_WINDOW.is_set()
             && start.early()
             && self.gfx.loading.start_native(window.clone());
-        let early = (start.early() && !native)
+        let blocked = cfg!(windows) && start.backend == wgpu::Backend::Gl;
+        let early = (start.early() && !native && !blocked)
             .then(|| {
                 let size = crate::platform::surface_size(&window);
                 SurfaceState::early(
