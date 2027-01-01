@@ -112,6 +112,7 @@ Details in [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
 | Flag | Meaning |
 | --- | --- |
 | `--lan-host <port>` | host a session on this UDP port (0: 27015, or the first free one up to 27024) |
+| `--company-room <number>` | with one of the two above or below: the session is the room of this company, whose members are told where it is |
 | `--lan-join <where>` | join: a session code, `ip`, `ip:port`, a host name, a bare port (this machine), `auto` (find one on the LAN), or a server's `https://` / `wss://` address |
 | `--lan-name <name>` | your name as others see it (default `Driver`) |
 | `--lan-ws-fallback <url>` | a gateway to try when a direct UDP join gets no answer |

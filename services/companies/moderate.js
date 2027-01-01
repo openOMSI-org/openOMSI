@@ -1,0 +1,41 @@
+// What the people who run the service do about a company or a member that was reported to them.
+
+import { Refused, sha256 } from "./logic.js";
+
+/** `member`, `bus` or `duty` stands for one in it, neither for the company itself. Null: nothing is left of the company. */
+export function moderate(company, { do: what, member, bus, duty }, number) {
+  const person = [...company.members, ...company.waiting].find((m) => m.id === member);
+  if (member !== undefined && !person) throw new Refused(404, "This person is not in the company");
+  const coach = company.firm.buses?.find((b) => b.id === bus), record = Object.hasOwn(company.records ?? {}, bus) && company.records[bus];
+  if (bus !== undefined && (person || what !== "rename" || !(coach || record))) throw new Refused(404, "This bus is not in the company");
+  if (duty !== undefined) {
+    if (person || bus !== undefined || what !== "remove" || !company.board.some((d) => d.id === duty)) throw new Refused(404, "This shift is not on the board");
+    company.board = company.board.filter((d) => d.id !== duty);
+    return company;
+  }
+  if (what === "rename") {
+    if (person) person.name = `Driver ${number}`;
+    else if (bus !== undefined) {
+      if (record) Object.assign(record, { number: "", plate: "" });
+      if (coach) coach.model.name = "Bus";
+    } else {
+      company.name = `Company ${number}`;
+      company.firm.depots.forEach((d, n) => { d.name = `Depot ${n + 1}`; });
+    }
+    return company;
+  }
+  if (what === "close" && !person) return null;
+  if (what !== "remove" || !person) throw new Refused(400, "This order cannot be read");
+  for (const list of ["members", "waiting"]) company[list] = company[list].filter((m) => m !== person);
+  company.invitation = "";
+  company.board = company.board.filter((d) => d.member !== person.id || !["reserved", "driving"].includes(d.state));
+  const { members } = company;
+  // (a company is never without a director)
+  if (members.length && !members.some((m) => m.role === "director")) (members.find((m) => m.role === "dispatcher") ?? members[0]).role = "director";
+  return members.length ? company : null;
+}
+
+const same = async (a, b) => (await sha256(`${a}|compared`)) === (await sha256(`${b}|compared`));
+
+/** Nobody while the service has no such secret. */
+export const mayModerate = async (headers, token) => !!token && same(headers.get("Authorization") ?? "", `Bearer ${token}`);

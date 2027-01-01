@@ -1001,6 +1001,7 @@ impl State {
             departs: None,
             own_clock: false,
             depot: None,
+            company_room: None,
         }
     }
 

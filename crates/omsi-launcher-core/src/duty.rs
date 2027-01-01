@@ -94,6 +94,9 @@ pub struct Duty {
     /// The depot bus driven: it starts with the wear it was left with (see [`depot`]).
     #[serde(default)]
     pub depot: Option<String>,
+    /// The session is the room of this company, by its number.
+    #[serde(default)]
+    pub company_room: Option<String>,
 }
 
 /// openOMSI's own map of a depot, where the player's buses stand (`[openomsi_bays]`).
@@ -387,6 +390,9 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
                 "LAN play: '{lan}' is neither host nor join:<code or address>"
             ));
         }
+        if let Some(id) = d.company_room.as_deref().filter(|id| !id.is_empty()) {
+            a.push(format!("--company-room={id}"));
+        }
         let name = d
             .lan_name
             .clone()
@@ -459,5 +465,22 @@ mod tests {
             !args(&none).iter().any(|x| x == "--shift"),
             "no bus of the depot's"
         );
+    }
+
+    #[test]
+    fn a_session_says_whose_room_it_is_and_a_lone_drive_does_not() {
+        let args = |lan: &str| {
+            let d = Duty {
+                map: "maps/x/global.cfg".into(),
+                bus: "Vehicles/x.bus".into(),
+                time: "09:00".into(),
+                lan: Some(lan.into()),
+                company_room: Some("ab12".into()),
+                ..Default::default()
+            };
+            duty_args_with_settings(&d, Path::new("root"), &json!({})).unwrap()
+        };
+        assert!(args("host").contains(&"--company-room=ab12".to_string()));
+        assert!(!args("off").iter().any(|x| x.contains("company-room")));
     }
 }

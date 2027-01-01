@@ -82,7 +82,7 @@ struct CareerReport: Codable, Identifiable {
     var id: String { date }
 }
 
-struct CareerBusModel: Codable { var bus: String; var name: String }
+struct CareerBusModel: Codable { var bus: String; var name: String; var electric: Bool? }
 
 struct FirmBus: Codable, Identifiable {
     var id: String
@@ -232,6 +232,9 @@ struct CareerView: Decodable {
         var inspection: Int
         var repair_point: Int
         var credit: Int
+        var currency: String
+        var rate: Double
+        var currencies: [String]
     }
 
     var career: CareerFile
@@ -273,7 +276,23 @@ extension Encodable {
 }
 
 /// Euros as the career counts them.
-func cash(_ n: Int) -> String { n.formatted(.currency(code: "EUR").precision(.fractionLength(0))) }
+func cash(_ n: Int) -> String {
+    (Double(n) * Money.rate).formatted(.currency(code: Money.currency).precision(.fractionLength(0)))
+}
+
+/// The currency of the company on the page.
+enum Money {
+    nonisolated(unsafe) static var currency = "EUR"
+    nonisolated(unsafe) static var rate = 1.0
+
+    @MainActor static func count(in prices: CareerView.Prices?) {
+        (currency, rate) = (prices?.currency ?? "EUR", prices?.rate ?? 1)
+    }
+
+    static func names(_ codes: [String]) -> [(value: String, label: String)] {
+        codes.map { (value: $0, label: "\(Locale.current.localizedString(forCurrencyCode: $0) ?? $0) (\($0))") }.sorted { $0.label.localizedCompare($1.label) == .orderedAscending }
+    }
+}
 
 /// A day of the career's calendar ("1989-05-30"), at noon.
 func careerDay(_ iso: String) -> Date {
@@ -339,7 +358,8 @@ final class CareerModel {
         script.call("gradeOf", mark, view?.good ?? 0, view?.great ?? 0).string.map { tr($0) } ?? ""
     }
 
-    func model(_ name: String, _ args: Any...) -> JSON { script.call(name, with: args) }
+    func model(_ name: String, _ args: Any...) -> JSON { model(name, with: args) }
+    func model(_ name: String, with args: [Any]) -> JSON { script.call(name, with: args) }
 
     /// The picture cut to a square small enough for a company's file, as a PNG in base64.
     func logo(_ image: CGImage) -> String? {
@@ -419,6 +439,16 @@ final class CareerModel {
         _ = drive(store, a.shift, c.date, done: min(a.trips.count, a.shift.leaves.count - 1), look)
     }
 
+    /// A shift of a shared company, with the bus chosen under Drive
+    /// or the company's (`lent`), which stands in the player's depot by now.
+    func driveShared(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, lent: String, room: [String: String] = [:]) {
+        loadDepot()
+        let kept = depot.first { $0.id == lent }
+        guard lent.isEmpty || kept != nil else { return store.say(String(localized: "This bus is not there any more"), error: true) }
+        guard let v = store.vehicle(kept?.bus ?? store.choice.bus) else { return store.say(String(localized: "Choose a bus"), error: true) }
+        _ = drive(store, shift, day, done: done, Look(file: v.file, kept: kept, lent: false), room: room)
+    }
+
     private struct Look { var file: String; var kept: DepotBus?; var lent: Bool }
 
     /// The bus of a shift: one of the company's, or the model chosen under Drive.
@@ -434,7 +464,7 @@ final class CareerModel {
         return Look(file: v.file, kept: own, lent: c.firm != nil && own == nil)
     }
 
-    private func drive(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, _ look: Look, fromDepot: Bool = false) -> Bool {
+    private func drive(_ store: LauncherStore, _ shift: CareerShift, _ day: String, done: Int, _ look: Look, fromDepot: Bool = false, room: [String: String] = [:]) -> Bool {
         let d = model("dutyOf", shift.plain, day, done)
         guard case .object(var extra)? = d["extra"], let choice = d["choice"] else { return false }
         store.act("lan", ["mode": "off"])
@@ -452,7 +482,7 @@ final class CareerModel {
         store.act("hof", ["hof": ""])
         if let b = look.kept { extra["depot"] = .string(b.id) }
         if fromDepot { extra["from_depot"] = .bool(true) }
-        return store.start(duty: extra.mapValues(\.any))
+        return store.start(duty: extra.mapValues(\.any).merging(room) { $1 })
     }
 
     /// The day ends: its report is shown, and a new week is planned when it is due.

@@ -19,6 +19,7 @@ pub use lamps::*;
 pub use state::*;
 
 pub use omsi_map::calendar::DayKind;
+pub use omsi_scenery::sco::Usable;
 
 /// When a building with a `[NightMapMode]` is in use and when its windows are lit, as
 /// OMSI decides once per object and every frame: in use

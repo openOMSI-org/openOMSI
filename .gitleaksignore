@@ -1,3 +1,5 @@
 # gitleaks fingerprints that are no secret (commit:file:rule:line).
 # The city map's route cache check, `self.city.route.0 != key || ...`, read as an API key.
 88ab9e2213267f972880464b44a72c780bda01b4:crates/omsi-app/src/navigator/city_map.rs:generic-api-key:536
+# The public key of an example signature, made from the byte 7 repeated: nobody's key.
+36adb4477314713efdaa8c7ea41cb61a7e3769f0:services/companies/logic.test.mjs:generic-api-key:99

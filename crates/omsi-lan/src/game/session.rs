@@ -88,12 +88,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                     if args.server {
                         s.tell_strangers_the_session();
                     } else {
-                        // (a game hosting by code: this session's bans last as long as it runs;
-                        // the owner's list is the account's)
-                        crate::bans::install(crate::bans::BanStore::open(
-                            None,
-                            crate::bans::BanStore::default_owner_path(),
-                        ));
+                        own_bans();
                     }
                     Some(s)
                 }
@@ -278,20 +273,46 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
         }
     }
     if session.role == Role::Host && !args.server {
-        // the way in over the internet that always works (see `open_public_gateway`)
-        let info = omsi_net::ws::ServerInfo {
-            name: format!("{}'s game", player_name(args)),
-            map: args.map.clone(),
-            max_players: 64,
-            version: host.version(),
-            ..Default::default()
-        };
-        open_public_gateway(&session, info, 0, true);
-        crate::short_code::keep(&session);
-        host.publish_vehicles(Vec::new());
+        open_to_others(&session, args, host);
     }
     write_status(&session, &Default::default(), None);
     Some(session)
+}
+
+/// A game hosting by code: this session's bans last as long as it runs; the owner's list is
+/// the account's.
+fn own_bans() {
+    crate::bans::install(crate::bans::BanStore::open(
+        None,
+        crate::bans::BanStore::default_owner_path(),
+    ));
+}
+
+/// The way in over the internet that always works (see `open_public_gateway`).
+fn open_to_others(session: &LanSession, args: &LanConfig, host: &dyn LanHost) {
+    let info = omsi_net::ws::ServerInfo {
+        name: format!("{}'s game", player_name(args)),
+        map: args.map.clone(),
+        max_players: 64,
+        version: host.version(),
+        ..Default::default()
+    };
+    open_public_gateway(session, info, 0, true);
+    crate::short_code::keep(session);
+    host.publish_vehicles(Vec::new());
+}
+
+/// Host in the middle of a drive, on a place kept ready (see `crate::heirs`).
+pub fn host_on(
+    seat: omsi_net::host_ports::HostSeat,
+    args: &LanConfig,
+    host: &dyn LanHost,
+) -> LanSession {
+    let session = LanSession::host_on(seat, &player_name(args), world_info(args));
+    own_bans();
+    open_to_others(&session, args, host);
+    write_status(&session, &Default::default(), None);
+    session
 }
 
 /// A joining game the server sent or turned away: the reason, once (the game then ends and the
