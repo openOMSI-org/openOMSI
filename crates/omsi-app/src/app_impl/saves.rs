@@ -62,6 +62,10 @@ impl App {
 
     /// The session summary so far; the drive can go on after it.
     pub(crate) fn save_session(&mut self) {
+        self.write_session(omsi_career::career::Write::Now);
+    }
+
+    fn write_session(&mut self, when: omsi_career::career::Write) {
         if self.session.career.seconds <= 0.0 {
             return;
         }
@@ -71,6 +75,7 @@ impl App {
             &bus,
             self.args.line.as_deref(),
             self.args.tour.as_deref(),
+            when,
         ) {
             log::warn!("writing the session summary: {e}");
         }
@@ -138,6 +143,14 @@ impl App {
         let last = &mut self.session.autosave;
         last.drove |= kmh > 5.0;
         let stopped = last.drove && kmh < 0.1;
+        if kmh < 0.1 {
+            // (a crash later on does not lose the trips driven, nor what a company's bus went through)
+            if std::mem::take(&mut self.session.career.trip_unsaved) {
+                self.write_session(omsi_career::career::Write::Later);
+            }
+            self.keep_lent_bus();
+        }
+        let last = &mut self.session.autosave;
         let since = self.clock.run_time - last.at;
         if autosave_due(&self.settings.autosave, since, stopped) {
             *last = Autosave {
@@ -146,11 +159,41 @@ impl App {
             };
             self.autosave_last_situation();
             self.save_career();
-            // (a crash later on does not lose the trips driven)
-            if self.session.career.trip_unsaved {
+            if self.session.career.must_write() {
                 self.save_session();
             }
         }
+    }
+
+    pub(crate) fn keep_lent_bus(&mut self) {
+        let lent = |id: &&str| omsi_shared_company::game::is_lent(id);
+        let Some(id) = self.args.depot.as_deref().filter(lent) else {
+            return;
+        };
+        let mut outing = crate::depot_bus::outing_since(
+            &self.session.career,
+            &self.args,
+            &self.session.depot_base,
+        );
+        if outing.seconds < 60.0 || outing.metres < 1.0 {
+            return;
+        }
+        let Some(wear) = self
+            .player
+            .as_ref()
+            .map(|p| crate::depot_bus::wear(&p.vehicle))
+        else {
+            return;
+        };
+        let id = id.to_string();
+        if outing.began == 0 {
+            outing.began = omsi_launcher_lib::install::now_secs();
+        }
+        self.session.depot_base = crate::depot_bus::base_now(&self.session.career);
+        self.session.depot_base.began = outing.began;
+        self.session
+            .depot_ids
+            .keep(move || crate::depot_bus::record_wear(&id, &outing, wear));
     }
 
     /// The personnel file so far (each save adds only what is new since the last).

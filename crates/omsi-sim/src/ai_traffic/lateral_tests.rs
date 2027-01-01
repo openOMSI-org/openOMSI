@@ -1483,3 +1483,4 @@ fn a_bus_whose_stop_lies_at_its_lane_end_neither_stands_nor_jumps() {
 
 /// Passing in fog (`lateral_tests/fog.rs`).
 mod fog;
+mod road_ends;

@@ -207,7 +207,8 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 ### 2. Members and the company service
 - [x] A small service keeps the companies (`services/companies`), with the rules of stage 1 as they are. Written and
       tried on one computer; it is not online.
-- [ ] A save of a company as a file, for its director.
+- [x] A save of a company as a file, for its director. The service seals it, so that it cannot be changed; the members
+      are not in it.
 - [ ] Before it opens: what is kept and for how long, how to delete it, limits against abuse, reports of names
       and logos.
 - [x] The service knows a player by a key and a signature on every request. Steam is not needed.
@@ -244,8 +245,7 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [x] In the game: *Company shifts* in the pause menu has the player's own shifts: start the next one on the map that is
       open, end the one on the road and see its pay, without going back to the launcher.
 - [x] Take a free trip of today from that page too, on the map that is open.
-- [ ] Which trips of a shift were driven: the game counts how many, and the board takes them to be the first ones. Who
-      skips the first trip leaves the last one free to be driven and paid again.
+- [x] Which trips of a shift were driven: each trip has its number in the tour, and each is paid once. One left out is free again.
 - [x] Members say when they are free; the dispatcher sees the week.
 - [x] The result goes to the company's home, which pays driver and company once, even if it is sent twice.
 - [x] The days go by with the calendar: hired drivers, Sunday's accounts, a new market each week.
@@ -262,6 +262,8 @@ The players still meet in a session that one of them hosts, as today.
 - [ ] What the trial of stage 0 showed, made solid: choice of the next game, lost connections, players still loading.
 - [x] Whoever is not in line, or joined too late to hear of it, goes on by itself instead of waiting for nobody.
       In streamer mode a game does not host: it plays on alone when it has looked for the host for a minute, as today.
+- [x] A next host the relay knows is waited for up to three minutes, as its tunnel may need a second start. A room that was
+      split all the same meets again: whoever is not in the one the service knows goes back to it.
 - [x] Timetable buses go on after the change: each tour keeps its bus, at the place the timetable puts it then.
 - [x] A crash is noticed after eight seconds when two players miss the host. Through the tunnel it still takes thirty.
 - [x] A ban holds in every session of the room, that of a machine as the address it was last seen at. Somebody put out of the company is told no room any more.
@@ -274,7 +276,7 @@ The players still meet in a session that one of them hosts, as today.
 - [x] The record of each bus is in the company's home (`fleet.rs` in `omsi-campaign`), with the wear as `depot.json`
       has it. While it is driven the bus stands in the player's own depot, so the game treats it like one of theirs.
 - [x] Setting out with a bus locks it until the duty is over, put back or missed; the end of the duty writes its state.
-- [ ] A game that crashes loses the wear of that session: the state goes to the company at the end of the duty only.
+- [x] The wear of a company bus is kept at each stand, at most once a minute, so a crash does not lose it.
 - [x] Each company, solo or shared, has its currency (`currency.rs`): a fixed rate of the game's own, for the display
       only. Chosen when it is founded, changed by a director under *Accounts*.
 - [x] Livery, number and plate are set by the company, not by the driver.
@@ -320,7 +322,9 @@ Pick by what players ask for. Each is small once stages 1 to 5 stand.
 - [ ] Insurance, invoices, concessions.
 - [ ] Speed cameras and red lights that count in the pay, for everybody alike.
 - [ ] Hired drivers seen on the road, in the company's buses, on trips no member took.
-- [ ] Company mailbox, notes on staff, live map of colleagues.
+- [x] Messages for everybody in the company, what was done in the last 30 days, and what is new for the player (a shift
+      given to them, a request to join, their own acceptance): `news.rs` and `notices.rs`, the *News* tab.
+- [ ] Notes on staff, live map of colleagues.
 - [ ] On that map, for the dispatcher: the gaps between the buses of a line. When two run close together and the next
       is far behind, hold the second at the terminus; its driver is told in the game.
 - [ ] A spare bus: when one breaks down, the dispatcher moves its shifts to another that fits, in one go. Shifts would

@@ -51,6 +51,8 @@ struct SharedTold: Decodable, Sendable {
         var members, waiting: [Person]
         var invitation: String
         var open: Bool
+        var notes: [CompanyNote]?
+        var events: [CompanyEvent]?
     }
 
     var id: String?
@@ -60,9 +62,9 @@ struct SharedTold: Decodable, Sendable {
     var rooms: [Room]?
     var prices: CareerView.Prices?
     var today: String?
-    /// With the start of a duty: the day to drive on, and how many of its trips are done.
+    /// With the start of a duty: the day to drive on, and the first of its trips still to drive.
     var drive_on: String?
-    var driven: Int?
+    var next: Int?
     /// The company's bus it is driven with, in the player's depot meanwhile.
     var lent: String?
 }
@@ -70,14 +72,14 @@ struct SharedTold: Decodable, Sendable {
 private struct SharedList: Decodable, Sendable { var open: Bool; var currencies: [String] }
 private struct SharedCode: Decodable, Sendable { var code: String }
 
-private let roles = [("director", "Director"), ("dispatcher", "Planner"), ("workshop", "Mechanic"), ("driver", "Driver"), ("trainee", "Trainee")]
+let roles = [("director", "Director"), ("dispatcher", "Planner"), ("workshop", "Mechanic"), ("driver", "Driver"), ("trainee", "Trainee")]
 
 /// An invitation nobody can guess, of the letters of `newCode` in shared-company-model.js.
 private func newCode() -> String { String((0..<16).map { _ in "abcdefghjkmnpqrstuvwxyz23456789".randomElement()! }) }
 
 struct SharedCompanies: View {
     private enum Form: Identifiable {
-        case found, join, code
+        case found, join, code, restore
         var id: Self { self }
     }
 
@@ -91,11 +93,13 @@ struct SharedCompanies: View {
     @State private var fields = ["", "", ""]
     @State private var currencies: [String] = []
     @State private var currency = "EUR"
+    @State private var file = ""
     @State private var busy = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if open {
+                SharedNotices { id in Task { await pick(id) } }
                 companies
                 if let told, let c = told.company, let id = told.id {
                     SharedDetail(id: id, told: told, c: c, act: { await show("do", ["id": id, "act": $0]) }, onTold: { self.told = $0 }).id(id)
@@ -125,7 +129,7 @@ struct SharedCompanies: View {
                 }
                 ForEach(player.companies) { c in
                     ListItem(title: c.waiting ? String(localized: "Waiting for an answer") : c.name, icon: "building.2.fill", selected: c.id == told?.id) {
-                        Task { await show("look", ["id": c.id]) }
+                        Task { await pick(c.id) }
                     } trailing: {
                         if c.waiting { Button("Cancel") { act(c.id, ["do": "leave"]) }.buttonStyle(.launcher(.plain, small: true)) }
                     }
@@ -136,6 +140,13 @@ struct SharedCompanies: View {
             Actions {
                 Button("Found a company") { begin(.found) }.buttonStyle(.launcher(.primary, small: true))
                 Button("Join a company") { begin(.join) }.buttonStyle(.launcher(.plain, small: true))
+                Button("Import...") {
+                    Platform.pick(folder: false) { url in
+                        guard let url else { return }
+                        file = Platform.importForInstall(url)
+                        begin(.restore)
+                    }
+                }.buttonStyle(.launcher(.ghost, small: true))
             }
         }
     }
@@ -185,11 +196,13 @@ struct SharedCompanies: View {
         case .found: ("Found a company", "Create", ["Company name", "Depot name", "Your name"])
         case .join: ("Join a company", "Join", ["Invitation", "Your name"])
         case .code: ("Type a code", "Add this device", ["Code"])
+        case .restore: ("Go on with a saved company", "Create", ["Your name"])
         }
         let ready = !busy && fields.prefix(labels.count).allSatisfy { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         return VStack(alignment: .leading, spacing: 16) {
             Text(title).font(.inter(18, .semibold))
             if form == .code { Text("Your other device shows it under Add a device.").font(.inter(14)).foregroundStyle(Theme.muted) }
+            if form == .restore { Text("Its buses, lines and money come back in a new company. Its members are not in the file: invite them again.").font(.inter(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true) }
             ForEach(labels.indices, id: \.self) { i in
                 Field(labels[i]) { InputField(prompt: "", text: $fields[i]) { if ready { send(form) } } }
             }
@@ -207,7 +220,7 @@ struct SharedCompanies: View {
 
     private func begin(_ f: Form) {
         let name = store.snapshot.config.profile
-        fields = f == .found ? ["", "", name] : f == .join ? ["", name, ""] : ["", "", ""]
+        fields = f == .found ? ["", "", name] : f == .join ? ["", name, ""] : f == .restore ? [name, "", ""] : ["", "", ""]
         form = f
     }
 
@@ -217,6 +230,7 @@ struct SharedCompanies: View {
             let done = switch f {
             case .found: await show("found", ["name": fields[0], "depot": fields[1], "player": fields[2], "currency": currency])
             case .join: await show("join", ["invitation": fields[0], "player": fields[1]])
+            case .restore: await show("restore", ["path": file, "player": fields[0]])
             case .code: await player("device", ["code": fields[0]])
             }
             busy = false
@@ -230,6 +244,10 @@ struct SharedCompanies: View {
 
     private func run(_ cmd: String, _ args: [String: Any] = [:]) {
         Task { await player(cmd, args) }
+    }
+
+    private func pick(_ id: String) async {
+        if await show("look", ["id": id]) { await store.seen(company: id) }
     }
 
     private func look() async { await player("player") }
@@ -273,7 +291,7 @@ private struct SharedDevice: View {
 }
 
 /// An e-mail to the project, which the player reads and sends.
-private struct ReportName: View {
+struct ReportName: View {
     var company, name: String
     var member = ""
     @Environment(LauncherStore.self) private var store
@@ -314,11 +332,12 @@ private struct SharedDetail: View {
         }
         if sharedMay(role, "plan"), m.model("officeOpen", ["opened": c.opened], today).bool != true { opening }
         Scroll(.horizontal) {
-            Segmented(items: [("board", "Board"), ("members", "Members"), ("accounts", "Accounts"), ("buses", "Buses"), ("staff", "Drivers"), ("lines", "Lines"), ("depots", "Depots")], selection: tab) { tab = $0 }
+            Segmented(items: [("board", "Board"), ("news", "News"), ("members", "Members"), ("accounts", "Accounts"), ("buses", "Buses"), ("staff", "Drivers"), ("lines", "Lines"), ("depots", "Depots")], selection: tab) { tab = $0 }
         }
         .scrollIndicators(.never)
         switch tab {
         case "board": SharedBoard(id: id, told: told, c: c, role: role, act: { send($0) }, onTold: onTold)
+        case "news": SharedNews(id: id, told: told, c: c, role: role, act: act)
         case "members": SharedMembers(id: id, told: told, c: c) { send($0) }
         default:
             if let prices = told.prices {
@@ -367,6 +386,7 @@ private struct SharedMembers: View {
     @State private var handing: SharedTold.Person?
     @State private var removing: SharedTold.Person?
     @State private var leaving = false
+    @Environment(LauncherStore.self) private var store
 
     var body: some View {
         let mine = c.members.first { $0.id == told.me }?.role
@@ -417,6 +437,7 @@ private struct SharedMembers: View {
             }
         }
         HStack {
+            if boss { Button("Export the company...") { export() }.buttonStyle(.secondary) }
             Spacer()
             Button("Leave the company") { leaving = true }.buttonStyle(.destructive)
                 .confirm("Leave the company?", isPresented: $leaving) {
@@ -424,6 +445,17 @@ private struct SharedMembers: View {
                 } message: {
                     Text(c.members.count > 1 ? "You need a new invitation to come back." : "You are the last member: the company is deleted.")
                 }
+        }
+    }
+
+    private func export() {
+        Platform.pick(folder: true) { url in
+            guard let url else { return }
+            Task {
+                let folder = Platform.importForInstall(url)
+                defer { url.stopAccessingSecurityScopedResource() }
+                if let file = await store.ask(String.self, "shared_company_save", ["id": id, "folder": folder]) { store.say(tr("Saved as {file}", ["file": file]), error: false) }
+            }
         }
     }
 
