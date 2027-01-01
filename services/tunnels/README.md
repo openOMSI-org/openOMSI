@@ -16,9 +16,10 @@ POST /v1/close  {name, key} -> 204
   where no game answered twice in a row: `cloudflared` outlives a game that crashed.
 * **New names.** One takes some 4 s to appear in DNS, and a resolver asked too early remembers it
   as missing for 30 minutes: the game waits 20 s before it tells the address to anybody.
-* **Limits.** 4 tunnels at once and 12 an hour per source address (IPv6: per /64), 150 in all:
-  a free zone holds 200 DNS records. The source address is kept as a salted
-  hash, for as long as its tunnel is open and for an hour after its last opening.
+* **Limits.** 4 tunnels at once and 12 an hour per source address (IPv6: per /64), 30 at once
+  per IPv6 /48, 150 in all: a free zone holds 200 DNS records. `/v1/open` refuses a request with an `Origin`
+  header, which only a browser sends. The source address and its /48 are kept as salted
+  hashes, for as long as its tunnel is open and for an hour after its last opening.
 * **Abuse.** Whoever holds a token can serve anything at its address. The zone is not the one of
   the website for that reason, and a response header rule on it (below) keeps a browser from
   running or submitting anything on a `p-…` page.
@@ -56,4 +57,4 @@ gets no short code give the long one. Once, by hand:
   `Content-Security-Policy` to `sandbox; default-src 'none'`. A server's web panel
   (`admin_web = remote`) therefore does not work at a backup address.
 
-`node --test` tries the rules.
+`node --test` tries the rules (Node 22.15 or later).
