@@ -13,6 +13,7 @@ struct SharedPlayer: Decodable, Equatable, Sendable {
         var waiting: Bool
     }
 
+    var me: String?
     var steam: Bool
     var devices: [Device]
     var companies: [Joined]
@@ -85,6 +86,7 @@ struct SharedCompanies: View {
     @State private var player: SharedPlayer?
     @State private var told: SharedTold?
     @State private var form: Form?
+    @State private var forgetting = false
     @State private var code: String?
     @State private var fields = ["", "", ""]
     @State private var currencies: [String] = []
@@ -155,6 +157,14 @@ struct SharedCompanies: View {
                     }
                 }.buttonStyle(.launcher(.plain, small: true))
                 Button("Type a code") { begin(.code) }.buttonStyle(.launcher(.ghost, small: true))
+                if p.me != nil, p.companies.isEmpty {
+                    Button("Delete my player") { forgetting = true }.buttonStyle(.launcher(.ghost, small: true))
+                        .confirm("Delete my player", isPresented: $forgetting) {
+                            Button("Delete", role: .destructive) { run("forget") }
+                        } message: {
+                            Text("The company service forgets your devices and your Steam link at once.")
+                        }
+                }
             }
         }
     }

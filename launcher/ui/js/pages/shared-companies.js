@@ -141,6 +141,7 @@ function Devices({ player, run }) {
   const [ask, confirm] = useConfirm();
   const show = () => call('shared_company_code').then((c) => (setCode(c.code), run('player')), failed);
   const remove = async (d) => (await ask({ title: 'Remove this device?', text: 'This device is no longer you in your companies. Your Steam sign-in ends on your other devices.', yes: 'Remove', danger: true })) && run('remove_device', { device: d.id });
+  const forget = async () => (await ask({ title: 'Delete my player', text: 'The company service forgets your devices and your Steam link at once.', yes: 'Delete', danger: true })) && run('forget');
   return html`<${Card} title="Your devices"><div class="stack">
     <div class="muted small">${t('Be the same player on several devices: with your Steam account, or with a code.')}</div>
     ${player.devices.length > 0 && html`<div class="list" style="margin:0 -8px">${player.devices.map((d) => html`<div class="list-item" key=${d.id}>
@@ -153,6 +154,7 @@ function Devices({ player, run }) {
         : friends?.signed_in && html`<${Button} small icon="steam" label="Link my Steam account" onClick=${() => run('steam')} />`}
       <${Button} small label="Add a device" onClick=${show} />
       <${Button} small kind="ghost" label="Type a code" onClick=${() => setTyping(true)} />
+      ${player.me && !player.companies.length && html`<${Button} small kind="ghost" icon="trash" label="Delete my player" onClick=${forget} />`}
     </div>
     ${code && html`<${Dialog} title="Add a device" onClose=${() => setCode(null)}><div class="stack">
       <p>${t('Type this code on your other device, on the Companies page. It works once, for ten minutes.')}</p>
