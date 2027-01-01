@@ -256,7 +256,7 @@ impl TrafficSim {
     fn can_make_gap(&self, ap: &Approach, mt: &Meeting, j: usize) -> bool {
         let o = &self.cars[j];
         let st = &ap.car.state;
-        if o.state.yield_time <= COURTESY_WAIT
+        if o.state.yield_time <= courtesy::long_wait(&self.net, mt.m)
             || !o.yielding
             || o.state.speed >= 0.3
             || o.light_hold
@@ -290,12 +290,13 @@ impl TrafficSim {
                         .all(|&p| self.net.lanes[p].traffic_light.is_none())
             })
         };
-        unsignalled(ap.jn)
-            && self
-                .junction_ahead(&self.way_lanes(&o.state, 100.0))
-                .is_some_and(|jn| {
-                    !jn.inside && jn.lanes.iter().any(|&(l, _)| l == mt.m) && unsignalled(&jn)
-                })
+        courtesy::weaves_at_light(&self.net, mt.m)
+            || unsignalled(ap.jn)
+                && self
+                    .junction_ahead(&self.way_lanes(&o.state, 100.0))
+                    .is_some_and(|jn| {
+                        !jn.inside && jn.lanes.iter().any(|&(l, _)| l == mt.m) && unsignalled(&jn)
+                    })
     }
 
     /// The meeting place `c` of junction lane `l`, which starts `dl` metres from the car's
@@ -556,7 +557,7 @@ impl TrafficSim {
         }
         let waiter = (o.courtesy && claimed)
             || (o.yielding
-                && o.state.yield_time > COURTESY_WAIT
+                && o.state.yield_time > courtesy::long_wait(&self.net, m)
                 && !queued
                 && o.wait_at.is_some_and(|w| w - o.state.front < 3.0));
         if waiter

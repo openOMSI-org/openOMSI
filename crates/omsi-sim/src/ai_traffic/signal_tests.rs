@@ -717,7 +717,7 @@ fn nobody_in_a_queue_backs_up_when_the_light_turns_green() {
 }
 
 /// Two lanes change places in a junction and only one has a light: while it is red the cars of
-/// the other go on, and at its green the two streams go in without touching.
+/// the other go on, and at its green both streams go in without touching.
 #[test]
 fn a_stream_without_a_light_weaves_with_one_that_has_one() {
     for (len, lit) in [(20.0, 0), (20.0, 1), (14.0, 0), (14.0, 1)] {
@@ -752,7 +752,7 @@ fn a_stream_without_a_light_weaves_with_one_that_has_one() {
         let f = Fixture::new();
         let mut t = traffic(&f, net);
         t.lights[0] = TrafficLightController::new(vec![vec![(0, 25.0), (6, 20.0)]], 45.0);
-        let (mut seed, mut at_red, mut waiting) = (0x400, 0, Vec::new());
+        let (mut seed, mut at_red, mut at_green, mut waiting) = (0x400, 0, 0, Vec::new());
         for k in 0..(180.0 / super::fixed_step::SIM_DT) as usize {
             for lane in [0, 1] {
                 let free = |c: &AiCar| c.state.lane != lane || c.state.s > 25.0;
@@ -768,9 +768,11 @@ fn a_stream_without_a_light_weaves_with_one_that_has_one() {
             waiting.retain(|&(id, lane)| {
                 let waits = (t.cars.iter()).any(|c| c.id == id && c.state.lane == lane);
                 at_red += (!waits && red && lane != lit) as usize;
+                at_green += (!waits && lane == lit) as usize;
                 waits
             });
         }
+        println!("{len} m, light on {lit}: {at_red} at red, {at_green} at green");
         assert!(at_red > 20, "{len} m, light on {lit}: {at_red} went at red");
     }
 }

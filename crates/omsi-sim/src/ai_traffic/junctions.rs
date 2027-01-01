@@ -773,7 +773,12 @@ impl TrafficSim {
         let wait = self.cars[i].state.yield_time;
         let patience = 1.0 - (wait / 40.0).min(1.0) / 3.0;
         // (a driver let in keeps counting on it while he holds his claim)
-        let long_waiter = is_long_waiter(queued, wait, self.cars[i].courtesy, committed);
+        let long_waiter = is_long_waiter(
+            queued,
+            (wait, courtesy::long_wait(&self.net, jn.lanes[0].0)),
+            self.cars[i].courtesy,
+            committed,
+        );
         let w = self.weigh_crossings(
             i,
             jn,

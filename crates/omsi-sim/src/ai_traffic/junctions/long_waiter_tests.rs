@@ -2,23 +2,38 @@ use super::{COURTESY_WAIT, is_long_waiter, long_waiter_may_be_let_in, ring_queue
 
 #[test]
 fn a_car_waiting_inside_a_junction_can_be_recognized_as_a_long_waiter() {
-    assert!(is_long_waiter(false, COURTESY_WAIT + 1.0, false, false));
+    assert!(is_long_waiter(
+        false,
+        (COURTESY_WAIT + 1.0, COURTESY_WAIT),
+        false,
+        false
+    ));
 }
 
 #[test]
 fn a_queued_follower_is_not_treated_as_a_long_waiter() {
-    assert!(!is_long_waiter(true, COURTESY_WAIT + 30.0, false, false));
+    assert!(!is_long_waiter(
+        true,
+        (COURTESY_WAIT + 30.0, COURTESY_WAIT),
+        false,
+        false
+    ));
 }
 
 #[test]
 fn a_car_that_has_not_waited_long_is_not_a_long_waiter() {
-    assert!(!is_long_waiter(false, COURTESY_WAIT, false, false));
+    assert!(!is_long_waiter(
+        false,
+        (COURTESY_WAIT, COURTESY_WAIT),
+        false,
+        false
+    ));
 }
 
 #[test]
 fn courtesy_is_kept_while_the_car_holds_its_committed_claim() {
-    assert!(is_long_waiter(true, 0.0, true, true));
-    assert!(!is_long_waiter(true, 0.0, true, false));
+    assert!(is_long_waiter(true, (0.0, COURTESY_WAIT), true, true));
+    assert!(!is_long_waiter(true, (0.0, COURTESY_WAIT), true, false));
 }
 
 #[test]
