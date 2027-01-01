@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { MAX_PER_GROUP_DAY, Reports, checked, titleOf } from "./logic.js";
+import { bound, objectState } from "../serverlist/runtime.mjs";
+import { MAX_FAULTS, MAX_PER_DAY, MAX_PER_GROUP_DAY, MAX_PER_SOURCE_DAY, Reports, checked, titleOf } from "./logic.js";
 
 const report = (patch) => ({
   v: 1, version: "0.3.67", build: "abc1234 2026-12-27", os: "windows", arch: "x86_64", os_version: "Windows 10.0.26100",
@@ -68,4 +69,31 @@ test("reports are counted, held to the limit and forgotten before they are thirt
   assert.equal(reports.groups().faults.length, 2);
   reports.forget(now + 29 * 86_400_000);
   assert.deepEqual(reports.groups(), { faults: [], counts: [] });
+});
+
+test("one sender has a share of the day, and the others still report", async () => {
+  const { default: worker, Store } = await import("./worker.js");
+  const state = objectState();
+  const env = { STORE: bound(new Store(state, {})), LIMIT: { limit: async () => ({ success: true }) } };
+  const send = async (ip, i) => (await worker.fetch(new Request("https://x/v1/report", { method: "POST", body: JSON.stringify(report({ file: `f${i}.rs` })), headers: { "CF-Connecting-IP": ip } }), env)).status;
+  const taken = [];
+  for (let i = 0; i < MAX_PER_SOURCE_DAY + 50; i++) taken.push(await send(`2001:db8:1:${i.toString(16)}::1`, i));
+  assert.equal(taken.filter((s) => s === 204).length, MAX_PER_SOURCE_DAY);
+  assert.equal(taken.at(-1), 429);
+  assert.equal(await send("8.8.8.8", 0), 204);
+  assert.ok(MAX_PER_SOURCE_DAY * 10 <= MAX_PER_DAY);
+  const kept = JSON.stringify(state.storage.sql.exec("SELECT * FROM counts").toArray());
+  assert.ok(!kept.includes("8.8.8.8") && !kept.includes("2001:db8"));
+});
+
+test("the list of faults holds the most frequent ones", () => {
+  const db = sql(), reports = new Reports(db);
+  for (let i = 0; i < MAX_FAULTS + 10; i++) db.exec("INSERT INTO reports VALUES ('2026-12-27', ?, '1', 'windows', ?)", `t${i}`, JSON.stringify(report({ file: `f${i}.rs` })));
+  const now = Date.parse("2026-12-26T12:00:00Z");
+  for (let i = 0; i < 2; i++) reports.add(report({ message: null }), now);
+  const { faults, counts } = reports.groups();
+  assert.equal(faults.length, MAX_FAULTS);
+  assert.equal(counts.length, MAX_FAULTS);
+  assert.ok(counts.every(([i]) => faults[i]));
+  assert.deepEqual({ ...faults[counts.find((c) => c[4] === 2)[0]] }, { title: titleOf(report({ message: null })), end: "crash", message: null, file: "crates/omsi-sim/src/bus.rs", exit: "0xc0000005", phase: "driving" });
 });

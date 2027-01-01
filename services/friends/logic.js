@@ -122,10 +122,12 @@ export class Friends {
     return code;
   }
 
-  /** `steamId` owns OMSI 2, says a ticket of Steam's: counts for that Steam account only. */
+  /** `steamId` owns OMSI 2, says a ticket of Steam's: counts for that Steam account only. Whether that is new. */
   async owned(id, steamId) {
-    if (this.account(id).steam !== (await this.steamKey(steamId))) throw new Refused(403, "This copy of OMSI 2 belongs to another Steam account.");
+    const steam = await this.steamKey(steamId), me = this.account(id);
+    if (me.steam !== steam) throw new Refused(403, "This copy of OMSI 2 belongs to another Steam account.");
     this.sql.exec("UPDATE accounts SET owns = 1 WHERE id = ?", id);
+    return !me.owns;
   }
 
   async token(id, now) {
@@ -192,26 +194,30 @@ export class Friends {
       if (them === me) throw new Refused(400, "This is your own code.");
       const [mine, theirs] = [this.link(me, them), this.link(them, me)];
       if (mine === "friend") return [];
+      if (mine === "ask" && theirs !== "ask") return [me];
       if (theirs === "ask") {
         this.befriend(me, them);
         return [me, them];
       }
-      if (mine !== "ask" && this.count(me, "ask") >= MAX_ASKS) throw new Refused(409, "Too many of your requests are waiting for an answer.");
+      if (this.count(me, "ask") >= MAX_ASKS) throw new Refused(409, "Too many of your requests are waiting for an answer.");
       // (somebody who blocked me does not see it, and I am not told)
       this.put(me, them, "ask");
       return [me, them];
     }
     const them = String(m.id);
     if (!this.account(them)) return [me];
+    const mine = this.link(me, them), nothingOfTheirs = [null, "block"].includes(this.link(them, me));
     if (m.do === "accept") {
       if (this.link(them, me) !== "ask") throw new Refused(404, "This request is gone.");
       this.befriend(me, them);
     } else if (m.do === "remove") {
+      if (!mine && nothingOfTheirs) return [me];
       this.sql.exec("DELETE FROM links WHERE a = ? AND b = ?", me, them);
       this.sql.exec("DELETE FROM links WHERE a = ? AND b = ? AND kind != 'block'", them, me);
     } else if (m.do === "block") {
       // (the same answer to somebody they blocked as to somebody they removed)
-      if (!this.link(me, them) && [null, "block"].includes(this.link(them, me))) throw new Refused(404, "This player is not in your list.");
+      if (!mine && nothingOfTheirs) throw new Refused(404, "This player is not in your list.");
+      if (mine === "block" && nothingOfTheirs) return [me];
       this.put(me, them, "block");
       this.sql.exec("DELETE FROM links WHERE a = ? AND b = ? AND kind != 'block'", them, me);
     } else throw new Refused(400, "unknown request");

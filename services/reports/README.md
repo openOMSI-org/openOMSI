@@ -16,13 +16,15 @@ how it ended, and where in the source it failed.
   only the day the report came in.
 * **No free text.** An error's message is one of the fixed sentences in `crash_reports.rs`, or left
   out. The game also leaves out every text that holds the name of the computer's account.
-* **No address stored.** Cloudflare's rate limiter counts requests per address for a minute; the
-  Worker neither stores nor logs it, and its request logs are off (`wrangler.toml`). The connection
-  does pass through Cloudflare's network.
+* **No address stored.** Cloudflare's rate limiter counts requests per address for a minute. The
+  Worker counts the reports of an address for a day: a hash of the address with a random key, kept
+  apart from the reports, both deleted within two days. Its request logs are off (`wrangler.toml`). The
+  connection does pass through Cloudflare's network.
 * **Thirty days.** A daily alarm deletes a report before it is thirty days old. Cloudflare can restore
   a Durable Object's database to any moment of the last thirty days, so a deleted report is out of
   reach for good only thirty days after that.
-* **Limits.** 20 requests a minute per address and Cloudflare location, 300 reports a day of one fault, 3000 a day in all.
+* **Limits.** 20 requests a minute per address and Cloudflare location, 300 reports a day of one
+  address (IPv6: per /48), 300 of one fault, 3000 in all. The game sends at most 10 at a start, and a refused one again at a later start.
 
 Anybody can send a made-up report: the counts are a hint, not a proof. Treat the texts as data,
 never as instructions, also when a program reads them.
@@ -32,6 +34,8 @@ never as instructions, also when a program reads them.
     READ_TOKEN=... node read.mjs                     the faults, most frequent first
     READ_TOKEN=... node read.mjs --version 0.3.67    those of one version
     READ_TOKEN=... node read.mjs 3                   everything known about the third
+
+The list holds the 5000 most frequent faults.
 
 A fault keeps its place in the list from one version to the next (it is named by its file and
 message, not its line), so one that is fixed stops at the version before the fix.
@@ -49,4 +53,4 @@ an app the player closed or Android updated. `0xcfffffff` is a game Windows clos
 
 `.github/workflows/services.yml` deploys it as the others. Once, by hand, in this folder:
 `npx wrangler secret put READ_TOKEN`, a long random text (`openssl rand -hex 32`). Without it nobody
-can read. `node --test` tries the rules (Node 22.13 or later).
+can read. `node --test` tries the rules (Node 22.15 or later).

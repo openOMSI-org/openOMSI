@@ -5,7 +5,9 @@
 //   GET  /v1/group?title=...   Authorization: Bearer  -> [{day, ...report}], the newest 200
 
 import { DurableObject } from "cloudflare:workers";
-import { MAX_BODY, Reports, checked } from "./logic.js";
+import { Counts } from "../companies/logic.js";
+import { networkOf, sourceKey } from "../serverlist/logic.js";
+import { MAX_BODY, MAX_PER_SOURCE_DAY, Reports, checked } from "./logic.js";
 
 const DAY_MS = 86_400_000;
 
@@ -13,6 +15,7 @@ export class Store extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.reports = new Reports(ctx.storage.sql);
+    this.counts = new Counts(ctx.storage.sql);
     ctx.blockConcurrencyWhile(async () => {
       if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + DAY_MS);
     });
@@ -20,11 +23,12 @@ export class Store extends DurableObject {
 
   async alarm() {
     this.reports.forget(Date.now());
+    this.counts.sweep(Date.now());
     await this.ctx.storage.setAlarm(Date.now() + DAY_MS);
   }
 
-  async add(report) {
-    return this.reports.add(report, Date.now());
+  async add(report, source) {
+    return (await this.counts.allow("report", source, MAX_PER_SOURCE_DAY, Date.now())) && this.reports.add(report, Date.now());
   }
 
   async groups() {
@@ -70,8 +74,9 @@ export default {
     const url = new URL(request.url);
     const store = env.STORE.get(env.STORE.idFromName("openomsi"));
     if (request.method === "POST" && url.pathname === "/v1/report") {
-      // (the address counts requests for a minute in Cloudflare's limiter; it is not stored or logged here)
-      const { success } = await env.LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") ?? "" });
+      // (the address counts requests for a minute in Cloudflare's limiter and, as a hash, for the day)
+      const ip = request.headers.get("CF-Connecting-IP") ?? "";
+      const { success } = await env.LIMIT.limit({ key: ip });
       if (!success) return answer(429);
       const text = await bodyOf(request);
       if (text === null) return answer(413);
@@ -80,7 +85,7 @@ export default {
         report = checked(JSON.parse(text));
       } catch {}
       if (!report) return answer(400);
-      return answer((await store.add(report)) ? 204 : 429);
+      return answer((await store.add(report, networkOf(sourceKey(ip)))) ? 204 : 429);
     }
     if (request.method === "GET" && (url.pathname === "/v1/groups" || url.pathname === "/v1/group")) {
       if (!(await mayRead(request, env))) return answer(401);
