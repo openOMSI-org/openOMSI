@@ -38,7 +38,7 @@ class PrTable(unittest.TestCase):
                 matrix.main([d, "branch=-", "0.2.30=-", "nocache=-", "--scenarios", "natural", "--pr-table"])
         rows = dict(line.strip("| ").split(" | ", 1) for line in out.getvalue().splitlines() if line.startswith("| A") or " | " in line[3:] and line.startswith("| "))
         self.assertEqual(rows["Average FPS"], "110.0 | 80.0 | 90.0")
-        self.assertEqual(rows["Frames over 50 / 100 / 250 ms"], "2.0 / 1.0 / 0.0 | not reported | 2.0 / 1.0 / 0.0")
+        self.assertEqual(rows["Frames over 50 / 100 / 250 ms"], "2.0 / 1.0 / 0.0 | 2.0 / 1.0 / ? | 2.0 / 1.0 / 0.0")
         self.assertEqual(rows["Highest RAM (MB)"], "1020 | not reported | 990")
         self.assertEqual(rows["RAM, change from 15 s to the end (MB)"], "+50 | not reported | +50")
         self.assertEqual(rows["First start, empty cache (s)"], "40.0 | not measured | 41.0")

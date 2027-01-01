@@ -81,7 +81,7 @@ def pr_table(out_dir: Path, labels: list[str], scenario: str) -> None:
         values = [[v for r in rows if (v := dig(r, *path)) is not None] for path in paths]
         if not rows:
             return "not measured"
-        return " / ".join(f"{pick(v):.{digits}f}" for v in values) if all(values) else "not reported"
+        return " / ".join(f"{pick(v):.{digits}f}" if v else "?" for v in values) if any(values) else "not reported"
 
     def change(rows: list[dict], kind: str) -> str:
         pairs = [(dig(r, "memory", kind, "after_warmup"), dig(r, "memory", kind, "end")) for r in rows]

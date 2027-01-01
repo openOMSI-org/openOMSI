@@ -225,7 +225,7 @@ machine and with the same scene. This prints the averages, ready to paste:
 python3 scripts/bench-matrix.py "$out" branch=- release=- 0.2.30=- --scenarios natural --pr-table
 ```
 
-- "not reported" means that the version is too old to write the figure, "not measured" that the run is
+- "not reported" or "?" means that the version is too old to write the figure, "not measured" that the run is
   missing. Leave both as they are.
 - Add the processor and the memory of the machine to the line below the table.
 - For a fix, a line is enough: "Vanilla, 3 pairs: 142.1 → 142.6 FPS, p99 9.8 → 9.7 ms, frames over
