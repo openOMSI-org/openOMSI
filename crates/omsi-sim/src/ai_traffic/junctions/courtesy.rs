@@ -5,13 +5,15 @@ use crate::traffic::{Crossing, Network};
 /// light: the green is over long before the other.
 const GREEN_WAIT: f32 = 4.0;
 
-/// How long (s) a car on `lane` stands at its line before those on `other` let it in at `c`.
-pub(super) fn long_wait(net: &Network, c: &Crossing, lane: usize, other: usize) -> f32 {
-    if weaves_at_light(net, c, lane, other) {
-        GREEN_WAIT
-    } else {
-        COURTESY_WAIT
-    }
+/// Has a car on `lane` stood at its line for so long (s) that those on `other` let it in at `c`?
+pub(super) fn waits_long(
+    wait: f32,
+    net: &Network,
+    c: &Crossing,
+    lane: usize,
+    other: usize,
+) -> bool {
+    wait > COURTESY_WAIT || wait > GREEN_WAIT && weaves_at_light(net, c, lane, other)
 }
 
 /// Does `lane`, which has a light, weave at `c` with `other`, which has none?

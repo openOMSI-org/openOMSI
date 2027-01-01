@@ -86,9 +86,13 @@ impl Viewer {
     /// road. Protect the whole vehicle in the mirrors and the closer camera view.
     pub fn clears_road_end(&self, p: DVec3, r: f64) -> bool {
         let distance = (p - self.pos).length() - r;
-        let zoom = (0.5 * ROAD_END_FOV).tan() / (0.5 * self.fov).tan();
-        distance >= (NEAR_HIDE * zoom.max(1.0)).min(VISIBLE_RANGE)
-            || (distance >= MIRROR_REACH && !self.frames(p, r))
+        if distance < MIRROR_REACH {
+            return false;
+        }
+        distance >= VISIBLE_RANGE || !self.frames(p, r) || {
+            let zoom = (0.5 * ROAD_END_FOV).tan() / (0.5 * self.fov).tan();
+            distance >= NEAR_HIDE * zoom.max(1.0)
+        }
     }
 
     /// As [`Viewer::hides`] for a vehicle deep under the ground (`Traffic::hidden`).

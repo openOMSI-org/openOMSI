@@ -260,7 +260,7 @@ impl TrafficSim {
     fn can_make_gap(&self, ap: &Approach, mt: &Meeting, j: usize) -> bool {
         let o = &self.cars[j];
         let st = &ap.car.state;
-        if o.state.yield_time <= courtesy::long_wait(&self.net, mt.c, mt.m, mt.l)
+        if !courtesy::waits_long(o.state.yield_time, &self.net, mt.c, mt.m, mt.l)
             || !o.yielding
             || o.state.speed >= 0.3
             || o.light_hold
@@ -546,7 +546,7 @@ impl TrafficSim {
         // that queue letting him: both judge it by `lets_in` of the queue's car.
         // (between equals as well: the one who waits gave way by coming later)
         let ring_entry = self.net.lanes[l].ring != self.net.lanes[m].ring;
-        let long_waiter = ap.long_waiter || ap.waited > courtesy::long_wait(&self.net, mt.c, l, m);
+        let long_waiter = ap.long_waiter || courtesy::waits_long(ap.waited, &self.net, mt.c, l, m);
         let other_lets_in = long_waiter_may_be_let_in(long_waiter, ring_entry, ap.jn.inside)
             && (mt.must_yield || mt.equals)
             && !o_prio
@@ -562,8 +562,8 @@ impl TrafficSim {
         }
         let waiter = (o.courtesy && claimed)
             || (o.yielding
-                && o.state.yield_time > courtesy::long_wait(&self.net, mt.c, m, l)
                 && !queued
+                && courtesy::waits_long(o.state.yield_time, &self.net, mt.c, m, l)
                 && o.wait_at.is_some_and(|w| w - o.state.front < 3.0));
         if waiter
             && courtesy::offers_gap(
