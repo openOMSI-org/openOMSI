@@ -360,7 +360,7 @@ const FULL_DETAIL: f64 = 30.0;
 /// At most this many puffs alive at once, every vehicle's together.
 pub const MAX_PUFFS: usize = 1400;
 const MAX_LEAVES: usize = 240;
-const LEAF_RANGE: f64 = 60.0;
+pub const LEAF_RANGE: f64 = 60.0;
 /// Leaves a tyre whirls up per metre it rolls over them.
 const LEAF_RATE: f32 = 3.0;
 /// How fast a leaf comes down (m/s).
@@ -620,6 +620,11 @@ impl Spray {
             }
             i += 1;
         }
+    }
+
+    /// Whether anything but leaves is in the air.
+    pub fn has_spray(&self) -> bool {
+        self.puffs.iter().any(|p| p.kind != Kind::Leaf)
     }
 
     /// The leaves a tyre whirls up out of those it rolls over.
@@ -993,7 +998,7 @@ mod tests {
         assert!(run(&[tyre(1.0)], 1.0, &leaves).is_empty());
         let mut s = run(&[tyre(10.0)], 1.0, &leaves);
         assert!(!s.is_empty() && s.len() <= MAX_LEAVES);
-        assert!(s.puffs.iter().all(|p| p.kind == Kind::Leaf));
+        assert!(!s.has_spray());
         let mut sprites = Vec::new();
         s.sprites(DVec3::new(5.0, 0.0, 34.0), &mut sprites);
         assert_eq!(sprites.len(), s.len());

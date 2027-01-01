@@ -177,15 +177,15 @@ fn tyre_spray(
     (wetness, snowy, rain_quality, dt): (f32, bool, u8, f32),
 ) {
     let (player, traffic, remotes) = vehicles;
-    let leaves = settings.detailed_trees && w.has_leaves();
     let work = spray_work(
         settings.tyre_dust,
         snowy,
         wetness,
-        leaves || !spray.is_empty(),
+        spray.has_spray(),
         || any_dusty_tyre(w, player, traffic, remotes, rain_quality),
     );
-    let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
+    let job = steps::SprayJob::of(work, !spray.is_empty() || (!snowy && w.has_leaves()), snowy);
+    let Some(job) = job.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
         return;
     };
     let started = Instant::now();
@@ -200,8 +200,7 @@ fn tyre_spray(
         w,
         wetness,
         rain_quality,
-        dust,
-        leaves,
+        job,
     );
     spray.sprites(eye, smoke);
     profile.add(

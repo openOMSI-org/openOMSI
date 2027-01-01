@@ -4,8 +4,9 @@ use glam::{Vec2, Vec3};
 
 const PATCHES_PER_TILE: usize = 6000;
 /// Side of the square whose patches are drawn together (m).
-const CELL: f32 = 50.0;
-const REACH: f32 = 90.0;
+const CELL: f32 = 25.0;
+/// How far from such a square its leaves are drawn (m).
+const REACH: f32 = 60.0;
 /// Above the surface, so that it does not show through (m).
 const LIFT: f32 = 0.015;
 /// A step up of this much ends a road: its kerb (m).
@@ -15,6 +16,20 @@ const SPOT_CELL: f32 = 2.0;
 /// What is no taller is a bush or a hedge (m).
 const LOWEST_TREE: f32 = 3.0;
 const TEXELS: usize = 512;
+/// A patch without the empty corners of its picture, counter-clockwise.
+const OCTAGON: [(f32, f32); 8] = {
+    const A: f32 = std::f32::consts::SQRT_2 - 1.0;
+    [
+        (-A, -1.0),
+        (A, -1.0),
+        (1.0, -A),
+        (1.0, A),
+        (A, 1.0),
+        (-A, 1.0),
+        (-1.0, A),
+        (-1.0, -A),
+    ]
+};
 
 pub(super) struct Litter {
     meshes: Mutex<Vec<(DVec3, MeshData)>>,
@@ -120,6 +135,17 @@ fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>
     out
 }
 
+/// Where the camera stands to see the leaves of the square round `middle` (x0, y0, x1, y1).
+fn seen_from(middle: DVec3) -> [f64; 4] {
+    let far = (CELL * 0.5 + REACH) as f64;
+    [
+        middle.x - far,
+        middle.y - far,
+        middle.x + far,
+        middle.y + far,
+    ]
+}
+
 fn patch_meshes(
     patches: &[Patch],
     ground: impl Fn(Vec2) -> Option<(f32, bool)>,
@@ -134,20 +160,18 @@ fn patch_meshes(
         });
         let base = m.positions.len() as u32;
         let along = Vec2::from_angle(p.turn) * p.half;
-        for (corner, uv) in [
-            (-along - along.perp(), Vec2::ZERO),
-            (along - along.perp(), Vec2::X),
-            (along + along.perp(), Vec2::ONE),
-            (-along + along.perp(), Vec2::Y),
-        ] {
-            let at = p.at + corner;
+        for (x, y) in OCTAGON {
+            let at = p.at + along * x + along.perp() * y;
             let up = ground(at).map_or(z, |g| g.0.clamp(z - 0.15, z + 0.15));
             m.positions.push(at.extend(up + LIFT) - *origin);
             m.normals.push(Vec3::Z);
             let side = if p.heap { 0.5 } else { 0.0 };
-            m.uvs.push(Vec2::new(side + uv.x * 0.5, uv.y));
+            m.uvs
+                .push(Vec2::new(side + (x + 1.0) * 0.25, (y + 1.0) * 0.5));
         }
-        m.indices.extend([0, 1, 2, 0, 2, 3].map(|i: u32| base + i));
+        for i in 1..OCTAGON.len() as u32 - 1 {
+            m.indices.extend([base, base + i, base + i + 1]);
+        }
     }
     cells
         .into_values()
@@ -351,22 +375,22 @@ impl World {
         let Some(litter) = self.litter.lock().get(&key).cloned() else {
             return;
         };
-        let meshes = std::mem::take(&mut *litter.meshes.lock());
         let Some(material) = gpu.ground.as_ref().and_then(|g| g.leaves_mat) else {
             return;
         };
         if omsi_render::no_device(&renderer.device) {
             return;
         }
+        let meshes = std::mem::take(&mut *litter.meshes.lock());
         for (origin, mesh) in meshes {
             let id = gpu.add_mesh(renderer, scene, &mesh);
-            renderer.set_near_ranges(scene, id, 0, REACH);
             tg.meshes.push(id);
             let new =
                 renderer.add_surface_instance(scene, id, origin, Mat4::IDENTITY, vec![material]);
             let i = gpu.instance(renderer, scene, new);
             scene.instances[i].render_phase = RenderPhase::BeforeNormal;
             scene.instances[i].decal = true;
+            renderer.set_near_only(scene, i, Some(seen_from(origin)));
             tg.instances.push(i);
         }
     }
@@ -441,10 +465,18 @@ mod tests {
         assert!(patches.iter().all(|p| p.at.min_element() >= p.half));
         let meshes = patch_meshes(&patches, slope);
         let corners: usize = meshes.iter().map(|m| m.1.positions.len()).sum();
-        assert_eq!(corners, patches.len() * 4);
+        assert_eq!(corners, patches.len() * OCTAGON.len());
         for (origin, m) in &meshes {
+            let [x0, y0, x1, y1] = seen_from(origin.as_dvec3());
+            for t in m.indices.chunks_exact(3) {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| m.positions[i as usize]);
+                assert!((b - a).cross(c - a).z > 0.0, "seen from above");
+            }
             for v in &m.positions {
                 let at = *origin + *v;
+                let far = (REACH - 2.0) as f64;
+                assert!(at.x as f64 - x0 > far && x1 - at.x as f64 > far);
+                assert!(at.y as f64 - y0 > far && y1 - at.y as f64 > far);
                 assert!((at.z - LIFT - 0.1 * at.x).abs() < 1e-3);
             }
         }
