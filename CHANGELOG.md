@@ -1090,6 +1090,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Another player's bus is read once for all its paints**: many players in the same bus with different paints take
+  less memory and load sooner.
+- **Online play shares its places more fairly**: a slow upload no longer keeps other players' bus transfers waiting,
+  and connections that never join no longer fill a server's web port or the relay.
+- A public server that restarts stays in the server list.
+- Signing out a device also stops its open friends connection.
+- Dedicated servers: files of buses that were never sent completely are removed, at most 2000 buses wait for approval,
+  the log notes a player's own teleports once in 10 minutes, and a tool on the server's own machine still reads the
+  status and the admin API when the web port is full.
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
