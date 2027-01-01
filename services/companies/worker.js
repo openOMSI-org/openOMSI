@@ -6,6 +6,8 @@
 //   POST /v1/companies/<id>   {room: {do, map, ...}}        -> where its members drive together (rooms.js)
 //   Refused: {error}, with gone: true when the company does not exist or who asks is not in it
 //
+//   POST /v1/moderate         {company, do: "look" | "rename" | "remove", member}, with the secret MODERATE_TOKEN (moderate.js)
+//
 //   POST /v1/player           {name}                        -> {me, steam, devices, companies}
 //   POST /v1/player/code      {name}                        -> {code, until}, to type on another device
 //   POST /v1/player/device    {code, name}, /steam {token, name}, /remove {device, token}, /forget {}
@@ -18,6 +20,7 @@ import { DurableObject } from "cloudflare:workers";
 import { sourceKey } from "../serverlist/logic.js";
 import { readCapped } from "../tunnels/logic.js";
 import { Counts, KEEP_MS, MAX_BODY, Refused, companyId, dayOf, newSeed, oneSpelling, rulesOf, whoAsks } from "./logic.js";
+import { mayModerate, moderate } from "./moderate.js";
 import { Players } from "./players.js";
 import { Rooms } from "./rooms.js";
 import module from "./rules.wasm";
@@ -105,6 +108,24 @@ export class Company extends DurableObject {
     });
     if (closed) await this.#delete();
     else if (r.status === 200) await this.#opened();
+    return r;
+  }
+
+  async moderate(order) {
+    let gone = false;
+    const r = told(() => {
+      let company = this.#read();
+      if (!company) throw new Refused(404, "This company does not exist any more");
+      if (order.do !== "look") {
+        company = moderate(company, order, newSeed().toString(16).slice(0, 6));
+        gone = !company;
+        if (gone) return { closed: true };
+        this.#keep(company);
+      }
+      const people = (list) => list.map(({ id, name, role }) => ({ id, name, role }));
+      return { name: company.name, depots: company.firm.depots.map((d) => d.name), members: people(company.members), waiting: people(company.waiting) };
+    });
+    if (gone) await this.#delete();
     return r;
   }
 
@@ -202,6 +223,14 @@ async function player(key, what, body, source, env) {
   return r;
 }
 
+async function moderated(request, source, env) {
+  if (!(await env.LIMIT.limit({ key: source })).success) return answer({ status: 429, body: {} });
+  if (!(await mayModerate(request.headers, env.MODERATE_TOKEN))) return answer({ status: 401, body: {} });
+  const order = await request.json().catch(() => null);
+  if (!/^[0-9a-f]{32}$/.test(order?.company)) return answer({ status: 400, body: {} });
+  return answer(await only(env.COMPANY, order.company).moderate(order));
+}
+
 async function company(key, id, body, source, env) {
   const everybody = only(env.PLAYERS, "everybody"), door = only(env.DOOR, "door");
   const act = id && body.order?.act;
@@ -227,8 +256,10 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     const at = /^\/v1\/(?:(companies)(?:\/([0-9a-f]{32}))?|player(?:\/(code|device|steam|remove|forget))?)$/.exec(pathname);
-    if (request.method !== "POST" || !at) return new Response("openOMSI companies\n", { status: pathname === "/" ? 200 : 404 });
+    const moderating = pathname === "/v1/moderate";
+    if (request.method !== "POST" || !(at || moderating)) return new Response("openOMSI companies\n", { status: pathname === "/" ? 200 : 404 });
     const source = sourceKey(request.headers.get("CF-Connecting-IP") ?? "");
+    if (moderating) return moderated(request, source, env);
     try {
       if (!(await env.LIMIT.limit({ key: source })).success) throw new Refused(429, "Too many requests. Try again in a minute.");
       const text = await readCapped(request, MAX_BODY);

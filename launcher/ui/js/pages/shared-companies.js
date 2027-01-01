@@ -18,6 +18,9 @@ const EVERY_MS = 15000;
 const failed = (e) => toast(t(e.message), 'error');
 const copy = (text) => navigator.clipboard.writeText(text).then(() => toast(t('Copied'), 'ok'), failed);
 
+/** An e-mail to the project, which the player reads and sends. */
+const Report = ({ told, name, member }) => html`<${Button} small kind="ghost" icon="alert" title="Report this name" onClick=${() => call('report_name', { company: told.id, name, member: member || '' }).then(() => toast(t('Your mail program opens. Read the message, complete it and send it.')), failed)} />`;
+
 /** A few fields to fill in; `onSave` closes the dialog by succeeding. */
 function Ask({ title, note, fields, yes, onSave, onClose }) {
   const [values, setValues] = useState(Object.fromEntries(fields.map((f) => [f.id, f.value || ''])));
@@ -53,6 +56,7 @@ function Person({ p, told, children }) {
       <div class="title ellipsis">${p.name} ${told.steam?.includes(p.id) && html`<span class="muted" title="Steam"><${Icon} name="steam" size=${14} /></span>`}</div>
     </div>
     ${children}
+    ${p.id !== told.me && html`<${Report} told=${told} name=${p.name} member=${p.id} />`}
   </div>`;
 }
 
@@ -85,7 +89,7 @@ function Detail({ told, act, onTold }) {
   countIn(told.prices);
   const view = { prices: told.prices, career: { firm: c.firm, money: c.money, ledger: c.ledger, date: told.today, map: '', chapter: 6 } };
   return html`<div class="stack career shared-office">
-    <div class="row wrap"><h2 class="grow ellipsis" style="margin:0">${c.name}</h2><span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></div>
+    <div class="row wrap"><h2 class="grow ellipsis" style="margin:0">${c.name}</h2>${c.members.length > 1 && html`<${Report} told=${told} name=${c.name} />`}<span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></div>
     ${!officeOpen(c, told.today) && roleMay(role, 'plan') && html`<${OpenOffice} told=${told} onTold=${onTold} />`}
     <${Tabs} value=${tab} options=${[['board', 'Board'], ['members', 'Members'], ...TABS]} onChange=${setTab} />
     ${tab === 'board' ? html`<${Board} told=${told} act=${act} onTold=${onTold} role=${role} />`

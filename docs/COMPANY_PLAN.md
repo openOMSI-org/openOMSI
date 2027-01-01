@@ -235,7 +235,7 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [x] A trip is free, reserved, on the road, done or missed, and only one person can hold it. A
       planner can take it back at once; what nobody brought home by the end of the next day is missed.
 - [x] Take a free trip, or give one to a member who is offline. One press starts it with everything set.
-      For now it starts alone, with the driver's own bus: the room comes with stage 4, the company's bus with stage 5.
+      Alone, or *With the others* in the company's room.
 - [x] In the game: *Company shifts* in the pause menu has the player's own shifts: start the next one on the map that is
       open, end the one on the road and see its pay, without going back to the launcher.
 - [x] Take a free trip of today from that page too, on the map that is open.
@@ -255,10 +255,10 @@ The players still meet in a session that one of them hosts, as today.
 - [ ] What the trial of stage 0 showed, made solid: choice of the next game, lost connections, players still loading.
 - [x] Whoever is not in line, or joined too late to hear of it, goes on by itself instead of waiting for nobody.
       In streamer mode a game does not host: it plays on alone when it has looked for the host for a minute, as today.
-- [ ] Timetable buses go on with their trips after the change.
+- [x] Timetable buses go on after the change: each tour keeps its bus, at the place the timetable puts it then.
 - [x] A crash is noticed after eight seconds when two players miss the host. Through the tunnel it still takes thirty.
-- [ ] Bans and the company's rules hold in every session of the room.
-- [ ] *Open the company's map* joins the room when there is one, else opens it.
+- [x] A ban holds in every session of the room. Somebody put out of the company is told no room any more.
+- [x] *Open the company's map* joins the room when there is one, else opens it.
 
 *Done when* three players drive, the first one leaves, and the other two finish their trips.
 **This is the first version worth announcing.**

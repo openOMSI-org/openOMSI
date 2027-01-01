@@ -35,10 +35,29 @@ member gets to see is decided there too (`Shared::seen_by`).
 
 One Durable Object for each company handles its requests one after the other: two members cannot buy the same bus.
 
+## Driving together
+
+A company has one room a map (`rooms.js`): an ordinary session that a member's game hosts. Who asks first opens it, the
+next get its code. The host's game says every minute that it is still there. A game that goes on with the room after its
+host left takes its place here at once; a room nobody speaks for is forgotten after two and a half minutes.
+
+## When something is reported
+
+Each name in a company has a button that writes an e-mail to the project, as for a player in a session. It names the
+company, and the member if it is about one. With the secret `MODERATE_TOKEN` (`wrangler secret put`), whoever answers it can look at the
+names, replace one, put a person out, or delete the company:
+
+    curl https://companies.openomsi.org/v1/moderate -H "Authorization: Bearer $TOKEN" \
+      -d '{"company": "<number>", "do": "look"}'        # or "rename", "remove"; with "member": "<number>" for one person
+
+Without the secret nobody can.
+
 ## What it holds
 
 * **For each company**: its name, depots, buses, hired drivers, contracts, purse, the last 400 entries of its books, its
   members and those who wait (the player's number, chosen name, role, day of joining), and the numbers of the last 1000 orders.
+* **For each map its members drive on now**: who hosts, how many they are, and the session's code, which can hold the host's
+  address as any code does. Only members are told it. It is deleted when a member looks at the company after the room is over.
 * **For each player who linked a device**: the public keys and kinds of their devices with the day of last use, and the friends
   service's number for their Steam account, not the SteamID. For everybody, the companies they are in. A player in no
   company can have all of it deleted (`/v1/player/forget`); it goes by itself after two years without use. A company that
@@ -52,7 +71,7 @@ One Durable Object for each company handles its requests one after the other: tw
 
 ## Before it opens
 
-- [ ] A way to report a name, and to take a company down.
+- [x] A way to report a name, and to take a company down.
 - [ ] A save of a company as a file, for its director.
 - [ ] The privacy page of the website names it.
 

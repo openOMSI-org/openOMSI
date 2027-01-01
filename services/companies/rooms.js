@@ -23,6 +23,7 @@ export class Rooms {
   #put(...room) { this.sql.exec("INSERT OR REPLACE INTO rooms VALUES (?, ?, ?, ?, ?, ?, ?)", ...room); }
 
   list(members, now) {
+    if (this.sql.exec("SELECT 1 FROM rooms WHERE until <= ?", now).toArray().length) this.sql.exec("DELETE FROM rooms WHERE until <= ?", now);
     return this.#open(members, now).map(({ map, host, code, players }) => ({ map, host, players, opening: !code }));
   }
 
@@ -42,7 +43,6 @@ export class Rooms {
       const ours = !room || (room.host === by && !room.code) || room.session === session || (!!room.session && room.session === after);
       if (!ours || (!room && open.length >= MAX_ROOMS)) return { known: false };
       this.#put(key, map, by, code, session, Math.min(Math.max(Math.trunc(players) || 1, 1), 1000), now + ALIVE_MS);
-      this.sql.exec("DELETE FROM rooms WHERE until <= ?", now);
       return { known: true };
     }
     if (what === "close") {

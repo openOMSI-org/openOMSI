@@ -25,6 +25,7 @@ const company = {
   modulesRules: [{ type: "ESModule", include: ["**/*.js"] }, { type: "CompiledWasm", include: ["**/*.wasm"] }],
   compatibilityDate: "2026-08-01",
   durableObjects: { COMPANY: { className: "Company", useSQLite: true }, DOOR: { className: "Door", useSQLite: true }, PLAYERS: { className: "Everybody", useSQLite: true }, FRIENDS: { className: "Book", scriptName: "openomsi-friends" } },
+  bindings: { MODERATE_TOKEN: "only-here" },
   ratelimits: { LIMIT: { namespace_id: "5744", simple: { limit: 1000, period: 60 } } },
 };
 const open = () => new Miniflare({
@@ -133,6 +134,14 @@ assert.equal((await cid.send(at, {})).waiting, true);
 await ann.order(at, { do: "refuse_all" });
 assert.equal((await cid.send(at, {})).gone, true, "refused");
 assert.equal((await bob.order(at, { do: "join", name: "Bob", invitation: "come-and-drive" })).waiting, true, "excluded: they can only ask");
+const judge = async (order, token = "only-here") => {
+  const r = await service.dispatchFetch("http://x/v1/moderate", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ company: founded.id, ...order }) });
+  return { status: r.status, ...(await r.json()) };
+};
+assert.equal((await judge({ do: "look" }, "guessed")).status, 401);
+assert.equal((await judge({ do: "look" })).name, "Town buses");
+assert.match((await judge({ do: "rename" })).name, /^Company /);
+assert.match((await ann.send(at, {})).company.name, /^Company /);
 assert.deepEqual(await ann.order(at, { do: "leave" }), { status: 200, closed: true });
 const nothing = await ann.send(at, {});
 assert.deepEqual([nothing.status, nothing.gone], [404, true], "nothing is left of it");

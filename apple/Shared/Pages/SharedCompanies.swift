@@ -262,6 +262,23 @@ private struct SharedDevice: View {
     }
 }
 
+/// An e-mail to the project, which the player reads and sends.
+private struct ReportName: View {
+    var company, name: String
+    var member = ""
+    @Environment(LauncherStore.self) private var store
+
+    var body: some View {
+        Button {
+            Task {
+                if await store.ask(Bool.self, "report_name", ["company": company, "name": name, "member": member]) != nil {
+                    store.say(String(localized: "Your mail program opens. Read the message, complete it and send it."), error: false)
+                }
+            }
+        } label: { Image(systemName: "exclamationmark.triangle") }.buttonStyle(.launcher(.ghost, small: true)).help("Report this name")
+    }
+}
+
 private struct SharedDetail: View {
     var id: String
     var told: SharedTold
@@ -280,6 +297,7 @@ private struct SharedDetail: View {
         let _ = Money.count(in: told.prices)
         HStack(spacing: 8) {
             Text(verbatim: c.name).font(.inter(20, .bold)).lineLimit(1).accessibilityAddTraits(.isHeader)
+            if c.members.count > 1 { ReportName(company: id, name: c.name) }
             Spacer(minLength: 8)
             Text("Money").font(.inter(13)).foregroundStyle(Theme.muted)
             Text(verbatim: cash(c.money)).font(.inter(15, .bold).monospacedDigit())
@@ -406,6 +424,7 @@ private struct SharedMembers: View {
             if told.steam?.contains(p.id) == true { SteamLogo(size: 14).foregroundStyle(Theme.muted) }
             Spacer(minLength: 0)
             actions()
+            if p.id != told.me { ReportName(company: id, name: p.name, member: p.id) }
         }
     }
 }
