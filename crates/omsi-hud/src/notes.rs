@@ -102,6 +102,7 @@ pub fn message_kind(msg: &str) -> NoticeKind {
         "failed",
         "error",
         "cannot",
+        "too much memory",
     ]
     .iter()
     .any(|w| m.contains(w))
@@ -204,6 +205,10 @@ mod tests {
         use NoticeKind::*;
         assert_eq!(message_kind("Key binding was not saved: disk full"), Alert);
         assert_eq!(message_kind("No duty: no such tour"), Alert);
+        assert_eq!(
+            message_kind("The game is using too much memory. Save and start it again soon."),
+            Alert
+        );
         assert_eq!(
             message_kind("Graphics driver is slow (40 MB/s): the game will stutter."),
             Warn
