@@ -208,6 +208,7 @@ fn a_ban_holds_the_address_as_well_as_the_nonce() {
         nonce: Some(5),
         ip: Some("203.0.113.9".parse().unwrap()),
         why: "griefing".into(),
+        mark: None,
     }];
     assert_eq!(
         banned(&bans, Some(5), addr("192.0.2.1:1")),
@@ -227,6 +228,7 @@ fn a_ban_holds_the_address_as_well_as_the_nonce() {
         nonce: None,
         ip: source_ip(addr("[2001:db8:5:6::1]:7")),
         why: "v6".into(),
+        mark: None,
     }];
     assert_eq!(
         banned(&v6, Some(1), addr("[2001:db8:5:6:aaaa::2]:9")),
