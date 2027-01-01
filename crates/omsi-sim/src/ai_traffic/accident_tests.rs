@@ -602,3 +602,24 @@ fn a_player_given_a_departed_players_id_starts_afresh() {
         .accident_from_player(CLIENT, AccidentMsg::Police { seq: 2 });
     assert!(!s.loose(), "and its first call clears it");
 }
+
+#[test]
+fn only_a_car_near_the_player_counts_as_hit_by_them() {
+    let f = Fixture::new();
+    let s = Session::new(&f);
+    let at = car(&s.host, s.car).vehicle.position;
+    let AccidentMsg::Hit { hit, .. } = hit_on(&s.host, s.car, 1) else {
+        unreachable!()
+    };
+    let within = |away: f64| {
+        s.host
+            .hit_within_reach(&hit, at + DVec3::new(away, 0.0, 5.0))
+    };
+    assert!(within(0.0) && within(250.0));
+    assert!(!within(350.0) && !within(f64::NAN));
+    let gone = DynamicImpact {
+        obstacle_id: -1,
+        ..hit
+    };
+    assert!(!s.host.hit_within_reach(&gone, at));
+}
