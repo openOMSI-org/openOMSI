@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
+  when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
+  nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*
+  gives you a short summary for Discord or GitHub. When no answer helps, *Report on GitHub* opens an issue with
+  the report and the end of the log already in it. The message after a crash leads there too.
 - **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
   at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
   its own blue lights or siren uses those. In a shared session the other players see and hear it too.
@@ -1062,6 +1067,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **iPhone and iPad: the message after a game that closed shows once**: it came up twice and had to be closed
+  twice.
 - **Mac: the question about your local network says why it is asked**: to find and join other players' sessions, and
   for the remote cockpit on your phone or tablet.
 - **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while
