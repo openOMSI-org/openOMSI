@@ -2219,6 +2219,8 @@ impl Controllers {
                 );
             }
         }
+        #[allow(unused_mut)]
+        let mut felt = None;
         #[cfg(windows)]
         if let (Some((name, x, x0, true)), Some(di)) =
             (self.steer.clone(), self.devices.di.as_mut())
@@ -2254,6 +2256,7 @@ impl Controllers {
                 0.0
             };
             self.ff_last_force = force;
+            felt = Some(force);
             // The wheel force is calculated from the steering axis after its configured
             // reversal, while DirectInput sends forces in the physical axis direction.
             let axis_reversed = force_axis_reversed(cfg, di.force_axis(&name));
@@ -2304,8 +2307,7 @@ impl Controllers {
                 return;
             }
         }
-        let _ = (&self.steer, &self.ff_t, &self.ff_smooth, tuned_wheel_force);
-        self.ff_last_force = 0.0;
+        self.ff_last_force = felt.unwrap_or_else(|| self.force_without_a_wheel(&f, on));
         // A rumble motor cannot show a texture: it can only buzz harder or softer, and
         // every change of strength is another effect built on the device, which drops the
         // one it had where it stood. Its share of the trembling is therefore eased over
@@ -2321,6 +2323,24 @@ impl Controllers {
             },
             f.vib_period,
         );
+    }
+
+    /// What a force feedback wheel would be given, for the scripts of a bus driven without one.
+    fn force_without_a_wheel(&mut self, f: &FfInput, on: bool) -> f32 {
+        if !on {
+            return 0.0;
+        }
+        let (x, x0) = self.steer.as_ref().map_or((0.0, 0.0), |s| (s.1, s.2));
+        tuned_wheel_force(
+            f,
+            x,
+            x0,
+            &mut self.ff_t,
+            &mut self.ff_smooth,
+            1.0,
+            1.0,
+            &FfTune::default(),
+        )
     }
 
     pub fn last_ff_force(&self) -> f32 {
