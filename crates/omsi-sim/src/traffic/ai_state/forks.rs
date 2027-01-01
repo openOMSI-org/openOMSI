@@ -256,6 +256,10 @@ mod tests {
         };
         net.link(1.5);
         assert!(net.lanes[..8].iter().all(|l| l.ring));
+        // (the way out of an arm starts where the way in ends)
+        for l in &mut net.lanes[12..16] {
+            l.next.retain(|&n| n < 8);
+        }
         net.compute_reach();
         net
     }
