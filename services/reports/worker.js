@@ -28,6 +28,8 @@ export class Store extends DurableObject {
   }
 
   async add(report, source) {
+    // (a refused report comes again, so it is not counted for its address)
+    if (this.reports.full(report, Date.now())) return false;
     return (await this.counts.allow("report", source, MAX_PER_SOURCE_DAY, Date.now())) && this.reports.add(report, Date.now());
   }
 

@@ -86,6 +86,15 @@ test("one sender has a share of the day, and the others still report", async () 
   assert.ok(!kept.includes("8.8.8.8") && !kept.includes("2001:db8"));
 });
 
+test("a report refused because its fault is full is not counted for its address", async () => {
+  const { default: worker, Store } = await import("./worker.js");
+  const env = { STORE: bound(new Store(objectState(), {})), LIMIT: { limit: async () => ({ success: true }) } };
+  const send = async (ip, file) => (await worker.fetch(new Request("https://x/v1/report", { method: "POST", body: JSON.stringify(report({ file })), headers: { "CF-Connecting-IP": ip } }), env)).status;
+  for (let i = 0; i < MAX_PER_GROUP_DAY; i++) assert.equal(await send("192.0.2.1", "common.rs"), 204);
+  for (let i = 0; i < MAX_PER_SOURCE_DAY; i++) assert.equal(await send("192.0.2.2", "common.rs"), 429);
+  assert.equal(await send("192.0.2.2", "rare.rs"), 204);
+});
+
 test("the list of faults holds the most frequent ones", () => {
   const db = sql(), reports = new Reports(db);
   for (let i = 0; i < MAX_FAULTS + 10; i++) db.exec("INSERT INTO reports VALUES ('2026-12-27', ?, '1', 'windows', ?)", `t${i}`, JSON.stringify(report({ file: `f${i}.rs` })));

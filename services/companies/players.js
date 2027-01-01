@@ -114,12 +114,17 @@ export class Players {
   drop(key) { this.sql.exec("DELETE FROM devices WHERE key = ?", key); }
 
   // `account`: the Steam account shown with the request, or null.
-  remove(key, device, account, now) {
+  removable(key, device, account, now) {
     const me = this.who(key, now);
     if (key === device) throw new Refused(409, "Remove this device from another one.");
     if (!me || typeof device !== "string" || !this.one("SELECT 1 FROM devices WHERE key = ? AND player = ?", device, me)) throw new Refused(409, "This device is not there any more.");
     const steam = this.steamOf(me);
     if (steam && steam !== account) throw new Refused(409, "Sign in through Steam first.");
+    return me;
+  }
+
+  remove(key, device, account, now) {
+    const me = this.removable(key, device, account, now);
     this.sql.exec("DELETE FROM devices WHERE key = ?", device);
     this.sql.exec("DELETE FROM codes WHERE player = ?", me);
   }

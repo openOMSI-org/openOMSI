@@ -45,6 +45,15 @@ test("a device that asks while it is being removed stays removed", async () => {
   assert.equal((await phone.send("", {})).me, null);
 });
 
+test("a removal that is refused leaves the other devices signed in", async () => {
+  const { signIns, pc, phone } = await twoDevices();
+  assert.equal((await pc.send("/remove", { device: pc.key, token: "pc" })).status, 409);
+  assert.equal((await pc.send("/remove", { device: "gone", token: "pc" })).status, 409);
+  assert.deepEqual([...signIns], ["pc", "phone"]);
+  assert.equal((await pc.send("/remove", { device: phone.key, token: "pc" })).status, 200);
+  assert.deepEqual([...signIns], ["pc"]);
+});
+
 test("a device whose sign-in ends while it is being added is not added", async () => {
   const { friends, pc, phone } = await twoDevices();
   const who = friends.who;

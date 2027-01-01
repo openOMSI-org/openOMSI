@@ -18,7 +18,8 @@ how it ended, and where in the source it failed.
   out. The game also leaves out every text that holds the name of the computer's account.
 * **No address stored.** Cloudflare's rate limiter counts requests per address for a minute. The
   Worker counts the reports of an address for a day: a hash of the address with a random key, kept
-  apart from the reports, both deleted within two days. Its request logs are off (`wrangler.toml`). The
+  apart from the reports, both deleted within two days (and out of reach for good thirty days after
+  that, as below). Its request logs are off (`wrangler.toml`). The
   connection does pass through Cloudflare's network.
 * **Thirty days.** A daily alarm deletes a report before it is thirty days old. Cloudflare can restore
   a Durable Object's database to any moment of the last thirty days, so a deleted report is out of

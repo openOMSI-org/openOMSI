@@ -265,6 +265,7 @@ export class Everybody extends DurableObject {
       if (what === "code") return { status: 200, body: await p.code(key, body.name, now) };
       if (what === "device") await p.useCode(key, body.code, body.name, now);
       if (what === "steam") linked = p.steam(key, account, body.name, now);
+      if (what === "removable") p.removable(key, body.device, account, now);
       if (what === "remove") p.remove(key, body.device, account, now);
       if (what === "forget") p.forget(key, now);
     } catch (e) {
@@ -291,7 +292,11 @@ async function player(key, what, body, source, env) {
   if (["steam", "remove"].includes(what) && typeof body.token === "string") account = await friends.who(body.token);
   if (what === "steam" && !account) throw new Refused(401, "Sign in through Steam first.");
   // (whoever has the removed device could sign it in again with what it still holds)
-  if (what === "remove" && account) await friends.signOutOthers(body.token);
+  if (what === "remove" && account) {
+    const may = await everybody.act(key, "removable", body, account);
+    if (may.status !== 200) return may;
+    await friends.signOutOthers(body.token);
+  }
   const r = await everybody.act(key, what, body, account);
   // (its sign-in may have been ended while the device was being added)
   if (r.added && !(await friends.who(body.token))) {

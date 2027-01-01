@@ -67,18 +67,22 @@ export class Reports {
     this.day = null;
   }
 
-  add(report, now) {
+  /** Whether the day, or this fault in it, has all the reports it may have. */
+  full(report, now) {
     const day = dayOf(now);
     if (this.day !== day) {
       this.day = day;
       this.counts = new Map(this.sql.exec("SELECT title, COUNT(*) AS n FROM reports WHERE day = ? GROUP BY title", day).toArray().map((r) => [r.title, r.n]));
       this.total = [...this.counts.values()].reduce((a, b) => a + b, 0);
     }
-    const title = titleOf(report);
-    const count = this.counts.get(title) ?? 0;
-    if (this.total >= MAX_PER_DAY || count >= MAX_PER_GROUP_DAY) return false;
+    return this.total >= MAX_PER_DAY || (this.counts.get(titleOf(report)) ?? 0) >= MAX_PER_GROUP_DAY;
+  }
+
+  add(report, now) {
+    if (this.full(report, now)) return false;
+    const day = dayOf(now), title = titleOf(report);
     this.sql.exec("INSERT INTO reports (day, title, version, os, body) VALUES (?, ?, ?, ?, ?)", day, title, report.version, report.os, JSON.stringify(report));
-    this.counts.set(title, count + 1);
+    this.counts.set(title, (this.counts.get(title) ?? 0) + 1);
     this.total++;
     return true;
   }

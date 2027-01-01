@@ -107,7 +107,8 @@ export class Counts {
   constructor(sql) {
     this.sql = sql;
     sql.exec("CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, key TEXT NOT NULL)");
-    sql.exec("CREATE TABLE IF NOT EXISTS counts (who TEXT PRIMARY KEY, n INTEGER NOT NULL)");
+    // (without a rowid, which would keep the order the addresses came in)
+    sql.exec("CREATE TABLE IF NOT EXISTS counts (who TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID");
   }
 
   #key(day) {
