@@ -50,6 +50,7 @@ private struct DutyPanel: View {
         let lines = store.drivable
         VStack(alignment: .leading, spacing: 14) {
             if c.lan_mode == "host" || c.lan_mode == "join" { MultiplayerDutyNotice() }
+            ModSetOffer()
             mapRow
             if let m = store.map, c.lan_mode != "join" { NotesBox(kind: "map", file: m.file) }
             NetworkToggle()
@@ -60,14 +61,17 @@ private struct DutyPanel: View {
             } else if store.snapshot.loading_lines && store.lines.isEmpty {
                 LoadingRow(text: "Reading the timetable…")
             } else if lines.isEmpty {
+                DutyTools()
                 Notice(text: String(localized: "This map has no lines to drive on this date. Choose a free drive, or another date."))
             } else {
+                DutyTools()
                 LineList(lines: lines)
                 if let l = store.pickedLine { TourList(line: l) }
                 DutyExtras(lines: store.lineLists.map)
             }
             StartAt()
         }
+        .modifier(ModSetReading())
     }
 
     @ViewBuilder private var mapRow: some View {

@@ -144,6 +144,7 @@ struct MapInfo: Decodable, Identifiable, Hashable {
     var entry_points: [EntryInfo]
     var hof: String
     var installed: Bool?
+    var transport: [String]?
     var id: String { file }
     var title: String { friendly.isEmpty ? name : friendly }
 }
@@ -166,6 +167,7 @@ struct VehicleInfo: Decodable, Identifiable, Hashable {
     var installed: Bool?
     var missing_packs: [String]?
     var numbers: [[String]]?
+    var transport: [String]?
     var id: String { file }
 }
 
@@ -318,7 +320,7 @@ struct ModSourceInfo: Decodable {
     var in_place_ok: Bool
 }
 
-struct ModEntry: Decodable, Identifiable, Hashable {
+struct ModEntry: Codable, Identifiable, Hashable, Sendable {
     var id: String
     var name: String
     var paths: [String]

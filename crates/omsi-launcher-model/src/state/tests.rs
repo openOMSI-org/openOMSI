@@ -1,4 +1,4 @@
-use super::{Choice, JoinProto, ServerEntry, game_listed, server_join_address};
+use super::{Choice, JoinProto, ServerEntry, game_listed, server_join_address, starts_reading};
 
 mod choice_tests {
     #[test]
@@ -238,5 +238,16 @@ mod launch_tests {
         assert!(super::game_listed(Some(7), &[game(7, false)]));
         // (Start pressed, the game not started yet)
         assert!(!super::game_listed(None, &[game(7, true)]));
+    }
+}
+
+mod reading_tests {
+    #[test]
+    fn a_reading_asked_for_during_another_follows_it() {
+        let (mut reading, mut again) = (false, false);
+        assert!(super::starts_reading(&mut reading, &mut again));
+        assert!(reading && !again);
+        assert!(!super::starts_reading(&mut reading, &mut again));
+        assert!(reading && again);
     }
 }
