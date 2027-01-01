@@ -19,6 +19,48 @@ fn next_on_route(
     })
 }
 
+/// What a traffic vehicle's scripts tell of it by name, looked up once a vehicle: where its
+/// line is written, and whether it has trolley poles.
+#[derive(Clone, Copy)]
+pub(super) struct CarSigns {
+    pub line: Option<usize>,
+    pub trolley: bool,
+}
+
+impl CarSigns {
+    pub fn of(c: &omsi_sim::ai_traffic::model::AiCar) -> CarSigns {
+        let v = &c.vehicle;
+        CarSigns {
+            line: v.ty.program.str_var("SetLineTo").map(|i| i as usize),
+            trolley: v.var("cp_SHTANGALEV").is_some() || v.var("shtanga_lev_rot").is_some(),
+        }
+    }
+}
+
+/// A traffic vehicle as the maps draw it: where (eased, so it glides), when it was last
+/// seen, and the signs of its type.
+pub(super) struct DrawnCar {
+    at: DVec3,
+    seen: f32,
+    ty: std::sync::Weak<omsi_sim::VehicleType>,
+    signs: CarSigns,
+}
+
+impl DrawnCar {
+    fn new(c: &omsi_sim::ai_traffic::model::AiCar, seen: f32) -> DrawnCar {
+        DrawnCar {
+            at: c.vehicle.position,
+            seen,
+            ty: std::sync::Arc::downgrade(&c.vehicle.ty),
+            signs: CarSigns::of(c),
+        }
+    }
+
+    fn is(&self, c: &omsi_sim::ai_traffic::model::AiCar) -> bool {
+        std::ptr::eq(self.ty.as_ptr(), std::sync::Arc::as_ptr(&c.vehicle.ty))
+    }
+}
+
 impl Navigator {
     /// Where the bus is along the route, and a way back when it left it.
     pub(super) fn follow(&mut self, f: &NavFrame) {
@@ -275,23 +317,30 @@ impl Navigator {
         let stamp = self.time;
         for c in t.cars.iter().filter(|c| !c.gone) {
             let now = c.vehicle.position;
-            let e = self.drawn_cars.entry(c.id).or_insert((now, stamp));
-            if (e.0 - now).truncate().length() > 40.0 {
-                e.0 = now;
-            } else {
-                e.0 += (now - e.0) * k;
+            let e = self
+                .drawn_cars
+                .entry(c.id)
+                .or_insert_with(|| DrawnCar::new(c, stamp));
+            // (a new traffic numbers its vehicles from one again)
+            if !e.is(c) {
+                *e = DrawnCar::new(c, stamp);
             }
-            e.1 = stamp;
+            if (e.at - now).truncate().length() > 40.0 {
+                e.at = now;
+            } else {
+                e.at += (now - e.at) * k;
+            }
+            e.seen = stamp;
         }
-        self.drawn_cars.retain(|_, v| v.1 == stamp);
+        self.drawn_cars.retain(|_, v| v.seen == stamp);
     }
 
-    /// Where a vehicle of the traffic is drawn (see `update_drawn_cars`).
-    pub(super) fn smoothed_position(&self, c: &omsi_sim::ai_traffic::model::AiCar) -> DVec3 {
-        self.drawn_cars
-            .get(&c.id)
-            .map(|v| v.0)
-            .unwrap_or(c.vehicle.position)
+    /// Where a vehicle of the traffic is drawn (see `update_drawn_cars`), and its signs.
+    pub(super) fn drawn_car(&self, c: &omsi_sim::ai_traffic::model::AiCar) -> (DVec3, CarSigns) {
+        match self.drawn_cars.get(&c.id) {
+            Some(d) if d.is(c) => (d.at, d.signs),
+            _ => (c.vehicle.position, CarSigns::of(c)),
+        }
     }
 
     /// How congested the lanes near the bus are, from how fast the traffic on them flows

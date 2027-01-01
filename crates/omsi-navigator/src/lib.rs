@@ -71,18 +71,18 @@ pub fn in_the_air(c: &omsi_sim::ai_traffic::model::AiCar, net: &Network) -> bool
 /// What a traffic vehicle is on the map: a trolleybus (its model has trolley poles to
 /// raise, `cp_SHTANGALEV` or `shtanga_lev_rot`), a tram, a bus (one on a timetable or
 /// showing a line), or any other car; and the line it shows, if it is public transport.
-fn traffic_kind(c: &omsi_sim::ai_traffic::model::AiCar) -> (Color, Option<String>) {
-    let v = &c.vehicle;
-    let line =
-        v.ty.program
-            .str_var("SetLineTo")
-            .and_then(|i| v.state.str_vars.get(i as usize))
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty() && s != "0");
-    let trolley = v.var("cp_SHTANGALEV").is_some() || v.var("shtanga_lev_rot").is_some();
+fn traffic_kind(
+    c: &omsi_sim::ai_traffic::model::AiCar,
+    signs: CarSigns,
+) -> (Color, Option<String>) {
+    let line = signs
+        .line
+        .and_then(|i| c.vehicle.state.str_vars.get(i))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && s != "0");
     let color = if c.is_rail() {
         TRAM
-    } else if trolley {
+    } else if signs.trolley {
         TROLLEY
     } else if c.bus.is_some() || line.is_some() {
         BUS
@@ -528,7 +528,7 @@ pub struct Navigator {
     /// Bumped when a new list of carriageways arrives (the ground is built again).
     roads_version: u64,
     /// Where each car was drawn last (eased towards where it is, so they glide).
-    drawn_cars: HashMap<u64, (DVec3, f32)>,
+    drawn_cars: HashMap<u64, DrawnCar>,
     /// The timetable's vehicles the traffic does not drive: where they are, where they are
     /// drawn, when to look again, and the trips' routes worked out so far.
     live: Vec<live::LiveVehicle>,
@@ -1459,6 +1459,7 @@ pub use duty::duty_parts;
 mod badge;
 mod build;
 mod follow;
+use follow::{CarSigns, DrawnCar};
 mod live;
 mod live_prediction;
 pub use build::{Built, MapGround};

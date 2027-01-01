@@ -88,3 +88,52 @@ fn the_timetable_buses_on_their_way_go_on_with_the_room() {
     drop((app, world));
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn a_host_that_goes_back_to_the_companys_room_keeps_its_drive() {
+    let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
+    let own = omsi_net::LanSession::host(0, "own", Default::default(), false).unwrap();
+    let left = own.session;
+    app.net.lan = Some(own);
+    app.args.depot = Some("bus-7".into());
+    app.session.career.metres = 4200.0;
+    app.session.depot_base.began = 9;
+    let mut host = omsi_net::LanSession::host(0, "theirs", Default::default(), false).unwrap();
+    let _mods = lan::share_mods(&mut app.args.lan_config(), &mut host);
+    let theirs = host.session;
+    let address = format!("127.0.0.1:{}", host.local_addr().unwrap().port());
+    let (stop, done) = std::sync::mpsc::channel::<()>();
+    let worker = std::thread::spawn(move || {
+        while let Err(TryRecvError::Empty) = done.try_recv() {
+            host.tick(0.01, &Default::default());
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    });
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.net.succession.back = Some((left ^ 1, std::sync::mpsc::channel().1));
+    app.go_back();
+    assert!(
+        app.net.succession.back.is_none(),
+        "the way out of another room"
+    );
+    app.net.succession.back = Some((left, rx));
+    app.go_back();
+    assert_eq!(app.net.lan.as_ref().unwrap().role, Role::Host, "not yet");
+    let room = PreparedJoin::connect(&address, "me", Default::default(), &Default::default());
+    tx.send(Ok(room.unwrap())).unwrap();
+    app.go_back();
+    let end = Instant::now() + std::time::Duration::from_secs(5);
+    while app.net.lan.as_ref().is_none_or(|l| l.session != theirs) {
+        assert!(Instant::now() < end, "no change: {:?}", app.service_msg);
+        app.tick_room_switch(0.02);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    drop(stop);
+    worker.join().unwrap();
+    assert_eq!(app.net.lan.as_ref().unwrap().role, Role::Client);
+    assert_eq!(app.args.depot.as_deref(), Some("bus-7"));
+    assert_eq!(
+        (app.session.career.metres, app.session.depot_base.began),
+        (4200.0, 9)
+    );
+}
