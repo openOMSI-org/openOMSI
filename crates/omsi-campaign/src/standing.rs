@@ -4,8 +4,9 @@ use super::board::BOARD_DAYS;
 use super::day::{after, number};
 use super::*;
 
-const WEEKLY_EACH: usize = 14;
-const WEEKLY_MAX: usize = 200;
+// Each holds up to three places in the days the board covers: single shifts need some too.
+const WEEKLY_EACH: usize = 6;
+const WEEKLY_MAX: usize = 100;
 
 /// A shift that is put on the board again each week, two weeks ahead like all others.
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
@@ -31,7 +32,7 @@ impl Shared {
         let member = self.board[k].member.clone();
         let own = self.weekly.iter().filter(|w| w.member == member).count();
         if own >= WEEKLY_EACH || self.weekly.len() >= WEEKLY_MAX {
-            bail!("There are too many trips on the board");
+            bail!("No more shifts can be repeated each week");
         }
         self.duties += 1;
         // (begins as every duty does: that is how a bus lent for one is known)
@@ -67,6 +68,7 @@ impl Shared {
     }
 
     /// A day on which it cannot be put there (somebody has it, the line was given up) is left out.
+    /// One there is no room for is tried again.
     pub(crate) fn fill_weeks(&mut self, now: i64) {
         for k in 0..self.weekly.len() {
             loop {
@@ -76,6 +78,9 @@ impl Shared {
                 let Some(days) = days.filter(|d| *d <= BOARD_DAYS) else {
                     break;
                 };
+                if days >= 0 && self.check_room(&w.member).is_err() {
+                    break;
+                }
                 let mut d = Duty {
                     id: format!("{}-{date}", w.id),
                     date: date.clone(),
@@ -198,6 +203,88 @@ mod tests {
         let on = Act::Free { days: [true; 7] };
         send(&mut s, "bob", "2027-01-21", on).unwrap();
         assert_eq!(*days(&s).last().unwrap(), "2027-01-21");
+    }
+
+    fn take(tour: usize, date: &str) -> Act {
+        let shift = Shift {
+            tour: tour.to_string(),
+            ..company().board[0].shift.clone()
+        };
+        Act::TakeDuty {
+            member: "bob".into(),
+            date: date.into(),
+            shift: Box::new(shift),
+        }
+    }
+
+    #[test]
+    fn a_full_set_of_weekly_shifts_leaves_room_for_single_ones() {
+        let mut s = company();
+        for tour in 2..=WEEKLY_EACH {
+            send(&mut s, "bob", DAY, take(tour, DAY)).unwrap();
+        }
+        let all: Vec<String> = s.board.iter().map(|d| d.id.clone()).collect();
+        for duty in all {
+            send(&mut s, "bob", DAY, Act::EachWeek { duty }).unwrap();
+        }
+        assert_eq!(s.board.len(), 3 * WEEKLY_EACH);
+        send(&mut s, "bob", DAY, take(50, DAY)).unwrap();
+        let duty = s.board.last().unwrap().id.clone();
+        let more = send(&mut s, "bob", DAY, Act::EachWeek { duty });
+        assert!(more.unwrap_err().to_string().contains("each week"));
+        let (each, all) = (s.weekly[0].clone(), WEEKLY_MAX - s.weekly.len());
+        s.weekly.extend((0..all).map(|k| Weekly {
+            id: format!("dutywx{k}"),
+            member: format!("m{}", k / WEEKLY_EACH),
+            shift: Shift {
+                tour: format!("x{k}"),
+                ..each.shift.clone()
+            },
+            last: DAY.into(),
+            ..each.clone()
+        }));
+        for k in 0..all {
+            let (id, date) = (format!("single{k}"), DAY.into());
+            let (member, shift) = (
+                format!("m{}", k / WEEKLY_EACH),
+                Shift {
+                    tour: format!("x{k}"),
+                    ..each.shift.clone()
+                },
+            );
+            s.board.push(Duty {
+                id,
+                date,
+                member,
+                shift,
+                ..Default::default()
+            });
+        }
+        s.fill_weeks(number(DAY).unwrap());
+        assert_eq!(s.board.len(), 3 * WEEKLY_MAX + 1);
+        let mut other = take(60, DAY);
+        if let Act::TakeDuty { member, .. } = &mut other {
+            *member = "cem".into();
+        }
+        send(&mut s, "cem", DAY, other).unwrap();
+    }
+
+    #[test]
+    fn a_week_without_room_comes_when_there_is_some() {
+        let mut s = company();
+        let duty = s.board[0].id.clone();
+        send(&mut s, "bob", DAY, Act::EachWeek { duty }).unwrap();
+        let mut tour = 1;
+        while s.check_room("bob").is_ok() {
+            tour += 1;
+            send(&mut s, "bob", DAY, take(tour, DAY)).unwrap();
+        }
+        let next = number("2027-01-07").unwrap();
+        s.fill_weeks(next);
+        assert!(!days(&s).contains(&"2027-01-21"));
+        s.board.pop();
+        s.fill_weeks(next + 1);
+        assert!(days(&s).contains(&"2027-01-21"));
     }
 
     #[test]

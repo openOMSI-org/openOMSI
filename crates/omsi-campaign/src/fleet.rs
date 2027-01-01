@@ -29,7 +29,18 @@ pub struct BusRecord {
 /// The web page its maker gives for a bus, when it can be shown and opened.
 pub(crate) fn page(link: &str) -> String {
     let plain = |c: char| c.is_ascii_graphic() && !"\"<>\\`'@".contains(c);
-    let good = link.len() <= 300 && link.starts_with("https://") && link.chars().all(plain);
+    let host = |rest: &str| {
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        let label =
+            |l: &str| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        let last = host.rsplit('.').next().unwrap_or_default();
+        host.contains('.')
+            && host.split('.').all(label)
+            && last.starts_with(|c: char| c.is_ascii_alphabetic())
+    };
+    let good = link.len() <= 300
+        && link.strip_prefix("https://").is_some_and(host)
+        && link.chars().all(plain);
     if good { link.into() } else { String::new() }
 }
 
@@ -239,6 +250,12 @@ mod tests {
             "https://a@b.c",
             "https://a.b/\"x",
             "https://a b",
+            "https://",
+            "https:///x",
+            "https://x",
+            "https://a.b:99999/",
+            "https://1.2.3.999",
+            "https://.b",
         ] {
             assert_eq!(page(bad), "", "{bad}");
         }

@@ -56,7 +56,7 @@ export function Missing({ buses }) {
       ${m.link && html`<${Button} small kind="ghost" icon="external" label="Open website" onClick=${() => setLeaving(m.link)} />`}</div>`)}
     ${leaving && html`<${Dialog} title="Open the website?" onClose=${() => setLeaving(null)} footer=${html`
         <${Button} label="Cancel" onClick=${() => setLeaving(null)} /><${Button} kind="primary" icon="external" label="Open website" onClick=${go} />`}>
-      <p class="dim">${t('Opens {site} in your browser. The website is not part of openOMSI.', { site: new URL(leaving).host })}</p>
+      <p class="dim">${t('Opens {site} in your browser. The website is not part of openOMSI.', { site: leaving.split('/')[2] })}</p>
     </${Dialog}>`}
   </div>`;
 }

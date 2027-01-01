@@ -23,7 +23,12 @@ export function moderate(company, { do: what, member, bus, duty, note }, number)
     if (person) person.name = `Driver ${number}`;
     else if (bus !== undefined) {
       if (record) Object.assign(record, { number: "", plate: "" });
-      if (coach) Object.assign(coach.model, { name: "Bus", maker: "", link: "" });
+      if (coach) {
+        const file = (coach.model.bus ?? "").toLowerCase(), alike = (x) => x === coach || (!!file && x.model.bus?.toLowerCase() === file);
+        for (const x of [...company.firm.buses, ...(company.firm.market ?? [])].filter(alike)) Object.assign(x.model, { name: "Bus", maker: "", link: "" });
+        // (the next office of the week would bring them back)
+        if (file) company.unnamed = [...new Set([...(company.unnamed ?? []), file])];
+      }
     } else {
       Object.assign(company, { name: `Company ${number}`, about: "", logo: "", logo_no: (company.logo_no ?? 0) + 1 });
       company.firm.depots.forEach((d, n) => { d.name = `Depot ${n + 1}`; });

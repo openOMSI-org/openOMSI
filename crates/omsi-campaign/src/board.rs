@@ -168,14 +168,20 @@ impl Shared {
         if self.board.iter().any(|x| x.meets(&d.date, &d.shift)) {
             bail!("Somebody has this trip already");
         }
-        self.may_hold(&d.member)?;
-        if self.board.iter().filter(|x| x.open()).count() >= BOARD_MAX {
-            bail!("There are too many trips on the board");
-        }
+        self.check_room(&d.member)?;
         if self.board.len() >= BOARD_MAX {
             self.forget_one();
         }
         (d.fee, d.share) = (fee, self.share);
+        Ok(())
+    }
+
+    /// Whether one more open duty fits, for `member` and for the company.
+    pub(crate) fn check_room(&self, member: &str) -> Result<()> {
+        self.may_hold(member)?;
+        if self.board.iter().filter(|x| x.open()).count() >= BOARD_MAX {
+            bail!("There are too many trips on the board");
+        }
         Ok(())
     }
 
@@ -388,12 +394,17 @@ impl Shared {
         }));
         let models: Vec<Model> = models
             .iter()
-            .map(|m| Model {
-                bus: short(&m.bus),
-                name: short(&m.name),
-                maker: short(&m.maker),
-                link: fleet::page(&m.link),
-                ..m.clone()
+            .map(|m| {
+                let bus = short(&m.bus);
+                let hidden = self.unnamed.iter().any(|u| u.eq_ignore_ascii_case(&bus));
+                let shown = |text: String| if hidden { String::new() } else { text };
+                Model {
+                    name: if hidden { "Bus".into() } else { short(&m.name) },
+                    maker: shown(short(&m.maker)),
+                    link: shown(fleet::page(&m.link)),
+                    bus,
+                    ..m.clone()
+                }
             })
             .collect();
         for b in &mut self.firm.buses {
@@ -721,6 +732,43 @@ mod tests {
         s.catch_up("2027-01-04").unwrap();
         assert_eq!((s.money, s.ledger.len()), after);
         assert_eq!(s.day, "2027-01-05");
+    }
+
+    #[test]
+    fn what_the_moderation_took_from_a_bus_does_not_come_back_with_the_week() {
+        let mut s = company();
+        let model = |bus: &str| Model {
+            bus: bus.into(),
+            name: "Rude".into(),
+            maker: "Rude".into(),
+            link: "https://a.b".into(),
+            ..Default::default()
+        };
+        s.firm.buses.push(Bus {
+            id: "b1".into(),
+            model: model("Vehicles/A/a.bus"),
+            ..Default::default()
+        });
+        s.unnamed.push("vehicles/a/a.bus".into());
+        let week = Act::OpenWeek {
+            home: MAP.into(),
+            lines: vec![LineFact {
+                line: "7".into(),
+                trips_day: 20,
+                ..Default::default()
+            }],
+            models: vec![model("Vehicles/A/a.bus"), model("b.bus")],
+        };
+        send(&mut s, "ann", DAY, week).unwrap();
+        assert_eq!(s.firm.buses[0].model.maker, "");
+        assert!(!s.firm.market.is_empty());
+        for m in s.firm.market.iter().map(|l| &l.model) {
+            let all = [&m.name[..], &m.maker, &m.link];
+            match m.bus.as_str() {
+                "b.bus" => assert_eq!(all, ["Rude", "Rude", "https://a.b"]),
+                _ => assert_eq!(all, ["Bus", "", ""]),
+            }
+        }
     }
 
     #[test]

@@ -38,6 +38,13 @@ test("only who has the secret moderates, and nobody without one", async () => {
   for (const [given, token] of [["Bearer other", "s3cret"], [null, "s3cret"], ["Bearer ", ""], ["Bearer undefined", undefined]]) assert.equal(await may(given, token), false);
 });
 
+test("the name, maker and page of a bus are taken from all of its kind, and stay away", () => {
+  const model = (bus) => ({ bus, name: "Rude", maker: "Rude", link: "https://a.b" });
+  const told = moderate({ ...town(), firm: { ...town().firm, buses: [{ id: "b1", model: model("Vehicles/A/a.bus") }], market: [{ model: model("vehicles/a/A.bus") }, { model: model("c.bus") }] } }, { do: "rename", bus: "b1" }, "ab12");
+  assert.deepEqual([...told.firm.buses, ...told.firm.market].map((x) => x.model.name + x.model.maker + x.model.link), ["Bus", "Bus", "RudeRudehttps://a.b"]);
+  assert.deepEqual(told.unnamed, ["vehicles/a/a.bus"]);
+});
+
 test("a message is taken down by its number alone", () => {
   const told = () => ({ ...town(), notes: [{ id: 3, by: "bob", text: "Rude" }, { id: 4, by: "ann", text: "Hello" }] });
   assert.deepEqual(moderate(told(), { do: "remove", note: 3 }).notes.map((n) => n.id), [4]);

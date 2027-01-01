@@ -82,6 +82,8 @@ pub struct Shared {
     /// A PNG in base64. It is long: only who asks for it is told it, and the rest its number.
     pub logo: String,
     pub logo_no: u64,
+    /// The bus files whose name, maker and page the service's people have taken away.
+    pub unnamed: Vec<String>,
     pub(crate) done: VecDeque<String>,
 }
 
@@ -390,6 +392,7 @@ impl Shared {
             about: self.about.clone(),
             color: self.color.clone(),
             logo: self.logo.clone(),
+            unnamed: self.unnamed.clone(),
             ..Default::default()
         })
     }
@@ -416,6 +419,7 @@ impl Shared {
         (s.firm, s.money, s.records) = (firm, file.money, file.records);
         (s.difficulty, s.target, s.share) = (file.difficulty, file.target, file.share);
         (s.about, s.color, s.logo) = (file.about, file.color, file.logo);
+        s.unnamed = file.unnamed;
         s.logo_no = u64::from(!s.logo.is_empty());
         Ok(s)
     }
