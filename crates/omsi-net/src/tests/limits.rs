@@ -229,6 +229,10 @@ fn a_players_name_does_not_begin_as_the_hosts_own_lines() {
     ] {
         assert_eq!(named(name), "");
     }
+    let speaker = |id, name: &str| admission::speaker(id, name.into());
+    assert_eq!(speaker(1, "Admin (private)"), "Admin (private)");
+    assert_eq!(speaker(7, "Admin (private)"), "player 7");
+    assert_eq!(speaker(7, "Anna"), "Anna");
     let mut host = host();
     let from = at([203, 0, 113, 5], 1000);
     say_hello(&mut host, from, "Admin (private)", 1);

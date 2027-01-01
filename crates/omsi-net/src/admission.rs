@@ -104,6 +104,17 @@ pub(crate) fn player_name(name: &str) -> String {
     name.to_string()
 }
 
+/// The name a chat line from player `id` is shown under; the host's is left as it is.
+pub(crate) fn speaker(id: u32, name: String) -> String {
+    if id == 1 {
+        return name;
+    }
+    match player_name(&name) {
+        n if n.is_empty() => format!("player {id}"),
+        n => n,
+    }
+}
+
 pub(crate) fn random_bytes<const N: usize>() -> [u8; N] {
     let mut out = [0u8; N];
     if SystemRandom::new().fill(&mut out).is_err() {

@@ -329,19 +329,14 @@ impl LanSession {
             }
             ("PAXACK", Role::Client) => self.on_pax_ack(&parts, from),
             ("SAY", Role::Client) => {
-                let (Some(id), mut name, text) = (
+                let (Some(id), name, text) = (
                     field(&parts, 1).parse::<u32>().ok(),
                     clean_text(field(&parts, 2), MAX_NAME),
                     clean_text(field(&parts, 3), MAX_CHAT),
                 ) else {
                     return;
                 };
-                if id != 1 {
-                    name = admission::player_name(&name);
-                    if name.is_empty() {
-                        name = format!("player {id}");
-                    }
-                }
+                let name = admission::speaker(id, name);
                 if !text.is_empty() {
                     log::info!("LAN chat <{name}> {text}");
                     self.events.push(LanEvent::Chat {
