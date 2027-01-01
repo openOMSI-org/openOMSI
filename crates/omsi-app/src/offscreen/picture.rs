@@ -242,7 +242,7 @@ impl Offscreen<'_> {
                 &settings.vehicle_smoke,
                 player_ref.is_some(),
             );
-            crate::traffic::signals::blue_lights(traffic.as_mut(), scene, daylight.night);
+            crate::traffic::signals::blue_lights(traffic.as_mut(), scene, camera, daylight.night);
             if omsi_cfg::flags::OMSI_FLASHLIGHT.is_set() {
                 lights::flashlight_ahead(scene, &camera);
             }

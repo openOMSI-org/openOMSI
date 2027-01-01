@@ -4,13 +4,21 @@ use super::*;
 
 #[derive(Default)]
 pub(crate) struct Signals {
+    /// Where the last picture was seen from.
+    pub(crate) eye: DVec3,
     beacons: omsi_scene::beacons::Beacons,
     sirens: omsi_audio::siren::Sirens,
 }
 
 /// After `lights::collect`.
-pub(crate) fn blue_lights(t: Option<&mut Traffic>, scene: &mut omsi_render::Scene, night: f32) {
+pub(crate) fn blue_lights(
+    t: Option<&mut Traffic>,
+    scene: &mut omsi_render::Scene,
+    cam: &omsi_render::Camera,
+    night: f32,
+) {
     let Some(t) = t else { return };
+    t.signals.eye = cam.position;
     let sim = &t.sim;
     let cars = (sim.police.on_duty())
         .filter_map(|(id, _)| Some((id, &sim.cars.iter().find(|c| c.id == id)?.vehicle)));

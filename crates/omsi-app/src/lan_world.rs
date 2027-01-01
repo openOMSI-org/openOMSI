@@ -1197,7 +1197,7 @@ impl Mirror {
             t.cars.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
         let passed = (render_ms - std::mem::replace(&mut m.drawn_at, render_ms)).max(0.0) / 1000.0;
         let mut work: Vec<(usize, u32, omsi_net::traffic_table::Pose)> = Vec::new();
-        t.sim.police.mirrored.clear();
+        let mut police: Vec<(u64, bool)> = Vec::new();
         for tid in table.ids() {
             let Some(&i) = index.get(&(tid.raw() as u64)) else {
                 continue;
@@ -1214,16 +1214,12 @@ impl Mirror {
             };
             if pose.at_station == ON_CALL {
                 // (its hazards on: it is there)
-                let drives = pose.blinker != 3;
-                let car = &mut t.sim.cars[i];
-                t.sim.police.mirrored.push((car.id, drives));
-                car.vehicle.set_var("TrafficPriority", drives as i32 as f32);
-                if !drives {
-                    car.vehicle.set_var("Folgetonhorn_timer", 0.0);
-                }
+                police.push((tid.raw() as u64, pose.blinker != 3));
             }
             work.push((i, tid.raw(), pose));
         }
+        let eye = t.signals.eye;
+        t.sim.police_from_host(police, eye);
         let mut shown: Vec<(usize, u32)> = Vec::new();
         for (i, id, c) in &work {
             let car = &mut t.cars[*i];
@@ -1282,9 +1278,13 @@ impl Mirror {
                             brake: c.brake,
                             lights: c.lights,
                             high_beam: false,
-                            at_station: c.at_station as i32,
+                            at_station: if c.at_station == ON_CALL {
+                                0
+                            } else {
+                                c.at_station as i32
+                            },
                             at_station_side: sides.get(i).copied().unwrap_or(0.0),
-                            priority_warning: c.at_station == ON_CALL && c.blinker != 3,
+                            priority_warning: t.sim.police.drives_to_call(*id as u64),
                             // (the host's buses' engines are not on the wire: running)
                             engine_off: false,
                         },

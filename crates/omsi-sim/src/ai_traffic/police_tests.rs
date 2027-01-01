@@ -180,3 +180,48 @@ fn a_car_that_runs_into_a_wreck_waits_for_the_police_as_well() {
     assert!(get(&t, hit).body.is_loose() && get(&t, other).body.is_loose());
     assert!(!get(&t, hit).gone, "kept until the police are done");
 }
+
+#[test]
+fn a_guest_is_told_of_its_own_call_only_and_shown_the_nearest_police() {
+    let f = Fixture::new();
+    let net = Network {
+        lanes: vec![street(DVec3::ZERO, 0.0, 400.0)],
+        ..Default::default()
+    };
+    let mut t = traffic(&f, net);
+    t.mirror = true;
+    t.police.available = true;
+    let cars: Vec<u64> = (0..5)
+        .map(|k| add_car(&mut t, &f, 0, 20.0 + 60.0 * k as f32, 7, None))
+        .collect();
+    let (other, ours) = (cars[0], cars[1]);
+    let var = |t: &TrafficSim, id, n: &str| get(t, id).vehicle.var(n).unwrap_or(0.0);
+    for &id in &cars {
+        let c = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+        c.vehicle.set_engine_var("TrafficPriority", 0.0);
+    }
+
+    t.police_from_host(vec![(other, true)], DVec3::ZERO);
+    assert!(!t.police.coming(), "somebody else's");
+    assert!(t.police.drives_to_call(other));
+    assert_eq!(var(&t, other, "TrafficPriority"), 1.0);
+
+    t.police_asked();
+    assert!(t.police.coming());
+    t.police_from_host(vec![(other, true), (ours, true)], DVec3::ZERO);
+    t.police_from_host(vec![(other, false), (ours, true)], DVec3::ZERO);
+    assert!(t.police.coming());
+    assert_eq!(var(&t, other, "TrafficPriority"), 0.0);
+    t.police_from_host(vec![(ours, false)], DVec3::ZERO);
+    assert!(!t.police.coming(), "it is there");
+
+    t.police_asked();
+    t.time += 20.0;
+    t.police_from_host(vec![], DVec3::ZERO);
+    assert!(!t.police.coming(), "the host sent none");
+
+    let all = cars.iter().rev().map(|&id| (id, true)).collect();
+    t.police_from_host(all, DVec3::ZERO);
+    let shown: Vec<u64> = t.police.on_duty().map(|c| c.0).collect();
+    assert_eq!(shown, cars[..3], "a few, the nearest");
+}
