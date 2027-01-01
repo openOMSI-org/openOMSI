@@ -20,6 +20,7 @@ const SILENT_MS = 5 * 60 * 1000; // the launcher pings every 2 minutes
 const MAX_BODY = 20_000;
 const MAX_MESSAGE = 1024;
 const MAX_LIVE = 8; // launchers of one account at a time
+const MAX_HELD = 64; // its connections, with those closed here whose other end has not closed yet
 
 const answer = (r) => (r.body ? Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } }) : new Response(null, { status: r.status }));
 
@@ -60,8 +61,8 @@ export class Book extends DurableObject {
   owner(token, steamId) {
     return this.#mine(token, async (id) => {
       if (!steamId) throw new Refused(400, "Steam did not confirm that this account owns OMSI 2.");
-      await this.friends.owned(id, steamId);
-      this.show([id, ...this.friends.friends(id)]);
+      const fresh = await this.friends.owned(id, steamId);
+      this.show(fresh ? [id, ...this.friends.friends(id)] : [id]);
     });
   }
 
@@ -94,12 +95,16 @@ export class Book extends DurableObject {
 
   async fetch(request) {
     const token = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
+    // (before `whose`: nothing may come between its answer and the new connection)
+    const hash = await sha256(token);
     const id = await this.friends.whose(token, Date.now());
     if (!id) return new Response(null, { status: 401 });
-    const open = this.ctx.getWebSockets(id).filter((ws) => ws.readyState === WebSocket.OPEN).sort((a, b) => b.deserializeAttachment().at - a.deserializeAttachment().at);
+    const held = this.ctx.getWebSockets(id);
+    if (held.length >= MAX_HELD) return new Response(null, { status: 429 });
+    const open = held.filter((ws) => ws.readyState === WebSocket.OPEN).sort((a, b) => b.deserializeAttachment().at - a.deserializeAttachment().at);
     for (const ws of open.slice(MAX_LIVE - 1)) this.end(ws, 1008);
     const [client, server] = Object.values(new WebSocketPair());
-    this.ctx.acceptWebSocket(server, [id, await sha256(token)]);
+    this.ctx.acceptWebSocket(server, [id, hash]);
     server.serializeAttachment({ id, at: Date.now(), status: statusOf(null) });
     this.show([id]);
     this.tell(id);
@@ -132,6 +137,8 @@ export class Book extends DurableObject {
   }
 
   webSocketMessage(ws, text) {
+    // (Cloudflare delivers what comes after `close` until the other end has closed as well)
+    if (ws.readyState !== WebSocket.OPEN) return;
     const was = ws.deserializeAttachment();
     if (typeof text !== "string" || text.length > MAX_MESSAGE || !this.talk.allow(was.id, Date.now())) return this.end(ws, 1008);
     try {
