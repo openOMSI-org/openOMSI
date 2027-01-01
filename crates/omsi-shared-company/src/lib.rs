@@ -100,6 +100,12 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
         ),
         "look" => me.ask(&arg::<String>(args, "id")?, None),
         "shifts" => duties::shifts(args),
+        "quick" => me.quick(
+            &arg::<String>(args, "id")?,
+            arg(args, "minutes")?,
+            arg(args, "now")?,
+        ),
+        "logo" => me.logo(&arg::<String>(args, "id")?),
         "on_duty" => me.on_duty(),
         "open_week" => me.open_week(&arg::<String>(args, "id")?, &arg::<String>(args, "map")?),
         "start_duty" => me.start_duty(
@@ -168,6 +174,16 @@ impl Player<'_> {
         let path = core::company::free_file(Path::new(folder), &name, SAVED);
         save(&path, &told["file"])?;
         Ok(json!(path.display().to_string()))
+    }
+
+    /// The company's picture as the base64 of a PNG, or nothing: the company itself only says
+    /// its number.
+    fn logo(&self, id: &str) -> Answer {
+        if !is_number(id) {
+            return Err("This is not an invitation to a company".into());
+        }
+        let told = done(self.post(&format!("/v1/companies/{id}"), &json!({ "logo": true }))?)?;
+        Ok(told["logo"].clone())
     }
 
     /// What concerns the player and their devices, not one company.

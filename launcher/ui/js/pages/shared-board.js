@@ -5,11 +5,12 @@ import { S, set, toast, useStore } from '../store.js';
 import { t, clockTime, language } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
-import { Button, Card, Empty, Field, Notice, Select, Spinner, Tag, Toggle, useConfirm } from '../ui.js';
+import { Button, Card, Dialog, Empty, Field, Notice, Select, Spinner, Tag, Toggle, useConfirm } from '../ui.js';
 import { busFile, busName, choose, curBus, loadDepot, mapName, start } from '../data.js';
 import { BusPicker } from './bus-picker.js';
 import { LineSign, LENGTHS, cash, drive, takeKept } from './career.js';
-import { boardRows, busesAtHome, daysAfter, openDuties, roleMay, roomMaps, weekdayOf } from '../shared-company-model.js';
+import { LastNote, Logbook, Missing } from './shared-logbook.js';
+import { boardRows, busesAtHome, daysAfter, offeredDuties, openDuties, roleMay, roomMaps, weekdayOf } from '../shared-company-model.js';
 
 const DAYS_SHOWN = 15;
 const STATES = { reserved: ['Reserved'], driving: ['On the road', 'warn'], done: ['Driven', 'ok'], missed: ['Missed', 'danger'] };
@@ -85,12 +86,45 @@ function Together({ told }) {
   </${Card}>`;
 }
 
+const QUICK = ['10', '20', '30', '45'];
+
+/** "I have 20 minutes": what is free, leaves next and is over by then. `onDrive` takes it and sets out. */
+function Quick({ told, disabled, onDrive, onClose }) {
+  const [minutes, setMinutes] = useState('20');
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    let here = true;
+    const now = new Date();
+    setFound(null);
+    call('shared_company_quick', { id: told.id, minutes: Number(minutes), now: now.getHours() * 3600 + now.getMinutes() * 60 }).then((f) => here && setFound(f), (e) => here && (setFound([]), toast(t(e.message), 'error')));
+    return () => (here = false);
+  }, [minutes]);
+  return html`<${Dialog} title="I have a little time" onClose=${onClose}><div class="stack">
+    <${Select} raw value=${minutes} options=${QUICK.map((n) => [n, t('{n} minutes', { n })])} onChange=${setMinutes} aria=${t('Time')} />
+    ${!found ? html`<${Spinner} />` : !found.length ? html`<${Empty} icon="calendar" text="No free trip of the company is that short today." />` : html`<div class="list" style="margin:0 -8px">${found.map((shift) => html`<${Trip} key=${`${shift.map}|${shift.tour}|${shift.first}`} shift=${shift}>
+      <span class="muted small">${mapName(shift.map)}</span>
+      <${Button} small kind="primary" icon="play" label="Drive" disabled=${disabled} onClick=${() => onDrive(shift)} />
+    </${Trip}>`)}</div>`}
+  </div></${Dialog}>`;
+}
+
+/** Shifts whose drivers cannot drive them. */
+function Offered({ told, act }) {
+  const duties = offeredDuties(told.company.board, told.me);
+  if (!duties.length) return null;
+  return html`<${Card} title="Who takes these shifts?" hint="Their drivers cannot drive them."><div class="list" style="margin:0 -8px">${duties.map((d) => html`<${Trip} key=${d.id} shift=${d.shift}>
+    <${Tag}>${dayName(d.date)}</${Tag}><b class="ellipsis">${nameOf(told, d.member)}</b>
+    <${Button} small kind="primary" label="Take it over" onClick=${() => act({ do: 'take_over', duty: d.id })} />
+  </${Trip}>`)}</div></${Card}>`;
+}
+
 function Mine({ told, act, onTold }) {
   const s = useStore();
   const [on, setOn] = useState(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   const [wanted, setWanted] = useState(null);
+  const [quick, setQuick] = useState(false);
   const [ask, question] = useConfirm();
   const running = s.poll.instances?.length > 0;
   useEffect(() => {
@@ -123,11 +157,21 @@ function Mine({ told, act, onTold }) {
   // (the shift on the road keeps its bus)
   const out = duties.find((d) => d.state === 'driving');
   const bus = out ? out.bus : free.some((b) => b.id === wanted) || wanted === '' ? wanted : free[0]?.id || '';
+  const driveNow = async (shift) => {
+    if (!bus && !curBus()) return toast(t('Choose a bus'), 'error');
+    const now = await act({ do: 'take_duty', member: told.me, date: told.today, shift });
+    const taken = now?.company?.board.find((d) => d.member === told.me && d.state === 'reserved' && d.date === told.today && d.shift.map === shift.map && d.shift.tour === shift.tour && d.shift.first === shift.first);
+    if (!taken) return;
+    setQuick(false);
+    await go(taken);
+  };
   const title = (b) => [b.model.name, records?.[b.id]?.number].filter(Boolean).join(' | ');
-  return html`<${Card} title="Your shifts" actions=${duties.length > 0 && html`
+  const chosen = firm.buses.find((b) => b.id === bus);
+  return html`<${Card} title="Your shifts" actions=${html`${!out && firm.contracts.length > 0 && html`<${Button} small icon="clock" label="I have a little time" disabled=${busy || running || !s.vehicles} onClick=${() => setQuick(true)} />`}${duties.length > 0 && html`
       ${!out && free.length > 0 && html`<${Select} raw value=${bus} aria=${t('Bus')} options=${[...free.map((b) => [b.id, title(b)]), ['', t('A bus of my own')]]} onChange=${setWanted} />`}
-      ${!bus && html`<${Button} small icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>`}`}>
-    ${duties.length > 0 && missing.length > 0 && html`<p class="muted small">${t('Buses of the company you have not installed: {names}', { names: [...new Set(missing.map((b) => b.model.name))].join(', ') })}</p>`}
+      ${!bus && html`<${Button} small icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>`}
+      ${chosen && html`<${Logbook} told=${told} act=${act} bus=${chosen.id} name=${title(chosen)} />`}`}`}>
+    ${duties.length > 0 && html`${chosen && html`<${LastNote} told=${told} bus=${chosen.id} />`}<${Missing} buses=${missing} />`}
     ${!duties.length ? html`<${Empty} icon="calendar" text="Nothing planned. Take a trip on the board below." />` : html`<div class="list" style="margin:0 -8px">${duties.map((d) => {
       const driven = on?.company === told.id && on.duty === d.id ? on.driven : 0;
       return html`<${Trip} key=${d.id} shift=${d.shift}>
@@ -137,10 +181,14 @@ function Mine({ told, act, onTold }) {
         ${driven > 0 && html`<${Button} small kind="primary" icon="check" label="End the shift" title="The company and you are paid for the trips you have driven" disabled=${busy || running} onClick=${once(async () => onTold(await call('shared_company_end_duty')))} />`}
         ${driven < d.shift.trips && html`<${Button} small kind=${driven ? '' : 'primary'} icon="play" label=${d.state === 'driving' ? 'Drive on' : 'Drive'} disabled=${busy || running || !s.vehicles} onClick=${once(() => go(d))} />
           <${Button} small icon="users" label="With the others" title="In the company's room on this map. The clock is that of whoever opened it." disabled=${busy || running || !s.vehicles} onClick=${once(() => go(d, true))} />`}
+        ${d.offered && html`<${Tag} kind="warn">${t('Looking for somebody else')}</${Tag}>`}
+        ${d.state === 'reserved' && told.company.members.length > 1 && html`<${Button} small kind="ghost" label=${d.offered ? 'I can drive it after all' : 'I cannot drive this one'} title="The others are asked who takes it. It stays yours until somebody does." onClick=${() => act({ do: 'offer_duty', duty: d.id, on: !d.offered })} />`}
+        <${Button} small kind="ghost" icon="refresh" label=${d.weekly ? 'No longer each week' : 'Each week'} title=${d.weekly ? 'What is on the board already stays there.' : 'The same shift on this day of every week, two weeks ahead'} onClick=${() => act(d.weekly ? { do: 'end_weekly', weekly: d.weekly } : { do: 'each_week', duty: d.id })} />
         ${!driven && html`<${Button} small kind="ghost" label="Put the shift back" disabled=${busy || running} onClick=${() => act({ do: 'drop_duty', duty: d.id })} />`}
       </${Trip}>`;
     })}</div>`}
     ${picking && html`<${BusPicker} onTake=${choose} onClose=${() => setPicking(false)} />`}
+    ${quick && html`<${Quick} told=${told} disabled=${busy} onDrive=${(shift) => once(() => driveNow(shift))()} onClose=${() => setQuick(false)} />`}
     ${question}
   </${Card}>`;
 }
@@ -204,6 +252,7 @@ function Free({ told, act }) {
 export const Board = ({ told, act, onTold, role }) => html`<div class="stack">
   <${Together} told=${told} />
     <${Mine} told=${told} act=${act} onTold=${onTold} />
+  <${Offered} told=${told} act=${act} />
   <${Plan} told=${told} act=${act} role=${role} />
   <${Free} told=${told} act=${act} />
 </div>`;
