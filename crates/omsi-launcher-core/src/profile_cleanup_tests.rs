@@ -215,6 +215,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
         ("audio_headphones", json!("off")),
         ("ai_cyclists", json!(false)),
         ("cold_breath", json!(false)),
+        ("fallen_leaves", json!(false)),
         ("pigeons", json!(false)),
     ] {
         assert_eq!(phone[k], x, "{k}");
@@ -253,6 +254,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "audio_headphones",
             "ai_cyclists",
             "cold_breath",
+            "fallen_leaves",
             "pigeons",
         ]
         .contains(&k.as_str())

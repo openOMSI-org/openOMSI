@@ -11,9 +11,13 @@ pub const STREAM_TILE_LIMIT: usize = 192;
 /// Until entity-aware unloading can retire old lane indices, bound total
 /// populated tiles instead of accumulating the entire map indefinitely.
 pub const MAX_POPULATED_TILES: usize = 512;
+/// The most tiles added to a populated world at once. The simulation stands still while they
+/// are linked to the map, and a town's worth at a time left the players on a map without
+/// roads for a minute.
+pub const POPULATED_BATCH: usize = 8;
 pub const STREAM_NEIGHBOR_RADIUS: i32 = 2;
 
-/// Request only unloaded tiles, keeping the player's prioritized order and
+/// Request the next few unloaded tiles, keeping the player's prioritized order and
 /// the global retained-memory budget. A stopped worker must never silently
 /// receive more lanes than the CPU world can retain.
 pub fn populated_new_tiles(
@@ -27,7 +31,7 @@ pub fn populated_new_tiles(
         .iter()
         .copied()
         .filter(|key| !loaded.contains(key) && selected.insert(*key))
-        .take(budget)
+        .take(budget.min(POPULATED_BATCH))
         .collect()
 }
 
@@ -271,14 +275,10 @@ impl StreamWorker {
                     }
                     let surfaces = world.install_spline_ground_surfaces(&keys);
                     let collisions = if populated {
-                        // Both functions REPLACE a complete map-wide list.
-                        // Rebuild from the cumulative keys, never from just
-                        // the incremental request, or old waiting places and
-                        // collision obstacles would disappear mid-session.
-                        let all: Vec<_> = retained.iter().copied().collect();
-                        world.install_stop_lists(&all);
-                        let all_lanes = world.network_for_tiles(&all);
-                        world.install_static_box_collisions(&all, &all_lanes.lanes)
+                        // Added to what is there: old waiting places and collision
+                        // obstacles stay, and their tiles are not read again.
+                        world.add_stop_lists(&keys);
+                        world.add_static_box_collisions(&keys, &signals.network.lanes)
                     } else {
                         world.install_stop_lists(&keys);
                         let collision =

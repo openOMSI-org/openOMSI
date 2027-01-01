@@ -165,6 +165,11 @@ impl TrafficSim {
         omsi_cfg::add_seconds(&mut self.time, &mut self.time_rest, dt);
         self.day_time += dt as f64 * self.time_scale;
         self.last_dt = dt;
+        self.since_player_at_stop = if self.player_at_stop {
+            0.0
+        } else {
+            self.since_player_at_stop + dt
+        };
         self.held_at_red = 0;
         self.player_turn = player_turn_of(self.player_turn, self.player, player, dt);
         self.player = player;
@@ -1123,7 +1128,7 @@ impl TrafficSim {
             })
         };
         let yield_at = match &junction {
-            Some(jn) => self.junction_stop(
+            Some(jn) => self.junctions_stop(
                 i,
                 jn,
                 &way,

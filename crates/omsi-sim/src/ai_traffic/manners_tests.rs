@@ -857,6 +857,65 @@ fn a_car_squeezes_slowly_past_a_lan_players_standing_bus() {
     );
 }
 
+/// How far one of `cars` cars standing nose to tail rolls back within 40 s behind the player's
+/// bus standing on a road with one lane, `heading` degrees to it, the first `served` of them
+/// serving its stop.
+fn rolls_back_behind(cars: usize, heading: f64, served: f32) -> f32 {
+    let mut f = Fixture::new();
+    // (a car's own size: without one it is taken to be as long as a bus)
+    let small = f.dir.join("small.bus");
+    let text = "[model]\nmodel.cfg\n[mass]\n1.2\n[boundingbox]\n1.7\n4.4\n1.5\n0\n0\n0.75\n";
+    std::fs::write(&small, text).unwrap();
+    f.ty = std::sync::Arc::new(crate::vehicle::VehicleType::load_ai(&f.dir, &small).unwrap());
+    let mut t = traffic(&f, vec![street(DVec3::ZERO, 0.0, 1500.0)]);
+    let ids: Vec<u64> = (0..cars)
+        .map(|k| {
+            add_car(
+                &mut t,
+                &f,
+                0,
+                91.0 - 5.5 * k as f32,
+                0x7d1 + k as u64,
+                Some(0.0),
+            )
+        })
+        .collect();
+    let bus = player_at(100.0, 0.0, 6.0);
+    let bus = (bus.0, heading, bus.2, bus.3, bus.4);
+    let mut furthest = vec![f32::MIN; cars];
+    let mut back = 0.0f32;
+    for k in 0..(40.0 / DT) as usize {
+        t.player_at_stop = (k as f32) * DT < served;
+        t.tick(DT, Some(bus));
+        for (id, far) in ids.iter().zip(&mut furthest) {
+            let s = get(&t, *id).unwrap().state.s;
+            *far = far.max(s);
+            back = back.max(*far - s);
+        }
+    }
+    back
+}
+
+/// Close up behind the player's bus a car makes itself room with a short reverse to get past,
+/// but not while the bus serves its stop, nor while it waits to pull out with the doors shut:
+/// it goes on by itself.
+#[test]
+fn nobody_backs_up_behind_the_players_bus_at_its_stop() {
+    for (cars, heading) in [(1, 0.0), (2, 0.0), (3, 0.0), (1, 180.0)] {
+        for served in [40.0, 25.0] {
+            let back = rolls_back_behind(cars, heading, served);
+            assert!(
+                back < 0.05,
+                "{cars} cars: rolled back {back:.1} m, {served} s at the stop"
+            );
+        }
+    }
+    for served in [0.0, 5.0] {
+        let stuck = rolls_back_behind(1, 0.0, served);
+        assert!(stuck > 1.0, "a blocked road: {stuck:.1} m");
+    }
+}
+
 /// Another player's bus that indicates out of its stop is let out like one's own, and passed
 /// when it does not indicate or stays for good.
 #[test]

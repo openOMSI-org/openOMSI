@@ -311,6 +311,8 @@ impl World {
             ground_wet,
             water_mat,
             tree_mesh,
+            leaves_mat: crate::fallen_leaves::is_fall()
+                .then(|| crate::fallen_leaves::leaves_material(renderer, scene)),
         });
     }
 

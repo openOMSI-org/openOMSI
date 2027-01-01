@@ -8,7 +8,7 @@ mod words;
 
 pub use omsi_options::{OmsiOptions, omsi_options, option_presets};
 pub use words::{
-    autosave, graphics_mode, head_tracking_source, head_tracking_value, light_mode,
+    autosave, fireworks, graphics_mode, head_tracking_source, head_tracking_value, light_mode,
     perf_overlay_mode, puddles, resolution_text, shadow_distance, triple_layout, upscaler_word,
     vehicle_smoke,
 };
@@ -257,6 +257,7 @@ fn phone_defaults() -> [(&'static str, Value); 17] {
     [
         ("ai_cyclists", json!(false)),
         ("cold_breath", json!(false)),
+        ("fallen_leaves", json!(false)),
         ("pigeons", json!(false)),
         ("anisotropy", json!(4)),
         ("ssao", json!(false)),

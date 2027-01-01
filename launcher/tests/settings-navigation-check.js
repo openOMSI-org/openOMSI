@@ -8,10 +8,11 @@ const assert = (ok, message) => { if (!ok) throw new Error(message); };
 export async function run(root) {
   const originalTauri = window.__TAURI__;
   const originalState = { ...S };
-  const storageKeys = ['settings-tab', 'settings-favourites', 'settings-section-graphics'];
+  const storageKeys = ['settings-tab', 'settings-favourites', 'settings-section-graphics', 'settings-graphics-view'];
   const originalStorage = storageKeys.map((key) => [key, localStorage.getItem(key)]);
   const report = [];
   const commands = [];
+  let dlss = { installed: false, supported: false };
   let saved = await (await fetch('./fixtures/settings_get.json')).json();
   saved = { ...saved, graphics: 'enhanced', ray_tracing: false, fullscreen: false, temporal_upscalers: ['dlss'], upscaler: 'default' };
   const profiles = { 'City drive': { shadows: false, fullscreen: true, msaa: 2 } };
@@ -23,7 +24,12 @@ export async function run(root) {
     if (cmd === 'graphics_profile_save') { profiles[args.name] = { msaa: saved.msaa }; return args.name; }
     if (cmd === 'graphics_profile_delete') { delete profiles[args.name]; return true; }
     if (cmd === 'graphics_presets') return [];
-    if (cmd === 'nvidia_dlss_status') return { installed: false, supported: false };
+    if (cmd === 'graphics_levels') return [
+      { id: 'shadows', label: 'Sun shadows', help: 'Shadow help', steps: [{ name: 'Off', settings: { shadows: false } }, { name: 'Low', settings: { shadows: true, shadow_size: 1024, shadow_distance: 'normal' } }] },
+      { id: 'scenery', label: 'Scenery detail', help: 'Scenery help', also: { max_obj_dist: ['auto', '900'] }, steps: [{ name: 'Medium', settings: { min_obj_size: 0.013, max_obj_dist: 'auto' } }, { name: 'Very high', settings: { min_obj_size: 0.005, max_obj_dist: '1500' } }] },
+      ...(args.mode === 'enhanced' ? [{ id: 'lighting', label: 'Lighting', help: 'Light help', steps: [{ name: 'Low', settings: { light_glow: false } }] }] : []),
+    ];
+    if (command === 'nvidia_dlss_status') return dlss;
     if (cmd === 'optimise_status') return {};
     if (cmd === 'radio_stations') return [];
     if (cmd === 'translations') return {};
@@ -34,6 +40,7 @@ export async function run(root) {
     remember('settings-tab', 'graphics');
     remember('settings-favourites', '[]');
     remember('settings-section-graphics', 'display');
+    remember('settings-graphics-view', 'simple');
     const { SettingsPage } = await import('../ui/js/pages/settings.js');
     const { SETTINGS_TABS } = await import('../ui/js/pages/settings-schema.js');
     const layoutRow = { type: 'custom', id: 'launcher_layout' };
@@ -54,6 +61,48 @@ export async function run(root) {
       await sleep(80);
     };
     await mount();
+    assert(!root.querySelector('.settings-subtabs'), 'The short graphics page has no topic strip');
+    assert(root.querySelector('[data-setting-key="shadows"]'), 'The short graphics page must show the shadow levels');
+    assert(root.querySelector('[data-setting-key="lighting"]'), 'Light is a level in Enhanced');
+    const unexplained = [...root.querySelectorAll('.settings-entry.control')].filter((row) => row.querySelector('.settings-inline-help')?.textContent.includes('No additional description'));
+    assert(!unexplained.length, 'Options without a help text on the short page: ' + unexplained.map((row) => row.dataset.settingKey).join(', '));
+    const body = root.querySelector('.settings-body');
+    const panel = root.querySelector('#settings-description');
+    if (panel.offsetHeight) {
+      body.scrollTop = body.scrollHeight;
+      assert(panel.getBoundingClientRect().bottom > body.getBoundingClientRect().top + 40, 'The help must stay in view at the bottom of the page');
+      body.scrollTop = 0;
+    }
+    assert(!root.querySelector('[data-setting-key="led_mips"]'), 'Fine tuning stays off the short graphics page');
+    assert(root.querySelectorAll('.settings-entry.control').length <= 24, 'The short graphics page must stay short');
+    const dlssRow = () => root.querySelector('[data-setting-key="nvidia_dlss_install"]');
+    assert(!dlssRow()?.offsetHeight, 'No empty DLSS row without an RTX card');
+    render(null, root);
+    dlss = { installed: false, supported: true };
+    saved = { ...saved, min_obj_size: 0.013, max_obj_dist: '900' };
+    await mount();
+    assert(dlssRow().offsetHeight && dlssRow().previousElementSibling.dataset.settingKey === 'upscaler', 'The DLSS files are offered under Upscaling');
+    assert(!dlssRow().querySelector('input'), 'The terms open with the button');
+    dlssRow().querySelector('button').click();
+    await sleep(80);
+    assert(dlssRow().querySelector('input[type="checkbox"]'), 'The terms must be accepted before the download');
+    const scenery = () => root.querySelector('[data-setting-key="scenery"]').textContent;
+    assert(scenery().includes('Medium') && !scenery().includes('Custom'), "A phone's 900 m is still Medium");
+    assert(!scenery().includes('Heavy'), 'Medium scenery is not heavy');
+    render(null, root);
+    dlss = { installed: true, supported: true };
+    saved = { ...saved, min_obj_size: 0.005, max_obj_dist: '1500' };
+    await mount();
+    assert(scenery().includes('Very high') && scenery().includes('Heavy'), 'A costly level is marked as its single options are');
+    assert(!dlssRow()?.offsetHeight, 'Nothing to install once DLSS is there');
+    await click('[data-setting-key="shadows"] .settings-help');
+    assert(root.querySelector('#settings-description p').textContent === 'Shadow help', 'A level explains itself');
+    root.querySelector('.settings-advanced button').click();
+    await sleep(80);
+    assert(root.querySelector('[data-settings-group="display"].on'), 'Advanced graphics opens the topic used last');
+    render(null, root); mounted = false;
+    await mount();
+    report.push('PASS short graphics page with levels, and the advanced page remembered');
     assert(root.querySelector('.settings-categories'), 'Settings need persistent category navigation');
     assert(root.querySelector('[data-settings-group="display"]'), 'Display must be a short subpage');
     assert(root.querySelector('[data-settings-group="profiles"]'), 'Graphics profiles must remain directly visible');

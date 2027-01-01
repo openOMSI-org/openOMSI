@@ -274,7 +274,7 @@ impl Renderer {
             &v.requested,
             v.cull_key,
         );
-        if self.device.poll(wgpu::PollType::Poll).is_err() {
+        if poll_gpu(&self.device, wgpu::PollType::Poll).is_err() {
             return Vec::new();
         }
         // (a result submitted for another view is stale whatever the materials are)

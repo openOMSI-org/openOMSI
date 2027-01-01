@@ -2,15 +2,16 @@
 //! meshes (the player's collision world, `TrafficSim::occluders`) instead of driving
 //! through them.
 //!
-//! Every quarter of a second a car looks along its way: the body is driven ahead along the
-//! way by its own steering (`AiBody::predict` - the rate-limited wheel and the pure pursuit
-//! that cuts a bend, not the way's centre line), each pose a box from 15 cm over the road
-//! (the road surface and the kerbs are no walls) up to the vehicle's roof, the sections of an
-//! articulated bus or a trailer each about its own coupling (`Shape::follow`, the joint
-//! stopping at its `[coupling_front_character]` angle) rather than one long box that swings
-//! its tail wide. The first pose that touches something is the distance to contact, and the
-//! car stops short of it (`STOP_SHORT`), braking for it as for a line - before the thing,
-//! not against it.
+//! A car looks along its way every quarter of a second, or, where the last look found it free,
+//! once most of that is driven or the way has changed (`TrafficSim::still_free`): the body is
+//! driven ahead along the way by its own steering (`AiBody::predict` - the rate-limited wheel
+//! and the pure pursuit that cuts a bend, not the way's centre line), each pose a box from
+//! 15 cm over the road (the road surface and the kerbs are no walls) up to the vehicle's roof,
+//! the sections of an articulated bus or a trailer each about its own coupling
+//! (`Shape::follow`, the joint stopping at its `[coupling_front_character]` angle) rather than
+//! one long box that swings its tail wide. The first pose that touches something is the
+//! distance to contact, and the car stops short of it (`STOP_SHORT`), braking for it as for a
+//! line - before the thing, not against it.
 //!
 //! A contact at the side (a corner of the body meeting a post, a house's corner on a tight
 //! turn) is first steered round: the way is nudged within the lane by 0.35, 0.6 or 0.2 m
@@ -31,12 +32,16 @@
 //! What its way runs through right behind that thing (a fence laid piece by piece) goes
 //! with it, not one wait per piece.
 
+use std::sync::{Arc, Weak};
+
 use super::*;
 use crate::collision::CollisionWorld;
 use crate::vehicle::TrailerPart;
 
 /// Seconds between two looks along the way.
 pub const LOOK_EVERY: f32 = 0.25;
+/// How far a place on the way may move and the way still count as the same (m).
+const SAME_WAY: f64 = 0.1;
 /// The checked box starts this far over the road (m): kerbs, drains and the road's own
 /// surface are no walls.
 pub const ROAD_CLEAR: f64 = 0.15;
@@ -384,6 +389,124 @@ pub fn first_contact(
     hit
 }
 
+/// How far a body on a straight way may be off it (m) for `keeps_clear`.
+const STRAIGHT: f64 = 0.15;
+/// ... how far beyond the look (m): a driver steers for a point up to this far ahead.
+const STEERS_FOR: f32 = 18.0;
+/// ... and the room beside it that must be free (m).
+const ROOM_BESIDE: f64 = 0.5;
+
+/// Does the body plainly touch none of `obstacles` within `distance` metres: a straight way,
+/// the body in line with it and nothing beside the lane near enough? What most looks find,
+/// without driving the body ahead (`first_contact`, which has the last word where this is
+/// false).
+fn keeps_clear(
+    body: &AiBody,
+    shape: &Shape,
+    way: &dyn Fn(f32) -> DVec3,
+    distance: f32,
+    obstacles: &[Obb],
+) -> bool {
+    if obstacles.is_empty() {
+        return true;
+    }
+    if !shape.sections.is_empty() {
+        return false;
+    }
+    let origin = body.position.truncate();
+    let aim = distance + STEERS_FOR;
+    let along = (way(aim).truncate() - origin).normalize_or_zero();
+    if along == DVec2::ZERO || !body.drives_along(along) {
+        return false;
+    }
+    let steps = (aim / 5.0).ceil() as usize;
+    if (0..steps).any(|k| {
+        let p = way(aim * k as f32 / steps as f32).truncate();
+        (p - origin).perp_dot(along).abs() > STRAIGHT
+    }) {
+        return false;
+    }
+    // (the last step ahead may end a metre past `distance`)
+    let (from, to) = (-shape.rear - 1.0, distance as f64 + shape.front + 3.0);
+    let lane = Obb {
+        center: origin + along * ((from + to) * 0.5),
+        half: DVec2::new(shape.half_width + ROOM_BESIDE, (to - from) * 0.5),
+        heading: along.x.atan2(along.y),
+        ..Obb::point(DVec3::ZERO, 0.0)
+    };
+    obstacles.iter().all(|o| !lane.overlaps_plan(o))
+}
+
+/// How far a body that starts on its way comes off it as it is driven ahead (m): it cuts
+/// corners a little (`what_is_out_of_reach_changes_no_look`).
+const OFF_WAY: f64 = 1.75;
+/// ... and how far off it (m) and turned from it (cosine) it may be to count as on it.
+const ON_WAY: (f64, f64) = (0.3, 0.98);
+
+/// The `obstacles` a body on its way can touch within `distance` metres, and how far ahead
+/// the last of them is: what stands further from the way than the body is long is out of
+/// reach however the body is turned, and behind the last one there is nothing to look for.
+/// `first_contact` finds the same with these as with all of them.
+fn in_reach(
+    body: &AiBody,
+    shape: &Shape,
+    way: &dyn Fn(f32) -> DVec3,
+    distance: f32,
+    obstacles: &[Obb],
+) -> (Vec<Obb>, f32) {
+    // (the body's reference point is not where the way is counted from)
+    let origin = body.position.truncate();
+    let zero = way(0.0).truncate();
+    let lead = (origin - zero).dot((way(1.0).truncate() - zero).normalize_or_zero()) as f32;
+    let start = way(lead).truncate();
+    let along = (way(lead + 1.0).truncate() - start).normalize_or_zero();
+    if !shape.sections.is_empty()
+        || (origin - start).length() > ON_WAY.0
+        || !body.heads_along(along, ON_WAY.1)
+    {
+        return (obstacles.to_vec(), distance);
+    }
+    // (every point of the way is within half a `SAMPLE` of one looked at)
+    const SAMPLE: f32 = 2.0;
+    let reach = shape.front.max(shape.rear).hypot(shape.half_width) + OFF_WAY;
+    let reach = reach + 0.5 * f64::from(SAMPLE);
+    let samples = (distance / SAMPLE).ceil() as usize + 1;
+    let way: Vec<DVec2> = (0..=samples)
+        .map(|k| way(lead + k as f32 * SAMPLE).truncate())
+        .collect();
+    let mut last = 0;
+    let near = obstacles
+        .iter()
+        .filter(|o| {
+            let [right, ahead] = o.axes();
+            let at = way.iter().rposition(|&p| {
+                let d = p - o.center;
+                let d = DVec2::new(d.dot(right), d.dot(ahead)).abs() - o.half;
+                d.max(DVec2::ZERO).length_squared() <= reach * reach
+            });
+            last = last.max(at.unwrap_or(0));
+            at.is_some()
+        })
+        .copied()
+        .collect();
+    // (the body lags behind its place on the way where it cuts a corner)
+    let far = last as f32 * SAMPLE + reach as f32;
+    (near, far.min(distance))
+}
+
+/// What a look found free: from there on the car need not look again until it has driven most
+/// of it (`TrafficSim::still_free`).
+#[derive(Debug, Clone)]
+struct Free {
+    /// Its odometer at the end of it.
+    until: f32,
+    /// Two places on the way then, by the odometer: a turn chosen since, a change of lane or
+    /// a pull to the side moves them.
+    way: [(f32, DVec3); 2],
+    /// The scenery looked at: another tile makes it anew. (weak: its address is not used again)
+    scenery: Weak<CollisionWorld>,
+}
+
 /// One car's watch over the scenery (see the module).
 #[derive(Debug, Clone, Default)]
 pub struct SceneryGuard {
@@ -392,6 +515,8 @@ pub struct SceneryGuard {
     pub shape: Shape,
     /// When the next look is due (sim time, s).
     pub next_look: f32,
+    /// What the last look found free (None: something was in the way or beside it).
+    free: Option<Free>,
     /// Where it would touch: its odometer at that pose, and what it would touch.
     pub contact: Option<(f32, Obb)>,
     /// Seconds it has stood for that.
@@ -550,7 +675,11 @@ impl TrafficSim {
             self.give_up(i, g, "could not steer free of");
         }
         if self.time >= self.cars[i].guard.next_look {
-            self.look_at_scenery(i, &world, ts);
+            if self.still_free(i, &world) {
+                self.cars[i].guard.next_look = self.time + LOOK_EVERY;
+            } else {
+                self.look_at_scenery(i, &world, ts);
+            }
         }
         let car = &mut self.cars[i];
         if car
@@ -668,9 +797,30 @@ impl TrafficSim {
         }
     }
 
+    /// Is what car `i`'s last look found free still ahead of it, and enough to stop in?
+    fn still_free(&self, i: usize, world: &Arc<CollisionWorld>) -> bool {
+        let car = &self.cars[i];
+        let (st, guard) = (&car.state, &car.guard);
+        let Some(free) = &guard.free else {
+            return false;
+        };
+        if free.until - st.odometer < scenery_needed(st)
+            || guard.nudge_until.is_some()
+            || guard.recover > 0.0
+            || car.body.loose
+            || free.scenery.as_ptr() != Arc::as_ptr(world)
+        {
+            return false;
+        }
+        let way = st.way(&self.net);
+        free.way
+            .iter()
+            .all(|&(at, p)| (way.point(at - st.odometer) - p).length() < SAME_WAY)
+    }
+
     /// A look along car `i`'s way (see the module): the scenery near it, where the body
     /// would first touch it, and a nudge round it where it touches at the side.
-    fn look_at_scenery(&mut self, i: usize, world: &CollisionWorld, ts: &TickScene) {
+    fn look_at_scenery(&mut self, i: usize, world: &Arc<CollisionWorld>, ts: &TickScene) {
         let near = self.scenery_near_way(i, world, scenery_reach(&self.cars[i].state));
         let net = &self.net;
         let car = &self.cars[i];
@@ -679,17 +829,16 @@ impl TrafficSim {
         let (shape, poses) = Shape::of(&car.vehicle, (st.front, st.rear, car.half_width), road_z);
         let reach = scenery_reach(st);
         let way = st.way(net);
-        let hit = first_contact(
-            &car.body,
-            &shape,
-            &poses,
-            &|d| way.point(d),
-            road_z,
-            st.speed,
-            reach,
-            &near,
-            true,
-        );
+        let way = |d: f32| way.point(d);
+        let clear = keeps_clear(&car.body, &shape, &way, reach, &near);
+        let hit = (!clear)
+            .then(|| {
+                let (near, reach) = in_reach(&car.body, &shape, &way, reach, &near);
+                first_contact(
+                    &car.body, &shape, &poses, &way, road_z, st.speed, reach, &near, true,
+                )
+            })
+            .flatten();
         // round it at the side, if a nudge within the lane clears it and everybody else -
         // or away from what a corner touches already
         let beside_now = || {
@@ -699,14 +848,20 @@ impl TrafficSim {
         };
         let side = hit
             .filter(|h| h.side)
-            .or_else(|| hit.is_none().then(beside_now).flatten());
+            .or_else(|| (!clear && hit.is_none()).then(beside_now).flatten());
         let nudge = side.and_then(|h| self.nudge_round(i, &h, &shape, &poses, &near, ts));
+        let free = side.or(hit).is_none().then(|| Free {
+            until: st.odometer + reach,
+            way: [0.5, 1.0].map(|part| (st.odometer + part * reach, way(part * reach))),
+            scenery: Arc::downgrade(world),
+        });
         let was = self.cars[i].guard.contact.is_some();
         let car = &mut self.cars[i];
         car.guard.next_look = self.time + LOOK_EVERY;
         car.guard.near = near;
         car.guard.shape = shape;
         car.guard.contact = None;
+        car.guard.free = free;
         match (side.or(hit), nudge) {
             (Some(h), Some((to, ramp))) => {
                 car.state.nudge_to(to, ramp);
@@ -893,6 +1048,13 @@ impl TrafficSim {
 pub(super) fn scenery_reach(st: &AiState) -> f32 {
     let v = st.speed.max(0.0);
     (v * v / (2.0 * st.decel.max(1.0)) + 1.5 * v + 8.0).clamp(10.0, 60.0)
+}
+
+/// How much of the way must be known to be free (m): what `scenery_reach` looks at, less half
+/// of the room to spare in it.
+fn scenery_needed(st: &AiState) -> f32 {
+    let v = st.speed.max(0.0);
+    v * v / (2.0 * st.decel.max(1.0)) + 0.75 * v + 4.0
 }
 
 #[cfg(test)]
@@ -1090,6 +1252,151 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    /// What is said to keep clear without driving ahead does so driven ahead as well: on ways
+    /// straight and bent, the body a little beside them and turned, among boxes all about.
+    #[test]
+    fn what_keeps_clear_is_not_touched() {
+        let shape = Shape {
+            front: 2.1,
+            rear: 2.2,
+            half_width: 0.85,
+            height: 1.5,
+            sections: Vec::new(),
+        };
+        let mut said = 0;
+        for k in 0..60_000u32 {
+            let at = |n: u32| (u64::from(k) * u64::from(n) % 9973) as f64 / 9973.0;
+            // (a bend beginning somewhere ahead, one in three ways has none)
+            let (begins, bend) = (at(31) * 70.0, if k % 3 == 0 { 0.0 } else { at(17) * 0.1 });
+            let way = |d: f32| {
+                let d = f64::from(d);
+                let a = ((d - begins).max(0.0) * bend).min(2.0);
+                if bend == 0.0 || a == 0.0 {
+                    return DVec3::new(0.0, d, 0.0);
+                }
+                let r = 1.0 / bend;
+                DVec3::new(r - r * a.cos(), begins + r * a.sin(), 0.0)
+            };
+            let beside = |d: f32| way(d) + DVec3::X * (at(43) - 0.5) * 0.5;
+            let mut body = AiBody::new(&golf(), MotionKind::Road);
+            body.place(&beside, None, None, 0.0);
+            body.heading += (at(53) - 0.5) * 3.0;
+            let boxes: Vec<Obb> = (0..3u32)
+                .map(|j| {
+                    let at = |n: u32| f64::from((k * 7 + j * 131) * n % 9941) / 9941.0;
+                    Obb {
+                        heading: at(59) * std::f64::consts::TAU,
+                        ..wall(
+                            DVec2::new(at(3) * 8.0 - 4.0, at(29) * 50.0 - 3.0),
+                            DVec2::new(0.1 + at(11), 0.1 + at(13) * 3.0),
+                        )
+                    }
+                })
+                .collect();
+            let (speed, distance) = (at(61) as f32 * 14.0, 10.0 + at(67) as f32 * 30.0);
+            if !keeps_clear(&body, &shape, &way, distance, &boxes) {
+                continue;
+            }
+            said += 1;
+            let hit = first_contact(&body, &shape, &[], &way, 0.0, speed, distance, &boxes, true);
+            assert!(hit.is_none(), "{k}: {hit:?}");
+        }
+        assert!(said > 2000, "said of {said}");
+    }
+
+    /// Leaving out what is out of reach changes nothing in what a look finds: cars and buses
+    /// on ways that bend one way and then the other, among boxes all about.
+    #[test]
+    fn what_is_out_of_reach_changes_no_look() {
+        let (mut hits, mut spared, mut off) = (0, 0, 0.0f64);
+        for k in 0..40_000u32 {
+            let at = |n: u32| (u64::from(k) * u64::from(n) % 9973) as f64 / 9973.0;
+            let long = k % 4 == 0;
+            let (front, rear, half_width) = if long {
+                (7.0, 4.5, 1.25)
+            } else {
+                (2.1, 2.2, 0.85)
+            };
+            let shape = Shape {
+                front,
+                rear,
+                half_width,
+                height: 1.5,
+                sections: Vec::new(),
+            };
+            // (two bends in turn, a car's down to 7 m, a bus's to 12)
+            let tightest = if long { 12.0 } else { 7.0 };
+            let radius = [17, 19].map(|n| tightest / (1.0 - 0.98 * at(n)));
+            let (begins, turns) = (at(31) * 12.0, 8.0 + at(37) * 20.0);
+            let other = if k % 2 == 0 { -1.0 } else { 1.0 };
+            let mut points = vec![DVec2::ZERO];
+            let mut h = 0.0f64;
+            for j in 0..900 {
+                let d = f64::from(j) * 0.1;
+                h += if d < begins {
+                    0.0
+                } else if d < begins + turns {
+                    0.1 / radius[0]
+                } else {
+                    0.1 * other / radius[1]
+                };
+                points.push(points[j as usize] + DVec2::new(h.sin(), h.cos()) * 0.1);
+            }
+            let way = |d: f32| {
+                let x = (f64::from(d) * 10.0).max(0.0);
+                let i = (x as usize).min(points.len() - 2);
+                points[i].lerp(points[i + 1], x - i as f64).extend(0.0)
+            };
+            let beside = |d: f32| way(d) + DVec3::X * (at(43) - 0.5) * 0.5;
+            let mut def = golf();
+            if long {
+                (def.axles[0].long, def.axles[1].long) = (2.0, -4.0);
+                (def.rot_pnt_long, def.inv_min_turn_radius) = (-4.0, 0.1);
+            }
+            let mut body = AiBody::new(&def, MotionKind::Road);
+            body.place(&beside, None, None, 0.0);
+            body.heading += (at(53) - 0.5) * 10.0;
+            let boxes: Vec<Obb> = (0..8u32)
+                .map(|j| {
+                    let at = |n: u32| f64::from((k * 7 + j * 131) * n % 9941) / 9941.0;
+                    let beside = DVec2::new(at(3) - 0.5, at(29) - 0.5) * 16.0;
+                    Obb {
+                        heading: at(59) * std::f64::consts::TAU,
+                        ..wall(
+                            way(at(23) as f32 * 45.0).truncate() + beside,
+                            DVec2::new(0.1 + at(11), 0.1 + at(13) * 3.0),
+                        )
+                    }
+                })
+                .collect();
+            let (speed, distance) = (at(61) as f32 * 9.0, 10.0 + at(67) as f32 * 30.0);
+            let look = |reach: f32, boxes: &[Obb]| {
+                first_contact(&body, &shape, &[], &way, 0.0, speed, reach, boxes, true)
+                    .map(|h| (h.at, h.part, h.side, h.obstacle.center))
+            };
+            let (near, reach) = in_reach(&body, &shape, &way, distance, &boxes);
+            let all = look(distance, &boxes);
+            assert_eq!(
+                look(reach, &near),
+                all,
+                "{k}: {} boxes, {reach} m",
+                near.len()
+            );
+            hits += all.is_some() as u32;
+            spared += (near.len() < boxes.len()) as u32;
+            body.predict(&way, speed, STEP, distance, &mut |x, b| {
+                let p = b.position.truncate();
+                let from = ((f64::from(x) - 4.0) * 10.0).max(0.0) as usize;
+                let to = (from + 120).min(points.len());
+                let d = points[from..to].iter().map(|q| (*q - p).length());
+                off = off.max(d.fold(f64::MAX, f64::min));
+                false
+            });
+        }
+        assert!(hits > 5000 && spared > 5000, "{hits} hits, {spared} spared");
+        assert!(off < OFF_WAY, "{off:.2} m off the way");
     }
 
     /// The rear section of an articulated bus turning right cuts in: a post just inside

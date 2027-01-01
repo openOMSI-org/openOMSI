@@ -14,24 +14,25 @@ use std::sync::Arc;
 const MAX_TRIANGLES: usize = 100_000;
 const MIN_SOLID_TOP: f64 = 0.5;
 
+#[derive(Default)]
 pub struct MeshCache {
     data: HashMap<PathBuf, Option<Arc<MeshShape>>>,
 }
 
 impl MeshCache {
-    pub fn new() -> Self {
-        Self {
-            data: HashMap::new(),
-        }
+    /// Forget the shapes nothing placed stands on any more.
+    pub fn drop_unused(&mut self) {
+        self.data.retain(|_, shape| {
+            shape
+                .as_ref()
+                .is_none_or(|shape| Arc::strong_count(shape) > 1)
+        });
     }
 
     pub fn load(&mut self, sco: &SceneryObject) -> Option<Arc<MeshShape>> {
         let path = collision_path(sco)?;
         if let Some(found) = self.data.get(&path) {
             return found.clone();
-        }
-        if self.data.len() >= 256 {
-            self.data.clear();
         }
         let shape = omsi_o3d::load_mesh(&path)
             .map_err(|error| log::warn!("headless collision mesh {}: {error}", path.display()))

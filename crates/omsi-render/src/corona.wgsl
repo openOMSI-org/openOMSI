@@ -114,7 +114,7 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
             side = camera.cam_right.xyz;
         }
         let glass = in.extra.y > 0.5;
-        let lying = in.extra.y > 1.5;
+        let lying = in.extra.y > 1.5 && in.extra.y < 2.5;
         let right0 = select(normalize(side), vec3<f32>(1.0, 0.0, 0.0), lying);
         let up0 = select(cross(view_dir, right0), vec3<f32>(0.0, 1.0, 0.0), lying);
         let right = right0 * in.dir.x + up0 * in.dir.y;
@@ -133,7 +133,7 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
         sout.uv = c * 0.5 + 0.5;
         let a = in.color.a * select(1.0, 1.0 - smoothstep(60.0, 90.0, dist), glass);
         sout.color = vec4<f32>(in.color.rgb, a);
-        sout.star = select(0.0, 1.0, glass);
+        sout.star = select(select(0.0, 1.0, glass), 2.0, in.extra.y > 2.5);
         sout.cone = in.dir.xy;
         // Omsi.exe lets a puff sink on into the road, which cuts it off in a straight line
         // (under a wheel's spray: bright bands across the road); here it fades out over
@@ -605,6 +605,13 @@ fn smoke_color(in: CoronaOut) -> vec4<f32> {
     let light = min(camera.ambient.rgb + sun, vec3<f32>(1.2));
     if (in.star > 0.5) {
         let blur = length(fwidth(in.uv));
+        if (in.star > 1.5) {
+            // (turning over in the air it shows its edge now and then)
+            let p = in.uv * 2.0 - 1.0;
+            let rim = (1.0 - p.y * p.y) * 0.6 * (0.25 + 0.75 * abs(in.cone.x)) - abs(p.x);
+            let cover = smoothstep(-blur, blur, rim);
+            return vec4<f32>(in.color.rgb * light, clamp(cover * in.color.a, 0.0, 1.0));
+        }
         let crumbs = glass_crumbs(in.uv, in.cone, blur);
         return vec4<f32>(in.color.rgb * crumbs.x * light, clamp(crumbs.y * in.color.a, 0.0, 1.0));
     }

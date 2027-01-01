@@ -158,6 +158,11 @@ pub struct World {
     pub particle_sleepers: Mutex<Vec<((i32, i32), ParticleObject)>>,
     /// The camera `omsi_sim::particles::set_eye` was last given.
     pub particle_eye: Mutex<Option<DVec3>>,
+    /// The setting (`Fireworks as u8`), and the fireworks' particles in the air last frame.
+    pub fireworks: std::sync::atomic::AtomicU8,
+    pub fireworks_live: std::sync::atomic::AtomicUsize,
+    /// The sleeper asked last (`update_particles`).
+    pub particle_turn: std::sync::atomic::AtomicUsize,
     /// Parked cars standing in the loaded tiles, and the options' `[AIMaxCountParked]`
     /// (0 = every space the map fills, -1 = none): past it the spaces stay empty.
     pub parked_live: std::sync::atomic::AtomicUsize,
@@ -196,6 +201,9 @@ pub struct World {
     pub(crate) cookie_fades: Mutex<crate::lights::CookieFades>,
     /// What a season's second look costs, for the log (see `season_looks`).
     pub(crate) season_extra: Mutex<crate::season_looks::SeasonExtra>,
+    /// The fallen leaves of the tiles.
+    pub(super) litter: Mutex<HashMap<(i32, i32), Arc<crate::fallen_leaves::Litter>>>,
+    pub(super) near_leaves: Mutex<crate::fallen_leaves::NearLeaves>,
     /// Where the `[tree]` pictures have leaves, by file.
     pub(super) tree_shapes: Mutex<HashMap<PathBuf, Arc<crate::tree_shape::TreeShape>>>,
     /// OMSI_CHECK_SPLINES: the ends of the splines staged (see `stage::SplineEnds`).
@@ -232,6 +240,36 @@ pub struct ParticleObject {
     pub set: omsi_sim::particles::ParticleSet,
     /// How far from `pos` the camera can be with an emitter still sending particles off.
     pub reach: f64,
+    /// Rockets that burst in light: an emitter that glows sets a burst off from the
+    /// particles of another. Chimneys, fountains and flames have none.
+    pub fireworks: bool,
+}
+
+/// The fireworks of a map (the setting `fireworks`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fireworks {
+    All,
+    Fewer,
+    Off,
+}
+
+impl Fireworks {
+    pub fn from_setting(s: &str) -> Self {
+        match s {
+            "fewer" => Self::Fewer,
+            "off" => Self::Off,
+            _ => Self::All,
+        }
+    }
+
+    /// The most particles all the fireworks together keep in the air.
+    pub fn ceiling(self) -> usize {
+        match self {
+            Self::All => 30_000,
+            Self::Fewer => 8_000,
+            Self::Off => 0,
+        }
+    }
 }
 
 impl ParticleObject {
@@ -268,12 +306,17 @@ impl ParticleObject {
                 (e.def.calc_dist.max(50.0) + at) as f64
             })
             .fold(0.0, f64::max);
+        let fireworks = set.emitters.iter().any(|e| {
+            let d = &e.def;
+            d.emissive && d.burst.is_some() && d.attach.is_some()
+        });
         ParticleObject {
             map_id,
             pos,
             rot,
             set,
             reach,
+            fireworks,
         }
     }
 
@@ -1104,5 +1147,25 @@ mod tests {
         }
         assert!(o.set.particles().count() > 0);
         assert!(!o.at_rest(DVec3::new(0.0, 5000.0, 0.0)));
+    }
+
+    #[test]
+    fn only_rockets_that_burst_in_light_are_fireworks() {
+        let object = |defs| {
+            let set = omsi_sim::particles::ParticleSet::new(defs, 1);
+            ParticleObject::new(1, DVec3::ZERO, Mat4::IDENTITY, set)
+        };
+        let smoke = omsi_model::ParticleSystemDef::from_smoke(&vec!["1".to_string(); 19]);
+        let mut flame = smoke.clone();
+        flame.emissive = true;
+        let mut burst = flame.clone();
+        burst.burst = Some(Default::default());
+        burst.attach = Some((0, 1));
+        assert!(!object(vec![smoke.clone()]).fireworks, "a chimney");
+        assert!(
+            !object(vec![flame.clone(), smoke.clone()]).fireworks,
+            "a flame"
+        );
+        assert!(object(vec![smoke, burst]).fireworks);
     }
 }

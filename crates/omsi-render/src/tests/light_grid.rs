@@ -193,6 +193,71 @@ fn full_cell_eviction_keeps_classic_road_lights_ahead_of_map_lamps() {
     assert!(reds[..VANILLA_CELL_CAP - 1].iter().all(|&r| r == 0.2));
 }
 
+/// A headlamp lights no surface behind it or far to its side, but the air there is still seen
+/// through its beam: those cells list it last, marked, and the surfaces' shading stops there.
+#[test]
+fn a_headlamp_outside_its_beam_is_listed_for_the_air_only() {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::NOOP;
+    descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+    let instance = wgpu::Instance::new(descriptor);
+    let renderer = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("noop renderer");
+    let mut scene = renderer.new_scene();
+    let (grid, _) = renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), true, false);
+    let at = DVec3::new(
+        grid[0] as f64 + 10.5 * 25.0,
+        grid[1] as f64 + 10.5 * 25.0,
+        1.0,
+    );
+    let headlamp = PointLight {
+        position: at,
+        radius: 60.0,
+        color: [1.0; 3],
+        intensity: 600.0,
+        direction: Vec3::Y,
+        beam: 1.0,
+        mode: LightMode::Enhanced,
+        ..Default::default()
+    };
+    let street_lamp = PointLight {
+        position: at,
+        radius: 60.0,
+        color: [1.0; 3],
+        housed: true,
+        ..Default::default()
+    };
+    scene.lights = vec![headlamp, street_lamp];
+    let (grid, _) = renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), true, false);
+    let side = grid[3] as usize;
+    let entries = |x: usize, y: usize| {
+        let base = (y * side + x) * LIGHT_CELL_CAP;
+        scene.grid_scratch[base..base + 3].to_vec()
+    };
+    let (beam, street, none) = (0, 1, u32::MAX);
+    let air = beam | crate::lighting::AIR_ONLY;
+    for (x, y) in [(10, 10), (10, 12), (11, 11), (11, 10)] {
+        assert_eq!(entries(x, y), [beam, street, none], "{x} {y}");
+    }
+    for (x, y) in [(10, 9), (12, 10), (8, 10), (11, 9)] {
+        assert_eq!(entries(x, y), [street, air, none], "{x} {y}");
+    }
+    // The plain shader knows no mark.
+    scene.lights[0].mode = LightMode::Both;
+    renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), false, false);
+    let listed = scene.grid_scratch.iter().filter(|&&g| g != none);
+    assert!(listed.clone().any(|&g| g == beam) && listed.clone().all(|&g| g <= street));
+}
+
 /// By day a headlamp's cells end where its light no longer shows; at night it keeps its range.
 /// What lies behind the lamp or past that range takes the shading without lamps.
 #[test]

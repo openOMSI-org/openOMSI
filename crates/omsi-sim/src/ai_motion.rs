@@ -234,7 +234,7 @@ pub struct AiBody {
     impact_offset: DVec2,
     impact_velocity: DVec2,
     /// Knocked off its route by a crash (OMSI 2's accident); yaw in deg and deg/s.
-    loose: bool,
+    pub(crate) loose: bool,
     impact_yaw: f64,
     impact_yaw_rate: f64,
     /// m over the road, m/s.
@@ -976,6 +976,19 @@ impl AiBody {
                 return;
             }
         }
+    }
+
+    /// Does it go straight along `along` (a unit vector), the wheels straight too?
+    pub fn drives_along(&self, along: DVec2) -> bool {
+        self.started
+            && !self.loose
+            && self.steer.abs().max(self.steer_cmd.abs()) < 1.0
+            && dir(self.heading).dot(along) > 0.9998
+    }
+
+    /// Does it head along `along` (a unit vector), as near as the cosine `turned`?
+    pub fn heads_along(&self, along: DVec2, turned: f64) -> bool {
+        self.started && !self.loose && dir(self.heading).dot(along) > turned
     }
 
     /// Take a step back: the pose before it (`before`), the wheels still turned as they

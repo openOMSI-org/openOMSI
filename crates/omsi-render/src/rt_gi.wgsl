@@ -92,7 +92,7 @@ fn gi_lamps(pt: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     let base = (u32(y) * side + u32(x)) * 32u;
     for (var j = 0u; j < 32u; j++) {
         let li = gi_grid[base + j];
-        if (li == 0xffffffffu) {
+        if (li >= 0x80000000u) {
             break;
         }
         let l = gi_lights[li];
