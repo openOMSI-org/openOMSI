@@ -507,6 +507,7 @@ pub(crate) const PLUGIN_COMMANDS: [&str; 14] = [
 
 mod game_info;
 mod lane_closures;
+mod speed_cameras;
 pub(crate) use game_info::game_info;
 
 impl Io<'_> {
@@ -1203,6 +1204,35 @@ impl PluginIo for Io<'_> {
             owner,
             lanes,
         )
+    }
+    fn speed_camera_add(&mut self, owner: u64, spec: &op::SpeedCameraSpec) -> Result<u64, String> {
+        let app = self.app_mut().ok_or("no game")?;
+        let (role, sim) = speed_cameras::parts(app);
+        speed_cameras::add(role, sim, owner, spec)
+    }
+    fn speed_camera_remove(&mut self, owner: u64, id: u64) -> bool {
+        let Some(app) = self.app_mut() else {
+            return false;
+        };
+        let (role, sim) = speed_cameras::parts(app);
+        speed_cameras::remove(role, sim, owner, id)
+    }
+    fn speed_camera_clear(&mut self, owner: u64) {
+        if let Some(t) = self.app_mut().and_then(|a| a.session.traffic.as_mut()) {
+            t.sim.speed_cameras.clear_owner(owner);
+        }
+    }
+    fn speed_camera_list(&self) -> Vec<op::SpeedCameraInfo> {
+        speed_cameras::list(
+            self.app()
+                .and_then(|a| a.session.traffic.as_ref())
+                .map(|t| &t.sim),
+        )
+    }
+    fn speed_camera_trigger(&mut self, req: &op::SpeedCameraTrigger) -> Result<bool, String> {
+        let app = self.app_mut().ok_or("no game")?;
+        let (role, sim) = speed_cameras::parts(app);
+        speed_cameras::trigger(role, sim, req)
     }
     fn traffic_remove(&mut self, id: u64) -> bool {
         self.app_mut().is_some_and(|a| pbus::traffic_remove(a, id))

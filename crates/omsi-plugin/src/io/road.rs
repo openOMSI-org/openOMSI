@@ -57,3 +57,45 @@ pub struct Lane {
     pub name: String,
     pub has_light: bool,
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeedCameraSpec {
+    pub kind: String,
+    pub label: String,
+    pub pos: [f64; 3],
+    pub heading_deg: Option<f64>,
+    pub radius: f32,
+    pub speed_limit_kmh: Option<f32>,
+    pub tolerance_kmh: Option<f32>,
+    pub bidirectional: bool,
+    pub flash_color: [f32; 3],
+    pub flash_pos: [f64; 3],
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeedCameraInfo {
+    pub id: u64,
+    pub kind: String,
+    pub label: String,
+    pub pos: [f64; 3],
+    pub flash_pos: [f64; 3],
+    pub radius: f32,
+    pub speed_limit_kmh: Option<f32>,
+    pub tolerance_kmh: Option<f32>,
+    pub bidirectional: bool,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeedCameraTrigger {
+    pub camera_id: Option<u64>,
+    pub kind: String,
+    pub label: String,
+    pub pos: [f64; 3],
+    pub color: [f32; 3],
+    pub speed_kmh: f32,
+    pub limit_kmh: f32,
+    pub is_player: bool,
+    pub vehicle_id: u64,
+    pub count_fine: bool,
+}
