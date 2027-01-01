@@ -1259,6 +1259,8 @@ impl Mirror {
         {
             use rayon::prelude::*;
             let odometer = &m.odometer;
+            // a dedicated server works out no daylight: its rows never say "lights on"
+            let night = t.night;
             // (read off the buses before the parallel block takes `t.cars` mutably:
             // which side each stands at its stop is the host's own timetable state)
             let sides: HashMap<usize, f32> = work
@@ -1276,7 +1278,7 @@ impl Mirror {
                             steer_deg: c.steer as f32,
                             blinker: c.blinker as i32,
                             brake: c.brake,
-                            lights: c.lights,
+                            lights: c.lights || night,
                             high_beam: false,
                             at_station: if c.at_station == ON_CALL {
                                 0

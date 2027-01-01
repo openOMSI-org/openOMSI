@@ -521,7 +521,7 @@ pub struct PeopleSim {
     pub defer_populate: bool,
     /// Riders sway with the bus.
     pub sway: super::sway::Sway,
-    /// Events near a stop.
+    pub demand: super::demand::DynamicDemand,
     pub events: super::events::Events,
     /// What was left behind in the player's bus.
     pub lost: super::lost_property::LostProperty,

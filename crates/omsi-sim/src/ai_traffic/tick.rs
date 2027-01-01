@@ -1351,7 +1351,7 @@ impl TrafficSim {
                 && l.next.is_empty()
                 && d + l.length() < 150.0
                 && (!self.cars[i].is_bus() || self.cars[i].gone)
-                && !self.unseen(l.end(), 4.0, |_| false)
+                && !self.every_eye(|v| v.clears_road_end(l.end(), 4.0))
         });
         // the end of the way: a timetable bus at the end of its trip drives on as
         // ordinary traffic until it is out of sight; a dead end is a place to stop

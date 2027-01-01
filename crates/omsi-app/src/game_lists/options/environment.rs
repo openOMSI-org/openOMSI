@@ -204,6 +204,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "notes_tickets_right" => s.notes_tickets_right,
         "notes_change" => s.notes_change,
         "window_frost" => s.window_frost,
+        "windshield_imperfections" => s.windshield_imperfections,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
         "driving_motion_blur" => s.driving_motion_blur,
@@ -370,6 +371,10 @@ pub(super) fn toggle_set_more(
         "window_frost" => {
             app.settings.window_frost = on;
             Some(("window_frost", bit))
+        }
+        "windshield_imperfections" => {
+            app.settings.windshield_imperfections = on;
+            Some(("windshield_imperfections", bit))
         }
         "moving_tree_shadows" => {
             app.settings.moving_tree_shadows = on;
