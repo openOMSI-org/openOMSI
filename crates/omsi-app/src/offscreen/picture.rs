@@ -217,7 +217,7 @@ impl Offscreen<'_> {
     fn final_lights(&mut self, daylight: &omsi_sim::Daylight, lighting: &omsi_render::Lighting) {
         let Self {
             ref player_ref,
-            ref traffic,
+            ref mut traffic,
             ref remotes_off,
             ref weather,
             ref mut renderer,
@@ -243,6 +243,7 @@ impl Offscreen<'_> {
                 &settings.vehicle_smoke,
                 player_ref.is_some(),
             );
+            crate::traffic::signals::blue_lights(traffic.as_mut(), scene, camera);
             if omsi_cfg::flags::OMSI_FLASHLIGHT.is_set() {
                 lights::flashlight_ahead(scene, &camera);
             }
