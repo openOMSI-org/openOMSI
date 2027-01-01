@@ -1832,6 +1832,7 @@
 "Choose a bus on the left": "在左边选一辆车"
 "Preparing the preview…": "正在准备预览…"
 "No preview of this bus": "这辆车没有预览"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "显卡驱动使预览停止。请在设置中选择其他图形API以重试。"
 "Drag to turn, scroll to zoom": "拖动旋转，滚轮缩放"
 "Reading the keys…": "正在读取按键…"
 "Reset to defaults": "恢复默认"

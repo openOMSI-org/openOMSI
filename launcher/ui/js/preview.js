@@ -26,6 +26,7 @@ export function BusPreview({ look, class: cls = '' }) {
   const host = useRef();
   const canvas = useRef();
   const [state, setState] = useState('loading');
+  const [leftOut, setLeftOut] = useState(false);
   // what the loop sends next: the drag and zoom gathered since the last picture
   const r = useRef({ alive: true, force: true, dx: 0, dy: 0, zoom: 1, view: null, dragging: false, easing: false, more: false, wake: null });
   const [views, setViews] = useState('outside|');
@@ -80,6 +81,7 @@ export function BusPreview({ look, class: cls = '' }) {
         }
         if (!st.alive) return;
         setViews(`${head.view || 'outside'}|${(head.views || []).join(',')}`);
+        setLeftOut(!!head.left_out);
         setState(head.failed || head.ok === false ? 'failed' : head.picture ? (head.busy ? 'switching' : 'ok') : 'loading');
         st.easing = !!head.moving;
         more = head.ok !== false && !head.failed && (head.busy || head.moving || !head.picture);
@@ -188,7 +190,7 @@ export function BusPreview({ look, class: cls = '' }) {
     <canvas ref=${canvas} style=${{ visibility: state === 'failed' || state === 'loading' ? 'hidden' : 'visible' }}></canvas>
     ${state === 'loading' && html`<div class="state"><${Spinner} /> ${t('Preparing the preview…')}</div>`}
     ${state === 'switching' && html`<div class="state corner"><${Spinner} /></div>`}
-    ${state === 'failed' && html`<div class="state"><${Icon} name="bus" size=${28} /> ${t('No preview of this bus')}</div>`}
+    ${state === 'failed' && html`<div class="state"><${Icon} name="bus" size=${28} /> <span>${t(leftOut ? 'The graphics driver stopped the preview. Another Graphics API in Settings tries it again.' : 'No preview of this bus')}</span></div>`}
     ${state === 'ok' && html`<div class="hint">${t('Drag to turn, scroll to zoom')}</div>`}
     ${state !== 'failed' && available.length > 1 && html`<div class="preview-views" onPointerDown=${(e) => e.stopPropagation()} onWheel=${(e) => e.stopPropagation()}>
       ${VIEWS.map(([id, label, icon]) => html`<button type="button" class=${id === now ? 'on' : ''} aria-pressed=${id === now} disabled=${!available.includes(id)} title=${t(label)} onClick=${() => pick(id)}>

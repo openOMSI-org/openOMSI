@@ -4953,6 +4953,7 @@
 "No map found": "Žádná mapa nenalezena"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Ještě žádné mody. Vyberte složku nebo archiv na pravé straně, nebo položte jednu do okna."
 "No preview of this bus": "Žádný předehled tohoto autobusu"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Grafický ovladač zastavil náhled. Jiné Grafické API v Nastavení ho zkusí znovu."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Žádné rozhlasové stanice (viz ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Na disku není místo pro překladový model"
 "No saved profiles": "Žádné uložené profily"

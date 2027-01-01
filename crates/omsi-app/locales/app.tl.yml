@@ -4767,6 +4767,7 @@
 "No map found": "Walang mapa natagpuan"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Walang mga mod pa. Pumili ng isang folder o isang archive sa kanan, o i-drop ang isa sa bintana."
 "No preview of this bus": "Walang preview ng bus na ito"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Pinahinto ng graphics driver ang preview. Pumili ng ibang Graphics API sa Settings para subukan ulit."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Walang mga istasyon sa radyo (tingnan ang ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Walang kwarto sa disk para sa modelo ng pagsasalin"
 "No route numbers in the depot file or the timetable": "Walang mga numero ng ruta sa file ng depot o schedule"
