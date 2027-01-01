@@ -86,12 +86,13 @@ fn settle(
 }
 
 fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>) -> Vec<Patch> {
+    let much = |t: &Tree| (t.height * 2.5).clamp(8.0, 36.0) * (0.4 + 1.2 * Dice::of(t.foot).roll());
+    let share = (PATCHES_PER_TILE as f32 / trees.iter().map(much).sum::<f32>()).min(1.0);
     let mut out = Vec::new();
     for t in trees {
         let foot = t.foot.truncate();
         let mut dice = Dice::of(t.foot);
-        let much = 0.4 + 1.2 * dice.roll();
-        let count = ((t.height * 2.5).clamp(8.0, 36.0) * much) as usize;
+        let count = (much(t) * share) as usize;
         let reach = t.width * 0.5 + 1.5;
         for _ in 0..count {
             let way = Vec2::from_angle(dice.roll() * std::f32::consts::TAU);
@@ -99,7 +100,7 @@ fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>
             let Some(at) = settle(fell, foot, &mut dice, &ground) else {
                 continue;
             };
-            let half = 0.25 + 0.3 * dice.roll();
+            let half = 0.35 + 0.45 * dice.roll();
             if at.min_element() < half || at.max_element() > side - half {
                 continue;
             }
@@ -108,9 +109,6 @@ fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>
                 half,
                 turn: dice.roll() * std::f32::consts::TAU,
             });
-            if out.len() >= PATCHES_PER_TILE {
-                return out;
-            }
         }
     }
     out
@@ -167,8 +165,8 @@ fn leaves_picture() -> omsi_texture::Image {
         texel[..3].copy_from_slice(&TONES[2].map(|c| c as u8));
     }
     let mut dice = Dice(0x5EED_1EAF);
-    for i in 0..46 {
-        let from_middle = Vec2::from_angle(i as f32 * 2.399_963) * (0.40 * dice.roll().sqrt());
+    for i in 0..130 {
+        let from_middle = Vec2::from_angle(i as f32 * 2.399_963) * (0.42 * dice.roll());
         let middle = (from_middle + 0.5) * TEXELS as f32;
         let length = TEXELS as f32 * (0.045 + 0.03 * dice.roll());
         let wide = 0.45 + 0.2 * dice.roll();
@@ -434,6 +432,27 @@ mod tests {
                 let at = *origin + *v;
                 assert!((at.z - LIFT - 0.1 * at.x).abs() < 1e-3);
             }
+        }
+    }
+
+    #[test]
+    fn in_a_wood_every_tree_has_its_leaves() {
+        let wood: Vec<Tree> = (0..900)
+            .map(|i| Tree {
+                foot: Vec3::new(
+                    5.0 + (i % 30) as f32 * 9.9,
+                    5.0 + (i / 30) as f32 * 9.9,
+                    0.0,
+                ),
+                width: 5.0,
+                ..TREE
+            })
+            .collect();
+        let patches = strew(&wood, 300.0, |_| Some((0.0, false)));
+        assert!(patches.len() <= PATCHES_PER_TILE);
+        for t in &wood {
+            let near = |p: &&Patch| p.at.distance(t.foot.truncate()) < 4.5;
+            assert!(patches.iter().any(|p| near(&p)), "{}", t.foot);
         }
     }
 
