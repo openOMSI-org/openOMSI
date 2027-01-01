@@ -1094,6 +1094,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   less memory and load sooner.
 - **Online play shares its places more fairly**: a slow upload no longer keeps other players' bus transfers waiting,
   and connections that never join no longer fill a server's web port or the relay.
+- **Players from one address no longer take every loading place of a server**: at most six of the eight, and the next
+  ones wait and come in by themselves.
+- One player's displays no longer keep the other players' displays from showing.
+- A player's name can no longer look like the game's own lines in the chat.
+- A server's admin gives the password again after their game was started again or lost the connection.
 - A public server that restarts stays in the server list.
 - Signing out a device also stops its open friends connection.
 - Dedicated servers: files of buses that were never sent completely are removed, at most 2000 buses wait for approval,
