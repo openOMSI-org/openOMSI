@@ -136,14 +136,24 @@ fn vertical_gap_and_self_key_and_crosswind_behave_physically() {
 
 #[test]
 fn the_step_takes_in_all_the_time_in_a_few_frames() {
-    let (mut now, mut taken, mut steps) = (0.0f64, 0.0f32, 0);
-    for _ in 0..600 {
-        now += f64::from(1.0f32 / 60.0);
-        let t = crate::traffic_dirt::due(now, 1.0 / 60.0);
-        taken += t;
-        steps += i32::from(t > 0.0);
+    for fps in [20.0f32, 31.0, 60.0, 144.0, 400.0] {
+        let (mut wait, mut taken, mut steps) = (0.0f32, 0.0f32, 0);
+        for _ in 0..(10.0 * fps) as u32 {
+            let t = crate::traffic_dirt::due(&mut wait, 1.0 / fps);
+            taken += t;
+            steps += i32::from(t > 0.0);
+        }
+        assert!((taken + wait - 10.0).abs() < 0.01, "{fps} FPS: {taken}");
+        assert!((25..=40).contains(&steps), "{fps} FPS: {steps}");
+        assert_eq!(crate::traffic_dirt::due(&mut 0.0, 0.0), 0.0);
     }
-    assert!((taken - 10.0).abs() <= 0.25, "{taken}");
-    assert!(steps <= 41, "{steps}");
-    assert_eq!(crate::traffic_dirt::due(now, 0.0), 0.0);
+}
+
+#[test]
+fn a_dirt_track_that_gets_wet_is_still_a_dirt_track() {
+    for s in [1u8, 3, 4, 5] {
+        let wet = crate::traffic_dirt::surface_offroad(Some(s | 0x20));
+        assert_eq!(wet, crate::traffic_dirt::surface_offroad(Some(s)));
+    }
+    assert_eq!(crate::traffic_dirt::surface_offroad(Some(0x23)), 1.0);
 }

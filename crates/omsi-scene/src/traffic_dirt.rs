@@ -8,7 +8,7 @@ pub const RANGE: f64 = 65.0;
 pub const RANGE_SQ: f64 = RANGE * RANGE;
 pub const PLACED_KEY: u64 = 1 << 41;
 
-const STEPS_PER_SECOND: f64 = 4.0;
+const STEP_SECONDS: f32 = 0.25;
 const MIN_EMITTER_SPEED: f32 = 1.0;
 const MAX_VERTICAL_GAP: f64 = 4.5;
 const BASE_PLUME_RATE: f32 = 1.0 / 380.0;
@@ -24,12 +24,14 @@ pub struct TrafficEnv<'a> {
     pub on: bool,
 }
 
-/// How much time the step takes in on a frame of `dt` that ends at `now`: nothing on most,
-/// the dirt gathers over minutes.
-pub fn due(now: f64, dt: f32) -> f32 {
-    let steps = (now * STEPS_PER_SECOND).floor()
-        - ((now - f64::from(dt.max(0.0))) * STEPS_PER_SECOND).floor();
-    (steps / STEPS_PER_SECOND) as f32
+/// How much time the step takes in on a frame of `dt`: nothing on most, the dirt gathers over
+/// minutes. `wait` is the time no step has taken in yet.
+pub fn due(wait: &mut f32, dt: f32) -> f32 {
+    *wait += dt.max(0.0);
+    if *wait < STEP_SECONDS {
+        return 0.0;
+    }
+    std::mem::take(wait)
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -59,8 +61,8 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-fn surface_offroad(surface: Option<u8>) -> f32 {
-    match surface {
+pub(crate) fn surface_offroad(surface: Option<u8>) -> f32 {
+    match surface.map(|s| s & 0x1f) {
         Some(3) => 1.0,
         Some(4) => 0.7,
         Some(5) => 0.5,

@@ -1044,6 +1044,7 @@ impl Offscreen<'_> {
             ref mut spray,
             ref mut cabin_air,
             ref mut wetness,
+            ref mut sim_view,
             ref renderer,
             ref mut traffic,
             ref mut player,
@@ -1140,7 +1141,8 @@ impl Offscreen<'_> {
             .as_ref()
             .map_or(camera.position, |p| p.vehicle.position);
         steps::traffic_dirt_step(
-            omsi_scene::traffic_dirt::due(run_clock.run_time, dt),
+            &mut sim_view.dirt_wait,
+            dt,
             settings.procedural_dirt,
             Some(world),
             Some(weather),

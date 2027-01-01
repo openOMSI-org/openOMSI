@@ -697,6 +697,7 @@ pub(crate) fn throw_spray(
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn traffic_dirt_step(
+    wait: &mut f32,
     dt: f32,
     on: bool,
     world: Option<&World>,
@@ -710,11 +711,23 @@ pub(crate) fn traffic_dirt_step(
     remotes: &lan::LanGame,
 ) {
     let (Some(world), Some(wt)) = (world.filter(|_| on && dt > 0.0), weather) else {
-        if !on && let Some(p) = player {
-            p.vehicle.traffic_front_dirt_rate = 0.0;
+        // (once, `wait` stays below zero while it is off)
+        if !on && *wait >= 0.0 {
+            *wait = -1.0;
+            for p in player.into_iter().chain(placed) {
+                p.vehicle.traffic_front_dirt_rate = 0.0;
+            }
+            for c in traffic.into_iter().flat_map(|t| &mut t.sim.cars) {
+                c.vehicle.traffic_front_dirt_rate = 0.0;
+            }
         }
         return;
     };
+    *wait = wait.max(0.0);
+    let dt = omsi_scene::traffic_dirt::due(wait, dt);
+    if dt <= 0.0 {
+        return;
+    }
     let anchor = player.as_ref().map(|p| p.vehicle.position);
     let max_r2 = omsi_scene::traffic_dirt::RANGE_SQ;
     let near = |pos: DVec3| {
@@ -738,6 +751,8 @@ pub(crate) fn traffic_dirt_step(
                 false,
                 &mut q.vehicle,
             ));
+        } else {
+            q.vehicle.traffic_front_dirt_rate = 0.0;
         }
     }
     if let Some(t) = traffic {
@@ -757,6 +772,8 @@ pub(crate) fn traffic_dirt_step(
                 } else {
                     extras.push((key, &c.vehicle));
                 }
+            } else {
+                c.vehicle.traffic_front_dirt_rate = 0.0;
             }
         }
     }
