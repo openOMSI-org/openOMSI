@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (181722, 16632972522191860510)
+            (182195, 1947358412939278914)
         );
     }
 
@@ -553,6 +553,7 @@ mod tests {
     /// And the close shadow map beside a near one, the atlas no wider than the two.
     /// And no shadow or occlusion code where a renderer never has them.
     /// And no drop worked out under a fuller one.
+    /// And the road dirt's patterns only where they show.
     /// And Vanilla+'s lamps and headlights on the snow, the headlight fading by `spot[3].w`.
     #[test]
     fn assembled_shaders_are_the_old_files() {
@@ -563,7 +564,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (227133, 10880335476134483612));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (181722, 16632972522191860510)
+            (182195, 1947358412939278914)
         );
     }
 
