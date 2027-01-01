@@ -176,6 +176,16 @@ fn walk_folder(
 pub fn folder_hash(
     folder_rel: &str,
     cached: impl Fn(&Path, u64, u64) -> Option<String>,
+    store: impl FnMut(&Path, u64, u64, &str),
+) -> Option<String> {
+    hash_without(folder_rel, omsi_cfg::builtin::is_ours, cached, store)
+}
+
+/// `own`: openOMSI's files beside a mod's, which a server need not have and a release changes.
+fn hash_without(
+    folder_rel: &str,
+    own: impl Fn(&Path) -> bool,
+    cached: impl Fn(&Path, u64, u64) -> Option<String>,
     mut store: impl FnMut(&Path, u64, u64, &str),
 ) -> Option<String> {
     let folder_rel = mod_folder(folder_rel)?;
@@ -186,6 +196,9 @@ pub fn folder_hash(
     let roots = omsi_cfg::content_roots();
     let mut files = BTreeMap::new();
     for dir in omsi_cfg::mirrored_dirs(&first_dir) {
+        if own(&dir) {
+            continue;
+        }
         let Some(root) = owner_root(&dir, &roots) else {
             continue;
         };
@@ -334,5 +347,29 @@ mod tests {
 
         omsi_cfg::remove_content_root(&dir);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_games_own_files_beside_a_mod_make_no_other_version() {
+        let base = std::env::temp_dir().join(format!("openomsi-modown-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (mods, ours) = (base.join("mods"), base.join("ours"));
+        for (root, file) in [(&mods, "a.bus"), (&ours, "openOMSI_parked.sco")] {
+            let dir = root.join("Vehicles/OwnFilesBus");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(file), b"x").unwrap();
+        }
+        let hash = || {
+            let own = |p: &Path| p.starts_with(&ours);
+            hash_without("Vehicles/OwnFilesBus", own, |_, _, _| None, |_, _, _, _| {})
+        };
+        omsi_cfg::add_content_root(mods.clone());
+        let server = hash();
+        omsi_cfg::add_content_root(ours.clone());
+        assert!(server.is_some());
+        assert_eq!(server, hash());
+        omsi_cfg::remove_content_root(&ours);
+        omsi_cfg::remove_content_root(&mods);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
