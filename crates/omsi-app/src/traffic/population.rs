@@ -268,8 +268,8 @@ impl Traffic {
         sim.net.mark_visible_ends(|p| {
             viewer.map_or_else(
                 || (p - center).length() < omsi_sim::ai_traffic::viewer::NEAR_HIDE,
-                |v| !v.hides(p, 4.0, || false),
-            ) || eyes.iter().any(|v| !v.hides(p, 4.0, || false))
+                |v| !v.clears_road_end(p, 4.0),
+            ) || eyes.iter().any(|v| !v.clears_road_end(p, 4.0))
         });
         let far = self.sim.spawn_radius * DESPAWN_FACTOR;
         self.send_police(world);
@@ -350,10 +350,9 @@ impl Traffic {
                     )
             } else if c.gone || dist > far {
                 // A car may give up its route well before the last piece of road.
-                // Only a single car actually at the end gets the distance exception.
+                // Only one actually at the end gets the distance exception.
                 let at_exit = c.gone
                     && !c.is_bus()
-                    && c.vehicle.trailers.is_empty()
                     && c.why.0 == "end"
                     && c.why.1 <= 1.0
                     && self
@@ -365,7 +364,11 @@ impl Traffic {
                 (dist > VISIBLE_RANGE * 1.3 && from_eye > NEAR_HIDE)
                     || (at_exit
                         && dist - r >= MIRROR_REACH
-                        && self.sim.every_eye(|v| v.clears_road_end(p, r)))
+                        && self.sim.every_eye(|v| {
+                            v.clears_road_end(p, r)
+                                && (c.vehicle.trailers.iter())
+                                    .all(|t| v.clears_road_end(t.position, r))
+                        }))
                     || self.out_of_sight(world, c, r)
                     || self.sim.jam_head_goes(i, r)
             } else {

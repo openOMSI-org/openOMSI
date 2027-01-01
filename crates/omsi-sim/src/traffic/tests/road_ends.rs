@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 #[test]
 fn a_driver_with_a_choice_keeps_out_of_a_dead_end() {
@@ -34,6 +35,49 @@ fn a_driver_with_a_choice_keeps_out_of_a_dead_end() {
         car.plan_next(&net);
         assert_eq!(car.planned_next, Some(2), "seed {seed}");
     }
+}
+
+#[test]
+fn a_road_that_leaves_the_map_out_of_sight_gets_its_share() {
+    let street =
+        |a, heading, length| LaneBuilder::arc(a, heading, length, 0., 0., LaneKind::Street, 3.);
+    let fork = street(DVec3::ZERO, 0., 30.);
+    let edge = street(fork.end(), 345., 490.);
+    let on = street(fork.end(), 15., 700.);
+    let mut net = Network {
+        lanes: vec![fork, edge, on],
+        ..Default::default()
+    };
+    net.link(1.5);
+    let to_edge = |net: &Network| {
+        let way = |seed: u64| AiState::new(0, 0., seed * 7919, &LAWS).choose_after(net, 0, &[]);
+        (1..101).filter(|&seed| way(seed) == Some(1)).count()
+    };
+    // (the tile the road ends on is not loaded yet, then it is not on the map)
+    net.map_tiles = Some(Arc::new([(0, 0), (-1, 1)].into_iter().collect()));
+    net.compute_reach();
+    assert_eq!(to_edge(&net), 0);
+    // (loaded with a street on it, then with none)
+    net.lanes[1].key = Some(LaneKey {
+        tile: (-1, 1),
+        id: 1,
+        path: 0,
+    });
+    net.tiles_loaded(&[(-1, 1)]);
+    assert_eq!(to_edge(&net), 0);
+    net.lanes[1].key = None;
+    net.tiles_loaded(&[(-1, 1)]);
+    assert!((25..75).contains(&to_edge(&net)), "{}", to_edge(&net));
+    net.map_tiles = Some(Arc::new([(0, 0), (-1, 0)].into_iter().collect()));
+    net.compute_reach();
+    assert!((25..75).contains(&to_edge(&net)), "{}", to_edge(&net));
+    assert!(net.can_pull_out(1, 400.) && !net.can_pull_out(1, 440.));
+    net.mark_visible_ends(|p| p.x < 0.);
+    assert_eq!(to_edge(&net), 0);
+    // a tile comes in before the next look
+    net.extend(vec![street(DVec3::new(200., 0., 0.), 0., 100.)], 1.5);
+    net.compute_reach();
+    assert_eq!(to_edge(&net), 0);
 }
 
 #[test]

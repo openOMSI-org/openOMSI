@@ -477,6 +477,7 @@ impl HostWorld {
     /// by the graphical client. Callers control the active tile set.
     pub fn network_for_tiles(&mut self, keys: &[(i32, i32)]) -> Network {
         let mut network = Network {
+            map_tiles: self.data.snapshot().tile_files.clone(),
             left_hand: self.global.left_hand_traffic,
             ..Default::default()
         };
@@ -485,6 +486,7 @@ impl HostWorld {
                 network.extend(lanes, omsi_sim::traffic::LINK_TOLERANCE);
             }
         }
+        network.tiles_loaded(keys);
         network
     }
 
