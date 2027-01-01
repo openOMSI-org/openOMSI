@@ -5701,4 +5701,7 @@
 "Speed allowed above the path limit before a camera flashes": "Zulässige Überschreitung des Tempolimits vor dem Auslösen"
 "speed cameras": "Blitzer"
 "Speed camera!": "Geblitzt!"
+"Speed camera: {speed} km/h in a {limit} km/h zone": "Geblitzt: {speed} km/h bei erlaubten {limit} km/h"
 "Red-light camera!": "Rotlichtblitzer!"
+"Minimise window": "Fenster minimieren"
+"Maximise or restore window": "Fenster maximieren oder wiederherstellen"

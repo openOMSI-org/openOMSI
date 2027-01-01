@@ -26,6 +26,7 @@ impl World {
     /// the disk or into an archive the first time a name comes up, and the thread that
     /// draws waited for them - a tile upload of the Ahlheim main station took 372 ms.
     pub(super) fn wanted_textures(&self, p: &Prepared) -> Vec<(String, Vec<PathBuf>)> {
+        let season = omsi_texture::season_folder();
         let (have_types, have_splines, have_trees): (
             hashbrown::HashSet<usize>,
             hashbrown::HashSet<usize>,
@@ -41,8 +42,11 @@ impl World {
                 .iter()
                 .map(|(_, st, _, _, _)| Arc::as_ptr(st) as usize)
                 .collect();
-            let mut trees: hashbrown::HashSet<String> =
-                p.trees.iter().map(|t| t.1.to_ascii_lowercase()).collect();
+            let mut trees: hashbrown::HashSet<String> = p
+                .trees
+                .iter()
+                .map(|t| tree_key(&t.1, season.as_deref()))
+                .collect();
             // (each name once and nothing allocated: the thread that draws waits for this lock)
             let gpu = self.gpu.lock();
             types.retain(|k| gpu.types.contains_key(k));
@@ -133,7 +137,7 @@ impl World {
             }
         }
         for (ot, tex, ..) in &p.trees {
-            if !have_trees.contains(&tex.to_ascii_lowercase()) {
+            if !have_trees.contains(&tree_key(tex, season.as_deref())) {
                 push(tex, &self.object_texture_dirs(ot), &mut names);
             }
         }
@@ -930,6 +934,11 @@ impl World {
         state.light_objects = placing.light_objects;
         state.poles = placing.poles;
     }
+}
+
+/// A tree card on the GPU, by its texture and the season it was looked up in.
+pub(super) fn tree_key(texture: &str, season: Option<&str>) -> String {
+    format!("{}|{}", texture.to_ascii_lowercase(), season.unwrap_or(""))
 }
 
 /// The name of a texture's night copy: the same file in a `night` folder beside it.

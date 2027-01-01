@@ -11446,5 +11446,11 @@ _version: 2
   en: "speed cameras"
 "Speed camera!":
   en: "Speed camera!"
+"Speed camera: {speed} km/h in a {limit} km/h zone":
+  en: "Speed camera: {speed} km/h in a {limit} km/h zone"
 "Red-light camera!":
   en: "Red-light camera!"
+"Minimise window":
+  en: "Minimise window"
+"Maximise or restore window":
+  en: "Maximise or restore window"

@@ -117,9 +117,12 @@ impl App {
                     let note = if ev.kind == "red_light" {
                         omsi_ui::tr("Red-light camera!").into_owned()
                     } else if ev.limit_kmh > 0.0 {
-                        format!(
-                            "Speed camera: {:.0} km/h in a {:.0} km/h zone",
-                            ev.speed_kmh, ev.limit_kmh
+                        omsi_ui::i18n::tr_fill(
+                            "Speed camera: {speed} km/h in a {limit} km/h zone",
+                            &[
+                                ("{speed}", &format_args!("{:.0}", ev.speed_kmh)),
+                                ("{limit}", &format_args!("{:.0}", ev.limit_kmh)),
+                            ],
                         )
                     } else {
                         omsi_ui::tr("Speed camera!").into_owned()

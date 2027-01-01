@@ -112,7 +112,9 @@ impl App {
             return;
         }
         let editing = t.editing();
+        let (hub, room) = (t.plain_hub(), t.notice_room());
         let boxes = if editing { t.boxes() } else { Vec::new() };
+        let lever = t.box_of("gears").filter(|_| t.lever);
         let fonts = t.fonts.get_or_insert_with(Fonts::new);
         let pt = &mut t.painter;
         pt.clear();
@@ -156,29 +158,29 @@ impl App {
                     DIM,
                 );
             }
-            for (r, v, png, name, fill, word) in [
+            for (r, v, png, names, fill, word) in [
                 (
                     t.clutch_r,
                     t.clutch,
                     BRAKE_PNG,
-                    "touch_clutch",
-                    Color::rgba(90, 150, 230, 0.5),
+                    ("touch_clutch", "touch_clutch_shape"),
+                    Color::rgba(90, 150, 230, 0.3),
                     "CLUTCH",
                 ),
                 (
                     t.brake_r,
                     t.brake,
                     BRAKE_PNG,
-                    "touch_brake",
-                    Color::rgba(222, 78, 68, 0.5),
+                    ("touch_brake", "touch_brake_shape"),
+                    Color::rgba(222, 78, 68, 0.3),
                     "BRAKE",
                 ),
                 (
                     t.throttle_r,
                     t.throttle,
                     GAS_PNG,
-                    "touch_gas",
-                    Color::rgba(104, 190, 118, 0.5),
+                    ("touch_gas", "touch_gas_shape"),
+                    Color::rgba(104, 190, 118, 0.3),
                     "GAS",
                 ),
             ] {
@@ -190,7 +192,7 @@ impl App {
                     continue;
                 }
                 let size = (r.w.round().max(4.0) as u32, r.h.round().max(4.0) as u32);
-                if let Some(sp) = atlas.picture(name, png, size.0, size.1) {
+                if let Some(sp) = atlas.picture(names.0, png, size.0, size.1) {
                     pt.sprite(
                         sp,
                         Vec2::new(r.x, r.y),
@@ -198,10 +200,7 @@ impl App {
                         Color::rgba(255, 255, 255, 0.1),
                     );
                 }
-                if v > 0.0 {
-                    let fill_r = Rect::new(r.x, r.bottom() - r.h * v, r.w, r.h * v);
-                    pt.rounded(fill_r, 8.0 * u, fill);
-                }
+                pedals::pressed(pt, atlas, (names.1, png), r, v, fill);
             }
             if let Some(s) = speed {
                 let at = Vec2::new(w * 0.5, h - 20.0 * u);
@@ -269,30 +268,27 @@ impl App {
                 rects.reduce(editor::union)
             })
             .flatten();
+        if let Some(track) = lever {
+            quick::lever_track(pt, track, glass, u);
+        }
         // the buttons
-        let hub = t.wheel_r * 0.3;
-        for b in t.buttons.iter() {
+        for (k, b) in t.buttons.iter().enumerate() {
             // (the editor's lies over the controls)
             if (!editing || in_grid(&b))
                 && let Some(grid) = grid.take()
             {
                 panel_back(pt, atlas, fonts, grid, title.unwrap_or_default(), u);
             }
-            // (the horn is the wheel's hub)
-            if horn_is_the_hub(b, t.wheel_c, t.tilt, hub) {
+            if hub == Some(k) {
                 continue;
             }
             let pressed = now.held.contains(&b.btn);
-            let (on_bg, on_fg) = on_colours(b.btn, now.flash, glass);
-            let bg = if b.on {
-                on_bg
-            } else if pressed {
-                Color::rgba(90, 94, 100, 0.7)
-            } else {
-                glass
-            };
-            let fg = if b.on { on_fg } else { TEXT.alpha(0.8) };
-            let edge = Color::rgba(255, 255, 255, 0.09);
+            let (bg, fg, edge, line) = colours(b, pressed, now.flash, glass);
+            let line = line * u;
+            if lever.is_some() && matches!(b.btn, Btn::Gear(..)) {
+                quick::lever_gear(pt, atlas, fonts, b, (bg, edge, fg), u);
+                continue;
+            }
             if b.round {
                 let rect = if pressed {
                     b.rect.inset(b.rect.w * 0.03)
@@ -301,7 +297,7 @@ impl App {
                 };
                 let radius = rect.w * 0.3;
                 pt.rounded(rect, radius, bg);
-                pt.rounded_border(rect, radius, 1.0 * u, edge);
+                pt.rounded_border(rect, radius, line, edge);
                 let c = rect.center();
                 pt.icon(atlas, b.icon, c, rect.w * 0.55, fg);
                 if !b.label.is_empty() {
@@ -320,7 +316,7 @@ impl App {
                 }
             } else {
                 pt.rounded(b.rect, 10.0 * u, bg);
-                pt.rounded_border(b.rect, 10.0 * u, 1.0 * u, edge);
+                pt.rounded_border(b.rect, 10.0 * u, line, edge);
                 if b.icon.is_empty() {
                     pt.text_in(
                         atlas,
@@ -356,26 +352,23 @@ impl App {
                 }
             }
         }
-        if let Some((note, left)) = t.note.clone() {
+        if let Some((note, left)) = t.note.clone().filter(|_| self.menus.notices.is_empty()) {
             let a = left.clamp(0.0, 0.4) / 0.4;
             let s = omsi_ui::tr(&note).to_string();
-            let tw = fonts.width(&s, 15.0 * u, Weight::Medium);
-            let at = Vec2::new(w * 0.5, h * 0.42);
+            let [x0, x1, y] = room.unwrap_or([0.0, w, 60.0 * u]);
+            let s = fonts.fit(&s, 13.0 * u, Weight::Medium, x1 - x0 - 24.0 * u);
+            let tw = fonts.width(&s, 13.0 * u, Weight::Medium);
+            let at = Vec2::new((x0 + x1) * 0.5, y + 19.0 * u);
             pt.rounded(
-                Rect::new(
-                    at.x - tw * 0.5 - 16.0 * u,
-                    at.y - 24.0 * u,
-                    tw + 32.0 * u,
-                    36.0 * u,
-                ),
-                12.0 * u,
-                Color::rgba(10, 12, 16, 0.8 * a),
+                Rect::new(at.x - tw * 0.5 - 12.0 * u, y, tw + 24.0 * u, 28.0 * u),
+                10.0 * u,
+                Color::rgba(10, 12, 16, 0.4 * a),
             );
             pt.text(
                 atlas,
                 fonts,
                 &s,
-                15.0 * u,
+                13.0 * u,
                 Weight::Medium,
                 at,
                 Align::Center,
@@ -503,24 +496,33 @@ fn panel_back(
     pt.text_in(atlas, fonts, &text, px, bold, line, Align::Center, TEXT);
 }
 
-/// What is on shows in its own colour: the brakes red and amber, the indicators flashing
-/// green, the hazards red, the gear engaged white.
-fn on_colours(btn: Btn, flash: bool, glass: Color) -> (Color, Color) {
-    let dark = Color::rgba(20, 20, 20, 1.0);
-    match btn {
-        Btn::ParkingBrake => (Color::rgba(214, 58, 48, 0.92), TEXT),
-        Btn::StopBrake => (Color::rgba(240, 166, 58, 0.92), dark),
-        Btn::BlinkLeft | Btn::BlinkRight if flash => (Color::rgba(62, 186, 96, 0.92), TEXT),
-        Btn::BlinkLeft | Btn::BlinkRight => (glass, Color::rgba(98, 214, 124, 1.0)),
-        Btn::Hazard if flash => (Color::rgba(214, 58, 48, 0.92), TEXT),
-        Btn::Hazard => (glass, Color::rgba(255, 110, 92, 1.0)),
-        Btn::Gear(..) => (Color::rgba(240, 240, 240, 0.9), dark),
-        _ => (PANEL_ON, dark),
+/// A button's background, ink and edge, and how wide the edge is.
+fn colours(b: &Button, pressed: bool, flash: bool, glass: Color) -> (Color, Color, Color, f32) {
+    let edge = Color::rgba(255, 255, 255, 0.09);
+    if b.on && (b.round || matches!(b.btn, Btn::Gear(..))) {
+        let tint = on_tint(b.btn);
+        let blinks = matches!(b.btn, Btn::BlinkLeft | Btn::BlinkRight | Btn::Hazard);
+        let bg = tint.alpha(if blinks && !flash { 0.03 } else { 0.1 });
+        return (bg, tint, tint.alpha(0.7), 1.5);
     }
+    if b.on {
+        return (PANEL_ON, Color::rgba(20, 20, 20, 1.0), edge, 1.0);
+    }
+    let bg = if pressed {
+        Color::rgba(90, 94, 100, 0.7)
+    } else {
+        glass
+    };
+    (bg, TEXT.alpha(0.8), edge, 1.0)
 }
 
-/// The horn button is the drawn wheel's hub (painted there by the wheel); with tilt steering
-/// there is no wheel and it is a button of its own.
-pub(super) fn horn_is_the_hub(b: &super::Button, wheel_c: Vec2, tilt: bool, hub: f32) -> bool {
-    b.btn == Btn::Horn && !tilt && b.rect.center().distance(wheel_c) < hub
+/// What is on keeps the glass and shows in its own colour: the brakes red and amber, the
+/// indicators green, the hazards red, the gear engaged white.
+fn on_tint(btn: Btn) -> Color {
+    match btn {
+        Btn::ParkingBrake | Btn::Hazard => Color::rgba(255, 104, 88, 1.0),
+        Btn::BlinkLeft | Btn::BlinkRight => Color::rgba(98, 214, 124, 1.0),
+        Btn::Gear(..) => TEXT,
+        _ => Color::rgba(255, 186, 84, 1.0),
+    }
 }

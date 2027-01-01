@@ -788,6 +788,7 @@ fn new_player(
     rail_bound: bool,
     vt: &Arc<omsi_sim::VehicleType>,
 ) -> Player {
+    let kneels = omsi_sim::kneeling::kneel_trigger(&vehicle).is_some();
     static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     // Cache the groups for this vehicle so button presses never rescan frame scripts.
     let doors = crate::player::door_keys(vt);
@@ -831,6 +832,7 @@ fn new_player(
         door_buttons: hashbrown::HashMap::new(),
         pending_trigger_frames: hashbrown::HashSet::new(),
         queued_trigger_releases: Vec::new(),
+        kneels,
         kneel_held: None,
         high_beam_flash_skipped: false,
         cam_before_special: None,
