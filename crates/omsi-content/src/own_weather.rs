@@ -250,6 +250,7 @@ mod tests {
             road_wetness: 0.4,
             snow_cover: true,
             snow_on_road: true,
+            snow_lying: None,
             brightness: 1.0,
         }
     }

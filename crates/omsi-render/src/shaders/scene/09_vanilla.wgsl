@@ -496,7 +496,9 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // wet road: a surface whose texture carries [moisture] darkens under rain and starts
     // to mirror the sky, strongest where you look along it (the Fresnel sheen that makes a
     // wet street read as wet)
-    if (!DRY) {
+    // (walls and the sides of the vehicles take no snow: see `cover` below)
+    let takes_snow = n.z > 0.78 || material.extra.x > 0.5 || material.params2.z > 0.0;
+    if (!DRY && (WET || takes_snow)) {
         let outside = weather_outside_n(in.world, n, material.extra.x > 0.5, in.params2.w);
         // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
         // brush mask laid down the road; `[moisture]` paint and roads keep the whole film.
@@ -542,15 +544,16 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
                 on_vehicle = vehicle_snow(in.params2.w, in.local);
             }
             let snow = select(select(camera.ambient.w, rs.x, carriageway), on_vehicle, vehicle) * snow_ok;
+            let caught = snow_catch(mode > 0.5 && mode < 1.5);
             if (snow > 0.0 || rs.y > 0.0) {
                 let up = clamp(n.z, 0.0, 1.0);
                 let ground = select(0.0, 1.0, material.extra.x > 0.5 || material.params2.z > 0.0);
                 // (a road kept clear - "snow on road" off - stays asphalt, #1362; built-up snow
                 // brings its own cover)
-                let cleared = select(1.0, 0.0, !carriageway && camera.post.z > 0.5 && material.extra.x < 0.5 && material.params2.z > 0.0);
+                let cleared = select(1.0, 1.0 - camera.post.z, !carriageway && material.extra.x < 0.5 && material.params2.z > 0.0);
                 // only surfaces that really face up get a cover; a soft threshold keeps the snow
                 // off the sides and off the grazing rims that showed as a white outline
-                let cover = cleared * snow * clamp(max(ground, smoothstep(0.78, 0.95, up) * 0.8), 0.0, 1.0);
+                let cover = cleared * snow * clamp(max(ground, smoothstep(0.78, 0.95, up) * 0.8 * caught), 0.0, 1.0);
                 // (the lamps and the headlights light the snow; the square stands for the sRGB decode)
                 let lamps_srgb = clamp(lamp_light + spot[0] + spot[1], vec3<f32>(0.0), vec3<f32>(1.0));
                 let lamps = lamps_srgb * lamps_srgb;
