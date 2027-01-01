@@ -1070,6 +1070,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Cars let the other players' buses out too**: in a shared session a car now stops for another player's bus that
+  indicates to leave its stop, as it does for yours.
 - **No short freeze when the game sets the ticket machine on a bus you took later**: on a bus from the depot or a
   company, one you changed to or took over during the game, the picture stood still for about a fifth of a second
   each time the game typed the line and destination, at the start and at every terminus. It no longer does.
