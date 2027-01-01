@@ -14,17 +14,20 @@
 <!-- What else uses the code you changed, and what you could not test yourself (a platform, VR, online play, a map, a mod). "Nothing that I know of" is a fine answer for a small fix. -->
 
 ## Performance
-<!-- Required for a new feature: fill in the table. Same machine, map, bus, settings and place for the three columns; take the two releases from the Releases page.
-How to measure, step by step: docs/PERFORMANCE_TESTING.md. A repeatable FPS loss is fixed before the merge.
-Frame times: run with OMSI_PROFILE=1 OMSI_PROFILE_JSON=<file> and --exit-after 120, then python3 scripts/compare-performance.py (on macOS, python3 scripts/bench-matrix.py runs it all).
-Memory: the game's memory after 2 minutes of driving (Windows: Task Manager, "Memory" column; macOS: Activity Monitor; Linux: RssAnon in /proc/<pid>/status).
-Write "No feature added" for a fix that adds none. -->
+<!-- What is needed depends on the change (docs/PERFORMANCE_TESTING.md has every step):
+- Launcher, texts, documents, CI: write "No feature added, nothing here runs in a frame".
+- A fix that can affect a frame: "No feature added", and one line before and after with FPS, p99 and the frames over 50, 100 and 250 ms.
+- A new feature, or a change to rendering, loading or memory: the table. Do not type it, `python3 scripts/bench-matrix.py <folder> branch=- release=- 0.2.30=- --scenarios natural --pr-table` prints it, with more rows than the one below: paste it in its place.
+- Something that loads or keeps data: also the memory at 2, 5 and 10 minutes.
+You cannot measure? Write "not measured" and ask for it. Never estimate. A repeatable FPS loss is fixed before the merge. -->
 
 | | This branch | Current release (0.x.y) | 0.2.30 |
 |---|---|---|---|
 | Average FPS | | | |
 | Slowest 1 % of frames (p99, ms) | | | |
-| Memory after 2 min (MB) | | | |
+| Frames over 50 / 100 / 250 ms | | | |
+| Highest RAM (MB) | | | |
+| Highest video memory (MB) | | | |
 
 Machine, map and settings:
 
