@@ -354,6 +354,7 @@ mod tests {
         assert!(left < 1_000_000, "freed on another thread too: {left}");
         // (every block: without the pause the capture waits for itself)
         trace(1);
+        std::hint::black_box(vec![0u8; 4_000_000]); // (what was left until the next one)
         pause();
         let trace = std::backtrace::Backtrace::force_capture().to_string();
         assert!(!trace.is_empty());
