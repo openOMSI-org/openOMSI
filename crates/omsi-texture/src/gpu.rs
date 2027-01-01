@@ -170,6 +170,17 @@ impl TextureData {
         }
         self
     }
+
+    /// No larger than `size`: larger levels are dropped, an RGBA picture without levels is
+    /// scaled down.
+    pub fn at_most(self, size: u32) -> TextureData {
+        let over = (self.width.max(self.height) / size).max(1).ilog2() as usize;
+        let mut t = self.without_top_levels(over);
+        while t.width.max(t.height) > size && halves(&t) {
+            t = halved_for_now(t);
+        }
+        t
+    }
 }
 
 /// Number of levels of a full mip chain.
@@ -899,6 +910,37 @@ mod tests {
             blocks[255 * 16..255 * 16 + 8].copy_from_slice(&[254, 255, 0, 0, 0, 0, 0, 0]);
             assert_eq!(load(&blocks).format, was);
         }
+    }
+
+    #[test]
+    fn a_large_picture_is_made_to_fit() {
+        let plain = |s: u32| {
+            TextureData::from_image(Image {
+                width: s,
+                height: s,
+                rgba: vec![200; (s * s * 4) as usize],
+                has_alpha: false,
+            })
+        };
+        let t = plain(2048).at_most(512);
+        assert_eq!(
+            (t.width, t.height, t.levels[0].len()),
+            (512, 512, 512 * 512 * 4)
+        );
+        assert_eq!(plain(512).at_most(512).width, 512);
+        assert_eq!(plain(256).at_most(512).width, 256);
+        let levels = TextureData {
+            format: PixelFormat::Bc1,
+            levels: vec![Vec::new(); mip_count(2048, 2048) as usize],
+            ..plain(4)
+        };
+        let levels = TextureData {
+            width: 2048,
+            height: 2048,
+            ..levels
+        }
+        .at_most(512);
+        assert_eq!((levels.width, levels.levels.len()), (512, 10));
     }
 
     #[test]

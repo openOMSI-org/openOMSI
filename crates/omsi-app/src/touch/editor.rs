@@ -33,8 +33,11 @@ pub(super) struct Edit {
     was_paused: bool,
 }
 
+/// A control's name in the settings, its icon and its label.
+type Listed = (&'static str, &'static str, &'static str);
+
 /// The controls the game puts on the screen by itself (the cab panel's are `cab_items`).
-pub(super) const STANDARD: [(&str, &str, &str); 21] = [
+pub(super) const STANDARD: [Listed; 23] = [
     ("wheel", "trip_origin", "Steering wheel"),
     ("throttle", "speed", "Throttle"),
     ("brake", "stop_circle", "Brake"),
@@ -47,6 +50,8 @@ pub(super) const STANDARD: [(&str, &str, &str); 21] = [
     ("hazard", "warning", "Hazard lights"),
     ("blink_right", "turn_right", "Right indicator"),
     ("horn", "campaign", "Horn"),
+    ("flash", "omsi_flash", "Flash high beams"),
+    ("bus_kneel", "omsi_kneel", "Kneeling"),
     ("menu", "menu", "Menu"),
     ("camera", "videocam", "Camera"),
     ("look_reset", "360", "Look ahead"),
@@ -58,8 +63,17 @@ pub(super) const STANDARD: [(&str, &str, &str); 21] = [
     ("hide", "visibility", "Hide the controls"),
 ];
 
-/// What sits on the wheel and goes with it until it has a place of its own.
-const ON_THE_WHEEL: [&str; 4] = ["horn", "blink_left", "hazard", "blink_right"];
+/// What sits round the wheel and goes with it until it has a place of its own.
+const ON_THE_WHEEL: [&str; 5] = ["blink_left", "hazard", "blink_right", "horn", "flash"];
+
+/// The controls that go with `id`.
+fn company(id: &str) -> &'static [&'static str] {
+    match id {
+        "wheel" => &ON_THE_WHEEL,
+        "doors" => &["bus_kneel"],
+        _ => &[],
+    }
+}
 
 const PEDALS: [&str; 3] = ["throttle", "brake", "clutch"];
 
@@ -75,6 +89,8 @@ impl Btn {
             Btn::BlinkRight => "blink_right",
             Btn::Hazard => "hazard",
             Btn::Horn => "horn",
+            Btn::Flash => "flash",
+            Btn::BusKneel => "bus_kneel",
             Btn::Menu => "menu",
             Btn::Camera => "camera",
             Btn::LookReset => "look_reset",
@@ -118,7 +134,7 @@ impl Touch {
     }
 
     /// The box round a control on the screen.
-    fn box_of(&self, id: &str) -> Option<Rect> {
+    pub(super) fn box_of(&self, id: &str) -> Option<Rect> {
         let shown = |r: Rect| (r.w > 0.0).then_some(r);
         match id {
             "wheel" => shown(layout::rb(self.wheel_c.x, self.wheel_c.y, self.wheel_r)),
@@ -134,14 +150,12 @@ impl Touch {
         }
     }
 
-    /// Every control on the screen that can be moved, the horn in the wheel's hub aside.
+    /// Every control on the screen that can be moved.
     pub(super) fn boxes(&self) -> Vec<(&'static str, Rect)> {
-        let hub = self.wheel_r * 0.3;
         let mut ids = vec!["wheel", "throttle", "brake", "clutch"];
         for b in &self.buttons {
             if let Some(id) = b.btn.id()
                 && !ids.contains(&id)
-                && !paint::horn_is_the_hub(b, self.wheel_c, self.tilt, hub)
             {
                 ids.push(id);
             }
@@ -185,7 +199,7 @@ impl Touch {
         }
     }
 
-    fn take_off(&mut self, id: &str) {
+    pub(super) fn take_off(&mut self, id: &str) {
         match id {
             "wheel" => self.wheel_r = 0.0,
             "throttle" => self.throttle_r = Rect::default(),
@@ -211,20 +225,36 @@ impl Touch {
             let k = place.size;
             let to = place.centre(Vec2::new(own.w, own.h) * k, screen);
             self.shift(id, own.center(), to, k);
-            if id != "wheel" {
-                continue;
-            }
-            for with in ON_THE_WHEEL {
+            for with in company(id) {
+                let with = *with;
                 if hud.controls.contains_key(with) {
                     continue;
                 }
                 self.shift(with, own.center(), to, k);
                 if let Some(r) = self.box_of(with) {
-                    let c = r.center();
+                    let mut c = r.center();
+                    if !with.starts_with("blink") {
+                        c.x = quick::beside(c.x, r.w, to.x, screen.x);
+                        self.shift(with, r.center(), c, 1.0);
+                    }
                     self.shift(with, c, inside(c, Vec2::new(r.w, r.h), screen), 1.0);
                 }
             }
         }
+        self.give_way(hud);
+    }
+
+    /// The game's own controls that are not on the screen and can be put back.
+    pub(super) fn standard_missing(&self, hud: &TouchHud, kneels: bool) -> Vec<Listed> {
+        let gave_way = |id: &str| {
+            quick::GIVE_WAY.contains(&id)
+                && self.box_of(id).is_none()
+                && (kneels || id != "bus_kneel")
+        };
+        STANDARD
+            .into_iter()
+            .filter(|(id, ..)| hud.removed(id) || gave_way(id))
+            .collect()
     }
 
     /// Room for one more button near the middle of the screen, as a share of it.
@@ -255,7 +285,7 @@ pub(super) fn union(a: Rect, b: Rect) -> Rect {
 }
 
 /// How much of `a` lies on `b`.
-fn overlap(a: Rect, b: Rect) -> f32 {
+pub(super) fn overlap(a: Rect, b: Rect) -> f32 {
     let w = a.right().min(b.right()) - a.x.max(b.x);
     let h = a.bottom().min(b.bottom()) - a.y.max(b.y);
     w.max(0.0) * h.max(0.0)
@@ -333,10 +363,8 @@ impl App {
         };
         if let Some(page) = edit.sheet {
             const PAGE: usize = 18;
-            let mut items: Vec<(&'static str, &'static str, &str)> = STANDARD
-                .into_iter()
-                .filter(|(id, ..)| hud.removed(id) || (*id == "horn" && !there(id)))
-                .collect();
+            let kneels = self.player.as_ref().is_some_and(|p| p.kneels);
+            let mut items = t.standard_missing(hud, kneels);
             for (btn, icon, label, _) in extras {
                 if let Some(id) = btn.id().filter(|id| !there(id))
                     && !items.iter().any(|i| i.0 == id)
@@ -477,7 +505,12 @@ impl App {
         let hud = &mut self.settings.touch_hud;
         let size = hud
             .place(id)
-            .or_else(|| hud.place("wheel").filter(|_| ON_THE_WHEEL.contains(&id)))
+            .or_else(|| {
+                let leader = ["wheel", "doors"].into_iter();
+                leader
+                    .filter(|l| company(l).contains(&id))
+                    .find_map(|l| hud.place(l))
+            })
             .map_or(1.0, |p| p.size);
         let place = Place::new(at / Vec2::new(w, h), size + grow);
         hud.controls.insert(id.to_string(), Some(place));

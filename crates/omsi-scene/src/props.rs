@@ -399,10 +399,28 @@ impl World {
         key: (i32, i32),
         audio: Option<&omsi_audio::AudioEngine>,
     ) -> bool {
-        let Some(state) = self.tile_state.lock().remove(&key) else {
-            self.drop_scripted(key, audio);
+        let state = self.tile_state.lock().remove(&key);
+        self.drop_scripted(key, audio);
+        let Some(state) = state else {
             return false;
         };
+        self.forget_records(key, &state);
+        let freed = self.gpu.lock().release_tile(renderer, scene, state.gpu);
+        self.drop_ground(key);
+        freed > 0
+    }
+
+    pub(super) fn drop_ground(&self, key: (i32, i32)) {
+        let with_tile = self.data.snapshot();
+        self.data.update(|d| {
+            let g = Arc::make_mut(&mut d.ground);
+            g.terrains.remove(&key);
+            g.surfaces.remove(&key);
+        });
+        crate::threads::drop_later(with_tile);
+    }
+
+    pub(super) fn forget_records(&self, key: (i32, i32), state: &TileState) {
         let _ = self.parked_live.try_update(
             std::sync::atomic::Ordering::Relaxed,
             std::sync::atomic::Ordering::Relaxed,
@@ -416,23 +434,11 @@ impl World {
             .lock()
             .retain(|_, (p, _, _)| p.tile != key);
         self.edit_objects.lock().retain(|_, o| o.tile != key);
-        {
-            // the posts' instances go back to the pool with the tile
-            let mut poles = self.poles.lock();
-            for k in &state.poles {
-                poles.remove(k);
-            }
+        // the posts' instances go back to the pool with the tile
+        let mut poles = self.poles.lock();
+        for k in &state.poles {
+            poles.remove(k);
         }
-        let freed = self.gpu.lock().release_tile(renderer, scene, state.gpu);
-        self.drop_scripted(key, audio);
-        let with_tile = self.data.snapshot();
-        self.data.update(|d| {
-            let g = Arc::make_mut(&mut d.ground);
-            g.terrains.remove(&key);
-            g.surfaces.remove(&key);
-        });
-        crate::threads::drop_later(with_tile);
-        freed > 0
     }
 
     /// Put scenery object `rel` (a `.sco`) at `pos` turned to `heading` (degrees), outside
@@ -596,8 +602,10 @@ impl World {
     pub fn refresh_tile_lists(&self) {
         let t0 = std::time::Instant::now();
         let states = self.tile_state.lock();
-        let mut keys: Vec<&(i32, i32)> = states.keys().collect();
-        keys.sort();
+        let leaving = self.leaving.lock();
+        let coming = states.iter().filter(|(k, _)| !leaving.contains_key(*k));
+        let mut tiles: Vec<_> = coming.chain(leaving.iter()).collect();
+        tiles.sort_by_key(|(k, _)| **k);
         let mut stops = Vec::new();
         let mut waiting = Vec::new();
         let mut collision = omsi_sim::collision::CollisionWorld::default();
@@ -609,8 +617,7 @@ impl World {
         let mut modes = Vec::new();
         let mut petrol = Vec::new();
         let mut reverb = Vec::new();
-        for k in keys {
-            let s = &states[k];
+        for (_, s) in tiles {
             petrol.extend(s.petrol_stations.iter().copied());
             reverb.extend(s.reverb_zones.iter().copied());
             stops.extend(s.bus_stops.iter().cloned());
@@ -1291,6 +1298,7 @@ impl World {
             .tiles_generation
             .load(std::sync::atomic::Ordering::Relaxed);
         let states = self.tile_state.lock();
+        let leaving = self.leaving.lock();
         let mut gpu = self.gpu.lock();
         let pending = self.upgrades_pending.lock();
         let last = memo.checked;
@@ -1370,8 +1378,8 @@ impl World {
         }
         let incoming = *self.incoming_tile.lock();
         let (mut entries, spline_textures) =
-            texture_budget_entries(&states, &gpu, centers, incoming);
-        drop(states);
+            texture_budget_entries(states.iter().chain(leaving.iter()), &gpu, centers, incoming);
+        drop((states, leaving));
         let mut shrunk: Vec<TextureId> = Vec::new();
         let mut restoring = 0usize;
         let mut cut_short = false;

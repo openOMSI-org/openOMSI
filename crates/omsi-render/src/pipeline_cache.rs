@@ -6,10 +6,13 @@
 //! Metal uses its own system caches. Data from another driver or GPU is refused by wgpu
 //! (`fallback`), so a driver update only costs one slow start. OMSI_NO_PIPELINE_CACHE=1 leaves it
 //! out.
+//!
+//! A driver never takes a pipeline out of its cache, and all of it stays in memory: `start_over`
+//! drops the file once it holds the shaders of too many versions of the game.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 struct Slot {
@@ -22,7 +25,16 @@ struct Slot {
     /// Digest of what the file holds, as read at `open` or as last written by this run. `save`
     /// writes when the driver's data differs from it - not when only its size does, which says
     /// nothing: a recompiled pipeline can change a blob and leave its length alone.
-    on_disk: Option<u64>,
+    on_disk: Arc<Mutex<Option<u64>>>,
+}
+
+/// One write of a cache to its file, made without holding `SLOTS`.
+struct Write {
+    cache: wgpu::PipelineCache,
+    path: PathBuf,
+    on_disk: Arc<Mutex<Option<u64>>>,
+    /// The other slot's cache, when it shares the file.
+    other: Option<wgpu::PipelineCache>,
 }
 
 /// How often the cache is written while pipelines are being made (see `get`).
@@ -37,6 +49,9 @@ const LATER_CHECKPOINT: Duration = Duration::from_secs(15);
 /// had the same ids, and a test's device took another's cache, "PipelineCache does not exist".)
 static SLOTS: Mutex<Slots> = Mutex::new(Slots([None, None]));
 
+/// Held for as long as a write takes, so that `SLOTS`, which each new pipeline needs, is not.
+static WRITING: Mutex<()> = Mutex::new(());
+
 /// The window's renderer and one without a window: the phone's launcher keeps its preview while
 /// the game is driven, and with one place for both the game's later shaders were never kept.
 struct Slots([Option<Slot>; 2]);
@@ -48,13 +63,19 @@ impl Slots {
             .position(|s| s.as_ref().is_some_and(|s| &s.device == device))
     }
 
-    /// Write `i`'s cache, unless the other one, which shares its file, holds more.
-    fn write(&mut self, i: usize) {
-        let size = |s: &Slot| s.cache.get_data().map_or(0, |d| d.len());
-        let other = self.0[1 - i].as_ref().map(|o| (o.path.clone(), size(o)));
-        if let Some(s) = self.0[i].as_mut() {
-            write(s, other.filter(|o| o.0 == s.path).map_or(0, |o| o.1));
-        }
+    /// What to write of `i`'s cache.
+    fn write(&mut self, i: usize) -> Option<Write> {
+        let other = self.0[1 - i]
+            .as_ref()
+            .map(|o| (o.path.clone(), o.cache.clone()));
+        let s = self.0[i].as_mut()?;
+        s.written = Instant::now();
+        Some(Write {
+            cache: s.cache.clone(),
+            path: s.path.clone(),
+            on_disk: s.on_disk.clone(),
+            other: other.filter(|o| o.0 == s.path).map(|o| o.1),
+        })
     }
 }
 
@@ -84,6 +105,58 @@ fn file_name(backend: wgpu::Backend, vendor: u32, device: u32) -> String {
     )
 }
 
+/// How many versions of the game's shaders one file holds before it starts over. An update often
+/// leaves most of them as they were, so the file is not dropped at each one.
+const VERSIONS: usize = 3;
+
+/// Whether the cache at `path` starts from nothing for the shaders `version`. The versions it was
+/// used with are listed beside it; without a list (as before there was one) nobody knows how many.
+fn start_over(path: &Path, version: u64) -> bool {
+    let list = path.with_extension("versions");
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    // (a list that cannot be written would have the file dropped at every start)
+    let writable = std::fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(&list);
+    if let Err(e) = writable {
+        log::warn!("pipeline cache: {}: {e}", list.display());
+        return false;
+    }
+    let version = format!("{version:016x}");
+    let seen = std::fs::read_to_string(&list).unwrap_or_default();
+    let mut seen: Vec<&str> = seen.lines().collect();
+    if seen.contains(&version.as_str()) {
+        return false;
+    }
+    let over = seen.is_empty() || seen.len() >= VERSIONS;
+    if over {
+        // (first the file: a list without it is right, the file with a shorter list is not)
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                log::warn!("pipeline cache: {} stays: {e}", path.display());
+                return false;
+            }
+            _ => seen.clear(),
+        }
+    }
+    seen.push(&version);
+    if let Err(e) = std::fs::write(&list, seen.join("\n")) {
+        log::warn!("pipeline cache: {}: {e}", list.display());
+    }
+    over
+}
+
+/// The version of the large shaders this game is built with.
+fn shaders_version() -> u64 {
+    let mut h = DefaultHasher::new();
+    let cab = include_str!("shaders/scene/10_dashboard.wgsl");
+    (crate::shaders::SCENE, crate::shaders::ENHANCED, cab).hash(&mut h);
+    h.finish()
+}
+
 /// Open the cache of a device made with [`wanted`]'s feature, from last run's file.
 pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool, studio: bool) {
     let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -95,6 +168,9 @@ pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool
     let Some(path) = path(info, studio) else {
         return;
     };
+    if start_over(&path, shaders_version()) {
+        log::info!("pipeline cache: started over, the shaders of older versions are dropped");
+    }
     // (a cache is a few MB; anything far bigger is not ours)
     let data = std::fs::metadata(&path)
         .ok()
@@ -119,7 +195,7 @@ pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool
         }
     );
     remove_stale_temporaries(&path);
-    let on_disk = data.as_deref().map(digest);
+    let on_disk = Arc::new(Mutex::new(data.as_deref().map(digest)));
     *slot = Some(Slot {
         device: device.clone(),
         cache,
@@ -140,8 +216,14 @@ pub(crate) fn get(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
     let i = slots.of(device)?;
     let s = slots.0[i].as_ref()?;
     let cache = s.cache.clone();
-    if s.written.elapsed() >= s.checkpoint {
-        slots.write(i);
+    if s.written.elapsed() >= s.checkpoint && WRITING.try_lock().is_ok() {
+        let write = slots.write(i);
+        drop(slots);
+        // (the drawing thread asks as well, for the first rain's pipelines)
+        let thread = std::thread::Builder::new().name("pipeline cache".into());
+        if let Err(e) = thread.spawn(move || write.map(Write::run)) {
+            log::warn!("pipeline cache: no thread to write it: {e}");
+        }
     }
     Some(cache)
 }
@@ -149,27 +231,37 @@ pub(crate) fn get(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
 /// Write the cache to its file (after the pipelines were made, and at the end of the game, for
 /// the ones made later: puddles, Enhanced+). Nothing happens without a cache.
 pub fn save() {
-    let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
-    for i in 0..slots.0.len() {
-        if let Some(s) = slots.0[i].as_mut() {
+    let writes = {
+        let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+        for s in slots.0.iter_mut().flatten() {
             s.checkpoint = LATER_CHECKPOINT;
-            slots.write(i);
         }
-    }
+        [slots.write(0), slots.write(1)]
+    };
+    writes.into_iter().flatten().for_each(Write::run);
 }
 
-fn write(s: &mut Slot, other: usize) {
-    s.written = Instant::now();
-    let Some(data) = s.cache.get_data() else {
-        return;
-    };
-    if data.is_empty() || data.len() < other {
-        return;
+impl Write {
+    fn run(self) {
+        let _one_at_a_time = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        let other = self.other.as_ref().and_then(|o| o.get_data());
+        self.unless_smaller_than(other.map_or(0, |d| d.len()));
     }
-    match write_if_changed(&s.path, &data, &mut s.on_disk) {
-        Ok(true) => log::info!("pipeline cache saved: {} KB", data.len() / 1024),
-        Ok(false) => {}
-        Err(e) => log::warn!("pipeline cache not saved to {}: {e}", s.path.display()),
+
+    /// Write the cache, unless the other one, which shares its file, holds more (`other` bytes).
+    fn unless_smaller_than(&self, other: usize) {
+        let mut on_disk = self.on_disk.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(data) = self.cache.get_data() else {
+            return;
+        };
+        if data.is_empty() || data.len() < other {
+            return;
+        }
+        match write_if_changed(&self.path, &data, &mut on_disk) {
+            Ok(true) => log::info!("pipeline cache saved: {} KB", data.len() / 1024),
+            Ok(false) => {}
+            Err(e) => log::warn!("pipeline cache not saved to {}: {e}", self.path.display()),
+        }
     }
 }
 
@@ -275,6 +367,42 @@ mod tests {
             .collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn the_shaders_of_a_few_versions_are_kept_and_then_dropped() {
+        let d = Dir::new("versions");
+        let file = d.0.join("pipelines-vulkan-0001-0002.bin");
+        let kept = |version: u64| {
+            std::fs::write(&file, b"pipelines").unwrap();
+            let over = start_over(&file, version);
+            assert_eq!(over, !file.exists());
+            !over
+        };
+        assert!(!kept(1), "a file from before the list");
+        assert!(kept(1) && kept(2) && kept(3), "up to `VERSIONS`");
+        assert!(kept(1) && kept(3), "a version seen before");
+        assert!(!kept(4));
+        assert!(kept(4) && kept(5) && kept(6));
+        assert!(!kept(1));
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_written_leaves_the_file() {
+        let d = Dir::new("no-list");
+        let file = d.0.join("pipelines-vulkan-0001-0002.bin");
+        std::fs::write(&file, b"pipelines").unwrap();
+        std::fs::create_dir(file.with_extension("versions")).unwrap();
+        assert!(!start_over(&file, 1));
+        assert!(file.exists());
+    }
+
+    #[test]
+    fn the_first_start_ever_makes_the_list() {
+        let d = Dir::new("first");
+        let file = d.0.join("cache").join("pipelines-vulkan-0001-0002.bin");
+        assert!(start_over(&file, 7));
+        assert!(!start_over(&file, 7));
     }
 
     #[test]
@@ -410,16 +538,33 @@ mod tests {
                 path: path.clone(),
                 written: Instant::now(),
                 checkpoint: CHECKPOINT,
-                on_disk: None,
+                on_disk: Default::default(),
             }
         };
         let (game, preview) = (slot(), slot());
         let (a, b) = (game.device.clone(), preview.device.clone());
         let mut slots = Slots([Some(game), Some(preview)]);
         assert_eq!((slots.of(&a), slots.of(&b)), (Some(0), Some(1)));
-        let s = slots.0[1].as_mut().unwrap();
-        super::write(s, usize::MAX);
+        slots.write(1).unwrap().unless_smaller_than(usize::MAX);
         assert!(!path.exists(), "the fuller cache of the other stays");
+    }
+
+    #[test]
+    fn a_pipeline_does_not_wait_for_the_file_to_be_written() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let Ok(adapter) = pollster::block_on(instance.request_adapter(&Default::default())) else {
+            return;
+        };
+        let (device, _) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        let writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        let saving = std::thread::spawn(save);
+        std::thread::sleep(Duration::from_millis(200));
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || send.send(get(&device).is_some()));
+        let asked = receive.recv_timeout(Duration::from_secs(10));
+        drop(writing);
+        saving.join().unwrap();
+        assert_eq!(asked, Ok(false));
     }
 
     #[test]

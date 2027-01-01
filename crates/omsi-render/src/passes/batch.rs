@@ -176,7 +176,7 @@ fn opaque_items(
     exclude_texture: Option<TextureId>,
     dirt: &DirtReach,
     look: Look,
-    unlit: bool,
+    unlit_set: UnlitSet,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -189,7 +189,7 @@ fn opaque_items(
         let soiled = dirt.on(inst);
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
-        let unlit = unlit_code(scene, inst, unlit);
+        let unlit = unlit_code(scene, inst, unlit_set);
         for (ri, (_, _, slot)) in scene.seen_ranges(inst, z).iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -206,14 +206,10 @@ fn opaque_items(
                 continue;
             }
             let plain = plain_material(kind, mat, look);
+            let (dirt, bias) = (dirt_draw(plain, soiled), instance_depth_bias(inst, mat));
+            let pipe = pipe_code(kind, plain, dirt, cull, bias);
             items.push(DrawItem {
-                pipe: pipe_code(
-                    kind,
-                    plain,
-                    dirt_draw(plain, soiled),
-                    cull,
-                    instance_depth_bias(inst, mat),
-                ) | unlit,
+                pipe: pipe | unlit_draw(unlit, unlit_set, pipe, mat),
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -235,7 +231,7 @@ fn opaque_items_parts(
     exclude_texture: Option<TextureId>,
     dirt: &DirtReach,
     look: Look,
-    unlit: bool,
+    unlit_set: UnlitSet,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -250,7 +246,7 @@ fn opaque_items_parts(
             exclude_texture,
             dirt,
             look,
-            unlit,
+            unlit_set,
             items,
             blended,
         );
@@ -264,7 +260,7 @@ fn opaque_items_parts(
             exclude_texture,
             dirt,
             look,
-            unlit,
+            unlit_set,
             &mut i,
             &mut b,
         );
@@ -284,7 +280,7 @@ fn blended_items(
     keep_film_on: bool,
     dirt: &DirtReach,
     look: Look,
-    unlit: bool,
+    unlit_set: UnlitSet,
     dry_panes: &dyn Fn(&Instance, &Material) -> bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
@@ -293,7 +289,7 @@ fn blended_items(
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
         let soiled = dirt.on(inst);
-        let unlit = unlit_code(scene, inst, unlit);
+        let unlit = unlit_code(scene, inst, unlit_set);
         let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
         let target = if rank == 2 {
             &mut *cab_items
@@ -359,13 +355,9 @@ fn blended_items(
                 kind
             };
             let plain = plain_material(kind, mat, look);
-            let pipe = pipe_code(
-                kind,
-                plain,
-                dirt_draw(plain, soiled),
-                cull,
-                instance_depth_bias(inst, mat),
-            ) | unlit;
+            let (dirt, bias) = (dirt_draw(plain, soiled), instance_depth_bias(inst, mat));
+            let pipe = pipe_code(kind, plain, dirt, cull, bias);
+            let pipe = pipe | unlit_draw(unlit, unlit_set, pipe, mat);
             let item = DrawItem {
                 pipe: if dry_panes(inst, mat) {
                     dry_glass(pipe)
@@ -416,7 +408,7 @@ impl Renderer {
                 }
         };
         let rain_free_set = main_set.rain_free;
-        let unlit_set = !main_set.unlit.is_empty();
+        let unlit_set = UnlitSet::of(main_set, f);
         let mut has_presurface = false;
         let mut by_phase: [Vec<(usize, f32, bool)>; RenderPhase::COUNT] =
             std::array::from_fn(|_| Vec::new());
@@ -1267,7 +1259,7 @@ mod tests {
             None,
             &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
-            false,
+            crate::UnlitSet::None,
             &mut items,
             &mut blended,
         );
@@ -1471,7 +1463,7 @@ mod tests {
             None,
             &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
-            false,
+            crate::UnlitSet::None,
             &mut a,
             &mut ab,
         );
@@ -1482,7 +1474,7 @@ mod tests {
             None,
             &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
-            false,
+            crate::UnlitSet::None,
             &mut b,
             &mut bb,
         );

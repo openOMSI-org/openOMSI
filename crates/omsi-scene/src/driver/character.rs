@@ -217,19 +217,13 @@ fn pictures(ty: &HumanType) -> Vec<(PathBuf, Arc<TextureData>)> {
     found
         .into_iter()
         .filter_map(|p| match omsi_texture::gpu::load_gpu(&p) {
-            Ok((t, _)) => Some((p, Arc::new(fitted(t)))),
+            Ok((t, _)) => Some((p, Arc::new(t.at_most(LARGEST)))),
             Err(e) => {
                 log::warn!("driver character: {e:#}");
                 None
             }
         })
         .collect()
-}
-
-/// `t` without the levels larger than `LARGEST`.
-fn fitted(t: TextureData) -> TextureData {
-    let over = (t.width.max(t.height) / LARGEST).max(1).ilog2() as usize;
-    t.without_top_levels(over)
 }
 
 #[cfg(test)]
@@ -268,21 +262,5 @@ mod tests {
                 .collect();
             assert_eq!(theirs, ours, "{list}");
         }
-    }
-
-    #[test]
-    fn large_pictures_lose_their_top_levels() {
-        let t = |size: u32| TextureData {
-            width: size,
-            height: size,
-            format: omsi_texture::PixelFormat::Bc1,
-            levels: vec![Vec::new(); omsi_texture::gpu::mip_count(size, size) as usize],
-            has_alpha: false,
-            gpu_mips: false,
-        };
-        assert_eq!(fitted(t(2048)).width, 1024);
-        assert_eq!(fitted(t(4096)).width, 1024);
-        assert_eq!(fitted(t(1024)).width, 1024);
-        assert_eq!(fitted(t(256)).width, 256);
     }
 }

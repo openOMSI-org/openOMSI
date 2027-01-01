@@ -574,10 +574,11 @@ impl World {
             return;
         }
         let images: &HashMap<PathBuf, Arc<TextureData>> = &p.images;
+        let season = omsi_texture::season_folder();
         // trees are cheap: a few dozen at a time
         let end = (pl.next + 64).min(p.trees.len());
         for (ot, texture, pos, height, width, heading) in &p.trees[pl.next..end] {
-            let tkey = texture.to_ascii_lowercase();
+            let tkey = super::upload::tree_key(texture, season.as_deref());
             if !gpu.trees.contains_key(&tkey) {
                 let dirs = self.object_texture_dirs(ot);
                 let found = gpu.texture(renderer, scene, texture, &dirs, images);
