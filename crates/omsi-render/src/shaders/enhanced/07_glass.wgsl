@@ -29,9 +29,10 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
     // (frozen, the water is no drops any more)
     let frost = glass_frost_at(in);
+    let imp = glass_imperfections_at(in);
     let icy = smoothstep(0.03, 0.25, frost);
     let g = glass_water(in.world, in.local, in.normal, water * (1.0 - icy), camera.post.y, in_cab, roof_hatch());
-    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
+    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001 && imp.x <= 0.001) {
         return vec4<f32>(0.0);
     }
     let pre = enh.exposure.x;
@@ -41,7 +42,7 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let mist_col = sh_irradiance(g.out) / PI * 0.9 * pre;
     // (the ice is lit by the street behind it, and a little by the saloon's lamps)
     var frost_lit = vec3<f32>(0.0);
-    if (frost > 0.001) {
+    if (frost > 0.001 || imp.x > 0.001) {
         frost_lit = mist_col / 0.9 + interior_lamps_area(in.world, -g.out, in.params2.z, false) * 0.3;
     }
     // the view through the wet glass between the drops: softened by the film of water
@@ -120,11 +121,15 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     var a = a_drop + a_under * (1.0 - a_drop);
     if (a <= 1e-4) {
+        var out = vec4<f32>(0.0);
         if (frost > 0.001) {
             let f = clamp(frost, 0.0, 1.0);
-            return vec4<f32>(glass_frost_color(f, frost_lit), f);
+            out = vec4<f32>(glass_frost_color(f, frost_lit), f);
         }
-        return vec4<f32>(0.0);
+        if (imp.x > 0.001) {
+            out = frost_over(out.rgb, out.a, glass_imperfections_color(imp.y, frost_lit), imp.x);
+        }
+        return out;
     }
     let col = (drop_col * aer.a * a_drop + under * a_under * (1.0 - a_drop)) / a;
     // From inside, the rain is seen through the condensation on the glass's inner face
@@ -133,13 +138,17 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     if (in_cab) {
         a = a * (1.0 - 0.5 * glass_condensation(in.world, g.out));
     }
+    var out = vec4<f32>(col, a);
     if (frost > 0.001) {
         // Ice over the drops and the condensation: the same pale sheet, closing over the pane
         // the thicker it grows.
         let f = clamp(frost, 0.0, 1.0);
-        return frost_over(col, a, glass_frost_color(f, frost_lit), f);
+        out = frost_over(out.rgb, out.a, glass_frost_color(f, frost_lit), f);
     }
-    return vec4<f32>(col, a);
+    if (imp.x > 0.001) {
+        out = frost_over(out.rgb, out.a, glass_imperfections_color(imp.y, frost_lit), imp.x);
+    }
+    return out;
 }
 
 // The snow a wiped pane holds while it snows (`is_snow_pane`; the mask's cover: 0 clear

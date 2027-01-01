@@ -60,7 +60,7 @@ impl<'a> Offscreen<'a> {
                 s.check_routes(&world, t);
             }
         }
-        crate::character::choose_for_picture(&settings.driver_character);
+        crate::character::choose_for_picture(&settings.driver_character, &args.root);
         let mut player = spawn_player(args, &world, &renderer, &mut scene)?;
         if let Some(d) = player.as_mut().and_then(|p| p.driver.as_mut()) {
             d.show_body_in_cab = settings.body_in_cab;

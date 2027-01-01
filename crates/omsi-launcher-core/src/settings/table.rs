@@ -638,6 +638,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("stars_twinkle", true),
     switch("rain_lights", true).unset(),
     switch("window_frost", false).unset(),
+    switch("windshield_imperfections", false),
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
     switch("sun_glow", true),
@@ -769,7 +770,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         "driver_character",
         || json!(""),
         |x| json!(character(x)),
-        |page| character(page_text(page, "driver_character", "")).into(),
+        |page| character(page_text(page, "driver_character", "")),
     ),
     one_of("time_format", "24h", &["12h"]),
     word("units", "metric", units),

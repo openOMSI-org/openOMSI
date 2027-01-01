@@ -537,7 +537,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
                 on_vehicle = vehicle_snow(in.params2.w, in.local);
             }
             let snow = select(select(camera.ambient.w, rs.x, carriageway), on_vehicle, vehicle) * snow_ok;
-            let caught = snow_catch(in.world, mode > 0.5 && mode < 1.5);
+            let caught = snow_catch(mode > 0.5 && mode < 1.5);
             if (snow > 0.0 || rs.y > 0.0) {
                 let up = clamp(n.z, 0.0, 1.0);
                 let ground = select(0.0, 1.0, material.extra.x > 0.5 || material.params2.z > 0.0);
@@ -547,8 +547,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
                 // only surfaces that really face up get a cover; a soft threshold keeps the snow
                 // off the sides and off the grazing rims that showed as a white outline
                 let cover = cleared * snow * clamp(max(ground, smoothstep(0.78, 0.95, up) * 0.8 * caught), 0.0, 1.0);
+                // (the lamps and the headlights light the snow; the square stands for the sRGB decode)
+                let lamps_srgb = clamp(lamp_light + spot[0] + spot[1], vec3<f32>(0.0), vec3<f32>(1.0));
+                let lamps = lamps_srgb * lamps_srgb;
                 let light = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow * 0.6 + camera.sky_color.rgb * 0.7 + camera.ambient.xyz;
-                let white = vec3<f32>(0.92, 0.94, 0.98) * light * ao;
+                let white = vec3<f32>(0.92, 0.94, 0.98) * (light * ao + lamps);
                 // (a vehicle's gathered snow lies thick enough to hide the paint: the ground's
                 // dusting lets the texture show through)
                 lit = mix(lit, white, min(cover * select(0.55 + 0.35 * tex.a, 1.2, vehicle), 1.0));
@@ -688,9 +691,10 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
     // (frozen, the water is no drops any more)
     let frost = glass_frost_at(in);
+    let imp = glass_imperfections_at(in);
     let icy = smoothstep(0.03, 0.25, frost);
     let g = glass_water(in.world, in.local, in.normal, water * (1.0 - icy), camera.post.y, in_cab, roof_hatch());
-    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
+    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001 && imp.x <= 0.001) {
         return vec4<f32>(0.0);
     }
     let has_picture = camera.flags.z < -0.5;
@@ -766,19 +770,27 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     let a = a_drop + a_under * (1.0 - a_drop);
     if (a <= 1e-4) {
+        var out = vec4<f32>(0.0);
         if (frost > 0.001) {
             let f = clamp(frost, 0.0, 1.0);
-            return vec4<f32>(min(glass_frost_color(f, frost_lit), vec3<f32>(1.5)), f);
+            out = vec4<f32>(min(glass_frost_color(f, frost_lit), vec3<f32>(1.5)), f);
         }
-        return vec4<f32>(0.0);
+        if (imp.x > 0.001) {
+            out = min(frost_over(out.rgb, out.a, glass_imperfections_color(imp.y, frost_lit), imp.x), vec4<f32>(1.5));
+        }
+        return out;
     }
     let col = (drop_col * a_drop + under * a_under * (1.0 - a_drop)) / a;
+    var out = vec4<f32>(min(col, vec3<f32>(1.5)), a);
     if (frost > 0.001) {
         // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
         let f = clamp(frost, 0.0, 1.0);
-        return min(frost_over(col, a, glass_frost_color(f, frost_lit), f), vec4<f32>(1.5));
+        out = min(frost_over(out.rgb, out.a, glass_frost_color(f, frost_lit), f), vec4<f32>(1.5));
     }
-    return vec4<f32>(min(col, vec3<f32>(1.5)), a);
+    if (imp.x > 0.001) {
+        out = min(frost_over(out.rgb, out.a, glass_imperfections_color(imp.y, frost_lit), imp.x), vec4<f32>(1.5));
+    }
+    return out;
 }
 
 // --- PBR in Vanilla+ (Vanilla bypasses this lighting model): a PBR set beside the diffuse texture

@@ -209,6 +209,8 @@ pub struct Lighting {
     /// Frost on the player's bus's panes in freezing weather (0..1): the same film slots the
     /// rain drops use, cleared as the cabin warms and the defroster blows.
     pub glass_frost: f32,
+    pub windshield_imperfections: f32,
+    pub windshield_imperfections_seed: u32,
     /// How far the defroster has cleared the windscreen (0..1), for the frost's clear patch
     /// and the classic pictures' snow.
     pub glass_defrost: f32,
@@ -345,6 +347,8 @@ impl Default for Lighting {
             wind: Vec3::ZERO,
             condensation: [0.0; 4],
             glass_frost: 0.0,
+            windshield_imperfections: 0.0,
+            windshield_imperfections_seed: 0,
             glass_defrost: 0.0,
             glass_snow: false,
             pane_tilt: [0.0, 1.0, 0.0, 1.0],

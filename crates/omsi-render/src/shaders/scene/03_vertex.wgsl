@@ -623,13 +623,8 @@ fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>, middle: f32) -> f32 {
 }
 
 // A leaf card's normal points up while the card itself stands: it only catches a dusting of snow.
-// (the derivatives need a call outside any branch that differs from pixel to pixel)
-fn snow_catch(at: vec3<f32>, leaves: bool) -> f32 {
-    if (!leaves || material.ambient.w > 0.5) {
-        return 1.0;
-    }
-    let c = cross(dpdx(at), dpdy(at));
-    return mix(0.3, 1.0, abs(c.z) / max(length(c), 1e-12));
+fn snow_catch(leaves: bool) -> f32 {
+    return select(1.0, 0.35, leaves && material.ambient.w <= 0.5);
 }
 
 fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {

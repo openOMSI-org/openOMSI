@@ -23,6 +23,7 @@ mod scripts_acceleration;
 mod scripts_props;
 mod stock_ramp;
 mod trams;
+mod virtual_coupler;
 mod zweiachser;
 
 /// Without a driven axle `Velocity` is 0 however the vehicle rolls (Omsi.exe 0x7e2574 turns
