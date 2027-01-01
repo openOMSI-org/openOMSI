@@ -542,6 +542,24 @@ impl Streamer {
         out
     }
 
+    /// OMSI_PROFILE: since when the tiles around `centers` are missing.
+    fn profile_missing(&mut self, centers: &[DVec3]) {
+        if self.initial.is_some() || !omsi_cfg::flags::OMSI_PROFILE.is_set() {
+            return;
+        }
+        let missing: Vec<(i32, i32)> = self
+            .missing(centers)
+            .into_iter()
+            .map(|(_, t)| (t.0, t.1))
+            .collect();
+        note_missing(
+            &mut self.missing_since,
+            &missing,
+            &self.requested,
+            std::time::Instant::now(),
+        );
+    }
+
     /// Work the neighbours out again when a centre went to another tile or the level changed.
     fn look_around(&mut self, centers: &[DVec3]) {
         let at = || centers.iter().map(tile_of);
@@ -1047,18 +1065,8 @@ impl Streamer {
             (true, false) => Some(std::time::Instant::now()),
             (false, false) => self.looked,
         };
-        if look && self.initial.is_none() && omsi_cfg::flags::OMSI_PROFILE.is_set() {
-            let missing: Vec<(i32, i32)> = self
-                .missing(centers)
-                .into_iter()
-                .map(|(_, t)| (t.0, t.1))
-                .collect();
-            note_missing(
-                &mut self.missing_since,
-                &missing,
-                &self.requested,
-                std::time::Instant::now(),
-            );
+        if look {
+            self.profile_missing(centers);
         }
         if !self.inflight && look {
             let missing = self.missing(centers);
