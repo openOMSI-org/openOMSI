@@ -89,6 +89,8 @@ pub(crate) struct ExtendedOverrides {
     pub(super) inv_turnradius: Option<f32>,
     pub(super) ff_force: Option<f32>,
     pub(super) ff_resistance: Option<f32>,
+    /// Where the driver's wheel would put the tyres while a script steers.
+    own_steering: f32,
     prev_steering: f32,
     prev_inv: f32,
     prev_ff_force: f32,
@@ -176,6 +178,11 @@ impl VehicleInstance {
             let s = shifts.get(i).copied().unwrap_or([0.0; 3]);
             let o = offsets.get(i).copied().unwrap_or([0.0; 2]);
             let dfov = fovs.get(i).copied().unwrap_or(0.0);
+            let written = self.host.extended.reflection_writes.contains(&i);
+            if let Some(&cam) = self.host.extended.reflections.get(i).filter(|_| written) {
+                cams.push(cam);
+                continue;
+            }
             cams.push([
                 c.pos[0] + s[0],
                 c.pos[1] + s[1],
@@ -215,10 +222,9 @@ impl VehicleInstance {
     }
 
     pub(super) fn effective_steering(&mut self, driver: f32, dt: f32) -> f32 {
-        match self.extended.inv_turnradius {
-            Some(v) => v,
-            None => self.damaged_steering(self.extended.steering.unwrap_or(driver), dt),
-        }
+        let own = self.damaged_steering(self.extended.steering.unwrap_or(driver), dt);
+        self.extended.own_steering = own;
+        self.extended.inv_turnradius.unwrap_or(own)
     }
 
     pub(super) fn sync_extended_physics_inputs(&mut self) {
@@ -263,6 +269,9 @@ impl VehicleInstance {
         }
         if let Some(id) = ext.inv_turnradius {
             let cur = match &self.rigid {
+                _ if self.extended.inv_turnradius.is_some() => {
+                    self.extended.own_steering.clamp(-1.0, 1.0)
+                }
                 Some(rb) if rb.inv_min_turn_radius.abs() > 1e-6 => {
                     (rb.kappa / rb.inv_min_turn_radius).clamp(-1.0, 1.0)
                 }
@@ -288,6 +297,7 @@ impl VehicleInstance {
             self.extended.prev_ff_force = f;
         }
         if ext.uses_mass {
+            self.apply_mass_writes();
             let lead_mass = self
                 .rigid
                 .as_ref()
@@ -303,9 +313,9 @@ impl VehicleInstance {
                 });
                 masses.push(kg / 1000.0);
             }
-            self.host.extended.mass_writes.clear();
         }
         if ext.uses_difflock {
+            self.apply_difflock_writes();
             let n = 1 + self.trailers.len();
             let locks = &mut self.host.extended.consist_difflock;
             locks.resize_with(n, Vec::new);
@@ -320,7 +330,6 @@ impl VehicleInstance {
                     locks[i + 1].push(t.body.as_ref().map_or(0.0, |rb| rb.difflock(a)));
                 }
             }
-            self.host.extended.difflock_writes.clear();
         }
         if ext.uses_droppoint || ext.uses_raycast_envir || ext.uses_raycast_ai {
             let lead_pose = (self.position, Quat::from_mat4(&self.body_rotation()));
@@ -396,35 +405,35 @@ impl VehicleInstance {
             }
         }
         self.sync_extended_physics_inputs();
-        if !self.host.extended.mass_writes.is_empty() {
-            let writes = std::mem::take(&mut self.host.extended.mass_writes);
-            for (veh, mass_t) in writes {
-                let kg = (mass_t * 1000.0).clamp(100.0, 500_000.0);
-                if veh == 0 {
-                    self.physics.mass_kg = kg;
-                    if let Some(rb) = self.rigid.as_mut() {
-                        rb.set_total_mass_kg(kg);
-                    }
-                } else if let Some(t) = self.trailers.get_mut(veh - 1) {
-                    t.mass_override_kg = Some(kg);
-                    if let Some(rb) = t.body.as_mut() {
-                        rb.set_total_mass_kg(kg);
-                    }
+        self.apply_mass_writes();
+        self.apply_difflock_writes();
+    }
+
+    fn apply_mass_writes(&mut self) {
+        for (veh, mass_t) in std::mem::take(&mut self.host.extended.mass_writes) {
+            let kg = (mass_t * 1000.0).clamp(100.0, 500_000.0);
+            if veh == 0 {
+                self.physics.mass_kg = kg;
+                if let Some(rb) = self.rigid.as_mut() {
+                    rb.set_total_mass_kg(kg);
+                }
+            } else if let Some(t) = self.trailers.get_mut(veh - 1) {
+                t.mass_override_kg = Some(kg);
+                if let Some(rb) = t.body.as_mut() {
+                    rb.set_total_mass_kg(kg);
                 }
             }
         }
-        if !self.host.extended.difflock_writes.is_empty() {
-            let writes = std::mem::take(&mut self.host.extended.difflock_writes);
-            for (veh, axle, lock) in writes {
-                if veh == 0 {
-                    if let Some(rb) = self.rigid.as_mut() {
-                        rb.set_difflock(axle, lock);
-                    }
-                } else if let Some(rb) =
-                    self.trailers.get_mut(veh - 1).and_then(|t| t.body.as_mut())
-                {
-                    rb.set_difflock(axle, lock);
-                }
+    }
+
+    fn apply_difflock_writes(&mut self) {
+        for (veh, axle, lock) in std::mem::take(&mut self.host.extended.difflock_writes) {
+            let body = match veh {
+                0 => self.rigid.as_mut(),
+                _ => self.trailers.get_mut(veh - 1).and_then(|t| t.body.as_mut()),
+            };
+            if let Some(rb) = body {
+                rb.set_difflock(axle, lock);
             }
         }
     }

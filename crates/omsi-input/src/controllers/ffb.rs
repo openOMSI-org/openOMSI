@@ -667,6 +667,49 @@ pub(super) fn tuned_wheel_force(
         .clamp(-1.0, 1.0)
 }
 
+/// The wheel force without the script's `FF_Force`, worked out while a script sets one.
+#[derive(Default)]
+pub(super) struct OwnForce {
+    pub(super) force: Option<f32>,
+    t: f32,
+    smooth: f32,
+}
+
+impl Controllers {
+    /// The force as it is without a script's `FF_Force`.
+    pub fn last_ff_force(&self) -> f32 {
+        self.ff_own.force.unwrap_or(self.ff_last_force)
+    }
+
+    pub(super) fn step_own_force(&mut self, f: &FfInput, on: bool) {
+        if f.script_force.is_none() {
+            self.ff_own = OwnForce {
+                force: None,
+                t: self.ff_t,
+                smooth: self.ff_smooth,
+            };
+            return;
+        }
+        if !on {
+            self.ff_own.force = Some(0.0);
+            return;
+        }
+        let (x, x0) = self.steer.as_ref().map_or((0.0, 0.0), |s| (s.1, s.2));
+        let cfg = self
+            .steer
+            .as_ref()
+            .and_then(|s| super::find_device_cfg_for(&self.cfg, self.steer_guid.as_deref(), &s.0));
+        let (k_s, k_e) = cfg.and_then(|d| d.ff_scale).unwrap_or((1.0, 1.0));
+        let tune = cfg.and_then(|d| d.ff_tune).unwrap_or_default();
+        let own = FfInput {
+            script_force: None,
+            ..*f
+        };
+        let (t, smooth) = (&mut self.ff_own.t, &mut self.ff_own.smooth);
+        self.ff_own.force = Some(tuned_wheel_force(&own, x, x0, t, smooth, k_s, k_e, &tune));
+    }
+}
+
 #[cfg(test)]
 #[path = "ffb_tests.rs"]
 mod ffb_tests;

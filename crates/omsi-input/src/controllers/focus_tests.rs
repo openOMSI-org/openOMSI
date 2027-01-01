@@ -115,21 +115,30 @@ fn the_window_leaving_and_returning_starts_and_ends_the_waiting() {
 #[test]
 fn without_a_wheel_the_scripts_still_read_the_force() {
     let mut c = Controllers::with_devices(no_hardware(), Vec::new());
-    let pushed = |script_force| FfInput {
+    let turning = |lateral_accel, script_force| FfInput {
         on: true,
-        script_force: Some(script_force),
+        kmh: 40.0,
+        lateral_accel,
+        script_force,
         dt: 0.016,
         ..Default::default()
     };
     for _ in 0..60 {
-        c.feedback(pushed(0.5));
+        c.feedback(turning(3.0, None));
+    }
+    let left = c.last_ff_force();
+    for _ in 0..60 {
+        c.feedback(turning(-3.0, None));
     }
     let right = c.last_ff_force();
-    for _ in 0..60 {
-        c.feedback(pushed(-0.5));
+    assert!(left < -0.02 && right > 0.02, "{left} {right}");
+    for _ in 0..3 {
+        c.feedback(turning(-3.0, Some(-0.5)));
+        // (the tremble of the road goes on, so it is not the same to the last digit)
+        let own = c.last_ff_force();
+        assert!((own - right).abs() < 0.1, "{own} instead of {right}");
     }
-    assert!(right > 0.1 && c.last_ff_force() < -0.1, "{right}");
     c.set_focus(false);
-    c.feedback(pushed(-0.5));
+    c.feedback(turning(-3.0, None));
     assert_eq!(c.last_ff_force(), 0.0);
 }

@@ -1451,6 +1451,7 @@ pub struct Controllers {
     /// forces are off, so a wheel taken up again starts from nothing).
     ff_smooth: f32,
     ff_last_force: f32,
+    ff_own: ffb::OwnForce,
     ff_lateral: f32,
     ff_bump: f32,
     ff_bump_age: f32,
@@ -1602,6 +1603,7 @@ impl Controllers {
             ff_t: 0.0,
             ff_smooth: 0.0,
             ff_last_force: 0.0,
+            ff_own: Default::default(),
             ff_lateral: 0.0,
             ff_bump: 0.0,
             ff_bump_age: 0.0,
@@ -2219,6 +2221,7 @@ impl Controllers {
                 );
             }
         }
+        self.step_own_force(&f, on);
         #[allow(unused_mut)]
         let mut felt = None;
         #[cfg(windows)]
@@ -2341,10 +2344,6 @@ impl Controllers {
             1.0,
             &FfTune::default(),
         )
-    }
-
-    pub fn last_ff_force(&self) -> f32 {
-        self.ff_last_force
     }
 
     /// The shaking as a rumble (`FF_Vib_Amp`, `FF_Vib_Period`: OMSI hands DirectInput

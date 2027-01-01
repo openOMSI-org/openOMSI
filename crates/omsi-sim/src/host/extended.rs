@@ -148,7 +148,7 @@ fn march_ground(
     };
     let mut t0 = 0.0;
     let mut prev = sample(0.0);
-    for _ in 0..256 {
+    for _ in 0..320 {
         if t0 >= max_t {
             break;
         }

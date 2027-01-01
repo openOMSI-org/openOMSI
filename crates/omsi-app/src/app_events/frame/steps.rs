@@ -132,7 +132,10 @@ pub(crate) fn script_traffic_queries(t: &traffic::Traffic, player: Option<&mut P
         p.vehicle.apply_path_info(info);
     }
     if p.vehicle.wants_raycast_ai() {
-        p.vehicle.host.extended.ai_boxes = t.sim.ai_boxes_near(p.vehicle.position, 200.0);
+        p.vehicle.host.extended.ai_boxes = t.sim.ai_boxes_near(
+            p.vehicle.position,
+            omsi_sim::host::extended::MAX_RAYCAST_RANGE,
+        );
     }
 }
 
