@@ -63,26 +63,31 @@ impl PeopleView {
         }
     }
 
-    /// Those who waited for their pictures get their meshes, one set of pictures a frame.
+    /// Those who waited for their pictures get their meshes, all in one frame: entering one by
+    /// one between the map's tiles and cars, they made every later frame slower.
     pub(super) fn late_figures(&mut self, world: &World, renderer: &Renderer, scene: &mut Scene) {
         let waits = |p: &omsi_sim::view_events::PersonFrame| {
             let (ty, variant) = self.people.get(&p.id)?.waits.clone()?;
             Some((p.id, ty, variant, p.position))
         };
         let waiting: Vec<_> = self.frame.people.iter().filter_map(waits).collect();
-        let next = (waiting.into_iter())
-            .find(|(_, ty, variant, _)| self.pictures_read(ty, *variant, &world.root));
-        let Some((id, ty, variant, position)) = next else {
-            return;
-        };
-        if let Some(st) = self.people.get_mut(&id) {
-            st.put_away(&mut self.spare, renderer, scene);
+        let mut all_read = true;
+        for (_, ty, variant, _) in &waiting {
+            all_read &= self.pictures_read(ty, *variant, &world.root);
         }
-        let meshes = self.make_meshes(world, renderer, scene, &ty, variant, position);
-        if let Some(st) = self.people.get_mut(&id) {
-            st.waits = None;
-            st.made_as = (Arc::as_ptr(&ty) as usize, variant);
-            st.change_meshes(meshes);
+        if !all_read {
+            return;
+        }
+        for (id, ty, variant, position) in waiting {
+            if let Some(st) = self.people.get_mut(&id) {
+                st.put_away(&mut self.spare, renderer, scene);
+            }
+            let meshes = self.make_meshes(world, renderer, scene, &ty, variant, position);
+            if let Some(st) = self.people.get_mut(&id) {
+                st.waits = None;
+                st.made_as = (Arc::as_ptr(&ty) as usize, variant);
+                st.change_meshes(meshes);
+            }
         }
     }
 }
