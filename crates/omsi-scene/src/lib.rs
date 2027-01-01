@@ -62,6 +62,7 @@ pub mod window_wipers;
 mod batching;
 pub mod complexity;
 mod cut_terrain;
+mod fallen_leaves;
 mod far_textures;
 mod lightmaps;
 pub mod mirror_glass;

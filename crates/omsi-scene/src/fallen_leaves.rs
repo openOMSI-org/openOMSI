@@ -1,0 +1,400 @@
+//! Fallen leaves: what lies under the autumn trees of a tile, gathered along the road edges.
+use super::*;
+use glam::{Vec2, Vec3};
+
+const PATCHES_PER_TILE: usize = 4000;
+/// Side of the square whose patches are drawn together (m).
+const CELL: f32 = 50.0;
+const REACH: f32 = 90.0;
+/// Above the surface, so that it does not show through (m).
+const LIFT: f32 = 0.015;
+/// A step up of this much ends a road: its kerb (m).
+const KERB: f32 = 0.05;
+const STRIDE: f32 = 0.2;
+const SPOT_CELL: f32 = 2.0;
+const TEXELS: usize = 256;
+
+pub(super) struct Litter {
+    meshes: Mutex<Vec<(DVec3, MeshData)>>,
+    spots: hashbrown::HashMap<(i32, i32), Vec<Vec2>>,
+}
+
+#[derive(Clone, Copy)]
+struct Patch {
+    at: Vec2,
+    half: f32,
+    turn: f32,
+}
+
+/// Where a tree stands and how big it is.
+#[derive(Clone, Copy)]
+struct Tree {
+    foot: Vec3,
+    height: f32,
+    width: f32,
+}
+
+struct Dice(u32);
+
+impl Dice {
+    fn of(at: Vec3) -> Dice {
+        let seed = (at.x * 64.0) as i32 as u32 ^ ((at.y * 64.0) as i32 as u32).rotate_left(16);
+        Dice(seed.wrapping_mul(0x9E37_79B9) | 1)
+    }
+
+    fn roll(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        (self.0 >> 8) as f32 / (1u32 << 24) as f32
+    }
+}
+
+fn spot_cell(at: Vec2) -> (i32, i32) {
+    let c = (at / SPOT_CELL).floor();
+    (c.x as i32, c.y as i32)
+}
+
+/// Where a leaf that came down at `at` stays. Off a road it lies as it fell; on one the wind
+/// and the traffic push it towards its tree, up to the kerb or the road's end.
+fn settle(
+    at: Vec2,
+    tree: Vec2,
+    dice: &mut Dice,
+    ground: &impl Fn(Vec2) -> Option<(f32, bool)>,
+) -> Option<Vec2> {
+    let (mut z, road) = ground(at)?;
+    if !road {
+        return Some(at);
+    }
+    let way = (tree - at).normalize_or_zero();
+    let steps = ((tree - at).length() / STRIDE) as usize;
+    let stays = dice.roll();
+    for k in 1..=steps {
+        let next = at + way * (k as f32 * STRIDE);
+        let (up, road) = ground(next)?;
+        let kerb = road && up - z > KERB;
+        if kerb || !road {
+            let gathered = next - way * (0.3 + 0.3 * dice.roll());
+            return (stays < 0.9).then_some(gathered);
+        }
+        z = up;
+    }
+    (stays < 0.5).then_some(at)
+}
+
+fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>) -> Vec<Patch> {
+    let mut out = Vec::new();
+    for t in trees {
+        let foot = t.foot.truncate();
+        let mut dice = Dice::of(t.foot);
+        let much = 0.4 + 1.2 * dice.roll();
+        let count = ((t.height * 1.5).clamp(4.0, 20.0) * much) as usize;
+        let reach = t.width * 0.5 + 1.5;
+        for _ in 0..count {
+            let way = Vec2::from_angle(dice.roll() * std::f32::consts::TAU);
+            let fell = foot + way * (0.3 + reach * dice.roll().powf(0.7));
+            let Some(at) = settle(fell, foot, &mut dice, &ground) else {
+                continue;
+            };
+            let half = 0.25 + 0.3 * dice.roll();
+            if at.min_element() < half || at.max_element() > side - half {
+                continue;
+            }
+            out.push(Patch {
+                at,
+                half,
+                turn: dice.roll() * std::f32::consts::TAU,
+            });
+            if out.len() >= PATCHES_PER_TILE {
+                return out;
+            }
+        }
+    }
+    out
+}
+
+fn patch_meshes(
+    patches: &[Patch],
+    ground: impl Fn(Vec2) -> Option<(f32, bool)>,
+) -> Vec<(Vec3, MeshData)> {
+    let mut cells: std::collections::BTreeMap<(i32, i32), (Vec3, MeshData)> = Default::default();
+    for p in patches {
+        let Some((z, _)) = ground(p.at) else { continue };
+        let c = (p.at / CELL).floor();
+        let (origin, m) = cells.entry((c.x as i32, c.y as i32)).or_insert_with(|| {
+            let middle = (c + 0.5) * CELL;
+            (middle.extend(z), MeshData::default())
+        });
+        let base = m.positions.len() as u32;
+        let along = Vec2::from_angle(p.turn) * p.half;
+        for (corner, uv) in [
+            (-along - along.perp(), Vec2::ZERO),
+            (along - along.perp(), Vec2::X),
+            (along + along.perp(), Vec2::ONE),
+            (-along + along.perp(), Vec2::Y),
+        ] {
+            let at = p.at + corner;
+            let up = ground(at).map_or(z, |g| g.0.clamp(z - 0.15, z + 0.15));
+            m.positions.push(at.extend(up + LIFT) - *origin);
+            m.normals.push(Vec3::Z);
+            m.uvs.push(uv);
+        }
+        m.indices.extend([0, 1, 2, 0, 2, 3].map(|i: u32| base + i));
+    }
+    cells
+        .into_values()
+        .map(|(origin, mut m)| {
+            m.ranges = vec![(0, m.indices.len() as u32, 0)];
+            (origin, m)
+        })
+        .collect()
+}
+
+/// A handful of leaves seen from above.
+fn leaves_picture() -> omsi_texture::Image {
+    const TONES: [[f32; 3]; 5] = [
+        [176.0, 124.0, 38.0],
+        [150.0, 84.0, 30.0],
+        [118.0, 74.0, 38.0],
+        [194.0, 152.0, 58.0],
+        [134.0, 58.0, 28.0],
+    ];
+    let mut rgba = vec![0u8; TEXELS * TEXELS * 4];
+    for texel in rgba.chunks_exact_mut(4) {
+        texel[..3].copy_from_slice(&TONES[2].map(|c| c as u8));
+    }
+    let mut dice = Dice(0x5EED_1EAF);
+    for i in 0..46 {
+        let from_middle = Vec2::from_angle(i as f32 * 2.399_963) * (0.40 * dice.roll().sqrt());
+        let middle = (from_middle + 0.5) * TEXELS as f32;
+        let length = TEXELS as f32 * (0.045 + 0.03 * dice.roll());
+        let wide = 0.45 + 0.2 * dice.roll();
+        let way = Vec2::from_angle(dice.roll() * std::f32::consts::TAU);
+        let tone = TONES[(dice.roll() * TONES.len() as f32) as usize % TONES.len()];
+        let light = 0.75 + 0.4 * dice.roll();
+        let (lo, hi) = (middle - length, middle + length);
+        for y in lo.y.max(0.0) as usize..(hi.y as usize + 1).min(TEXELS) {
+            for x in lo.x.max(0.0) as usize..(hi.x as usize + 1).min(TEXELS) {
+                let off = Vec2::new(x as f32, y as f32) + 0.5 - middle;
+                let (along, across) = (off.dot(way) / length, off.dot(way.perp()) / length);
+                let edge = wide * (1.0 - along * along) * (1.0 - 0.35 * along);
+                if along.abs() >= 1.0 || across.abs() >= edge {
+                    continue;
+                }
+                let vein = if across.abs() < 0.05 { 0.8 } else { 1.0 };
+                let shade = light * vein * (1.0 - 0.25 * (across / edge).powi(2));
+                let texel = &mut rgba[(y * TEXELS + x) * 4..][..4];
+                for (to, from) in texel.iter_mut().zip(tone) {
+                    *to = (from * shade).min(255.0) as u8;
+                }
+                texel[3] = 255;
+            }
+        }
+    }
+    omsi_texture::Image {
+        width: TEXELS as u32,
+        height: TEXELS as u32,
+        rgba,
+        has_alpha: true,
+    }
+}
+
+pub(super) fn is_fall() -> bool {
+    omsi_texture::season_folder().is_some_and(|s| s.eq_ignore_ascii_case("fall"))
+}
+
+pub(super) fn leaves_material(renderer: &Renderer, scene: &mut Scene) -> MaterialId {
+    let picture = renderer.add_texture(scene, &leaves_picture(), true);
+    renderer.add_material_night(
+        scene,
+        Some(picture),
+        AlphaMode::Test,
+        [1.0; 4],
+        false,
+        None,
+        None,
+    )
+}
+
+impl World {
+    /// Strew the leaves of a tile whose surfaces are known.
+    pub(super) fn strew_leaves(&self, p: &Prepared, ts: &TileSurface) {
+        let key = (p.tx, p.ty);
+        self.litter.lock().remove(&key);
+        if !is_fall() {
+            return;
+        }
+        let mut drops: hashbrown::HashMap<&str, bool> = Default::default();
+        let trees: Vec<Tree> = (p.trees.iter())
+            .filter(|t| t.3 > 3.0)
+            .filter(|(ot, texture, ..)| {
+                *drops.entry(texture).or_insert_with(|| {
+                    let dirs = self.object_texture_dirs(ot);
+                    let dirs: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
+                    omsi_texture::find_texture(texture, &dirs)
+                        .is_some_and(|path| crate::tree_shape::drops_leaves(&path))
+                })
+            })
+            .map(|(_, _, pos, height, width, _)| Tree {
+                foot: (*pos - p.origin).as_vec3(),
+                height: *height as f32,
+                width: *width as f32,
+            })
+            .collect();
+        if trees.is_empty() {
+            return;
+        }
+        let terrain = self.data.peek().ground.terrains.get(&key).cloned();
+        let low = trees.iter().map(|t| t.foot.z).fold(f32::MAX, f32::min);
+        let high = trees.iter().map(|t| t.foot.z).fold(f32::MIN, f32::max);
+        let ground = |at: Vec2| {
+            let earth = terrain.as_ref().map(|t| t.sample(at.x, at.y));
+            // (under a bridge: the road the ground is at, not the one overhead)
+            let top = earth.unwrap_or(high).max(low) + 1.5;
+            match (ts.drive.surface_at(at.x, at.y, top), earth) {
+                (Some((z, _)), Some(e)) if e > z + 0.03 => Some((e, false)),
+                (Some((z, _)), _) => Some((z, true)),
+                (None, e) => e.map(|e| (e, false)),
+            }
+        };
+        let patches = strew(&trees, tile_size() as f32, ground);
+        let mut spots: hashbrown::HashMap<(i32, i32), Vec<Vec2>> = Default::default();
+        for patch in &patches {
+            spots.entry(spot_cell(patch.at)).or_default().push(patch.at);
+        }
+        let meshes = patch_meshes(&patches, ground)
+            .into_iter()
+            .map(|(origin, m)| (p.origin + origin.as_dvec3(), m))
+            .collect();
+        let litter = Litter {
+            meshes: Mutex::new(meshes),
+            spots,
+        };
+        self.litter.lock().insert(key, Arc::new(litter));
+    }
+
+    pub(super) fn place_leaves(
+        &self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        gpu: &mut GpuCache,
+        tg: &mut TileGpu,
+        key: (i32, i32),
+    ) {
+        let Some(litter) = self.litter.lock().get(&key).cloned() else {
+            return;
+        };
+        let meshes = std::mem::take(&mut *litter.meshes.lock());
+        let Some(material) = gpu.ground.as_ref().and_then(|g| g.leaves_mat) else {
+            return;
+        };
+        if omsi_render::no_device(&renderer.device) {
+            return;
+        }
+        for (origin, mesh) in meshes {
+            let id = gpu.add_mesh(renderer, scene, &mesh);
+            renderer.set_near_ranges(scene, id, 0, REACH);
+            tg.meshes.push(id);
+            let new =
+                renderer.add_surface_instance(scene, id, origin, Mat4::IDENTITY, vec![material]);
+            let i = gpu.instance(renderer, scene, new);
+            scene.instances[i].render_phase = RenderPhase::BeforeNormal;
+            scene.instances[i].decal = true;
+            tg.instances.push(i);
+        }
+    }
+
+    pub fn has_leaves(&self) -> bool {
+        !self.litter.lock().is_empty()
+    }
+
+    /// Whether fallen leaves lie within a tyre's width of a point.
+    pub fn leaves_at(&self, x: f64, y: f64) -> bool {
+        let key = tile_key(x, y);
+        let Some(litter) = self.litter.lock().get(&key).cloned() else {
+            return false;
+        };
+        let at = DVec2::new(
+            x - key.0 as f64 * tile_size(),
+            y - key.1 as f64 * tile_size(),
+        )
+        .as_vec2();
+        let (cx, cy) = spot_cell(at);
+        (-1..=1)
+            .flat_map(|dx| (-1..=1).map(move |dy| (cx + dx, cy + dy)))
+            .filter_map(|c| litter.spots.get(&c))
+            .flatten()
+            .any(|s| s.distance_squared(at) < 0.8 * 0.8)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TREE: Tree = Tree {
+        foot: Vec3::new(50.0, 50.0, 0.12),
+        height: 12.0,
+        width: 9.0,
+    };
+
+    /// A street along y up to x = 48, its kerb, and the verge the tree stands on.
+    fn street(at: Vec2) -> Option<(f32, bool)> {
+        Some(if at.x < 48.0 {
+            (0.0, true)
+        } else {
+            (0.12, false)
+        })
+    }
+
+    #[test]
+    fn leaves_on_the_road_gather_at_its_kerb() {
+        let patches = strew(
+            &[TREE; 8].map(|t| Tree { foot: t.foot, ..t }),
+            300.0,
+            street,
+        );
+        assert!(patches.len() > 20);
+        let on_road: Vec<f32> = (patches.iter().map(|p| p.at.x))
+            .filter(|x| *x < 48.0)
+            .collect();
+        assert!(!on_road.is_empty());
+        assert!(on_road.iter().all(|x| *x > 47.0), "{on_road:?}");
+        assert!(patches.iter().any(|p| p.at.x > 48.5));
+    }
+
+    #[test]
+    fn the_patches_lie_on_the_ground_and_stay_on_their_tile() {
+        let slope = |at: Vec2| Some((0.1 * at.x, false));
+        let edge = Tree {
+            foot: Vec3::new(1.0, 20.0, 0.1),
+            ..TREE
+        };
+        let patches = strew(&[edge, TREE], 300.0, slope);
+        assert!(patches.iter().all(|p| p.at.min_element() >= p.half));
+        let meshes = patch_meshes(&patches, slope);
+        let corners: usize = meshes.iter().map(|m| m.1.positions.len()).sum();
+        assert_eq!(corners, patches.len() * 4);
+        for (origin, m) in &meshes {
+            for v in &m.positions {
+                let at = *origin + *v;
+                assert!((at.z - LIFT - 0.1 * at.x).abs() < 1e-3);
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_lies_where_there_is_no_ground() {
+        assert!(strew(&[TREE], 300.0, |_| None).is_empty());
+    }
+
+    #[test]
+    fn the_picture_is_leaves_with_gaps_and_an_empty_rim() {
+        let p = leaves_picture();
+        let solid = p.rgba.chunks_exact(4).filter(|t| t[3] > 0).count();
+        let share = solid as f32 / (TEXELS * TEXELS) as f32;
+        assert!((0.15..0.7).contains(&share), "{share}");
+        assert!(p.rgba[..TEXELS * 4].chunks_exact(4).all(|t| t[3] == 0));
+    }
+}

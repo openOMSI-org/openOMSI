@@ -45,6 +45,8 @@ pub struct Water {
     pub wet: f32,
     /// Dry dust on unpaved `[surface]` types (3 dirt, 4 grass, 5 gravel).
     pub dust: f32,
+    /// Fallen leaves lie there.
+    pub leaves: bool,
 }
 
 /// The water at world (x, y): `wet_road` is the moisture-weighted wetness there (global
@@ -73,6 +75,7 @@ pub fn water_at(x: f64, y: f64, wet_road: f32) -> Water {
         depth: ((pn - t) / 0.15).max((level - 0.5) / 0.3).clamp(0.0, 1.0),
         wet: wet_road,
         dust: 0.0,
+        leaves: false,
     }
 }
 
@@ -356,6 +359,12 @@ pub const SPAWN_RANGE: f64 = 100.0;
 const FULL_DETAIL: f64 = 30.0;
 /// At most this many puffs alive at once, every vehicle's together.
 pub const MAX_PUFFS: usize = 1400;
+const MAX_LEAVES: usize = 240;
+const LEAF_RANGE: f64 = 60.0;
+/// Leaves a tyre whirls up per metre it rolls over them.
+const LEAF_RATE: f32 = 3.0;
+/// How fast a leaf comes down (m/s).
+const LEAF_FALL: f32 = 1.1;
 /// The speed the amounts below are given for (m/s, 50 km/h): the spray goes with the
 /// square of the speed.
 const REF_SPEED: f32 = 13.9;
@@ -378,6 +387,8 @@ enum Kind {
     /// Heavy drops thrown in a fan behind the tyre (and out to the side when it hits a
     /// puddle hard): they fly in an arc and are gone when they land.
     Sheet,
+    /// A fallen leaf whirled up.
+    Leaf,
 }
 
 #[derive(Debug, Clone)]
@@ -420,6 +431,7 @@ impl Puff {
             * (0.4 + 0.6 * self.size0 / self.size().max(0.01));
         match self.kind {
             Kind::Mist => a,
+            Kind::Leaf => self.alpha * (1.0 - smoothstep(0.8, 1.0, t)),
             Kind::Sheet => {
                 a * smoothstep(
                     0.2,
@@ -436,6 +448,8 @@ impl Puff {
 struct TyreState {
     /// Fractional puffs owed (mist, sheet), so the spray is continuous rather than one pop.
     debt: [f32; 2],
+    /// Fractional leaves owed.
+    leaves: f32,
     /// The puddle under it.
     puddle: f32,
     seen: bool,
@@ -577,6 +591,10 @@ impl Spray {
                     p.vel.y += (wind.y - p.vel.y) * k;
                     p.vel.z -= 9.81 * dt;
                 }
+                Kind::Leaf => {
+                    let sway = Vec3::new((7.0 * p.age).sin(), (5.3 * p.age).cos(), 0.0) * 0.5;
+                    p.vel += (wind * 0.5 + sway - Vec3::Z * LEAF_FALL - p.vel) * k;
+                }
             }
             p.pos += p.vel.as_dvec3() * dt as f64;
             // (the picture of a puff is empty in its lowest fifth and faint up to half way:
@@ -586,6 +604,7 @@ impl Spray {
             let landed = match p.kind {
                 // a drop that has come down is part of the puddle again
                 Kind::Sheet => p.pos.z < p.ground + (p.size() * 0.3) as f64 && p.vel.z < 0.0,
+                Kind::Leaf => p.pos.z < p.ground + 0.02 && p.vel.z < 0.0,
                 // the mist lies on the road at the lowest, never in it
                 Kind::Mist => {
                     if p.pos.z < floor {
@@ -603,12 +622,49 @@ impl Spray {
         }
     }
 
+    /// The leaves a tyre whirls up out of those it rolls over.
+    fn whirl(&mut self, dt: f32, tyre: &Tyre, dist: f64) {
+        let v = tyre.speed.min(20.0);
+        let limit = ((MAX_LEAVES as f64) * (1.0 - 0.5 * dist / LEAF_RANGE)) as usize;
+        let mut flying = self.puffs.iter().filter(|p| p.kind == Kind::Leaf).count();
+        let state = self.tyres.entry(tyre.key).or_default();
+        state.leaves += LEAF_RATE * v * smoothstep(2.0, 6.0, v) * dt;
+        let owed = state.leaves.floor();
+        state.leaves -= owed;
+        for _ in 0..owed as usize {
+            if flying >= limit {
+                return;
+            }
+            flying += 1;
+            let r: [f32; 7] = std::array::from_fn(|_| self.rand());
+            let aside = tyre.out * (0.6 * r[0] - 0.2) - tyre.travel * (0.2 + 0.5 * r[1]);
+            self.puffs.push(Puff {
+                kind: Kind::Leaf,
+                pos: tyre.contact + (aside + Vec3::Z * 0.05).as_dvec3(),
+                vel: tyre.travel * v * (0.1 + 0.3 * r[2])
+                    + tyre.out * (0.06 * v) * (1.6 * r[3] - 0.4)
+                    + Vec3::Z * (0.6 + 0.17 * v) * (0.4 + 0.6 * r[4]),
+                age: 0.0,
+                life: 3.0 + 2.0 * r[5],
+                size0: 0.035 + 0.025 * r[6],
+                size1: 0.035 + 0.025 * r[6],
+                alpha: 1.0,
+                ground: tyre.contact.z,
+                drag: 1.6,
+                dust: false,
+            });
+        }
+    }
+
     fn throw(&mut self, dt: f32, tyre: &Tyre, eye: DVec3, water: &dyn Fn(f64, f64, f64) -> Water) {
         let dist = (tyre.contact - eye).length();
         if dist > SPAWN_RANGE || !tyre.contact.is_finite() {
             return;
         }
         let w = water(tyre.contact.x, tyre.contact.y, tyre.contact.z);
+        if w.leaves && dist < LEAF_RANGE {
+            self.whirl(dt, tyre, dist);
+        }
         let state = self.tyres.entry(tyre.key).or_default();
         let entered = state.puddle;
         state.puddle = w.puddle;
@@ -759,6 +815,12 @@ impl Spray {
         let (dust_color, dust_strength) = dust_look(self.graphics);
         out.reserve(self.puffs.len());
         for p in &self.puffs {
+            if p.kind == Kind::Leaf {
+                if !cab.iter().any(|b| b.contains(p.pos, 0.0)) {
+                    out.push(leaf_sprite(p));
+                }
+                continue;
+            }
             let mut size = p.size();
             let mut alpha = p.opacity();
             for b in &near {
@@ -800,6 +862,20 @@ impl Spray {
                 ..Default::default()
             });
         }
+    }
+}
+
+fn leaf_sprite(p: &Puff) -> SmokeParticle {
+    let own = p.life.fract();
+    SmokeParticle {
+        position: p.pos,
+        size: p.size0,
+        color: [0.42 + 0.22 * own, 0.25 + 0.2 * own, 0.09],
+        alpha: p.opacity(),
+        spin: 20.0 * own + 9.0 * p.age,
+        z_offset: 0.0,
+        ground: None,
+        glass: omsi_render::Glass::Leaf,
     }
 }
 
@@ -894,6 +970,7 @@ mod tests {
             depth: 1.0,
             wet: 1.0,
             dust: 0.0,
+            leaves: false,
         }
     }
 
@@ -903,7 +980,33 @@ mod tests {
             depth: 0.0,
             wet: 1.0,
             dust: 0.0,
+            leaves: false,
         }
+    }
+
+    #[test]
+    fn a_tyre_whirls_up_the_leaves_it_rolls_over_and_they_come_down() {
+        let leaves = |_: f64, _: f64, _: f64| Water {
+            leaves: true,
+            ..Default::default()
+        };
+        assert!(run(&[tyre(1.0)], 1.0, &leaves).is_empty());
+        let mut s = run(&[tyre(10.0)], 1.0, &leaves);
+        assert!(!s.is_empty() && s.len() <= MAX_LEAVES);
+        assert!(s.puffs.iter().all(|p| p.kind == Kind::Leaf));
+        let mut sprites = Vec::new();
+        s.sprites(DVec3::new(5.0, 0.0, 34.0), &mut sprites);
+        assert_eq!(sprites.len(), s.len());
+        for _ in 0..180 {
+            s.update(
+                1.0 / 30.0,
+                &[],
+                DVec3::new(5.0, 0.0, 34.0),
+                Vec3::ZERO,
+                &leaves,
+            );
+        }
+        assert!(s.is_empty());
     }
 
     /// Puffs thrown by `tyres` over `secs` (the tyre standing where it is, the camera beside it).

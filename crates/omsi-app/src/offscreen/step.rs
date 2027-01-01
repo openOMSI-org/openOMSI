@@ -1082,11 +1082,12 @@ impl Offscreen<'_> {
             (!snowing).then(|| puddles::road_water_hook(world, spray_wet)),
         );
         let rain_quality = world.settings.rain_quality();
+        let leaves = settings.detailed_trees && world.has_leaves();
         let work = steps::offscreen_spray_work(
             settings.tyre_dust,
             snowing,
             spray_wet,
-            !spray.is_empty(),
+            leaves || !spray.is_empty(),
             || {
                 steps::any_dusty_tyre(
                     world,
@@ -1119,6 +1120,7 @@ impl Offscreen<'_> {
                 spray_wet,
                 rain_quality,
                 dust,
+                leaves,
             );
         }
         // (the air and the sun dry the road as in the window; no snow cover kept here to melt)

@@ -194,6 +194,7 @@ pub struct World {
     /// What a season's second look costs, for the log (see `season_looks`).
     pub(crate) season_extra: Mutex<crate::season_looks::SeasonExtra>,
     /// Where the `[tree]` pictures have leaves, by file.
+    pub(super) litter: Mutex<HashMap<(i32, i32), Arc<crate::fallen_leaves::Litter>>>,
     pub(super) tree_shapes: Mutex<HashMap<PathBuf, Arc<crate::tree_shape::TreeShape>>>,
     /// OMSI_CHECK_SPLINES: the ends of the splines staged (see `stage::SplineEnds`).
     pub spline_ends: Mutex<crate::stage::SplineEnds>,

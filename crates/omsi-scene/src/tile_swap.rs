@@ -3,6 +3,17 @@
 use super::*;
 
 impl World {
+    pub(super) fn drop_ground(&self, key: (i32, i32)) {
+        self.litter.lock().remove(&key);
+        let with_tile = self.data.snapshot();
+        self.data.update(|d| {
+            let g = Arc::make_mut(&mut d.ground);
+            g.terrains.remove(&key);
+            g.surfaces.remove(&key);
+        });
+        crate::threads::drop_later(with_tile);
+    }
+
     /// Tile `key` is about to be read again: what is drawn of it, its lamps, stops and
     /// obstacles stay as they are until [`World::release_leaving`].
     pub(super) fn retire_tile(&self, key: (i32, i32), audio: Option<&omsi_audio::AudioEngine>) {
