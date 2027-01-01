@@ -61,6 +61,7 @@ impl EngineRenderer {
                 }
             }
         }
+        js.tidy();
         EngineRenderer {
             width: width.max(1),
             height: height.max(1),
@@ -104,6 +105,9 @@ impl EngineRenderer {
 
     /// Run the timers that are due. True when one ran (the page probably changed).
     pub(crate) fn run_timers(&mut self) -> bool {
+        if self.js.full {
+            return false;
+        }
         let now = self.js.now;
         let due: Vec<(u32, Val)> = self
             .js
@@ -169,6 +173,9 @@ impl EngineRenderer {
 
     /// Fire `ty` on `node` and let it bubble up through its parents.
     pub(crate) fn dispatch(&mut self, node: usize, ty: &str, x: f32, y: f32) {
+        if self.js.full {
+            return;
+        }
         let ev = obj_of(&[
             ("type", Val::Str(ty.to_string())),
             ("x", Val::Num(x as f64)),
@@ -260,6 +267,9 @@ impl EngineRenderer {
     }
 
     pub(crate) fn call_update(&mut self, num: &[(String, f32)], strs: &[(String, String)]) {
+        if self.js.full {
+            return;
+        }
         let omsi = self.js.window.lock().unwrap().get("omsi").cloned();
         let Some(Val::Obj(omsi)) = omsi else {
             log::debug!("htmltexture: the page has no window.omsi");

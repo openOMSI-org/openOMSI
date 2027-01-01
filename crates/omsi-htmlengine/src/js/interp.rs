@@ -29,6 +29,10 @@ pub(crate) struct Interp {
     pub(crate) triggers: Vec<String>,
     pub(crate) steps: u32,
     pub(crate) depth: u32,
+    /// Bytes the scripts have built or copied since the last `tidy`.
+    pub(crate) built: usize,
+    /// The page holds too much: its scripts rest until the game starts it again.
+    pub(crate) full: bool,
     /// Listeners by (element, event name): `onclick = f` and `addEventListener("click", f)`.
     pub(crate) handlers: HashMap<(usize, String), Vec<Val>>,
     pub(crate) timers: Vec<Timer>,
@@ -117,6 +121,8 @@ impl Interp {
             triggers: Vec::new(),
             steps: 0,
             depth: 0,
+            built: 0,
+            full: false,
             handlers: HashMap::new(),
             timers: Vec::new(),
             next_timer: 0,
@@ -248,6 +254,39 @@ impl Interp {
         }
     }
 
+    pub(crate) fn charge(&mut self, bytes: usize) -> Result<(), String> {
+        self.built = self.built.saturating_add(bytes);
+        if self.built > BUILD_LIMIT {
+            Err("script built too much".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    fn charge_text(&mut self, v: &Val) -> Result<(), String> {
+        match v {
+            Val::Str(s) if s.len() > MAX_TEXT => Err("text too long".into()),
+            Val::Str(s) => self.charge(s.len()),
+            _ => Ok(()),
+        }
+    }
+
+    /// What a built-in function gave back: a list is always a new one.
+    fn charge_result(&mut self, v: &Val) -> Result<(), String> {
+        match v {
+            Val::Arr(a) => self.charge(list_bytes(&a.lock().unwrap())),
+            v => self.charge_text(v),
+        }
+    }
+
+    /// Lists handed over where a text is wanted are written out as one.
+    fn charge_lists_as_text(&mut self, vals: &[Val]) -> Result<(), String> {
+        for v in vals.iter().filter(|v| matches!(v, Val::Arr(_))) {
+            self.charge(to_str(v).len())?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn exec_block(&mut self, stmts: &[Stmt], env: &Env) -> Result<Flow, String> {
         for s in stmts {
             if let Stmt::Func(n, d) = s {
@@ -337,7 +376,7 @@ impl Interp {
 
     pub(crate) fn eval(&mut self, e: &Expr, env: &Env) -> Result<Val, String> {
         self.tick()?;
-        Ok(match e {
+        let v = match e {
             Expr::Num(n) => Val::Num(*n),
             Expr::Str(s) => Val::Str(s.clone()),
             Expr::Bool(b) => Val::Bool(*b),
@@ -414,6 +453,7 @@ impl Interp {
                 if op != "=" {
                     let old = self.eval(target, env)?;
                     v = self.binary(&op[..1], old, v);
+                    self.charge_text(&v)?;
                 }
                 match target.as_ref() {
                     Expr::Ident(n) => self.assign_var(env, n, v.clone()),
@@ -436,11 +476,15 @@ impl Interp {
                         let ov = self.eval(o, env)?;
                         let kv = self.eval(k, env)?;
                         let key = to_str(&kv);
+                        if matches!(ov, Val::Elem(_) | Val::ClassList(_)) {
+                            self.charge_lists_as_text(&argv)?;
+                        }
                         if let Some(r) = self.method(&ov, &key, &argv) {
-                            return match self.pending_err.take() {
-                                Some(e) => Err(e),
-                                None => Ok(r),
-                            };
+                            if let Some(e) = self.pending_err.take() {
+                                return Err(e);
+                            }
+                            self.charge_result(&r)?;
+                            return Ok(r);
                         }
                         (self.get_prop(&ov, &key), ov)
                     }
@@ -451,7 +495,9 @@ impl Interp {
                 }
                 self.call(f, this, argv)?
             }
-        })
+        };
+        self.charge_text(&v)?;
+        Ok(v)
     }
 
     pub(crate) fn binary(&self, op: &str, l: Val, r: Val) -> Val {
@@ -541,6 +587,10 @@ impl Interp {
     }
 
     pub(crate) fn set_prop(&mut self, o: &Val, key: &str, v: Val) -> Result<(), String> {
+        self.charge(key.len())?;
+        if matches!(o, Val::Elem(_) | Val::Style(_)) {
+            self.charge_lists_as_text(std::slice::from_ref(&v))?;
+        }
         self.heap.changed(o, &v);
         match o {
             Val::Obj(m) => {
@@ -550,6 +600,7 @@ impl Interp {
                 if let Ok(i) = key.parse::<usize>() {
                     let mut a = a.lock().unwrap();
                     if i >= a.len() {
+                        self.charge((i - a.len()).saturating_mul(size_of::<Val>()))?;
                         a.resize(i + 1, Val::Undef);
                     }
                     a[i] = v;
@@ -559,6 +610,7 @@ impl Interp {
                 "innerHTML" => {
                     let markup = to_str(&v);
                     if markup.contains('<') {
+                        self.charge(markup.matches('<').count() * size_of::<Node>())?;
                         self.dom.graft(*i, &markup);
                     } else {
                         self.dom.set_text(*i, markup);
@@ -566,8 +618,9 @@ impl Interp {
                 }
                 "textContent" | "innerText" => self.dom.set_text(*i, to_str(&v)),
                 "className" => {
-                    let cls: Vec<String> =
-                        to_str(&v).split_whitespace().map(str::to_string).collect();
+                    let text = to_str(&v);
+                    self.charge(text.len() * PARTS_COST)?;
+                    let cls: Vec<String> = text.split_whitespace().map(str::to_string).collect();
                     if self.dom.nodes[*i].classes != cls {
                         self.dom.nodes[*i].classes = cls;
                         self.dom.generation += 1;
@@ -653,9 +706,11 @@ impl Interp {
                             .map(|c| c.to_string())
                             .unwrap_or_default(),
                     )),
-                    "repeat" => Some(Val::Str(
-                        s.repeat(arg_n(0).unwrap_or(0.0).clamp(0.0, 1000.0) as usize),
-                    )),
+                    "repeat" => {
+                        let most = MAX_TEXT / s.len().max(1) + 1;
+                        let n = arg_n(0).unwrap_or(0.0).clamp(0.0, 1000.0) as usize;
+                        Some(Val::Str(s.repeat(n.min(most))))
+                    }
                     "replace" => Some(Val::Str(s.replacen(&arg_s(0), &arg_s(1), 1))),
                     "split" => {
                         let sep = arg_s(0);
@@ -678,7 +733,7 @@ impl Interp {
                         }))
                     }
                     "padStart" | "padEnd" => {
-                        let want = arg_n(0).unwrap_or(0.0).max(0.0) as usize;
+                        let want = (arg_n(0).unwrap_or(0.0).max(0.0) as usize).min(MAX_TEXT + 1);
                         let pad = if args.len() > 1 { arg_s(1) } else { " ".into() };
                         let mut fill = String::new();
                         if !pad.is_empty() {
@@ -711,17 +766,17 @@ impl Interp {
                     } else {
                         arg_s(0)
                     };
-                    Some(Val::Str(
-                        a.lock()
-                            .unwrap()
-                            .iter()
-                            .map(to_str)
-                            .collect::<Vec<_>>()
-                            .join(&sep),
-                    ))
+                    let mut text = String::new();
+                    join_list(a, &sep, 0, &mut text);
+                    Some(Val::Str(text))
                 }
                 "forEach" | "map" | "filter" => {
                     let f = args.first().cloned().unwrap_or(Val::Undef);
+                    let copied = list_bytes(&a.lock().unwrap());
+                    if let Err(e) = self.charge(copied) {
+                        self.pending_err = Some(e);
+                        return Some(Val::Undef);
+                    }
                     let items: Vec<Val> = a.lock().unwrap().clone();
                     let mut out = Vec::new();
                     for (i, v) in items.into_iter().enumerate() {
@@ -867,6 +922,10 @@ impl Interp {
             }
             Val::Elem(i) if name == "setAttribute" => {
                 let (k, v) = (arg_s(0), arg_s(1));
+                if let Err(e) = self.charge(v.len() * PARTS_COST) {
+                    self.pending_err = Some(e);
+                    return Some(Val::Undef);
+                }
                 self.dom.generation += 1;
                 let n = &mut self.dom.nodes[*i];
                 match k.as_str() {
@@ -886,7 +945,12 @@ impl Interp {
 
     pub(crate) fn call(&mut self, f: Val, _this: Val, args: Vec<Val>) -> Result<Val, String> {
         match f {
-            Val::Nat(n) => Ok(self.call_nat(n, &args)),
+            Val::Nat(n) => {
+                self.charge_lists_as_text(&args)?;
+                let r = self.call_nat(n, &args);
+                self.charge_result(&r)?;
+                Ok(r)
+            }
             Val::Func(c) => {
                 self.depth += 1;
                 if self.depth > DEPTH_LIMIT {
