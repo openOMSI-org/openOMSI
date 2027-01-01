@@ -75,7 +75,9 @@ fn android_main(app: AndroidApp) {
         }
     }
     init_log();
-    omsi_platform::crash_reports::set_system_ends(system_ends());
+    let ends = system_ends();
+    crate::launcher::driver_guard::settle(&ends);
+    omsi_platform::crash_reports::set_system_ends(ends);
     rescue_update();
     // the content folder (mods, archives, screenshots): on the shared storage when the
     // app may write there, else in the app's own folder on it
@@ -489,6 +491,7 @@ impl ApplicationHandler for Shell {
         // `previous_run_crash`, and the bus whose preview is being read)
         log::info!("app in the background");
         crate::launcher::placing::clear_placing_mark();
+        crate::launcher::driver_guard::clear_mark();
         if let Some(g) = self.game.as_mut() {
             g.suspended(event_loop);
         }

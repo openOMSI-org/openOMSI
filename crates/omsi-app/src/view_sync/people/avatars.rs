@@ -388,12 +388,26 @@ pub(super) fn material_texture(
     omsi_texture::find_texture(name, &look).or_else(|| omsi_texture::find_texture(texture, &look))
 }
 
+/// The file of each material of each of a figure's meshes.
+type FigureFiles = Vec<Vec<Option<std::path::PathBuf>>>;
+
+fn figure_files(ty: &HumanType, root: &std::path::Path, variant: usize) -> FigureFiles {
+    let dirs = ty.texture_dirs(root);
+    let of = |m: &omsi_o3d::Material| material_texture(ty, &dirs, &m.texture, variant);
+    ty.meshes
+        .iter()
+        .map(|hm| hm.materials.iter().map(of).collect())
+        .collect()
+}
+
 /// A texture of an avatar read ahead on a worker: the picture for the GPU and the PBR maps
 /// beside it.
 pub(super) type Prepared = (
     Option<Arc<omsi_texture::TextureData>>,
     Option<omsi_texture::pbr::PbrImages>,
 );
+
+type FigurePictures = ((usize, usize), Vec<(std::path::PathBuf, Prepared)>);
 
 /// The avatars whose textures are read on the workers before anybody is drawn with them.
 /// Read on the frame, an avatar that came into view for the first time cost 25-70 ms
@@ -402,12 +416,15 @@ pub(super) type Prepared = (
 /// there, a person is drawn as the content's own human and changes into the avatar then.
 #[derive(Default)]
 pub(crate) struct Warm {
-    /// Avatars (by `Arc` address) whose pictures are read.
-    ready: hashbrown::HashSet<usize>,
-    /// Avatars being read.
-    reading: hashbrown::HashSet<usize>,
-    /// What the workers finished: the avatar and its pictures by file.
-    done: Arc<Mutex<Vec<(usize, Vec<(std::path::PathBuf, Prepared)>)>>>,
+    /// Figures (by `Arc` address and clothes) whose pictures are read.
+    pub(super) ready: hashbrown::HashSet<(usize, usize)>,
+    /// Figures being read, kept alive so that no other takes their address.
+    pub(super) reading: hashbrown::HashMap<(usize, usize), Arc<HumanType>>,
+    /// What the workers finished: the figure and its pictures by file.
+    done: Arc<Mutex<Vec<FigurePictures>>>,
+    /// Where the pictures of the figures lie, and what the workers found last.
+    pub(super) files: hashbrown::HashMap<(usize, usize), FigureFiles>,
+    found: Arc<Mutex<Vec<((usize, usize), FigureFiles)>>>,
     /// Pictures read and not uploaded yet, by file.
     pub(super) prepared: hashbrown::HashMap<std::path::PathBuf, Prepared>,
     /// The map's own figures being read ahead (see `Warm::map_figures`).
@@ -449,16 +466,12 @@ impl Warm {
         root: &std::path::Path,
         pbr_on: bool,
     ) -> bool {
-        for (k, list) in self.done.lock().drain(..) {
-            self.reading.remove(&k);
-            self.ready.insert(k);
-            self.prepared.extend(list);
-        }
-        let key = Arc::as_ptr(a) as usize;
+        self.take_done();
+        let key = (Arc::as_ptr(a) as usize, 0);
         if self.ready.contains(&key) {
             return true;
         }
-        if self.reading.insert(key) {
+        if self.reading.insert(key, a.clone()).is_none() {
             let (a, root, done) = (a.clone(), root.to_path_buf(), self.done.clone());
             omsi_scene::threads::background_pool().spawn(move || {
                 let dirs = a.texture_dirs(&root);
@@ -485,6 +498,55 @@ impl Warm {
             });
         }
         false
+    }
+
+    pub(super) fn take_done(&mut self) {
+        for (key, files) in self.found.lock().drain(..) {
+            self.reading.remove(&key);
+            self.files.insert(key, files);
+        }
+        for (key, list) in self.done.lock().drain(..) {
+            self.reading.remove(&key);
+            self.ready.insert(key);
+            self.prepared.extend(list);
+        }
+    }
+
+    /// Look on a worker for the files of figure `ty` (`key`: its address and clothes).
+    pub(super) fn look_up(
+        &mut self,
+        key: (usize, usize),
+        ty: &Arc<HumanType>,
+        root: &std::path::Path,
+    ) {
+        self.reading.insert(key, ty.clone());
+        let (ty, root, found) = (ty.clone(), root.to_path_buf(), self.found.clone());
+        omsi_scene::threads::reading_pool().spawn(move || {
+            let files = omsi_cfg::panic_guard::catch(|| figure_files(&ty, &root, key.1));
+            found.lock().push((key, files.unwrap_or_default()));
+        });
+    }
+
+    /// Read the pictures `paths` of figure `ty` (`key`: its address and clothes) on a worker.
+    pub(super) fn read(
+        &mut self,
+        key: (usize, usize),
+        ty: Arc<HumanType>,
+        paths: Vec<std::path::PathBuf>,
+    ) {
+        self.reading.insert(key, ty);
+        let done = self.done.clone();
+        omsi_scene::threads::reading_pool().spawn(move || {
+            let list = paths
+                .into_iter()
+                .map(|path| {
+                    let data =
+                        omsi_cfg::panic_guard::catch(|| omsi_texture::gpu::load_gpu(&path).ok());
+                    (path, (data.flatten().map(|(t, _)| Arc::new(t)), None))
+                })
+                .collect();
+            done.lock().push((key, list));
+        });
     }
 
     /// Let go of the pictures read ahead that somebody drawn meanwhile brought onto the card.

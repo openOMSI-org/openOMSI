@@ -164,12 +164,13 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         // `ibox_taste_D11`) before the frame could act when the click path had
         // not already consumed them (#744).
         if cx.input.dragging {
-            let (dx, dy) = std::mem::take(&mut cx.input.drag_delta);
             if let Some((map_id, ref ev)) = cx.input.pressed_scenery_object {
+                let (dx, dy) = std::mem::take(&mut cx.input.drag_delta);
                 if let Some(w) = cx.world.world.as_ref() {
                     w.scenery_object_drag(&mut *cx.world.scenery, map_id, ev, dx, dy);
                 }
-            } else {
+            } else if cx.input.pressed_placed.is_none() {
+                let (dx, dy) = std::mem::take(&mut cx.input.drag_delta);
                 p.drag(dx, dy);
             }
         }
@@ -216,12 +217,13 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         }
     } else if cx.input.dragging {
         // paused / no ground: still deliver held-switch `_drag` (was unconditional before)
-        let (dx, dy) = std::mem::take(&mut cx.input.drag_delta);
         if let Some((map_id, ref ev)) = cx.input.pressed_scenery_object {
+            let (dx, dy) = std::mem::take(&mut cx.input.drag_delta);
             if let Some(w) = cx.world.world.as_ref() {
                 w.scenery_object_drag(&mut *cx.world.scenery, map_id, ev, dx, dy);
             }
-        } else {
+        } else if cx.input.pressed_placed.is_none() {
+            let (dx, dy) = std::mem::take(&mut cx.input.drag_delta);
             p.drag(dx, dy);
         }
     }
@@ -232,34 +234,27 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
     // the situation's further vehicles stand and run their scripts, and the
     // player's bus meets them
     let mut placed_boxes = Vec::new();
+    let world = cx.world.world.as_ref().map(|w| &**w);
+    let rain_q = world.map_or(2, |w| w.settings.rain_quality());
     for q in cx.player.placed.iter_mut() {
         // (held where it stands while its tile is not loaded, as the driven bus is:
         // with the player far off the tile goes, and the bus fell through the world
         // and was saved there, #2132)
-        if !*cx.clock.paused
-            && cx
-                .world
-                .world
-                .as_ref()
-                .is_none_or(|w| ground_under(w, q.vehicle.position))
-        {
-            if let Some(w) = cx.world.world.as_ref() {
-                reground(w, &mut q.vehicle);
-            }
-            q.vehicle.update(dt);
-            q.vehicle.drop_fired_sounds();
+        if !*cx.clock.paused {
+            step_placed_vehicle(q, world, dt);
+        }
+        if cx.input.dragging && cx.input.pressed_placed == Some(q.uid) {
+            let (dx, dy) = std::mem::take(&mut cx.input.drag_delta);
+            q.drag(dx, dy);
         }
         // (drawn as the frame's last tick leaves it)
         if cx.clock.fixed_tick.view_due() {
-            q.sync_transforms(
-                r,
-                scene,
-                false,
-                cx.world
-                    .world
-                    .as_ref()
-                    .map_or(2, |w| w.settings.rain_quality()),
+            let inside = crate::on_foot::placed_controls::is_inside_placed(
+                cx.view.view.as_str(),
+                cx.people.on_foot.as_ref(),
+                q.uid,
             );
+            q.sync_transforms(r, scene, inside, rain_q);
         }
         placed_boxes.extend(
             crate::traffic::vehicle_bodies(&q.vehicle)
@@ -363,11 +358,24 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
     );
 }
 
+fn step_placed_vehicle(q: &mut Player, world: Option<&crate::scene::World>, dt: f32) {
+    if world.is_some_and(|w| !ground_under(w, q.vehicle.position)) {
+        return;
+    }
+    if let Some(w) = world {
+        reground(w, &mut q.vehicle);
+    }
+    q.vehicle.update(dt);
+    q.settle_click();
+    q.tick_auto_drag(dt);
+    q.vehicle.drop_fired_sounds();
+}
+
 crate::app::stage_ctx!(
     /// The audio stage's part of the game.
     AudioCx {
-        reads: [world, clock],
-        writes: [player, sound, view, gfx, ui]
+        reads: [world, clock, people],
+        writes: [player, sound, view, gfx, ui, input]
     }
 );
 
@@ -447,29 +455,22 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
         cx.gfx.renderer.as_ref(),
         cx.gfx.scene.as_mut(),
     ) {
+        let world = cx.world.world.as_ref().map(|w| &**w);
+        let rain_q = world.map_or(2, |w| w.settings.rain_quality());
         for q in cx.player.placed.iter_mut() {
-            if !*cx.clock.paused
-                && cx
-                    .world
-                    .world
-                    .as_ref()
-                    .is_none_or(|w| ground_under(w, q.vehicle.position))
-            {
-                if let Some(w) = cx.world.world.as_ref() {
-                    reground(w, &mut q.vehicle);
-                }
-                q.vehicle.update(dt);
-                q.vehicle.drop_fired_sounds();
+            if !*cx.clock.paused {
+                step_placed_vehicle(q, world, dt);
             }
-            q.sync_transforms(
-                r,
-                scene,
-                false,
-                cx.world
-                    .world
-                    .as_ref()
-                    .map_or(2, |w| w.settings.rain_quality()),
+            if cx.input.dragging && cx.input.pressed_placed == Some(q.uid) {
+                let (dx, dy) = std::mem::take(&mut cx.input.drag_delta);
+                q.drag(dx, dy);
+            }
+            let inside = crate::on_foot::placed_controls::is_inside_placed(
+                cx.view.view.as_str(),
+                cx.people.on_foot.as_ref(),
+                q.uid,
             );
+            q.sync_transforms(r, scene, inside, rain_q);
         }
     }
     if let Some(a) = cx.sound.audio.as_ref() {

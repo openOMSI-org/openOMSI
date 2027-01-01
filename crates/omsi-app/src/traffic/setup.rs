@@ -272,6 +272,9 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.double_parking = (settings.ai_double_parking / 100.0).clamp(0.0, 1.0);
     // (drivers who speed, run late reds and the like, #4901)
     sim.recklessness = (settings.ai_recklessness / 100.0).clamp(0.0, 1.0);
+    sim.set_incidents_frequency(omsi_sim::incidents::Frequency::parse(
+        &settings.ai_incidents,
+    ));
     sim.early_waits = omsi_sim::ai_traffic::bus_service::EarlyWaits {
         timed_only: settings.ai_wait_timed_stops_only,
         never: settings.ai_never_wait_early,
@@ -289,6 +292,7 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.speed_cameras.mobile_chance = (settings.speed_camera_chance / 100.0).clamp(0.0, 1.0);
     sim.speed_cameras.tolerance_kmh = (settings.speed_camera_tolerance >= 0.0)
         .then(|| settings.speed_camera_tolerance.clamp(0.0, 50.0));
+    sim.passenger_weight = settings.passenger_weight();
 }
 
 /// Whether the AI drives through parked cars (`TrafficSim::drive_through_parked`) with the

@@ -14,7 +14,7 @@
 
 use glam::Vec3;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// How many pictures the lamps of a frame can show at once.
 pub const COOKIE_LAYERS: usize = 8;
@@ -55,6 +55,8 @@ pub(crate) const LAYER_RECORDS: usize = (COOKIE_SIZE * COOKIE_SIZE / 4) as usize
 pub(crate) struct CookieAtlas {
     /// The registered pictures, taken down to `COOKIE_SIZE` (linear RGB, row by row).
     pictures: RefCell<HashMap<u16, Vec<[f32; 3]>>>,
+    /// The numbers whose file cannot be read: their lamps shine as plain cones.
+    unreadable: RefCell<HashSet<u16>>,
     layers: RefCell<[Option<Layer>; COOKIE_LAYERS]>,
     frame: std::cell::Cell<u64>,
     /// Where the layers start in this frame's light buffer (records), when they are in it.
@@ -65,6 +67,7 @@ impl CookieAtlas {
     pub(crate) fn new() -> CookieAtlas {
         CookieAtlas {
             pictures: RefCell::new(HashMap::new()),
+            unreadable: RefCell::new(HashSet::new()),
             layers: RefCell::new([None; COOKIE_LAYERS]),
             frame: std::cell::Cell::new(0),
             base: std::cell::Cell::new(None),
@@ -75,6 +78,15 @@ impl CookieAtlas {
     /// same number takes the new one.
     pub(crate) fn set_picture(&self, id: u16, img: &omsi_texture::Image) {
         self.pictures.borrow_mut().insert(id, resample(img));
+    }
+
+    pub(crate) fn set_unreadable(&self, id: u16) {
+        self.unreadable.borrow_mut().insert(id);
+    }
+
+    /// The picture is still to come: its lamp would shine with its whole cone.
+    pub(crate) fn waits_for(&self, id: u16) -> bool {
+        !self.pictures.borrow().contains_key(&id) && !self.unreadable.borrow().contains(&id)
     }
 
     /// The next frame's layers are handed out from here on.
@@ -228,6 +240,22 @@ mod tests {
         };
         let corner = Vec3::new(c.tan[0], c.tan[1], 1.0).normalize();
         assert!((corner.z - c.bounding_cos()).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_lamp_waits_for_its_picture_until_it_is_there_or_unreadable() {
+        let atlas = CookieAtlas::new();
+        assert!(atlas.waits_for(1) && atlas.waits_for(2));
+        let img = omsi_texture::Image {
+            width: 1,
+            height: 1,
+            rgba: vec![255; 4],
+            has_alpha: false,
+        };
+        atlas.set_picture(1, &img);
+        atlas.set_unreadable(2);
+        assert!(!atlas.waits_for(1) && !atlas.waits_for(2));
+        assert!(atlas.waits_for(3));
     }
 
     /// A frame's layers follow the lights in the buffer, and the fields say where; a frame

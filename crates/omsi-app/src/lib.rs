@@ -418,7 +418,7 @@ pub fn run() -> Result<()> {
         let mut args = args;
         discover_root(&mut args, find_root);
         let Some(c) = omsi_cfg::content_dir() else { anyhow::bail!("no content folder: --export-mod-report needs one") };
-        let folders = omsi_cfg::mod_dirs(&c);
+        let folders = omsi_cfg::all_mod_dirs(&c, &omsi_cfg::folders::extra_mod_dirs());
         let names: Vec<String> = folders.iter().filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
         let mut roots = folders.clone();
         roots.push(c.clone());
@@ -1037,7 +1037,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             dragging: false,
             html_pressed: None,
             html_object_pressed: None,
-            pressed_scenery_object: None,
+            pressed_scenery_object: None, pressed_placed: None,
             drag_delta: (0.0, 0.0),
             cursor_kind: 0,
             touch,

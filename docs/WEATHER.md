@@ -70,7 +70,9 @@ and a snow preset puts any map into its winter textures with snow cover.
 ### From the command line
 
 `--weather natural`, `--weather cycle`, `--weather tomorrow` or a file such as
-`--weather Weather/Bodennebel.owt` (see [Command line](COMMAND_LINE.md)).
+`--weather Weather/Bodennebel.owt` (see [Command line](COMMAND_LINE.md)). With natural weather,
+`--weather-seed <number>` replays a fixed date under different conditions, and
+`--weather-seed random` draws a fresh seed for the session (logged in `game.log`).
 
 ## Natural weather
 
@@ -79,19 +81,27 @@ the clock:
 
 - Highs and lows pass through. Falling pressure brings a veil of cirrus, then a grey deck, then
   rain. Behind a low the air sinks and clears.
+- A slow multi-day moisture regime varies consecutive days between dry crisp spells, mist that
+  lifts into scattered cumulus with blue sky, and persistent low cloud.
 - The sun warms the ground through the clouds; the ground cools by radiation at night, far more
   under a clear sky.
 - The day's heat mixes the air up from the ground. Where it reaches the condensation level,
-  cumulus forms, and dissolves again in the evening.
+  cumulus forms, can build into afternoon showers that ease toward dusk, and fades softly through
+  evening light.
 - A calm clear night cools the air to its dew point and leaves fog that the morning sun burns off.
 - Rain washes dust out of the air, a still high collects it, and humid air swells it into haze.
 
 So one day is grey from morning to night, the next opens up after a foggy morning, and an
-afternoon of showers is followed by a clear evening. Each day follows from the one before (the
-model starts three weeks back), with the climate of the season and the latitude.
+afternoon of showers is followed by a clearing evening over wet roads. Each day follows from the
+one before (the model starts three weeks back and continues smoothly across midnight and New Year),
+with the climate of the season and the latitude.
 
-It sets everything a weather sets: visibility, wind, temperature, rain or snow, and the wet road,
-in every graphics mode. Enhanced also takes its cloud amounts and its air.
+By default the seed is fixed by the year so a date stays reproducible. Pass `--weather-seed <n>`
+to explore another variation of the same date, or `--weather-seed random` for a new seed each run.
+
+It sets everything a weather sets: visibility, wind, temperature, rain or snow, continuous cloud
+cover, and the wet road, in every graphics mode. Enhanced also takes its cloud amounts and its air,
+keeping blue sky visible through broken decks while overcast decks remain grey.
 
 ## Wet roads
 

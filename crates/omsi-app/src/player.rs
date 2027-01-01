@@ -13,7 +13,6 @@ mod gears;
 mod high_beam;
 mod ibis;
 mod mouse;
-#[cfg(test)]
 pub(crate) use mouse::ClickTarget;
 mod mouse_drive;
 pub(crate) use mouse_drive::{mouse_follow, mouse_pedal, mouse_pedal_target, mouse_steering};

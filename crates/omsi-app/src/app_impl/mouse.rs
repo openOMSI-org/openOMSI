@@ -674,6 +674,8 @@ impl App {
             if let Some(w) = self.world.as_ref() {
                 w.scenery_object_drag(&mut self.session.scenery, map_id, ev, dx, dy);
             }
+        } else if let Some(uid) = self.input.pressed_placed {
+            crate::on_foot::placed_controls::drag_placed(&mut self.session.placed, uid, dx, dy);
         } else if let Some(p) = self.player.as_mut() {
             p.drag(dx, dy);
         }
@@ -686,18 +688,7 @@ impl App {
             return true;
         }
         match (self.player.as_ref(), self.camera.as_ref()) {
-            // (every part of an articulated bus: a door button of the rear section is in
-            // reach standing by that section, however far the front one is - #715)
-            (Some(p), Some(c)) => {
-                let v = &p.vehicle;
-                std::iter::once((v.position, v.heading, v.ty.def.bounding_box))
-                    .chain(
-                        v.trailers
-                            .iter()
-                            .map(|t| (t.position, t.heading, t.ty.def.bounding_box)),
-                    )
-                    .any(|(at, heading, bb)| part_in_reach(c.position, at, heading, bb))
-            }
+            (Some(p), Some(c)) => vehicle_in_reach(&p.vehicle, c.position),
             _ => false,
         }
     }
@@ -800,6 +791,18 @@ mod look_tests {
 
 /// A part of a vehicle (its origin, heading in degrees and `[boundingbox]`) is in reach of
 /// a person standing at `eye`: within 3 m of the box's half length round its centre.
+// (every part of an articulated bus: a door button of the rear section is in reach standing by
+// that section, however far the front one is - #715)
+pub(crate) fn vehicle_in_reach(v: &omsi_sim::VehicleInstance, eye: glam::DVec3) -> bool {
+    std::iter::once((v.position, v.heading, v.ty.def.bounding_box))
+        .chain(
+            v.trailers
+                .iter()
+                .map(|t| (t.position, t.heading, t.ty.def.bounding_box)),
+        )
+        .any(|(at, heading, bb)| part_in_reach(eye, at, heading, bb))
+}
+
 fn part_in_reach(eye: glam::DVec3, at: glam::DVec3, heading: f64, bb: Option<[f32; 6]>) -> bool {
     let bb = bb.unwrap_or([2.5, 12.0, 3.0, 0.0, 0.0, 1.5]);
     let h = heading.to_radians();

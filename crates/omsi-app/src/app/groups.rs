@@ -584,6 +584,7 @@ pub(crate) struct InputState {
     pub(crate) html_object_pressed: Option<(i64, usize, f32, f32)>,
     /// The currently held scenery object switch: its map id and event name.
     pub(crate) pressed_scenery_object: Option<(i64, String)>,
+    pub(crate) pressed_placed: Option<u64>,
     /// Cursor movement (logical pixels) while dragging a switch, not yet handed to the
     /// script: `<event>_drag` fires once a frame with it (see `Player::drag`).
     pub(crate) drag_delta: (f32, f32),

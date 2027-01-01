@@ -62,6 +62,9 @@ impl App {
             }
         }
         self.autopilot_step(dt);
+        if let Some(t) = self.session.traffic.as_mut() {
+            t.sim.passenger_weight = self.settings.passenger_weight();
+        }
         if let Some(p) = self.player.as_mut() {
             let riders = self
                 .session
@@ -250,6 +253,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         // bus's height, not up in the sky of the map view. Kept at the player's bus, the stops
         // an AI bus was watched at from the free camera stood empty: nobody got on or off
         // after its first stop, #2319)
+        cx.gfx.gfx.sim_view.people.pictures_later = true;
         let bus = cx.player.player.as_ref().map(|p| p.vehicle.position);
         let center = match (cx.view.camera.as_ref().map(|c| c.position), bus) {
             (Some(c), Some(b)) => DVec3::new(c.x, c.y, b.z),

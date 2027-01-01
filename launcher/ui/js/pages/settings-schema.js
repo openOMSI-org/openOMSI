@@ -553,6 +553,7 @@ const gameplay = {
         { type: 'toggle', key: 'speed_cameras', label: 'Speed cameras', help: 'Some parked cars flash passing vehicles driving above the speed limit, and record catches in the driver\'s file' },
         { type: 'slider', key: 'speed_camera_chance', label: 'Mobile speed camera chance', min: 0, max: 100, step: 5, def: 5, format: (v) => `${v} %`, help: 'Share of parked cars beside the road carrying a mobile speed camera', when: (s) => !!s.speed_cameras },
         { type: 'slider', key: 'speed_camera_tolerance', label: 'Speed camera tolerance', min: -1, max: 50, step: 1, def: -1, format: (v) => (v < 0 ? t('Auto') : `${v} km/h`), help: 'Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map\'s country', when: (s) => !!s.speed_cameras },
+        { type: 'select', key: 'ai_incidents', label: 'Random traffic incidents', options: [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], help: 'Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears' },
       ],
     },
     {

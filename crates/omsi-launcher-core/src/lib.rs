@@ -432,6 +432,7 @@ fn register_roots(content: &Path) {
     static DONE: std::sync::Once = std::sync::Once::new();
     let content = content.to_path_buf();
     DONE.call_once(|| {
+        omsi_cfg::mount_mod_dirs(&content);
         omsi_cfg::add_content_root(content.clone());
         mount_archives(&content);
     });
@@ -553,6 +554,7 @@ pub fn is_installed(rel: &str) -> bool {
 fn bases() -> Vec<PathBuf> {
     let mut v = Vec::new();
     if let Some(c) = content_dir() {
+        v.extend(omsi_cfg::mount_mod_dirs(&c));
         mount_archives(&c);
         v.push(c.clone());
         v.extend(archive_roots(&c));
@@ -627,7 +629,7 @@ fn merged_folders(rel: &str) -> Vec<(String, Vec<PathBuf>)> {
 /// Is `p` in the content folder (a mod) rather than the OMSI folder?
 /// (An archive used in place lies in the content folder's `Archives` too.)
 fn in_content(p: &Path) -> bool {
-    content_dir().map(|c| p.starts_with(c)).unwrap_or(false)
+    content_dir().map(|c| p.starts_with(c)).unwrap_or(false) || omsi_cfg::is_in_mod_root(p)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -725,6 +727,7 @@ fn inbox_entries(content: &Path) -> Vec<PathBuf> {
                 || name.eq_ignore_ascii_case(mods::DISABLED)
                 || name.eq_ignore_ascii_case(mods::replaced::REPLACED)
                 || name.eq_ignore_ascii_case("README.txt"))
+                && !omsi_cfg::is_structured_mod_dir(p)
                 && (p.is_dir()
                     || p.extension()
                         .map(|x| {
