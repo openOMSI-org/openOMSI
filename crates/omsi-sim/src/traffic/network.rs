@@ -446,10 +446,12 @@ impl Network {
                     let joint = ends < 1.5
                         || (ends < MEET_DIST && a.next.iter().any(|n| b.next.contains(n)));
                     let merge = joint && (a.start() - b.start()).truncate().length() > 3.0;
+                    let crossing = if merge { None } else { polyline_crossing(a, b) };
+                    let weave = crossing.is_some_and(|at| weaves(a, b, at));
                     let place = if merge {
                         Some((a.length(), b.length()))
                     } else {
-                        polyline_crossing(a, b).or_else(|| near_pass(a, b))
+                        crossing.or_else(|| near_pass(a, b))
                     };
                     // (`[blockpath]` adds no meeting place: it never had an effect in Omsi.exe,
                     // see `Lane::blocks`)
@@ -477,7 +479,8 @@ impl Network {
                             at: sa,
                             other_at: sb,
                             merge,
-                            joins: merge,
+                            joins: merge || weave,
+                            weaves: weave,
                             before: ab,
                             after: aa,
                             other_before: bb,
@@ -488,7 +491,8 @@ impl Network {
                             at: sb,
                             other_at: sa,
                             merge,
-                            joins: merge,
+                            joins: merge || weave,
+                            weaves: weave,
                             before: bb,
                             after: ba,
                             other_before: ab,
@@ -517,11 +521,49 @@ impl Network {
             }
         }
         let walks: usize = self.walks[first..].iter().map(|w| w.len()).sum();
-        let rings = rings::find_rings(self, first);
+        let mut rings = rings::find_rings(self, first);
+        for lanes in by_object.values() {
+            rings += rings::mark_round(self, lanes) as usize;
+        }
         if rings > 0 {
+            self.weave_no_rings();
             log::info!("path network: {rings} roundabout rings");
         }
         (n, walks)
+    }
+
+    /// On a ring nobody weaves: who goes in or out across it gives way or is given way.
+    fn weave_no_rings(&mut self) {
+        for l in 0..self.lanes.len() {
+            for k in 0..self.crossings[l].len() {
+                let c = self.crossings[l][k];
+                if c.weaves && (self.lanes[l].ring || self.lanes[c.other].ring) {
+                    let joins = self.becomes_one(l, c.other);
+                    let c = &mut self.crossings[l][k];
+                    (c.weaves, c.joins) = (false, joins);
+                }
+            }
+        }
+    }
+
+    /// The metres of street lane within `radius` of `p`, counted by the traffic they carry
+    /// (`Lane::traffic_weight`), and the ways on from one lane as one, since a car takes only
+    /// one of them.
+    pub fn traffic_metres(&self, p: DVec3, radius: f64) -> f32 {
+        let open = |&l: &usize| !self.lanes[l].no_cars && self.lanes[l].density > 0.0;
+        self.lane_spans_within(p, radius)
+            .into_iter()
+            .map(|(i, from, to)| {
+                let l = &self.lanes[i];
+                if l.kind != LaneKind::Street || l.no_cars {
+                    return 0.0;
+                }
+                let before = self.prev.get(i).into_iter().flatten().filter(|&b| open(b));
+                let on = before.map(|&b| self.lanes[b].next.iter().filter(|&n| open(n)).count());
+                let ways = on.max().unwrap_or(1);
+                (to - from) * l.traffic_weight() / ways.max(1) as f32
+            })
+            .sum()
     }
 
     /// The lane after `l` where only one leads on (of several, only one open to the traffic).
@@ -704,6 +746,7 @@ impl Network {
         self.link_ends(tol);
         self.compute_conflicts();
         self.compute_reach();
+        self.carry_limits(0..self.lanes.len());
     }
 
     /// `link` without what only traffic asks for (the meeting places and the reach): a map's picture.
@@ -1087,6 +1130,16 @@ impl Network {
         let mut out: Vec<(usize, f32, f32)> = Vec::new();
         for i in near {
             let l = &self.lanes[i];
+            let [first, _, ..] = l.points[..] else {
+                continue;
+            };
+            let (off, length) = (first.truncate().distance(c), f64::from(l.length()));
+            if off > radius + length {
+                continue;
+            } else if off + length < radius {
+                out.push((i, 0.0, l.length()));
+                continue;
+            }
             let mut span: Option<(f32, f32)> = None;
             for k in 0..l.points.len().saturating_sub(1) {
                 // the part of the segment inside the circle: |a + t d - c|² <= r²

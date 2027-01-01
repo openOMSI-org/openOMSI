@@ -116,6 +116,7 @@ impl TrafficSim {
     pub(super) fn thin_overtaking_lane(&mut self, l: usize) {
         let took_over = |l: usize| self.net.lanes[l].took_over;
         if overtaking_lane(&self.net, l, self.laws.default_speed_limit_kmh)
+            && !self.net.lanes[l].limit_carried
             && !took_over(l)
             && !keep_side(&self.net, l).is_some_and(took_over)
         {

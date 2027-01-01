@@ -78,6 +78,9 @@ pub const HEADING_STEPS: u32 = 4096;
 
 pub const FLAGS_BITS: u32 = 6;
 
+/// `at_station` of a police car on its way to an accident, or at it (its hazards on).
+pub const ON_CALL: i8 = 2;
+
 /// The state of one vehicle: position in centimetres (world coordinates, as the map has
 /// them), heading, attitude, and what its scripts read of the drive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -95,7 +98,8 @@ pub struct Row {
     /// Front wheel angle in 0.5 degrees, + right.
     pub steer: i8,
     /// Bits 0-1 indicators (0 off, 1 left, 2 right, 3 hazard), bit 2 brake lights, bit 3
-    /// headlights, bits 4-5 the stop (0 none, 1 boarding, 2 leaving).
+    /// headlights, bits 4-5 the stop (0 none, 1 boarding, 2 leaving) or 3: a police car on a
+    /// call (`ON_CALL`), which a game before it reads as none.
     pub flags: u8,
 }
 
@@ -110,7 +114,7 @@ fn q(v: f64, step: f64, lo: i64, hi: i64) -> i64 {
 impl Row {
     /// A row from the simulation's numbers: position (m), heading, pitch and bank (degrees),
     /// speed (m/s), steer (degrees, + right), indicators 0-3, brake, headlights and
-    /// `at_station` (1 boarding, -1 leaving, 0 not).
+    /// `at_station` (1 boarding, -1 leaving, 0 not, `ON_CALL`).
     #[allow(clippy::too_many_arguments)]
     pub fn from_state(
         pos: [f64; 3],
@@ -134,6 +138,7 @@ impl Row {
         let station = match at_station {
             1 => 1u8,
             -1 => 2,
+            ON_CALL => 3,
             _ => 0,
         };
         let heading = if heading.is_finite() { heading } else { 0.0 };
@@ -191,11 +196,12 @@ impl Row {
         self.flags & 8 != 0
     }
 
-    /// 1 boarding, -1 leaving, 0 not at a stop.
+    /// 1 boarding, -1 leaving, 0 not at a stop, `ON_CALL`.
     pub fn at_station(&self) -> i8 {
         match self.flags >> 4 & 3 {
             1 => 1,
             2 => -1,
+            3 => ON_CALL,
             _ => 0,
         }
     }
@@ -232,6 +238,16 @@ mod tests {
         assert_eq!(
             (r.blinker(), r.brake(), r.lights(), r.at_station()),
             (2, true, true, -1)
+        );
+        assert!(r.flags < 1 << FLAGS_BITS);
+    }
+
+    #[test]
+    fn a_police_car_on_a_call_is_told_in_the_same_bits() {
+        let r = Row::from_state([0.0; 3], 0.0, 0.0, 0.0, 9.0, 0.0, 0, false, true, ON_CALL);
+        assert_eq!(
+            (r.at_station(), r.blinker(), r.lights()),
+            (ON_CALL, 0, true)
         );
         assert!(r.flags < 1 << FLAGS_BITS);
     }

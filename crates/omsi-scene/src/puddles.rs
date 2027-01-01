@@ -139,7 +139,7 @@ fn vnoise_f(px: f32, py: f32, freq: f32, ox: f32, oy: f32) -> f32 {
     ab + (cd - ab) * uy
 }
 
-fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
+pub(crate) fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
