@@ -168,6 +168,7 @@ fn each_style_sets_its_own_world() {
     assert_eq!(Omsi.settings()["ai_cyclists"], false);
     assert_eq!(Omsi.settings()["cold_breath"], false);
     assert_eq!(Omsi.settings()["pigeons"], false);
+    assert_eq!(Omsi.settings()["street_pets"], false);
     assert_eq!(Realistic.settings()["ai_cyclists"], true);
     assert_eq!(of(Realistic), [false, true, true, true, true, true, true]);
 }

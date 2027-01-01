@@ -3,6 +3,7 @@
 
 use crate::World;
 use glam::{DVec2, DVec3, Mat4};
+use omsi_animals::pets::{self, Pets, Stroller};
 use omsi_animals::pigeons::{self, Pigeons};
 use omsi_animals::{Air, Danger, Figure, Moment, Surroundings, Wardrobe};
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
@@ -55,6 +56,8 @@ pub struct Around<'a> {
     /// The weather and the sun; how built-up it is is looked up here.
     pub air: Air,
     pub pigeons: bool,
+    /// Who may have a dog; none, and no cats either, with the setting off.
+    pub strollers: Option<&'a [Stroller]>,
 }
 
 #[derive(Default)]
@@ -62,9 +65,11 @@ pub struct Animals {
     /// The scene the instances are in (`Scene::serial`).
     scene: u64,
     pigeons: Pigeons,
+    pets: Pets,
     urban: Option<f32>,
     looked: f32,
     birds: Troupe<{ pigeons::PARTS }>,
+    four_legged: Troupe<{ pets::PARTS }>,
 }
 
 impl Animals {
@@ -76,17 +81,24 @@ impl Animals {
                 ..Default::default()
             };
         }
-        if !a.pigeons && self.pigeons.is_empty() {
+        let any = a.pigeons || a.strollers.is_some();
+        let shown = !self.pigeons.is_empty() || !self.pets.is_empty();
+        if !any && !shown {
             return;
         }
         if !a.pigeons {
             self.pigeons = Pigeons::default();
         }
-        if a.pigeons && dt > 0.0 {
+        if a.strollers.is_none() && !self.pets.is_empty() {
+            self.pets = Pets::default();
+        }
+        if any && dt > 0.0 {
             self.live(dt, a);
         }
         self.birds
             .draw(self.pigeons.figures(), pigeons::wardrobe, renderer, scene);
+        self.four_legged
+            .draw(self.pets.figures(), pets::wardrobe, renderer, scene);
     }
 
     fn live(&mut self, dt: f32, a: &Around) {
@@ -105,18 +117,43 @@ impl Animals {
             net: a.net,
             houses: crate::sound_probe::houses(&data.ground, a.eye),
         };
-        let moment = Moment {
+        let moment = |dangers| Moment {
             dt,
             eye: a.eye,
-            dangers: a.dangers,
+            dangers,
         };
-        self.pigeons.step(&moment, &map, pigeons::wanted(air));
+        if let Some(strollers) = a.strollers {
+            let cats = pets::cats_wanted(air);
+            self.pets.step(&moment(a.dangers), &map, strollers, cats);
+        }
+        if a.pigeons {
+            let wanted = pigeons::wanted(air);
+            if self.pets.is_empty() {
+                self.pigeons.step(&moment(a.dangers), &map, wanted);
+            } else {
+                let all: Vec<Danger> = a
+                    .dangers
+                    .iter()
+                    .copied()
+                    .chain(self.pets.dangers())
+                    .collect();
+                self.pigeons.step(&moment(&all), &map, wanted);
+            }
+        }
         if omsi_cfg::flags::OMSI_DEBUG_ANIMALS.is_set()
             && (self.looked + dt).floor() > self.looked.floor()
         {
             for b in self.pigeons.birds() {
                 let flying = if b.flying() { ", flying" } else { "" };
                 log::info!("animals: a pigeon at {:.1}{flying}", b.at);
+            }
+            for f in self.pets.figures() {
+                let kind = if f.look < pets::model::DOGS {
+                    "dog"
+                } else {
+                    "cat"
+                };
+                log::info!("animals: a {kind} at {:.1}", f.at);
             }
         }
     }

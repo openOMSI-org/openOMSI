@@ -210,6 +210,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "tyre_dust" => s.tyre_dust,
         "cold_breath" => s.cold_breath,
         "pigeons" => s.pigeons,
+        "street_pets" => s.street_pets,
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
         "touch_camera_arrows" => s.touch_camera_mode != "drag",
         "touch_camera_return" => s.touch_camera_return,
@@ -296,6 +297,10 @@ pub(super) fn toggle_set_more(
         "player_collisions" => {
             app.settings.player_collisions = on;
             Some(("player_collisions", bit))
+        }
+        "street_pets" => {
+            app.settings.street_pets = on;
+            Some(("street_pets", bit))
         }
         "pigeons" => {
             app.settings.pigeons = on;

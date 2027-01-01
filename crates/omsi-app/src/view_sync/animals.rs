@@ -1,6 +1,7 @@
 //! The animals around the eye: what they are told of the traffic and the people.
 
 use super::*;
+use omsi_animals::pets::Stroller;
 use omsi_animals::{Air, Danger};
 use omsi_scene::animals::{Animals, Around};
 
@@ -31,7 +32,8 @@ pub(crate) fn step(
     let Some(renderer) = renderer else { return };
     let near = |p: DVec3| (p - s.eye).length_squared() < REACH * REACH;
     let mut dangers: Vec<Danger> = Vec::new();
-    if settings.pigeons {
+    let mut strollers: Vec<Stroller> = Vec::new();
+    if settings.pigeons || settings.street_pets {
         dangers.extend(
             vehicles
                 .iter()
@@ -45,7 +47,17 @@ pub(crate) fn step(
         };
         let people = s.people.iter().flat_map(|h| &h.people);
         let people = people.filter(|p| near(p.position));
-        dangers.extend(people.map(|p| spot(p.position, 0.9)));
+        for p in people {
+            dangers.push(spot(p.position, 0.9));
+            if matches!(p.state, omsi_sim::people::model::State::Strolling(_)) {
+                strollers.push(Stroller {
+                    id: p.id,
+                    at: p.position,
+                    heading: p.heading.to_radians(),
+                    vel: p.vel,
+                });
+            }
+        }
         if s.on_foot {
             dangers.push(spot(s.eye, 2.8));
         }
@@ -62,6 +74,7 @@ pub(crate) fn step(
             urban: 0.0,
         },
         pigeons: settings.pigeons,
+        strollers: settings.street_pets.then_some(&strollers[..]),
     };
     animals.step(dt, &around, renderer, scene);
 }

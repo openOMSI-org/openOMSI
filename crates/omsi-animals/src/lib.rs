@@ -1,6 +1,7 @@
 //! The animals of the street as plain state and shapes: what they do around the viewer, and
 //! their models and pictures, made from code. Nothing here draws or knows the simulation.
 
+pub mod pets;
 pub mod pigeons;
 pub mod shape;
 #[cfg(test)]
