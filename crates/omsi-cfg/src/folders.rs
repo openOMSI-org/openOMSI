@@ -29,6 +29,7 @@ pub struct Folders {
     pub settings: Option<PathBuf>,
     pub content: Option<PathBuf>,
     pub cache: Option<PathBuf>,
+    pub mods: Vec<PathBuf>,
 }
 
 impl Folders {
@@ -50,6 +51,11 @@ impl Folders {
                 "settings" => f.settings = Some(path),
                 "content" => f.content = Some(path),
                 "cache" => f.cache = Some(path),
+                "mods" => {
+                    if !f.mods.contains(&path) {
+                        f.mods.push(path);
+                    }
+                }
                 _ => {}
             }
         }
@@ -70,6 +76,9 @@ impl Folders {
             if let Some(p) = p {
                 out.push_str(&format!("{key} = {}\n", p.display()));
             }
+        }
+        for p in &self.mods {
+            out.push_str(&format!("mods = {}\n", p.display()));
         }
         out
     }
@@ -119,7 +128,7 @@ pub fn configured() -> &'static Folders {
 pub fn save(f: &Folders) -> std::io::Result<PathBuf> {
     let dir = program_dir().ok_or_else(|| std::io::Error::other("no program folder"))?;
     let path = dir.join(FILE);
-    if f.settings.is_none() && f.content.is_none() && f.cache.is_none() {
+    if f.settings.is_none() && f.content.is_none() && f.cache.is_none() && f.mods.is_empty() {
         match std::fs::remove_file(&path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
             _ => {}
@@ -193,6 +202,18 @@ pub fn content_override() -> Option<PathBuf> {
         .or_else(|| configured().content.clone())
 }
 
+pub fn extra_mod_dirs() -> Vec<PathBuf> {
+    if let Some(v) = crate::flags::OMSI_MOD_DIRS.live_os() {
+        let dirs: Vec<PathBuf> = std::env::split_paths(&v)
+            .filter(|p| !p.as_os_str().is_empty())
+            .collect();
+        if !dirs.is_empty() {
+            return dirs;
+        }
+    }
+    configured().mods.clone()
+}
+
 /// What a game started by the launcher is told, so that it uses the launcher's folders even
 /// when it is another program somewhere else.
 pub fn for_child() -> Vec<(&'static str, PathBuf)> {
@@ -205,6 +226,11 @@ pub fn for_child() -> Vec<(&'static str, PathBuf)> {
     }
     if let Some(d) = cache_dir().filter(|_| configured().cache.is_some()) {
         env.push(("OMSI_CACHE_DIR", d));
+    }
+    if !configured().mods.is_empty() {
+        if let Ok(joined) = std::env::join_paths(extra_mod_dirs()) {
+            env.push(("OMSI_MOD_DIRS", PathBuf::from(joined)));
+        }
     }
     env
 }
@@ -253,11 +279,16 @@ mod tests {
             settings: Some(PathBuf::from("/a/settings")),
             content: None,
             cache: Some(PathBuf::from("/e/cache")),
+            mods: vec![PathBuf::from("/b/mods"), base.join("extra_mods")],
         };
         assert_eq!(Folders::parse(&f.to_text(), base), f);
         assert_eq!(
             Folders::parse("cache = cache\n", base).cache,
             Some(base.join("cache"))
+        );
+        assert_eq!(
+            Folders::parse("mods = /b/mods\nmods = /b/mods\nmods = extra_mods\n", base).mods,
+            vec![PathBuf::from("/b/mods"), base.join("extra_mods")]
         );
     }
 }

@@ -37,6 +37,7 @@ pub struct WheelState {
 #[derive(Debug, Clone)]
 pub struct VehiclePhysics {
     pub mass_kg: f32,
+    pub mass_factor: f32,
     pub rolling_resistance: f32,
     pub inv_min_turn_radius: f32,
     pub rot_pnt_long: f32,
@@ -89,6 +90,7 @@ impl VehiclePhysics {
             .clamp(10.0, 60.0);
         VehiclePhysics {
             mass_kg: mass_kg.max(500.0),
+            mass_factor: 1.0,
             rolling_resistance: def.rolling_resistance,
             inv_min_turn_radius: def.inv_min_turn_radius,
             rot_pnt_long: def.rot_pnt_long,
@@ -137,7 +139,7 @@ impl VehiclePhysics {
         } else {
             f -= resist * f_drive.signum();
         }
-        let a = f / self.mass_kg;
+        let a = f / (self.mass_kg * self.mass_factor.clamp(0.1, 10.0));
         let new_speed = v + a * dt;
         // resistances must not reverse the direction of travel
         if v.abs() > 0.05 && new_speed.signum() != v.signum() && f_drive.abs() <= resist {

@@ -6,7 +6,7 @@ import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import { S, useStore, set, toast, remembered, remember } from '../store.js';
 import { t, ago, language } from '../i18n.js';
 import { call } from '../api.js';
-import { fixChoice, updateHof, pollNow, reread } from '../data.js';
+import { fixChoice, updateHof, pollNow, reread, saveSettings } from '../data.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Empty, Notice, PageHead, Search, Spinner, Tabs, Tag, useConfirm } from '../ui.js';
 import { ContentTest } from './content-test.js';
@@ -57,6 +57,52 @@ function StorageBlock() {
       ${(usage.reclaimed_local || 0) + (usage.reclaimed_lan || 0) > 0 && html`<div class="muted small">${t('Freed')}: ${size((usage.reclaimed_local || 0) + (usage.reclaimed_lan || 0))}</div>`}
     </div>` : html`<div class="row muted"><${Spinner} /> ${t('Checking cache size...')}</div>`}
   </${Card}>${dialog}`;
+}
+
+const FINDING_KIND = { error: 'danger', warn: 'warn', info: '' };
+
+function LastGame() {
+  const { scannedAt } = useStore();
+  const [game, setGame] = useState(undefined);
+  const read = () => call('last_game').then(setGame, (e) => { setGame(null); toast(t(e.message), 'error'); });
+  useEffect(() => { read(); }, [scannedAt]);
+  const apply = async (fix) => {
+    if (!(await saveSettings({ [fix.key]: fix.value }))) return;
+    toast(t('Saved. It counts from the next start of the game.'), 'ok');
+    read();
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(game.report);
+      toast(t('The report is copied: paste it into a GitHub issue or a message.'), 'ok');
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+  };
+  const openIssue = () => {
+    navigator.clipboard?.writeText(game.report).catch(() => {});
+    call('open_url', { url: game.issue }).catch((e) => toast(t(e.message), 'error'));
+  };
+  const body = () => {
+    if (game === undefined) return html`<div class="row muted"><${Spinner} /> ${t('Scanning...')}</div>`;
+    if (!game) return html`<${Empty} icon="info" text="No game has left a log yet." />`;
+    if (!game.findings.length) return html`<${Empty} icon="check" text="No known problem was found in the last game. If something went wrong, copy the report and ask for help with it." />`;
+    return html`<div class="stack" style="gap:10px">${game.findings.map((f) => html`<${Notice} kind=${FINDING_KIND[f.level] || ''}>
+      <div>${f.text}</div>
+      ${f.items.length > 0 && html`<ul class="small selectable" style="margin:6px 0 0;padding-left:18px">${f.items.map((x) => html`<li style="word-break:break-word">${x}</li>`)}</ul>`}
+      <div class="muted small selectable" style="margin-top:6px;word-break:break-word">${f.evidence}</div>
+      ${f.fix && html`<div style="margin-top:8px"><${Button} small kind="primary" label=${f.fix.label} onClick=${() => apply(f.fix)} /></div>`}
+    </${Notice}>`)}</div>`;
+  };
+  return html`<${Card} title="Last game" actions=${game && html`<div class="row" style="gap:8px">
+      <span class="muted small">${ago(game.at)}</span>
+      <${Button} small icon="copy" label="Copy report" onClick=${copy} />
+    </div>`}>${body()}
+    ${game && html`<div class="row wrap" style="gap:12px;margin-top:12px">
+      <div class="grow small muted">${t('No answer that helps? Open a GitHub issue: the report and the end of the log are already in it. Read it through before you send it.')}</div>
+      <${Button} small kind=${game.answered ? '' : 'primary'} icon="external" label="Report on GitHub" onClick=${openIssue} />
+    </div>`}
+  </${Card}>`;
 }
 
 const KIND_ICON = { bus: 'bus', pack: 'puzzle', mod: 'download', general: 'alert' };
@@ -148,6 +194,7 @@ function Overview({ onCheck }) {
   // (a failed install stays in the installs' list until it is cleared: the way to resolve it)
   const clearInstalls = () => call('mods_clear_finished').then(pollNow).catch((e) => toast(t(e.message), 'error'));
   return html`<div class="stack">
+    <${LastGame} />
     ${!["android", "ios"].includes(s.boot?.platform || "") && html`<${StorageBlock} />`}
     <${Card} title="Problems by content" actions=${html`<div class="row" style="gap:8px">
         ${s.scannedAt && html`<span class="muted small">${t('Last scan: {when}', { when: ago(s.scannedAt) })}</span>`}

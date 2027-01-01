@@ -17,10 +17,12 @@ struct CrashReport: Decodable, Equatable {
         let about = machine.isEmpty ? "" : "The computer:\n```\n\(machine)\n```\n\n"
         let body = { (lines: [String]) in "openOMSI \(version) on \(os)\n\n```\n\(what)\n```\n\n\(about)The end of the log:\n```\n\(lines.joined(separator: "\n"))\n```\n" }
         let lines = end.components(separatedBy: "\n")
-        var shown = 0
-        while shown < lines.count, encode(body(Array(lines.suffix(shown + 1)))).count <= 6500 { shown += 1 }
         let title = "Crash: \(String(what.prefix(80)))"
-        return "https://github.com/openOMSI-org/openOMSI/issues/new?title=\(encode(title))&body=\(encode(body(Array(lines.suffix(shown)))))"
+        let url = { (shown: Int) in "https://github.com/openOMSI-org/openOMSI/issues/new?title=\(encode(title))&body=\(encode(body(Array(lines.suffix(shown)))))" }
+        // GitHub's sign-in page gets the address encoded once more, and fails on it from about 6000.
+        var shown = 0
+        while shown < lines.count, encode(url(shown + 1)).count <= 5000 { shown += 1 }
+        return url(shown)
     }
 
     private func encode(_ s: String) -> String {
@@ -53,18 +55,26 @@ struct CrashButtons: View {
     var close: () -> Void
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { links; answers }
+            VStack(alignment: .trailing, spacing: 8) { HStack(spacing: 8) { links }; HStack(spacing: 8) { answers } }
+        }
+    }
+
+    @ViewBuilder private var links: some View {
         if crash.silent {
             Button { close(); store.page = .settings; store.phoneTab = "settings" } label: { Label("Settings", systemImage: "slider.horizontal.3") }.buttonStyle(.ghost)
         } else {
             Button { copyText(report); Platform.openURL(crash.issueURL(version: store.version, os: store.platform)) } label: { Label("Report on GitHub", systemImage: "arrow.up.forward.square") }.buttonStyle(.ghost)
         }
+        Button("Troubleshooting") { close(); store.show(.troubleshoot) }.buttonStyle(.ghost)
+    }
+
+    @ViewBuilder private var answers: some View {
         Button { copyText(report); store.say(String(localized: "The report is copied: paste it into a GitHub issue or a message."), error: false) } label: { Label("Copy report", systemImage: "doc.on.doc") }
             .buttonStyle(.primary)
+        Button("Close", action: close).buttonStyle(.secondary)
     }
 
     private var report: String { crash.report(version: store.version, os: store.platform) }
-}
-
-struct BootCrash: Decodable {
-    var crash: CrashReport?
 }

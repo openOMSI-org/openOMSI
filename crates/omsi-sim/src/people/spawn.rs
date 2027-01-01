@@ -229,6 +229,7 @@ impl PeopleSim {
             stroll_timer: 0.0,
             defer_populate: false,
             sway: Default::default(),
+            demand: Default::default(),
             events: Default::default(),
             lost: Default::default(),
             loud: Default::default(),

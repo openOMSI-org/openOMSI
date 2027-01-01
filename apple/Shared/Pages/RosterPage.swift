@@ -18,7 +18,7 @@ struct DutyTools: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { random; roster }
+            HStack(spacing: 8) { random; roster }.fixedSize()
             VStack(alignment: .leading, spacing: 8) { random; roster }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

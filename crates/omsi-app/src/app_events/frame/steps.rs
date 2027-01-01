@@ -123,6 +123,22 @@ pub(crate) fn blind_spot(t: &traffic::Traffic, player: Option<&mut Player>) {
     p.vehicle.apply_blind_spot(spot);
 }
 
+pub(crate) fn script_traffic_queries(t: &traffic::Traffic, player: Option<&mut Player>) {
+    let Some(p) = player else { return };
+    if p.vehicle.wants_path_info() {
+        let info = t
+            .sim
+            .path_info(p.vehicle.position, p.vehicle.body_heading());
+        p.vehicle.apply_path_info(info);
+    }
+    if p.vehicle.wants_raycast_ai() {
+        p.vehicle.host.extended.ai_boxes = t.sim.ai_boxes_near(
+            p.vehicle.position,
+            omsi_sim::host::extended::MAX_RAYCAST_RANGE,
+        );
+    }
+}
+
 /// The AI vehicles round the player's bus that it collides with (none with `collide` off:
 /// the options' [no_collision_vehToVeh], the bus drives through the traffic).
 pub(crate) fn traffic_boxes(t: &traffic::Traffic, player: Option<&mut Player>, collide: bool) {
@@ -871,6 +887,14 @@ pub(crate) fn picture_lighting(
     } else {
         0.0
     };
+    // (another bus the camera rides in keeps its own glass)
+    if settings.windshield_imperfections
+        && let (Some(seen), Some(own)) = (inside, driven)
+        && std::ptr::eq(seen, own)
+    {
+        lighting.windshield_imperfections = 1.0;
+        lighting.windshield_imperfections_seed = own.windshield_seed();
+    }
     lighting.glass_defrost = omsi_weather::condensation::defrost(cabin_air);
     lighting.glass_snow = driven.is_some_and(|v| v.glass_holds_snow());
     lighting.cabin_light = inside.map(|v| v.interior_light()).unwrap_or(0.0);

@@ -467,7 +467,8 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     drive(&mut app, 1.0);
     app.settle_depot_switch(false);
     assert_eq!(app.args.depot.as_deref(), Some("first"));
-    app.record_depot_bus();
+    // (an order of the shifts page: the company is told the wear from there)
+    crate::app_impl::company_shifts::run(&mut app, "bus");
     assert_eq!(km(), [2.0, 0.0]);
 
     // One that was to be parked fails: the vehicle placed last is not taken for it.

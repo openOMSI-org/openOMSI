@@ -243,3 +243,22 @@ fn several_door_triggers_tapped_together_all_wait_for_the_next_frame() {
         "all released names were consumed"
     );
 }
+
+#[test]
+fn the_low_beam_alone_counts_as_headlights_on() {
+    let mut vehicle =
+        crate::schedule::tests::script_test_vehicle("", "lights_fern\nlights_abbl\n", "");
+    vehicle.set_var("lights_abbl", 1.0);
+    let p = crate::spawn::test_player(vehicle, vec![]);
+    assert!(p.headlights_are_on());
+    assert!(!p.high_beam_is_on());
+}
+
+#[test]
+fn a_bus_without_lamp_variables_shows_its_light_switch() {
+    let vehicle = || crate::schedule::tests::script_test_vehicle("", "lights_sw_licht\n", "");
+    assert!(!crate::spawn::test_player(vehicle(), vec![]).headlights_are_on());
+    let mut on = vehicle();
+    on.set_var("lights_sw_licht", 1.0);
+    assert!(crate::spawn::test_player(on, vec![]).headlights_are_on());
+}

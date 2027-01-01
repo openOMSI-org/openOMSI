@@ -13,11 +13,13 @@ mod folders;
 mod friends;
 mod game_choices;
 pub mod i18n;
+mod last_game;
 mod lines;
 mod mod_sets;
 mod photos;
 mod plugin_catalog;
 mod profiles;
+mod report;
 mod session_mods;
 mod steam;
 mod timetable;
@@ -501,9 +503,13 @@ pub fn game_ended(game: &core::instances::Instance) -> Option<(&'static str, Val
     Some(("game-crashed", crash_json(&what, &tail)))
 }
 
+fn silent(what: &str) -> bool {
+    what.contains("closed without a word")
+}
+
 /// A crash as the page's crash dialog takes it.
 fn crash_json(what: &str, tail: &str) -> Value {
-    let silent = what.contains("closed without a word");
+    let silent = silent(what);
     json!({
         "what": what,
         "tail": tail,
@@ -1005,6 +1011,8 @@ fn layer(args: &Value) -> Result<String, String> {
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
     career::dispatch(cmd, args)
         .or_else(|| companies::dispatch(cmd, args))
+        .or_else(|| report::dispatch(cmd, args))
+        .or_else(|| omsi_shared_company::dispatch(cmd, args, friends::token))
         .unwrap_or_else(|| answer(cmd, args, p))
         .map_err(|e| core::i18n::tr(&e))
 }
@@ -1135,6 +1143,9 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<Option<bool>>(args, "clear")?.unwrap_or(false),
         )?),
         "settings_get" => settings_get(),
+        "characters" => to_json(core::characters::list_characters(
+            &arg::<Option<String>>(args, "map")?.unwrap_or_default(),
+        )),
         "settings_save" => settings_save(arg::<Value>(args, "settings")?),
         "settings_patch" => settings_patch(arg::<Value>(args, "patch")?),
         "settings_defaults" => settings_defaults(),
@@ -1221,6 +1232,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<u32>(args, "pid")?,
             arg::<Option<usize>>(args, "lines")?,
         ),
+        "last_game" => last_game::last_game(p),
         "model_check" => content_check(arg::<String>(args, "bus")?, false),
         "content_check" => content_check(
             arg::<String>(args, "path")?,

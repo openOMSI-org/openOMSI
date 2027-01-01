@@ -212,6 +212,10 @@ pub(crate) fn graphics_instance() -> wgpu::Instance {
     instance
 }
 
+pub(crate) fn opengl_instance() -> wgpu::Instance {
+    backend_instance(GraphicsApi::Native(wgpu::Backends::GL))
+}
+
 /// `graphics_instance` for the game's window: `RendererStart::begin` then lets go of `FOUND`.
 #[rustfmt::skip]
 pub(crate) fn window_instance() -> wgpu::Instance {

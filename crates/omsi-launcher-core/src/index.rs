@@ -239,7 +239,7 @@ pub fn save(prefix: &str, keep: Option<&[String]>) {
 pub fn content_stamp(bases: &[PathBuf], inbox: Option<&Path>) -> String {
     let mut h = hasher();
     // the archives used in place come and go with the content folder's `Archives`
-    if let Some(c) = bases.first() {
+    if let Some(c) = bases.iter().find(|b| !omsi_cfg::is_mod_root(b)) {
         folder_stamp(&[c.join(crate::install::ARCHIVES)]).hash(&mut h);
     }
     for b in bases {
