@@ -999,6 +999,17 @@ impl App {
         Ok(())
     }
 
+    /// (a resize while a worker held the renderer was not taken)
+    pub(crate) fn fit_surface_to_window(&mut self) {
+        let (Some(window), Some(surface), Some(renderer)) = (
+            self.window.as_ref(), self.gfx.surface.as_mut(), self.renderer.as_ref(),
+        ) else { return };
+        let size = crate::platform::surface_size(window);
+        if (surface.config.width, surface.config.height) != (size.width, size.height) {
+            surface.resize(renderer, size.width, size.height);
+        }
+    }
+
     pub(crate) fn present_loading(&mut self) {
         let (Some(renderer), Some(surface), Some(window)) = (
             self.renderer.as_ref(), self.gfx.surface.as_mut(), self.window.as_ref(),

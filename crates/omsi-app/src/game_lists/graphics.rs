@@ -239,6 +239,7 @@ pub(crate) fn drive_graphics_apply(
                     Ok((renderer, scene)) => {
                         app.renderer = Some(renderer);
                         app.scene = Some(scene);
+                        app.fit_surface_to_window();
                         app.gfx.loading.update(
                             omsi_loading::Phase::Graphics,
                             omsi_ui::tr("Applying graphics settings"),
