@@ -17,6 +17,8 @@ pub(crate) fn vehicle_outline(v: &omsi_sim::VehicleInstance, speed: f32) -> traf
     omsi_sim::ai_traffic::light_paths::box_outline(v.position, v.heading, bb, speed)
 }
 
+pub(crate) const OWN_SECTIONS: u32 = 0xFFFF_0000;
+
 /// Everything of the player's besides the bus's own box that the traffic has to keep out
 /// of: the rear sections of an articulated bus or a coupled trailer (the traffic saw only
 /// the front section and drove into the back of a turning GN92), and the vehicles placed
@@ -35,7 +37,7 @@ pub(crate) fn own_outlines(
         out.extend(rear_outlines(v, speed).map(|(k, b)| (base + 1 + k as u32, b)));
     };
     if let Some(p) = player {
-        add(&p.vehicle, 0xFFFF_0000, false);
+        add(&p.vehicle, OWN_SECTIONS, false);
     }
     for (i, q) in placed.iter().enumerate() {
         add(&q.vehicle, 0xFFFE_0000 - (i as u32) * 16, true);

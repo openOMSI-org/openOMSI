@@ -8,7 +8,9 @@ pub(crate) use super::surroundings::{any_dusty_tyre, offscreen_spray_work};
 use super::*;
 use crate::view_sync::people::PeopleView;
 use crate::view_sync::traffic::TrafficView;
+use omsi_sim::collision::Obb;
 use omsi_sim::people::model::SaleEvent;
+use omsi_sim::vehicle::Sensed;
 
 /// The vehicles the AI traffic must see besides its own: the other LAN players' buses, the
 /// player's own and the ones the player placed - and, unless the game is paused, the
@@ -121,6 +123,42 @@ pub(crate) fn blind_spot(t: &traffic::Traffic, player: Option<&mut Player>) {
     let Some(p) = player else { return };
     let spot = t.sim.blind_spot(player_outline(p));
     p.vehicle.apply_blind_spot(spot);
+}
+
+/// The sensors the bus's scripts place (`BSM_Sensor1` to `BSM_Sensor8`).
+pub(crate) fn placed_sensors(t: &traffic::Traffic, world: &World, player: Option<&mut Player>) {
+    let Some(p) = player else { return };
+    let Some(mut sensors) = p.vehicle.placed_sensors() else {
+        return;
+    };
+    if let Some(area) = sensors.area() {
+        let v = &p.vehicle;
+        for o in world.data.peek().lists.collision.obstacles_near(&area) {
+            if o.id < 0 || !v.knocked.contains(&o.id) {
+                sensors.see(&o, Sensed::Object);
+            }
+        }
+        for o in t
+            .sim
+            .ai_boxes(area.center.extend(v.position.z), area.radius() + 30.0)
+        {
+            sensors.see(&o, Sensed::Vehicle);
+        }
+        for (id, (at, heading, half_length, half_width, _)) in &t.others {
+            if *id < crate::traffic_link::OWN_SECTIONS {
+                let bb = [half_width * 2.0, half_length * 2.0, 3.0, 0.0, 0.0, 1.5];
+                sensors.see(&Obb::from_box(bb, *at, *heading), Sensed::Vehicle);
+            }
+        }
+        for (at, _, _) in &t.people {
+            let body = Obb {
+                z1: at.z + 1.7,
+                ..Obb::point(*at, 0.25)
+            };
+            sensors.see(&body, Sensed::Person);
+        }
+    }
+    p.vehicle.apply_placed_sensors(&sensors);
 }
 
 pub(crate) fn script_traffic_queries(t: &traffic::Traffic, player: Option<&mut Player>) {

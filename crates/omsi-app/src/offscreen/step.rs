@@ -209,6 +209,7 @@ impl Offscreen<'_> {
             steps::traffic_boxes(t, player.as_mut(), settings.collision_vehicles);
             steps::blind_spot(t, player.as_mut());
             steps::script_traffic_queries(t, player.as_mut());
+            steps::placed_sensors(t, world, player.as_mut());
         }
         Ok(())
     }

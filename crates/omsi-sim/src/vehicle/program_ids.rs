@@ -52,6 +52,7 @@ pub(crate) struct ProgramIds {
     /// The latched stop request and its lamp (see `stop_requested`).
     stop_request: [Option<VarId>; 2],
     pub(super) ext: super::extended_vars::ExtendedVarIds,
+    pub(super) sensors: Option<super::placed_sensors::PlacedSensorIds>,
 }
 
 impl ProgramIds {
@@ -88,6 +89,7 @@ impl ProgramIds {
                 [passenger_request_var(p), None]
             },
             ext: super::extended_vars::ExtendedVarIds::of(p),
+            sensors: super::placed_sensors::PlacedSensorIds::of(p),
         }
     }
 }

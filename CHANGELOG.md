@@ -21,6 +21,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and flames are left alone.
 - **Nights in Enhanced graphics draw faster**: the light of the lamps in mist and rain costs the graphics card less,
   and the road no longer works through headlights that point away from it. The picture stays the same.
+- **Blind spot sensors where the real bus has them** (for bus authors): a bus's scripts can place up to eight sensors,
+  say where each looks, and read what is there and how far: vehicles, parked cars, objects and people on foot. See
+  [Modding](docs/MODDING.md#sensors-the-bus-places-itself).
 - **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
   bus never mists over inside, whatever the weather and however full the bus is. It is on by default, as before.
 - **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
