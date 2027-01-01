@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
+  at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
+  its own blue lights or siren uses those. In a shared session the other players see and hear it too.
+- **Call the police from the Alt menu**: after an accident the call is a wide blue button over the tiles, chosen as
+  the menu opens (mouse, arrow keys and Enter, or gamepad). It then says that the police are on their way.
 - **People's breath shows in the cold**: below about 7 °C small clouds rise from the mouths of the people near
   you, thicker the colder it is. *Breath in the cold* in the graphics settings turns it off; on phones it is off
   at first.

@@ -173,6 +173,7 @@ impl Traffic {
             self.sim.set_sound_triggers(id, t);
         }
         self.play_horns(audio, &frame, listener, muffled, volume);
+        self.update_sirens(audio, muffled, volume);
         self.sound_frame = frame;
     }
 

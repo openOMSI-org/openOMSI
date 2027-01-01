@@ -34,6 +34,8 @@ impl Traffic {
             };
             let at_station = if c.at_station() {
                 1
+            } else if self.sim.police.on_call(c.id) {
+                omsi_net::traffic_table::ON_CALL
             } else if !v.station_released() {
                 -1
             } else {
