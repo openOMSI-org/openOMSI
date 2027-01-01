@@ -126,7 +126,7 @@ pub(super) fn unpack_archive(
                             &[("name", &src.display())],
                         )
                     })?;
-            archive.for_each_entries(|entry, reader| {
+            let unpacked = archive.for_each_entries(|entry, reader| {
                 if job.cancelled() {
                     return Err(sevenz_rust2::Error::Io(
                         std::io::Error::new(std::io::ErrorKind::Interrupted, "cancelled"),
@@ -165,8 +165,8 @@ pub(super) fn unpack_archive(
                     }
                 }
                 Ok(wrote)
-            })
-            .with_context(|| {
+            });
+            unpacked.with_context(|| {
                 trf(
                     "unpacking {name} (the archive may be damaged or encrypted)",
                     &[("name", &src.display())],

@@ -40,7 +40,12 @@ fn seven_zip_skips_a_refused_name_and_ignores_stored_file_modes() {
         let mode = std::fs::metadata(&staged).unwrap().permissions().mode();
         assert_eq!(mode & 0o600, 0o600, "{mode:o}");
     }
-    assert_eq!(std::fs::read_dir(dest.join("Vehicles/Foo")).unwrap().count(), 1);
+    assert_eq!(
+        std::fs::read_dir(dest.join("Vehicles/Foo"))
+            .unwrap()
+            .count(),
+        1
+    );
     assert_eq!(job.snapshot().warnings.len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -550,8 +550,8 @@ mod tests {
         let src = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="5" height="5"/><image href="{href}" width="10" height="10"/></svg>"#
         );
-        let loose = resvg::usvg::Tree::from_str(&src, &Default::default(), &Default::default())
-            .unwrap();
+        let loose =
+            resvg::usvg::Tree::from_str(&src, &Default::default(), &Default::default()).unwrap();
         assert_eq!(
             images(loose.root()),
             1,
