@@ -14,7 +14,7 @@ const STRIDE: f32 = 0.2;
 const SPOT_CELL: f32 = 2.0;
 /// What is no taller is a bush or a hedge (m).
 const LOWEST_TREE: f32 = 3.0;
-const TEXELS: usize = 256;
+const TEXELS: usize = 512;
 
 pub(super) struct Litter {
     meshes: Mutex<Vec<(DVec3, MeshData)>>,
@@ -26,6 +26,7 @@ struct Patch {
     at: Vec2,
     half: f32,
     turn: f32,
+    heap: bool,
 }
 
 /// Where a tree stands and how big it is.
@@ -58,16 +59,16 @@ fn spot_cell(at: Vec2) -> (i32, i32) {
 }
 
 /// Where a leaf that came down at `at` stays. Off a road it lies as it fell; on one the wind
-/// and the traffic push it towards its tree, up to the kerb or the road's end.
+/// and the traffic push it towards its tree, into a heap at the kerb or the road's end.
 fn settle(
     at: Vec2,
     tree: Vec2,
     dice: &mut Dice,
     ground: &impl Fn(Vec2) -> Option<(f32, bool)>,
-) -> Option<Vec2> {
+) -> Option<(Vec2, bool)> {
     let (mut z, road) = ground(at)?;
     if !road {
-        return Some(at);
+        return Some((at, dice.roll() < 0.15));
     }
     let way = (tree - at).normalize_or_zero();
     let steps = ((tree - at).length() / STRIDE) as usize;
@@ -78,11 +79,11 @@ fn settle(
         let kerb = road && up - z > KERB;
         if kerb || !road {
             let gathered = next - way * (0.3 + 0.3 * dice.roll());
-            return (stays < 0.9).then_some(gathered);
+            return (stays < 0.9).then_some((gathered, true));
         }
         z = up;
     }
-    (stays < 0.5).then_some(at)
+    (stays < 0.5).then_some((at, false))
 }
 
 fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>) -> Vec<Patch> {
@@ -97,10 +98,14 @@ fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>
         for _ in 0..count {
             let way = Vec2::from_angle(dice.roll() * std::f32::consts::TAU);
             let fell = foot + way * (0.3 + reach * dice.roll().powf(0.7));
-            let Some(at) = settle(fell, foot, &mut dice, &ground) else {
+            let Some((at, heap)) = settle(fell, foot, &mut dice, &ground) else {
                 continue;
             };
-            let half = 0.35 + 0.45 * dice.roll();
+            let here = ground(at).map(|g| g.1);
+            let over_edge = [Vec2::X, Vec2::Y, -Vec2::X, -Vec2::Y]
+                .iter()
+                .any(|way| ground(at + *way).map(|g| g.1) != here);
+            let half = if heap || over_edge { 0.3 } else { 0.52 } * (1.0 + dice.roll());
             if at.min_element() < half || at.max_element() > side - half {
                 continue;
             }
@@ -108,6 +113,7 @@ fn strew(trees: &[Tree], side: f32, ground: impl Fn(Vec2) -> Option<(f32, bool)>
                 at,
                 half,
                 turn: dice.roll() * std::f32::consts::TAU,
+                heap,
             });
         }
     }
@@ -138,7 +144,8 @@ fn patch_meshes(
             let up = ground(at).map_or(z, |g| g.0.clamp(z - 0.15, z + 0.15));
             m.positions.push(at.extend(up + LIFT) - *origin);
             m.normals.push(Vec3::Z);
-            m.uvs.push(uv);
+            let side = if p.heap { 0.5 } else { 0.0 };
+            m.uvs.push(Vec2::new(side + uv.x * 0.5, uv.y));
         }
         m.indices.extend([0, 1, 2, 0, 2, 3].map(|i: u32| base + i));
     }
@@ -151,8 +158,32 @@ fn patch_meshes(
         .collect()
 }
 
-/// A handful of leaves seen from above.
+/// Leaves seen from above: scattered ones on the left, a heap on the right.
 fn leaves_picture() -> omsi_texture::Image {
+    let mut rgba = [118u8, 74, 38, 0].repeat(2 * TEXELS * TEXELS);
+    let mut dice = Dice(0x5EED_1EAF);
+    for i in 0..300 {
+        let heap = i >= 160;
+        let angle = i as f32 * 2.399_963;
+        let (left, far, length) = if heap {
+            let uneven = 0.75 + 0.25 * (3.0 * angle).sin();
+            (1.5, 0.42 * uneven * dice.roll(), 0.05)
+        } else {
+            (0.5, 0.46 * dice.roll().sqrt(), 0.021)
+        };
+        let middle = (Vec2::from_angle(angle) * far + Vec2::new(left, 0.5)) * TEXELS as f32;
+        let length = TEXELS as f32 * length * (0.8 + 0.5 * dice.roll());
+        draw_leaf(&mut rgba, middle, length, &mut dice);
+    }
+    omsi_texture::Image {
+        width: 2 * TEXELS as u32,
+        height: TEXELS as u32,
+        rgba,
+        has_alpha: true,
+    }
+}
+
+fn draw_leaf(rgba: &mut [u8], middle: Vec2, length: f32, dice: &mut Dice) {
     const TONES: [[f32; 3]; 5] = [
         [176.0, 124.0, 38.0],
         [150.0, 84.0, 30.0],
@@ -160,43 +191,27 @@ fn leaves_picture() -> omsi_texture::Image {
         [194.0, 152.0, 58.0],
         [134.0, 58.0, 28.0],
     ];
-    let mut rgba = vec![0u8; TEXELS * TEXELS * 4];
-    for texel in rgba.chunks_exact_mut(4) {
-        texel[..3].copy_from_slice(&TONES[2].map(|c| c as u8));
-    }
-    let mut dice = Dice(0x5EED_1EAF);
-    for i in 0..130 {
-        let from_middle = Vec2::from_angle(i as f32 * 2.399_963) * (0.42 * dice.roll());
-        let middle = (from_middle + 0.5) * TEXELS as f32;
-        let length = TEXELS as f32 * (0.045 + 0.03 * dice.roll());
-        let wide = 0.45 + 0.2 * dice.roll();
-        let way = Vec2::from_angle(dice.roll() * std::f32::consts::TAU);
-        let tone = TONES[(dice.roll() * TONES.len() as f32) as usize % TONES.len()];
-        let light = 0.75 + 0.4 * dice.roll();
-        let (lo, hi) = (middle - length, middle + length);
-        for y in lo.y.max(0.0) as usize..(hi.y as usize + 1).min(TEXELS) {
-            for x in lo.x.max(0.0) as usize..(hi.x as usize + 1).min(TEXELS) {
-                let off = Vec2::new(x as f32, y as f32) + 0.5 - middle;
-                let (along, across) = (off.dot(way) / length, off.dot(way.perp()) / length);
-                let edge = wide * (1.0 - along * along) * (1.0 - 0.35 * along);
-                if along.abs() >= 1.0 || across.abs() >= edge {
-                    continue;
-                }
-                let vein = if across.abs() < 0.05 { 0.8 } else { 1.0 };
-                let shade = light * vein * (1.0 - 0.25 * (across / edge).powi(2));
-                let texel = &mut rgba[(y * TEXELS + x) * 4..][..4];
-                for (to, from) in texel.iter_mut().zip(tone) {
-                    *to = (from * shade).min(255.0) as u8;
-                }
-                texel[3] = 255;
+    let wide = 0.45 + 0.2 * dice.roll();
+    let way = Vec2::from_angle(dice.roll() * std::f32::consts::TAU);
+    let tone = TONES[(dice.roll() * TONES.len() as f32) as usize % TONES.len()];
+    let light = 0.75 + 0.4 * dice.roll();
+    let (lo, hi) = (middle - length, middle + length);
+    for y in lo.y.max(0.0) as usize..(hi.y as usize + 1).min(TEXELS) {
+        for x in lo.x.max(0.0) as usize..(hi.x as usize + 1).min(2 * TEXELS) {
+            let off = Vec2::new(x as f32, y as f32) + 0.5 - middle;
+            let (along, across) = (off.dot(way) / length, off.dot(way.perp()) / length);
+            let edge = wide * (1.0 - along * along) * (1.0 - 0.35 * along);
+            if along.abs() >= 1.0 || across.abs() >= edge {
+                continue;
             }
+            let vein = if across.abs() < 0.05 { 0.8 } else { 1.0 };
+            let shade = light * vein * (1.0 - 0.25 * (across / edge).powi(2));
+            let texel = &mut rgba[(y * 2 * TEXELS + x) * 4..][..4];
+            for (to, from) in texel.iter_mut().zip(tone) {
+                *to = (from * shade).min(255.0) as u8;
+            }
+            texel[3] = 255;
         }
-    }
-    omsi_texture::Image {
-        width: TEXELS as u32,
-        height: TEXELS as u32,
-        rgba,
-        has_alpha: true,
     }
 }
 
@@ -465,8 +480,8 @@ mod tests {
     fn the_picture_is_leaves_with_gaps_and_an_empty_rim() {
         let p = leaves_picture();
         let solid = p.rgba.chunks_exact(4).filter(|t| t[3] > 0).count();
-        let share = solid as f32 / (TEXELS * TEXELS) as f32;
-        assert!((0.15..0.7).contains(&share), "{share}");
-        assert!(p.rgba[..TEXELS * 4].chunks_exact(4).all(|t| t[3] == 0));
+        let share = solid as f32 / (2 * TEXELS * TEXELS) as f32;
+        assert!((0.1..0.5).contains(&share), "{share}");
+        assert!(p.rgba[..2 * TEXELS * 4].chunks_exact(4).all(|t| t[3] == 0));
     }
 }
