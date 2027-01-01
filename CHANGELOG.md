@@ -1059,6 +1059,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Mac: the question about your local network says why it is asked**: to find and join other players' sessions, and
+  for the remote cockpit on your phone or tablet.
 - **Online: a shorter hitch when another player's articulated bus appears**: its rear section is no longer read while
   the picture is drawn.
 - **A shorter hitch when the police are called**: OMSI 2's police van is no longer read while the picture is drawn.
