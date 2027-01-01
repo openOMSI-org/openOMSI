@@ -1908,7 +1908,7 @@ if not id then print("no bus:", why) end
 
 `omsi.traffic.add_speed_camera(spec)` → integer id, or false and the reason
 
-Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `"fixed"`, `"red_light"` or `"custom"`).
+Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `"fixed"`, `"red_light"` or `"custom"`; `x`, `y` and `z` are required). A red-light camera flashes who drives over the stop line on red: one must lie within `radius` of it. The cameras go when the plugin stops.
 
 *Since 0.2.22. Permission: `traffic_write`.*
 

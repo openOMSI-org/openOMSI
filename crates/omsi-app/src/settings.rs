@@ -218,7 +218,7 @@ pub struct Settings {
     /// Timetable bus drivers each wait their own while in a queue for the stop (#4680).
     pub ai_queue_styles: bool, pub ai_overtake_buses: bool, pub ai_greet: bool, pub ai_greet_flash: bool, pub ai_cyclists: bool, pub ai_varied_days: bool,
     /// How often cars stop in the road with their hazards on (#2372), and how often a driver runs a late red (#4901): 0-100, 0 never.
-    pub ai_double_parking: f32, pub ai_recklessness: f32, pub speed_cameras: bool, pub speed_camera_chance: f32, pub speed_camera_tolerance: f32,ai_incidents: String,
+    pub ai_double_parking: f32, pub ai_recklessness: f32, pub speed_cameras: bool, pub speed_camera_chance: f32, pub speed_camera_tolerance: f32, pub ai_incidents: String,
     /// OMSI 2's "Driving as Amplifyer": the AI's bus of the player's tour runs as well.
     pub extra_bus: bool, pub departure_check: bool, pub breakdown_help: bool,
     /// `[no_collision_vehToVeh]` off: the player's bus collides with the traffic.

@@ -5,6 +5,13 @@ use omsi_sim::ai_traffic::{
     speed_cameras::{CameraKind, CameraSpec, CameraTrigger},
 };
 
+pub(super) fn parts(app: &mut crate::App) -> (Option<Role>, Option<&mut TrafficSim>) {
+    (
+        app.net.lan.as_ref().map(|lan| lan.role),
+        app.session.traffic.as_mut().map(|t| &mut t.sim),
+    )
+}
+
 pub(super) fn add(
     role: Option<Role>,
     sim: Option<&mut TrafficSim>,

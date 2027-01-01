@@ -4922,7 +4922,7 @@
       "name": "traffic.add_speed_camera",
       "group": "traffic",
       "since": "0.2.22",
-      "doc": "Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `\"fixed\"`, `\"red_light\"` or `\"custom\"`).",
+      "doc": "Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `\"fixed\"`, `\"red_light\"` or `\"custom\"`; `x`, `y` and `z` are required). A red-light camera flashes who drives over the stop line on red: one must lie within `radius` of it. The cameras go when the plugin stops.",
       "params": [
         {
           "name": "spec",
