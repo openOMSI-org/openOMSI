@@ -185,7 +185,7 @@ impl ParticleSet {
         }
     }
 
-    /// Nothing in the air and nothing owed after the last update.
+    /// The last update left nothing in the air and no emitter could send anything off.
     pub fn quiet(&self) -> bool {
         self.quiet
     }
@@ -254,6 +254,7 @@ impl ParticleSet {
             return;
         }
         let mut plane: Option<[f32; 3]> = None;
+        let mut sending = false;
         let eye = eye();
         let wind = Vec3::from(*WIND.lock().unwrap_or_else(|e| e.into_inner()));
         let road_water = ROAD_WATER.read().unwrap_or_else(|e| e.into_inner()).clone();
@@ -357,6 +358,7 @@ impl ParticleSet {
             // continuous emission
             let mut n = 0usize;
             if freq > 0.0 && !sources.is_empty() {
+                sending = true;
                 let e = &mut self.emitters[i];
                 e.carry += freq * dt;
                 n = e.carry.floor() as usize;
@@ -389,7 +391,7 @@ impl ParticleSet {
                 self.emitters[i].particles.push(p);
             }
         }
-        self.quiet = (self.emitters.iter()).all(|e| e.particles.is_empty() && e.carry == 0.0);
+        self.quiet = !sending && self.emitters.iter().all(|e| e.particles.is_empty());
     }
 
     fn new_particle(
@@ -664,6 +666,23 @@ mod tests {
             s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 2.0);
         }
         assert_eq!(s.particles().count(), 2);
+    }
+
+    #[test]
+    fn a_set_is_quiet_again_when_its_frequency_is_back_at_zero() {
+        let mut p = smoke(0.0);
+        p.freq.0 = PsValue::Var("frequency".into());
+        let mut s = ParticleSet::new(vec![p], 3);
+        for _ in 0..40 {
+            s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 2.0);
+        }
+        assert!(!s.quiet());
+        for _ in 0..90 {
+            s.update(1.0 / 30.0, DVec3::ZERO, Mat4::IDENTITY, &|_| 0.0);
+        }
+        assert_eq!(s.particles().count(), 0);
+        assert!(s.emitters[0].carry > 0.0);
+        assert!(s.quiet());
     }
 
     /// A wheel's `[smoke]` spray, which the scripts switch on for any wet road, sprays only

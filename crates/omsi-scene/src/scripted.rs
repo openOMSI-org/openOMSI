@@ -672,9 +672,11 @@ impl World {
         // about once a second)
         static FRAME: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let frame = FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let mut k = frame;
         for list in objs.values_mut() {
-            for (k, po) in list.iter_mut().enumerate() {
-                if po.set.quiet() && frame.wrapping_add(k) % 64 != 0 {
+            for po in list.iter_mut() {
+                k = k.wrapping_add(1);
+                if po.set.quiet() && k % 64 != 0 {
                     continue;
                 }
                 if (po.pos - center).length() > 1500.0 || eye.is_some_and(|e| po.at_rest(e)) {
