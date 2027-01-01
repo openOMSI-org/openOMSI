@@ -399,12 +399,13 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 ## Graphics settings
 
-**Settings → Graphics**, first column. What each mode and option looks like is explained in
-[Graphics](GRAPHICS.md).
+**Settings → Graphics** opens with a short page; **Advanced graphics** below it shows every option
+under its topic, and **Simple** leads back. The launcher remembers which of the two you used. What
+each mode and option looks like is explained in [Graphics](GRAPHICS.md).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Graphics (`graphics`) | Vanilla (as OMSI 2), Vanilla+, Enhanced | Vanilla+ |
+| Graphics style (`graphics`) | Vanilla (as OMSI 2), Vanilla+, Enhanced | Vanilla+ |
 | Real-Time Ray Tracing (`ray_tracing`) | Enhanced: traced sun shadows (when Sun shadows is on), occlusion, reflections; next start | off |
 | Ray-traced global illumination (`rt_gi`) | experimental, with Real-Time Ray Tracing: light bounced between surfaces | off |
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |

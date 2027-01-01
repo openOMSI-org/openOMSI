@@ -143,6 +143,21 @@ is shown; anything else reads *Custom*.
 The video memory is left as it is. **Sun shadows** can be changed after any preset: Low starts
 with them off, the others with them on.
 
+### Levels
+
+The *Graphics* page of the launcher and the game is short. Below the preset and the screen it has one
+level for each thing you see. A level sets several of the single options at once, and shows *Custom*
+when those options fit none of its steps. All the single options are under **Advanced graphics**.
+
+| Level | Steps | Sets |
+|---|---|---|
+| Sun shadows | Off, Low, Medium, High, Very high | `shadows`, `shadow_size`, `shadow_distance` |
+| Lighting (Enhanced) | Low, Medium, High, Very high | `light_shadows`, `street_light`, `cloud_shadows`, `light_glow` |
+| Textures | Low, Medium, High | `anisotropy`, `detail_textures` |
+| Trees | Low, High | `detailed_trees`, `windy_trees` |
+| Scenery detail | Low, Medium, High, Very high | `min_obj_size`, `max_obj_dist`, `object_complexity` |
+| Mirrors | Off, Low, Medium, High, Very high (Enhanced) | `mirror_size`, `mirror_refresh`, `mirror_quality` |
+
 **Set up my game** (Settings, Home and, in the game, Options → Graphics) chooses everything for you.
 It measures the computer for about a second, asks what matters most (*Beautiful*, *Balanced* or
 *Smooth*), what you drive with and how you like to drive, and shows what would change before

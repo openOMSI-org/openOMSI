@@ -132,3 +132,11 @@
   .m-main .settings-heading-line { flex-wrap: wrap; }
   .m-main .settings-search { width: 100%; }
 }
+.settings-advanced { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
+.settings-preset { gap: 10px !important; }
+.settings-preset .segmented { flex-wrap: wrap; }
+.settings-options.simple .settings-help span { display: none; }
+.settings-options.simple .settings-help { background: none; }
+.settings-options.simple .settings-entry { padding-block: 9px; }
+.settings-options.simple .settings-entry.structural { padding-top: 18px; }
+@media (max-width: 600px) { .settings-advanced { flex-direction: column; align-items: stretch; } }

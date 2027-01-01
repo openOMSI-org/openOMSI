@@ -2,7 +2,7 @@ import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { S, useStore, set, toast, remembered, remember } from '../store.js';
 import { t } from '../i18n.js';
 import { call, onPhone, inTauri } from '../api.js';
-import { Button, Select, Input, Toggle, Slider } from '../ui.js';
+import { Button, Segmented, Select, Input, Toggle, Slider } from '../ui.js';
 import { saveSettings, applyTheme, launcherSkin, fitWindow, launcherSize, LAUNCHER_SIZES, launcherLayout, LAUNCHER_LAYOUTS } from '../data.js';
 import { UpdateRow, checkUpdates } from '../updates.js';
 import { SETTINGS_TABS, GRAPHICS_PROFILE_KEYS } from './settings-schema.js';
@@ -31,7 +31,7 @@ export function SettingRow({ row, ask }) {
   return row ? html`<${Row} row=${row} ask=${ask} />` : null;
 }
 
-function Row({ row, ask, compact = false }) {
+function Row({ row, ask, compact = false, simple = false }) {
   switch (row.type) {
     case 'section':
       return html`<div class="section-title">${t(row.title)}</div>`;
@@ -47,8 +47,10 @@ function Row({ row, ask, compact = false }) {
       return html`<${SliderRow} row=${row} compact=${compact} />`;
     case 'button':
       return html`<${ButtonRow} row=${row} />`;
+    case 'level':
+      return html`<${LevelRow} row=${row} />`;
     case 'custom':
-      return CUSTOM[row.id]?.({ row, ask, compact }) || null;
+      return CUSTOM[row.id]?.({ row, ask, compact, simple }) || null;
   }
   return null;
 }
@@ -154,7 +156,7 @@ function ButtonRow({ row }) {
 // --- rows of their own ------------------------------------------------------------------
 
 const CUSTOM = {
-  preset: () => html`<${PresetRow} />`,
+  preset: ({ simple }) => html`<${PresetRow} simple=${simple} />`,
   optimise: () => html`<${OptimiseBlock} />`,
   nvidia_dlss_install: () => html`<${NvidiaDlssInstall} />`,
   profiles: ({ ask }) => html`<${ProfilesBlock} ask=${ask} />`,
@@ -239,7 +241,7 @@ function NvidiaDlssInstall() {
 
 /** The quality presets, Low to Ultra: the one the settings match, else "Custom". A preset sets
  * the graphics mode too (Low is Vanilla, Ultra Enhanced with everything on). */
-export function PresetRow() {
+export function PresetRow({ simple }) {
   const [presets, setPresets] = useState([]);
   useEffect(() => {
     let gone = false;
@@ -249,13 +251,29 @@ export function PresetRow() {
     return () => (gone = true);
   }, []);
   const s = S.settings;
-  const matched = presets.find((p) => Object.entries(p.settings).every(([k, v]) => same(s[k], v)));
-  const options = [...presets.map((p) => [p.name, p.name]), ['', 'Custom']];
-  return html`<div class="setting-row">
+  const matched = stepNow(presets, s);
+  const options = [...presets.map((p) => [p.name, p.name]), ...(simple && matched ? [] : [['', 'Custom']])];
+  const Choice = simple ? Segmented : Select;
+  return html`<div class=${'setting-row' + (simple ? ' full settings-preset' : '')}>
     <${Name} label="Quality preset" />
-    <${Select} value=${matched ? matched.name : ''} options=${options} onChange=${(name) => {
+    <${Choice} full value=${matched ? matched.name : ''} options=${options} onChange=${(name) => {
       const p = presets.find((x) => x.name === name);
       if (p) saveSettings(p.settings);
+    }} />
+  </div>`;
+}
+
+const stepNow = (steps, s) => steps.find((step) => Object.entries(step.settings).every(([k, v]) => same(s[k], v)));
+
+/** One thing seen (the shadows, the mirrors) in steps, each of them several settings at once. */
+function LevelRow({ row }) {
+  const now = stepNow(row.steps, S.settings);
+  const options = [...row.steps.map((step) => [step.name, step.name]), ...(now ? [] : [['', 'Custom']])];
+  return html`<div class="setting-row">
+    <${Name} label=${row.label} />
+    <${Select} value=${now ? now.name : ''} options=${options} onChange=${(name) => {
+      const step = row.steps.find((x) => x.name === name);
+      if (step) saveSettings(step.settings);
     }} />
   </div>`;
 }

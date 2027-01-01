@@ -357,6 +357,20 @@ fn graphics_presets(_mode: String) -> Answer {
     ))
 }
 
+/// The short graphics page's levels in this graphics mode.
+fn graphics_levels(mode: &str) -> Answer {
+    let steps = |l: &core::GraphicsLevel| {
+        let named = |(name, v): &(&str, Value)| json!({ "name": name, "settings": v });
+        l.steps.iter().map(named).collect::<Vec<_>>()
+    };
+    Ok(json!(
+        core::graphics_levels(mode)
+            .iter()
+            .map(|l| json!({ "id": l.id, "label": l.label, "help": l.help, "steps": steps(l) }))
+            .collect::<Vec<_>>()
+    ))
+}
+
 fn optimise_arm(target: u32) -> Answer {
     core::optimise::arm(target).map_err(err)?;
     Ok(core::optimise::status())
@@ -1147,6 +1161,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "settings_patch" => settings_patch(arg::<Value>(args, "patch")?),
         "settings_defaults" => settings_defaults(),
         "option_presets" => option_presets(),
+        "graphics_levels" => graphics_levels(&arg::<String>(args, "mode").unwrap_or_default()),
         "graphics_presets" => graphics_presets(arg::<String>(args, "mode").unwrap_or_default()),
         "graphics_profiles" => graphics_profiles(),
         "graphics_profile_save" => graphics_profile_save(

@@ -184,11 +184,6 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .flatten().collect();
     game.extend(traffic_rows(app, &file, later));
     let mut graphics: Vec<(String, String)> = vec![
-        pick("graphics", "Graphics", later),
-        preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
-        omsi_launcher_lib::auto_setup::computer().is_some().then(|| opens("Set up my game", "Every graphics setting chosen for this device: beautiful, smooth, or a bit of both", "autosetup")),
-        app.can_optimise().then(|| button("Optimise for my PC", "Start", "Measures while you drive and adjusts the graphics for a smooth frame rate; your settings are saved first", "optimise")),
-        omsi_launcher_lib::optimise::backup().is_some().then(|| button("Restore my previous settings", "Restore", "The graphics settings as they were before the last optimisation", "optimise_restore")),
         pick("msaa", "Anti-aliasing", later).filter(|_| s.temporal_upscaling().is_none()), // (DLSS, FSR 3 and MetalFX take the place of both)
         pick("render_scale", "Render scale", if s.upscaler == "fsr1" { "With FSR 1 it changes at once" } else { later }).filter(|_| s.temporal_upscaling().is_none()),
         pick("anisotropy", "Anisotropic", later),
@@ -280,6 +275,17 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ])
         .flatten()
         .collect();
+    let mut simple: Vec<(String, String)> = [
+        preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
+        pick("graphics", "Graphics style", "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card"),
+        omsi_launcher_lib::auto_setup::computer().is_some().then(|| opens("Set up my game", "Every graphics setting chosen for this device: beautiful, smooth, or a bit of both", "autosetup")),
+        app.can_optimise().then(|| button("Optimise for my PC", "Start", "Measures while you drive and adjusts the graphics for a smooth frame rate; your settings are saved first", "optimise")),
+        omsi_launcher_lib::optimise::backup().is_some().then(|| button("Restore my previous settings", "Restore", "The graphics settings as they were before the last optimisation", "optimise_restore")),
+    ]
+        .into_iter()
+        .flatten()
+        .collect();
+    simple.extend(graphics_level_rows(&file, &graphics, &display));
     let sound = sound_rows(app, &file);
     let mut camera: Vec<(String, String)> = vec![
         switch_row(app, "head", "Head movement", "The view moves with the vehicle's acceleration"),
@@ -424,7 +430,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .collect();
     let mut pages = vec![
         ("Gameplay", game),
-        ("Graphics", graphics),
+        ("Graphics", simple),
+        (ADVANCED_GRAPHICS, graphics),
         ("Display and memory", display),
         ("Sound", sound),
         ("Camera", camera),
@@ -557,6 +564,55 @@ fn add_graphics_action_rows(
     graphics.splice(at..at, motion_blur_rows(app));
 }
 
+/// The short Graphics page: the screen and one level for each thing seen. The single settings
+/// among them are the lines of the two pages that hold them all.
+fn graphics_level_rows(
+    file: &serde_json::Value,
+    graphics: &[(String, String)],
+    display: &[(String, String)],
+) -> Vec<(String, String)> {
+    let mode = value_text(&file["graphics"]);
+    let levels: Vec<_> = omsi_launcher_lib::graphics_levels(&mode)
+        .iter()
+        .map(|l| level_row(l, file))
+        .collect();
+    let mut rows: Vec<(String, String)> = [
+        "fullscreen",
+        "sel fullscreen_resolution",
+        "sel resolution",
+        "vsync",
+        "sel max_fps",
+        "brightness",
+        "sel msaa",
+        "sel upscaler",
+        "sel upscale_quality",
+        "sel fsr_quality",
+        "sel render_scale",
+        "level shadows",
+        "level lighting",
+        "sel puddles",
+        "level textures",
+        "level trees",
+        "level scenery",
+        "sel view_distance",
+        "level mirrors",
+    ]
+    .iter()
+    .filter_map(|id| {
+        let mut all = levels.iter().chain(graphics).chain(display);
+        all.find(|r| r.1.strip_suffix(ADJUST).unwrap_or(&r.1) == *id)
+    })
+    .cloned()
+    .collect();
+    rows.push(button(
+        ADVANCED_GRAPHICS,
+        "Open",
+        "Every single setting, for fine tuning",
+        "graphics_advanced",
+    ));
+    rows
+}
+
 /// The Sound page: the volumes, the voices and the bus radio.
 fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
     let pct = |v: f32| format!("{:.0} %", v * 100.0);
@@ -645,6 +701,8 @@ pub(super) fn note_rows(app: &App) -> Vec<(String, String)> {
     .flatten()
     .collect()
 }
+
+pub(super) const ADVANCED_GRAPHICS: &str = "Advanced graphics";
 
 /// The pages of the settings window `kind` (empty ones left out) and the one shown.
 pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)> {

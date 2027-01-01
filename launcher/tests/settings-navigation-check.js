@@ -8,7 +8,7 @@ const assert = (ok, message) => { if (!ok) throw new Error(message); };
 export async function run(root) {
   const originalTauri = window.__TAURI__;
   const originalState = { ...S };
-  const storageKeys = ['settings-tab', 'settings-favourites', 'settings-section-graphics'];
+  const storageKeys = ['settings-tab', 'settings-favourites', 'settings-section-graphics', 'settings-graphics-view'];
   const originalStorage = storageKeys.map((key) => [key, localStorage.getItem(key)]);
   const report = [];
   const commands = [];
@@ -23,6 +23,10 @@ export async function run(root) {
     if (cmd === 'graphics_profile_save') { profiles[args.name] = { msaa: saved.msaa }; return args.name; }
     if (cmd === 'graphics_profile_delete') { delete profiles[args.name]; return true; }
     if (cmd === 'graphics_presets') return [];
+    if (cmd === 'graphics_levels') return [
+      { id: 'shadows', label: 'Sun shadows', help: 'Shadow help', steps: [{ name: 'Off', settings: { shadows: false } }, { name: 'Low', settings: { shadows: true, shadow_size: 1024, shadow_distance: 'normal' } }] },
+      ...(args.mode === 'enhanced' ? [{ id: 'lighting', label: 'Lighting', help: 'Light help', steps: [{ name: 'Low', settings: { light_glow: false } }] }] : []),
+    ];
     if (cmd === 'nvidia_dlss_status') return { installed: false, supported: false };
     if (cmd === 'optimise_status') return {};
     if (cmd === 'radio_stations') return [];
@@ -34,6 +38,7 @@ export async function run(root) {
     remember('settings-tab', 'graphics');
     remember('settings-favourites', '[]');
     remember('settings-section-graphics', 'display');
+    remember('settings-graphics-view', 'simple');
     const { SettingsPage } = await import('../ui/js/pages/settings.js');
     const { SETTINGS_TABS } = await import('../ui/js/pages/settings-schema.js');
     const layoutRow = { type: 'custom', id: 'launcher_layout' };
@@ -54,6 +59,19 @@ export async function run(root) {
       await sleep(80);
     };
     await mount();
+    assert(!root.querySelector('.settings-subtabs'), 'The short graphics page has no topic strip');
+    assert(root.querySelector('[data-setting-key="shadows"]'), 'The short graphics page must show the shadow levels');
+    assert(root.querySelector('[data-setting-key="lighting"]'), 'Light is a level in Enhanced');
+    assert(!root.querySelector('[data-setting-key="led_mips"]'), 'Fine tuning stays off the short graphics page');
+    assert(root.querySelectorAll('.settings-entry.control').length <= 24, 'The short graphics page must stay short');
+    await click('[data-setting-key="shadows"] .settings-help');
+    assert(root.querySelector('#settings-description p').textContent === 'Shadow help', 'A level explains itself');
+    root.querySelector('.settings-advanced button').click();
+    await sleep(80);
+    assert(root.querySelector('[data-settings-group="display"].on'), 'Advanced graphics opens the topic used last');
+    render(null, root); mounted = false;
+    await mount();
+    report.push('PASS short graphics page with levels, and the advanced page remembered');
     assert(root.querySelector('.settings-categories'), 'Settings need persistent category navigation');
     assert(root.querySelector('[data-settings-group="display"]'), 'Display must be a short subpage');
     assert(root.querySelector('[data-settings-group="profiles"]'), 'Graphics profiles must remain directly visible');

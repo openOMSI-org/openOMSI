@@ -46,6 +46,27 @@ const groups = {
   ],
 };
 
+/** The short Graphics page, as the game's: settings by their key and the levels (`graphics_levels`)
+ * by `level:<id>`, in three blocks. Everything else is under Advanced graphics. */
+export const SIMPLE_GRAPHICS = [
+  ['Quality and presets', '@preset graphics'],
+  ['Screen and output', 'fullscreen fullscreen_resolution resolution vsync max_fps brightness'],
+  ['Scene detail', 'msaa upscaler upscale_quality fsr_quality render_scale level:shadows level:lighting puddles level:textures level:trees level:scenery view_distance level:mirrors'],
+].map(([label, keys]) => ({ label, keys: keys.split(' ') }));
+
+/** The entries of the short page: the schema's own rows, and a row for each level. */
+export function simpleGraphics(tab, rows, levels) {
+  return SIMPLE_GRAPHICS.flatMap(({ label, keys }) => {
+    const group = { id: 'simple', label };
+    const found = keys.flatMap((key) => {
+      if (!key.startsWith('level:')) return rows.filter((entry) => entry.tab === tab && settingToken(entry.row) === key).map((entry) => ({ ...entry, key: 'simple:' + entry.key }));
+      const level = levels.find((l) => 'level:' + l.id === key);
+      return level ? [{ tab, group, row: { type: 'level', ...level }, id: tab.id + ':' + key, key: 'simple:' + key }] : [];
+    });
+    return found.length ? [{ tab, group, row: { type: 'section', title: label }, id: 'section:' + label, key: 'simple:' + label }, ...found] : [];
+  });
+}
+
 const defaults = { graphics: 'quality', driving: 'keyboard', camera: 'view', sound: 'volume', gameplay: 'passengers', general: 'appearance' };
 const customLabels = { profiles: 'Profiles', preset: 'Quality preset', optimise: 'Optimise for my PC', nvidia_dlss_install: 'NVIDIA DLSS runtime (optional)', theme: 'Launcher theme', launcher_layout: 'Launcher layout', launcher_size: 'Launcher size', corner: 'Corner', version: 'Updates', reset: 'Reset', support: 'Support', radio: 'Radio stations' };
 
