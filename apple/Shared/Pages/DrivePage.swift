@@ -57,6 +57,7 @@ struct DrivePage: View {
     private var cards: some View {
         VStack(spacing: 16) {
             MultiplayerDutyNotice()
+            ModSetOffer()
             MapCard()
             BusCard()
             DutyCard()
@@ -324,6 +325,7 @@ struct DutyCard: View {
 
     @ViewBuilder
     private var timetable: some View {
+        DutyTools()
         if compact {
             LineList(lines: lines)
             if let l = store.pickedLine { TourList(line: l) }

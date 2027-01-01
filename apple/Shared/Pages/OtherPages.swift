@@ -546,6 +546,7 @@ struct ModsPage: View {
         PageScroll("Mods", subtitle: "A bus, a map, scenery, a whole OMSI folder - as a folder or a .zip, .7z or .rar. The original OMSI 2 folder is never written to.") {
             TwoColumns(rightWidth: 360) {
                 installed
+                ModSetsCard()
                 if let w = store.snapshot.mods?.waiting, !w.isEmpty {
                     Card("Waiting for their bus", hint: "Packs installed before the bus they belong to: they go in once it is there.") {
                         ForEach(w, id: \.self) { Text($0).font(.inter(14)).foregroundStyle(Theme.text2) }

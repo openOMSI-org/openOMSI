@@ -242,6 +242,7 @@ struct PhoneDrive: View {
         return Scroll {
             VStack(spacing: 12) {
                 MultiplayerDutyNotice()
+                ModSetOffer()
                 if store.noServerBus {
                     Notice(text: String(localized: "The server offers none of the vehicles installed here"), kind: .danger)
                 }
@@ -253,6 +254,7 @@ struct PhoneDrive: View {
                     }
                 }
                 PhoneSegmented(items: [("line", "Timetable"), ("free", "Free drive")], selection: c.free ? "free" : "line") { store.act("free", ["on": $0 == "free"]) }
+                if !c.free, !store.drivable.isEmpty { DutyTools() }
                 PhoneGroup {
                     if !c.free {
                         PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.pickedLine?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))
