@@ -6,7 +6,7 @@ import { Button, Segmented, Select, Input, Toggle, Slider } from '../ui.js';
 import { saveSettings, applyTheme, launcherSkin, fitWindow, launcherSize, LAUNCHER_SIZES, launcherLayout, LAUNCHER_LAYOUTS } from '../data.js';
 import { UpdateRow, checkUpdates } from '../updates.js';
 import { SETTINGS_TABS, GRAPHICS_PROFILE_KEYS } from './settings-schema.js';
-import { num, same, asStored } from './settings-values.js';
+import { num, asStored, same, stepNow, isLevelHeavy } from './settings-values.js';
 import { VersionsDialog } from './versions.js';
 import { RadioStations } from './radio-stations.js';
 import { SettingsNavigation } from './settings-navigation.js';
@@ -267,18 +267,13 @@ export function PresetRow({ simple }) {
   </div>`;
 }
 
-/** The step the settings stand for, as `GraphicsLevel::at`: its own values, else ones `also` names. */
-const stepNow = (steps, s, also = {}) => {
-  const at = (loose) => steps.find((step) => Object.entries(step.settings).every(([k, v]) => same(s[k], v) || (loose && also[k]?.some((x) => same(s[k], x)))));
-  return at(false) || at(true);
-};
-const heavyRows = SETTINGS_TABS.flatMap((tab) => tab.cols.flatMap((col) => col.rows)).filter((row) => row.heavy);
+const allRows = SETTINGS_TABS.flatMap((tab) => tab.cols.flatMap((col) => col.rows));
 const HEAVY = 'Heavy: can cost many frames per second on most graphics cards';
 
 /** One thing seen (the shadows, the mirrors) in steps, each of them several settings at once. */
 function LevelRow({ row }) {
   const now = stepNow(row.steps, S.settings, row.also);
-  const heavy = heavyRows.some((r) => row.steps.some((step) => r.key in step.settings) && r.heavy(S.settings[r.key], S.settings));
+  const heavy = isLevelHeavy(row, allRows, S.settings);
   const options = [...row.steps.map((step) => [step.name, step.name]), ...(now ? [] : [['', 'Custom']])];
   return html`<div class="setting-row">
     <${Name} label=${row.label} warn=${heavy && HEAVY} />
