@@ -215,7 +215,7 @@ pub(crate) fn beam_heading(l: &PointLight) -> Option<glam::Vec2> {
 
 /// `headlamp_road` gives nothing past 45 degrees to either side.
 pub(crate) fn beam_misses_cell(heading: glam::Vec2, to_cell: glam::Vec2) -> bool {
-    [heading + heading.perp(), heading - heading.perp()]
+    [heading, heading + heading.perp(), heading - heading.perp()]
         .iter()
         .any(|n| n.dot(to_cell) + (n.x.abs() + n.y.abs()) * LIGHT_CELL * 0.5 < -0.1)
 }
