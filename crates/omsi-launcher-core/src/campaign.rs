@@ -71,6 +71,7 @@ pub fn marked_trips(since: u64) -> Vec<Trip> {
             line: t.line,
             tour: t.tour,
             terminus: t.terminus,
+            number: t.number,
             metres: t.metres,
             served: t.served,
             stops: t.stops,
@@ -161,7 +162,18 @@ fn model_of(v: crate::VehicleInfo) -> Model {
         articulated: has(&["gelenk", "articul", " gn", " ng", "18m", "18 m", "citaro g"]),
         bus: v.file,
         name: v.name,
+        ..Default::default()
     }
+}
+
+/// What a bus's author says about who made it and where it is found, with the bus.
+pub fn with_author(mut m: Model) -> Model {
+    let file = crate::resolve_content(&m.bus).ok();
+    let folder = file.as_deref().and_then(Path::parent);
+    if let Some(said) = folder.and_then(omsi_cfg::share_permission::in_folder) {
+        (m.maker, m.link) = (said.author, said.link);
+    }
+    m
 }
 
 pub fn models() -> Vec<Model> {

@@ -41,15 +41,27 @@ A company has one room a map (`rooms.js`): an ordinary session that a member's g
 next get its code. The host's game says every minute that it is still there. A game that goes on with the room after its
 host left takes its place here at once; a room nobody speaks for is forgotten after two and a half minutes.
 
+## A company as a file
+
+A director can save the company: its buses, hired drivers, lines and purse, without members, messages, history and
+invitation. Whoever has the file can go on with it as a new company and its director, here or with another copy of this
+service that has the same secret. The service seals each file with the secret `SAVE_KEY` (`wrangler secret put`) and reads
+only what it sealed, so nobody writes themselves a fortune. When the service's people close or rename a company, every file up to then is refused, also those of the
+company it was made from: they hold the same names. That one is not touched, and can be saved anew. `look` tells its number
+(`origin`), so that it can be looked at as well. The marks for this stay when a company is deleted: its number and a time.
+
+Without the secret nothing is saved or read. A new secret makes the older files worthless.
+
 ## When something is reported
 
 Each name in a company has a button that writes an e-mail to the project, as for a player in a session. It names the
 company, and the member if it is about one. With the secret `MODERATE_TOKEN` (`wrangler secret put`), whoever answers it can look at the
-names, replace one, put a person out (`remove`), or delete the whole company (`close`):
+names and texts, replace a name (the company's takes its words and picture with it), put a person out (`remove`), or delete the whole company (`close`):
 
     curl https://companies.openomsi.org/v1/moderate -H "Authorization: Bearer $TOKEN" \
       -d '{"company": "<number>", "do": "look"}'        # or "rename", with "member" or "bus": "<number>" for one;
-                                                         # "remove" with "member", or with "duty" for a shift; "close"
+                                                         # "remove" with "member", with "duty" for a shift or with "note"
+                                                         # for a message or one in a logbook (its number, as "look" tells it); "close"
 
 Without the secret nobody can.
 
@@ -57,6 +69,14 @@ Without the secret nobody can.
 
 * **For each company**: its name, depots, buses, hired drivers, contracts, purse, the last 400 entries of its books, its
   members and those who wait (the player's number, chosen name, role, day of joining), and the numbers of the last 1000 orders.
+* **What it says about itself**: 300 letters, a colour and a picture (a PNG of at most 32 KB and 256 x 256 points, read whole
+  by the rules before it is kept). Only members are told them.
+* **Its messages**: at most 30, of 280 letters, for sixty days, with who wrote them. They go when their writer leaves. The
+  same for the logbook of each bus: at most 12 notes of 200 letters.
+* **Each member's last eight weeks with the company**: trips, distance, average mark, pay and bonus. Every member sees them;
+  they go when the member leaves. Also the shifts they want to drive each week, and which one they cannot drive.
+* **What was done**: who joined, drove, bought, sold or repaired what, the last 200 of the last thirty days. Members see it.
+  The number of somebody who has left is taken out at once, here, in the books and on the shifts they drove.
 * **For each map its members drive on now**: who hosts, how many they are, and the session's code, which can hold the host's
   address as any code does. Only members are told it. It is deleted a few minutes after the room is over, and at once when that member leaves.
 * **For each player who linked a device**: the public keys and kinds of their devices with the day of last use, and the friends
@@ -65,7 +85,6 @@ Without the secret nobody can.
   is deleted is taken off its members' lists at once.
 * A company is deleted at once when its last member leaves, and when nobody opened it for a year. Cloudflare can restore
   a Durable Object's database for thirty days more.
-* The books keep the number of a member who has left, as long as their entries are among the last 400.
 * Cloudflare's rate limiter counts requests per address for a minute. To limit new companies and
   requests to join, the Worker counts them per address for a day: a hash of the address with a random key, both
   deleted within two days. Request logs are off (`wrangler.toml`).
@@ -73,7 +92,7 @@ Without the secret nobody can.
 ## Before it opens
 
 - [x] A way to report a name, and to take a company down.
-- [ ] A save of a company as a file, for its director.
+- [x] A save of a company as a file, for its director.
 - [ ] The privacy page of the website names it.
 
 ## Try it

@@ -1904,6 +1904,38 @@ local id, why = omsi.traffic.spawn_on_trip("59", "2", 3)
 if not id then print("no bus:", why) end
 ```
 
+### omsi.traffic.add_speed_camera
+
+`omsi.traffic.add_speed_camera(spec)` → integer id, or false and the reason
+
+Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `"fixed"`, `"red_light"` or `"custom"`; `x`, `y` and `z` are required). A red-light camera flashes who drives over the stop line on red: one must lie within `radius` of it. The cameras go when the plugin stops.
+
+*Since 0.2.22. Permission: `traffic_write`.*
+
+### omsi.traffic.remove_speed_camera
+
+`omsi.traffic.remove_speed_camera(id)` → boolean
+
+Removes a speed camera registered by this plugin.
+
+*Since 0.2.22. Permission: `traffic_write`.*
+
+### omsi.traffic.speed_cameras
+
+`omsi.traffic.speed_cameras()` → list of tables
+
+The active speed cameras (native mobile cameras and plugin-registered fixed, red-light or custom cameras).
+
+*Since 0.2.22.*
+
+### omsi.traffic.trigger_speed_camera
+
+`omsi.traffic.trigger_speed_camera(spec)` → true, or false and the reason
+
+Triggers a speed camera flash and event (for custom camera types): `{id, kind, label, x, y, z, color, speed_kmh, limit_kmh, is_player, vehicle_id, count_fine}`.
+
+*Since 0.2.22. Permission: `traffic_write`.*
+
 ## People
 
 `omsi.people.*` reads the pedestrians and passengers, and lets a plugin set a boarding passenger's ticket. See [Passengers' tickets](PLUGINS.md#passengers-tickets) for the full flow.
@@ -4417,6 +4449,7 @@ end)
 - **`speed_limit`**`(kmh, old)`: The speed limit of the lane the bus drives on changed. *Since 0.2.22.*
 - **`light_ahead`**`(aspect, distance)`: The traffic light ahead of the bus (within 80 m) changed or a new one came: its aspect (`"red"`, `"red_yellow"`, `"green"`, `"green_yellow"`, `"yellow"`, `"dark"`, `nil` when none is ahead any more) and its distance in metres. *Since 0.2.22.*
 - **`red_light`**`(speed_kmh)`: The bus drove past a traffic light showing red (or red and yellow) at more than 5 km/h. *Since 0.2.22.*
+- **`speed_camera`**`(id, kind, label, is_player, vehicle_id, speed_kmh, limit_kmh, x, y, z)`: A speed camera flashed the player's bus or an AI vehicle. *Since 0.2.22.*
 - **`weather`**`(name)`: The weather changed: another weather file, rain or snow beginning or ending, the snow cover, the clouds. *Since 0.2.22.*
 - **`minute`**`(hour, minute)`: The game's clock reached a new minute (also when it was set). *Since 0.2.22.*
 - **`hour`**`(hour)`: The game's clock reached a new hour. *Since 0.2.22.*
