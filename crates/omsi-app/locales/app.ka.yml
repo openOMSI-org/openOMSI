@@ -1831,6 +1831,7 @@
 "Choose a bus on the left": "აირჩიეთ ავტობუსი მარცხნივ"
 "Preparing the preview…": "წინასწარი ხედის მომზადება…"
 "No preview of this bus": "ამ ავტობუსს წინასწარი ხედი არ აქვს"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "გრაფიკულმა დრაივერმა გადახედვა შეაჩერა. ხელახლა საცდელად პარამეტრებში სხვა გრაფიკული API აირჩიეთ."
 "Drag to turn, scroll to zoom": "გადაათრიეთ მოსაბრუნებლად, ბორბალი მასშტაბისთვის"
 "Reading the keys…": "კლავიშების წაკითხვა…"
 "Reset to defaults": "ნაგულისხმევზე დაბრუნება"

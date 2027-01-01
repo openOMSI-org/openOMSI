@@ -1833,6 +1833,7 @@
 "Choose a bus on the left": "Tria un autobús a l'esquerra"
 "Preparing the preview…": "S'està preparant la previsualització…"
 "No preview of this bus": "No hi ha previsualització d'aquest autobús"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "El controlador gràfic ha aturat la previsualització. Tria una altra API gràfica a Configuració per tornar-ho a provar."
 "Drag to turn, scroll to zoom": "Arrossega per girar, desplaça la roda per ampliar"
 "Reading the keys…": "S'estan llegint les tecles…"
 "Reset to defaults": "Restableix els valors per defecte"

@@ -5106,6 +5106,7 @@
 "No map found": "Nie znaleziono mapy"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Nie ma jeszcze modów. Wybierz folder lub archiwum po prawej stronie, lub wpuść jeden na okno."
 "No preview of this bus": "Nie ma wstępnej wizji tego autobusu."
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Sterownik graficzny zatrzymał podgląd. Wybierz inne API grafiki w Ustawieniach, aby spróbować ponownie."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Brak stacji radiowych (zob. ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Nie ma miejsca na dysku dla modelu tłumaczenia"
 "No saved profiles": "Żadnych zapisywanych profili"

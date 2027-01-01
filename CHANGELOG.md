@@ -1075,6 +1075,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Headlights and street lamps light the snow in Vanilla+**: a snow-covered road stayed dark in front of the bus.
 - **Online: the traffic has its lights on at night on a dedicated server**: its cars and buses drove dark.
 - **Phone: the Headlights button is lit with the low beam on**, and the High beam button shows whether it is on.
+- **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
+  the old one, with the new trip's stops and times on it. It now says that it is reading.
+- **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
+  the 3D picture of the bus is prepared, that picture is drawn with OpenGL, and left out if it happens again. Your
+  graphics settings stay as they are; choosing another *Graphics API* or a new version tries again, and the launcher
+  says so.
 - **iPhone and iPad: the message after a game that closed shows once**: it came up twice and had to be closed
   twice.
 - **Mac: the question about your local network says why it is asked**: to find and join other players' sessions, and
