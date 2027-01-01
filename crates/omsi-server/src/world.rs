@@ -411,7 +411,10 @@ impl HostWorld {
                 object.id,
                 &object.rules,
             );
-            crate::lanes::place_object_paths(&mut made, place, object.rot, field.as_deref());
+            let rotation = omsi_geometry::map_rotation(object.rot);
+            let xf = omsi_geometry::object_rotation(rotation);
+            let field = field.as_deref();
+            crate::lanes::place_object_paths(&mut made, place, xf, rotation[0], field);
             lanes.extend(made);
         }
         for row in &tile.spline_attachments {
@@ -424,14 +427,23 @@ impl HostWorld {
             if def.paths.is_empty() {
                 continue;
             }
+            let Ok(field) = self.crossing_field(&def) else {
+                log::warn!(
+                    "dedicated AI: skipped row paths with unavailable deformation {}",
+                    def.path.display()
+                );
+                continue;
+            };
             for (_, o) in tile_row_objects(row, &tile.splines, origin, Some(&self.index)) {
-                if !o.pose.pos.is_finite() || !o.pose.rot.is_finite() {
+                let (pos, xf, heading) = (o.pose.pos, o.pose.rot, o.pose.heading());
+                if !pos.is_finite() || !xf.is_finite() {
                     continue;
                 }
-                let turn = [o.pose.heading(), 0.0, 0.0];
-                lanes.extend(crate::lanes::object_lanes(
-                    &def, o.pose.pos, turn, None, key, row.id, &row.rules,
-                ));
+                let turn = [heading, 0.0, 0.0];
+                let mut made =
+                    crate::lanes::object_lanes(&def, pos, turn, None, key, row.id, &row.rules);
+                crate::lanes::place_object_paths(&mut made, pos, xf, heading, field.as_deref());
+                lanes.extend(made);
             }
         }
         self.data.snapshot().map.closures.mark(&mut lanes);
@@ -575,18 +587,20 @@ mod tests {
         let root = std::env::temp_dir().join(format!("openomsi-rows-{}", std::process::id()));
         let map = root.join("maps/Left");
         std::fs::create_dir_all(&map).unwrap();
-        let text = "[name]\nLeft\n[LHT]\n[map]\n0\n0\ntile_0_0.map\n";
+        let text = "[name]\nLeft\n[LHT]\n[map]\n0\n0\ntile_0_0.map\n[map]\n1\n0\ntile_1_0.map\n";
         std::fs::write(map.join("global.cfg"), text).unwrap();
         let path = "[path]\n0\n0\n0\n0\n0\n10\n0\n0\n0\n3\n0\n0\n[use_traffic_light]\n0\n";
         let light =
             "[trafficlight]\n[traffic_lights_group]\n20\n[traffic_light]\nA\n[phase]\n0\n10\n";
         std::fs::write(root.join("junction.sco"), format!("{light}{path}")).unwrap();
-        let spline = "[spline]\n0\nroad.sli\n10\n0\n0\n0\n0\n0\n0\n50\n0\n0\n0\n0\n0\n0\n0\n0\n";
-        let row = "[splineAttachement]\n0\njunction.sco\n20\n0\n0\n0\n5\n0\n0\n0\n20\n20\n0\n0\n";
-        let tile = format!("[version]\n14\n{spline}{row}");
-        std::fs::write(map.join("tile_0_0.map"), tile).unwrap();
+        let spline = "[spline]\n0\nroad.sli\n10\n0\n0\n0\n0\n0\n0\n50\n0\n10\n10\n0\n0\n0\n0\n0\n";
+        let row = "junction.sco\n20\n0\n0\n0\n5\n0\n0\n0\n20\n20\n1\n0\n";
+        let master = format!("[version]\n14\n{spline}[splineAttachement]\n0\n{row}");
+        let rest = format!("[version]\n14\n{spline}[splineAttachement_repeater]\n0\n0\n0\n{row}");
+        std::fs::write(map.join("tile_0_0.map"), master).unwrap();
+        std::fs::write(map.join("tile_1_0.map"), rest).unwrap();
         let mut world = HostWorld::open(&root, &map.join("global.cfg"), 20260101).unwrap();
-        let network = world.network_with_traffic_lights(&[(0, 0)]).network;
+        let network = world.network_with_traffic_lights(&[(0, 0), (1, 0)]).network;
         std::fs::remove_dir_all(&root).unwrap();
         assert!(network.left_hand);
         let starts: Vec<_> = network
@@ -594,7 +608,11 @@ mod tests {
             .iter()
             .map(|l| l.points[0].y.round())
             .collect();
-        assert_eq!(starts, [5.0, 25.0]);
+        assert_eq!(starts, [5.0, 25.0, 5.0, 25.0]);
+        for lane in &network.lanes {
+            let climb = lane.points.last().unwrap().z - lane.points[0].z;
+            assert!((climb - 1.0).abs() < 0.05, "{climb}");
+        }
         assert!(
             network
                 .lanes

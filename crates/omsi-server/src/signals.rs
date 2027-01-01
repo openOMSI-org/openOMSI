@@ -91,8 +91,9 @@ impl HostWorld {
             output.attached_objects += attached.len();
             let rows = (tile.spline_attachments.iter())
                 .filter(|row| crate::world::row_stands(row, &tile.splines))
-                .map(|row| (row.id, &row.file));
-            for (id, file) in own.into_iter().map(|o| (o.id, &o.file)).chain(rows) {
+                .map(|row| (row.id, &row.file, true));
+            let own = own.into_iter().map(|o| (o.id, &o.file, false));
+            for (id, file, in_row) in own.chain(rows) {
                 if file.trim().is_empty() {
                     continue;
                 }
@@ -103,7 +104,14 @@ impl HostWorld {
                 if !program_enabled(&def, self.index.traffic_light_parents.contains(&id)) {
                     continue;
                 }
-                if output.controller_of_object.contains_key(&id) {
+                if let Some(&slot) = output.controller_of_object.get(&id) {
+                    // A row goes on in the next tile under the same ID.
+                    if in_row {
+                        binding
+                            .entry((key, id))
+                            .or_insert_with(|| (slot, def.path_traffic_light.clone()));
+                        continue;
+                    }
                     // Legacy controllers identify objects by their numeric ID.
                     // Never let a duplicate silently control another tile.
                     output.duplicate_ids += 1;
