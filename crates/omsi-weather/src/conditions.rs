@@ -147,8 +147,8 @@ pub fn drawn_wetness(wetness: f32) -> f32 {
 }
 
 /// The share of the road's water that shows beside snow that covers the ground in part: none in
-/// a frost or while it snows, as under a full cover. Snow and water together cost the renderer
-/// its cheaper shadings.
+/// a frost or while it snows, as under a full cover; it goes over the first tenth of the cover.
+/// Snow and water together cost the renderer its cheaper shadings.
 pub fn wet_beside_snow(w: &Weather, cover: f32) -> f32 {
     if cover <= 0.0 || cover >= 1.0 {
         return 1.0;
@@ -157,7 +157,8 @@ pub fn wet_beside_snow(w: &Weather, cover: f32) -> f32 {
         (2, rate) => (rate / 0.05).min(1.0),
         _ => 0.0,
     };
-    (w.temp.0 / 0.5).clamp(0.0, 1.0) * (1.0 - snowing)
+    let thawing = (w.temp.0 / 0.5).clamp(0.0, 1.0) * (1.0 - snowing);
+    1.0 + (thawing - 1.0) * (cover / 0.1).min(1.0)
 }
 
 /// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
@@ -569,6 +570,8 @@ mod tests {
         assert_eq!(wet_beside_snow(&thaw, 0.5), 1.0);
         assert_eq!(wet_beside_snow(&w(2.0, 1.0, 0.4), 0.5), 1.0);
         assert_eq!(wet_beside_snow(&snowing, 0.0), 1.0);
+        assert!((wet_beside_snow(&snowing, 0.05) - 0.5).abs() < 1e-6);
+        assert_eq!(wet_beside_snow(&snowing, 0.1), 0.0);
         assert_eq!(wet_beside_snow(&snowing, 1.0), 1.0);
     }
 }
