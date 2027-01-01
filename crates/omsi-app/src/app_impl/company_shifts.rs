@@ -36,7 +36,8 @@ pub(crate) fn run(app: &mut App, arg: &str) {
 impl App {
     pub(crate) fn has_company_shifts(&self) -> bool {
         let member = &self.menus.game_panels.company.member;
-        self.player.is_some() && *member.get_or_init(game::is_member)
+        (self.player.is_some() || self.args.map == omsi_launcher_lib::DEPOT_MAP)
+            && *member.get_or_init(game::is_member)
     }
 
     pub(crate) fn open_company_shifts(&mut self) {
