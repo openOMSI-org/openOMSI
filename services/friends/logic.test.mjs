@@ -40,6 +40,12 @@ test("the same Steam account is the same player, and its number is not kept", as
   await f.signOut(a.token);
   assert.equal(await f.whose(a.token, NOW), null);
   assert.equal(await f.whose(again.token, NOW), a.id);
+  const third = await join(f, ANA, "Ana");
+  assert.equal(await f.signOutOthers(a.token, NOW), null);
+  assert.equal(await f.signOutOthers(third.token, NOW), a.id);
+  assert.equal(await f.whose(again.token, NOW), null);
+  assert.equal(await f.whose(third.token, NOW), a.id);
+  assert.notEqual(await f.whose(b.token, NOW), null);
 });
 
 test("a sign-in works once, in time, and only for the launcher that began it", async () => {

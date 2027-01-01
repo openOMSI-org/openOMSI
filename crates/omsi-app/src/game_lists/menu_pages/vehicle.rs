@@ -98,6 +98,7 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
         ));
     }
     let mut fleet: Vec<(String, String)> = Vec::new();
+    let ai_buses = crate::game_panels::hand_over::has_switchable_ai_bus(app);
     if has || !app.session.placed.is_empty() {
         fleet.push(button(
             "Drive the next vehicle",
@@ -105,14 +106,13 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Take the wheel of another vehicle standing in the world",
             "switch",
         ));
-        // (one of them by name, rather than going through them one by one, #2026)
-        if app.session.placed.len() > 1 {
-            fleet.push(opens(
-                "Drive another vehicle",
-                "Choose which of the vehicles standing in the world to drive",
-                "switchto",
-            ));
-        }
+    }
+    if app.session.placed.len() > 1 || ai_buses {
+        fleet.push(opens(
+            "Drive another vehicle",
+            "Choose which of the vehicles standing in the world to drive",
+            "switchto",
+        ));
     }
     fleet.push(opens(
         "Place a vehicle",

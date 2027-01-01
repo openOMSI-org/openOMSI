@@ -54,4 +54,13 @@ impl LanConfig {
     pub fn start_clock(&self) -> omsi_sim::SimClock {
         omsi_sim::SimClock::starting(self.date.as_deref(), self.day_of_year, &self.time)
     }
+
+    /// The date and the time as they are on `clock`.
+    pub fn set_clock(&mut self, clock: &omsi_sim::SimClock) {
+        let (day, month) = clock.day_month();
+        self.date = Some(format!("{:04}-{month:02}-{day:02}", clock.year));
+        self.day_of_year = None;
+        let s = clock.time as u32;
+        self.time = format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60);
+    }
 }

@@ -208,6 +208,7 @@ fn a_ban_holds_the_address_as_well_as_the_nonce() {
         nonce: Some(5),
         ip: Some("203.0.113.9".parse().unwrap()),
         why: "griefing".into(),
+        mark: None,
     }];
     assert_eq!(
         banned(&bans, Some(5), addr("192.0.2.1:1")),
@@ -227,6 +228,7 @@ fn a_ban_holds_the_address_as_well_as_the_nonce() {
         nonce: None,
         ip: source_ip(addr("[2001:db8:5:6::1]:7")),
         why: "v6".into(),
+        mark: None,
     }];
     assert_eq!(
         banned(&v6, Some(1), addr("[2001:db8:5:6:aaaa::2]:9")),
@@ -430,4 +432,45 @@ fn gateway_players_are_their_own_source() {
         source_ip(addr("[2001:db8:1:2:3:4:5:6]:9")),
         Some("2001:db8:1:2::".parse().unwrap())
     );
+}
+
+#[test]
+fn a_ban_goes_on_with_the_room_without_telling_the_address() {
+    let world = crate::WorldInfo::default;
+    let mut first = crate::LanSession::host(0, "first", world(), true).unwrap();
+    let from = |ip: &str| std::net::SocketAddr::new(ip.parse().unwrap(), 27015);
+    first.banned.push(Ban {
+        nonce: Some(7),
+        ip: source_ip(from("203.0.113.9")),
+        why: "rude".into(),
+        mark: None,
+    });
+    let mut next = crate::LanSession::host(0, "next", world(), true).unwrap();
+    next.inherit_bans(&first.ban_marks());
+    assert!(next.banned[0].ip.is_none() && next.banned[0].mark.unwrap().mark < 1 << 24);
+    let out = |s: &crate::LanSession, ip| banned(&s.banned, Some(1), from(ip)).is_some();
+    assert!(out(&next, "203.0.113.9") && !out(&next, "203.0.113.10"));
+    let mut third = crate::LanSession::host(0, "third", world(), true).unwrap();
+    third.inherit_bans(&next.ban_marks());
+    assert!(out(&third, "203.0.113.9"));
+}
+
+#[test]
+fn a_banned_machine_goes_on_with_the_room_as_its_address_until_it_is_let_in_again() {
+    let hw = |n: u8| format!("{n:032x}");
+    let host = || crate::LanSession::host(0, "host", Default::default(), true).unwrap();
+    let from = |ip: &str| std::net::SocketAddr::new(ip.parse().unwrap(), 27015);
+    let out = |s: &crate::LanSession| banned(&s.banned, None, from("203.0.113.9")).is_some();
+    let mut first = host();
+    first.set_hardware_bans(vec![(hw(1), "rude".into())]);
+    for n in [1, 2] {
+        let at = from(&format!("203.0.113.{}", 8 + n));
+        first.machine_sent_away(Some(&hw(n)), Some(at));
+    }
+    assert_eq!(first.ban_marks().len(), 1, "the other was only sent away");
+    let mut next = host();
+    next.inherit_bans(&first.ban_marks());
+    assert!(out(&next));
+    first.set_hardware_bans(Vec::new());
+    assert!(first.ban_marks().is_empty());
 }

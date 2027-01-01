@@ -152,7 +152,7 @@ pub(crate) fn pax_turn_up_for(due: f64, tod: f64) -> bool {
 /// of destinations.
 #[derive(Debug, Clone, Default)]
 pub struct DueTrips {
-    pub dests: HashMap<i64, HashSet<String>>,
+    pub dests: HashMap<i64, HashSet<Arc<str>>>,
     pub visits: HashMap<i64, Vec<DueVisit>>,
     /// Kept up to date every frame (`ScheduleSim::tour_buses`); the rest once a game minute.
     pub buses: TourBuses,
@@ -221,14 +221,14 @@ impl DueTrips {
 }
 
 impl std::ops::Deref for DueTrips {
-    type Target = HashMap<i64, HashSet<String>>;
+    type Target = HashMap<i64, HashSet<Arc<str>>>;
     fn deref(&self) -> &Self::Target {
         &self.dests
     }
 }
 
-impl From<HashMap<i64, HashSet<String>>> for DueTrips {
-    fn from(dests: HashMap<i64, HashSet<String>>) -> Self {
+impl From<HashMap<i64, HashSet<Arc<str>>>> for DueTrips {
+    fn from(dests: HashMap<i64, HashSet<Arc<str>>>) -> Self {
         DueTrips {
             dests,
             ..Default::default()

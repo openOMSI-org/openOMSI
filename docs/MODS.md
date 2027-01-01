@@ -28,6 +28,34 @@ The content folder is searched **before** the OMSI 2 folder. So:
 
 Archives used in place (see below) are searched as content folders too.
 
+### One folder per mod
+
+Instead of merging mods into the content folder's top-level directories, each mod can keep its
+own unpacked directory under `<content>/Mods/<mod>/` (or lowercase `<content>/mods/<mod>/`):
+
+```text
+Mods/
+  MyMap/
+    maps/
+    Sceneryobjects/
+    Splines/
+    Texture/
+```
+
+A folder containing OMSI top-level directories such as `Vehicles`, `maps`, `Sceneryobjects`, or
+`Splines` (and no lone `.bus`, `.ovh`, `.zug`, `.sco`, `.sli`, or `global.cfg` at its root) is
+mounted in place as its own content root instead of being flattened by the Mods inbox. Additional
+mod directories on other drives can be listed with repeatable `mods = <path>` lines in
+`openomsi-folders.cfg` beside the program (or with `OMSI_MOD_DIRS`, separated like `PATH`).
+
+Priority order:
+
+- Top-level lookups (maps, vehicles, shared files) search all per-mod folders first, then the
+  content folder, then the OMSI 2 folder.
+- Relative assets requested by a map, object, spline, or vehicle inside a per-mod folder search
+  that same mod folder first, then other mod folders, then the content folder, then the OMSI 2
+  folder (and finally `missing_content.txt` if absent).
+
 ## Installing a mod
 
 **Videos:** [on a PC](https://youtu.be/nVviHThnEM0) (1:26), [on iPhone and Android](https://youtu.be/MfB2Rog-xnk) (1:44).

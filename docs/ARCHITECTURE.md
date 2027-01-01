@@ -94,6 +94,7 @@ Files in, plain data out.
 | Crate | What it does |
 | --- | --- |
 | `omsi-launcher-core` | The launcher's data side: maps, buses, lines, profiles, settings, mod installs, running games |
+| `omsi-shared-company` | The player's side of a company several players run: their key, the service, the shift on the road; for the launchers and for the game's menu |
 | `omsi-launcher-api` | The page's commands, JSON in and JSON or pictures out (desktop launcher and Android's web view) |
 | `omsi-launcher-model` | The window-free model the Swift launcher uses; asks the game through `omsi_launcher_model::host::Host` |
 

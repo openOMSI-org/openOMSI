@@ -48,10 +48,94 @@ struct TroubleshootPage: View {
                 ModelTest(bus: bus).id(bus)
                 LiveLog()
             } else {
+                LastGame()
                 Problems(check: store.platform == "ios" ? nil : { bus = $0; tab = "content" })
                 if store.platform != "ios" { CacheCard() }
             }
         }
+    }
+}
+
+private struct LastGame: View {
+    @Environment(LauncherStore.self) private var store
+    @State private var game: Game?
+    @State private var read = false
+    @State private var applied: Set<String> = []
+
+    struct Game: Decodable, Sendable {
+        var at: Double
+        var findings: [Finding]
+        var report: String
+        var answered: Bool
+        var issue: String
+    }
+
+    struct Finding: Decodable, Sendable {
+        var level, text, evidence: String
+        var items: [String]
+        var fix: Fix?
+    }
+
+    struct Fix: Decodable, Sendable {
+        var key: String
+        var value: JSON
+        var label: String
+    }
+
+    var body: some View {
+        Card("Last game", actions: game.map { g in
+            AnyView(Text(verbatim: Date(timeIntervalSince1970: g.at).formatted(.relative(presentation: .named))).font(.inter(12.5)).foregroundStyle(Theme.muted))
+        }) {
+            if let game {
+                if game.findings.isEmpty { EmptyState(icon: "checkmark", text: "No known problem was found in the last game. If something went wrong, copy the report and ask for help with it.") }
+                ForEach(Array(game.findings.enumerated()), id: \.offset) { _, f in row(f) }
+                Text("No answer that helps? Open a GitHub issue: the report and the end of the log are already in it. Read it through before you send it.").font(.inter(12.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { buttons(game) }
+                    VStack(alignment: .leading, spacing: 8) { buttons(game) }
+                }
+            } else if read {
+                EmptyState(icon: "info.circle", text: "No game has left a log yet.")
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .task {
+            game = await store.ask(Game?.self, "last_game") ?? nil
+            read = true
+        }
+    }
+
+    @ViewBuilder
+    private func buttons(_ game: Game) -> some View {
+        Button {
+            copyText(game.report)
+            Platform.openURL(game.issue)
+        } label: { Label("Report on GitHub", systemImage: "arrow.up.forward.square") }
+            .buttonStyle(.launcher(game.answered ? .plain : .primary, small: true))
+        Button("Copy report") {
+            copyText(game.report)
+            store.say(String(localized: "The report is copied: paste it into a GitHub issue or a message."), error: false)
+        }.buttonStyle(.launcher(.plain, small: true))
+    }
+
+    @ViewBuilder
+    private func row(_ f: Finding) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Notice(text: f.text, kind: f.level == "error" ? .danger : f.level == "warn" ? .warn : .info)
+            ForEach(Array(f.items.enumerated()), id: \.offset) { _, x in
+                Text(verbatim: "• \(x)").font(.inter(12.5)).foregroundStyle(Theme.text2).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+            Text(verbatim: f.evidence).font(.inter(12)).foregroundStyle(Theme.muted).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            if let fix = f.fix, !applied.contains(fix.key), let value = (fix.value.string as Any?) ?? fix.value.bool {
+                Button(fix.label) {
+                    store.set(fix.key, value)
+                    applied.insert(fix.key)
+                    store.say(String(localized: "Saved. It counts from the next start of the game."), error: false)
+                }.buttonStyle(.launcher(.primary, small: true))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

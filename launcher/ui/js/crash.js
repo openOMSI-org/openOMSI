@@ -16,16 +16,20 @@ function report(c) {
   return `openOMSI ${c.version} (${c.os})\n${c.what}\n\n${c.tail}`;
 }
 
-function issueUrl(c) {
+// GitHub's sign-in page gets the address encoded once more, and fails on it from about 6000.
+const URL_ROOM = 5000;
+
+export function issueUrl(c) {
   const cut = c.tail.indexOf(`\n${c.gap}\n`);
   const [machine, end] = cut >= 0 ? [c.tail.slice(0, cut), c.tail.slice(cut + c.gap.length + 2)] : ['', c.tail];
   const about = machine ? `The computer:\n\`\`\`\n${machine}\n\`\`\`\n\n` : '';
   const body = (lines) => `openOMSI ${c.version} on ${c.os}\n\n\`\`\`\n${c.what}\n\`\`\`\n\n${about}The end of the log:\n\`\`\`\n${lines}\n\`\`\`\n`;
   const lines = end.split('\n');
-  let shown = 0;
-  while (shown < lines.length && encodeURIComponent(body(lines.slice(lines.length - shown - 1).join('\n'))).length <= 6500) shown++;
   const title = `Crash: ${Array.from(c.what).slice(0, 80).join('')}`;
-  return `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body(lines.slice(lines.length - shown).join('\n')))}`;
+  const url = (shown) => `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body(lines.slice(lines.length - shown).join('\n')))}`;
+  let shown = 0;
+  while (shown < lines.length && encodeURIComponent(url(shown + 1)).length <= URL_ROOM) shown++;
+  return url(shown);
 }
 
 async function copy(c) {
@@ -37,9 +41,11 @@ async function copy(c) {
   }
 }
 
+const canUseDx12 = (c) => c.lost && S.boot?.platform === 'windows' && S.settings?.graphics_api !== 'dx12' && /graphics adapter: .*, Vulkan/.test(c.tail);
+
 function hint(c) {
   if (c.lost) {
-    return S.boot?.platform === 'windows'
+    return canUseDx12(c)
       ? 'The graphics driver stopped the game. Updating the graphics driver usually helps; you can also let the game draw with DirectX 12 instead of Vulkan (the button below, or Settings → Graphics API).'
       : 'The graphics driver stopped the game. Updating the graphics driver usually helps; Settings → Graphics API can switch to OpenGL.';
   }
@@ -62,11 +68,12 @@ export function GameEndDialogs() {
   const c = s.crash;
   if (!c) return null;
   const close = () => set({ crash: null });
-  const dx12 = c.lost && S.boot?.platform === 'windows' && s.settings?.graphics_api !== 'dx12';
+  const dx12 = canUseDx12(c);
   const footer = html`
     ${c.silent
       ? html`<${Button} kind="ghost" icon="sliders" label="Settings" onClick=${() => set({ crash: null, page: 'settings' })} />`
       : html`<${Button} kind="ghost" icon="external" label="Report on GitHub" onClick=${() => (navigator.clipboard?.writeText(report(c)).catch(() => {}), call('open_url', { url: issueUrl(c) }).catch((e) => toast(t(e.message), 'error')))} />`}
+    <${Button} kind="ghost" label="Troubleshooting" onClick=${() => set({ crash: null, page: 'troubleshoot' })} />
     ${dx12 && html`<${Button} label="Use DirectX 12" onClick=${async () => {
       if (!(await saveSettings({ graphics_api: 'dx12' }))) return;
       close();

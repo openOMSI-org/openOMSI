@@ -7,7 +7,9 @@ use std::collections::{HashMap, HashSet};
 #[derive(Default)]
 pub(super) struct LaneClosures {
     owners: HashMap<u64, (f32, HashSet<LaneKey>)>,
-    active: HashSet<LaneKey>,
+    pub(super) active: HashSet<LaneKey>,
+    incidents: HashSet<LaneKey>,
+    pub(super) incident_gen: u64,
 }
 
 impl LaneClosures {
@@ -18,8 +20,25 @@ impl LaneClosures {
         }
     }
 
+    pub(super) fn set_incidents(
+        &mut self,
+        keys: impl IntoIterator<Item = LaneKey>,
+        generation: u64,
+    ) {
+        self.incidents.clear();
+        self.incidents.extend(keys);
+        self.incident_gen = generation;
+    }
+
+    pub(super) fn plugin_closed(&self, key: &LaneKey) -> bool {
+        self.active.contains(key)
+    }
+
     fn closed(&self, lane: &Lane) -> bool {
-        lane.kind == LaneKind::Street && lane.key.is_some_and(|k| self.active.contains(&k))
+        lane.kind == LaneKind::Street
+            && lane
+                .key
+                .is_some_and(|k| self.active.contains(&k) || self.incidents.contains(&k))
     }
 }
 
@@ -45,7 +64,7 @@ impl TrafficSim {
     }
 
     pub fn lane_closed(&self, index: usize) -> bool {
-        !self.lane_closures.active.is_empty()
+        (!self.lane_closures.active.is_empty() || !self.lane_closures.incidents.is_empty())
             && self
                 .net
                 .lanes
@@ -83,15 +102,17 @@ impl TrafficSim {
 
     pub(super) fn update_lane_closures(&mut self) {
         let closures = &mut self.lane_closures;
-        if closures.owners.is_empty() {
+        if closures.owners.is_empty() && closures.incidents.is_empty() {
             return;
         }
-        let n = closures.owners.len();
-        closures.owners.retain(|_, (until, _)| *until > self.time);
-        if n != closures.owners.len() {
-            closures.rebuild();
+        if !closures.owners.is_empty() {
+            let n = closures.owners.len();
+            closures.owners.retain(|_, (until, _)| *until > self.time);
+            if n != closures.owners.len() {
+                closures.rebuild();
+            }
         }
-        if closures.active.is_empty() {
+        if closures.active.is_empty() && closures.incidents.is_empty() {
             return;
         }
         let net = &self.net;

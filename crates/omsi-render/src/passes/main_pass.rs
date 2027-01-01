@@ -1015,12 +1015,15 @@ impl Renderer {
                 pass.set_vertex_buffer(0, cb.slice(..));
                 // in runs by picture (the standard glow, the lights' own bitmaps, the cone)
                 for &(tex, first, count, _) in scene.corona_runs.iter().filter(|r| r.3 == late) {
-                    let bg = self
+                    let picture = self
                         .lights
                         .corona_textures
                         .get(tex as usize)
-                        .and_then(|b| b.as_ref())
-                        .unwrap_or(&self.lights.corona_bind_group);
+                        .and_then(|b| b.as_ref());
+                    if picture.is_none() && corona_waits(tex, self.lights.pictures_taken.0) {
+                        continue;
+                    }
+                    let bg = picture.unwrap_or(&self.lights.corona_bind_group);
                     pass.set_bind_group(1, bg, &[]);
                     pass.draw(0..6, first..first + count);
                 }

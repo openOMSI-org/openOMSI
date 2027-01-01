@@ -38,19 +38,20 @@ host's seed and clock are enough.
 
 ## What exists today, and what does not
 
-**Exists** (`crates/omsi-sim/src/incidents.rs`, with tests): the frequency, the kinds and their
-durations, the scheduler's wait/expire logic, the cap on how many are active, turning the
-feature off mid-drive (which clears what is in front of the player), and the setting's words.
+**Exists**:
+
+* the scheduler (`crates/omsi-sim/src/incidents.rs`): frequencies, kinds and durations, wait and
+  expiry logic, active cap, turning the feature off mid-drive, and setting parsing;
+* `ai_incidents` (`off` / `low` / `medium` / `high`, default `off`) in `settings.cfg`, the in-game
+  options window and the launcher;
+* traffic integration (`crates/omsi-sim/src/ai_traffic/incidents.rs`): picks eligible street lanes
+  away from junctions, existing closures, the player and AI vehicles, closes the affected lane via
+  `lane_closures` so multi-lane traffic merges around it, stops approaching single-lane traffic
+  until expiry, and shows a road-closure barrier mesh (`omsi_scene::barriers`).
 
 **Does not exist yet**:
 
-* a place in `settings.cfg` and the options page (the frequency is in the model, not on a
-  screen);
-* the incident in the world: an object at `Incident::at`, a blocked lane, AI traffic that brakes
-  and queues behind it, the player's own bus colliding with it;
-* the sound and the HUD ("an accident ahead");
-* the choice of candidates from the loaded map, which is where the map and AI code will decide
-  what "a place an incident can be" means.
-
-The issue's milestone (v0.7) asks for a design before the code; this is that design, plus the
-part of it that is arithmetic and can be tested without a map.
+* dedicated incident props (wrecked vehicles, tow trucks, cones) beyond the shared road-closure
+  barrier mesh;
+* sound or HUD alerts ("an accident ahead");
+* multiplayer seed/clock replication of scheduled incidents.

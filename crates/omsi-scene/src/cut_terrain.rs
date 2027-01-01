@@ -536,7 +536,7 @@ impl World {
     // The textures of object types, splines and trees that are not on the GPU yet are
     // decoded here instead of on the thread that draws. A big batch (a whole map at
     // once) decodes them as it uploads instead: all at once they would not fit.
-    fn decode_wanted_textures(&self, prepared: &mut [Prepared]) {
+    pub(super) fn decode_wanted_textures(&self, prepared: &mut [Prepared]) {
         if prepared.len() <= 16 {
             for p in prepared.iter_mut() {
                 for o in p.objects.iter_mut() {
@@ -582,6 +582,8 @@ impl World {
                 .filter_map(|(name, dirs)| {
                     let dirs_ref: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
                     let path = omsi_texture::find_texture(name, &dirs_ref)?;
+                    // (kept for the thread that draws, which would look for it on the disk)
+                    self.textures.cfg(name, &dirs_ref);
                     if let Some(t) = in_flight.get(&path) {
                         return Some((path, t.clone(), false));
                     }
