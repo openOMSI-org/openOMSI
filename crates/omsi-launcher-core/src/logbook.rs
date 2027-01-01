@@ -12,6 +12,7 @@ pub struct Trip {
     pub line: String,
     pub tour: String,
     pub terminus: String,
+    pub number: usize,
     pub map: String,
     pub bus: String,
     pub metres: f64,
@@ -128,7 +129,7 @@ mod tests {
 
     #[test]
     fn a_trip_is_read_as_the_game_writes_it() {
-        let text = r#"[{"time": 1766000900, "line": "5", "tour": "1", "terminus": "Muzealna",
+        let text = r#"[{"time": 1766000900, "line": "5", "tour": "1", "number": 3, "terminus": "Muzealna",
             "map": "maps/M/global.cfg", "bus": "Vehicles/A/A.bus", "metres": 8000.0,
             "served": 18, "stops": 20, "total": 91.5, "grade": "Right on track",
             "parts": {"punctuality": 90.0, "smoothness": 85.0, "safety": 100.0,

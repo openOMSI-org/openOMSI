@@ -4,6 +4,7 @@
 
 use super::board::Duty;
 use super::firm::*;
+use super::news::{Event, Message};
 use super::*;
 use std::collections::VecDeque;
 
@@ -64,9 +65,15 @@ pub struct Shared {
     /// The last day an order was carried out on, and the Monday the office opened on.
     pub day: String,
     pub opened: String,
+    /// The newest first, as the events.
+    pub notes: Vec<Message>,
+    /// How many notes there ever were: the last one's number.
+    pub noted: u64,
+    pub events: Vec<Event>,
     done: VecDeque<String>,
 }
 
+#[derive(Default)]
 pub struct NewShared {
     pub id: String,
     pub name: String,
@@ -147,6 +154,13 @@ pub enum Act {
         member: String,
     },
     Leave,
+    /// A few words for everybody in the company.
+    Write {
+        text: String,
+    },
+    Erase {
+        note: u64,
+    },
     /// The days of the week the sender can drive.
     Free {
         days: [bool; 7],
@@ -248,6 +262,7 @@ impl Role {
             | Act::DropDuty { .. }
             | Act::StartDuty { .. }
             | Act::EndDuty { .. } => true,
+            Act::Write { .. } | Act::Erase { .. } => self != Trainee,
             Act::Service { what, .. } if what == "refuel" => true,
             Act::Service { .. } | Act::SignBus { .. } => {
                 matches!(self, Director | Dispatcher | Workshop)
@@ -289,6 +304,55 @@ impl Shared {
         })
     }
 
+    /// What a file of the company holds: everything it owns and owes, and none of its members.
+    pub fn to_file(&self, by: &str) -> Result<Shared> {
+        if self.member(by).is_none_or(|m| m.role != Role::Director) {
+            bail!("Your role does not allow this");
+        }
+        let mut firm = self.firm.clone();
+        // (they come with the next week's office)
+        (firm.market, firm.applicants) = Default::default();
+        (firm.offers, firm.tenders) = Default::default();
+        let mut ledger = self.ledger.clone();
+        for e in &mut ledger {
+            e.by.clear();
+        }
+        Ok(Shared {
+            schema: SCHEMA,
+            name: self.name.clone(),
+            firm,
+            money: self.money,
+            difficulty: self.difficulty,
+            records: self.records.clone(),
+            ledger,
+            ..Default::default()
+        })
+    }
+
+    /// A company goes on from its file, as a new one whose only member is `n.founder`. Its name
+    /// and its depots are the file's.
+    pub fn from_file(file: Shared, n: NewShared, today: &str, seed: u64) -> Result<Shared> {
+        if file.schema > SCHEMA {
+            bail!("This file is from a newer openOMSI");
+        }
+        let depot = file.firm.depots.first().map(|d| d.name.clone());
+        let new = NewShared {
+            name: file.name,
+            depot: depot.unwrap_or_default(),
+            ..n
+        };
+        let mut s = Shared::found(new, today, seed)?;
+        let (company, mut firm) = (s.firm.company.clone(), file.firm);
+        firm.company.clone_from(&company);
+        s.ledger = file.ledger;
+        for e in &mut s.ledger {
+            e.company.clone_from(&company);
+        }
+        (s.firm, s.money, s.records) = (firm, file.money, file.records);
+        s.difficulty = file.difficulty;
+        Ok(s)
+    }
+
     /// The company as one of its members may see it.
     pub fn seen_by(&self, id: &str, today: &str) -> Result<Shared> {
         let Some(me) = self.member(id) else {
@@ -298,6 +362,7 @@ impl Shared {
         s.seed = 0;
         if let Some(now) = day::number(today) {
             s.turn_board(now);
+            s.clear_news(now);
         }
         s.hide_wear(id);
         s.done.clear();
@@ -311,6 +376,11 @@ impl Shared {
             s.waiting.clear();
         }
         Ok(s)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn orders_done(&self) -> usize {
+        self.done.len()
     }
 
     pub fn member(&self, id: &str) -> Option<&Member> {
@@ -345,9 +415,14 @@ impl Shared {
             _ => {}
         }
         self.catch_up(today)?;
+        let event = self.event_of(by, today, &order.act);
         self.carry_out(by, today, &order.act)?;
+        if let Some(e) = event {
+            self.remember(e, &order.act);
+        }
         self.clear_board();
         self.clear_records();
+        self.clear_news(day::number(today).unwrap_or_default());
         self.done.push_back(key);
         if self.done.len() > DONE_MAX {
             self.done.pop_front();
@@ -386,6 +461,8 @@ impl Shared {
                 Ok(())
             }
             Act::Leave => self.leave(by),
+            Act::Write { text } => self.write_note(by, today, text),
+            Act::Erase { note } => self.delete_note(by, *note),
             Act::Free { days } => {
                 for m in self.members.iter_mut().filter(|m| m.id == by) {
                     m.free = *days;
@@ -613,6 +690,41 @@ mod tests {
             invitation: invitation.into(),
         };
         send(s, who, "join", act)
+    }
+
+    #[test]
+    fn a_company_goes_on_from_its_file_without_its_members() {
+        let mut s = company();
+        join(&mut s, "bob", "come-and-drive").unwrap();
+        let lot = "lot1".to_string();
+        send(&mut s, "ann", "buy", Act::BuyBus { lot }).unwrap();
+        assert!(s.to_file("bob").is_err(), "a trainee");
+        let file = s.to_file("ann").unwrap();
+        let text = serde_json::to_string(&file).unwrap();
+        for of_members in ["ann", "Ann", "bob", "come-and-drive"] {
+            assert!(!text.contains(of_members), "{of_members} in {text}");
+        }
+        let new = NewShared {
+            id: "other".into(),
+            founder: "cem".into(),
+            player: "Cem".into(),
+            ..Default::default()
+        };
+        let now = Shared::from_file(file, new, "2027-02-01", 8).unwrap();
+        assert_eq!((now.name.as_str(), now.money), ("Town buses", s.money));
+        assert_eq!(now.firm.buses, s.firm.buses);
+        assert_eq!(now.firm.company, "other");
+        assert_eq!(
+            (now.members.len(), now.members[0].role),
+            (1, Role::Director)
+        );
+        assert_eq!((now.seed, now.opened.as_str()), (8, ""));
+        assert!(now.ledger.iter().all(|e| e.company == "other"));
+        let newer = Shared {
+            schema: SCHEMA + 1,
+            ..now
+        };
+        assert!(Shared::from_file(newer, NewShared::default(), DAY, 1).is_err());
     }
 
     #[test]

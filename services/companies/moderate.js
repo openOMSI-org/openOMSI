@@ -2,12 +2,17 @@
 
 import { Refused, sha256 } from "./logic.js";
 
-/** `member`, `bus` or `duty` stands for one in it, neither for the company itself. Null: nothing is left of the company. */
-export function moderate(company, { do: what, member, bus, duty }, number) {
+/** `member`, `bus`, `duty` or `note` stands for one in it, neither for the company itself. Null: nothing is left of the company. */
+export function moderate(company, { do: what, member, bus, duty, note }, number) {
   const person = [...company.members, ...company.waiting].find((m) => m.id === member);
   if (member !== undefined && !person) throw new Refused(404, "This person is not in the company");
   const coach = company.firm.buses?.find((b) => b.id === bus), record = Object.hasOwn(company.records ?? {}, bus) && company.records[bus];
   if (bus !== undefined && (person || what !== "rename" || !(coach || record))) throw new Refused(404, "This bus is not in the company");
+  if (note !== undefined) {
+    if (person || bus !== undefined || duty !== undefined || what !== "remove" || !company.notes?.some((n) => n.id === note)) throw new Refused(404, "This message is not in the company");
+    company.notes = company.notes.filter((n) => n.id !== note);
+    return company;
+  }
   if (duty !== undefined) {
     if (person || bus !== undefined || what !== "remove" || !company.board.some((d) => d.id === duty)) throw new Refused(404, "This shift is not on the board");
     company.board = company.board.filter((d) => d.id !== duty);

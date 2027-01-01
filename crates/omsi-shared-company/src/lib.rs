@@ -16,6 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 mod duties;
 pub mod game;
+mod notices;
 pub mod room;
 
 type Answer = Result<Value, String>;
@@ -25,6 +26,8 @@ const ONLINE: bool = false;
 const NO_SERVICE: &str = "The company service does not answer. Try again later.";
 const TRIES: u32 = 3;
 const LONGEST_ANSWER: u64 = 4 << 20;
+const FILE_MAX: u64 = 2 << 20;
+const SAVED: &str = "omsishared";
 
 #[derive(Serialize, Deserialize)]
 struct Key {
@@ -82,6 +85,13 @@ fn run(what: &str, args: &Value, token: fn() -> Option<String>) -> Answer {
             "player": arg::<String>(args, "player")?,
             "currency": args["currency"],
         })),
+        "notices" => me.notices(),
+        "seen" => me.seen(&arg::<String>(args, "id")?),
+        "save" => me.save(&arg::<String>(args, "id")?, &arg::<String>(args, "folder")?),
+        "restore" => {
+            let path = arg::<String>(args, "path")?;
+            me.found(&json!({ "file": file_at(Path::new(&path))?, "player": arg::<String>(args, "player")? }))
+        }
         "join" => me.join(
             &arg::<String>(args, "invitation")?,
             &arg::<String>(args, "player")?,
@@ -143,6 +153,19 @@ impl Player<'_> {
             return Ok(chosen.unwrap_or(told));
         }
         Ok(told)
+    }
+
+    /// The company as a file of its own in `folder`; the file's path.
+    fn save(&self, id: &str, folder: &str) -> Answer {
+        if !is_number(id) {
+            return Err("This is not an invitation to a company".into());
+        }
+        let told = done(self.post(&format!("/v1/companies/{id}"), &json!({ "save": true }))?)?;
+        let known = joined(self.dir)?.into_iter().find(|j| j.id == id);
+        let name = known.map(|j| j.name).unwrap_or_default();
+        let path = core::company::free_file(Path::new(folder), &name, SAVED);
+        save(&path, &told["file"])?;
+        Ok(json!(path.display().to_string()))
     }
 
     /// What concerns the player and their devices, not one company.
@@ -266,6 +289,17 @@ fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |t| t.as_millis() as u64)
+}
+
+fn file_at(path: &Path) -> Answer {
+    const NOT_ONE: &str = "This file is not a saved company, or it was changed.";
+    let mut text = String::new();
+    let file = std::fs::File::open(path).map_err(err)?;
+    let read = file.take(FILE_MAX + 1).read_to_string(&mut text);
+    if read.is_err() || text.len() as u64 > FILE_MAX {
+        return Err(NOT_ONE.into());
+    }
+    serde_json::from_str(&text).map_err(|_| NOT_ONE.into())
 }
 
 /// What the player sees in the list of their devices.

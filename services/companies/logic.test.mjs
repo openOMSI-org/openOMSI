@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { CLOCK_MS, Counts, Refused, companyId, newSeed, rulesOf, signedText, whoAsks } from "./logic.js";
+import { CLOCK_MS, Counts, Refused, companyId, newSeed, rulesOf, sealed, signedText, unsealed, whoAsks } from "./logic.js";
 
 const NOW = 1.8e12, PATH = "/v1/companies";
 const text = (b) => Buffer.from(b).toString("base64url");
@@ -37,6 +37,15 @@ test("the same founding request names the same company, another player's another
   assert.equal(await companyId("ann", nonce), await companyId("ann", nonce));
   assert.notEqual(await companyId("ann", nonce), await companyId("bob", nonce));
   await assert.rejects(companyId("ann", "short"), /number/);
+});
+
+test("only a file of this service is read back, and only as it was written", async () => {
+  const file = await sealed("secret", "first", { name: "Bus" }, 0);
+  assert.deepEqual(await unsealed("secret", file), { from: "first", day: "1970-01-01", company: { name: "Bus" } });
+  for (const bad of [null, {}, "x", { ...file, saved: file.saved + " " }, { ...file, seal: "AAAA" }, { ...file, saved: 7 }]) await assert.rejects(unsealed("secret", bad), /changed/);
+  await assert.rejects(unsealed("another", file), /changed/);
+  await assert.rejects(unsealed(undefined, file), /moment/);
+  await assert.rejects(sealed("", "first", {}, 0), /moment/);
 });
 
 test("a seed is exact as a JSON number and longer than 32 bits", () => {

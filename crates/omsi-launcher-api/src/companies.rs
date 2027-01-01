@@ -97,30 +97,7 @@ fn company_export(id: String, folder: String) -> Answer {
     let s = core::company::load().map_err(err)?;
     let c = s.get(&id).ok_or_else(|| err(no_company()))?;
     let text = c.export().map_err(err)?;
-    let stem: String = c
-        .name
-        .chars()
-        .map(|ch| {
-            if ch.is_alphanumeric() || ch == '-' || ch == '_' {
-                ch
-            } else {
-                '_'
-            }
-        })
-        .take(40)
-        .collect();
-    let stem = if stem.trim_matches('_').is_empty() {
-        "company".to_string()
-    } else {
-        stem
-    };
-    let dir = Path::new(&folder);
-    let mut path = dir.join(format!("{stem}.omsicompany"));
-    let mut n = 1;
-    while path.exists() {
-        n += 1;
-        path = dir.join(format!("{stem} ({n}).omsicompany"));
-    }
+    let path = core::company::free_file(Path::new(&folder), &c.name, "omsicompany");
     std::fs::write(&path, text).map_err(err)?;
     Ok(json!(path.to_string_lossy()))
 }

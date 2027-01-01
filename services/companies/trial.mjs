@@ -25,7 +25,7 @@ const company = {
   modulesRules: [{ type: "ESModule", include: ["**/*.js"] }, { type: "CompiledWasm", include: ["**/*.wasm"] }],
   compatibilityDate: "2026-08-01",
   durableObjects: { COMPANY: { className: "Company", useSQLite: true }, DOOR: { className: "Door", useSQLite: true }, PLAYERS: { className: "Everybody", useSQLite: true }, FRIENDS: { className: "Book", scriptName: "openomsi-friends" } },
-  bindings: { MODERATE_TOKEN: "only-here" },
+  bindings: { MODERATE_TOKEN: "only-here", SAVE_KEY: "only-here-too" },
   ratelimits: { LIMIT: { namespace_id: "5744", simple: { limit: 1000, period: 60 } } },
 };
 const open = () => new Miniflare({
@@ -123,7 +123,21 @@ for (let n = 0; n < 100; n++) {
 ms.sort((a, b) => a - b);
 console.log(`100 orders: middle ${ms[50].toFixed(1)} ms, worst ${ms[99].toFixed(1)} ms; rules ${statSync(new URL("rules.wasm", import.meta.url)).size} bytes`);
 
-for (let n = 1; n < 5; n++) assert.equal((await ann.send("/v1/companies", { ...new_, nonce: `another-company-${n}` })).status, n < 4 ? 200 : 429, "five a day");
+assert.match((await bob.send(at, { save: true })).error, /role/, "a director saves, a trainee does not");
+const { file } = await ann.send(at, { save: true });
+const again = (who, body) => who.send("/v1/companies", { nonce: "from-the-file-00", player: "Cid", file, ...body });
+assert.match((await again(cid, { file: { ...file, saved: file.saved.replace('"money":', '"money":9') } })).error, /changed/);
+const back = await again(cid);
+assert.deepEqual([back.status, back.company.money, back.company.members.length], [200, (await ann.send(at, {})).company.money, 1]);
+assert.equal((await again(cid)).id, back.id, "asked twice, there once");
+
+const judge = async (order, token = "only-here") => {
+  const r = await service.dispatchFetch("http://x/v1/moderate", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ company: founded.id, ...order }) });
+  return { status: r.status, ...(await r.json()) };
+};
+assert.deepEqual(await judge({ do: "close", company: back.id }), { status: 200, closed: true });
+assert.deepEqual([(await again(ann, { nonce: "closed-for-good-1" })).status], [410], "what was closed does not come back from a file");
+assert.equal((await ann.send("/v1/companies", { ...new_, nonce: "another-company-1" })).status, 429, "five a day");
 await service.dispose();
 service = open();
 assert.equal((await bob.send("/v1/companies", { ...new_, nonce: "after-the-restart" })).status, 429, "still counted after a restart");
@@ -134,10 +148,6 @@ assert.equal((await cid.send(at, {})).waiting, true);
 await ann.order(at, { do: "refuse_all" });
 assert.equal((await cid.send(at, {})).gone, true, "refused");
 assert.equal((await bob.order(at, { do: "join", name: "Bob", invitation: "come-and-drive" })).waiting, true, "excluded: they can only ask");
-const judge = async (order, token = "only-here") => {
-  const r = await service.dispatchFetch("http://x/v1/moderate", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ company: founded.id, ...order }) });
-  return { status: r.status, ...(await r.json()) };
-};
 assert.equal((await judge({ do: "look" }, "guessed")).status, 401);
 assert.equal((await judge({ do: "look" })).name, "Town buses");
 assert.equal((await judge({ do: "remove", member: "" })).status, 404, "an empty word removes nobody");

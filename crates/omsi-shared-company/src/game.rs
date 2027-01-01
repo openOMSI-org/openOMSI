@@ -55,6 +55,7 @@ pub(super) struct Seen {
     pub(super) on: Option<(String, usize)>,
     /// What a shift can be driven with: the company's number, the bus's and what it is called.
     pub(super) buses: Vec<(String, String, String)>,
+    pub(super) new: Vec<notices::Notice>,
     pub(super) wrong: Option<String>,
 }
 
@@ -82,6 +83,11 @@ pub struct Shifts {
     turned: bool,
     /// The player is at their depot: every shift starts with one of the company's buses.
     depot: bool,
+}
+
+/// Whether a bus of the player's depot is a company's, there for a shift.
+pub fn is_lent(bus: &str) -> bool {
+    (bus.split_once('-')).is_some_and(|(id, duty)| is_number(id) && duty.starts_with("duty"))
 }
 
 /// Whether the player is in a company at all.
@@ -237,6 +243,11 @@ impl Shifts {
             }
         };
         let mut rows: Vec<Row> = self.wrong.iter().map(|e| note(e)).collect();
+        rows.extend(self.seen.new.iter().map(|n| Row {
+            name: n.told(tr),
+            detail: n.name.clone(),
+            button: None,
+        }));
         rows.extend(self.paid.as_ref().map(|n| Row {
             name: tr("The company paid you {pay}", &[("{pay}", n)]),
             ..Default::default()
@@ -318,7 +329,7 @@ pub fn career_shift(tr: Fill, time: impl Fn(f64) -> String) -> Option<String> {
 fn drive_of(told: &Value, duty: &str) -> Result<Drive, String> {
     let d = board_of(told).into_iter().find(|d| d.id == duty);
     let s = d.ok_or("This trip is not there any more")?.shift;
-    let done = told["driven"].as_u64().unwrap_or(0) as usize;
+    let done = told["next"].as_u64().unwrap_or(0) as usize;
     let done = done.min((s.trips as usize).saturating_sub(1));
     Ok(Drive {
         trip: (s.first + done).saturating_sub(1),
@@ -472,6 +483,7 @@ impl Player<'_> {
         for id in ids {
             match self.ask(&id, None) {
                 Ok(told) => {
+                    seen.new.extend(notices::of(self.dir, &id, &told, false)?);
                     let name = told["company"]["name"].as_str().unwrap_or_default();
                     let mine = board_of(&told)
                         .into_iter()
@@ -622,10 +634,10 @@ mod tests {
 
     #[test]
     fn a_shift_goes_on_after_the_trips_that_are_done() {
-        let told = |driven: usize| {
+        let told = |next: usize| {
             json!({
                 "company": { "board": [duty("a", "m")] },
-                "driven": driven,
+                "next": next,
                 "drive_on": "2006-12-31",
             })
         };

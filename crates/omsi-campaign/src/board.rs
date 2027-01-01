@@ -38,6 +38,8 @@ pub struct Duty {
     pub fee: i64,
     /// How many of its trips were driven, how far and how well.
     pub trips: u32,
+    /// Which ones, counted from 0. Empty on a duty from before this was kept: its first ones.
+    pub driven: Vec<usize>,
     pub metres: f64,
     pub mark: f64,
     /// What the driver got.
@@ -54,17 +56,22 @@ impl Duty {
     fn meets(&self, date: &str, s: &Shift) -> bool {
         let own = &self.shift;
         let end = |first: usize, trips: u32| first.saturating_add(trips as usize);
+        let asked = |n: usize| (s.first..end(s.first, s.trips)).contains(&n);
         // (what was left undriven is free again)
         let held = match self.state {
-            DutyState::Done => self.trips,
-            _ => own.trips,
+            DutyState::Done if !self.driven.is_empty() => {
+                self.driven.iter().any(|k| asked(own.first + k))
+            }
+            DutyState::Done => {
+                own.first < end(s.first, s.trips) && s.first < end(own.first, self.trips)
+            }
+            _ => own.first < end(s.first, s.trips) && s.first < end(own.first, own.trips),
         };
         self.state != DutyState::Missed
             && self.date == date
             && line_key(&own.map, &own.line) == line_key(&s.map, &s.line)
             && own.tour == s.tour
-            && own.first < end(s.first, s.trips)
-            && s.first < end(own.first, held)
+            && held
     }
 }
 
@@ -229,17 +236,23 @@ impl Shared {
         trips: &[Driven],
     ) -> Result<()> {
         let k = self.own_duty(by, id)?;
-        if trips.is_empty() || self.board[k].state != DutyState::Driving {
+        let shift = self.board[k].shift.clone();
+        let places = shift.places(trips.iter().map(|t| t.number));
+        let counted: Vec<(usize, &Driven)> = places
+            .into_iter()
+            .zip(trips)
+            .filter_map(|(k, t)| Some((k?, t)))
+            .collect();
+        if counted.is_empty() || self.board[k].state != DutyState::Driving {
             bail!("No trip was driven");
         }
-        let shift = self.board[k].shift.clone();
         let part = |m: Option<f64>| m.map(|m| sound(m, 100.0));
-        let driven: Vec<Driven> = trips
+        let driven: Vec<Driven> = counted
             .iter()
-            .take(shift.trips as usize)
-            .map(|t| Driven {
+            .map(|(k, t)| Driven {
                 time: t.time,
                 terminus: short(&t.terminus),
+                number: shift.first + k,
                 metres: sound(t.metres, 200_000.0),
                 served: t.served.max(0),
                 stops: t.stops.max(0),
@@ -280,6 +293,7 @@ impl Shared {
         let d = &mut self.board[k];
         (d.state, d.pay) = (DutyState::Done, pay);
         d.trips = active.trips.len() as u32;
+        d.driven = counted.iter().map(|(k, _)| *k).collect();
         d.metres = active.trips.iter().map(|t| t.metres).sum();
         d.mark = active.trips.iter().map(|t| t.mark).sum::<f64>() / f64::from(d.trips);
         Ok(())
@@ -563,6 +577,51 @@ mod tests {
         end(&mut s, "bob", &[80.0]).unwrap();
         assert!(take(&mut s, "cem", "cem", shift(1, 1)).is_err());
         take(&mut s, "cem", "cem", shift(2, 2)).unwrap();
+    }
+
+    #[test]
+    fn a_trip_left_out_is_free_and_one_driven_is_not() {
+        let mut s = company();
+        take(&mut s, "bob", "bob", shift(4, 3)).unwrap();
+        let duty = s.board[0].id.clone();
+        let bus = String::new();
+        send(
+            &mut s,
+            "bob",
+            DAY,
+            Act::StartDuty {
+                duty: duty.clone(),
+                bus,
+            },
+        )
+        .unwrap();
+        // (the last two of trips 4 to 6, one of them twice, and one of another shift)
+        let trips = [5, 6, 6, 9].map(|number| Driven {
+            number,
+            total: 100.0,
+            ..Default::default()
+        });
+        let (trips, wear) = (trips.to_vec(), Vec::new());
+        send(&mut s, "bob", DAY, Act::EndDuty { duty, trips, wear }).unwrap();
+        assert_eq!((s.board[0].trips, &s.board[0].driven[..]), (2, &[1, 2][..]));
+        assert_eq!(s.members[1].trips, 2);
+        for driven in [shift(5, 1), shift(6, 1), shift(4, 2)] {
+            assert!(take(&mut s, "cem", "cem", driven).is_err());
+        }
+        take(&mut s, "cem", "cem", shift(4, 1)).unwrap();
+    }
+
+    #[test]
+    fn a_duty_from_before_its_trips_were_kept_holds_the_first_ones() {
+        let old = Duty {
+            date: DAY.into(),
+            state: DutyState::Done,
+            trips: 2,
+            shift: shift(1, 3),
+            ..Default::default()
+        };
+        assert!(!is_free(std::slice::from_ref(&old), DAY, &shift(2, 1)));
+        assert!(is_free(&[old], DAY, &shift(3, 1)));
     }
 
     #[test]

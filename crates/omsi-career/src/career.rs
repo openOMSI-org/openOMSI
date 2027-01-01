@@ -525,6 +525,7 @@ impl Career {
             "line": line,
             "tour": tour,
             "terminus": trip.terminus,
+            "number": trip.number,
             "bus": bus,
             "metres": trip.km.unwrap_or(0.0) * 1000.0,
             "served": trip.served.0,
@@ -1058,6 +1059,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("omsi_logbook_{}", std::process::id()));
         let trip = |tally, punctuality| TripSummary {
             terminus: "Muzealna".into(),
+            number: 12,
             km: Some(8.0),
             served: (10, 10),
             punctuality,
@@ -1093,7 +1095,7 @@ mod tests {
         assert_eq!(
             first,
             serde_json::json!({
-                "time": null, "line": "5", "tour": "1", "terminus": "Muzealna",
+                "time": null, "line": "5", "tour": "1", "terminus": "Muzealna", "number": 12,
                 "map": "maps/M/global.cfg", "bus": "Vehicles/A/A.bus",
                 "metres": 8000.0, "served": 10, "stops": 10,
                 "total": 100.0, "grade": "First class",

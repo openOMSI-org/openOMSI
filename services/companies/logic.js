@@ -3,6 +3,7 @@
 export const CLOCK_MS = 5 * 60 * 1000; // a request signed longer ago, or in the future, is refused
 export const KEEP_MS = 365 * 24 * 3600 * 1000; // a company nobody opened for this long is deleted
 export const MAX_BODY = 256 * 1024; // the lines of a big map
+export const MAX_FILE = 2 * 1024 * 1024; // a company from its file; the service keeps no bigger one
 
 export class Refused extends Error {
   // `gone`: the company is no longer there for who asks.
@@ -43,6 +44,25 @@ export const companyId = async (by, nonce) => {
   if (typeof nonce !== "string" || !/^[\w-]{16,64}$/.test(nonce)) throw new Refused(400, "The order has no number");
   return (await sha256(`${by}|${nonce}`)).slice(0, 32);
 };
+
+const sealKey = (secret) => crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+
+// A company as a file: only what this service wrote itself is ever read back.
+// `from` is the company it was first saved from, so that one closed for what it is does not come back.
+export async function sealed(secret, from, company, now) {
+  if (!secret) throw new Refused(503, "Companies cannot be saved at the moment.");
+  const saved = JSON.stringify({ from, day: dayOf(now), company });
+  const seal = await crypto.subtle.sign("HMAC", await sealKey(secret), new TextEncoder().encode(saved));
+  return { format: "openomsi-shared-company", saved, seal: encode(new Uint8Array(seal)) };
+}
+
+export async function unsealed(secret, file) {
+  if (!secret) throw new Refused(503, "Companies cannot be saved at the moment.");
+  const seal = decode(file?.seal, 32);
+  const good = seal && typeof file.saved === "string" && (await crypto.subtle.verify("HMAC", await sealKey(secret), seal, new TextEncoder().encode(file.saved)));
+  if (!good) throw new Refused(400, "This file is not a saved company, or it was changed.");
+  return JSON.parse(file.saved);
+}
 
 // The same letters can be written in several ways that look alike (an accent of its own, wide letters).
 export const oneSpelling = (name) => (typeof name === "string" ? name.normalize("NFKC") : name);

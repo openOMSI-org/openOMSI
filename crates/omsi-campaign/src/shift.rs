@@ -62,6 +62,8 @@ pub struct Trip {
     pub line: String,
     pub tour: String,
     pub terminus: String,
+    /// Its place in the tour, from 1; 0 when the game did not say.
+    pub number: usize,
     pub metres: f64,
     pub served: i32,
     pub stops: i32,
@@ -69,11 +71,17 @@ pub struct Trip {
     pub marks: Marks,
 }
 
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[serde(default)]
 pub struct Driven {
     pub time: u64,
     pub terminus: String,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub number: usize,
     pub metres: f64,
     pub served: i32,
     pub stops: i32,
@@ -189,6 +197,24 @@ impl Shift {
         own.sort_by_key(|t| t.time);
         own
     }
+
+    /// Which trips of it `trips` are, counted from 0, each once: with the number the game gave
+    /// it, else the next one.
+    pub fn places(&self, trips: impl IntoIterator<Item = usize>) -> Vec<Option<usize>> {
+        let mut had = Vec::new();
+        let place = |number: usize| {
+            let k = match number.checked_sub(self.first) {
+                _ if number == 0 => (0..).find(|k| !had.contains(k))?,
+                k => k?,
+            };
+            let new = k < self.trips as usize && !had.contains(&k);
+            new.then(|| {
+                had.push(k);
+                k
+            })
+        };
+        trips.into_iter().map(place).collect()
+    }
 }
 
 impl Campaign {
@@ -257,6 +283,7 @@ impl Campaign {
             a.trips.push(Driven {
                 time: t.time,
                 terminus: t.terminus.clone(),
+                number: t.number,
                 metres: t.metres.max(0.0),
                 served: t.served,
                 stops: t.stops,
