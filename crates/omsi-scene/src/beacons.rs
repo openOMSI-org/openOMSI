@@ -5,7 +5,9 @@ use glam::{DVec3, Vec3};
 use omsi_render::{Corona, PointLight};
 use omsi_sim::{VehicleInstance, VehicleType};
 
-const BLUE: [f32; 3] = [0.03, 0.12, 1.0];
+const BLUE: [f32; 3] = [0.04, 0.16, 1.0];
+/// The middle of a flash, seen against a bright sky.
+const CORE: [f32; 3] = [0.45, 0.65, 1.0];
 /// Turns of a lamp's mirror in a second.
 const TURNS: f32 = 2.0;
 /// A car whose own blue lights shone this lately (s) has them on: they flash too.
@@ -53,7 +55,8 @@ fn lamps(ty: &VehicleType) -> Vec<Vec3> {
         name.contains("blaulicht") || name.contains("bluelight") || name.contains("gyro")
     });
     if let Some((_, (lo, hi))) = mesh.filter(|(_, (lo, hi))| hi.z > lo.z) {
-        return vec![(*lo + *hi) * 0.5];
+        // (the lamp is the top of it, over its mount)
+        return vec![((*lo + *hi) * 0.5).with_z(hi.z - 0.08)];
     }
     [-0.4, 0.4]
         .map(|side| Vec3::new(x + side, y, roof + 0.05))
@@ -63,7 +66,7 @@ fn lamps(ty: &VehicleType) -> Vec<Vec3> {
 /// How bright lamp `k` is at `time`: a turning mirror's flash, two lamps in turns.
 fn flash(time: f32, k: usize) -> f32 {
     let turn = (time * TURNS + 0.5 * k as f32).fract();
-    (std::f32::consts::TAU * turn).cos().max(0.0).powi(4)
+    (std::f32::consts::TAU * turn).cos().max(0.0).powi(2)
 }
 
 impl Beacons {
@@ -95,22 +98,26 @@ impl Beacons {
             }
             if !(0.0..OWN_DARK).contains(&(time - car.own_seen)) {
                 let lit = |k| flash(time, k);
-                coronas.extend(lamps.iter().enumerate().map(|(k, position)| Corona {
-                    position: *position,
-                    size: 0.35,
-                    color: BLUE,
-                    brightness: 2.0 * lit(k),
-                    z_offset: 0.3,
-                    vehicle_lamp: true,
-                    ..Default::default()
-                }));
+                for (k, position) in lamps.iter().enumerate() {
+                    for (size, color) in [(0.9, BLUE), (0.3, CORE)] {
+                        coronas.push(Corona {
+                            position: *position,
+                            size,
+                            color,
+                            brightness: 1.5 * lit(k),
+                            z_offset: 0.3,
+                            vehicle_lamp: true,
+                            ..Default::default()
+                        });
+                    }
+                }
                 if night > DARK {
                     let middle = lamps.iter().sum::<DVec3>() / lamps.len() as f64;
                     lights.push(PointLight {
                         position: middle + DVec3::Z * 0.4,
-                        radius: 25.0,
+                        radius: 18.0,
                         color: BLUE,
-                        intensity: 3.0 * (0..lamps.len()).map(lit).fold(0.0, f32::max),
+                        intensity: 0.8 * (0..lamps.len()).map(lit).fold(0.0, f32::max),
                         flash: true,
                         ..Default::default()
                     });

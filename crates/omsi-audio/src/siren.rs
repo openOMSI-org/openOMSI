@@ -6,8 +6,8 @@ use glam::Vec3;
 use std::sync::{Arc, OnceLock};
 
 /// How loud it is at most, within `RANGE` metres: under a car's horn (`recorded::horn`).
-const VOLUME: f32 = 0.35;
-const RANGE: f32 = 20.0;
+const VOLUME: f32 = 0.3;
+const RANGE: f32 = 45.0;
 /// As far as the traffic's sounds go (m), fading out over the last `FADE`.
 const HEARD: f32 = 250.0;
 const FADE: f32 = 150.0;
@@ -173,8 +173,8 @@ mod tests {
         };
         let near = at(&mut s, 20.0, false, 1.0).unwrap();
         assert!((near - VOLUME).abs() < 1e-3, "{near}");
-        assert!(at(&mut s, 100.0, false, 1.0).unwrap() < near * 0.21);
-        assert!(at(&mut s, 200.0, false, 1.0).unwrap() < near * 0.04);
+        assert!(at(&mut s, 100.0, false, 1.0).unwrap() < near * 0.46);
+        assert!(at(&mut s, 200.0, false, 1.0).unwrap() < near * 0.08);
         let half = at(&mut s, 20.0, false, 0.5).unwrap();
         assert!((half - near * 0.5).abs() < 1e-3, "the traffic's volume");
         assert_eq!(s.voices.len(), 1);

@@ -71,7 +71,7 @@ fn they_flash_in_turns_and_light_the_street_at_night_only() {
             0.0,
         );
         assert!(lights.is_empty(), "by day");
-        let on = |k: usize| coronas[k].brightness > 1.0;
+        let on = |k: usize| coronas[2 * k].brightness > 1.0;
         assert!(!(on(0) && on(1)));
         left += on(0) as u32;
         right += on(1) as u32;
@@ -101,5 +101,5 @@ fn a_car_whose_own_blue_lights_shine_gets_none() {
     };
     assert_eq!(shown(10.0, 1.0), 0);
     assert_eq!(shown(10.5, 0.0), 0, "its own are between two flashes");
-    assert_eq!(shown(11.5, 0.0), 1, "they went out");
+    assert_eq!(shown(11.5, 0.0), 2, "they went out");
 }
