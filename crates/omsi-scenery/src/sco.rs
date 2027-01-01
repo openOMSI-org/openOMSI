@@ -847,7 +847,7 @@ mod tests {
         let read = |text: &str, reach: &str| {
             let sco = format!("[openomsi_use]\n{text}\n{reach}\nshifts\n[mesh]\na.o3d\n");
             let o = SceneryObject::parse(&CfgFile::from_str("objects/x.sco", &sco));
-            assert_eq!(o.meshes.len(), 1);
+            assert_eq!(o.model.meshes.len(), 1);
             o.scripts.usable.unwrap()
         };
         let board = read("See your shifts", "1.5");

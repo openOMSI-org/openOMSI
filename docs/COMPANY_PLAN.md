@@ -247,6 +247,8 @@ are still told by whoever keeps the company (`omsi_campaign::Office`).
 - [ ] A trip driven on a dedicated server is **witnessed**: the server checks time, stops and distance itself.
       Any other trip counts as **declared**: paid if the company allows it, never in a public ranking.
 - [ ] The company chooses its clock: one for all, or free.
+- [ ] After the first version: *I have 20 minutes*. One button finds a free trip that fits the time, the maps and the
+      buses installed here and the buses at home, and says where it ends.
 
 *Done when* the evening above works from step 3 to step 6 without the shared bus and the depot.
 The players still meet in a session that one of them hosts, as today.
@@ -275,6 +277,12 @@ The players still meet in a session that one of them hosts, as today.
 - [ ] Bus not installed: the table above. So far such buses are named and not offered; who made them is not told yet.
 - [x] Wash, repair, inspection: paid by the company, for the workshop and who plans. Everybody may refuel, which costs
       nothing more, as the company pays the fuel by the kilometre. The next driver's game does the work to the bus.
+- [ ] After the first version: **the bus's logbook**. A driver leaves a note ("rear door sticks now and then"), the
+      workshop writes what it did about it, and the next driver reads both when they take the bus.
+- [ ] After the first version: **relief at the terminus**. A colleague in the room takes the bus over for the trips
+      that are left, with its fuel, faults and real delay. The first driver keeps it until the other has accepted; the
+      service hands it over in one order, so that the bus has one driver and each trip is paid once. To be tried
+      with either of them losing the connection in the middle of it. It needs to be known which trips were driven (stage 3).
 
 *Done when* two members drive the same bus one after the other and the second finds what the first left.
 
@@ -308,6 +316,11 @@ Pick by what players ask for. Each is small once stages 1 to 5 stand.
 - [ ] Speed cameras and red lights that count in the pay, for everybody alike.
 - [ ] Hired drivers seen on the road, in the company's buses, on trips no member took.
 - [ ] Company mailbox, notes on staff, live map of colleagues.
+- [ ] On that map, for the dispatcher: the gaps between the buses of a line. When two run close together and the next
+      is far behind, hold the second at the terminus; its driver is told in the game.
+- [ ] A spare bus: when one breaks down, the dispatcher moves its shifts to another that fits, in one go. Shifts would
+      have to name their bus beforehand; today it is chosen on setting out.
+- [ ] Works that take time, with the hour the bus is back and the shifts in its way. Today they are done at once.
 - [ ] The same company tools for the solo career where they make sense.
 
 ### 9. Public companies
