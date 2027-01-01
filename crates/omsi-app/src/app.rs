@@ -343,7 +343,7 @@ impl App {
         }
         let instance = std::thread::Builder::new()
             .name("graphics adapter discovery".into())
-            .spawn(crate::startup::graphics_instance)
+            .spawn(crate::startup::window_instance)
             .ok();
         self.gfx.bootstrap = Some(WindowBootstrap {
             instance,
@@ -361,7 +361,7 @@ impl App {
     fn begin_window_renderer(&mut self, event_loop: &ActiveEventLoop, bootstrap: WindowBootstrap) {
         let Some(window) = self.window.clone() else { return };
         let instance = bootstrap.instance.and_then(|job| job.join().ok())
-            .unwrap_or_else(crate::startup::graphics_instance);
+            .unwrap_or_else(crate::startup::window_instance);
         self.gfx.instance = Some(instance);
         // The software drawable must be dropped before the graphics API owns the surface.
         self.gfx.loading.release_native();

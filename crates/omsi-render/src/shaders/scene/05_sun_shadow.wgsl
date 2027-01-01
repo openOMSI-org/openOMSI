@@ -187,7 +187,7 @@ var<private> crown_lift: f32;
 // (OMSI points a tree's normals up): no receiver plane, the lookup moves half a metre
 // towards the sun instead, which keeps a crown from speckling itself.
 fn sun_shadow(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
-    if (camera.shadow.x < 0.5) {
+    if (!SUN_SHADOWS || camera.shadow.x < 0.5) {
         return 1.0;
     }
     let world = world_in + select(vec3<f32>(0.0), camera.sun_dir.xyz * (0.5 + crown_lift), thin);

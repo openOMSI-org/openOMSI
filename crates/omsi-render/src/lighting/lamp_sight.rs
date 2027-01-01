@@ -18,7 +18,7 @@ pub(crate) struct LampSight {
     layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
     view: wgpu::TextureView,
-    cached_bg: Option<(wgpu::TextureView, wgpu::BindGroup)>,
+    cached_bg: Option<(wgpu::TextureView, wgpu::TextureView, wgpu::BindGroup)>,
     readback: wgpu::Buffer,
     state: Arc<AtomicU8>,
     waiting: Option<Vec<DVec3>>,
@@ -56,6 +56,11 @@ impl LampSight {
                 uniform_entry(0, wgpu::ShaderStages::FRAGMENT),
                 texture_entry(
                     1,
+                    wgpu::TextureSampleType::Depth,
+                    wgpu::TextureViewDimension::D2,
+                ),
+                texture_entry(
+                    2,
                     wgpu::TextureSampleType::Depth,
                     wgpu::TextureViewDimension::D2,
                 ),
@@ -159,7 +164,7 @@ impl LampSight {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        depth: &wgpu::TextureView,
+        [depth, cut]: [&wgpu::TextureView; 2],
         view_proj: Mat4,
         ro: DVec3,
         eye: Vec3,
@@ -177,7 +182,11 @@ impl LampSight {
             *slot = (*p - ro).as_vec3().extend(1.0).to_array();
         }
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
-        if self.cached_bg.as_ref().is_none_or(|(d, _)| d != depth) {
+        if self
+            .cached_bg
+            .as_ref()
+            .is_none_or(|(d, c, _)| d != depth || c != cut)
+        {
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("lamp sight"),
                 layout: &self.layout,
@@ -190,11 +199,15 @@ impl LampSight {
                         binding: 1,
                         resource: wgpu::BindingResource::TextureView(depth),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(cut),
+                    },
                 ],
             });
-            self.cached_bg = Some((depth.clone(), bg));
+            self.cached_bg = Some((depth.clone(), cut.clone(), bg));
         }
-        let bg = &self.cached_bg.as_ref().unwrap().1;
+        let bg = &self.cached_bg.as_ref().unwrap().2;
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("lamp sight"),

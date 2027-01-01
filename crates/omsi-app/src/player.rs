@@ -254,6 +254,8 @@ pub(crate) struct Player {
     /// Releases held until the next real frame, so the frame script runs with a positive
     /// `Timegap` before the `_off` clears the flag (#3800, #3905).
     pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
+    /// The bus has a kneeling button.
+    pub(crate) kneels: bool,
     /// The kneeling button the quick menu holds down, and for how many seconds more.
     pub(crate) kneel_held: Option<(String, f32)>,
     /// A flash press ignored because the high beam was already on: its release must not
@@ -455,6 +457,8 @@ pub(crate) enum QueuedTriggerRelease {
     Engine(omsi_sim::EngineAction),
     /// The momentary high-beam flash: a tap is undone only after the frame saw it (#2184).
     HighBeamFlash,
+    /// A lever that latched the beam at the flash's end: seen one frame later.
+    HighBeamLatched,
 }
 
 impl Player {
@@ -567,8 +571,8 @@ impl Player {
                     QueuedTriggerRelease::Engine(a) => {
                         (a.name() != key.as_str()).then_some(QueuedTriggerRelease::Engine(a))
                     }
-                    QueuedTriggerRelease::HighBeamFlash => {
-                        Some(QueuedTriggerRelease::HighBeamFlash)
+                    QueuedTriggerRelease::HighBeamFlash | QueuedTriggerRelease::HighBeamLatched => {
+                        Some(r)
                     }
                 })
                 .collect();

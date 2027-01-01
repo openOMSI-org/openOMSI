@@ -362,7 +362,7 @@ impl Traffic {
         cut_at: &mut Option<std::time::Instant>,
     ) {
         let t0 = std::time::Instant::now();
-        let sets = self.random_sets();
+        let sets = self.standing_sets();
         let mut shrunk = 0;
         for chunk in sets.chunks(3) {
             world.prefetch_vehicle_sets(renderer, chunk);

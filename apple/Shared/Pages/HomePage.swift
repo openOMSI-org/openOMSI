@@ -156,9 +156,14 @@ struct HomePage: View {
 
 private struct HomeHero: View {
     @Environment(LauncherStore.self) private var store
+    @State private var read: (url: URL, cover: CGImage?)?
 
     var body: some View {
         let c = store.choice
+        let url = store.map.flatMap { store.mapPicture($0.file) }
+        let cover = Theme.renderFlat ? PictureCache.loadNow(url) : read?.url == url ? read?.cover : nil
+        // (nothing while a map's picture is being read; the photo once there is none, or none that can be shown)
+        let photo = cover == nil && (url == nil || Theme.renderFlat || read?.url == url)
         VStack(alignment: .leading, spacing: 10) {
             Spacer(minLength: 24)
             if !store.snapshot.config.profile.isEmpty {
@@ -182,15 +187,20 @@ private struct HomeHero: View {
         .background {
             ZStack {
                 LinearGradient(colors: [Color(hex: 0x26211C), Color(hex: 0x141414)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                PhotoLayer()
+                if let cover { MapCover(image: cover) } else if photo { PhotoLayer() }
                 LinearGradient(stops: [.init(color: .black.opacity(0.7), location: 0), .init(color: .clear, location: 0.55)], startPoint: .bottom, endPoint: .top)
                 LinearGradient(stops: [.init(color: .black.opacity(0.8), location: 0), .init(color: .black.opacity(0.4), location: 0.55), .init(color: .black.opacity(0.05), location: 1)], startPoint: .leading, endPoint: .trailing)
             }
         }
-        .overlay(alignment: .topTrailing) { PhotoCredit().padding(.horizontal, 16).padding(.top, 12) }
+        .overlay(alignment: .topTrailing) { if photo { PhotoCredit().padding(.horizontal, 16).padding(.top, 12) } }
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(c.free ? "Free drive" : "Duty"))
+        .task(id: url) {
+            guard let url else { return }
+            let cover = await PictureCache.load(url)
+            if !Task.isCancelled { read = (url, cover) }
+        }
     }
 
     @ViewBuilder private var chips: some View {

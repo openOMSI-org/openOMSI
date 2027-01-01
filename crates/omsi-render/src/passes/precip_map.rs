@@ -42,6 +42,7 @@ pub(crate) struct PrecipMap {
     pub(crate) view: wgpu::TextureView,
     pub(crate) camera_buf: wgpu::Buffer,
     pub(crate) matrix: std::cell::Cell<Option<Mat4>>,
+    pub(crate) drift: crate::precip_field::Drift,
     kept: std::cell::Cell<Option<KeptRoof>>,
 }
 
@@ -124,6 +125,7 @@ impl PrecipMap {
             view: tex.create_view(&Default::default()),
             camera_buf,
             matrix: std::cell::Cell::new(None),
+            drift: Default::default(),
             kept: std::cell::Cell::new(None),
         }
     }

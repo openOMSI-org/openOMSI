@@ -104,6 +104,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/traffic-gate-test.py
 
+      - name: Performance table tests
+        if: ${{ !cancelled() }}
+        run: python3 scripts/bench-matrix-test.py
+
       - name: Drive page layouts
         if: ${{ !cancelled() }}
         run: |
@@ -132,3 +136,7 @@ jobs:
       - name: Pull request label rules
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/pr_labels_test.py
+
+      - name: Merge gate rules
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/merge_gate_test.py

@@ -18,6 +18,9 @@ pub fn is_game_action(name: &str) -> bool {
                 | "timetable"
                 | "timetable_camera"
                 | "cabin_temperature"
+                | "answer_1"
+                | "answer_2"
+                | "answer_3"
                 | "headlight_flash"
                 | "cruise_control"
                 | "autopilot"
@@ -216,7 +219,14 @@ mod tests {
 
     #[test]
     fn shortcuts_without_a_key_of_omsi_are_actions_for_a_button() {
-        for a in ["wave", "timetable", "timetable_camera", "cabin_temperature"] {
+        for a in [
+            "wave",
+            "timetable",
+            "timetable_camera",
+            "cabin_temperature",
+            "answer_1",
+            "answer_3",
+        ] {
             assert!(is_game_action(a), "{a}");
         }
         assert!(

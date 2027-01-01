@@ -438,6 +438,7 @@ impl State {
                     }
                 }
                 self.instances = p.instances;
+                self.ended = p.ended;
                 // the game started from here is in the list: whether it runs is known
                 // (one that ended at once left the launcher blank until the 15 s were out)
                 if game_listed(self.launched_pid, &self.instances) {

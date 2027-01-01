@@ -140,7 +140,8 @@ struct PostPipelines {
 #[derive(Clone)]
 struct PassPipelines {
     weather: pipelines::dry::Weather,
-    /// The same without the lamps' code (`PIPE_UNLIT`), once made.
+    /// The same without the lamps' code (`PIPE_UNLIT`), once made; outside Enhanced the `SIMPLE`
+    /// shading.
     unlit: Vec<wgpu::RenderPipeline>,
     /// The `rain_free_slot`s hold the dry shading (else they share the full one).
     rain_free: bool,
@@ -162,6 +163,7 @@ struct PassPipelines {
     /// The sun's sight for its glow (Vanilla and Vanilla+, lighting/sun_glow.rs): the dome
     /// where no scenery covers it and everywhere, counted by occlusion queries.
     sun_probe: Option<[wgpu::RenderPipeline; 2]>,
+    prefill: Option<[wgpu::RenderPipeline; 6]>,
 }
 
 pub struct Renderer {
@@ -777,13 +779,15 @@ impl Renderer {
                     .or_else(|| d.ready(look))
                     .unwrap_or(full);
             }
-            return d.get(&self.device, full, look).unwrap_or(full);
+            return d.get(&self.device, full, look, f.simple).unwrap_or(full);
         }
         full
     }
 
-    fn prefill_pipelines(&self, eye_color: bool) -> Option<&[wgpu::RenderPipeline; 6]> {
-        if eye_color {
+    fn prefill_pipelines(&self, f: &passes::FrameCtx) -> Option<&[wgpu::RenderPipeline; 6]> {
+        if f.reflection_frame {
+            self.reflections()?.prefill.as_ref()
+        } else if f.eye_color {
             self.prepass_eye_pipelines
                 .as_ref()
                 .or(self.prepass_msaa_pipelines.as_ref())

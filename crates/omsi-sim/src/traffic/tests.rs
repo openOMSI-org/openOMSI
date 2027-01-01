@@ -1231,6 +1231,42 @@ fn right_of_way_on_the_left() {
 }
 
 #[test]
+fn splitting_a_turn_does_not_shorten_its_yield_distance() {
+    let arc = |from: f64, to: f64, path: u16| {
+        let mut lane = LaneBuilder::polyline(
+            vec![DVec3::new(from, 0.0, 0.0), DVec3::new(to, 0.0, 0.0)],
+            LaneKind::Street,
+            3.0,
+        );
+        lane.source = 2;
+        lane.key = Some(LaneKey {
+            tile: (0, 0),
+            id: 1,
+            path,
+        });
+        lane
+    };
+    let mut cross = arc(-10.0, 10.0, 3);
+    for point in &mut cross.points {
+        *point = DVec3::new(0.0, point.x, 0.0);
+    }
+    cross.headings.fill(0.0);
+    let mut net = Network {
+        lanes: vec![arc(-10.0, -1.0, 0), arc(-1.0, 10.0, 1), cross],
+        ..Default::default()
+    };
+    net.link(0.1);
+    let c = net.crossings[1].iter().find(|c| c.other == 2).unwrap();
+    assert!((c.before - 3.0).abs() < 0.01, "{c:?}");
+    let reverse = net.crossings[2].iter().find(|c| c.other == 1).unwrap();
+    assert_eq!(reverse.other_before, c.before);
+    net.lanes[0].key.as_mut().unwrap().id = 2;
+    net.compute_conflicts();
+    let separate = net.crossings[1].iter().find(|c| c.other == 2).unwrap();
+    assert!(separate.before <= 1.5, "{separate:?}");
+}
+
+#[test]
 fn a_shallow_crossing_is_a_long_meeting_place() {
     // one junction object (source 2, same key): a straight lane and two lanes crossing
     // it, one square, one at 20°

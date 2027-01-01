@@ -206,8 +206,15 @@ pub(crate) fn find_root() -> Option<PathBuf> {
 }
 
 /// Use the native supported API for both windowed and offscreen rendering.
-#[rustfmt::skip]
 pub(crate) fn graphics_instance() -> wgpu::Instance {
+    let instance = window_instance();
+    forget_found();
+    instance
+}
+
+/// `graphics_instance` for the game's window: `RendererStart::begin` then lets go of `FOUND`.
+#[rustfmt::skip]
+pub(crate) fn window_instance() -> wgpu::Instance {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     if omsi_cfg::flags::OMSI_BACKEND.var() == Some("noop") {
         // nothing is drawn: wgpu's no-op device takes every call
@@ -220,10 +227,10 @@ pub(crate) fn graphics_instance() -> wgpu::Instance {
     // Basic Render Driver" on a chip without a DirectX 12 driver - comes after the others)
     let (mut software, mut last) = (None, None);
     for b in backend_order() {
-        let instance = backend_instance(b);
-        let adapters = pollster::block_on(instance.enumerate_adapters(b.backends()));
+        let (instance, adapters) = found_adapters(b);
         if adapters.iter().any(|a| !is_software(&a.get_info())) {
             log::info!("graphics: {:?} ({})", b, adapters.iter().map(|a| a.get_info().name).collect::<Vec<_>>().join(", "));
+            keep_found(b, &instance, adapters);
             return instance;
         }
         if adapters.is_empty() {
@@ -235,6 +242,31 @@ pub(crate) fn graphics_instance() -> wgpu::Instance {
         }
     }
     software.or(last).unwrap_or_else(|| wgpu::Instance::new(descriptor))
+}
+
+/// DirectX 12's adapters while the window starts. Each holds a device, and asking for them again
+/// takes most of a second on a laptop when none is alive.
+static FOUND: std::sync::Mutex<Option<(wgpu::Instance, Vec<wgpu::Adapter>)>> =
+    std::sync::Mutex::new(None);
+
+fn found_adapters(b: GraphicsApi) -> (wgpu::Instance, Vec<wgpu::Adapter>) {
+    let kept = FOUND.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(found) = kept.filter(|_| b == GraphicsApi::Native(wgpu::Backends::DX12)) {
+        return found;
+    }
+    let instance = backend_instance(b);
+    let adapters = pollster::block_on(instance.enumerate_adapters(b.backends()));
+    (instance, adapters)
+}
+
+fn keep_found(b: GraphicsApi, instance: &wgpu::Instance, adapters: Vec<wgpu::Adapter>) {
+    if b == GraphicsApi::Native(wgpu::Backends::DX12) {
+        *FOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some((instance.clone(), adapters));
+    }
+}
+
+fn forget_found() {
+    FOUND.lock().unwrap_or_else(|e| e.into_inner()).take();
 }
 
 /// How long a thread waits for the shared OpenGL context before wgpu gives up on it (its own
@@ -351,11 +383,13 @@ fn vulkan_first(wanted: &str) -> bool {
                 return None;
             }
             let dx12 = GraphicsApi::Native(wgpu::Backends::DX12);
-            let adapters: Vec<_> = pollster::block_on(backend_instance(dx12).enumerate_adapters(dx12.backends()))
+            let (instance, found) = found_adapters(dx12);
+            let adapters: Vec<_> = found
                 .iter()
                 .map(|a| a.get_info())
                 .map(|i| (i.device_type, i.vendor, i.device))
                 .collect();
+            keep_found(dx12, &instance, found);
             let mark = vulkan_lost_path().and_then(|p| std::fs::read_to_string(p).ok());
             let chosen = vulkan_adapter(wanted, mark.as_deref(), &adapters);
             if chosen.is_none() && mark.is_some() && vulkan_adapter(wanted, None, &adapters).is_some() {
@@ -605,7 +639,9 @@ impl RendererStart {
     /// being built from here on.
     pub(crate) fn begin(instance: &mut wgpu::Instance, window: &std::sync::Arc<winit::window::Window>, options: omsi_render::RenderOptions) -> Result<RendererStart> {
         let mut opener = Opener::new(instance, window, options);
-        let Some((opened, what, inst)) = opener.next() else { return Err(opener.give_up()) };
+        let next = opener.next();
+        forget_found();
+        let Some((opened, what, inst)) = next else { return Err(opener.give_up()) };
         *instance = inst;
         let (device, queue, format) = (opened.device().clone(), opened.queue().clone(), opened.format());
         let mut start = RendererStart { device, queue, format, backend: opened.adapter_info().backend, progress: Default::default(), building: None, built: None, what, opener };

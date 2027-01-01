@@ -24,6 +24,7 @@ use std::sync::Arc;
 
 mod announcer;
 mod doors;
+mod file_trigger;
 mod only_one;
 use only_one::OnlyOne;
 mod road;
@@ -208,6 +209,8 @@ pub struct SoundSet {
     /// loops its revolutions and throttle), and every read was a lookup by name. Made at
     /// the first update.
     vars: Option<(Vec<String>, Vec<Option<f32>>)>,
+    /// `(T.F.)` triggers whose file is still read in the background.
+    awaited: Vec<(String, std::path::PathBuf)>,
     /// This set as a sound pack, for `[sound_maxcount]` (see `crate::packs`).
     pack: crate::packs::PackInfo,
 }
@@ -372,6 +375,7 @@ impl SoundSet {
             muffled: false,
             parts: Vec::new(),
             vars: None,
+            awaited: Vec::new(),
             pack: crate::packs::PackInfo::of(&cfg.sounds),
         }
     }
@@ -476,7 +480,9 @@ impl SoundSet {
     /// An announcement of the bus is being heard.
     pub fn announcing(&self, engine: &AudioEngine) -> bool {
         let heard = |s: &RuntimeSound| s.announce && s.voice.is_some_and(|v| engine.is_playing(v));
-        self.sounds.iter().any(heard) || self.parts.iter().any(|p| p.1.announcing(engine))
+        !self.awaited.is_empty()
+            || self.sounds.iter().any(heard)
+            || self.parts.iter().any(|p| p.1.announcing(engine))
     }
 
     pub fn set_announce_gain(&mut self, gain: f32) {
@@ -555,106 +561,6 @@ impl SoundSet {
         let mut s = Self::new_exterior(engine, cfg, dir);
         s.scenery = true;
         s
-    }
-
-    /// Play the sound of a `(T.F.trigger)` event: the entry listening to `trigger` loads
-    /// `file` (relative to the sound folder) into a new buffer and plays it as if its
-    /// trigger had fired (0x74f2e8). An empty `file` loads nothing: 0x74f2e8 skips the
-    /// load for an empty string and fires the entry all the same, so it plays again the
-    /// file it already has (its own, or the one the last `(T.F.)` gave it) from the start.
-    ///
-    /// Any other name first frees the entry's buffer (0x74fb3c calls 0x75030c: the playing
-    /// sound stops) before the new file is loaded. A file that cannot be loaded - `" "`, a
-    /// name of blanks only, names none - leaves the entry without a buffer and marked
-    /// "not loaded" (0x74fe28 sets +0x1c, which 0x750340 skips the entry for): silent, its
-    /// `""` re-fires too, until a `(T.F.)` names a file that loads.
-    pub fn play_file_trigger(
-        &mut self,
-        engine: &AudioEngine,
-        trigger: &str,
-        file: &str,
-        var: &dyn Fn(&str) -> Option<f32>,
-        object_to_world: &Mat4,
-    ) {
-        // too far for `[sound_maxcount]`: 0x74f2e8 plays nothing
-        if engine.pack_too_far(self.pack.id) {
-            return;
-        }
-        let trigger = self.announcer(trigger);
-        if !engine.enabled
-            || !self.sounds.iter().any(|s| {
-                s.def
-                    .triggers
-                    .iter()
-                    .any(|d| d.trim().eq_ignore_ascii_case(trigger))
-            })
-        {
-            return;
-        }
-        let loaded = if file.is_empty() {
-            None
-        } else {
-            // (blanks only: no file, and nothing to look for on disk)
-            let clip = (!file.trim().is_empty())
-                .then(|| omsi_cfg::resolve_path(&self.dir, &file_trigger_name(file)))
-                .and_then(|path| {
-                    let clip = engine.load_clip(&path);
-                    if clip.is_none() {
-                        warn_missing_once(trigger, &path);
-                    }
-                    clip
-                });
-            let Some(clip) = clip else {
-                self.free_file_trigger_entries(engine, trigger);
-                return;
-            };
-            Some(clip)
-        };
-        let ctx = self.ctx(engine);
-        for s in self.sounds.iter_mut() {
-            if !s
-                .def
-                .triggers
-                .iter()
-                .any(|d| d.trim().eq_ignore_ascii_case(trigger))
-            {
-                continue;
-            }
-            if let Some(id) = s.voice.take() {
-                engine.stop(id);
-            }
-            if let Some(clip) = &loaded {
-                s.clip = Some(clip.clone());
-            }
-            // (what a script plays this way is an announcement, whatever file it had first)
-            s.announce = true;
-            // (none yet: its own file was not found and no `(T.F.)` gave it one)
-            let Some(clip) = s.clip.clone() else { continue };
-            s.last_gain = 1.0;
-            s.last_pitch = 1.0;
-            let e = ctx.eval(s, &|n| road::heard(n, var(n)), object_to_world);
-            if e.audible && !e.wrong_view {
-                s.voice = Some(engine.play(clip, ctx.params(s, &e, false, object_to_world)));
-            }
-        }
-    }
-
-    /// The entries listening to `trigger` after a `(T.F.)` whose file did not load: their
-    /// buffer freed (0x75030c stops the playing sound) and none in its place, so they stay
-    /// silent until a `(T.F.)` gives them a file that loads (see `play_file_trigger`).
-    fn free_file_trigger_entries(&mut self, engine: &AudioEngine, trigger: &str) {
-        for s in self.sounds.iter_mut() {
-            if s.def
-                .triggers
-                .iter()
-                .any(|d| d.trim().eq_ignore_ascii_case(trigger))
-            {
-                if let Some(id) = s.voice.take() {
-                    engine.stop(id);
-                }
-                s.clip = None;
-            }
-        }
     }
 
     fn ctx(&self, engine: &AudioEngine) -> Ctx {
@@ -802,7 +708,11 @@ impl SoundSet {
         let listener = engine.listener_position();
         // `[sound_maxcount]`: a pack too far is silent and not updated (0x74f224)
         if !self.pack_heard_at(engine, object_to_world, listener) {
+            self.awaited.clear();
             return;
+        }
+        if !self.awaited.is_empty() {
+            self.play_awaited(engine, var, object_to_world);
         }
         let ctx = self.ctx_with_listener(engine, listener);
         // (every variable the entries read, once)
@@ -1108,6 +1018,7 @@ impl SoundSet {
     }
 
     pub fn stop_all(&mut self, engine: &AudioEngine) {
+        self.awaited.clear();
         for s in self.sounds.iter_mut() {
             if let Some(id) = s.voice.take() {
                 engine.stop(id);

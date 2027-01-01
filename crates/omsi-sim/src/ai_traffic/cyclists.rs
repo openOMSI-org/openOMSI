@@ -121,6 +121,23 @@ mod tests {
     }
 
     #[test]
+    fn none_of_our_own_vehicles_is_offered_to_the_player() {
+        let vehicles =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../omsi-cfg/src/builtin/Vehicles");
+        let mut files = Vec::new();
+        for folder in std::fs::read_dir(vehicles).unwrap() {
+            for file in std::fs::read_dir(folder.unwrap().path()).unwrap() {
+                let path = file.unwrap().path();
+                if path.extension().is_some_and(|e| e == "bus" || e == "ovh") {
+                    files.push(path);
+                }
+            }
+        }
+        assert!(!files.is_empty());
+        assert!(omsi_vehicle::vehicle::offered_vehicles(&files).is_empty());
+    }
+
+    #[test]
     fn both_lamps_are_lit_with_the_lights_on() {
         let host = crate::VehicleHost::new(crate::SimClock::default());
         let mut v = VehicleInstance::new(Arc::new(bicycle()), host);

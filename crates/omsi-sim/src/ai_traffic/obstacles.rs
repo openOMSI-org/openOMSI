@@ -11,6 +11,9 @@ pub const PEOPLE_LEVEL: f64 = 2.5;
 /// is not in it (m): the road under a bridge is some 4.5 m below the deck.
 pub const BODY_LEVEL: f64 = 3.0;
 
+/// Allow this much overlap when squeezing past a neighbouring lane (m).
+const SWEEP_SLACK: f64 = 0.1;
+
 /// What a manoeuvre's way keeps clear of what stands beside it (m, `ghost_blocked`).
 pub const GHOST_CLEARANCE: f64 = 0.2;
 
@@ -408,6 +411,99 @@ impl TrafficSim {
         gap
     }
 
+    /// A bus's front corner can swing past the lane edge. Check the steering
+    /// path against stopped vehicles, including a driver about to stop whose
+    /// current speed would otherwise carry it clear of the turn.
+    fn stopped_in_bend(
+        &self,
+        car: &AiCar,
+        near: &[&Footprint],
+        path: &crate::traffic::Way<'_>,
+        look: f32,
+    ) -> Option<(Lead, usize)> {
+        if car.is_rail() {
+            return None;
+        }
+        let now = car_foot(car, 0.0);
+        // Keep the common single obstacle on the stack. Only allocate
+        // when several vehicles can block this turn in the same tick.
+        let mut first = None;
+        let mut more = Vec::new();
+        for &&f in near {
+            let other = &self.cars[f.car];
+            if !(car.is_bus() || other.is_bus())
+                || (f.center - now.center).dot(now.fwd) <= 0.0
+                || now.overlaps(&f, 0.0)
+            {
+                continue;
+            }
+            let mut at_rest = f;
+            if f.speed.abs() >= 0.5 {
+                // Only extrapolate a short, straight stop. A driver still
+                // crossing the junction is handled by the moving-body test.
+                let brake = -other.state.acc;
+                if f.speed < 0.0
+                    || brake <= 0.0
+                    || f.speed > 1.5 * brake
+                    || now.fwd.dot(f.fwd) >= 0.0
+                    || self.net.lanes[other.state.lane].turn != 0
+                {
+                    continue;
+                }
+                at_rest.center += f.fwd * f64::from(f.speed * f.speed / (2.0 * brake));
+            }
+            if first.is_none() {
+                // Check the actual path, including unmarked arcs and bends on
+                // the next lane. On a straight the ordinary sweep is enough.
+                let start = path.point(0.0).truncate();
+                let chord = path.point(look).truncate() - start;
+                let samples = (look / 2.0).ceil() as usize;
+                let tolerance = SWEEP_SLACK * chord.length();
+                if tolerance > 0.0
+                    && (1..samples).all(|i| {
+                        let offset = path.point(2.0 * i as f32).truncate() - start;
+                        chord.perp_dot(offset).abs() <= tolerance
+                    })
+                {
+                    return None;
+                }
+                first = Some(at_rest);
+            } else {
+                more.push(at_rest);
+            }
+        }
+        let first = first?;
+        let mut block = None;
+        let mut previous = 0.0;
+        car.body.predict(
+            &|d| path.point(d),
+            car.state.speed,
+            0.5,
+            look,
+            &mut |d, body| {
+                let nose = car_foot_at(car, body.position, body.heading, 0.0);
+                let z = path.point(d).z;
+                // Both footprints shrink by 5 cm, matching the 10 cm straight clearance.
+                if let Some(f) = std::iter::once(&first)
+                    .chain(&more)
+                    .find(|f| (f.z - z).abs() <= BODY_LEVEL && nose.overlaps(f, -SWEEP_SLACK / 2.0))
+                {
+                    block = Some((
+                        Lead {
+                            gap: previous,
+                            ..Lead::default()
+                        },
+                        f.car,
+                    ));
+                    return true;
+                }
+                previous = d;
+                false
+            },
+        );
+        block
+    }
+
     /// Another AI vehicle's body in car `i`'s way where the lanes do not show it: a bus
     /// standing in its bay across a turning path, a car stopped half inside a junction, the
     /// rear section of an articulated bus still swinging round, a car cutting in. The way
@@ -467,7 +563,54 @@ impl TrafficSim {
         if near.is_empty() {
             return None;
         }
-        let mut swept: Option<(Lead, usize)> = None;
+        let way = st.way(&self.net);
+        let mut swept = self.stopped_in_bend(car, &near, &way, look);
+        // A turn can put a front corner in the path of through traffic
+        // before either centre line reaches the crossing. Recheck each
+        // step as the two headings change.
+        // The oncoming driver already yields to an articulated vehicle's
+        // predicted sweep. Do not make the articulated vehicle yield back.
+        if st.speed > 0.5
+            && matches!(self.net.lanes[st.lane].turn, 1 | 2)
+            && !car.is_rail()
+            && car.vehicle.trailers.is_empty()
+        {
+            let now = car_foot(car, 0.0);
+            for &f in &near {
+                if f.speed <= 0.0
+                    || (f.z - now.z).abs() > BODY_LEVEL
+                    || (f.center - now.center).dot(now.fwd) <= 0.0
+                    || now.fwd.dot(f.fwd) > 0.5
+                    || self.net.lanes[self.cars[f.car].state.lane].turn != 0
+                {
+                    continue;
+                }
+                if let Some(t) = now.contact_in(f, 1.5) {
+                    // A stop line beyond this conflict still lets the car reach us.
+                    // Both line distances are measured from the vehicle origin.
+                    let other = &self.cars[f.car];
+                    let travel = f.speed * t as f32;
+                    let short = |at: f32| at - other.state.front < travel;
+                    if (other.yielding && other.wait_at.is_some_and(short))
+                        || (other.light_hold && other.light_at.is_some_and(short))
+                        || (other.state.acc < 0.0
+                            && travel > f.speed * f.speed / (-2.0 * other.state.acc))
+                    {
+                        continue;
+                    }
+                    let gap = st.speed * t as f32;
+                    if swept.is_none_or(|(lead, _)| gap < lead.gap) {
+                        swept = Some((
+                            Lead {
+                                gap,
+                                ..Lead::default()
+                            },
+                            f.car,
+                        ));
+                    }
+                }
+            }
+        }
         if car.is_bus() && !car.is_rail() {
             // The grid returns each vehicle's sections together.
             let mut last = None;
@@ -491,7 +634,6 @@ impl TrafficSim {
         }
         let hw = car.half_width as f64;
         let mut d = st.front + 0.2;
-        let way = st.way(&self.net);
         let mut p3 = way.point(d);
         while d <= reach {
             if swept.is_some_and(|(l, _)| l.gap <= d - st.front) {
@@ -515,8 +657,8 @@ impl TrafficSim {
                 // little so that a car on the lane beside does not count (10 cm: at 20 cm
                 // the corners of two bodies at a shallow merge ran a hand's breadth into
                 // each other, the sampled centre line never quite inside the grown box)
-                let gx = f.half_w + hw * across.dot(f.right).abs() - 0.1;
-                let gy = f.half_len + hw * across.dot(f.fwd).abs() - 0.1;
+                let gx = f.half_w + hw * across.dot(f.right).abs() - SWEEP_SLACK;
+                let gy = f.half_len + hw * across.dot(f.fwd).abs() - SWEEP_SLACK;
                 if rel.dot(f.right).abs() <= gx && rel.dot(f.fwd).abs() <= gy {
                     let along = (f.fwd.dot(dir) as f32 * f.speed).max(0.0);
                     let acc = if along > 0.1 {

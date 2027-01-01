@@ -94,9 +94,39 @@ impl Renderer {
     }
 }
 
-/// The bit of an instance's draws with the unlit set (`unlit`) where no lamp reaches it.
-pub(crate) fn unlit_code(scene: &Scene, inst_idx: usize, inst: &Instance, unlit: bool) -> u8 {
-    if !unlit {
+/// Which draws of a frame take the unlit set (`PassPipelines::unlit`).
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum UnlitSet {
+    None,
+    /// Enhanced's: all that no lamp reaches.
+    Lamps,
+    /// The `SIMPLE` shading's; `grain`: the ground and the roads have their detail and keep it.
+    Simple {
+        grain: bool,
+    },
+}
+
+impl UnlitSet {
+    pub(crate) fn of(set: &PassPipelines, f: &passes::FrameCtx) -> Self {
+        match f.enhanced {
+            _ if set.unlit.is_empty() => Self::None,
+            true => Self::Lamps,
+            false if f.simple => Self::Simple {
+                grain: f.lighting.detail,
+            },
+            false => Self::None,
+        }
+    }
+}
+
+/// The bit of an instance's draws with the unlit set where no lamp reaches it.
+pub(crate) fn unlit_code(scene: &Scene, inst_idx: usize, inst: &Instance, set: UnlitSet) -> u8 {
+    let kept = match set {
+        UnlitSet::None => true,
+        UnlitSet::Lamps => false,
+        UnlitSet::Simple { grain } => (grain && has_grain(inst)) || saloon_lit(scene, inst),
+    };
+    if kept {
         return 0;
     }
     if scene.grid_lights.is_empty() {
@@ -112,6 +142,36 @@ pub(crate) fn unlit_code(scene: &Scene, inst_idx: usize, inst: &Instance, unlit:
     } else {
         PIPE_UNLIT
     }
+}
+
+/// The bit of a draw with the unlit set: `unlit` is its instance's (`unlit_code`), and outside
+/// Enhanced the material must be simple as well.
+pub(crate) fn unlit_draw(unlit: u8, set: UnlitSet, pipe: u8, mat: &Material) -> u8 {
+    if set == UnlitSet::Lamps || (mat.simple && simple_slot(pipe)) {
+        unlit
+    } else {
+        0
+    }
+}
+
+/// Whether the instance takes the ground's detail (09_vanilla.wgsl `detail_noise`).
+fn has_grain(inst: &Instance) -> bool {
+    inst.render_phase == RenderPhase::Terrain
+        || inst.blob
+        || inst.ground_layer
+        || inst.decal
+        || inst.surface
+}
+
+/// Whether the vehicle's saloon lamps light the instance (06_lights.wgsl `interior_lamps`).
+fn saloon_lit(scene: &Scene, inst: &Instance) -> bool {
+    if inst.interior_lamps == 0 {
+        return inst.interior > 0.0;
+    }
+    let first = (inst.interior_lamps / LAMP_CODE_STRIDE) as usize;
+    let count = (inst.interior_lamps % LAMP_CODE_STRIDE) as usize;
+    let mut lamps = scene.interior_lights.iter().skip(first).take(count);
+    lamps.any(|l| l.intensity > 0.0)
 }
 
 /// Where a light of the grid that shows in the picture lights anything.
@@ -158,6 +218,18 @@ impl LampReach {
             slope,
             day,
             behind: (camera - position).truncate().dot(level) <= 0.0,
+        }
+    }
+
+    /// Outside Enhanced a lamp shines every way, whatever its beam.
+    pub(crate) fn round(position: Vec3, radius: f32) -> Self {
+        Self {
+            position,
+            radius,
+            heading: glam::Vec2::ZERO,
+            slope: f32::INFINITY,
+            day: None,
+            behind: false,
         }
     }
 

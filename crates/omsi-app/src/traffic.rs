@@ -19,6 +19,7 @@ pub(crate) use setup::apply_settings;
 pub(crate) use setup::drive_through_parked;
 mod table;
 mod trains;
+pub(crate) use trains::load_part_fonts;
 
 use anyhow::Result;
 use glam::DVec3;

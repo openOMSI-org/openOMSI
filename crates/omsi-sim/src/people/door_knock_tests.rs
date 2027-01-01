@@ -22,6 +22,7 @@ fn at_the_door(tag: &str, whinge: f32) -> (PeopleSim, Vec<BusNow>, HashMap<BusId
     p.door = Some(0);
     p.door_since = Some(since);
     p.pos = door + DVec3::new(0.9, 0.0, 0.0);
+    h.door_knocks.in_service = true;
     let bus_ix: HashMap<BusId, usize> = [(BusId::Player, 0)].into_iter().collect();
     (h, vec![bus], bus_ix)
 }
@@ -79,6 +80,32 @@ fn nobody_knocks_on_an_open_door_or_with_a_quiet_pack_or_silenced() {
     let (mut h, buses, bus_ix) = at_the_door("knocksilent", 1.0);
     h.voices = 2;
     assert!(run(&mut h, &buses, &bus_ix, 20.0).is_empty());
+}
+
+#[test]
+fn nobody_knocks_while_the_door_swings_open() {
+    let (mut h, buses, bus_ix) = at_the_door("knockajar", 1.0);
+    h.door_knocks.ajar = true;
+    assert!(run(&mut h, &buses, &bus_ix, 20.0).is_empty());
+    h.door_knocks.ajar = false;
+    assert!(!run(&mut h, &buses, &bus_ix, 20.0).is_empty());
+}
+
+#[test]
+fn nobody_knocks_before_the_bus_is_ready() {
+    let (mut h, mut buses, bus_ix) = at_the_door("knockready", 1.0);
+    h.door_knocks.in_service = false;
+    assert!(run(&mut h, &buses, &bus_ix, 60.0).is_empty(), "just taken");
+    buses[0].entry_open = vec![true];
+    run(&mut h, &buses, &bus_ix, 1.0);
+    buses[0].entry_open = vec![false];
+    h.door_knocks.no_sign = true;
+    assert!(run(&mut h, &buses, &bus_ix, 60.0).is_empty(), "no sign");
+    buses[0].speed = 0.8;
+    assert!(run(&mut h, &buses, &bus_ix, 3.0).is_empty(), "pulling away");
+    buses[0].speed = 0.0;
+    h.door_knocks.no_sign = false;
+    assert!(!run(&mut h, &buses, &bus_ix, 20.0).is_empty());
 }
 
 #[test]

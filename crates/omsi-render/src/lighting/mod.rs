@@ -13,6 +13,7 @@ mod light_map_atlas;
 mod lightning;
 mod lights;
 mod plain_sky;
+mod sight_depth;
 mod sky_sched;
 mod sun_glow;
 

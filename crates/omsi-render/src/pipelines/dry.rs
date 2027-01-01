@@ -26,6 +26,8 @@ pub(crate) struct DryShading {
     night_sets: [Set; 2],
     /// Enhanced night unlit (`DAYLIGHT` off, `LAMPS` off): [0] dry, [1] rain.
     night_unlit_sets: [Set; 2],
+    /// The classic and the plain dry picture's, with the `SIMPLE` shading beside it.
+    simple_sets: [Set; 2],
 }
 
 /// The weather a set of pipelines leaves code out for.
@@ -141,6 +143,7 @@ impl DryShading {
             snow_sets: Default::default(),
             night_sets: Default::default(),
             night_unlit_sets: Default::default(),
+            simple_sets: Default::default(),
         })
     }
 
@@ -167,12 +170,14 @@ impl DryShading {
         )
     }
 
-    /// The dry set standing in for `full`, once it is made.
+    /// The dry set standing in for `full`, once it is made; for a `simple` frame with the
+    /// `SIMPLE` shading beside it.
     pub(crate) fn get(
         &self,
         device: &wgpu::Device,
         full: &PassPipelines,
         look: Look,
+        simple: bool,
     ) -> Option<&PassPipelines> {
         let (msaa, format) = (self.msaa, self.format);
         let dry = self.sets[look as usize].get(|| {
@@ -180,7 +185,14 @@ impl DryShading {
             move || make(scene, &device, &full, msaa, format, look, Weather::Dry)
         })?;
         if look != Look::Enhanced {
-            return Some(dry);
+            if !simple {
+                return Some(dry);
+            }
+            let simple = self.simple_sets[look as usize].get(|| {
+                let (scene, device, dry) = (self.scene.clone(), device.clone(), dry.clone());
+                move || make_simple(scene, &device, &dry, msaa, format, look)
+            });
+            return Some(simple.unwrap_or(dry));
         }
         Some(self.unlit(&self.sets[Look::Unlit as usize], device, dry))
     }
@@ -327,6 +339,19 @@ impl DryShading {
             let _ = self.sets[Look::Unlit as usize]
                 .made
                 .set(p.expect("the unlit shading"));
+        } else {
+            let dry = self.sets[look as usize].made.get().unwrap();
+            let p = make_simple(
+                self.scene.clone(),
+                device,
+                dry,
+                self.msaa,
+                self.format,
+                look,
+            );
+            let _ = self.simple_sets[look as usize]
+                .made
+                .set(p.expect("the simple shading"));
         }
     }
 
@@ -410,6 +435,39 @@ fn make_unlit(
     Some(PassPipelines {
         unlit,
         ..lit.clone()
+    })
+}
+
+/// `dry` with the `SIMPLE` shading beside it, in the `simple_slot`s.
+fn make_simple(
+    mut scene: SceneBase,
+    device: &wgpu::Device,
+    dry: &PassPipelines,
+    msaa: u32,
+    format: wgpu::TextureFormat,
+    look: Look,
+) -> Option<PassPipelines> {
+    let started = std::time::Instant::now();
+    (scene.dry, scene.simple) = (Some(look), true);
+    let slots = || (0..SceneBase::PIPELINES).filter(|&i| simple_slot(i as u8));
+    let made = make_slots(device, slots(), |i| {
+        scene.pipeline_at_for(device, format, "fs_main", msaa, i, rt_gbuf(), false)
+    })?;
+    let mut unlit = dry.pipelines.clone();
+    for (i, p) in slots().zip(made.into_iter().flatten()) {
+        unlit[i] = p;
+    }
+    if !dry.dashboard.is_empty() {
+        let cab = scene.dashboard_pipelines(device, format, false);
+        unlit.extend(cab.into_iter().map(Into::into));
+    }
+    log::info!(
+        "renderer: the simple shading ({look:?}) made in {:.1} s",
+        started.elapsed().as_secs_f32()
+    );
+    Some(PassPipelines {
+        unlit,
+        ..dry.clone()
     })
 }
 

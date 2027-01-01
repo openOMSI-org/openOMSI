@@ -37,8 +37,13 @@ pub(crate) struct GlareSight {
     uniform: wgpu::Buffer,
     /// The sight texture, its row capacity, and the cached group 2 bind group for coronas.
     target: Option<(wgpu::TextureView, u32, wgpu::BindGroup)>,
-    /// Cached bind group for the sight pass itself, keyed by `(depth, coronas)`.
-    test_bg: Option<(wgpu::TextureView, wgpu::Buffer, wgpu::BindGroup)>,
+    /// Cached bind group for the sight pass itself, keyed by `(depth, coronas, cut)`.
+    test_bg: Option<(
+        wgpu::TextureView,
+        wgpu::Buffer,
+        wgpu::TextureView,
+        wgpu::BindGroup,
+    )>,
     /// The corona pipelines' group 2 pointing at this frame's sight, while it is the
     /// window's picture's (None: the stand-in is bound, and the glare keeps its depth test).
     pub(crate) group: Option<wgpu::BindGroup>,
@@ -85,6 +90,11 @@ impl GlareSight {
                     },
                     count: None,
                 },
+                texture_entry(
+                    3,
+                    wgpu::TextureSampleType::Depth,
+                    wgpu::TextureViewDimension::D2,
+                ),
             ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -116,7 +126,7 @@ impl GlareSight {
     }
 
     /// Tests the frame's `count` coronas in `coronas` against `depth` (the window's depth
-    /// prepass) and points `group` at the result.
+    /// prepass) and `cut` (what it left out), and points `group` at the result.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn encode(
         &mut self,
@@ -124,7 +134,7 @@ impl GlareSight {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         corona_layout: &wgpu::BindGroupLayout,
-        depth: &wgpu::TextureView,
+        [depth, cut]: [&wgpu::TextureView; 2],
         coronas: &wgpu::Buffer,
         count: u32,
         view_proj: Mat4,
@@ -174,7 +184,7 @@ impl GlareSight {
         if self
             .test_bg
             .as_ref()
-            .is_none_or(|(d, c, _)| d != depth || c != coronas)
+            .is_none_or(|(d, c, t, _)| d != depth || c != coronas || t != cut)
         {
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("glare sight test"),
@@ -192,11 +202,15 @@ impl GlareSight {
                         binding: 2,
                         resource: coronas.as_entire_binding(),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(cut),
+                    },
                 ],
             });
-            self.test_bg = Some((depth.clone(), coronas.clone(), bg));
+            self.test_bg = Some((depth.clone(), coronas.clone(), cut.clone(), bg));
         }
-        let bg = &self.test_bg.as_ref().unwrap().2;
+        let bg = &self.test_bg.as_ref().unwrap().3;
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("glare sight"),
@@ -238,6 +252,7 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         f: &crate::passes::FrameCtx,
+        cut: Option<&wgpu::TextureView>,
         vp_mat: Mat4,
         timers: &mut crate::passes::PassTimers,
     ) {
@@ -263,7 +278,7 @@ impl Renderer {
                 &self.queue,
                 encoder,
                 &self.lights.glare_sight_layout,
-                &ao.depth_view,
+                [&ao.depth_view, cut.unwrap_or(&ao.depth_view)],
                 cb,
                 scene.corona_count,
                 vp_mat,

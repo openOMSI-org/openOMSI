@@ -580,7 +580,8 @@ impl Renderer {
         } else {
             lighting.sun_dir.normalize_or_zero()
         };
-        let casts = lighting.casts_sun_shadows() || moon_shadows;
+        // (light mode's shading has no shadow code: `SUN_SHADOWS`)
+        let casts = !self.options.light && (lighting.casts_sun_shadows() || moon_shadows);
         let sun = follow_sun(&self.shadows.held_sun, sun, casts);
         // A mirror's picture (a texture, no overlays) has no shadow pass: it looks the window's
         // cascades up as they were last drawn, with their own matrices. They are the sun's

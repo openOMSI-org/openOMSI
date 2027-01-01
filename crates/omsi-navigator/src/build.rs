@@ -302,6 +302,12 @@ impl MapGround {
     }
 }
 
+/// What the picture is drawn relative to until its first ground is built: a place that stays
+/// the same while the bus drives, or the route would be built anew each frame.
+pub fn anchor_without_ground(at: DVec2) -> DVec2 {
+    (at / 512.0).round() * 512.0
+}
+
 /// A build running on a worker: what it was asked for and where its result comes.
 pub(super) struct Job<T> {
     pub meta: T,

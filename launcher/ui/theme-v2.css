@@ -33,7 +33,6 @@
   --v2-active: rgba(247, 128, 52, 0.1);
   --v2-active-text: #ff9b5e;
   --v2-edge: rgba(247, 128, 52, 0.35);
-  --v2-title: #838589;
   --v2-label: #b6b8bc;
   --v2-avatar: #38312c;
   --v2-avatar-text: #ffad76;
@@ -79,7 +78,6 @@
   --v2-active: rgba(214, 92, 20, 0.1);
   --v2-active-text: #933905;
   --v2-edge: rgba(171, 67, 7, 0.4);
-  --v2-title: #706a62;
   --v2-label: #504b45;
   --v2-avatar: #fbe3d3;
   --v2-avatar-text: #98390a;
@@ -110,7 +108,6 @@
 :where(:root[data-skin="v2"]) .brand b { font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: -0.05em; }
 :where(:root[data-skin="v2"]) .brand b em { color: var(--accent); }
 :where(:root[data-skin="v2"]) .brand small { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
-:where(:root[data-skin="v2"]) .nav-title { font-size: 10px; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--v2-title); }
 :where(:root[data-skin="v2"]) .nav-item { border-radius: 7px; color: var(--text-2); }
 :where(:root[data-skin="v2"]) .nav-item:hover { background: var(--v2-hover); color: var(--text); }
 :where(:root[data-skin="v2"]) .nav-item.active { background: var(--v2-active); color: var(--v2-active-text); font-weight: 700; }
@@ -169,6 +166,7 @@
 }
 
 :where(:root[data-skin="v2"]) .main { position: relative; isolation: isolate; }
+:where(:root[data-skin="v2"]) .main > .section-tabs,
 :where(:root[data-skin="v2"]) .main > .page,
 :where(:root[data-skin="v2"]) .main > .splash { position: relative; z-index: 1; }
 .backdrop { z-index: 0; }

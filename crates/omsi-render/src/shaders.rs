@@ -551,13 +551,15 @@ mod tests {
     /// And the tufts leaf by leaf at their own place, from farther off.
     /// And no dark lines from the edges behind a part left out of the depth prepass.
     /// And the close shadow map beside a near one, the atlas no wider than the two.
+    /// And no shadow or occlusion code where a renderer never has them.
+    /// And no drop worked out under a fuller one.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (225868, 6928515942403030014));
+        assert_eq!((scene.len(), fnv1a(&scene)), (226423, 1057024146316854643));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (197572, 4820850120262108703)

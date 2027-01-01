@@ -30,7 +30,7 @@ pub(crate) struct GpuCorona {
 }
 
 // Internal sprite flag, above the model's effects and the generated star flag.
-const VEHICLE_LAMP: u8 = 16;
+pub(crate) const VEHICLE_LAMP: u8 = 16;
 
 /// A point light in world space (`[maplight]`, `[interiorlight]`, headlights).
 #[derive(Debug, Clone, Copy)]
@@ -813,10 +813,12 @@ impl Renderer {
             // Keep the same cell coverage and light ranking, but prepare the
             // light's invariant data once, and the Y distance once per row.
             let radius2 = radius * radius;
-            if enhanced && in_view {
-                scene
-                    .grid_lights
-                    .push(LampReach::new(l, p, radius, cam_rel, exposure));
+            if in_view {
+                scene.grid_lights.push(if enhanced {
+                    LampReach::new(l, p, radius, cam_rel, exposure)
+                } else {
+                    LampReach::round(p, radius)
+                });
             }
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             let cone = CellCone::for_light(l, radius, fog_beams);

@@ -71,6 +71,7 @@ impl Traffic {
         } else {
             self.attach_trailers(&mut vehicle, scheme)
         };
+        load_part_fonts(&world.fonts, &mut vehicle);
         if !ty.model.text_textures.is_empty() {
             vehicle.init_text_textures(&mut world.fonts.lock(), &|p| {
                 omsi_texture::decode_file(p)
@@ -96,6 +97,7 @@ impl Traffic {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            joined: None,
             ignoring: false,
             red_halted: None,
             headway_own: None,

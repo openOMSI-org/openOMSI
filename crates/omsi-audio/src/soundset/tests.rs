@@ -412,6 +412,7 @@ fn a_frame_reads_each_variable_once() {
         muffled: false,
         parts: Vec::new(),
         vars: None,
+        awaited: Vec::new(),
         pack: Default::default(),
     };
     let reads = std::cell::Cell::new(0);
@@ -475,6 +476,7 @@ fn a_triggered_sound_reads_its_curve_when_it_fires() {
         muffled: false,
         parts: Vec::new(),
         vars: None,
+        awaited: Vec::new(),
         pack: Default::default(),
     };
     assert_eq!(set.curve_triggers(), vec!["ev_doorhitclose_0".to_string()]);
@@ -514,6 +516,7 @@ fn articulated_parts_use_trigger_time_curves_and_keep_them() {
         muffled: false,
         parts: Vec::new(),
         vars: None,
+        awaited: Vec::new(),
         pack: Default::default(),
     };
     let mut set = make();
@@ -638,6 +641,7 @@ fn the_traction_gain_takes_the_motor_and_nothing_else() {
         muffled: false,
         parts: Vec::new(),
         vars: None,
+        awaited: Vec::new(),
         pack: Default::default(),
     };
     assert!(
@@ -685,6 +689,7 @@ fn the_traction_gain_takes_the_motor_and_nothing_else() {
         muffled: false,
         parts: Vec::new(),
         vars: None,
+        awaited: Vec::new(),
         pack: Default::default(),
     };
     let marked_none = !guessed.sounds.iter().any(|s| s.def.traction);

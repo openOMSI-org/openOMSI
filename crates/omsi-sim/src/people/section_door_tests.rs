@@ -112,6 +112,7 @@ fn section_doors_follow_their_leaves(leaf: &str) {
     assert!(run.set_own(&entry_leaf, 1.0) && run.set_own(&exit_leaf, 0.0));
     let (entry, exit) = PeopleSim::doors_open_cabin(&v, &cabin);
     assert!(entry[1], "its entry leaf is open");
+    assert_eq!(PeopleSim::entry_leaf(&v, &cabin, 1), Some(1.0));
     assert!(
         !exit[1],
         "its exit leaf is shut, though the entry's is open"

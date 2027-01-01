@@ -315,28 +315,28 @@ impl TrafficSim {
         let (must_yield, equals, signed) = self.crossing_rank(l, m);
         let meet = point - c.before;
         let my_room = meet - st.front;
-        // A turner creeping up to the same crossing is already braking for it.
-        // The spare metre in firm_stop must not turn that wait into a claim
-        // against the next oncoming car. Other crossings are separate decisions.
-        let across = if self.net.left_hand { 2 } else { 1 };
+        // A car already braking for this crossing can stop closer than the
+        // reserve used to decide whether to start braking. Keep its yield
+        // while it follows the turn, even as it enters the next arc.
         let still_waiting = ap.jn.inside
-            && self.net.lanes[l].turn == across
-            && st.speed <= 1.0
+            && must_yield
+            && ap.car.yielding
             && ap
                 .car
                 .wait_at
                 .is_some_and(|at| (at - meet).abs() <= crate::traffic::STOP_LINE_GAP)
-            && my_room > st.speed * st.speed / (2.0 * st.decel.max(0.5));
+            // Keep a reserved yield during the ramp to emergency braking.
+            && my_room > st.speed * st.speed / (2.0 * MAX_BRAKE);
         let stops =
             stops_before(st.speed, my_room) || still_waiting || brakes_for(ap.car, c, my_room);
         let me_yields_by_sign = signed && must_yield && !ap.prio && stops;
         // standing in the junction before a meeting place where it gives way (pulled
         // in to turn across the oncoming traffic, held up in a queue): it gives way
         // there as at a line
-        let waiting_inside = ap.jn.inside && st.speed < 0.5 && my_room > 0.0 && must_yield;
+        let waiting_inside =
+            ap.jn.inside && (st.speed < 0.5 || still_waiting) && my_room > 0.0 && must_yield;
         // (rolled over its line to stop before the meeting place, it is not decided)
-        let decided = (ap.committed && !me_yields_by_sign)
-            || (ap.jn.inside && !waiting_inside && !me_yields_by_sign);
+        let decided = (ap.committed || ap.jn.inside) && !me_yields_by_sign && !waiting_inside;
         Some(Meeting {
             l,
             m,
@@ -368,9 +368,16 @@ impl TrafficSim {
         }
         let st = &ap.car.state;
         let (o, c) = (&self.cars[j], mt.c);
-        // it waits behind this car's body: it will not come before this one moves
+        // A turning car's nose can make through traffic brake before the
+        // conflict line. Keep yielding until that driver can actually stop.
         if self.geo_prev.get(j).copied().flatten() == Some(ap.car.id) {
-            return None;
+            let room = dj - c.other_before - o.state.front;
+            if ap.car.yield_to != Some(o.id)
+                || o.state.speed < STANDING
+                || room > firm_stop(o.state.speed)
+            {
+                return None;
+            }
         }
         if dj + c.other_after < -o.tail - 0.3 {
             return None; // it is through

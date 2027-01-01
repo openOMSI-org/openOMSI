@@ -8,9 +8,38 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **More buttons on the phone's screen**: the headlight flash is a button beside the wheel (hold it, the horn
+  is still the middle of the wheel), headlights and wipers are in the bar at the top, and a bus that can kneel has a
+  button for it by the doors. Each can be moved, resized or removed with *Arrange the controls*.
+- **Buttons that are on stay see-through on the phone's screen**: a coloured icon and edge instead of a solid
+  block of colour.
+- **Messages keep out of the way on the phone's screen**: they stand at the very top, between the buttons, smaller
+  and see-through, instead of over the road.
+- **The headlight flash ends when you let go**: with the headlights on, some buses stayed at high beam.
+- **Automatic gearbox as a small lever on the phone's screen**: slide it or tap R, N or D. It takes less room
+  than the three buttons and shows the gear the bus is really in.
+- **Gentler screen pedals**: a light press does a little less, and the green and red are fainter and follow the
+  shape of the pedal.
+- **One program less in the download**: `openomsi-launcher` is gone. Its terminal commands are in
+  `openomsi-launcher-app --cli`; start the game with `openomsi` as before.
+- **Less left on the disk**: update downloads that were never installed are deleted once they are out of date, and
+  so are the small files every drive left in the settings folder. The Linux program is much smaller.
+- **The launcher opens maximised**, and from then on the way you left it: maximised, or at the size you gave it.
+  On the very first start, the setup assistant has a small window of its own instead.
+- **No title bar on the launcher's window** on Windows and Linux: the page fills it, with the cross in its corner.
+  Point there for the buttons to minimise and maximise; the top edge and Home's photo move the window.
+- **Closing the launcher right after a change keeps the change**: what you chose in the last half second was lost.
+- **A shorter launcher menu**: 8 entries instead of 17. Pages that belong together share one entry and show as
+  tabs above the page: *Depot* has the companies, *Multiplayer* the servers and friends, *Content* the mods,
+  plugins, add-ons and timetable, *Settings* the controls and setup. *Running games* shows only when there is one.
+- **The launcher shows the picture of the map you chose** at the top of *Home* and of the *openOMSI V2* Drive
+  layout, in place of a community photo taken at random. A map without a picture still gets a community photo.
+- **Plugin updates show on the *Installed* tab**, with an *Update* button; until now only *Browse* told of them.
 - **Passengers ask the driver** (off by default): now and then somebody getting on asks whether the bus stops
   where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a
   wrong answer annoys them or leaves them behind.
+- **High quality passengers on Android** (off by default): *Settings → Passengers → Character models* works on
+  phones and tablets now, with twelve different people. They are downloaded once (about 250 MB).
 - **Lost property** (off by default): now and then a passenger leaves an umbrella, a bag or a phone on their
   seat. Walk through the bus and click it to pick it up; it is handed in at the end of the duty.
 - **Pupils on school days** (off by default): small groups ride to school in the morning and home after
@@ -686,6 +715,21 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Faster sun shadows on Android**: they are read once instead of four times, as on the iPhone. Their edges
   are sharper and a little jagged. At the wheel in Berlin-Spandau in Vanilla, the same phone draws about 9 %
   more frames with it.
+- **More frames by day in Vanilla and Vanilla+**: with the headlights off, what no lamp lights is drawn
+  without the code for lamps and lit windows. In Berlin-Spandau, Vanilla draws 16 % more frames at the wheel
+  on a laptop with an RTX 3050 Ti, 13 % more on an iPhone 16 Pro Max and 4 % more on a Radeon 680M. A phone
+  with a Mali-G57 in light mode draws 16 % more.
+- **More frames in Vanilla and Vanilla+ on Windows and Linux**: what stands behind something else is no longer
+  shaded, in pictures of 1280x720 and more. Together with the change above, Berlin-Spandau by day draws 21 to
+  25 % more frames at the wheel on a laptop with an RTX 3050 Ti, and some 10 % in the rain.
+- **No more jerk when the rain starts**: the game no longer stands still for a quarter of a second
+  while it writes its prepared shaders to the disk.
+- **Windows: a shorter first start after an update** with DirectX 12: a shader used in several places is compiled
+  once. On the same laptop the map was ready after 22 seconds instead of 36.
+- **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
+- **No hitch at the first cyclist**: the bicycle is loaded at the start with the other traffic.
+- **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
+  dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
   frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
   Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
@@ -1002,6 +1046,58 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
+  road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
+  new look is ready.
+- **Rain and snow come and go gradually when the weather changes**: rain used to wait for the end of the change and
+  stop at its start, and snow began and ended as rain. From rain to snow, the rain dies down before the first flakes
+  fall. The drops and flakes no longer race sideways while the wind changes, and the wind turns the short way
+  round.
+- **AI buses climb the pavement less at stops**: they pull in without swinging their front wheels over the
+  kerb.
+- **The autopilot steers smoothly**: it turns the wheel as calmly as a driver's hands, follows the lane through
+  a bend instead of cutting it, and no longer jerks at a change of lanes.
+- **No more square blocks in the shadows** (some NVIDIA cards, driver 621.47): where the graphics driver leaves out
+  the smoothing of shadow edges, the shadows of the sun and of lamps came out as blocks since 0.3.65. The game
+  now checks this when it starts and smooths them itself there.
+- **Closing the game with the cross or Alt+F4 saves the drive first**, before the plugins are closed, and is never
+  reported as a crash, even when a plugin or the graphics driver fails on the way out.
+- **Passengers no longer sit with folded legs and their feet in the air** when their seat is right beside a step
+  or a stair of the bus, with the natural animations (#5751).
+- **The wipers clear the windscreen of the Urbanway 18** and of other buses whose files give a body
+  much shorter than it is: drops that no wiper reached lay on the glass (#5734).
+- **openOMSI's bicycle is no longer among the vehicles you can drive**: it is only there for the traffic.
+- **Crash reports say more, and only about crashes**: a lost graphics device comes with its reason, a crash
+  outside openOMSI's own code (Windows) with the file it was in, a game Android closed with Android's reason. A
+  game you closed yourself, or that ended with Windows, no longer sends one.
+- **The rear section of AI buses and trams shows its number and destination again**: it stayed blank or kept
+  the first text on vehicles whose rear part shares the front's scripts, on coupled cars, and for the guests
+  of an online session (#5734).
+- **Passengers no longer knock while the door is opening**: a slow swinging door only counted as open at the
+  end of its travel (#5736, #5569). They also leave you alone while the sign shows no destination, and until
+  the bus you have just taken has driven or opened its doors.
+- **The answers to a passenger's question can be put on a controller button** (#5704).
+- **Sound comes back after Windows changes the output device**, as when a Bluetooth speaker connects or
+  disconnects (#5726).
+- **Prams no longer stand in the aisle**: where a bus has no place for one at the side, the passenger folds it
+  and sits down, or waits for the next bus (#5719).
+- **The navigator and the city map no longer hold the picture up when they first open**: their ground is made
+  in the background and appears a moment later (#5713).
+- **Announcements no longer make the game stutter** when their sound file is played for the first time: it is
+  read in the background (#5712).
+- **People who run for the bus no longer jump to its door**: at a low frame rate, with the enhanced passenger
+  animation, they were drawn metres behind where they were (#5612).
+- **The free camera of the photo mode goes under roofs and bridges** instead of jumping on top (#5673).
+- **An end stop at the bus's full lock** for force feedback wheels that turn further than the bus's, as with
+  the 1:1 steering (#5692).
+- **The glow of a dashboard lamp no longer shows through the steering wheel** (#5739).
+- **Two crashes found in the crash reports**: going on with a saved drive whose trip has no stops, and taking a
+  bus again whose files changed since the game started, as after an update of the mod.
+- **The glare of a lamp behind a bus no longer shows over the bus** with *Glow of lights* on: with an upscaler or
+  without multisampling, it was drawn over some buses.
+- **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
+  turning lane at the last moment, and a car behind another that joins from the side follows it instead of
+  braking for the junction again and again.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
