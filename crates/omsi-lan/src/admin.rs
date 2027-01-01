@@ -187,6 +187,8 @@ pub struct ServerAdmin {
     /// were made of.
     kdf: Option<Kdf>,
     admin_at: HashMap<u32, Option<std::net::SocketAddr>>,
+    /// The players whose move of their own bus was noted lately (`notes_move`).
+    moves_noted: HashMap<String, std::time::Instant>,
 }
 
 struct Kdf {
@@ -223,6 +225,8 @@ impl TrafficOrder {
 const LOCK_AFTER: usize = 5;
 const LOCK_ALL: usize = 30;
 const LOCK_WINDOW: std::time::Duration = std::time::Duration::from_secs(120);
+/// A player's moves of their own bus are noted once in this long.
+const MOVES_NOTED: std::time::Duration = std::time::Duration::from_secs(600);
 
 impl ServerAdmin {
     /// Forget the rights and challenges of players no longer in the session.
@@ -296,6 +300,21 @@ impl ServerAdmin {
                 .failures_from
                 .get(source)
                 .is_some_and(|v| v.len() >= LOCK_AFTER)
+    }
+
+    /// Does this move of a player's own bus go into the records? Every one of an admin does,
+    /// and the first of a player's in a while: they move as they like, and the records keep so
+    /// many entries.
+    fn notes_move(&mut self, role: Option<Role>, source: String) -> bool {
+        if role.is_some() {
+            return true;
+        }
+        self.moves_noted.retain(|_, t| t.elapsed() < MOVES_NOTED);
+        if self.moves_noted.contains_key(&source) {
+            return false;
+        }
+        self.moves_noted.insert(source, std::time::Instant::now());
+        true
     }
 
     fn failed(&mut self, source: String) {
@@ -420,7 +439,7 @@ pub fn server_command(
                     pos.x, pos.y, pos.z, heading
                 ),
             );
-            if let Some(h) = hub {
+            if let Some(h) = hub.filter(|_| adm.notes_move(role, source_of(lan, from))) {
                 h.note(
                     &reply::player_label(lan, from),
                     role,
