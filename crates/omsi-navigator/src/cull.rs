@@ -121,30 +121,12 @@ pub(super) fn visible(runs: &Runs, view_proj: Mat4, mpp: f32) -> Vec<Range<u32>>
             start = r.end;
         }
     }
-    joined(out, MAX_DRAWS)
-}
-
-/// `ranges` as `max` draws at most: the narrowest gaps are drawn over (of equal ones, the
-/// first).
-fn joined(ranges: Vec<Range<u32>>, max: usize) -> Vec<Range<u32>> {
-    if ranges.len() <= max.max(1) {
-        return ranges;
+    while out.len() > MAX_DRAWS {
+        let i = (0..out.len() - 1)
+            .min_by_key(|&i| out[i + 1].start - out[i].end)
+            .unwrap_or(0);
+        out[i].end = out.remove(i + 1).end;
     }
-    let mut gaps: Vec<(u32, usize)> = ranges
-        .windows(2)
-        .enumerate()
-        .map(|(i, w)| (w[1].start - w[0].end, i))
-        .collect();
-    gaps.sort_unstable_by_key(|&g| std::cmp::Reverse(g));
-    gaps.truncate(max.max(1) - 1);
-    gaps.sort_unstable_by_key(|g| g.1);
-    let mut out = Vec::with_capacity(gaps.len() + 1);
-    let mut start = ranges[0].start;
-    for (_, i) in gaps {
-        out.push(start..ranges[i].end);
-        start = ranges[i + 1].start;
-    }
-    out.push(start..ranges[ranges.len() - 1].end);
     out
 }
 
@@ -224,41 +206,6 @@ mod tests {
             visible(&runs(&quad(Vec2::new(edge + 40.0, 60.0))), vp, 20.0),
             vec![0..3]
         );
-    }
-
-    #[test]
-    fn joining_keeps_the_widest_gaps_as_merging_the_narrowest_one_by_one_did() {
-        let one_by_one = |mut out: Vec<Range<u32>>, max: usize| {
-            while out.len() > max {
-                let i = (0..out.len() - 1)
-                    .min_by_key(|&i| out[i + 1].start - out[i].end)
-                    .unwrap_or(0);
-                out[i].end = out.remove(i + 1).end;
-            }
-            out
-        };
-        let mut seed = 7u32;
-        let mut next = |below: u32| {
-            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            (seed >> 8) % below
-        };
-        for count in [1, 2, 15, 16, 17, 40, 300] {
-            let mut at = 0;
-            let ranges: Vec<Range<u32>> = (0..count)
-                .map(|_| {
-                    let start = at + 1 + next(6) * 768;
-                    at = start + 768 * (1 + next(4));
-                    start..at
-                })
-                .collect();
-            for max in [1, 2, MAX_DRAWS] {
-                assert_eq!(
-                    joined(ranges.clone(), max),
-                    one_by_one(ranges.clone(), max),
-                    "{count} ranges in {max} draws"
-                );
-            }
-        }
     }
 
     #[test]
