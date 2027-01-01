@@ -25,13 +25,28 @@ fn stays_original(id: u32, mixed: bool) -> bool {
 /// Beyond this distance (m) a face is not posed (nobody sees a blink there).
 pub(super) const FACE_DISTANCE: f64 = 14.0;
 
+/// A phone has no memory for the whole pack: these people only, without living faces and
+/// with small pictures.
+const LIGHT: bool = cfg!(target_os = "android");
+const LIGHT_PEOPLE: [&str; 12] = [
+    "Female_Adult_02",
+    "Female_Adult_08",
+    "Female_Adult_11",
+    "Female_Adult_13",
+    "Female_Adult_15",
+    "Male_Adult_03",
+    "Male_Adult_04",
+    "Male_Adult_08",
+    "Male_Adult_12",
+    "Male_Adult_16",
+    "Female_Child_01",
+    "Male_Child_01",
+];
+const LIGHT_PICTURE: u32 = 512;
+
 /// Whether this game session draws the avatars (read once per session, as the animation
 /// choice: `OMSI_CHARACTER_MODELS` or the setting).
 pub(super) fn enabled() -> bool {
-    // (on Android the pack is there for the driver's character only)
-    if cfg!(target_os = "android") {
-        return false;
-    }
     let mode = omsi_cfg::flags::OMSI_CHARACTER_MODELS
         .live_var()
         .unwrap_or_else(|_| crate::settings::Settings::load().character_models);
@@ -86,14 +101,22 @@ fn start_loading() {
         .name("avatars load".into())
         .spawn(move || {
             let started = std::time::Instant::now();
-            let list = omsi_platform::avatars::load(&dir);
+            let mut list = omsi_platform::avatars::load(&dir);
+            if LIGHT {
+                list.retain(|a| LIGHT_PEOPLE.contains(&a.id.as_str()));
+            }
             let loaded: Vec<(AvatarInfo, Arc<HumanType>)> = {
                 use rayon::prelude::*;
                 list.par_iter()
                     .filter_map(|a| {
                         let info = AvatarInfo { id: a.id.clone(), female: a.female, child: a.child };
                         match HumanType::load_avatar(&a.file, &info) {
-                            Ok(t) => Some((info, Arc::new(t))),
+                            Ok(mut t) => {
+                                if LIGHT {
+                                    without_face(&mut t);
+                                }
+                                Some((info, Arc::new(t)))
+                            }
                             Err(e) => {
                                 log::warn!("avatar {}: {e:#}", a.id);
                                 None
@@ -122,6 +145,14 @@ fn start_loading() {
             omsi_platform::avatars::fetch_if_missing();
         })
         .ok();
+}
+
+/// Its blend shapes and, with them, its normal maps are left out.
+fn without_face(t: &mut HumanType) {
+    t.face = None;
+    for m in &mut t.meshes {
+        m.morphs = Vec::new();
+    }
 }
 
 fn load_motions(dir: &std::path::Path) -> [[Vec<Motion>; 3]; 2] {
@@ -357,12 +388,26 @@ pub(super) fn material_texture(
     omsi_texture::find_texture(name, &look).or_else(|| omsi_texture::find_texture(texture, &look))
 }
 
+/// The file of each material of each of a figure's meshes.
+type FigureFiles = Vec<Vec<Option<std::path::PathBuf>>>;
+
+fn figure_files(ty: &HumanType, root: &std::path::Path, variant: usize) -> FigureFiles {
+    let dirs = ty.texture_dirs(root);
+    let of = |m: &omsi_o3d::Material| material_texture(ty, &dirs, &m.texture, variant);
+    ty.meshes
+        .iter()
+        .map(|hm| hm.materials.iter().map(of).collect())
+        .collect()
+}
+
 /// A texture of an avatar read ahead on a worker: the picture for the GPU and the PBR maps
 /// beside it.
 pub(super) type Prepared = (
     Option<Arc<omsi_texture::TextureData>>,
     Option<omsi_texture::pbr::PbrImages>,
 );
+
+type FigurePictures = ((usize, usize), Vec<(std::path::PathBuf, Prepared)>);
 
 /// The avatars whose textures are read on the workers before anybody is drawn with them.
 /// Read on the frame, an avatar that came into view for the first time cost 25-70 ms
@@ -371,12 +416,15 @@ pub(super) type Prepared = (
 /// there, a person is drawn as the content's own human and changes into the avatar then.
 #[derive(Default)]
 pub(crate) struct Warm {
-    /// Avatars (by `Arc` address) whose pictures are read.
-    ready: hashbrown::HashSet<usize>,
-    /// Avatars being read.
-    reading: hashbrown::HashSet<usize>,
-    /// What the workers finished: the avatar and its pictures by file.
-    done: Arc<Mutex<Vec<(usize, Vec<(std::path::PathBuf, Prepared)>)>>>,
+    /// Figures (by `Arc` address and clothes) whose pictures are read.
+    pub(super) ready: hashbrown::HashSet<(usize, usize)>,
+    /// Figures being read, kept alive so that no other takes their address.
+    pub(super) reading: hashbrown::HashMap<(usize, usize), Arc<HumanType>>,
+    /// What the workers finished: the figure and its pictures by file.
+    done: Arc<Mutex<Vec<FigurePictures>>>,
+    /// Where the pictures of the figures lie, and what the workers found last.
+    pub(super) files: hashbrown::HashMap<(usize, usize), FigureFiles>,
+    found: Arc<Mutex<Vec<((usize, usize), FigureFiles)>>>,
     /// Pictures read and not uploaded yet, by file.
     pub(super) prepared: hashbrown::HashMap<std::path::PathBuf, Prepared>,
     /// The map's own figures being read ahead (see `Warm::map_figures`).
@@ -418,16 +466,12 @@ impl Warm {
         root: &std::path::Path,
         pbr_on: bool,
     ) -> bool {
-        for (k, list) in self.done.lock().drain(..) {
-            self.reading.remove(&k);
-            self.ready.insert(k);
-            self.prepared.extend(list);
-        }
-        let key = Arc::as_ptr(a) as usize;
+        self.take_done();
+        let key = (Arc::as_ptr(a) as usize, 0);
         if self.ready.contains(&key) {
             return true;
         }
-        if self.reading.insert(key) {
+        if self.reading.insert(key, a.clone()).is_none() {
             let (a, root, done) = (a.clone(), root.to_path_buf(), self.done.clone());
             omsi_scene::threads::background_pool().spawn(move || {
                 let dirs = a.texture_dirs(&root);
@@ -442,7 +486,7 @@ impl Warm {
                     }
                     let data = omsi_texture::gpu::load_gpu(&path)
                         .ok()
-                        .map(|(t, _)| Arc::new(t));
+                        .map(|(t, _)| Arc::new(if LIGHT { t.at_most(LIGHT_PICTURE) } else { t }));
                     let pbr = if a.face.is_some() && pbr_on {
                         omsi_texture::pbr::load_set(&omsi_texture::pbr::find(&path))
                     } else {
@@ -454,6 +498,55 @@ impl Warm {
             });
         }
         false
+    }
+
+    pub(super) fn take_done(&mut self) {
+        for (key, files) in self.found.lock().drain(..) {
+            self.reading.remove(&key);
+            self.files.insert(key, files);
+        }
+        for (key, list) in self.done.lock().drain(..) {
+            self.reading.remove(&key);
+            self.ready.insert(key);
+            self.prepared.extend(list);
+        }
+    }
+
+    /// Look on a worker for the files of figure `ty` (`key`: its address and clothes).
+    pub(super) fn look_up(
+        &mut self,
+        key: (usize, usize),
+        ty: &Arc<HumanType>,
+        root: &std::path::Path,
+    ) {
+        self.reading.insert(key, ty.clone());
+        let (ty, root, found) = (ty.clone(), root.to_path_buf(), self.found.clone());
+        omsi_scene::threads::reading_pool().spawn(move || {
+            let files = omsi_cfg::panic_guard::catch(|| figure_files(&ty, &root, key.1));
+            found.lock().push((key, files.unwrap_or_default()));
+        });
+    }
+
+    /// Read the pictures `paths` of figure `ty` (`key`: its address and clothes) on a worker.
+    pub(super) fn read(
+        &mut self,
+        key: (usize, usize),
+        ty: Arc<HumanType>,
+        paths: Vec<std::path::PathBuf>,
+    ) {
+        self.reading.insert(key, ty);
+        let done = self.done.clone();
+        omsi_scene::threads::reading_pool().spawn(move || {
+            let list = paths
+                .into_iter()
+                .map(|path| {
+                    let data =
+                        omsi_cfg::panic_guard::catch(|| omsi_texture::gpu::load_gpu(&path).ok());
+                    (path, (data.flatten().map(|(t, _)| Arc::new(t)), None))
+                })
+                .collect();
+            done.lock().push((key, list));
+        });
     }
 
     /// Let go of the pictures read ahead that somebody drawn meanwhile brought onto the card.
@@ -590,6 +683,23 @@ mod tests {
             .count();
         assert!((400..600).contains(&kept), "{kept}");
         assert!((0..100).all(|id| !super::stays_original(id, false)));
+    }
+
+    #[test]
+    fn a_phone_has_everyday_people_of_every_kind() {
+        let count = |start: &str| {
+            let of_kind = super::LIGHT_PEOPLE
+                .iter()
+                .filter(|id| id.starts_with(start));
+            of_kind.filter(|id| super::weight(id) == 10).count()
+        };
+        let kinds = [
+            "Female_Adult_",
+            "Male_Adult_",
+            "Female_Child_",
+            "Male_Child_",
+        ];
+        assert_eq!(kinds.map(count), [5, 5, 1, 1]);
     }
 
     #[test]

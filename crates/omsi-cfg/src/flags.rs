@@ -208,6 +208,7 @@ flags! {
     OMSI_CLICK_ALL: Bool, Test, Use, "off", "Check: aim at every clickable item of the cab and report which one would actually be operated.";
     OMSI_CLOUDFLARED: Text, Setup, Use, "-", "Path of the cloudflared binary for the LAN tunnel (searched after the game's folder, before the PATH).";
     OMSI_CLOUDFLARED_OWN: Bool, Test, Use, "off", "LAN tunnel: only the game's own downloaded cloudflared, to test the download.";
+    OMSI_COMPANIES_URL: Text, Setup, Use, "built-in", "Base URL of the service that keeps shared companies.";
     OMSI_CONDENSATION: Text, Test, Use, "-", "Offscreen: minutes,people[,engine] - the cabin air and condensation on the glass after that long.";
     OMSI_CONTENT: Text, Setup, Use, "beside the game", "The content folder (mods, archives, screenshots). Set at runtime on Android and iOS.";
     OMSI_CONTENT_ZIP: Text, Setup, Use, "-", "Extra content archives, separated like PATH (as --content-zip).";
@@ -365,6 +366,7 @@ flags! {
     OMSI_LAMP_SHADOWS_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the street lamps' shadow tiles every frame (not only when they change).";
     OMSI_LANES_NEAR: Text, Test, Use, "-", "x,y,r: log the driving lanes passing there.";
     OMSI_LAN_AUDIO: Bool, Test, Use, "off", "Offscreen LAN: with the other buses' sounds.";
+    OMSI_LAN_HANDOVER: Bool, Switch, Use, "off", "LAN: the room goes on in another player's game when its host leaves (trial).";
     OMSI_LAN_IP: Text, Setup, Use, "-", "a.b.c.d[,e.f.g.h]: LAN addresses to offer first (when the detection gets them wrong).";
     OMSI_LAN_JOIN_TIMEOUT: Num, Tuning, Use, "default", "LAN: seconds to wait when joining a game.";
     OMSI_LAN_SAY: Text, Test, Use, "-", "\"30=Hallo;45=Bye\": LAN chat lines said at these seconds of the session.";
@@ -378,6 +380,7 @@ flags! {
     OMSI_MIRROR_ENHANCED: Bool, Switch, Frame, "off", "Draw the mirrors with the enhanced shading again.";
     OMSI_MIRROR_HUD: Num, Tuning, Use, "settings", "Mirror HUD mode (number).";
     OMSI_MOBILE: Bool, Test, Use, "off", "The phone layout on a computer (screen cut-outs).";
+    OMSI_MOD_DIRS: Text, Setup, Use, "-", "Extra folders whose subfolders are mounted as per-mod content roots, separated like PATH (in addition to `mods =` lines in openomsi-folders.cfg).";
     OMSI_MOD_UPLOAD_KIB_PER_SEC: Num, Tuning, Once, "10240", "Aggregate encrypted mod upload rate in KiB/s across all workers; 0 is unlimited, positive values clamp to 64-1048576. Read at first upload; gameplay UDP is separate.";
     OMSI_MUTE: Bool, Test, Use, "off", "Mix everything as usual but play nothing.";
     OMSI_NAV_2D: Bool, Test, Use, "off", "Navigator pictures with flat houses (the nav_3d setting off).";
@@ -485,7 +488,7 @@ flags! {
     OMSI_PHONE_SHADOWS: Bool, Switch, Once, "off", "The phones' sun shadow filter on a computer: one hardware 2x2 comparison instead of the soft tent (A/B).";
     OMSI_PHOTO: Text, Test, Use, "-", "Photo mode settings for a test, key=value by commas: orbit (dist, around, up), kmh (the bus moving), focal (mm), dof, fstop (f-number), focus (m; none: on the bus), motion, shutter (1/s), filter (0..10), vignette, grain, exposure (EV), aspect (0..7), grid (0..3), quality (0..3).";
     OMSI_PICK_BUSES: Text, Test, Use, "-", "cargo test -p omsi-app installed_switches_stay_reachable_from_inside: more .bus files to check, by commas (under the root, or absolute).";
-    OMSI_PLAIN_PREPASS: Bool, Switch, Once, "off", "Vanilla and Vanilla+ lay the scenery's depth before its colours, as on Android (A/B).";
+    OMSI_PLAIN_PREPASS: Bool, Switch, Once, "off", "Apple: Vanilla and Vanilla+ lay the scenery's depth before its colours, as everywhere else (A/B; `OMSI_NO_MSAA_PREPASS` turns it off elsewhere).";
     OMSI_PLUGIN_FULL_ACCESS_DEV: Text, Setup, Use, "none", "Plugin names, comma separated, that get full access without the question (a developer's own plugins while they change; a warning is logged for each).";
     OMSI_PLUGIN_HOST32: Text, Setup, Use, "beside the game", "Path of omsi-plugin-host32.exe.";
     OMSI_PLUGIN_PROCESS_ALLOW: Text, Setup, Use, "none", "Optional native process preapproval: absolute path to a JSON manifest binding plugin content and in-folder helpers to SHA256 hashes. The interactive game otherwise asks the player. Changes revoke consent; packages must declare process. Approved programs run with the game account permissions.";
@@ -531,6 +534,7 @@ flags! {
     OMSI_SHADER_HOT: Text, Test, Use, "-", "Read the renderer's WGSL from this copy of a renderer crate's `src` folder (1: the source tree the game was built from), not the copy compiled in: trying shaders without a rebuild.";
     OMSI_SHADOW_FAR_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the far shadow map every frame.";
     OMSI_SHADOW_NEAR_EVERY_FRAME: Bool, Switch, Frame, "off", "Redraw the near shadow map every frame.";
+    OMSI_SHADOW_SMOOTHING: Text, Switch, Once, "measured", "Who smooths the edges of shadows: own (the shaders), none (nobody, as on a graphics driver that leaves it out; to see the fault). Unset: the graphics card, or the shaders where the card does not. No effect on OpenGL (A/B).";
     OMSI_SIM_THREAD: Text, Switch, Use, "the setting", "Window: the AI traffic's, the people's and the scenery scripts' steps on a thread of their own while the picture is drawn (one frame later): 0 / false / off / no: on the main thread, anything else: on their thread, over the `sim_thread` setting (on by default, off on phones); the offscreen run ignores it.";
     OMSI_SKIN_CPU: Bool, Test, Use, "off", "Skin people on the CPU again and upload their vertices, as before the GPU skinning (A/B).";
     OMSI_SKIN_GPU: Bool, Test, Use, "off", "Skin people on the GPU even where the automatic choice keeps them on the CPU (A/B: integrated graphics, original animation).";
@@ -576,7 +580,7 @@ flags! {
     OMSI_TRACE_VARS: Text, Debug, Use, "-", "a,b,$c: the listed variables every half second of the run.";
     OMSI_TRACKIR_NATIVE: Text, Switch, Use, "on", "0 turns the native TrackIR interface off.";
     OMSI_TRAFFIC_ALL_GROUPS: Bool, Switch, Use, "off", "Let restricted AI groups (aircraft, depot fleets) drive everywhere.";
-    OMSI_TRAFFIC_STATS: Text, Debug, Use, "-", "CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end.";
+    OMSI_TRAFFIC_STATS: Text, Debug, Use, "-", "CSV: the traffic's flow every minute (standing cars, waits-for cycles, junction entries, red runs, overlaps), a summary at the end (with the kerbs climbed).";
     OMSI_TRIGGER_ALL: Bool, Test, Use, "off", "Check: fire every [mouseevent] of the model and compare the variables before and after.";
     OMSI_TROLLEY_DEAD: Text, Debug, Use, "-", "Section ids of the overhead wire (comma separated) that carry no current, whatever trolley.txt says.";
     OMSI_TROLLEY_DEAD_AT: Text, Test, Use, "-", "x,y,r;...: the overhead wire the map derives within r metres of each point carries no current (a dead section between two insulators).";

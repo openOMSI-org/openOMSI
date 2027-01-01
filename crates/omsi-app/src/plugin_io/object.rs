@@ -22,6 +22,8 @@ struct Known {
 pub(crate) struct ObjectScripts {
     known: HashMap<i64, Known>,
     failed: HashSet<PathBuf>,
+    /// The object the walker can use (`[openomsi_use]`).
+    pub(crate) at: Option<(i64, omsi_sim::scenery::Usable)>,
 }
 
 /// The plugin name a script file runs under.
@@ -49,10 +51,19 @@ pub(crate) fn drive(app: &mut App, plugins: &mut Plugins, dt: f32) {
         files: Vec<PathBuf>,
         gap: f32,
     }
+    let feet = (app.session.on_foot.as_ref())
+        .filter(|f| f.seat.is_none() && f.inside.is_none())
+        .map(|f| f.pos);
+    let mut at = None;
     let mut near: Vec<Seen> = Vec::new();
     for o in app.session.scenery.objects() {
         let Some(l) = o.lua.as_ref() else { continue };
         if o.pos.distance(center) <= l.range {
+            if let (Some(u), Some(feet)) = (&l.usable, feet)
+                && o.pos.distance(feet) < f64::from(u.reach)
+            {
+                at = Some((o.map_id, u.clone()));
+            }
             near.push(Seen {
                 id: o.map_id,
                 kind: l.type_name.clone(),
@@ -64,6 +75,13 @@ pub(crate) fn drive(app: &mut App, plugins: &mut Plugins, dt: f32) {
         }
     }
     let state = &mut app.integrations.object_scripts;
+    if state.at.as_ref().map(|a| a.0) != at.as_ref().map(|a| a.0) {
+        if let Some((_, u)) = &at {
+            let text = omsi_trip_ui::depot::to_use(&u.text, crate::platform::touch_controls());
+            app.service_msg = Some((text, 5.0));
+        }
+        state.at = at;
+    }
     let now: HashSet<i64> = near.iter().map(|s| s.id).collect();
     // gone: out of range, or unloaded with their tile
     let gone: Vec<i64> = state
@@ -128,6 +146,18 @@ pub(crate) fn drive(app: &mut App, plugins: &mut Plugins, dt: f32) {
             }
         }
     }
+}
+
+/// G on foot beside an object with `[openomsi_use]`: false when there is none.
+pub(crate) fn used(app: &mut App) -> bool {
+    let Some((id, u)) = app.integrations.object_scripts.at.clone() else {
+        return false;
+    };
+    clicked(app, id, "use");
+    if u.page == "shifts" {
+        app.open_shift_board();
+    }
+    true
 }
 
 /// The player clicked a `[mouseevent]` of an object: its scripts hear it.

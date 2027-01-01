@@ -187,6 +187,17 @@ pub struct Head {
     top: f32,
 }
 
+/// Where the mouth of `ty` is with its head turned by `bones`, and which way it faces: an
+/// average figure's where its `head` could not be measured.
+pub fn mouth(head: Option<&Head>, ty: &HumanType, bones: &[Affine3A; SLOTS]) -> (Vec3, Vec3) {
+    let average = || ty.rig.head_pivot + Vec3::new(0.0, 0.06, 0.036) * ty.rig.scale;
+    let turned = &bones[HEAD];
+    (
+        turned.transform_point3(head.map_or_else(average, |h| h.mouth)),
+        turned.transform_vector3(Vec3::Y).normalize_or_zero(),
+    )
+}
+
 /// The heads of the figures that need them, by type (`Arc` address).
 pub type Heads = HashMap<usize, Option<Head>>;
 
@@ -195,29 +206,99 @@ pub fn needs_head(p: &PersonFrame) -> bool {
     !p.puppet && (wears(p.id) || drink(p.id, p.carry).is_some())
 }
 
+/// How far the mouth is below the tip of the nose, on a grown-up of average height (m).
+const MOUTH_BELOW_NOSE: f32 = 0.032;
+
+/// The triangles of the face's middle, relative to the head's pivot.
+struct Face(Vec<[Vec3; 3]>);
+
+impl Face {
+    /// `opaque`: without the surfaces with an alpha, which are hair, glasses or a visor.
+    fn of(ty: &HumanType, opaque: bool) -> Face {
+        let pivot = ty.rig.head_pivot;
+        let mut face = Vec::new();
+        for m in &ty.meshes {
+            let on_head = |i: u32| m.skin.get(i as usize).is_some_and(is_on_head);
+            for &(start, count, material) in &m.data.ranges {
+                if opaque && m.alpha.get(material as usize).is_some_and(|a| *a != 0) {
+                    continue;
+                }
+                let (start, count) = (start as usize, count as usize);
+                let of_range = m.data.indices.get(start..start + count);
+                for t in of_range.unwrap_or_default().chunks_exact(3) {
+                    if !t.iter().any(|i| on_head(*i)) {
+                        continue;
+                    }
+                    let corner = |k: usize| m.data.positions.get(t[k] as usize);
+                    let (Some(a), Some(b), Some(c)) = (corner(0), corner(1), corner(2)) else {
+                        continue;
+                    };
+                    let t = [*a - pivot, *b - pivot, *c - pivot];
+                    let beside = |side: f32| t.iter().all(|v| v.x * side > 0.025);
+                    if !beside(1.0) && !beside(-1.0) {
+                        face.push(t);
+                    }
+                }
+            }
+        }
+        Face(face)
+    }
+
+    /// How far forward the face is at `x`, `z`.
+    fn front(&self, x: f32, z: f32) -> Option<f32> {
+        let from = Vec3::new(x, 1.0, z);
+        let hits = self.0.iter();
+        hits.filter_map(|[a, b, c]| omsi_geometry::ray_triangle(from, -Vec3::Y, *a, *b, *c))
+            .min_by(f32::total_cmp)
+            .map(|d| 1.0 - d)
+    }
+
+    /// The tip of the nose: the highest bump of the profile that stands `out` from both cheeks.
+    /// A fringe, the peak of a cap or a helmet reaches further forward, but is wide.
+    fn nose(&self, scale: f32, out: f32) -> Option<Vec3> {
+        const STEP: f32 = 0.0025;
+        const NEAR: usize = 5;
+        let z = |i: usize| (i as f32 * STEP - 0.02) * scale;
+        let profile: Vec<Option<f32>> = (0..77).map(|i| self.front(MIDDLE, z(i))).collect();
+        (NEAR..profile.len() - NEAR).rev().find_map(|i| {
+            let y = profile[i]?;
+            let near = profile[i - NEAR..=i + NEAR].iter().flatten();
+            let narrow = |side: f32| {
+                let cheek = self.front(side * 0.02 * scale, z(i));
+                cheek.is_some_and(|c| y - c > out * scale)
+            };
+            let tip = near.fold(y, |a, b| a.max(*b)) <= y && narrow(1.0) && narrow(-1.0);
+            tip.then_some(Vec3::new(0.0, y, z(i)))
+        })
+    }
+}
+
+/// Beside the seam of a mirrored face, which a ray can slip through (m).
+const MIDDLE: f32 = 0.0005;
+
+fn is_on_head(i: &super::super::Influence) -> bool {
+    (0..i.n as usize).any(|k| i.slot[k] as usize == HEAD && i.weight[k] > 0.5)
+}
+
 /// The head of `ty`: None if its mesh has none that looks like one.
 pub fn head_of(ty: &HumanType) -> Option<Head> {
     let pivot = ty.rig.head_pivot;
     let on_head = ty.meshes.iter().flat_map(|m| {
-        let is = |i: &super::super::Influence| {
-            (0..i.n as usize).any(|k| i.slot[k] as usize == HEAD && i.weight[k] > 0.5)
-        };
         let skinned = m.data.positions.iter().zip(&m.skin);
-        skinned.filter(move |(_, i)| is(i)).map(|(v, _)| *v - pivot)
+        skinned
+            .filter(|(_, i)| is_on_head(i))
+            .map(|(v, _)| *v - pivot)
     });
     let points: Vec<Vec3> = on_head.collect();
-    let top = points.iter().map(|v| v.z).fold(f32::MIN, f32::max);
-    // the tip of the nose: the foremost point in the middle of the face
-    let nose = points
-        .iter()
-        .filter(|v| v.x.abs() < 0.02 && (top - 0.2..top - 0.07).contains(&v.z))
-        .max_by(|a, b| a.y.total_cmp(&b.y))?;
-    let mouth_z = nose.z - 0.042;
-    let mouth_y = points
-        .iter()
-        .filter(|v| v.x.abs() < 0.02 && (v.z - mouth_z).abs() < 0.008)
-        .map(|v| v.y)
-        .fold(nose.y - 0.03, f32::max);
+    let scale = ty.rig.scale;
+    let faces = [Face::of(ty, true), Face::of(ty, false)];
+    // (a small child's nose stands out less)
+    let (face, nose) = [0.008, 0.005].iter().find_map(|out| {
+        let found = |f| Face::nose(f, scale, *out).map(|n| (f, n));
+        faces.iter().find_map(found)
+    })?;
+    let mouth_z = nose.z - MOUTH_BELOW_NOSE * scale;
+    let mouth_y = face.front(MIDDLE, mouth_z).unwrap_or(nose.y - 0.02);
     let ears = Vec3::new(0.0, nose.y - 0.118, nose.z + 0.012);
     let most = |f: &dyn Fn(&Vec3) -> Option<f32>| points.iter().filter_map(f).fold(0.0, f32::max);
     let half = most(&|v| ((*v - ears).with_x(0.0).length() < 0.025).then_some(v.x.abs()));

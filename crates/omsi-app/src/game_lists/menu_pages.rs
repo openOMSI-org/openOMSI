@@ -164,6 +164,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "pax_loud", "Loud passengers at night", "Now and then somebody gets loud on a late trip and bothers those near them. Ask them to be quiet or to leave, or call the police; mostly they give in. Loud is all they are. Single player and LAN host only"),
         switch_row(app, "pax_school", "Pupils on school days", "On school days small groups of pupils ride to school in the morning and home after lessons. Not at weekends or in the map's holidays. Needs a map with a school stop and young people among its passengers"),
         switch_row(app, "pax_questions", "Passengers ask the driver", "Now and then somebody getting on asks whether the bus stops where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a wrong answer annoys them or leaves them behind"),
+        switch_row(app, "pax_dynamic_demand", "Dynamic map-wide passenger demand", "Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier"),
         switch_row(app, "pax_stop_numbers_exact", "Read the map's passenger numbers exactly", "Passengers: a stop the map gives 0.7 to keeps 0.7 people instead of being rounded up to 1 before the density multiplies, so a quiet hour (density under 1) can leave a stop empty; off: OMSI 2's own rounding"),
         switch_row(app, "passenger_connections", "Passenger connections between lines", "Some passengers change to another line instead of ending their trip. Single player only"),
         slider_row(app, "passenger_transfer_percent", "Connection chance", "How many of the passengers who could change to another line do so. Normally 20%", &|v|format!("{v:.0}%")).filter(|_|s.passenger_connections),
@@ -218,6 +219,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "cloud_shadows", "Cloud shadows and light shafts", "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky").filter(|_| shown("cloud_shadows")), switch_row(app, "light_glow", "Glow of lights", "Enhanced: the glare round bright lights and the lamps' halo in the night air").filter(|_| shown("light_glow")), switch_row(app, "volumetric_fog", "Volumetric fog", "Enhanced: fog you can see the light in - the sun's shafts, drifting banks of mist, the clouds' shadows in the air").filter(|_| shown("volumetric_fog")),
         pick("rain_quality", "Rain quality", "Lower is faster: the drops on the glass painted less often, less spray and fewer streaks; Low shows OMSI 2's own rain on the glass (from the next bus loaded)"),
         switch_row(app, "tyre_dust", "Tyre dust", "Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low"),
+        switch_row(app, "cold_breath", "Breath in the cold", "In cold weather the breath of the people near you shows as small clouds in the air"),
         pick("vehicle_smoke", "Vehicle smoke", "Controls the vehicles' smoke particles, not scenery effects or glowing particles."),
         pick("puddles", if shown("ray_tracing") { "Real-Time Reflections" } else { "Puddles" }, "The wet roads' reflections in the rain: Low only near the bus and in fewer rays, much cheaper; Off none (the reflections on paint and glass stay)").filter(|_| app.settings.reflections > 0.0),
         switch_row(app, "rain_lights", "Lights on in a downpour", "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on"),
@@ -1011,6 +1013,7 @@ fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String
     [
         pick("ai_unsched_factor", "Random traffic", later),
         slider_row(app, "ai_recklessness", "AI driver recklessness", "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded", &|v| if v < 1.0 { "Off".to_string() } else { format!("{v:.0}%") }),
+        pick("ai_incidents", "Random traffic incidents", "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears"),
         pick("ai_traffic_00", "Traffic at 00:00", later),
         pick("ai_traffic_06", "Traffic at 06:00", later),
         pick("ai_traffic_09", "Traffic at 09:00", later),

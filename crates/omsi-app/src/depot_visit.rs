@@ -3,6 +3,7 @@
 use crate::app::App;
 use omsi_launcher_lib::{campaign::depot_fleet, depot::DepotBus};
 use omsi_map::bays::free_bays;
+use omsi_trip_ui::depot::depot_text;
 
 /// The depot bus a vehicle of a saved session is: a situation keeps its plate, not its id.
 fn known_again(v: &omsi_sim::VehicleInstance) -> Option<String> {
@@ -75,10 +76,7 @@ impl App {
             ));
             self.service_msg = Some(match &shift {
                 Some(s) => (shift_text(s), 15.0),
-                None => {
-                    let (text, seconds) = depot_text(here + buses.len(), all);
-                    (for_these_controls(&text), seconds)
-                }
+                None => depot_text(here + buses.len(), all, crate::platform::touch_controls()),
             });
             self.session.depot_ids.to_park = Some(buses.into());
             return;
@@ -116,75 +114,11 @@ impl App {
     }
 }
 
-fn shift_text(shift: &crate::cli::Args) -> String {
-    // (the key first: a bus's name may have a G of its own)
-    for_these_controls(&omsi_ui::tr(
-        "Your shift: line {line} at {time}. Take {bus}: G at its driver's door, then out through the gate",
-    ))
-    .replace("{line}", shift.line.as_deref().unwrap_or_default())
-    .replace("{time}", shift.departs.as_ref().unwrap_or(&shift.time))
-    .replace("{bus}", &told(shift.depot.as_deref().unwrap_or_default()))
-}
-
-fn for_these_controls(text: &str) -> String {
-    if crate::platform::touch_controls() {
-        without_key(text, &omsi_ui::tr("Drive"))
-    } else {
-        text.to_string()
-    }
-}
-
-fn depot_text(shown: usize, all: usize) -> (String, f32) {
-    let tr = |text: &str| {
-        omsi_ui::i18n::tr_fill(
-            text,
-            &[("{shown}", &shown.to_string()), ("{all}", &all.to_string())],
-        )
-    };
-    if all == 0 {
-        (
-            tr("Your depot is empty: buses are added on the launcher's Depot page"),
-            10.0,
-        )
-    } else if shown < all {
-        (
-            tr(
-                "Your depot: {shown} of your {all} buses stand here, as many as the graphics memory holds. G at a driver's door to drive one",
-            ),
-            10.0,
-        )
-    } else {
-        (
-            tr("Your depot: G at a bus's driver's door to drive it"),
-            8.0,
-        )
-    }
-}
-
-/// The text for a phone: the button's name where the key G stands.
-fn without_key(text: &str, button: &str) -> String {
-    let key = (text.match_indices('G').map(|(i, _)| i))
-        .find(|i| !text[i + 1..].starts_with(|c: char| c.is_ascii_alphabetic()));
-    match key {
-        Some(i) => format!("{}\"{button}\"{}", &text[..i], &text[i + 1..]),
-        None => text.to_string(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::without_key;
-
-    #[test]
-    fn a_phone_reads_the_button_instead_of_the_key() {
-        assert_eq!(
-            without_key("der Grafikspeicher fasst. G an einer Fahrertür", "Fahren"),
-            "der Grafikspeicher fasst. \"Fahren\" an einer Fahrertür"
-        );
-        assert_eq!(
-            without_key("문에서 G를 누르면", "운전"),
-            "문에서 \"운전\"를 누르면"
-        );
-        assert_eq!(without_key("empty", "Drive"), "empty");
-    }
+pub(crate) fn shift_text(shift: &crate::cli::Args) -> String {
+    omsi_trip_ui::depot::shift_text(
+        shift.line.as_deref().unwrap_or_default(),
+        shift.departs.as_ref().unwrap_or(&shift.time),
+        &told(shift.depot.as_deref().unwrap_or_default()),
+        crate::platform::touch_controls(),
+    )
 }

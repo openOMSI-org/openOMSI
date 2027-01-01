@@ -256,6 +256,7 @@ struct ProfilePage: View {
             #endif
         } content: {
             driver
+            SteamSignIn()
             if let p = store.snapshot.profile {
                 Card {
                     HStack(spacing: 18) {
@@ -316,6 +317,7 @@ struct ProfilePage: View {
                         .buttonStyle(.secondary).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            SteamLine()
         }
     }
 
@@ -401,10 +403,6 @@ struct ProfilePage: View {
         String(format: "%d:%02d", Int(s) / 3600, (Int(s) % 3600) / 60)
     }
 
-    private func ago(_ t: UInt64) -> String {
-        Date(timeIntervalSince1970: TimeInterval(t)).formatted(.relative(presentation: .named))
-    }
-
     private func progress(_ p: Profile) -> Double {
         guard p.next_level_xp > 0 else { return 0 }
         let prev = (p.level - 1) * (p.level - 1) * 250
@@ -449,6 +447,10 @@ struct ControlsPage: View {
 
 // --- Running games ---------------------------------------------------------------------------
 
+private func ago(_ t: UInt64) -> String {
+    Date(timeIntervalSince1970: TimeInterval(t)).formatted(.relative(presentation: .named))
+}
+
 struct GamesPage: View {
     @Environment(LauncherStore.self) private var store
     @State private var log: [String] = []
@@ -460,39 +462,10 @@ struct GamesPage: View {
             if store.snapshot.instances.isEmpty {
                 Card { EmptyState(icon: "gamecontroller.fill", title: "No game is running", text: "Start one on the Drive page.") }
             }
-            ForEach(store.snapshot.instances) { i in
-                Card {
-                    HStack(spacing: 12) {
-                        Circle().fill(i.running == true ? Theme.ok : Theme.muted).frame(width: 8, height: 8)
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 8) {
-                                if let l = i.line { LineBadge(line: l) }
-                                Text("\(i.bus.stem) - \(i.map.replacingOccurrences(of: "/global.cfg", with: "").replacingOccurrences(of: "maps/", with: ""))").font(.inter(15, .semibold)).lineLimit(1)
-                            }
-                            Text(tr("Process {pid}", ["pid": "\(i.pid)"]) + " - \(i.profile) - \(i.lan)").font(.inter(12.5)).foregroundStyle(Theme.muted)
-                            if let last = i.last_line, !last.isEmpty {
-                                Text(last).font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.tail).help(last)
-                            }
-                        }
-                        Spacer()
-                        Button {
-                            if logPid == i.pid { logPid = nil; return }
-                            log = []
-                            logPid = i.pid
-                        } label: { Label(logPid == i.pid ? "Hide log" : "Show log", systemImage: "doc.text") }
-                            .buttonStyle(.launcher(.plain, small: true))
-                        Button { Platform.reveal(i.log) } label: { Image(systemName: "folder") }
-                            .buttonStyle(.launcher(.ghost, small: true)).help("Show the log file")
-                        if i.running == true {
-                            Button("Stop") { stopPid = i.pid }.buttonStyle(.launcher(.danger, small: true))
-                                .disabled(i.stopping != nil)
-                        }
-                    }
-                    if let session = i.lan_status, session["role"]?.string == "host" {
-                        HostedSession(session: session)
-                    }
-                    if logPid == i.pid { LogBlock(text: log.joined(separator: "\n")) }
-                }
+            ForEach(store.snapshot.instances) { card($0) }
+            if !store.snapshot.ended.isEmpty {
+                Text("Ended").font(.inter(13, .semibold)).foregroundStyle(Theme.muted).padding(.top, 4).accessibilityAddTraits(.isHeader)
+                ForEach(store.snapshot.ended.sorted { ($0.ended ?? 0) > ($1.ended ?? 0) }) { card($0) }
             }
         }
         .task(id: logPid) {
@@ -507,6 +480,51 @@ struct GamesPage: View {
         } message: { _ in
             Text("The game ends as if Escape and Quit were chosen; an unsaved session is lost.")
         }
+    }
+
+    private func card(_ i: Instance) -> some View {
+        Card {
+            HStack(spacing: 12) {
+                Circle().fill(i.running == true ? Theme.ok : Theme.muted).frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        if let l = i.line { LineBadge(line: l) }
+                        Text("\(i.bus.stem) - \(i.map.replacingOccurrences(of: "/global.cfg", with: "").replacingOccurrences(of: "maps/", with: ""))").font(.inter(15, .semibold)).lineLimit(1)
+                    }
+                    Text(state(i) + " - \(i.profile) - \(i.lan)").font(.inter(12.5)).foregroundStyle(Theme.muted)
+                    if let last = i.last_line, !last.isEmpty {
+                        Text(last).font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.tail).help(last)
+                    }
+                }
+                Spacer()
+                Button {
+                    if logPid == i.pid { logPid = nil; return }
+                    log = []
+                    logPid = i.pid
+                } label: { Label(logPid == i.pid ? "Hide log" : "Show log", systemImage: "doc.text") }
+                    .buttonStyle(.launcher(.plain, small: true))
+                Button { Platform.reveal(i.log) } label: { Image(systemName: "folder") }
+                    .buttonStyle(.launcher(.ghost, small: true)).help("Show the log file")
+                if i.running == true {
+                    Button("Stop") { stopPid = i.pid }.buttonStyle(.launcher(.danger, small: true))
+                        .disabled(i.stopping != nil)
+                }
+            }
+            if i.running == true, let session = i.lan_status, session["role"]?.string == "host" {
+                HostedSession(session: session)
+            }
+            if logPid == i.pid { LogBlock(text: log.joined(separator: "\n")) }
+        }
+    }
+
+    /// As the desktop launcher says it: how an ended game ended, nothing when it quit as asked.
+    private func state(_ i: Instance) -> String {
+        guard i.running != true else { return tr("Process {pid}", ["pid": "\(i.pid)"]) }
+        let when = tr("ended {when}", ["when": ago(i.ended ?? i.started)])
+        if i.exit_code == 0 { return when }
+        if i.killed == true { return when + " (" + String(localized: "killed - it did not end by itself, the run is not saved") + ")" }
+        guard let code = i.exit_code else { return when }
+        return when + " (" + tr("exit code {code}", ["code": "\(code)"]) + ")"
     }
 }
 
@@ -530,6 +548,7 @@ struct ModsPage: View {
         PageScroll("Mods", subtitle: "A bus, a map, scenery, a whole OMSI folder - as a folder or a .zip, .7z or .rar. The original OMSI 2 folder is never written to.") {
             TwoColumns(rightWidth: 360) {
                 installed
+                ModSetsCard()
                 if let w = store.snapshot.mods?.waiting, !w.isEmpty {
                     Card("Waiting for their bus", hint: "Packs installed before the bus they belong to: they go in once it is there.") {
                         ForEach(w, id: \.self) { Text($0).font(.inter(14)).foregroundStyle(Theme.text2) }
@@ -577,6 +596,7 @@ struct ModsPage: View {
             }
         }
         .onAppear { store.act("mods") }
+        .modifier(ModSetReading())
         .onDrop(of: dropTypes, isTargeted: $dropOver, perform: drop)
         .fileImporter(isPresented: $choosingHofs, allowedContentTypes: [UTType(filenameExtension: "hof") ?? .data], allowsMultipleSelection: true, onCompletion: addHofs)
         .confirm("Delete this mod?", item: $removing) { m in
@@ -752,8 +772,8 @@ struct ModsPage: View {
                 if store.snapshot.mod_busy == m.id {
                     ProgressView().controlSize(.small).tint(Theme.accent)
                 } else {
-                    Toggle("", isOn: Binding(get: { m.enabled }, set: { store.act("mod_toggle", ["id": m.id, "on": $0]) })).labelsHidden().toggleStyle(.launcher)
-                    Button { askRemoval(m) } label: { Image(systemName: "trash") }
+                    Toggle("", isOn: Binding(get: { m.enabled }, set: { store.act("mod_toggle", ["id": m.id, "on": $0]) })).labelsHidden().toggleStyle(.launcher).disabled(ModSetsModel.shared.busy)
+                    Button { askRemoval(m) } label: { Image(systemName: "trash") }.disabled(ModSetsModel.shared.busy)
                         .buttonStyle(.launcher(.ghost, small: true)).help("Delete this mod (asks first; switch it off instead to keep it)")
                 }
             }

@@ -154,6 +154,7 @@ const graphics = {
         { type: 'toggle', key: 'volumetric_fog', label: 'Volumetric fog', help: 'Enhanced: fog you can see the light in - the sun\'s shafts, drifting banks of mist, the clouds\' shadows in the air', when: enhanced },
         { type: 'select', key: 'rain_quality', label: 'Rain quality', options: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']] },
         { type: 'toggle', key: 'tyre_dust', label: 'Tyre dust', help: 'Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low' },
+        { type: 'toggle', key: 'cold_breath', label: 'Breath in the cold', help: 'In cold weather the breath of the people near you shows as small clouds in the air' },
         { type: 'select', key: 'vehicle_smoke', label: 'Vehicle smoke', options: [['all', 'All vehicles'], ['player', 'Player only'], ['off', 'Off']], help: 'Controls the vehicles\' smoke particles, not scenery effects or glowing particles.' },
         // (the wet roads' reflections need the reflection maps on)
         // (the same setting, named for what Enhanced makes of it)
@@ -491,6 +492,7 @@ const gameplay = {
         { type: 'toggle', key: 'pax_loud', label: 'Loud passengers at night', help: 'Now and then somebody gets loud on a late trip and bothers those near them. Ask them to be quiet or to leave, or call the police; mostly they give in. Loud is all they are. Single player and LAN host only' },
         { type: 'toggle', key: 'pax_school', label: 'Pupils on school days', help: "On school days small groups of pupils ride to school in the morning and home after lessons. Not at weekends or in the map's holidays. Needs a map with a school stop and young people among its passengers" },
         { type: 'toggle', key: 'pax_questions', label: 'Passengers ask the driver', help: 'Now and then somebody getting on asks whether the bus stops where they are going, when it gets there or whether it is the right way. Answer with a click or a key; a wrong answer annoys them or leaves them behind' },
+        { type: 'toggle', key: 'pax_dynamic_demand', label: 'Dynamic map-wide passenger demand', help: 'Passengers arrive across the whole map by time of day, weekday and stop instead of waiting for a single trip. They board the first bus heading their way, build up when buses run late, and leave after waiting too long. Stops with few buses get busier' },
         { type: 'toggle', key: 'pax_ride_back', label: 'Some passengers ride back from the last stop', help: 'A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop' },
         { type: 'toggle', key: 'passenger_connections', label: 'Passenger connections between lines', help: 'Some passengers change to another line instead of ending their trip. Single player only' },
         { type: 'slider', key: 'passenger_transfer_percent', label: 'Connection chance', min: 0, max: 100, step: 5, def: 20, format: (v) => `${v}%`, when: (s) => !!s.passenger_connections },
@@ -549,6 +551,7 @@ const gameplay = {
         // (#2372: a honk from behind moves them on)
         { type: 'slider', key: 'ai_double_parking', label: 'Cars double-parked with their hazards on', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little' },
         { type: 'slider', key: 'ai_recklessness', label: 'AI driver recklessness', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded' },
+        { type: 'select', key: 'ai_incidents', label: 'Random traffic incidents', options: [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], help: 'Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears' },
       ],
     },
     {

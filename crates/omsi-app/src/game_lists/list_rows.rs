@@ -281,11 +281,13 @@ pub(super) fn place_depot_files(app: &App, bus: &str) -> Rows {
 }
 
 pub(super) fn other_vehicles(app: &App) -> Rows {
-    // (the nearest first; the line's action is its place in `placed`)
+    const MAX_NEARBY_AI_BUSES: usize = 25;
     let here = app
-        .player
+        .session
+        .on_foot
         .as_ref()
-        .map(|p| p.vehicle.position)
+        .map(|f| f.pos)
+        .or_else(|| app.player.as_ref().map(|p| p.vehicle.position))
         .or_else(|| app.camera.as_ref().map(|c| c.position));
     let mut rows: Vec<(f64, String, String)> = app
         .session
@@ -318,6 +320,29 @@ pub(super) fn other_vehicles(app: &App) -> Rows {
             (dist, label, format!("switchto {k}"))
         })
         .collect();
+    if crate::game_panels::hand_over::has_switchable_ai_bus(app) {
+        if let Some(t) = app.session.traffic.as_ref() {
+            let mut ai_rows: Vec<(f64, String, String)> = t
+                .cars
+                .iter()
+                .filter(|c| !c.gone && c.is_bus())
+                .map(|c| {
+                    let dist = here
+                        .map(|h| (c.vehicle.position - h).truncate().length())
+                        .unwrap_or(0.0);
+                    let label = format!(
+                        "{}  |  {}",
+                        crate::game_panels::take_control::car_label(c),
+                        crate::units::Units::now().distance(dist)
+                    );
+                    (dist, label, format!("switchai {}", c.id))
+                })
+                .collect();
+            ai_rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+            ai_rows.truncate(MAX_NEARBY_AI_BUSES);
+            rows.extend(ai_rows);
+        }
+    }
     rows.sort_by(|a, b| a.0.total_cmp(&b.0));
     let out = rows.into_iter().map(|(_, l, a)| (l, a)).collect();
     or_note(out, "There is no other vehicle to drive")

@@ -196,6 +196,8 @@ impl Offscreen<'_> {
                 &self.settings.vehicle_smoke,
                 self.player.is_some(),
             );
+            let (t, scene) = (self.traffic.as_mut(), &mut self.scene);
+            crate::traffic::signals::blue_lights(t, scene, &cam);
             if omsi_cfg::flags::OMSI_FLASHLIGHT.is_set() {
                 lights::flashlight_ahead(&mut self.scene, &cam);
             }
@@ -207,6 +209,10 @@ impl Offscreen<'_> {
             p.panto_fx.push_effects(&mut self.scene);
         }
         self.spray.sprites(cam.position, &mut self.scene.smoke);
+        self.sim_view
+            .people
+            .breath
+            .sprites(cam.position, &mut self.scene.smoke);
         let lighting = self.lighting_now(&cam);
         self.world
             .finish_texture_upgrades(&self.renderer, &mut self.scene);

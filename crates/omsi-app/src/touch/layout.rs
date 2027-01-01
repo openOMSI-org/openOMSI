@@ -218,7 +218,7 @@ impl App {
         let arrows = self.settings.touch_camera_mode == "arrows" && ahead;
         let duty = self.session.duty.is_some() || self.input.touch.edit.is_some();
         let count = if arrows { 4.0 } else { 2.0 }
-            + ahead as u8 as f32
+            + if ahead { 3.0 } else { 0.0 }
             + if self.input.touch.hidden {
                 1.0
             } else if duty {
@@ -226,7 +226,16 @@ impl App {
             } else {
                 3.0
             };
-        let fit = ((w - 2.0 * pad - 8.0 * u) / (count * 52.0 * u))
+        // (the navigator has the top right corner: the right group sits left of it)
+        let nav_w = self
+            .menus
+            .navigator
+            .as_ref()
+            .filter(|n| n.enabled)
+            .map(|n| n.panel_width())
+            .filter(|nw| *nw > 0.0)
+            .map_or(0.0, |nw| nw + 8.0 * u);
+        let fit = ((w - nav_w - 2.0 * pad - 8.0 * u) / (count * 52.0 * u))
             .clamp(if arrows { 0.35 } else { 0.72 }, 1.0);
         let r = 21.0 * u * fit;
         let y = pad + r;
@@ -239,6 +248,14 @@ impl App {
         if ahead {
             dot(b, Btn::LookReset, (x, y, r), "360", false);
             x += step;
+            let [lights, wipers] = self.lights_and_wipers();
+            for (btn, icon, on) in [
+                (Btn::Headlights, "omsi_headlights", lights),
+                (Btn::Wipers, "omsi_wipers", wipers),
+            ] {
+                dot(b, btn, (x, y, r), icon, on);
+                x += step;
+            }
         }
         if arrows {
             for (btn, icon) in [
@@ -250,15 +267,6 @@ impl App {
             }
         }
         let left_end = x - step + r;
-        // (the navigator has the top right corner: the right group sits left of it)
-        let nav_w = self
-            .menus
-            .navigator
-            .as_ref()
-            .filter(|n| n.enabled)
-            .map(|n| n.panel_width())
-            .filter(|nw| *nw > 0.0)
-            .map_or(0.0, |nw| nw + 8.0 * u);
         // (open to the right: the navigator's corner is the whole screen's, past the safe area)
         self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         let mut x = w - pad - r - nav_w;
@@ -329,13 +337,13 @@ impl App {
             .filter(|f| f.cam == crate::on_foot::FootCam::First && f.seat.is_none())
         {
             let kr = 26.0 * u;
-            if f.can_touch_sit() || at_a_cab {
+            if f.can_touch_sit() || at_a_cab.is_some() {
                 push(
                     b,
                     Btn::Sit,
                     rb(w - pad - kr, h - pad - kr * 3.0 - 12.0 * u, kr),
                     "airline_seat_recline_normal",
-                    if at_a_cab { "Drive" } else { "Sit down" },
+                    at_a_cab.unwrap_or("Sit down"),
                     false,
                     true,
                 );
@@ -447,11 +455,14 @@ impl App {
         manual: bool,
         gears: Vec<(&'static str, &'static str)>,
     ) -> f32 {
-        // the gearbox above the pedals: an automatic's R N D, a sequential lever's - N +,
+        // the gearbox: an automatic's lever; above the pedals a sequential lever's - N +,
         // else a manual's whole gate - R, N and every gear its script has (`kw_s_1` ...),
         // in two rows as the H of the lever (R 1 3 5 over N 2 4 6)
         let gy;
-        if manual && gears.len() > 3 {
+        self.input.touch.lever = gears[0].0.starts_with("automatic_");
+        if self.input.touch.lever {
+            gy = self.touch_layout_lever(b, h, pad, u, &gears);
+        } else if manual && gears.len() > 3 {
             // the gear engaged, as the lever's script has it
             let p = self.player.as_ref().unwrap();
             let engaged = p
@@ -495,8 +506,7 @@ impl App {
             let gw = (self.input.touch.throttle_r.right() - self.input.touch.brake_r.x) / 3.0;
             gy = self.input.touch.throttle_r.y - 10.0 * u - 40.0 * u;
             for (k, (action, letter)) in gears.iter().enumerate() {
-                let on =
-                    self.input.touch.gear == Some(*letter) && matches!(*letter, "R" | "N" | "D");
+                let on = self.input.touch.gear == Some(*letter) && matches!(*letter, "R" | "N");
                 push(
                     b,
                     Btn::Gear(action, letter),
@@ -579,17 +589,26 @@ impl App {
                 .map(Btn::Door)
                 .collect()
         };
-        let doors = door_buttons.len();
         let dr = 23.0 * u;
-        let dy = gy - 12.0 * u - dr;
+        let right = self.input.touch.throttle_r.right();
+        // (three beside the lever, the rest above them)
+        let across = if self.input.touch.lever { 3 } else { 5 };
+        let spot = |from_right: usize| {
+            let (col, row) = (from_right % across, from_right / across);
+            let step = dr * 2.0 + 10.0 * u;
+            let y = gy - 12.0 * u - dr - row as f32 * step;
+            rb(right - dr - col as f32 * step, y, dr)
+        };
+        let doors = door_buttons.len();
+        if p.kneels {
+            let on = omsi_sim::kneeling::is_kneeling(&p.vehicle) == Some(true);
+            push(b, Btn::BusKneel, spot(doors), "omsi_kneel", "", on, true);
+        }
         for (k, action) in door_buttons.into_iter().enumerate() {
-            let dx = self.input.touch.throttle_r.right()
-                - dr
-                - (doors - 1 - k) as f32 * (dr * 2.0 + 10.0 * u);
             push(
                 b,
                 action,
-                rb(dx, dy, dr),
+                spot(doors - 1 - k),
                 "door_sliding",
                 &(k + 1).to_string(),
                 false,
@@ -597,7 +616,8 @@ impl App {
             );
         }
         // the indicators on an arc round the wheel's top, either side of the hazards (as its
-        // stalks: left on the left, right on the right); the horn is the wheel's hub
+        // stalks: left on the left, right on the right), the flash under the right one; the horn
+        // is the wheel's hub
         let (wc, wr) = (self.input.touch.wheel_c, self.input.touch.wheel_r);
         let (ir, hr) = (21.0 * u, 18.0 * u);
         let on_arc = |deg: f32, r: f32| {
@@ -618,6 +638,7 @@ impl App {
             (Btn::BlinkLeft, -40.0, ir, "turn_left", blink == 1),
             (Btn::Hazard, 0.0, hr, "warning", warn),
             (Btn::BlinkRight, 40.0, ir, "turn_right", blink == 2),
+            (Btn::Flash, 78.0, ir, "omsi_flash", false),
         ] {
             let c = on_arc(deg, r);
             dot(b, btn, (c.x, c.y, r), icon, on);

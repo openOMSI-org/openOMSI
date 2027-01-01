@@ -54,7 +54,7 @@ rust() {
             case "$a" in arm64 | aarch64) t=aarch64-apple-darwin ;; *) t=x86_64-apple-darwin ;; esac
             rustup target add "$t" >/dev/null
             MACOSX_DEPLOYMENT_TARGET=15.0 cargo rustc --locked $(cargo_flags) --manifest-path "$root/crates/omsi-app/Cargo.toml" --lib --crate-type staticlib --target "$t"
-            MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --locked $(cargo_flags) --manifest-path "$root/Cargo.toml" -p omsi-app -p omsi-launcher-core --target "$t"
+            MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --locked $(cargo_flags) --manifest-path "$root/Cargo.toml" -p omsi-app --target "$t"
             libs="$libs $target_dir/$t/$profile/libopenomsi_game.a"
             games="$games $target_dir/$t/$profile/openomsi"
         done
@@ -64,13 +64,6 @@ rust() {
         lipo -create $libs -output "$out/libopenomsi_game.a"
         # shellcheck disable=SC2086
         lipo -create $games -output "$out/openomsi"
-        launchers=""
-        for a in $archs; do
-            case "$a" in arm64 | aarch64) t=aarch64-apple-darwin ;; *) t=x86_64-apple-darwin ;; esac
-            launchers="$launchers $target_dir/$t/$profile/openomsi-launcher"
-        done
-        # shellcheck disable=SC2086
-        lipo -create $launchers -output "$out/openomsi-launcher"
         ;;
     *)
         echo "rust: ios, ios-sim or macos" >&2
@@ -96,18 +89,15 @@ embed_game() {
     dir="$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH"
     src="$target_dir/universal-apple-darwin/$profile"
     cp "$src/openomsi" "$dir/openomsi"
-    cp "$src/openomsi-launcher" "$dir/openomsi-launcher"
     cp "$root/assets/steam_redist/libsteam_api.dylib" "$dir/"
     identity="${EXPANDED_CODE_SIGN_IDENTITY:-}"
     if [ -n "$identity" ] && [ "$identity" != "-" ]; then
         ent="$apple/macOS/openOMSI.entitlements"
         [ "${OPENOMSI_STORE:-}" = 1 ] && ent="$apple/macOS/openomsi-game-AppStore.entitlements"
         codesign --force --options runtime --timestamp --sign "$identity" "$dir/libsteam_api.dylib"
-        for b in openomsi openomsi-launcher; do
-            codesign --force --options runtime --timestamp --entitlements "$ent" --sign "$identity" "$dir/$b"
-        done
+        codesign --force --options runtime --timestamp --entitlements "$ent" --sign "$identity" "$dir/openomsi"
     else
-        codesign --force --sign - "$dir/libsteam_api.dylib" "$dir/openomsi" "$dir/openomsi-launcher" 2>/dev/null || true
+        codesign --force --sign - "$dir/libsteam_api.dylib" "$dir/openomsi" 2>/dev/null || true
     fi
 }
 
@@ -252,8 +242,8 @@ EOF
 }
 
 shots() {
-    out="$1"; size="$2"; shift 2
     rust macos
+    out="$1"; size="$2"; shift 2
     bin="$target_dir/launcher-shots"
     src="$target_dir/universal-apple-darwin/$profile"
     mkdir -p "$target_dir/launcher-shots-src"
@@ -264,7 +254,7 @@ shots() {
         -framework Accelerate -framework AudioUnit -framework CoreAudio -framework QuartzCore -framework Metal \
         -framework ApplicationServices -framework CoreGraphics -framework CoreVideo -framework Carbon -framework AppKit \
         -framework GameController -framework IOKit -o "$bin"
-    cp "$root/assets/steam_redist/libsteam_api.dylib" "$root"/launcher/ui/js/pages/{settings-*,device-match,dead-zones,action-names,controller-model,wheel-to-test,tour-lists}.js "$root"/launcher/ui/js/{network,career-text,career-model,company-model}.js "$target_dir/"
+    cp "$root/assets/steam_redist/libsteam_api.dylib" "$root"/launcher/ui/js/pages/{settings-*,device-match,dead-zones,action-names,controller-model,wheel-to-test,tour-lists,random-duty,roster,mod-sets}.js "$root"/launcher/ui/js/{network,career-text,career-model,company-model,shared-company-model}.js "$target_dir/"
     OPENOMSI_FONTS="$apple/Resources/Fonts" OMSI_BACKGROUND=1 OMSI_NO_UPDATE=1 "$bin" "$out" "$size" 12 "$@"
 }
 

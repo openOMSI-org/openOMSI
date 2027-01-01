@@ -18,7 +18,7 @@ struct OpenOMSIApp: App {
         WindowGroup("openOMSI") {
             LauncherRoot()
                 .environment(store)
-                .frame(minWidth: 1080, minHeight: 680)
+                .frame(minWidth: store.onboarding ? FirstStart.size.width : 1080, minHeight: store.onboarding ? FirstStart.size.height : 680)
                 .preferredColorScheme(.dark)
                 .onAppear {
                     Platform.restoreAccess()
@@ -27,7 +27,7 @@ struct OpenOMSIApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unifiedCompact)
-        .defaultSize(width: 1440, height: 880)
+        .defaultSize(NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 880))
         .commands {
             CommandGroup(replacing: .newItem) {}
         }
@@ -35,6 +35,10 @@ struct OpenOMSIApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    func applicationWillTerminate(_ notification: Notification) { _ = try? Bridge.call("friends_end") }
+    func applicationWillTerminate(_ notification: Notification) {
+        DriveData.shared.saveNotesNow()
+        _ = try? Bridge.call("friends_end")
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }

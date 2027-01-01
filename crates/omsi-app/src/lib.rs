@@ -418,7 +418,7 @@ pub fn run() -> Result<()> {
         let mut args = args;
         discover_root(&mut args, find_root);
         let Some(c) = omsi_cfg::content_dir() else { anyhow::bail!("no content folder: --export-mod-report needs one") };
-        let folders = omsi_cfg::mod_dirs(&c);
+        let folders = omsi_cfg::all_mod_dirs(&c, &omsi_cfg::folders::extra_mod_dirs());
         let names: Vec<String> = folders.iter().filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
         let mut roots = folders.clone();
         roots.push(c.clone());
@@ -623,6 +623,7 @@ pub(crate) fn make_app(args: Args) -> Result<Option<Box<App>>> {
     // (turned away by a server, or its bus did not come: said to the player, not a crash)
     if !matches!(app, Ok(Some(_))) {
         omsi_platform::diagnostics::ended("clean", None);
+        omsi_shared_company::room::leave();
     }
     app
 }
@@ -640,6 +641,7 @@ fn build_app(mut args: Args) -> Result<Option<Box<App>>> {
         log::info!("sim thread: {}", if sim_thread { "the AI traffic, the people and the scenery scripts step beside the picture" } else { "off: every step on the main thread" });
     }
     let _lan_status = lan::StatusFileGuard;
+    omsi_shared_company::room::keep(args.company_room.as_deref(), &args.map, args.lan_join.as_deref(), omsi_lan::status_path());
     // (a resumed bus loads its saved sheet by full path before any sheet is made this run)
     omsi_scene::schedule_paper::trust_cache_dir();
     // OMSI's tutorials: the lesson's own situation
@@ -719,7 +721,7 @@ fn build_app(mut args: Args) -> Result<Option<Box<App>>> {
     // a host's clock runs at its time speed
     if let Some(l) = lan.as_mut() {
         if l.role == omsi_net::Role::Host {
-            l.clock_speed = if settings.time_sync { 1.0 } else { settings.time_speed.clamp(1.0, 30.0) };
+            l.set_clock_speed(settings.time_sync, settings.time_speed);
         }
     }
     let mut lan_game = lan::LanGame::default();
@@ -1035,7 +1037,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             dragging: false,
             html_pressed: None,
             html_object_pressed: None,
-            pressed_scenery_object: None,
+            pressed_scenery_object: None, pressed_placed: None,
             drag_delta: (0.0, 0.0),
             cursor_kind: 0,
             touch,

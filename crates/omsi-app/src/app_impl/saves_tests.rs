@@ -467,7 +467,8 @@ fn a_depot_id_never_goes_to_another_vehicle() {
     drive(&mut app, 1.0);
     app.settle_depot_switch(false);
     assert_eq!(app.args.depot.as_deref(), Some("first"));
-    app.record_depot_bus();
+    // (an order of the shifts page: the company is told the wear from there)
+    crate::app_impl::company_shifts::run(&mut app, "bus");
     assert_eq!(km(), [2.0, 0.0]);
 
     // One that was to be parked fails: the vehicle placed last is not taken for it.
@@ -638,4 +639,21 @@ fn a_save_knows_its_depot_bus_on_the_depots_map_only() {
     assert_eq!(load("yard", None), None, "another bus");
     assert_eq!(load("town", Some("b7")).as_deref(), Some("given"));
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_closed_game_is_no_crash_whatever_follows() {
+    if !in_its_own_process("a_closed_game_is_no_crash_whatever_follows") {
+        return;
+    }
+    omsi_platform::diagnostics::start(serde_json::json!({}));
+    let end = || {
+        let file = std::fs::read_dir(omsi_platform::diagnostics::dir()).unwrap();
+        let file = file.flatten().next().unwrap().path();
+        let record = std::fs::read(file).unwrap();
+        serde_json::from_slice::<serde_json::Value>(&record).unwrap()["end"].clone()
+    };
+    let mut app = app();
+    app.finish_session();
+    assert_eq!(end(), "clean");
 }

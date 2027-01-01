@@ -14,9 +14,13 @@ import { Office, FoundCompany } from './career-office.js';
 import { CHAPTERS, STEPS, GOALS, ENDINGS, DIFFICULTIES, ENTRIES, ROLES } from '../career-text.js';
 import { words, speaker, initials, money, gradeOf, dutyOf, fitBuses, knownLines, closeRegulars } from '../career-model.js';
 
-export const cash = (n) => money(n, language());
+let shown;
+/** The prices of the company on the page: its amounts are in its currency. */
+export const countIn = (prices) => (shown = prices);
+export const cash = (n) => money(n, language(), shown);
+export const currencyNames = (codes) => codes.map((c) => [c, `${new Intl.DisplayNames(language(), { type: 'currency' }).of(c)} (${c})`]).sort((a, b) => a[1].localeCompare(b[1]));
 const KINDS = { early: 'Early shift', day: 'Day shift', late: 'Late shift', night: 'Night shift' };
-const LENGTHS = [['30', 'About half an hour'], ['60', 'About an hour'], ['120', 'About two hours'], ['240', 'A real working day']];
+export const LENGTHS = [['30', 'About half an hour'], ['60', 'About an hour'], ['120', 'About two hours'], ['240', 'A real working day']];
 
 export async function loadCareer() {
   try {
@@ -76,9 +80,9 @@ export function Says({ note, cast, children }) {
   </div>`;
 }
 
-function Gain({ icon, value, of }) {
+function Gain({ icon, value, of, show = String }) {
   if (!value) return null;
-  return html`<span class=${'gain ' + (value > 0 ? 'up' : 'down')} title=${t(of)}><${Icon} name=${icon} size=${15} />${value > 0 ? '+' : ''}${value}</span>`;
+  return html`<span class=${'gain ' + (value > 0 ? 'up' : 'down')} title=${t(of)}><${Icon} name=${icon} size=${15} />${value > 0 ? '+' : ''}${show(value)}</span>`;
 }
 
 // --- the first page: what a career is, and how to begin one ---------------------------
@@ -161,6 +165,10 @@ function ShiftBus({ c, bus, setBus }) {
 function takeBus(c, id) {
   const owned = c.firm?.buses.find((b) => b.id === id);
   const kept = owned && S.depot?.find((d) => d.id === owned.depot_bus);
+  return takeKept(kept, id, c.firm);
+}
+
+export function takeKept(kept, id, firm) {
   const file = kept ? kept.bus : S.choice.bus;
   const v = S.vehicles?.find((x) => busFile(x.file) === busFile(file || ''));
   if (!v || (id && !kept)) {
@@ -168,12 +176,12 @@ function takeBus(c, id) {
     return null;
   }
   // (a bus lent by the town is none of the depot's)
-  const lent = c.firm ? { paint: '', plate: '', number: '' } : {};
+  const lent = firm ? { paint: '', plate: '', number: '' } : {};
   choose({ bus: v.file, hof_manual: false, ...(kept ? { paint: kept.paint, plate: kept.plate, number: kept.number } : lent) });
   return kept ? { depot: kept.id } : {};
 }
 
-async function drive(shift, day, done, own = {}) {
+export async function drive(shift, day, done, own = {}) {
   const { choice, extra } = dutyOf(shift, day, done);
   choose(choice);
   // (another map had it fitted to its years; the roster is of the career's own date)
@@ -211,7 +219,7 @@ function Incident({ incident, cast }) {
       <b>${incident.answers[incident.chosen].text || words({ kind: incident.answers[incident.chosen].id, vars: incident.note.vars }, cast, t)}</b>
       <p>${words(incident.reply, cast, t, cash)}</p>
       <${Gain} icon="star" of="Reputation" value=${Number(incident.reply.vars?.reputation || 0)} />
-      <${Gain} icon="balance" of="Money" value=${Number(incident.reply.vars?.money || 0)} />
+      <${Gain} icon="balance" of="Money" value=${Number(incident.reply.vars?.money || 0)} show=${cash} />
     </div>`}
   </section>`;
 }
@@ -461,6 +469,7 @@ export function CareerPage() {
   const error = s.errors.career && html`<${Notice} kind="danger">${t(s.errors.career)}</${Notice}>`;
   if (view === undefined && !error) return html`<div class="splash"><${Spinner} /></div>`;
   if (!view) return html`<h1 class="sr-only">${t('Career')}</h1>${error}<${Begin} />`;
+  countIn(view.prices);
   const tabs = [['today', 'Today'], ...(c.firm ? [['office', 'Office']] : []), ['journal', 'Journal']];
   const shown = tabs.some(([id]) => id === tab) ? tab : 'today';
   return html`<div class="career">

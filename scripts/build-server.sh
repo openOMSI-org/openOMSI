@@ -13,6 +13,7 @@ export OPENOMSI_VERSION="${OPENOMSI_VERSION:-$(sh scripts/version.sh 2>/dev/null
 cargo build --locked --release -p omsi-server --bin openomsi-server --bin openomsi-server-launcher
 mkdir -p "$dest"
 cp target/release/openomsi-server target/release/openomsi-server-launcher "$dest/"
+strip -S "$dest/openomsi-server" "$dest/openomsi-server-launcher"
 cp scripts/server/start.sh "$dest/start.sh"
 cp scripts/server/run-server.sh "$dest/run-server.sh"
 # (`openomsi --server`, for start scripts from before)

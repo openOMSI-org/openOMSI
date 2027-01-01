@@ -6,13 +6,19 @@ and is the complete reference of every setting with its default.
 
 ## The window
 
-The menu on the left groups the pages:
+The menu on the left has one entry per subject. An entry with several pages shows them as tabs above
+the page:
 
-| Group | Pages |
+| Entry | Pages |
 | --- | --- |
-| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
-| **Content** | Mods, Plugins, Timetable, Add-ons |
-| **Options** | Settings, Controls, Setup |
+| **Home** | Home |
+| **Drive** | Drive |
+| **Career** | Career |
+| **Depot** | Depot, Companies |
+| **Multiplayer** | Servers, Friends |
+| **Running games** | Running games (only while a game runs, and for half an hour after it) |
+| **Content** | Mods, Plugins, Add-ons, Timetable |
+| **Settings** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
 
 The driver's **Profile** is at the foot of the menu. The arrow at the bottom collapses the menu to
@@ -353,7 +359,8 @@ They come from OMSI 2's `Tutorials` folder.
 
 **Help → Troubleshooting** has two tabs (phones have the Overview only):
 
-- **Overview**: problems by content (packs waiting for their bus, buses missing parts, map depot
+- **Overview**: what went wrong in the **last game**, as its log tells it, with a button for the
+  setting that helps and **Copy report**; problems by content (packs waiting for their bus, buses missing parts, map depot
   files, failed installs), with a fresh scan. **Disk cache and multiplayer downloads** shows
   their size, with **Clean to limits**, **Clear local cache…** and **Clear multiplayer
   downloads…** (close the games first; mods, saves and settings stay).
@@ -440,6 +447,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Volumetric fog (`volumetric_fog`) | Enhanced: fog you can see light in | on |
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
+| Breath in the cold (`cold_breath`) | below about 7 °C the breath of people outside shows within 25 m, thicker the colder it is | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
@@ -694,7 +702,8 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
 people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
-the people stay the content's own.
+the people stay the content's own. On Android the passengers are twelve of them, with smaller
+pictures and still faces, to spare the phone's memory.
 
 **Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
 a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk

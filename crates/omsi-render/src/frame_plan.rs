@@ -104,7 +104,7 @@ pub(crate) fn batch_items(
                 keys.clear();
                 keys.reserve(items.len());
                 keys.extend(items.iter().map(|d| {
-                    let key = (d.pipe as u64) << pipe_shift
+                    let key = (pipe_rank(d.pipe) as u64) << pipe_shift
                         | (d.look as u64) << look_shift
                         | (d.mesh as u64) << mesh_shift
                         | d.range as u64;
@@ -118,7 +118,7 @@ pub(crate) fn batch_items(
                 while k < keys.len() {
                     let (key, _, material) = keys[k];
                     let d = DrawItem {
-                        pipe: (key >> pipe_shift) as u8,
+                        pipe: ((key >> pipe_shift) as u8).rotate_right(1),
                         mesh: field(key, mesh_shift, look_shift),
                         range: field(key, 0, mesh_shift),
                         material,
@@ -135,7 +135,7 @@ pub(crate) fn batch_items(
             });
             return;
         }
-        items.sort_unstable_by_key(|d| (d.pipe, d.look, d.mesh, d.range));
+        items.sort_unstable_by_key(|d| (pipe_rank(d.pipe), d.look, d.mesh, d.range));
     }
     let mut k = 0;
     while k < items.len() {
@@ -295,7 +295,10 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
         }
         let start = k;
         k += 1;
-        while k < batches.len() && sortable(&batches[k]) && batches[k].pipe >= batches[k - 1].pipe {
+        while k < batches.len()
+            && sortable(&batches[k])
+            && pipe_rank(batches[k].pipe) >= pipe_rank(batches[k - 1].pipe)
+        {
             k += 1;
         }
         run.clear();
@@ -445,12 +448,50 @@ pub(crate) const PIPE_DIRT: u8 = 8;
 /// The bit for the shading without the lamps' code (`PassPipelines::unlit`).
 pub(crate) const PIPE_UNLIT: u8 = 128;
 
+/// A pipeline code's place in the order of the sorted draws: the kind first, so that a cut-out
+/// laid on a wall comes after it, lit or not.
+pub(crate) fn pipe_rank(pipe: u8) -> u8 {
+    pipe.rotate_left(1)
+}
+
+/// Whether `pipe` is a slot of the `SIMPLE` shading: plain, without the road dirt.
+pub(crate) fn simple_slot(pipe: u8) -> bool {
+    pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_PLAIN && pipe_kind(pipe) != PIPE_SURFACE_DEPTH
+}
+
+/// Whether the material has no light of its own by day (`SIMPLE`): no light map, glow or
+/// emission, no switched night map nor one that cuts it out. (A terrain's detail texture rides in
+/// the light map's slot.)
+pub(crate) fn simple_material(u: &MaterialUniform) -> bool {
+    (u.params2[0] <= 0.5 || u.extra[0] > 0.5)
+        && (u.params2[3] + 0.5) as u32 & 16 == 0
+        && u.extra[3] <= 1.5
+        && u.glow[0] <= 0.0
+        && u.emission[3] <= 0.5
+}
+
+/// Whether a frame may draw with the `SIMPLE` shading: day, no windows lit for the rain and the
+/// player's headlight off.
+pub(crate) fn simple_frame(l: &Lighting, lights: &[PointLight]) -> bool {
+    l.night_maps.unwrap_or(l.night) <= 0.0
+        && l.rain_lights <= 0.0
+        && crate::passes::player_spot(lights).is_none()
+}
+
 /// The codes of `SceneBase::dashboard_pipelines`, past every `pipe_code`.
 pub(crate) const PIPE_DASHBOARD: u8 = PIPE_KINDS * 16;
 
 pub(crate) fn dashboard_pipe(pipe: u8) -> Option<u8> {
     let kind = pipe_kind(pipe);
     (kind <= PIPE_BLEND_NO_WRITE).then_some(PIPE_DASHBOARD + kind * 4 + (pipe & 3))
+}
+
+/// The bit of a cab's draw without the night map's, the light map's and the glow's code. (The cab
+/// takes a night map by its strength alone, not by the hour.)
+pub(crate) fn cab_code(set: UnlitSet, material: &Material) -> u8 {
+    let day = matches!(set, UnlitSet::Simple { .. });
+    let none = material.simple && material.uniform.extra[3] <= 0.5;
+    if day && none { PIPE_UNLIT } else { 0 }
 }
 
 /// The same for a solid draw's depth alone.
