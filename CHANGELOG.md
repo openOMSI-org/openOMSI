@@ -1200,6 +1200,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
   turning lane at the last moment, and a car behind another that joins from the side follows it instead of
   braking for the junction again and again.
+- **A dedicated server needs less memory as its players drive on**: with every new piece of the map it read all
+  the others again and laid out their roads and obstacles anew beside the old ones, which ran servers with little
+  memory out of it. New pieces are now added to what is there, a few at a time, so a big town's roads and stops
+  are ready much sooner around the players too.
+- **A dedicated server lets go of the bus files it has sent**: up to 512 MB of them stayed in its memory until
+  it was stopped, long after the players had them. As in a game that hosts, they now go after two minutes.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a
