@@ -335,11 +335,12 @@ impl PluginState {
 
     /// What the plugin changed in the game that lasts beyond its own calls, given back as it
     /// goes (stopped, failed or switched off): its own hold on the IBIS (the game types it
-    /// again once no other plugin holds it).
+    /// again once no other plugin holds it) and its speed cameras.
     pub fn give_back(&mut self, io: &mut dyn PluginIo) {
         if std::mem::take(&mut self.ibis_held) {
             io.duty_set_auto_ibis(self.owner, true);
         }
+        io.speed_camera_clear(self.owner);
     }
 
     /// A failed call: logged, shown, counted; switched off at `MAX_ERRORS` or when it ran

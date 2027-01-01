@@ -35,3 +35,11 @@ test("only who has the secret moderates, and nobody without one", async () => {
   assert.equal(await may("Bearer s3cret", "s3cret"), true);
   for (const [given, token] of [["Bearer other", "s3cret"], [null, "s3cret"], ["Bearer ", ""], ["Bearer undefined", undefined]]) assert.equal(await may(given, token), false);
 });
+
+test("a message is taken down by its number alone", () => {
+  const told = () => ({ ...town(), notes: [{ id: 3, by: "bob", text: "Rude" }, { id: 4, by: "ann", text: "Hello" }] });
+  assert.deepEqual(moderate(told(), { do: "remove", note: 3 }).notes.map((n) => n.id), [4]);
+  for (const wrong of [{ note: 5 }, { note: "3" }, { note: 3, member: "bob" }, { note: 3, duty: "d0" }]) assert.throws(() => moderate(told(), { do: "remove", ...wrong }));
+  assert.throws(() => moderate(told(), { do: "close", note: 3 }));
+  assert.throws(() => moderate(town(), { do: "remove", note: 3 }));
+});

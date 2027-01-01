@@ -1072,6 +1072,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Fireworks in the sky**: on New Year's Eve and the other days a map's fireworks go off, the rockets and their
   coloured bursts are drawn. They were only heard.
+- **Cars let the other players' buses out too**: in a shared session a car now stops for another player's bus that
+  indicates to leave its stop, as it does for yours.
+- **No short freeze when the game sets the ticket machine on a bus you took later**: on a bus from the depot or a
+  company, one you changed to or took over during the game, the picture stood still for about a fifth of a second
+  each time the game typed the line and destination, at the start and at every terminus. It no longer does.
 - **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
   whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
   picture now darkens only a little.

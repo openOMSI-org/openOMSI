@@ -28,6 +28,18 @@ enum Question {
         by: String,
         today: String,
     },
+    Save {
+        company: Box<Shared>,
+        by: String,
+    },
+    Restore {
+        file: Box<Shared>,
+        id: String,
+        player: String,
+        by: String,
+        today: String,
+        seed: u64,
+    },
 }
 
 #[derive(Serialize)]
@@ -37,6 +49,8 @@ enum Answer {
     Company(Box<Shared>),
     /// To be shown to who asked.
     View(Box<Shared>),
+    /// To be signed and given to who asked.
+    File(Box<Shared>),
     /// Carried out before: nothing to save.
     Known,
     /// The last member has left.
@@ -76,6 +90,23 @@ fn reply(question: Question) -> Result<Answer> {
         },
         Question::View { company, by, today } => {
             Answer::View(Box::new(company.seen_by(&by, &today)?))
+        }
+        Question::Save { company, by } => Answer::File(Box::new(company.to_file(&by)?)),
+        Question::Restore {
+            file,
+            id,
+            player,
+            by,
+            today,
+            seed,
+        } => {
+            let new = NewShared {
+                id,
+                founder: by,
+                player,
+                ..Default::default()
+            };
+            Answer::Company(Box::new(Shared::from_file(*file, new, &today, seed)?))
         }
     })
 }
