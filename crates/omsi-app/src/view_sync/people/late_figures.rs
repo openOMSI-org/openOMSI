@@ -27,6 +27,7 @@ impl PeopleView {
         }
         if let Some(st) = self.people.get_mut(&id) {
             st.waits = Some((ty.clone(), variant));
+            self.waits = true;
         }
         true
     }
@@ -39,19 +40,16 @@ impl PeopleView {
         variant: usize,
         root: &std::path::Path,
     ) -> bool {
-        let tkey = Arc::as_ptr(ty) as usize;
-        if self.warm.ready.contains(&(tkey, variant)) {
+        let key = (Arc::as_ptr(ty) as usize, variant);
+        let made = |mi| self.gpu_materials.contains_key(&(key.0, variant, mi));
+        if self.warm.ready.contains(&key) || (0..ty.meshes.len()).all(made) {
             return true;
         }
-        let made = |mi| self.gpu_materials.contains_key(&(tkey, variant, mi));
-        if (0..ty.meshes.len()).all(made) {
-            return true;
-        }
-        if self.warm.reading.contains_key(&(tkey, variant)) {
+        if self.warm.reading.contains_key(&key) {
             return false;
         }
-        let Some(files) = self.warm.files.get(&(tkey, variant)) else {
-            self.warm.look_up((tkey, variant), ty, root);
+        let Some(files) = self.warm.files.get(&key) else {
+            self.warm.look_up(key, ty, root);
             return false;
         };
         let mut missing: Vec<PathBuf> = Vec::new();
@@ -64,7 +62,7 @@ impl PeopleView {
             }
         }
         missing.is_empty() || {
-            self.warm.read((tkey, variant), ty.clone(), missing);
+            self.warm.read(key, ty.clone(), missing);
             false
         }
     }
@@ -90,8 +88,17 @@ impl PeopleView {
         )
     }
 
+    fn anybody_waits(&mut self) -> bool {
+        self.waits = self.waits && self.people.values().any(|p| p.waits.is_some());
+        self.waits
+    }
+
     /// Those who waited for their pictures get their meshes.
     pub(super) fn late_figures(&mut self, world: &World, renderer: &Renderer, scene: &mut Scene) {
+        if !self.anybody_waits() {
+            return;
+        }
+        self.warm.take_done();
         let started = Instant::now();
         let waits = |p: &omsi_sim::view_events::PersonFrame| {
             let (ty, variant) = self.people.get(&p.id)?.waits.clone()?;

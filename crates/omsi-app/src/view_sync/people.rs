@@ -92,6 +92,7 @@ pub(crate) struct PeopleView {
     /// Somebody whose pictures are not read yet appears once they are, not in this frame.
     pub(crate) pictures_later: bool,
     first: Option<(std::time::Instant, bool)>,
+    waits: bool,
     /// `OMSI_TRACE_PAX=<csv>`: every person near the eye, every frame (see `sync`).
     pub(crate) trace: Option<std::io::BufWriter<std::fs::File>>,
     /// The tear-off ticket blocks of the player's bus (`money::TicketBlocks`).
@@ -281,6 +282,7 @@ impl PeopleView {
             warm: avatars::Warm::default(),
             pictures_later: false,
             first: None,
+            waits: false,
             trace: omsi_cfg::flags::OMSI_TRACE_PAX
                 .var()
                 .and_then(|f| std::fs::File::create(f).ok())
@@ -449,6 +451,7 @@ impl Humans {
                     st.made_as = (Arc::as_ptr(&ty) as usize, variant);
                     st.avatar = avatar;
                     st.waits = waits.then_some((ty, variant));
+                    view.waits |= waits;
                 }
                 BodyOp::Retire { id, tkey, .. } => {
                     let changes = match ops.peek() {
@@ -499,11 +502,10 @@ impl PeopleView {
     /// Person `id` has gone: their meshes hidden and kept for the next person of the type
     /// dressed alike.
     fn retire_meshes(&mut self, id: u32) {
-        let mut person = self.people.remove(&id);
-        if let Some(p) = person.as_mut() {
-            self.kit.give_back(&mut p.worn, &mut self.hidden);
-        }
-        let Some(person) = person else { return };
+        let Some(mut person) = self.people.remove(&id) else {
+            return;
+        };
+        self.kit.give_back(&mut person.worn, &mut self.hidden);
         // (an avatar's meshes go to the next person drawn with the same avatar)
         let (tkey, variant) = match &person.avatar {
             Some(a) => (Arc::as_ptr(a) as usize, 0),
@@ -1050,7 +1052,6 @@ impl PeopleView {
         }
         let started = std::time::Instant::now();
         self.sync_frame = self.sync_frame.wrapping_add(1);
-        self.warm.take_done();
         self.late_figures(world, renderer, scene);
         self.late_avatars(world, renderer, scene);
         let frame = std::mem::take(&mut self.frame);

@@ -40,7 +40,9 @@ fn nobody_vanishes_while_their_new_clothes_are_read() {
         },
     );
 
+    assert!(!view.anybody_waits());
     assert!(view.changes_later(7, &ty, 1, &dir));
+    assert!(view.anybody_waits());
     assert_eq!(view.people[&7].meshes.len(), 1);
     assert!(view.hidden.is_empty());
 
@@ -54,6 +56,7 @@ fn nobody_vanishes_while_their_new_clothes_are_read() {
     assert!(view.warm.ready.contains(&key));
 
     view.retire_meshes(7);
+    assert!(!view.anybody_waits());
     assert!(view.spare.contains_key(&(key.0, 0, 0)));
 }
 

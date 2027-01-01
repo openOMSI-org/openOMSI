@@ -80,21 +80,20 @@ impl SoundPlans {
         def: &omsi_vehicle::Vehicle,
         wait: bool,
     ) -> Option<Option<Arc<SoundPlan>>> {
-        if !self.0.contains_key(def.path.as_path()) {
-            self.0.insert(def.path.clone(), start_plan(cfgs, def, wait));
+        if let Some(PlanState::Made(plan)) = self.0.get(def.path.as_path()) {
+            return Some(plan.clone());
         }
-        let state = self.0.get_mut(def.path.as_path())?;
-        if let PlanState::Reading(rx) = state {
-            match rx.try_recv() {
-                Ok(plan) => *state = PlanState::Made(plan),
+        let state = (self.0.entry(def.path.clone())).or_insert_with(|| start_plan(cfgs, def, wait));
+        let plan = match state {
+            PlanState::Made(plan) => return Some(plan.clone()),
+            PlanState::Reading(rx) => match rx.try_recv() {
+                Ok(plan) => plan,
                 Err(TryRecvError::Empty) => return None,
-                Err(TryRecvError::Disconnected) => *state = PlanState::Made(None),
-            }
-        }
-        match state {
-            PlanState::Made(plan) => Some(plan.clone()),
-            PlanState::Reading(_) => None,
-        }
+                Err(TryRecvError::Disconnected) => None,
+            },
+        };
+        *state = PlanState::Made(plan.clone());
+        Some(plan)
     }
 }
 
