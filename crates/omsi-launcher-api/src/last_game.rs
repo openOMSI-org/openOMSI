@@ -259,6 +259,13 @@ fn issue_url(log: &str, crash: Option<&str>, report: &str) -> String {
     out
 }
 
+/// Whether the findings explain the last game: what is only worth knowing never explains a crash.
+fn answered(found: &[Finding], crash: Option<&str>) -> bool {
+    found
+        .iter()
+        .any(|f| f.text != CRASH && (crash.is_none() || f.level != "info"))
+}
+
 /// The last game's findings in the launcher's language, or null when no game has left a log.
 pub(crate) fn last_game() -> Answer {
     let dir = core::data_dir();
@@ -289,7 +296,7 @@ pub(crate) fn last_game() -> Answer {
     Ok(json!({
         "at": at,
         "findings": shown,
-        "answered": found.iter().any(|f| f.text != CRASH),
+        "answered": answered(&found, crash),
         "issue": issue_url(&log, crash, &report),
         "report": report,
     }))
@@ -394,6 +401,14 @@ mod tests {
         assert_eq!(said("", Some("panicked at a.rs")), [CRASH]);
         let lost = "[t ERROR g] ending the session: the graphics device was lost (Unknown)";
         assert_eq!(said(lost, Some("the graphics device was lost")), [DRIVER]);
+    }
+
+    #[test]
+    fn missing_content_does_not_explain_a_crash() {
+        let log = "[t WARN g] missing content: 3 objects, 0 splines, 0 textures (list: x)";
+        let says = |crash| answered(&findings(log, crash, &json!({}), &[], true), crash);
+        assert!(says(None));
+        assert!(!says(Some("panicked at a.rs")));
     }
 
     #[test]
