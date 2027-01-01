@@ -757,7 +757,9 @@ pub(crate) fn picture_lighting(
     }
     lighting.wetness = omsi_weather::conditions::drawn_wetness(
         omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
-    );
+    ) * weather.map_or(1.0, |w| {
+        omsi_weather::conditions::wet_beside_snow(w, lighting.snow)
+    });
     dress_lighting(&mut lighting, world, inside, settings);
     // (the air the glass meets: the bus's own speed against the weather's wind)
     lighting.glass_wind = driven
