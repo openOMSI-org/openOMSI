@@ -6,7 +6,7 @@
 //! using the existing network protocol and ownership rules.
 
 use crate::passenger_dispatch::PassengerDispatch;
-use glam::DVec3;
+use glam::{DVec2, DVec3};
 use omsi_net::{LanSession, Pose, Role};
 use omsi_sim::ai_traffic::TrafficSim;
 use omsi_sim::ai_traffic::light_paths::box_outline;
@@ -18,6 +18,8 @@ use std::collections::{HashMap, HashSet};
 const BOARDING_CLAIM_RADIUS: f64 = 80.0;
 const BOARDING_CLAIM_VERTICAL: f64 = 10.0;
 const MAX_BOARDING_CLAIMS: usize = 64;
+/// Faster than anybody runs (m/s): what a client says beyond it is cut off.
+const MAX_WALK_SPEED: f32 = 12.0;
 
 /// A bus owner may claim only waiting people in the same local stop area.
 /// Validate on the host; possession of a remote passenger ID alone grants no
@@ -117,6 +119,19 @@ pub fn update_host_interest(
     update_host_interest_with_dispatch(lan, traffic, people, &mut dispatch)
 }
 
+/// Where a walking player is and their velocity, as far as the numbers make sense.
+fn on_foot(w: omsi_net::Walker) -> Option<(DVec3, DVec2)> {
+    let at = DVec3::new(w.x, w.y, w.z);
+    let way = if w.course.is_finite() {
+        w.course
+    } else {
+        w.heading
+    };
+    let (sin, cos) = f64::from(way).to_radians().sin_cos();
+    let velocity = DVec2::new(sin, cos) * f64::from(w.speed.abs().min(MAX_WALK_SPEED));
+    (at.is_finite() && velocity.is_finite()).then_some((at, velocity))
+}
+
 /// Persistent passenger ledger belongs to the native CpuSimulation, not to
 /// the transport or a single ephemeral CLAIM datagram.
 pub(crate) fn update_host_interest_with_dispatch(
@@ -160,9 +175,7 @@ pub(crate) fn update_host_interest_with_dispatch(
         }
         people.lan_centers.push(position);
         let walker = peer.pose.walker.filter(|w| !w.seated && w.aboard.is_none());
-        people
-            .walkers_at
-            .extend(walker.map(|w| (DVec3::new(w.x, w.y, w.z), f64::from(w.speed.abs()))));
+        people.walkers_at.extend(walker.and_then(on_foot));
     }
 
     // Process authenticated BOARD/RETURN messages before pruning a departed
@@ -492,6 +505,29 @@ mod tests {
         // a walker nobody can place: the bus it is
         pose.walker.as_mut().unwrap().x = f64::NAN;
         assert_eq!(client_position(&pose), Some(parked));
+    }
+
+    #[test]
+    fn a_walking_player_moves_along_their_course_within_reason() {
+        let walker = omsi_net::Walker {
+            x: 1.0,
+            y: 2.0,
+            heading: 0.0,
+            course: 90.0,
+            speed: 1e9,
+            ..Default::default()
+        };
+        let (at, velocity) = on_foot(walker).unwrap();
+        assert_eq!(at, DVec3::new(1.0, 2.0, 0.0));
+        assert!((velocity - DVec2::new(f64::from(MAX_WALK_SPEED), 0.0)).length() < 1e-6);
+        let nowhere = f64::NAN;
+        assert!(
+            on_foot(omsi_net::Walker {
+                x: nowhere,
+                ..walker
+            })
+            .is_none()
+        );
     }
 
     #[test]

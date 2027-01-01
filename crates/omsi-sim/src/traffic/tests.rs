@@ -1327,7 +1327,11 @@ fn a_shallow_crossing_is_a_long_meeting_place() {
     assert!(square.before <= 3.0 && square.after <= 3.0, "{square:?}");
     // at 20° the centre lines stay within 2.6 m for 2.6 / sin 20° ≈ 7.6 m either side
     assert!(shallow.before >= 7.0 && shallow.after >= 7.0, "{shallow:?}");
-    assert!(!square.joins && !shallow.joins);
+    assert!(
+        !square.joins && shallow.joins,
+        "only the shallow one weaves"
+    );
+    assert!(!square.weaves && shallow.weaves);
 }
 
 mod road_ends;

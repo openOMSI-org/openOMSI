@@ -1737,7 +1737,8 @@ impl TrafficSim {
             high_beam: self.greeting_flash.lit(car.id),
             at_station: car.at_station() as i32,
             at_station_side: car.at_station_side(),
-            priority_warning,
+            // (the police sound it all the way to an accident)
+            priority_warning: priority_warning || self.police.drives_to_call(car.id),
             engine_off: car
                 .bus
                 .as_ref()
