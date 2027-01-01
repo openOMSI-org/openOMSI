@@ -5712,6 +5712,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "Ara sıra bir şeridi açılana kadar kapatan arıza, kaza veya geçici şerit kapatma oluşturur"
 "Minimise window": "Pencereyi simge durumuna küçült"
 "Maximise or restore window": "Pencereyi büyüt veya geri yükle"
+"Conductor mode": "Muavin modu"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "Yolcular açık olan tüm kapılardan biner ve muavin sürücü kabininde kuyruk oluşturmadan ücretleri içeride otomatik olarak toplar"
 "Windshield imperfections": "Ön cam kusurları"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "Oyuncu otobüsünün ön camına kozmetik çatlaklar, taş izleri ve ince çizikler ekler; silecekler bunları temizlemez"
 "Dynamic map-wide passenger demand": "Tüm haritada dinamik yolcu talebi"

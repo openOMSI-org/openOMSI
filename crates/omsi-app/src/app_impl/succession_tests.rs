@@ -57,6 +57,16 @@ fn a_client_hosts_the_room_with_what_the_host_simulated() {
 
 #[test]
 fn the_timetable_buses_on_their_way_go_on_with_the_room() {
+    // (a test's own thread has 2 MB of stack, the game's has 8)
+    std::thread::Builder::new()
+        .stack_size(8 << 20)
+        .spawn(timetable_buses_go_on)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn timetable_buses_go_on() {
     let (mut app, code) = heir();
     let root = std::env::temp_dir().join(format!("openomsi-heir-{}", code.session));
     let map = root.join("maps/test/global.cfg");

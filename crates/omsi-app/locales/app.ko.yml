@@ -5712,6 +5712,8 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "고장, 사고 또는 임시 차선 통제를 가끔 발생시켜 해제될 때까지 한 차선을 막습니다"
 "Minimise window": "창 최소화"
 "Maximise or restore window": "창 최대화 또는 복원"
+"Conductor mode": "안내양 모드"
+"Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "승객은 열린 모든 문으로 탑승하며, 운전석 앞에 줄을 서지 않고 차내에서 안내양이 자동으로 요금을 징수합니다"
 "Windshield imperfections": "앞유리 흠집"
 "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them": "플레이어 버스 앞유리에 외관용 금, 돌 튐 자국, 미세한 스크래치를 추가합니다. 와이퍼로 지워지지 않습니다"
 "Dynamic map-wide passenger demand": "지도 전체의 동적 승객 수요"

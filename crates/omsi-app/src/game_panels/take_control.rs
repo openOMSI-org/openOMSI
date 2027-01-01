@@ -312,7 +312,7 @@ pub(crate) fn as_it_is(args: &mut crate::cli::Args, v: &omsi_sim::VehicleInstanc
     args.situation_cars = v.car_states();
     args.situation_odometer_km = Some(v.odometer_km());
     args.dirt = Some(v.dirt);
-    args.road_dirt = Some(v.road_dirt);
+    args.road_dirt = Some(Box::new(v.road_dirt));
 }
 
 #[cfg(test)]

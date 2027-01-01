@@ -40,7 +40,7 @@ fn the_bus_taken_over_keeps_its_odometer_and_its_dirt() {
     as_it_is(&mut args, &v);
     assert_eq!(args.situation_odometer_km, Some(123_456.5));
     assert_eq!(args.dirt, Some(0.4));
-    assert_eq!(args.road_dirt, Some(v.road_dirt));
+    assert_eq!(args.road_dirt.as_deref(), Some(&v.road_dirt));
     assert!(args.situation_vars.contains(&("own".to_string(), 3.0)));
     assert!(args.is_resuming());
 }

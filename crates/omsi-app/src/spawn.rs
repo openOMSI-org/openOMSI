@@ -491,6 +491,8 @@ pub(crate) fn spawn_player_prepared(
         p.vehicle.dirt = d.clamp(0.0, 1.0);
         p.vehicle.road_dirt = args
             .road_dirt
+            .as_deref()
+            .copied()
             .unwrap_or_else(|| omsi_sim::vehicle::RoadDirt::from_dirt_norm(p.vehicle.dirt));
     }
     if args.is_resuming() {

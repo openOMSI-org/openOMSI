@@ -854,7 +854,7 @@ mod identity_tests {
         ];
         args.situation_vars = vec![("engine".into(), 1.0)];
         args.situation_odometer_km = Some(1234.0);
-        args.road_dirt = Some(omsi_sim::vehicle::RoadDirt::from_dirt_norm(0.5));
+        args.road_dirt = Some(Box::default());
         for bus in ["Vehicles/new.bus", "Vehicles/old.bus"] {
             let placed = placement_args(
                 &args,

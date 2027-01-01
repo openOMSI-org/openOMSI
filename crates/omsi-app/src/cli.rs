@@ -282,7 +282,7 @@ pub(crate) struct Args {
     pub(crate) situation_odometer_km: Option<f64>,
     /// Where the bus taken over is dirty; without it `dirt` lies evenly on it.
     #[arg(skip)]
-    pub(crate) road_dirt: Option<omsi_sim::vehicle::RoadDirt>,
+    pub(crate) road_dirt: Option<Box<omsi_sim::vehicle::RoadDirt>>,
     /// Saved ordinal in the current timetable trip; absent in older situations.
     #[arg(skip)]
     pub(crate) situation_next_stop: Option<usize>,
