@@ -570,9 +570,17 @@ pub(crate) fn lookup_host(session: u64) -> Vec<SocketAddr> {
     )
 }
 
-/// Whether the relay knows a host for this session code.
-pub fn is_hosted(code: &str) -> bool {
-    crate::SessionCode::decode(code).is_ok_and(|c| !lookup_host(c.session).is_empty())
+/// Whether the relay knows a host for this session code; yes too when it does not answer, as it
+/// does not for a while after many questions from one address.
+pub fn may_be_hosted(code: &str) -> bool {
+    let Ok(code) = crate::SessionCode::decode(code) else {
+        return false;
+    };
+    if cfg!(test) || omsi_cfg::flags::OMSI_NO_BRIDGE.live_os().is_some() {
+        return false;
+    }
+    posts(code.session)
+        .is_none_or(|body| !host_of(code.session, &body, crate::hostkey::now()).is_empty())
 }
 
 fn host_of(session: u64, body: &str, now: u64) -> Vec<SocketAddr> {

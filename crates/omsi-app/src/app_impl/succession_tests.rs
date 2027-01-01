@@ -115,7 +115,7 @@ fn a_host_that_goes_back_to_the_companys_room_keeps_its_drive() {
     app.go_back();
     let end = Instant::now() + std::time::Duration::from_secs(5);
     while app.net.lan.as_ref().is_none_or(|l| l.session != theirs) {
-        assert!(Instant::now() < end, "it did not change over");
+        assert!(Instant::now() < end, "no change: {:?}", app.service_msg);
         app.tick_room_switch(0.02);
         std::thread::sleep(std::time::Duration::from_millis(2));
     }

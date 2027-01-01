@@ -18,9 +18,11 @@ const BANS_MAX: usize = 32;
 const SAY_EVERY: f32 = 5.0;
 /// How long the others look for one heir.
 const LOOK_FOR: Duration = Duration::from_secs(45);
-/// The same once the relay knows it as a host: its tunnel may need a second or third start.
+/// The same when the relay may know it as a host: its tunnel may need a second or third start.
 const LOOK_FOR_SEEN: Duration = Duration::from_secs(180);
 const TRY_AGAIN: Duration = Duration::from_secs(1);
+/// After `LOOK_FOR`: each try asks the relay, which counts.
+const TRY_AGAIN_LATE: Duration = Duration::from_secs(10);
 
 /// What the host simulates, for the heir to go on with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -267,7 +269,7 @@ pub struct Search {
     me: u32,
     at: usize,
     hosted: bool,
-    /// The relay knows this heir as a host.
+    /// The relay may know this heir as a host.
     seen: bool,
     since: Instant,
     tried: Option<Instant>,
@@ -340,15 +342,20 @@ impl Search {
             return Step::Wait;
         }
         let patience = if self.seen { LOOK_FOR_SEEN } else { LOOK_FOR };
+        let pause = match self.since.elapsed() > LOOK_FOR {
+            true => TRY_AGAIN_LATE,
+            false => TRY_AGAIN,
+        };
         if self.since.elapsed() > patience {
             log::info!("LAN: the next host never came; on to the one after");
             self.next();
-        } else if !busy && self.tried.is_none_or(|t| t.elapsed() >= TRY_AGAIN) {
+        } else if !busy && self.tried.is_none_or(|t| t.elapsed() >= pause) {
             self.tried = Some(Instant::now());
-            let (code, (name, world, planned)) = (heir.code.clone(), player());
+            let (code, seen) = (heir.code.clone(), self.seen);
+            let (name, world, planned) = player();
             self.trying = on_thread("room-heir", move || {
                 PreparedJoin::connect(&code, &name, world, &planned)
-                    .map_err(|why| (why, omsi_net::bridge::is_hosted(&code)))
+                    .map_err(|why| (why, seen || omsi_net::bridge::may_be_hosted(&code)))
             });
         }
         Step::Wait

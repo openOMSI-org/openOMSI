@@ -262,6 +262,8 @@ The players still meet in a session that one of them hosts, as today.
 - [ ] What the trial of stage 0 showed, made solid: choice of the next game, lost connections, players still loading.
 - [x] Whoever is not in line, or joined too late to hear of it, goes on by itself instead of waiting for nobody.
       In streamer mode a game does not host: it plays on alone when it has looked for the host for a minute, as today.
+- [x] A next host the relay knows is waited for up to three minutes, as its tunnel may need a second start. A room that was
+      split all the same meets again: whoever is not in the one the service knows goes back to it.
 - [x] Timetable buses go on after the change: each tour keeps its bus, at the place the timetable puts it then.
 - [x] A crash is noticed after eight seconds when two players miss the host. Through the tunnel it still takes thirty.
 - [x] A ban holds in every session of the room, that of a machine as the address it was last seen at. Somebody put out of the company is told no room any more.
