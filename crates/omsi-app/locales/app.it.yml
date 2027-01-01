@@ -4956,6 +4956,7 @@
 "No map found": "Nessuna mappa trovata"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Scegli una cartella o un archivio sulla destra, o scarica una nella finestra."
 "No preview of this bus": "Nessuna anteprima di questo autobus"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Il driver grafico ha fermato l'anteprima. Scegli un'altra API grafica nelle Impostazioni per riprovare."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Nessuna stazione radio (vedere ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Nessun spazio sul disco per il modello di traduzione"
 "No saved profiles": "Nessun profilo salvato"

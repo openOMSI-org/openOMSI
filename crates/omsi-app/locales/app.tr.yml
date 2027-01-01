@@ -4952,6 +4952,7 @@
 "No map found": "Harita bulunamadı"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Henüz mod yok. Sağdaki bir klasör veya bir arşiv seçin veya bir tanesini pencerede bırakın."
 "No preview of this bus": "Bu otobüsün ön görünümü yok"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Grafik sürücüsü önizlemeyi durdurdu. Yeniden denemek için Ayarlar'da başka bir Grafik API'si seçin."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Radyo istasyonları yok (bakınız ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Çeviri modeli için diskte yer yok"
 "No saved profiles": "Kaydedilen profiller yok"

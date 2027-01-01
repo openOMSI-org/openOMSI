@@ -4767,6 +4767,7 @@
 "No map found": "Tiada peta yang ditemui"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Belum ada mod. Pilih folder atau arkib di sebelah kanan, atau letakkan satu di tetingkap."
 "No preview of this bus": "Tiada preview bas ini"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Pemacu grafik menghentikan pratonton. Pilih API grafik lain dalam Tetapan untuk mencuba lagi."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Tiada stesen radio (lihat ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Tiada ruang di cakera untuk model terjemahan"
 "No route numbers in the depot file or the timetable": "Tiada nombor laluan dalam fail depot atau jadual masa"

@@ -1832,6 +1832,7 @@
 "Choose a bus on the left": "Izaberite autobus sa leve strane"
 "Preparing the preview…": "Priprema se pregled…"
 "No preview of this bus": "Nema pregleda ovog autobusa"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Grafički drajver je zaustavio pregled. Izaberite drugi Grafički API u Podešavanjima da biste pokušali ponovo."
 "Drag to turn, scroll to zoom": "Prevucite da biste okrenuli, skrolujte da biste zumirali"
 "Reading the keys…": "Čitanje ključeva…"
 "Reset to defaults": "Resetujte na podrazumevane vrednosti"

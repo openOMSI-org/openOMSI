@@ -3817,6 +3817,7 @@
 "No plugin yet. Put a .lua file, a plugin folder or a .oop file into the plugins folder.": "Още няма плагин. Сложите файл .lua, папка за плагини или файл .oop в папката за плагини."
 "No points within {reach} m ahead": "Няма точки в рамките на {reach} m напред"
 "No preview of this bus": "Няма предварителна представа за този автобус."
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Графичният драйвър спря прегледа. Изберете друг Графичен API в Настройки, за да опитате отново."
 "No problems found.": "Няма проблеми."
 "No public servers right now.": "В момента няма публични сървъри."
 "No quicksave yet (Ctrl+S saves one)": "Все още няма бързо записване (Ctrl+S записва едно)"

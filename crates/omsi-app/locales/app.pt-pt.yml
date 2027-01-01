@@ -1833,6 +1833,7 @@
 "Choose a bus on the left": "Escolha um autocarro à esquerda"
 "Preparing the preview…": "A preparar a pré-visualização…"
 "No preview of this bus": "Sem pré-visualização deste autocarro"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "O controlador gráfico parou a pré-visualização. Escolha outra API gráfica nas Definições para tentar de novo."
 "Drag to turn, scroll to zoom": "Arraste para rodar, use a roda para zoom"
 "Reading the keys…": "A ler as teclas…"
 "Reset to defaults": "Repor predefinições"

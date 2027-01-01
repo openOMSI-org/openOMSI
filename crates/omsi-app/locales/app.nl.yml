@@ -5133,6 +5133,7 @@
 "No map found": "Geen kaart gevonden"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Kies een map of een archief aan de rechterkant, of laat er een vallen op het venster."
 "No preview of this bus": "Geen preview van deze bus"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Het grafische stuurprogramma heeft de voorvertoning gestopt. Kies een andere Grafische API in Instellingen om het opnieuw te proberen."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Geen radiostations (zie ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Geen ruimte op de schijf voor het vertaalmodel"
 "No server code: not in a LAN session or on a server": "Geen servercode: niet in een LAN-sessie of op een server"

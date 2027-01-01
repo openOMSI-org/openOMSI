@@ -4945,6 +4945,7 @@
 "No map found": "Карта табылмады"
 "No mods yet. Choose a folder or an archive on the right, or drop one onto the window.": "Әзірге модуль жоқ. Оң жақтағы қапшықты немесе мұрағатты таңдаңыз немесе бірін терезеге тастаңыз."
 "No preview of this bus": "Бұл автобустың алдын ала көрінісі жоқ"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Графика драйвері алдын ала қарауды тоқтатты. Қайта көру үшін Баптаулардан басқа Графика API таңдаңыз."
 "No radio stations (see ~/.openomsi/radio.cfg)": "Радиостанциялар жоқ (орау ~/.openomsi/radio.cfg)"
 "No room on the disk for the translation model": "Дискіде аударма үлгісіне орын жоқ"
 "No saved profiles": "Сақталған профильдер жоқ"

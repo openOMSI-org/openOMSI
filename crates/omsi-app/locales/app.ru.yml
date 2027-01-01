@@ -1831,6 +1831,7 @@
 "Choose a bus on the left": "Выберите автобус слева"
 "Preparing the preview…": "Готовим превью…"
 "No preview of this bus": "Для этого автобуса нет превью"
+"The graphics driver stopped the preview. Another Graphics API in Settings tries it again.": "Графический драйвер остановил предпросмотр. Выберите другой Графический API в Настройках, чтобы попробовать снова."
 "Drag to turn, scroll to zoom": "Тяните, чтобы повернуть; колесо: масштаб"
 "Reading the keys…": "Читаем клавиши…"
 "Reset to defaults": "Сбросить по умолчанию"
