@@ -125,7 +125,7 @@ use crate::vehicle::AiFrame;
 use crate::{VehicleInstance, VehicleType};
 use bus_service::{BusService, Phase};
 use glam::{DVec2, DVec3};
-use hashbrown::HashMap;
+use hashbrown::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 

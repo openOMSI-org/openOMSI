@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "ლიმიტზე მეტი დასაშვები სიჩქარე კამერის ამოქმედებამდე. ავტო: რუკის ქვეყნის დასაშვები გადაჭარბება"
 "speed cameras": "სიჩქარის კამერები"
 "Speed camera!": "სიჩქარის კამერა!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "სიჩქარის კამერა: {speed} კმ/სთ, ლიმიტი {limit} კმ/სთ"
+"Speed camera: {speed} in a {limit} zone": "სიჩქარის კამერა: {speed}, ლიმიტი {limit}"
 "Red-light camera!": "წითელი შუქის კამერა!"
 "Minimise window": "ფანჯრის ჩაკეცვა"
 "Maximise or restore window": "ფანჯრის გაშლა ან აღდგენა"

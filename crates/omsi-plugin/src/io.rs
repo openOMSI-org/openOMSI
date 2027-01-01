@@ -370,6 +370,8 @@ pub trait PluginIo {
     fn speed_camera_remove(&mut self, _owner: u64, _id: u64) -> bool {
         false
     }
+    /// Remove every speed camera of `owner`.
+    fn speed_camera_clear(&mut self, _owner: u64) {}
     fn speed_camera_list(&self) -> Vec<SpeedCameraInfo> {
         Vec::new()
     }

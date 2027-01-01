@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Tillåten hastighet över gränsen innan kameran blixtrar. Auto: toleransen i kartans land"
 "speed cameras": "fartkameror"
 "Speed camera!": "Fartkamera!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Fartkamera: {speed} km/h på en {limit}-sträcka"
+"Speed camera: {speed} in a {limit} zone": "Fartkamera: {speed} på en {limit}-sträcka"
 "Red-light camera!": "Rödljuskamera!"
 "Minimise window": "Minimera fönstret"
 "Maximise or restore window": "Maximera eller återställ fönstret"

@@ -5702,7 +5702,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "觸發拍照前允許超過限速的速度。自動：地圖所在國家的寬限值"
 "speed cameras": "測速次數"
 "Speed camera!": "超速拍錄！"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "超速拍錄：限速 {limit} 公里/小時，車速 {speed} 公里/小時"
+"Speed camera: {speed} in a {limit} zone": "超速拍錄：限速 {limit}，車速 {speed}"
 "Red-light camera!": "闖紅燈拍錄！"
 "Minimise window": "最小化視窗"
 "Maximise or restore window": "最大化或還原視窗"

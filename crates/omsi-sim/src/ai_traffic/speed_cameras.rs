@@ -13,7 +13,8 @@ const MAX_FLASHES: usize = 64;
 const MAX_EVENTS: usize = 256;
 const MAX_LABEL_LEN: usize = 64;
 const MAX_HEIGHT_DIFF_M: f64 = 4.0;
-const MOBILE_ID_BIT: u64 = 1 << 62;
+// (ids reach plugins as f64 too, which is exact up to 2^53)
+const MOBILE_ID_BIT: u64 = 1 << 52;
 const DEFAULT_SEED: u64 = 0x5EED_CA4E_4988_2026;
 const PLAYER_KEY: u64 = 0;
 
@@ -117,6 +118,7 @@ struct ParkedSite {
     flash_pos: DVec3,
     lane: usize,
     s: f32,
+    away: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -131,6 +133,7 @@ struct CustomCamera {
     speed_limit_kmh: Option<f32>,
     tolerance_kmh: Option<f32>,
     lane: Option<usize>,
+    stop_line: Option<DVec3>,
     bidirectional: bool,
     flash_color: [f32; 3],
     flash_pos: DVec3,
@@ -148,6 +151,8 @@ pub struct SpeedCameras {
     pub flashes: Vec<CameraFlash>,
     events: Vec<CameraEvent>,
     cooldown: HashMap<(u64, u64), f32>,
+    /// The lane each vehicle was on, kept while a red-light camera stands.
+    last_lane: HashMap<u64, usize>,
     next_prune: f32,
 }
 
@@ -164,6 +169,7 @@ impl Default for SpeedCameras {
             flashes: Vec::new(),
             events: Vec::new(),
             cooldown: HashMap::new(),
+            last_lane: HashMap::new(),
             next_prune: PRUNE_INTERVAL_S,
         }
     }
@@ -189,7 +195,21 @@ impl SpeedCameras {
             flash_pos: rear_window_pos(pos, heading_deg),
             lane,
             s,
+            away: false,
         });
+    }
+
+    /// The car parked at `s` of `lane` drove off (`away`) or is back in its space.
+    pub fn set_parked_away(&mut self, lane: usize, s: f32, away: bool) {
+        let off = |c: &ParkedSite| (c.s - s).abs();
+        if let Some(site) = self
+            .parked
+            .iter_mut()
+            .filter(|c| c.lane == lane && c.away != away && off(c) < 3.0)
+            .min_by(|a, b| off(a).total_cmp(&off(b)))
+        {
+            site.away = away;
+        }
     }
 
     pub fn forget_tiles(&mut self, tiles: &[(i32, i32)]) {
@@ -228,7 +248,7 @@ impl SpeedCameras {
         let mut out = Vec::new();
         if self.enabled && self.mobile_chance > 0.0 {
             for site in &self.parked {
-                if is_mobile_camera(self.seed, site.key, self.mobile_chance) {
+                if !site.away && is_mobile_camera(self.seed, site.key, self.mobile_chance) {
                     out.push(CameraInfo {
                         id: MOBILE_ID_BIT | site.key,
                         kind: CameraKind::Mobile.as_str(),
@@ -368,7 +388,7 @@ fn parked_key(pos: DVec3) -> u64 {
     let h = x.wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ y.wrapping_mul(0xBF58_476D_1CE4_E5B9)
         ^ z.wrapping_mul(0x94D0_49BB_1331_11EB);
-    h & !MOBILE_ID_BIT
+    (h ^ (h >> 32)) & (MOBILE_ID_BIT - 1)
 }
 
 fn is_mobile_camera(seed: u64, key: u64, chance: f32) -> bool {
@@ -428,6 +448,27 @@ fn light_is_red(sim: &TrafficSim, lane: usize) -> bool {
             Aspect::Red | Aspect::RedYellow
         )
     })
+}
+
+/// Lanes of one approach begin beside each other at its stop line.
+const SAME_STOP_LINE_M: f64 = 6.0;
+
+fn nearest_stop_line(
+    net: &Network,
+    pos: DVec3,
+    radius: f32,
+    heading: Option<f64>,
+    bidirectional: bool,
+) -> Option<DVec3> {
+    net.lanes
+        .iter()
+        .filter(|l| l.kind == LaneKind::Street && l.traffic_light.is_some())
+        .map(|l| l.at(0.0))
+        .filter(|&(p, h)| {
+            in_range(p, pos, radius) && heading_matches(h as f64, heading, bidirectional)
+        })
+        .map(|(p, _)| p)
+        .min_by(|a, b| a.distance_squared(pos).total_cmp(&b.distance_squared(pos)))
 }
 
 fn has_regional_tolerance(laws: &laws::TrafficLaws) -> bool {
@@ -498,6 +539,16 @@ impl TrafficSim {
             .nearest_lane_near(spec.pos, LaneKind::Street)
             .filter(|(_, _, d)| *d <= 12.0)
             .map(|(l, _, _)| l);
+        let radius = spec.radius.clamp(2.0, 100.0);
+        let stop_line = if spec.kind == CameraKind::RedLight {
+            let (heading, both) = (spec.heading_deg, spec.bidirectional);
+            Some(
+                nearest_stop_line(&self.net, spec.pos, radius, heading, both)
+                    .ok_or("no lane with a traffic light begins within the radius")?,
+            )
+        } else {
+            None
+        };
         let id = self.speed_cameras.next_id;
         self.speed_cameras.next_id = self.speed_cameras.next_id.saturating_add(1);
         self.speed_cameras.custom.push(CustomCamera {
@@ -507,10 +558,11 @@ impl TrafficSim {
             label: clean_label(&spec.label),
             pos: spec.pos,
             heading_deg: spec.heading_deg,
-            radius: spec.radius.clamp(2.0, 100.0),
+            radius,
             speed_limit_kmh: spec.speed_limit_kmh,
             tolerance_kmh: spec.tolerance_kmh,
             lane,
+            stop_line,
             bidirectional: spec.bidirectional,
             flash_color: clean_color(spec.flash_color),
             flash_pos: spec.flash_pos,
@@ -531,24 +583,54 @@ impl TrafficSim {
                 .cooldown
                 .retain(|_, &mut until| until > now);
             self.speed_cameras.next_prune = now + PRUNE_INTERVAL_S;
+            if !self.speed_cameras.last_lane.is_empty() {
+                let here: HashSet<u64> = self.cars.iter().map(|c| c.id).collect();
+                self.speed_cameras
+                    .last_lane
+                    .retain(|k, _| *k == PLAYER_KEY || here.contains(k));
+            }
+        }
+        self.renew_cooldowns(now);
+        let red_lights = self
+            .speed_cameras
+            .custom
+            .iter()
+            .any(|c| c.stop_line.is_some());
+        let mut lanes = std::mem::take(&mut self.speed_cameras.last_lane);
+        if !red_lights {
+            lanes.clear();
         }
         let tol = self.speed_cameras.tolerance_kmh.map(|v| v.max(0.0));
         let mut hits: Vec<Hit> = Vec::new();
         if let Some((pos, heading, _, _, speed_ms)) = self.player {
             let speed_kmh = speed_ms.abs() * 3.6;
-            if speed_kmh > MIN_SPEED_KMH {
+            if speed_kmh > MIN_SPEED_KMH || red_lights {
                 let lane = self
                     .net
                     .lane_along(pos, heading, LaneKind::Street, 4.0, 45.0)
                     .map(|(l, s, _)| (l, s));
-                self.check_vehicle_cameras(
-                    PLAYER_KEY, true, pos, heading, speed_kmh, lane, has_mobile, tol, now,
-                    &mut hits,
-                );
+                if let Some((l, s)) = lane.filter(|_| red_lights) {
+                    self.check_red_light(
+                        &mut lanes, PLAYER_KEY, true, heading, speed_kmh, l, s, now, &mut hits,
+                    );
+                }
+                if speed_kmh > MIN_SPEED_KMH {
+                    self.check_vehicle_cameras(
+                        PLAYER_KEY, true, pos, heading, speed_kmh, lane, has_mobile, tol, now,
+                        &mut hits,
+                    );
+                }
             }
         }
         for car in &self.cars {
             let speed_kmh = car.state.speed.abs() * 3.6;
+            if red_lights {
+                let (l, s) = (car.state.lane, car.state.s);
+                let heading = car.vehicle.heading;
+                self.check_red_light(
+                    &mut lanes, car.id, false, heading, speed_kmh, l, s, now, &mut hits,
+                );
+            }
             if speed_kmh <= MIN_SPEED_KMH {
                 continue;
             }
@@ -565,6 +647,7 @@ impl TrafficSim {
                 &mut hits,
             );
         }
+        self.speed_cameras.last_lane = lanes;
         for hit in hits {
             self.speed_cameras
                 .mark_fired(hit.camera_id, hit.vehicle_key, now);
@@ -581,6 +664,79 @@ impl TrafficSim {
                 pos: hit.flash_pos,
                 count_fine: hit.is_player,
             });
+        }
+    }
+
+    /// One pass is one picture: a vehicle that stays within range keeps its cooldown.
+    fn renew_cooldowns(&mut self, now: f32) {
+        let mut cooldown = std::mem::take(&mut self.speed_cameras.cooldown);
+        for (&(cam, vehicle), until) in cooldown.iter_mut().filter(|(_, u)| **u > now) {
+            let sc = &self.speed_cameras;
+            let at = if cam & MOBILE_ID_BIT != 0 {
+                let key = cam & !MOBILE_ID_BIT;
+                let site = sc.parked.iter().find(|c| c.key == key);
+                site.map(|c| (c.pos, DEFAULT_RADIUS_M))
+            } else {
+                let c = sc.custom.iter().find(|c| c.id == cam);
+                c.map(|c| (c.pos, c.radius))
+            };
+            let pos = if vehicle == PLAYER_KEY {
+                self.player.map(|p| p.0)
+            } else {
+                let car = self.cars.iter().find(|c| c.id == vehicle);
+                car.map(|c| c.vehicle.position)
+            };
+            if let (Some((cam_pos, radius)), Some(pos)) = (at, pos) {
+                if in_range(pos, cam_pos, radius) {
+                    *until = now + COOLDOWN_S;
+                }
+            }
+        }
+        self.speed_cameras.cooldown = cooldown;
+    }
+
+    /// Only the vehicle that drives over the stop line on red is caught, not the one the
+    /// light changes behind.
+    #[allow(clippy::too_many_arguments)]
+    fn check_red_light(
+        &self,
+        lanes: &mut HashMap<u64, usize>,
+        vehicle_key: u64,
+        is_player: bool,
+        heading: f64,
+        speed_kmh: f32,
+        lane: usize,
+        s: f32,
+        now: f32,
+        hits: &mut Vec<Hit>,
+    ) {
+        let entered = lanes
+            .insert(vehicle_key, lane)
+            .is_some_and(|was| was != lane);
+        let past_line = s <= (self.net.lanes[lane].length() * 0.5).min(8.0);
+        if !entered || !past_line || !light_is_red(self, lane) {
+            return;
+        }
+        let line = self.net.lanes[lane].at(0.0).0;
+        let sc = &self.speed_cameras;
+        for cam in &sc.custom {
+            let at_line = |p: DVec3| p.distance(line) <= SAME_STOP_LINE_M;
+            if cam.stop_line.is_some_and(at_line)
+                && heading_matches(heading, cam.heading_deg, cam.bidirectional)
+                && sc.can_fire(cam.id, vehicle_key, now)
+            {
+                hits.push(Hit {
+                    camera_id: cam.id,
+                    kind: cam.kind.as_str(),
+                    label: cam.label.clone(),
+                    flash_pos: cam.flash_pos,
+                    flash_color: cam.flash_color,
+                    vehicle_key,
+                    is_player,
+                    speed_kmh,
+                    limit_kmh: 0.0,
+                });
+            }
         }
     }
 
@@ -606,7 +762,10 @@ impl TrafficSim {
                 {
                     if speed_kmh > trigger {
                         for site in &sc.parked {
-                            if site.lane != lane || (site.s - s).abs() > DEFAULT_RADIUS_M {
+                            if site.away
+                                || site.lane != lane
+                                || (site.s - s).abs() > DEFAULT_RADIUS_M
+                            {
                                 continue;
                             }
                             if !is_mobile_camera(sc.seed, site.key, sc.mobile_chance) {
@@ -632,7 +791,8 @@ impl TrafficSim {
             }
         }
         for cam in &sc.custom {
-            if !sc.can_fire(cam.id, vehicle_key, now)
+            if cam.kind == CameraKind::RedLight
+                || !sc.can_fire(cam.id, vehicle_key, now)
                 || !in_range(pos, cam.pos, cam.radius)
                 || !heading_matches(heading, cam.heading_deg, cam.bidirectional)
             {
@@ -640,11 +800,6 @@ impl TrafficSim {
             }
             let lane = cam.lane.or(lane_s.map(|(l, _)| l));
             let triggered = match cam.kind {
-                CameraKind::RedLight => {
-                    let red_lane = lane_s.map(|(l, _)| l).filter(|&l| light_is_red(self, l));
-                    let matches_cam_lane = cam.lane.is_none_or(|cl| red_lane == Some(cl));
-                    (red_lane.is_some() && matches_cam_lane).then_some(0.0f32)
-                }
                 CameraKind::Fixed | CameraKind::Custom => {
                     let cam_lane = lane.and_then(|l| self.net.lanes.get(l));
                     let cam_tol = cam.tolerance_kmh.or(tol);
@@ -652,7 +807,7 @@ impl TrafficSim {
                         .filter(|&(_, trigger)| speed_kmh > trigger)
                         .map(|(limit, _)| limit)
                 }
-                CameraKind::Mobile => None,
+                CameraKind::RedLight | CameraKind::Mobile => None,
             };
             if let Some(limit_kmh) = triggered {
                 hits.push(Hit {

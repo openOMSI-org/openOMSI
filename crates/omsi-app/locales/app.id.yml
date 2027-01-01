@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Kecepatan yang diizinkan di atas batas jalan sebelum kamera menyala. Otomatis: toleransi negara pada peta"
 "speed cameras": "kamera kecepatan"
 "Speed camera!": "Kamera kecepatan!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Kamera kecepatan: {speed} km/j di zona {limit} km/j"
+"Speed camera: {speed} in a {limit} zone": "Kamera kecepatan: {speed} di zona {limit}"
 "Red-light camera!": "Kamera lampu merah!"
 "Minimise window": "Kecilkan jendela"
 "Maximise or restore window": "Maksimalkan atau pulihkan jendela"

@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Toegestane snelheid boven de limiet voordat een flitser afgaat. Auto: de tolerantie van het land van de kaart"
 "speed cameras": "flitsers"
 "Speed camera!": "Geflitst!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Geflitst: {speed} km/u waar {limit} km/u mag"
+"Speed camera: {speed} in a {limit} zone": "Geflitst: {speed} waar {limit} mag"
 "Red-light camera!": "Roodlichtcamera!"
 "Minimise window": "Venster minimaliseren"
 "Maximise or restore window": "Venster maximaliseren of herstellen"

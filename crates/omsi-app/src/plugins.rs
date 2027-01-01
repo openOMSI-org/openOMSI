@@ -1225,6 +1225,11 @@ impl PluginIo for Io<'_> {
             id,
         )
     }
+    fn speed_camera_clear(&mut self, owner: u64) {
+        if let Some(t) = self.app_mut().and_then(|a| a.session.traffic.as_mut()) {
+            t.sim.speed_cameras.clear_owner(owner);
+        }
+    }
     fn speed_camera_list(&self) -> Vec<op::SpeedCameraInfo> {
         speed_cameras::list(
             self.app()

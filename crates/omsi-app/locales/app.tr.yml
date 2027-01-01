@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Kamera flaşı patlamadan önce sınırın üzerinde izin verilen hız. Otomatik: haritadaki ülkenin toleransı"
 "speed cameras": "hız kameraları"
 "Speed camera!": "Hız kamerası!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Hız kamerası: {limit} km/s sınırında {speed} km/s"
+"Speed camera: {speed} in a {limit} zone": "Hız kamerası: {limit} sınırında {speed}"
 "Red-light camera!": "Kırmızı ışık kamerası!"
 "Minimise window": "Pencereyi simge durumuna küçült"
 "Maximise or restore window": "Pencereyi büyüt veya geri yükle"

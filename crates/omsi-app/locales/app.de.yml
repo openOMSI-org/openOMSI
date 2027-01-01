@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Zulässige Überschreitung des Tempolimits vor dem Auslösen. Auto: die Toleranz des Landes der Karte"
 "speed cameras": "Blitzer"
 "Speed camera!": "Geblitzt!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Geblitzt: {speed} km/h bei erlaubten {limit} km/h"
+"Speed camera: {speed} in a {limit} zone": "Geblitzt: {speed} bei erlaubten {limit}"
 "Red-light camera!": "Rotlichtblitzer!"
 "Minimise window": "Fenster minimieren"
 "Maximise or restore window": "Fenster maximieren oder wiederherstellen"

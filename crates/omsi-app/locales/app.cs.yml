@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Povolená rychlost nad limit cesty před bliknutím radaru. Auto: tolerance země mapy"
 "speed cameras": "radary"
 "Speed camera!": "Radar!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Radar: {speed} km/h v úseku s limitem {limit} km/h"
+"Speed camera: {speed} in a {limit} zone": "Radar: {speed} v úseku s limitem {limit}"
 "Red-light camera!": "Kamera na červenou!"
 "Minimise window": "Minimalizovat okno"
 "Maximise or restore window": "Maximalizovat nebo obnovit okno"

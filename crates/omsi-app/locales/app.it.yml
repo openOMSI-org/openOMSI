@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Velocità consentita oltre il limite prima dello scatto. Auto: la tolleranza del paese della mappa"
 "speed cameras": "autovelox"
 "Speed camera!": "Autovelox!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Autovelox: {speed} km/h in una zona da {limit} km/h"
+"Speed camera: {speed} in a {limit} zone": "Autovelox: {speed} in una zona da {limit}"
 "Red-light camera!": "Telecamera semaforo rosso!"
 "Minimise window": "Riduci a icona la finestra"
 "Maximise or restore window": "Ingrandisci o ripristina la finestra"

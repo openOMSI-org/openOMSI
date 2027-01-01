@@ -5687,7 +5687,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Допустима скорост над ограничението преди светкавицата на камерата. Авто: допускът на държавата от картата"
 "speed cameras": "камери за скорост"
 "Speed camera!": "Камера за скорост!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Камера за скорост: {speed} км/ч при ограничение {limit} км/ч"
+"Speed camera: {speed} in a {limit} zone": "Камера за скорост: {speed} при ограничение {limit}"
 "Red-light camera!": "Камера на червен светофар!"
 "Minimise window": "Минимизиране на прозореца"
 "Maximise or restore window": "Увеличаване или възстановяване на прозореца"

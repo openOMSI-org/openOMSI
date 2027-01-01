@@ -5702,7 +5702,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Dozvoljeno prekoračenje ograničenja pre blica kamere. Auto: tolerancija zemlje mape"
 "speed cameras": "radari"
 "Speed camera!": "Radar za brzinu!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Radar za brzinu: {speed} km/h u zoni od {limit} km/h"
+"Speed camera: {speed} in a {limit} zone": "Radar za brzinu: {speed} u zoni od {limit}"
 "Red-light camera!": "Kamera na crveno svetlo!"
 "Minimise window": "Umanji prozor"
 "Maximise or restore window": "Uvećaj ili vrati prozor"

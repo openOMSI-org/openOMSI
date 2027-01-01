@@ -7,27 +7,33 @@ use crate::traffic::{LaneBuilder, LaneKind, Network, TrafficLightController};
 use glam::DVec3;
 
 fn straight_road(f: &Fixture, limit_kmh: f32, with_light: bool) -> TrafficSim {
-    let mut lane = LaneBuilder::polyline(
-        vec![DVec3::ZERO, DVec3::new(0.0, 200.0, 0.0)],
-        LaneKind::Street,
-        3.5,
-    );
-    lane.speed_limit_kmh = Some(limit_kmh);
+    let road = |from: f64, to: f64| {
+        let pts = vec![DVec3::new(0.0, from, 0.0), DVec3::new(0.0, to, 0.0)];
+        let mut lane = LaneBuilder::polyline(pts, LaneKind::Street, 3.5);
+        lane.speed_limit_kmh = Some(limit_kmh);
+        lane
+    };
     let mut lights = Vec::new();
     let mut light_prev = Vec::new();
-    if with_light {
-        lane.traffic_light = Some((0, 0));
+    let net = if with_light {
+        let (mut before, mut crossing) = (road(0.0, 90.0), road(90.0, 200.0));
+        before.next = vec![1];
+        crossing.traffic_light = Some((0, 0));
         lights.push(TrafficLightController::new(vec![vec![(0, 100.0)]], 0.0));
         light_prev.push(vec![-100]);
-    }
-    let mut t = traffic(
-        f,
         Network {
-            lanes: vec![lane],
+            lanes: vec![before, crossing],
+            prev: vec![vec![], vec![0]],
+            ..Default::default()
+        }
+    } else {
+        Network {
+            lanes: vec![road(0.0, 200.0)],
             prev: vec![vec![]],
             ..Default::default()
-        },
-    );
+        }
+    };
+    let mut t = traffic(f, net);
     t.lights = lights;
     t.light_prev = light_prev;
     t
@@ -160,7 +166,7 @@ fn fixed_and_red_light_and_custom_cameras_work() {
 
     t.tick(
         0.05,
-        Some((DVec3::new(0.0, 100.0, 0.0), 0.0, 5.0, 1.25, 20.0 / 3.6)),
+        Some((DVec3::new(0.0, 92.0, 0.0), 0.0, 5.0, 1.25, 20.0 / 3.6)),
     );
     let e2 = t.speed_cameras.take_events();
     assert_eq!(e2.len(), 1);
@@ -300,4 +306,62 @@ fn explicit_and_per_camera_tolerance_override_regional_default() {
     let events = de.speed_cameras.take_events();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].camera_id, cam);
+}
+
+fn red_light_camera(y: f64) -> CameraSpec {
+    CameraSpec {
+        kind: CameraKind::RedLight,
+        label: String::new(),
+        pos: DVec3::new(0.0, y, 0.0),
+        heading_deg: None,
+        radius: 20.0,
+        speed_limit_kmh: None,
+        tolerance_kmh: None,
+        bidirectional: true,
+        flash_color: DEFAULT_FLASH_COLOR,
+        flash_pos: DVec3::new(2.0, y, 3.0),
+    }
+}
+
+fn player_at(t: &mut TrafficSim, y: f64, kmh: f32) -> usize {
+    let player = (DVec3::new(0.0, y, 0.0), 0.0, 5.0, 1.25, kmh / 3.6);
+    t.tick(0.05, Some(player));
+    t.speed_cameras.take_events().len()
+}
+
+#[test]
+fn a_light_that_turns_red_behind_the_line_catches_nobody() {
+    let f = Fixture::new();
+    let mut t = straight_road(&f, 50.0, true);
+    assert!(t.add_speed_camera(7, red_light_camera(20.0)).is_err());
+    t.add_speed_camera(7, red_light_camera(95.0)).unwrap();
+    let light = |state| TrafficLightController::new(vec![vec![(state, 100.0)]], 0.0);
+    t.lights = vec![light(6)];
+    assert_eq!(player_at(&mut t, 85.0, 20.0), 0);
+    assert_eq!(player_at(&mut t, 92.0, 20.0), 0);
+    t.lights = vec![light(0)];
+    assert_eq!(player_at(&mut t, 93.0, 20.0), 0);
+    assert_eq!(player_at(&mut t, 85.0, 20.0), 0);
+    assert_eq!(player_at(&mut t, 92.0, 20.0), 1);
+}
+
+#[test]
+fn a_slow_pass_is_one_picture_and_a_car_that_left_takes_none() {
+    let f = Fixture::new();
+    let mut t = straight_road(&f, 20.0, false);
+    t.sort_parked(vec![(DVec3::new(2.2, 80.0, 0.0), 0.0)], 0..0);
+    t.speed_cameras.enabled = true;
+    t.speed_cameras.mobile_chance = 1.0;
+    let id = t.speed_cameras.list()[0].id;
+    assert_eq!(id as f64 as u64, id);
+    let caught: usize = (0..200).map(|_| player_at(&mut t, 80.0, 40.0)).sum();
+    assert_eq!(caught, 1);
+    for _ in 0..120 {
+        player_at(&mut t, 20.0, 40.0);
+    }
+    t.speed_cameras.set_parked_away(0, 80.0, true);
+    assert!(t.speed_cameras.list().is_empty());
+    assert_eq!(player_at(&mut t, 80.0, 40.0), 0);
+    t.speed_cameras.set_parked_away(0, 80.0, false);
+    assert_eq!(player_at(&mut t, 80.0, 40.0), 1);
 }

@@ -253,7 +253,7 @@ fn camera_spec(t: &Value) -> Result<SpeedCameraSpec, ApiError> {
         .chars()
         .take(64)
         .collect();
-    let pos = [num("x")?, num("y")?, opt_num("z")?.unwrap_or(0.0)];
+    let pos = [num("x")?, num("y")?, num("z")?];
     let flash_pos = [
         opt_num("flash_x")?.unwrap_or(pos[0]),
         opt_num("flash_y")?.unwrap_or(pos[1]),
@@ -561,7 +561,7 @@ pub static FNS: &[ApiFn] = &[
         "traffic",
         [p("spec", "table")],
         "integer id, or false and the reason",
-        "Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `\"fixed\"`, `\"red_light\"` or `\"custom\"`).",
+        "Registers a fixed, red-light or custom speed camera owned by this plugin: `{kind, label, x, y, z, heading, radius, speed_limit, tolerance, bidirectional, color, flash_x, flash_y, flash_z}` (`kind`: `\"fixed\"`, `\"red_light\"` or `\"custom\"`; `x`, `y` and `z` are required). A red-light camera flashes who drives over the stop line on red: one must lie within `radius` of it. The cameras go when the plugin stops.",
         NEW,
         TrafficWrite,
         true,

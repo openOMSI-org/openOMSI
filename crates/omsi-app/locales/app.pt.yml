@@ -5713,7 +5713,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Velocidade permitida acima do limite antes do disparo do radar. Automático: a tolerância do país do mapa"
 "speed cameras": "radares"
 "Speed camera!": "Radar de velocidade!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Radar de velocidade: {speed} km/h numa zona de {limit} km/h"
+"Speed camera: {speed} in a {limit} zone": "Radar de velocidade: {speed} numa zona de {limit}"
 "Red-light camera!": "Câmera de sinal vermelho!"
 "Minimise window": "Minimizar a janela"
 "Maximise or restore window": "Maximizar ou restaurar a janela"

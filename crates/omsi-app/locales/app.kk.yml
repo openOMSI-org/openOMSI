@@ -5702,7 +5702,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "Камера жарқылдамас бұрын рұқсат етілетін артық жылдамдық. Авто: карта елінің рұқсат шегі"
 "speed cameras": "жылдамдық камералары"
 "Speed camera!": "Жылдамдық камерасы!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "Жылдамдық камерасы: {speed} км/сағ, шектеу {limit} км/сағ"
+"Speed camera: {speed} in a {limit} zone": "Жылдамдық камерасы: {speed}, шектеу {limit}"
 "Red-light camera!": "Қызыл шам камерасы!"
 "Minimise window": "Терезені кішірейту"
 "Maximise or restore window": "Терезені жаю немесе қалпына келтіру"

@@ -5702,7 +5702,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "フラッシュが光る前に許可される超過速度。自動: マップの国の許容値"
 "speed cameras": "速度取締機"
 "Speed camera!": "速度違反撮影！"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "速度違反撮影：制限 {limit} km/h のところ {speed} km/h"
+"Speed camera: {speed} in a {limit} zone": "速度違反撮影：制限 {limit} のところ {speed}"
 "Red-light camera!": "信号無視カメラ！"
 "Minimise window": "ウィンドウを最小化"
 "Maximise or restore window": "ウィンドウを最大化または元に戻す"

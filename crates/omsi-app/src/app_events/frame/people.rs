@@ -111,6 +111,7 @@ impl App {
             .map(|t| t.sim.speed_cameras.take_events())
         {
             use omsi_plugin::InfoValue::{Bool, Num, Text};
+            let units = omsi_ui::units::Units::now();
             for ev in events {
                 if ev.is_player && ev.count_fine {
                     self.session.career.caught_by_speed_camera();
@@ -118,10 +119,10 @@ impl App {
                         omsi_ui::tr("Red-light camera!").into_owned()
                     } else if ev.limit_kmh > 0.0 {
                         omsi_ui::i18n::tr_fill(
-                            "Speed camera: {speed} km/h in a {limit} km/h zone",
+                            "Speed camera: {speed} in a {limit} zone",
                             &[
-                                ("{speed}", &format_args!("{:.0}", ev.speed_kmh)),
-                                ("{limit}", &format_args!("{:.0}", ev.limit_kmh)),
+                                ("{speed}", &units.speed_text(ev.speed_kmh)),
+                                ("{limit}", &units.speed_text(ev.limit_kmh)),
                             ],
                         )
                     } else {

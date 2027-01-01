@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "कैमरा फ्लैश होने से पहले सीमा से अधिक अनुमत गति. ऑटो: मानचित्र के देश की छूट"
 "speed cameras": "स्पीड कैमरे"
 "Speed camera!": "स्पीड कैमरा!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "स्पीड कैमरा: {limit} किमी/घं की सीमा में {speed} किमी/घं"
+"Speed camera: {speed} in a {limit} zone": "स्पीड कैमरा: {limit} की सीमा में {speed}"
 "Red-light camera!": "रेड-लाइट कैमरा!"
 "Minimise window": "विंडो छोटी करें"
 "Maximise or restore window": "विंडो बड़ी करें या पहले जैसी करें"

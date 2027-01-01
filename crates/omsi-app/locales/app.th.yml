@@ -5703,7 +5703,7 @@
 "Speed allowed above the path limit before a camera flashes. Auto: the tolerance of the map's country": "ความเร็วที่อนุญาตให้เกินกำหนดก่อนกล้องจะทำงาน. อัตโนมัติ: ค่าผ่อนผันของประเทศในแผนที่"
 "speed cameras": "กล้องจับความเร็ว"
 "Speed camera!": "กล้องจับความเร็ว!"
-"Speed camera: {speed} km/h in a {limit} km/h zone": "กล้องจับความเร็ว: {speed} กม./ชม. ในเขตจำกัด {limit} กม./ชม."
+"Speed camera: {speed} in a {limit} zone": "กล้องจับความเร็ว: {speed} ในเขตจำกัด {limit}"
 "Red-light camera!": "กล้องฝ่าไฟแดง!"
 "Minimise window": "ย่อหน้าต่าง"
 "Maximise or restore window": "ขยายหรือคืนขนาดหน้าต่าง"
