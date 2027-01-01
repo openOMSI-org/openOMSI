@@ -685,3 +685,29 @@ fn a_map_collection_that_cannot_be_listed_keeps_every_object_folder() {
         std::fs::remove_dir_all(d).unwrap();
     }
 }
+
+#[test]
+fn mods_switched_at_the_same_time_all_keep_their_state() {
+    let c = content();
+    let names: Vec<String> = (0..12).map(|n| format!("Bus {n}")).collect();
+    for n in &names {
+        std::fs::create_dir_all(c.join("Vehicles").join(n)).unwrap();
+        record(&c, n, &[format!("Vehicles/{n}")]);
+    }
+    let (content, start) = (&c, &std::sync::Barrier::new(names.len()));
+    for on in [false, true] {
+        std::thread::scope(|s| {
+            for n in &names {
+                s.spawn(move || {
+                    start.wait();
+                    set_enabled_in(content, n, on, std::slice::from_ref(content)).unwrap();
+                });
+            }
+        });
+        for m in load(&c).mods {
+            assert_eq!(m.enabled, on, "{}", m.name);
+            assert_eq!(c.join(&m.paths[0]).exists(), on, "{}", m.name);
+        }
+    }
+    std::fs::remove_dir_all(c).unwrap();
+}
