@@ -62,14 +62,22 @@ export class Players {
   }
 
   // Before a device becomes another player's: what it was itself must not be left without anybody.
-  #move(key, player, name, now) {
-    const was = this.who(key, now);
+  // With Steam it always gets in: on a full list in place of the device unused the longest.
+  #move(key, player, name, now, steam = false) {
+    const was = this.who(key, now), added = was !== player;
+    let replaced = false;
     if (was !== player) {
       if (was && this.one("SELECT 1 FROM joined WHERE player = ?", was)) throw new Refused(409, "Leave the companies of this device first.");
-      if (this.one("SELECT COUNT(*) AS n FROM devices WHERE player = ?", player).n >= MAX_DEVICES) throw new Refused(409, "You have too many devices. Remove one first.");
+      if (this.one("SELECT COUNT(*) AS n FROM devices WHERE player = ?", player).n >= MAX_DEVICES) {
+        if (!steam) throw new Refused(409, "You have too many devices. Remove one first.");
+        this.sql.exec("DELETE FROM devices WHERE key = (SELECT key FROM devices WHERE player = ? ORDER BY seen, key LIMIT 1)", player);
+        this.sql.exec("DELETE FROM codes WHERE player = ?", player);
+        replaced = true;
+      }
     }
     this.#put(key, player, name, now);
     if (was && was !== player && !this.one("SELECT 1 FROM devices WHERE player = ?", was)) this.#erase(was);
+    return { added, replaced };
   }
 
   async code(key, name, now) {
@@ -91,15 +99,19 @@ export class Players {
     this.sql.exec("DELETE FROM codes WHERE hash = ?", hash);
   }
 
-  // `account` is the one the friends service knows the player by; it has asked Steam.
+  // `account` is the one the friends service knows the player by; it has asked Steam. Whether the
+  // device was added to a player there was, and whether another one went for it.
   steam(key, account, name, now) {
     const known = this.one("SELECT player FROM steam WHERE account = ?", account)?.player;
-    if (known) return this.#move(key, known, name, now);
+    if (known) return this.#move(key, known, name, now, true);
     const me = this.enter(key, now);
     if (this.steamOf(me)) throw new Refused(409, "You already have another Steam account here.");
     this.#put(key, me, name, now);
     this.sql.exec("INSERT INTO steam VALUES (?, ?)", account, me);
+    return { added: false, replaced: false };
   }
+
+  drop(key) { this.sql.exec("DELETE FROM devices WHERE key = ?", key); }
 
   // `account`: the Steam account shown with the request, or null.
   remove(key, device, account, now) {
