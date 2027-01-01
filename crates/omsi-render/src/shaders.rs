@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (181795, 11169344766790189218)
+            (181827, 9679213198113125769)
         );
     }
 
@@ -348,7 +348,8 @@ mod tests {
         let shader = super::ENHANCED.replace("\r\n", "\n");
         assert!(shader.contains("mix(mix(0.36, 0.24, film_closed) + stir, 0.16, puddle)"));
         assert!(shader.contains("mix(max(rough, 0.2), film_rough, wet_road), wet_only);"));
-        assert!(shader.contains("grain_noise(pattern_xy, 0.35)"));
+        assert!(shader.contains("smoothstep(0.2, 0.85, puddle_broad * 1.6667)"));
+        assert!(super::SCENE.contains("puddle_broad = broad;"));
         assert!(shader.contains("+ 0.3 * worn)"));
     }
 
@@ -571,10 +572,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (227133, 10880335476134483612));
+        assert_eq!((scene.len(), fnv1a(&scene)), (227307, 12471654229188803358));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (181795, 11169344766790189218)
+            (181827, 9679213198113125769)
         );
     }
 

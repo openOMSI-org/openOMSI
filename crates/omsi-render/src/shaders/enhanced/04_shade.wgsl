@@ -530,11 +530,6 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         albedo = albedo * mix(1.0, 0.5, soak);
         ambient_albedo = ambient_albedo * mix(1.0, 0.5, soak);
         let pattern_xy = world_pattern_xy(in.world);
-        // The film lies smooth in hollows and wheel tracks only: smooth all over, every lamp
-        // lay on the road as on ice.
-        film_closed = min(smoothstep(0.5, 0.95, wet_road)
-            * (mix(0.08, 0.6, smoothstep(0.2, 0.85, grain_noise(pattern_xy, 0.35))) + 0.3 * worn)
-            * clamp(1.0 - (detail_factor - 1.0) * 5.0, 0.0, 2.0), 1.0);
         rough = mix(rough, 0.12, wet_road);
         f0 = mix(f0, vec3<f32>(0.02), wet_road);
         // Puddles: standing water pools in low, flat spots rather than spreading evenly
@@ -548,6 +543,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // half of the wheel splashes in `puddles.rs`.
         // (the pools: see `road_puddle_coverage`, shared with the classic picture)
         puddle = max(road_puddle_coverage(in.world, n, wet_soaked), ruts.x * smoothstep(0.75, 0.95, n.z));
+        // The film lies smooth in hollows (where the pools stand: `puddle_broad`) and wheel
+        // tracks only: smooth all over, every lamp lay on the road as on ice.
+        film_closed = min(smoothstep(0.5, 0.95, wet_road)
+            * (mix(0.08, 0.6, smoothstep(0.2, 0.85, puddle_broad * 1.6667)) + 0.3 * worn)
+            * clamp(1.0 - (detail_factor - 1.0) * 5.0, 0.0, 2.0), 1.0);
         if (puddle > 0.001) {
             // A drop is a few millimetres across and its ring dies away within a hand's
             // breadth, so the shared ripple grid is 12.5 cm wide and a ring grows

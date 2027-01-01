@@ -38,8 +38,12 @@ fn fs_cheap_blend(packed: SceneInput) -> @location(0) vec4<f32> {
     return vec4<f32>(mix(lit, camera.fog.xyz, f), a);
 }
 
+// (the pools' broad noise at the last point asked: Enhanced lays a wet road's film by it)
+var<private> puddle_broad: f32;
+
 // Shared with Enhanced and the wheel splash mask: pools spread as the road soaks.
 fn road_puddle_coverage(world: vec3<f32>, normal: vec3<f32>, wet: f32) -> f32 {
+    puddle_broad = 0.3;
     let level = smoothstep(0.75, 0.95, normal.z);
     // The pools spread from the lowest spots as the road soaks, but they stay pools: a road
     // wet through has standing water on about a fifth of it (PUDDLE_SPREAD in enhanced.wgsl,
@@ -52,6 +56,7 @@ fn road_puddle_coverage(world: vec3<f32>, normal: vec3<f32>, wet: f32) -> f32 {
     // (most of a road is left after the first noise: the finer ones cannot lift it to a pool)
     let xy = world_pattern_xy(world);
     let broad = vnoise_f(xy, 0.35, vec2<f32>(17.3, -9.1)) * 0.6;
+    puddle_broad = broad;
     if (broad + 0.4 <= dry) {
         return 0.0;
     }
