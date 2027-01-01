@@ -575,7 +575,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("openomsi-rows-{}", std::process::id()));
         let map = root.join("maps/Left");
         std::fs::create_dir_all(&map).unwrap();
-        let text = "[name]\nLeft\n[lht]\n[map]\n0\n0\ntile_0_0.map\n";
+        let text = "[name]\nLeft\n[LHT]\n[map]\n0\n0\ntile_0_0.map\n";
         std::fs::write(map.join("global.cfg"), text).unwrap();
         let path = "[path]\n0\n0\n0\n0\n0\n10\n0\n0\n0\n3\n0\n0\n[use_traffic_light]\n0\n";
         let light =
