@@ -186,7 +186,8 @@ pub struct ServerAdmin {
     /// The passwords' keys for the challenges (both with one salt), and the passwords they
     /// were made of.
     kdf: Option<Kdf>,
-    admin_at: HashMap<u32, Option<std::net::SocketAddr>>,
+    /// The address and the connection each gave the password from.
+    admin_at: HashMap<u32, (Option<std::net::SocketAddr>, u64)>,
 }
 
 struct Kdf {
@@ -227,13 +228,13 @@ const LOCK_WINDOW: std::time::Duration = std::time::Duration::from_secs(120);
 impl ServerAdmin {
     /// Forget the rights and challenges of players no longer in the session.
     pub fn prune(&mut self, lan: &LanSession) {
-        let here: HashMap<u32, Option<std::net::SocketAddr>> =
-            lan.peers().map(|p| (p.pose.id, p.addr)).collect();
+        let here: HashMap<u32, (Option<std::net::SocketAddr>, u64)> =
+            lan.peers().map(|p| (p.pose.id, (p.addr, p.conn))).collect();
         let at = &self.admin_at;
         self.admins.retain(|id, _| {
             let moved = matches!((at.get(id), here.get(id)), (Some(a), Some(h)) if a != h);
             if moved {
-                log::warn!("server: player {id} talks from another address now: no longer an admin until the password is given again");
+                log::warn!("server: player {id} talks from another address or connection now: no longer an admin until the password is given again");
             }
             here.contains_key(id) && !moved
         });
@@ -485,10 +486,9 @@ pub fn server_command(
                 match adm.role_of(&c, arg.trim()) {
                     Some(role) => {
                         adm.admins.insert(from, role);
-                        adm.admin_at.insert(
-                            from,
-                            lan.peers().find(|p| p.pose.id == from).and_then(|p| p.addr),
-                        );
+                        if let Some(p) = lan.peers().find(|p| p.pose.id == from) {
+                            adm.admin_at.insert(from, (p.addr, p.conn));
+                        }
                         let who = reply::player_label(lan, from);
                         log::info!("server: {who} administers the server now ({})", role.name());
                         if let Some(h) = hub {

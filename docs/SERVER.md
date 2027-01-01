@@ -165,7 +165,7 @@ Admins change it while the server runs with `passengers <factor>`. Nobody alread
 |---|---|---|
 | `port` | `27015` | UDP port of the session. The same number on TCP carries the mods and players' buses. |
 | `web_port` | `27025` | TCP port of the web gateway: status, icon, WebSocket players, web panel. If it is taken, the server picks another and logs which. |
-| `max_players` | `16` | Player limit, 1 to 64. |
+| `max_players` | `16` | Player limit, 1 to 64. At most 8 players load at the same time, 6 of them from one internet address; the next ones wait and come in by themselves. |
 | `max_ping` | `0` | Highest ping in ms, 100 to 5000. Who stays above it for `max_ping_secs` seconds is sent away, and may come back ([below](#ping)). `0`: nobody is. |
 | `max_ping_secs` | `20` | How many seconds on end a player may be above `max_ping`, 5 to 600. Halfway they get a warning. |
 | `tunnel` | `1` | Start a free Cloudflare quick tunnel in front of the web port and print its `https://….trycloudflare.com` address. The game downloads `cloudflared` if needed. If the address does not answer, the server prints a backup one (`https://p-….openomsi.net`), where the web panel does not work. |
@@ -367,7 +367,7 @@ The **Administration** menu shows your role, the clock and the weather, and has:
 - **Stop administering** ends your rights.
 
 The menu asks the server every 3 seconds at most while it is open. A server older than the game shows **Full list of commands (older menu)...**.
-Rights end when you leave or when you talk from another address.
+Rights end when you leave, when you talk from another address, and when your game is started again.
 
 > **Note:** A game from before the roles, given the moderator password, shows the admin's old menu. The server still refuses the world's actions, but that game does not show the refusal. Moderators should use a current game.
 
