@@ -289,7 +289,7 @@ pub(crate) fn last_game() -> Answer {
     Ok(json!({
         "at": at,
         "findings": shown,
-        "answered": found.iter().any(|f| f.level != "info" && f.text != CRASH),
+        "answered": found.iter().any(|f| f.text != CRASH),
         "issue": issue_url(&log, crash, &report),
         "report": report,
     }))
