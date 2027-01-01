@@ -189,6 +189,62 @@ fn new_keys_from_a_gateways_socket_count_from_the_next_hello() {
 }
 
 #[test]
+fn a_player_whose_hello_was_lost_after_new_keys_is_asked_again() {
+    let mut host = host();
+    let socket = raw();
+    socket.set_nonblocking(true).unwrap();
+    let from = socket.local_addr().unwrap();
+    let _known = GatewayClient::register(from, [198, 51, 100, 1].into());
+    say_hello(&mut host, from, "p", 1);
+    let id = id_of(&host, 1).unwrap();
+    let asked = || {
+        std::thread::sleep(Duration::from_millis(20));
+        let mut buf = [0; 2048];
+        let mut n = 0;
+        while let Ok((len, _)) = socket.recv_from(&mut buf) {
+            n += usize::from(buf[..len].starts_with(b"CHALLENGE|"));
+        }
+        n
+    };
+    let heard = |host: &mut LanSession| {
+        host.checked_peer(id, from, MESSAGE_RATE, PeerTraffic::Message)
+            .is_some()
+    };
+    host.on_new_keys(from);
+    assert_eq!(asked(), 1, "the one that is lost");
+    assert!(!heard(&mut host));
+    assert_eq!(asked(), 0, "not for each datagram");
+    let peer = host.peers.get_mut(&id).unwrap();
+    peer.unproven = Some(Instant::now() - Duration::from_secs(1));
+    assert!(!heard(&mut host) && !heard(&mut host));
+    assert_eq!(asked(), 1);
+    say_hello(&mut host, from, "p", 1);
+    assert!(heard(&mut host));
+}
+
+#[test]
+fn players_past_the_end_of_the_line_wait_too() {
+    let mut host = host();
+    let school = |n: u16| at([127, 0, 0, 1], 41000 + n);
+    let _known: Vec<_> = (0..60)
+        .map(|n| GatewayClient::register(school(n), [203, 0, 113, 5].into()))
+        .collect();
+    let last = raw();
+    last.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let from = last.local_addr().unwrap();
+    let _last = GatewayClient::register(from, [203, 0, 113, 5].into());
+    for n in 0..60 {
+        say_hello(&mut host, school(n), "pupil", n as u64);
+    }
+    say_hello(&mut host, from, "last", 99);
+    let mut buf = [0; 2048];
+    let len = last.recv_from(&mut buf).unwrap().0;
+    assert!(buf[..len].starts_with(b"WAIT|"));
+    assert_eq!(host.peers.len(), MAX_JOINING_PER_SOURCE);
+    assert_eq!(host.waiting_joins.len(), 32);
+}
+
+#[test]
 fn a_ban_holds_the_address_of_a_player_whose_connection_has_just_ended() {
     let mut host = host();
     let from = at([127, 0, 0, 1], 54101);

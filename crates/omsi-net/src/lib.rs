@@ -1307,7 +1307,7 @@ pub struct Peer {
     source: Option<std::net::IpAddr>,
     settled: bool,
     /// Its address has new keys and no hello yet (`on_new_keys`).
-    unproven: bool,
+    unproven: Option<Instant>,
     /// The latest states as they came (arrival, state), oldest first: the game draws the
     /// player's bus between two of them (`Pose::sent_ms`), not only the newest.
     pub history: std::collections::VecDeque<(Instant, Pose)>,
@@ -1359,7 +1359,7 @@ impl Peer {
             home: addr,
             source: addr.and_then(source_ip),
             settled: false,
-            unproven: false,
+            unproven: None,
             conn: CONNECTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
             joined: now,
             bundles: false,
@@ -2960,10 +2960,18 @@ impl LanSession {
         rate: (f32, f32),
         traffic: PeerTraffic,
     ) -> Option<&mut Peer> {
-        let peer = self.peers.get_mut(&id)?;
-        if peer.addr != Some(from) || peer.unproven {
+        let peer = self.peers.get(&id)?;
+        if peer.addr != Some(from) {
             return None;
         }
+        if let Some(asked) = peer.unproven {
+            // (the answer or the question may have been lost on the way)
+            if asked.elapsed() >= Duration::from_secs(1) {
+                self.ask_for_hello(id, from);
+            }
+            return None;
+        }
+        let peer = self.peers.get_mut(&id)?;
         let ok = match traffic {
             PeerTraffic::State => peer.states.take(rate),
             PeerTraffic::Variables => peer.variables.take(rate),
@@ -3180,7 +3188,7 @@ impl LanSession {
             && !self
                 .peers
                 .get(&id)
-                .map(|p| p.addr == Some(from) && !p.unproven)
+                .map(|p| p.addr == Some(from) && p.unproven.is_none())
                 .unwrap_or(false)
         {
             return;
@@ -3459,7 +3467,7 @@ impl LanSession {
         if let Some(p) = self.peers.get_mut(&id) {
             p.last_seen = Instant::now();
             p.source = source_ip(from).or(p.source);
-            p.unproven = false;
+            p.unproven = None;
             // (pinned by the first hello: a later one of the connection cannot swap it for
             // another machine's identifier)
             if p.hwid.is_none() {

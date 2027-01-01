@@ -147,16 +147,17 @@ impl Interp {
     /// Call it only while no script runs: what a running one holds is not looked at.
     pub(crate) fn tidy(&mut self) {
         self.heap.grown += std::mem::take(&mut self.built);
+        self.copied = 0;
         let look = self.heap.grown >= LOOK_AFTER;
         if look
             || self.heap.made.len() >= self.heap.made_limit.max(LEAST)
             || self.dom.used() >= self.heap.node_limit.max(LEAST)
         {
-            self.collect();
-        }
-        if look {
-            self.heap.grown = 0;
-            self.full = self.bytes() > HELD_LIMIT;
+            let held = self.collect();
+            if look {
+                self.heap.grown = 0;
+                self.full = held > HELD_LIMIT;
+            }
             if self.full {
                 log::warn!("htmltexture: the page holds too much, its scripts are stopped");
             }
@@ -199,7 +200,8 @@ impl Interp {
         r
     }
 
-    pub(crate) fn collect(&mut self) {
+    /// Gives back the bytes that are left.
+    pub(crate) fn collect(&mut self) -> usize {
         let r = self.reach();
         let mut kept = HashSet::new();
         self.heap.made.retain(|m| {
@@ -213,6 +215,7 @@ impl Interp {
         self.handlers.retain(|(i, _), _| !gone.contains(i));
         self.heap.made_limit = self.heap.made.len() * 2;
         self.heap.node_limit = self.dom.used() * 2;
+        r.bytes + self.dom.bytes()
     }
 }
 

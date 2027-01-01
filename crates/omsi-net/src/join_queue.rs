@@ -123,10 +123,17 @@ impl LanSession {
         if self.role != Role::Host || ws::gateway_client(from).is_none() {
             return;
         }
-        let Some(p) = self.peers.values_mut().find(|p| p.addr == Some(from)) else {
+        let at = self.peers.iter().find(|(_, p)| p.addr == Some(from));
+        if let Some(id) = at.map(|(id, _)| *id) {
+            self.ask_for_hello(id, from);
+        }
+    }
+
+    pub(super) fn ask_for_hello(&mut self, id: u32, from: SocketAddr) {
+        let Some(p) = self.peers.get_mut(&id) else {
             return;
         };
-        p.unproven = true;
+        p.unproven = Some(Instant::now());
         if let Some(n) = p.nonce {
             let challenge = self.rebind.challenge(n, from);
             self.send(format!("CHALLENGE|{challenge:016x}").as_bytes(), from);
@@ -182,24 +189,11 @@ impl LanSession {
             }
             let source = |a: SocketAddr| ws::source_key(ws::source_of(a));
             let own = source(from);
-            if self
-                .waiting_joins
-                .iter()
-                .filter(|(a, _)| source(*a) == own)
-                .count()
-                >= 32
-            {
-                self.reject(
-                    from,
-                    "too many players from this address are waiting - retry later",
-                );
-                return true;
-            }
-            if self.waiting_joins.len() >= MAX_PEERS {
-                self.reject(
-                    from,
-                    "the host has too many players waiting to join - retry later",
-                );
+            let waiting = &self.waiting_joins;
+            let alike = waiting.iter().filter(|(a, _)| source(*a) == own).count();
+            if alike >= 32 || waiting.len() >= MAX_PEERS {
+                // (no place in the line yet: the game asks again)
+                self.send(format!("WAIT|{PROTOCOL}|2").as_bytes(), from);
                 return true;
             }
             self.waiting_joins.push_back((from, now));

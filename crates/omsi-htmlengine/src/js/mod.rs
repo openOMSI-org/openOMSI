@@ -158,6 +158,13 @@ pub(crate) fn to_str(v: &Val) -> String {
     }
 }
 
+pub(crate) fn text_len(v: &Val) -> usize {
+    match v {
+        Val::Str(s) => s.len(),
+        _ => 0,
+    }
+}
+
 /// The entries as one text, which ends soon after `MAX_TEXT`. A list may hold itself.
 pub(crate) fn join_list(a: &ArrRef, sep: &str, depth: u32, out: &mut String) {
     let entry = |i: usize| a.lock().unwrap().get(i).cloned();

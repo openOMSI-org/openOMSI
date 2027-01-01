@@ -29,8 +29,10 @@ pub(crate) struct Interp {
     pub(crate) triggers: Vec<String>,
     pub(crate) steps: u32,
     pub(crate) depth: u32,
-    /// Bytes the scripts have built or copied since the last `tidy`.
+    /// Bytes the scripts have stored since the last `tidy`: what a text grows by, not its copies.
     pub(crate) built: usize,
+    /// Bytes of the texts they have copied meanwhile.
+    pub(crate) copied: u64,
     /// The page holds too much: its scripts rest until the game starts it again.
     pub(crate) full: bool,
     /// Listeners by (element, event name): `onclick = f` and `addEventListener("click", f)`.
@@ -122,6 +124,7 @@ impl Interp {
             steps: 0,
             depth: 0,
             built: 0,
+            copied: 0,
             full: false,
             handlers: HashMap::new(),
             timers: Vec::new(),
@@ -232,17 +235,17 @@ impl Interp {
         self.window.lock().unwrap().get(name).cloned()
     }
 
-    pub(crate) fn assign_var(&self, env: &Env, name: &str, v: Val) {
+    /// Gives back what the variable held.
+    pub(crate) fn assign_var(&self, env: &Env, name: &str, v: Val) -> Option<Val> {
         let mut cur = Some(env.clone());
         while let Some(e) = cur {
             let mut g = e.lock().unwrap();
             if g.vars.contains_key(name) {
-                g.vars.insert(name.to_string(), v);
-                return;
+                return g.vars.insert(name.to_string(), v);
             }
             cur = g.parent.clone();
         }
-        self.global.lock().unwrap().vars.insert(name.to_string(), v);
+        self.global.lock().unwrap().vars.insert(name.to_string(), v)
     }
 
     pub(crate) fn tick(&mut self) -> Result<(), String> {
@@ -269,6 +272,28 @@ impl Interp {
             Val::Str(s) => self.charge(s.len()),
             _ => Ok(()),
         }
+    }
+
+    fn charge_copy(&mut self, v: &Val) -> Result<(), String> {
+        let Val::Str(s) = v else { return Ok(()) };
+        self.copied += s.len() as u64;
+        if s.len() > MAX_TEXT {
+            Err("text too long".into())
+        } else if self.copied > COPY_LIMIT {
+            Err("script copied too much".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    fn charge_growth(&mut self, before: usize, v: &Val) -> Result<(), String> {
+        self.charge(text_len(v).saturating_sub(before))
+    }
+
+    fn eval_stored(&mut self, e: &Expr, env: &Env) -> Result<Val, String> {
+        let v = self.eval(e, env)?;
+        self.charge_text(&v)?;
+        Ok(v)
     }
 
     /// What a built-in function gave back: a list is always a new one.
@@ -315,7 +340,7 @@ impl Interp {
             Stmt::Var(decls) => {
                 for (n, init) in decls {
                     let v = match init {
-                        Some(e) => self.eval(e, env)?,
+                        Some(e) => self.eval_stored(e, env)?,
                         None => Val::Undef,
                     };
                     env.lock().unwrap().vars.insert(n.clone(), v);
@@ -390,14 +415,14 @@ impl Interp {
             Expr::Obj(props) => {
                 let mut m = HashMap::new();
                 for (k, v) in props {
-                    m.insert(k.clone(), self.eval(v, env)?);
+                    m.insert(k.clone(), self.eval_stored(v, env)?);
                 }
                 Val::Obj(Arc::new(Mutex::new(m)))
             }
             Expr::Arr(items) => {
                 let mut v = Vec::new();
                 for i in items {
-                    v.push(self.eval(i, env)?);
+                    v.push(self.eval_stored(i, env)?);
                 }
                 Val::Arr(Arc::new(Mutex::new(v)))
             }
@@ -450,14 +475,20 @@ impl Interp {
             }
             Expr::Assign(op, target, rhs) => {
                 let mut v = self.eval(rhs, env)?;
+                let mut before = 0;
                 if op != "=" {
                     let old = self.eval(target, env)?;
+                    before = text_len(&old);
                     v = self.binary(&op[..1], old, v);
-                    self.charge_text(&v)?;
+                    self.charge_copy(&v)?;
                 }
                 match target.as_ref() {
-                    Expr::Ident(n) => self.assign_var(env, n, v.clone()),
+                    Expr::Ident(n) => {
+                        let old = self.assign_var(env, n, v.clone());
+                        self.charge_growth(old.as_ref().map_or(0, text_len), &v)?;
+                    }
                     Expr::Member(o, k) => {
+                        self.charge_growth(before, &v)?;
                         let ov = self.eval(o, env)?;
                         let kv = self.eval(k, env)?;
                         self.set_prop(&ov, &to_str(&kv), v.clone())?;
@@ -469,7 +500,7 @@ impl Interp {
             Expr::Call(callee, args) => {
                 let mut argv = Vec::with_capacity(args.len());
                 for a in args {
-                    argv.push(self.eval(a, env)?);
+                    argv.push(self.eval_stored(a, env)?);
                 }
                 let (f, this) = match callee.as_ref() {
                     Expr::Member(o, k) => {
@@ -496,7 +527,7 @@ impl Interp {
                 self.call(f, this, argv)?
             }
         };
-        self.charge_text(&v)?;
+        self.charge_copy(&v)?;
         Ok(v)
     }
 
@@ -975,7 +1006,10 @@ impl Interp {
                     self.heap.made.push(Made::Scope(Arc::downgrade(&scope)));
                 }
                 match r? {
-                    Flow::Ret(v) => Ok(v),
+                    Flow::Ret(v) => {
+                        self.charge_text(&v)?;
+                        Ok(v)
+                    }
                     _ => Ok(Val::Undef),
                 }
             }

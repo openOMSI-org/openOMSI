@@ -1354,3 +1354,22 @@ fn a_busy_display_stays_far_below_the_size_limits() {
     assert!(!r.warned);
     assert!(r.js.built < BUILD_LIMIT / 8, "{} bytes", r.js.built);
 }
+
+#[test]
+fn a_display_built_dot_by_dot_or_read_letter_by_letter_is_not_held_back() {
+    let html = "<body><div id=box></div><p id=n></p><script>
+        window.omsi.update = function (d) {
+            var h = '', g = '';
+            for (var i = 0; i < 160 * 24; i++) { h += '<i class=\"on\"></i>.'; g = g + '<i></i>.'; }
+            document.getElementById('box').innerHTML = h;
+            var n = 0;
+            for (var i = 0; i < 20000; i++) if (h.charAt(i) == '.') n++;
+            document.getElementById('n').textContent = n;
+        };</script></body>";
+    let mut r = EngineRenderer::new(16, 16, html);
+    r.js.built = 0;
+    r.call_update(&[], &[]);
+    assert!(!r.warned);
+    assert!(r.js.built < BUILD_LIMIT / 64, "{} bytes", r.js.built);
+    assert_eq!(r.text_of("n"), Some((20000 / 19).to_string()));
+}
