@@ -246,7 +246,7 @@ impl PassKit<'_> {
             (Want::Sun { all: true }, sun),
         ]);
         for (want, there) in wants {
-            jobs.push(Box::new(move || {
+            let make = move || {
                 if !there {
                     return None;
                 }
@@ -256,7 +256,14 @@ impl PassKit<'_> {
                     }
                     None => Some(self.make(f, fs, surfaces, want)),
                 }
-            }));
+            };
+            jobs.push(match want {
+                Want::Scene { slot, film } => {
+                    let set = if film { SceneBase::PIPELINES } else { 0 };
+                    Job::of((fs.scene, set + SceneBase::shader_code(slot)), make)
+                }
+                _ => Job::new(make),
+            });
         }
     }
 
@@ -375,7 +382,7 @@ impl PassKit<'_> {
             );
         }
         if enhanced {
-            jobs.push(Box::new(move || {
+            jobs.push(Job::new(move || {
                 Some(
                     self.sky
                         .pipeline(self.device, format, "fs_enhanced_mirror", self.msaa),
@@ -538,15 +545,20 @@ mod tests {
         }
     }
 
-    /// What `parallel::one_of_each_first` relies on.
     #[test]
-    fn the_compiled_slots_come_in_fours_of_one_shader_code() {
+    fn slots_of_one_shader_code_compile_the_same_shader() {
         for scene in ["fs_main", "fs_enhanced", "fs_vanilla_reflections"] {
             for plain in [false, true] {
                 for i in 0..SceneBase::PIPELINES {
-                    let first = i & !3;
+                    let first = SceneBase::shader_code(i);
                     assert_eq!(own_shader(i, plain, scene), own_shader(first, plain, scene));
-                    assert_eq!(pipe_kind(i as u8), pipe_kind(first as u8));
+                    let kind = match pipe_kind(i as u8) {
+                        PIPE_BLEND_NO_WRITE => PIPE_BLEND,
+                        kind => kind,
+                    };
+                    assert_eq!(pipe_kind(first as u8), kind);
+                    let bits = |i: usize| i as u8 & (PIPE_PLAIN | PIPE_DIRT);
+                    assert_eq!(bits(i), bits(first));
                     assert_eq!(dry_glass_slot(i as u8), dry_glass_slot(first as u8));
                 }
             }

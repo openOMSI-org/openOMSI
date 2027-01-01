@@ -1059,8 +1059,10 @@ impl Renderer {
         // The scene's many pipelines keep every core busy; the others are made one by one beside them.
         let (mut passes, mut others) = (None, None);
         let jobs: [pipelines::parallel::Job<()>; 2] = [
-            Box::new(|| passes = Some(kit.build(format, hdr_format, &options))),
-            Box::new(|| {
+            pipelines::parallel::Job::new(|| {
+                passes = Some(kit.build(format, hdr_format, &options))
+            }),
+            pipelines::parallel::Job::new(|| {
                 others = Some(others::build(
                     &kit, &queue, &sky, &defaults, &options, format, hdr_format,
                 ));

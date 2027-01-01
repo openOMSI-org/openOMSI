@@ -1,8 +1,31 @@
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub(crate) type Job<'a, T> = Box<dyn FnOnce() -> T + Send + 'a>;
+/// Jobs with the same code compile the same shader.
+pub(crate) type Code = (&'static str, usize);
+
+pub(crate) struct Job<'a, T> {
+    code: Option<Code>,
+    make: Box<dyn FnOnce() -> T + Send + 'a>,
+}
+
+impl<'a, T> Job<'a, T> {
+    pub(crate) fn new(make: impl FnOnce() -> T + Send + 'a) -> Self {
+        Self {
+            code: None,
+            make: Box::new(make),
+        }
+    }
+
+    pub(crate) fn of(code: Code, make: impl FnOnce() -> T + Send + 'a) -> Self {
+        Self {
+            code: Some(code),
+            ..Self::new(make)
+        }
+    }
+}
 
 pub(crate) const STACK: usize = 32 << 20;
 
@@ -90,10 +113,13 @@ pub(crate) fn compile_later<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a
     compile_on(threads, omsi_cfg::par::lower_thread_priority, device, jobs)
 }
 
-/// Four scene pipelines in a row share their shader code: started together, three threads only
-/// wait for the first to compile it.
-fn one_of_each_first(jobs: usize) -> impl Iterator<Item = usize> {
-    (0..4).flat_map(move |first| (first..jobs).step_by(4))
+/// Threads that start on the same shader code at once only wait for the first to compile it.
+fn one_of_each_first<T>(jobs: &[Job<'_, T>]) -> Vec<usize> {
+    let mut seen = HashSet::new();
+    let (mut order, again): (Vec<_>, Vec<_>) =
+        (0..jobs.len()).partition(|&k| jobs[k].code.is_none_or(|code| seen.insert(code)));
+    order.extend(again);
+    order
 }
 
 fn compile_on<'a, T: Send>(
@@ -103,7 +129,7 @@ fn compile_on<'a, T: Send>(
     jobs: Vec<Job<'a, T>>,
 ) -> Vec<T> {
     let run = |job: Job<'a, T>| {
-        let out = job();
+        let out = (job.make)();
         FINISHED.fetch_add(1, Ordering::Relaxed);
         out
     };
@@ -113,10 +139,10 @@ fn compile_on<'a, T: Send>(
         return jobs.into_iter().map(run).collect();
     }
     let scoped = CAUGHT.with(|c| c.borrow().is_some());
+    let order = one_of_each_first(&jobs);
     let jobs: Vec<Mutex<Option<Job<'a, T>>>> =
         jobs.into_iter().map(|j| Mutex::new(Some(j))).collect();
     let made: Vec<Mutex<Option<T>>> = (0..n).map(|_| Mutex::new(None)).collect();
-    let order: Vec<usize> = one_of_each_first(n).collect();
     let next = AtomicUsize::new(0);
     let work = || {
         while let Some(&k) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
@@ -231,7 +257,7 @@ mod tests {
         let device = noop_device();
         let jobs: Vec<Job<usize>> = (0..97usize)
             .map(|i| -> Job<usize> {
-                Box::new(move || {
+                Job::new(move || {
                     std::thread::sleep(std::time::Duration::from_micros(
                         ((i * 37) % 11) as u64 * 100,
                     ));
@@ -249,15 +275,15 @@ mod tests {
 
     #[test]
     fn threads_start_on_different_shader_code() {
-        for n in [0, 1, 7, 64, 203] {
-            let order: Vec<usize> = one_of_each_first(n).collect();
-            let mut all = order.clone();
-            all.sort_unstable();
-            assert_eq!(all, (0..n).collect::<Vec<_>>());
-            let codes: std::collections::HashSet<usize> =
-                order[..n.div_ceil(4)].iter().map(|k| k / 4).collect();
-            assert_eq!(codes.len(), n.div_ceil(4), "{n} jobs");
-        }
+        let codes = [Some(1), Some(1), None, Some(2), Some(1), None, Some(2)];
+        let jobs: Vec<Job<()>> = codes
+            .iter()
+            .map(|code| match code {
+                Some(code) => Job::of(("scene", *code), || ()),
+                None => Job::new(|| ()),
+            })
+            .collect();
+        assert_eq!(one_of_each_first(&jobs), [0, 2, 3, 5, 1, 4, 6]);
     }
 
     #[test]
@@ -267,7 +293,7 @@ mod tests {
         let device_ref = &device;
         let jobs: Vec<Job<()>> = (0..24)
             .map(|_| -> Job<()> {
-                Box::new(move || {
+                Job::new(move || {
                     let _ = device_ref.create_shader_module(wgpu::ShaderModuleDescriptor {
                         label: Some("broken"),
                         source: wgpu::ShaderSource::Wgsl("fn broken( {".into()),

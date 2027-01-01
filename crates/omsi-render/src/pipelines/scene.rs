@@ -536,6 +536,17 @@ impl SceneBase {
         bits == PIPE_DIRT || (plain && pipe_kind(pipe) != PIPE_SURFACE_DEPTH && bits != 0)
     }
 
+    /// One number for all the slots that compile the same shader: culling, depth bias and depth
+    /// write are no part of it.
+    pub(crate) fn shader_code(index: usize) -> usize {
+        let code = index & !3;
+        if pipe_kind(index as u8) == PIPE_BLEND_NO_WRITE {
+            code - 16
+        } else {
+            code
+        }
+    }
+
     pub(crate) fn twin_of(index: usize) -> usize {
         index & !(PIPE_PLAIN as usize) | PIPE_DIRT as usize
     }
