@@ -41,7 +41,7 @@ POST /v1/code/drop  {code, key} -> 204
   source address of the request is kept as a salted hash, for as long as the code lives.
 * **Lifetime.** The host holds its code every five minutes and drops it when the session ends;
   after 12 minutes without a word it is not found any more.
-* **Limits.** 20 wrong codes in 10 minutes per source address, then none is answered; 4 codes at
+* **Limits.** 20 wrong codes in 10 minutes per source address and 200 per IPv6 /48, then none is answered; 4 codes at
   once and 12 an hour per source, 5000 in all.
 
 ## Deploy
