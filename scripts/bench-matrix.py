@@ -12,11 +12,13 @@ from pathlib import Path
 USAGE = """Measure several openOMSI builds in several scenes and print one table.
 
     python3 scripts/bench-matrix.py OUT_DIR LABEL=BINARY [LABEL=BINARY ...]
-        [--scenarios clear,rain,snow,night] [--runs 2] [--seconds 75] [--report-only]
+        [--scenarios clear,rain,snow,night] [--runs 2] [--seconds 75] [--report-only | --pr-table]
 
 Every run goes through scripts/bench-window.sh (Berlin-Spandau, still camera, sound off,
 the same seed), so the original OMSI 2 install is needed ($OMSI_ROOT). Each run's summary
-is OUT_DIR/<label>-<scenario>-<run>.json; --report-only prints the table from them again.
+is OUT_DIR/<label>-<scenario>-<run>.json; --report-only prints the table from them again, and
+--pr-table the one for the pull request, with the first scenario's runs, the tiles from the
+"fly" runs and the first start from <label>-<scenario>-warmup.json where these files are there.
 The first LABEL is the reference the others are compared with. Compare builds of one
 machine only, and close everything else while it runs."""
 
@@ -26,12 +28,13 @@ SCENARIOS = {
     "snow": ["--weather", "Weather/Starker Schneefall.owt"],
     "night": ["--weather", "Weather/#CAVOK.owt"],
     "natural": [],
+    "fly": [],
 }
 TIMES = {"night": "22:00"}
 
 
 def run(script: Path, binary: str, out: Path, scenario: str, seconds: int) -> None:
-    env = dict(os.environ, BENCH_STILL="1", BENCH_TIME=TIMES.get(scenario, "08:00"))
+    env = dict(os.environ, BENCH_STILL="0" if scenario == "fly" else "1", BENCH_FLY="1" if scenario == "fly" else "0", BENCH_TIME=TIMES.get(scenario, "08:00"))
     out.with_suffix(".json").unlink(missing_ok=True)
     cmd = [str(script), binary, str(out), "plain", str(seconds), *SCENARIOS[scenario]]
     subprocess.run(cmd, env=env, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -49,8 +52,72 @@ def mean(values: list[float]) -> float:
 
 
 def collect(out_dir: Path, label: str, scenario: str) -> list[dict]:
-    found = [summary(p) for p in sorted(out_dir.glob(f"{label}-{scenario}-*.json"))]
+    """The counted runs: the warm-up is not one."""
+    found = [summary(p) for p in sorted(out_dir.glob(f"{label}-{scenario}-*.json")) if not p.stem.endswith("-warmup")]
     return [s for s in found if s]
+
+
+def dig(value: object, *path: str) -> float | None:
+    for key in path:
+        value = value.get(key) if isinstance(value, dict) else None
+    return value if isinstance(value, (int, float)) else None
+
+
+def pr_table(out_dir: Path, labels: list[str], scenario: str) -> None:
+    runs = {label: collect(out_dir, label, scenario) for label in labels}
+    flights = {label: collect(out_dir, label, "fly") for label in labels}
+    first = {label: [s for s in [summary(out_dir / f"{label}-{scenario}-warmup.json")] if s] for label in labels}
+
+    def cell(rows: list[dict], *paths: tuple[str, ...], digits: int = 1, pick=mean) -> str:
+        values = [[v for r in rows if (v := dig(r, *path)) is not None] for path in paths]
+        if not rows:
+            return "not measured"
+        return " / ".join(f"{pick(v):.{digits}f}" for v in values) if all(values) else "not reported"
+
+    def change(rows: list[dict], kind: str) -> str:
+        pairs = [(dig(r, "memory", kind, "after_warmup"), dig(r, "memory", kind, "end")) for r in rows]
+        known = [b - a for a, b in pairs if a is not None and b is not None]
+        return f"{mean(known):+.0f}" if known else "not reported" if rows else "not measured"
+
+    over = [("frames_over_50_ms",), ("frames_over_100_ms",), ("frames_over_250_ms",)]
+    table = {
+        "Average FPS": lambda b: cell(runs[b], ("average_fps",)),
+        "Slowest 1 % of frames (p99, ms)": lambda b: cell(runs[b], ("p99_ms",)),
+        "Slowest 0.1 % of frames (p99.9, ms)": lambda b: cell(runs[b], ("p99_9_ms",)),
+        "Frames over 50 / 100 / 250 ms": lambda b: cell(runs[b], *over),
+        "Highest RAM (MB)": lambda b: cell(runs[b], ("memory", "ram_mb", "peak"), digits=0, pick=max),
+        "Highest video memory (MB)": lambda b: cell(runs[b], ("memory", "video_mb", "peak"), digits=0, pick=max),
+        "RAM, change from 15 s to the end (MB)": lambda b: change(runs[b], "ram_mb"),
+        "Video memory, change from 15 s to the end (MB)": lambda b: change(runs[b], "video_mb"),
+        "First start, empty cache (s)": lambda b: cell(first[b], ("load", "start_to_play_s")),
+        "Later starts (s)": lambda b: cell(runs[b], ("load", "start_to_play_s")),
+        "New tile ready after, median / worst (s)": lambda b: cell(flights[b], ("tiles", "p50_s"), ("tiles", "worst_s"), digits=2),
+        "Flight: frames over 50 / 100 / 250 ms": lambda b: cell(flights[b], *over),
+    }
+    print("| | " + " | ".join(labels) + " |")
+    print("|---" * (len(labels) + 1) + "|")
+    for name, value in table.items():
+        print(f"| {name} | " + " | ".join(value(b) for b in labels) + " |")
+    print()
+    print("Machine, map and settings: " + setup(out_dir, labels, scenario))
+    print("Runs: " + ", ".join(f"{b} {len(runs[b])} (flight {len(flights[b])})" for b in labels))
+
+
+def setup(out_dir: Path, labels: list[str], scenario: str) -> str:
+    seen = []
+    for path in (p for b in labels for p in sorted(out_dir.glob(f"{b}-{scenario}-*.json"))):
+        try:
+            v = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        r = v.get("run", {})
+        size = "x".join(str(n) for n in r.get("scene", []))
+        text = f"{v.get('adapter')}, {v.get('os')} {v.get('architecture')}, {r.get('map')}, {r.get('bus')}, {r.get('graphics')}, {size}"
+        if text not in seen:
+            seen.append(text)
+    if len(seen) > 1:
+        print("warning: the runs were not made with the same machine or settings", file=sys.stderr)
+    return "; ".join(seen)
 
 
 def report(out_dir: Path, labels: list[str], scenarios: list[str]) -> None:
@@ -84,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=2)
     parser.add_argument("--seconds", type=int, default=75)
     parser.add_argument("--report-only", action="store_true")
+    parser.add_argument("--pr-table", action="store_true")
     args = parser.parse_args(argv)
     builds = [b.split("=", 1) for b in args.builds]
     if any(len(b) != 2 for b in builds):
@@ -94,6 +162,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"unknown scenario {unknown[0]} (known: {', '.join(SCENARIOS)})")
     args.out_dir.mkdir(parents=True, exist_ok=True)
     script = Path(__file__).resolve().parent / "bench-window.sh"
+    if args.pr_table:
+        pr_table(args.out_dir, [label for label, _ in builds], scenarios[0])
+        return 0
     if not args.report_only:
         for n in range(1, args.runs + 1):
             for scenario in scenarios:

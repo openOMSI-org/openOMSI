@@ -300,6 +300,10 @@ pub struct Streamer {
     /// lists), in ms, and how often it took more than 16 ms.
     pub worst_frame_ms: f64,
     pub slow_frames: usize,
+    /// OMSI_PROFILE: seconds from asking for a tile to having it in the world, for each that
+    /// came after the first area.
+    pub tile_seconds: Vec<f32>,
+    asked_at: hashbrown::HashMap<(i32, i32), std::time::Instant>,
     started: std::time::Instant,
     last_summary: std::time::Instant,
     /// First-area diagnostics are deliberately tiny: one progress line per tile and a
@@ -406,6 +410,8 @@ impl Streamer {
             worst_upload_ms: 0.0,
             worst_frame_ms: 0.0,
             slow_frames: 0,
+            tile_seconds: Vec::new(),
+            asked_at: Default::default(),
             started: std::time::Instant::now(),
             last_summary: std::time::Instant::now(),
             initial_last_done: 0,
@@ -843,6 +849,9 @@ impl Streamer {
             self.stats.splines += stats.splines;
             self.stats.tiles += 1;
             self.loaded_total += 1;
+            if let Some(asked) = self.asked_at.remove(&key) {
+                self.tile_seconds.push(asked.elapsed().as_secs_f32());
+            }
             if let Some((_, done)) = self.initial.as_mut().filter(|(set, _)| set.contains(&key)) {
                 *done += 1;
             }
@@ -1048,6 +1057,9 @@ impl Streamer {
                 if first {
                     log::info!("tile loading: first-area worker batch {:?} started", keys);
                     self.inflight_batch = Some((keys.clone(), std::time::Instant::now()));
+                } else if omsi_cfg::flags::OMSI_PROFILE.is_set() {
+                    let now = std::time::Instant::now();
+                    self.asked_at.extend(keys.iter().map(|k| (*k, now)));
                 }
                 let spawned = std::thread::Builder::new()
                     .name("tile loader".into())
