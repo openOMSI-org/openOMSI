@@ -1046,9 +1046,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **Dedicated server: traffic follows the map's rules**: on a map that drives on the left, the server's cars gave way
-  to the wrong side. They now keep left, obey the map's own traffic laws and its stop signs, and use junctions set
-  along a street too.
+- **Dedicated server: traffic follows the map's rules**: on a map that drives on the left, the server's cars turned
+  right without waiting for oncoming traffic, and many passengers waited on the wrong side of the stop. Both are put
+  right, and the server's cars now obey the map's own traffic laws and its stop signs, and use junctions set along a
+  street too.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
   road, house and tree was taken away and came back a few seconds later. Now each part of the map stays until its
   new look is ready.
