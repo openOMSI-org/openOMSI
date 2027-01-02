@@ -116,6 +116,11 @@ fn railway(f: &Fixture) -> (TrafficSim, Vec<Line>) {
     }
     let mut t = traffic(f, net);
     t.signal_routes = SignalRoutes::new(&routes);
+    // (20 m before the points, so that who waits there is out of the way)
+    let along = [(903, 140.0), (907, 540.0), (908, 740.0), (905, 420.0)];
+    let places = along.map(|(signal, y)| (signal, DVec3::new(2.0, y, 0.0)));
+    let across = (904, DVec3::new(-30.0, 277.0, 0.0));
+    (t.signal_routes).set_places(1, places.into_iter().chain([across]));
     (t, lines)
 }
 
