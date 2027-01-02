@@ -637,6 +637,7 @@ fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         slider_row(app, "vol_traction", "Traction", "How loud the motor of the bus you drive is (trams and trolleybuses too)", &pct),
         slider_row(app, "vol_announce", "Announcements", "How loud the stop announcements of the bus you drive are", &pct),
         switch_row(app, "doppler", "Doppler effect", "Approaching sounds higher, receding ones lower"),
+        audio_output_row(file),
         select_row(file, "audio_headphones", "3D sound for headphones", "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output"),
         switch_row(app, "audio_acoustics", "Buildings and echoes", "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo"),
         switch_row(app, "audio_surround", "5.1 sound (five speakers)", "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off"),
@@ -651,6 +652,32 @@ fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         .chain(crate::radio::option_rows(app, &pct))
         .flatten()
         .collect()
+}
+
+fn audio_output_row(file: &serde_json::Value) -> Option<(String, String)> {
+    let selected = file
+        .get("audio_output")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let outputs = omsi_audio::mixer::output_devices();
+    let label = if selected.is_empty() {
+        "System default"
+    } else {
+        outputs
+            .iter()
+            .find(|(id, _)| id == selected)
+            .map_or("Saved output unavailable", |(_, name)| name.as_str())
+    };
+    Some((
+        row(
+            "Audio output",
+            'o',
+            label,
+            "Where the game plays its sound",
+            None,
+        ),
+        "sel audio_output".into(),
+    ))
 }
 
 /// The driving motion blur's switch and, while it is on, its strength (#3743).

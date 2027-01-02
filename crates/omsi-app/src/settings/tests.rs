@@ -1489,4 +1489,5 @@ mod pack_options;
 mod triple_hud;
 
 mod ai_parked;
+mod audio_output_tests;
 mod character;
