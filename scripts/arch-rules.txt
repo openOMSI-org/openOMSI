@@ -68,6 +68,10 @@ forbid omsi-trolley omsi-vehicle
 forbid omsi-trolley omsi-script
 forbid omsi-trolley omsi-ui
 
+# The animals are behaviour and shapes: what they stand on and keep away from is handed to them.
+forbid omsi-animals omsi-*
+allow omsi-animals omsi-geometry
+
 # Transport and plugin hosting do not know the game.
 forbid omsi-net omsi-sim
 forbid omsi-net omsi-render

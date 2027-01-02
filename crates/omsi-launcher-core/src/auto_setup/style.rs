@@ -79,6 +79,9 @@ impl Style {
             "ai_cyclists": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
             "cold_breath": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
             "fallen_leaves": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
+            "pigeons": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
+            "street_pets": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
+            "bird_flocks": !omsi && !cfg!(any(target_os = "android", target_os = "ios")),
         }))
     }
 }

@@ -9,6 +9,7 @@ description = "openOMSI's scene: the map and its vehicles turned into the render
 omsi-audio = { path = "../omsi-audio" }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-content = { path = "../omsi-content" }
+omsi-animals = { path = "../omsi-animals" }
 omsi-geometry = { path = "../omsi-geometry" }
 omsi-htmlengine = { path = "../omsi-htmlengine" }
 omsi-htmlpage = { path = "../omsi-htmlpage" }

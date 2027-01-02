@@ -155,6 +155,9 @@ const graphics = {
         { type: 'select', key: 'rain_quality', label: 'Rain quality', options: [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']] },
         { type: 'toggle', key: 'tyre_dust', label: 'Tyre dust', help: 'Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low' },
         { type: 'toggle', key: 'cold_breath', label: 'Breath in the cold', help: 'In cold weather the breath of the people near you shows as small clouds in the air' },
+        { type: 'toggle', key: 'pigeons', label: 'Pigeons', help: 'Small flocks of pigeons walk about on the pavements and fly off when a bus or you come near' },
+        { type: 'toggle', key: 'street_pets', label: 'Cats and dogs', help: 'Some people walk a dog on a lead, and cats sit and stroll by the houses and run off when you come near' },
+        { type: 'toggle', key: 'bird_flocks', label: 'Birds in the sky', help: 'Flocks of birds cross the sky by day, wild geese in autumn and spring, swifts in summer' },
         { type: 'select', key: 'vehicle_smoke', label: 'Vehicle smoke', options: [['all', 'All vehicles'], ['player', 'Player only'], ['off', 'Off']], help: 'Controls the vehicles\' smoke particles, not scenery effects or glowing particles.' },
         { type: 'select', key: 'fireworks', label: 'Fireworks', options: [['auto', 'Automatic'], ['all', 'All'], ['fewer', 'Fewer sparks'], ['off', 'Off']], help: 'The rockets and bursts over a map on New Year\'s Eve and its other festive nights. With fewer sparks in the air the processor has less to do; Automatic shows all of them in Enhanced and fewer otherwise. The bangs are heard either way.' },
         // (the wet roads' reflections need the reflection maps on)

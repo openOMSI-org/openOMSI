@@ -6,7 +6,8 @@ use clap::Parser;
 
 /// The game with the player seated in an AI bus that has a stop button, held down. Its script
 /// keeps the button's state in `pressed`.
-fn riding() -> (App, u64) {
+// (boxed: two of them by value overflow a test thread's 2 MB on Windows)
+fn riding() -> (Box<App>, u64) {
     use omsi_sim::traffic::{LaneBuilder, LaneKind};
     static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -31,7 +32,10 @@ fn riding() -> (App, u64) {
     let (ty, street) = (v.ty.clone(), LaneKind::Street);
     let lane = t.net.lanes.len() - 1;
     let id = t.place_car(v, street, lane, 50.0, ty, 7, None, None, Some(0.0), None);
-    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    let mut app = Box::new(crate::assemble_app(
+        crate::Args::parse_from(["openomsi"]),
+        Default::default(),
+    ));
     app.menus.game_menu = None;
     app.session.traffic = Some(t);
     let mut foot = walker();
