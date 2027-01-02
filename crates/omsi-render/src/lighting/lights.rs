@@ -674,7 +674,7 @@ impl Renderer {
         let own = eye
             .vehicle
             .filter(|_| lamp_shadows && enhanced && eye.level > 0)
-            .map(|(b, _)| passes::VehicleBox::new(b, ro));
+            .map(|(b, _)| passes::VehicleBox::new(&(b.0, b.1, eye.glass.unwrap_or(b.2)), ro));
         self.lights.cookies.begin_frame();
         // The grid is made in a room kept all unused but for the cells the last one filled,
         // which are cleared first: half a megabyte set and compared twice a frame (the

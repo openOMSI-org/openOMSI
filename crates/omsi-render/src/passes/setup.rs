@@ -322,6 +322,7 @@ impl Renderer {
                 .inside
                 .as_ref()
                 .map(|b| (b, lighting.inside_rotation)),
+            glass: lighting.inside_glass,
             // (the cube maps' tiles are there only if the atlas was made with them)
             level: self
                 .options

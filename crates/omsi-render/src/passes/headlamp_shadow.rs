@@ -104,6 +104,8 @@ pub(crate) fn headlamp_shadow(
         range,
         look: Some(look),
         own: Some(own),
+        // (a folded bicycle rack or a mirror arm stands out in front of the box)
+        hosts: true,
         ..LampShadow::new(VEHICLE_SLOTS.start)
     })
 }

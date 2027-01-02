@@ -1091,6 +1091,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - **AI buses that flash their headlights by day keep their cabin lights off** (#5705).
+- **The bus's own front no longer shades its headlights** in Enhanced on buses whose declared size is shorter than
+  their body, or that carry something in front of the bumper (#5708, #5731).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
