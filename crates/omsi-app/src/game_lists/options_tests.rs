@@ -2,7 +2,7 @@
 
 use clap::Parser;
 
-use super::{ListKind, Move, option_do, toggle_now, toggle_set};
+use super::{HEADING, ListKind, Move, option_do, toggle_now, toggle_set};
 
 #[test]
 fn metar_solar_sync_is_visible_in_graphics_settings_and_independent_of_weather_sync() {
@@ -83,11 +83,9 @@ fn the_simple_view_is_short_and_leads_to_the_advanced_one() {
     let whole = &all.iter().find(|p| p.0 == "Graphics").unwrap().1;
     assert!(whole.iter().any(|row| row.1 == "level trees"));
     let screen = page("Display and memory");
-    assert!(
-        !screen
-            .iter()
-            .any(|row| ids[..ids.len() - 1].contains(&row.1.as_str()))
-    );
+    let twice = |id: &&String| *id != HEADING && *id != "settings_view advanced";
+    let mut rows = screen.iter().map(|row| &row.1).filter(twice);
+    assert!(rows.all(|id| !ids.contains(&id.as_str())), "{ids:?}");
     for (title, id) in [
         ("Camera", "sel driver_character"),
         ("Display and memory", "triple_screen"),
@@ -111,7 +109,7 @@ fn a_search_finds_the_settings_of_every_page() {
     app.shell.settings_search.page = kind.key();
     app.shell.settings_search.query = "mirror".into();
     let rows = super::settings_view::found(&app, &kind).unwrap();
-    for id in ["mirror_hud", "sel mirror_size", "volume"] {
+    for id in ["sel mirror_hud", "sel mirror_size", "volume"] {
         let found = rows
             .iter()
             .filter(|row| row.1.trim_end_matches(super::ADJUST) == id);
