@@ -1,11 +1,8 @@
 //! Where the picture is taken from and what the map and the bus lack, for a report.
 
 use super::*;
-
-/// A heading and its lines. The copied text stays in English, for the issues.
-pub(super) type Section = (&'static str, Vec<String>);
-
-const LISTED: usize = 200;
+use crate::settings::Settings;
+use omsi_settings_ui::report::{Section, content_path, shortened};
 
 /// "Dev", the version and the commit it was built from.
 pub(crate) fn version_tag() -> String {
@@ -17,36 +14,22 @@ fn version() -> String {
     format!("{} · {commit}", crate::startup::VERSION)
 }
 
-/// A file from its content folder on, so that no personal path is copied.
-fn content_path(path: &str) -> String {
-    let path = path.replace('\\', "/");
-    let parts: Vec<&str> = path.split('/').collect();
-    let folders = ["vehicles", "sceneryobjects", "splines", "maps", "texture"];
-    let from = parts
-        .iter()
-        .position(|p| folders.contains(&p.to_ascii_lowercase().as_str()))
-        .unwrap_or(parts.len() - 1);
-    parts[from..].join("/")
-}
-
-fn shortened(mut lines: Vec<String>) -> Vec<String> {
-    let more = lines.len().saturating_sub(LISTED);
-    lines.truncate(LISTED);
-    if more > 0 {
-        lines.push(format!("... {more} more"));
+/// The corner of the picture: the frame rate if it is shown, and the developer mode's label.
+pub(crate) fn corner_text(
+    settings: &Settings,
+    perf: &crate::app::PerfState,
+    arrange: bool,
+    upscaler: Option<&str>,
+) -> Option<String> {
+    let developer = settings.hud_look.developer;
+    // (the thin glass panel has one line for both)
+    let rate = settings.show_fps || arrange || (developer && settings.perf_overlay_on());
+    let rate =
+        rate.then(|| omsi_ui::performance::corner(perf.fps, Some(perf.generated.1), upscaler));
+    match (rate, developer.then(version_tag)) {
+        (Some(rate), Some(tag)) => Some(format!("{rate} · {tag}")),
+        (rate, tag) => rate.or(tag),
     }
-    lines
-}
-
-pub(super) fn report_text(sections: &[Section]) -> String {
-    let mut out = String::new();
-    for (title, lines) in sections {
-        out.push_str(&format!("{title}\n"));
-        for line in lines {
-            out.push_str(&format!("  {line}\n"));
-        }
-    }
-    out
 }
 
 impl App {
@@ -121,29 +104,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_copied_path_starts_at_the_content_folder() {
-        for (path, shown) in [
-            (
-                r"C:\Users\Anna\OMSI 2\Sceneryobjects\Trees\oak.sco",
-                "Sceneryobjects/Trees/oak.sco",
-            ),
-            ("/home/anna/omsi/vehicles/A/a.bus", "vehicles/A/a.bus"),
-            ("/home/anna/other/wall.bmp", "wall.bmp"),
-            ("wall.bmp", "wall.bmp"),
-        ] {
-            assert_eq!(content_path(path), shown);
-        }
-    }
-
-    #[test]
-    fn a_long_list_says_how_much_is_left_out() {
-        let lines = shortened(vec!["a".into(); LISTED + 3]);
-        assert_eq!(lines.len(), LISTED + 1);
-        assert_eq!(lines[LISTED], "... 3 more");
-        assert_eq!(shortened(vec!["a".into()]).len(), 1);
-    }
 
     #[test]
     fn the_label_has_the_version_and_no_date() {

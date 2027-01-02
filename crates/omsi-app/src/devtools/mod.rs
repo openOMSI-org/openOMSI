@@ -34,7 +34,7 @@ use winit::keyboard::KeyCode;
 use crate::App;
 use omsi_ui::kit::Key;
 
-pub(crate) use place::version_tag;
+pub(crate) use place::corner_text;
 pub(crate) use reload::Kind;
 
 /// A variable on the watch list: its name, whether it is a string variable, and the value
@@ -69,7 +69,7 @@ pub(crate) struct DevTools {
     pub overlays: overlay::Overlays,
     pub mirror: usize,
     /// What the map's page shows, and when it was looked up.
-    report: Vec<place::Section>,
+    report: Vec<omsi_settings_ui::report::Section>,
     report_at: Option<Instant>,
     /// The bus the watch list and the files are of.
     pub bus: PathBuf,
@@ -507,7 +507,7 @@ impl App {
                 }
             }
             Request::CopyReport => {
-                let text = place::report_text(&self.place_report());
+                let text = omsi_settings_ui::report::text(&self.place_report());
                 self.devtools_copy(&text);
             }
             Request::CopyCamera => {

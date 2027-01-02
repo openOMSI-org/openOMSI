@@ -3,6 +3,7 @@
 pub mod essential;
 pub mod menu;
 pub mod navigation;
+pub mod report;
 pub mod row;
 
 /// A finger's screen too small for the desktop's layout: a phone, not a tablet. `size` is in
