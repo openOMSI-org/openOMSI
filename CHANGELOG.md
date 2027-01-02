@@ -1101,6 +1101,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A car no longer circles on a very short piece of road and holds up a queue**: where a map lays two copies of a
+  short lane on top of each other, each led into the other and back, and a car on them never got off.
 - **A dedicated server no longer fills its memory when a player asks for its mods**: a picture saved under an
   object's name could make the server list the same folder again and again until the system ended it.
 - **Fewer crashes on Windows when the memory runs out**: the game now also watches the memory Windows still grants

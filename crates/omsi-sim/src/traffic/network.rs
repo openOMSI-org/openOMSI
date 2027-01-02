@@ -11,6 +11,11 @@ impl Network {
         if from == to || a.kind != b.kind {
             return false;
         }
+        let near = |p: DVec3, q: DVec3| p.distance_squared(q) < 0.05 * 0.05;
+        // A short lane's copy starts within `tol` of its end: the two would lead only round.
+        if near(a.start(), b.start()) && near(a.end(), b.end()) && !near(a.start(), a.end()) {
+            return false;
+        }
         let (e, s) = (a.end(), b.start());
         (s - e).truncate().length() <= tol
             && wrap_deg(b.start_heading() - a.end_heading()).abs() < 40.0
