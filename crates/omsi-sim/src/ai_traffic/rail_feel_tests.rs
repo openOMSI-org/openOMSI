@@ -262,16 +262,13 @@ fn a_train_stops_where_the_signal_stands_for_as_long_as_the_track_is_occupied() 
     let stop = stop_of(&mut t, west).unwrap();
     assert!((stop - 40.0).abs() < 0.1, "{stop}");
     let id = t.cars[west].id;
-    t.time += 800.0;
+    t.time += 1000.0;
     assert_eq!(
         stop_of(&mut t, west),
         Some(stop),
         "the other is still there"
     );
-    assert!(!t.signal_routes.jammed(id, t.time));
-    t.time += 200.0;
-    assert_eq!(stop_of(&mut t, west), Some(stop));
-    assert!(t.signal_routes.jammed(id, t.time), "for good");
+    assert!(!t.signal_routes.jammed(id, t.time), "a rightful wait");
 }
 
 #[test]
@@ -420,18 +417,56 @@ fn a_train_put_out_on_a_route_has_its_track() {
 }
 
 #[test]
-fn of_two_trains_that_wait_for_each_other_one_may_be_taken_off() {
+fn of_two_trains_that_wait_for_each_other_one_is_taken_off() {
     let f = Fixture::new();
     let ty = rail_vehicle(&f);
     let (mut t, _) = single_track(&f, &[2, 3, 4], &[3, 2, 1]);
-    let trains = [EAST, WEST].map(|way| put_on(&mut t, &ty, way, 50.0));
-    let jammed = |t: &mut TrafficSim| {
-        for i in trains {
-            assert_eq!(stop_of(t, i), Some(30.0));
-        }
-        trains.map(|i| t.signal_routes.jammed(t.cars[i].id, t.time))
+    for way in [EAST, WEST] {
+        put_on(&mut t, &ty, way, 50.0);
+    }
+    let run = |t: &mut TrafficSim, secs: usize| {
+        (0..secs * 10).for_each(|_| t.tick(0.1, None));
+        assert_eq!(t.cars.len(), 2);
+        t.cars.iter().filter(|c| c.gone).count()
     };
-    assert_eq!(jammed(&mut t), [false, false]);
-    t.time += 61.0;
-    assert_eq!(jammed(&mut t).iter().filter(|j| **j).count(), 1);
+    assert_eq!(run(&mut t, 50), 0);
+    assert!(t.cars.iter().all(|c| c.light_hold && c.state.speed < 0.1));
+    assert_eq!(run(&mut t, 400), 1, "the other goes on once it is away");
+}
+
+#[test]
+fn a_train_on_its_last_way_out_keeps_its_track() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, _) = single_track(&f, &[1, 2, 3], &[3, 2]);
+    let places = [(900, DVec3::new(3.0, 40.0, 0.0))];
+    t.signal_routes.set_places(1, places.into_iter());
+    let east = put_on(&mut t, &ty, EAST, 50.0);
+    let west = put_on(&mut t, &ty, WEST, 50.0);
+    t.cars[east].gone = true;
+    assert_eq!(stop_of(&mut t, west), Some(30.0));
+}
+
+#[test]
+fn a_long_train_over_points_keeps_the_track_under_its_last_cars() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, _) = single_track(&f, &[1, 2, 3], &[2, 1]);
+    let places = [(900, DVec3::new(3.0, 75.0, 0.0))];
+    t.signal_routes.set_places(1, places.into_iter());
+    let east = put_on(&mut t, &ty, EAST, 50.0);
+    let west = put_on(&mut t, &ty, WEST, 50.0);
+    let st = &mut t.cars[west].state;
+    (st.lane, st.route_index) = (5, 1);
+    assert_eq!(stop_of(&mut t, east), None);
+    move_to(&mut t, east, 1, 50.0);
+    assert_eq!(stop_of(&mut t, west), Some(30.0));
+    // (two tracks join before the last piece, and it still stands on the second one)
+    t.net.prev[3] = vec![2, 4];
+    t.cars[east].tail = 150.0;
+    move_to(&mut t, east, 3, 10.0);
+    assert_eq!(stop_of(&mut t, west), Some(30.0));
+    t.cars[east].tail = 0.0;
+    move_to(&mut t, east, 3, 70.0);
+    assert_eq!(stop_of(&mut t, west), None);
 }

@@ -15,9 +15,7 @@ const KEPT: f32 = 20.0;
 /// After this long (s) at a signal a train goes on though another one, which stands as well,
 /// was granted the track.
 const PATIENCE: f32 = 300.0;
-/// After this long (s) behind a train on the track, or this long in a ring of trains that wait
-/// for each other, it may be taken off once nobody sees it.
-const GIVES_UP: f32 = 900.0;
+/// After this long (s) in a ring of trains that wait for each other one may be taken off.
 const RING: f32 = 60.0;
 
 /// A track piece's map id and the index of one of its paths: a piece can carry a second track
@@ -150,15 +148,12 @@ impl SignalRoutes {
         })
     }
 
-    /// Whether train `id` waits in a way that does not end by itself: for ages, or in a ring of
-    /// trains that wait for each other, of which the one with the lowest id goes.
+    /// Whether train `id` is the one to go (the lowest id) of a ring of trains that wait for each
+    /// other.
     pub(super) fn jammed(&self, id: u64, now: f32) -> bool {
         let Some(wait) = self.waiting.get(&id) else {
             return false;
         };
-        if now - wait.since > GIVES_UP {
-            return true;
-        }
         let mut next = wait.behind;
         for _ in 0..self.waiting.len() {
             match next {
@@ -208,19 +203,17 @@ impl TrafficSim {
                 self.signal_routes.routes[r].held = Some(grant);
             }
         }
-        let (cars, index) = (&self.cars, &self.index_of);
-        let here = |id: &u64| index.get(id).is_some_and(|&i| !cars[i].gone);
-        self.signal_routes.waiting.retain(|id, _| here(id));
+        let index = &self.index_of;
+        (self.signal_routes.waiting).retain(|id, _| index.contains_key(id));
     }
 
     /// The grant of route `r` as its train stands now, `None` once it is through or gone.
     fn still_needed(&self, r: usize, mut grant: Grant) -> Option<Grant> {
         let route = &self.signal_routes.routes[r];
         let c = &self.cars[*self.index_of.get(&grant.train)?];
-        if c.gone {
-            return None;
-        }
-        let under = route.first_under(&self.train_paths(c));
+        let (lanes, all) = self.train_track(c);
+        let paths: Vec<Path> = lanes.into_iter().filter_map(|l| self.path(l)).collect();
+        let under = route.first_under(&paths);
         let way = self.train_way(&c.state, c.state.front + LOOK);
         let first = (way.iter()).find(|w| self.path(w.0).is_some_and(|p| p.0 == route.pieces[0]));
         // (the signal can stand on the route's first piece)
@@ -232,8 +225,13 @@ impl TrafficSim {
             || signal.map_or(under.is_some(), |at| at - c.state.front < -0.5);
         grant.past |= passed;
         match under {
+            // (over points just behind it the track under the last cars is not known)
+            _ if grant.entered && !all => Some(grant),
             Some(piece) if grant.past => {
-                (grant.entered, grant.from) = (true, piece);
+                grant.entered = true;
+                if all {
+                    grant.from = piece;
+                }
                 Some(grant)
             }
             None if grant.entered || (grant.past && first.is_none()) => None,
@@ -244,7 +242,7 @@ impl TrafficSim {
     /// The route train `i` stands on without a grant, as one put out or loaded there does.
     fn found_on_route(&self, i: usize) -> Option<(usize, Grant)> {
         let c = &self.cars[i];
-        if !c.is_train() || c.gone {
+        if !c.is_train() {
             return None;
         }
         let (sys, now) = (&self.signal_routes, self.time);
@@ -266,7 +264,8 @@ impl TrafficSim {
                     .unwrap_or(start)
             };
             let asks = at == 0 && place(start) - c.state.front >= -0.5;
-            (!asks && holder(r).is_none()).then_some((same, r))
+            let free = || holder(r).is_none() && sys.others(r, Some(c.id), now).next().is_none();
+            (!asks && free()).then_some((same, r))
         };
         let (_, r) = over.iter().filter_map(matched).max()?;
         let under = sys.routes[r].first_under(&self.train_paths(c));
