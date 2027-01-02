@@ -13,7 +13,7 @@ use omsi_scenery::{SceneryObject, Spline};
 use omsi_sim::traffic::{Lane, Network};
 use omsi_sim::world_data::{MapFacts, WorldCell, WorldData};
 use omsi_world::map_index::{MapIndex, row_starts_before_its_spline, tile_row_objects};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -30,6 +30,9 @@ pub struct HostWorld {
     spline_defs: HashMap<String, Option<Arc<Spline>>>,
     object_defs: HashMap<String, Option<Arc<SceneryObject>>>,
     crossing_fields: HashMap<PathBuf, Result<Option<Arc<MeshData>>, ()>>,
+    /// What the tiles in the world's lists put there, for the tiles that are added to them.
+    pub(crate) stop_tiles: BTreeMap<(i32, i32), crate::stops::TileStops>,
+    pub(crate) collision_tiles: crate::collision::CollisionTiles,
 }
 
 /// LRU cache for immutable OMSI tile records. A map can have tens of thousands
@@ -231,6 +234,8 @@ impl HostWorld {
             spline_defs: HashMap::new(),
             object_defs: HashMap::new(),
             crossing_fields: HashMap::new(),
+            stop_tiles: BTreeMap::new(),
+            collision_tiles: Default::default(),
         })
     }
 
@@ -473,8 +478,8 @@ impl HostWorld {
         signs.iter().map(|p| (p.pos, p.heading())).collect()
     }
 
-    /// Link the nearby CPU lanes into the very same traffic network type used
-    /// by the graphical client. Callers control the active tile set.
+    /// The lanes of these tiles, not linked yet: the simulation links them where it takes
+    /// them in ([`Network::link`], [`Network::extend`]).
     pub fn network_for_tiles(&mut self, keys: &[(i32, i32)]) -> Network {
         let mut network = Network {
             map_tiles: self.data.snapshot().tile_files.clone(),
@@ -482,9 +487,9 @@ impl HostWorld {
             ..Default::default()
         };
         for &key in keys {
-            if let Some(lanes) = self.lanes_for_tile(key) {
-                network.extend(lanes, omsi_sim::traffic::LINK_TOLERANCE);
-            }
+            network
+                .lanes
+                .extend(self.lanes_for_tile(key).into_iter().flatten());
         }
         network.tiles_loaded(keys);
         network

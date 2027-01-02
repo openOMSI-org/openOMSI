@@ -399,12 +399,13 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 ## Graphics settings
 
-**Settings → Graphics**, first column. What each mode and option looks like is explained in
-[Graphics](GRAPHICS.md).
+**Settings → Graphics** opens with a short page; **Advanced graphics** below it shows every option
+under its topic, and **Simple** leads back. The launcher remembers which of the two you used. What
+each mode and option looks like is explained in [Graphics](GRAPHICS.md).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Graphics (`graphics`) | Vanilla (as OMSI 2), Vanilla+, Enhanced | Vanilla+ |
+| Graphics style (`graphics`) | Vanilla (as OMSI 2), Vanilla+, Enhanced | Vanilla+ |
 | Real-Time Ray Tracing (`ray_tracing`) | Enhanced: traced sun shadows (when Sun shadows is on), occlusion, reflections; next start | off |
 | Ray-traced global illumination (`rt_gi`) | experimental, with Real-Time Ray Tracing: light bounced between surfaces | off |
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
@@ -449,12 +450,14 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
 | Breath in the cold (`cold_breath`) | below about 7 °C the breath of people outside shows within 25 m, thicker the colder it is | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
+| Fireworks (`fireworks`) | the rockets and bursts of a map's festive nights: Automatic, All, Fewer sparks, Off; the bangs stay | Automatic (All in Enhanced on a computer, Fewer sparks otherwise) |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
 | Misted windows (`window_mist`) | mist on the inside of the bus's panes in cold, wet weather; the heating and the defroster clear it. Off: the glass always stays clear | on |
 | Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
 | Moving tree shadows (`moving_tree_shadows`) | with *Windy trees*, the trees' shadows sway too | off |
 | Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |
+| Fallen leaves (`fallen_leaves`) | in autumn, leaves lie under the trees and along the kerbs; a change shows in the parts of the map loaded after it | on, off on a phone |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
 | Road dirt on the vehicles (`procedural_dirt`) | Enhanced: road dirt where it lands, washed by rain; off: the bus's own dirt as in OMSI 2 | on |
 

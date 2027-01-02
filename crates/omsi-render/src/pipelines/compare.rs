@@ -246,11 +246,11 @@ fn measure(
     read.slice(..).map_async(wgpu::MapMode::Read, move |r| {
         let _ = done.send(r.is_ok());
     });
-    device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
+    crate::wait_gpu(device, None).ok()?;
     if !mapped.try_recv().unwrap_or(false) {
         return None;
     }
-    let data = read.slice(..).get_mapped_range();
+    let data = crate::mapped(read.slice(..))?;
     Some([data[0], data[1], data[2]])
 }
 

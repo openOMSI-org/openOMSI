@@ -410,16 +410,6 @@ impl World {
         freed > 0
     }
 
-    pub(super) fn drop_ground(&self, key: (i32, i32)) {
-        let with_tile = self.data.snapshot();
-        self.data.update(|d| {
-            let g = Arc::make_mut(&mut d.ground);
-            g.terrains.remove(&key);
-            g.surfaces.remove(&key);
-        });
-        crate::threads::drop_later(with_tile);
-    }
-
     pub(super) fn forget_records(&self, key: (i32, i32), state: &TileState) {
         let _ = self.parked_live.try_update(
             std::sync::atomic::Ordering::Relaxed,

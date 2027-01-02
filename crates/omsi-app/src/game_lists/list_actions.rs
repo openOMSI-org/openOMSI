@@ -53,8 +53,8 @@ pub(super) fn settings_page(
             app.menus.list_dirty = true;
         }
         // (the preset, the clouds and the precipitation are picked from a drop-down: `App::chooser_pick`)
-        "weather" | "cloudkind" | "precipkind" | "metar_src" | "sel" | "preset" | "autosetup"
-        | "gfxprofile" | "reset" => {}
+        "weather" | "cloudkind" | "precipkind" | "metar_src" | "sel" | "preset" | "level"
+        | "autosetup" | "gfxprofile" | "reset" => {}
         "metar_icao_edit" => {
             if app.menus.menu_edit_icao {
                 app.apply_icao_edit();
@@ -69,6 +69,11 @@ pub(super) fn settings_page(
             clock_lines::clock_action(app, verb, arg)
         }
         "notes_page" => return Some(ListKind::Notes),
+        "graphics_advanced" => {
+            let pages = pages_of(app, kind)?.0;
+            let at = pages.iter().position(|p| p.0 == ADVANCED_GRAPHICS);
+            return Some(ListKind::Options(at.unwrap_or(0)));
+        }
         "view_editor" => {
             crate::game_panels::view_editor::open(app);
             return None;

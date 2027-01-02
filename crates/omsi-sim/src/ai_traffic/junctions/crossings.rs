@@ -48,6 +48,8 @@ struct Meeting<'a> {
     equals: bool,
     signed: bool,
     waiting_inside: bool,
+    /// Inside, it brakes for this meeting place already and can still stop there.
+    still_waiting: bool,
     decided: bool,
     sign_hold: bool,
 }
@@ -358,6 +360,7 @@ impl TrafficSim {
             equals,
             signed,
             waiting_inside,
+            still_waiting,
             decided,
             // (judged alike claimed or not: a car too fast for its line but able to stop
             // before the meeting place claimed and gave up its claim by turns)
@@ -704,7 +707,10 @@ impl TrafficSim {
             let theirs = dm + mt.c.other_at - mt.c.other_before - u.half_len;
             let ahead =
                 || self.joins_ahead_of((ap.i, l, mt.my_room), (m, theirs, u.speed), ap.spare());
-            if verdict == Verdict::Ruled && mt.c.joins && !u.prio && ahead() {
+            // (once inside too, by the same measure: it went in for that room, then braked in
+            // the junction for the same bus)
+            let on_its_way = verdict == Verdict::Hard && dm > 0.0 && ap.jn.inside;
+            if (verdict == Verdict::Ruled || on_its_way) && mt.c.joins && !u.prio && ahead() {
                 continue;
             }
             // (one on a long slip road went in before it looked at who comes along the road)
@@ -715,7 +721,17 @@ impl TrafficSim {
                 && t_j < f32::MAX
                 && self.runs_in_front((ap.i, l, mt.my_room), m, (u.speed, t_j, t_clear))
                 && !ahead();
-            let verdict = if runs_in { Verdict::Hard } else { verdict };
+            // (it is braking for this one already, and can stop)
+            let waits_on = verdict == Verdict::Free
+                && mt.still_waiting
+                && mt.must_yield
+                && !ap.prio
+                && t_j < t_clear + 1.0;
+            let verdict = if runs_in || waits_on {
+                Verdict::Hard
+            } else {
+                verdict
+            };
             // (in the way, or only having the right of way)
             let by_rule = match verdict {
                 Verdict::Free => continue,

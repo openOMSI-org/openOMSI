@@ -79,7 +79,7 @@ impl Offscreen<'_> {
                 weather.fog.0 as f64,
                 run_clock,
                 humans_off.as_ref(),
-                player.as_ref(),
+                world,
                 &renderer.options,
             );
             steps::traffic_day(t, world, run_clock);
@@ -1096,7 +1096,7 @@ impl Offscreen<'_> {
             settings.tyre_dust,
             snowing,
             spray_wet,
-            !spray.is_empty(),
+            spray.has_spray(),
             || {
                 steps::any_dusty_tyre(
                     world,
@@ -1107,7 +1107,12 @@ impl Offscreen<'_> {
                 )
             },
         );
-        if let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) {
+        let job = steps::SprayJob::of(
+            work,
+            !spray.is_empty() || (!snowing && world.has_leaves()),
+            snowing,
+        );
+        if let Some(job) = job.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) {
             let eye = traffic
                 .as_ref()
                 .and_then(|t| follow_id(args, Some(t)).and_then(|id| follow_camera(Some(t), id)))
@@ -1128,7 +1133,7 @@ impl Offscreen<'_> {
                 world,
                 spray_wet,
                 rain_quality,
-                dust,
+                job,
             );
         }
         // (the air and the sun dry the road as in the window; no snow cover kept here to melt)

@@ -24,7 +24,7 @@ use crate::clock::{clock_gap, host_clock_now};
 use crate::script_texture::{script_texture_subscription_table, script_texture_table};
 use crate::variable_schema;
 pub mod another_bus;
-mod buses;
+pub mod buses;
 mod car_sync;
 mod chat_filter;
 pub use chat_filter::filter_chat;

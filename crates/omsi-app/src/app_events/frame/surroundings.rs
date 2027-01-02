@@ -181,10 +181,11 @@ fn tyre_spray(
         settings.tyre_dust,
         snowy,
         wetness,
-        !spray.is_empty(),
+        spray.has_spray(),
         || any_dusty_tyre(w, player, traffic, remotes, rain_quality),
     );
-    let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
+    let job = steps::SprayJob::of(work, !spray.is_empty() || (!snowy && w.has_leaves()), snowy);
+    let Some(job) = job.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
         return;
     };
     let started = Instant::now();
@@ -199,7 +200,7 @@ fn tyre_spray(
         w,
         wetness,
         rain_quality,
-        dust,
+        job,
     );
     spray.sprites(eye, smoke);
     profile.add(
@@ -676,6 +677,7 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
         );
         w.show_help_arrows(r, scene, cx.common.settings.nav_map_arrows);
         let mut times = omsi_scene::ScriptedTimes::default();
+        w.set_fireworks(cx.common.settings.fireworks());
         // (OMSI_SIM_THREAD: what the scripts made during the last picture is shown now,
         // and their next step is made with this one's, see `sim_thread`)
         if cx.traffic.pipeline.take_scenery_stepped() {

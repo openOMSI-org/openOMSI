@@ -124,6 +124,15 @@ pub fn option_sections(
         "Graphics" => (
             "Quality and presets",
             &[
+                ("fullscreen", "Screen and output"),
+                ("vsync", "Screen and output"),
+                ("msaa", "Scene detail"),
+                ("upscaler", "Scene detail"),
+            ],
+        ),
+        "Advanced graphics" => (
+            "Quality",
+            &[
                 ("ray_tracing", "Lighting and shadows"),
                 ("shadows", "Lighting and shadows"),
                 ("shadow_size", "Lighting and shadows"),
@@ -392,7 +401,7 @@ mod tests {
 
     #[test]
     fn graphics_lighting_has_one_card_with_mode_dependent_rows() {
-        let (first, starts) = option_sections("Graphics").unwrap();
+        let (first, starts) = option_sections("Advanced graphics").unwrap();
         for (visible, enhanced) in [
             (vec!["reflections"], false),
             (vec!["shadows", "shadow_size", "reflections"], false),
@@ -424,16 +433,13 @@ mod tests {
                     "windy_trees",
                     "rain_lights",
                     "detailed_trees",
+                    "fallen_leaves",
                     "road_snow",
                 ])
                 .map(|key| (key.to_string(), key.to_string()))
                 .collect();
             let grouped = sectioned_rows(actions.clone(), first, starts, "##adjust");
-            let mut expected = vec![
-                "Quality and presets",
-                "Lighting and shadows",
-                "Sky and atmosphere",
-            ];
+            let mut expected = vec!["Quality", "Lighting and shadows", "Sky and atmosphere"];
             if enhanced {
                 expected.push("Light effects");
             }

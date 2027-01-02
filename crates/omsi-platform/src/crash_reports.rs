@@ -42,6 +42,8 @@ const MESSAGES: &[&str] = &[
     "not yet implemented",
     "wgpu error: Validation Error",
     "wgpu error: Out of Memory",
+    "Error in Device::poll: Validation Error",
+    "Error in Buffer::get_mapped_range: Validation Error",
     "access violation",
     "native exception",
     "device lost: hung",

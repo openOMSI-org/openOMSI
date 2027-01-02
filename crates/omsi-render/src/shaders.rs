@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (183048, 15679321902316816050)
+            (183091, 6160133080908082773)
         );
     }
 
@@ -568,6 +568,7 @@ mod tests {
     /// And snow that covers the roads little by little.
     /// And the road dirt's patterns only where they show.
     /// And Vanilla+'s lamps and headlights on the snow, the headlight fading by `spot[3].w`.
+    /// And no surface working through a headlamp that points away from it.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
@@ -577,7 +578,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (227765, 8964182316948869902));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (183048, 15679321902316816050)
+            (183091, 6160133080908082773)
         );
     }
 

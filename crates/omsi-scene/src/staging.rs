@@ -1373,6 +1373,8 @@ pub(super) struct GroundGpu {
     pub(super) ground_wet: f32,
     pub(super) water_mat: MaterialId,
     pub(super) tree_mesh: MeshId,
+    /// The fallen leaves' (autumn only).
+    pub(super) leaves_mat: Option<MaterialId>,
 }
 
 /// Freed scene slots, the lowest handed out first: new resources fill the front of the
