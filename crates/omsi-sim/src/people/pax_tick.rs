@@ -721,7 +721,8 @@ impl PeopleSim {
                 continue;
             }
             let d = o.position - my_pos;
-            if d.z >= 2.0 {
+            // (the other deck: a double-decker's upper aisle lies right over the lower one)
+            if d.z.abs() >= 1.5 {
                 continue;
             }
             let behind = self.piece_behind(i, fs, j, d.truncate());
