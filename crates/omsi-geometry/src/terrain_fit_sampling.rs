@@ -1,6 +1,6 @@
 //! Join straight sampling runs without modifying the underlying height field.
 use glam::{DVec2, DVec3};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 type Key = [u64; 3];
 fn key(p: DVec3) -> Key {
@@ -53,6 +53,18 @@ pub(super) fn runs(edges: Vec<([DVec3; 2], f64)>) -> Vec<([DVec3; 2], f64)> {
         result.push((points, width));
     }
     result
+}
+
+/// One probe kept in each square of `spacing`. Those on the tile's border all stay: the
+/// neighbouring tile has the same ones.
+pub(super) fn thin(points: &mut Vec<DVec2>, spacing: f64) {
+    let side = super::super::tile_size();
+    let mut taken = HashSet::new();
+    points.retain(|&p| {
+        let p = super::super::terrain_constraints::snap(p);
+        let border = p.x <= 0.0 || p.y <= 0.0 || p.x >= side || p.y >= side;
+        border || taken.insert((p / spacing).floor().as_i64vec2())
+    });
 }
 
 /// Insert a dense probe only when the current piecewise-linear surface misses its

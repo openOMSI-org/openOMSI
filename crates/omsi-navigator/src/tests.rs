@@ -422,6 +422,26 @@ fn waiting_in_the_bay_of_a_stop_is_not_leaving_the_route() {
 }
 
 #[test]
+fn a_duty_that_begins_along_its_trip_is_taken_up_near_its_first_stop() {
+    let (mut n, stops) = round_the_block();
+    n.set_route("trip", vec![1, 3, 1, 2], true, 1);
+    (n.route.way, n.route.join, n.route.left) = (1, 3, 0);
+    (n.route.lanes, n.route.joined) = (vec![4, 2], true);
+    drive(&mut n, &stops, (0.0, 200.0), 0.0, 0.1);
+    assert_eq!(n.route.lanes, [1, 2]);
+}
+
+#[test]
+fn a_new_trip_without_lanes_does_not_keep_the_old_way() {
+    let (mut n, stops) = round_the_block();
+    n.set_route("a", vec![], true, 1);
+    drive(&mut n, &stops, (0.0, 50.0), 0.0, 0.1);
+    assert!(n.route.provisional && !n.route.lanes.is_empty());
+    n.set_route("b", vec![], true, 1);
+    assert!(n.route.lanes.is_empty());
+}
+
+#[test]
 fn a_trip_without_stops_for_long_is_followed_from_its_start() {
     let (mut n, _) = round_the_block();
     let mut lanes = vec![straight((0.0, -100.0), (0.0, 0.0))];

@@ -1377,7 +1377,17 @@ impl TrailerPart {
         let place = self.place_in_train();
         let probe = main.height_probe_at(self.position, self.body_rotation());
         match self.run.as_deref_mut() {
-            Some(run) => run.frame(main, place, probe, &mut self.script_textures),
+            Some(run) => {
+                let saloon = if main.day_flash {
+                    run.saloon_lamps(&self.ty)
+                } else {
+                    Vec::new()
+                };
+                run.frame(main, place, probe, &mut self.script_textures);
+                for (id, v) in saloon {
+                    run.state.vars[id as usize] = v;
+                }
+            }
             None if self.runs_itself => {
                 if !self.ty.def.script_share {
                     self.script_textures = self

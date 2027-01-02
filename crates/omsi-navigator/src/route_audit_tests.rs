@@ -263,6 +263,7 @@ fn audit(root: &Path, dir: &Path) {
     let order = &global.raw_tiles;
     let (mut route_m, mut missing_m, mut added_m) = (0.0f64, 0.0f64, 0.0f64);
     let (mut detours, mut detour_lost, mut detour_skipped) = (0, 0, 0.0f64);
+    let mut slowest = 0.0f64;
     let mut seen = HashSet::new();
     let mut table: BTreeMap<(i32, i32), usize> = BTreeMap::new();
     let mut wrong_arrows: BTreeMap<String, usize> = BTreeMap::new();
@@ -275,7 +276,9 @@ fn audit(root: &Path, dir: &Path) {
         if stations.len() < 2 {
             continue;
         }
+        let clock = std::time::Instant::now();
         let lanes = sim.trip_route_in(&net, &trip.name);
+        slowest = slowest.max(clock.elapsed().as_secs_f64() * 1000.0);
         if !seen.insert((lanes.clone(), stations.clone())) {
             continue;
         }
@@ -517,6 +520,7 @@ fn audit(root: &Path, dir: &Path) {
         detour_skipped / (detours as f64).max(1.0),
         arrows.len(),
     );
+    println!("  slowest route: {slowest:.1} ms");
     for (w, n) in wrong_arrows {
         println!("  arrow {w} x{n}");
     }

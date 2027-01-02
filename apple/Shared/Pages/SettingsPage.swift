@@ -7,30 +7,31 @@ struct SettingsPage: View {
     @AppStorage("settings-tab") private var tab = "graphics"
     @AppStorage("settings-group") private var group = ""
     @AppStorage("settings-favourites") private var favourites = ""
-    @AppStorage("settings-graphics-view") private var graphicsView = "simple"
     @State private var query = ""
     @State private var page = SettingsSchema.Page()
     @State private var facts = SettingsFacts()
 
     private struct Key: Equatable {
         var settings: [String: JSON]
-        var tab, group, favourites, query, graphicsView: String
+        var tab, group, favourites, query: String
         var facts: SettingsFacts
     }
 
     private var simple: Bool { page.simple == true }
+    private var view: String { store.setting("settings_view")?.string == "advanced" ? "advanced" : "simple" }
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         PageScroll("Settings", subtitle: "Every change is saved at once; the game reads them when it starts.") {
             SearchField(prompt: "Search all settings", text: $query)
+            HStack {
+                Segmented(items: [("simple", "Simple"), ("advanced", "Advanced")], selection: view) { store.set("settings_view", $0) }
+                Spacer(minLength: 0)
+            }
             if !searching {
                 UnderlineTabs(items: [("favourites", "Favourite settings")] + page.tabs.map { ($0.id, plainKey($0.label)) }, selection: Binding(get: { page.tab }, set: { tab = $0; group = "" }))
                 if page.tab != "favourites", !simple, page.groups.count > 1 {
-                    let short = page.tab == "graphics" ? [SettingsSchema.Named(id: "simple", label: String(localized: "Simple"))] : []
-                    SettingsGroups(groups: short + page.groups, selection: page.group) {
-                        if $0 == "simple" { graphicsView = $0 } else { group = $0 }
-                    }
+                    SettingsGroups(groups: page.groups, selection: page.group) { group = $0 }
                 }
                 if page.tab == "graphics", simple || page.group == "quality" { Card { AutoSetupBlock() } }
             }
@@ -42,9 +43,12 @@ struct SettingsPage: View {
             }
         }
         .task { facts = await SettingsFacts.read() }
-        .onChange(of: Key(settings: store.snapshot.settings, tab: tab, group: group, favourites: favourites, query: query, graphicsView: graphicsView, facts: facts), initial: true) { _, k in
+        .onChange(of: Key(settings: store.snapshot.settings, tab: tab, group: group, favourites: favourites, query: query, facts: facts), initial: true) { _, k in
             var view: [String: Any] = ["tab": k.tab, "group": k.group, "query": k.query, "favourites": k.favourites]
-            if k.graphicsView != "advanced" { view["levels"] = SettingsSchema.shared.levels(k.settings["graphics"]?.string ?? "") }
+            view["levels"] = SettingsSchema.shared.levels(k.settings["graphics"]?.string ?? "")
+            if k.settings["settings_view"]?.string != "advanced" {
+                view["defaults"] = SettingsSchema.shared.defaults
+            }
             page = SettingsSchema.shared.page(k.settings, facts.env(store), view)
         }
     }
@@ -60,10 +64,10 @@ struct SettingsPage: View {
             }
             ForEach(page.rows) { row in
                 VStack(alignment: .leading, spacing: 2) {
-                    if named { Text(verbatim: row.path).font(.inter(11.5)).foregroundStyle(Theme.muted) }
+                    if named { Text(verbatim: row.advanced == true ? "\(row.path) · \(String(localized: "Advanced"))" : row.path).font(.inter(11.5)).foregroundStyle(Theme.muted) }
                     HStack(spacing: 8) {
                         SettingRow(row: row)
-                        if row.control, !simple { star(row) }
+                        if row.control, row.steps == nil, !(simple && page.tab == "graphics") { star(row) }
                     }
                 }
             }
@@ -73,9 +77,11 @@ struct SettingsPage: View {
 
     private var advanced: some View {
         HStack(spacing: 12) {
-            Text("Every single setting, for fine tuning").font(.inter(12.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            Group {
+                if let n = page.changed, n > 0 { Text(verbatim: tr("Advanced settings changed: {n}", ["n": "\(n)"])) } else { Text("Every single setting, for fine tuning") }
+            }.font(.inter(12.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button { graphicsView = "advanced" } label: { Label("Advanced graphics", systemImage: "slider.horizontal.3") }.buttonStyle(.secondary)
+            Button { store.set("settings_view", "advanced") } label: { Label("Advanced settings", systemImage: "slider.horizontal.3") }.buttonStyle(.secondary)
         }
     }
 

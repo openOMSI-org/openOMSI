@@ -79,6 +79,11 @@ impl DrawnCar {
 }
 
 impl Route {
+    /// Still on the way from wherever the bus was to the trip's route, not yet on that.
+    fn led_there(&self) -> bool {
+        !self.joined || (self.left == 0 && self.progress < self.way)
+    }
+
     /// Where in `original_lanes` the bus is, or where it left them.
     fn trip_at(&self) -> usize {
         match self.progress.checked_sub(self.way) {
@@ -97,20 +102,23 @@ impl Route {
                 (d < 6.0 && angle_diff(f.heading, h).abs() < 45.0).then_some((l, s))
             })
             .collect();
-        if near.is_empty() {
-            return false;
-        }
         let trip = &self.original_lanes;
         let from = self.left.saturating_sub(3);
+        let here = |k: usize| Some((k, near.iter().find(|n| n.0 == trip[k])?.1));
+        if !(from..trip.len().min(from + 1500)).any(|k| here(k).is_some()) {
+            return false;
+        }
         let stop = f.stops.first().and_then(|st| {
             let ahead = &trip[..trip.len().min(from + 1500)];
             stop_on_route(net, ahead, from, st.position, |_, _| true)
         });
         let to = stop.map_or(self.join, |(k, _)| k + 1).min(trip.len());
-        let found = (from..to).find_map(|k| {
-            let (_, s) = near.iter().find(|n| n.0 == trip[k])?;
-            Some((k, *s))
-        });
+        // (a duty may begin well along its trip: what lies before its first stop is not driven)
+        let found = if self.led_there() {
+            (from..to).rev().find_map(here)
+        } else {
+            (from..to).find_map(here)
+        };
         let Some((k, s)) = found else { return false };
         self.lanes = trip[k..].to_vec();
         (self.way, self.join, self.left) = (0, k, k);
@@ -241,8 +249,7 @@ impl Navigator {
                 r.off_for = 0.0;
             }
             // (in a bay, or a few metres past the stop the duty still waits at)
-            None if r.on_route
-                && r.joined
+            None if r.joined
                 && f.stops.first().is_some_and(|st| {
                     (st.position - f.bus).truncate().length() <= omsi_sim::timetable_run::LEFT_STOP
                 }) =>
@@ -288,18 +295,13 @@ impl Navigator {
             (None, _) => after,
         };
         let (lo, hi) = match keep {
-            Some((_, k)) if r.joined => (base, (k + 1).min(base + WINDOW)),
+            Some((_, k)) if !r.led_there() => (base, (k + 1).min(base + WINDOW)),
             Some((_, k)) => ((k + 1).saturating_sub(WINDOW).max(base), k + 1),
             None => (base, (base + 120).min(trip.len())),
         };
         // (from the depot to the first stop may be a long way; back onto the route is not)
-        let way = way_back(
-            net,
-            f.bus,
-            f.heading,
-            &trip[lo..hi],
-            if r.joined { 6000.0 } else { 30_000.0 },
-        );
+        let max = if r.led_there() { 30_000.0 } else { 6000.0 };
+        let way = way_back(net, f.bus, f.heading, &trip[lo..hi], max);
         if way.is_none() && omsi_cfg::flags::OMSI_DEBUG_NAV.is_set() {
             let info: Vec<_> = trip[lo..hi]
                 .iter()
@@ -321,7 +323,6 @@ impl Navigator {
         // the route's own lanes before a stop may be cut off from the road network (the
         // map links nothing into the start of line 31's trip at Maulbeerallee): then a
         // road past the stop running the route's way, else the route just after the stop
-        let max = if r.joined { 6000.0 } else { 30_000.0 };
         let way = way.map(|(p, j)| (p, lo + j)).or_else(|| {
             let k = keep.filter(|k| k.0 == 0)?.1;
             let st = f.stops.first()?;

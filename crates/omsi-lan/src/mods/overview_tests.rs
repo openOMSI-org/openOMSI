@@ -3,6 +3,25 @@
 use super::*;
 
 #[test]
+fn a_listed_bus_is_told_from_vehicles_on() {
+    let list = [
+        "MAN_SD200",
+        "MAN_NL202/a.bus",
+        "vehicles\\MAN_SD200",
+        "Vehicles/B/b.bus",
+        "../x",
+        "C:/x.bus",
+    ]
+    .map(String::from);
+    let told = [
+        "Vehicles/MAN_SD200",
+        "Vehicles/MAN_NL202/a.bus",
+        "Vehicles/B/b.bus",
+    ];
+    assert_eq!(listed_vehicles(&list), told);
+}
+
+#[test]
 fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
     let _turn = vehicles::TEST_LOCK
         .lock()
@@ -19,7 +38,7 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
     write("maps/OverviewMap/openomsi-share.txt", "share = yes\n");
     write(
         "maps/OverviewMap/tile_0_0.map",
-        "[object]\n0\nSceneryobjects\\OvFree\\a.sco\n[object]\n0\nSceneryobjects\\OvSilent\\b.sco\n",
+        "[object]\n0\nSceneryobjects\\OvFree\\a.sco\n[object]\n0\nSceneryobjects\\OvSilent\\b.sco\n[sound]\n..\\..\\Sounds\\OvSound\\beep.wav\n",
     );
     write(
         "maps/OverviewMap/ailists.cfg",
@@ -35,7 +54,15 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
         "Sceneryobjects/OvSilent/openomsi-share.txt",
         "link = https://example.org/b\n",
     );
+    write("Sounds/OvSound/beep.wav", "RIFF");
+    write("Vehicles/OvGuest/g.bus", "[friendlyname]\ng\nh\n");
     write("Vehicles/OvCar/c.bus", "[friendlyname]\nc\nd\n");
+    write(
+        "Vehicles/OvHorn/h.bus",
+        "[friendlyname]\nh\ni\nj\n[model]\nmodel.cfg\n[sound]\n..\\..\\Sounds\\OvHorn\\horn.cfg\n",
+    );
+    write("Vehicles/OvHorn/model.cfg", "");
+    write("Sounds/OvHorn/horn.cfg", "");
     omsi_cfg::add_content_root(content.clone());
 
     let source = ModSource {
@@ -45,12 +72,13 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
         ..Default::default()
     };
     open(&source);
+    set_vehicles_for_test(vec!["Vehicles\\OvCar\\c.bus".into(), "OvHorn".into()]);
     driven([("Vehicles\\OvBus\\x.bus", "v1-none"), ("", "")].into_iter());
     let told = || {
         let t0 = Instant::now();
         loop {
             let m = answer();
-            if m.ready || t0.elapsed() > Duration::from_secs(20) {
+            if (m.ready && m.hashes_ready == Some(true)) || t0.elapsed() > Duration::from_secs(20) {
                 return m;
             }
             std::thread::sleep(Duration::from_millis(5));
@@ -62,14 +90,37 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
     let _word = guard::needs_word_for_test();
     passes_on(&collect(&source, false).0);
     let m = told();
-    assert!(m.ready && !m.sharing && !m.map.share);
+    assert!(m.ready && m.hashes_ready == Some(true) && !m.sharing && !m.map.share);
     assert_eq!(m.map.path, map);
+    assert!(omsi_net::ws::is_folder_hash(&m.map.hash));
     assert!(m.parts.iter().chain(&m.traffic).all(|x| !x.share));
+    let expected_free_hash =
+        omsi_net::ws::folder_hash("Sceneryobjects/OvFree", |_, _, _| None, |_, _, _, _| {})
+            .unwrap();
+    assert_eq!(
+        find(&m.parts, "Sceneryobjects/OvFree").hash,
+        expected_free_hash
+    );
+    let sound = find(&m.sounds, "Sounds/OvSound");
+    assert!(!sound.share && omsi_net::ws::is_folder_hash(&sound.hash));
+    let server_car = find(&m.vehicles, "Vehicles/OvCar/c.bus");
+    assert!(!server_car.share && omsi_net::ws::is_folder_hash(&server_car.hash));
+    // (a folder alone in the list, and what its bus uses elsewhere, which no player asked for yet)
+    let folder = find(&m.vehicles, "Vehicles/OvHorn");
+    assert!(omsi_net::ws::is_folder_hash(&folder.hash));
+    let horn = find(&m.sounds, "Sounds/OvHorn");
+    assert!(omsi_net::ws::is_folder_hash(&horn.hash));
+    assert!(!m.traffic.iter().any(|t| t.path == "Vehicles/OvHorn"));
     let bus = SessionMod {
         path: "Vehicles/OvBus/x.bus".into(),
         ..Default::default()
     };
     assert_eq!(m.buses, [bus]);
+
+    // (somebody joins with another bus once all was compared)
+    driven([("Vehicles/OvGuest/g.bus", "v1-none")].into_iter());
+    let joined = told();
+    assert!(omsi_net::ws::is_folder_hash(&joined.buses[0].hash));
 
     // agreed: what its author allows, and only that
     let _travel = upload::let_buses_travel();

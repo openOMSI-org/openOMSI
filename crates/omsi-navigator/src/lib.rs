@@ -966,7 +966,7 @@ impl Navigator {
             // a partial route grew while the driver was off it: keep the way back
             return;
         }
-        if r.provisional && lanes.is_empty() {
+        if same_trip && r.provisional && lanes.is_empty() {
             return;
         }
         r.provisional = false;

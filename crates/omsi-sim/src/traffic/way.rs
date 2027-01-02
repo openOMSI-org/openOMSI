@@ -114,7 +114,7 @@ fn way_search(
     let mut parent: HashMap<usize, usize> = HashMap::new();
     let mut lateral: hashbrown::HashSet<usize> = hashbrown::HashSet::new();
     let mut heap = BinaryHeap::new();
-    let limit = max_cost / 8.0;
+    let limit = max_cost / 8.0 * if along { OFF_LINE } else { 1.0 };
     let drive = |lane: usize| {
         let off_line = along && !targets.contains_key(&lane);
         lane_time(&net.lanes[lane]) * if off_line { OFF_LINE } else { 1.0 }

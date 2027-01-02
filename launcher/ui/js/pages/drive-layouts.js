@@ -4,6 +4,7 @@ import { t } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { Button, Select, Dialog, Notice, Spinner } from '../ui.js';
 import { choose, curBus, curTour, mapName, pickedTrip, weatherName, realTime, realDate, askJoined, noServerBus, depotBusOf, selectableVehicles, canPreviewBus } from '../data.js';
+import { MissingServerBuses } from '../session-mods.js';
 import { BusPreview } from '../preview.js';
 import { RouteMap } from '../routemap.js';
 import { BusList, BusOptions, withoutMaker } from './bus-list.js';
@@ -107,7 +108,7 @@ function BusThumb({ compact }) {
         ${!(compact && v) && buttons}
       </div>
       ${depotBusOf() && html`<div class="row small depot-tag"><${Icon} name="garage" size=${16} /><span class="ellipsis">${t('Your bus: {name}', { name: `${depotBusOf().name} (${depotBusOf().plate})` })}</span></div>`}
-      ${noServerBus() && html`<${Notice} kind="danger">${t('The server offers none of the vehicles installed here')}</${Notice}>`}
+      ${noServerBus() && html`<${Notice} kind="danger"><div class="stack missing-buses"><span>${t('The server offers none of the vehicles installed here')}</span><${MissingServerBuses} server=${c.lan_server} /></div></${Notice}>`}
       ${v && html`<div class="row livery">
         <div class="grow"><${Select} raw value=${c.paint} options=${paints} onChange=${(paint) => choose({ paint })} /></div>
         <${Button} icon="left" title="Preview previous livery" disabled=${paints.length < 2} onClick=${() => step(-1)} />

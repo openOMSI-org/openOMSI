@@ -14,12 +14,13 @@ const load = (group) => {
 };
 const project = readFileSync(new URL('../../apple/project.yml', import.meta.url), 'utf8');
 const native = load('settings')('nativeSettings');
+const ADVANCED = { settings_view: 'advanced' };
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const ios = { platform: 'ios', store: true, languages: [{ code: 'fr', name: 'Français' }] };
 const mac = { platform: 'macos', store: false, languages: [{ code: 'fr', name: 'Français' }] };
 const page = (settings, env, view = {}) => plain(native.page(settings, env, view));
-const everything = (settings, env) => page(settings, env).tabs.flatMap((tab) => {
+const everything = (given, env, settings = { ...given, ...ADVANCED }) => page(settings, env).tabs.flatMap((tab) => {
   const first = page(settings, env, { tab: tab.id });
   return first.groups.flatMap((group) => page(settings, env, { tab: tab.id, group: group.id }).rows);
 });
@@ -78,17 +79,21 @@ test('search and favourites', () => {
   assert.ok(!page({}, ios, { tab: 'favourites', favourites: native.star(kept, 'sound:doppler') }).rows.some((row) => row.key === 'doppler'));
 });
 
-test('the short Graphics page, its levels and every setting behind it', () => {
+test('the simple Graphics page, and every level in the advanced view', () => {
   const step = (name, settings) => ({ name, settings });
   const levels = [
     { id: 'shadows', label: 'Sun shadows', help: 'How sharp', also: {}, steps: [step('Off', { shadows: false }), step('High', { shadows: true, shadow_size: 4096 })] },
     { id: 'scenery', label: 'Scenery detail', help: 'How many', also: { max_obj_dist: ['900'] }, steps: [step('Medium', { max_obj_dist: 'auto' }), step('Very high', { max_obj_dist: '1500' })] },
   ];
   const short = (settings, env = mac, view = {}) => page(settings, env, { tab: 'graphics', levels, ...view });
-  const level = (settings, id) => short(settings).rows.find((row) => row.id === `graphics:level:${id}`);
+  const all = (settings) => page({ ...settings, ...ADVANCED }, mac, { tab: 'graphics', group: 'levels', levels });
+  const level = (settings, id) => all(settings).rows.find((row) => row.id === `graphics:level:${id}`);
   const high = { graphics: 'enhanced', shadows: true, shadow_size: 4096, max_obj_dist: '900' };
   const { rows, simple } = short(high);
-  assert.ok(simple && rows.length > 10 && rows.length < 30);
+  assert.ok(simple && rows.length > 8 && rows.length <= 16, String(rows.length));
+  assert.deepEqual(rows.filter((row) => row.steps).map((row) => row.id), ['graphics:level:shadows']);
+  assert.deepEqual(all(high).rows.map((row) => row.id), ['graphics:level:shadows', 'graphics:level:scenery']);
+  assert.ok(all(high).groups.some((group) => group.id === 'levels') && !page(ADVANCED, mac, { tab: 'graphics' }).groups.some((group) => group.id === 'levels'));
   assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, 'an id twice');
   assert.deepEqual(rows.filter((row) => row.type === 'section').map((row) => row.label), ['Quality and presets', 'Screen and output', 'Scene detail']);
   for (const row of rows.filter((row) => row.control && !row.steps)) assert.equal(page(high, mac, { keys: [row.key] }).rows[0]?.index ?? row.index, row.index, row.id);
@@ -99,7 +104,34 @@ test('the short Graphics page, its levels and every setting behind it', () => {
   assert.deepEqual([own.value, own.options.at(-1)], ['', ['', 'Custom']]);
   assert.ok(level({ ...high, max_obj_dist: '1500' }, 'scenery').warn && !level(high, 'scenery').warn);
   assert.ok(!short(high, ios).rows.some((row) => row.key === 'vsync' || row.key === 'fullscreen'));
-  assert.ok(!page(high, mac, { tab: 'graphics' }).simple && !short(high, mac, { query: 'shadow' }).simple && !short(high, mac, { tab: 'sound' }).simple);
+  assert.ok(!short({ ...high, ...ADVANCED }).simple && !short(high, mac, { query: 'shadow' }).simple);
+});
+
+test('the simple view has the essentials under their headings, and the search has everything', () => {
+  for (const tab of ['driving', 'camera', 'sound', 'gameplay', 'general']) {
+    const { rows, simple } = page({}, mac, { tab });
+    const all = everything({}, mac).filter((row) => row.control && row.id.startsWith(tab + ':'));
+    const kept = rows.filter((row) => row.control);
+    assert.ok(simple && kept.length > 3 && kept.length <= 20 && kept.length < all.length, `${tab}: ${kept.length} of ${all.length}`);
+    assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, 'an id twice');
+    assert.ok(rows.every((row, i) => row.type !== 'section' || rows[i + 1]?.control), `${tab}: a heading without rows`);
+  }
+  const find = (query, settings = {}) => page(settings, mac, { query }).rows;
+  assert.equal(find('tyre dust').find((row) => row.key === 'tyre_dust').advanced, true);
+  assert.equal(find('exact fare').find((row) => row.key === 'exact_fare').advanced, false);
+  assert.equal(find('anti-aliasing').find((row) => row.key === 'msaa').advanced, true);
+  assert.ok(find('tyre dust', ADVANCED).every((row) => !row.advanced));
+});
+
+test('the simple view counts the advanced settings that were changed', () => {
+  const defaults = { doppler: true, vol_traction: 1, volume: 1 };
+  const changed = (settings, view = {}) => page({ ...defaults, ...settings }, mac, { tab: 'sound', defaults, ...view }).changed;
+  assert.equal(changed({}), 0);
+  assert.equal(changed({ vol_traction: '1' }), 0);
+  assert.equal(changed({ doppler: false, vol_traction: 0.5 }), 2);
+  assert.equal(changed({ volume: 0.5 }), 0, 'volume is on the page itself');
+  assert.equal(changed({ doppler: false, ...ADVANCED }), 0);
+  assert.equal(changed({ doppler: false }, { defaults: undefined }), 0);
 });
 
 test('names of changed settings', () => {

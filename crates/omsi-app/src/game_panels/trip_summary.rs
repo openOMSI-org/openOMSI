@@ -133,7 +133,7 @@ impl App {
 }
 
 /// The text on the system's clipboard; false when there is none to be had.
-fn to_clipboard(text: &str) -> bool {
+pub(crate) fn to_clipboard(text: &str) -> bool {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         thread_local! {

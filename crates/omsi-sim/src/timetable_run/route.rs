@@ -314,7 +314,8 @@ pub fn bridge_gaps(net: &Network, lanes: &[usize]) -> (Vec<usize>, Vec<usize>) {
 
 /// A route on the whole map with its holes closed through the network, for the navigator. Lanes
 /// named by mistake (the opposite side of the street, a piece of road far away) are passed over,
-/// each metre of them counted twice so that the route keeps what the map asks for.
+/// each metre of them counted twice so that the route keeps what the map asks for. A lane no
+/// road leads to stays where the jump to it is short.
 pub fn without_holes(net: &Network, lanes: &[usize]) -> Vec<usize> {
     const REACH: usize = 40;
     let length = |ls: &[usize]| {
@@ -338,23 +339,25 @@ pub fn without_holes(net: &Network, lanes: &[usize]) -> Vec<usize> {
             .collect();
         let least = |&(passed, m): &(f64, usize)| passed + far(net.lanes[lanes[m]].start());
         on.sort_by(|x, y| least(x).total_cmp(&least(y)));
-        let mut best: Option<(f64, usize, Vec<usize>)> = None;
+        let beside = net.lanes[a].next.iter().find(|&&n| net.parallel(n, b));
+        let mut best = match beside {
+            Some(&n) => (0.0, i, vec![n]),
+            None => (far(net.lanes[b].start()) * 4.0 + 20.0, i, Vec::new()),
+        };
         for c in &on {
-            if best.as_ref().is_some_and(|b| least(c) >= b.0) {
+            if least(c) >= best.0 {
                 break;
             }
-            let max = far(net.lanes[lanes[c.1]].start()) * 2.5 + 60.0;
+            let max = (far(net.lanes[lanes[c.1]].start()) * 2.5 + 60.0).min(best.0 - c.0);
             if let Some(way) = way_between(net, a, lanes[c.1], max as f32) {
                 let cost = c.0 + length(&way);
-                if best.as_ref().is_none_or(|b| cost < b.0) {
-                    best = Some((cost, c.1, way));
+                if cost < best.0 {
+                    best = (cost, c.1, way);
                 }
             }
         }
-        if let Some((_, m, way)) = best {
-            out.extend(way);
-            i = m;
-        }
+        out.extend(best.2);
+        i = best.1;
         out.push(lanes[i]);
         i += 1;
     }
@@ -526,6 +529,21 @@ mod tests {
             &[(0, 3), (3, 2), (0, 4), (4, 1), (1, 5), (5, 2)],
         );
         assert_eq!(without_holes(&n, &[0, 1, 2]), [0, 3, 2]);
+    }
+
+    #[test]
+    fn a_bus_station_no_road_is_linked_into_stays_on_the_route() {
+        let n = net(
+            vec![
+                road((0.0, 0.0), (0.0, 100.0)),
+                road((5.0, 105.0), (60.0, 105.0)),
+                road((60.0, 105.0), (60.0, 160.0)),
+                road((0.0, 180.0), (0.0, 300.0)),
+                road((0.0, 100.0), (0.0, 180.0)),
+            ],
+            &[(0, 4), (4, 3), (1, 2)],
+        );
+        assert_eq!(without_holes(&n, &[0, 1, 2, 3]), [0, 1, 2, 3]);
     }
 
     #[test]
