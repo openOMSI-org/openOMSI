@@ -431,6 +431,7 @@ impl VehicleInstance {
                 textual += 1;
             }
         }
+        self.leave_ai_orders();
         // Text images are per instance. An unchanged string still needs an upload when
         // a snapshot is applied to a vehicle whose previous images were already synced.
         for t in &mut self.text_textures {

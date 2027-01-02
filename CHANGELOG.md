@@ -1095,6 +1095,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   bell and everything else near you jumped to and fro, most of all with 3D sound on headphones (#5811).
 - Phones and small render scales: handrails and other shining parts are no longer hidden behind the door panels from the
   driver's seat (#5834).
+- After you take over an AI bus its indicators, lights, wipers and doors follow your switches (#5830).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
