@@ -208,6 +208,19 @@ mod tests {
     }
 
     #[test]
+    fn a_card_is_drawn_anew_on_the_next_map() {
+        let (mut panels, mut ui) = (PluginPanels::default(), UiState::default());
+        panels.enter_scene(1);
+        shown(&mut panels, &mut ui, 1, "card", "{}", Vec2::ZERO);
+        let texture = |p: &mut PluginPanels| &mut p.cards.values_mut().next().unwrap().tex;
+        *texture(&mut panels) = Some((1312, 200, 100));
+        panels.enter_scene(1);
+        assert!(texture(&mut panels).is_some());
+        panels.enter_scene(2);
+        assert!(texture(&mut panels).is_none());
+    }
+
+    #[test]
     fn a_grabbing_panel_takes_a_click_without_the_mouse() {
         let (mut panels, mut ui) = (
             PluginPanels {
