@@ -7,6 +7,7 @@ export const STEAM = "https://steamcommunity.com/openid/login";
 const NS = "http://specs.openid.net/auth/2.0";
 const ANY = NS + "/identifier_select";
 const FRESH_MS = 30 * 60 * 1000;
+const FIELDS = ["ns", "mode", "op_endpoint", "claimed_id", "identity", "return_to", "response_nonce", "assoc_handle", "signed", "sig"];
 const SIGNED = ["op_endpoint", "claimed_id", "identity", "return_to", "response_nonce", "assoc_handle"];
 
 export function signInAddress(returnTo) {
@@ -34,7 +35,9 @@ export async function steamIdOf(query, returnTo, now, ask = fetch) {
   // (it starts with its date; the book remembers it for longer than it is taken here)
   if (!(Math.abs(now - Date.parse((one("response_nonce") ?? "").slice(0, 20))) < FRESH_MS)) return null;
   if (!SIGNED.every((k) => signed.includes(k))) return null;
-  const body = new URLSearchParams([...query].filter(([k]) => k.startsWith("openid.")));
+  // (only the fields read here: Steam must judge the same ones)
+  if (FIELDS.some((k) => one(k) === null)) return null;
+  const body = new URLSearchParams(FIELDS.map((k) => ["openid." + k, one(k)]));
   body.set("openid.mode", "check_authentication");
   const answer = await ask(STEAM, { method: "POST", body, redirect: "manual", signal: AbortSignal.timeout(10000) });
   if (answer.status !== 200) return null;

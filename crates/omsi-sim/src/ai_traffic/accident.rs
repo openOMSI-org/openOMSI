@@ -126,6 +126,9 @@ pub struct HazardWatch {
     since_both: Option<f32>,
 }
 
+/// A long train, and what it and the car drive while the message is on its way.
+const HIT_REACH: f64 = 300.0;
+
 /// Longer than an indicator's dark phase (about half a second in the stock scripts).
 pub const HAZARD_HOLD: f32 = 1.5;
 
@@ -451,6 +454,14 @@ impl TrafficSim {
             _ => {}
         }
         None
+    }
+
+    /// Host: whether the car of `hit` is near enough to a player at `from` to have been hit.
+    pub fn hit_within_reach(&self, hit: &DynamicImpact, from: DVec3) -> bool {
+        u64::try_from(-2 - hit.obstacle_id)
+            .ok()
+            .and_then(|id| self.car_pose(id))
+            .is_some_and(|(at, _)| (at - from).truncate().length() <= HIT_REACH)
     }
 
     /// Host: a message of client `player`'s, and the answer to send it. A hit names the car

@@ -88,7 +88,7 @@ impl App {
                 self.close_game_menu();
                 self.set_clock_for(&d);
                 if !d.bus.is_empty() && self.args.depot.as_deref() != Some(&d.bus) {
-                    self.take_depot_bus(&d.bus);
+                    self.take_depot_bus(&d.bus, true);
                 }
                 self.menus.game_panels.company.next = Some((d, DATE_SETTLES));
             }

@@ -6,14 +6,16 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
-/// The longest request head read (the headers a browser and a proxy send fit well).
-pub(crate) const HEAD_MAX: usize = 8192;
+/// The longest request head read (a browser's with long cookies and a proxy's lines fit well).
+pub(crate) const HEAD_MAX: usize = 16 * 1024;
+pub(crate) const HEAD_TOO_LONG: &str = "431 Request Header Fields Too Large";
 /// How long a request's head and body may take to come in, all of it (a byte at a time
 /// would otherwise keep a place for hours).
 pub(crate) const REQUEST_TIME: Duration = Duration::from_secs(10);
 
-fn head_complete(b: &[u8]) -> bool {
-    b.windows(4).any(|w| w == b"\r\n\r\n")
+/// Where a request's head ends and its body begins, once the whole head is there.
+pub(crate) fn head_end(b: &[u8]) -> Option<usize> {
+    b.windows(4).position(|w| w == b"\r\n\r\n").map(|i| i + 4)
 }
 
 /// Each read waits only for what is left until `deadline`; false once it has passed.
@@ -30,7 +32,7 @@ pub(crate) fn peek_head(s: &TcpStream, deadline: Instant) -> Vec<u8> {
     let mut seen = 0;
     loop {
         let n = s.peek(&mut buf).unwrap_or(0);
-        if n == 0 || head_complete(&buf[..n]) || n >= HEAD_MAX || !wait_until(s, deadline) {
+        if n == 0 || head_end(&buf[..n]).is_some() || n >= HEAD_MAX || !wait_until(s, deadline) {
             buf.truncate(n);
             return buf;
         }
@@ -51,11 +53,11 @@ pub(crate) fn read_head(
 ) -> Result<(), &'static str> {
     let mut buf = [0u8; 1024];
     loop {
-        if head_complete(request) {
+        if head_end(request).is_some() {
             return Ok(());
         }
         if request.len() >= HEAD_MAX {
-            return Err("431 Request Header Fields Too Large");
+            return Err(HEAD_TOO_LONG);
         }
         if !wait_until(s, deadline) {
             return Err("408 Request Timeout");
@@ -130,6 +132,19 @@ pub(crate) fn last_header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
                 .map(|(_, v)| v.trim())
         })
         .last()
+}
+
+/// Whether a request came through a tunnel or a proxy, which says for whom it asks.
+pub(crate) fn forwarded(head: &str) -> bool {
+    [
+        "cf-connecting-ip",
+        "cf-ray",
+        "x-forwarded-for",
+        "forwarded",
+        "x-real-ip",
+    ]
+    .iter()
+    .any(|h| header(head, h).is_some())
 }
 
 #[cfg(test)]

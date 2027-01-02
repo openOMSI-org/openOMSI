@@ -945,6 +945,71 @@ fn a_sleeping_particle_object_catches_a_short_pulse() {
     assert!(flying() > 0, "three frames at 200 a second");
 }
 
+#[test]
+fn fireworks_switched_off_stay_asleep_and_other_particles_go_on() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "global.cfg",
+        "[name]\nRockets and a chimney\n[map]\n0\n0\ntile_0_0.map\n",
+    );
+    let emitter = "[particle_emitter]\n0\n0\n0\n0\n0\n1\n--PS_livetime--\n5\n0\n";
+    fixture.write(
+        "rockets.sco",
+        &format!(
+            "[mesh]\nbox.x\n{emitter}--PS_freq--\n50\n0\n{emitter}--PS_emissive--\n--PS_instExplosion_partcount--\n5\n0\n[PS_attachTo]\n0\n1\n0\n"
+        ),
+    );
+    fixture.write(
+        "chimney.sco",
+        &format!("[mesh]\nbox.x\n{emitter}--PS_freq--\n50\n0\n"),
+    );
+    fixture.write(
+        "box.x",
+        &strip_with_surface(&[(0.0, 0.1), (2.0, 0.1)], "kopfstein.bmp"),
+    );
+    fixture.write(
+        "tile_0_0.map",
+        "[version]\n14\n[object]\n0\nrockets.sco\n1\n100\n100\n0\n0\n0\n0\n0\n\n[object]\n0\nchimney.sco\n2\n100\n100\n0\n0\n0\n0\n0\n\n",
+    );
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    world.prepare_tiles(&[(0, 0, fixture.0.join("tile_0_0.map"))]);
+    let pos = {
+        let asleep = world.particle_sleepers.lock();
+        let kinds: Vec<(i64, bool)> = asleep
+            .iter()
+            .map(|(_, o)| (o.map_id, o.fireworks))
+            .collect();
+        assert_eq!(kinds, vec![(1, true), (2, false)]);
+        asleep[0].1.pos
+    };
+    let out = omsi_sim::scenery::SceneryOutputs::default();
+    let frames = |mode: Fireworks| -> Vec<i64> {
+        world.set_fireworks(mode);
+        for _ in 0..4 {
+            world.update_particles(0.02, pos, &out);
+        }
+        let awake = world.particle_objects.lock();
+        let mut ids: Vec<i64> = awake.values().flatten().map(|o| o.map_id).collect();
+        ids.sort_unstable();
+        ids
+    };
+    assert_eq!(frames(Fireworks::Off), vec![2]);
+    assert_eq!(frames(Fireworks::All), vec![1, 2]);
+    let live = || {
+        world
+            .fireworks_live
+            .load(std::sync::atomic::Ordering::Relaxed)
+    };
+    assert!(live() > 0);
+    world.update_particles(0.02, pos + DVec3::new(2000.0, 0.0, 0.0), &out);
+    assert_eq!(live(), 0, "the sparks left behind are gone");
+    assert_eq!(frames(Fireworks::All), vec![1, 2]);
+    assert_eq!(frames(Fireworks::Off), vec![2]);
+    let asleep = world.particle_sleepers.lock();
+    assert_eq!(asleep.len(), 1);
+    assert_eq!(asleep[0].1.set.live(), 0);
+}
+
 /// A bridge deck high over the ground under it (London Bridge over the Thames) is
 /// draped by its `[crossing_heightdeformation]` as one lying on the ground is: Omsi.exe
 /// does it in the object's own frame, wherever the map puts the object (#961).

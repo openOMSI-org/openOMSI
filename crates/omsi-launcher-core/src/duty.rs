@@ -195,10 +195,20 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         }
         return Ok(a);
     }
+    let joins = d.lan.as_deref().is_some_and(|l| l.starts_with("join:"));
+    // (the map of a session joined is the host's text; without one the game takes the host's
+    // from its welcome)
+    let (map, bus) = if joins {
+        let own = |name: &str, folder| omsi_cfg::name_from_elsewhere(name, folder);
+        (own(&d.map, "maps"), own(&d.bus, "Vehicles"))
+    } else {
+        (Some(d.map.clone()), Some(d.bus.clone()))
+    };
     let mut a = start;
+    if let Some(map) = map {
+        a.extend(["--map".into(), map]);
+    }
     a.extend([
-        "--map".into(),
-        d.map.clone(),
         "--time".into(),
         if d.time.trim().is_empty() {
             "09:00".into()
@@ -206,8 +216,8 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
             d.time.trim().to_string()
         },
     ]);
-    if !d.bus.trim().is_empty() || !d.on_foot.unwrap_or(false) {
-        a.extend(["--bus".into(), d.bus.clone()]);
+    if let Some(bus) = bus.filter(|b| !b.trim().is_empty() || !d.on_foot.unwrap_or(false)) {
+        a.extend(["--bus".into(), bus]);
     }
     if let Some(p) = d.paint.as_deref().filter(|p| !p.trim().is_empty()) {
         a.extend(["--paint".into(), p.trim().to_string()]);
@@ -465,6 +475,41 @@ mod tests {
             !args(&none).iter().any(|x| x == "--shift"),
             "no bus of the depot's"
         );
+    }
+
+    #[test]
+    fn a_session_joined_gives_the_game_files_of_the_content_folder() {
+        let args = |map: &str, bus: &str, lan: &str| {
+            let d = Duty {
+                map: map.into(),
+                bus: bus.into(),
+                lan: Some(lan.into()),
+                ..Default::default()
+            };
+            let a = duty_args_with_settings(&d, Path::new("root"), &json!({})).unwrap();
+            let after = |x: &str| a.iter().skip_while(|y| *y != x).nth(1).cloned();
+            (after("--map"), after("--bus"))
+        };
+        let some = |x: &str| Some(x.to_string());
+        for (given, map) in [
+            (
+                "Maps/Bad Hügelsdorf (V2)/Global.cfg",
+                some("Maps/Bad Hügelsdorf (V2)/Global.cfg"),
+            ),
+            ("maps\\Linie 5\\global.cfg", some("maps/Linie 5/global.cfg")),
+            (
+                "//host/share/../../maps/Grundorf/global.cfg",
+                some("maps/Grundorf/global.cfg"),
+            ),
+            ("//host/share/maps/../global.cfg", None),
+        ] {
+            let bus = "Vehicles/MAN SD200/SD 80.bus";
+            assert_eq!(args(given, bus, "join:1.2.3.4"), (map, some(bus)));
+        }
+        let (map, bus) = ("maps/a/global.cfg", "//host/share/x.bus");
+        assert_eq!(args(map, bus, "join:"), (some(map), None));
+        let whole = "/games/OMSI 2/maps/a/global.cfg";
+        assert_eq!(args(whole, bus, "host"), (some(whole), some(bus)));
     }
 
     #[test]

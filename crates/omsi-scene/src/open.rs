@@ -29,6 +29,20 @@ impl<T: Clone> OnceByKey<T> {
     }
 }
 
+/// Where the sun is over a map: its time zone, place and summer time.
+pub fn sun_place(map_dir: &Path) -> omsi_sim::daylight::SunPlace {
+    let mut place = omsi_sim::daylight::SunPlace::default();
+    if let Ok(tz) = omsi_map::TimeZone::load(&omsi_cfg::resolve_path(map_dir, "timezone.txt")) {
+        place.locate(tz.offset_hours as f64, tz.lat_lon());
+        place.dst = tz
+            .dst
+            .iter()
+            .map(|d| (d.start, d.end, d.params[0], d.params[1], d.params[2]))
+            .collect();
+    }
+    place
+}
+
 impl World {
     pub fn open(root: &Path, global_cfg: &Path, date: i32) -> Result<World> {
         let world = World::open_as(root, global_cfg, date, true)?;
@@ -75,24 +89,14 @@ impl World {
                 "plain map"
             }
         );
-        // where the sun is: the map's time zone, place and summer time
-        let tz_path = omsi_cfg::resolve_path(&map_dir, "timezone.txt");
-        let mut place = omsi_sim::daylight::SunPlace::default();
-        if let Ok(tz) = omsi_map::TimeZone::load(&tz_path) {
-            place.locate(tz.offset_hours as f64, tz.lat_lon());
-            place.dst = tz
-                .dst
-                .iter()
-                .map(|d| (d.start, d.end, d.params[0], d.params[1], d.params[2]))
-                .collect();
-            log::info!(
-                "sun: {:.3} N {:.3} E, UTC{:+}, {} summer time periods",
-                place.lat_deg,
-                place.lon_deg,
-                place.timezone,
-                place.dst.len()
-            );
-        }
+        let place = sun_place(&map_dir);
+        log::info!(
+            "sun: {:.3} N {:.3} E, UTC{:+}, {} summer time periods",
+            place.lat_deg,
+            place.lon_deg,
+            place.timezone,
+            place.dst.len()
+        );
         if first {
             omsi_sim::daylight::set_place(place);
         }
@@ -280,6 +284,9 @@ impl World {
             particle_objects: Mutex::new(HashMap::new()),
             particle_sleepers: Mutex::new(Vec::new()),
             particle_eye: Mutex::new(None),
+            fireworks: std::sync::atomic::AtomicU8::new(Fireworks::All as u8),
+            fireworks_live: std::sync::atomic::AtomicUsize::new(0),
+            particle_turn: std::sync::atomic::AtomicUsize::new(0),
             fonts: {
                 // (the fonts' sheets and the vehicles' bitmaps are read through it; a world
                 // opened by a test or a tool has not been through `run`)
@@ -297,6 +304,8 @@ impl World {
             near_lights: Mutex::new(Default::default()),
             cookie_fades: Mutex::new(Default::default()),
             season_extra: Mutex::new(Default::default()),
+            litter: Mutex::new(HashMap::new()),
+            near_leaves: Default::default(),
             tree_shapes: Mutex::new(HashMap::new()),
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),
@@ -1401,5 +1410,26 @@ fn object_program(
         )))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sun_stands_over_the_map_and_over_berlin_without_a_time_zone() {
+        let dir = std::env::temp_dir().join(format!("omsi-sun-place-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let berlin = sun_place(&dir);
+        let text = "[timezone]\n-3\n[location]\n-12.91\n-38.33\n";
+        std::fs::write(dir.join("timezone.txt"), text).unwrap();
+        let bahia = sun_place(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((berlin.lat_deg, berlin.timezone), (52.505, 1.0));
+        assert_eq!(
+            (bahia.lat_deg, bahia.lon_deg, bahia.timezone),
+            (-12.91, -38.33, -3.0)
+        );
     }
 }

@@ -126,6 +126,13 @@ impl Store {
         Some(f)
     }
 
+    /// Where `e`'s file is, and how long ago it was written or last used.
+    pub(crate) fn unused_for(&self, e: &Entry) -> Option<(PathBuf, std::time::Duration)> {
+        let blob = self.file(e).blob;
+        let at = std::fs::metadata(&blob).ok()?.modified().ok()?;
+        Some((blob, at.elapsed().unwrap_or_default()))
+    }
+
     /// `e`'s file read back (unsealed and checked: the seal is bound to its SHA-256).
     pub(crate) fn read(&self, e: &Entry) -> std::io::Result<Vec<u8>> {
         let f = self

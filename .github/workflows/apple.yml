@@ -53,8 +53,7 @@ env:
   OPENOMSI_VERSION: ${{ inputs.version }}
 
 jobs:
-  # The approval stands apart from the builds: apple_retry.yml starts those again when no Mac was
-  # free, and a job of an environment with reviewers asks for them each time.
+  # Asked before any Mac is taken; the builds ask again, for the signing secrets of app-store.
   approve:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest

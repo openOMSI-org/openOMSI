@@ -51,7 +51,7 @@ pub fn facing(walls: &[f32; WALLS]) -> [f32; WALLS] {
 /// How much of the way from the ear to a sound houses hide (0..1): the straight line, and
 /// the ways a sound bends round a corner or over a roof. With the corner it comes round.
 pub fn hidden(c: &HousesAround, ear: Vec3, at: Vec3) -> (f32, Option<Vec3>) {
-    let (ear, at) = (ear.as_dvec3(), at.as_dvec3());
+    let (ear, at) = (omsi_audio::place::world(ear), omsi_audio::place::world(at));
     let Some(first) = c.meets(ear, at) else {
         return (0.0, None);
     };
@@ -62,7 +62,7 @@ pub fn hidden(c: &HousesAround, ear: Vec3, at: Vec3) -> (f32, Option<Vec3>) {
         .into_iter()
         .filter(|w| c.meets(ear, *w).is_some())
         .count();
-    let corner = corner(c, ear, at, first, side).map(|c| c.as_vec3());
+    let corner = corner(c, ear, at, first, side).map(omsi_audio::place::near);
     ((1 + shut) as f32 / 4.0, corner)
 }
 

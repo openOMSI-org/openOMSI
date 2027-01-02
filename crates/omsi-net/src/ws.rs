@@ -20,6 +20,8 @@
 //!   127.0.0.1 and gives its address to `LanSession::join`; whatever the game sends there
 //!   goes over the WebSocket and back.
 
+#[path = "ws/ask.rs"]
+pub(crate) mod ask;
 #[path = "ws/badge.rs"]
 pub(crate) mod badge;
 
@@ -36,6 +38,11 @@ pub use buses::{AiBusInfo, ai_buses_json};
 mod mods;
 pub use mods::mods_hash::{FOLDER_HASH_PREFIX, folder_hash, is_folder_hash, mod_folder};
 pub use mods::{MOST, SessionMod, SessionMods, answer_mods, plain_path, query_mods};
+#[path = "ws/places.rs"]
+mod places;
+pub use places::source_of;
+use places::*;
+pub(crate) use places::{GatewayClient, gateway_client, player_joined, source_key};
 #[path = "ws/read.rs"]
 mod read;
 #[cfg(test)]
@@ -53,7 +60,10 @@ pub use redial::Refresh;
 mod urls;
 pub use urls::{http_base, reachable, web_bases, ws_url};
 
-use crate::ws_http::{REQUEST_TIME, header, last_header, peek_head, read_body, read_head, refuse};
+use crate::ws_http::{
+    HEAD_TOO_LONG, REQUEST_TIME, forwarded, head_end, header, last_header, peek_head, read_body,
+    read_head, refuse,
+};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -131,6 +141,15 @@ pub struct FleetPaints {
     /// may compare local bytes, but may not download based on this status alone.
     #[serde(default)]
     pub content: String,
+}
+
+/// The buses read from a status, far more than anybody has installed.
+const LISTED_MAX: usize = 10_000;
+
+#[derive(serde::Deserialize)]
+struct Fleet {
+    #[serde(default)]
+    fleet: Vec<FleetPaints>,
 }
 
 /// What a dedicated server's shared world holds: the AI cars on the roads (`cars`), its
@@ -342,14 +361,13 @@ impl ServerInfo {
                     v.split(';')
                         .map(|x| x.trim().to_string())
                         .filter(|x| !x.is_empty())
+                        .take(LISTED_MAX)
                         .collect()
                 })
                 .unwrap_or_default(),
             fleet_version: num("fleet_version").unwrap_or(0).min(1) as u32,
-            fleet: serde_json::from_str::<serde_json::Value>(s)
-                .ok()
-                .and_then(|v| v.get("fleet").cloned())
-                .and_then(|v| serde_json::from_value::<Vec<FleetPaints>>(v).ok())
+            fleet: serde_json::from_str::<Fleet>(s)
+                .map(|f| f.fleet)
                 .unwrap_or_default(),
             plugins: clean_plugin_ids(text("plugins").unwrap_or_default().split(';')),
             reached_at: String::new(),
@@ -429,10 +447,7 @@ pub fn query(target: &str, with_icon: bool) -> Result<ServerInfo, String> {
     if bases.is_empty() {
         return Err("no address given".into());
     }
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(6))
-        .user_agent("openOMSI")
-        .build();
+    let agent = ask::agent(Duration::from_secs(6));
     let mut err = String::new();
     let mut found = None;
     for base in bases {
@@ -440,7 +455,7 @@ pub fn query(target: &str, with_icon: bool) -> Result<ServerInfo, String> {
             .get(&format!("{base}/status"))
             .call()
             .map_err(|e| e.to_string())
-            .and_then(|r| r.into_string().map_err(|e| e.to_string()))
+            .and_then(|r| ask::text(r).map_err(|e| e.to_string()))
         {
             Ok(body) => match ServerInfo::from_json(&body) {
                 Some(i) => {
@@ -475,28 +490,6 @@ pub fn query(target: &str, with_icon: bool) -> Result<ServerInfo, String> {
     Ok(info)
 }
 
-/// Connections the gateway serves at once (each is a thread): the places of both kinds
-/// below. One whose request has not shown its kind yet holds a thread only, for at most
-/// `HEAD_WAIT` (and one source has its own ceiling, `PER_SOURCE`).
-const MAX_CONNECTIONS: usize = MAX_ORDINARY + MAX_TUNNELS;
-
-/// At most 64 player WebSockets plus 16 shared slots for HTTP/admin requests.
-/// Admission is scaled to the configured player count. Mod streams stay separate.
-const MAX_ORDINARY: usize = if cfg!(test) { 3 } else { 80 };
-const GATEWAY_HEADROOM: usize = 16;
-
-/// Shared slots are not a hard HTTP reservation: a short request can still be
-/// refused if too many ordinary connections are open at the same time.
-fn ordinary_slots(players: usize) -> usize {
-    players.clamp(1, 64) + GATEWAY_HEADROOM
-}
-
-/// Mod streams (`/tcp`) carried at once, apart from the players' places; one more is told
-/// the mods server's `ERR busy` and its game asks again in a moment. With 64 for
-/// everything, fifteen players fetching a new player's bus (a list and four pieces each)
-/// took every place, and one more player could not join at all.
-const MAX_TUNNELS: usize = if cfg!(test) { 3 } else { 160 };
-const PER_SOURCE: usize = 16;
 const HEAD_WAIT: Duration = Duration::from_secs(3);
 const DATAGRAM_LIMIT: usize = 4096;
 const STREAM_LIMIT: usize = 128 * 1024;
@@ -512,111 +505,6 @@ fn stream_config() -> WebSocketConfig {
     WebSocketConfig::default()
         .max_message_size(Some(STREAM_LIMIT))
         .max_frame_size(Some(STREAM_LIMIT))
-}
-
-fn gateway_clients() -> &'static Mutex<std::collections::HashMap<SocketAddr, std::net::IpAddr>> {
-    static CLIENTS: std::sync::OnceLock<
-        Mutex<std::collections::HashMap<SocketAddr, std::net::IpAddr>>,
-    > = std::sync::OnceLock::new();
-    CLIENTS.get_or_init(Default::default)
-}
-
-pub(crate) fn gateway_client(local: SocketAddr) -> Option<std::net::IpAddr> {
-    gateway_clients()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&local)
-        .copied()
-}
-
-/// Whose address it is that comes from `at`: a player's own behind the gateway or the relay,
-/// who come from 127.0.0.1 all of them. 127.0.0.1 itself where that is not known (a stream of
-/// the relay's, which does not say whose it is).
-pub fn source_of(at: SocketAddr) -> std::net::IpAddr {
-    gateway_client(at).unwrap_or(at.ip()).to_canonical()
-}
-
-pub(crate) struct GatewayClient(SocketAddr);
-
-impl GatewayClient {
-    pub(crate) fn register(local: SocketAddr, ip: std::net::IpAddr) -> GatewayClient {
-        gateway_clients()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(local, ip);
-        GatewayClient(local)
-    }
-}
-
-impl Drop for GatewayClient {
-    fn drop(&mut self) {
-        gateway_clients()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.0);
-    }
-}
-
-#[derive(Default)]
-struct Sources(Mutex<std::collections::HashMap<std::net::IpAddr, usize>>);
-
-struct SourceSlot(Arc<Sources>, std::net::IpAddr);
-
-impl Sources {
-    fn take(self: &Arc<Self>, source: std::net::IpAddr) -> Option<SourceSlot> {
-        let key = source_key(source);
-        let mut open = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        let n = open.entry(key).or_insert(0);
-        if *n >= PER_SOURCE {
-            return None;
-        }
-        *n += 1;
-        Some(SourceSlot(self.clone(), key))
-    }
-}
-
-impl Drop for SourceSlot {
-    fn drop(&mut self) {
-        let mut open = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(n) = open.get_mut(&self.1) {
-            *n -= 1;
-            if *n == 0 {
-                open.remove(&self.1);
-            }
-        }
-    }
-}
-
-/// The places of one kind of connection (`MAX_ORDINARY`, `MAX_TUNNELS`): one is taken when
-/// a request shows its kind and given back when its connection ends.
-#[derive(Default)]
-struct Places(AtomicUsize);
-
-struct Place<'a>(&'a AtomicUsize);
-
-impl Places {
-    /// A place, when fewer than `max` are taken.
-    fn take(&self, max: usize) -> Option<Place<'_>> {
-        self.0
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-                (n < max).then_some(n + 1)
-            })
-            .ok()
-            .map(|_| Place(&self.0))
-    }
-}
-
-impl Drop for Place<'_> {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
-    }
-}
-
-/// The gateway's places: the players' and status requests', and the mod streams'.
-#[derive(Default)]
-struct Admission {
-    ordinary: Places,
-    tunnels: Places,
 }
 
 /// The host's or server's side (see the module).
@@ -739,17 +627,6 @@ fn client_ip(head: &str, peer: Option<SocketAddr>, cf_first: bool) -> Option<std
     .filter(|ip| !ip.is_loopback())
 }
 
-pub(crate) fn source_key(ip: std::net::IpAddr) -> std::net::IpAddr {
-    match ip {
-        std::net::IpAddr::V6(v6) if v6.to_ipv4_mapped().is_none() => {
-            let s = v6.segments();
-            std::net::IpAddr::V6(std::net::Ipv6Addr::new(s[0], s[1], s[2], s[3], 0, 0, 0, 0))
-        }
-        std::net::IpAddr::V6(v6) => std::net::IpAddr::V4(v6.to_ipv4_mapped().expect("mapped")),
-        v4 => v4,
-    }
-}
-
 /// Compare two secrets in a time that does not tell how much of them matched.
 fn same_secret(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
@@ -783,16 +660,7 @@ pub fn local_admin(
     // A tunnel or a proxy on this machine connects from the loopback as well: the server's
     // own cloudflared tunnel (`tunnel --url http://127.0.0.1:<web_port>`) would have put the
     // door on the internet behind the password alone. What came through one says so.
-    if [
-        "cf-connecting-ip",
-        "cf-ray",
-        "x-forwarded-for",
-        "forwarded",
-        "x-real-ip",
-    ]
-    .iter()
-    .any(|h| header(head, h).is_some())
-    {
+    if forwarded(head) {
         return (
             "403 Forbidden",
             "only from this machine, not through a tunnel or proxy".into(),
@@ -835,7 +703,7 @@ pub fn local_admin(
 /// mod stream.
 #[allow(clippy::too_many_arguments)]
 fn serve(
-    stream: TcpStream,
+    mut stream: TcpStream,
     slot: Option<SourceSlot>,
     target: SocketAddr,
     info: &Arc<Mutex<ServerInfo>>,
@@ -853,7 +721,13 @@ fn serve(
     let mut first = [0u8; 1];
     stream.peek(&mut first).map_err(|e| e.to_string())?;
     let deadline = Instant::now() + REQUEST_TIME;
-    let req = String::from_utf8_lossy(&peek_head(&stream, deadline)).to_string();
+    let peeked = peek_head(&stream, deadline);
+    let Some(end) = head_end(&peeked) else {
+        let status = read_head(&mut stream, &mut Vec::new(), deadline);
+        refuse(stream, status.err().unwrap_or(HEAD_TOO_LONG), "");
+        return Ok(());
+    };
+    let req = String::from_utf8_lossy(&peeked[..end]).to_string();
     stream
         .set_read_timeout(Some(HEAD_WAIT))
         .map_err(|e| e.to_string())?;
@@ -879,11 +753,9 @@ fn serve(
     let _place = if tunnel {
         None
     } else {
-        let slots = if cfg!(test) {
-            MAX_ORDINARY
-        } else {
-            ordinary_slots(info.lock().unwrap_or_else(|e| e.into_inner()).max_players)
-        };
+        let local = peer.is_some_and(|p| p.ip().is_loopback()) && !forwarded(&req);
+        let players = info.lock().unwrap_or_else(|e| e.into_inner()).max_players;
+        let slots = ordinary_places(players, local);
         match admission.ordinary.take(slots) {
             Some(place) => Some(place),
             None => {
@@ -1050,13 +922,19 @@ fn serve(
         });
     // the session sees this player at the socket's 127.0.0.1 address ("joined from
     // 127.0.0.1:<port>"): say who that is, for a server's operator
-    let _client = udp.local_addr().ok().map(|local| {
+    let mut newcomer = udp.local_addr().ok().and_then(|local| {
         log::info!("gateway: player WebSocket from {source} on {local}");
-        client.map(|ip| GatewayClient::register(local, ip))
+        client.map(|ip| Newcomer::new(local, ip, admission))
     });
     read::prepare(&ws).map_err(|e| e.to_string())?;
     connected.fetch_add(1, Ordering::Relaxed);
-    let r = pump(&mut ws, &udp, |u, d| u.send_to(d, target).map(|_| ()), stop);
+    let r = pump(
+        &mut ws,
+        &udp,
+        |u, d| u.send_to(d, target).map(|_| ()),
+        || newcomer.as_mut().is_none_or(Newcomer::may_stay),
+        stop,
+    );
     connected.fetch_sub(1, Ordering::Relaxed);
     r
 }
@@ -1080,11 +958,12 @@ fn flush_ws<S: Read + Write>(ws: &mut WebSocket<S>) -> Result<(), String> {
 }
 
 /// Carry datagrams both ways between a WebSocket and a UDP socket until either side goes.
-/// `send` hands a message from the WebSocket to the UDP side.
+/// `send` hands a message from the WebSocket to the UDP side; `may_stay` ends it with false.
 fn pump<S: read::Tcp>(
     ws: &mut WebSocket<S>,
     udp: &UdpSocket,
     mut send: impl FnMut(&UdpSocket, &[u8]) -> std::io::Result<()>,
+    mut may_stay: impl FnMut() -> bool,
     stop: &AtomicBool,
 ) -> Result<(), String> {
     let mut buf = vec![0u8; 2048];
@@ -1137,6 +1016,11 @@ fn pump<S: read::Tcp>(
         }
         if last_in.elapsed() > Duration::from_secs(90) {
             return Err("nothing heard for 90 s".into());
+        }
+        if !may_stay() {
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            return Err("too many WebSockets from there wait to join".into());
         }
         if idle {
             std::thread::sleep(Duration::from_millis(2));
@@ -1237,11 +1121,7 @@ impl WsClient {
         let (tx, rx) = std::sync::mpsc::channel();
         let u = url.to_string();
         std::thread::spawn(move || {
-            let _ = tx.send(
-                tungstenite::client::connect_with_config(&u, Some(datagram_config()), 3)
-                    .map(|x| x.0)
-                    .map_err(|e| format!("{u}: {e}")),
-            );
+            let _ = tx.send(ask::websocket(&u, datagram_config()).map_err(|e| format!("{u}: {e}")));
         });
         let mut ws = rx
             .recv_timeout(Duration::from_secs(12))

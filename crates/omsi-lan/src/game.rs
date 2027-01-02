@@ -24,7 +24,7 @@ use crate::clock::{clock_gap, host_clock_now};
 use crate::script_texture::{script_texture_subscription_table, script_texture_table};
 use crate::variable_schema;
 pub mod another_bus;
-mod buses;
+pub mod buses;
 mod car_sync;
 mod chat_filter;
 pub use chat_filter::filter_chat;
@@ -171,6 +171,7 @@ pub struct RemoteVehicle {
     vars: Option<VarTable>,
     local_schema: Option<omsi_net::var_schema::Schema>,
     remote_schema: Option<omsi_net::var_schema::Schema>,
+    said_schema: variable_schema::Said,
     synced: hashbrown::HashMap<u32, f32>,
     synced_strings: hashbrown::HashMap<u32, String>,
     /// Their coupled cars' own variables (`car_sync`): the tables of our copy's cars, and
@@ -391,6 +392,7 @@ pub struct LanGame {
     /// tried: tried again only after a while (every frame, a server read a big add-on bus
     /// it could not load over and over and stood still for everybody).
     failed: hashbrown::HashMap<(u32, String), std::time::Instant>,
+    bus_changes: remote_type::Changes,
     /// Who drives a bus that is not installed here, as cards for the player.
     pub another_bus: another_bus::Told,
     /// Our vehicle's variable table (by its program), for `omsi_net::vars`.
@@ -1294,6 +1296,7 @@ fn new_remote(
         vars: None,
         local_schema: None,
         remote_schema: None,
+        said_schema: Default::default(),
         synced: Default::default(),
         synced_strings: Default::default(),
         cars: Default::default(),
@@ -1706,12 +1709,9 @@ fn sync_vars(
             if index != 0 {
                 continue;
             }
-            let Some(schema) = omsi_net::var_schema::Schema::decode(&text) else {
+            let Some(schema) = rv.said_schema.read(manifest.table, &text) else {
                 continue;
             };
-            if schema.table_hash() != manifest.table || rv.remote_schema.as_ref() == Some(&schema) {
-                continue;
-            }
             if rv.local_schema.is_none() {
                 rv.local_schema = Some(variable_schema::for_vehicle(&rv.vehicle));
             }
@@ -2143,9 +2143,7 @@ pub fn tick_receive(
             .remotes
             .get(&pose.id).filter(|_| remote_type::its_turn(game, pose.id))
             .map(|rv| {
-                rv.made_as.0 != pose.bus
-                    || rv.made_as.1 != pose.paint
-                    || rv.made_as.2 != pose.content
+                remote_type::changed(game, rv, &pose)
                     || rv.stand_in && rv.made_gen != omsi_cfg::content_generation()
                     // (a bus that could not be had, when it is time to ask again: else only
                     // another bus coming asked for it once more, and the box stayed)
@@ -2164,8 +2162,8 @@ pub fn tick_receive(
             .unwrap_or(false)
         {
             lan.unsubscribe_script_textures(pose.id);
-                if game.remotes.remove(&pose.id).is_some() {
-                game.drawn.events.push(RemoteEvent::Gone(pose.id));
+            if let Some(rv) = game.remotes.remove(&pose.id) {
+                remote_type::let_go(game, &rv, &pose);
             }
         }
         if !game.remotes.contains_key(&pose.id) && remote_type::its_turn(game, pose.id) {

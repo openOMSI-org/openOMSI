@@ -641,6 +641,36 @@ pub(crate) fn duty_step(
     note
 }
 
+/// What a frame's spray pass has to do.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SprayJob {
+    /// New dust may rise.
+    pub(super) dust: bool,
+    /// The road is dry: nothing but leaves, which need few of the lookups.
+    pub(super) only_leaves: bool,
+    /// No leaf comes up from under the snow.
+    pub(super) snowy: bool,
+}
+
+impl SprayJob {
+    /// `work`: whether water or dust is due, and may throw new dust (`spray_work`); `leaves`:
+    /// some lie on the ground or fly.
+    pub(crate) fn of(work: Option<bool>, leaves: bool, snowy: bool) -> Option<Self> {
+        match work {
+            Some(dust) => Some(SprayJob {
+                dust,
+                only_leaves: false,
+                snowy,
+            }),
+            None => leaves.then_some(SprayJob {
+                dust: false,
+                only_leaves: true,
+                snowy,
+            }),
+        }
+    }
+}
+
 /// The tyres' spray (see `puddles`): what every vehicle's tyres throw up from the water on
 /// the road, `wetness` as wet as the picture draws it, the air moving with `wind`. At a
 /// lower `quality` (`rain::quality`) only the player's bus throws spray (1), or none (0):
@@ -659,7 +689,11 @@ pub(crate) fn throw_spray(
     world: &World,
     wetness: f32,
     quality: u8,
-    tyre_dust: bool,
+    SprayJob {
+        dust: tyre_dust,
+        only_leaves,
+        snowy,
+    }: SprayJob,
 ) {
     let mut vehicles: Vec<(u64, &omsi_sim::VehicleInstance)> = Vec::new();
     if let Some(p) = player.filter(|_| quality > 0) {
@@ -689,7 +723,22 @@ pub(crate) fn throw_spray(
                 .map(|(id, r)| (puddles::REMOTE_KEY | *id as u64, r.vehicle())),
         );
     }
+    if only_leaves {
+        // (the player's bus stays: no leaf flies through its cab)
+        vehicles.retain(|(key, v)| {
+            *key == 0
+                || v.physics.speed.abs() > 2.0
+                    && v.position.distance(eye) < puddles::LEAF_RANGE + 20.0
+        });
+    }
     spray.frame(dt, &vehicles, eye, wind, &|x, y, z| {
+        let leaves = !snowy && world.leaves_at(x, y);
+        if only_leaves {
+            return puddles::Water {
+                leaves,
+                ..Default::default()
+            };
+        }
         if world.roofed_at(x, y, z) {
             return puddles::Water {
                 // (a roofed tyre can shed dust in the rain only when dust is enabled)
@@ -698,10 +747,12 @@ pub(crate) fn throw_spray(
                 } else {
                     0.0
                 },
+                leaves,
                 ..Default::default()
             };
         }
         let mut w = puddles::water_at(x, y, world.wet_road_at(x, y, wetness));
+        w.leaves = leaves;
         // (only a dry surface can throw dust, so a wet frame needs no lookup, and a
         // disabled setting leaves the water untouched even after the rain)
         if tyre_dust && wetness < 0.15 {
@@ -709,6 +760,103 @@ pub(crate) fn throw_spray(
         }
         w
     });
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn traffic_dirt_step(
+    wait: &mut f32,
+    dt: f32,
+    on: bool,
+    world: Option<&World>,
+    weather: Option<&omsi_content::weather::Weather>,
+    wetness: f32,
+    wind: Vec3,
+    eye: DVec3,
+    player: Option<&mut Player>,
+    placed: &mut [Player],
+    traffic: Option<&mut traffic::Traffic>,
+    remotes: &lan::LanGame,
+) {
+    let (Some(world), Some(wt)) = (world.filter(|_| on && dt > 0.0), weather) else {
+        // (once, `wait` stays below zero while it is off)
+        if !on && *wait >= 0.0 {
+            *wait = -1.0;
+            for p in player.into_iter().chain(placed) {
+                p.vehicle.traffic_front_dirt_rate = 0.0;
+            }
+            for c in traffic.into_iter().flat_map(|t| &mut t.sim.cars) {
+                c.vehicle.traffic_front_dirt_rate = 0.0;
+            }
+        }
+        return;
+    };
+    *wait = wait.max(0.0);
+    let dt = omsi_scene::traffic_dirt::due(wait, dt);
+    if dt <= 0.0 {
+        return;
+    }
+    let anchor = player.as_ref().map(|p| p.vehicle.position);
+    let max_r2 = omsi_scene::traffic_dirt::RANGE_SQ;
+    let near = |pos: DVec3| {
+        pos.distance_squared(eye) <= max_r2
+            || anchor.is_some_and(|a| pos.distance_squared(a) <= max_r2)
+    };
+    let mut vehicles: Vec<(u64, bool, &mut omsi_sim::VehicleInstance)> = Vec::new();
+    let mut extras: Vec<(u64, &omsi_sim::VehicleInstance)> = remotes
+        .remotes
+        .iter()
+        .filter(|(_, r)| near(r.vehicle().position))
+        .map(|(id, r)| (puddles::REMOTE_KEY | *id as u64, r.vehicle()))
+        .collect();
+    if let Some(p) = player {
+        vehicles.push((0, false, &mut p.vehicle));
+    }
+    for (i, q) in placed.iter_mut().enumerate() {
+        if near(q.vehicle.position) {
+            vehicles.push((
+                omsi_scene::traffic_dirt::PLACED_KEY | i as u64,
+                false,
+                &mut q.vehicle,
+            ));
+        } else {
+            q.vehicle.traffic_front_dirt_rate = 0.0;
+        }
+    }
+    if let Some(t) = traffic {
+        let lanes = &t.sim.net.lanes;
+        for c in &mut t.sim.cars {
+            if lanes
+                .get(c.state.lane)
+                .is_some_and(|l| l.kind == omsi_sim::traffic::LaneKind::Street)
+                && near(c.vehicle.position)
+            {
+                // (the buses alone gather it, as they do the snow: every dirty car near the
+                // camera is drawn with the road dirt's shading)
+                let key = c.id.wrapping_add(1);
+                let file = c.vehicle.ty.def.path.extension();
+                if file.is_some_and(|e| e.eq_ignore_ascii_case("bus")) {
+                    vehicles.push((key, true, &mut c.vehicle));
+                } else {
+                    extras.push((key, &c.vehicle));
+                }
+            } else {
+                c.vehicle.traffic_front_dirt_rate = 0.0;
+            }
+        }
+    }
+    let snow = wt.snow || wt.snow_on_road || precip_of(wt).0 == 2;
+    omsi_scene::traffic_dirt::step(
+        omsi_scene::traffic_dirt::TrafficEnv {
+            world,
+            wetness,
+            snow,
+            wind,
+            dt,
+            on,
+        },
+        &mut vehicles,
+        &extras,
+    );
 }
 
 /// The vehicles whose own lights shine (`lights::collect`): the player's, the AI's and the

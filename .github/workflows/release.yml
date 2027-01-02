@@ -662,6 +662,7 @@ jobs:
     if: ${{ !needs.version.outputs.built && needs.version.outputs.every_os && (!inputs.only || inputs.only == 'all' || inputs.only == 'android') }}
     timeout-minutes: 90
     runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'signing' || '' }}
     env:
       OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
       # a pull request's APK is an app of its own beside the release (scripts/build-android.sh)
@@ -788,6 +789,7 @@ jobs:
             !(vars.SIGN_MAC_RELEASES == 'true' && (inputs.only == 'all' || inputs.only == 'macos')))) }}
     needs: [version, windows, windows-tests-release, macos, linux, linux-tests-release, android, sign-macos]
     runs-on: ubuntu-latest
+    environment: signing
     permissions:
       actions: read
       contents: write

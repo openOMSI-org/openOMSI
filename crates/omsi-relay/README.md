@@ -27,14 +27,16 @@ player ── https /s/<id>-<port>/ws ┘
   when a session opens, or cut the session off. The relay's own messages to the host are not signed.
   None of this opens the game's datagrams, which are encrypted between player and host.
 * **Only the game.** A player's first datagram is a `HELLO|`, a TCP connection begins with
-  `OMSIMODS/`, and of the web gateway only the pages a joining game reads are passed on.
+  `OMSIMODS/`, and of the web gateway only the pages a joining game reads are passed on. The host
+  learns who asks from one `X-Forwarded-For`, which names the address the relay's proxy saw.
 * **A place is for who answers.** A new player's address gets a challenge (`RELAY|...`) and takes a
   place only once it has sent it back. The relay keeps nothing before that and the host hears of
   nobody, so greetings from forged addresses cannot fill a session.
 * **No amplifier.** An address gets no larger answer than its question until it has proven, with a
   cookie, that it is there.
-* **Limits** (`Config`): sessions and players per address, bytes a second per session, bytes a
-  month. Past 90 % of the month no new session is taken and the host uses Cloudflare.
+* **Limits** (`Config`): sessions, players and streams per address (an IPv6 /64 counts as one, and a
+  /56 may hold twice as much), bytes a second per session, bytes a month. Past 90 % of the month no
+  new session is taken and the host uses Cloudflare.
 * **What it sees.** [For players](../../docs/RELAY.md). The game's datagrams pass unread. The log holds a session's number, port,
   length and size, no addresses.
 

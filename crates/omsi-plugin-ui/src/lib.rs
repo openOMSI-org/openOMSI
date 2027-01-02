@@ -1086,6 +1086,8 @@ pub struct PluginPanels {
     fonts: Option<Fonts>,
     atlas: Option<Atlas>,
     cards: HashMap<Key, Card>,
+    /// The scene the cards' textures are in (`Scene::serial`).
+    scene: u64,
     frame: u64,
     /// The interface's scale the cards were last laid out at (the app's drags divide by it).
     pub scale: f32,
@@ -1106,8 +1108,17 @@ pub struct PluginPanels {
 }
 
 impl PluginPanels {
+    /// Another map has a scene of its own: the cards' textures went with the one before.
+    fn enter_scene(&mut self, serial: u64) {
+        if self.scene != serial {
+            self.scene = serial;
+            self.cards.values_mut().for_each(|c| c.tex = None);
+        }
+    }
+
     /// Lay out, draw what changed and put every card on the screen (`scene.overlays`).
     pub fn frame(&mut self, r: &Renderer, scene: &mut Scene, ui: &mut UiState, f: &PanelsFrame) {
+        self.enter_scene(scene.serial);
         self.frame += 1;
         let k = f.scale.max(0.25);
         self.scale = k;

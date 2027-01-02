@@ -18,6 +18,8 @@ fn curb_test_controller() -> super::super::Controllers {
         background: false,
         #[cfg(windows)]
         xinput: Default::default(),
+        #[cfg(windows)]
+        silent_twins: Default::default(),
         #[cfg(target_os = "macos")]
         system: crate::mac_game_controller::GcPads::new(),
         #[cfg(target_os = "macos")]

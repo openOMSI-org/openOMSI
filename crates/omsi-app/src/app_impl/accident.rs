@@ -3,6 +3,7 @@
 //! client and the host, whose traffic is the one simulated (`omsi_sim::ai_traffic::accident`).
 
 use crate::traffic::Traffic;
+use glam::DVec3;
 use omsi_net::traffic_table::TrafficId;
 use omsi_net::{LanSession, Role};
 use omsi_sim::ai_traffic::accident::{AccidentMsg, hazard_switch, police_may_be_called};
@@ -112,6 +113,11 @@ pub(crate) fn on_command(
                 .and_then(|id| t.table.get(id));
             hit.obstacle_id =
                 key.map_or(-1, |slot| -2 - omsi_lan::coupled::car_of(slot.key) as i64);
+            let sender = lan.peers().find(|p| p.has_pose && p.pose.id == from);
+            let bus = sender.map(|p| DVec3::new(p.pose.x, p.pose.y, p.pose.z));
+            if !bus.is_some_and(|at| t.sim.hit_within_reach(hit, at)) {
+                hit.obstacle_id = -1;
+            }
         }
         t.sim.accident_from_player(from, msg)
     } else {

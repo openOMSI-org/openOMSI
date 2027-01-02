@@ -168,7 +168,7 @@ fn a_line_leads_to_the_next_list() {
         (ListKind::Keyboard(1), "key_events", Some(ListKind::Events)),
         (ListKind::Options(0), "notes_page", Some(ListKind::Notes)),
         (ListKind::Notes, "notes_view", Some(ListKind::Notes)),
-        (ListKind::Notes, "back", Some(ListKind::Options(6))),
+        (ListKind::Notes, "back", Some(ListKind::Options(7))),
         (ListKind::Keyboard(1), "back", Some(ListKind::Controls)),
         (ListKind::Events, "back", Some(ListKind::Keyboard(0))),
         (

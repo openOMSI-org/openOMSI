@@ -406,6 +406,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .sign { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: #0e0f11; color: #ffb02e; font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 :root[data-theme="light"] .sign { background: #1b1c1f; }
 .sign .no { font-size: 20px; font-weight: 800; min-width: 34px; }
+.sign .no:empty { display: none; }
 .sign .to { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 
 .pick-list { height: 300px; overflow: auto; border-radius: var(--radius-sm); background: var(--surface-2); padding: 4px; display: flex; flex-direction: column; gap: 2px; }

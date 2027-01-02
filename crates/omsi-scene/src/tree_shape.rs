@@ -48,6 +48,11 @@ impl Season {
     }
 }
 
+/// Whether a tree drops leaves: it shows an autumn picture of its own.
+pub(super) fn drops_leaves(picture: &Path) -> bool {
+    Season::of(picture) == Season::Fall
+}
+
 /// Where a tree's picture has leaves: a grid over it, the top row first.
 pub(super) struct TreeShape {
     /// The share of a cell the alpha test keeps.
