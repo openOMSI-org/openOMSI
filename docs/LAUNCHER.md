@@ -638,6 +638,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Volume (`volume`) | master volume | 60 % |
+| Audio output (`audio_output`) | desktop only: choose where the game plays its sound. If the saved device cannot play, the game uses the system default and switches back when the saved device is ready | System default |
 | Passengers (`vol_passengers`) | what the passengers say | 100 % |
 | Spoken directions (`vol_directions`) | the navigator's directions, by Windows' voices; 0 % is off | 0 % |
 | Traffic (`vol_ai`) | AI vehicles | 100 % |

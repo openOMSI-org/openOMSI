@@ -456,6 +456,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 let (key, out) = (s("key"), reply.clone());
                 std::thread::spawn(move || {
                     let list = match key.as_str() {
+                        "audio_output" => omsi_audio::mixer::output_devices(),
                         "voice_input_device" => {
                             let mut names = omsi_voice::capture::input_devices();
                             names.sort();

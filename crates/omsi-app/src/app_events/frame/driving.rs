@@ -404,7 +404,6 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
         }
     }
     if let Some(a) = cx.sound.audio.as_ref() {
-        a.set_output_device(&cx.common.settings.audio_output);
         a.follow_device();
     }
     if let (Some(a), Some(cam)) = (cx.sound.audio.as_ref(), cx.view.camera.as_ref()) {

@@ -885,7 +885,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             graphics_before: None,
             graphics_apply: None,
             graphics_popup: None,
-            page_titles: Default::default(),
+            settings_cache: Default::default(),
             online_weather: Default::default(),
             chooser: None,
             editor: None,

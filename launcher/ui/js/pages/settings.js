@@ -72,7 +72,11 @@ function SelectRow({ row, compact }) {
   if (row.choices) options = [...options.map(([v, l]) => [v, t(l)]), ...more];
   const cur = s[row.key];
   // the choice the value means ("4" for 4); a value written by hand shows as itself
-  const match = options.find(([v]) => same(cur, v) || String(cur) === String(v));
+  let match = options.find(([v]) => same(cur, v) || String(cur) === String(v));
+  if (!match && row.unavailable && cur) {
+    match = [String(cur), t(row.unavailable)];
+    options = [...options, match];
+  }
   const value = match ? match[0] : row.unknown ?? (cur == null ? '' : typeof cur === 'boolean' ? (cur ? '1' : '0') : String(cur));
   return html`<div class="setting-row">
     <${Name} label=${row.label} help=${!compact && (typeof row.help === 'function' ? row.help(s) : row.help)} warn=${row.heavy?.(value, s) && HEAVY} />

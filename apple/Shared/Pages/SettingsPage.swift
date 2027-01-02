@@ -99,7 +99,12 @@ struct SettingsFacts: Equatable {
         var f = SettingsFacts()
         struct Language: Decodable { var code: String; var name: String? }
         f.languages = ((try? Bridge.get([Language].self, "languages")) ?? []).map { ["code": $0.code, "name": $0.name ?? $0.code] }
-        for key in ["voice_input_device", "ui_theme_pack"] {
+        #if os(macOS)
+        let keys = ["voice_input_device", "ui_theme_pack", "audio_output"]
+        #else
+        let keys = ["voice_input_device", "ui_theme_pack"]
+        #endif
+        for key in keys {
             f.choices[key] = try? await offMain { try Bridge.api([[String]].self, "setting_choices", ["key": key]) }
         }
         return f

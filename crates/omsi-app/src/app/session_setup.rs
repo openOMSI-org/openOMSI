@@ -370,6 +370,9 @@ impl SessionSetup {
             Ok(mut p) => {
                 let audio = omsi_audio::AudioEngine::new();
                 audio.set_doppler(settings.doppler);
+                if !crate::platform::MOBILE {
+                    audio.set_output_device(&settings.audio_output);
+                }
                 if let Some(p) = p.as_mut() {
                     p.vehicle.host.auto_clutch = if settings.auto_clutch { 1.0 } else { 0.0 };
                     p.load_sounds(&audio);

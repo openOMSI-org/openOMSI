@@ -178,26 +178,9 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
             }
             v
         }
-        "sel audio_output" => {
-            let selected = settings_file()["audio_output"]
-                .as_str()
-                .unwrap_or("")
-                .to_string();
-            let outputs = omsi_audio::mixer::output_devices();
-            let mut items = vec![(tr("System default"), "pick audio_output ".to_string())];
-            if !selected.is_empty() && !outputs.iter().any(|(id, _)| id == &selected) {
-                current = Some(items.len());
-                items.push((
-                    tr("Saved output unavailable"),
-                    format!("pick audio_output {selected}"),
-                ));
-            }
-            for (id, name) in outputs {
-                if id == selected {
-                    current = Some(items.len());
-                }
-                items.push((name, format!("pick audio_output {id}")));
-            }
+        super::audio_outputs::ACTION => {
+            let (items, selected) = super::audio_outputs::choices(app);
+            current = selected;
             items
         }
         key if key.starts_with("sel ") => {
@@ -936,6 +919,9 @@ pub(super) fn sync_live(app: &mut App) {
     }
     if let Some(a) = app.sound.audio.as_ref() {
         a.set_doppler(s.doppler);
+        if !crate::platform::MOBILE {
+            a.set_output_device(&s.audio_output);
+        }
     }
     if let Some(t) = app.session.traffic.as_mut() {
         t.set_incidents_frequency(omsi_sim::incidents::Frequency::parse(&s.ai_incidents));

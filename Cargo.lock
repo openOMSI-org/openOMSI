@@ -3947,7 +3947,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
- "cpal",
  "getrandom 0.4.4",
  "omsi-campaign",
  "omsi-cfg",

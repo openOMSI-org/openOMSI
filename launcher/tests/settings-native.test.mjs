@@ -53,6 +53,17 @@ test('a phone and a store build leave out what they cannot have', () => {
   assert.deepEqual(rates, ['0', '30', '45', '60', '120']);
 });
 
+test('audio output shows desktop choices and preserves a disconnected device', () => {
+  const row = (settings, env) => page(settings, env, { tab: 'sound' }).rows.find(({ key }) => key === 'audio_output');
+  const env = { ...mac, choices: { audio_output: [['speakers', 'Speakers']] } };
+  assert.deepEqual(row({ audio_output: 'speakers' }, env).options, [['', 'System default'], ['speakers', 'Speakers']]);
+  const missing = row({ audio_output: 'headset' }, env);
+  assert.equal(missing.value, 'headset');
+  assert.deepEqual(missing.options.at(-1), ['headset', 'Saved output unavailable']);
+  assert.equal(row({}, ios), undefined);
+  assert.equal(row({}, { platform: 'android' }), undefined);
+});
+
 test('Swift draws every custom row it is given', () => {
   const source = readFileSync(new URL('../../apple/Shared/Pages/SettingsPage.swift', import.meta.url), 'utf8');
   const custom = source.slice(source.indexOf('private var custom: some View')).split('default: EmptyView()')[0];

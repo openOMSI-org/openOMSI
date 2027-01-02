@@ -44,7 +44,11 @@ function describe(entry, s, env) {
   const cur = s[key];
   if (row.type === 'select') {
     out.options = optionsOf(row, s, env);
-    const hit = out.options.find(([v]) => same(cur, v) || String(cur) === String(v));
+    let hit = out.options.find(([v]) => same(cur, v) || String(cur) === String(v));
+    if (!hit && row.unavailable && cur) {
+      hit = [String(cur), t(row.unavailable)];
+      out.options.push(hit);
+    }
     out.value = hit ? hit[0] : row.unknown ?? (cur == null ? '' : typeof cur === 'boolean' ? (cur ? '1' : '0') : String(cur));
     if (row.heavy?.(out.value, s)) out.warn = t(HEAVY_TEXT);
     out.choices = !!row.choices;
