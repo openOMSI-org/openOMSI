@@ -1090,6 +1090,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI trains wait at the map's railway signals until the track ahead is free**, where the map has signal routes: two
+  trains could enter a single track from both ends and stand face to face, with the crossing closed for good (#5839).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
