@@ -549,6 +549,9 @@ fn the_server_knows_the_signals_of_the_map() {
 fn a_train_that_gives_up_at_a_signal_goes_once_nobody_sees_it() {
     let group = "[aigroup_2]\nCars\n\ntrain.zug\t1\n[end]\n";
     let town = Town::new(LaneKind::Rail, group);
+    let car = town.dir.join("tram.bus");
+    let text = std::fs::read_to_string(&car).unwrap();
+    std::fs::write(&car, text + "[type]\n2\n").unwrap();
     let mut timetable = town.timetable(ModeSet::of(TransportMode::Tram));
     let mut t = town.traffic(4);
     town.run(&mut timetable, &mut t, 90.0);
