@@ -19,6 +19,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
   of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
   and flames are left alone.
+- **DirectX 11 (ANGLE) and OpenGL draw much faster**: on computers with older graphics chips the game now works out only
+  what each surface needs, and no longer stops in every picture to ask whether the sun is in sight. The first start
+  compiles its shaders in far less time as well, and the loading bar moves with each of them. The picture stays the same.
 - **Nights in Enhanced graphics draw faster**: the light of the lamps in mist and rain costs the graphics card less,
   and the road no longer works through headlights that point away from it. The picture stays the same.
 - **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
