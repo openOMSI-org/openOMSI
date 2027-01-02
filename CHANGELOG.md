@@ -1090,6 +1090,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Some Bluetooth gamepads answer again on Windows**: Windows lists them twice and the entry the game used stayed
+  silent. After three presses of any button the game now takes the other entry (#5667).
 - **Nobody gets in through the windscreen**: when you stopped short of the people waiting, they walked straight to
   the door through the front of the bus. They go round its corner now.
 - **Trips that carry passengers are no longer called *Depot run***: on maps that give their trips no line number,

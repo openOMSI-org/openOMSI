@@ -27,6 +27,8 @@ use held::HeldButtons;
 mod identity;
 mod presets;
 mod shared_entry;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod silent_twin;
 #[cfg(test)]
 pub(crate) use identity::find_device_cfg;
 pub(crate) use identity::find_device_cfg_for;
@@ -279,6 +281,8 @@ pub struct Devices {
     background: bool,
     #[cfg(windows)]
     xinput: crate::xinput::Reader,
+    #[cfg(windows)]
+    silent_twins: silent_twin::SilentTwins,
     /// macOS: Xbox-type controllers, which gilrs and `hid` cannot read at all; iOS: every
     /// gamepad (see `mac_game_controller`).
     #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -342,6 +346,8 @@ impl Devices {
             background: false,
             #[cfg(windows)]
             xinput: crate::xinput::Reader::default(),
+            #[cfg(windows)]
+            silent_twins: Default::default(),
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             system: crate::mac_game_controller::GcPads::new(),
             #[cfg(target_os = "android")]
@@ -493,6 +499,12 @@ impl Devices {
                 let Some(pad) = g.connected_gamepad(ev.id) else {
                     continue;
                 };
+                #[cfg(windows)]
+                if gilrs_is_system_gamepad(&pad)
+                    && !matches!(ev.event, EventType::Connected | EventType::Disconnected)
+                {
+                    self.silent_twins.hear_system();
+                }
                 if let EventType::ButtonPressed(b, code) | EventType::ButtonReleased(b, code) =
                     ev.event
                 {
@@ -586,11 +598,12 @@ impl Devices {
         #[cfg(windows)]
         if let Some(d) = self.di.as_mut() {
             let gilrs = self.gilrs.as_ref();
+            let twins = &mut self.silent_twins;
             d.poll();
             out.extend(
                 d.events
                     .drain(..)
-                    .filter(|(name, guid, ..)| {
+                    .filter(|(name, guid, _, down)| {
                         d.devices
                             .iter()
                             .find(|dev| dev.guid_string() == *guid || &dev.name == name)
@@ -600,7 +613,7 @@ impl Devices {
                                     dev.ff_capable(),
                                     dev.is_xinput_path(),
                                     matched_system_pad(gilrs, &dev.name, dev.hardware_id),
-                                )
+                                ) || twins.button(guid, *down)
                             })
                     })
                     .map(|(name, guid, b, down)| (name, Some(guid), b, down)),
@@ -981,7 +994,7 @@ impl Devices {
                     dev.ff_capable(),
                     dev.is_xinput_path(),
                     matched_system_pad(self.gilrs.as_ref(), &dev.name, dev.hardware_id),
-                )
+                ) || self.silent_twins.is_used(|| dev.guid_string())
             })
             .collect()
     }
