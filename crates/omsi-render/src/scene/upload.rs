@@ -17,12 +17,12 @@ impl Renderer {
         i: &Instance,
         mesh: &GpuMesh,
         ro: DVec3,
+        vis: f32,
         mats: &mut Vec<[[f32; 4]; 4]>,
         params: &mut Vec<[f32; 4]>,
     ) {
         let m =
             (Mat4::from_translation((i.origin - ro).as_vec3()) * i.transform).to_cols_array_2d();
-        let vis = if i.visible { 1.0 } else { 0.0 };
         let normal_matrix = if mesh.depth_normals.is_empty()
             || !(0..i.slot_alpha.len()).any(|k| slot_level(i, k) > 0)
         {
@@ -94,6 +94,8 @@ impl Renderer {
             scene.invalidate_mirror_visibility();
         }
         Self::prepare_bounds(scene);
+        self.relight_vehicles(scene);
+        let mut light = self.vehicle_light();
         scene.bind_groups.clear();
         // (a loading leaves room for thousands behind)
         scene.bind_groups.shrink_to(256);
@@ -164,7 +166,14 @@ impl Renderer {
             let mut base = scene.uploaded_entries;
             for i in scene.instances[first..].iter_mut() {
                 i.base = base;
-                Self::instance_entries(i, &scene.meshes[i.mesh], ro, &mut mats, &mut params);
+                Self::instance_entries(
+                    i,
+                    &scene.meshes[i.mesh],
+                    ro,
+                    light.code(i),
+                    &mut mats,
+                    &mut params,
+                );
                 base = scene.uploaded_entries + mats.len() as u32;
             }
             let (buf, pbuf) = (
@@ -263,6 +272,7 @@ impl Renderer {
                             i,
                             &scene.meshes[i.mesh],
                             ro,
+                            light.code(i),
                             &mut mats,
                             &mut params,
                         );
@@ -310,7 +320,14 @@ impl Renderer {
         let ro = scene.render_origin;
         for i in scene.instances.iter_mut() {
             i.base = mats.len() as u32;
-            Self::instance_entries(i, &scene.meshes[i.mesh], ro, &mut mats, &mut params);
+            Self::instance_entries(
+                i,
+                &scene.meshes[i.mesh],
+                ro,
+                light.code(i),
+                &mut mats,
+                &mut params,
+            );
         }
         if mats.is_empty() {
             mats.push(Mat4::IDENTITY.to_cols_array_2d());

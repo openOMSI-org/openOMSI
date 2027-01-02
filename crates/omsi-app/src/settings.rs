@@ -1238,7 +1238,7 @@ impl Settings {
                 "notes_trip" => s.notes_trip = b(v),
                 "notes_tickets" => s.notes_tickets = b(v),
                 "notes_tickets_right" => s.notes_tickets_right = b(v), "notes_change" => s.notes_change = b(v),
-                "info_bar" => s.info_bar = b(v), "hud_style" | "info_bar_detail" | "info_at" | "timetable_at" | "perf_at" => s.hud_look.read(&k, v), "hud_delay_box" => s.hud_look.delay_box = b(v),
+                "info_bar" => s.info_bar = b(v), "hud_style" | "info_bar_detail" | "info_at" | "timetable_at" | "perf_at" => s.hud_look.read(&k, v), "hud_delay_box" => s.hud_look.delay_box = b(v), "developer_mode" => s.hud_look.developer = b(v),
                 k if k.starts_with("triple_") => s.read_triple_setting(&k, v),
                 k if let Some(at) = omsi_hud::notes::at(k) => s.note_topics[at] = b(v),
                 k if let Some(at) = crate::ui::SIZE_KEYS.iter().position(|key| *key == k) => s.hud_sizes[at] = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(crate::ui::window_size).unwrap_or(s.hud_sizes[at]),

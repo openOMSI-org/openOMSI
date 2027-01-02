@@ -360,6 +360,7 @@ impl VehicleInstance {
             engine_ids: std::sync::OnceLock::new(),
             cables: Default::default(),
             turned: false,
+            day_flash: false,
             rail_sway: false,
             sway_rolls: Vec::new(),
             sway_cars: Vec::new(),

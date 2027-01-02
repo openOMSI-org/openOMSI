@@ -49,6 +49,11 @@ impl VehicleBox {
         }
     }
 
+    /// Whether the vehicle's place (render-origin relative) is `place`, as its parts' is.
+    pub(crate) fn is_at(&self, place: Vec3) -> bool {
+        self.origin == place
+    }
+
     /// Whether a point (render-origin relative) lies in the box grown by `margin`.
     pub(crate) fn contains(&self, p: Vec3, margin: f32) -> bool {
         let d = p - self.origin;
@@ -104,6 +109,8 @@ pub(crate) fn headlamp_shadow(
         range,
         look: Some(look),
         own: Some(own),
+        // (a folded bicycle rack or a mirror arm stands out in front of the box)
+        hosts: true,
         ..LampShadow::new(VEHICLE_SLOTS.start)
     })
 }
@@ -167,6 +174,17 @@ mod tests {
             &(DVec3::ZERO, 0.0, [2.5, 12.0, 3.0, 0.0, 0.0, 1.5]),
             DVec3::ZERO,
         )
+    }
+
+    #[test]
+    fn a_bus_beside_the_players_shades_its_headlamps() {
+        let lamps = [(Vec3::new(0.9, 6.05, 0.8), Vec3::Y, 60.0)];
+        let m = headlamp_shadow(&lamps, bus(), Vec3::ZERO).expect("a map");
+        let (beside, body) = (Vec3::new(3.0, 1.0, 0.0), 6.5);
+        assert!(m.stands_in(Vec3::ZERO, Vec3::new(0.0, 0.0, 1.5), body));
+        assert!(!m.stands_in(beside, beside + Vec3::Z * 1.5, body));
+        let another = LampShadow { own: None, ..m };
+        assert!(another.stands_in(beside, beside + Vec3::Z * 1.5, body));
     }
 
     /// The pair's map looks along the road from between the lamps, and a car ahead stands in

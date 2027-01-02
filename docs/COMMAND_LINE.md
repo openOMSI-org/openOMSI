@@ -189,7 +189,8 @@ Its commands: `config`, `maps`, `vehicles`, `weather`, `lines`, `ibis`, `profile
 ## Developer tools
 
 For those who build vehicles. **Ctrl+Shift+D** opens a panel at the right of the picture over the
-running game; again closes it (closed, it costs nothing). The game goes on under it. The mouse
+running game; again closes it (closed, it costs nothing). With *Developer mode* on
+([Launcher](LAUNCHER.md#settings)), *Options → Interface → Developer tools* opens it too, also on a phone. The game goes on under it. The mouse
 works the panel where it is over it, and the cab everywhere else.
 
 | Page | What it does |
@@ -198,6 +199,7 @@ works the panel where it is over it, and the cab everywhere else.
 | **Overlays** | draw over the picture: paths and their points (entries, exits), seats and standing places, bounding boxes, axles and wheels, interior lights with their variables, ticket and stamper points, mirrors, centre of gravity, views; for every part of an articulated bus |
 | **Mirrors** | move, turn and widen each mirror while you look. *Copy the block* copies its `[add_camera_reflexion_2]` block to paste into the `.bus` (also shown and logged) |
 | **Files** | changed bus files are read again within a second while the panel is open (or on its button) |
+| **Map** | the version, the map and the bus, where the view is (tile, place in the tile, `--cam` value), the object in its middle with its `.sco` file and its number in the map, the files the map lacks, and the bus's script errors. *Copy everything* copies it as a text for a report, without personal paths; *Copy the position* copies the `--cam` value |
 
 The **Files** page reloads:
 

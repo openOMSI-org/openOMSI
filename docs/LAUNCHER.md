@@ -389,7 +389,12 @@ trip these are part of the mark. Runs from before trips were kept have their old
 the game reads them when it starts (many also change at once in a running game, through its
 **Options**). Keys the page does not manage are kept as they are.
 
-- The search box (`Ctrl+F`) searches all settings, their help and their file keys.
+- **Simple**, the view you start with, shows the settings most players need, a page for each tab. **Advanced** shows
+  all of them, by topic. The choice (`settings_view`) also holds for the game's own **Options**. At the end of
+  each simple page the launcher says how many of its advanced settings are not at their default; not under
+  Graphics, where the presets change many of them.
+- The search box (`Ctrl+F`) searches all settings, their help and their file keys, in both views. In the simple
+  view the results that it leaves out are marked *Advanced*, and can be changed right there.
 - Tabs: Graphics, Driving, Camera, Sound, Gameplay, General, AI Lists (not on phones). The
   *Troubleshooting* tab opens the Model test.
 - Rows that do not apply are hidden: Enhanced-only rows in Vanilla, Windows-only rows elsewhere.
@@ -401,9 +406,9 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 ## Graphics settings
 
-**Settings → Graphics** opens with a short page; **Advanced graphics** below it shows every option
-under its topic, and **Simple** leads back. The launcher remembers which of the two you used. What
-each mode and option looks like is explained in [Graphics](GRAPHICS.md).
+**Settings → Graphics** is a short page in the simple view: the quality, the screen, the upscaling,
+the sun's shadows and the view distance. The advanced view has one level for each part of the scene
+under *Scene detail*, and every option under its topic. What each mode and option looks like is explained in [Graphics](GRAPHICS.md).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -800,6 +805,7 @@ openOMSI starts the first time.
 | Frame rate in the corner (`show_fps`) | | off |
 | Performance details (`perf_overlay`) | Off, Compact, Detailed | Off |
 | Benchmark recording (`bench_log`) | every 10 s while playing: frame rate, slow frames and where the time went, into `benchmarks/bench-<time>.jsonl` in the settings folder | off |
+| Developer mode (`developer_mode`), under *Support & reset* | for makers of buses, maps and mods: *Dev*, the version and the build, small in the bottom right corner of the picture, and the [developer tools](COMMAND_LINE.md#developer-tools) in the game's menu, under *Interface* | off |
 | Style of the on-screen panels (`hud_style`) | Thin glass (computers), or Classic: the look of the information bar, the frame rate, the stops and the navigator's texts | Thin glass |
 | Arrange the on-screen panels (in the game's settings) | the mouse moves the information bar, the next stops, the frame rate and the navigator, and changes their size; `Backspace` puts them back, `Esc` ends | |
 | Information bar (`info_bar`) | time, speed and more at the top of the screen (`Shift+Y`) | off |
