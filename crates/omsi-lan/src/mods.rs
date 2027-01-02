@@ -48,6 +48,7 @@ mod host_bus;
 pub mod identity;
 pub mod line;
 mod listing;
+use listing::norm;
 mod map_extras;
 mod paced;
 mod pieces;
@@ -378,23 +379,6 @@ fn not_kept_back(
         .zip(sources)
         .filter(|(e, _)| !kept.contains_key(&guard::group_of(&e.path)))
         .unzip()
-}
-
-/// One spelling for each place: a name `find_in_roots` leaves out (`x:`, `...`) would make the
-/// same folder a new one each time it is named.
-fn norm(p: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    for c in omsi_cfg::windows_components(p) {
-        if c.trim() == ".." {
-            parts.pop();
-            continue;
-        }
-        let c = c.trim_start().trim_end_matches(['.', ' ']);
-        if !c.is_empty() {
-            parts.push(c);
-        }
-    }
-    parts.join("/")
 }
 
 /// The files a session on `map` (driving `bus`, in `weather`) uses - the map's folder, the
