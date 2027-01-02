@@ -210,6 +210,19 @@ impl SceneryState {
         }
     }
 
+    /// The railway signals' places (map id, position) and the generation they were found at.
+    pub fn signal_places(&self) -> (u64, impl Iterator<Item = (i64, glam::DVec3)>) {
+        let (at, found) = (self.signals.0, &self.signals.1);
+        let objects = self.objects();
+        (
+            at,
+            found
+                .iter()
+                .map(|&i| &objects[i as usize])
+                .map(|o| (o.map_id, o.pos)),
+        )
+    }
+
     /// Set the railway signals: `aspects` gives each signal object's `Signal` (0 stop, 1 go,
     /// 2 go at the route's speed limit) as the traffic worked it out, and every signal
     /// learns what the next one shows (`NextSignal`) - a distant signal what its main

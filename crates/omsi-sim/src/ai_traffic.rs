@@ -106,6 +106,7 @@ pub(crate) mod service_tests;
 pub mod setup;
 #[cfg(test)]
 mod signal_tests;
+pub mod signal_routes;
 mod signals;
 pub mod speed_cameras;
 #[cfg(test)]
@@ -402,6 +403,7 @@ pub struct TrafficSim {
     /// The map's signalling blocks (`signals.cfg`) and its configured points.
     pub blocks: blocks::BlockSys,
     pub switch_board: blocks::SwitchBoard,
+    pub signal_routes: signal_routes::SignalRoutes,
     /// Seconds since the player's bus last showed the indicator towards the traffic (the
     /// lamps go dark half of the time).
     pub player_signal_age: f32,

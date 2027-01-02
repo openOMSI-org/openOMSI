@@ -243,6 +243,7 @@ impl TrafficSim {
             player_tail: Vec::new(),
             blocks: Default::default(),
             switch_board: Default::default(),
+            signal_routes: Default::default(),
             player_signal_age: f32::MAX,
             player_signalling: 0.0,
             others_signal: HashMap::new(),

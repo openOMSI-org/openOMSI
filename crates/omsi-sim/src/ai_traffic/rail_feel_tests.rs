@@ -169,3 +169,76 @@ fn a_signal_stays_at_stop_until_the_last_car_has_left_its_route() {
     t.cars[ahead].tail = 20.0;
     assert_eq!(aspect(&mut t), Some(1.0), "the route is clear");
 }
+
+/// A single track of four pieces (80 m each), both ways: lanes 0 to 3 go east, 4 to 7 west. The
+/// pieces 2 and 3 have a signal at each end, 900 for the trains going east, 901 for the others.
+fn single_track(f: &Fixture) -> (TrafficSim, [SignalRoute; 2]) {
+    let mut net = Network::default();
+    for (k, back) in (0..4)
+        .map(|k| (k, false))
+        .chain((0..4).rev().map(|k| (k, true)))
+    {
+        let at = DVec3::new(0.0, 80.0 * (k + usize::from(back)) as f64, 0.0);
+        let heading = if back { 180.0 } else { 0.0 };
+        let mut lane = LaneBuilder::arc(at, heading, 80.0, 0.0, 0.0, LaneKind::Rail, 1.435);
+        lane.key = Some(LaneKey {
+            tile: (0, 0),
+            id: k as i64 + 1,
+            path: 0,
+        });
+        net.lanes.push(lane);
+    }
+    net.link(1.5);
+    let route = |signal, pieces: [i64; 2]| SignalRoute {
+        signal: (signal, 0),
+        entries: pieces.iter().map(|&p| [p, 0, 0, 0]).collect(),
+        ..Default::default()
+    };
+    let routes = [route(900, [2, 3]), route(901, [3, 2])];
+    let mut t = traffic(f, net);
+    t.signal_routes = signal_routes::SignalRoutes::new(&routes);
+    (t, routes)
+}
+
+fn put_on(t: &mut TrafficSim, ty: &Arc<VehicleType>, way: [usize; 4], s: f32) -> usize {
+    let i = put(t, ty, way[0], s, 0.0);
+    t.cars[i].state.route = way.to_vec();
+    t.cars[i].state.route_index = 0;
+    i
+}
+
+#[test]
+fn of_two_trains_that_face_each_other_one_waits_at_its_signal() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, routes) = single_track(&f);
+    let east = put_on(&mut t, &ty, [0, 1, 2, 3], 50.0);
+    let west = put_on(&mut t, &ty, [4, 5, 6, 7], 50.0);
+    assert_eq!(t.signal_stop(east), None, "the first to ask gets the track");
+    assert_eq!(t.signal_stop(west), Some(30.0), "before the single track");
+    let shown = t.signal_aspects(&routes, None);
+    assert_eq!((shown[&900], shown[&901]), (1.0, 0.0));
+    // it is on the track, and then gone
+    (t.cars[east].state.lane, t.cars[east].state.route_index) = (1, 1);
+    t.time += 60.0;
+    assert_eq!(t.signal_stop(west), Some(30.0), "a train is on it");
+    t.cars[east].gone = true;
+    assert_eq!(t.signal_stop(west), None);
+}
+
+#[test]
+fn a_train_stops_where_the_signal_stands_and_not_for_ever() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, _) = single_track(&f);
+    // (the signal is 20 m before the track it guards, 3 m beside the rails)
+    let places = [(901, DVec3::new(3.0, 260.0, 0.0))];
+    t.signal_routes.set_places(1, places.into_iter());
+    let east = put_on(&mut t, &ty, [0, 1, 2, 3], 50.0);
+    (t.cars[east].state.lane, t.cars[east].state.route_index) = (1, 1);
+    let west = put_on(&mut t, &ty, [4, 5, 6, 7], 20.0);
+    let stop = t.signal_stop(west).unwrap();
+    assert!((stop - 40.0).abs() < 0.1, "{stop}");
+    t.time += 301.0;
+    assert_eq!(t.signal_stop(west), None, "nobody cleared it");
+}

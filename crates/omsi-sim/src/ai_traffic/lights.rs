@@ -390,6 +390,7 @@ impl TrafficSim {
                 });
             }
         }
+        let closed = self.signal_routes.closed(self.time);
         for r in routes {
             let pieces: hashbrown::HashSet<i64> = r.entries.iter().map(|e| e[0]).collect();
             let on = |here: &[i64]| here.iter().any(|id| pieces.contains(id));
@@ -397,7 +398,7 @@ impl TrafficSim {
             let wanted = trains
                 .iter()
                 .any(|(here, ahead)| !on(here) && ahead.iter().any(|id| pieces.contains(id)));
-            let aspect = if wanted && !occupied {
+            let aspect = if wanted && !occupied && !closed.contains(&r.signal.0) {
                 if r.speed_limit.is_some() { 2.0 } else { 1.0 }
             } else {
                 0.0
