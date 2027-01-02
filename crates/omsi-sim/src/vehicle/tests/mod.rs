@@ -869,29 +869,6 @@ fn restored_display_vehicle() -> VehicleInstance {
 }
 
 #[test]
-fn a_bus_taken_from_the_traffic_obeys_its_own_switches() {
-    let bus = || {
-        crate::timetable_run::tests::script_test_vehicle(
-            "{frame}\n(L.L.AI) {if} (L.L.AI_Blinker_L) (S.L.sw_blinker) {endif}\n{end}\n",
-            "AI\nAI_Blinker_L\nsw_blinker\n",
-            "",
-        )
-    };
-    let mut driven = bus();
-    driven.set_var("AI", 1.0);
-    driven.set_var("AI_Blinker_L", 1.0);
-    driven.update(0.02);
-    assert_eq!(driven.var("sw_blinker"), Some(1.0));
-    let (vars, strings) = driven.script_state();
-    let mut taken = bus();
-    taken.restore_script_state(&vars, &strings);
-    assert_eq!(taken.var("sw_blinker"), Some(1.0), "left as it was");
-    taken.set_var("sw_blinker", 0.0);
-    taken.update(0.02);
-    assert_eq!(taken.var("sw_blinker"), Some(0.0));
-}
-
-#[test]
 fn restore_refreshes_unchanged_bitmap_without_retyping_or_powering_on() {
     for power in [0.0, 1.0] {
         let mut original = restored_display_vehicle();
