@@ -46,6 +46,8 @@ pub fn gpu_error_count() -> u64 {
 pub(crate) static GL_BACKEND: auxiliary::AdapterBool = auxiliary::AdapterBool::new(0);
 pub(crate) static AMD_VULKAN: auxiliary::AdapterBool = auxiliary::AdapterBool::new(1);
 pub(crate) static MULTISAMPLED_SHADING: auxiliary::AdapterBool = auxiliary::AdapterBool::new(2);
+/// OpenGL with a program for each kind of draw (`splits_gl_programs`).
+pub(crate) static GL_SPLIT: auxiliary::AdapterBool = auxiliary::AdapterBool::new(11);
 
 /// Whether the device draws on OpenGL (known once a renderer is made).
 pub fn gl_backend() -> bool {
@@ -56,6 +58,14 @@ pub fn gl_backend() -> bool {
 /// a thread of its own (see `angle::compile`).
 pub(crate) fn is_angle(info: &wgpu::AdapterInfo) -> bool {
     cfg!(windows) && info.backend == wgpu::Backend::Gl && info.name.contains("ANGLE")
+}
+
+/// Not on every driver: AMD's own stopped twice for 800 ms in the middle of a drive with them.
+pub(crate) fn splits_gl_programs(info: &wgpu::AdapterInfo) -> bool {
+    is_angle(info)
+        || (info.backend == wgpu::Backend::Gl
+            && !cfg!(target_os = "android")
+            && info.name.contains("Intel"))
 }
 
 /// How the per-draw arrays (the model matrices, the instance parameters, the draw list) and

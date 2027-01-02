@@ -83,7 +83,7 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
     made.next().flatten().expect("a pipeline of the main pass")
 }
 
-/// Android's OpenGL keeps one full shader for every slot: not measured there.
+/// OpenGL keeps one full shader for every slot but where `GL_SPLIT` is set.
 /// The DX12 A/B can request the same sharing for its FXC/WARP pixel readback. The isolated
 /// native FXC tests still compile the rich, plain and no-dirt sources independently; avoiding
 /// their Cartesian product here keeps the renderer gate about pixels rather than WARP speed.
@@ -92,7 +92,7 @@ pub(crate) fn plain_variants() -> bool {
     let reuse_rich = omsi_cfg::flags::OMSI_TEST_REUSE_RICH_SCENE_VARIANTS.is_set();
     #[cfg(not(test))]
     let reuse_rich = false;
-    !(gl_backend() && cfg!(target_os = "android")) && !reuse_rich
+    (!gl_backend() || GL_SPLIT.load(std::sync::atomic::Ordering::Relaxed)) && !reuse_rich
 }
 
 /// Whether slot `i` of `scene`'s set is compiled with its own shader (else it shares its twin).

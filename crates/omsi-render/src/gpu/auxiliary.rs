@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
 pub(crate) struct AuxiliaryState {
-    flags: [bool; 11],
+    flags: [bool; 12],
     arrays: u8,
     ceiling: Option<crate::Ceiling>,
 }
