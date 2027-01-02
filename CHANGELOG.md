@@ -1090,6 +1090,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- AI cars and buses no longer tremble ahead of the bus when the frame rate is low or uneven (#5863).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after

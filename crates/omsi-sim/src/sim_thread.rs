@@ -268,37 +268,32 @@ pub struct Pipeline {
     started: Option<Instant>,
 }
 
+/// How far behind the player the cars are drawn: near a frame's usual length, whatever each
+/// frame owes, so that an uneven frame rate does not shake them.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct DrawnLag {
-    now: f32,
-    last: f32,
-    span: f32,
     lag: f32,
+    idle: f32,
 }
 
 impl DrawnLag {
-    const SPAN: f32 = 0.25;
+    const SETTLE: f32 = 1.0;
     const EASE: f32 = 0.1;
+    const LONGEST: f32 = 0.1;
+    /// Without a step for this long (s), the cars are not stepped here any more.
+    const IDLE: f32 = 0.25;
 
     pub(crate) fn note(&mut self, owed: f32, frame_secs: f32) {
-        let frame_secs = frame_secs.max(0.0);
-        self.now = self.now.max(owed);
-        self.span += frame_secs;
-        if self.span >= Self::SPAN {
-            self.last = self.now;
-            self.now = 0.0;
-            self.span = 0.0;
-        }
-        let most = self.now.max(self.last);
-        self.lag = if most >= self.lag {
-            most
-        } else {
-            (self.lag - Self::EASE * frame_secs).max(most)
-        };
+        let secs = frame_secs.clamp(0.0, Self::LONGEST);
+        self.idle = if owed > 0.0 { 0.0 } else { self.idle + secs };
+        let usual = if self.idle < Self::IDLE { secs } else { 0.0 };
+        let most = Self::EASE * secs;
+        self.lag += ((usual - self.lag) * secs / Self::SETTLE).clamp(-most, most);
     }
 
+    /// Under 0: ahead of the last step.
     pub(crate) fn behind(&self, behind: f32, owed: f32) -> f32 {
-        behind + self.lag.max(owed) - owed
+        behind + (self.lag - owed).max(-crate::ai_traffic::fixed_step::MOST_AHEAD)
     }
 }
 
