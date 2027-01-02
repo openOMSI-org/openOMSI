@@ -577,7 +577,7 @@ impl SoundSet {
 
     fn ctx(&self, engine: &AudioEngine) -> Ctx {
         Ctx {
-            listener: engine.listener_position(),
+            listener: engine.listener_beside(self.vehicle),
             headphones: engine.headphones(),
             now: engine.clock(),
             ..self.ctx_without_engine()

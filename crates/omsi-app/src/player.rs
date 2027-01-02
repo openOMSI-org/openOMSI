@@ -1541,7 +1541,7 @@ impl Player {
         if let (Some(a), Some(ss)) = (audio, self.sounds.as_mut()) {
             // (the settings' traction volume: the motor's loops of the bus driven, #3336)
             ss.set_traction_gain(traction);
-            let xf = self.vehicle.world_transform();
+            let xf = self.vehicle.transform_from(omsi_audio::place::origin());
             let v = &self.vehicle;
             // the camera decides which `[viewpoint]` entries are heard (the exterior engine
             // samples outside, the rain on the roof in the cab)
@@ -1552,7 +1552,7 @@ impl Player {
             }
             ss.set_muffled(inside);
             ss.set_listener_vehicle(listener_follows_bus);
-            ss.set_vehicle(v.position.as_vec3());
+            ss.set_vehicle(omsi_audio::place::near(v.position));
             // how open the bus is to the outside (doors, driver's window) for every outside
             // sound heard in it - this bus's own and the traffic's: Omsi.exe reads the
             // player's bus's `Snd_OutsideVol` whatever the camera does (0 when no script

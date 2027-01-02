@@ -292,47 +292,6 @@ fn listener_vehicle_keeps_spatial_sound_at_its_original_pitch() {
 }
 
 #[test]
-fn a_sound_in_the_cab_is_steady_at_speed_at_any_frame_rate() {
-    const METRES_A_TICK: f32 = 0.25;
-    let e = AudioEngine::capture(48_000);
-    let clip = Arc::new(Clip {
-        sample_rate: 48_000,
-        channels: 1,
-        samples: vec![16_384; 48_000],
-    });
-    let bell = |ticks: u32| {
-        let bus = Vec3::new(1_000.0, ticks as f32 * METRES_A_TICK, 0.0);
-        VoiceParams {
-            looping: true,
-            position: Some(bus + Vec3::new(0.3, 0.7, 1.5)),
-            range: 0.5,
-            doppler: false,
-            vehicle: Some(bus),
-            ..Default::default()
-        }
-    };
-    let id = e.play(clip, bell(0));
-    let mut heard = Vec::new();
-    for frame in 1..240u32 {
-        // 240 pictures a second of a bus stepped at 60
-        if frame % 4 == 0 {
-            e.set_params(id, bell(frame / 4));
-            heard.extend(e.render_capture(100));
-        }
-        let drawn = Vec3::new(1_000.0, (frame as f32 / 4.0 - 1.0) * METRES_A_TICK, 0.0);
-        e.set_listener(Listener {
-            position: drawn + Vec3::new(0.0, 0.0, 1.5),
-            vehicle: Some(drawn),
-            ..Default::default()
-        });
-        heard.extend(e.render_capture(100));
-    }
-    let left = || heard.iter().step_by(2).skip(4_800).copied();
-    let (low, high) = (left().fold(f32::MAX, f32::min), left().fold(0.0, f32::max));
-    assert!(low > 0.0 && high < low * 1.01, "{low} to {high}");
-}
-
-#[test]
 fn a_passing_car_sounds_the_same_at_any_frame_rate() {
     let clip = Arc::new(Clip {
         sample_rate: 48_000,

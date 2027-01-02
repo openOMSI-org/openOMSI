@@ -219,7 +219,7 @@ impl Ambience {
                 gain: self.step_volume * gain * through * (0.8 + 0.4 * self.rand()),
                 pitch: pitch * (0.94 + 0.12 * self.rand()),
                 looping: false,
-                position: Some(f.position.as_vec3()),
+                position: Some(omsi_audio::place::near(f.position)),
                 doppler: true,
                 range: self.step_range,
                 lowpass_hz: lowpass,

@@ -1091,7 +1091,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - AI cars and buses no longer tremble ahead of the bus when the frame rate is low or uneven (#5863).
-- The horn, the stop bell and the other sounds of your bus no longer flutter in the cab while driving (#5811).
+- **Sounds no longer flutter while you drive**: on Berlin-Spandau and other maps in world coordinates the horn, the stop
+  bell and everything else near you jumped to and fro, most of all with 3D sound on headphones (#5811).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after

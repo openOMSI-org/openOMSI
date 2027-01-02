@@ -145,7 +145,7 @@ impl Layer {
             gain,
             pitch: 1.0,
             looping: false,
-            position: self.placing.at.map(|p| p.as_vec3()),
+            position: self.placing.at.map(omsi_audio::place::near),
             doppler: false,
             range: if self.placing.at.is_some() {
                 self.placing.range.max(0.1)
@@ -219,7 +219,7 @@ pub fn one_shot(
             gain: gain * trim(take, level),
             pitch: 1.0,
             looping: false,
-            position: placing.at.map(|p| p.as_vec3()),
+            position: placing.at.map(omsi_audio::place::near),
             doppler: false,
             range: placing.range.max(0.1),
             lowpass_hz: placing.lowpass,

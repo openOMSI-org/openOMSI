@@ -815,6 +815,15 @@ impl AudioEngine {
         self.game.lock().listener.position
     }
 
+    /// The ear beside a vehicle told to stand at `vehicle` (see [`VoiceParams::vehicle`]).
+    pub fn listener_beside(&self, vehicle: Option<Vec3>) -> Vec3 {
+        let l = self.game.lock().listener;
+        match (vehicle, l.vehicle) {
+            (Some(told), Some(drawn)) => l.position + (told - drawn),
+            _ => l.position,
+        }
+    }
+
     /// The sound comes out of headphones, as far as the system says.
     pub fn on_headset(&self) -> bool {
         self.shared.headset.load(Ordering::Relaxed)

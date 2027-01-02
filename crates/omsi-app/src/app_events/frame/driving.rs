@@ -415,8 +415,17 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
             .unwrap_or((0.0, 0.0));
         omsi_audio::soundset::set_master_volume(cx.common.settings.volume);
         omsi_audio::packs::set_sound_maxcount(cx.common.settings.sound_maxcount);
+        // (on foot the ear and the bus are taken as the last tick left them)
+        let on_foot = cx.view.view.as_str() == "foot";
+        let walker = cx.people.on_foot.as_ref().filter(|_| on_foot);
+        let ear = walker.and_then(|f| f.eye_aboard()).unwrap_or(cam.position);
+        let bus = match (on_foot, cx.player.player.as_ref()) {
+            (true, p) => p.map(|p| p.vehicle.position),
+            (false, _) => cx.view.cam.free_ride.drawn.map(|d| d.1),
+        };
+        omsi_audio::place::hear_from(ear);
         a.set_listener(omsi_audio::Listener {
-            position: cam.position.as_vec3(),
+            position: omsi_audio::place::near(ear),
             forward: cam.forward(),
             right: cam.right(),
             // (silent while paused: the engine's loops would go on)
@@ -437,10 +446,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
                 .soundscape
                 .as_ref()
                 .map_or([0.0; omsi_audio::WALLS], |s| s.walls),
-            // (on foot the camera is still where the last tick left it, as the bus's sounds are)
-            vehicle: (cx.view.cam.free_ride.drawn)
-                .filter(|_| cx.view.view.as_str() != "foot")
-                .map(|(_, at, _)| at.as_vec3()),
+            vehicle: bus.map(omsi_audio::place::near),
             open: if cx.view.cam.heard_inside {
                 cx.player
                     .player
@@ -498,7 +504,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
                 let inside = cx.view.cam.in_cab;
                 if let Some(g) = p.vehicle.trolley.as_deref_mut() {
                     let net = g.net.clone();
-                    let at = p.vehicle.position.as_vec3();
+                    let at = omsi_audio::place::near(p.vehicle.position);
                     p.trolley_sound.update(
                         a,
                         &mut g.rig,
