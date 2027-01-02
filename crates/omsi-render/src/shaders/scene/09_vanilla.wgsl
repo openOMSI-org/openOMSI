@@ -263,7 +263,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // a street lamp, where the lamp's 40 m core lit the crown up yellow-green)
     let tree_unlamped = classic_picture() && material.params.y > 0.1 && material.params.y < 0.2;
     // (Omsi.exe lights a vehicle with the light map at its place, as its ambient light: 0x7e628d)
-    let map_lit = !SIMPLE && classic_picture() && in.params2.w < -500.0;
+    let map_lit = !SIMPLE && lmap.w > 0.5 && classic_picture() && in.params2.w < -500.0;
     var map_ambient = vec3<f32>(0.0);
     if (map_lit && camera.sun_color.w > 0.0) {
         map_ambient = srgb_encode(light_map_at(in.world)) * camera.sun_color.w;

@@ -178,8 +178,11 @@ fn vanilla_lighting_a_vehicle_takes_the_light_map_at_its_place() {
         night: 1.0,
         ..Default::default()
     };
-    let dark = centre(&mut renderer, &mut scene, &lighting);
-    assert!(dark.iter().all(|&c| c < 3), "no light map here: {dark:?}");
+    let by_lamp = centre(&mut renderer, &mut scene, &lighting);
+    assert!(
+        by_lamp.iter().all(|&c| c > 200),
+        "a map without light maps: {by_lamp:?}"
+    );
     let map = Arc::new(omsi_texture::Image {
         width: 1,
         height: 1,

@@ -605,18 +605,23 @@ impl World {
         let centre = ((eye.x / ts).floor() as i32, (eye.y / ts).floor() as i32);
         let n = omsi_render::LM_ATLAS_TILES as i32;
         let maps = self.light_maps.lock();
+        let mut any = false;
         for row in 0..n {
             for col in 0..n {
                 // column from the west, row from the north
                 let key = (centre.0 - n / 2 + col, centre.1 + n / 2 - row);
-                renderer.set_light_map_tile((col as u32, row as u32), maps.get(&key));
+                let map = maps.get(&key);
+                any |= map.is_some();
+                renderer.set_light_map_tile((col as u32, row as u32), map);
             }
         }
         let sw = (
             (centre.0 - n / 2) as f64 * ts,
             (centre.1 - n / 2) as f64 * ts,
         );
-        renderer.set_light_map_place(sw.0, sw.1, n as f64 * ts);
+        // (a map without light maps: the lamps light its vehicles)
+        let side = if any { n as f64 * ts } else { 0.0 };
+        renderer.set_light_map_place(sw.0, sw.1, side);
     }
 
     /// Throw the points the trains need (`Traffic::switch_requests`): see
