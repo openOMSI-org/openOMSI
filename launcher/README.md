@@ -87,8 +87,10 @@ They do not start a game, query a remote server, or change a real saved duty.
 
 Settings uses persistent categories and smaller topic pages. Graphics profiles remain under
 **Settings → Graphics → Profiles**, with save, load, delete, import and export controls. Search
-includes all available settings and custom blocks such as graphics profiles. Each topic shows
-all applicable options. Use a setting's star to keep it in
+includes all available settings and custom blocks such as graphics profiles, in both views. The
+simple view (`settings_view`) has one page per category with the settings of `ESSENTIAL` in
+`settings-layout.js`, the same list as the game's (`omsi-settings-ui`); in the advanced view each topic
+shows all applicable options. Use a setting's star to keep it in
 **Favourite settings**, stored locally by the launcher. The original settings values, platform
 conditions and automatic saving are unchanged.
 
