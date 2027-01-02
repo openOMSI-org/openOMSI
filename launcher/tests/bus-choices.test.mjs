@@ -62,6 +62,15 @@ test('a translated value is shown and the file value decides', async () => {
   assert.deepEqual(plain([roof.label, roof.known, roof.value, roof.options]), ['Dach', false, 'Low', [['Low', 'Tief']]]);
 });
 
+test('a key of any name is shown as written, not looked up among the built-in properties', async () => {
+  const { dropdowns } = await load('bus-choices.js');
+  for (const key of ['constructor', 'toString', '__proto__']) {
+    const v = bus('k', 0, '2', 'ZF', { keys: ['doors', key] });
+    const [, d] = dropdowns([v], v);
+    assert.deepEqual([d.known, d.label], [false, key]);
+  }
+});
+
 test('a line with a group is listed under it by its name; other buses stay as they were', async () => {
   const { foldRows } = await load('bus-choices.js');
   const { families } = await load('bus-picker.js');

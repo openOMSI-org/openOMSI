@@ -47,7 +47,9 @@ export function dropdowns(all, v) {
       if (!options.some(([value]) => value === x.choice.values[i])) options.push([x.choice.values[i], shown(x, i)]);
     }
     fit = fit.filter((x) => x.choice.values[i] === v.choice.values[i]);
-    return { key, known: key in CHOICE_LABELS, label: CHOICE_LABELS[key] || key, value: v.choice.values[i], options };
+    // A file may name any key, `constructor` too: only the table's own entries count.
+    const known = Object.hasOwn(CHOICE_LABELS, key);
+    return { key, known, label: known ? CHOICE_LABELS[key] : key, value: v.choice.values[i], options };
   });
 }
 
