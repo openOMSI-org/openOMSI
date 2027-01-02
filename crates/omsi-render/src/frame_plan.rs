@@ -1,7 +1,8 @@
 //! What a view draws: the batches of draw items sorted by pipeline and material, the
 //! pipeline kinds, and the render bundles recorded from them.
 
-use crate::pipelines::dry::Look;
+use crate::passes::FrameCtx;
+use crate::pipelines::dry::{Look, Weather};
 use crate::*;
 
 pub(crate) fn origin_key(origin: DVec3) -> [u64; 3] {
@@ -555,6 +556,42 @@ pub(crate) fn dry_glass(pipe: u8) -> u8 {
         pipe & !PIPE_DIRT
     } else {
         pipe
+    }
+}
+
+/// Which rich blended draws of a picture take their `dry_glass_slot`.
+pub(crate) struct PaneSlots {
+    films: bool,
+    enhanced: bool,
+    own: Option<DVec3>,
+    dry: [bool; 2],
+}
+
+impl PaneSlots {
+    pub(crate) fn of(f: &FrameCtx, set: Weather) -> Self {
+        // (only these sets have the panes' own shading, `simple_pane`)
+        let own_panes = f.enhanced || matches!(set, Weather::Dry | Weather::Rain);
+        PaneSlots {
+            films: film_slots(),
+            enhanced: f.enhanced,
+            own: f.lighting.inside.map(|v| v.0),
+            dry: match own_panes {
+                true => panes_dry(f.lighting.wetness, f.lighting.condensation),
+                false => [false; 2],
+            },
+        }
+    }
+
+    pub(crate) fn takes(&self, inst: &Instance, mat: &Material) -> bool {
+        if self.films {
+            return mat.uniform.emissive[3] > 1.5;
+        }
+        self.dry[(self.own != Some(inst.origin)) as usize]
+            && if self.enhanced {
+                crate::lighting::debug_view() == 0.0 && clear_glass(&mat.uniform)
+            } else {
+                simple_pane(&mat.uniform)
+            }
     }
 }
 
