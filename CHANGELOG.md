@@ -15,7 +15,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Simple and advanced settings**: the settings now open with the few that most players need, a page for each
   topic, in the launcher and in the game. *Advanced* shows every single one, as before. The search always looks through
   all of them and marks the advanced ones, and outside *Graphics* the launcher tells you when you have changed some that the
-  simple view does not show. Your settings stay as they are.
+  simple view does not show. Your settings stay as they are. Everyone starts in the simple view, including those who
+  had opened *Advanced graphics* in the launcher before: one click on *Advanced* brings it back, and it is remembered.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
   screen, the sun's shadows and the view distance. The *Advanced* view has one level (Off to Very high) for the shadows,
   the lighting, the textures, the trees, the scenery and the mirrors, and every single option.
@@ -1109,6 +1110,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - **Passengers upstairs no longer wait for people on the deck below**: on a double-decker, somebody walking upstairs stopped whenever somebody walked underneath.
+- **AI buses that flash their headlights by day keep their cabin lights off** (#5705).
+- **Vanilla: buses and cars under street lamps are lit as in OMSI 2**, by the light on the ground where they stand.
+  The side turned away from the lamp was nearly black, and tunnel lamps shone through the roof (#5870).
+- **The bus's own front no longer shades its headlights** in Enhanced on buses whose declared size is shorter than
+  their body, or that carry something in front of the bumper (#5708, #5731).
+- **Map tiles with very many bends get their ground cut to the roads like the others**: it gave up there and left the
+  ground as saved, over the road in places (#5812).
+- **Passengers changing to another line no longer walk through the bus they got off**: they take a stop they can reach
+  without it, or go on their way (#5895).
+- **An accidental left click while the mouse steers no longer works a switch**: in a moving bus the click is ignored,
+  as in OMSI 2. In a standing bus the switches can still be clicked (#5860).
 - **A dedicated server no longer fills its memory when a player asks for its mods**: a picture saved under an
   object's name could make the server list the same folder again and again until the system ended it.
 - **Fewer crashes on Windows when the memory runs out**: the game now also watches the memory Windows still grants

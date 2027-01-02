@@ -247,6 +247,7 @@ struct PhoneDrive: View {
                 ModSetOffer()
                 if store.noServerBus {
                     Notice(text: String(localized: "The server offers none of the vehicles installed here"), kind: .danger)
+                    MissingServerBuses()
                 }
                 PhoneGroup {
                     PhoneRow(icon: "map.fill", label: "Map", value: store.map?.title ?? "-", action: open(.map))
@@ -521,6 +522,7 @@ struct PhoneSheetView: View {
         let buses = filterBuses(store.offeredVehicles, search: search, show: show, starred: data.starred)
         if store.noServerBus {
             Notice(text: String(localized: "The server offers none of the vehicles installed here"), kind: .danger)
+            MissingServerBuses()
         } else if buses.isEmpty {
             if show == "fav" { EmptyState(icon: "star", title: "No starred bus", text: "Star a bus to find it here.") } else { EmptyState(icon: "bus", title: "No bus found") }
         }

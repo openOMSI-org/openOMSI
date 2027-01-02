@@ -618,10 +618,20 @@ impl VehicleInstance {
         let p = self.ty.program.clone();
         crate::timetable_run::apply_pending_destination(self);
         let supply = self.supply_before_scripts();
+        // (stock scripts light the saloon at any `AI_Light` but 0: not for a flash by day)
+        self.day_flash = ai.high_beam && !ai.lights;
+        let saloon = if self.day_flash {
+            self.saloon_lamps()
+        } else {
+            Vec::new()
+        };
         if p.frame_ai.is_empty() {
             self.vm.run_frame(&p, &mut self.state, &mut self.host);
         } else {
             self.vm.run_frame_ai(&p, &mut self.state, &mut self.host);
+        }
+        for (id, v) in saloon {
+            self.put(Some(id), v);
         }
         self.step_supply(supply, dt);
         // Apply the native poles after scripted AI poses, before updating animations.

@@ -1607,6 +1607,9 @@ html.phone .ail-tick { width: 28px; height: 28px; }
 .session-mods-list li + li { border-top: 1px solid var(--line); }
 .session-mods .dialog-foot { flex-wrap: wrap; }
 .session-mods-list li > .grow { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.session-mods-path { display: block; font-family: var(--mono, ui-monospace, monospace); font-size: 11px; opacity: 0.85; }
+.missing-buses { min-width: 0; gap: 6px; overflow-wrap: anywhere; }
+.bus-thumb:has(.missing-buses) .bt-view { display: none; }
 
 
 /* Career: Home's hero over the shift of the day, then the roster, the messages and the people. */

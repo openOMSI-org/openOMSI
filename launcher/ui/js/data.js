@@ -266,6 +266,7 @@ export const serverJoined = (answer) => ({
     weather: answer?.weather || '', vehicles: answer?.vehicles || [],
     fleet_version: Number(answer?.fleet_version) || 0,
     fleet: Array.isArray(answer?.fleet) ? answer.fleet : [],
+    reached_at: answer?.reached_at || '',
   },
 });
 
@@ -287,7 +288,7 @@ export async function askJoined({ refresh = false } = {}) {
   if (!address) return null;
   const r = await call('server_query', { address }).catch(() => null);
   if (!r || S.choice.lan_mode !== 'join' || S.choice.lan_addr?.trim() !== address) return null;
-  choose({ ...serverJoined({ ...r, name: c.lan_server?.name || r.name }), lan_map: c.lan_map || r.map || '' });
+  choose({ ...serverJoined({ ...r, name: c.lan_server?.name || r.name, reached_at: r.reached_at || c.lan_server?.reached_at || '' }), lan_map: c.lan_map || r.map || '' });
   choose(allowedBus());
   return r;
 }

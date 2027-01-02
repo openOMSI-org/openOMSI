@@ -69,6 +69,9 @@ impl App {
         if self.view == "foot" && self.net.inside_remote.is_some() {
             return;
         }
+        if pressed && self.click_belongs_to_steering() {
+            return;
+        }
         // a stop button of the AI bus the player rides in: nearer than anything outside it
         if pressed && self.press_ride_button() {
             return;
@@ -119,6 +122,11 @@ impl App {
         {
             self.free_camera_click();
         }
+    }
+
+    /// OMSI works no switch while the mouse steers; here they still answer in a standing bus.
+    fn click_belongs_to_steering(&self) -> bool {
+        self.mouse_steering_now() && self.input.mouse_kmh.abs() > 3.0
     }
 
     fn ctrl_held(&self) -> bool {
