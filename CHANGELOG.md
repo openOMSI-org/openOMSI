@@ -15,8 +15,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Simple and advanced settings**: the settings now open with the few that most players need, a page for each
   topic, in the launcher and in the game. *Advanced* shows every single one, as before. The search always looks through
   all of them and marks the advanced ones, and outside *Graphics* the launcher tells you when you have changed some that the
-  simple view does not show. Your settings stay as they are. Everyone starts in the simple view, also who had opened
-  *Advanced graphics* in the launcher before: one click on *Advanced* brings it back, and it is remembered.
+  simple view does not show. Your settings stay as they are. Everyone starts in the simple view, including those who
+  had opened *Advanced graphics* in the launcher before: one click on *Advanced* brings it back, and it is remembered.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
   screen, the sun's shadows and the view distance. The *Advanced* view has one level (Off to Very high) for the shadows,
   the lighting, the textures, the trees, the scenery and the mirrors, and every single option.
