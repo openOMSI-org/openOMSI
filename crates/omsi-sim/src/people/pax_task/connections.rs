@@ -1,41 +1,92 @@
 use super::*;
 
-/// Where somebody changing to a stop on the other side of a bus beside them goes first: round
-/// its rear.
+/// Where somebody changing to another stop goes first when a bus stands in their way: the next
+/// corner of the shortest way round it, never close in front of it to cross the road.
 pub(in crate::people) fn way_round(from: DVec2, to: DVec2, buses: &[BusNow]) -> Option<DVec2> {
-    let local = |b: &Block, p: DVec2| {
-        let (s, c) = b.heading.sin_cos();
-        let d = p - b.center;
-        DVec2::new(d.x * c - d.y * s, d.x * s + d.y * c)
-    };
-    let blocks = |bus: &BusNow| {
-        let close = (bus.pos.truncate() - from).length_squared() < 30.0 * 30.0;
-        close.then(|| bus.blocks()).unwrap_or_default()
-    };
-    buses.iter().find_map(|bus| {
-        let blocks = blocks(bus);
-        let in_the_way = |b: &&Block| b.near(from, 3.0) && crosses(b, local(b, from), local(b, to));
-        let here = local(blocks.iter().find(in_the_way)?, from);
-        let last = blocks.last()?;
-        let rear = last.half.y + 0.8;
-        let behind = local(last, from).y < 0.3 - rear;
-        let side = if behind { local(last, to).x } else { here.x };
-        let (s, c) = last.heading.sin_cos();
-        let (right, fwd) = (DVec2::new(c, -s), DVec2::new(s, c));
-        Some(last.center + right * (last.half.x + 0.5).copysign(side) - fwd * rear)
-    })
+    buses
+        .iter()
+        .filter(|b| (b.pos.truncate() - from).length() < 200.0)
+        .find_map(|bus| round_blocks(from, to, &bus.blocks()))
 }
 
-/// Whether the straight way from `p` to `q`, in the frame of `b`, goes through it. (A door's
-/// point lies just inside the bus's side.)
-fn crosses(b: &Block, p: DVec2, q: DVec2) -> bool {
-    let wide = if p.y.abs() < b.half.y {
-        (p.x.abs() - 0.05).clamp(b.half.x * 0.5, b.half.x)
-    } else {
-        b.half.x
+fn round_blocks(from: DVec2, to: DVec2, blocks: &[Block]) -> Option<DVec2> {
+    const ROOM: f64 = 0.1;
+    const IN_FRONT: f64 = 4.0;
+    if !blocks.iter().any(|b| b.near(from, 3.0)) {
+        return None;
+    }
+    let first = blocks.first()?;
+    let mut line: Vec<DVec2> = blocks.iter().map(|b| b.center).collect();
+    if first.local(to).x.abs() > first.half.x {
+        line.insert(0, first.world(DVec2::new(0.0, first.half.y + IN_FRONT)));
+    }
+    let free = |p: DVec2, q: DVec2, room: f64| {
+        !blocks.iter().any(|b| crosses(b, p, q, room))
+            && !line.windows(2).any(|l| segments_cross(p, q, l[0], l[1]))
     };
+    if free(from, to, 0.0) {
+        return None;
+    }
+    let corners: Vec<DVec2> = blocks
+        .iter()
+        .flat_map(|b| {
+            let (x, y) = (b.half.x + 0.5, b.half.y + 0.8);
+            [(x, y), (-x, y), (x, -y), (-x, -y)].map(|(x, y)| b.world(DVec2::new(x, y)))
+        })
+        .filter(|p| !blocks.iter().any(|b| inside(b, *p, ROOM)))
+        .collect();
+    // from the target back to every corner: how far, and where next
+    let mut left: Vec<(f64, DVec2)> = corners
+        .iter()
+        .map(|c| match free(*c, to, ROOM) {
+            true => (c.distance(to), to),
+            false => (f64::INFINITY, to),
+        })
+        .collect();
+    let mut open: Vec<usize> = (0..corners.len()).collect();
+    while let Some(k) = (0..open.len()).min_by(|a, b| left[open[*a]].0.total_cmp(&left[open[*b]].0))
+    {
+        let c = open.swap_remove(k);
+        for o in &open {
+            let far = left[c].0 + corners[c].distance(corners[*o]);
+            if far < left[*o].0 && free(corners[*o], corners[c], ROOM) {
+                left[*o] = (far, corners[c]);
+            }
+        }
+    }
+    if let Some(here) = corners.iter().position(|c| c.distance(from) < ROOM) {
+        let (far, next) = left[here];
+        return (far.is_finite() && next != to).then_some(next);
+    }
+    (corners.iter().zip(&left))
+        .map(|(c, l)| (c, c.distance(from) + l.0))
+        .filter(|(c, far)| far.is_finite() && free(from, **c, 0.0))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(c, _)| *c)
+}
+
+fn inside(b: &Block, p: DVec2, room: f64) -> bool {
+    let p = b.local(p);
+    p.x.abs() < b.half.x + room && p.y.abs() < b.half.y + 0.3 + room
+}
+
+/// Whether the straight way from `p` to `q` goes through `b`. An end inside it lies at its side:
+/// a door's point does, and so does a stop a bus stands on.
+fn crosses(b: &Block, p: DVec2, q: DVec2, room: f64) -> bool {
+    let (p, q) = (b.local(p), b.local(q));
+    let mut half = b.half + DVec2::new(room, 0.3 + room);
+    for end in [p.abs(), q.abs()] {
+        let deep = half - end;
+        if deep.x > 0.0 && deep.y > 0.0 {
+            if deep.x < deep.y {
+                half.x = (end.x - 0.05).max(0.0);
+            } else {
+                half.y = (end.y - 0.05).max(0.0);
+            }
+        }
+    }
     let (mut from, mut to) = (0.0f64, 1.0f64);
-    for (p, d, half) in [(p.x, q.x - p.x, wide), (p.y, q.y - p.y, b.half.y + 0.3)] {
+    for (p, d, half) in [(p.x, q.x - p.x, half.x), (p.y, q.y - p.y, half.y)] {
         if d.abs() < 1e-9 {
             if p.abs() >= half {
                 return false;
