@@ -167,6 +167,7 @@ The documentation is on the website, **https://openomsi.org/**, and in [`docs/`]
 | [Driving](docs/DRIVING.md) | keys, cameras, service at the stops, photo mode |
 | [Launcher and settings](docs/LAUNCHER.md) | every launcher page and every setting |
 | [Graphics](docs/GRAPHICS.md) | renderers, presets, DLSS and FSR, mirrors |
+| [Artificial intelligence](docs/AI.md) | optional: language models for AI drivers and passengers |
 | [Mods](docs/MODS.md) | the content folder, installing mods, the object editor |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | performance, failed starts, logs, bug reports |
 | [Playing together](docs/MULTIPLAYER.md) | hosting and joining a session |

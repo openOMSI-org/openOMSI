@@ -13,6 +13,7 @@
 
 mod admin;
 mod admin_panel;
+mod ai;
 mod cab_wheel_shake;
 mod parking_aid;
 mod player_list;
@@ -1044,28 +1045,12 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         },
         last,
         paused: false,
-        integrations: Integrations {
-            plugin_keys: Vec::new(),
-            plugin_events: Vec::new(),
-            plugin_events_ex: Vec::new(),
-            plugin_ticket_asks: Vec::new(),
-            plugin_pointer: Default::default(),
-            plugin_voices: Vec::new(),
-            plugin_seen: Default::default(),
-            plugin_command: false,
-            plugin_panels: Default::default(),
-            discord: None,
-            discord_t: 0.0, discord_max: Default::default(),
+        integrations: Integrations::new(
             #[cfg(steam)]
             steam,
             update_watch,
             presence,
-            plugins: None,
-            vehicle_scripts_of: None,
-            object_scripts: Default::default(),
-            remote: Default::default(),
-            overlay: Default::default(),
-        },
+        ),
         net: NetState::default(),
         service_msg: clock_note.map(|m| (m, 10.0)),
         settings,

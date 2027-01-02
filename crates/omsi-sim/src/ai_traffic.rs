@@ -10,6 +10,9 @@ pub mod accident;
 #[cfg(test)]
 mod accident_tests;
 pub mod admission;
+pub mod advice;
+#[cfg(test)]
+mod advice_tests;
 pub mod autopilot;
 #[cfg(test)]
 mod autopilot_tests;
@@ -199,6 +202,8 @@ pub struct TrafficSim {
     /// The rules of the map's country that OMSI's traffic does not keep
     /// (`[openomsi_traffic]`); none by default.
     pub laws: laws::TrafficLaws,
+    /// What single drivers have been told (`advice`); empty unless the AI is on.
+    pub advice: advice::Advisor,
     /// Tiles whose lanes the network has (lanes stay once they are in).
     pub lane_tiles: hashbrown::HashSet<(i32, i32)>,
     /// Counts the times tiles brought their lanes: whoever resolved something against the

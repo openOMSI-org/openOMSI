@@ -1,0 +1,31 @@
+{
+  "models": [
+    {"id": "qwen3.5-0.8b-q4", "name": "Qwen 3.5 0.8B", "quantisation": "Q4_K_M", "licence": "Apache-2.0", "publisher": "Alibaba, GGUF by Unsloth",
+     "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf",
+     "size": 532517120, "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517", "tier": "small"},
+    {"id": "qwen3.5-2b-q4", "name": "Qwen 3.5 2B", "quantisation": "Q4_K_M", "licence": "Apache-2.0", "publisher": "Alibaba, GGUF by Unsloth",
+     "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",
+     "size": 1280835840, "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", "tier": "medium"},
+    {"id": "qwen3.5-2b-q5", "name": "Qwen 3.5 2B", "quantisation": "Q5_K_M", "licence": "Apache-2.0", "publisher": "Alibaba, GGUF by Unsloth",
+     "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q5_K_M.gguf",
+     "size": 1435238656, "sha256": "1885b3a9195f8cc09da9a7a7a75afdc1e8d5cbf9fc4a499c3961dddea37098ac", "tier": "medium"},
+    {"id": "ministral-3-3b-q4", "name": "Ministral 3 3B", "quantisation": "Q4_K_M", "licence": "Apache-2.0", "publisher": "Mistral AI",
+     "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+     "size": 2147023008, "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8", "tier": "large"},
+    {"id": "qwen3.5-4b-q4", "name": "Qwen 3.5 4B", "quantisation": "Q4_K_M", "licence": "Apache-2.0", "publisher": "Alibaba, GGUF by Unsloth",
+     "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+     "size": 2740937888, "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "tier": "large"}
+  ],
+  "engine": {
+    "version": "b13865",
+    "licence": "MIT",
+    "base": "https://github.com/ggml-org/llama.cpp/releases/download/b13865/",
+    "builds": [
+      {"os": "linux", "arch": "x86_64", "file": "llama-b13865-bin-ubuntu-vulkan-x64.tar.gz", "size": 33135057, "sha256": "f7a269cdb5ebce4780ca1aa2476ed32c47b20f2d360201d2f47cdd076cc4e19f"},
+      {"os": "linux", "arch": "aarch64", "file": "llama-b13865-bin-ubuntu-vulkan-arm64.tar.gz", "size": 28553050, "sha256": "4456c362bcd773455b42221666d55332c771a2713e88fa906dc969b3552c334b"},
+      {"os": "macos", "arch": "aarch64", "file": "llama-b13865-bin-macos-arm64.tar.gz", "size": 17997488, "sha256": "3c66f81d553a1727965b95798ad859924db0d38866ffb41ff2f146b4b2aee408"},
+      {"os": "windows", "arch": "x86_64", "file": "llama-b13865-bin-win-vulkan-x64.zip", "size": 31264196, "sha256": "de6308c8e95f087e4cd9189b1e26eb731738677f6e312f9fbd008eed10121305"},
+      {"os": "windows", "arch": "aarch64", "file": "llama-b13865-bin-win-vulkan-arm64.zip", "size": 20450491, "sha256": "68309c2e2f554da1bc5f2d2e72498c0f6dbd1bcd5f631ff13a8976e59c9eb5b3"}
+    ]
+  }
+}

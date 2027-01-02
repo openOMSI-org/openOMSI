@@ -11554,3 +11554,97 @@ _version: 2
   en: "The size of the window when the game is not fullscreen; from the next start of the game"
 "Keeps the picture from tearing by waiting for the screen":
   en: "Keeps the picture from tearing by waiting for the screen"
+"Artificial intelligence":
+  en: "Artificial intelligence"
+"A language model advises AI drivers and writes what passengers say. It is optional: while it is off, or does not answer, the game plays as ever. Made by BecabDev with love.":
+  en: "A language model advises AI drivers and writes what passengers say. It is optional: while it is off, or does not answer, the game plays as ever. Made by BecabDev with love."
+"Use a language model":
+  en: "Use a language model"
+"On this computer":
+  en: "On this computer"
+"Online service":
+  en: "Online service"
+"Nothing leaves your computer. The model shares the processor, the graphics card and the memory with the game.":
+  en: "Nothing leaves your computer. The model shares the processor, the graphics card and the memory with the game."
+"What happens around your bus and what you say to the passengers is sent to this service. It may charge you for each request.":
+  en: "What happens around your bus and what you say to the passengers is sent to this service. It may charge you for each request."
+"AI engine":
+  en: "AI engine"
+"Your own models: put their .gguf files into {folder}":
+  en: "Your own models: put their .gguf files into {folder}"
+"Processor threads":
+  en: "Processor threads"
+"Use the graphics card":
+  en: "Use the graphics card"
+"Runs on the graphics card":
+  en: "Runs on the graphics card"
+"Runs on the processor":
+  en: "Runs on the processor"
+"Tight on memory":
+  en: "Tight on memory"
+"Too big for this computer":
+  en: "Too big for this computer"
+"Download {name}?":
+  en: "Download {name}?"
+"The download can be paused, and deleted again at any time.":
+  en: "The download can be paused, and deleted again at any time."
+"API key":
+  en: "API key"
+"The key is kept by the password store of your system.":
+  en: "The key is kept by the password store of your system."
+"The key is kept in a file that only you can read. It is not encrypted.":
+  en: "The key is kept in a file that only you can read. It is not encrypted."
+"Test the connection":
+  en: "Test the connection"
+"Answer after {seconds} s: {line}":
+  en: "Answer after {seconds} s: {line}"
+"Same as above":
+  en: "Same as above"
+"Smart AI vehicles":
+  en: "Smart AI vehicles"
+"The model proposes, and the simulation decides: distances, lights and right of way always come first.":
+  en: "The model proposes, and the simulation decides: distances, lights and right of way always come first."
+"What a driver is told":
+  en: "What a driver is told"
+"Seconds between two questions of a vehicle":
+  en: "Seconds between two questions of a vehicle"
+"Vehicles that ask":
+  en: "Vehicles that ask"
+"Requests at the same time":
+  en: "Requests at the same time"
+"Smart passengers":
+  en: "Smart passengers"
+"They react to delays, hard braking and your announcements, and talk to each other. Speak to them from the pause menu.":
+  en: "They react to delays, hard braking and your announcements, and talk to each other. Speak to them from the pause menu."
+"Strength of personality":
+  en: "Strength of personality"
+"Seconds between two conversations":
+  en: "Seconds between two conversations"
+"Lines a passenger remembers":
+  en: "Lines a passenger remembers"
+"Creativity":
+  en: "Creativity"
+"Longest answer (tokens)":
+  en: "Longest answer (tokens)"
+"Longest wait (seconds)":
+  en: "Longest wait (seconds)"
+"The AI is off for this drive":
+  en: "The AI is off for this drive"
+"A passenger to you":
+  en: "A passenger to you"
+"Speak to the passengers":
+  en: "Speak to the passengers"
+"Say":
+  en: "Say"
+"Nobody aboard can hear you":
+  en: "Nobody aboard can hear you"
+"no model is chosen":
+  en: "no model is chosen"
+"the AI service cannot be reached":
+  en: "the AI service cannot be reached"
+"the AI service took too long":
+  en: "the AI service took too long"
+"the AI service did not accept the API key":
+  en: "the AI service did not accept the API key"
+"the AI service does not know this address or model":
+  en: "the AI service does not know this address or model"

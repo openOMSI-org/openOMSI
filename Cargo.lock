@@ -3608,6 +3608,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-ai"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "log",
+ "omsi-cfg",
+ "omsi-platform",
+ "ring",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "url",
+ "windows",
+ "zip",
+]
+
+[[package]]
+name = "omsi-ai-director"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "log",
+ "omsi-ai",
+ "omsi-sim",
+ "omsi-vehicle",
+ "serde_json",
+]
+
+[[package]]
 name = "omsi-app"
 version = "0.1.0"
 dependencies = [
@@ -3629,6 +3660,8 @@ dependencies = [
  "ndk-context",
  "objc2 0.6.5",
  "omsi-admin",
+ "omsi-ai",
+ "omsi-ai-director",
  "omsi-audio",
  "omsi-bench",
  "omsi-career",
@@ -3948,6 +3981,7 @@ dependencies = [
  "anyhow",
  "base64 0.23.1",
  "getrandom 0.4.4",
+ "omsi-ai",
  "omsi-campaign",
  "omsi-cfg",
  "omsi-company",

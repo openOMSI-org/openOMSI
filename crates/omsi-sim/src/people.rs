@@ -78,6 +78,9 @@ pub mod loud;
 pub mod questions;
 pub mod school;
 pub mod sway;
+pub mod talk;
+#[cfg(test)]
+mod talk_tests;
 #[rustfmt::skip]
 pub mod door_requests;
 #[rustfmt::skip]

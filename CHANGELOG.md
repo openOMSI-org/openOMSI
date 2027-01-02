@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Artificial intelligence, if you want it**: a language model can advise the AI drivers near your bus and write
+  what your passengers say. They comment on delays and hard braking, talk to each other, and answer when you speak
+  to them (*pause menu → Speak to the passengers*). The model runs on your own computer or at an online service
+  of your choice. *Settings → Artificial intelligence* in the launcher downloads models, after asking, and sets it
+  up. It is off at first, and the game plays as before without it.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
   screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
   the mirrors, and every option there says in plain words what it does. Every single setting is still there under

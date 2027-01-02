@@ -59,6 +59,8 @@ omsi-platform = { path = "../omsi-platform" }
 omsi-guard = { path = "../omsi-guard" }
 omsi-admin = { path = "../omsi-admin" }
 omsi-lan = { path = "../omsi-lan" }
+omsi-ai = { path = "../omsi-ai" }
+omsi-ai-director = { path = "../omsi-ai-director" }
 omsi-remote = { path = "../omsi-remote" }
 omsi-input = { path = "../omsi-input" }
 omsi-xr = { path = "../omsi-xr" }

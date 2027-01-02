@@ -167,6 +167,40 @@ pub(crate) struct Integrations {
     pub(crate) object_scripts: crate::plugin_io::object::ObjectScripts,
     pub(crate) remote: crate::remote::RemoteCockpit,
     pub(crate) overlay: omsi_remote::overlay::Overlay,
+    pub(crate) ai: Option<omsi_ai_director::Director>,
+}
+
+impl Integrations {
+    pub(crate) fn new(
+        #[cfg(steam)] steam: Option<crate::steam::Steam>,
+        update_watch: crate::update_watch::UpdateWatch,
+        presence: Option<crate::presence::Presence>,
+    ) -> Integrations {
+        Integrations {
+            plugin_keys: Vec::new(),
+            plugin_events: Vec::new(),
+            plugin_events_ex: Vec::new(),
+            plugin_ticket_asks: Vec::new(),
+            plugin_pointer: Default::default(),
+            plugin_voices: Vec::new(),
+            plugin_seen: Default::default(),
+            plugin_command: false,
+            plugin_panels: Default::default(),
+            discord: None,
+            discord_t: 0.0,
+            discord_max: Default::default(),
+            #[cfg(steam)]
+            steam,
+            update_watch,
+            presence,
+            plugins: None,
+            vehicle_scripts_of: None,
+            object_scripts: Default::default(),
+            remote: Default::default(),
+            overlay: Default::default(),
+            ai: None,
+        }
+    }
 }
 
 /// How the frames go and what is measured or scripted about them: the frame rate, the
