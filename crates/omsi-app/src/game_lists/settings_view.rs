@@ -31,7 +31,12 @@ pub(super) fn pages(app: &App, simple: bool) -> Vec<Page> {
         let desc = "Only the settings most players need";
         ("Simple", desc, "settings_view simple")
     };
-    for (_, rows) in pages.iter_mut().filter(|p| !p.1.is_empty()) {
+    for (title, rows) in pages.iter_mut().filter(|p| !p.1.is_empty()) {
+        // (the last block of Interface has this heading already)
+        if *title != "Interface" {
+            let heading = row(&omsi_ui::tr("Settings"), 'i', "", "", None);
+            rows.push((heading, HEADING.to_string()));
+        }
         rows.push(button(name, "Show", desc, id));
     }
     pages

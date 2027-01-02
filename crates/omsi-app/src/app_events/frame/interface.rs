@@ -912,7 +912,8 @@ impl App {
                 light: self.settings.is_light_theme(),
                 glass: look.glass,
                 delay_box: look.delay_box,
-                dev_tag: look.developer.then(crate::devtools::version_tag),
+                dev_tag: (look.developer && self.devtools.is_none())
+                    .then(crate::devtools::version_tag),
                 speed: self.player.as_ref().map_or(0.0, speed_kmh),
                 stop_distance: nav_shown.and_then(|n| n.next_stop_distance()),
                 sizes: self.settings.hud_sizes,

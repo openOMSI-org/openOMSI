@@ -186,6 +186,7 @@ pub fn option_sections(
                 ("tooltips", "Hints and notifications"),
                 ("chat", "Multiplayer interface"),
                 ("developer_mode", "Developer tools"),
+                ("reset", "Settings"),
             ],
         ),
         "VR" => ("Navigator placement", &[("vr_nav_opacity", "Appearance")]),
