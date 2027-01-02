@@ -203,19 +203,29 @@ fn configure_surface(
     Ok(())
 }
 
-/// [`configure_surface`] for a window that is showing already. Android refuses the first try
-/// when it let the old swap chain go itself; the refusal drops that one (#5890).
+/// How many frames that cannot be shown (`Acquired::Validation`) lie between two tries to set the
+/// window's picture up again.
+pub const SET_UP_AGAIN_EVERY: u32 = 15;
+
+/// For a window that is showing already. Android refuses the first try when it let the old swap
+/// chain go itself; the refusal drops that one (#5890). Other errors go to the device's handler.
 fn configure_again(
     surface: &wgpu::Surface<'_>,
     device: &wgpu::Device,
     config: &wgpu::SurfaceConfiguration,
 ) {
-    if let Err(e) = tried_twice(|| configure_surface(surface, device, config)) {
-        log::warn!("the window's picture could not be set up again: {e:#}");
+    let configure = || {
+        let refusal = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        surface.configure(device, config);
+        pollster::block_on(refusal.pop()).map_or(Ok(()), Err)
+    };
+    if let Err(e) = tried_twice(configure) {
+        let e = crate::gpu::gpu_error_text(&e);
+        log::warn!("the window's picture could not be set up again: {e}");
     }
 }
 
-fn tried_twice(mut f: impl FnMut() -> Result<()>) -> Result<()> {
+fn tried_twice<E>(mut f: impl FnMut() -> Result<(), E>) -> Result<(), E> {
     f().or_else(|_| f())
 }
 
@@ -655,7 +665,7 @@ mod tests {
             let result = tried_twice(|| {
                 tries += 1;
                 if tries <= times {
-                    Err(anyhow!("Native window is in use"))
+                    Err("Native window is in use")
                 } else {
                     Ok(())
                 }

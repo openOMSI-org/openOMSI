@@ -72,9 +72,6 @@ pub(super) fn lighting(
     )
 }
 
-/// In frames, which come 30 a second while nothing is shown.
-const SET_UP_AGAIN_EVERY: u32 = 15;
-
 impl App {
     /// The frame drawn and shown (or, with the window hidden, the simulation kept at a
     /// display's pace), the frame rate limited, the session's statistics.
@@ -390,7 +387,8 @@ impl App {
                 (None, None)
             }
             omsi_render::Acquired::Validation => {
-                *reconfigure = self.gfx.hidden_frames.is_multiple_of(SET_UP_AGAIN_EVERY);
+                *reconfigure =
+                    (self.gfx.hidden_frames).is_multiple_of(omsi_render::SET_UP_AGAIN_EVERY);
                 (None, None)
             }
             _ => (None, None),
