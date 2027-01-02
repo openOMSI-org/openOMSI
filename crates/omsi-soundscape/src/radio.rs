@@ -578,9 +578,10 @@ impl Radio {
         let params = if inside {
             // from the driver's corner of the cab, half as far as it is, and following the
             // camera along the bus's own axes rather than jumping with it
-            let xf = v.world_transform();
+            let xf = v.transform_from(omsi_audio::place::origin());
             let ear = audio.listener_position();
-            let want = radio_point(v) - xf.inverse().transform_point3(ear);
+            let beside = audio.listener_beside(Some(omsi_audio::place::near(v.position)));
+            let want = radio_point(v) - xf.inverse().transform_point3(beside);
             let now = std::time::Instant::now();
             let rel = cab_place(
                 p.heard_at.map(|h| h.0),
@@ -599,7 +600,7 @@ impl Radio {
         } else {
             // heard through the bodywork from outside
             p.heard_at = None;
-            let pos = v.position.as_vec3() + Vec3::Z * 1.5;
+            let pos = omsi_audio::place::near(v.position) + Vec3::Z * 1.5;
             VoiceParams {
                 gain,
                 position: Some(pos),

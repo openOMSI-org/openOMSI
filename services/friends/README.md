@@ -59,12 +59,13 @@ signature, the date, the app and that it is the account of the sign-in. It comes
 
 One WebSocket per launcher that is open and signed in, hibernated by Cloudflare while nothing
 happens. A launcher speaks when its status changes and pings every two minutes, which the runtime
-answers without waking the object. One object holds at most 32 768 connections, eight of one
-account. After an outage launchers try again after 5 seconds, then ever more rarely, up to 10 minutes.
+answers without waking the object. One object holds at most 32 768 connections, eight open ones of one
+account. Those it closed count until the other end has closed them too: with 64 in all, the account gets a 429
+and the launcher tries again later. After an outage launchers try again after 5 seconds, then ever more rarely, up to 10 minutes.
 
 ## Deploy
 
 `.github/workflows/services.yml` deploys it as the others; nothing to set by hand. `node --test` tries
-the rules (Node 22.13 or later). To try the launcher against a local copy:
+the rules (Node 22.15 or later). To try the launcher against a local copy:
 `npx wrangler dev --local-upstream 127.0.0.1:8787` (without it Steam sends the browser to the real
 address), and `OMSI_FRIENDS_URL=http://127.0.0.1:8787` for the launcher.

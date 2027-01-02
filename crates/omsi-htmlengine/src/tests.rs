@@ -1285,3 +1285,199 @@ fn a_page_tells_what_it_holds() {
     let grown = r.memory().page - before;
     assert!((250_000..2_000_000).contains(&grown), "{grown} bytes");
 }
+
+#[test]
+fn a_text_or_list_past_the_size_limits_ends_the_script() {
+    for script in [
+        "t = 'x'.padStart(67108864);",
+        "t = 'x'.padEnd(1e300, 'ab');",
+        "t = 'x'.repeat(1000); for (var i = 0; i < 3; i++) t = t.repeat(1000);",
+        "t = 'x'; for (var i = 0; i < 30; i++) t += t;",
+        "var a = []; a[50000000] = 1; t = a;",
+        "var s = 'x'.repeat(1000).repeat(1000), a = []; while (true) a.push(s + a.length);",
+        "var a = 'x'.repeat(1000).repeat(1000).split(''); while (true) t = a.slice(0);",
+        "var a = ['x'.repeat(1000).repeat(1000)]; for (var i = 0; i < 9; i++) a = [a, a, a, a, a, a, a, a, a]; t = a.join('');",
+        "var s = '<b></b>'.repeat(1000).repeat(100); while (true) document.createElement('p').innerHTML = s;",
+        "var s = 'a '.repeat(1000).repeat(100); while (true) document.createElement('p').className = s;",
+    ] {
+        let html =
+            format!("<body><p id=n></p><script>var t = '';</script><script>{script}</script>");
+        let mut r = EngineRenderer::new(16, 16, &html);
+        assert!(r.warned, "{script}");
+        assert!(r.memory().page < 400 << 20, "{script}");
+        assert!(r.js.run("t = ''; a = s = null;").is_ok(), "{script}");
+        r.js.run("document.getElementById('n').textContent = 'on';")
+            .unwrap();
+        assert_eq!(r.text_of("n").as_deref(), Some("on"), "{script}");
+    }
+}
+
+#[test]
+fn a_list_that_holds_itself_still_has_a_text() {
+    let mut r = EngineRenderer::new(16, 16, "<body><p id=n></p>");
+    r.js.run("var a = [1]; a.push(a); document.getElementById('n').textContent = ('' + a).length;")
+        .unwrap();
+    assert_eq!(r.text_of("n"), Some((2 * (DEPTH_LIMIT + 1)).to_string()));
+}
+
+#[test]
+fn a_page_that_holds_too_much_rests_until_it_is_started_again() {
+    for (script, most) in [
+        (
+            "var s = 'x'.repeat(1000).repeat(1000); for (var i = 0; i < 20; i++) kept.push(s + i);",
+            20,
+        ),
+        ("while (true) kept.push({a: 1});", 60),
+    ] {
+        let html = format!(
+            "<body><p id=n>0</p><script>var kept = [], n = 0;
+            window.omsi.update = function (d) {{
+                n += 1;
+                document.getElementById('n').textContent = n;
+                {script}
+            }};</script></body>"
+        );
+        let mut r = EngineRenderer::new(16, 16, &html);
+        for i in 0..100 {
+            r.set_vars(&[("a".into(), i as f32)], &[]);
+        }
+        assert!(r.js.full, "{script}");
+        assert!(r.memory().page < 400 << 20, "{}", r.memory().page);
+        let calls: u32 = r.text_of("n").unwrap().parse().unwrap();
+        assert!((3..most).contains(&calls), "{calls} calls: {script}");
+    }
+}
+
+#[test]
+fn a_busy_display_stays_far_below_the_size_limits() {
+    let html = "<body><div id=box></div><script>
+        window.omsi.update = function (d) {
+            var h = '';
+            for (var i = 0; i < 300; i++)
+                h += '<div class=\"row\"><b>' + ('' + i).padStart(3, '0') + '</b><i>A stop with a long name</i></div>';
+            document.getElementById('box').innerHTML = h;
+        };</script></body>";
+    let mut r = EngineRenderer::new(16, 16, html);
+    r.js.built = 0;
+    r.call_update(&[], &[]);
+    assert!(!r.warned);
+    assert!(r.js.built < BUILD_LIMIT / 8, "{} bytes", r.js.built);
+}
+
+#[test]
+fn what_a_script_replaces_is_what_it_is_charged_less_for() {
+    for script in [
+        "var e = document.createElement('p'); e.innerHTML = s; while (true) e.innerHTML += '<b></b>y';",
+        "var a = [s], i = 0, k = 0; while (k < 2000) a[(i = i ? 0 : ++k)] += '';",
+    ] {
+        let mut r = EngineRenderer::new(16, 16, "<body>");
+        let script = format!("var s = 'x'.repeat(1000).repeat(1000); {script}");
+        let _ = r.js.run(&script);
+        let held = r.js.bytes();
+        assert!(held < 400 << 20, "{held} bytes: {script}");
+    }
+}
+
+#[test]
+fn letters_are_counted_whatever_their_bytes() {
+    let mut r = EngineRenderer::new(16, 16, "<body><p id=n></p>");
+    r.js.run(
+        "var s = 'Süd-Łódź 香港';
+        document.getElementById('n').textContent = [s.charAt(1), s.charAt(99), s.slice(4, 8), s.slice(-2), s.slice(3, 1),
+            s.substring(9), s.slice(2, 99), s.split('').length, 'ü'.padStart(3, '香') + 'ü'.padEnd(2), s.indexOf('香')].join('|');",
+    )
+    .unwrap();
+    assert_eq!(
+        r.text_of("n").as_deref(),
+        Some("ü||Łódź|香港||香港|d-Łódź 香港|11|香香üü |9")
+    );
+}
+
+#[test]
+fn a_large_display_is_built_at_load_and_in_an_update() {
+    for add in ["h += dot", "h = h + dot", "o.h += dot", "o.h = o.h + dot"] {
+        let html = format!(
+            "<body><div id=box></div><p id=n></p><script>
+            function build() {{
+                var h = '', o = {{h: ''}}, dot = '<i class=\"on\">1</i>   ';
+                for (var i = 0; i < 160 * 64; i++) {add};
+                document.getElementById('box').innerHTML = h + o.h;
+                document.getElementById('n').textContent = (h + o.h).length;
+            }}
+            build();
+            window.omsi.update = function (d) {{ document.getElementById('n').textContent = 0; build(); }};
+            </script></body>"
+        );
+        let mut r = EngineRenderer::new(16, 16, &html);
+        let size = (160 * 64 * 22).to_string();
+        assert!(!r.warned && !r.js.full, "{add}");
+        assert_eq!(r.text_of("n"), Some(size.clone()), "{add}");
+        r.call_update(&[], &[]);
+        assert!(!r.warned && !r.js.full, "{add}: {} copied", r.js.copied);
+        assert!(r.js.copied < COPY_LIMIT * 9 / 10, "{} copied", r.js.copied);
+        assert_eq!(r.text_of("n"), Some(size), "{add}");
+    }
+}
+
+#[test]
+fn a_page_that_copies_too_much_is_stopped_once() {
+    for script in [
+        "while (true) t = s;",
+        "for (var i = 0; i < 90; i++) t = t = t = t = t = t = t = t = t = t = s;",
+    ] {
+        let html = format!(
+            "<body><p id=n>0</p><script>var n = 0, t;
+            window.omsi.update = function (d) {{
+                document.getElementById('n').textContent = ++n;
+                var s = 'x'.repeat(1000).repeat(1000); s = s + s; s = s + s;
+                {script}
+            }};</script></body>"
+        );
+        let mut r = EngineRenderer::new(16, 16, &html);
+        for i in 0..5 {
+            r.set_vars(&[("a".into(), i as f32)], &[]);
+        }
+        assert!(r.js.full, "{script}");
+        assert_eq!(r.text_of("n").as_deref(), Some("1"), "{script}");
+    }
+}
+
+#[test]
+fn a_display_built_dot_by_dot_or_read_letter_by_letter_is_not_held_back() {
+    let built = |script: &str, text: &str| {
+        let html = format!(
+            "<body><div id=box></div><p id=n></p><script>var o = {{}}, a = [];
+            window.omsi.update = function (d) {{ var h = '', n = 0; {script} }};</script></body>"
+        );
+        let mut r = EngineRenderer::new(16, 16, &html);
+        r.js.built = 0;
+        r.call_update(&[], &[]);
+        assert!(!r.warned && !r.js.full, "{script}");
+        assert!(r.js.copied < COPY_LIMIT * 3 / 4, "{} copied", r.js.copied);
+        assert!(r.js.steps < STEP_LIMIT * 3 / 4, "{} steps", r.js.steps);
+        assert_eq!(r.text_of("n").as_deref(), Some(text), "{script}");
+        r.js.built
+    };
+    let stored = built(
+        "for (var i = 0; i < 160 * 24; i++) h += '<i class=\"on\"></i>.';
+        document.getElementById('box').innerHTML = h;
+        for (var i = 0; i < 15000; i++) if (h.charAt(i) == '.') n++;
+        document.getElementById('n').textContent = n;",
+        "789",
+    );
+    assert!(stored < BUILD_LIMIT / 64, "{stored} bytes");
+    let stored = built(
+        "o.h = ''; o.g = ''; a[0] = '';
+        for (var i = 0; i < 160 * 24; i++) { o.h += '<i></i>.'; o.g = o.g + '<i></i>.'; a[0] += '.'; }
+        document.getElementById('n').textContent = o.h.length + o.g.length + a[0].length;",
+        "65280",
+    );
+    assert!(stored < BUILD_LIMIT / 64, "{stored} bytes");
+    let stored = built(
+        "var e = document.getElementById('box');
+        for (var i = 0; i < 160 * 24; i++) e.innerHTML += '<i class=\"on\">8</i>.';
+        document.getElementById('n').textContent = e.textContent.length;",
+        "7680",
+    );
+    assert!(stored < BUILD_LIMIT / 4, "{stored} bytes");
+}

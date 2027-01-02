@@ -11,6 +11,16 @@ fn raised_by_ground(world: &dyn World, floor: f64, x: f64, y: f64) -> f64 {
         .unwrap_or(floor)
 }
 
+/// The corner of `bn` somebody before or behind it goes round to its doors.
+fn corner_before_door(p: &Pax, bn: &BusNow) -> Option<DVec2> {
+    let at = bn.to_local(p.pos).as_dvec3().truncate() - bn.centre;
+    let past_end = at.y > bn.half.y || (at.y < -bn.half.y && bn.trailers.is_empty());
+    let side = if p.clamp_left { -1.0 } else { 1.0 };
+    let in_line = (p.clamp_x - bn.centre.x - at.x) * side > 0.3;
+    (p.inside.is_none() && past_end && in_line)
+        .then(|| DVec2::new(p.clamp_x, bn.centre.y + at.y.signum() * (bn.half.y + 0.5)))
+}
+
 impl PeopleSim {
     /// The world position and heading of a passenger.
     pub fn pax_world(
@@ -390,7 +400,12 @@ impl PeopleSim {
             walked_to = Some(spot);
         }
         // walking to a door from outside: keep off the bus side (0x62ad81)
-        if p0.clamp && target_bus {
+        let corner = bn_t
+            .filter(|_| p0.clamp && target_bus)
+            .and_then(|bn| corner_before_door(&p0, bn));
+        if let Some(at) = corner {
+            (target.x, target.y) = at.into();
+        } else if p0.clamp && target_bus {
             if let Some(bn) = bn_t {
                 let level = if p0.clamp_open && p0.inside.is_none() {
                     let l = bn.to_local(p0.pos);
@@ -478,7 +493,7 @@ impl PeopleSim {
                     }
                 }
             }
-            1 => {
+            1 if corner.is_none() => {
                 if dist <= row.map_or(0.7, |_| 0.15) && p0.short {
                     st = 2;
                 } else if dist <= 0.1 {

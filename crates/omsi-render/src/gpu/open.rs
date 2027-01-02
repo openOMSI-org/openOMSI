@@ -1092,6 +1092,7 @@ impl Renderer {
         let upscaler_asked = (options.fsr1, options.fsr_sharpness, options.render_scale);
         let options = RenderOptions {
             fsr1: (options.fsr1 || crate::fsr1_enabled()) && upscale.fsr.is_some(),
+            starts_dry: false,
             ..options
         };
         let gpu_timers = GpuTimers::for_views(&device, !leave_out_enhanced);

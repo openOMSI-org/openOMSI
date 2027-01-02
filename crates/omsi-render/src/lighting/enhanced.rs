@@ -1116,6 +1116,7 @@ impl Renderer {
             wipe: dirt.wipe,
             dirt_grid: dirt.grid.at,
             dirt_cells: dirt.grid.cells,
+            dirt_dir: dirt.dir,
             moon_light: st
                 .moon_light
                 .extend(if lighting.casts_moon_shadows() {

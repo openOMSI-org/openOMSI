@@ -143,3 +143,19 @@ test("a player whose last device goes to another one leaves no Steam link", asyn
   await p.useCode("phone", (await p.code("pc", "PC", NOW)).code, "Phone", NOW);
   assert.equal(p.one("SELECT COUNT(*) AS n FROM steam").n, 0);
 });
+
+test("Steam lets its player in on a full list, in place of the device unused the longest", async () => {
+  const p = players();
+  p.steam("pc", "S1", "PC", NOW);
+  const me = p.who("pc", NOW);
+  for (let i = 0; i < 9; i++) await p.useCode("k" + i, (await p.code("pc", "PC", NOW + i)).code, "x", NOW + 1 + i);
+  const { code } = await p.code("pc", "PC", NOW + 20);
+  await assert.rejects(p.useCode("k9", code, "x", NOW + 20), /too many devices/);
+  assert.deepEqual(p.steam("new", "S1", "New", NOW + 21), { added: true, replaced: true });
+  assert.equal(p.who("new", NOW + 21), me);
+  assert.equal(p.who("k0", NOW + 21), null);
+  assert.equal(p.view("new", NOW + 21).devices.length, 10);
+  await assert.rejects(p.useCode("k9", code, "x", NOW + 21), /does not work/);
+  p.remove("new", "pc", "S1", NOW + 21);
+  assert.deepEqual(p.steam("new", "S1", "New", NOW + 21), { added: false, replaced: false });
+});

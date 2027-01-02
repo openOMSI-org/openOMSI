@@ -122,7 +122,8 @@ pub(crate) fn staged_program(staging: &Path) -> Option<PathBuf> {
 /// `self-test ok`. A program that cannot even be loaded - a library missing, a broken build -
 /// fails here, before it has replaced anything.
 pub fn self_test(program: &Path, limit: Duration) -> Result<(), SelfTestFailed> {
-    let out = std::env::temp_dir().join(format!("openomsi-self-test-{}.txt", std::process::id()));
+    // (not in the temporary folder, where another user's file may have the name)
+    let out = guard_dir().join(format!("self-test-{}.txt", std::process::id()));
     let file = std::fs::File::create(&out)
         .map_err(|e| SelfTestFailed(format!("no file for its answer: {e}")))?;
     let mut cmd = std::process::Command::new(program);
@@ -520,13 +521,13 @@ mod tests {
             std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
             p
         };
-        assert!(
-            self_test(
-                &script("good", "echo 'openomsi 1.0 self-test ok'"),
-                Duration::from_secs(10)
-            )
-            .is_ok()
-        );
+        let good = script("good", "echo 'openomsi 1.0 self-test ok'");
+        let taken = format!("openomsi-self-test-{}.txt", std::process::id());
+        let taken = std::env::temp_dir().join(taken);
+        std::fs::create_dir_all(&taken).unwrap();
+        let answered = self_test(&good, Duration::from_secs(10));
+        let _ = std::fs::remove_dir(&taken);
+        assert!(answered.is_ok());
         assert!(self_test(&script("crash", "exit 3"), Duration::from_secs(10)).is_err());
         assert!(self_test(&script("silent", "exit 0"), Duration::from_secs(10)).is_err());
         let hang = self_test(&script("hang", "sleep 30"), Duration::from_millis(500));

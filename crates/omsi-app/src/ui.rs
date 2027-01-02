@@ -492,6 +492,8 @@ pub struct Ui {
     pub dd_scroll: Option<([f32; 4], [f32; 4])>,
     /// Pictures shown in the interface (a tutorial page's), by file.
     images: hashbrown::HashMap<std::path::PathBuf, Option<(TextureId, u32, u32)>>,
+    /// The scene the interface's textures are in (`Scene::serial`).
+    scene: u64,
     /// Where the information bar was drawn (within the panel, before `origin_x`), for the
     /// navigator to keep out of its way.
     pub info_rect: Option<[f32; 4]>,
@@ -520,6 +522,18 @@ impl Ui {
         scene.shift_overlays(start, origin_x);
         self.shift_hitboxes(origin_x);
         self.origin_x = origin_x;
+    }
+
+    /// Another map has a scene of its own: the textures made in the one before went with it.
+    fn enter_scene(&mut self, serial: u64) {
+        if self.scene != serial {
+            self.scene = serial;
+            self.text.labels.clear();
+            self.images.clear();
+            self.perf = Default::default();
+            self.mz.cover = None;
+            self.spark = Default::default();
+        }
     }
 
     fn shift_hitboxes(&mut self, x: f32) {
@@ -604,6 +618,7 @@ impl Ui {
             menu_rows: 0,
             menu_row_h: 1.0,
             images: Default::default(),
+            scene: 0,
             info_rect: None,
             info_moved: false,
             perf: Default::default(),
@@ -637,6 +652,7 @@ impl Ui {
 
     /// Draw the frame's interface: its overlays go after the HUD's in `scene.overlays`.
     pub fn draw(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, dt: f32) {
+        self.enter_scene(scene.serial);
         let s = f.scale.max(0.5) * f.ui_scale;
         self.text.backdrop = f.opacity;
         self.hud = hud::Hud::new(f.light, f.glass);
@@ -890,6 +906,7 @@ impl Ui {
 
     /// The photo mode's frame, which has none of the interface: a headset keeps its pointer.
     pub fn only_headset_pointer(&mut self, r: &Renderer, scene: &mut Scene, vr: bool) {
+        self.enter_scene(scene.serial);
         self.menu_overlay_range = 0..0;
         self.vr_tooltip_overlay = None;
         self.vr_cursor_overlay = vr.then_some(scene.overlays.len());

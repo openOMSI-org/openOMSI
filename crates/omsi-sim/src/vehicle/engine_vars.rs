@@ -68,6 +68,9 @@ pub(super) const NAMES: [&str; COUNT] = [
     "TrafficPriorityWarningNeeded",
 ];
 
+/// What tells a vehicle's scripts that the traffic drives it, and how.
+const AI_ORDERS: std::ops::Range<usize> = Ev::Ai as usize..Ev::PriorityWarning as usize;
+
 /// The ids of [`NAMES`] in a vehicle's variables (None: it has none of that name).
 pub(crate) type EngineVarIds = [Option<VarId>; COUNT];
 
@@ -91,6 +94,13 @@ impl VehicleInstance {
                 true
             }
             None => false,
+        }
+    }
+
+    /// Nobody but the player works the switches from now on.
+    pub(super) fn leave_ai_orders(&mut self) {
+        for name in &NAMES[AI_ORDERS] {
+            self.set_var(name, 0.0);
         }
     }
 

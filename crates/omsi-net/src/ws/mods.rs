@@ -84,10 +84,7 @@ impl SessionMods {
 /// version before has no such page: an error.
 pub fn query_mods(base: &str) -> Result<SessionMods, String> {
     let base = super::http_base(base).ok_or("no web address")?;
-    let answer = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(6))
-        .user_agent("openOMSI")
-        .build()
+    let answer = super::ask::agent(Duration::from_secs(6))
         .get(&format!("{base}/mods"))
         .call()
         .map_err(|e| e.to_string())?;

@@ -353,7 +353,7 @@ impl Buses {
             std::time::Duration::from_secs(days.max(1) * 86_400);
     }
 
-    fn leases(&self) -> std::sync::MutexGuard<'_, HashMap<String, u32>> {
+    pub(super) fn leases(&self) -> std::sync::MutexGuard<'_, HashMap<String, u32>> {
         self.leases.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -519,6 +519,10 @@ impl Buses {
                     freed as f64 / 1e6
                 );
             }
+        }
+        // (then files of buses never finished, before any kept bus)
+        if let Some(have) = free().filter(|h| *h < size + KEEP_FREE) {
+            self.drop_loose(size + KEEP_FREE - have, waiting::LOOSE_GRACE);
         }
         if let Some(have) = free().filter(|h| *h < size + KEEP_FREE) {
             self.collect(size + KEEP_FREE - have, unused_for);

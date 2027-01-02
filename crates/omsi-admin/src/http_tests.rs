@@ -1,7 +1,7 @@
 use super::*;
 use crate::audit::Audit;
 use crate::auth::{Auth, AuthCfg, Passwords};
-use crate::hub::{Outcome, Snapshot, Status};
+use crate::hub::{BanView, Outcome, Snapshot, Status};
 use crate::players::{Player, PlayerState};
 
 fn hub() -> Hub {
@@ -580,6 +580,32 @@ fn a_moderator_sees_no_admin_address() {
     );
     let seen = op(&m)["op"]["actor"].as_str().unwrap().to_string();
     assert_eq!(seen, without_address(&admin_label), "a moderator does not");
+}
+
+#[test]
+fn a_moderator_sees_who_banned_without_the_address() {
+    let (h, cfg) = (hub(), WebCfg::default());
+    let by = "admin (203.0.113.9)";
+    h.publish(Snapshot {
+        bans: vec![BanView {
+            id: "b1".into(),
+            name: "Pichau".into(),
+            reason: String::new(),
+            by: by.into(),
+            at: 1,
+            until: None,
+            scope: "session".into(),
+        }],
+        ..Default::default()
+    });
+    let seen = |password: &str| {
+        let t = login(&h, &cfg, password);
+        let (_, v) = R::get("/api/admin/bans").token(&t).send(&h, &cfg);
+        v["bans"][0]["by"].as_str().unwrap().to_string()
+    };
+    assert_eq!(seen("admin secret"), by);
+    assert_eq!(seen("mod secret"), without_address(by));
+    assert!(!without_address(by).contains("203.0.113.9"));
 }
 
 /// A page of another site whose name was turned to this machine (DNS rebinding) still
