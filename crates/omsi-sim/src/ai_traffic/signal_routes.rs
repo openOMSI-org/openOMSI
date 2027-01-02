@@ -225,7 +225,11 @@ impl TrafficSim {
         let first = (way.iter()).find(|w| self.path(w.0).is_some_and(|p| p.0 == route.pieces[0]));
         // (the signal can stand on the route's first piece)
         let signal = first.map(|w| self.signal_place(route.signal, &way, w.1).unwrap_or(w.1));
-        let passed = signal.map_or(under.is_some(), |at| at - c.state.front < -0.5);
+        let nose = way.iter().rev().find(|w| w.1 <= c.state.front);
+        let nose = nose.and_then(|w| route.first_under(&[self.path(w.0)?]));
+        // (behind a turning loop the route's first piece lies ahead again)
+        let passed = nose.is_some_and(|piece| piece > 0)
+            || signal.map_or(under.is_some(), |at| at - c.state.front < -0.5);
         grant.past |= passed;
         match under {
             Some(piece) if grant.past => {
