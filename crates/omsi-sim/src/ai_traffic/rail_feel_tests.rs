@@ -243,7 +243,9 @@ fn of_two_trains_that_face_each_other_one_waits_at_its_signal() {
     t.time += 60.0;
     assert_eq!(stop_of(&mut t, west), Some(30.0), "a train is on it");
     t.cars[east].gone = true;
-    assert_eq!(stop_of(&mut t, west), None);
+    assert_eq!(stop_of(&mut t, west), Some(30.0), "it still stands there");
+    t.cars.remove(east);
+    assert_eq!(stop_of(&mut t, west - 1), None);
 }
 
 #[test]
@@ -403,7 +405,7 @@ fn a_train_in_the_station_behind_the_single_track_holds_nobody() {
     assert_eq!(stop_of(&mut t, east), None);
     move_to(&mut t, east, 2, 70.0);
     assert_eq!(stop_of(&mut t, west), Some(30.0));
-    move_to(&mut t, east, 3, 40.0);
+    move_to(&mut t, east, 3, 70.0);
     assert_eq!(stop_of(&mut t, west), None);
 }
 
