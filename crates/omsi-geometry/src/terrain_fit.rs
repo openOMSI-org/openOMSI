@@ -9,6 +9,12 @@ const NORMAL_STEP: f64 = 0.01;
 
 // Bound optional fitting work; exceeding this restores the caller's legacy cuts.
 const MAX_PROBES: usize = 160_000;
+/// What a tile may ask for before its probes are thinned to `MAX_PROBES`.
+const MAX_ASKED_PROBES: usize = 1_000_000;
+const THINNED_SPACING: f64 = 0.15;
+/// How far the ground may miss its height between the probes (m), and in a thinned tile.
+const HEIGHT_ERROR: f64 = 0.001;
+const THINNED_HEIGHT_ERROR: f64 = 0.005;
 const MAX_SEGMENTS: usize = 80_000;
 
 #[derive(Debug)]
@@ -709,7 +715,7 @@ fn fit(
                 continue;
             };
             let n = (a.distance(b) / STEP).ceil().max(1.0) as usize;
-            if probes.len() + n + 1 > MAX_PROBES {
+            if probes.len() + n + 1 > MAX_ASKED_PROBES {
                 return Err(TerrainFitError::Complexity);
             }
             probes.extend((0..=n).map(|i| a.lerp(b, i as f64 / n as f64)));
@@ -727,11 +733,18 @@ fn fit(
     for &[a, b] in &field.cap_rays {
         if let Some([a, b]) = segment(a, b) {
             let n = (a.distance(b) / (STEP * 0.25)).ceil().max(1.0) as usize;
-            if probes.len() + n + 1 > MAX_PROBES {
+            if probes.len() + n + 1 > MAX_ASKED_PROBES {
                 return Err(TerrainFitError::Complexity);
             }
             probes.extend((0..=n).map(|i| a.lerp(b, i as f64 / n as f64)));
         }
+    }
+    let thinned = probes.len() > MAX_PROBES;
+    if thinned {
+        sampling::thin(&mut probes, THINNED_SPACING);
+    }
+    if probes.len() > MAX_PROBES {
+        return Err(TerrainFitError::Complexity);
     }
     if constraints.len() > MAX_SEGMENTS {
         return Err(TerrainFitError::Complexity);
@@ -744,8 +757,10 @@ fn fit(
         |p, h| {
             if (h - terrain_at(p)).abs() <= 1e-10 {
                 1e-9
+            } else if thinned {
+                THINNED_HEIGHT_ERROR
             } else {
-                0.001
+                HEIGHT_ERROR
             }
         },
     )?;
