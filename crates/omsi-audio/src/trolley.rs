@@ -100,6 +100,7 @@ impl SwitchSound {
                     important: true,
                     indoors: false,
                     aboard: 0.0,
+                    vehicle: None,
                 },
             );
         }
@@ -126,6 +127,7 @@ fn hiss_params(level: f32, inside: bool, contact: Vec3, listener: Vec3) -> Voice
         important: false,
         indoors: false,
         aboard: 0.0,
+        vehicle: None,
     }
 }
 
@@ -268,6 +270,7 @@ impl TrolleySound {
                     important: true,
                     indoors: false,
                     aboard: 0.0,
+                    vehicle: None,
                 },
             );
         };

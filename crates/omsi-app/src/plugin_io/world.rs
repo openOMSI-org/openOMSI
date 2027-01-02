@@ -337,16 +337,13 @@ pub(crate) fn follow_sounds(app: &mut App) {
     let Some(a) = app.sound.audio.as_ref() else {
         return;
     };
-    let bus = app
-        .player
-        .as_ref()
-        .map(|p| (p.vehicle.position + glam::DVec3::Z * 1.5).as_vec3());
+    let bus = app.player.as_ref().map(|p| p.vehicle.position.as_vec3());
     app.integrations.plugin_voices.retain(|(id, on_bus)| {
         if !a.is_playing(*id) {
             return false;
         }
         if let (true, Some(at), Some((mut p, _))) = (*on_bus, bus, a.voice_state(*id)) {
-            p.position = Some(at);
+            (p.position, p.vehicle) = (Some(at + glam::Vec3::Z * 1.5), Some(at));
             a.set_params(*id, p);
         }
         true

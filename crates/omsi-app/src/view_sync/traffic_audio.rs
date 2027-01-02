@@ -283,6 +283,7 @@ impl Traffic {
                     important: false,
                     indoors: false,
                     aboard: 0.0,
+                    vehicle: None,
                 },
             );
         }

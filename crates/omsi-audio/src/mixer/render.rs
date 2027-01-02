@@ -39,6 +39,16 @@ pub(super) struct Voice {
 }
 
 impl Voice {
+    /// The game tells a vehicle's sounds 60 times a second and the ear once a picture: both
+    /// are put at the picture's moment, or a sound in the cab shakes at speed.
+    fn move_on_with(&mut self, vehicle: Option<Vec3>) {
+        let p = &mut self.params;
+        if let (Some(at), Some(was), Some(now)) = (p.position.as_mut(), p.vehicle, vehicle) {
+            *at += now - was;
+            p.vehicle = vehicle;
+        }
+    }
+
     /// A voice on `clip` (or on `stream`), playing from frame `start`.
     pub(super) fn new(
         id: VoiceId,
@@ -114,7 +124,7 @@ pub(super) enum Back {
     Echo(Box<super::echo::Echo<2>>),
 }
 
-const NUMBERS: usize = 18 + super::WALLS;
+const NUMBERS: usize = 21 + super::WALLS;
 
 /// The listener as the game gave it last, for the mixer to read at the start of a block
 /// without a lock: a sequence lock over its numbers (one writer, the game; the reader
@@ -139,6 +149,7 @@ impl ListenerCell {
         let s = self.seq.load(Ordering::Relaxed);
         self.seq.store(s.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
+        let vehicle = l.vehicle.unwrap_or(Vec3::NAN);
         let n = [
             l.position.x,
             l.position.y,
@@ -159,6 +170,9 @@ impl ListenerCell {
             l.echo[0],
             l.echo[1],
             l.open,
+            vehicle.x,
+            vehicle.y,
+            vehicle.z,
         ];
         for (a, x) in self.v.iter().zip(n.into_iter().chain(l.walls)) {
             a.store(x.to_bits(), Ordering::Relaxed);
@@ -185,7 +199,8 @@ impl ListenerCell {
                     acoustics: n[14] > 0.5,
                     echo: [n[15], n[16]],
                     open: n[17],
-                    walls: std::array::from_fn(|k| n[18 + k]),
+                    vehicle: Some(Vec3::new(n[18], n[19], n[20])).filter(|v| v.is_finite()),
+                    walls: std::array::from_fn(|k| n[21 + k]),
                 };
             }
             std::hint::spin_loop();
@@ -445,6 +460,9 @@ impl Mixer {
         }
         let mut listener = self.shared.listener.load();
         self.take_in(listener.position);
+        for v in &mut self.voices {
+            v.move_on_with(listener.vehicle);
+        }
         let asked = (listener.acoustics, listener.headphones);
         let now = *self.switches.get_or_insert(asked);
         if now != asked && self.switching == 0.0 {

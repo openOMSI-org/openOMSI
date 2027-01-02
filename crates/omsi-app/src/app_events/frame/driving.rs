@@ -437,6 +437,10 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
                 .soundscape
                 .as_ref()
                 .map_or([0.0; omsi_audio::WALLS], |s| s.walls),
+            // (on foot the camera is still where the last tick left it, as the bus's sounds are)
+            vehicle: (cx.view.cam.free_ride.drawn)
+                .filter(|_| cx.view.view.as_str() != "foot")
+                .map(|(_, at, _)| at.as_vec3()),
             open: if cx.view.cam.heard_inside {
                 cx.player
                     .player

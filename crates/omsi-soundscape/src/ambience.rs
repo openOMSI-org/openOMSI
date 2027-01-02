@@ -136,6 +136,7 @@ impl Ambience {
             important: false,
             indoors: false,
             aboard: 0.0,
+            vehicle: None,
         };
         match (self.rain_voice, gain > 0.001) {
             (Some(id), true) => {
@@ -225,6 +226,7 @@ impl Ambience {
                 important: false,
                 indoors: false,
                 aboard: 0.0,
+                vehicle: None,
             }
             .in_the_cab(f.own_bus && listener_inside);
             engine.play(clip, params);

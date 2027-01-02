@@ -196,6 +196,8 @@ pub struct SoundSet {
     /// The player's own vehicle moves with its listener; its 3D sounds still pan and fade,
     /// but frame timing must not turn their fixed cabin positions into Doppler pitch shifts.
     listener_vehicle: bool,
+    /// Where the player's own vehicle stands this tick (see [`VoiceParams::vehicle`]).
+    vehicle: Option<Vec3>,
     /// The camera is in a cab view (driver or passenger: Omsi.exe's camera modes 0 and 1),
     /// set every frame on every sound set (see [`SoundSet::set_muffled`]).
     muffled: bool,
@@ -372,6 +374,7 @@ impl SoundSet {
             ai: false,
             scenery: false,
             listener_vehicle: false,
+            vehicle: None,
             muffled: false,
             parts: Vec::new(),
             vars: None,
@@ -455,6 +458,14 @@ impl SoundSet {
         }
     }
 
+    /// Where the player's own vehicle stands, its coupled parts' sounds told from there too.
+    pub fn set_vehicle(&mut self, at: Vec3) {
+        self.vehicle = Some(at);
+        for (_, p) in &mut self.parts {
+            p.set_vehicle(at);
+        }
+    }
+
     /// The camera is in a cab view (driver or passenger, of any vehicle): called every frame
     /// on every sound set. An AI vehicle is then heard at `0.2 + Snd_OutsideVol` of the
     /// player's bus (`TSound` update 0x750a4d) - no filter, no other change.
@@ -512,6 +523,7 @@ impl SoundSet {
         part.muffled = self.muffled;
         part.ai = self.ai;
         part.listener_vehicle = self.listener_vehicle;
+        part.vehicle = self.vehicle;
         self.parts.push((index, part));
     }
 
@@ -1006,6 +1018,7 @@ impl SoundSet {
             traction: self.traction,
             announce: self.announce,
             doppler: !self.listener_vehicle,
+            vehicle: self.vehicle,
             listener: Vec3::ZERO,
             headphones: false,
             now: std::time::Instant::now(),
@@ -1070,6 +1083,7 @@ struct Ctx {
     /// The set's announcement share (the settings' slider, #4402).
     announce: f32,
     doppler: bool,
+    vehicle: Option<Vec3>,
     listener: Vec3,
     headphones: bool,
     /// The engine's clock now (`AudioEngine::clock`): the wall clock, or a recording's
@@ -1309,6 +1323,7 @@ impl Ctx {
             important: s.def.important,
             indoors: self.view & 4 == 0 && s.def.viewpoint != 0 && s.def.viewpoint & 1 == 0,
             aboard: if self.view & 4 == 0 { self.amount } else { 0.0 },
+            vehicle: self.vehicle,
         }
     }
 }

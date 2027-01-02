@@ -1552,6 +1552,7 @@ impl Player {
             }
             ss.set_muffled(inside);
             ss.set_listener_vehicle(listener_follows_bus);
+            ss.set_vehicle(v.position.as_vec3());
             // how open the bus is to the outside (doors, driver's window) for every outside
             // sound heard in it - this bus's own and the traffic's: Omsi.exe reads the
             // player's bus's `Snd_OutsideVol` whatever the camera does (0 when no script

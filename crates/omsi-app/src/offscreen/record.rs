@@ -254,6 +254,7 @@ impl Offscreen<'_> {
             acoustics: self.settings.audio_acoustics,
             echo: rec.soundscape.echo,
             walls: rec.soundscape.walls,
+            vehicle: None,
             open: if inside {
                 self.player
                     .as_ref()

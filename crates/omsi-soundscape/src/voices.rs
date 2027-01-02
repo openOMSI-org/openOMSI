@@ -156,6 +156,7 @@ impl Layer {
             important: false,
             indoors: false,
             aboard: 0.0,
+            vehicle: None,
         }
     }
 
@@ -225,6 +226,7 @@ pub fn one_shot(
             important: false,
             indoors: false,
             aboard: 0.0,
+            vehicle: None,
         },
     );
 }
