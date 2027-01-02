@@ -83,3 +83,60 @@ fn a_bird_goes_where_it_looks_without_a_jump() {
         }
     }
 }
+
+/// A valley with the viewer in the middle and hills 45 m high all round it.
+struct Valley;
+
+impl Surroundings for Valley {
+    fn floor(&self, p: DVec2, near: f64) -> Option<f64> {
+        let far = (p.length() - 200.0) / 100.0;
+        Some(30.0 + 45.0 * (-far * far).exp()).filter(|z| *z < near + 0.5)
+    }
+    fn covered(&self, _: DVec3) -> bool {
+        false
+    }
+    fn pavement(&self, _: DVec3) -> bool {
+        false
+    }
+    fn off_road(&self, _: DVec3) -> bool {
+        true
+    }
+}
+
+#[test]
+fn flocks_climb_over_the_hills() {
+    for day in [290, 180, 10] {
+        let mut sky = Sky::default();
+        for _ in 0..(400.0 / DT) as usize {
+            let m = Moment {
+                dt: DT,
+                eye: eye(),
+                dangers: &[],
+            };
+            sky.step(&m, &Valley, day, fair(18.0));
+            for f in sky.figures() {
+                let hill = ground(&Valley, f.at).unwrap();
+                assert!(f.at.z > hill, "{day}: {} in the hill of {hill}", f.at);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_flock_that_would_start_in_a_hill_starts_over_it() {
+    let mut f = Flock::new(Kind::Rook, 10, eye(), &mut Rng::new(4));
+    f.middle = DVec3::new(200.0, 0.0, 50.0);
+    f.lift(&Valley);
+    assert!(f.birds.iter().all(|b| b.at.z > 80.0));
+}
+
+#[test]
+fn swifts_come_down_from_where_nobody_sees_them() {
+    let mut f = Flock::new(Kind::Swift, 180, eye(), &mut Rng::new(9));
+    let over = |f: &Flock| f.middle.z - eye().z;
+    assert!(f.birds.iter().all(|b| b.at.distance(eye()) > 110.0));
+    for _ in 0..(40.0 / DT) as usize {
+        f.step(DT, &Town);
+    }
+    assert!((12.0..40.0).contains(&over(&f)), "{}", over(&f));
+}

@@ -15,6 +15,8 @@ const FLOCKS: usize = 2;
 /// A flock comes from this far off and is forgotten beyond [`GONE`] (m).
 const FROM: f64 = 420.0;
 const GONE: f64 = 480.0;
+/// The swifts come down from this far up (m), where they are too small to be seen.
+const DOWN: f64 = 130.0;
 /// Seconds between two flocks.
 const PAUSE: (f32, f32) = (25.0, 90.0);
 
@@ -44,6 +46,8 @@ struct Flock {
     looked: f32,
     /// Added to its height to clear the houses.
     over: f64,
+    /// What it still has to come down (m).
+    down: f64,
     birds: Vec<Bird>,
 }
 
@@ -63,6 +67,11 @@ impl Default for Sky {
             eye: None,
         }
     }
+}
+
+/// The ground under `p`, also where it is higher than `p`.
+fn ground(s: &impl Surroundings, p: DVec3) -> Option<f64> {
+    s.floor(p.truncate(), p.z + 300.0)
 }
 
 fn within(day: i32, (first, last): (i32, i32)) -> bool {
@@ -144,8 +153,9 @@ impl Sky {
                 }];
                 let twice = kind == Kind::Swift && self.flocks.iter().any(|f| f.kind == kind);
                 if !twice {
-                    self.flocks
-                        .push(Flock::new(kind, day, m.eye, &mut self.rng));
+                    let mut flock = Flock::new(kind, day, m.eye, &mut self.rng);
+                    flock.lift(s);
+                    self.flocks.push(flock);
                 }
             }
         }
@@ -182,7 +192,9 @@ impl Flock {
             Kind::Swift => (-way * 70.0, rng.between(13.0, 24.0)),
             Kind::Rook => (-way * FROM, rng.between(18.0, 32.0)),
         };
-        let middle = eye.truncate() + off + DVec2::new(way.y, -way.x) * beside;
+        let down = if kind == Kind::Swift { DOWN } else { 0.0 };
+        let middle = (eye.truncate() + off + DVec2::new(way.y, -way.x) * beside)
+            .extend(eye.z + f64::from(high) + down);
         let age = rng.between(0.0, 50.0);
         let birds = (0..many).map(|i| {
             let place = match kind {
@@ -205,7 +217,7 @@ impl Flock {
                 }
             };
             Bird {
-                at: middle.extend(eye.z + f64::from(high)),
+                at: middle,
                 place,
                 heading,
                 roll: 0.0,
@@ -215,15 +227,41 @@ impl Flock {
         });
         let mut flock = Flock {
             kind,
-            middle: middle.extend(eye.z + f64::from(high)),
+            middle,
             heading,
             age,
             looked: 0.0,
             over: 0.0,
+            down,
             birds: birds.collect(),
         };
         flock.place(0.0);
         flock
+    }
+
+    /// Up over the ground it would start in.
+    fn lift(&mut self, s: &impl Surroundings) {
+        if let Some(z) = ground(s, self.middle) {
+            self.middle.z = self.middle.z.max(z + 18.0);
+            self.place(0.0);
+        }
+    }
+
+    /// Whether the ground comes near where it is about to be.
+    fn meets_a_hill(&self, s: &impl Surroundings, way: DVec3) -> bool {
+        let near = |p: DVec3, room: f64| ground(s, p).is_some_and(|z| p.z < z + room);
+        let under_all = self.birds.iter().any(|b| near(b.at, 6.0));
+        under_all
+            || if self.kind == Kind::Swift {
+                (0..8).any(|k| {
+                    let side = DVec2::from_angle(f64::from(k) * std::f64::consts::FRAC_PI_4);
+                    near(self.middle + (side * 40.0).extend(0.0), 13.0)
+                })
+            } else {
+                [2.0, 4.0, 6.0]
+                    .iter()
+                    .any(|t| near(self.middle + way * *t, 12.0))
+            }
     }
 
     fn step(&mut self, dt: f32, s: &impl Surroundings) {
@@ -242,9 +280,15 @@ impl Flock {
                 let below = b.at - DVec3::Z * 6.0;
                 s.covered(below) || s.covered(below + way * 2.0)
             });
+            let low = low || self.meets_a_hill(s, way);
             self.over = if low { 5.0 } else { 0.0 };
+            if low {
+                self.down = 0.0;
+            }
         }
-        self.middle += (ahead(self.heading) * speed).extend(self.over) * step;
+        let sink = (self.down * 0.3).min(9.0);
+        self.down -= sink * step;
+        self.middle += (ahead(self.heading) * speed).extend(self.over - sink) * step;
         self.place(dt);
     }
 

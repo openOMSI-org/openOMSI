@@ -22,6 +22,8 @@ const CATS: usize = 2;
 const NEAR: f64 = 12.0;
 const FAR: f64 = 45.0;
 const GONE: f64 = 75.0;
+/// Seconds a cat waits after it found no way out.
+const TRAPPED: f32 = 0.5;
 
 /// Somebody who strolls.
 #[derive(Clone, Copy, Debug)]
@@ -127,6 +129,7 @@ struct Cat {
     body: Body,
     sitting: f32,
     doing: Doing,
+    trapped: f32,
 }
 
 pub struct Pets {
@@ -387,6 +390,7 @@ impl Cat {
             body: Body::new(at, heading, rng),
             sitting: 1.0,
             doing: Doing::Sit(rng.between(5.0, 25.0)),
+            trapped: 0.0,
         })
     }
 
@@ -409,10 +413,12 @@ impl Cat {
 
     fn step(&mut self, m: &Moment, dt: f32, long: f32, s: &impl Surroundings, rng: &mut Rng) {
         let at = self.body.at;
-        if !matches!(self.doing, Doing::Run(_)) {
+        self.trapped -= dt;
+        if self.trapped <= 0.0 && !matches!(self.doing, Doing::Run(_)) {
             if let Some(d) = m.dangers.iter().find(|d| d.clear(at) < 0.9) {
-                if let Some(to) = self.flee(m, d, s, rng) {
-                    self.doing = Doing::Run(to);
+                match self.flee(m, d, s, rng) {
+                    Some(to) => self.doing = Doing::Run(to),
+                    None => self.trapped = TRAPPED,
                 }
             }
         }
