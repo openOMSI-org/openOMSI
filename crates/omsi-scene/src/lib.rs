@@ -29,6 +29,7 @@ use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub mod animals;
 pub mod arc_fx;
 pub mod barriers;
 pub mod beacons;
@@ -76,7 +77,7 @@ mod place_step;
 mod props;
 mod scripted;
 mod solid;
-mod sound_probe;
+pub mod sound_probe;
 mod spline_layers;
 mod stage;
 mod staging;

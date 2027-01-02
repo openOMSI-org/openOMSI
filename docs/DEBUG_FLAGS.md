@@ -230,6 +230,7 @@ files, or show a debug view.
 | `OMSI_AMBIENCE_DENSITY` | default `1` | The ambience's one-shots (birds, the far life, thunder, the objects' calls) this many times as often (a number), or only some of them (slot=factor,…: bird.geese=40) - what fits the place, season and hour stays the same (for demos and checks). |
 | `OMSI_DEBUG_AI_WIDE` | flag | Log every tenth of a second an AI car standing over 1.5 m beside its way. |
 | `OMSI_DEBUG_ANIM` | text | Log the animations of the meshes whose file name contains this text. |
+| `OMSI_DEBUG_ANIMALS` | flag | Log where the animals around the viewer are, every few seconds. |
 | `OMSI_DEBUG_BOARDS` | flag | Log boarding at bus stops. |
 | `OMSI_DEBUG_CABLES` | flag | Log every control cable value a train car reads when it changes. |
 | `OMSI_DEBUG_CAMERA` | number; default `1` | Camera arm log: 1 the types and what stops the arm, 2 also every frame. |

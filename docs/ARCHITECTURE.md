@@ -51,6 +51,7 @@ Files in, plain data out.
 | --- | --- |
 | `omsi-sim` | The simulation: vehicles (`vehicle/` by subsystem), the scripts' host (`host/`), AI traffic, people, timetable runtime, physics, rail, the fixed step. No renderer, audio, texture decoder or network: pictures and HTML pages come through hooks the game registers (`image_decode`, `htmltex::set_backend`) |
 | `omsi-weather` | The weather as state and physics: weather model and cycle, season phases, road wetness, cabin air, drops on the glass |
+| `omsi-animals` | The animals of the street: what they do, their models and pictures made from code; `omsi_scene::animals` draws them |
 | `omsi-career` | The driver's personnel file (ratings, stops, tickets, crashes) and real-time mode |
 | `omsi-htmlengine` | The small built-in `[htmltexture]` engine (HTML/CSS, block layout) ([HTML textures](HTMLTEXTURE.md)) |
 | `omsi-htmlpage` | The full `[htmltexture]` engine: HTML, CSS with flexbox, JavaScript in Boa, `window.omsi` ([HTML textures: modern engine](HTMLTEXTURE_MODERN.md)) |

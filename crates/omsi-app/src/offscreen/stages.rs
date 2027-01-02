@@ -186,7 +186,10 @@ impl frame_stages::Host<OffscreenStage> for Step<'_, '_> {
             GroundGap => run.ground_gap_step(t_s),
             Humans => run.humans_step(i),
             Lan => run.lan_step(),
-            Surroundings => run.surroundings_step(),
+            Surroundings => {
+                run.surroundings_step();
+                run.animals_step();
+            }
             Snapshot => run.snapshot_step(t_s)?,
             Record => run.record_step(i, t_s)?,
         }

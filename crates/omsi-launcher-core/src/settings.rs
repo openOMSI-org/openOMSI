@@ -253,11 +253,12 @@ pub fn route_arrows_from_text(text: &str) -> (bool, bool) {
 }
 
 /// A phone's defaults where they are not a computer's.
-fn phone_defaults() -> [(&'static str, Value); 17] {
+fn phone_defaults() -> [(&'static str, Value); 18] {
     [
         ("ai_cyclists", json!(false)),
         ("cold_breath", json!(false)),
         ("fallen_leaves", json!(false)),
+        ("pigeons", json!(false)),
         ("anisotropy", json!(4)),
         ("ssao", json!(false)),
         ("shadow_size", json!(1024)),
