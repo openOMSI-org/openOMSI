@@ -1113,7 +1113,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   trains could enter a single track from both ends and stand face to face, with the crossing closed for good (#5839).
 - **With ray tracing, a low sun no longer shines through houses into the haze**: streets in the shade stood in a bright
   orange mist (#5913).
-- **Clear winter days are clear again in Enhanced**: the haze of sunrise and sunset stayed all day when the sun stands low
+- **Clear winter days are clearer in Enhanced**: the haze of sunrise and sunset stayed all day when the sun stands low
   (#5913).
 - **Buses in puddles are drawn right in Enhanced**: some of their parts were missing or showed wrong in the reflection, and
   some buses closed the game.

@@ -1359,6 +1359,10 @@ fn a_low_sun_does_not_light_the_haze_through_a_house() {
             },
         ))
         .expect("renderer");
+        let traces = wgpu::Features::EXPERIMENTAL_RAY_QUERY;
+        if ray_tracing && !renderer.device.features().contains(traces) {
+            return None;
+        }
         let mut scene = renderer.new_scene();
         let house = renderer.add_mesh(
             &mut scene,
@@ -1389,9 +1393,13 @@ fn a_low_sun_does_not_light_the_haze_through_a_house() {
                 .unwrap();
         }
         let at = (32 * 64 + 32) * 4;
-        [picture[at], picture[at + 1], picture[at + 2]]
+        Some([picture[at], picture[at + 1], picture[at + 2]])
     };
-    let (traced, mapped) = (before_the_house(true), before_the_house(false));
+    let Some(traced) = before_the_house(true) else {
+        println!("skipping: adapter lacks EXPERIMENTAL_RAY_QUERY");
+        return;
+    };
+    let mapped = before_the_house(false).unwrap();
     println!("traced {traced:?}, mapped {mapped:?}");
     let off = (0..3).map(|k| traced[k].abs_diff(mapped[k])).max().unwrap();
     assert!(off < 12, "{traced:?} traced, {mapped:?} with the maps");

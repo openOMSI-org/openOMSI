@@ -9,6 +9,7 @@ on:
     branches: ["main"]
     paths:
       - "crates/omsi-render/src/rt*"
+      - "crates/omsi-render/src/fog_lamps.wgsl"
       - "crates/omsi-render/tests/rt_smoke.rs"
       - ".github/workflows/rt_check.yml"
 

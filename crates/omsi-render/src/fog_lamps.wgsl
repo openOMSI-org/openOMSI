@@ -126,7 +126,7 @@ fn sun_reaches(x: vec3<f32>) -> f32 {
     return sun_reaches_far(x);
 }
 
-// `lit` of the near or close map; with traced shadows only the far map holds the houses.
+// `lit` of the near map; with traced shadows only the far map holds the houses.
 fn past_solids(x: vec3<f32>, lit: f32) -> f32 {
     if (enh.eye.x < 0.5 || lit <= 0.0) {
         return lit;
@@ -151,7 +151,7 @@ fn sun_reaches_close(x: vec3<f32>) -> f32 {
         return sun_reaches(x);
     }
     let share = shadow_close_share();
-    return past_solids(x, textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>((uv.x * share + 1.0) / (1.0 + share), uv.y * share), lp.z - 0.05 / SHAFT_DEPTH_RANGE));
+    return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>((uv.x * share + 1.0) / (1.0 + share), uv.y * share), lp.z - 0.05 / SHAFT_DEPTH_RANGE);
 }
 
 // Shafts of sunlight - crepuscular rays: the air between the camera and what it sees
