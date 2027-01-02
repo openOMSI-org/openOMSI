@@ -14,7 +14,13 @@ fn opengl_draws_the_rain_on_a_pane_and_in_a_mirror() {
     for mirror in [false, true] {
         let (on_screen, beside) = changed_by_rain_on(&instance, 1, false, 1.0, mirror);
         assert!(film_slots());
-        assert!(beside > 100, "mirror {mirror}: no drops");
+        // (a film drawn as a plain quad changes all of it)
+        let all = SIZE * SIZE - 121 * 121;
+        eprintln!("mirror {mirror}: {beside} of {all} changed");
+        assert!(
+            (100..all / 2).contains(&beside),
+            "mirror {mirror}: {beside}"
+        );
         assert_eq!(on_screen, 0, "mirror {mirror}");
     }
 }

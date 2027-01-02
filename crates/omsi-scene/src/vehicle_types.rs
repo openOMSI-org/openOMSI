@@ -701,16 +701,29 @@ pub(super) struct PreparedVehicles {
 
 impl PreparedVehicles {
     fn put(&mut self, set: &VehicleKey, path: PathBuf, texture: ReadyTexture) {
-        let read = self.read_for.entry(set.clone()).or_default();
-        read.push(path.clone());
-        self.textures.entry(path).or_insert(texture);
+        self.textures.entry(path.clone()).or_insert(texture);
+        self.has(set, &path);
     }
 
-    /// `set` is uploaded: let go of what was read for it and not used (the placeholder of a
-    /// text or script texture).
+    /// Whether `path` is ready, and noted for `set` then.
+    fn has(&mut self, set: &VehicleKey, path: &Path) -> bool {
+        if !self.textures.contains_key(path) {
+            return false;
+        }
+        let read = self.read_for.entry(set.clone()).or_default();
+        if !read.iter().any(|p| p == path) {
+            read.push(path.to_path_buf());
+        }
+        true
+    }
+
+    /// `set` is uploaded: let go of what was read for it alone and not used (the placeholder of
+    /// a text or script texture).
     pub(super) fn uploaded(&mut self, set: &VehicleKey) {
         for path in self.read_for.remove(set).unwrap_or_default() {
-            self.textures.remove(&path);
+            if !self.read_for.values().flatten().any(|p| *p == path) {
+                self.textures.remove(&path);
+            }
         }
     }
 }
@@ -732,6 +745,8 @@ fn an_uploaded_set_keeps_nothing_that_was_read_for_it() {
     ready.put(&sets[0], "display.bmp".into(), picture());
     ready.put(&sets[1], "body.dds".into(), picture());
     assert_eq!(ready.textures.values().map(|t| t.bytes()).sum::<usize>(), 8);
+    assert!(ready.has(&sets[0], Path::new("body.dds")));
+    assert!(!ready.has(&sets[0], Path::new("glass.dds")));
     ready.uploaded(&sets[0]);
     assert!(ready.textures.keys().eq([Path::new("body.dds")]));
     ready.uploaded(&sets[1]);
@@ -810,9 +825,7 @@ impl VehiclePrefetch {
             if masks.contains(name) {
                 let _ = self.alpha_masks.get(&path);
             }
-            if self.on_gpu.lock().contains_key(&path)
-                || self.ready.lock().textures.contains_key(&path)
-            {
+            if self.on_gpu.lock().contains_key(&path) || self.ready.lock().has(&set, &path) {
                 return;
             }
             let Some(data) = self.textures.get_gpu_path(&path) else {
@@ -849,9 +862,7 @@ impl VehiclePrefetch {
                 continue;
             };
             let key = bump_key(&path);
-            if self.on_gpu.lock().contains_key(&key)
-                || self.ready.lock().textures.contains_key(&key)
-            {
+            if self.on_gpu.lock().contains_key(&key) || self.ready.lock().has(&set, &key) {
                 continue;
             }
             let Some(data) = load_texture_key(&key, true) else {
