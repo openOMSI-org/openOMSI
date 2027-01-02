@@ -35,7 +35,7 @@ use crate::App;
 use crate::game_panels::trip_summary::to_clipboard;
 use omsi_ui::kit::Key;
 
-pub(crate) use place::corner_text;
+pub(crate) use place::version_tag;
 pub(crate) use reload::Kind;
 
 /// A variable on the watch list: its name, whether it is a string variable, and the value

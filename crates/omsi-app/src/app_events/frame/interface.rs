@@ -2,7 +2,6 @@
 //! plugins' panels, the menus and the rest of the HUD.
 
 use super::*;
-use crate::devtools::corner_text;
 
 impl App {
     pub(crate) fn graphics_popup_click(&mut self) {
@@ -904,6 +903,7 @@ impl App {
                 light: self.settings.is_light_theme(),
                 glass: look.glass,
                 delay_box: look.delay_box,
+                dev_tag: look.developer.then(crate::devtools::version_tag),
                 speed: self.player.as_ref().map_or(0.0, speed_kmh),
                 stop_distance: nav_shown.and_then(|n| n.next_stop_distance()),
                 sizes: self.settings.hud_sizes,
@@ -936,9 +936,13 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: corner_text(r, &s.config, &self.settings, &self.perf, arrange)
-                    .filter(|_| !covered),
-                developer: look.developer,
+                fps: ((self.settings.show_fps || arrange) && !covered).then(|| {
+                    omsi_ui::performance::corner(
+                        self.perf.fps,
+                        Some(self.perf.generated.1),
+                        r.upscaler_in_use(s.config.width, s.config.height),
+                    )
+                }),
                 perf: (self.settings.perf_overlay_on() && !covered).then_some(&self.perf.overlay),
                 perf_detailed: self.settings.perf_overlay == "detailed",
                 perf_touch: self

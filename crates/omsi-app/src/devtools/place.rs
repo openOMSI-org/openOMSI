@@ -1,7 +1,6 @@
 //! Where the picture is taken from and what the map and the bus lack, for a report.
 
 use super::*;
-use crate::settings::Settings;
 use omsi_settings_ui::report::{Section, shortened};
 
 /// "Dev", the version and the commit it was built from.
@@ -12,27 +11,6 @@ pub(crate) fn version_tag() -> String {
 fn version() -> String {
     let commit = crate::startup::BUILD.split(' ').next().unwrap_or_default();
     format!("{} · {commit}", crate::startup::VERSION)
-}
-
-/// The corner of the picture: the frame rate if it is shown, and the developer mode's label.
-pub(crate) fn corner_text(
-    renderer: &omsi_render::Renderer,
-    size: &wgpu::SurfaceConfiguration,
-    settings: &Settings,
-    perf: &crate::app::PerfState,
-    arrange: bool,
-) -> Option<String> {
-    let developer = settings.hud_look.developer;
-    // (the thin glass panel has one line for both)
-    let rate = settings.show_fps || arrange || (developer && settings.perf_overlay_on());
-    let rate = rate.then(|| {
-        let upscaler = renderer.upscaler_in_use(size.width, size.height);
-        omsi_ui::performance::corner(perf.fps, Some(perf.generated.1), upscaler)
-    });
-    match (rate, developer.then(version_tag)) {
-        (Some(rate), Some(tag)) => Some(format!("{rate} · {tag}")),
-        (rate, tag) => rate.or(tag),
-    }
 }
 
 /// A file as it is under its content folder, so that no personal path is copied.

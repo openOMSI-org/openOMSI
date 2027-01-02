@@ -281,8 +281,7 @@ impl Ui {
             ((16.0 * s0).round(), y.round())
         } else if f.glass {
             let edge = 14.0 * s0;
-            let label = if f.developer { 26.0 * s0 } else { 0.0 };
-            ((f.width - w - edge).round(), (edge + label).round())
+            ((f.width - w - edge).round(), edge.round())
         } else if f.fps.is_some() {
             ((f.width - w - 14.0 * s0).round(), (36.0 * s0).round())
         } else {

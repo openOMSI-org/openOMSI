@@ -802,7 +802,7 @@ openOMSI starts the first time.
 | Frame rate in the corner (`show_fps`) | | off |
 | Performance details (`perf_overlay`) | Off, Compact, Detailed | Off |
 | Benchmark recording (`bench_log`) | every 10 s while playing: frame rate, slow frames and where the time went, into `benchmarks/bench-<time>.jsonl` in the settings folder | off |
-| Developer mode (`developer_mode`), under *Support & reset* | for makers of buses, maps and mods: *Dev*, the version and the build in the corner of the picture, and the [developer tools](COMMAND_LINE.md#developer-tools) in the game's menu, under *Interface* | off |
+| Developer mode (`developer_mode`), under *Support & reset* | for makers of buses, maps and mods: *Dev*, the version and the build, small in the bottom right corner of the picture, and the [developer tools](COMMAND_LINE.md#developer-tools) in the game's menu, under *Interface* | off |
 | Style of the on-screen panels (`hud_style`) | Thin glass (computers), or Classic: the look of the information bar, the frame rate, the stops and the navigator's texts | Thin glass |
 | Arrange the on-screen panels (in the game's settings) | the mouse moves the information bar, the next stops, the frame rate and the navigator, and changes their size; `Backspace` puts them back, `Esc` ends | |
 | Information bar (`info_bar`) | time, speed and more at the top of the screen (`Shift+Y`) | off |

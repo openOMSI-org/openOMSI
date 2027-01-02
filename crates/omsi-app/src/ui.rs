@@ -334,8 +334,8 @@ pub struct Frame<'a> {
     pub glass: bool,
     /// The delay on the information bar is white on a solid plate (`hud_delay_box`).
     pub delay_box: bool,
-    /// Developer mode: its label is there beside the detailed performance panel too.
-    pub developer: bool,
+    /// Developer mode: the version, small in the bottom right corner.
+    pub dev_tag: Option<String>,
     /// How fast the bus goes (km/h) and how far its next stop is (m): the glass panels step back on the road.
     pub speed: f32,
     pub stop_distance: Option<f64>,
@@ -674,11 +674,14 @@ impl Ui {
         // --- the notifications: cards over the navigator (under it when it is in a top
         // corner; at the top middle without it)
         self.draw_notices(r, scene, f, s);
+        if let Some(tag) = f.dev_tag.as_deref() {
+            self.draw_dev_tag(r, scene, f, s, tag);
+        }
         let glass_perf = f.glass && !(f.perf.is_some() && f.perf_detailed);
         if glass_perf {
             self.draw_glass_perf(r, scene, f, s, dt);
         } else {
-            if let Some(fps) = f.fps.as_deref().filter(|_| !f.glass || f.developer) {
+            if let Some(fps) = f.fps.as_deref().filter(|_| !f.glass) {
                 self.draw_fps(r, scene, f, s, fps);
             }
             self.draw_perf(r, scene, f, s, dt);
@@ -855,6 +858,15 @@ impl Ui {
         scene
             .overlays
             .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
+    }
+
+    fn draw_dev_tag(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32, tag: &str) {
+        let px = (10.0 * s).round() as u32;
+        let l = self.text.label_op(r, scene, tag, px, [255; 4], 0.55);
+        let (x1, y1) = ((f.width - 6.0 * s).round(), (f.height - 3.0 * s).round());
+        scene
+            .overlays
+            .push((l.tex, [x1 - l.w as f32, y1 - l.h as f32, x1, y1]));
     }
 
     /// The mouse-over name, right of the cursor.
