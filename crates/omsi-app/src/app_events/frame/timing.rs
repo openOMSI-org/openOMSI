@@ -215,12 +215,12 @@ impl App {
                 .map(|(k, v)| format!("{k} {:.0}", v * 1000.0))
                 .collect();
             log::info!(
-                "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms; busy {:.0}; view {})",
+                "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms; busy {}; view {})",
                 self.perf.total_frames,
                 raw_dt * 1000.0,
                 list.join(", "),
                 (raw_dt as f64 - staged).max(0.0) * 1000.0,
-                worked.unwrap_or(0.0) * 1000.0,
+                worked.map_or("?".into(), |s| format!("{:.0}", s * 1000.0)),
                 self.view
             );
         }

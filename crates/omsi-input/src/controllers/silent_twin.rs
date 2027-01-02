@@ -10,8 +10,7 @@ pub(super) struct SilentTwins {
 }
 
 impl SilentTwins {
-    // shortcut: one answering system pad keeps every pad on the system's entry, until each
-    // DirectInput device is known to belong to one of them
+    // shortcut: one answering system pad keeps all on the system's entry, until twins are paired
     pub(super) fn hear_system(&mut self) {
         self.system_heard = true;
     }
