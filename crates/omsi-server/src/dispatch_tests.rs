@@ -532,3 +532,15 @@ fn without_passengers_the_buses_call_at_every_stop() {
     sim.step(0.05);
     assert!(sim.traffic.stop_wishes.is_none());
 }
+
+#[test]
+fn the_server_knows_the_signals_of_the_map() {
+    let town = Town::new(LaneKind::Rail, &buses());
+    let routes = "[signalroute]\n0\n[signal]\n900\n0\n\
+                  [entry]\n2\n0\n0\n0\n[entry]\n3\n0\n1\n0\n";
+    std::fs::write(town.dir.join("map/signalroutes.cfg"), routes).unwrap();
+    let mut timetable = town.timetable(ModeSet::of(TransportMode::Tram));
+    let mut t = town.traffic(4);
+    town.run(&mut timetable, &mut t, 0.0);
+    assert_eq!(t.signal_routes.count(), 1);
+}
