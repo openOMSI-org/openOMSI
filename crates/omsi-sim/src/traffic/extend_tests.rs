@@ -69,6 +69,28 @@ fn extend_links_like_link() {
 }
 
 #[test]
+fn copies_of_a_short_lane_do_not_lead_into_each_other() {
+    for light in [None, Some((0, 0))] {
+        let mut short = straight(0.0, 10.0, 11.0, 2, (0, 0));
+        short.traffic_light = light;
+        let mut net = Network {
+            lanes: vec![
+                straight(0.0, 0.0, 10.0, 1, (0, 0)),
+                short.clone(),
+                short,
+                straight(0.0, 11.0, 21.0, 3, (0, 0)),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+
+        assert!(net.lanes[0].next.contains(&1) && net.lanes[0].next.contains(&2));
+        assert_eq!(net.lanes[1].next, vec![3]);
+        assert_eq!(net.lanes[2].next, vec![3]);
+    }
+}
+
+#[test]
 fn links_do_not_skip_signalized_segments() {
     let mut signal = straight(0.0, 10.0, 11.0, 2, (0, 0));
     signal.traffic_light = Some((0, 0));
