@@ -6,6 +6,7 @@ use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::OnceLock;
 use std::time::Duration;
 use tungstenite::WebSocket;
+use tungstenite::handshake::HandshakeError;
 use tungstenite::http::Uri;
 use tungstenite::protocol::WebSocketConfig;
 use tungstenite::stream::MaybeTlsStream;
@@ -52,22 +53,24 @@ impl Hops {
         Ok(found)
     }
 
-    /// Whether a WebSocket to `url` may be sent on to `next`.
-    fn follow(&self, url: &str, next: &str) -> Result<(), String> {
-        for u in [url, next] {
-            let uri: Uri = u.parse().map_err(|e| format!("{u}: {e}"))?;
-            let host = uri.host().ok_or("a redirect without a host")?;
-            let port = uri
-                .port_u16()
-                .unwrap_or(if uri.scheme_str() == Some("wss") {
-                    443
-                } else {
-                    80
-                });
-            self.resolve(&format!("{host}:{port}"))
-                .map_err(|e| e.to_string())?;
-        }
-        Ok(())
+    /// A connection to one of the addresses of `url` that may be asked, tried in turn.
+    fn connect(&self, url: &str) -> Result<TcpStream, String> {
+        let uri: Uri = url.parse().map_err(|e| format!("{url}: {e}"))?;
+        let host = uri.host().ok_or_else(|| format!("{url}: no host"))?;
+        let port = match uri.scheme_str() {
+            Some("ws") => uri.port_u16().unwrap_or(80),
+            Some("wss") => uri.port_u16().unwrap_or(443),
+            _ => return Err(format!("{url}: not a WebSocket's address")),
+        };
+        let found = self
+            .resolve(&format!("{host}:{port}"))
+            .map_err(|e| e.to_string())?;
+        let stream = found
+            .iter()
+            .find_map(|a| TcpStream::connect(a).ok())
+            .ok_or_else(|| format!("Unable to connect to {url}"))?;
+        stream.set_nodelay(true).map_err(|e| e.to_string())?;
+        Ok(stream)
     }
 }
 
@@ -104,17 +107,22 @@ pub(super) fn websocket(
     let hops = Hops::default();
     let mut at = url.to_string();
     for _ in 0..=REDIRECTS {
-        let answer = match tungstenite::client::connect_with_config(&at, Some(config), 0) {
-            Err(tungstenite::Error::Http(r)) if r.status().is_redirection() => r,
-            other => return other.map(|x| x.0).map_err(|e| e.to_string()),
+        let stream = hops.connect(&at)?;
+        let answer = match tungstenite::client_tls_with_config(&at, stream, Some(config), None) {
+            Ok((ws, _)) => return Ok(ws),
+            Err(HandshakeError::Failure(tungstenite::Error::Http(r)))
+                if r.status().is_redirection() =>
+            {
+                r
+            }
+            Err(e) => return Err(e.to_string()),
         };
-        let next = answer
+        at = answer
             .headers()
             .get("Location")
             .and_then(|l| l.to_str().ok())
-            .ok_or("a redirect without an address")?;
-        hops.follow(&at, next)?;
-        at = next.to_string();
+            .ok_or("a redirect without an address")?
+            .to_string();
     }
     Err("too many redirects".into())
 }
@@ -173,11 +181,33 @@ mod tests {
         near.resolve("192.168.1.9:27025").unwrap();
         near.resolve("192.168.1.1:443").unwrap();
         near.resolve("1.1.1.1:443").unwrap();
+    }
 
-        let follow = |a: &str, b: &str| Hops::default().follow(a, b);
-        assert!(follow("wss://1.1.1.1/ws", "ws://127.0.0.1:9/ws").is_err());
-        assert!(follow("ws://1.1.1.1/ws", "wss://9.9.9.9/ws").is_ok());
-        assert!(follow("ws://192.168.1.9/ws", "wss://192.168.1.1/ws").is_ok());
+    #[test]
+    fn a_websocket_is_sent_on_by_that_rule_and_keeps_its_name() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let end = format!("ws://localhost:{port}/ws");
+        let far = Hops::default();
+        far.resolve("1.1.1.1:443").unwrap();
+        assert!(far.connect(&end).is_err());
+        l.set_nonblocking(true).unwrap();
+        assert!(l.accept().is_err(), "nobody was asked");
+        l.set_nonblocking(false).unwrap();
+
+        let asked = std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();
+            let mut text = [0; 2048];
+            let n = c.read(&mut text).unwrap();
+            String::from_utf8_lossy(&text[..n]).to_lowercase()
+        });
+        let first = server(vec![sent_on(&end)]);
+        assert!(websocket(&format!("ws://{first}/ws"), WebSocketConfig::default()).is_err());
+        let text = asked.join().unwrap();
+        assert!(
+            text.contains(&format!("host: localhost:{port}\r\n")),
+            "{text}"
+        );
     }
 
     #[test]
