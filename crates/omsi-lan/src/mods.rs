@@ -48,6 +48,7 @@ mod host_bus;
 pub mod identity;
 pub mod line;
 mod listing;
+use listing::norm;
 mod map_extras;
 mod paced;
 mod pieces;
@@ -398,19 +399,6 @@ pub fn session_files(
     let mut files: HashMap<String, (String, PathBuf)> = HashMap::new();
     let mut folders_done: HashSet<String> = HashSet::new();
     let mut text_todo: Vec<(String, PathBuf)> = Vec::new();
-    let norm = |p: &str| -> String {
-        let mut parts: Vec<String> = Vec::new();
-        for c in p.split(['/', '\\']) {
-            match c.trim() {
-                "" | "." => {}
-                ".." => {
-                    parts.pop();
-                }
-                c => parts.push(c.to_string()),
-            }
-        }
-        parts.join("/")
-    };
     // a folder (relative) and everything in it, from the content roots that are not the
     // original installation (a mod's copy of a stock folder brings only what it adds)
     fn add_folder(

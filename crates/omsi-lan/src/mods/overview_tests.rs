@@ -93,3 +93,44 @@ fn a_session_tells_its_mods_and_only_what_it_passes_on_as_such() {
     omsi_cfg::remove_content_root(&content);
     let _ = std::fs::remove_dir_all(&content);
 }
+
+#[test]
+fn a_folder_under_an_odd_spelling_is_listed_once() {
+    let _turn = vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let content = std::env::temp_dir().join(format!("openomsi-odd-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&content);
+    let write = |rel: &str, text: &str| {
+        let p = content.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    let map = "maps/OddMap/global.cfg";
+    write(map, "[name]\nx\n");
+    write(
+        "maps/OddMap/tile_0_0.map",
+        "[object]\n0\nSceneryobjects\\OvOdd\\a.sco\n",
+    );
+    // (a picture saved as an object: some of its bytes read as paths)
+    write(
+        "Sceneryobjects/OvOdd/a.sco",
+        "q:/x.dds\n.../x.dds\n..\\OvOdd\\w:\\x.dds\nr:\\v:\\x.dds\n..\\OvOdd..\\x.dds\n",
+    );
+    write("Sceneryobjects/OvOdd/x.dds", "x");
+    omsi_cfg::add_content_root(content.clone());
+    let (files, _) = session_files(map, None, None, None);
+    omsi_cfg::remove_content_root(&content);
+    let _ = std::fs::remove_dir_all(&content);
+
+    let mut odd: Vec<&str> = files
+        .iter()
+        .map(|(rel, _)| rel.as_str())
+        .filter(|rel| rel.contains("OvOdd"))
+        .collect();
+    odd.sort_unstable();
+    assert_eq!(
+        odd,
+        ["Sceneryobjects/OvOdd/a.sco", "Sceneryobjects/OvOdd/x.dds"]
+    );
+}

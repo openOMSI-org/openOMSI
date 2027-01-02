@@ -1094,6 +1094,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A dedicated server no longer fills its memory when a player asks for its mods**: a picture saved under an
+  object's name could make the server list the same folder again and again until the system ended it.
+- **Fewer crashes on Windows when the memory runs out**: the game now also watches the memory Windows still grants
+  (RAM and page file together). When little is left, far textures give way before the next request is refused.
 - **Joining a room on another map while you drive works**: the game closed with an error because its notes still
   used pictures of the map before, and the bus you drove could not be loaded on the new map.
 - **Less graphics memory is kept after a change of map or bus**: what the mirrors had last shown held the
