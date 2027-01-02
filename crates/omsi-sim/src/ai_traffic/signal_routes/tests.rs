@@ -133,8 +133,11 @@ fn is_free(t: &TrafficSim, pieces: &[i64]) -> bool {
             return false;
         };
         let needed = (r.paths.iter()).any(|p| p.1 >= grant.from && inside(&p.0));
-        let st = &t.cars[t.index_of[&grant.train]].state;
-        let ahead = t.signal_ahead(&t.signal_way(st, st.front + LOOK), st.front);
+        let Some(c) = t.cars.iter().find(|c| c.id == grant.train) else {
+            return false;
+        };
+        let st = &c.state;
+        let ahead = t.signal_ahead(grant.train, &t.signal_way(st, st.front + LOOK), st.front);
         let stops = ahead.is_some_and(|(_, at)| at > ask_reach(st) - ASK_BEFORE + 20.0);
         needed && (grant.past || !stops)
     };
@@ -163,10 +166,18 @@ fn trains_put_out_at_random_never_meet_and_all_get_through() {
                 let line = &lines[dice(lines.len())];
                 let k = dice(line.pieces.len());
                 let s = (10 + dice(50)) as f32;
-                let room = s < t.net.lanes[line.lanes[k]].length();
-                if room && is_free(&t, &line.pieces[line.section(k)]) {
-                    let i = put(&mut t, &ty, line.lanes[k], s, 0.0);
-                    if dice(2) == 0 {
+                let (lane, routed) = (line.lanes[k], dice(2) == 0);
+                let room = s < t.net.lanes[lane].length();
+                // (without a route it chooses between the ways itself)
+                let free = lines.iter().all(|l| {
+                    let at = l.lanes.iter().position(|&x| x == lane);
+                    at.is_none_or(|at| {
+                        routed && !std::ptr::eq(l, line) || is_free(&t, &l.pieces[l.section(at)])
+                    })
+                });
+                if room && free {
+                    let i = put(&mut t, &ty, lane, s, 0.0);
+                    if routed {
                         let way = line.lanes[k..].to_vec();
                         t.cars[i].state.set_route(&t.net, way, s);
                     }

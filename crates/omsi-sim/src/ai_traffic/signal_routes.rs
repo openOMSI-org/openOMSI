@@ -333,7 +333,7 @@ impl TrafficSim {
         let ask = ask_reach(st);
         let standing = st.speed < 0.5;
         let next = (!resting)
-            .then(|| self.signal_ahead(&self.signal_way(st, ask + LOOK), st.front))
+            .then(|| self.signal_ahead(id, &self.signal_way(st, ask + LOOK), st.front))
             .flatten();
         let Some((r, at)) = next.filter(|n| n.1 <= ask) else {
             self.signal_routes.waiting.remove(&id);
@@ -389,9 +389,15 @@ impl TrafficSim {
         ids
     }
 
-    /// The next signal on a train's `way` that its nose is not past: the route of it the train
-    /// takes, and its place.
-    fn signal_ahead(&self, way: &[(usize, f32)], nose: f32) -> Option<(usize, f32)> {
+    /// The next signal on the `way` of train `id` that its nose is not past: the route of it the
+    /// train takes, and its place. One put out between a signal and its points waits where it is.
+    fn signal_ahead(&self, id: u64, way: &[(usize, f32)], nose: f32) -> Option<(usize, f32)> {
+        let past = |signal: i64| {
+            let mut grants = (self.signal_routes.routes.iter())
+                .filter(|r| r.signal == signal)
+                .filter_map(|r| r.holder(self.time));
+            grants.any(|g| g.train == id && g.past)
+        };
         let ids = self.piece_ids(way);
         let mut best: Option<(usize, f32, usize)> = None;
         for (k, r) in self.signal_routes.routes.iter().enumerate() {
@@ -402,9 +408,12 @@ impl TrafficSim {
                 continue;
             };
             let start = ids[first].1;
-            let at = self.signal_place(r.signal, way, start).unwrap_or(start);
+            let mut at = self.signal_place(r.signal, way, start).unwrap_or(start);
             if at - nose < -0.5 {
-                continue;
+                if start - nose < -0.5 || past(r.signal) {
+                    continue;
+                }
+                at = nose;
             }
             if best.is_none_or(|b| at < b.1 - 0.5 || (at < b.1 + 0.5 && same > b.2)) {
                 best = Some((k, at, same));
