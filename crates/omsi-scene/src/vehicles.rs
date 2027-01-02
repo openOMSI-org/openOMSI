@@ -2001,7 +2001,7 @@ fn slot_extra(
     // depth buffer, the stacked panes of a door blended over each other
     // whichever lay in front, #211.)
     if (transparent_layer_hint || see_through) && !cover && alpha == AlphaMode::Blend {
-        extra.writes_depth = declared_alpha == AlphaMode::Blend
+        extra.writes_depth = (declared_alpha == AlphaMode::Blend || tint_cut)
             && !ov.iter().any(|o| o.no_z_write)
             && !shadow_blob(def.is_shadow, &vm.data.positions);
         extra.no_z_write = true;

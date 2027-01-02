@@ -178,6 +178,7 @@ pub(super) fn item_look(cx: &ItemCx, item: &[&MaterialDef], maps: ItemMaps) -> L
             cx.plain
         },
     );
+    extra.writes_depth = plain.writes_depth && !extra.no_z_write;
     extra.no_z_write |= plain.no_z_write;
     extra.no_z_check |= plain.no_z_check;
     extra.glass |= plain.glass;
@@ -228,5 +229,68 @@ mod tests {
         assert_eq!(g.text_base, Some(3));
         assert!(std::ptr::eq(later_items(&[&plain, &one, &two])[0], &two));
         assert!(later_items(&[&one, &two]).is_empty());
+    }
+
+    #[test]
+    fn an_item_of_a_pane_writes_depth_as_the_pane_does_unless_it_says_otherwise() {
+        let base = Look {
+            alpha: AlphaMode::Blend,
+            color: [1.0; 4],
+            emissive: [0.0; 3],
+            unlit: false,
+            lit: false,
+            diffuse: None,
+            transmap: None,
+            night: None,
+            lightmap: None,
+            envmap: None,
+            extra: MaterialExtra {
+                no_z_write: true,
+                writes_depth: true,
+                ..Default::default()
+            },
+            dyn_tex: DynTex::default(),
+        };
+        let alpha = SlotAlpha {
+            alpha: AlphaMode::Blend,
+            declared_alpha: AlphaMode::Blend,
+            dirt_overlay: false,
+            cover: false,
+            see_through: false,
+            transparent_layer_hint: true,
+            named_body: false,
+            has_volume: false,
+            repair_body_depth: false,
+            tint_cut: false,
+        };
+        let cx = ItemCx {
+            model: &omsi_model::Model::default(),
+            m: &omsi_o3d::Material::default(),
+            base: &base,
+            plain: &[],
+            alpha: &alpha,
+            generated: Generated::of(&[]),
+            textured: true,
+            static_diffuse: true,
+            env_mask: None,
+            bump: None,
+            lm_white: &|_| false,
+        };
+        let written = |no_z_write| {
+            let item = MaterialDef {
+                item: true,
+                no_z_write,
+                ..Default::default()
+            };
+            let maps = ItemMaps {
+                night: None,
+                lightmap: None,
+                script_trans: None,
+                transmap: None,
+            };
+            item_look(&cx, &[&item], maps).extra.writes_depth
+        };
+        assert!(written(false));
+        assert!(!written(true));
     }
 }
