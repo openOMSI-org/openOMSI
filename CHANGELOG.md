@@ -1095,6 +1095,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   The side turned away from the lamp was nearly black, and tunnel lamps shone through the roof (#5870).
 - **The bus's own front no longer shades its headlights** in Enhanced on buses whose declared size is shorter than
   their body, or that carry something in front of the bumper (#5708, #5731).
+- **Map tiles with very many bends get their ground cut to the roads like the others**: it gave up there and left the
+  ground as saved, over the road in places (#5812).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
