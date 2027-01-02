@@ -17,10 +17,14 @@ impl TrafficSim {
     }
 
     pub fn ai_boxes_near(&self, near: DVec3, radius: f64) -> Vec<Obb> {
+        self.ai_boxes(near, radius).collect()
+    }
+
+    pub fn ai_boxes(&self, near: DVec3, radius: f64) -> impl Iterator<Item = Obb> + '_ {
         let r2 = radius * radius;
         self.cars
             .iter()
-            .filter(|c| (c.vehicle.position - near).length_squared() <= r2)
+            .filter(move |c| (c.vehicle.position - near).length_squared() <= r2)
             .flat_map(|c| {
                 let bb = c
                     .vehicle
@@ -36,6 +40,5 @@ impl TrafficSim {
                 });
                 std::iter::once(main).chain(trailers)
             })
-            .collect()
     }
 }

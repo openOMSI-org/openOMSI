@@ -1168,10 +1168,32 @@ Then light a mirror lamp or play a sound as usual:
 {endif}
 ```
 
-What it does not do yet: no per-vehicle zone sizes (they are the same for every bus), no
-front zone, no object type (a car, a cyclist or a pedestrian reads the same) and no relative
-speed - the traffic's cars are all there is to see. Pedestrians and cyclists on foot are not
-in the zones.
+These zones are the same for every bus and see only the traffic's vehicles. For anything else,
+place sensors of your own.
+
+### Sensors the bus places itself
+
+A bus can place up to eight sensors, `BSM_Sensor1` to `BSM_Sensor8`, where the real one has them.
+Each looks along a strip on the ground and sees vehicles, parked cars, the map's solid objects and
+people on foot. The scripts write where it is, in metres in the bus's model frame (x to the right, y
+ahead), and may move it at any time:
+
+| Variable | What the script writes |
+| --- | --- |
+| `BSM_Sensor<n>_X1`, `BSM_Sensor<n>_Y1` | where the sensor sits, at most 30 m from the origin of its section, or it is off |
+| `BSM_Sensor<n>_X2`, `BSM_Sensor<n>_Y2` | where its strip ends, at most 50 m away; the same point as above switches it off |
+| `BSM_Sensor<n>_Width` | the width of the strip (1 m when 0, at most 20 m) |
+| `BSM_Sensor<n>_Section` | the part of the bus it sits on: 0 the front section, 1 the one behind the joint; a section the bus does not have switches the sensor off |
+
+| Variable | What the game writes |
+| --- | --- |
+| `BSM_Sensor<n>` | 1 while something is in the strip |
+| `BSM_Sensor<n>_Dist` | how far along the strip the nearest thing is, in metres (0 while clear) |
+| `BSM_Sensor<n>_Type` | what it is: 1 a vehicle, 2 an object or a parked car, 3 a person |
+
+A sensor sees what stands between 0.3 m and 2.5 m over the road, so no kerbs and no bridges. It never
+sees the bus itself. Declare the variables the scripts use in a varlist; a bus that declares none of
+the three the game writes costs nothing.
 
 ### Ticket validators
 

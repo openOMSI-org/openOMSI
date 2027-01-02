@@ -12,6 +12,7 @@ mod joint_jolt;
 mod mesh_identity;
 mod model_variables;
 mod nf6d;
+mod placed_sensors;
 mod rail_power;
 mod rear_section_body;
 mod rear_section_coupling;
