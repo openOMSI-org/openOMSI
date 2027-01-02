@@ -10,7 +10,8 @@ use crate::player::Player;
 use omsi_ui::kit::{ButtonKind, Ui};
 use omsi_ui::theme::*;
 
-pub(crate) const TABS: [&str; 4] = ["Variables", "Overlays", "Mirrors", "Files"];
+pub(crate) const TABS: [&str; 5] = ["Variables", "Overlays", "Mirrors", "Files", "Map"];
+pub(super) const MAP: usize = 4;
 
 const WIDTH: f32 = 400.0;
 const LINE: f32 = 26.0;
@@ -84,6 +85,7 @@ pub(crate) fn draw(
         0 => variables(ui, d, p.as_deref_mut(), body),
         1 => overlays(ui, d, body),
         2 => mirrors(ui, d, p.as_deref_mut(), body, &mut out),
+        MAP => map(ui, d, body, &mut out),
         _ => files(ui, d, body, &mut out),
     }
     out
@@ -545,6 +547,54 @@ fn mirrors(ui: &mut Ui, d: &mut DevTools, p: Option<&mut Player>, r: Rect, out: 
             y += 17.0;
         }
     }
+}
+
+fn map(ui: &mut Ui, d: &DevTools, r: Rect, out: &mut Vec<Request>) {
+    let half = (r.w - 8.0) * 0.5;
+    for (k, (label, kind, request)) in [
+        ("Copy everything", ButtonKind::Primary, Request::CopyReport),
+        ("Copy the position", ButtonKind::Normal, Request::CopyCamera),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let at = Rect::new(r.x + k as f32 * (half + 8.0), r.y, half, 32.0);
+        if ui.button(
+            &format!("dt-copy{k}"),
+            at,
+            &omsi_ui::tr(label),
+            Some("content_copy"),
+            kind,
+        ) {
+            out.push(request);
+        }
+    }
+    let list = Rect::new(r.x, r.y + 44.0, r.w, (r.h - 44.0).max(LINE));
+    ui.scroll_area("dt-map", list, &mut |ui, area| {
+        let mut y = area.y;
+        let none = omsi_ui::tr("None").into_owned();
+        for (title, lines) in &d.report {
+            ui.heading(Rect::new(area.x, y, area.w, 26.0), title, None);
+            y += 24.0;
+            let empty = lines.is_empty().then_some(&none);
+            for line in lines.iter().chain(empty) {
+                let row = Rect::new(area.x, y, area.w - 8.0, 18.0);
+                if ui.rect_visible(row) {
+                    ui.text_in(
+                        line,
+                        row,
+                        12.0,
+                        Weight::Regular,
+                        th().text_soft,
+                        Align::Left,
+                    );
+                }
+                y += 18.0;
+            }
+            y += 8.0;
+        }
+        y - area.y
+    });
 }
 
 fn files(ui: &mut Ui, d: &mut DevTools, r: Rect, out: &mut Vec<Request>) {

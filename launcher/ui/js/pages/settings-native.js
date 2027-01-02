@@ -5,7 +5,7 @@
 
 import { t } from '../i18n.js';
 import { SETTINGS_TABS } from './settings-schema.js';
-import { settingsGroups, settingToken, settingLabel, settingId, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting, simpleGraphics } from './settings-layout.js';
+import { settingsGroups, settingToken, settingLabel, settingId, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting, simpleEntries, isAdvanced, advancedChanged } from './settings-layout.js';
 import { num, same, asStored, stepNow, isLevelHeavy } from './settings-values.js';
 
 const WEB_ONLY = ['@launcher_layout', '@launcher_size', '@nvidia_dlss_install', 'graphics_api', 'update_auto'];
@@ -68,7 +68,7 @@ function describe(entry, s, env) {
 }
 
 /** What the page shows. `view`: `tab`, `group`, `query`, `favourites` (the kept JSON text), or
- * `keys` for these rows alone. With `levels` (the answer of `graphics_levels`) Graphics is the short page. */
+ * `keys` for these rows alone; `levels` is the answer of `graphics_levels`, `defaults` that of `settings_defaults`. */
 function nativeSettingsPage(s, env, view) {
   const rows = nativeRows.filter((entry) => onSystem(entry, s, env));
   if (view.keys) return { tabs: [], groups: [], tab: '', group: '', rows: view.keys.flatMap((key) => rows.filter((e) => settingToken(e.row) === key).map((e) => describe(e, s, env))) };
@@ -79,8 +79,9 @@ function nativeSettingsPage(s, env, view) {
   const mine = rows.filter((e) => e.tab === tab);
   const groups = [...new Set(mine.filter((e) => isSettingControl(e.row)).map((e) => e.group))];
   const group = groups.find((x) => x.id === view.group) || groups[0];
-  const simple = !words.length && tab?.id === 'graphics' && !!view.levels;
-  const shown = simple ? simpleGraphics(tab, rows, view.levels) : words.length
+  const short = s.settings_view !== 'advanced';
+  const simple = short && !words.length && !!tab && !tab.page;
+  const shown = simple ? simpleEntries(tab, rows, view.levels || []) : words.length
     ? rows.filter((e) => isSettingControl(e.row) && matchesSetting(e, words, s, t))
     : tab
       ? mine.filter((e) => e.group === group && !(e.row.type === 'section' && e.row.title === group.label))
@@ -91,8 +92,9 @@ function nativeSettingsPage(s, env, view) {
     tab: tab ? tab.id : 'favourites',
     group: group?.id || '',
     simple,
+    changed: simple ? advancedChanged(tab, rows, s, view.defaults) : 0,
     favourites: rows.filter((e) => favourites.has(e.id)).map((e) => e.id),
-    rows: shown.map((e) => describe(e, s, env)),
+    rows: shown.map((e) => ({ ...describe(e, s, env), advanced: short && isAdvanced(e) })),
   };
 }
 

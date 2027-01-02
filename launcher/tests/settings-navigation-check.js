@@ -8,7 +8,7 @@ const assert = (ok, message) => { if (!ok) throw new Error(message); };
 export async function run(root) {
   const originalTauri = window.__TAURI__;
   const originalState = { ...S };
-  const storageKeys = ['settings-tab', 'settings-favourites', 'settings-section-graphics', 'settings-graphics-view'];
+  const storageKeys = ['settings-tab', 'settings-favourites', 'settings-section-graphics'];
   const originalStorage = storageKeys.map((key) => [key, localStorage.getItem(key)]);
   const report = [];
   const commands = [];
@@ -20,6 +20,7 @@ export async function run(root) {
     const { cmd, args = {} } = payload || {};
     commands.push([cmd || command, args]);
     if (cmd === 'settings_patch') return saved = { ...saved, ...args.patch };
+    if (cmd === 'settings_defaults') return { doppler: !saved.doppler };
     if (cmd === 'graphics_profiles') return { ...profiles };
     if (cmd === 'graphics_profile_save') { profiles[args.name] = { msaa: saved.msaa }; return args.name; }
     if (cmd === 'graphics_profile_delete') { delete profiles[args.name]; return true; }
@@ -40,7 +41,6 @@ export async function run(root) {
     remember('settings-tab', 'graphics');
     remember('settings-favourites', '[]');
     remember('settings-section-graphics', 'display');
-    remember('settings-graphics-view', 'simple');
     const { SettingsPage } = await import('../ui/js/pages/settings.js');
     const { SETTINGS_TABS } = await import('../ui/js/pages/settings-schema.js');
     const layoutRow = { type: 'custom', id: 'launcher_layout' };
@@ -95,14 +95,29 @@ export async function run(root) {
     await mount();
     assert(scenery().includes('Very high') && scenery().includes('Heavy'), 'A costly level is marked as its single options are');
     assert(!dlssRow()?.offsetHeight, 'Nothing to install once DLSS is there');
+    await click('[data-settings-category="sound"]');
+    assert(root.querySelector('[data-setting-key="volume"]') && !root.querySelector('[data-setting-key="doppler"]'), 'The simple view has the essentials of each page');
+    assert(!root.querySelector('.settings-subtabs') && root.querySelector('.settings-entry.structural'), 'One page with its topics as headings');
+    assert(root.querySelector('.settings-advanced').textContent.includes('1'), 'The simple view says how many advanced settings were changed');
+    const find = root.querySelector('.settings-search input');
+    find.value = 'doppler'; find.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(80);
+    assert(root.querySelector('[data-setting-key="doppler"] .settings-tag'), 'The search finds advanced settings and marks them');
+    find.value = 'announcements'; find.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(80);
+    assert(!root.querySelector('[data-setting-key="vol_announce"] .settings-tag'), 'An essential setting is not marked');
+    find.value = ''; find.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(80);
+    await click('[data-settings-category="graphics"]');
+    report.push('PASS simple view of every page, its reminder and the search through everything');
     await click('[data-setting-key="shadows"] .settings-help');
     assert(root.querySelector('#settings-description p').textContent === 'Shadow help', 'A level explains itself');
     root.querySelector('.settings-advanced button').click();
     await sleep(80);
-    assert(root.querySelector('[data-settings-group="display"].on'), 'Advanced graphics opens the topic used last');
+    assert(root.querySelector('[data-settings-group="display"].on'), 'The advanced view opens the topic used last');
     render(null, root); mounted = false;
     await mount();
-    report.push('PASS short graphics page with levels, and the advanced page remembered');
+    report.push('PASS short graphics page with levels, and the advanced view kept in the settings');
     assert(root.querySelector('.settings-categories'), 'Settings need persistent category navigation');
     assert(root.querySelector('[data-settings-group="display"]'), 'Display must be a short subpage');
     assert(root.querySelector('[data-settings-group="profiles"]'), 'Graphics profiles must remain directly visible');

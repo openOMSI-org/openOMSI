@@ -334,6 +334,8 @@ pub struct Frame<'a> {
     pub glass: bool,
     /// The delay on the information bar is white on a solid plate (`hud_delay_box`).
     pub delay_box: bool,
+    /// Developer mode: its label is there beside the detailed performance panel too.
+    pub developer: bool,
     /// How fast the bus goes (km/h) and how far its next stop is (m): the glass panels step back on the road.
     pub speed: f32,
     pub stop_distance: Option<f64>,
@@ -676,7 +678,7 @@ impl Ui {
         if glass_perf {
             self.draw_glass_perf(r, scene, f, s, dt);
         } else {
-            if let Some(fps) = f.fps.as_deref().filter(|_| !f.glass) {
+            if let Some(fps) = f.fps.as_deref().filter(|_| !f.glass || f.developer) {
                 self.draw_fps(r, scene, f, s, fps);
             }
             self.draw_perf(r, scene, f, s, dt);

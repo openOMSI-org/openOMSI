@@ -69,10 +69,14 @@ pub(super) fn settings_page(
             clock_lines::clock_action(app, verb, arg)
         }
         "notes_page" => return Some(ListKind::Notes),
-        "graphics_advanced" => {
-            let pages = pages_of(app, kind)?.0;
-            let at = pages.iter().position(|p| p.0 == ADVANCED_GRAPHICS);
-            return Some(ListKind::Options(at.unwrap_or(0)));
+        "settings_view" => return Some(settings_view::choose(app, kind, arg)),
+        "devtools" => {
+            if open_graphics_popup(app) {
+                return Some(kind.clone());
+            }
+            app.close_game_menu();
+            app.devtools_command("open");
+            return None;
         }
         "view_editor" => {
             crate::game_panels::view_editor::open(app);

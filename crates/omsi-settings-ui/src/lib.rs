@@ -1,5 +1,6 @@
 //! Reusable grouping and search logic for settings interfaces.
 
+pub mod essential;
 pub mod menu;
 pub mod navigation;
 pub mod row;
@@ -183,6 +184,7 @@ pub fn option_sections(
                 ("ui_scale", "Interface size"),
                 ("tooltips", "Hints and notifications"),
                 ("chat", "Multiplayer interface"),
+                ("developer_mode", "Developer tools"),
             ],
         ),
         "VR" => ("Navigator placement", &[("vr_nav_opacity", "Appearance")]),

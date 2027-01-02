@@ -14,7 +14,10 @@
 .settings-heading-line { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .settings-breadcrumb { color: var(--muted); font-size: 11px; margin-bottom: 8px; }
 .settings-heading h2 { font-size: 25px; font-weight: 650; letter-spacing: -.025em; margin: 0; }
-.settings-search { width: 270px; max-width: 44%; flex: none; }
+.settings-heading-tools { display: flex; align-items: center; gap: 14px; flex: 1; justify-content: flex-end; }
+.settings-view { flex: none; }
+.settings-tag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
+.settings-search { width: 270px; min-width: 0; flex: 0 1 auto; }
 .settings-search .input { width: 100%; font-size: 12px; border: 1px solid var(--muted); background: var(--surface); }
 .settings-search .input:hover { border-color: var(--text-2); }
 .settings-search .input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
@@ -80,7 +83,8 @@
   .settings-frame { grid-template-columns: 158px minmax(0, 1fr); }
   .settings-categories { padding-left: 8px; padding-right: 8px; }
   .settings-heading-line { flex-wrap: wrap; gap: 14px; }
-  .settings-search { width: 100%; max-width: none; }
+  .settings-heading-tools { flex: 1 0 100%; }
+  .settings-search { flex: 1; }
   .settings-heading, .settings-body { padding-left: 20px; padding-right: 20px; }
   .settings-subtabs { gap: 20px; }
 }
@@ -125,12 +129,10 @@
 .m-main .settings-heading { padding: 10px 14px 0; }
 .m-main .settings-heading-line { flex-wrap: nowrap; gap: 12px; }
 .m-main .settings-heading h2 { font-size: 19px; }
-.m-main .settings-search { width: min(44%, 270px); max-width: none; }
 .m-main .settings-body { padding: 12px 14px 16px; }
 .m-main .settings-subtabs { gap: 18px; margin-top: 12px; }
 @media (max-width: 600px) {
   .m-main .settings-heading-line { flex-wrap: wrap; }
-  .m-main .settings-search { width: 100%; }
 }
 .settings-advanced { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
 .settings-preset { gap: 10px !important; }

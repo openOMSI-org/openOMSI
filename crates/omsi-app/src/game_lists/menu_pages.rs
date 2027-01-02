@@ -431,6 +431,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         Some(button("Stream overlay", "Open", crate::game_panels::overlay_panel::DESCRIPTION, "overlay_panel")).filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
         switch_row(app, "streamer_mode", "Streamer mode", "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host").filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
+        switch_row(app, "developer_mode", "Developer mode", "For makers of buses, maps and mods: the game shows its version in the corner of the picture, and the developer tools are in its menu, under Interface"),
+        Some(button("Developer tools", "Open", "", "devtools")).filter(|_| s.hud_look.developer),
     ]
         .into_iter()
         .flatten()
@@ -583,7 +585,7 @@ fn graphics_level_rows(
         .iter()
         .map(|l| level_row(l, file))
         .collect();
-    let mut rows: Vec<(String, String)> = [
+    let rows: Vec<(String, String)> = [
         "fullscreen",
         "sel fullscreen_resolution",
         "sel resolution",
@@ -611,12 +613,6 @@ fn graphics_level_rows(
     })
     .cloned()
     .collect();
-    rows.push(button(
-        ADVANCED_GRAPHICS,
-        "Open",
-        "Every single setting, for fine tuning",
-        "graphics_advanced",
-    ));
     rows
 }
 
@@ -714,7 +710,7 @@ pub(super) const ADVANCED_GRAPHICS: &str = "Advanced graphics";
 /// The pages of the settings window `kind` (empty ones left out) and the one shown.
 pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)> {
     let (pages, tab) = match kind {
-        ListKind::Options(t) => (options_pages(app), *t),
+        ListKind::Options(t) => (settings_view::pages(app, settings_view::simple()), *t),
         ListKind::Vehicle(t) => (vehicle_pages(app), *t),
         ListKind::World(t) => (world_pages(app), *t),
         ListKind::Controls => (vec![("Controls", items(app, kind))], 0),

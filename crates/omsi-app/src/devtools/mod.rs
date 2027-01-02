@@ -13,12 +13,16 @@
 //!   (its animations and lights, as long as its meshes stay) and the constfiles (while
 //!   the scripts and their variables stay) - and the game's log opened.
 //!
+//! * **Map**: where the view is, the object in its middle, the files the map lacks and the
+//!   bus's script errors, to copy into a report.
+//!
 //! It lives in the game rather than in a window of its own: it shows the bus where it is
 //! and draws with the game's interface (`shell`). Closed it is gone - nothing of it is
 //! kept, looked at or drawn, and the variables it held are let go.
 
 mod overlay;
 mod panel;
+mod place;
 mod reload;
 
 use std::path::PathBuf;
@@ -30,6 +34,7 @@ use winit::keyboard::KeyCode;
 use crate::App;
 use omsi_ui::kit::Key;
 
+pub(crate) use place::version_tag;
 pub(crate) use reload::Kind;
 
 /// A variable on the watch list: its name, whether it is a string variable, and the value
@@ -47,11 +52,13 @@ pub(crate) enum Request {
     Reload(Kind),
     OpenLog,
     CopyMirror(usize),
+    CopyReport,
+    CopyCamera,
     Close,
 }
 
 pub(crate) struct DevTools {
-    /// The open page: variables, overlays, mirrors, files.
+    /// The open page: variables, overlays, mirrors, files, map.
     pub tab: usize,
     /// The variables' search.
     pub filter: String,
@@ -61,6 +68,9 @@ pub(crate) struct DevTools {
     pub edit: String,
     pub overlays: overlay::Overlays,
     pub mirror: usize,
+    /// What the map's page shows, and when it was looked up.
+    report: Vec<place::Section>,
+    report_at: Option<Instant>,
     /// The bus the watch list and the files are of.
     pub bus: PathBuf,
     /// The files of each part of the bus the overlays show (front first).
@@ -133,6 +143,8 @@ impl DevTools {
             edit: String::new(),
             overlays: Default::default(),
             mirror: 0,
+            report: Vec::new(),
+            report_at: None,
             bus,
             parts: Vec::new(),
             files: Vec::new(),
@@ -416,6 +428,16 @@ impl App {
             }
             self.devtools = Some(Box::new(d));
         }
+        let due = |d: &DevTools| {
+            let old = |at: Instant| at.elapsed().as_millis() > 500;
+            d.tab == panel::MAP && d.report_at.is_none_or(old)
+        };
+        if self.devtools.as_deref().is_some_and(due) {
+            let report = self.place_report();
+            if let Some(d) = self.devtools.as_deref_mut() {
+                (d.report, d.report_at) = (report, Some(Instant::now()));
+            }
+        }
         self.shell.opaque = false;
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
         self.shell.begin(w, h, scale, dt);
@@ -484,8 +506,26 @@ impl App {
                     });
                 }
             }
+            Request::CopyReport => {
+                let text = place::report_text(&self.place_report());
+                self.devtools_copy(&text);
+            }
+            Request::CopyCamera => {
+                let text = self.cam_text().unwrap_or_default();
+                self.devtools_copy(&text);
+            }
             Request::Close => self.toggle_devtools(),
         }
+    }
+
+    fn devtools_copy(&mut self, text: &str) {
+        let said = if copy_text(text) {
+            "Copied to the clipboard"
+        } else {
+            log::info!("developer tools:\n{text}");
+            "The clipboard cannot be reached"
+        };
+        self.service_msg = Some((said.into(), 3.0));
     }
 
     /// The input scripts' `devtools ...`: `open`, `close`, `tab <n>`, `overlay <name>|all|none`,

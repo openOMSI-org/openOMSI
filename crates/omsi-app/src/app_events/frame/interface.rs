@@ -935,13 +935,24 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: ((self.settings.show_fps || arrange) && !covered).then(|| {
-                    omsi_ui::performance::corner(
-                        self.perf.fps,
-                        Some(self.perf.generated.1),
-                        r.upscaler_in_use(s.config.width, s.config.height),
-                    )
-                }),
+                fps: {
+                    let rate = self.settings.show_fps || arrange;
+                    let counted = rate || (look.developer && self.settings.perf_overlay_on());
+                    let rate = counted.then(|| {
+                        omsi_ui::performance::corner(
+                            self.perf.fps,
+                            Some(self.perf.generated.1),
+                            r.upscaler_in_use(s.config.width, s.config.height),
+                        )
+                    });
+                    let tag = look.developer.then(crate::devtools::version_tag);
+                    match (rate, tag) {
+                        (Some(rate), Some(tag)) => Some(format!("{rate} · {tag}")),
+                        (rate, tag) => rate.or(tag),
+                    }
+                    .filter(|_| !covered)
+                },
+                developer: look.developer,
                 perf: (self.settings.perf_overlay_on() && !covered).then_some(&self.perf.overlay),
                 perf_detailed: self.settings.perf_overlay == "detailed",
                 perf_touch: self
