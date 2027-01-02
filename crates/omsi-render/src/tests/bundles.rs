@@ -390,6 +390,40 @@ fn a_resized_render_texture_redraws_at_the_new_size() {
 
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_mirror_gone_keeps_nothing_of_its_scene() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = renderer(&instance);
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 90.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let kept = |r: &Renderer| r.history.mirror_bundles.borrow().len();
+
+    let mut old = wall(&r);
+    r.render_to_texture(&mut old.scene, old.mirror, &camera, &lighting, 1.0);
+    assert_eq!(kept(&r), 1);
+    let mut w = wall(&r);
+    picture(&mut r, &mut w, &camera, &lighting);
+    assert_eq!(kept(&r), 0, "the next map's picture drops the last map's");
+
+    r.render_to_texture(&mut w.scene, w.mirror, &camera, &lighting, 1.0);
+    assert_eq!(kept(&r), 1);
+    r.free_texture(&mut w.scene, w.mirror);
+    assert_eq!(kept(&r), 0, "a mirror given back drops its own");
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn cab_bundle_tracks_material_replacement_and_leaving_the_cab() {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let mut r = renderer(&instance);
