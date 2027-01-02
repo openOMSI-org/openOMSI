@@ -67,7 +67,7 @@ impl Presenter {
     ) -> bool {
         let frame = match surface.acquire() {
             Acquired::Success(frame) | Acquired::Suboptimal(frame) => frame,
-            Acquired::Outdated | Acquired::Lost => {
+            Acquired::Outdated | Acquired::Lost | Acquired::Validation => {
                 let size = super::surface_size(window);
                 surface.resize_on(device, size.width, size.height);
                 return false;

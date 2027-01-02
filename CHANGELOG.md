@@ -1090,6 +1090,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The picture on Android no longer stays frozen after a moment**: on some phones the system let the game's picture
+  go and refused the next one once, and the game never asked again.
 - **Some Bluetooth gamepads answer again on Windows**: Windows lists them twice and the entry the game used stayed
   silent. After three presses of any button the game now takes the other entry (#5667).
 - **Nobody gets in through the windscreen**: when you stopped short of the people waiting, they walked straight to
