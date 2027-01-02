@@ -72,11 +72,14 @@ Files in, plain data out.
 | `omsi-trip-ui` | The report at the end of a trip: its marks, its grade and its stops |
 | `omsi-bench` | Measuring a run: frame-time summaries (OMSI_PROFILE) and the benchmark recording (`bench_log`) |
 | `omsi-mt` | Offline machine translation of untranslated interface text (NLLB-200 through CTranslate2) |
+| `omsi-ai-director` | Asks a language model about the traffic near the bus and the passengers, and hands the answers to `omsi-sim` (see [Artificial intelligence](AI.md)) |
 
 ### Devices and services
 
 | Crate | What it does |
 | --- | --- |
+| `omsi-ai` | Language models, voices and speech recognition: providers, queues, checked answers, downloads, keys, the local engines in processes of their own. Knows nothing of the game |
+| `omsi-ai-voice` | Passengers who speak aloud and the driver's microphone: a worker for the sentences, and where each one is heard |
 | `omsi-input` | Game controllers and mappings, force feedback, head tracking, key names |
 | `omsi-xr` | PC VR: the OpenXR session (Windows) and the cockpit navigator's placement ([Virtual reality](VR.md)) |
 | `omsi-net` | The network transport: UDP session, bit-packed vehicle states, chat, the traffic table, the voice relay |

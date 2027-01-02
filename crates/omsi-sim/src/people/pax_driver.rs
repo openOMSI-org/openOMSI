@@ -32,6 +32,7 @@ impl PeopleSim {
         // (0.1: a hard bend, braking or start; 0.05 is only a jerky foot)
         if let (true, Some(bus)) = (k >= 0.1, bus_ix.get(&BusId::Player)) {
             self.throw_riders(&buses[*bus]);
+            self.talk.jolted(self.time);
         }
         for i in 0..self.people.len() {
             if self.people[i].remote || self.people[i].puppet.is_some() {

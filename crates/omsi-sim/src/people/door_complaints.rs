@@ -46,7 +46,7 @@ impl PeopleSim {
     /// stands at an exit who wanted to get off there (part 3): three words at most.
     pub fn missed_stop_complaints(&mut self, bn: Option<&BusNow>, near: &[i64]) {
         let whinge = self.tickets.as_ref().map_or(0.0, |t| t.whinge_prop);
-        let Some(bn) = bn.filter(|_| whinge > 0.0) else {
+        let Some(bn) = bn.filter(|_| whinge > 0.0 || self.talk.on) else {
             self.missed_stop = MissedStop::default();
             return;
         };
@@ -57,6 +57,7 @@ impl PeopleSim {
         if !near.is_empty() && bn.speed.abs() < 1.0 && bn.exit_open.iter().any(|o| *o) {
             ms.let_off = true;
             ms.dest = None;
+            self.talk.let_off();
         }
         if !ms.let_off {
             for id in ms.near.iter().filter(|id| !near.contains(id)) {
@@ -64,8 +65,9 @@ impl PeopleSim {
                 let left_out = self.people.iter().find_map(|x| {
                     at_exit_for(x).filter(|d| named(id, d) && !near.iter().any(|n| named(n, d)))
                 });
-                if let Some(d) = left_out {
-                    ms.dest = Some(d.to_string());
+                if let Some(d) = left_out.map(str::to_string) {
+                    self.talk.went_past(&d, self.time);
+                    ms.dest = Some(d).filter(|_| whinge > 0.0);
                     ms.said = 0;
                     ms.due = self.time;
                 }

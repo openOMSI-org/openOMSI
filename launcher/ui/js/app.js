@@ -33,6 +33,7 @@ import { CrashReportsQuestion } from './crash-reports.js';
 import { SessionMods } from './session-mods.js';
 import { StoreUpdateDialog, UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
+import { SmartNews, offerSmart } from './smart-news.js';
 import { HomePage } from './pages/home.js';
 import { Backdrop, restPhotos } from './backdrop.js';
 import { WindowButtons } from './window-buttons.js';
@@ -140,7 +141,7 @@ function App() {
   if (!s.ready) {
     return html`<${WindowButtons} /><div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }
-  if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${AutoSetupDialog} /><${GameEndDialogs} /><${CrashReportsQuestion} /><${SessionMods} /><${UpdateDialog} /><${StoreUpdateDialog} /><${Toasts} />`;
+  if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${SmartNews} /><${AutoSetupDialog} /><${GameEndDialogs} /><${CrashReportsQuestion} /><${SessionMods} /><${UpdateDialog} /><${StoreUpdateDialog} /><${Toasts} />`;
   if (s.onboarding) return html`<${FirstStart} /><${Toasts} />`;
   const page = PAGES.find((x) => x[0] === s.page) || PAGES[0];
   const Page = page[2];
@@ -154,6 +155,7 @@ function App() {
       <div class=${'page page-' + page[0]} key=${s.page} hidden=${resting}><${Page} /></div>
       ${resting && html`<div class="splash resting"><${Icon} name="bus" size=${40} /><p>${t('The launcher rests while you drive, so that the game has the graphics card to itself. It is back as soon as the game ends.')}</p></div>`}
     </main>
+    <${SmartNews} />
     <${AutoSetupDialog} />
     <${GameEndDialogs} />
     <${CrashReportsQuestion} />
@@ -185,7 +187,7 @@ onDrop(
   (over) => over !== S.dropOver && set({ dropOver: over }),
 );
 boot()
-  .then(() => (S.boot?.selftest ? import('./selftest.js').then((m) => m.selftest()) : (startUpdates(), watchFriends(), watchCompanies())))
+  .then(() => (S.boot?.selftest ? import('./selftest.js').then((m) => m.selftest()) : (startUpdates(), watchFriends(), watchCompanies(), offerSmart())))
   .catch((e) => set({ errors: { ...S.errors, boot: String(e.message || e) } }));
 
 // (the page follows the system's light or dark look when asked to)

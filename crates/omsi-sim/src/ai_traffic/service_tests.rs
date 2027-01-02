@@ -855,6 +855,53 @@ fn a_car_keeps_behind_a_bus_until_it_is_back_in_its_lane() {
     assert!(moved_on.is_some(), "the car drove on after it");
 }
 
+/// Advice to let a bus out holds until the bus is back in its lane, though it runs out or is
+/// followed by another one before.
+#[test]
+fn a_driver_advised_to_let_a_bus_out_does_not_let_go_of_it_half_way() {
+    use super::advice::{Maneuver, Verdict};
+    let f = Fixture::new();
+    for then in [None, Some(Maneuver::KeepOn)] {
+        let mut t = road(&f);
+        assert!(!t.laws.let_bus_out);
+        let bus = add_bus(&mut t, &f, 1, 200.0, 8.0, 0.0);
+        t.cars[0].bus.as_mut().unwrap().stops[0].bay = 4.0;
+        let (mut coming, mut told, mut merged) = (None, None, false);
+        run(&mut t, &[bus], 90.0, |t, at| {
+            let phase = car(t, bus).bus.as_ref().unwrap().phase;
+            if phase == bus_service::Phase::Closing && coming.is_none() {
+                let s = car(t, bus).state.s - 6.0 - 20.0;
+                coming = Some(add_car(t, &f, 9, s, 7.0));
+            }
+            let Some(id) = coming.filter(|_| !merged) else {
+                return;
+            };
+            let Some(since) = told else {
+                if t.advise(id, Maneuver::GiveWay) == Verdict::Taken {
+                    told = Some(at);
+                }
+                return;
+            };
+            if let Some(next) = then.filter(|_| (4.0..4.1).contains(&(at - since))) {
+                t.advise(id, next);
+            }
+            let out = car(t, bus).state.lateral.abs() > bus_service::ALIGNED;
+            if phase == bus_service::Phase::Running && !out {
+                merged = true;
+            } else if at > since + 0.1 {
+                let letting = car(t, id).letting_bus;
+                assert_eq!(
+                    letting,
+                    Some(bus),
+                    "{then:?}: let go after {:.1} s",
+                    at - since
+                );
+            }
+        });
+        assert!(told.is_some() && merged, "{then:?}: the bus went first");
+    }
+}
+
 /// Greptile on #4943: a bus pulling out of its bay just past the joint with the next lane
 /// piece is let out by a car still on the piece before, as far off as on the same piece:
 /// looked for only on its own piece, the car came on at its speed and, once on the bus's

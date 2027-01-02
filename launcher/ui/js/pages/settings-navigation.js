@@ -8,10 +8,15 @@ import { SETTINGS_TABS } from './settings-schema.js';
 import { call, inTauri, onPhone } from '../api.js';
 import { settingsGroups, simpleEntries, isAdvanced, advancedChanged, settingId, settingLabel, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting, LEVELS, levelEntries, withLevels } from './settings-layout.js';
 import { AiListsPage } from './ai-lists.js';
+import { SmartPage } from './smart.js';
 import { AutoSetupBlock } from './auto-setup.js';
 
-const icons = { graphics: 'sliders', driving: 'gamepad', camera: 'user', sound: 'play', gameplay: 'bus', general: 'sliders', ailists: 'traffic' };
-const allGroups = new Map(SETTINGS_TABS.map((tab) => [tab.id, settingsGroups(tab)]));
+const icons = { graphics: 'sliders', driving: 'gamepad', camera: 'user', sound: 'play', gameplay: 'bus', general: 'sliders', ailists: 'traffic', smart: 'bolt' };
+// (not in the schema: the Swift app reads that one too and has no such page)
+const smart = { id: 'smart', label: 'Artificial intelligence', page: 'smart', cols: [], when: (s, p) => p !== 'ios' };
+const pages = { ailists: AiListsPage, smart: SmartPage };
+const TABS = [...SETTINGS_TABS, smart];
+const allGroups = new Map(TABS.map((tab) => [tab.id, settingsGroups(tab)]));
 const entries = SETTINGS_TABS.flatMap((tab) => allGroups.get(tab.id).flatMap((group) => group.rows.map((row, i) => ({ tab, group, row, id: settingId(tab, row), key: tab.id + ':' + group.id + ':' + i }))));
 function settingHelp(entry, settings) {
   const help = typeof entry.row.help === 'function' ? entry.row.help(settings) : entry.row.help;
@@ -60,7 +65,7 @@ export function SettingsNavigation({ Row }) {
   if (!s.settings) return null;
   const platform = s.boot?.platform || '';
   const visible = (row) => isSettingVisible(row, s.settings, platform, { onPhone: onPhone || platform === 'android', inTauri });
-  const tabs = SETTINGS_TABS.filter(visible);
+  const tabs = TABS.filter(visible);
   const favouritesPage = category === 'favourites';
   const current = tabs.find((tab) => tab.id === category) || tabs[0];
   const groups = withLevels(current, allGroups.get(current.id).filter((group) => group.rows.some((row) => isSettingControl(row) && visible(row))), levels);
@@ -68,6 +73,7 @@ export function SettingsNavigation({ Row }) {
   const group = groups.find((group) => group.id === requested) || groups[0];
   const words = fold(query).split(/\s+/).filter(Boolean);
   const searching = words.length > 0;
+  const Own = !searching && !favouritesPage && pages[current.page];
   const visibleEntries = entries.filter((entry) => tabs.includes(entry.tab) && visible(entry.row));
   const favouriteCount = visibleEntries.filter((entry) => isSettingControl(entry.row) && favourites.has(entry.id)).length;
   const simplePage = simple && !current.page && !searching && !favouritesPage;
@@ -106,7 +112,7 @@ export function SettingsNavigation({ Row }) {
       </header>
       <div class="settings-body" ref=${scroll}>
         ${!searching && !current.page && html`<${AutoSetupBlock} />`}
-        ${!searching && !favouritesPage && current.page === 'ailists' ? html`<${AiListsPage} />` : html`<div class="settings-workspace">
+        ${Own ? html`<${Own} />` : html`<div class="settings-workspace">
           <section class=${'settings-options' + (simplePage ? ' simple' : '')}>
             ${!simplePage && html`<div class="settings-options-heading"><h3>${t(searching ? 'Search results' : favouritesPage ? 'Favourite settings' : group?.label || current.label)}<small>${t('{n} options', { n: shown.filter((entry) => isSettingControl(entry.row)).length })}</small></h3></div>`}
             <div class="settings-options-card" key=${searching ? 'search' : favouritesPage ? 'favourites' : simplePage ? 'simple:' + current.id : current.id + ':' + group?.id}>

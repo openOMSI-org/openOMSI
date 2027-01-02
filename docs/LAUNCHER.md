@@ -911,6 +911,13 @@ A scenario's changes to the cars and depots hold only while it runs (they go int
 below the map's `Chrono` in the content folder, as `ailists_#user.cfg`); line rules hold on every
 date. Reset with a scenario chosen deletes only that scenario's changes.
 
+## Artificial intelligence
+
+Optional and off at first: a language model advises the AI drivers near your bus and writes what the
+passengers say. The model runs on this computer (the page downloads it after asking, shows its size and
+whether it suits the computer) or at an online service whose key you enter. The vehicles and the
+passengers have their own switch, model and limits. See [Artificial intelligence](AI.md).
+
 ## Settings only in the file
 
 These keys of `settings.cfg` have no row on the Settings page. Some are switched in the game's

@@ -17,6 +17,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   all of them and marks the advanced ones, and outside *Graphics* the launcher tells you when you have changed some that the
   simple view does not show. Your settings stay as they are. Everyone starts in the simple view, including those who
   had opened *Advanced graphics* in the launcher before: one click on *Advanced* brings it back, and it is remembered.
+- **Artificial intelligence, if you want it**: a language model can advise the AI drivers near your bus and write
+  what your passengers say. They know where they are, the next stop and their own, whether the doors are open and
+  whether you have just driven past the stop they asked for. They tell each other about their lives, worry when
+  something is wrong, walk up to you when they want to ask you something, and answer when you speak to them, in
+  writing with Alt+T or by voice while you hold Alt+V. They can speak aloud with a voice that suits their sex and
+  age, in every language of the game; what they say to you is also shown, and a small text names the keys to answer
+  with. The model runs on your own computer or at an online service of your choice.
+  *Settings → Artificial intelligence* in the launcher recommends the most capable models for your computer, downloads
+  Qwen 3.5, Ministral 3 or Gemma 4 after asking, and sets it up. The launcher tells about it once when it opens. It
+  is off at first, and the game plays as before without it.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
   screen, the sun's shadows and the view distance. The *Advanced* view has one level (Off to Very high) for the shadows,
   the lighting, the textures, the trees, the scenery and the mirrors, and every single option.

@@ -1217,16 +1217,21 @@ impl TrafficSim {
     /// comfortable stop is asked only when it begins (`AiCar::letting_bus`): braking for the
     /// bus does not keep the gap above it all the way, and a car that let go of it half way
     /// sped up again and came up beside it as it pulled out.
+    /// A driver who was advised to let it out does the same, however short the advice lasts.
     /// `lead` with the bus put in, if nearer.
     pub(super) fn let_ai_bus_out(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
         let mut kept = None;
-        let best = if self.laws.let_bus_out {
+        let best = if self.lets_buses_out(i) || self.cars[i].letting_bus.is_some() {
             self.buses_let_out(i, lead, by_lane, &mut kept)
         } else {
             lead
         };
         self.cars[i].letting_bus = kept.map(|k: (f32, u64)| k.1);
         best
+    }
+
+    fn lets_buses_out(&self, i: usize) -> bool {
+        self.laws.let_bus_out || self.advice.gives_way(self.cars[i].id, self.time)
     }
 
     /// `let_ai_bus_out`'s look along car `i`'s lanes; `kept`: the nearest bus it lets out
@@ -1275,6 +1280,7 @@ impl TrafficSim {
     ) {
         let st = &self.cars[i].state;
         let letting = self.cars[i].letting_bus;
+        let any = self.lets_buses_out(i);
         for &(j, s, _, foreign) in by_lane.get(&lane).map(Vec::as_slice).unwrap_or(&[]) {
             let o = &self.cars[j];
             let leaving = o.bus.as_ref().is_some_and(|b| {
@@ -1292,7 +1298,7 @@ impl TrafficSim {
             let gap = off + s - o.state.rear - st.front;
             // (the comfortable stop asked of a bus it does not let out yet only)
             if !(0.5..LET_BUS_OUT_LOOK).contains(&gap)
-                || (gap < comfortable && letting != Some(o.id))
+                || ((gap < comfortable || !any) && letting != Some(o.id))
             {
                 continue;
             }

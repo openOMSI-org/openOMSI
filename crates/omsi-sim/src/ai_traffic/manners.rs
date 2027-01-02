@@ -119,7 +119,8 @@ impl TrafficSim {
                 // Don't reserve a second place behind a car already moving in.
                 let closing = !self.fast_joint(st.lane, side)
                     && self.closing_ahead(j).is_some_and(|end| end <= 60.0);
-                if !closing && st.desire > LET_IN_HURRY {
+                if !closing && st.desire > LET_IN_HURRY && !self.advice.gives_way(me.id, self.time)
+                {
                     continue;
                 }
                 if o.sideways.signalled < if closing { 0.5 } else { LET_IN_AFTER } {
@@ -230,6 +231,10 @@ impl TrafficSim {
             st.speed_cap = Some(st.speed_cap.map_or(cap, |c| c.min(cap)));
         }
         if let Some(cap) = self.overtaking_cap(i, ts) {
+            let st = &mut self.cars[i].state;
+            st.speed_cap = Some(st.speed_cap.map_or(cap, |c| c.min(cap)));
+        }
+        if let Some(cap) = self.advised_cap(i) {
             let st = &mut self.cars[i].state;
             st.speed_cap = Some(st.speed_cap.map_or(cap, |c| c.min(cap)));
         }

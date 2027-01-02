@@ -818,6 +818,10 @@ impl App {
                 self.menus.game_panels.loud = true;
                 self.menus.game_panels.loud_pending = false;
             }
+            "speak" => {
+                self.close_game_menu();
+                self.game_action("speak");
+            }
             "police" => {
                 self.close_game_menu();
                 self.call_police();
@@ -941,6 +945,10 @@ impl crate::App {
         }
         if crate::game_panels::loud::waiting(self) {
             v.insert(at, ("loud", "Loud passenger".into(), None));
+            at += 1;
+        }
+        if crate::ai::listens(self) {
+            v.insert(at, ("speak", "Speak to the passengers".into(), None));
             at += 1;
         }
         // without a bus of one's own: no line to drive

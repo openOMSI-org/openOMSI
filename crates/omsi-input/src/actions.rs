@@ -21,6 +21,7 @@ pub fn is_game_action(name: &str) -> bool {
                 | "answer_1"
                 | "answer_2"
                 | "answer_3"
+                | "speak"
                 | "headlight_flash"
                 | "cruise_control"
                 | "autopilot"
@@ -226,6 +227,7 @@ mod tests {
             "cabin_temperature",
             "answer_1",
             "answer_3",
+            "speak",
         ] {
             assert!(is_game_action(a), "{a}");
         }

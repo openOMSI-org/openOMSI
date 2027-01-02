@@ -527,6 +527,8 @@ pub struct PeopleSim {
     pub lost: super::lost_property::LostProperty,
     /// A loud passenger on a late trip.
     pub loud: super::loud::LoudPassengers,
+    /// What riders of the player's bus feel and say (`talk`); off unless the AI is on.
+    pub talk: super::talk::Talk,
     /// Pupils on school days.
     pub school: super::school::SchoolTraffic,
     /// What a passenger in the doorway asks the driver.

@@ -939,6 +939,12 @@ impl App {
             if bound!("exercise_again") {
                 self.exercise_again();
             }
+            if bound!("speak") {
+                self.game_action("speak");
+            }
+            if bound!("speak_voice") {
+                crate::ai::listen(self, true);
+            }
             let said = [bound!("answer_1"), bound!("answer_2"), bound!("answer_3")];
             if let Some(k) = said.iter().position(|s| *s) {
                 crate::game_panels::question::answer(self, k);

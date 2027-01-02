@@ -15,6 +15,7 @@ mod game_choices;
 pub mod i18n;
 mod last_game;
 mod lines;
+mod llm;
 mod mod_sets;
 mod photos;
 mod plugin_catalog;
@@ -1039,6 +1040,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "folders_save" => folders::save(args),
         c if c.starts_with("friends_") => friends::answer(&c[8..], args),
         c if c.starts_with("steam_") => steam::answer(&c[6..], args),
+        c if c.starts_with("llm_") => llm::answer(&c[4..], args),
         "maps" => maps(),
         "list_dir" => list_dir(
             arg::<Option<String>>(args, "path")?,

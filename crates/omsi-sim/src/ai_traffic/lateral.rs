@@ -838,6 +838,15 @@ impl TrafficSim {
         };
         // (asked last, it walks the whole way of the move)
         let line = |l: Option<usize>| fast && self.solid_line(st, l, need);
+        if let Some(dir) = self.advice.side(car.id, self.time) {
+            let side = if dir == 1 { lane.left } else { lane.right }.filter(continues)?;
+            let at = self.net.beside_s(st.lane, side, st.s);
+            let clear = self.lane_clear(i, side, at, 20.0, 30.0, by_lane)
+                && self.open_run(st, side, at, CLOSING_LOOK) >= CLOSING_LOOK
+                && (!fast || dir != keep_dir || self.runs_on_beside(st, side))
+                && !self.solid_line(st, Some(side), need);
+            return clear.then_some((side, dir, dir == pass_dir));
+        }
         if let Some(side) = pass_side.filter(continues) {
             let plan: Vec<usize> = st.upcoming().collect();
             let s_side = self.net.beside_s(st.lane, side, st.s);

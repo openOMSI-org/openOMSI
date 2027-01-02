@@ -233,6 +233,7 @@ impl PeopleSim {
             events: Default::default(),
             lost: Default::default(),
             loud: Default::default(),
+            talk: Default::default(),
             school: Default::default(),
             questions: Default::default(),
             exact_fare: true,
@@ -401,6 +402,7 @@ impl PeopleSim {
         // do - whatever the voices setting, and with no voice files: #1806)
         if self.pax(i).is_some_and(|p| p.bus == Some(BusId::Player)) {
             self.dialog = Some(name.to_string());
+            self.talk.complained(self.people[i].id, name, self.time);
         }
         // the player may have silenced them (settings), all but the ticket they ask for
         match self.voices {

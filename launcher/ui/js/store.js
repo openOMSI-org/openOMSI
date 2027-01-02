@@ -35,6 +35,7 @@ export const S = {
   poll: { stamp: '', jobs: [], instances: [] },
   toasts: [],
   changelog: false,
+  smartNews: null,
   errors: {},
   cache: {},
   reading: {},
