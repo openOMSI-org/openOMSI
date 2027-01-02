@@ -320,6 +320,7 @@ pub fn bridge_gaps(net: &Network, lanes: &[usize]) -> (Vec<usize>, Vec<usize>) {
 pub fn without_holes(net: &Network, lanes: &[usize], at_stop: &[bool]) -> Vec<usize> {
     const REACH: usize = 40;
     const FAR: f64 = 10_000.0;
+    const ASTRAY: f64 = 1000.0;
     let mut out: Vec<usize> = Vec::with_capacity(lanes.len());
     let mut i = 0;
     while let Some(&b) = lanes.get(i) {
@@ -343,7 +344,7 @@ pub fn without_holes(net: &Network, lanes: &[usize], at_stop: &[bool]) -> Vec<us
                 onto.entry(lanes[m]).or_insert((passed, m));
                 reach = reach.max(far(to.start()) * 2.5 + 60.0);
             }
-            if at_stop.get(m).copied().unwrap_or(false) {
+            if at_stop.get(m).copied().unwrap_or(false) && far(to.start()) < ASTRAY {
                 break;
             }
             passed += to.length() as f64 * 2.0;
@@ -548,6 +549,8 @@ mod tests {
             &[(0, 3), (3, 2), (0, 4), (4, 1), (1, 5), (5, 2)],
         );
         assert_eq!(without_holes(&n, &[0, 1, 2], &[]), [0, 3, 2]);
+        let served = [false, true, false];
+        assert_eq!(without_holes(&n, &[0, 1, 2], &served), [0, 3, 2]);
     }
 
     #[test]
