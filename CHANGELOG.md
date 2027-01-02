@@ -1099,6 +1099,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ground as saved, over the road in places (#5812).
 - **Passengers changing to another line no longer walk through the bus they got off**: they take a stop they can reach
   without it, or go on their way (#5895).
+- **An accidental left click while the mouse steers no longer works a switch**: in a moving bus the click is ignored,
+  as in OMSI 2. In a standing bus the switches can still be clicked (#5860).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
