@@ -12,10 +12,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
   around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly
   full graphics card ends the wait.
+- **Simple and advanced settings**: the settings now open with the few that most players need, a page for each
+  topic, in the launcher and in the game. *Advanced* shows every single one, as before. The search always looks through
+  all of them and marks the advanced ones, and outside *Graphics* the launcher tells you when you have changed some that the
+  simple view does not show. Your settings stay as they are.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
-  screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
-  the mirrors, and every option there says in plain words what it does. Every single setting is still there under
-  *Advanced graphics*, and your settings stay as they are.
+  screen, the sun's shadows and the view distance. The *Advanced* view has one level (Off to Very high) for the shadows,
+  the lighting, the textures, the trees, the scenery and the mirrors, and every single option.
+- **Developer mode**, for makers of buses, maps and mods: *Settings → General → Support & reset* turns it on. The game
+  then shows *Dev* and its version, small, in the corner of the picture, and the developer tools are in its menu, under
+  *Interface*. They have a new page, *Map*: where you are, the object in front of you, missing files and script
+  errors, with a button that copies it all for a report. It is off by default.
 - **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
   settings turns them off; on phones they are off at first.
 - **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,
@@ -23,6 +30,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
   of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
   and flames are left alone.
+- **The first start in Enhanced is shorter in dry weather**: the game first compiles the shaders that dry weather needs,
+  and the others while you drive. Should rain or snow begin within about a minute of that very first start, the ground stays
+  dry until its shaders are there.
+- **No pause when a host's vehicles appear**: joining an online session, the cars' pictures are read beside the game, and
+  the cars come in a few at a time instead of all in one picture.
 - **Nights in Enhanced graphics draw faster**: the light of the lamps in mist and rain costs the graphics card less,
   and the road no longer works through headlights that point away from it. The picture stays the same.
 - **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
@@ -1098,6 +1110,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **AI trains wait at the map's railway signals until the track ahead is free**, where the map has signal routes: two
   trains could enter a single track from both ends and stand face to face, with the crossing closed for good (#5839).
+- **AI buses that flash their headlights by day keep their cabin lights off** (#5705).
+- **Vanilla: buses and cars under street lamps are lit as in OMSI 2**, by the light on the ground where they stand.
+  The side turned away from the lamp was nearly black, and tunnel lamps shone through the roof (#5870).
+- **The bus's own front no longer shades its headlights** in Enhanced on buses whose declared size is shorter than
+  their body, or that carry something in front of the bumper (#5708, #5731).
+- **Map tiles with very many bends get their ground cut to the roads like the others**: it gave up there and left the
+  ground as saved, over the road in places (#5812).
+- **Passengers changing to another line no longer walk through the bus they got off**: they take a stop they can reach
+  without it, or go on their way (#5895).
+- **An accidental left click while the mouse steers no longer works a switch**: in a moving bus the click is ignored,
+  as in OMSI 2. In a standing bus the switches can still be clicked (#5860).
 - **A dedicated server no longer fills its memory when a player asks for its mods**: a picture saved under an
   object's name could make the server list the same folder again and again until the system ended it.
 - **Fewer crashes on Windows when the memory runs out**: the game now also watches the memory Windows still grants
@@ -1274,6 +1297,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Shrubs and hedges no longer change as the bus passes them** with *Detailed trees* on: leaves came
   out of them from 22 m on, so each bush looked as if it were there twice.
 - **The broken glass on the road stays in sight as you zoom out** in the outside view: the road covered it.
+- **Braking at the limit of the grip closer to OMSI 2**: a wheel that loses its grip under the brake now
+  drops back by OMSI 2's own rule. So the NL202's anti-lock brakes cut in far more often, about as often
+  as in OMSI 2, and the NG272's, which hardly ever did, under hard braking too. The NL202 stops a little
+  later: from 40 km/h with a full brake on a dry road in 10.0 m instead of 9.5. Buses without anti-lock
+  brakes stop much as before.
 - **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
   at its last simulation step under the time of the frame. It now tells where the car is at that time.
 - **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the

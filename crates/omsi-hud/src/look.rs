@@ -33,12 +33,13 @@ pub fn place_at(at: [f32; 2], size: [f32; 2], screen: (f32, f32)) -> Place {
 }
 
 /// The settings `hud_style` (glass or classic), `info_bar_detail` (the bar's second row),
-/// `hud_delay_box` (the delay on a solid plate) and [`PLACE_KEYS`].
+/// `hud_delay_box` (the delay on a solid plate), `developer_mode` and [`PLACE_KEYS`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HudLook {
     pub glass: bool,
     pub detailed: bool,
     pub delay_box: bool,
+    pub developer: bool,
     pub places: [Place; 3],
 }
 
@@ -48,6 +49,7 @@ impl Default for HudLook {
             glass: true,
             detailed: true,
             delay_box: false,
+            developer: false,
             places: [None; 3],
         }
     }
@@ -82,6 +84,7 @@ impl std::fmt::Display for HudLook {
         let detail = if self.detailed { "detailed" } else { "simple" };
         write!(f, "hud_style={style}\ninfo_bar_detail={detail}\n")?;
         writeln!(f, "hud_delay_box={}", self.delay_box as u8)?;
+        writeln!(f, "developer_mode={}", self.developer as u8)?;
         let places = PLACE_KEYS.iter().zip(self.places);
         places
             .into_iter()

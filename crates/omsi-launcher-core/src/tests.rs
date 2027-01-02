@@ -1474,6 +1474,7 @@ fn the_added_switches_keep_their_defaults_and_read_as_switches() {
         ("sun_glow", true),
         ("enhanced_sky", false),
         ("bench_log", false),
+        ("developer_mode", false),
     ];
     for (key, on) in defaults {
         assert_eq!(d[key], json!(on), "{key} default");

@@ -1048,6 +1048,39 @@ fn excessive_terminal_depth_returns_a_recoverable_error() {
 }
 
 #[test]
+fn a_tile_full_of_bends_still_gets_its_ditches() {
+    let profiles: Vec<_> = (0..5)
+        .map(|i| {
+            let mut c = curve([20.0 + 12.0 * i as f64, 20.0, 0.0], 0.0, 150.0);
+            c.length = 230.0;
+            test_profile(&ditch(), &c, false, 1, DVec3::ZERO)
+        })
+        .collect();
+    let profiles: Vec<_> = profiles.iter().map(|p| (p, DVec3::ZERO)).collect();
+    let mesh = try_build_fitted_terrain_mesh_with_roads(&ground(), &profiles, &[], &[])
+        .expect("the ditches are kept");
+    closed_tile(&mesh);
+    let floor = mesh.positions.iter().map(|p| p.z).fold(0.0, f32::min);
+    assert!((floor + 0.47).abs() < 0.01, "{floor}");
+}
+
+#[test]
+fn thinned_probes_keep_the_border_and_one_in_each_square() {
+    let mut points = vec![
+        DVec2::new(0.0, 5.0),
+        DVec2::new(0.0, 5.01),
+        DVec2::new(299.99999999, 5.0),
+        DVec2::new(299.99999999, 5.01),
+        DVec2::new(7.03, 7.03),
+        DVec2::new(7.04, 7.04),
+        DVec2::new(7.13, 7.04),
+    ];
+    sampling::thin(&mut points, 0.06);
+    assert_eq!(points.len(), 6);
+    assert!(!points.contains(&DVec2::new(7.04, 7.04)));
+}
+
+#[test]
 fn terminal_fade_preserves_the_lateral_bank_shape() {
     let mut field = Field::new(60);
     field.add_rim(

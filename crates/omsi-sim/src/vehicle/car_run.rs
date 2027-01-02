@@ -930,6 +930,14 @@ impl CarRun {
         }
     }
 
+    /// The variables of the car's `[interiorlight]`s and what they hold now.
+    pub(super) fn saloon_lamps(&self, ty: &VehicleType) -> Vec<(VarId, f32)> {
+        (ty.model.interior_lights.iter())
+            .filter_map(|l| self.names.get(&l.variable.to_ascii_lowercase()))
+            .map(|&id| (id, self.state.vars[id as usize]))
+            .collect()
+    }
+
     /// The car's value of variable `name`.
     pub fn get(&self, name: &str) -> Option<f32> {
         let slot = omsi_script::compile::with_lower(name, |k| self.names.get(k).copied())?;

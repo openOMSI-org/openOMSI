@@ -50,4 +50,43 @@ test('a player may say yes before anything can be downloaded', () => {
   assert.equal(wants({ sharing: true }, true, () => false, s), false);
   assert.equal(wants({ sharing: false }, true, () => true, s), false);
   assert.match(web, /\$\{mods\.sharing \? html`<\$\{Toggle\} checked=\$\{wants\}/);
+  assert.match(web, /\$\{!\(session\.manual && mods\.sharing\) && choice\}/);
+});
+
+test('missingReport lists missing and different-version items with folder names and hashes', () => {
+  const overviewBody = web.slice(web.indexOf('export function overview'), web.indexOf('const SHOWN')).replace('export ', '');
+  const reportBody = web.slice(web.indexOf('export const shortHash'), web.indexOf('function partBadge')).replaceAll('export ', '');
+  const { overview, missingReport } = new Function(`${overviewBody}\n${reportBody}\nreturn { overview, missingReport };`)();
+  const mods = {
+    map: { path: 'maps/Alpha/global.cfg', folder: 'maps/Alpha', installed: false, share: false, bytes: 0, hash: 'f1-1234567890abcdef' },
+    vehicles: [{ path: 'Vehicles/BusA/a.bus', folder: 'Vehicles/BusA', installed: true, status: 'mismatch', share: false, bytes: 0, hash: 'f1-aaaa1111bbbb2222', local_hash: 'f1-cccc3333dddd4444' }],
+    sounds: [{ path: 'Sounds/PackA', folder: 'Sounds/PackA', installed: false, share: false, bytes: 0, hash: 'f1-9999888877776666' }],
+    parts: [{ path: 'Sceneryobjects/ObjA', folder: 'Sceneryobjects/ObjA', installed: true, status: 'checking', share: false, bytes: 0 }],
+    traffic: [],
+    buses: [],
+  };
+  const o = overview(mods);
+  assert.equal(o.issues, 3);
+  assert.equal(o.checking, true);
+  assert.equal(o.vehicles.mismatch.length, 1);
+  assert.equal(o.sounds.missing.length, 1);
+  const text = missingReport(mods);
+  assert.match(text, /Map:/);
+  assert.match(text, /- \[missing\] maps\/Alpha\/global\.cfg \(maps\/Alpha\) \[12345678\]/);
+  assert.match(text, /Server buses:/);
+  assert.match(text, /- \[different version\] Vehicles\/BusA\/a\.bus \(Vehicles\/BusA\) \[server aaaa1111, installed cccc3333\]/);
+  assert.match(text, /Sound folders:/);
+  assert.match(text, /- \[missing\] Sounds\/PackA \[99998888\]/);
+});
+
+test('the dialog stops checking, and a failed second look keeps the list', () => {
+  const body = web.slice(web.indexOf('function partBadge'), web.indexOf('function Part({'));
+  const badge = new Function('t', 'html', 'Icon', `${body}; return partBadge;`)((text) => text);
+  const part = { all: 3, only: '', missing: [], mismatch: [], checking: 1 };
+  assert.equal(badge(part, null, false), 'Checking versions...');
+  assert.equal(badge(part, null, true), 'All {all} installed');
+  const failed = web.slice(web.indexOf('if (refresh || tries)'), web.indexOf('if (session?.manual) toast'));
+  assert.match(failed, /late: true/);
+  assert.match(failed, /return;/);
+  assert.doesNotMatch(failed, /sessionMods: null/);
 });
