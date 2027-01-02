@@ -29,7 +29,8 @@ struct Enhanced {
     // x which term the main pass shows alone (OMSI_DEBUG_ENHANCED, 0 = the picture),
     // y the puddles' F0, z the envmap photo's strength, w the tone curve's contrast
     debug: vec4<f32>,
-    // xyz where the sky cube is drawn from, relative to the camera
+    // x 1 when the near and close shadow maps hold no solid casters (they are traced), w the
+    // steps of the clouds' march
     eye: vec4<f32>,
     // x how bright an LED panel's dots burn (0 = off), y whether the LED panels' `\S:n`
     // masks keep their mip chain (0: at full resolution, the dots stay visible when small), z 1

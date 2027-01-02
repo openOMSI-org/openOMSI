@@ -806,6 +806,7 @@ impl Renderer {
         cam_rel: Vec3,
         ro: DVec3,
         dt: f32,
+        solids_traced: bool,
     ) -> bool {
         let (input, sun_visibility) =
             enhanced_sky_input(lighting, self.sky.city_glow.unwrap_or(1.0));
@@ -1032,10 +1033,9 @@ impl Renderer {
                 // the tone curve's contrast, which self-lit pictures undo (`display_level`)
                 tone_contrast(log_exposure),
             ],
-            // (w: the steps of the clouds' march; xyz no longer used - the sky cube is drawn
-            // from the camera)
+            // (x: see `Renderer::solids_traced`; w: the steps of the clouds' march)
             eye: [
-                0.0,
+                f32::from(solids_traced),
                 0.0,
                 0.0,
                 if lighting.low_clouds {

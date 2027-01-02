@@ -671,6 +671,12 @@ impl Renderer {
             && !f.env.no_shadow_sweep
     }
 
+    /// Whether only the far map holds the solid casters this frame.
+    pub(crate) fn solids_traced(&self, f: &FrameCtx, sh: &ShadowPlan) -> bool {
+        let mirrors = self.options.mirror_shadows || self.options.mirror_enhanced;
+        traced_away_from_maps(f.rt_frame, sh.moon_shadows, mirrors)
+    }
+
     /// Plan the view and its shadow maps independently. Only the main thread touches
     /// the view history and the cabin and lamp caches.
     pub(crate) fn plan_draws(
@@ -715,11 +721,7 @@ impl Renderer {
             lamp_shadows,
             lamp_union: LampShadow::union_sphere(lamp_shadows),
             still: &motion.still,
-            traced: traced_away_from_maps(
-                f.rt_frame,
-                sh.moon_shadows,
-                self.options.mirror_shadows || self.options.mirror_enhanced,
-            ),
+            traced: self.solids_traced(f, sh),
             omsi_shadow_casters: self.options.omsi_shadow_casters,
             windy: f.lighting.windy_trees && f.lighting.moving_tree_shadows,
             dbg_shadow: f.env.debug_shadow,
