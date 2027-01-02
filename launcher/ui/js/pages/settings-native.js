@@ -5,7 +5,7 @@
 
 import { t } from '../i18n.js';
 import { SETTINGS_TABS } from './settings-schema.js';
-import { settingsGroups, settingToken, settingLabel, settingId, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting, simpleEntries, isAdvanced, advancedChanged } from './settings-layout.js';
+import { settingsGroups, settingToken, settingLabel, settingId, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting, simpleEntries, isAdvanced, advancedChanged, LEVELS, levelEntries, withLevels } from './settings-layout.js';
 import { num, same, asStored, stepNow, isLevelHeavy } from './settings-values.js';
 
 const WEB_ONLY = ['@launcher_layout', '@launcher_size', '@nvidia_dlss_install', 'graphics_api', 'update_auto'];
@@ -77,12 +77,14 @@ function nativeSettingsPage(s, env, view) {
   const words = fold(view.query).split(/\s+/).filter(Boolean);
   const tab = tabs.find((x) => x.id === view.tab) || (view.tab === 'favourites' ? null : tabs[0]);
   const mine = rows.filter((e) => e.tab === tab);
-  const groups = [...new Set(mine.filter((e) => isSettingControl(e.row)).map((e) => e.group))];
+  const groups = withLevels(tab, [...new Set(mine.filter((e) => isSettingControl(e.row)).map((e) => e.group))], view.levels);
   const group = groups.find((x) => x.id === view.group) || groups[0];
   const short = s.settings_view !== 'advanced';
   const simple = short && !words.length && !!tab && !tab.page;
   const shown = simple ? simpleEntries(tab, rows, view.levels || []) : words.length
     ? rows.filter((e) => isSettingControl(e.row) && matchesSetting(e, words, s, t))
+    : group === LEVELS
+      ? levelEntries(tab, view.levels)
     : tab
       ? mine.filter((e) => e.group === group && !(e.row.type === 'section' && e.row.title === group.label))
       : rows.filter((e) => isSettingControl(e.row) && favourites.has(e.id));

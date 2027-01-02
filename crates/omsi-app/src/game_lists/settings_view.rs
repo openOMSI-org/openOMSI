@@ -3,8 +3,8 @@
 use super::*;
 use omsi_settings_ui::essential;
 
-/// Pages that are short already, or only there for those who need them.
-const WHOLE: [&str; 2] = ["Graphics", "VR"];
+/// Only there for those who need it.
+const WHOLE: [&str; 1] = ["VR"];
 
 pub(super) fn simple() -> bool {
     settings_file()["settings_view"] != "advanced"
@@ -14,6 +14,11 @@ pub(super) fn pages(app: &App, simple: bool) -> Vec<Page> {
     let mut pages = options_pages(app);
     if simple {
         pages.retain(|p| p.0 != ADVANCED_GRAPHICS);
+        let graphics = pages.iter().find(|p| p.0 == "Graphics");
+        let graphics = graphics.map_or_else(Vec::new, |p| p.1.clone());
+        for (_, rows) in pages.iter_mut().filter(|p| p.0 == "Display and memory") {
+            rows.retain(|row| row.1 == HEADING || !graphics.iter().any(|g| g.1 == row.1));
+        }
         for (_, rows) in pages.iter_mut().filter(|p| !WHOLE.contains(&p.0)) {
             *rows = essential::keep(std::mem::take(rows), HEADING, ADJUST);
         }

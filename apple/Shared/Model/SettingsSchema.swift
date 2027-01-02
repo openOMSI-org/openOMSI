@@ -37,7 +37,7 @@ final class SettingsSchema {
         var advanced: Bool?
     }
 
-    /// A step of a level on the short Graphics page, with the settings it stands for.
+    /// A step of a level on the Graphics page, with the settings it stands for.
     struct Step: Decodable {
         var name: String
         var settings: [String: JSON]
@@ -66,7 +66,7 @@ final class SettingsSchema {
         }
     }
 
-    /// The levels of the short Graphics page in this graphics mode (`graphics_levels`).
+    /// The levels of the Graphics page in this graphics mode (`graphics_levels`).
     func levels(_ mode: String) -> [Any] {
         if levelsNow.mode != mode, let list = try? Bridge.api([JSON].self, "graphics_levels", ["mode": mode]) {
             levelsNow = (mode, list.map(\.any))

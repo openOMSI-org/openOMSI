@@ -3,6 +3,15 @@
 
 use super::*;
 
+fn corner_rate(
+    perf: &crate::app::PerfState,
+    r: &omsi_render::Renderer,
+    size: &wgpu::SurfaceConfiguration,
+) -> String {
+    let upscaler = r.upscaler_in_use(size.width, size.height);
+    omsi_ui::performance::corner(perf.fps, Some(perf.generated.1), upscaler)
+}
+
 impl App {
     pub(crate) fn graphics_popup_click(&mut self) {
         let hit = self
@@ -936,13 +945,8 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: ((self.settings.show_fps || arrange) && !covered).then(|| {
-                    omsi_ui::performance::corner(
-                        self.perf.fps,
-                        Some(self.perf.generated.1),
-                        r.upscaler_in_use(s.config.width, s.config.height),
-                    )
-                }),
+                fps: ((self.settings.show_fps || arrange) && !covered)
+                    .then(|| corner_rate(&self.perf, r, &s.config)),
                 perf: (self.settings.perf_overlay_on() && !covered).then_some(&self.perf.overlay),
                 perf_detailed: self.settings.perf_overlay == "detailed",
                 perf_touch: self

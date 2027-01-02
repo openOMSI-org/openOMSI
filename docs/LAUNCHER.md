@@ -404,8 +404,9 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 ## Graphics settings
 
-**Settings → Graphics** is a short page with levels in the simple view, and shows every option
-under its topic in the advanced one. What each mode and option looks like is explained in [Graphics](GRAPHICS.md).
+**Settings → Graphics** is a short page in the simple view: the quality, the screen, the upscaling,
+the sun's shadows and the view distance. The advanced view has one level for each part of the scene
+under *Scene detail*, and every option under its topic. What each mode and option looks like is explained in [Graphics](GRAPHICS.md).
 
 | Setting | What it does | Default |
 | --- | --- | --- |

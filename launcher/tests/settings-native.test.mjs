@@ -79,17 +79,21 @@ test('search and favourites', () => {
   assert.ok(!page({}, ios, { tab: 'favourites', favourites: native.star(kept, 'sound:doppler') }).rows.some((row) => row.key === 'doppler'));
 });
 
-test('the short Graphics page, its levels and every setting behind it', () => {
+test('the simple Graphics page, and every level in the advanced view', () => {
   const step = (name, settings) => ({ name, settings });
   const levels = [
     { id: 'shadows', label: 'Sun shadows', help: 'How sharp', also: {}, steps: [step('Off', { shadows: false }), step('High', { shadows: true, shadow_size: 4096 })] },
     { id: 'scenery', label: 'Scenery detail', help: 'How many', also: { max_obj_dist: ['900'] }, steps: [step('Medium', { max_obj_dist: 'auto' }), step('Very high', { max_obj_dist: '1500' })] },
   ];
   const short = (settings, env = mac, view = {}) => page(settings, env, { tab: 'graphics', levels, ...view });
-  const level = (settings, id) => short(settings).rows.find((row) => row.id === `graphics:level:${id}`);
+  const all = (settings) => page({ ...settings, ...ADVANCED }, mac, { tab: 'graphics', group: 'levels', levels });
+  const level = (settings, id) => all(settings).rows.find((row) => row.id === `graphics:level:${id}`);
   const high = { graphics: 'enhanced', shadows: true, shadow_size: 4096, max_obj_dist: '900' };
   const { rows, simple } = short(high);
-  assert.ok(simple && rows.length > 10 && rows.length < 30);
+  assert.ok(simple && rows.length > 8 && rows.length <= 16, String(rows.length));
+  assert.deepEqual(rows.filter((row) => row.steps).map((row) => row.id), ['graphics:level:shadows']);
+  assert.deepEqual(all(high).rows.map((row) => row.id), ['graphics:level:shadows', 'graphics:level:scenery']);
+  assert.ok(all(high).groups.some((group) => group.id === 'levels') && !page(ADVANCED, mac, { tab: 'graphics' }).groups.some((group) => group.id === 'levels'));
   assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, 'an id twice');
   assert.deepEqual(rows.filter((row) => row.type === 'section').map((row) => row.label), ['Quality and presets', 'Screen and output', 'Scene detail']);
   for (const row of rows.filter((row) => row.control && !row.steps)) assert.equal(page(high, mac, { keys: [row.key] }).rows[0]?.index ?? row.index, row.index, row.id);
@@ -115,6 +119,7 @@ test('the simple view has the essentials under their headings, and the search ha
   const find = (query, settings = {}) => page(settings, mac, { query }).rows;
   assert.equal(find('tyre dust').find((row) => row.key === 'tyre_dust').advanced, true);
   assert.equal(find('exact fare').find((row) => row.key === 'exact_fare').advanced, false);
+  assert.equal(find('anti-aliasing').find((row) => row.key === 'msaa').advanced, true);
   assert.ok(find('tyre dust', ADVANCED).every((row) => !row.advanced));
 });
 

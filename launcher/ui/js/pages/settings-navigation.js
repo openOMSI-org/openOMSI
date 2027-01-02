@@ -6,7 +6,7 @@ import { saveSettings } from '../data.js';
 import { Button, Search, Segmented, useConfirm } from '../ui.js';
 import { SETTINGS_TABS } from './settings-schema.js';
 import { call, inTauri, onPhone } from '../api.js';
-import { settingsGroups, simpleEntries, isAdvanced, advancedChanged, settingId, settingLabel, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting } from './settings-layout.js';
+import { settingsGroups, simpleEntries, isAdvanced, advancedChanged, settingId, settingLabel, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting, LEVELS, levelEntries, withLevels } from './settings-layout.js';
 import { AiListsPage } from './ai-lists.js';
 import { AutoSetupBlock } from './auto-setup.js';
 
@@ -63,7 +63,7 @@ export function SettingsNavigation({ Row }) {
   const tabs = SETTINGS_TABS.filter(visible);
   const favouritesPage = category === 'favourites';
   const current = tabs.find((tab) => tab.id === category) || tabs[0];
-  const groups = allGroups.get(current.id).filter((group) => group.rows.some((row) => isSettingControl(row) && visible(row)));
+  const groups = withLevels(current, allGroups.get(current.id).filter((group) => group.rows.some((row) => isSettingControl(row) && visible(row))), levels);
   const requested = sections[current.id] ?? remembered('settings-section-' + current.id, '');
   const group = groups.find((group) => group.id === requested) || groups[0];
   const words = fold(query).split(/\s+/).filter(Boolean);
@@ -72,7 +72,7 @@ export function SettingsNavigation({ Row }) {
   const favouriteCount = visibleEntries.filter((entry) => isSettingControl(entry.row) && favourites.has(entry.id)).length;
   const simplePage = simple && !current.page && !searching && !favouritesPage;
   const changed = simplePage ? advancedChanged(current, visibleEntries, s.settings, defaults) : 0;
-  const shown = simplePage ? simpleEntries(current, visibleEntries, levels) : visibleEntries.filter((entry) => searching ? isSettingControl(entry.row) && matchesSetting(entry, words, s.settings, t) : favouritesPage ? isSettingControl(entry.row) && favourites.has(entry.id) : entry.tab === current && entry.group === group);
+  const shown = simplePage ? simpleEntries(current, visibleEntries, levels) : group === LEVELS && !searching && !favouritesPage ? levelEntries(current, levels) : visibleEntries.filter((entry) => searching ? isSettingControl(entry.row) && matchesSetting(entry, words, s.settings, t) : favouritesPage ? isSettingControl(entry.row) && favourites.has(entry.id) : entry.tab === current && entry.group === group);
   const label = searching ? 'Search all settings' : favouritesPage ? 'Favourite settings' : current.label;
   const pick = (id) => { setCategory(id); setQuery(''); setFocused(null); remember('settings-tab', id); };
   const pickGroup = (id) => {
@@ -119,7 +119,7 @@ export function SettingsNavigation({ Row }) {
                 return html`<div key=${key} class=${'settings-entry' + (control ? ' control' : ' structural') + (row.type === 'custom' ? ' custom' : '') + (control && selected ? ' help-selected' : '')} data-setting-key=${typeof row.key === 'string' ? row.key : row.id || undefined} onFocusIn=${() => setFocused(entry)} onClick=${() => setFocused(entry)}>
                   ${(searching || favouritesPage) && html`<div class="settings-result-path">${t(entry.tab.label)} / ${t(entry.group.label)}${simple && isAdvanced(entry) && html`<span class="settings-tag">${t('Advanced')}</span>`}</div>`}
                   <div class="settings-entry-content"><${Row} row=${row} ask=${ask} compact simple=${simplePage} /></div>
-                  ${control && html`<div class="settings-entry-tools"><button class=${'settings-help' + (selected ? ' on' : '')} aria-label=${t('View help for {name}', { name: t(settingLabel(row)) })} aria-controls=${'settings-description ' + helpId} title=${t('View help for {name}', { name: t(settingLabel(row)) })} onClick=${(event) => { event.stopPropagation(); setFocused(entry); }}><${Icon} name="info" size=${16} /><span>${t('Setting help')}</span></button>${!(simplePage && current.id === 'graphics') && html`<button class=${'settings-pin star' + (favourites.has(id) ? ' on' : '')} aria-label=${t(favourites.has(id) ? 'Remove from favourites: {name}' : 'Add to favourites: {name}', { name: t(settingLabel(row)) })} aria-pressed=${favourites.has(id)} title=${t(favourites.has(id) ? 'Remove from favourite settings' : 'Add to favourite settings')} onClick=${(event) => { event.stopPropagation(); pin(id); }}><${Icon} name="star" /></button>`}</div>`}
+                  ${control && html`<div class="settings-entry-tools"><button class=${'settings-help' + (selected ? ' on' : '')} aria-label=${t('View help for {name}', { name: t(settingLabel(row)) })} aria-controls=${'settings-description ' + helpId} title=${t('View help for {name}', { name: t(settingLabel(row)) })} onClick=${(event) => { event.stopPropagation(); setFocused(entry); }}><${Icon} name="info" size=${16} /><span>${t('Setting help')}</span></button>${row.type !== 'level' && !(simplePage && current.id === 'graphics') && html`<button class=${'settings-pin star' + (favourites.has(id) ? ' on' : '')} aria-label=${t(favourites.has(id) ? 'Remove from favourites: {name}' : 'Add to favourites: {name}', { name: t(settingLabel(row)) })} aria-pressed=${favourites.has(id)} title=${t(favourites.has(id) ? 'Remove from favourite settings' : 'Add to favourite settings')} onClick=${(event) => { event.stopPropagation(); pin(id); }}><${Icon} name="star" /></button>`}</div>`}
                   ${control && html`<div id=${helpId} class="settings-inline-help" hidden=${!selected}><b>${t('About this setting')}</b><p>${t(settingHelp(entry, s.settings))}</p></div>`}
                 </div>`;
               }) : html`<div class="empty"><${Icon} name=${searching ? 'search' : 'star'} /><b>${t(searching ? 'No setting matches this search' : 'No favourite settings yet')}</b><p>${t(searching ? 'Try a setting name or its English key.' : 'Use the star beside a setting to keep it here.')}</p></div>`}

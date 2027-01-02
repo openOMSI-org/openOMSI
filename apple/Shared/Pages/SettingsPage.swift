@@ -45,8 +45,8 @@ struct SettingsPage: View {
         .task { facts = await SettingsFacts.read() }
         .onChange(of: Key(settings: store.snapshot.settings, tab: tab, group: group, favourites: favourites, query: query, facts: facts), initial: true) { _, k in
             var view: [String: Any] = ["tab": k.tab, "group": k.group, "query": k.query, "favourites": k.favourites]
+            view["levels"] = SettingsSchema.shared.levels(k.settings["graphics"]?.string ?? "")
             if k.settings["settings_view"]?.string != "advanced" {
-                view["levels"] = SettingsSchema.shared.levels(k.settings["graphics"]?.string ?? "")
                 view["defaults"] = SettingsSchema.shared.defaults
             }
             page = SettingsSchema.shared.page(k.settings, facts.env(store), view)
@@ -67,7 +67,7 @@ struct SettingsPage: View {
                     if named { Text(verbatim: row.advanced == true ? "\(row.path) · \(String(localized: "Advanced"))" : row.path).font(.inter(11.5)).foregroundStyle(Theme.muted) }
                     HStack(spacing: 8) {
                         SettingRow(row: row)
-                        if row.control, !(simple && page.tab == "graphics") { star(row) }
+                        if row.control, row.steps == nil, !(simple && page.tab == "graphics") { star(row) }
                     }
                 }
             }

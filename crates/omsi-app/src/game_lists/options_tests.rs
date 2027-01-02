@@ -76,12 +76,18 @@ fn the_simple_view_is_short_and_leads_to_the_advanced_one() {
         "preset",
         "sel max_fps",
         "level shadows",
-        "level textures",
-        "level trees",
-        "level scenery",
-        "level mirrors",
+        "sel view_distance",
     ];
     assert!(order.map(place).is_sorted(), "{ids:?}");
+    assert!(!ids.contains(&"level trees") && !ids.contains(&"sel msaa"));
+    let whole = &all.iter().find(|p| p.0 == "Graphics").unwrap().1;
+    assert!(whole.iter().any(|row| row.1 == "level trees"));
+    let screen = page("Display and memory");
+    assert!(
+        !screen
+            .iter()
+            .any(|row| ids[..ids.len() - 1].contains(&row.1.as_str()))
+    );
     for (title, id) in [
         ("Camera", "sel driver_character"),
         ("Display and memory", "triple_screen"),

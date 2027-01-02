@@ -48,13 +48,22 @@ const groups = {
   ],
 };
 
-/** The short Graphics page, as the game's: settings by their key and the levels (`graphics_levels`)
- * by `level:<id>`, in three blocks. Everything else is in the advanced view. */
+/** The simple Graphics page, as the game's (`GRAPHICS` in essential.rs): settings by their key, and
+ * levels (`graphics_levels`) by `level:<id>`. */
 export const SIMPLE_GRAPHICS = [
   ['Quality and presets', '@preset graphics'],
   ['Screen and output', 'fullscreen fullscreen_resolution resolution vsync max_fps brightness'],
-  ['Scene detail', 'msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality render_scale level:shadows level:lighting puddles level:textures level:trees level:scenery view_distance level:mirrors'],
+  ['Scene detail', 'upscaler @nvidia_dlss_install upscale_quality fsr_quality level:shadows view_distance'],
 ].map(([label, keys]) => ({ label, keys: keys.split(' ') }));
+
+/** The topic of the advanced view that has every level. */
+export const LEVELS = { id: 'levels', label: 'Scene detail' };
+
+export const withLevels = (tab, groups, levels) => (tab?.id === 'graphics' && levels?.length ? [...groups.slice(0, 2), LEVELS, ...groups.slice(2)] : groups);
+
+export const levelEntries = (tab, levels) => levels.map((level) => levelEntry(tab, LEVELS, level));
+
+const levelEntry = (tab, group, level) => ({ tab, group, row: { type: 'level', ...level }, id: `${tab.id}:level:${level.id}`, key: `simple:level:${level.id}` });
 
 /** The settings of the simple view on the other pages. The game has the same list (`ESSENTIAL` in essential.rs). */
 const ESSENTIAL = 'drive_keys mouse_sens auto_clutch auto_shift wheel_range wheel_lock ff_enabled pad_type touch_door_mode touch_camera_mode seat_y seat_z look_sens head_movement steer_look hands_in_cab mirror_hud driver_character head_tracking head_tracking_source triple_screen triple_layout vr vr_scale volume vol_own_bus vol_ai vol_passengers vol_announce vol_radio ambient audio_headphones voice_enabled voice_mode voice_input_device boarding exact_fare pax_density ai_unsched_factor maintenance autosave collision_vehicles collision_objects realistic_damage use_real_time use_real_date metar_sync language units time_format colour_vision ui_scale info_bar navigator notes chat show_fps update_check developer_mode'.split(' ');
@@ -84,7 +93,7 @@ function simpleGraphics(tab, rows, levels) {
     const found = keys.flatMap((key) => {
       if (!key.startsWith('level:')) return rows.filter((entry) => entry.tab === tab && settingToken(entry.row) === key).map((entry) => ({ ...entry, key: 'simple:' + entry.key }));
       const level = levels.find((l) => 'level:' + l.id === key);
-      return level ? [{ tab, group, row: { type: 'level', ...level }, id: tab.id + ':' + key, key: 'simple:' + key }] : [];
+      return level ? [levelEntry(tab, group, level)] : [];
     });
     return found.length ? [{ tab, group, row: { type: 'section', title: label }, id: 'section:' + label, key: 'simple:' + label }, ...found] : [];
   });
