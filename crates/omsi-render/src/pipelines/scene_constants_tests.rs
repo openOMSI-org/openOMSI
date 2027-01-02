@@ -14,7 +14,7 @@ fn compact_gl_overrides_keep_shader_declared_values() {
             ("TERRAIN_PAINT", ((bits >> 2) & 1) as f64),
         ];
         let mut compact = original.clone();
-        compact_gl_constants(&mut compact);
+        compact_gl_constants(&mut compact, false);
         for (name, expected) in original {
             let value = compact
                 .iter()

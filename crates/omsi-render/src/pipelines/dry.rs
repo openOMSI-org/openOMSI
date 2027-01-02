@@ -123,7 +123,9 @@ impl DryShading {
         format: wgpu::TextureFormat,
         options: &RenderOptions,
     ) -> Option<Self> {
+        // (its thread would hold OpenGL's one context, and the picture, for seconds)
         if !plain_variants()
+            || gl_backend()
             || options.preview_only
             || options.studio
             || omsi_cfg::flags::OMSI_NO_DRY_SHADING.is_set()

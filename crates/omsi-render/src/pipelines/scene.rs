@@ -53,8 +53,12 @@ const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 3] =
 
 /// GL's program key includes the override map's iteration order. Defaults need no
 /// entry at all: fewer entries avoid recompiling equivalent ANGLE programs.
-fn compact_gl_constants(constants: &mut Vec<(&str, f64)>) {
+/// The films' code reads none of the slots' switches: one program for them all.
+fn compact_gl_constants(constants: &mut Vec<(&str, f64)>, film: bool) {
     constants.retain(|(name, value)| match *name {
+        "OPAQUE_SCENE" | "GLASS" | "ALPHA_TEST" | "ALPHA_TO_COVERAGE" | "TERRAIN_PAINT" if film => {
+            false
+        }
         "ALPHA_TEST" => *value != 1.0,
         "ALPHA_TO_COVERAGE" | "TERRAIN_PAINT" => *value != 0.0,
         _ => true,
@@ -323,10 +327,9 @@ impl SceneBase {
         weather_glass: bool,
     ) -> wgpu::RenderPipeline {
         let use_alpha_to_coverage = alpha_to_coverage && samples > 1;
-        let opaque = blend.is_none()
-            && !alpha_to_coverage
-            && fs != "fs_surface_depth"
-            && !crate::gl_backend();
+        // (the studio on GL shares one program between its opaque and blended pipelines)
+        let own_codes = !crate::gl_backend() || (film_slots() && self.dry.is_none());
+        let opaque = blend.is_none() && !alpha_to_coverage && fs != "fs_surface_depth" && own_codes;
         // (the full Enhanced shading keeps the whole code: the later sets are held against it)
         let own_panes = !fs.starts_with("fs_enhanced")
             || self.dry.is_some()
@@ -342,17 +345,12 @@ impl SceneBase {
             ("ROAD_MIP_BIAS", self.road_mip_bias),
         ]
         .into_iter()
-        // only when off (they default to on): wgpu's GL program cache keys on the constants in
-        // HashMap order, so each extra one made ANGLE recompile identical programs (#4580)
         .chain((!pbr).then_some(("RICH", 0.0)))
         .chain((!dirt).then_some(("DIRT", 0.0)))
         .chain(film.then_some(("FILM", 1.0)))
         .chain(opaque.then_some(("OPAQUE_SCENE", 1.0)))
-        // (not on GL: its opaque and blended pipelines share one program there, see above)
-        .chain(
-            (blend.is_none() && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
-                .then_some(("GLASS", 0.0)),
-        )
+        .chain(((blend.is_none() || terrain_paint) && own_codes).then_some(("GLASS", 0.0)))
+        .chain((film_slots() && own_codes && pbr && !film).then_some(("FILMS", 0.0)))
         .chain((!weather_glass).then_some(("WEATHER_GLASS", 0.0)))
         .chain((!weather_glass && own_panes).then_some(("PANE", 1.0)))
         .chain(self.dry.map(|_| ("DRY", 1.0)))
@@ -374,7 +372,7 @@ impl SceneBase {
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {
-            compact_gl_constants(&mut constants);
+            compact_gl_constants(&mut constants, film);
         }
         compile_pipeline(
             device,
@@ -527,7 +525,7 @@ impl SceneBase {
 
     /// Whether the pipeline at `index` is compiled with its own shader: the one with the PBR
     /// code and the road dirt always; those without the PBR code (see `pipe_code`), with and
-    /// without the road dirt, only where `plain` (not on GL, see `plain_variants`) and the
+    /// without the road dirt, only where `plain` (see `plain_variants`) and the
     /// kind shades (not the depth-only surface kind). The other slots share
     /// their `twin_of`.
     pub(crate) fn compiled_at(index: usize, plain: bool) -> bool {
@@ -625,10 +623,11 @@ impl SceneBase {
         film: bool,
     ) -> wgpu::RenderPipeline {
         let kind = pipe_kind(index as u8);
-        let dry = dry_glass_slot(index as u8);
+        let own_film = dry_glass_slot(index as u8) && film_slots();
+        let dry = dry_glass_slot(index as u8) && !own_film;
         let (no_pbr, dirt, cull, surface) = (
             index & PIPE_PLAIN as usize != 0,
-            index & PIPE_DIRT as usize != 0 || dry,
+            index & PIPE_DIRT as usize != 0 || dry || own_film,
             index & 2 != 0,
             index & 1 != 0,
         );
@@ -640,7 +639,12 @@ impl SceneBase {
             f,
             if kind == PIPE_SURFACE_DEPTH {
                 "fs_surface_depth"
-            } else if kind == PIPE_BLEND_NO_WRITE && fs == "fs_main" && self.light && !dry {
+            } else if kind == PIPE_BLEND_NO_WRITE
+                && fs == "fs_main"
+                && self.light
+                && !dry
+                && !own_film
+            {
                 "fs_cheap_blend"
             } else {
                 fs
@@ -655,7 +659,7 @@ impl SceneBase {
             dirt,
             samples,
             surfaces,
-            film,
+            film || own_film,
             !dry,
         )
     }

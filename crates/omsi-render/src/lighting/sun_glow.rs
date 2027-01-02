@@ -14,6 +14,10 @@
 
 use crate::*;
 
+/// OpenGL reads a query's count at once and waits for its picture: asked for this many pictures
+/// later, the count is there.
+const GL_PICTURES_LATER: u8 = 4;
+
 /// The answer of the queries: how much of the sun is in sight, read back.
 pub(crate) struct SunSight {
     set: wgpu::QuerySet,
@@ -23,6 +27,8 @@ pub(crate) struct SunSight {
     pub(crate) counted: std::cell::Cell<bool>,
     /// The counts are in the query set, not yet resolved (see `collect`).
     unresolved: bool,
+    /// The pictures left before they are resolved.
+    pictures_left: u8,
     /// `read` is being mapped: whether it has arrived, or failed.
     waiting: bool,
     ready: Arc<std::sync::atomic::AtomicBool>,
@@ -60,6 +66,7 @@ impl SunSight {
             read,
             counted: std::cell::Cell::new(false),
             unresolved: false,
+            pictures_left: 0,
             waiting: false,
             ready: Default::default(),
             failed: Default::default(),
@@ -97,8 +104,11 @@ impl SunSight {
         }
         if self.counted.replace(false) {
             self.unresolved = true;
+            self.pictures_left = if gl_backend() { GL_PICTURES_LATER } else { 0 };
         }
-        if self.unresolved && !self.waiting {
+        if self.unresolved && self.pictures_left > 0 {
+            self.pictures_left -= 1;
+        } else if self.unresolved && !self.waiting {
             self.unresolved = false;
             let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("sun sight"),

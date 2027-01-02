@@ -405,7 +405,11 @@ impl Renderer {
             false => [false; 2],
         };
         let own = f.lighting.inside.map(|v| v.0);
+        let film_slots = film_slots();
         let dry_panes = |inst: &Instance, mat: &Material| {
+            if film_slots {
+                return mat.uniform.emissive[3] > 1.5;
+            }
             panes_dry[(own != Some(inst.origin)) as usize]
                 && if f.enhanced {
                     crate::lighting::debug_view() == 0.0 && clear_glass(&mat.uniform)

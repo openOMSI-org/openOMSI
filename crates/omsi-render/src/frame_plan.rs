@@ -514,6 +514,12 @@ pub(crate) fn dry_glass_slot(pipe: u8) -> bool {
         )
 }
 
+/// On OpenGL, which has no set for dry weather, the `dry_glass_slot`s draw the rain films: their
+/// code inside the rich shading took DirectX 11's compiler two thirds of its time.
+pub(crate) fn film_slots() -> bool {
+    gl_backend() && crate::pipelines::passes::plain_variants()
+}
+
 /// Whether `pipe` is the slot of an opaque or cut-out draw the rain does not wet: neither the
 /// plain nor the dirt bit, a code `pipe_code` never gives.
 pub(crate) fn rain_free_slot(pipe: u8) -> bool {
