@@ -12,6 +12,7 @@ use omsi_sim::VehicleType;
 use omsi_sim::vehicle::{BodyMark, BrokenGlass};
 use omsi_sim::view_events::{CarLooks, FrameSnapshot, PartFrame};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::TryRecvError;
 
 /// Draw all the damage `vehicle` took since, on its `render` and its coupled `parts`'.
@@ -106,12 +107,16 @@ fn draw_damage(
         if render.waiting.is_empty() {
             return;
         }
-        let kind =
-            |mesh: usize| (ty.meshes.get(mesh)?.skin.is_empty()).then(|| MeshKind::of(ty, mesh));
+        let turn = Turn::take();
+        if aside && turn.is_none() {
+            return;
+        }
+        let kind = |mesh: usize| ty.meshes.get(mesh).map(|_| MeshKind::of(ty, mesh));
         let works = next_work(render, kind);
         let (made, working) = std::sync::mpsc::channel();
         let (device, queue, ty) = (renderer.device.clone(), renderer.queue.clone(), ty.clone());
         let make = move || {
+            let _turn = turn;
             let _ = made.send(make_all(&ty, &device, &queue, works));
         };
         render.working = Some(working);
@@ -120,6 +125,28 @@ fn draw_damage(
             return;
         }
         make();
+    }
+}
+
+/// One of the vehicles whose damage is worked out at the same time: in a pile-up the others
+/// wait.
+struct Turn;
+
+static AT_WORK: AtomicUsize = AtomicUsize::new(0);
+
+impl Turn {
+    fn take() -> Option<Turn> {
+        let more = |n| (n < 2).then_some(n + 1);
+        (AT_WORK
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, more)
+            .ok())
+        .map(|_| Turn)
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        AT_WORK.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -273,7 +300,7 @@ fn put_pane(
     let pane = &mut render.broken_panes[k];
     match now {
         PaneNow::Cracks(_) => {}
-        PaneNow::Rim(rim) => pane.rim = Some(Arc::new(rim)),
+        PaneNow::Rim(rim) => (pane.rim, pane.fallen) = (Some(Arc::new(rim)), true),
         PaneNow::Gone => pane.fallen = true,
         PaneNow::Same if pane.overlay.is_none() => {
             render.broken_panes.remove(k);

@@ -72,7 +72,9 @@ fn take(render: &mut VehicleRender, models: &[MeshData], blows: &[Blow]) -> Vec<
         for (glass, now) in &shaped.panes {
             let pane = (render.broken_panes.iter_mut()).find(|p| p.glass == *glass);
             match (pane, now) {
-                (Some(pane), PaneNow::Rim(rim)) => pane.rim = Some(Arc::new(rim.clone())),
+                (Some(pane), PaneNow::Rim(rim)) => {
+                    (pane.rim, pane.fallen) = (Some(Arc::new(rim.clone())), true);
+                }
                 (Some(pane), PaneNow::Gone) => pane.fallen = true,
                 _ => {}
             }
@@ -206,4 +208,21 @@ fn a_scratch_layer_takes_no_more_than_it_keeps() {
     let (layer, rubs) = shaped[0].layer.as_ref().unwrap();
     assert_eq!(rubs[..], [Rub::Scratch(scratch)]);
     assert!((0..4).all(|slot| layer.ranges.iter().any(|r| r.2 == slot)));
+}
+
+#[test]
+fn a_pane_hit_in_two_places_falls_as_one() {
+    let (mut render, models) = (VehicleRender::default(), [wall(&[0.0])]);
+    let shaped = take(
+        &mut render,
+        &models,
+        &[Blow::Glass(pane(0.1)), Blow::Glass(pane(0.9)), falls(0.9)],
+    );
+    let now = |y: f32| &shaped[0].panes.iter().find(|p| p.0 == pane(y)).unwrap().1;
+    assert!(
+        matches!(now(0.1), PaneNow::Rim(_)),
+        "the first one's cracks go"
+    );
+    assert!(matches!(now(0.9), PaneNow::Same));
+    assert_eq!(render.damaged[0].2.indices, [0, 1, 2]);
 }

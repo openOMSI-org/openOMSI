@@ -54,6 +54,8 @@ pub struct ScratchLayer {
 pub struct MeshKind {
     /// Read from its file again (an AI vehicle's): its panes are told apart here.
     pub dropped: bool,
+    /// Follows its bones (bellows): it takes no dent.
+    pub skinned: bool,
     pub glass_slots: Vec<u32>,
 }
 
@@ -61,6 +63,7 @@ impl MeshKind {
     pub fn of(ty: &VehicleType, mesh: usize) -> MeshKind {
         MeshKind {
             dropped: ty.mesh_dropped(mesh),
+            skinned: !ty.meshes[mesh].skin.is_empty(),
             glass_slots: ty.glass_slots(mesh).unwrap_or_default(),
         }
     }
@@ -192,6 +195,7 @@ pub fn next_work(
                 });
                 work.panes.push(glass);
             }
+            Blow::Mark(BodyMark::Dent(_)) if work.kind.skinned => {}
             Blow::Mark(BodyMark::Dent(d)) => {
                 if last != Some(d.dent.seed) {
                     blow += 1;
@@ -412,24 +416,27 @@ impl<'a> Shaping<'a> {
         let lost = work.lost.iter().filter_map(|l| l.1);
         panes.extend(lost.filter(|g| !known(g)).map(|g| (g, false)));
         panes.extend(work.panes.iter().map(|g| (*g, true)));
-        let mut islands = Vec::new();
-        for (glass, new) in panes {
-            let fell = falls(&glass);
-            let again = self.bent || new || fell;
-            if !again && !work.kind.dropped {
-                continue;
-            }
-            if new && !there(glass.point) {
+        let gone: Vec<bool> = (panes.iter())
+            .map(|(g, new)| *new && !there(g.point))
+            .collect();
+        // (an AI vehicle's pane hit in two places is two here: the first of them stands for it)
+        let islands: Vec<Option<Vec<usize>>> = (panes.iter().zip(&gone))
+            .map(|((g, _), gone)| {
+                (work.kind.dropped && !gone).then(|| shape::pane_island(rest, g.point))
+            })
+            .collect();
+        let first = |k: usize| {
+            let same = |i: &Option<Vec<usize>>| i.is_some() && *i == islands[k];
+            islands.iter().position(same).unwrap_or(k)
+        };
+        for (k, &(glass, new)) in panes.iter().enumerate() {
+            if gone[k] {
                 self.out.panes.push((glass, PaneNow::Gone));
                 continue;
             }
-            let twice = work.kind.dropped && {
-                let island = shape::pane_island(rest, glass.point);
-                let twice = islands.contains(&island);
-                islands.push(island);
-                twice && new
-            };
-            if !again {
+            let twice = new && first(k) != k;
+            let fell = (0..panes.len()).any(|o| first(o) == first(k) && falls(&panes[o].0));
+            if !self.bent && !new && !fell {
                 continue;
             }
             let now = Some(&*self.body);
