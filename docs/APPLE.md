@@ -56,7 +56,7 @@ See [Environment variables](DEBUG_FLAGS.md) for the `OMSI_*` switches.
 
 The launcher has the look and the pages of the desktop launcher ([Launcher and settings](LAUNCHER.md)). Its layout depends on the window's size, so Split View, Stage Manager and a folding phone change it as they change.
 
-**Mac, iPad and wide windows.** A sidebar with one entry per subject, the pages of an entry as tabs above the page; your driver at the foot, which opens Profile. Below 1040 points wide, the sidebar shows icons only.
+**Mac, iPad and wide windows.** A sidebar with one entry per subject, the pages of an entry as tabs above the page; your driver at the foot, which opens Profile. *Collapse the menu* keeps only its icons, and the launcher remembers it; until you choose, a window narrower than 1380 points starts that way. At 1040 points or less, the sidebar always shows icons only.
 
 | Entry | Pages |
 |---|---|

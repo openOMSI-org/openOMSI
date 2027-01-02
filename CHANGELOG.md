@@ -341,6 +341,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The Mac App Store launcher has the new look**: a *Home* page with the background photos, your duty and
   *Start the duty*, and in a large window a *Drive* page with the map behind everything. The iPad has
   them too, and the iPhone has the new colours.
+- **The menu of the launcher from the Mac App Store and on the iPad is the one of Windows and Linux**: the same icons
+  and spacing, and *Collapse the menu*, which keeps only the icons. The launcher remembers your choice.
 - **The launcher's map on iPhone, iPad and Mac shows the roads, the route and the stops**: it was
   black, with the starting points alone.
 - **Depot on Android**: *More → Depot* holds your own buses. On a tablet, *More → Timetable* opens the

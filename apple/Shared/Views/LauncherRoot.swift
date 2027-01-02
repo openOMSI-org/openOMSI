@@ -15,7 +15,7 @@ struct LauncherRoot: View {
                     PhoneLauncher()
                         .environment(\.compactLayout, true)
                 } else {
-                    DesktopLauncher(railOnly: geo.size.width < 1040)
+                    DesktopLauncher(railOnly: geo.size.width <= 1040, roomy: geo.size.width >= 1380)
                 }
             }
             .accessibilityHidden(store.onboarding)
@@ -92,10 +92,12 @@ struct DesktopLauncher: View {
     @Environment(LauncherStore.self) private var store
     /// A narrow window: the sidebar keeps only its icons (as the desktop launcher below 1040).
     var railOnly = false
+    /// Room for the sidebar's words unless the player says otherwise (the desktop's 1380).
+    var roomy = true
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(railOnly: railOnly)
+            Sidebar(railOnly: railOnly, roomy: roomy)
             VStack(alignment: .leading, spacing: 0) {
                 SectionTabs()
                 PageView(page: store.page)
@@ -144,47 +146,73 @@ struct PageView: View {
     }
 }
 
-/// The sidebar: the name and version on top, the pages, the driver at the foot.
+/// The sidebar, as the desktop launcher's (`launcher/ui/theme-v2.css`): the name and version on
+/// top, the pages, the driver at the foot.
 struct Sidebar: View {
     @Environment(LauncherStore.self) private var store
+    /// Too narrow for the words.
     var railOnly = false
+    /// The player's choice; without one the window's width says, as on the desktop.
+    @AppStorage("sidebar") private var choice = ""
+    var roomy = true
+
+    private var icons: Bool { railOnly || (choice.isEmpty ? !roomy : choice == "icons") }
+    #if os(macOS)
+    // (the window's own buttons already keep the top free)
+    private let top: CGFloat = 4
+    #else
+    private let top: CGFloat = 20
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Group {
-                if railOnly {
-                    Image("AppLogo").resizable().scaledToFit().frame(width: 32, height: 32)
-                } else {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Image("Wordmark").resizable().scaledToFit().frame(width: 140)
-                        Text(String(localized: "Launcher") + " \(store.version)").textCase(.uppercase).font(.inter(10, .medium)).tracking(1.2).foregroundStyle(Theme.muted).padding(.leading, 2)
-                    }
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "openOMSI \(store.version)"))
-            .frame(maxWidth: .infinity, alignment: railOnly ? .center : .leading)
-            .padding(.horizontal, railOnly ? 0 : 8)
-            .padding(.bottom, 18)
+            brand
             ViewThatFits(in: .vertical) {
                 pages
                 ScrollView { pages }.scrollIndicators(.never)
             }
-            Spacer()
-            DriverChip(railOnly: railOnly)
+            Spacer(minLength: 0)
+            if !railOnly {
+                Button { choice = icons ? "full" : "icons" } label: {
+                    MenuRow(title: icons ? "Expand the menu" : "Collapse the menu", icon: icons ? "expand" : "collapse", icons: icons)
+                }
+                .buttonStyle(.padPlain)
+                .padding(.bottom, 6)
+            }
+            DriverChip(railOnly: icons)
         }
-        .padding(.top, 18)
+        .padding(.top, top)
         .padding(.horizontal, 12)
-        .padding(.bottom, 12)
-        .frame(width: railOnly ? 72 : Theme.sidebarWidth)
+        .padding(.bottom, 14)
+        .frame(width: icons ? 72 : Theme.sidebarWidth)
         .frame(maxHeight: .infinity)
         .background(Theme.sidebar.ignoresSafeArea())
         .overlay(alignment: .trailing) { Theme.line.frame(width: 1).ignoresSafeArea() }
     }
 
+    // (fixed sizes: a picture that is missing must not move the menu)
+    private var brand: some View {
+        Group {
+            if icons {
+                Image("Menu/logo").resizable().scaledToFit().frame(width: 28, height: 28).padding(.bottom, 18)
+            } else {
+                VStack(alignment: .leading, spacing: 5) {
+                    Image("Wordmark").resizable().scaledToFit().frame(width: 140, height: 37).padding(.leading, 2)
+                    Text(String(localized: "Launcher") + " \(store.version)").textCase(.uppercase).font(.inter(10, .medium)).tracking(1.2).foregroundStyle(Theme.muted).lineLimit(1)
+                        .frame(height: 15).padding(.leading, 4)
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 16)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "openOMSI \(store.version)"))
+        .frame(maxWidth: .infinity, alignment: icons ? .center : .leading)
+    }
+
     private var pages: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(store.menu) { SidebarItem(entry: $0, railOnly: railOnly) }
+            ForEach(store.menu) { SidebarItem(entry: $0, icons: icons) }
         }
     }
 }
@@ -192,38 +220,58 @@ struct Sidebar: View {
 struct SidebarItem: View {
     @Environment(LauncherStore.self) private var store
     var entry: MenuEntry
-    var railOnly = false
+    var icons = false
 
     var body: some View {
         let on = entry.pages.contains(store.page)
-        let count = entry.pages.map(store.count).reduce(0, +)
         Button { store.page = entry.id } label: {
-            HStack(spacing: 12) {
-                Image(systemName: entry.icon).font(.system(size: 16, weight: .medium)).frame(width: 20)
-                    .foregroundStyle(on ? Theme.accentLight : Theme.text2)
-                if !railOnly {
-                    Text(entry.title).font(.inter(13.5, on ? .bold : .medium)).foregroundStyle(on ? Theme.accentLight : Theme.text2).lineLimit(1)
-                    Spacer(minLength: 4)
-                    waiting(count)
-                }
-            }
-            .padding(.horizontal, railOnly ? 0 : 10)
-            .frame(maxWidth: .infinity, minHeight: 38, alignment: railOnly ? .center : .leading)
-            .background(on ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if railOnly { waiting(count).scaleEffect(0.8, anchor: .topTrailing).padding(.top, 2).padding(.trailing, 4) }
-            }
-            .contentShape(Rectangle())
+            MenuRow(title: entry.title, icon: entry.icon, icons: icons, on: on, count: entry.pages.map(store.count).reduce(0, +),
+                    alert: entry.pages.contains(.setup) && !store.snapshot.root_ok)
         }
         .buttonStyle(.padPlain)
-        .help(Text(entry.title))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
+}
 
-    @ViewBuilder private func waiting(_ count: Int) -> some View {
+/// A row of the sidebar: its icon (`Menu` in the assets, the desktop's own) and its words.
+private struct MenuRow: View {
+    var title: LocalizedStringKey
+    var icon: String
+    var icons: Bool
+    var on = false
+    var count = 0
+    var alert = false
+    @State private var hovered = false
+
+    var body: some View {
+        let colour = on ? Theme.accentLight : hovered ? Theme.text : Theme.text2
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        HStack(spacing: 12) {
+            Image("Menu/\(icon)").resizable().frame(width: 19, height: 19).foregroundStyle(on ? Theme.accent : colour).accessibilityHidden(true)
+            if !icons {
+                Text(title).font(.inter(13.5, on ? .bold : .medium)).foregroundStyle(colour).lineLimit(1)
+                Spacer(minLength: 4)
+                waiting
+            }
+        }
+        .padding(.horizontal, icons ? 0 : 10)
+        .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 38, alignment: icons ? .center : .leading)
+        .background(on ? Theme.accent.opacity(0.1) : hovered ? Color.white.opacity(0.05) : .clear, in: shape)
+        .overlay { if icons && on { shape.strokeBorder(Theme.accent.opacity(0.35)) } }
+        .overlay(alignment: .topTrailing) {
+            if icons { waiting.scaleEffect(0.8, anchor: .topTrailing).padding(.top, 2).padding(.trailing, 8) }
+        }
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .help(Text(title))
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(count > 0 ? Text(verbatim: "\(count)") : Text(verbatim: ""))
+    }
+
+    @ViewBuilder private var waiting: some View {
         if count > 0 {
             CountBadge(count: count)
-        } else if entry.pages.contains(.setup) && !store.snapshot.root_ok {
+        } else if alert {
             Circle().fill(Theme.danger).frame(width: 8, height: 8)
         }
     }
@@ -284,6 +332,7 @@ struct DriverChip: View {
 
     var body: some View {
         let name = store.snapshot.config.profile
+        let sidebar = action == nil
         Button { if let action { action() } else { store.page = .profile } } label: {
             HStack(spacing: 10) {
                 Avatar(name: name)
@@ -295,13 +344,15 @@ struct DriverChip: View {
                     }
                     Spacer(minLength: 0)
                     if let friends = store.friends {
-                        SteamLogo().foregroundStyle(friends.signed_in ? Theme.accent : Theme.muted).opacity(friends.signed_in ? 1 : 0.6)
+                        SteamLogo(size: sidebar ? 20 : 16).foregroundStyle(friends.signed_in ? Theme.accent : Theme.muted).opacity(friends.signed_in ? 1 : 0.6)
                     }
                 }
             }
-            .padding(railOnly ? 6 : 10)
+            .padding(.top, railOnly ? 8 : sidebar ? 14 : 10)
+            .padding(.bottom, railOnly ? 8 : sidebar ? 4 : 10)
+            .padding(.horizontal, railOnly ? 0 : sidebar ? 6 : 10)
             .frame(maxWidth: .infinity)
-            .background(store.page == .profile ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
+            .background(store.page == .profile ? Theme.accent.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: sidebar ? 0 : Theme.radiusSm, style: .continuous))
             .overlay(alignment: .top) { Theme.line.frame(height: 1) }
             .contentShape(Rectangle())
         }
