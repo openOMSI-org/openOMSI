@@ -1199,7 +1199,10 @@ fn keep_start_within_memory(
 ) {
     if crate::memory::short_of_memory() {
         // (most of the drive is not on the card yet)
-        let held = renderer.gpu_memory(scene).total().max(w.texture_budget_bytes());
+        let held = renderer
+            .gpu_memory(scene)
+            .total()
+            .max(w.texture_budget_bytes());
         omsi_scene::memory_recovery::hold_card_memory(w, held);
         streamer.shorten_start(Some(1.0));
         crate::release_free_memory();
