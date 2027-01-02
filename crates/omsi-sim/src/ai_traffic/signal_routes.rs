@@ -200,7 +200,7 @@ impl TrafficSim {
         let now = self.time;
         for r in 0..self.signal_routes.routes.len() {
             if let Some(grant) = self.signal_routes.routes[r].holder(now) {
-                self.signal_routes.routes[r].held = self.kept(r, grant);
+                self.signal_routes.routes[r].held = self.still_needed(r, grant);
             }
         }
         for i in 0..self.cars.len() {
@@ -214,7 +214,7 @@ impl TrafficSim {
     }
 
     /// The grant of route `r` as its train stands now, `None` once it is through or gone.
-    fn kept(&self, r: usize, mut grant: Grant) -> Option<Grant> {
+    fn still_needed(&self, r: usize, mut grant: Grant) -> Option<Grant> {
         let route = &self.signal_routes.routes[r];
         let c = &self.cars[*self.index_of.get(&grant.train)?];
         if c.gone {
