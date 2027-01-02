@@ -48,7 +48,6 @@ pub(crate) fn player() -> Player {
         damaged: vec![],
         glass_cracks: vec![],
         broken_panes: vec![],
-        breaking: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
         wheels: vec![],
@@ -56,6 +55,7 @@ pub(crate) fn player() -> Player {
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
         own_set: None,
+        ..Default::default()
     };
     let mut player = new_player(vehicle, render, vec![], vec![], false, &ty);
     player.pressed_mesh = Some(0);
@@ -261,7 +261,6 @@ fn clicking_control_shared_by_two_meshes_toggles_both_model_only_variables_both_
         damaged: vec![],
         glass_cracks: vec![],
         broken_panes: vec![],
-        breaking: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
         wheels: vec![],
@@ -269,6 +268,7 @@ fn clicking_control_shared_by_two_meshes_toggles_both_model_only_variables_both_
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
         own_set: None,
+        ..Default::default()
     };
     let mut player = new_player(vehicle, render, vec![], vec![], false, &ty);
 
@@ -545,7 +545,6 @@ fn a_plain_switch_click_does_not_run_an_extra_frame_with_zero_timegap() {
         damaged: vec![],
         glass_cracks: vec![],
         broken_panes: vec![],
-        breaking: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
         wheels: vec![],
@@ -553,6 +552,7 @@ fn a_plain_switch_click_does_not_run_an_extra_frame_with_zero_timegap() {
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
         own_set: None,
+        ..Default::default()
     };
     let mut p = new_player(vehicle, render, vec![], vec![], false, &ty);
 

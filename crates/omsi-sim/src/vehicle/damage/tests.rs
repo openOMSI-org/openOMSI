@@ -120,6 +120,38 @@ fn an_ai_car_hit_from_behind_is_dented_inwards() {
     assert_eq!(dents[0].dent.depth, dents[1].dent.depth);
 }
 
+/// The body and its windows give way together, glass that stays whole only a little; the
+/// crumbs of a pane whose frame was bent never stay in it.
+#[test]
+fn the_glass_bends_with_the_body_round_it() {
+    let mut ty = bare_type();
+    let t = Arc::get_mut(&mut ty).unwrap();
+    let (lo, hi) = (Vec3::new(1.15, 0.0, 1.0), Vec3::new(1.25, 1.0, 2.0));
+    add_mesh(t, "side_window.o3d", lo, hi);
+    add_mesh(t, "body.o3d", lo, hi);
+    let whole = || VehicleInstance::new(ty.clone(), VehicleHost::new(Default::default()));
+    let at = Vec3::new(1.25, 0.5, 1.5);
+    for (speed, deepest) in [(3.0, 0.04), (9.0, 0.35)] {
+        let mut v = whole();
+        v.take_hit(at, Vec3::NEG_X, speed, 150_000.0, Vec3::ZERO);
+        let dents = dents(&v.take_body_marks());
+        assert_eq!(dents.iter().map(|d| d.mesh).collect::<Vec<_>>(), [0, 1]);
+        assert!(
+            dents.iter().all(|d| d.dent.max_depth == deepest),
+            "{dents:?}"
+        );
+        assert_eq!(dents[0].dent.depth, dents[1].dent.depth);
+    }
+    for seed in 1..20 {
+        let mut v = whole();
+        v.damage.rng = seed;
+        v.break_glass_for_impact(at, 9.0, 150_000.0);
+        v.frame_drawn();
+        v.break_found_panes();
+        assert_eq!(v.damage.falling.len(), 1, "{seed}");
+    }
+}
+
 #[test]
 fn a_vehicle_that_refuses_damage_takes_none() {
     let mut ty = bare_type();
@@ -239,7 +271,13 @@ fn the_drivers_place_is_round_the_wheel_on_either_side() {
         let (lo, hi) = v.cockpit().unwrap();
         assert!((hi.y - 5.85).abs() < 1e-3, "{hi:?}");
         assert!(lo.x >= -1.23 && hi.x <= 1.23 && (lo.x + hi.x) * side > 0.0);
-        v.dent_at(Vec3::new(0.7 * side, 6.0, 1.4), -Vec3::Y, 900_000.0, 1);
+        v.dent_at(
+            Vec3::new(0.7 * side, 6.0, 1.4),
+            -Vec3::Y,
+            12.0,
+            900_000.0,
+            1,
+        );
         let dents = dents(&v.take_body_marks());
         assert_eq!(dents.iter().map(|d| d.mesh).collect::<Vec<_>>(), [2]);
         assert!(dents[0].dent.keep.is_some());

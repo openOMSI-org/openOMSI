@@ -241,6 +241,7 @@ fn pose_player(
         &mut p.vehicle,
         &mut p.render,
         &mut p.trailer_renders,
+        false,
     );
     p.sync_driver_hands(
         renderer,

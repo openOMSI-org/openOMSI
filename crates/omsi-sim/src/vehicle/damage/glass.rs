@@ -7,6 +7,9 @@ use omsi_geometry::damage::{StruckPane, panes_near};
 /// One whose crumbs are gone serves again.
 const CRUMBS_MAX: u32 = 40;
 
+/// How far a pane's frame is pushed in when none of its crumbs stay (m).
+const BEND_THAT_EMPTIES_A_FRAME: f32 = 0.08;
+
 /// A shattered pane about to fall out.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Falling {
@@ -302,7 +305,7 @@ impl VehicleInstance {
     }
 
     pub(super) fn break_glass_for_impact(&mut self, point: Vec3, speed: f32, energy: f32) {
-        if !self.damage_on() || speed < 4.0 || energy < 12_000.0 {
+        if !self.damage_on() || !breaks_glass(speed, energy) {
             return;
         }
         // (a body pressed along a wall is hit in the same place frame after frame)
@@ -374,6 +377,12 @@ impl VehicleInstance {
         let mut panes: Vec<(Vec3, u32, Option<f32>)> = Vec::new();
         let away = |(lo, hi): Bounds| point.distance(point.clamp(lo, hi));
         let nearest = (struck.iter().map(|s| away(s.bounds))).fold(f32::MAX, f32::min);
+        let dent = self.dent_size(energy);
+        let bent = |b: Bounds| {
+            dent.is_some_and(|(depth, reach)| {
+                depth * (1.0 - away(b) / reach).max(0.0).powi(2) > BEND_THAT_EMPTIES_A_FRAME
+            })
+        };
         for s in struck {
             // (an AI vehicle's pane has no known edges: another blow this near is on it too)
             let dropped = self.ty.mesh_dropped(s.mesh);
@@ -391,7 +400,7 @@ impl VehicleInstance {
             let middle = (s.bounds.0 + s.bounds.1) * 0.5;
             let same = panes.iter().find(|p| p.0.distance(middle) < 0.15);
             let (_, seed, falls) = same.copied().unwrap_or_else(|| {
-                let falls = self.damage.rand() < 0.7;
+                let falls = self.damage.rand() < 0.7 || bent(s.bounds);
                 let delay = 0.25 + 0.9 * self.damage.rand();
                 let seed = (panes.len() as u32 + 1).wrapping_mul(0x9e37_79b9) ^ seq;
                 panes.push((middle, seed, falls.then_some(delay)));

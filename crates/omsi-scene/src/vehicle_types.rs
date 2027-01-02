@@ -1,7 +1,9 @@
 //! Vehicle render sets, slots, looks and the vehicle prefetch.
 use super::*;
+use crate::body_damage::{Blow, BrokenPane, MeshDone, ScratchLayer};
 
 /// GPU-side representation of a vehicle instance: one render instance per mesh.
+#[derive(Default)]
 pub struct VehicleRender {
     pub window_wipers: Option<crate::window_wipers::WindowWipers>,
     pub instances: Vec<usize>,
@@ -30,23 +32,24 @@ pub struct VehicleRender {
     /// bellows): (mesh index, the copy, the bone transforms it was last shaped for).
     pub skinned: Vec<(usize, MeshId, Vec<Mat4>)>,
     /// Vehicle meshes with per-instance collision damage: (mesh index, GPU copy, CPU geometry).
-    pub damaged: Vec<(usize, MeshId, omsi_geometry::MeshData)>,
+    pub damaged: Vec<(usize, MeshId, Arc<omsi_geometry::MeshData>)>,
+    /// How far the blows moved each vertex of a mesh of `damaged`, by mesh index.
+    pub bent: Vec<(usize, Arc<Vec<glam::Vec3>>)>,
     /// Overlays lying on the vehicle's meshes: the cracks over its broken glass and the
     /// scratches in its paint, (mesh index, instance, its own mesh), shown with the mesh.
     pub glass_cracks: Vec<(usize, usize, MeshId)>,
     /// The model's own mesh of each instance the realistic damage drew from a copy (mesh
     /// index, the set's mesh), for a repair to put back.
     pub damage_originals: Vec<(usize, MeshId)>,
-    /// The scratch layers among `glass_cracks`: (instance, its CPU geometry, which each
-    /// new scratch on the mesh adds to).
-    pub scratch_layers: Vec<(usize, omsi_geometry::MeshData)>,
-    /// The broken panes among `glass_cracks`: (instance, where in the mesh it was hit, what
-    /// stays in the frame once it falls, if made already).
-    pub broken_panes: Vec<(usize, glam::Vec3, Option<omsi_render::PreparedMesh>)>,
-    /// The cracks still being made on threads of their own, blow by blow.
-    pub breaking: Vec<std::sync::mpsc::Receiver<BreakingPane>>,
+    /// The scratch layers among `glass_cracks`.
+    pub scratch_layers: Vec<ScratchLayer>,
+    pub broken_panes: Vec<BrokenPane>,
+    /// What the body took that is not drawn yet, the oldest first.
+    pub waiting: std::collections::VecDeque<Blow>,
+    /// The blows being worked out on a thread: what comes after them waits.
+    pub working: Option<std::sync::mpsc::Receiver<Vec<MeshDone>>>,
     /// The wheels a kerb has marked, as their files have them: (mesh, geometry).
-    pub wheels: Vec<(usize, omsi_geometry::MeshData)>,
+    pub wheels: Vec<(usize, Arc<omsi_geometry::MeshData>)>,
     /// An AI vehicle out of sight: its instances are hidden and not updated (see
     /// `Traffic::sync`).
     pub hidden: bool,
@@ -56,14 +59,6 @@ pub struct VehicleRender {
     /// The runs of lamp slots and which of the vehicle's lamps each holds.
     pub interior_blocks: std::cell::OnceCell<Vec<(u32, Vec<usize>)>>,
     pub own_set: Option<VehicleSet>,
-}
-
-/// A pane broken aside from the frame, ready to draw.
-pub struct BreakingPane {
-    pub glass: omsi_sim::vehicle::BrokenGlass,
-    pub cracks: omsi_render::PreparedMesh,
-    /// What stays in the frame of a tempered pane once it falls.
-    pub rim: Option<omsi_render::PreparedMesh>,
 }
 
 /// A material slot whose texture is generated per vehicle (text or script texture).

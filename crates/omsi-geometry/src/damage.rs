@@ -7,10 +7,12 @@
 //! replay or seen by a LAN guest gets the same damage.
 
 use crate::MeshData;
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 
+mod dent;
 mod glass;
 mod scuff;
+pub use dent::{COARSER, Cut, Dent, KeepOut, apply_dent, cut_finer, dent_offset, push_in, unbent};
 pub use glass::glass_rim_mesh;
 pub use scuff::{Scuff, scuff_mesh};
 
@@ -21,41 +23,6 @@ pub const SLOT_BRIGHT: u32 = 1;
 pub const SLOT_FROST: u32 = 2;
 pub const SLOT_RUB: u32 = 3;
 pub const SLOT_GLINT: u32 = 3;
-
-/// A blow that pushes a body in, in the frame of the mesh it is applied to.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Dent {
-    /// Where it hit.
-    pub point: Vec3,
-    /// Into the body, the way the blow went (unit).
-    pub push: Vec3,
-    /// How far the middle goes in (m).
-    pub depth: f32,
-    /// How far round the point the panel follows it (m).
-    pub radius: f32,
-    /// How far any vertex may be from where the model has it, all blows together (m).
-    pub max_depth: f32,
-    pub seed: u32,
-    /// The driver's place, when the vehicle has one.
-    pub keep: Option<KeepOut>,
-}
-
-/// A box of the vehicle's frame no dent reaches into: what stands in it stays, and what
-/// stands round it is never pushed further than the box is away.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct KeepOut {
-    /// From the dented mesh's frame to the vehicle's.
-    pub to_vehicle: Mat4,
-    pub lo: Vec3,
-    pub hi: Vec3,
-}
-
-impl KeepOut {
-    fn gap(&self, p: Vec3) -> f32 {
-        let p = self.to_vehicle.transform_point3(p);
-        p.distance(p.clamp(self.lo, self.hi))
-    }
-}
 
 fn hash(x: i32, y: i32, z: i32, seed: u32) -> f32 {
     let mut h = (x as u32).wrapping_mul(0x8da6_b343)
@@ -85,79 +52,6 @@ fn noise(p: Vec3, seed: u32) -> f32 {
         );
     }
     lerp(lerp(v[0], v[1], s.y), lerp(v[2], v[3], s.y), s.z)
-}
-
-/// How far a point of the body moves for a dent: the panel round the blow goes in as a
-/// rounded hollow, deepest in the middle and flattening out to nothing at `radius`; the
-/// sheet buckles in ripples on the way down (strongest half-way out, where real panels
-/// fold); points behind the surface (the inner panels and the frame) go with it up to a
-/// radius deep, those standing out of the body before it much further, as the blow first
-/// meets them. The same field for every mesh it touches: the seams stay together.
-pub fn dent_offset(dent: &Dent, p: Vec3) -> Vec3 {
-    let d = p - dent.point;
-    let along = d.dot(dent.push);
-    let lateral = d - dent.push * along;
-    let along_weight = if along < 0.0 { 0.35 } else { 1.0 };
-    let r2 = (lateral.length_squared() + (along * along_weight).powi(2))
-        / (dent.radius * dent.radius).max(1e-6);
-    if r2 >= 1.0 {
-        return Vec3::ZERO;
-    }
-    let w = (1.0 - r2) * (1.0 - r2);
-    let ripple_weight = 4.0 * w * (1.0 - w);
-    let ripple = noise(p * (1.0 / 0.085), dent.seed) * 0.26
-        + noise(p * (1.0 / 0.035), dent.seed ^ 0x55) * 0.08;
-    // (the sheet drawn in towards the middle as it is pushed: a crumple, not a bulge)
-    let gather = -lateral.normalize_or_zero() * (0.12 * ripple_weight);
-    (dent.push * (w + ripple * ripple_weight) + gather) * dent.depth
-}
-
-/// Push `mesh` in by `dent`. `rest` is the mesh as the model has it (the same vertices):
-/// no vertex is taken further from its place there than `max_depth` and `keep` allow, and
-/// the normals of the vertices still in their place keep the model's own. False when
-/// nothing moved.
-pub fn apply_dent(mesh: &mut MeshData, rest: Option<&MeshData>, dent: &Dent) -> bool {
-    if !(dent.depth > 0.0 && dent.radius > 0.0)
-        || !dent.point.is_finite()
-        || !dent.push.is_finite()
-        || dent.push.length_squared() < 0.5
-    {
-        return false;
-    }
-    let rest = rest.filter(|r| r.positions.len() == mesh.positions.len());
-    let mut changed = false;
-    for (i, p) in mesh.positions.iter_mut().enumerate() {
-        let off = dent_offset(dent, *p);
-        if off.length_squared() < 1e-10 {
-            continue;
-        }
-        let (place, cap) = match rest {
-            Some(r) => (r.positions[i], dent.max_depth.max(0.0)),
-            None => (*p, f32::MAX),
-        };
-        let cap = dent.keep.map_or(cap, |k| cap.min(k.gap(place)));
-        let mut moved = *p + off;
-        if moved.distance(place) > cap {
-            moved = place + (moved - place).normalize_or_zero() * cap;
-        }
-        if moved.distance_squared(*p) > 1e-12 {
-            *p = moved;
-            changed = true;
-        }
-    }
-    if changed {
-        crate::compute_normals_d3d(mesh);
-        if let Some(r) = rest {
-            for (i, n) in mesh.normals.iter_mut().enumerate() {
-                if mesh.positions[i].distance_squared(r.positions[i]) < 1e-10 {
-                    if let Some(&rn) = r.normals.get(i) {
-                        *n = rn;
-                    }
-                }
-            }
-        }
-    }
-    changed
 }
 
 /// A small xorshift for the shapes of cracks and scratches.
@@ -229,21 +123,19 @@ fn clip_polygon_to_triangle(
     }
 }
 
-/// One triangle of a pane in the pane's plane frame, and the plane it really lies in (a
-/// curved windscreen's triangles stand off the frame's plane).
+/// One triangle of a pane in the pane's plane frame, and where it really lies (a curved
+/// windscreen's triangles stand off the frame's plane, a bent one's further still).
 struct PaneTri {
     flat: [Vec2; 3],
     /// The least and greatest corner of `flat`, a millimetre wider than it.
     bounds: (Vec2, Vec2),
-    normal: Vec3,
-    point: Vec3,
+    /// The triangle as it is now, bent by the blows, and the way it faces there.
+    now: [Vec3; 3],
+    way: Vec3,
 }
 
 /// The pane round a blow, flattened onto the plane of the triangle nearest to it.
 struct Pane {
-    origin: Vec3,
-    x: Vec3,
-    y: Vec3,
     normal: Vec3,
     tris: Vec<PaneTri>,
     /// How far the pane reaches from the blow (m).
@@ -506,6 +398,19 @@ pub fn pane_island(mesh: &MeshData, point: Vec3) -> Vec<usize> {
     island
 }
 
+/// Whether the pane `model` has nearest to `point` is still in `mesh`, the same before any
+/// blow bent it but without the panes that fell.
+pub fn has_pane(mesh: &MeshData, model: &MeshData, point: Vec3) -> bool {
+    let nearest = |mesh: &MeshData, point| {
+        let faces = Faces::of(mesh);
+        faces.nearest(0..faces.tris.len(), point)
+    };
+    nearest(model, point).is_some_and(|(_, _, on)| {
+        // (half a millimetre: the next pane may be a few of them away)
+        nearest(mesh, on).is_some_and(|(far, _, _)| far < 2.5e-7)
+    })
+}
+
 /// A pane of a mesh a blow reached.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StruckPane {
@@ -606,8 +511,10 @@ pub fn without_pane(mesh: &MeshData, whole: &MeshData, island: &[usize]) -> Opti
 
 impl Pane {
     /// The pane round `impact` as cracks are laid on it: on each side it is seen from, over
-    /// the outermost of its sheets, which would cover them.
-    fn sides(mesh: &MeshData, impact: Vec3) -> Vec<Pane> {
+    /// the outermost of its sheets, which would cover them. `now`: the mesh as the blows bent
+    /// it, `mesh` being as it was before.
+    fn sides(mesh: &MeshData, now: Option<&MeshData>, impact: Vec3) -> Vec<Pane> {
+        let now = now.unwrap_or(mesh);
         let faces = Faces::of(mesh);
         let Some((_, seed, on)) = faces.nearest(0..faces.tris.len(), impact) else {
             return Vec::new();
@@ -629,7 +536,7 @@ impl Pane {
                 let far = |offset: f32| if side { offset } else { -offset };
                 let outermost = sheets.iter().max_by(|a, b| far(a.0).total_cmp(&far(b.0)));
                 let (_, _, sheet, at) = outermost?;
-                Some(Pane::of(&faces, sheet, *at)?.facing(way))
+                Some(Pane::of(&faces, now, sheet, *at)?.facing(way))
             })
             .collect()
     }
@@ -644,7 +551,7 @@ impl Pane {
         self
     }
 
-    fn of(faces: &Faces, island: &[usize], impact: Vec3) -> Option<Pane> {
+    fn of(faces: &Faces, now: &MeshData, island: &[usize], impact: Vec3) -> Option<Pane> {
         let (_, seed, origin) = faces.nearest(island.iter().copied(), impact)?;
         let facing = faces.tris[seed]?.normal;
         // the way the glass faces round the blow: the nearest triangle may be its bevelled edge
@@ -684,14 +591,16 @@ impl Pane {
                 }
                 let flat = [flat(a), flat(b), flat(c)];
                 let edge = Vec2::splat(0.001);
+                let now = tri(now, now.indices.get(k * 3..k * 3 + 3)?)?;
+                let way = (now[1] - now[0]).cross(now[2] - now[0]);
                 Some(PaneTri {
                     flat,
                     bounds: (
                         flat[0].min(flat[1]).min(flat[2]) - edge,
                         flat[0].max(flat[1]).max(flat[2]) + edge,
                     ),
-                    normal: n,
-                    point: a,
+                    now,
+                    way: way.normalize_or(n) * n.dot(normal).signum(),
                 })
             })
             .collect();
@@ -704,9 +613,6 @@ impl Pane {
             .map(|p| p.length())
             .fold(0.0f32, f32::max);
         Some(Pane {
-            origin,
-            x,
-            y,
             normal,
             tris,
             reach,
@@ -716,14 +622,17 @@ impl Pane {
 
     /// A point of the flat frame lifted onto the triangle it lies in, just off its face.
     fn lift(&self, t: &PaneTri, p: Vec2, offset: f32) -> Vec3 {
-        let on_frame = self.origin + self.x * p.x + self.y * p.y;
-        let den = self.normal.dot(t.normal);
-        let lift = if den.abs() > 1e-3 {
-            (t.point - on_frame).dot(t.normal) / den
+        let ([a, b, c], [na, nb, nc]) = (t.flat, t.now);
+        let area = (b - a).perp_dot(c - a);
+        let (v, w) = if area.abs() > 1e-9 {
+            (
+                (p - a).perp_dot(c - a) / area,
+                (b - a).perp_dot(p - a) / area,
+            )
         } else {
-            0.0
+            (0.0, 0.0)
         };
-        on_frame + self.normal * (lift + offset * self.side)
+        na + (nb - na) * v + (nc - na) * w + t.way * (offset * self.side)
     }
 
     /// A polygon of the flat frame clipped to the pane and added as faces of `slot`.
@@ -757,7 +666,7 @@ impl Pane {
                 continue;
             }
             let points = clipped.iter().map(|p| self.lift(t, *p, offset));
-            out.fan(slot, points, t.normal);
+            out.fan(slot, points, t.way);
         }
         out.room = [cut, spare];
     }
@@ -797,10 +706,11 @@ struct Layers {
 /// What `lay` puts on each side of the pane round `impact`, as one mesh.
 fn lay_on_sides(
     mesh: &MeshData,
+    now: Option<&MeshData>,
     impact: Vec3,
     lay: impl Fn(&Pane, &mut Layers) + Sync,
 ) -> MeshData {
-    let sides = Pane::sides(mesh, impact).into_iter();
+    let sides = Pane::sides(mesh, now, impact).into_iter();
     let mut sides: Vec<_> = sides.map(|s| (s, Layers::default())).collect();
     let helpers = sides.len().saturating_sub(1);
     omsi_cfg::par::frame_each(&mut sides, helpers, |(side, out)| lay(side, out));
@@ -869,17 +779,18 @@ pub enum Glass {
     Tempered,
 }
 
-/// The overlay of cracks on a broken pane: `pane` is the pane's mesh, `impact` where it was
-/// hit (the mesh's frame), `energy` the blow's (J). Empty when the pane is no surface.
+/// The overlay of cracks on a broken pane: `pane` is the pane's mesh, `now` the same once
+/// blows bent it, `impact` where it was hit (the mesh's frame), `energy` the blow's (J). Empty when the pane is no surface.
 pub fn glass_crack_mesh(
     pane: &MeshData,
+    now: Option<&MeshData>,
     seed: u32,
     impact: Vec3,
     energy: f32,
     glass: Glass,
 ) -> MeshData {
     let strength = (energy.max(0.0) / 20_000.0).sqrt();
-    lay_on_sides(pane, impact, |side, out| match glass {
+    lay_on_sides(pane, now, impact, |side, out| match glass {
         Glass::Laminated => glass::laminated(side, out, &mut Rng::new(seed), strength),
         Glass::Tempered => glass::tempered(side, out, seed, strength),
     })
@@ -1070,7 +981,7 @@ pub fn scratch_mesh(surface: &MeshData, s: &Scratch) -> MeshData {
 mod tests {
     use super::*;
 
-    fn quad_pane(half: f32, cells: usize) -> MeshData {
+    pub(super) fn quad_pane(half: f32, cells: usize) -> MeshData {
         let mut m = MeshData::default();
         for j in 0..=cells {
             for i in 0..=cells {
@@ -1092,107 +1003,6 @@ mod tests {
         m
     }
 
-    #[test]
-    fn a_dent_pushes_the_panel_in_round_the_blow_and_not_beyond() {
-        let mut m = quad_pane(1.0, 40);
-        let rest = m.clone();
-        let dent = Dent {
-            point: Vec3::new(0.0, 0.0, 0.0),
-            push: Vec3::Y,
-            depth: 0.1,
-            radius: 0.5,
-            max_depth: 0.35,
-            seed: 3,
-            keep: None,
-        };
-        assert!(apply_dent(&mut m, Some(&rest), &dent));
-        let centre = m.positions[20 * 41 + 20];
-        assert!(centre.y > 0.07 && centre.y < 0.14, "{centre:?}");
-        // a corner, a metre and more away, stays
-        assert_eq!(m.positions[0], rest.positions[0]);
-        assert_eq!(m.normals[0], rest.normals[0]);
-        // the hollow is smooth: no vertex goes further than the cap
-        for (p, r) in m.positions.iter().zip(&rest.positions) {
-            assert!(p.distance(*r) <= 0.35 + 1e-5);
-        }
-    }
-
-    #[test]
-    fn blows_add_up_but_stop_at_the_greatest_depth() {
-        let mut m = quad_pane(1.0, 20);
-        let rest = m.clone();
-        let dent = Dent {
-            point: Vec3::ZERO,
-            push: Vec3::Y,
-            depth: 0.2,
-            radius: 0.6,
-            max_depth: 0.3,
-            seed: 1,
-            keep: None,
-        };
-        for _ in 0..5 {
-            apply_dent(&mut m, Some(&rest), &dent);
-        }
-        let centre = m.positions[10 * 21 + 10];
-        assert!((centre.y - 0.3).abs() < 1e-3, "{centre:?}");
-    }
-
-    #[test]
-    fn no_number_of_blows_pushes_a_panel_into_the_drivers_place() {
-        // the panel's frame stands two metres up the vehicle, the driver's place 12 cm behind it
-        let to_vehicle = Mat4::from_translation(Vec3::new(0.0, 0.0, 2.0));
-        let keep = KeepOut {
-            to_vehicle,
-            lo: Vec3::new(-0.4, 0.12, 1.6),
-            hi: Vec3::new(0.4, 1.0, 2.4),
-        };
-        let mut panel = quad_pane(1.0, 40);
-        let rest = panel.clone();
-        let mut wheel = quad_pane(0.25, 8);
-        for p in &mut wheel.positions {
-            p.y += 0.3;
-        }
-        let round = wheel.clone();
-        for seed in 0..10 {
-            let dent = Dent {
-                point: Vec3::new(0.05 * seed as f32 - 0.2, 0.0, 0.0),
-                push: Vec3::Y,
-                depth: 0.35,
-                radius: 1.6,
-                max_depth: 0.35,
-                seed,
-                keep: Some(keep),
-            };
-            apply_dent(&mut panel, Some(&rest), &dent);
-            assert!(!apply_dent(&mut wheel, Some(&round), &dent));
-        }
-        assert_eq!(wheel.positions, round.positions);
-        let deep = |k: usize| panel.positions[k].distance(rest.positions[k]);
-        let middle = deep(20 * 41 + 20);
-        assert!(middle > 0.1 && middle <= 0.1201, "{middle}");
-        assert!(deep(20 * 41 + 38) > 0.3, "beside the driver it goes in");
-        assert!(panel.positions.iter().all(|p| {
-            let q = to_vehicle.transform_point3(*p);
-            !(q.cmpgt(keep.lo + 1e-3).all() && q.cmplt(keep.hi - 1e-3).all())
-        }));
-    }
-
-    #[test]
-    fn the_same_field_moves_two_meshes_alike_at_a_seam() {
-        let dent = Dent {
-            point: Vec3::ZERO,
-            push: Vec3::Y,
-            depth: 0.15,
-            radius: 0.8,
-            max_depth: 0.35,
-            seed: 9,
-            keep: None,
-        };
-        let p = Vec3::new(0.31, 0.0, 0.12);
-        assert_eq!(dent_offset(&dent, p), dent_offset(&dent, p));
-        assert_eq!(dent_offset(&dent, Vec3::new(0.9, 0.0, 0.0)), Vec3::ZERO);
-    }
-
     fn within_pane(mesh: &MeshData, half: f32) -> bool {
         mesh.positions.iter().all(|p| {
             p.is_finite()
@@ -1206,8 +1016,8 @@ mod tests {
     fn a_windscreen_cracks_in_a_web_that_grows_with_the_blow() {
         let pane = quad_pane(0.8, 2);
         let impact = Vec3::new(0.1, 0.0, -0.2);
-        let light = glass_crack_mesh(&pane, 7, impact, 20_000.0, Glass::Laminated);
-        let heavy = glass_crack_mesh(&pane, 7, impact, 300_000.0, Glass::Laminated);
+        let light = glass_crack_mesh(&pane, None, 7, impact, 20_000.0, Glass::Laminated);
+        let heavy = glass_crack_mesh(&pane, None, 7, impact, 300_000.0, Glass::Laminated);
         for m in [&light, &heavy] {
             assert!(!m.indices.is_empty());
             assert!(within_pane(m, 0.8));
@@ -1223,7 +1033,7 @@ mod tests {
         assert!(radius(&heavy) > radius(&light));
         // the same seed, the same cracks
         assert_eq!(
-            glass_crack_mesh(&pane, 7, impact, 20_000.0, Glass::Laminated).positions,
+            glass_crack_mesh(&pane, None, 7, impact, 20_000.0, Glass::Laminated).positions,
             light.positions
         );
     }
@@ -1233,6 +1043,7 @@ mod tests {
         let pane = quad_pane(0.6, 1);
         let m = glass_crack_mesh(
             &pane,
+            None,
             3,
             Vec3::new(0.5, 0.0, 0.5),
             30_000.0,
@@ -1307,7 +1118,7 @@ mod tests {
         m.ranges = vec![(0, 24, 0), (24, 24, 2), (48, 24, 5), (72, 24, 0)];
         let struck = panes_near(&m, Some(&[0]), Vec3::new(0.3, 0.02, 0.0), 0.2);
         assert_eq!(struck.len(), 1);
-        let cracks = glass_crack_mesh(&m, 1, struck[0].point, 60_000.0, Glass::Tempered);
+        let cracks = glass_crack_mesh(&m, None, 1, struck[0].point, 60_000.0, Glass::Tempered);
         let above = cracks.positions.iter().filter(|p| p.y > 0.0014).count();
         let below = cracks.positions.iter().filter(|p| p.y < 0.0).count();
         assert_eq!(above + below, cracks.positions.len(), "none between them");
@@ -1328,7 +1139,7 @@ mod tests {
         m.indices.extend([2, 9, 10, 2, 10, 8]);
         m.ranges[0].1 += 6;
         let hit = Vec3::new(0.6, 0.0, 0.0);
-        let cracks = glass_crack_mesh(&m, 1, hit, 60_000.0, Glass::Tempered);
+        let cracks = glass_crack_mesh(&m, None, 1, hit, 60_000.0, Glass::Tempered);
         let far = cracks.positions.iter().filter(|p| p.x < -0.3).count();
         assert!(far > 500, "{far}");
     }
@@ -1336,7 +1147,7 @@ mod tests {
     #[test]
     fn a_fallen_pane_leaves_crumbs_round_its_frame_only() {
         let pane = quad_pane(0.6, 3);
-        let rim = glass_rim_mesh(&pane, 4, Vec3::new(0.2, 0.0, 0.1));
+        let rim = glass_rim_mesh(&pane, None, 4, Vec3::new(0.2, 0.0, 0.1));
         assert!(within_pane(&rim, 0.6));
         let deepest = rim
             .positions
@@ -1353,7 +1164,7 @@ mod tests {
     fn the_crumbs_of_any_pane_stay_a_reasonable_mesh() {
         for half in [0.15, 0.6, 3.0] {
             let pane = quad_pane(half, 2);
-            let m = glass_crack_mesh(&pane, 5, Vec3::ZERO, 90_000.0, Glass::Tempered);
+            let m = glass_crack_mesh(&pane, None, 5, Vec3::ZERO, 90_000.0, Glass::Tempered);
             assert!(m.positions.len() < 60_000, "{half}: {}", m.positions.len());
         }
     }
@@ -1361,8 +1172,8 @@ mod tests {
     #[test]
     fn passing_over_far_triangles_changes_no_crack() {
         let mesh = quad_pane(0.6, 8);
-        let near = Pane::sides(&mesh, Vec3::new(0.3, 0.0, -0.2)).remove(0);
-        let mut all = Pane::sides(&mesh, Vec3::new(0.3, 0.0, -0.2)).remove(0);
+        let near = Pane::sides(&mesh, None, Vec3::new(0.3, 0.0, -0.2)).remove(0);
+        let mut all = Pane::sides(&mesh, None, Vec3::new(0.3, 0.0, -0.2)).remove(0);
         for t in &mut all.tris {
             t.bounds = (Vec2::splat(f32::MIN), Vec2::splat(f32::MAX));
         }
@@ -1382,7 +1193,7 @@ mod tests {
         let base = m.positions.len() as u32 / 2;
         let hit = Vec3::new(1.3, 0.0, 0.1);
         assert_eq!(pane_island(&m, hit).len(), 8);
-        let cracks = glass_crack_mesh(&m, 1, hit, 30_000.0, Glass::Tempered);
+        let cracks = glass_crack_mesh(&m, None, 1, hit, 30_000.0, Glass::Tempered);
         assert!(
             cracks.positions.iter().all(|p| p.x > 0.69),
             "the other window stays whole"

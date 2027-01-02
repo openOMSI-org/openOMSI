@@ -247,13 +247,13 @@ pub(crate) fn apply_lan(
             &mut v.trailer_renders,
             inside,
         );
-        scene::sync_vehicle_damage_within(
+        scene::sync_vehicle_damage(
             r,
             scene,
             rv.vehicle_mut(),
             &mut v.render,
             &mut v.trailer_renders,
-            scene::DAMAGE_BUDGET,
+            true,
         );
     }
 }

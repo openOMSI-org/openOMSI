@@ -919,17 +919,12 @@ impl World {
             displays_far: false,
             display_tick: 0,
             skinned: Vec::new(),
-            damaged: Vec::new(),
-            glass_cracks: Vec::new(),
-            broken_panes: Vec::new(),
-            breaking: Vec::new(),
-            damage_originals: Vec::new(),
-            scratch_layers: Vec::new(),
             wheels: Vec::new(),
             hidden: false,
             interior_lamps: std::cell::Cell::new(None),
             interior_blocks: std::cell::OnceCell::new(),
             own_set: None,
+            ..Default::default()
         }
     }
 
