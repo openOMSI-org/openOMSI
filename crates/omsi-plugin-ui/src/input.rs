@@ -212,12 +212,14 @@ mod tests {
         let (mut panels, mut ui) = (PluginPanels::default(), UiState::default());
         panels.enter_scene(1);
         shown(&mut panels, &mut ui, 1, "card", "{}", Vec2::ZERO);
-        let texture = |p: &mut PluginPanels| &mut p.cards.values_mut().next().unwrap().tex;
-        *texture(&mut panels) = Some((1312, 200, 100));
+        for card in panels.cards.values_mut() {
+            card.tex = Some((1312, 200, 100));
+        }
+        let drawn = |p: &PluginPanels| p.cards.values().filter(|c| c.tex.is_some()).count();
         panels.enter_scene(1);
-        assert!(texture(&mut panels).is_some());
+        assert_eq!(drawn(&panels), 1);
         panels.enter_scene(2);
-        assert!(texture(&mut panels).is_none());
+        assert_eq!(drawn(&panels), 0);
     }
 
     #[test]
