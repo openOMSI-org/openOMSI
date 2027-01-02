@@ -83,7 +83,7 @@
   .settings-frame { grid-template-columns: 158px minmax(0, 1fr); }
   .settings-categories { padding-left: 8px; padding-right: 8px; }
   .settings-heading-line { flex-wrap: wrap; gap: 14px; }
-  .settings-heading-tools { flex: 1 0 100%; }
+  .settings-heading-tools { flex: 1 0 100%; justify-content: flex-start; }
   .settings-search { flex: 1; }
   .settings-heading, .settings-body { padding-left: 20px; padding-right: 20px; }
   .settings-subtabs { gap: 20px; }
