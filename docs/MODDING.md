@@ -372,7 +372,7 @@ them.
 
 A rear section of an articulated bus is laid out by its own file and carries the dirt of the
 front section. To look at the dirt without driving for an hour, start the game with
-`OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud,snow]` (each 0..1, see
+`OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud,snow[,front,left,right]]` (each 0..1, see
 [Debug flags](DEBUG_FLAGS.md)).
 
 ## Damage

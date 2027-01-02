@@ -93,7 +93,15 @@ push waits for the build of the one before it, and only the newest waiting push 
    instead (waiting for that build if it still runs), and nothing is built twice. Commits since
    then that only change `CHANGELOG.md` or the documentation do not matter
    (`scripts/release/find-build.sh`).
-4. It creates the pre-release `v<version>`, tagged on that commit.
+4. It puts the files into a draft release, which only maintainers see, and waits.
+5. Try the files of the draft (the run's summary links to it). Its notes can be edited there too.
+6. In the run, press **Review deployments**, tick `publish-release`, then:
+   - **Approve and deploy**: the draft becomes the pre-release `v<version>`, tagged on that commit.
+   - **Reject**: nothing is published and the number stays free. The next release replaces the draft.
+
+One of the reviewers of the `publish-release` environment has to approve (**Settings →
+Environments**). Without an answer the run ends after 30 days, unpublished. Another release
+started meanwhile waits for that answer.
 
 The release carries:
 
@@ -167,7 +175,7 @@ the SHA-256 GitHub's API lists for the file must agree with it.
 Every release carries `openOMSI-<version>-manifest.json`: each file's size and SHA-256, and for
 each archive the SHA-256 of every file in it (`scripts/release/make-manifest.py`). The release
 job signs it with Ed25519 (`openOMSI-<version>-manifest.json.sig`, 64 bytes in hex) using the
-repository secret `OPENOMSI_UPDATE_SIGNING_KEY`, a PEM private key, and checks the signature
+secret `OPENOMSI_UPDATE_SIGNING_KEY` of the environment `signing`, a PEM private key, and checks the signature
 against the public key built into the programs (`UPDATE_KEY` in
 `crates/omsi-platform/src/updater/signed.rs`). Without the secret, or with a key that does not
 match, the release job stops before anything is published.
@@ -195,7 +203,7 @@ openssl pkey -in update-signing-key.pem -pubout -outform DER | tail -c 32 | xxd 
 ```
 
 The second command prints the public key for `UPDATE_KEY`; the PEM file's text goes into the
-secret `OPENOMSI_UPDATE_SIGNING_KEY` (Settings, Secrets and variables, Actions). Keep the
+secret `OPENOMSI_UPDATE_SIGNING_KEY` of the environment `signing` (Settings, Environments). Keep the
 private key out of the repository.
 
 Before any update replaces the program, the new one must pass `openomsi --self-test` (it

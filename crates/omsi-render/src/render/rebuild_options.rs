@@ -52,22 +52,14 @@ impl Renderer {
         self.remake_sky_bind_group(scene);
     }
 
-    pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
+    fn settled(&self, options: RenderOptions) -> RenderOptions {
         // PBR texture residency is fixed when the scene is loaded, not by a live slider.
         let options = RenderOptions {
             classic_only: self.options.classic_only,
             ..options
         };
         // Rebuilding pipelines cannot add features to an already opened device.
-        let options = if options.ray_tracing
-            && !self
-                .device
-                .features()
-                .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
-        {
-            log::warn!(
-                "ray tracing requires a device opened with ray queries; restart to enable it"
-            );
+        let options = if options.ray_tracing && !self.traces_rays() {
             RenderOptions {
                 ray_tracing: false,
                 rt_gi: false,
@@ -100,14 +92,30 @@ impl Renderer {
             },
             None => options,
         };
-        let options = if options.ray_tracing
-            && options.msaa > 4
-            && !omsi_cfg::flags::OMSI_FULL_GPU.is_set()
-        {
+        if options.ray_tracing && options.msaa > 4 && !omsi_cfg::flags::OMSI_FULL_GPU.is_set() {
             RenderOptions { msaa: 4, ..options }
         } else {
             options
-        };
+        }
+    }
+
+    fn traces_rays(&self) -> bool {
+        self.device
+            .features()
+            .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
+    }
+
+    pub fn rebuilds_for(&self, options: RenderOptions) -> bool {
+        self.settled(options) != self.options
+    }
+
+    pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
+        if options.ray_tracing && !self.traces_rays() {
+            log::warn!(
+                "ray tracing requires a device opened with ray queries; restart to enable it"
+            );
+        }
+        let options = self.settled(options);
         if options == self.options {
             return false;
         }

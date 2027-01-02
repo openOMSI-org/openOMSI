@@ -14,7 +14,7 @@ pub(super) struct Notice {
     pub(super) company: String,
     /// The company's name.
     pub(super) name: String,
-    /// "duty", "asks", "accepted" or "note".
+    /// "duty", "offer", "asks", "accepted" or "note".
     pub(super) kind: &'static str,
     pub(super) who: String,
     /// The line of a shift, or the note.
@@ -26,6 +26,7 @@ impl Notice {
     pub(super) fn told(&self, tr: game::Fill) -> String {
         let text = match self.kind {
             "duty" => "{who} gave you a shift on line {about}",
+            "offer" => "{who} cannot drive line {about}. Who takes it?",
             "asks" => "{who} asks to join",
             "accepted" => "You are a member now",
             _ => "{who}: {about}",
@@ -58,13 +59,23 @@ fn all(id: &str, told: &Value) -> Vec<(String, Notice)> {
         about: about.into(),
         date: date.into(),
     };
-    let duties = list::<Duty>(&c["board"]).into_iter();
-    let given = duties.filter(|d| d.open() && d.member == me && !d.given.is_empty());
+    let duties = list::<Duty>(&c["board"]);
+    let offered = duties
+        .iter()
+        .filter(|d| d.open() && d.offered && d.member != me);
+    let offered = offered.map(|d| {
+        let notice = notice("offer", named(&d.member), &d.shift.line, &d.date);
+        (format!("offer {}", d.id), notice)
+    });
+    let given = duties
+        .iter()
+        .filter(|d| d.open() && d.member == me && !d.given.is_empty());
     let mut out: Vec<(String, Notice)> = given
         .map(|d| {
             let who = named(&d.given);
             (d.id.clone(), notice("duty", who, &d.shift.line, &d.date))
         })
+        .chain(offered)
         .collect();
     let role = members.iter().find(|m| m.id == me).map(|m| m.role);
     if matches!(role, Some(Role::Director | Role::Dispatcher)) {
@@ -173,7 +184,8 @@ mod tests {
             "board": [
                 { "id": "duty1", "member": "me", "given": "bob", "state": "reserved", "shift": { "line": "76" } },
                 { "id": "duty2", "member": "me", "given": "", "state": "reserved" },
-                { "id": "duty3", "member": "me", "given": "bob", "state": "done" }],
+                { "id": "duty3", "member": "me", "given": "bob", "state": "done" },
+                { "id": "duty5", "member": "me", "offered": true, "state": "reserved" }],
             "notes": [{ "id": 2, "by": "bob", "text": "Hello" }, { "id": 1, "by": "me", "text": "Mine" }],
         }})
     }
@@ -198,7 +210,11 @@ mod tests {
         let mut more = boss.clone();
         more["company"]["notes"][0]["id"] = json!(3);
         more["company"]["board"][0]["id"] = json!("duty4");
-        let both = [("duty", "76".to_string()), ("note", "Hello".to_string())];
+        let offered = json!({ "id": "duty6", "member": "bob", "offered": true, "state": "reserved", "shift": { "line": "5" } });
+        let board = more["company"]["board"].as_array_mut().unwrap();
+        board.push(offered);
+        let both = [("duty", "76"), ("offer", "5"), ("note", "Hello")];
+        let both = both.map(|(kind, about)| (kind, about.to_string()));
         for _ in 0..2 {
             assert_eq!(new(&more, false), both);
         }

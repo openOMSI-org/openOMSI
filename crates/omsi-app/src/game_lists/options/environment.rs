@@ -219,6 +219,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "touch_hide_with_pad" => s.touch_hide_with_pad,
         "touch_on_foot_hud" => s.touch_on_foot_hud,
         "rear_door_boarding" => s.rear_door_boarding,
+        "pax_conductor" => s.pax_conductor,
         "lan_player_teleport" => s.lan_player_teleport,
         "streamer_mode" => s.streamer_mode,
         "pax_stand_near_stop" => s.pax_stand_near_stop,
@@ -228,6 +229,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "notes_tickets_right" => s.notes_tickets_right,
         "notes_change" => s.notes_change,
         "window_frost" => s.window_frost,
+        "window_mist" => s.window_mist,
         "windshield_imperfections" => s.windshield_imperfections,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
@@ -368,6 +370,13 @@ pub(super) fn toggle_set_more(
             }
             Some(("rear_door_boarding", bit))
         }
+        "pax_conductor" => {
+            app.settings.pax_conductor = on;
+            if let Some(h) = app.session.humans.as_mut() {
+                h.conductor = on;
+            }
+            Some(("pax_conductor", bit))
+        }
         "touch_classic_wheel" => {
             app.settings.touch_hud.classic_wheel = on;
             Some(("touch_classic_wheel", bit))
@@ -407,6 +416,10 @@ pub(super) fn toggle_set_more(
         "window_frost" => {
             app.settings.window_frost = on;
             Some(("window_frost", bit))
+        }
+        "window_mist" => {
+            app.settings.window_mist = on;
+            Some(("window_mist", bit))
         }
         "windshield_imperfections" => {
             app.settings.windshield_imperfections = on;

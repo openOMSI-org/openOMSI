@@ -187,6 +187,30 @@ impl PeopleSim {
         }
     }
 
+    pub(super) fn conductor_collect(&mut self, i: usize) {
+        let Some(p) = self.pax(i).cloned() else {
+            return;
+        };
+        let (name, value) = self.ticket_request(&p);
+        if self.no_ticket {
+            self.fares_no_ticket += 1;
+        } else {
+            self.tickets_sold += 1;
+            self.sales.push((name, value));
+        }
+        self.ticket_cash += value;
+        self.boarded += 1;
+        self.served += 1;
+        let pp = self.pax_mut(i).unwrap();
+        pp.ticket = TICKET_NONE;
+        pp.ticket_hold = None;
+        pp.sub = 0;
+        pp.reach = false;
+        pp.talking = false;
+        pp.look_driver = false;
+        pp.taking_ticket = None;
+    }
+
     /// The ticket sale at the player's cash desk (case 4 with +0x61c = 3, 0x62c780 -
     /// 0x62d104): the ticket asked for, the money on the desk, the ticket taken, the change
     /// counted. The passenger asks again every 5 s (3 s after the second time) until the

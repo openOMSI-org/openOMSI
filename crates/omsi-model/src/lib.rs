@@ -503,6 +503,31 @@ pub struct ParticleSystemDef {
 }
 
 impl ParticleSystemDef {
+    /// The variables of its owner it reads.
+    pub fn variables(&self) -> impl Iterator<Item = &str> {
+        [
+            &self.velocity,
+            &self.freq,
+            &self.life,
+            &self.brake,
+            &self.gravity,
+            &self.size_start,
+            &self.size_grow,
+            &self.alpha_initial,
+            &self.alpha_final,
+            &self.rgb[0],
+            &self.rgb[1],
+            &self.rgb[2],
+        ]
+        .into_iter()
+        .chain(&self.burst)
+        .flat_map(|r| [&r.0, &r.1])
+        .filter_map(|v| match v {
+            PsValue::Var(n) => Some(n.as_str()),
+            PsValue::Const(_) => None,
+        })
+    }
+
     /// `[smoke]`: position, direction, then speed, its spread, frequency, lifetime, brake
     /// factor, gravity, start size, growth, initial alpha, a line Omsi.exe skips, red,
     /// green, blue (the reader at 0x5f5e58: two lines on after the alpha, 0x5f654c). The

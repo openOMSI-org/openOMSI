@@ -1,9 +1,17 @@
 use super::*;
 use clap::Parser;
 
+// (boxed as in the game: it is too large to be handed on by value in a test thread's 2 MB)
+fn app() -> Box<App> {
+    Box::new(crate::assemble_app(
+        Args::parse_from(["openomsi"]),
+        Default::default(),
+    ))
+}
+
 /// A client in line for the room, and the code of the session it is in.
-fn heir() -> (App, omsi_net::SessionCode) {
-    let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
+fn heir() -> (Box<App>, omsi_net::SessionCode) {
+    let mut app = app();
     let host = omsi_net::LanSession::host(0, "host", Default::default(), true).unwrap();
     let code = host.code().unwrap();
     let at = std::net::SocketAddr::from(([127, 0, 0, 1], code.port));
@@ -57,6 +65,16 @@ fn a_client_hosts_the_room_with_what_the_host_simulated() {
 
 #[test]
 fn the_timetable_buses_on_their_way_go_on_with_the_room() {
+    // (a test's own thread has 2 MB of stack, the game's has 8)
+    std::thread::Builder::new()
+        .stack_size(8 << 20)
+        .spawn(timetable_buses_go_on)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn timetable_buses_go_on() {
     let (mut app, code) = heir();
     let root = std::env::temp_dir().join(format!("openomsi-heir-{}", code.session));
     let map = root.join("maps/test/global.cfg");
@@ -91,7 +109,7 @@ fn the_timetable_buses_on_their_way_go_on_with_the_room() {
 
 #[test]
 fn a_host_that_goes_back_to_the_companys_room_keeps_its_drive() {
-    let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
+    let mut app = app();
     let own = omsi_net::LanSession::host(0, "own", Default::default(), false).unwrap();
     let left = own.session;
     app.net.lan = Some(own);

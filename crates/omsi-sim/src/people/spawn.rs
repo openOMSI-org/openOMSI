@@ -261,6 +261,7 @@ impl PeopleSim {
             asides: 0,
             entry_doors: Default::default(),
             no_ticket: false,
+            conductor: false,
             fares_no_ticket: 0,
             board_when_stopped: false,
             board_at_standstill: false,

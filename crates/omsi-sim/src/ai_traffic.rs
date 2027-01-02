@@ -69,6 +69,8 @@ mod manners_tests;
 pub mod mirror;
 pub mod model;
 pub mod motorway;
+#[cfg(test)]
+mod narrows_tests;
 pub mod obstacles;
 pub mod overtake;
 #[cfg(test)]
@@ -274,6 +276,8 @@ pub struct TrafficSim {
     pub player_still: f32,
     /// The local bus is serving a stop, including a scheduled wait with the doors shut.
     pub player_at_stop: bool,
+    /// Seconds since it last was.
+    pub since_player_at_stop: f32,
     /// Time of day (seconds since midnight); light cycles and timetables run on it.
     pub day_time: f64,
     /// How fast the clock runs (the time speed): the timetable keeps to it.
@@ -403,6 +407,10 @@ pub struct TrafficSim {
     pub player_signal_age: f32,
     /// ... and for how long it has been indicating so (s).
     pub player_signalling: f32,
+    /// The same two times for each of `others`, by id.
+    pub others_signal: HashMap<u32, (f32, f32)>,
+    /// The buses people drive that indicate out of their stop, as of this tick (`letting_out`).
+    pub pulling_out: Vec<PlayerBox>,
     pub player_beam_on: f32,
     pub player_waved: f32,
     /// How often cars stop in the road with their hazards on (0 never, 1 the most;

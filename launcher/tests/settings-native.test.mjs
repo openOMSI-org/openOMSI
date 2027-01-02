@@ -78,6 +78,30 @@ test('search and favourites', () => {
   assert.ok(!page({}, ios, { tab: 'favourites', favourites: native.star(kept, 'sound:doppler') }).rows.some((row) => row.key === 'doppler'));
 });
 
+test('the short Graphics page, its levels and every setting behind it', () => {
+  const step = (name, settings) => ({ name, settings });
+  const levels = [
+    { id: 'shadows', label: 'Sun shadows', help: 'How sharp', also: {}, steps: [step('Off', { shadows: false }), step('High', { shadows: true, shadow_size: 4096 })] },
+    { id: 'scenery', label: 'Scenery detail', help: 'How many', also: { max_obj_dist: ['900'] }, steps: [step('Medium', { max_obj_dist: 'auto' }), step('Very high', { max_obj_dist: '1500' })] },
+  ];
+  const short = (settings, env = mac, view = {}) => page(settings, env, { tab: 'graphics', levels, ...view });
+  const level = (settings, id) => short(settings).rows.find((row) => row.id === `graphics:level:${id}`);
+  const high = { graphics: 'enhanced', shadows: true, shadow_size: 4096, max_obj_dist: '900' };
+  const { rows, simple } = short(high);
+  assert.ok(simple && rows.length > 10 && rows.length < 30);
+  assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, 'an id twice');
+  assert.deepEqual(rows.filter((row) => row.type === 'section').map((row) => row.label), ['Quality and presets', 'Screen and output', 'Scene detail']);
+  for (const row of rows.filter((row) => row.control && !row.steps)) assert.equal(page(high, mac, { keys: [row.key] }).rows[0]?.index ?? row.index, row.index, row.id);
+  assert.deepEqual([level(high, 'shadows').type, level(high, 'shadows').value, level(high, 'scenery').value], ['select', 'High', 'Medium']);
+  assert.deepEqual(level(high, 'shadows').options, [['Off', 'Off'], ['High', 'High']]);
+  assert.deepEqual(level(high, 'shadows').steps, levels[0].steps);
+  const own = level({ ...high, shadow_size: 512 }, 'shadows');
+  assert.deepEqual([own.value, own.options.at(-1)], ['', ['', 'Custom']]);
+  assert.ok(level({ ...high, max_obj_dist: '1500' }, 'scenery').warn && !level(high, 'scenery').warn);
+  assert.ok(!short(high, ios).rows.some((row) => row.key === 'vsync' || row.key === 'fullscreen'));
+  assert.ok(!page(high, mac, { tab: 'graphics' }).simple && !short(high, mac, { query: 'shadow' }).simple && !short(high, mac, { tab: 'sound' }).simple);
+});
+
 test('names of changed settings', () => {
   assert.deepEqual(plain(native.name('msaa', 4)), { label: 'Anti-aliasing', value: '4x MSAA' });
   assert.deepEqual(plain(native.name('upscaler', 'metalfx')), { label: 'Upscaling', value: 'Apple MetalFX (experimental)' });

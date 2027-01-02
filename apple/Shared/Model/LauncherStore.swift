@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// An entry of the sidebar; the pages of one share it as tabs.
+/// An entry of the sidebar; the pages of one share it as tabs. Its icon is one of `Menu` in the assets.
 struct MenuEntry: Identifiable {
     let title: LocalizedStringKey
     let icon: String
@@ -17,15 +17,15 @@ enum Page: String, CaseIterable, Identifiable {
 
     /// The sidebar's entries, as the desktop launcher's (`launcher/ui/js/app.js`).
     static let menu: [MenuEntry] = [
-        MenuEntry(title: "Home", icon: Page.home.icon, pages: [.home]),
-        MenuEntry(title: "Drive", icon: Page.drive.icon, pages: [.drive]),
-        MenuEntry(title: "Career", icon: Page.career.icon, pages: [.career]),
-        MenuEntry(title: "Depot", icon: Page.depot.icon, pages: [.depot, .companies]),
-        MenuEntry(title: "Multiplayer", icon: Page.multiplayer.icon, pages: [.multiplayer, .friends]),
-        MenuEntry(title: "Running games", icon: Page.games.icon, pages: [.games]),
-        MenuEntry(title: "Content", icon: Page.mods.icon, pages: [.mods, .plugins, .addons, .timetable]),
-        MenuEntry(title: "Settings", icon: Page.settings.icon, pages: [.settings, .controls, .setup]),
-        MenuEntry(title: "Help", icon: Page.tutorials.icon, pages: [.tutorials, .troubleshoot]),
+        MenuEntry(title: "Home", icon: "home", pages: [.home]),
+        MenuEntry(title: "Drive", icon: "drive", pages: [.drive]),
+        MenuEntry(title: "Career", icon: "career", pages: [.career]),
+        MenuEntry(title: "Depot", icon: "depot", pages: [.depot, .companies]),
+        MenuEntry(title: "Multiplayer", icon: "multiplayer", pages: [.multiplayer, .friends]),
+        MenuEntry(title: "Running games", icon: "games", pages: [.games]),
+        MenuEntry(title: "Content", icon: "content", pages: [.mods, .plugins, .addons, .timetable]),
+        MenuEntry(title: "Settings", icon: "settings", pages: [.settings, .controls, .setup]),
+        MenuEntry(title: "Help", icon: "help", pages: [.tutorials, .troubleshoot]),
     ]
     /// The headings of the phone's More.
     static let groups: [(title: LocalizedStringKey, pages: [Page])] = [

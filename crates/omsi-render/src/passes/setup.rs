@@ -660,7 +660,7 @@ impl Renderer {
                 if enhanced { 1.0 } else { 0.0 },
                 self.animation_time(lighting),
                 // (z: the roads are kept clear of the snow, `Lighting::roads_clear`)
-                if lighting.roads_clear { 1.0 } else { 0.0 },
+                lighting.roads_clear,
                 // (the sun's height on the screen is read by no shader any more: the close
                 // shadow map's size over the near map's)
                 self.options.shadow_size.min(SHADOW_CLOSE_MAX) as f32

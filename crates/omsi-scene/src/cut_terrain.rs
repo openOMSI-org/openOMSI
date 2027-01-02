@@ -304,6 +304,7 @@ impl World {
         // the painted ground layers: where the roads cut the ground away the paint
         // goes too, and a layer with nothing left on the tile is not drawn
         cut_paint(p, cut.as_ref());
+        self.strew_leaves(p, &ts);
         (Arc::new(ts), cut, check, wheel_meshes)
     }
 

@@ -28,6 +28,8 @@ const LOOK: f64 = 16.0;
 const LOOK_EVERY: f32 = 0.2;
 /// A bird in the air longer than this (s) flies away for good.
 const TIRED: f32 = 25.0;
+/// One that leaves and still has the viewer beside it is taken away after this long (s).
+const LOST: f32 = 55.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Doing {
@@ -183,6 +185,8 @@ impl Bird {
 struct Flock {
     home: DVec3,
     birds: Vec<Bird>,
+    /// It goes for good, though some birds may still be on the ground.
+    leaving: bool,
 }
 
 pub struct Pigeons {
@@ -263,9 +267,10 @@ impl Pigeons {
         self.wait -= dt;
         if self.wait <= 0.0 {
             self.wait = 0.5;
-            if self.flocks.len() < wanted {
+            let staying = self.flocks.iter().filter(|f| !f.leaving).count();
+            if staying < wanted {
                 self.arrive(m, s, jumped);
-            } else if self.flocks.len() > wanted {
+            } else if staying > wanted {
                 self.send_off(m, s);
             }
         }
@@ -314,15 +319,18 @@ impl Pigeons {
             birds.retain(|b| !s.covered(b.at));
         }
         if birds.len() > 2 {
-            self.flocks.push(Flock { home, birds });
+            self.flocks.push(Flock {
+                home,
+                birds,
+                leaving: false,
+            });
         }
     }
 
     fn send_off(&mut self, m: &Moment, s: &impl Surroundings) {
         let Self { flocks, rng, .. } = self;
-        if let Some(f) = flocks.iter_mut().find(|f| !f.leaving()) {
-            let from = f.home + DVec3::new(0.0, 0.1, 0.0);
-            f.flee(m, s, rng, from, true);
+        if let Some(f) = flocks.iter_mut().find(|f| !f.leaving) {
+            f.flee(m, s, rng, m.eye, true);
         }
     }
 }
@@ -374,12 +382,6 @@ impl Flight {
 }
 
 impl Flock {
-    fn leaving(&self) -> bool {
-        self.birds
-            .iter()
-            .any(|b| matches!(b.doing, Doing::Fly(f) if f.leaving))
-    }
-
     fn flee(
         &mut self,
         m: &Moment,
@@ -398,13 +400,13 @@ impl Flock {
             let late = 0.05 * (b.at - from).length() as f32;
             b.doing = Doing::Startled(rng.between(0.0, 0.25) + late.min(0.5));
         }
-        let leaving = next.is_none();
+        self.leaving = next.is_none();
         self.home = next.unwrap_or(self.home + (away * 160.0).extend(25.0));
         for b in &mut self.birds {
             if let Doing::Fly(f) = &mut b.doing {
                 let p = self.home.truncate() + rng.ring(0.0, wide);
                 f.to = sits(s, p, self.home.z).unwrap_or(self.home);
-                f.leaving = leaving;
+                f.leaving = self.leaving;
             }
         }
     }
@@ -424,7 +426,7 @@ impl Flock {
             self.flee(m, s, rng, a + (b - a) * t.clamp(0.0, 1.0), false);
         }
         let (home, wide) = (self.home, wide(self.birds.len()));
-        let leaving = home.z > self.birds.iter().map(|b| b.at.z).fold(f64::MIN, f64::max) + 15.0;
+        let leaving = self.leaving;
         let places: Vec<DVec2> = self.birds.iter().map(|b| b.at.truncate()).collect();
         for (i, b) in self.birds.iter_mut().enumerate() {
             b.doing = match b.doing {
@@ -460,7 +462,7 @@ impl Flock {
             };
         }
         self.birds
-            .retain(|b| !matches!(b.doing, Doing::Fly(f) if f.leaving && f.age > TIRED));
+            .retain(|b| !matches!(b.doing, Doing::Fly(f) if f.leaving && f.age > LOST));
     }
 }
 
@@ -490,7 +492,10 @@ impl Bird {
     fn fly(&mut self, mut f: Flight, dt: f32, s: &impl Surroundings, rng: &mut Rng) -> Doing {
         let step = f64::from(dt);
         f.age += dt;
-        f.leaving |= f.age > TIRED;
+        if !f.leaving && f.age > TIRED {
+            f.leaving = true;
+            f.to = self.at + (ahead(self.heading) * 2.0 * GONE).extend(0.0);
+        }
         let way = (f.to - self.at).truncate();
         let far = way.length();
         if !f.leaving && far < 0.35 && self.at.z - f.to.z < 0.3 {

@@ -30,6 +30,31 @@ fn mods_route(host: std::net::SocketAddr, session: u64) -> Option<std::net::Sock
     }
 }
 
+/// Once a minute, in a game and on a dedicated server: the buses kept here that are driven now
+/// are in use (a joining game's were kept a month from the day they came, however often they
+/// were met: then they were fetched again), `own` - the hosting game's bus, by its content -
+/// among them, and what the players who left fetched is let go: it was held for good.
+pub fn mind_kept(lan: &LanSession, own: &str) {
+    static SEEN: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if seen.is_some_and(|t| t.elapsed() <= Duration::from_secs(60)) {
+        return;
+    }
+    *seen = Some(Instant::now());
+    mind_kept_now(lan, own);
+}
+
+pub(crate) fn mind_kept_now(lan: &LanSession, own: &str) {
+    let fps: Vec<&str> = lan
+        .peers()
+        .map(|p| p.pose.content.as_str())
+        .chain(std::iter::once(own))
+        .filter(|c| omsi_net::is_fingerprint(c))
+        .collect();
+    crate::mods::vehicles::in_use(fps.into_iter());
+    crate::mods::vehicles::forget_served();
+}
+
 /// `mine`: our pose this frame; `player`: our vehicle, when we drive one.
 pub(super) fn tick(
     lan: &mut LanSession,
@@ -66,26 +91,7 @@ pub(super) fn tick(
             );
         }
     }
-    // the buses kept here that are driven now are in use, on a server as on a player's game (a
-    // joining game's were kept a month from the day they came, however often they were met:
-    // then they were fetched again)
-    {
-        static SEEN: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
-        let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
-        if seen.is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {
-            *seen = Some(Instant::now());
-            // (and the hosting game's own, kept for the others)
-            let fps: Vec<String> = lan
-                .peers()
-                .map(|p| p.pose.content.clone())
-                .chain(std::iter::once(mine.content.clone()))
-                .filter(|c| omsi_net::is_fingerprint(c))
-                .collect();
-            crate::mods::vehicles::in_use(fps.iter().map(|s| s.as_str()));
-            // (what the players who left fetched is let go: it was held for good)
-            crate::mods::vehicles::forget_served();
-        }
-    }
+    mind_kept(lan, &mine.content);
     // the other players' buses nobody drives any more, read off the frame, let go
     {
         static LET_GO: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);

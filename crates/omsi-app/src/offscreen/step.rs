@@ -79,7 +79,7 @@ impl Offscreen<'_> {
                 weather.fog.0 as f64,
                 run_clock,
                 humans_off.as_ref(),
-                player.as_ref(),
+                world,
                 &renderer.options,
             );
             steps::traffic_day(t, world, run_clock);
@@ -938,8 +938,9 @@ impl Offscreen<'_> {
                 player.as_ref().map(|p| p.vehicle.position)
             };
             if let (Some(a), Some(at)) = (lan_audio.as_ref(), listener) {
+                omsi_audio::place::hear_from(at);
                 a.set_listener(omsi_audio::Listener {
-                    position: at.as_vec3(),
+                    position: omsi_audio::place::near(at),
                     ..Default::default()
                 });
             }
@@ -1082,9 +1083,10 @@ impl Offscreen<'_> {
             ref mut spray,
             ref mut cabin_air,
             ref mut wetness,
+            ref mut sim_view,
             ref renderer,
-            ref traffic,
-            ref player,
+            ref mut traffic,
+            ref mut player,
             ref camera,
             ref remotes_off,
             ref world,
@@ -1129,7 +1131,7 @@ impl Offscreen<'_> {
             settings.tyre_dust,
             snowing,
             spray_wet,
-            !spray.is_empty(),
+            spray.has_spray(),
             || {
                 steps::any_dusty_tyre(
                     world,
@@ -1140,7 +1142,12 @@ impl Offscreen<'_> {
                 )
             },
         );
-        if let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) {
+        let job = steps::SprayJob::of(
+            work,
+            !spray.is_empty() || (!snowing && world.has_leaves()),
+            snowing,
+        );
+        if let Some(job) = job.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) {
             let eye = traffic
                 .as_ref()
                 .and_then(|t| follow_id(args, Some(t)).and_then(|id| follow_camera(Some(t), id)))
@@ -1161,7 +1168,7 @@ impl Offscreen<'_> {
                 world,
                 spray_wet,
                 rain_quality,
-                dust,
+                job,
             );
         }
         // (the air and the sun dry the road as in the window; no snow cover kept here to melt)
@@ -1174,14 +1181,29 @@ impl Offscreen<'_> {
             &air,
             0.0,
         );
+        let dirt_eye = player
+            .as_ref()
+            .map_or(camera.position, |p| p.vehicle.position);
+        steps::traffic_dirt_step(
+            &mut sim_view.dirt_wait,
+            dt,
+            settings.procedural_dirt,
+            Some(world),
+            Some(weather),
+            *wetness,
+            steps::spray_wind(weather),
+            dirt_eye,
+            player.as_mut(),
+            &mut [],
+            traffic.as_mut(),
+            remotes_off,
+        );
         let (v, eye) = (
             omsi_scene::road_snow::vehicles(
                 player.as_ref().map(|p| &p.vehicle),
                 traffic.as_deref(),
             ),
-            player
-                .as_ref()
-                .map_or(camera.position, |p| p.vehicle.position),
+            dirt_eye,
         );
         omsi_scene::road_snow::frame(
             renderer,

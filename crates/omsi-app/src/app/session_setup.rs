@@ -373,7 +373,6 @@ impl SessionSetup {
                 if let Some(p) = p.as_mut() {
                     p.vehicle.host.auto_clutch = if settings.auto_clutch { 1.0 } else { 0.0 };
                     p.load_sounds(&audio);
-                    p.ibis_background = true;
                     // --autostart applies in the window too, not only offscreen
                     if args.autostart && !args.is_resuming() {
                         let msg = p.start_up();
@@ -616,18 +615,7 @@ impl App {
                         crate::platform::exit(event_loop);
                         return true;
                     }
-                    if let (Some(window), Some(surface), Some(renderer)) = (
-                        self.window.as_ref(),
-                        self.gfx.surface.as_mut(),
-                        self.renderer.as_ref(),
-                    ) {
-                        let size = crate::platform::surface_size(window);
-                        if (surface.config.width, surface.config.height)
-                            != (size.width, size.height)
-                        {
-                            surface.resize(renderer, size.width, size.height);
-                        }
-                    }
+                    self.fit_surface_to_window();
                     if build.surface_owed {
                         self.resumed_impl(event_loop);
                     }

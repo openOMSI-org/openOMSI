@@ -48,6 +48,7 @@ mod host_bus;
 pub mod identity;
 pub mod line;
 mod listing;
+use listing::norm;
 mod map_extras;
 mod paced;
 mod pieces;
@@ -398,19 +399,6 @@ pub fn session_files(
     let mut files: HashMap<String, (String, PathBuf)> = HashMap::new();
     let mut folders_done: HashSet<String> = HashSet::new();
     let mut text_todo: Vec<(String, PathBuf)> = Vec::new();
-    let norm = |p: &str| -> String {
-        let mut parts: Vec<String> = Vec::new();
-        for c in p.split(['/', '\\']) {
-            match c.trim() {
-                "" | "." => {}
-                ".." => {
-                    parts.pop();
-                }
-                c => parts.push(c.to_string()),
-            }
-        }
-        parts.join("/")
-    };
     // a folder (relative) and everything in it, from the content roots that are not the
     // original installation (a mod's copy of a stock folder brings only what it adds)
     fn add_folder(
@@ -747,10 +735,10 @@ fn handle(
     root: &Path,
 ) -> std::io::Result<()> {
     let session = key.session();
-    stream.set_read_timeout(Some(Duration::from_secs(120)))?;
     stream.set_write_timeout(Some(server::WRITE_STALL))?;
     stream.set_nodelay(true).ok();
     let mut out = stream.try_clone()?;
+    let (stream, time) = server::Timed::greeting(stream);
     let mut input = BufReader::new(stream);
     let mut line = String::new();
     read_line_limited(&mut input, &mut line)?;
@@ -785,7 +773,7 @@ fn handle(
     out.to = to;
     let mut input = SecureReader::new(input, receive);
     // (the players' buses on this connection: `upload::requests`)
-    let mut buses = upload::BusRequests::default();
+    let mut buses = upload::BusRequests::of(to);
     let (mut active, mut now) = (data.clone(), None);
     loop {
         if stopped.load(std::sync::atomic::Ordering::Acquire) {
@@ -794,6 +782,7 @@ fn handle(
         // (what was answered goes out before the next request is waited for)
         out.flush()?;
         line.clear();
+        time.line();
         if read_line_limited(&mut input, &mut line)? == 0 {
             return Ok(());
         }
@@ -917,7 +906,10 @@ fn handle(
             // a player's bus for the session, and the others' by their content (`upload`,
             // `vehicles`): read and checked once (`upload::requests`), then answered
             words => match upload::Request::parse(words) {
-                Some(Ok(request)) => buses.serve(request, &mut input, &mut out)?,
+                Some(Ok(request)) => {
+                    time.body(request.body());
+                    buses.serve(request, &mut input, &mut out)?
+                }
                 Some(Err(upload::Rejected::Answer(words))) => writeln!(out, "ERR {words}")?,
                 Some(Err(upload::Rejected::End(why))) => return Err(std::io::Error::other(why)),
                 None => writeln!(out, "ERR {}", failure::says::WHAT)?,

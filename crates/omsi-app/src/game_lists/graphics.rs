@@ -78,6 +78,7 @@ fn session_graphics_options(
     options.compress_textures = active.compress_textures;
     options.xr_scale = active.xr_scale;
     options.max_scene = active.max_scene;
+    options.in_window = active.in_window;
     // Never switch the active Vanilla/Vanilla+/Enhanced renderer during the drive.
     if !session.enhanced {
         options.ray_tracing = false;
@@ -97,7 +98,6 @@ pub(crate) enum GraphicsApply {
         device: wgpu::Device,
         queue: wgpu::Queue,
         format: wgpu::TextureFormat,
-        native: bool,
     },
 }
 
@@ -122,6 +122,17 @@ pub(crate) fn drive_graphics_apply(
     };
     match work {
         GraphicsApply::Queued => {
+            let rebuilds = app.renderer.as_ref().is_some_and(|r| {
+                r.rebuilds_for(session_graphics_options(
+                    &app.args.session_settings,
+                    &app.settings,
+                    r.options,
+                ))
+            });
+            if !rebuilds {
+                finish_graphics_apply(app);
+                return false;
+            }
             app.gfx.loading.update(
                 omsi_loading::Phase::Graphics,
                 omsi_ui::tr("Applying graphics settings"),
@@ -163,7 +174,7 @@ pub(crate) fn drive_graphics_apply(
                 && app.scene.is_some()
                 && let Some(options) = options
             {
-                let native = app.separate_loading_drawable();
+                // (the window's surface stays: made again at each apply, Vulkan kept its memory)
                 let mut renderer = app.renderer.take().expect("renderer");
                 let mut scene = app.scene.take().expect("scene");
                 let device = renderer.device.clone();
@@ -182,7 +193,6 @@ pub(crate) fn drive_graphics_apply(
                             device,
                             queue,
                             format,
-                            native,
                         });
                     }
                     Err(error) => {
@@ -209,49 +219,34 @@ pub(crate) fn drive_graphics_apply(
             device,
             queue,
             format,
-            native,
         } => {
             if !job.is_finished() {
-                if let Some(window) = app.window.as_ref() {
-                    if native {
-                        app.gfx.loading.present_native(window);
-                    } else if let Some(surface) = app.gfx.surface.as_mut() {
-                        app.gfx
-                            .loading
-                            .present(surface, &device, &queue, format, window);
-                    }
+                if let (Some(window), Some(surface)) =
+                    (app.window.as_ref(), app.gfx.surface.as_mut())
+                {
+                    app.gfx
+                        .loading
+                        .present(surface, &device, &queue, format, window);
                 }
                 app.menus.graphics_apply = Some(GraphicsApply::Building {
                     job,
                     device,
                     queue,
                     format,
-                    native,
                 });
             } else {
                 match job.join() {
                     Ok((renderer, scene)) => {
                         app.renderer = Some(renderer);
                         app.scene = Some(scene);
+                        app.fit_surface_to_window();
                         app.gfx.loading.update(
                             omsi_loading::Phase::Graphics,
                             omsi_ui::tr("Applying graphics settings"),
                             omsi_ui::tr("Restoring the game window"),
                             omsi_loading::Progress::count(1, 2),
                         );
-                        if native {
-                            if let Some(window) = app.window.as_ref() {
-                                app.gfx.loading.present_native(window);
-                            }
-                            if let Err(error) = app.restore_loading_drawable() {
-                                log::error!("could not restore the game window: {error:#}");
-                                app.gfx.loading.finish();
-                                crate::platform::exit(event_loop);
-                                return true;
-                            }
-                        } else {
-                            app.present_loading();
-                        }
+                        app.present_loading();
                         app.menus.graphics_apply = Some(GraphicsApply::Finalizing);
                     }
                     Err(_) => {
@@ -405,14 +400,17 @@ pub(super) fn restore_runtime_graphics(
     target.street_light = source.street_light.clone();
     target.rain_quality = source.rain_quality.clone();
     target.vehicle_smoke = source.vehicle_smoke.clone();
+    target.fireworks = source.fireworks.clone();
     target.puddles = source.puddles.clone();
     target.windy_trees = source.windy_trees.clone();
     target.moving_tree_shadows = source.moving_tree_shadows;
     target.stars_twinkle = source.stars_twinkle;
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;
+    target.window_mist = source.window_mist;
     target.windshield_imperfections = source.windshield_imperfections;
     target.detailed_trees = source.detailed_trees;
+    target.fallen_leaves = source.fallen_leaves;
     target.sun_glow = source.sun_glow;
     target.enhanced_sky = source.enhanced_sky;
     target.road_snow = source.road_snow.clone();

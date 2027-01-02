@@ -116,6 +116,11 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
         } else {
             b.snow_lies
         },
+        snow_lying: if k < 1.0 {
+            Some(blend_snow(a, b, k))
+        } else {
+            b.snow_lying
+        },
         decorative_clouds: if late {
             b.decorative_clouds
         } else {
@@ -130,6 +135,24 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
             _ => a.storm,
         },
     }
+}
+
+/// The snow on the ground and on the roads `k` of the way from `a` to `b`. Each is full at
+/// halfway where the winter textures for it come or go.
+fn blend_snow(a: &Weather, b: &Weather, k: f32) -> (f32, f32) {
+    let cover = |from: f32, to: f32, textures: (bool, bool)| match textures {
+        (false, true) => from + (1.0 - from) * (2.0 * k).min(1.0),
+        (true, false) => 1.0 + (to - 1.0) * (2.0 * k - 1.0).max(0.0),
+        _ => from + (to - from) * k,
+    };
+    (
+        cover(a.snow_cover(), b.snow_cover(), (a.snow, b.snow)),
+        cover(
+            a.road_snow_cover(),
+            b.road_snow_cover(),
+            (a.snow && a.snow_on_road, b.snow && b.snow_on_road),
+        ),
+    )
 }
 
 /// The wind's direction `k` of the way from `a` to `b`, the short way round. Its circle has 400
@@ -418,6 +441,35 @@ mod tests {
             assert_eq!(slippery(&snow, &dry, k), !late);
         }
         assert!(slippery(&dry, &snow, 1.0) && !slippery(&snow, &dry, 1.0));
+    }
+
+    #[test]
+    fn the_snow_cover_grows_and_goes_without_a_jump() {
+        let mut snow = w("snow", 1.0, 2.0, 5000.0, -3.0, true);
+        snow.snow_on_road = true;
+        let dry = w("dry", 0.0, 0.0, 50000.0, 2.0, false);
+        let cleared = w("cleared", 0.0, 0.0, 50000.0, -3.0, true);
+        for (a, b) in [
+            (&dry, &snow),
+            (&snow, &dry),
+            (&cleared, &snow),
+            (&snow, &cleared),
+        ] {
+            let covers = |w: &Weather| [w.snow_cover(), w.road_snow_cover()];
+            let mut was = covers(a);
+            for i in 1..=100 {
+                let now = covers(&lerp(a, b, i as f32 / 100.0));
+                for (x, y) in now.iter().zip(was) {
+                    assert!((x - y).abs() < 0.021, "{i}");
+                }
+                was = now;
+            }
+            assert_eq!(was, covers(b));
+        }
+        // a change that is called off goes on from the cover there is
+        let half_way = lerp(&dry, &snow, 0.3);
+        let back = lerp(&half_way, &dry, 0.01).snow_cover();
+        assert!((back - half_way.snow_cover()).abs() < 0.01);
     }
 
     #[test]

@@ -16,6 +16,7 @@ mod extend;
 mod lane;
 mod lights;
 mod limits;
+mod narrows;
 mod network;
 mod quiet;
 mod rail_points;
@@ -82,6 +83,7 @@ pub struct Network {
     /// Per street lane: where the other street and rail lanes of its junction object cross
     /// it or run into its end (`conflicts` with the places).
     pub crossings: Vec<Vec<Crossing>>,
+    pub narrows: narrows::Narrows,
     /// Per street lane: the footpaths of its junction object that cross it (zebra and
     /// signalled crossings): (footpath lane, distance along the street lane, along the path).
     pub walks: Vec<Vec<(usize, f32, f32)>>,

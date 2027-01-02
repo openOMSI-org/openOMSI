@@ -34,8 +34,9 @@ pub(super) fn play_devices(
     files: &[(String, String)],
     at_fire: &dyn Fn(&str, &str) -> Option<f32>,
 ) {
+    let origin = omsi_audio::place::origin();
     for (i, part) in ss.parts.iter_mut().filter(|(i, _)| *i >= DEVICES) {
-        let xf = v.device_transform(*i - DEVICES);
+        let xf = v.device_transform(*i - DEVICES, origin);
         part.update_fired(a, &|n| v.var(n), &xf, fired, at_fire);
         for (trigger, file) in files {
             part.play_file_trigger(a, trigger, file, &|n| v.var(n), &xf);
@@ -62,7 +63,7 @@ pub(super) fn play(
             part.stop_all(a);
             continue;
         };
-        let pxf = t.world_transform();
+        let pxf = t.transform_from(omsi_audio::place::origin());
         let var = |n: &str| t.run_var(n).or_else(|| v.var(n));
         match own.0.get(*i).and_then(|f| f.as_ref()) {
             Some(mine) => part.update_fired(a, &var, &pxf, mine, &|_, _| None),

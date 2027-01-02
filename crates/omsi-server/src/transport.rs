@@ -61,7 +61,13 @@ impl HostTransport {
         // Bans and hardware admission requirements can change while a session
         // is running. The graphical LAN host refreshes them every frame too.
         omsi_lan::bans::sync_host(&mut self.session);
-        self.session.tick(dt_seconds, &self.host_pose)
+        let gone = self.session.tick(dt_seconds, &self.host_pose);
+        // (what came for a host's own bus, which there is none of here)
+        self.session.take_vars();
+        self.session.take_var_schemas();
+        self.session.take_car_vars();
+        self.session.take_sounds();
+        gone
     }
 
     pub fn session(&self) -> &LanSession {
@@ -182,6 +188,49 @@ mod tests {
             "waiting client should join when map loading completes"
         );
         assert_eq!(host.session().peer_count(), 1);
+    }
+
+    #[test]
+    fn what_players_send_for_a_hosts_own_bus_does_not_pile_up() {
+        let mut host = HostTransport::bind(0, "Dedicated", world(), 4).unwrap();
+        host.ready();
+        let addr = SocketAddr::from(([127, 0, 0, 1], host.session().local_addr().unwrap().port()));
+        let mut client = LanSession::join_addr(vec![addr], None, "driver", world()).unwrap();
+        let pose = Pose::default();
+        for _ in 0..160 {
+            host.tick(0.06);
+            client.tick(0.06, &pose);
+            if client.connected {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let received = host.session().received;
+        for n in 0..20 {
+            let text = ["x".repeat(3000 + n)];
+            client.send_vars(7, &[], &[], &[0], &text, 0.1);
+            client.send_car_vars(7, &[n as f32], &text, 0.1);
+            client.send_var_schema(7, &text[0], 0.1);
+            client.publish_sound(
+                omsi_net::sounds::Event {
+                    ai: 0,
+                    bus: "Vehicles/x.bus".into(),
+                    trigger: "door".into(),
+                    file: None,
+                    values: Vec::new(),
+                },
+                None,
+            );
+            client.tick(0.06, &pose);
+            std::thread::sleep(Duration::from_millis(5));
+            host.tick(0.06);
+        }
+        let session = host.session_mut();
+        assert!(session.received > received + 20_000);
+        assert!(session.take_vars().is_empty());
+        assert!(session.take_car_vars().is_empty());
+        assert!(session.take_var_schemas().is_empty());
+        assert!(session.take_sounds().is_empty());
     }
 
     #[test]

@@ -8,11 +8,35 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Choose how much of the map is loaded before you start**: *Tiles loaded before the start*, under *World & memory*,
+  makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
+  around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly
+  full graphics card ends the wait.
+- **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
+  screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
+  the mirrors, and every option there says in plain words what it does. Every single setting is still there under
+  *Advanced graphics*, and your settings stay as they are.
+- **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
+  settings turns them off; on phones they are off at first.
+- **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,
+  *Fewer sparks* and *Off* for the rockets of New Year's Eve and a map's other festive nights. The fireworks of a
+  whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
+  of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
+  and flames are left alone.
+- **Nights in Enhanced graphics draw faster**: the light of the lamps in mist and rain costs the graphics card less,
+  and the road no longer works through headlights that point away from it. The picture stays the same.
+- **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
+  bus never mists over inside, whatever the weather and however full the bus is. It is on by default, as before.
+- **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
+  ground whitens as the snow gets deeper, and the last of it fades away in half a minute instead of at once. The same
+  goes for a weather that changes over minutes. In the Vanilla graphics the snowy textures still come in one go, but only once enough snow lies.
 - **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
   when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
   nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*
   gives you a short summary for Discord or GitHub. When no answer helps, *Report on GitHub* opens an issue with
   the report and the end of the log already in it. The message after a crash leads there too.
+- **Wet roads at night no longer look like ice** (Enhanced): the lamps shine in the road's hollows and wheel
+  tracks instead of over the whole road, the wet asphalt between is dark, and a damp road darkens before it shines.
 - **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
   at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
   its own blue lights or siren uses those. In a shared session the other players see and hear it too.
@@ -321,6 +345,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The Mac App Store launcher has the new look**: a *Home* page with the background photos, your duty and
   *Start the duty*, and in a large window a *Drive* page with the map behind everything. The iPad has
   them too, and the iPhone has the new colours.
+- **The menu of the launcher from the Mac App Store and on the iPad is the one of Windows and Linux**: the same icons
+  and spacing, and *Collapse the menu*, which keeps only the icons. The launcher remembers your choice.
 - **The launcher's map on iPhone, iPad and Mac shows the roads, the route and the stops**: it was
   black, with the starting points alone.
 - **Depot on Android**: *More → Depot* holds your own buses. On a tablet, *More → Timetable* opens the
@@ -1070,6 +1096,60 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A dedicated server no longer fills its memory when a player asks for its mods**: a picture saved under an
+  object's name could make the server list the same folder again and again until the system ended it.
+- **Fewer crashes on Windows when the memory runs out**: the game now also watches the memory Windows still grants
+  (RAM and page file together). When little is left, far textures give way before the next request is refused.
+- **Joining a room on another map while you drive works**: the game closed with an error because its notes still
+  used pictures of the map before, and the bus you drove could not be loaded on the new map.
+- **Less graphics memory is kept after a change of map or bus**: what the mirrors had last shown held the
+  old map's or the old bus's models and textures on the graphics card.
+- **The picture on Android no longer stays frozen after a moment**: on some phones the system let the game's picture
+  go and refused the next one once, and the game never asked again.
+- **Some Bluetooth gamepads answer again on Windows**: Windows lists them twice and the entry the game used stayed
+  silent. After three presses of any button the game now takes the other entry (#5667).
+- **Nobody gets in through the windscreen**: when you stopped short of the people waiting, they walked straight to
+  the door through the front of the bus. They go round its corner now.
+- **Trips that carry passengers are no longer called *Depot run***: on maps that give their trips no line number,
+  the launcher took every trip for a run without passengers and a random duty never chose one.
+- AI cars and buses no longer tremble ahead of the bus when the frame rate is low or uneven (#5863).
+- **Sounds no longer flutter while you drive**: on Berlin-Spandau and other maps in world coordinates the horn, the stop
+  bell and everything else near you jumped to and fro, most of all with 3D sound on headphones (#5811).
+- Phones and small render scales: handrails and other shining parts are no longer hidden behind the door panels from the
+  driver's seat (#5834).
+- After you take over an AI bus its indicators, lights, wipers and doors follow your switches (#5830).
+- A bus of your depot chosen in *Place a vehicle* stands beside the one you drive instead of taking its place (#5822).
+- **Another player's bus is read once for all its paints**: many players in the same bus with different paints take
+  less memory and load sooner.
+- **Online play shares its places more fairly**: a slow upload no longer keeps other players' bus transfers waiting,
+  and connections that never join no longer fill a server's web port or the relay.
+- **Players from one address no longer take every loading place of a server**: at most six of the eight, and the next
+  ones wait and come in by themselves.
+- One player's displays no longer keep the other players' displays from showing.
+- A player's name can no longer look like the game's own lines in the chat.
+- A server's admin gives the password again after their game was started again or lost the connection.
+- A public server that restarts stays in the server list.
+- Signing out a device also stops its open friends connection.
+- Dedicated servers: files of buses that were never sent completely are removed, at most 2000 buses wait for approval,
+  the log notes a player's own teleports once in 10 minutes, and a tool on the server's own machine still reads the
+  status and the admin API when the web port is full.
+- **Applying graphics settings no longer keeps video memory** (Windows, Vulkan): each *Apply now* held 25 MB more at
+  1360x768 and 51 MB at 1920x1080 until the game was closed. An apply that changes nothing in the renderer is now
+  done at once, without a loading picture.
+- **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
+  go or let your bus by.
+- **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
+  eight seconds.
+- **The AI traffic sees walls and buildings with *Collisions with objects* off**: it drove and backed up into them.
+- **Cars no longer stand nose to nose where a road narrows**: where a planter or an island leaves room for one car
+  only, two AI cars drove in from both sides and blocked the road. The one that comes second now waits before it.
+- **Fireworks in the sky**: on New Year's Eve and the other days a map's fireworks go off, the rockets and their
+  coloured bursts are drawn. They were only heard.
+- **Cars let the other players' buses out too**: in a shared session a car now stops for another player's bus that
+  indicates to leave its stop, as it does for yours.
+- **No short freeze when the game sets the ticket machine on a bus you took later**: on a bus from the depot or a
+  company, one you changed to or took over during the game, the picture stood still for about a fifth of a second
+  each time the game typed the line and destination, at the start and at every terminus. It no longer does.
 - **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
   whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
   picture now darkens only a little.
@@ -1080,6 +1160,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Phone: the Headlights button is lit with the low beam on**, and the High beam button shows whether it is on.
 - **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
   the old one, with the new trip's stops and times on it. It now says that it is reading.
+- **The game starts again by itself after the graphics driver gave up**, as it was meant to: when the driver
+  reset the card in the middle of a frame, the game often crashed instead, before the drive was saved
+  ("Error in Device::poll: Validation Error").
 - **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
   the 3D picture of the bus is prepared, that picture is drawn with OpenGL, and left out if it happens again. Your
   graphics settings stay as they are; choosing another *Graphics API* or a new version tries again, and the launcher
@@ -1175,6 +1258,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
   turning lane at the last moment, and a car behind another that joins from the side follows it instead of
   braking for the junction again and again.
+- **A dedicated server needs less memory as its players drive on**: with every new piece of the map it read all
+  the others again and laid out their roads and obstacles anew beside the old ones, which ran servers with little
+  memory out of it. New pieces are now added to what is there, a few at a time, so a big town's roads and stops
+  are ready much sooner around the players too.
+- **A dedicated server lets go of the bus files it has sent**: up to 512 MB of them stayed in its memory until
+  it was stopped, long after the players had them. As in a game that hosts, they now go after two minutes.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a

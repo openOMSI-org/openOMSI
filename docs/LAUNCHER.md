@@ -399,12 +399,13 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 ## Graphics settings
 
-**Settings → Graphics**, first column. What each mode and option looks like is explained in
-[Graphics](GRAPHICS.md).
+**Settings → Graphics** opens with a short page; **Advanced graphics** below it shows every option
+under its topic, and **Simple** leads back. The launcher remembers which of the two you used. What
+each mode and option looks like is explained in [Graphics](GRAPHICS.md).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Graphics (`graphics`) | Vanilla (as OMSI 2), Vanilla+, Enhanced | Vanilla+ |
+| Graphics style (`graphics`) | Vanilla (as OMSI 2), Vanilla+, Enhanced | Vanilla+ |
 | Real-Time Ray Tracing (`ray_tracing`) | Enhanced: traced sun shadows (when Sun shadows is on), occlusion, reflections; next start | off |
 | Ray-traced global illumination (`rt_gi`) | experimental, with Real-Time Ray Tracing: light bounced between surfaces | off |
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
@@ -452,11 +453,14 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Cats and dogs (`street_pets`) | some people walk a dog on a lead, and cats sit and stroll by the houses and run off when somebody comes near | on, off on a phone |
 | Birds in the sky (`bird_flocks`) | flocks of birds high over you by day: wild geese in autumn and spring, swifts in summer, rooks the whole year | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
+| Fireworks (`fireworks`) | the rockets and bursts of a map's festive nights: Automatic, All, Fewer sparks, Off; the bangs stay | Automatic (All in Enhanced on a computer, Fewer sparks otherwise) |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
+| Misted windows (`window_mist`) | mist on the inside of the bus's panes in cold, wet weather; the heating and the defroster clear it. Off: the glass always stays clear | on |
 | Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
 | Moving tree shadows (`moving_tree_shadows`) | with *Windy trees*, the trees' shadows sway too | off |
 | Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |
+| Fallen leaves (`fallen_leaves`) | in autumn, leaves lie under the trees and along the kerbs; a change shows in the parts of the map loaded after it | on, off on a phone |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
 | Road dirt on the vehicles (`procedural_dirt`) | Enhanced: road dirt where it lands, washed by rain; off: the bus's own dirt as in OMSI 2 | on |
 
@@ -480,6 +484,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Setting | What it does | Default |
 | --- | --- | --- |
 | View distance (`view_distance`) | how far tiles stay loaded, 300 to 2500 m; tiles load as OMSI 2's neighbouring tiles, a square around you: 9 tiles at 300 m, 25 at 600 and 900 m, 49 at 1200 m, 81 at 1500 m, 169 at 2000 m, 225 at 2500 m (a free camera or LAN players elsewhere add nine each, and more only up to 64 tiles in all, 100, 196 and 256 above 1200 m; with the tiles left behind up to 81, 121, 225 and 289, the farthest going first), fewer while the game runs under 20 fps or the card is nearly full | 1200 m |
+| Tiles loaded before the start (`start_tiles`) | how many tiles the loading screen waits for: 49, 81, 169 or 225, never more than the view distance covers. Off: 25, and the rest while you drive. A nearly full graphics card ends the wait at 25 | Off |
 | Force minimum loading (`force_minimum_loading`) | on: only the tile you are on and its eight neighbours stay loaded (9 tiles), whatever the view distance says, never adapting up; the least memory and loading work possible | off |
 | Object distance (`max_obj_dist`) | Automatic, 300 to 3000 m | Automatic |
 | Small objects (`min_obj_size`) | All, Normal, Fewer, Few | Normal |
@@ -918,6 +923,7 @@ menus.
 | `milezero` | the MileZero radio card over the navigator | off |
 | `milezero_volume` | how loud the MileZero stream plays, 0 to 1 | 0.8 |
 | `pax_no_ticket` | the fare is paid without a ticket | off |
+| `pax_conductor` | passengers board through all open doors and fares are collected automatically inside the cabin | off |
 | `pax_late_tolerance_min` | minutes late before boarders complain; 0 off; a map's `[pax_late_tolerance_min]` overrides it | 5 |
 | `pax_free_drive` | stops fill in free drive: `auto`, `on`, `off` | `auto` |
 | `pax_board_when_stopped` | people walk to the bus only once it stands with a door open | off |

@@ -37,7 +37,7 @@ window.__TAURI__ = {core: {invoke: async (cmd, args) => {
   if (cmd === 'nvidia_dlss_status') return {supported: false};
   if (cmd !== 'call') throw new Error('Wrong desktop routing: ' + cmd);
   if (args.cmd === 'translations') return fetch('/dictionary.json').then(r => r.json());
-  if (args.cmd === 'graphics_presets') return [];
+  if (args.cmd === 'graphics_presets' || args.cmd === 'graphics_levels') return [];
   if (args.cmd === 'graphics_profiles') return {...profiles};
   if (args.cmd === 'settings_patch') return {...window.settings, ...args.args.patch};
   return {};
@@ -51,6 +51,7 @@ window.settings = fixture.settings;
 S.settings = fixture.settings; S.boot = {...fixture, platform: 'windows'}; S.config = fixture.config;
 localStorage.setItem('settings-tab', 'graphics');
 localStorage.setItem('settings-section-graphics', 'profiles');
+localStorage.setItem('settings-graphics-view', 'advanced');
 render(html\`<\$\{SettingsPage\} />\`, document.querySelector('#app'));
 window.ready = true;
 </script></body></html>`.replaceAll('\\`', '`').replaceAll('\\$\\{', '${');

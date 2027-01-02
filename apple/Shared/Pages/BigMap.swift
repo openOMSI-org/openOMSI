@@ -212,7 +212,7 @@ private struct Roadbook: View {
             .frame(width: 44, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    if isDepotRun(x) { Text("Depot run").font(.inter(12.5)).foregroundStyle(Theme.muted) } else { LineBadge(line: x.line) }
+                    if isDepotRun(x) { Text("Depot run").font(.inter(12.5)).foregroundStyle(Theme.muted) } else if !x.shown.isEmpty { LineBadge(line: x.line) }
                     if x.km > 0 { Text(verbatim: String(format: "%.1f km", x.km)).font(.inter(12)).foregroundStyle(Theme.muted) }
                 }
                 Text(verbatim: "\(x.from) → \(x.terminus)").font(.inter(13)).lineLimit(2).multilineTextAlignment(.leading)

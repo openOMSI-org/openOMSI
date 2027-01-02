@@ -124,10 +124,10 @@ pub(crate) fn set_weather(app: &mut App, c: &op::WeatherChange) -> Result<(), St
                 w.precip[1] = (r.clamp(0.0, 1.0) * 255.0).round();
             }
             if let Some(v) = c.snow_cover {
-                w.snow = v;
+                w.set_snow(v);
             }
             if let Some(v) = c.snow_on_road {
-                w.snow_on_road = v;
+                w.set_snow_on_road(v);
             }
         });
     }
@@ -296,7 +296,7 @@ fn params(app: &App, s: &op::Sound) -> omsi_audio::VoiceParams {
         gain: s.volume,
         pitch: s.pitch,
         looping: s.looping,
-        position: at.map(|p| p.as_vec3()),
+        position: at.map(omsi_audio::place::near),
         range: s.range,
         ..Default::default()
     }
@@ -337,16 +337,13 @@ pub(crate) fn follow_sounds(app: &mut App) {
     let Some(a) = app.sound.audio.as_ref() else {
         return;
     };
-    let bus = app
-        .player
-        .as_ref()
-        .map(|p| (p.vehicle.position + glam::DVec3::Z * 1.5).as_vec3());
+    let bus = (app.player.as_ref()).map(|p| omsi_audio::place::near(p.vehicle.position));
     app.integrations.plugin_voices.retain(|(id, on_bus)| {
         if !a.is_playing(*id) {
             return false;
         }
         if let (true, Some(at), Some((mut p, _))) = (*on_bus, bus, a.voice_state(*id)) {
-            p.position = Some(at);
+            (p.position, p.vehicle) = (Some(at + glam::Vec3::Z * 1.5), Some(at));
             a.set_params(*id, p);
         }
         true
