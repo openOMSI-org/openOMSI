@@ -471,7 +471,7 @@ impl LanWorld {
             if let (Some(local), Some(l)) = (up.ids.get(&pid), look) {
                 h.mirror_looks(*local, looks::local(l));
             }
-            up.files.insert(pid, (file, look));
+            up.describe(pid, (file, look));
         }
         for (id, at, f) in lan.take_world_up() {
             self.points.came_up(id, &f.points);
@@ -488,13 +488,9 @@ impl LanWorld {
                 _ => off,
             });
             for p in f.people {
-                up.tracks
-                    .entry(p.id)
-                    .or_insert_with(|| Track {
-                        samples: Vec::new(),
-                        heard: Instant::now(),
-                    })
-                    .push(f.host_ms as f64, p);
+                if let Some(track) = up.track_of(p.id) {
+                    track.push(f.host_ms as f64, p);
+                }
             }
             for (_, pid) in f.gone {
                 up.tracks.remove(&pid);
@@ -1646,6 +1642,7 @@ mod claims;
 mod context;
 mod lifecycle;
 mod looks;
+mod own_people;
 #[cfg(test)]
 use context::ai_context;
 pub(crate) use context::apply_ai_context;

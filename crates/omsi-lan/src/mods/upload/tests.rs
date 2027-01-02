@@ -1,6 +1,6 @@
 use super::super::Manifest;
 use super::*;
-use crate::mods::budget::{TRANSFER_MEMORY, kept_lists, transfers};
+use crate::mods::budget::{Budget, TRANSFER_MEMORY, kept_lists, transfers};
 use std::net::TcpListener;
 use std::sync::Arc;
 
@@ -875,10 +875,12 @@ fn a_request_refused_is_read_past_and_never_kept() {
     skip(&mut input, 10).unwrap();
     assert_eq!(input, b"NEXT");
     assert!(
-        read_body(&mut &b"abc"[..], 5).is_err(),
+        read_body(&mut &b"abc"[..], 5, &Budget::new(100)).is_err(),
         "bytes that never come"
     );
-    assert_eq!(read_body(&mut &b"abcdef"[..], 3).unwrap(), b"abc");
+    let budget = Budget::new(100);
+    let (body, _held) = read_body(&mut &b"abcdef"[..], 3, &budget).unwrap().unwrap();
+    assert_eq!(body, b"abc");
 }
 
 #[test]

@@ -37,6 +37,7 @@ mod keywords;
 pub mod lang;
 mod listings;
 mod mods;
+mod named_elsewhere;
 pub mod number;
 pub mod overrides;
 pub mod panic_guard;
@@ -63,6 +64,7 @@ pub use mods::{
     all_mod_dirs, is_in_mod_root, is_mod_root, is_structured_mod_dir, mark_mod_root, mod_dirs,
     mod_dirs_in, mod_roots, mount_mod_dirs, mount_mod_dirs_with, roots_for,
 };
+pub use named_elsewhere::name_from_elsewhere;
 pub use number::{add_seconds, parse_f32, parse_f64, parse_i32, parse_i64};
 pub use vfs::{add_content_zip, mount_zip};
 use walk::{pop_within, resolve_existing};

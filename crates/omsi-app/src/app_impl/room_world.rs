@@ -88,6 +88,7 @@ impl App {
                     &start_centers(&self.args, &camera, Some(&world)),
                     distance,
                     self.settings.force_minimum_loading,
+                    tiles::start_neighbours(self.settings.start_tiles),
                     crate::release_free_memory,
                 ));
                 self.world = Some(world);

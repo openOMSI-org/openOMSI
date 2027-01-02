@@ -865,7 +865,11 @@ impl TrailerPart {
 
     /// World transform of the part's body (f32, for sound positions).
     pub fn world_transform(&self) -> Mat4 {
-        Mat4::from_translation(self.position.as_vec3()) * self.body_rotation()
+        self.transform_from(DVec3::ZERO)
+    }
+
+    pub fn transform_from(&self, origin: DVec3) -> Mat4 {
+        Mat4::from_translation((self.position - origin).as_vec3()) * self.body_rotation()
     }
 
     /// One of the part's own `.bus` cameras fixed to its body: (eye, yaw, pitch, roll), as

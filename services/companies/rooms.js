@@ -49,7 +49,7 @@ export class Rooms {
       return { host: true };
     }
     if (what === "tell") {
-      if (!is(code, /^[\w .:+/=-]{4,600}$/) || !is(session, /^\w{1,40}$/)) throw new Refused(400, "This order cannot be read");
+      if (!is(code, /^[\w-]{4,600}$/) || !is(session, /^\w{1,40}$/)) throw new Refused(400, "This order cannot be read");
       // (a room that changed hands goes on as the same one; any other stays beside it, unknown here)
       const ours = !room || (room.host === by && !room.code) || room.session === session || (!!room.session && room.session === after);
       if (!ours || (!room && open.length >= MAX_ROOMS)) return { known: false };

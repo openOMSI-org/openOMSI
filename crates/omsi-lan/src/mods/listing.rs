@@ -168,6 +168,23 @@ impl Listing {
     }
 }
 
+/// One spelling for each place: a name `find_in_roots` leaves out (`x:`, `...`) would make the
+/// same folder a new one each time it is named.
+pub(super) fn norm(p: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for c in omsi_cfg::windows_components(p) {
+        if c.trim() == ".." {
+            parts.pop();
+            continue;
+        }
+        let c = c.trim_start().trim_end_matches(['.', ' ']);
+        if !c.is_empty() {
+            parts.push(c);
+        }
+    }
+    parts.join("/")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

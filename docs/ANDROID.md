@@ -290,7 +290,7 @@ The launcher is the desktop launcher's page (`launcher/ui`, phone layout in `js/
 
 Every release (started by hand from main) builds the APK in GitHub Actions (the `android` job of `.github/workflows/release.yml`). It is attached as `openOMSI-<version>-android-arm64.apk` and as `openOMSI-android.apk`.
 
-Set the repository secret `ANDROID_KEYSTORE_B64` (`base64 < android/debug.keystore`). Then every release is signed with the same key and installs over the previous one.
+Set the secret `ANDROID_KEYSTORE_B64` (`base64 < android/debug.keystore`) in the environments `signing` (only `main`) and `play-store`. Then every release is signed with the same key and installs over the previous one. A repository secret of the same name, with another key, signs the pull requests' test builds.
 
 ### Google Play
 

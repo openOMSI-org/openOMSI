@@ -74,6 +74,8 @@ export default {
       const pool = env.POOL.get(env.POOL.idFromName("openomsi"));
       const source = sourceKey(request.headers.get("CF-Connecting-IP") || "");
       if (path === "/v1/open") {
+        // (the game sends no Origin, a browser always does: a web page would open its visitor's tunnels)
+        if (request.headers.has("Origin")) return json({ error: "not from a web page" }, 403);
         const r = await pool.open(source);
         return json(r.body, r.status);
       }

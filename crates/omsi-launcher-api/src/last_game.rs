@@ -168,7 +168,10 @@ fn findings(
         let off = fix("disable_plugins", json!(true), "Disable plugins");
         add("warn", PLUGIN, line, off, &[]);
     }
-    if let Some(line) = last(&|l| l.contains("] memory: ") && l.contains(" MB left")) {
+    if let Some(line) = last(&|l| {
+        (l.contains("] memory: ") && l.contains(" MB left"))
+            || l.starts_with("memory allocation of ")
+    }) {
         add("warn", MEMORY, line, None, &[]);
     }
     if let Some(line) = last(&|l| l.contains("graphics: the driver copies only")) {
@@ -357,6 +360,7 @@ mod tests {
                 "[t WARN g] memory: 400 MB of 8000 MB left, the game holds 5000 MB",
                 MEMORY,
             ),
+            ("memory allocation of 1966080 bytes failed", MEMORY),
             (
                 "[t WARN g] graphics: the driver copies only 252 MB/s towards the card",
                 SLOW_DRIVER,

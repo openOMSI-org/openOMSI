@@ -242,8 +242,9 @@ impl Offscreen<'_> {
         let (reverb_time, reverb_mix) = self.world.reverb_at(cam.position);
         omsi_audio::soundset::set_master_volume(self.settings.volume);
         omsi_audio::packs::set_sound_maxcount(self.settings.sound_maxcount);
+        omsi_audio::place::hear_from(cam.position);
         a.set_listener(omsi_audio::Listener {
-            position: cam.position.as_vec3(),
+            position: omsi_audio::place::near(cam.position),
             forward: cam.forward(),
             right: cam.right(),
             master: self.settings.volume.clamp(0.0, 1.0),
@@ -254,6 +255,7 @@ impl Offscreen<'_> {
             acoustics: self.settings.audio_acoustics,
             echo: rec.soundscape.echo,
             walls: rec.soundscape.walls,
+            vehicle: None,
             open: if inside {
                 self.player
                     .as_ref()
