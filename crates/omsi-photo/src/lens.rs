@@ -43,7 +43,7 @@ pub fn aperture_point(u: f32, v: f32, blades: u32) -> (f32, f32) {
     if a == 0.0 && b == 0.0 {
         return (0.0, 0.0);
     }
-    let (r, phi) = if a.abs() > b.abs() {
+    let (mut r, mut phi) = if a.abs() > b.abs() {
         (a, std::f32::consts::FRAC_PI_4 * (b / a))
     } else {
         (
@@ -51,12 +51,16 @@ pub fn aperture_point(u: f32, v: f32, blades: u32) -> (f32, f32) {
             std::f32::consts::FRAC_PI_2 - std::f32::consts::FRAC_PI_4 * (a / b),
         )
     };
-    let mut r = r;
     if blades >= 5 {
-        // the polygon's edge at this angle, as a share of its corners' radius
-        let seg = std::f32::consts::TAU / blades as f32;
-        let a = (phi + std::f32::consts::FRAC_PI_2).rem_euclid(seg) - seg * 0.5;
-        r *= (seg * 0.5).cos() / a.cos();
+        if r < 0.0 {
+            (r, phi) = (-r, phi + std::f32::consts::PI);
+        }
+        // each sector of the disc onto the triangle of its edge, equal areas staying equal
+        let half = std::f32::consts::PI / blades as f32;
+        let from = (phi + std::f32::consts::FRAC_PI_2).rem_euclid(2.0 * half) - half;
+        let to = (from / half * half.tan()).atan();
+        r *= half.cos() / to.cos();
+        phi += to - from;
     }
     (r * phi.cos(), r * phi.sin())
 }
@@ -233,6 +237,26 @@ mod tests {
             })
             .fold(0.0f32, f32::max);
         assert!(edge > 0.97, "{edge}");
+    }
+
+    #[test]
+    fn the_aperture_points_fill_the_polygon_evenly() {
+        const N: u32 = 20_000;
+        for blades in [5, 6, 8] {
+            let half = std::f32::consts::PI / blades as f32;
+            let mut near_corners = 0;
+            for i in 0..N {
+                let (x, y) = aperture_point(halton(i, 2), halton(i, 3), blades);
+                // the angle from the middle of the nearest edge (a corner points down)
+                let a = (y.atan2(x) + std::f32::consts::FRAC_PI_2).rem_euclid(2.0 * half) - half;
+                let edge = x.hypot(y) * a.cos() / half.cos();
+                assert!(edge < 1.0 + 1e-4, "{blades}: {x} {y}");
+                near_corners += (a.abs() > half * 0.5) as u32;
+            }
+            let share = near_corners as f32 / N as f32;
+            let area = 1.0 - (half * 0.5).tan() / half.tan();
+            assert!((share - area).abs() < 0.005, "{blades}: {share} {area}");
+        }
     }
 
     #[test]
