@@ -87,16 +87,29 @@ fn ai_scripts_receive_pedals_before_both_frame_variants() {
 #[test]
 fn a_headlight_flash_by_day_leaves_the_saloon_dark() {
     // (as the stock `lights.osc` does it)
-    let mut v = crate::timetable_run::tests::script_test_vehicle(
-        "{frame_ai}\n(L.L.AI_Light) 0 > (S.L.saloon)\n(L.L.AI_Light) 1.5 > (S.L.high)\n{end}\n",
-        "AI_Light\nsaloon\nhigh\n",
+    let lamp = |v: &mut VehicleInstance, name: &str| {
+        let ty = Arc::get_mut(&mut v.ty).unwrap();
+        ty.model.interior_lights.push(omsi_model::InteriorLight {
+            variable: name.into(),
+            ..Default::default()
+        });
+    };
+    let make = crate::timetable_run::tests::script_test_vehicle;
+    let mut v = make(
+        "{frame_ai}\n(L.L.AI_Light) 0 > (S.L.saloon) (S.L.rear)\n\
+         (L.L.AI_Light) 1.5 > (S.L.high)\n{end}\n",
+        "AI_Light\nsaloon\nrear\nhigh\n",
         "",
     );
-    let ty = Arc::get_mut(&mut v.ty).unwrap();
-    ty.model.interior_lights.push(omsi_model::InteriorLight {
-        variable: "saloon".into(),
-        ..Default::default()
-    });
+    lamp(&mut v, "saloon");
+    // (a rear section that shows the front's variables, and one with scripts of its own)
+    let mut rear = make("", "", "");
+    lamp(&mut rear, "rear");
+    v.attach_trailer_ex(rear.ty.clone(), false);
+    let osc = "{frame}\n(L.L.AI_Light) 0 > (S.L.aft)\n{end}\n";
+    let mut aft = make(osc, "AI_Light\naft\n", "");
+    lamp(&mut aft, "aft");
+    v.attach_trailer_ex(aft.ty.clone(), false);
     let mut seen = |lights, high_beam| {
         let frame = AiFrame {
             lights,
@@ -105,12 +118,14 @@ fn a_headlight_flash_by_day_leaves_the_saloon_dark() {
         };
         v.update_ai(0.02, &frame);
         v.update_ai(0.02, &frame);
-        (v.var("saloon").unwrap(), v.var("high").unwrap())
+        let aft = v.trailers[1].run_var("aft").unwrap();
+        let saloon = [v.var("saloon").unwrap(), v.var("rear").unwrap(), aft];
+        (saloon, v.var("high").unwrap())
     };
-    assert_eq!(seen(false, false), (0.0, 0.0));
-    assert_eq!(seen(false, true), (0.0, 1.0));
-    assert_eq!(seen(true, true), (1.0, 1.0));
-    assert_eq!(seen(true, false), (1.0, 0.0));
+    assert_eq!(seen(false, false), ([0.0; 3], 0.0));
+    assert_eq!(seen(false, true), ([0.0; 3], 1.0));
+    assert_eq!(seen(true, true), ([1.0; 3], 1.0));
+    assert_eq!(seen(true, false), ([1.0; 3], 0.0));
 }
 
 /// A shadow blob at the model's z = 0 is laid onto the plane through the wheels: 15 cm

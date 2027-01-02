@@ -33,15 +33,21 @@ fn vs_dashboard(in: VsIn) -> DashboardVary {
     let nw = (m * vec4<f32>(in.normal, 0.0)).xyz;
     let n = safe_normal(nw);
     out.clip = scene_clip(e, vec4<f32>(wp, 1.0), nw);
-    let lamps = point_lights(wp, n, select(1.0, 0.0, material.params.y > 0.2 && material.params.y < 0.3));
+    let map_lit = pr.y > 1.5 && camera.sun_color.w > 0.0 && classic_picture();
+    var map_ambient = vec3<f32>(0.0);
+    if (map_lit) {
+        map_ambient = vehicle_map_light(pr.y) * camera.sun_color.w;
+    }
+    let no_lamps = map_lit || (material.params.y > 0.2 && material.params.y < 0.3);
+    let lamps = point_lights(wp, n, select(1.0, 0.0, no_lamps));
     let high = vertex_specular(wp, n);
     let third = vec3<f32>(1.0 / 3.0);
     let day = camera.sun_color.rgb * camera.sun_dir.w * max(dot(n, camera.sun_dir.xyz), 0.0)
         + camera.sky_color.rgb * (0.5 + 0.5 * n.z);
-    out.light = vec4<f32>(material.color.rgb * (day + lamps) + material.ambient.rgb * camera.ambient.xyz,
+    out.light = vec4<f32>(material.color.rgb * (day + lamps) + material.ambient.rgb * (camera.ambient.xyz + map_ambient),
         dot(high[0] + high[1], third));
     out.own = vec4<f32>(material.emissive.rgb + material.color.rgb * interior_lamps(wp, n, pr2.z),
-        clamp(dot(lamps + camera.sun_color.rgb, third), 0.0, 1.0));
+        clamp(dot(lamps + map_ambient + camera.sun_color.rgb, third), 0.0, 1.0));
     out.uv_env = vec4<f32>(in.uv + pr.zw, 0.5, 0.5);
     if (material.params2.y > 0.0) {
         out.uv_env = vec4<f32>(out.uv_env.xy, sphere_map_uv(wp, n, camera.cam_pos.xyz));

@@ -1069,12 +1069,14 @@ fn thinned_probes_keep_the_border_and_one_in_each_square() {
     let mut points = vec![
         DVec2::new(0.0, 5.0),
         DVec2::new(0.0, 5.01),
+        DVec2::new(299.99999999, 5.0),
+        DVec2::new(299.99999999, 5.01),
         DVec2::new(7.03, 7.03),
         DVec2::new(7.04, 7.04),
         DVec2::new(7.13, 7.04),
     ];
     sampling::thin(&mut points, 0.06);
-    assert_eq!(points.len(), 4);
+    assert_eq!(points.len(), 6);
     assert!(!points.contains(&DVec2::new(7.04, 7.04)));
 }
 

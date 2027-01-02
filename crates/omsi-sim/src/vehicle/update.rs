@@ -619,7 +619,8 @@ impl VehicleInstance {
         crate::timetable_run::apply_pending_destination(self);
         let supply = self.supply_before_scripts();
         // (stock scripts light the saloon at any `AI_Light` but 0: not for a flash by day)
-        let saloon = if ai.high_beam && !ai.lights {
+        self.day_flash = ai.high_beam && !ai.lights;
+        let saloon = if self.day_flash {
             self.saloon_lamps()
         } else {
             Vec::new()

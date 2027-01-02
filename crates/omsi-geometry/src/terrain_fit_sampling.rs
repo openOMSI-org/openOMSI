@@ -60,9 +60,10 @@ pub(super) fn runs(edges: Vec<([DVec3; 2], f64)>) -> Vec<([DVec3; 2], f64)> {
 pub(super) fn thin(points: &mut Vec<DVec2>, spacing: f64) {
     let side = super::super::tile_size();
     let mut taken = HashSet::new();
-    points.retain(|p| {
+    points.retain(|&p| {
+        let p = super::super::terrain_constraints::snap(p);
         let border = p.x <= 0.0 || p.y <= 0.0 || p.x >= side || p.y >= side;
-        border || taken.insert((*p / spacing).floor().as_i64vec2())
+        border || taken.insert((p / spacing).floor().as_i64vec2())
     });
 }
 

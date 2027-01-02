@@ -410,8 +410,7 @@ pub(crate) struct LampShadow {
     /// door: its map looks along this direction (unit) over `fov`, not down.
     pub(crate) aim: Option<Vec3>,
     pub(crate) own: Option<passes::VehicleBox>,
-    /// The lamps of another vehicle: the parts of a vehicle the lamps stand in cast
-    /// nothing into the map.
+    /// A vehicle's headlamps: its parts that they stand in cast nothing into the map.
     pub(crate) hosts: bool,
     /// How near its map's depth begins (m): a street lamp's head and a saloon lamp's fixture,
     /// which the light sits in, are no shade for it.
@@ -466,6 +465,14 @@ impl LampShadow {
             cabin: None,
             index: 0,
         }
+    }
+
+    /// Whether these are headlamps that stand in the part (a sphere) of the vehicle at `place`:
+    /// the player's know their own vehicle, a bus beside it shades them.
+    pub(crate) fn stands_in(&self, place: Vec3, centre: Vec3, radius: f32) -> bool {
+        self.hosts
+            && self.own.is_none_or(|v| v.is_at(place))
+            && (centre - self.position).length() < radius + 0.4
     }
 
     /// A sphere (centre, radius) that holds the reach of all of `lamps`; `None` for none.

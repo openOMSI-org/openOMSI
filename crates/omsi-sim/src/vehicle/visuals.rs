@@ -22,9 +22,13 @@ impl VehicleInstance {
             .fold(0.0, f32::max)
     }
 
-    /// The variables of the `[interiorlight]`s and what they hold now.
+    /// The variables of the `[interiorlight]`s, those of the coupled parts that show this
+    /// vehicle's variables too, and what they hold now.
     pub(super) fn saloon_lamps(&self) -> Vec<(omsi_script::VarId, f32)> {
-        (self.ty.model.interior_lights.iter())
+        let parts = self.trailers.iter().filter(|t| t.own_run().is_none());
+        std::iter::once(&self.ty)
+            .chain(parts.map(|t| &t.ty))
+            .flat_map(|ty| &ty.model.interior_lights)
             .filter_map(|l| self.ty.program.var(&l.variable))
             .map(|id| (id, self.state.vars[id as usize]))
             .collect()
