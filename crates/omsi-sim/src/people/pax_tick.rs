@@ -22,6 +22,13 @@ fn corner_before_door(p: &Pax, bn: &BusNow) -> Option<DVec2> {
         .then(|| DVec2::new(p.clamp_x, bn.centre.y + at.y.signum() * (bn.half.y + 0.5)))
 }
 
+/// The first place on the way of somebody changing to a stop across the road.
+fn round_their_bus(p: &Pax, target: DVec3, buses: &[BusNow]) -> Option<DVec2> {
+    let changing = p.st == 1 && p.inside.is_none() && p.transfer_from.is_some();
+    (changing && p.task == Task::WalkingToBusstop)
+        .then(|| way_round(p.pos.truncate(), target.truncate(), buses))?
+}
+
 impl PeopleSim {
     /// The world position and heading of a passenger.
     pub fn pax_world(
@@ -404,10 +411,7 @@ impl PeopleSim {
         let corner = bn_t
             .filter(|_| p0.clamp && target_bus)
             .and_then(|bn| corner_before_door(&p0, bn));
-        let changing = p0.st == 1 && p0.inside.is_none() && p0.transfer_from.is_some();
-        let round = (changing && !target_bus && p0.task == Task::WalkingToBusstop)
-            .then(|| way_round(p0.pos.truncate(), target.truncate(), buses))
-            .flatten();
+        let round = round_their_bus(&p0, target, buses).filter(|_| !target_bus);
         if let Some(at) = corner.or(round) {
             (target.x, target.y) = at.into();
         } else if p0.clamp && target_bus {
