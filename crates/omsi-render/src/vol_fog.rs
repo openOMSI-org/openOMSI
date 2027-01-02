@@ -591,7 +591,7 @@ pub(crate) fn ground_haze(lighting: &Lighting) -> f32 {
         .clamp(-1.0, 1.0)
         .asin()
         .to_degrees();
-    let low_sun = (-((alt - 3.0) / 10.0).powi(2)).exp();
+    let low_sun = (-((alt - 3.0) / 6.0).powi(2)).exp();
     let day = crate::atmosphere::smoothstep(-10.0, -2.0, alt);
     let wind = lighting.wind.truncate().length();
     let swept = 1.0 / (1.0 + wind / 5.0);
