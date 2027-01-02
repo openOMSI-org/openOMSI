@@ -1421,18 +1421,25 @@ fn a_large_display_is_built_at_load_and_in_an_update() {
 
 #[test]
 fn a_page_that_copies_too_much_is_stopped_once() {
-    let html = "<body><p id=n>0</p><script>var n = 0, t;
-        window.omsi.update = function (d) {
-            document.getElementById('n').textContent = ++n;
-            var s = 'x'.repeat(1000).repeat(4000);
-            while (true) t = s;
-        };</script></body>";
-    let mut r = EngineRenderer::new(16, 16, html);
-    for i in 0..5 {
-        r.set_vars(&[("a".into(), i as f32)], &[]);
+    for script in [
+        "while (true) t = s;",
+        "for (var i = 0; i < 90; i++) t = t = t = t = t = t = t = t = t = t = s;",
+    ] {
+        let html = format!(
+            "<body><p id=n>0</p><script>var n = 0, t;
+            window.omsi.update = function (d) {{
+                document.getElementById('n').textContent = ++n;
+                var s = 'x'.repeat(1000).repeat(1000); s = s + s; s = s + s;
+                {script}
+            }};</script></body>"
+        );
+        let mut r = EngineRenderer::new(16, 16, &html);
+        for i in 0..5 {
+            r.set_vars(&[("a".into(), i as f32)], &[]);
+        }
+        assert!(r.js.full, "{script}");
+        assert_eq!(r.text_of("n").as_deref(), Some("1"), "{script}");
     }
-    assert!(r.js.full);
-    assert_eq!(r.text_of("n").as_deref(), Some("1"));
 }
 
 #[test]

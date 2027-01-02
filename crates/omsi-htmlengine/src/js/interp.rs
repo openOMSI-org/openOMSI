@@ -479,6 +479,10 @@ impl Interp {
             }
             Expr::Assign(op, target, rhs) => {
                 let mut v = self.eval(rhs, env)?;
+                // (a sum is a new text, counted once)
+                if op == "=" && !matches!(rhs.as_ref(), Expr::Bin(o, ..) if o == "+") {
+                    self.charge_copy(&v)?;
+                }
                 match target.as_ref() {
                     Expr::Ident(n) => {
                         if op != "=" {
@@ -502,7 +506,6 @@ impl Interp {
                     }
                     _ => return Err("invalid assignment".into()),
                 }
-                // (counted above, or as the right side)
                 return Ok(v);
             }
             Expr::Call(callee, args) => {
