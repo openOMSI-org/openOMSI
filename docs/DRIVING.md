@@ -302,6 +302,8 @@ OMSI and only the wheel button turns the view. Each view keeps its own direction
 - For the first second the wheel and pedals ease towards the cursor.
 - While the mouse steers, the cursor is held and a cross shows where it steers. The full lock is
   reached past the window's edges.
+- While the bus moves, a left click works no switch, so an accidental one opens no door (in OMSI the
+  switches never answer while the mouse steers). In a standing bus they can be clicked.
 
 The settings for it are in **Settings → Driving** (see
 [Launcher and settings](LAUNCHER.md#driving-settings)): sensitivity, pedal strength, smoothing, whether

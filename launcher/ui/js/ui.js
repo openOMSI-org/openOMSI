@@ -159,7 +159,7 @@ export function Toggle({ checked, onChange, label, help, disabled }) {
 
 export function Segmented({ value, options, onChange, full }) {
   return html`<div class=${'segmented' + (full ? ' full' : '')}>
-    ${options.map(([v, l]) => html`<button class=${v === value ? 'on' : ''} onClick=${() => onChange(v)}>${t(l)}</button>`)}
+    ${options.map(([v, l]) => html`<button class=${v === value ? 'on' : ''} aria-pressed=${v === value} onClick=${() => onChange(v)}>${t(l)}</button>`)}
   </div>`;
 }
 

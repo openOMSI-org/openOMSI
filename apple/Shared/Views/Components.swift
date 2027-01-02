@@ -422,6 +422,7 @@ struct Segmented: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.padPlain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(3)

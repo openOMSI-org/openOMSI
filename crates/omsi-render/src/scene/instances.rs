@@ -116,6 +116,7 @@ impl Renderer {
             uploaded_entries: 0,
             cpu_models: Vec::new(),
             cpu_params: Vec::new(),
+            lit_revision: 0,
             last_grid: Vec::new(),
             grid_scratch: Vec::new(),
             grid_filled: Vec::new(),

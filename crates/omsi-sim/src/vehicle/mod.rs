@@ -333,6 +333,8 @@ pub struct VehicleInstance {
     /// The train is driven from a cab turned round in it: `train_me_reverse` of every car
     /// is as seen from that end.
     pub(super) turned: bool,
+    /// An AI vehicle flashes its headlights with its lights off.
+    pub(super) day_flash: bool,
     /// The train is on the rails under the player: each of its cars rocks on its own springs
     /// (see `sway`).
     pub rail_sway: bool,

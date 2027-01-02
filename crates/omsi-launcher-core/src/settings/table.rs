@@ -661,6 +661,8 @@ pub(super) static SETTINGS: &[Setting] = &[
         !cfg!(any(target_os = "android", target_os = "ios")),
     ),
     switch("bench_log", false),
+    switch("developer_mode", false),
+    one_of("settings_view", "simple", &["advanced"]),
     switch("rear_door_boarding", false),
     switch("lan_player_teleport", false),
     switch("pax_stand_near_stop", false),

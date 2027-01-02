@@ -23,7 +23,7 @@ You can also go on with the table below.
 | Problem | What to do |
 | --- | --- |
 | *OMSI 2 was not found* | open **Setup**, press **Browse…** beside *OMSI 2 folder*, choose the folder with `Omsi.exe`, `maps` and `Vehicles`, press **Save**. When it is not saved, the message says what the folder lacks |
-| The game closes after a few seconds, or *the graphics device was lost* | update the graphics driver from NVIDIA, AMD or Intel (not the one Windows installs). On Windows try another **Settings → Graphics → Advanced graphics → Graphics API** |
+| The game closes after a few seconds, or *the graphics device was lost* | update the graphics driver from NVIDIA, AMD or Intel (not the one Windows installs). On Windows try another **Settings → Advanced → Graphics → Graphics API** |
 | An older graphics card | the game falls back to another graphics API by itself; the same setting chooses one by hand (see [Graphics](GRAPHICS.md#graphics-api)) |
 | Stuck at a bridge or an invisible wall on a mod map | **Esc → Options →** *Collisions with objects* off (also in **Settings → Gameplay**) |
 | Keys do not do what you set | the **Controls** page says which driving keys preset is in use (Settings → Driving → *Driving keys*) |
@@ -48,7 +48,7 @@ The options that cost most are Real-Time Ray Tracing, *Every light* shadows, 8x 
 long view and object distances, *Every frame* mirrors, and rain and puddles on a weak card. The
 launcher marks them **Heavy**.
 
-**Video memory** (Settings → Graphics → Advanced graphics) is how much of the graphics card the game may use in all.
+**Video memory** (Settings → Advanced → Graphics) is how much of the graphics card the game may use in all.
 *Automatic* is nine tenths of the card. Big maps stay within it through compressed textures and
 tiles that free everything when they unload.
 
@@ -111,7 +111,7 @@ the game can be played while the launcher is fixed. Started on its own, the laun
 failure to the game program, which asks the same.
 
 After a crash the launcher may offer **Use DirectX 12** (Windows) to draw with DirectX 12 from the
-next start; **Settings → Graphics → Advanced graphics → Graphics API** changes it back.
+next start; **Settings → Advanced → Graphics → Graphics API** changes it back.
 
 ## Linux and Steam Deck
 

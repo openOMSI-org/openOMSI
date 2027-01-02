@@ -1,7 +1,9 @@
 //! Reusable grouping and search logic for settings interfaces.
 
+pub mod essential;
 pub mod menu;
 pub mod navigation;
+pub mod report;
 pub mod row;
 
 /// A finger's screen too small for the desktop's layout: a phone, not a tablet. `size` is in
@@ -183,6 +185,8 @@ pub fn option_sections(
                 ("ui_scale", "Interface size"),
                 ("tooltips", "Hints and notifications"),
                 ("chat", "Multiplayer interface"),
+                ("developer_mode", "Developer tools"),
+                ("reset", "Settings"),
             ],
         ),
         "VR" => ("Navigator placement", &[("vr_nav_opacity", "Appearance")]),

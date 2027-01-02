@@ -157,6 +157,7 @@ fn a_list_shows_its_lines_or_says_why_it_is_empty() {
 #[test]
 fn a_line_leads_to_the_next_list() {
     let mut app = app();
+    let interface = tab_of(&app, ListKind::Options(0), "Interface");
     let s = |t: &str| t.to_string();
     for (kind, action, next) in [
         (ListKind::Controls, "keyboard", Some(ListKind::Keyboard(0))),
@@ -168,7 +169,7 @@ fn a_line_leads_to_the_next_list() {
         (ListKind::Keyboard(1), "key_events", Some(ListKind::Events)),
         (ListKind::Options(0), "notes_page", Some(ListKind::Notes)),
         (ListKind::Notes, "notes_view", Some(ListKind::Notes)),
-        (ListKind::Notes, "back", Some(ListKind::Options(7))),
+        (ListKind::Notes, "back", Some(ListKind::Options(interface))),
         (ListKind::Keyboard(1), "back", Some(ListKind::Controls)),
         (ListKind::Events, "back", Some(ListKind::Keyboard(0))),
         (
