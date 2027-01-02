@@ -28,6 +28,8 @@ enum Before {
     Wall,
     /// Somebody behind the wall, in a bus drawn in model order.
     Aboard,
+    /// A shining part of a bus drawn in model order, as large as a window.
+    Rails,
 }
 
 /// From the seat of a bus: a wall of the body, an instrument with a fine pattern 1 m ahead
@@ -81,6 +83,13 @@ fn cab(r: &Renderer, before: Before) -> Scene {
             part(DVec3::X * 0.2, 0.5, 1.6, false, [0.7, 0.4, 0.5, 1.0]);
             r.set_ordered(&mut scene, 0, true);
             r.set_ordered(&mut scene, 1, true);
+        }
+        Before::Rails => {
+            part(bus, 2.5, 0.8, false, [0.8, 0.7, 0.1, 1.0]);
+            (0..3).for_each(|i| r.set_ordered(&mut scene, i, true));
+            let rails = &mut scene.materials[2];
+            rails.uniform.params2[1] = 0.2;
+            rails.plain = crate::frame_plan::plain_looks(&rails.uniform);
         }
     }
     scene
@@ -149,6 +158,14 @@ fn the_instruments_stay_sharp_in_a_scaled_picture() {
 
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn shining_rails_stay_before_the_wall_behind_them() {
+    let [whole, sharp] = [false, true].map(|driver| picture(0.35, Before::Rails, driver));
+    let shade = difference(&sharp, &whole);
+    assert!(shade < 1.0, "the wall is drawn over them: {shade}");
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn nobody_aboard_shows_through_the_bus_from_a_camera_flown_out_of_it() {
     let from_outside = |driver_view| picture_from(-6.0, 0.5, Before::Aboard, driver_view);
     assert!(from_outside(true) == from_outside(false));
@@ -194,6 +211,57 @@ fn the_cab_looks_the_same_without_the_code_of_lights_it_lacks() {
     let (full, simple) = (draw(false), draw(true));
     let most = full.iter().zip(&simple).map(|(a, b)| a.abs_diff(*b)).max();
     assert!(most <= Some(1), "{most:?}");
+}
+
+/// At night the cab takes the light map at the bus's place, as the rest of the bus does (#5870).
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn the_cab_is_as_bright_as_the_light_map_at_night() {
+    let draw = |driver_view: bool| {
+        let mut r = renderer(0.35);
+        let mut scene = cab(&r, Before::Nothing);
+        (0..2).for_each(|i| r.set_roof(&mut scene, i, Some(3.0)));
+        let map = Arc::new(omsi_texture::Image {
+            width: 1,
+            height: 1,
+            rgba: vec![200, 160, 120, 255],
+            has_alpha: false,
+        });
+        for slot in 0..LM_ATLAS_TILES * LM_ATLAS_TILES {
+            let tile = (slot % LM_ATLAS_TILES, slot / LM_ATLAS_TILES);
+            r.set_light_map_tile(tile, Some(&map));
+        }
+        r.set_light_map_place(-750.0, -750.0, 1500.0);
+        let lighting = Lighting {
+            inside: Some((DVec3::ZERO, 0.0, [3.0, 8.0, 3.0, 0.0, 0.0, 0.0])),
+            driver_view,
+            classic: true,
+            sun_intensity: 0.0,
+            ambient: Vec3::ZERO,
+            secondary: Vec3::ZERO,
+            night: 1.0,
+            ..Lighting::default()
+        };
+        let camera = Camera {
+            position: DVec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 60.0,
+            near: 0.05,
+            far: 200.0,
+        };
+        r.render_to_image(&mut scene, SIZE.0, SIZE.1, &camera, &lighting)
+            .unwrap()
+    };
+    let (small, sharp) = (draw(false), draw(true));
+    let brightest = sharp.chunks(4).map(|p| p[0]).max();
+    assert!(brightest > Some(100), "dark: {brightest:?}");
+    // (a pixel of the wall, beside the instrument)
+    let wall = (SIZE.1 / 2 * SIZE.0 + SIZE.0 / 10) as usize * 4;
+    for (a, b) in small[wall..wall + 3].iter().zip(&sharp[wall..]) {
+        assert!(a.abs_diff(*b) <= 2, "another shade: {a} and {b}");
+    }
 }
 
 #[test]

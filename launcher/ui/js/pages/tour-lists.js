@@ -5,8 +5,9 @@
 import { S, set, remember, remembered } from '../store.js';
 import { tourId, curLine, curTour } from '../data.js';
 
-/** A trip without passengers (to or from the depot): its line is empty or it says so. */
-export const depotRun = (x) => !x.line?.trim() || /betriebsfahrt|leerfahrt|dienstfahrt|not in service|out of service|hors service|zjazd do zajezdni/i.test(x.terminus || '');
+/** A trip without passengers (to or from the depot): it says so, or it has no line and calls at
+ *  two stops at most. */
+export const depotRun = (x) => (!x.line?.trim() && !(x.calls > 2)) || /betriebsfahrt|leerfahrt|dienstfahrt|not in service|out of service|hors service|zjazd do zajezdni/i.test(x.terminus || '');
 
 /** The trip a start at `now` (seconds) takes: the one under way or the next. */
 export function tripAt(tour, now) {
@@ -29,8 +30,8 @@ export const tripOfLine = (line) => (line?.shows ? (trip) => shownBy(trip) === l
 export function shownLines(lines) {
   const found = new Map();
   for (const l of lines) for (const tour of l.tours) for (const trip of tour.trips) {
-    if (depotRun(trip)) continue;
     const name = shownBy(trip);
+    if (!name || depotRun(trip)) continue;
     let e = found.get(name);
     if (!e) found.set(name, (e = { name, shows: name, termini: [], tours: [], of: new Map(), longest: -1 }));
     if (!e.of.has(tour)) {

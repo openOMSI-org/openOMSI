@@ -1664,6 +1664,7 @@ mod standing;
 mod surface_grip;
 mod towing;
 mod walls;
+mod wheel_step;
 
 /// A tyre that leaves the ground or is put down anew starts without a lagging contact patch.
 #[test]

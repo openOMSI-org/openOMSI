@@ -26,7 +26,7 @@ adhesion of its wheels, which Omsi.exe leaves out: `rail::dynamics::step_origina
 | Part of the physics | OMSI 2 model (off) | Realistic model (on) | Shared |
 |---|---|---|---|
 | Lateral tyre force | `hold_across`: two states, *holding* (the body follows its wheels; a tyre may pass up to 8x its grip for the moment a quick steering input takes) and *sliding* (each tyre at most mu x load until every tyre's side speed is under 0.1 m/s) | `slip_across`: stretched-string patch, cornering stiffness of a measured city-bus tyre by its load, a twin pair's 1.91 times one tyre's, the steer axle's in series with the steering's give (0.064° per kN), relaxation 0.9 radii, friction ellipse | - |
-| A sliding (locked / spinning) wheel | full mu N along and, separately, up to mu N across (no ellipse); the wheel's turning takes mu N along | Coulomb friction against the slide, along and across together, mu N in all (`tyre::sliding`); the wheel's turning takes the same force along (`Contact::sliding_pull`) | wheel spin, locking and regrip (`advance_spin`) |
+| A sliding (locked / spinning) wheel | full mu N along and, separately, up to mu N across (no ellipse); the wheel's turning takes mu N along. It lets go, slides and grips again by Omsi.exe's law, one step a tick of 1/60 s (`rigid::wheel_step`) | Coulomb friction against the slide, along and across together, mu N in all (`tyre::sliding`); the wheel's turning takes the same force along (`Contact::sliding_pull`), its spin, locking and regrip in every substep (`advance_spin`) | - |
 | Longitudinal force, standing hold | - | - | drive from `M_Wheel`, brakes from `Axle_Brakeforce_*`, static hold shared by brake capacity |
 | Grip by weather | OMSI's friction for each tyre (`omsi_tyre_mu`): the ground's moisture, the water standing in the puddles, the temperature and the rain | road grip from `StreetCond` and temperature (`road_grip_for`), times the surface's factor (`realism::grip_scale`) | - |
 | Grip by surface (`Axle_SurfaceID`) | OMSI's, per tyre, with the texture's `[moisture]` and `[puddles]` | by surface | - |
@@ -44,10 +44,9 @@ grip - leaves OMSI 2's model's result unchanged to the bit (a test brakes the sa
 on wet cobbles in a gale and on asphalt in still air, with the grip held). The surface under a tyre
 the OMSI 2 model reads too, for OMSI's grip on it, once the vehicle hands the body the weather
 (`RigidBody::ground`). The two
-models share the wheels' spin and locking (`advance_spin`, unchanged since the first public
-release), the drive and brake forces, the struts and the steering geometry; the lateral tyre
-force, rolling-resistance scaling, air, roughness, surface grip and the drive torques' pitch are
-each the model's own.
+models share the drive and brake forces, the struts and the steering geometry; how a wheel lets go
+of the road, slides and grips again, the lateral tyre force, rolling-resistance scaling, air,
+roughness, surface grip and the drive torques' pitch are each the model's own.
 
 A `.bus` file read again keeps the model, the weather's grip and the tag-axle override.
 
@@ -105,6 +104,7 @@ shared; an axle that would otherwise need to pull on the body is left unloaded.
 | OMSI 2 model: the body's own grip (coupled parts, trailers) | OMSI's for the surface byte 0x30 with no puddle | B |
 | OMSI 2 model: puddle depth under the tyre | none measured (-3, OMSI's "none") | E: OMSI also reads a puddle under the tyre (100 x depth over 0.2 is 0.65; ice in one 0.125 to 0.05) that openOMSI's physics does not model |
 | Realistic model: grip, dry / wet / snow / black ice | 0.85 / 0.60 / 0.30 at StreetCond 2 / 0.12 below -2.5 degC | E (truck tyre textbook values) |
+| OMSI 2 model: the wheels' step | 1/60 s, the simulation's tick, as the scripts run | E: a choice, for the scripts' clock: they set the brake force and read the wheels once a tick. Omsi.exe steps its wheels once a picture, however long that is (the pitch and roll damping below takes 1/30 s for it). As a check, not the reason: the stock NL202's anti-lock brakes cut in 14 times a stop with it, 16 times in the recording of item 6, 26 times with 1/30 s |
 | Holding / sliding switch, 8x reach, 0.1 m/s return | as in `hold_across` | B |
 | Pitch and roll damping, sin(x)/x per 1/30 s frame | x = 1.5 sqrt(springs / mass) frame | B |
 | Realistic model: one tyre's cornering stiffness | 88.7 kN/rad at 10 kN, 158.7 at 20, 201.9 at 30 | M (a 12R22.5; `tyre_cornering_stiffness`) |
@@ -135,7 +135,7 @@ original, and the comparison that settles it is against OMSI 2.2.032 driving the
 
 ## Defects found and fixed here
 
-Measured on the test bus of `rigid::tests` (12 t, two axles, SD202-like data), 60 fps unless said.
+Measured on the test bus of `rigid::tests` (10.2 t, two axles, SD202-like data), 60 fps unless said.
 
 1. **A snow-covered road was black ice (both models).** Snow with no water on it reads
    `StreetCond` 1.0, as a soaked road does, and below -2.5 degC the grip took it for a frozen
@@ -179,24 +179,53 @@ Measured on the test bus of `rigid::tests` (12 t, two axles, SD202-like data), 6
    and 49 °/s before, 29 and 27 °/s now. The spin itself stays: a locked rear axle on ice has no
    hold across. The bend of item 2 now peaks at 0.53–1.23 times the steering's yaw (no ABS 1.04,
    1.22, 0.99, 0.53 dry to ice); straight-line stopping is unchanged, and so is OMSI 2's model.
+6. **OMSI 2's model: a wheel at the limit of its grip did not behave as in OMSI 2.** Omsi.exe steps
+   its wheels once a picture; here they stepped with the body, every 4 ms. A wheel that lets go
+   still turns as fast as the road ran a step ago, so for one step it pushes the braked bus on and
+   drops well under the road's speed. In a step of 4 ms that is hardly anything, and the stock
+   buses' anti-lock brakes, which answer a wheel 10 rpm too slow, mostly stayed silent. Now the
+   wheels step once a tick (1/60 s) by Omsi.exe's law: with the load of the step before, since it
+   reckons that after its wheels; the slide held against the one kept from the step before, not
+   against one worked out anew; and no margin above mu N. A wheel that comes down again passes
+   nothing on until its next step, as there. Held against four straight full stops of the stock
+   NL202 recorded in OMSI 2 (from 23 to 30 km/h, pictures of 22 to 45 ms):
+
+   | mean of the four | OMSI 2 | before | now | the same law at the recorded picture |
+   |---|---|---|---|---|
+   | slowing | 5.5 m/s² | 6.3 m/s² | 6.0 m/s² | 5.4 m/s² |
+   | times a wheel fell 10 rpm behind | 16 | 6 | 14 | 17 |
+
+   So the law is Omsi.exe's, and at sixty ticks a second it brakes about 0.5 m/s² harder than OMSI 2
+   did at 22 to 45 pictures; how OMSI 2 brakes at sixty was not recorded. One stop alone is no finer
+   a measure than about 0.4 m/s². Two more stops were braked in a bend and are not in the table: 4.4
+   and 4.4 m/s² in OMSI 2, where the same law gave 5.1 and 5.0 on the straight.
+
+   Not as in OMSI 2, on purpose: below 0.15 m/s a tyre still holds like static friction and only a
+   drive stronger than its brake makes it let go, so that a braked bus comes to rest; Omsi.exe has
+   its standing state of the whole vehicle for that. What such a tyre passes on is cut at mu N in
+   every substep: uncut, its whole brake kept a bus sliding off on ice at a crawl. The driven
+   wheels of a part that follows (a vehicle with two or more parts behind it) keep stepping with
+   the body. And a wheel that stands under a rolling bus asks for what the slope pushes its own
+   section with; Omsi.exe counts the pull of the section behind in there too, which here comes
+   after the wheels.
 
 ## Frame rate in OMSI 2's model
 
-The body runs substeps of the same length (4.2 ms) at 30, 60, 120 and 144 fps, and the result
-does not depend on the frame rate. Measured, braking 22 kN per wheel into a 40 km/h bend:
+The body runs substeps of the same length (4.2 ms) at 30, 60, 120 and 144 fps and its wheels step
+sixty times a second at any of them, so the result hardly depends on the frame rate: a stop just
+above the grip comes out up to 4 % shorter at 144, where the substeps do not divide the wheels'
+step. The game itself runs sixty ticks a second whatever it draws. Measured, braking 22 kN per wheel into a 40 km/h bend:
 
 | Turned while braking, brake pulsed every 0.1 s | dry | wet | snow | ice |
 |---|---|---|---|---|
-| 30 / 60 / 120 fps (deg) | 36.5 / 36.5 / 36.6 | 41.5 / 41.2 / 41.1 | 38.1 / 38.1 / 38.0 | 52.1 / 52.1 / 52.0 |
+| 30 / 60 / 120 fps (deg) | 36.2 / 36.2 / 36.1 | 40.5 / 40.4 / 40.4 | 39.0 / 39.0 / 39.0 | 52.0 / 52.0 / 52.0 |
 
-With the brake held on a wet road it turns 26.0 deg at 30, 60 and 144 fps alike.
+With the brake held on a wet road it turns 26.1, 26.1 and 25.9 deg at 30, 60 and 144 fps.
 
 The 3 deg that 30 fps differed by on a wet road in the first measurements came from the test's
 own brake pulse: 50 ms on and off is one frame or two at 30 fps, so the bus was braked in another
 rhythm than at 60. An ABS script that switches per frame does the same in OMSI 2, whose scripts
-also run once a frame. How often the holding state is seen changing at the end of a frame grows
-with the frame rate on a dry road (23, 27, 33 changes): a change and back within one 33 ms frame
-is not seen at 30 fps; the body's motion is the same.
+also run once a frame.
 
 ## Known, not changed here
 
@@ -233,7 +262,8 @@ is not seen at 30 fps; the body's motion is the same.
 
 ## What still needs checking against OMSI 2.2.032
 
-No original installation was available for this work, so nothing here claims parity. Each item is
+But for the full stops of the NL202 (item 6 of the defects above) nothing here was held against an
+original installation, so nothing claims parity. Each item is
 the same bus, map spot, weather and inputs in OMSI 2.2.032 and in openOMSI with the setting off:
 
 * MAN SD200, SD202, NL202 and NG272 (articulated), plus a two-axle, a three-axle and an articulated

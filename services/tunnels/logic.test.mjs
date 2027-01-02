@@ -1,7 +1,8 @@
 // node --test services/tunnels
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Tunnels, GRACE_MS, MAX_OPEN, MAX_PER_SOURCE, OPENS_PER_HOUR, SWEEP_MS, MAX_PAGE, probe, readCapped } from "./logic.js";
+import { bound } from "../serverlist/runtime.mjs";
+import { Tunnels, GRACE_MS, MAX_OPEN, MAX_PER_NETWORK, MAX_PER_SOURCE, OPENS_PER_HOUR, SWEEP_MS, MAX_PAGE, probe, readCapped } from "./logic.js";
 
 // (others run meanwhile, as during a real wait)
 const tick = () => new Promise(setImmediate);
@@ -175,4 +176,22 @@ test("a body over the limit is not read to its end", async () => {
   assert.equal(await readCapped(new Request("http://x", { method: "POST", body: "é".repeat(512) }), 1024), "é".repeat(512));
   assert.equal(await readCapped(new Request("http://x", { method: "POST", body: "é".repeat(513) }), 1024), null);
   assert.equal(await readCapped({ body: null }, 1024), "");
+});
+
+test("one IPv6 /48 opens at most its number of tunnels, and another network still gets one", async () => {
+  const { t } = setup();
+  for (let i = 0; i < MAX_PER_NETWORK; i++) assert.equal((await t.open(`2001:db8:1:${i.toString(16)}::/64`, 0)).status, 200);
+  assert.equal((await t.open("2001:db8:1:ff::/64", 0)).status, 429);
+  assert.equal((await t.open("2001:db8:2:0::/64", 0)).status, 200);
+  assert.equal((await t.open("8.8.8.8", 0)).status, 200);
+});
+
+test("a tunnel is opened for the game, not for a web page", async () => {
+  const { default: worker } = await import("./worker.js");
+  let opened = 0;
+  const env = { POOL: bound({ open: async () => (opened++, { status: 200, body: {} }) }) };
+  const open = async (headers) => (await worker.fetch(new Request("https://x/v1/open", { method: "POST", body: "{}", headers }), env)).status;
+  assert.equal(await open({ Origin: "https://page.example" }), 403);
+  assert.equal(opened, 0);
+  assert.equal(await open({ "Content-Type": "application/json" }), 200);
 });

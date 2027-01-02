@@ -60,7 +60,7 @@ The **Field of view** slider (launcher: **Settings → Camera**; game: **Esc →
 
 ## HUD on centre screen
 
-**HUD on centre screen** (launcher and **Esc → Options → Display and memory**) is on by default. It keeps the HUD, navigator, menus and information on the centre panel. Switch it off to spread them over the whole window.
+**HUD on centre screen** (launcher and, in the **Advanced** view, **Esc → Options → Display and memory**) is on by default. It keeps the HUD, navigator, menus and information on the centre panel. Switch it off to spread them over the whole window.
 
 ## Performance
 

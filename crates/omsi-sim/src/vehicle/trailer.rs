@@ -865,7 +865,11 @@ impl TrailerPart {
 
     /// World transform of the part's body (f32, for sound positions).
     pub fn world_transform(&self) -> Mat4 {
-        Mat4::from_translation(self.position.as_vec3()) * self.body_rotation()
+        self.transform_from(DVec3::ZERO)
+    }
+
+    pub fn transform_from(&self, origin: DVec3) -> Mat4 {
+        Mat4::from_translation((self.position - origin).as_vec3()) * self.body_rotation()
     }
 
     /// One of the part's own `.bus` cameras fixed to its body: (eye, yaw, pitch, roll), as
@@ -1373,7 +1377,17 @@ impl TrailerPart {
         let place = self.place_in_train();
         let probe = main.height_probe_at(self.position, self.body_rotation());
         match self.run.as_deref_mut() {
-            Some(run) => run.frame(main, place, probe, &mut self.script_textures),
+            Some(run) => {
+                let saloon = if main.day_flash {
+                    run.saloon_lamps(&self.ty)
+                } else {
+                    Vec::new()
+                };
+                run.frame(main, place, probe, &mut self.script_textures);
+                for (id, v) in saloon {
+                    run.state.vars[id as usize] = v;
+                }
+            }
             None if self.runs_itself => {
                 if !self.ty.def.script_share {
                     self.script_textures = self

@@ -260,6 +260,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "bench_log", "Benchmark recording", "While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder"),
         switch_row(app, "sim_thread", "Simulation on its own thread", "The AI traffic, the people and the scenery scripts run beside the drawing, on another processor core (the AI cars one frame later); from the next start"),
         pick("view_distance", "View distance", "How far you can see. Farther costs memory and frame rate; from the next start of the game"),
+        pick("start_tiles", "Tiles loaded before the start", "How many map tiles are loaded before the drive starts: the loading screen takes longer, and the scenery is there from the first moment. Never more than the view distance covers. Off: 25 tiles, and the rest while you drive. From the next start"),
         pick("max_obj_dist", "Object distance", later),
         pick("min_obj_size", "Small objects", later),
         pick("object_complexity", "Object complexity", "Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start"),
@@ -429,6 +430,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         Some(button("Remote cockpit", "Open", &app.remote_description(), "remote_panel")),
         Some(button("Stream overlay", "Open", crate::game_panels::overlay_panel::DESCRIPTION, "overlay_panel")).filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
         switch_row(app, "streamer_mode", "Streamer mode", "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host").filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
+        switch_row(app, "developer_mode", "Developer mode", "For makers of buses, maps and mods: the game shows its version in the corner of the picture, and the developer tools are in its menu, under Interface"),
+        Some(button("Developer tools", "Open", "", "devtools")).filter(|_| s.hud_look.developer && !app.vr_active()),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
     ]
         .into_iter()
@@ -582,7 +585,7 @@ fn graphics_level_rows(
         .iter()
         .map(|l| level_row(l, file))
         .collect();
-    let mut rows: Vec<(String, String)> = [
+    let rows: Vec<(String, String)> = [
         "fullscreen",
         "sel fullscreen_resolution",
         "sel resolution",
@@ -610,12 +613,6 @@ fn graphics_level_rows(
     })
     .cloned()
     .collect();
-    rows.push(button(
-        ADVANCED_GRAPHICS,
-        "Open",
-        "Every single setting, for fine tuning",
-        "graphics_advanced",
-    ));
     rows
 }
 
@@ -713,7 +710,7 @@ pub(super) const ADVANCED_GRAPHICS: &str = "Advanced graphics";
 /// The pages of the settings window `kind` (empty ones left out) and the one shown.
 pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)> {
     let (pages, tab) = match kind {
-        ListKind::Options(t) => (options_pages(app), *t),
+        ListKind::Options(t) => (settings_view::pages(app, settings_view::simple()), *t),
         ListKind::Vehicle(t) => (vehicle_pages(app), *t),
         ListKind::World(t) => (world_pages(app), *t),
         ListKind::Controls => (vec![("Controls", items(app, kind))], 0),

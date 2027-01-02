@@ -143,6 +143,7 @@ private struct BusThumb: View {
                     Text(verbatim: store.bus?.name ?? String(localized: store.snapshot.loading_content ? "Reading the buses…" : "No bus is installed.")).font(.inter(15, .semibold)).lineLimit(1)
                     if store.noServerBus {
                         Text("The server offers none of the vehicles installed here").font(.inter(12)).foregroundStyle(Theme.danger).lineLimit(2)
+                        MissingServerBuses()
                     } else {
                         Text(verbatim: store.bus?.manufacturer ?? "").font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1)
                     }
@@ -212,7 +213,7 @@ private struct Roadbook: View {
             .frame(width: 44, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    if isDepotRun(x) { Text("Depot run").font(.inter(12.5)).foregroundStyle(Theme.muted) } else { LineBadge(line: x.line) }
+                    if isDepotRun(x) { Text("Depot run").font(.inter(12.5)).foregroundStyle(Theme.muted) } else if !x.shown.isEmpty { LineBadge(line: x.line) }
                     if x.km > 0 { Text(verbatim: String(format: "%.1f km", x.km)).font(.inter(12)).foregroundStyle(Theme.muted) }
                 }
                 Text(verbatim: "\(x.from) → \(x.terminus)").font(.inter(13)).lineLimit(2).multilineTextAlignment(.leading)

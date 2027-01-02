@@ -141,7 +141,9 @@ impl LanSession {
         };
         let parts: Vec<&str> = text.split('|').collect();
         match (parts[0], self.role) {
-            ("DISCOVER", Role::Host) if addrs::is_local_peer(from) => {
+            ("DISCOVER", Role::Host)
+                if addrs::is_local_peer(from) && self.secure.get_mut().may_be_found(from) =>
+            {
                 let msg = format!(
                     "HERE|{PROTOCOL}|{}|{}|{}|{}",
                     self.my_name,
@@ -151,7 +153,10 @@ impl LanSession {
                 );
                 self.send(msg.as_bytes(), from);
             }
-            ("HELLO", Role::Host) => self.on_hello(&parts, from),
+            ("HELLO", Role::Host) => {
+                self.free_reused_socket(&parts, from, gone);
+                self.on_hello(&parts, from)
+            }
             // Ignore unexpected addresses: they must not impersonate a host or
             // end an in-progress join by injecting a fabricated welcome.
             ("WELCOME", Role::Client) if self.accepts_host_source(from) => {
@@ -331,6 +336,7 @@ impl LanSession {
                 ) else {
                     return;
                 };
+                let name = admission::speaker(id, name);
                 if !text.is_empty() {
                     log::info!("LAN chat <{name}> {text}");
                     self.events.push(LanEvent::Chat {

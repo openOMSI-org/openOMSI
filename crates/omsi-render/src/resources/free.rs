@@ -91,6 +91,7 @@ impl Renderer {
     /// Release a texture (a material still using it keeps it alive until it is freed too).
     pub fn free_texture(&self, scene: &mut Scene, id: TextureId) {
         scene.snow_textures.remove(&id);
+        (self.history.mirror_bundles.borrow_mut()).retain(|m| m.0 != id);
         // (its PBR maps go with it: the slot is taken by another texture next)
         if let Some(m) = scene.pbr_maps.remove(&id) {
             for t in [m.normal, m.orm].into_iter().flatten() {

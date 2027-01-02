@@ -212,3 +212,31 @@ test("a ticket gives the badge to its own Steam account only", async () => {
   await f.owned(a.id, ANA);
   assert.equal(f.view(a.id, offline).me.owns, true);
 });
+
+test("Steam is asked about the fields read here and no others", async () => {
+  const more = reply();
+  more.append("openid.claimed.id", `https://steamcommunity.com/openid/id/${BEN}`);
+  more.append("openid.identity\0", "x");
+  let asked;
+  const steam = async (_, init) => { asked = [...init.body.keys()]; return new Response("is_valid:true\n"); };
+  assert.equal(await steamIdOf(more, BACK, NOW, steam), ANA);
+  assert.deepEqual(asked.sort(), [...reply().keys()].sort());
+  const less = reply();
+  less.delete("openid.sig");
+  assert.equal(await steamIdOf(less, BACK, NOW, () => assert.fail("asked Steam")), null);
+});
+
+test("a message that changes nothing concerns only its sender", async () => {
+  const f = new Friends(sql());
+  const a = await join(f, ANA, "Ana"), b = await join(f, BEN, "Ben");
+  const act = (who, what, more) => f.act(who.id, { do: what, ...more }, NOW);
+  assert.deepEqual(act(a, "remove", { id: b.id }), [a.id]);
+  assert.deepEqual(act(a, "ask", { code: b.code }), [a.id, b.id]);
+  assert.deepEqual(act(a, "ask", { code: b.code }), [a.id]);
+  assert.deepEqual(act(b, "block", { id: a.id }), [b.id, a.id]);
+  assert.deepEqual(act(b, "block", { id: a.id }), [b.id]);
+  assert.deepEqual(act(a, "remove", { id: b.id }), [a.id]);
+  assert.deepEqual(act(b, "remove", { id: a.id }), [b.id, a.id]);
+  assert.equal(await f.owned(a.id, ANA), true);
+  assert.equal(await f.owned(a.id, ANA), false);
+});

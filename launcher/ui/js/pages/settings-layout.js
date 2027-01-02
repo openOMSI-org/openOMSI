@@ -1,3 +1,5 @@
+import { same } from './settings-values.js';
+
 const groups = {
   graphics: [
     ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps min_fps graphics_api sim_thread auto_lighten software_cursor colour_grade colour_saturation colour_contrast tone_mapping'],
@@ -5,7 +7,7 @@ const groups = {
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
     ['weather', 'Weather & effects', 'clouds enhanced_sky sun_glow cloud_quality cloud_shadows rain_quality tyre_dust cold_breath driving_motion_blur* vehicle_smoke fireworks window_frost window_mist windshield_imperfections windy_trees moving_tree_shadows stars_twinkle detailed_trees fallen_leaves road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
-    ['resources', 'World & memory', '#World_&_memory view_distance force_minimum_loading max_obj_dist min_obj_size object_complexity video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
+    ['resources', 'World & memory', '#World_&_memory view_distance start_tiles force_minimum_loading max_obj_dist min_obj_size object_complexity video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
     ['profiles', 'Profiles', '#Profiles @profiles'],
   ],
   driving: [
@@ -42,26 +44,56 @@ const groups = {
     ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit stream_overlay streamer_mode presence @crash_reports hardware_id @mod_sharing player_collisions lan_player_teleport'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
-    ['support', 'Support & reset', '#Reset #Support @reset @support'],
+    ['support', 'Support & reset', '#Reset #Support @reset @support developer_mode'],
   ],
 };
 
-/** The short Graphics page, as the game's: settings by their key and the levels (`graphics_levels`)
- * by `level:<id>`, in three blocks. Everything else is under Advanced graphics. */
+/** The simple Graphics page, as the game's (`GRAPHICS` in essential.rs): settings by their key, and
+ * levels (`graphics_levels`) by `level:<id>`. */
 export const SIMPLE_GRAPHICS = [
   ['Quality and presets', '@preset graphics'],
   ['Screen and output', 'fullscreen fullscreen_resolution resolution vsync max_fps brightness'],
-  ['Scene detail', 'msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality render_scale level:shadows level:lighting puddles level:textures level:trees level:scenery view_distance level:mirrors'],
+  ['Scene detail', 'upscaler @nvidia_dlss_install upscale_quality fsr_quality level:shadows view_distance'],
 ].map(([label, keys]) => ({ label, keys: keys.split(' ') }));
 
+/** The topic of the advanced view that has every level. */
+export const LEVELS = { id: 'levels', label: 'Scene detail' };
+
+export const withLevels = (tab, groups, levels) => (tab?.id === 'graphics' && levels?.length ? [...groups.slice(0, 2), LEVELS, ...groups.slice(2)] : groups);
+
+export const levelEntries = (tab, levels) => levels.map((level) => levelEntry(tab, LEVELS, level));
+
+const levelEntry = (tab, group, level) => ({ tab, group, row: { type: 'level', ...level }, id: `${tab.id}:level:${level.id}`, key: `simple:level:${level.id}` });
+
+/** The settings of the simple view on the other pages. The game has the same list (`ESSENTIAL` in essential.rs). */
+const ESSENTIAL = 'drive_keys mouse_sens auto_clutch auto_shift wheel_range wheel_lock ff_enabled pad_type touch_door_mode touch_camera_mode seat_y seat_z look_sens head_movement steer_look hands_in_cab mirror_hud driver_character head_tracking head_tracking_source triple_screen triple_layout vr vr_scale volume vol_own_bus vol_ai vol_passengers vol_announce vol_radio ambient audio_headphones voice_enabled voice_mode voice_input_device boarding exact_fare pax_density ai_unsched_factor maintenance autosave collision_vehicles collision_objects realistic_damage use_real_time use_real_date metar_sync language units time_format colour_vision ui_scale info_bar navigator notes chat show_fps update_check developer_mode'.split(' ');
+const ESSENTIAL_ROWS = ['Change the keys', 'Set up a wheel or pedals', 'Field of view', 'Reset the seat position', '@radio', '@theme', '@corner', '@crash_reports', '@version', '@reset', '@support'];
+const SIMPLE_KEYS = new Set(SIMPLE_GRAPHICS.flatMap((block) => block.keys));
+const SIMPLE_ROWS = new Set([...ESSENTIAL, ...ESSENTIAL_ROWS]);
+
+export const isAdvanced = (entry) => !(entry.tab.id === 'graphics' ? SIMPLE_KEYS : SIMPLE_ROWS).has(settingToken(entry.row));
+
+/** The entries of a tab in the simple view: one page, its groups as headings. */
+export function simpleEntries(tab, rows, levels) {
+  if (tab.id === 'graphics') return simpleGraphics(tab, rows, levels);
+  const kept = rows.filter((entry) => entry.tab === tab && isSettingControl(entry.row) && !isAdvanced(entry));
+  return kept.flatMap((entry, i) => entry.group === kept[i - 1]?.group ? [entry] : [{ ...entry, row: { type: 'section', title: entry.group.label }, id: 'section:' + entry.group.id, key: 'simple:' + entry.group.id }, entry]);
+}
+
+/** How many settings the simple view leaves out of a tab are not as they came. The graphics levels and presets say it themselves. */
+export function advancedChanged(tab, rows, settings, defaults) {
+  if (!defaults || tab.id === 'graphics') return 0;
+  return rows.filter((entry) => entry.tab === tab && isAdvanced(entry) && defaults[entry.row.key] != null && !same(settings[entry.row.key] ?? defaults[entry.row.key], defaults[entry.row.key])).length;
+}
+
 /** The entries of the short page: the schema's own rows, and a row for each level. */
-export function simpleGraphics(tab, rows, levels) {
+function simpleGraphics(tab, rows, levels) {
   return SIMPLE_GRAPHICS.flatMap(({ label, keys }) => {
     const group = { id: 'simple', label };
     const found = keys.flatMap((key) => {
       if (!key.startsWith('level:')) return rows.filter((entry) => entry.tab === tab && settingToken(entry.row) === key).map((entry) => ({ ...entry, key: 'simple:' + entry.key }));
       const level = levels.find((l) => 'level:' + l.id === key);
-      return level ? [{ tab, group, row: { type: 'level', ...level }, id: tab.id + ':' + key, key: 'simple:' + key }] : [];
+      return level ? [levelEntry(tab, group, level)] : [];
     });
     return found.length ? [{ tab, group, row: { type: 'section', title: label }, id: 'section:' + label, key: 'simple:' + label }, ...found] : [];
   });

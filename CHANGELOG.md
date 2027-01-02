@@ -8,6 +8,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Choose how much of the map is loaded before you start**: *Tiles loaded before the start*, under *World & memory*,
+  makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
+  around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly
+  full graphics card ends the wait.
+- **Simple and advanced settings**: the settings now open with the few that most players need, a page for each
+  topic, in the launcher and in the game. *Advanced* shows every single one, as before. The search always looks through
+  all of them and marks the advanced ones, and outside *Graphics* the launcher tells you when you have changed some that the
+  simple view does not show. Your settings stay as they are. Everyone starts in the simple view, including those who
+  had opened *Advanced graphics* in the launcher before: one click on *Advanced* brings it back, and it is remembered.
 - **Artificial intelligence, if you want it**: a language model can advise the AI drivers near your bus and write
   what your passengers say. They know where they are, the next stop and their own, whether the doors are open and
   whether you have just driven past the stop they asked for. They tell each other about their lives, worry when
@@ -19,9 +28,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Qwen 3.5, Ministral 3 or Gemma 4 after asking, and sets it up. The launcher tells about it once when it opens. It
   is off at first, and the game plays as before without it.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
-  screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
-  the mirrors, and every option there says in plain words what it does. Every single setting is still there under
-  *Advanced graphics*, and your settings stay as they are.
+  screen, the sun's shadows and the view distance. The *Advanced* view has one level (Off to Very high) for the shadows,
+  the lighting, the textures, the trees, the scenery and the mirrors, and every single option.
+- **Developer mode**, for makers of buses, maps and mods: *Settings → General → Support & reset* turns it on. The game
+  then shows *Dev* and its version, small, in the corner of the picture, and the developer tools are in its menu, under
+  *Interface*. They have a new page, *Map*: where you are, the object in front of you, missing files and script
+  errors, with a button that copies it all for a report. It is off by default.
 - **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
   settings turns them off; on phones they are off at first.
 - **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,
@@ -29,6 +41,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
   of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
   and flames are left alone.
+- **The first start in Enhanced is shorter in dry weather**: the game first compiles the shaders that dry weather needs,
+  and the others while you drive. Should rain or snow begin within about a minute of that very first start, the ground stays
+  dry until its shaders are there.
+- **No pause when a host's vehicles appear**: joining an online session, the cars' pictures are read beside the game, and
+  the cars come in a few at a time instead of all in one picture.
 - **Nights in Enhanced graphics draw faster**: the light of the lamps in mist and rain costs the graphics card less,
   and the road no longer works through headlights that point away from it. The picture stays the same.
 - **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
@@ -351,6 +368,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The Mac App Store launcher has the new look**: a *Home* page with the background photos, your duty and
   *Start the duty*, and in a large window a *Drive* page with the map behind everything. The iPad has
   them too, and the iPhone has the new colours.
+- **The menu of the launcher from the Mac App Store and on the iPad is the one of Windows and Linux**: the same icons
+  and spacing, and *Collapse the menu*, which keeps only the icons. The launcher remembers your choice.
 - **The launcher's map on iPhone, iPad and Mac shows the roads, the route and the stops**: it was
   black, with the starting points alone.
 - **Depot on Android**: *More → Depot* holds your own buses. On a tablet, *More → Timetable* opens the
@@ -1100,6 +1119,57 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI buses that flash their headlights by day keep their cabin lights off** (#5705).
+- **Vanilla: buses and cars under street lamps are lit as in OMSI 2**, by the light on the ground where they stand.
+  The side turned away from the lamp was nearly black, and tunnel lamps shone through the roof (#5870).
+- **The bus's own front no longer shades its headlights** in Enhanced on buses whose declared size is shorter than
+  their body, or that carry something in front of the bumper (#5708, #5731).
+- **Map tiles with very many bends get their ground cut to the roads like the others**: it gave up there and left the
+  ground as saved, over the road in places (#5812).
+- **Passengers changing to another line no longer walk through the bus they got off**: they take a stop they can reach
+  without it, or go on their way (#5895).
+- **An accidental left click while the mouse steers no longer works a switch**: in a moving bus the click is ignored,
+  as in OMSI 2. In a standing bus the switches can still be clicked (#5860).
+- **A dedicated server no longer fills its memory when a player asks for its mods**: a picture saved under an
+  object's name could make the server list the same folder again and again until the system ended it.
+- **Fewer crashes on Windows when the memory runs out**: the game now also watches the memory Windows still grants
+  (RAM and page file together). When little is left, far textures give way before the next request is refused.
+- **Joining a room on another map while you drive works**: the game closed with an error because its notes still
+  used pictures of the map before, and the bus you drove could not be loaded on the new map.
+- **Less graphics memory is kept after a change of map or bus**: what the mirrors had last shown held the
+  old map's or the old bus's models and textures on the graphics card.
+- **The picture on Android no longer stays frozen after a moment**: on some phones the system let the game's picture
+  go and refused the next one once, and the game never asked again.
+- **Some Bluetooth gamepads answer again on Windows**: Windows lists them twice and the entry the game used stayed
+  silent. After three presses of any button the game now takes the other entry (#5667).
+- **Nobody gets in through the windscreen**: when you stopped short of the people waiting, they walked straight to
+  the door through the front of the bus. They go round its corner now.
+- **Trips that carry passengers are no longer called *Depot run***: on maps that give their trips no line number,
+  the launcher took every trip for a run without passengers and a random duty never chose one.
+- AI cars and buses no longer tremble ahead of the bus when the frame rate is low or uneven (#5863).
+- **Sounds no longer flutter while you drive**: on Berlin-Spandau and other maps in world coordinates the horn, the stop
+  bell and everything else near you jumped to and fro, most of all with 3D sound on headphones (#5811).
+- Phones and small render scales: handrails and other shining parts are no longer hidden behind the door panels from the
+  driver's seat (#5834).
+- After you take over an AI bus its indicators, lights, wipers and doors follow your switches (#5830).
+- A bus of your depot chosen in *Place a vehicle* stands beside the one you drive instead of taking its place (#5822).
+- **Another player's bus is read once for all its paints**: many players in the same bus with different paints take
+  less memory and load sooner.
+- **Online play shares its places more fairly**: a slow upload no longer keeps other players' bus transfers waiting,
+  and connections that never join no longer fill a server's web port or the relay.
+- **Players from one address no longer take every loading place of a server**: at most six of the eight, and the next
+  ones wait and come in by themselves.
+- One player's displays no longer keep the other players' displays from showing.
+- A player's name can no longer look like the game's own lines in the chat.
+- A server's admin gives the password again after their game was started again or lost the connection.
+- A public server that restarts stays in the server list.
+- Signing out a device also stops its open friends connection.
+- Dedicated servers: files of buses that were never sent completely are removed, at most 2000 buses wait for approval,
+  the log notes a player's own teleports once in 10 minutes, and a tool on the server's own machine still reads the
+  status and the admin API when the web port is full.
+- **Applying graphics settings no longer keeps video memory** (Windows, Vulkan): each *Apply now* held 25 MB more at
+  1360x768 and 51 MB at 1920x1080 until the game was closed. An apply that changes nothing in the renderer is now
+  done at once, without a loading picture.
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
@@ -1236,6 +1306,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Shrubs and hedges no longer change as the bus passes them** with *Detailed trees* on: leaves came
   out of them from 22 m on, so each bush looked as if it were there twice.
 - **The broken glass on the road stays in sight as you zoom out** in the outside view: the road covered it.
+- **Braking at the limit of the grip closer to OMSI 2**: a wheel that loses its grip under the brake now
+  drops back by OMSI 2's own rule. So the NL202's anti-lock brakes cut in far more often, about as often
+  as in OMSI 2, and the NG272's, which hardly ever did, under hard braking too. The NL202 stops a little
+  later: from 40 km/h with a full brake on a dry road in 10.0 m instead of 9.5. Buses without anti-lock
+  brakes stop much as before.
 - **AI cars no longer jump back and forth for the guests of a multiplayer game**: the host told where a car was
   at its last simulation step under the time of the frame. It now tells where the car is at that time.
 - **Bicycles have their rider in a multiplayer game**: the guests saw them roll by with nobody on them, and the

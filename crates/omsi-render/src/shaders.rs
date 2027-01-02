@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (181907, 7018106566461713057)
+            (183091, 6160133080908082773)
         );
     }
 
@@ -566,18 +566,20 @@ mod tests {
     /// And no shadow or occlusion code where a renderer never has them.
     /// And no drop worked out under a fuller one.
     /// And snow that covers the roads little by little.
+    /// And the road dirt's patterns only where they show.
     /// And Vanilla+'s lamps and headlights on the snow, the headlight fading by `spot[3].w`.
     /// And no surface working through a headlamp that points away from it.
+    /// And Vanilla vehicles lit by the light map at their place.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (227765, 8964182316948869902));
+        assert_eq!((scene.len(), fnv1a(&scene)), (228428, 11523961969568665158));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (181907, 7018106566461713057)
+            (183091, 6160133080908082773)
         );
     }
 

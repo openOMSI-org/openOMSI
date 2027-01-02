@@ -1,9 +1,10 @@
 // The rules of the backup tunnels, apart from Cloudflare's runtime so that `node --test` can
 // try them (logic.test.mjs).
-import { Limiter, hex } from "../serverlist/logic.js";
+import { Limiter, hex, networkOf } from "../serverlist/logic.js";
 
 export const MAX_OPEN = 150; // a free zone holds 200 DNS records
 export const MAX_PER_SOURCE = 4;
+export const MAX_PER_NETWORK = 30; // an IPv6 /48, which many customers of one provider may share
 export const OPENS_PER_HOUR = 12;
 export const GRACE_MS = 15 * 60 * 1000; // a tunnel nobody runs is deleted after this
 export const SWEEP_MS = 5 * 60 * 1000;
@@ -73,7 +74,7 @@ export class Tunnels {
     // (a secret salt: without one, hashing every IPv4 address finds the one behind a hash)
     let salt = await this.storage.get("salt");
     if (!salt) await this.storage.put("salt", (salt = hex(random(32))));
-    const source = await sha256(salt + ip);
+    const source = await sha256(salt + ip), network = await sha256(salt + networkOf(ip));
     const limiter = new Limiter(OPENS_PER_HOUR, 60 * 60 * 1000);
     limiter.hits = new Map((await this.storage.get("hits")) || []);
     limiter.sweep(now);
@@ -82,8 +83,9 @@ export class Tunnels {
     if (!allowed) return { status: 429, body: { error: "too many tunnels from this address: try again later" } };
     const open = [...(await this.storage.list({ prefix: PREFIX })).values()];
     if (open.filter((t) => t.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} tunnels per address` } };
+    if (open.filter((t) => t.network === network).length >= MAX_PER_NETWORK) return { status: 429, body: { error: "too many tunnels from this network: try again later" } };
     if (open.length >= MAX_OPEN) return { status: 503, body: { error: "every tunnel is taken" } };
-    const t = { name: "p-" + hex(random(8)), source, key: keyHash, created: now, tunnel: null };
+    const t = { name: "p-" + hex(random(8)), source, network, key: keyHash, created: now, tunnel: null };
     await this.storage.put(PREFIX + t.name, t);
     return { t };
   }

@@ -55,6 +55,8 @@ pub const LIGHT_RADIUS: f64 = 450.0;
 const INTERP_DELAY: f64 = 160.0;
 /// A description asked for is asked again after this long (s).
 const WANT_AGAIN: f32 = 0.8;
+/// How long the cars that are new take of one frame, and the people.
+const NEWCOMERS: std::time::Duration = std::time::Duration::from_millis(3);
 const MOVING_EVERY_S: f32 = nw::MOVING_EVERY;
 
 type Key = (bool, u32);
@@ -139,6 +141,7 @@ struct Mirror {
     /// Vehicle types by file: loaded, being loaded, or not to be had.
     types: HashMap<PathBuf, Option<Arc<VehicleType>>>,
     loading: HashSet<PathBuf>,
+    ahead: ahead::Ahead,
     loaded_rx: Option<mpsc::Receiver<(PathBuf, Option<Arc<VehicleType>>)>>,
     loaded_tx: Option<mpsc::Sender<(PathBuf, Option<Arc<VehicleType>>)>>,
     /// Depot files by vehicle type and name, and whether that is final (`mirror_hof`).
@@ -203,7 +206,8 @@ pub struct LanWorld {
     views: HashMap<u32, View>,
     /// Host: the AI cars' trips as last laid out (`context::Trips`, #4019).
     trips: context::Trips,
-    mirror: Mirror,
+    // (boxed: an `App` is built by value, near the 2 MB stack of a debug thread)
+    mirror: Box<Mirror>,
     ups: HashMap<u32, Upstream>,
     up_view: UpView,
     /// Host: reusable buffers for world interest and relayed riders.
@@ -471,7 +475,7 @@ impl LanWorld {
             if let (Some(local), Some(l)) = (up.ids.get(&pid), look) {
                 h.mirror_looks(*local, looks::local(l));
             }
-            up.files.insert(pid, (file, look));
+            up.describe(pid, (file, look));
         }
         for (id, at, f) in lan.take_world_up() {
             self.points.came_up(id, &f.points);
@@ -488,13 +492,9 @@ impl LanWorld {
                 _ => off,
             });
             for p in f.people {
-                up.tracks
-                    .entry(p.id)
-                    .or_insert_with(|| Track {
-                        samples: Vec::new(),
-                        heard: Instant::now(),
-                    })
-                    .push(f.host_ms as f64, p);
+                if let Some(track) = up.track_of(p.id) {
+                    track.push(f.host_ms as f64, p);
+                }
             }
             for (_, pid) in f.gone {
                 up.tracks.remove(&pid);
@@ -1372,6 +1372,7 @@ impl Mirror {
         for (id, look) in m.relooked.drain(..) {
             h.mirror_looks(id, looks::local(look));
         }
+        let mut adding = std::time::Duration::ZERO;
         for (id, track) in &m.people {
             let Some((a, b, k)) = track.around(render_ms) else {
                 continue;
@@ -1384,6 +1385,9 @@ impl Mirror {
                 // (taken away here with a bus that went: drawn again once it is back)
                 m.drawn_people.remove(id);
             }
+            if adding >= NEWCOMERS {
+                continue;
+            }
             // a rider only once the bus is here to sit in
             if pose.aboard.map(|a| !h.knows_bus(a.0)).unwrap_or(false) {
                 continue;
@@ -1394,8 +1398,10 @@ impl Mirror {
             let Some(ty) = h.type_by_file(file) else {
                 continue;
             };
+            let started = Instant::now();
             let added = h.mirror_add(world, *id, ty, look.map(looks::local), &pose);
             crate::view_sync::apply_people(h, &mut view.people, world, renderer, scene);
+            adding += started.elapsed();
             if added {
                 m.drawn_people.insert(*id);
             }
@@ -1641,11 +1647,13 @@ fn mirror_hof(
 }
 pub(crate) use display::{car_meta, names_a_destination, show_car_destination};
 
+mod ahead;
 mod cars;
 mod claims;
 mod context;
 mod lifecycle;
 mod looks;
+mod own_people;
 #[cfg(test)]
 use context::ai_context;
 pub(crate) use context::apply_ai_context;

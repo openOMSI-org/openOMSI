@@ -46,6 +46,7 @@ mod tests {
             departure: 0.0,
             arrival: 0.0,
             stops,
+            calls: 0,
             km: 0.0,
         };
         let line = core::LineInfo {

@@ -1092,6 +1092,7 @@ impl Renderer {
         let upscaler_asked = (options.fsr1, options.fsr_sharpness, options.render_scale);
         let options = RenderOptions {
             fsr1: (options.fsr1 || crate::fsr1_enabled()) && upscale.fsr.is_some(),
+            starts_dry: false,
             ..options
         };
         let gpu_timers = GpuTimers::for_views(&device, !leave_out_enhanced);
@@ -1152,6 +1153,7 @@ impl Renderer {
                 lm_uniform: scene.lm_uniform,
                 lm_place: std::cell::Cell::new((0.0, 0.0, 0.0)),
                 lm_held: Default::default(),
+                lm_revision: Default::default(),
                 snow_track: std::cell::RefCell::new(scene.snow_track),
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,

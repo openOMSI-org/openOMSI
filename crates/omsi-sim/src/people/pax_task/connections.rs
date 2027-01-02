@@ -1,5 +1,21 @@
 use super::*;
 
+/// Whether the straight way goes through the saloon of a standing bus. A door's point lies
+/// just inside the bus's side, so only its core counts.
+fn through_a_bus(from: DVec3, to: DVec3, buses: &[BusNow]) -> bool {
+    let (from, to) = (from.truncate(), to.truncate());
+    (buses.iter().filter(|b| b.speed.abs() < 1.0))
+        .flat_map(BusNow::blocks)
+        .any(|b| {
+            let (s, c) = b.heading.sin_cos();
+            let right = DVec2::new(c, -s) * b.half.x * 0.5;
+            let fwd = DVec2::new(s, c) * (b.half.y - 0.5);
+            [right + fwd, right - fwd]
+                .iter()
+                .any(|d| segments_cross(from, to, b.center - *d, b.center + *d))
+        })
+}
+
 impl PeopleSim {
     pub(super) fn try_connection(
         &mut self,
@@ -94,7 +110,7 @@ impl PeopleSim {
                         }
                         choices.push((dest.clone(), line, f64::from(*weight), ready));
                     }
-                    if choices.is_empty() {
+                    if choices.is_empty() || through_a_bus(at, s.gather, buses) {
                         return None;
                     }
                     if !connection_walkable(at, s.gather, |x, y, z| world.walk_height_near(x, y, z))

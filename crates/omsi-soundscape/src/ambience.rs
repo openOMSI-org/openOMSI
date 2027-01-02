@@ -136,6 +136,7 @@ impl Ambience {
             important: false,
             indoors: false,
             aboard: 0.0,
+            vehicle: None,
         };
         match (self.rain_voice, gain > 0.001) {
             (Some(id), true) => {
@@ -218,13 +219,14 @@ impl Ambience {
                 gain: self.step_volume * gain * through * (0.8 + 0.4 * self.rand()),
                 pitch: pitch * (0.94 + 0.12 * self.rand()),
                 looping: false,
-                position: Some(f.position.as_vec3()),
+                position: Some(omsi_audio::place::near(f.position)),
                 doppler: true,
                 range: self.step_range,
                 lowpass_hz: lowpass,
                 important: false,
                 indoors: false,
                 aboard: 0.0,
+                vehicle: None,
             }
             .in_the_cab(f.own_bus && listener_inside);
             engine.play(clip, params);

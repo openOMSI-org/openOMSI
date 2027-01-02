@@ -39,6 +39,52 @@ impl Known {
     }
 }
 
+/// A player's bus is made again for another bus, paint or version of it up to this often: many
+/// times what a player who tries paints does.
+const CHANGES: usize = 20;
+const CHANGES_WITHIN: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// When each player's bus was made again for a change of it.
+#[derive(Default)]
+pub(super) struct Changes(hashbrown::HashMap<u32, std::collections::VecDeque<Instant>>);
+
+impl Changes {
+    fn count(&mut self, id: u32, now: Instant) {
+        let recent = |t: &Instant| now.duration_since(*t) < CHANGES_WITHIN;
+        self.0.retain(|_, v| {
+            v.retain(recent);
+            !v.is_empty()
+        });
+        self.0.entry(id).or_default().push_back(now);
+    }
+
+    fn too_many(&self, id: u32, now: Instant) -> bool {
+        let recent = |t: &&Instant| now.duration_since(**t) < CHANGES_WITHIN;
+        self.0
+            .get(&id)
+            .is_some_and(|v| v.iter().filter(recent).count() >= CHANGES)
+    }
+}
+
+/// Is `rv` to be made again because its player changed the bus? After `CHANGES` it stays as
+/// it is until the first of them is long enough ago, and follows then.
+pub(super) fn changed(game: &LanGame, rv: &RemoteVehicle, pose: &Pose) -> bool {
+    differs(rv, pose) && !game.bus_changes.too_many(pose.id, Instant::now())
+}
+
+/// `rv` is let go: counted when it is for a change of its bus.
+pub(super) fn let_go(game: &mut LanGame, rv: &RemoteVehicle, pose: &Pose) {
+    if differs(rv, pose) {
+        game.bus_changes.count(pose.id, Instant::now());
+    }
+    game.drawn.events.push(RemoteEvent::Gone(pose.id));
+}
+
+fn differs(rv: &RemoteVehicle, pose: &Pose) -> bool {
+    let (bus, paint, content) = &rv.made_as;
+    (bus, paint, content) != (&pose.bus, &pose.paint, &pose.content)
+}
+
 /// The players' buses are read and made before a server's parked ones (`tick_receive` takes
 /// them in that order), and one parked bus is made, or let go to be made again, a frame: a
 /// game that comes back to a yard has them read already, and two dozen made in one frame
@@ -231,6 +277,22 @@ fn fallback_type(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bus_changed_all_the_time_stays_as_it_is_for_a_while() {
+        let mut changes = Changes::default();
+        let now = Instant::now();
+        for n in 0..CHANGES as u64 {
+            let at = now + std::time::Duration::from_secs(n);
+            assert!(!changes.too_many(7, at), "change {n}");
+            changes.count(7, at);
+        }
+        let last = now + std::time::Duration::from_secs(CHANGES as u64);
+        assert!(changes.too_many(7, last) && !changes.too_many(8, last));
+        assert!(!changes.too_many(7, now + CHANGES_WITHIN));
+        changes.count(8, now + CHANGES_WITHIN * 2);
+        assert_eq!(changes.0.len(), 1, "a player who left is forgotten");
+    }
 
     #[test]
     fn a_box_gives_way_once_the_bus_is_known_not_to_be_had() {
