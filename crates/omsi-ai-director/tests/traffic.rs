@@ -93,6 +93,7 @@ fn a_slow_model_holds_nothing_up_and_keeps_to_its_requests() {
             people: None,
             player,
             language: "en",
+            aloud: false,
         });
         longest = longest.max(start.elapsed());
         std::thread::sleep(Duration::from_millis(2));

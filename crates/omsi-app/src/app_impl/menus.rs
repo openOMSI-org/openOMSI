@@ -820,7 +820,7 @@ impl App {
             }
             "speak" => {
                 self.close_game_menu();
-                self.menus.game_panels.speak = Some(String::new());
+                self.game_action("speak");
             }
             "police" => {
                 self.close_game_menu();

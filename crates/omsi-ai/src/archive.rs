@@ -196,7 +196,8 @@ mod tests {
     #[test]
     fn files_and_library_links_are_unpacked() {
         let entries = [
-            entry("bin/lib.so.1", b'0', "", b"library"),
+            entry("./", b'5', "", b""),
+            entry("./bin/lib.so.1", b'0', "", b"library"),
             entry("bin/lib.so", b'2', "lib.so.1", b""),
         ];
         let (archive, out) = tar_gz("good", &entries);

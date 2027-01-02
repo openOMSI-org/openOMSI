@@ -4,7 +4,7 @@ const THEMES = [["night", "Night"], ["cockpit", "Cockpit"], ["day", "Day"], ["am
 const STYLES = [["vdv", "Dashboard"], ["default", "Standard"], ["round", "Round"], ["rocker", "Rocker"], ["flat", "Flat"], ["key", "Key"]];
 const COLORS = ["", "#f5a623", "#e03131", "#2f9e44", "#1c7ed6", "#7048e8", "#f08c00", "#ffffff", "#495057"];
 const ACTION_TYPES = [["act", "Bus key"], ["game", "Game"], ["indicator", "Indicator"], ["startup", "Start the bus"], ["saloon", "Saloon lights"], ["sign", "Destination sign"], ["clearline", "Clear line"], ["page", "Page"], ["none", "Nothing"]];
-const GAME_ACTIONS = ["view_set_driver", "view_set_passenger", "view_set_outside", "view_set_map", "view_toggle_viewpoint", "view_reset_direction", "view_reset_all_directions", "view_interiorcam_minus", "view_interiorcam_plus", "view_set_schedule", "view_set_ticketselling", "sim_pause", "open_menu", "screenshot", "photo_mode", "quicksave", "voice_radio"];
+const GAME_ACTIONS = ["view_set_driver", "view_set_passenger", "view_set_outside", "view_set_map", "view_toggle_viewpoint", "view_reset_direction", "view_reset_all_directions", "view_interiorcam_minus", "view_interiorcam_plus", "view_set_schedule", "view_set_ticketselling", "sim_pause", "open_menu", "screenshot", "photo_mode", "quicksave", "voice_radio", "speak"];
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 

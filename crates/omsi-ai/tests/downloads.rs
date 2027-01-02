@@ -141,7 +141,7 @@ fn a_running_download_can_be_paused_and_dropped() {
     let item = item("pause", &server);
     let all = Downloads::default();
     all.start("m", item.clone(), None).unwrap();
-    while !part(&item).exists() {
+    while std::fs::metadata(part(&item)).map_or(0, |m| m.len()) == 0 {
         std::thread::sleep(Duration::from_millis(5));
     }
     all.pause("m");

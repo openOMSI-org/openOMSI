@@ -61,6 +61,7 @@ omsi-admin = { path = "../omsi-admin" }
 omsi-lan = { path = "../omsi-lan" }
 omsi-ai = { path = "../omsi-ai" }
 omsi-ai-director = { path = "../omsi-ai-director" }
+omsi-ai-voice = { path = "../omsi-ai-voice" }
 omsi-remote = { path = "../omsi-remote" }
 omsi-input = { path = "../omsi-input" }
 omsi-xr = { path = "../omsi-xr" }

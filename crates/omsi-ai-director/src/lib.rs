@@ -3,7 +3,9 @@
 //! one step and its answer taken in a later one, or never.
 
 mod drivers;
+mod life;
 mod riders;
+mod script;
 
 use glam::DVec3;
 use omsi_ai::AiError;
@@ -29,6 +31,8 @@ pub struct Scene<'a> {
     pub player: Option<DVec3>,
     /// The language of the game, as its settings name it (`de`, `zh-tw`, empty for English).
     pub language: &'a str,
+    /// Whether the passengers' voices are heard: only then do they talk to each other.
+    pub aloud: bool,
 }
 
 enum State {
@@ -132,9 +136,11 @@ impl Director {
             people,
             player,
             language,
+            aloud,
         } = scene;
         let people = people.map(|p| {
-            self.riders.set_up(p, listens, &self.config.passengers);
+            self.riders
+                .set_up(p, (listens, aloud), &self.config.passengers);
             p
         });
         let State::On(engine) = &self.state else {

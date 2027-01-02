@@ -5,7 +5,7 @@ use crate::config::{Config, Source};
 use crate::secret::{self, Secret};
 use crate::{AiError, http};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -73,12 +73,27 @@ impl Kind {
 #[derive(Clone, Debug)]
 pub struct Request {
     pub system: String,
+    /// What was said before: the other side's words, and the model's answer to them.
+    pub before: Vec<(String, String)>,
     pub user: String,
     pub schema_name: &'static str,
     pub schema: Arc<Value>,
     pub max_tokens: u32,
     pub temperature: f32,
     pub timeout: Duration,
+}
+
+impl Request {
+    /// The conversation in the form that every service takes, without the system's words.
+    fn messages(&self) -> Vec<Value> {
+        let say = |role: &str, text: &str| json!({"role": role, "content": text});
+        let mut list = Vec::new();
+        for (theirs, answer) in &self.before {
+            list.extend([say("user", theirs), say("assistant", answer)]);
+        }
+        list.push(say("user", &self.user));
+        list
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

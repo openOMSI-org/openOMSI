@@ -13,6 +13,7 @@ const KEY: &str = "sk-secret-0123456789abcdef";
 fn request() -> Request {
     Request {
         system: "You drive.".into(),
+        before: Vec::new(),
         user: "A red light.".into(),
         schema_name: "decision",
         schema: Arc::new(json!({

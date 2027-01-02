@@ -128,6 +128,31 @@ impl Default for Passengers {
     }
 }
 
+/// Voices for the passengers, and ears for what the driver says into the microphone.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Voice {
+    pub speak: bool,
+    pub model: String,
+    pub listen: bool,
+    pub ears: String,
+    pub gpu: bool,
+    pub volume: f32,
+}
+
+impl Default for Voice {
+    fn default() -> Self {
+        Self {
+            speak: false,
+            model: String::new(),
+            listen: false,
+            ears: String::new(),
+            gpu: true,
+            volume: 0.8,
+        }
+    }
+}
+
 /// What the player chose, kept in `ai.json`. Keys are never part of it (see [`crate::secret`]).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -139,6 +164,7 @@ pub struct Config {
     pub generation: Generation,
     pub vehicles: Vehicles,
     pub passengers: Passengers,
+    pub voice: Voice,
 }
 
 fn within(value: f32, low: f32, high: f32, default: f32) -> f32 {
@@ -205,6 +231,8 @@ impl Config {
             &mut self.external.model,
             &mut self.vehicles.model,
             &mut self.passengers.model,
+            &mut self.voice.model,
+            &mut self.voice.ears,
         ] {
             short(text, 200);
         }
@@ -222,6 +250,7 @@ impl Config {
         p.interval_s = within(p.interval_s, 5.0, 600.0, 30.0);
         p.memory = p.memory.min(12);
         p.max_requests = p.max_requests.clamp(1, 8);
+        self.voice.volume = within(self.voice.volume, 0.0, 1.0, 0.8);
         self
     }
 
@@ -231,6 +260,16 @@ impl Config {
 
     pub fn talks(&self) -> bool {
         self.enabled && self.passengers.enabled
+    }
+
+    /// Whether what the passengers say is heard.
+    pub fn speaks(&self) -> bool {
+        self.talks() && self.voice.speak
+    }
+
+    /// Whether the driver may speak into the microphone.
+    pub fn listens(&self) -> bool {
+        self.talks() && self.voice.listen
     }
 
     /// The model named for everything, which a part of the game may replace by its own.

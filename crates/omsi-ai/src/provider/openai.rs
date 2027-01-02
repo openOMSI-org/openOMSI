@@ -42,12 +42,11 @@ impl OpenAi {
         } else {
             schema::without_limits(&request.schema)
         };
+        let mut messages = vec![json!({"role": "system", "content": request.system})];
+        messages.extend(request.messages());
         let mut body = json!({
             "model": self.model,
-            "messages": [
-                {"role": "system", "content": request.system},
-                {"role": "user", "content": request.user},
-            ],
+            "messages": messages,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {"name": request.schema_name, "strict": true, "schema": rules},

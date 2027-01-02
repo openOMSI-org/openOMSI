@@ -72,6 +72,7 @@ fn launch(mode: &str) -> Launch {
 fn request() -> Request {
     Request {
         system: String::new(),
+        before: Vec::new(),
         user: String::new(),
         schema_name: "x",
         schema: Arc::new(json!({"type": "object"})),

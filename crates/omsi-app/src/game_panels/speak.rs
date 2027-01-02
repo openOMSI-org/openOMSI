@@ -1,7 +1,8 @@
-//! The driver speaks to the passengers: a line of text that those aboard hear, remember and may
-//! answer (`omsi_sim::people::talk`).
+//! The driver speaks to the passengers: a line of text, or the microphone, that those aboard
+//! hear, remember and may answer (`omsi_sim::people::talk`).
 
-use super::{button, card, grow_row, input, title};
+use super::{button, card, grow_row, input, note, title};
+use omsi_ai_voice::Hearing;
 use omsi_plugin::api::Value;
 use omsi_plugin::ui::{Anchor, Panel};
 use omsi_ui::theme::Palette;
@@ -9,16 +10,50 @@ use omsi_ui::tr;
 
 const LONGEST: usize = 200;
 
-pub(crate) fn panel(text: &str, pal: Palette) -> Panel {
+pub(crate) fn open(app: &mut crate::App) {
+    if crate::ai::listens(app) {
+        app.menus.game_panels.speak = Some(String::new());
+        app.menus.game_panels.speak_opens = true;
+    } else {
+        let off = tr("Nobody can answer: the AI is off").into_owned();
+        app.service_msg = Some((off, 3.0));
+    }
+}
+
+pub(crate) fn panel(text: &str, hearing: Option<Hearing>, pal: Palette) -> Panel {
+    let mut buttons = vec![button("say", &tr("Say"), Some("campaign"))];
+    buttons.extend(hearing.map(|h| {
+        let name = match h {
+            Hearing::Nothing => "Microphone",
+            Hearing::Listening => "Done",
+            Hearing::Understanding => "One moment ...",
+        };
+        button("talk", &tr(name), Some("record_voice_over"))
+    }));
+    buttons.push(button("close", &tr("Close"), Some("close")));
     let rows = vec![
         title(&tr("Speak to the passengers")),
         input("text", text, "", LONGEST),
-        grow_row(vec![
-            button("say", &tr("Say"), Some("campaign")),
-            button("close", &tr("Close"), Some("close")),
-        ]),
+        grow_row(buttons),
     ];
     card(Anchor::Bottom, 0.0, 120.0, 420.0, 236, pal, rows)
+}
+
+/// Which keys answer a passenger who speaks to the driver.
+pub(crate) fn hint(app: &crate::App, pal: Palette) -> Option<Panel> {
+    let spoken_to = (app.session.humans.as_ref()).is_some_and(|h| h.driver_is_spoken_to());
+    let free = !crate::platform::MOBILE && !app.menus.game_panels.any();
+    if !spoken_to || !free || !crate::ai::listens(app) {
+        return None;
+    }
+    let line = |id: &str, text: &str| {
+        let key = app.settings.shortcuts.chord(id)?.display();
+        Some(note(&tr(text).replace("{}", &key), pal))
+    };
+    let voice = crate::ai::hearing(app).and(line("speak_voice", "Hold {} to answer by voice"));
+    let writing = line("speak", "{} to answer in writing");
+    let rows: Vec<_> = writing.into_iter().chain(voice).collect();
+    (!rows.is_empty()).then(|| card(Anchor::BottomRight, 24.0, 24.0, 230.0, 190, pal, rows))
 }
 
 pub(crate) fn change(app: &mut crate::App, id: &str, value: &Value) {
@@ -28,16 +63,22 @@ pub(crate) fn change(app: &mut crate::App, id: &str, value: &Value) {
 }
 
 pub(crate) fn click(app: &mut crate::App, el: &str) {
+    if el == "talk" {
+        return crate::ai::listen(app, false);
+    }
     if !matches!(el, "say" | "text" | "close") {
         return;
     }
     let Some(text) = app.menus.game_panels.speak.take() else {
         return;
     };
-    if el == "close" || text.trim().is_empty() {
-        return;
+    if el != "close" && !text.trim().is_empty() {
+        say(app, &text);
     }
-    let heard = (app.session.humans.as_mut()).is_some_and(|h| h.driver_says(&text));
+}
+
+pub(crate) fn say(app: &mut crate::App, text: &str) {
+    let heard = (app.session.humans.as_mut()).is_some_and(|h| h.driver_says(text));
     if !heard {
         let nobody = tr("Nobody aboard can hear you").into_owned();
         app.service_msg = Some((nobody, 3.0));
@@ -45,42 +86,5 @@ pub(crate) fn click(app: &mut crate::App, el: &str) {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::App;
-    use crate::game_panels::GAME;
-    use clap::Parser;
-    use winit::keyboard::KeyCode;
-
-    fn app() -> App {
-        let mut app =
-            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
-        app.menus.game_panels.speak = Some(String::new());
-        app.frame_game_panels(0.02, [0.0; 4]);
-        (app.menus.game_panels.ui).click(GAME, "speak", Some("text"));
-        app
-    }
-
-    #[test]
-    fn what_is_typed_is_said_also_when_enter_comes_in_the_same_frame() {
-        let mut app = app();
-        assert!(app.game_panel_key(KeyCode::KeyH, Some("H")));
-        app.frame_game_panels(0.02, [0.0; 4]);
-        assert_eq!(app.menus.game_panels.speak.as_deref(), Some("H"));
-
-        let mut app = self::app();
-        assert!(app.game_panel_key(KeyCode::KeyH, Some("H")));
-        assert!(app.game_panel_key(KeyCode::Enter, None));
-        app.frame_game_panels(0.02, [0.0; 4]);
-        assert!(app.menus.game_panels.speak.is_none());
-        let told = app.service_msg.map(|m| m.0);
-        assert_eq!(told.as_deref(), Some("Nobody aboard can hear you"));
-    }
-
-    #[test]
-    fn nothing_typed_says_nothing() {
-        let mut app = app();
-        assert!(app.game_panel_key(KeyCode::Enter, None));
-        app.frame_game_panels(0.02, [0.0; 4]);
-        assert!(app.menus.game_panels.speak.is_none() && app.service_msg.is_none());
-    }
-}
+#[path = "speak_tests.rs"]
+mod tests;

@@ -71,6 +71,10 @@ impl PeopleSim {
         self.missed_stop_complaints(player, near);
         self.lost_property_frame(player, near);
         self.loud_tick(dt, buses, bus_ix, world);
+        if self.talk.on {
+            let next = at_stops.get(&BusId::Player).and_then(|r| r.next);
+            self.served_stop = player.and_then(|b| self.stop_served(b, next));
+        }
         self.talk_tick(player);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
         self.make_aisle_room(dt, buses, bus_ix);

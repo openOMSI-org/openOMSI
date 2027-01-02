@@ -34,7 +34,7 @@ pub(crate) mod remote_panel;
 pub(crate) mod remove_car;
 mod replay_panel;
 pub(crate) mod setvar_editor;
-mod speak;
+pub(crate) mod speak;
 pub(crate) mod trip_summary;
 pub(crate) mod view_editor;
 
@@ -90,6 +90,8 @@ pub(crate) struct GamePanels {
     pub(crate) loud: bool,
     /// What the driver is about to say to the passengers.
     pub(crate) speak: Option<String>,
+    /// The line of `speak` has just been opened and takes the keys at once.
+    pub(crate) speak_opens: bool,
     /// A loud passenger waits for the card to open once the bus stands.
     pub(crate) loud_pending: bool,
     /// A passenger's question is on the screen.
@@ -404,8 +406,10 @@ impl crate::App {
             ),
             (
                 "speak",
-                (self.menus.game_panels.speak.as_ref()).map(|t| speak::panel(t, pal)),
+                (self.menus.game_panels.speak.as_ref())
+                    .map(|t| speak::panel(t, crate::ai::hearing(self), pal)),
             ),
+            ("speak_hint", speak::hint(self, pal)),
             (
                 "view",
                 self.menus
@@ -533,6 +537,9 @@ impl crate::App {
                     gp.ui.remove(GAME, id);
                 }
             }
+        }
+        if std::mem::take(&mut gp.speak_opens) {
+            gp.ui.click(GAME, "speak", Some("text"));
         }
         // A phone has no keys but its on-screen keyboard: it comes up while a field of the
         // panels (the multiplayer join code) or the LAN chat line takes the keys and goes

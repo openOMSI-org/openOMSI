@@ -2,6 +2,7 @@
 
 pub mod archive;
 pub mod catalogue;
+pub mod child;
 pub mod config;
 pub mod download;
 pub mod engine;
@@ -11,6 +12,7 @@ pub mod provider;
 pub mod schema;
 pub mod secret;
 pub mod server;
+pub mod speech;
 pub mod text;
 
 use std::fmt;
