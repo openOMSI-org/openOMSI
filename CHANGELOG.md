@@ -31,6 +31,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
   of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
   and flames are left alone.
+- **DirectX 11 (ANGLE) and OpenGL draw much faster**: on computers with older graphics chips the game now works out only
+  what each surface needs, and no longer stops in every picture to ask whether the sun is in sight. The first start with
+  DirectX 11 compiles its shaders in far less time as well, while the very first one with OpenGL on an Intel chip can
+  take longer than before; the loading bar moves with each shader. The picture stays the same, only the sun's glow comes
+  and goes a few pictures later behind a building or a tree.
 - **The first start in Enhanced is shorter in dry weather**: the game first compiles the shaders that dry weather needs,
   and the others while you drive. Should rain or snow begin within about a minute of that very first start, the ground stays
   dry until its shaders are there.

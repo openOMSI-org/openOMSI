@@ -130,9 +130,9 @@ fn the_sun_glow_shows_while_the_sun_is_in_sight() {
         let wall = renderer.add_mesh(&mut scene, &wall_mesh(left));
         renderer.add_instance(&mut scene, wall, DVec3::ZERO, Mat4::IDENTITY, vec![grey]);
         scene.coronas = vec![glow, star];
-        // (the sight is read back a frame or two after it is counted)
+        // (the sight is read back a few frames after it is counted)
         let mut rgba = Vec::new();
-        for _ in 0..6 {
+        for _ in 0..12 {
             rgba = renderer
                 .render_to_image(&mut scene, w, h, &camera, &lighting)
                 .unwrap();

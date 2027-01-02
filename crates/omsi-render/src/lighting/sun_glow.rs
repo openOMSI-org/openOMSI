@@ -14,25 +14,46 @@
 
 use crate::*;
 
+/// OpenGL reads a query's count at once and waits for its picture: asked for this many pictures
+/// later, the count is there.
+const GL_PICTURES_LATER: u8 = 4;
+
+/// OpenGL's answers take several pictures: as many counts under way, this many pictures apart,
+/// keep the glow close behind the sun.
+const GL_COUNTS: usize = 3;
+const GL_PICTURES_APART: u8 = 2;
+
 /// The answer of the queries: how much of the sun is in sight, read back.
 pub(crate) struct SunSight {
-    set: wgpu::QuerySet,
-    resolve: wgpu::Buffer,
-    read: wgpu::Buffer,
+    counts: Vec<Count>,
+    /// The one of `counts` the next picture that counts takes.
+    next: usize,
+    later: u8,
+    apart: u8,
+    /// The pictures since the last one that counted.
+    since: u8,
     /// The main pass counted this frame (set while encoding it).
     pub(crate) counted: std::cell::Cell<bool>,
-    /// The counts are in the query set, not yet resolved (see `collect`).
-    unresolved: bool,
-    /// `read` is being mapped: whether it has arrived, or failed.
-    waiting: bool,
-    ready: Arc<std::sync::atomic::AtomicBool>,
-    failed: Arc<std::sync::atomic::AtomicBool>,
     /// How much of the sun is in sight (0..1) as last read; the sun behind the eye keeps it.
     pub(crate) seen: f32,
 }
 
-impl SunSight {
-    pub(crate) fn new(device: &wgpu::Device) -> Option<SunSight> {
+struct Count {
+    set: wgpu::QuerySet,
+    resolve: wgpu::Buffer,
+    read: wgpu::Buffer,
+    /// The counts are in the query set, not yet resolved (see `collect`).
+    unresolved: bool,
+    /// The pictures left before they are resolved.
+    pictures_left: u8,
+    /// `read` is being mapped: whether it has arrived, or failed.
+    waiting: bool,
+    ready: Arc<std::sync::atomic::AtomicBool>,
+    failed: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Count {
+    fn new(device: &wgpu::Device) -> Count {
         // (OpenGL counts whether any sample passed, not how many: the sun is then in sight
         // or not, as Omsi.exe's line to it is)
         let set = device.create_query_set(&wgpu::QuerySetDescriptor {
@@ -54,51 +75,40 @@ impl SunSight {
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        Some(SunSight {
+        Count {
             set,
             resolve,
             read,
-            counted: std::cell::Cell::new(false),
             unresolved: false,
+            pictures_left: 0,
             waiting: false,
             ready: Default::default(),
             failed: Default::default(),
-            seen: 0.0,
-        })
+        }
     }
 
-    /// Whether this frame's main pass may count (the last counts are taken in).
-    pub(crate) fn free(&self) -> bool {
-        !self.unresolved && !self.waiting
-    }
-
-    /// The query set for a main pass that counts.
-    pub(crate) fn set(&self) -> &wgpu::QuerySet {
-        &self.set
-    }
-
-    /// Take in the last counts once they have arrived, and send the copy of the ones the
-    /// frame before counted (in a command buffer of its own after that frame's, as the pass
-    /// timers do).
-    pub(crate) fn collect(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+    /// The samples of the sun in sight and of all of it, once they have arrived.
+    fn take(&mut self) -> Option<[u64; 2]> {
         use std::sync::atomic::Ordering::Relaxed;
         if self.waiting && self.failed.swap(false, Relaxed) {
             self.waiting = false;
         }
-        if self.waiting && self.ready.swap(false, Relaxed) {
-            if let Some(view) = crate::mapped(self.read.slice(0..16)) {
-                let counts: &[u64] = bytemuck::cast_slice(&view[..16]);
-                if counts[1] > 0 {
-                    self.seen = (counts[0] as f32 / counts[1] as f32).clamp(0.0, 1.0);
-                }
-            }
-            crate::unmap(&self.read);
-            self.waiting = false;
+        if !self.waiting || !self.ready.swap(false, Relaxed) {
+            return None;
         }
-        if self.counted.replace(false) {
-            self.unresolved = true;
-        }
-        if self.unresolved && !self.waiting {
+        let counts = crate::mapped(self.read.slice(0..16)).map(|view| {
+            let counts: &[u64] = bytemuck::cast_slice(&view[..16]);
+            [counts[0], counts[1]]
+        });
+        crate::unmap(&self.read);
+        self.waiting = false;
+        counts
+    }
+
+    fn resolve_when_due(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if self.unresolved && self.pictures_left > 0 {
+            self.pictures_left -= 1;
+        } else if self.unresolved && !self.waiting {
             self.unresolved = false;
             let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("sun sight"),
@@ -112,6 +122,62 @@ impl SunSight {
                 flag.store(true, std::sync::atomic::Ordering::Relaxed)
             });
             self.waiting = true;
+        }
+    }
+}
+
+impl SunSight {
+    pub(crate) fn new(device: &wgpu::Device) -> Option<SunSight> {
+        Some(if gl_backend() {
+            Self::with(device, GL_COUNTS, GL_PICTURES_LATER, GL_PICTURES_APART)
+        } else {
+            Self::with(device, 1, 0, 0)
+        })
+    }
+
+    fn with(device: &wgpu::Device, counts: usize, later: u8, apart: u8) -> SunSight {
+        SunSight {
+            counts: (0..counts).map(|_| Count::new(device)).collect(),
+            next: 0,
+            later,
+            apart,
+            since: apart,
+            counted: std::cell::Cell::new(false),
+            seen: 0.0,
+        }
+    }
+
+    /// Whether this frame's main pass may count.
+    pub(crate) fn free(&self) -> bool {
+        let c = &self.counts[self.next];
+        !c.unresolved && !c.waiting && self.since >= self.apart
+    }
+
+    /// The query set for a main pass that counts.
+    pub(crate) fn set(&self) -> &wgpu::QuerySet {
+        &self.counts[self.next].set
+    }
+
+    /// Take in the last counts once they have arrived, and send the copy of the ones the
+    /// frame before counted (in a command buffer of its own after that frame's, as the pass
+    /// timers do).
+    pub(crate) fn collect(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        // (the oldest first: the last one read is the newest)
+        for k in 0..self.counts.len() {
+            let at = (self.next + k) % self.counts.len();
+            if let Some([seen, all]) = self.counts[at].take().filter(|c| c[1] > 0) {
+                self.seen = (seen as f32 / all as f32).clamp(0.0, 1.0);
+            }
+        }
+        self.since = self.since.saturating_add(1);
+        if self.counted.replace(false) {
+            let c = &mut self.counts[self.next];
+            (c.unresolved, c.pictures_left) = (true, self.later);
+            self.next = (self.next + 1) % self.counts.len();
+            self.since = 1;
+        }
+        for c in &mut self.counts {
+            c.resolve_when_due(device, queue);
         }
     }
 }
@@ -152,6 +218,35 @@ pub(crate) fn sun_glow_sprite(c: &Corona, drawn: bool, seen: f32) -> Option<Coro
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn several_counts_are_under_way_on_opengl() {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        let instance = wgpu::Instance::new(descriptor);
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        let counted = |counts, later, apart| {
+            let mut sight = SunSight::with(&device, counts, later, apart);
+            (0..24)
+                .filter(|_| {
+                    sight.collect(&device, &queue);
+                    let _ = device.poll(wgpu::PollType::Poll);
+                    let free = sight.free();
+                    sight.counted.set(free);
+                    free
+                })
+                .collect::<Vec<i32>>()
+        };
+        let gaps = |at: Vec<i32>| at.windows(2).map(|w| w[1] - w[0]).max().unwrap();
+        assert!(gaps(counted(1, GL_PICTURES_LATER, 0)) > 4);
+        assert_eq!(
+            gaps(counted(GL_COUNTS, GL_PICTURES_LATER, GL_PICTURES_APART)),
+            2
+        );
+    }
 
     #[test]
     fn the_glow_goes_with_the_sun_in_sight() {

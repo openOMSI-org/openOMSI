@@ -83,8 +83,7 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
     made.next().flatten().expect("a pipeline of the main pass")
 }
 
-/// GL compiles one pipeline at a time (ANGLE on WARP took 14 min instead of 2): the plain
-/// variants would nearly triple its startup, so there every slot takes the full shader.
+/// OpenGL keeps one full shader for every slot but where `GL_SPLIT` is set.
 /// The DX12 A/B can request the same sharing for its FXC/WARP pixel readback. The isolated
 /// native FXC tests still compile the rich, plain and no-dirt sources independently; avoiding
 /// their Cartesian product here keeps the renderer gate about pixels rather than WARP speed.
@@ -93,7 +92,7 @@ pub(crate) fn plain_variants() -> bool {
     let reuse_rich = omsi_cfg::flags::OMSI_TEST_REUSE_RICH_SCENE_VARIANTS.is_set();
     #[cfg(not(test))]
     let reuse_rich = false;
-    !gl_backend() && !reuse_rich
+    (!gl_backend() || GL_SPLIT.load(std::sync::atomic::Ordering::Relaxed)) && !reuse_rich
 }
 
 /// Whether slot `i` of `scene`'s set is compiled with its own shader (else it shares its twin).
@@ -104,7 +103,11 @@ pub(crate) fn plain_variants() -> bool {
 /// them too since the bodies' drops moved behind `DIRT`).
 pub(crate) fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
     (SceneBase::compiled_at(i, plain)
-        || (plain && scene.starts_with("fs_enhanced") && dry_glass_slot(i as u8)))
+        || (plain && scene.starts_with("fs_enhanced") && dry_glass_slot(i as u8))
+        || (plain
+            && film_slots()
+            && dry_glass_slot(i as u8)
+            && pipe_kind(i as u8) != PIPE_TERRAIN_PAINT))
         && !(cfg!(target_vendor = "apple")
             && scene.starts_with("fs_enhanced")
             && i & PIPE_PLAIN as usize != 0
@@ -130,6 +133,30 @@ pub(crate) fn take_scene(
                 .unwrap_or_else(|| own[SceneBase::twin_of(i)].clone().expect("a twin"))
         })
         .collect()
+}
+
+/// The dry shading of a set: the one it asks for, else the scene's own, which the studio sets.
+fn dry_look(
+    scene: Option<super::dry::Look>,
+    set: Option<super::dry::Look>,
+    film: bool,
+) -> Option<super::dry::Look> {
+    set.or(scene).filter(|_| !film)
+}
+
+#[test]
+fn the_studio_keeps_its_dry_shading() {
+    use super::dry::Look;
+    assert_eq!(
+        dry_look(Some(Look::Classic), None, false),
+        Some(Look::Classic)
+    );
+    assert_eq!(
+        dry_look(None, Some(Look::Enhanced), false),
+        Some(Look::Enhanced)
+    );
+    assert_eq!(dry_look(None, None, false), None);
+    assert_eq!(dry_look(None, Some(Look::Enhanced), true), None);
 }
 
 /// The slots the studio compiles (`RenderOptions::studio`), as on GL one shader for all the
@@ -273,10 +300,9 @@ impl PassKit<'_> {
         match want {
             Want::Scene { slot, film } => {
                 let samples = if film { 1 } else { msaa };
-                // (GL keeps one shader for every slot, see `plain_variants`)
                 let film = film && plain_variants();
                 let mut scene = self.scene.clone();
-                scene.dry = fs.dry.filter(|_| !film);
+                scene.dry = dry_look(scene.dry, fs.dry, film);
                 scene.pipeline_at_for(device, f, fs.scene, samples, slot, surfaces, film)
             }
             Want::Corona => {

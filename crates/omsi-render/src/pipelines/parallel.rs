@@ -48,6 +48,26 @@ const USUAL: usize = 16;
 
 /// Jobs finished since the program started (`crate::pipelines_made`).
 pub(crate) static FINISHED: AtomicUsize = AtomicUsize::new(0);
+/// Jobs handed in since then.
+pub(crate) static QUEUED: AtomicUsize = AtomicUsize::new(0);
+
+/// `FINISHED` and `QUEUED` when the renderer being made began to compile.
+static BEGAN: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
+
+pub(crate) fn begin() {
+    for (began, now) in BEGAN.iter().zip([&FINISHED, &QUEUED]) {
+        began.store(now.load(Ordering::Relaxed), Ordering::Relaxed);
+    }
+}
+
+/// The jobs finished and handed in since `begin`.
+pub(crate) fn since_begin() -> [usize; 2] {
+    let [made, queued] = &BEGAN;
+    [(&FINISHED, made), (&QUEUED, queued)].map(|(now, began)| {
+        let began = began.load(Ordering::Relaxed);
+        now.load(Ordering::Relaxed).saturating_sub(began)
+    })
+}
 
 fn threads() -> usize {
     if crate::gl_backend()
@@ -108,6 +128,7 @@ fn compile_on<'a, T: Send>(
         out
     };
     let n = jobs.len();
+    QUEUED.fetch_add(n, Ordering::Relaxed);
     let threads = threads.min(n);
     if threads <= 1 {
         return jobs.into_iter().map(run).collect();

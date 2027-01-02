@@ -400,6 +400,8 @@ fn note_driver(info: &wgpu::AdapterInfo) {
     use crate::pipelines::parallel::{ONE_AT_A_TIME, crashes_compiling};
     use std::sync::atomic::Ordering::Relaxed;
     GL_BACKEND.store(info.backend == wgpu::Backend::Gl, Relaxed);
+    // (the tests' software driver draws with the split programs too)
+    GL_SPLIT.store(splits_gl_programs(info) || cfg!(test), Relaxed);
     AMD_VULKAN.store(
         info.backend == wgpu::Backend::Vulkan && info.vendor == 0x1002,
         Relaxed,
@@ -1040,6 +1042,7 @@ impl Renderer {
         let snow = coronas::Precip::snow(&device, &scene.camera_layout, &precip.view, &flakes);
         let rain = coronas::Precip::rain(&device, &scene.camera_layout, &precip.view, &flakes);
         let sky = sky::SkyBase::new(&device, &queue, &scene.camera_layout, !leave_out_enhanced);
+        pipelines::parallel::begin();
         report(1);
         let sky_pipelines = sky.pipeline_base();
         let kit = passes::PassKit {

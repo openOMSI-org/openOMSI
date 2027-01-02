@@ -398,21 +398,9 @@ impl Renderer {
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt = &DirtReach::new(&self.vehicle_dirt.list.borrow(), f.lighting.wetness > 0.0);
         let main_set = self.main_pass(f);
-        // (only these sets have the panes' own shading, `simple_pane`)
-        let own_panes = f.enhanced || matches!(main_set.weather, Weather::Dry | Weather::Rain);
-        let panes_dry = match own_panes {
-            true => panes_dry(f.lighting.wetness, f.lighting.condensation),
-            false => [false; 2],
-        };
         let own = f.lighting.inside.map(|v| v.0);
-        let dry_panes = |inst: &Instance, mat: &Material| {
-            panes_dry[(own != Some(inst.origin)) as usize]
-                && if f.enhanced {
-                    crate::lighting::debug_view() == 0.0 && clear_glass(&mat.uniform)
-                } else {
-                    simple_pane(&mat.uniform)
-                }
-        };
+        let pane_slots = PaneSlots::of(f, main_set.weather);
+        let dry_panes = |inst: &Instance, mat: &Material| pane_slots.takes(inst, mat);
         let rain_free_set = main_set.rain_free;
         let unlit_set = UnlitSet::of(main_set, f);
         let mut has_presurface = false;

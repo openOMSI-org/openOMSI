@@ -34,6 +34,8 @@ pub(crate) struct WindowStart {
     tries: u32,
     /// A surface was made on the device at the start (see `window_ready`).
     had_surface: bool,
+    /// The bar's place, in thousandths: a new group of shaders never takes it back.
+    shaders: usize,
 }
 
 /// The log's word on the window's first picture (how long the start took to show anything).
@@ -454,6 +456,7 @@ impl App {
             show: bootstrap.show,
             tries: 0,
             had_surface,
+            shaders: 0,
         });
     }
 
@@ -492,11 +495,12 @@ impl App {
                     3 => "Building presentation pipelines",
                     _ => "Validating graphics pipelines",
                 };
+                ws.shaders = ws.shaders.max(omsi_render::shaders_made(done));
                 self.gfx.loading.update(
                     Phase::Shaders,
                     omsi_ui::tr("Compiling shaders"),
                     omsi_ui::tr(detail),
-                    Progress::count(done, omsi_render::PIPELINE_BUILD_STEPS),
+                    Progress::count(ws.shaders, 1000),
                 );
             } else {
                 self.gfx.loading.update(

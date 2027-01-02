@@ -1,5 +1,6 @@
 use super::*;
 
+mod on_opengl;
 mod rear_section;
 
 const SIZE: usize = 256;
@@ -22,8 +23,19 @@ fn quad(half: f32, y: f32) -> MeshData {
 
 fn changed_by_rain(msaa: u32, enhanced: bool, screen_alpha: f32) -> (usize, usize) {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    changed_by_rain_on(&instance, msaa, enhanced, screen_alpha, false)
+}
+
+/// `mirror`: the scene is drawn into a mirror, and the picture shows that.
+fn changed_by_rain_on(
+    instance: &wgpu::Instance,
+    msaa: u32,
+    enhanced: bool,
+    screen_alpha: f32,
+    mirror: bool,
+) -> (usize, usize) {
     let mut r = pollster::block_on(Renderer::new_with(
-        &instance,
+        instance,
         None,
         Some(wgpu::TextureFormat::Rgba8UnormSrgb),
         RenderOptions {
@@ -32,6 +44,7 @@ fn changed_by_rain(msaa: u32, enhanced: bool, screen_alpha: f32) -> (usize, usiz
             shadow_size: 1024,
             fxaa: false,
             render_scale: 1.0,
+            no_enhanced: !enhanced,
             ..Default::default()
         },
     ))
@@ -96,6 +109,21 @@ fn changed_by_rain(msaa: u32, enhanced: bool, screen_alpha: f32) -> (usize, usiz
         );
         r.set_ordered(&mut scene, film_at, true);
     }
+    let reflected = r.add_render_texture(&mut scene, SIZE as u32, SIZE as u32);
+    let glass = r.add_material(
+        &mut scene,
+        Some(reflected),
+        AlphaMode::Opaque,
+        [1.0; 4],
+        true,
+    );
+    let mut pane = quad(0.58, 1.0);
+    pane.uvs = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+        .map(glam::Vec2::from)
+        .to_vec();
+    let pane = r.add_mesh(&mut scene, &pane);
+    let before_mirror = DVec3::new(0.0, 500.0, 0.0);
+    r.add_instance(&mut scene, pane, before_mirror, Mat4::IDENTITY, vec![glass]);
     let camera = Camera {
         position: DVec3::ZERO,
         yaw: 0.0,
@@ -116,6 +144,11 @@ fn changed_by_rain(msaa: u32, enhanced: bool, screen_alpha: f32) -> (usize, usiz
     };
     let mut shot = |shown: bool| {
         r.set_params(&mut scene, film_at, &[], shown, &[]);
+        let mut camera = camera;
+        if mirror {
+            r.render_to_texture(&mut scene, reflected, &camera, &lighting, 1.0);
+            camera.position = before_mirror;
+        }
         r.render_to_image(&mut scene, SIZE as u32, SIZE as u32, &camera, &lighting)
             .unwrap()
     };

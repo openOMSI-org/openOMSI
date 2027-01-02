@@ -96,7 +96,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     } else if (!OPAQUE_SCENE) {
         film_water = window_wetness(in);
     }
-    if (!PANE && (FILM || (RICH && material.emissive.w > 1.5))) {
+    if (!PANE && (FILM || (RICH && GLASS && FILMS && material.emissive.w > 1.5))) {
         // a pane's film of water: drops, not the sliding texture (`glass_film_classic`)
         return glass_film_classic(in, film_water);
     }
@@ -621,7 +621,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (!PANE && mode > 1.5 && min(material.emissive.r, min(material.emissive.g, material.emissive.b)) > 0.99 && material.emissive.w < 1.5) {
         a = encoded_blend_alpha(rgb, a, light);
     }
-    if (RICH && !PANE && material.emissive.w > 0.5 && material.emissive.w < 1.5) {
+    if (RICH && GLASS && !PANE && material.emissive.w > 0.5 && material.emissive.w < 1.5) {
         // a pane in the rain without a film of its own (`pane_rain`): the traffic's windows
         let g = pane_rain(in.world, in.local, in.normal);
         if (g.cover > 0.001 || g.veil > 0.001 || g.mist > 0.001) {

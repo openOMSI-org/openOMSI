@@ -14,7 +14,9 @@ override RICH: bool = true;
 override DIRT: bool = true;
 // true: the rain films' pipelines, whose every draw is a film - nothing but its code compiled.
 override FILM: bool = false;
-// false: an opaque or cutout pipeline, which never draws glass (a blended material's).
+// false: the rain films have pipelines of their own (`film_slots`).
+override FILMS: bool = true;
+// false: an opaque, cutout or terrain pipeline, which never draws glass (a blended material's).
 override GLASS: bool = true;
 // false: the panes are dry (`dry_glass`): no rain on the traffic's windows, no condensation.
 override WEATHER_GLASS: bool = true;

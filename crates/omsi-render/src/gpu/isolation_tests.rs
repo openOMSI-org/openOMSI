@@ -2,6 +2,32 @@ use super::*;
 use std::sync::atomic::Ordering::Relaxed;
 
 #[test]
+fn only_intels_opengl_and_angle_split_the_programs() {
+    let splits = |backend, name: &str| {
+        splits_gl_programs(&wgpu::AdapterInfo {
+            name: name.into(),
+            vendor: 0,
+            device: 0,
+            device_type: wgpu::DeviceType::Other,
+            device_pci_bus_id: String::new(),
+            driver: String::new(),
+            driver_info: String::new(),
+            backend,
+            subgroup_min_size: 0,
+            subgroup_max_size: 0,
+            transient_saves_memory: false,
+        })
+    };
+    let (gl, desktop) = (wgpu::Backend::Gl, !cfg!(target_os = "android"));
+    assert_eq!(splits(gl, "Intel(R) UHD Graphics"), desktop);
+    assert_eq!(splits(gl, "Mesa Intel(R) UHD Graphics 620"), desktop);
+    assert_eq!(splits(gl, "ANGLE (AMD, Radeon RX 7900 XT)"), cfg!(windows));
+    assert!(!splits(gl, "AMD Radeon RX 7900 XT"));
+    assert!(!splits(gl, "NVIDIA GeForce RTX 3050/PCIe/SSE2"));
+    assert!(!splits(wgpu::Backend::Vulkan, "Intel(R) UHD Graphics"));
+}
+
+#[test]
 fn auxiliary_adapter_state_does_not_change_the_game() {
     let before = GL_BACKEND.load(Relaxed);
     let budget = ADAPTER_TEXTURE_MB.load(Relaxed);
