@@ -74,31 +74,99 @@ const folderName = (path) => path.split('/').pop().replace(/_/g, ' ');
  * which of those can be downloaded; `bytes` of all that can. */
 export function overview(mods) {
   const part = (list) => {
-    const missing = (list || []).filter((m) => !m.installed);
-    return { all: (list || []).length, only: list?.length === 1 ? list[0].path : '', missing: [...missing].sort((a, b) => b.share - a.share || a.path.localeCompare(b.path)) };
+    const allItems = list || [];
+    const missing = allItems.filter((m) => !m.installed).sort((a, b) => b.share - a.share || a.path.localeCompare(b.path));
+    const mismatch = allItems.filter((m) => m.installed && m.status === 'mismatch').sort((a, b) => a.path.localeCompare(b.path));
+    const checking = allItems.filter((m) => m.installed && m.status === 'checking').length;
+    return { all: allItems.length, only: allItems.length === 1 ? allItems[0].path : '', missing, mismatch, issues: [...missing, ...mismatch], checking };
   };
   const map = part(mods.map ? [mods.map] : []);
-  const [buses, parts, traffic] = [part(mods.buses), part(mods.parts), part(mods.traffic)];
-  const offered = [map, buses, parts, traffic].flatMap((p) => p.missing).filter((m) => m.share);
-  return { map, buses, parts, traffic, offered, bytes: offered.reduce((n, m) => n + m.bytes, 0) };
+  const [buses, vehicles, parts, traffic, sounds] = [part(mods.buses), part(mods.vehicles), part(mods.parts), part(mods.traffic), part(mods.sounds)];
+  const sections = [map, buses, vehicles, parts, traffic, sounds];
+  const offered = sections.flatMap((p) => p.missing).filter((m) => m.share);
+  return {
+    map, buses, vehicles, parts, traffic, sounds,
+    offered,
+    bytes: offered.reduce((n, m) => n + m.bytes, 0),
+    issues: sections.reduce((n, p) => n + p.issues.length, 0),
+    checking: sections.some((p) => p.checking > 0),
+  };
 }
 
 const SHOWN = 100;
 
-function Part({ title, icon, part, name, without, take, empty, children }) {
-  const { all, only, missing } = part;
+export const shortHash = (hash) => (hash || '').replace(/^f1-/, '').slice(0, 8);
+
+export function missingReport(mods) {
+  const o = overview(mods);
+  const sections = [
+    ['Map', o.map],
+    ['Server buses', o.vehicles],
+    ['Buses of the players', o.buses],
+    ['Objects and splines of the map', o.parts],
+    ['Sound folders', o.sounds],
+    ['AI traffic', o.traffic],
+  ];
+  const lines = [];
+  for (const [label, part] of sections) {
+    if (!part.issues.length) continue;
+    lines.push(`${label}:`);
+    for (const m of part.issues) {
+      const target = m.folder && m.folder !== m.path ? `${m.path} (${m.folder})` : m.path;
+      if (!m.installed) {
+        lines.push(`- [missing] ${target}${m.hash ? ` [${shortHash(m.hash)}]` : ''}`);
+      } else {
+        const hashes = m.hash && m.local_hash ? ` [server ${shortHash(m.hash)}, installed ${shortHash(m.local_hash)}]` : '';
+        lines.push(`- [different version] ${target}${hashes}`);
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+function partBadge(part, name, late) {
+  const { all, only, missing, mismatch, checking } = part;
+  if (missing.length && mismatch.length) return t('{n} missing, {diff} different', { n: missing.length, diff: mismatch.length });
+  if (mismatch.length) return t('{diff} of {all} different version', { diff: mismatch.length, all });
+  if (missing.length) return t('{n} of {all} missing', { n: missing.length, all });
+  if (checking > 0 && !late) return t('Checking versions...');
+  if (only) return html`${name(only)} <${Icon} name="check" size=${16} />`;
+  return all > 0 ? t('All {all} installed', { all }) : null;
+}
+
+function Part({ title, icon, part, name, late, without, take, empty, children }) {
+  const { all, issues } = part;
+  const bad = issues.length > 0;
   return html`<section class="session-mods-part">
     <h3 class="row" style="gap:8px"><${Icon} name=${icon} />${t(title)}<span class="grow"></span>
-      <span class=${'small ' + (missing.length ? 'warn-text' : 'muted')}>${only && !missing.length ? html`${name(only)} <${Icon} name="check" size=${16} />` : all > 0 && t(missing.length ? '{n} of {all} missing' : 'All {all} installed', { n: missing.length, all })}</span></h3>
+      <span class=${'small ' + (bad ? 'warn-text' : 'muted')}>${partBadge(part, name, late)}</span></h3>
     ${children}
     ${!all && empty && html`<p class="muted small">${t(empty)}</p>`}
-    ${missing.length > 0 && html`<ul class="session-mods-list">${missing.slice(0, SHOWN).map((m) => html`<li key=${m.path}>
-      <span class="grow"><b>${name(m.path)}</b>${m.author && html` <span class="muted small">${m.author}</span>`}</span>
-      ${m.link && !m.share && html`<${Button} small kind="ghost" icon="external" label="Mod page" title=${m.link} onClick=${() => open(m.link)} />`}
-      <span class="muted small">${t(m.share && take ? 'Downloaded for this session' : without)}</span>
-    </li>`)}</ul>`}
-    ${missing.length > SHOWN && html`<p class="muted small">${t('and {n} more', { n: missing.length - SHOWN })}</p>`}
+    ${bad && html`<ul class="session-mods-list">${issues.slice(0, SHOWN).map((m) => {
+      const diff = m.installed && m.status === 'mismatch';
+      const detail = m.folder && m.folder !== m.path ? m.folder : m.path;
+      return html`<li key=${m.path}>
+        <span class="grow"><b>${name(m.path)}</b>${m.author && html` <span class="muted small">${m.author}</span>`}
+          <span class="session-mods-path muted small selectable">${detail}</span></span>
+        ${m.link && !m.share && html`<${Button} small kind="ghost" icon="external" label="Mod page" title=${m.link} onClick=${() => open(m.link)} />`}
+        ${diff
+          ? html`<span class="warn-text small">${t('Different version')}${m.hash && m.local_hash ? ` (${t('Server {server}, installed {local}', { server: shortHash(m.hash), local: shortHash(m.local_hash) })})` : ''}</span>`
+          : html`<span class="muted small">${t(m.share && take ? 'Downloaded for this session' : without)}</span>`}
+      </li>`;
+    })}</ul>`}
+    ${issues.length > SHOWN && html`<p class="muted small">${t('and {n} more', { n: issues.length - SHOWN })}</p>`}
   </section>`;
+}
+
+export function MissingServerBuses({ server }) {
+  if (!server) return null;
+  const buses = server.vehicles || [];
+  const shown = buses.slice(0, 5);
+  const more = buses.length - shown.length;
+  return html`<div class="stack missing-buses">
+    ${shown.length > 0 && html`<div class="muted small selectable">${t('Required by this server: {buses}', { buses: shown.join(', ') + (more > 0 ? ` (+${more})` : '') })}</div>`}
+    ${server.reached_at && html`<div><${Button} small icon="search" label="Show missing content" onClick=${() => set({ sessionMods: { address: server.reached_at, manual: true } })} /></div>`}
+  </div>`;
 }
 
 /** Shown once a session is selected (`sessionMods` of the store: its gateway's address). */
@@ -109,47 +177,66 @@ export function SessionMods() {
   const [mods, setMods] = useState(null);
   const [terms, setTerms] = useState(false);
   const [take, setTake] = useState(false);
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => { setMods(null); setTake(false); setTerms(false); setNonce(0); }, [session]);
   useEffect(() => {
-    setMods(null); setTake(false); setTerms(false);
     if (!at) return;
     let gone = false, tries = 0, timer;
-    const ask = () => call('session_mods', { address: at }).then((m) => {
+    const ask = (refresh) => call('session_mods', refresh ? { address: at, refresh: true } : { address: at }).then((m) => {
       if (gone) return;
       setMods(m);
-      // (the host looks up what its map uses when it is first asked)
-      if (!m.ready && ++tries < 30) timer = setTimeout(ask, 1000);
-      else if (!m.ready) setMods({ ...m, late: true });
+      const pending = !m.ready || m.hashes_ready === false || overview(m).checking;
+      // (the host looks up what its map uses and hashes folders on first ask)
+      if (pending && ++tries < 60) timer = setTimeout(() => ask(false), 1000);
+      else if (pending) setMods({ ...m, late: true });
     }, () => {
-      // (a host of an earlier version has no such list: nothing is downloaded from it)
-      if (!gone && !tries) set({ sessionMods: null });
+      if (gone) return;
+      if (refresh || tries) {
+        if (refresh) toast(t("Could not read the server's content list."), 'error');
+        setMods((old) => old && { ...old, late: true });
+        return;
+      }
+      if (session?.manual) toast(t("Could not read the server's content list."), 'error');
+      set({ sessionMods: null });
     });
-    ask();
+    ask(nonce > 0);
     return () => { gone = true; clearTimeout(timer); };
-  }, [session]);
+  }, [session, nonce]);
   if (!at || !mods) return null;
   const o = overview(mods);
   const can = o.offered.length > 0;
   // (offered too while nothing can be had yet: a bus an admin approves later comes only to a game
   // that was started with the player's yes)
   const wants = !!mods.sharing && take && agreed(s.settings);
-  const done = () => { choose({ take_host_mods: wants }); set({ sessionMods: null }); };
-  const cancel = () => { cancelJoin(); set({ sessionMods: null }); };
+  const done = () => { if (!session?.manual) choose({ take_host_mods: wants }); set({ sessionMods: null }); };
+  const cancel = () => { if (!session?.manual) cancelJoin(); set({ sessionMods: null }); };
+  const copy = () => navigator.clipboard?.writeText(missingReport(mods))
+    .then(() => toast(t('Copied'), 'ok'), (e) => toast(t(e.message), 'error'));
+  // (looked at without joining, there is no session to download for)
+  const choice = html`${mods.sharing ? html`<${Toggle} checked=${wants} onChange=${(on) => { setTake(on); if (on && !agreed(s.settings)) setTerms(true); }}
+      label=${can ? t('Download what the authors allow ({n}, {size})', { n: o.offered.length, size: size(o.bytes) }) : t('Download what the authors allow')}
+      help=${can ? 'Kept apart from your own mods, for multiplayer only.' : "Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it."} />`
+  : o.issues > 0 && html`<p class="muted small">${t('This host passes no mods on.')}</p>`}`;
   return html`<${Dialog} modal wide title="Mods of this session" onClose=${cancel} class="session-mods" footer=${html`
+    <${Button} kind="ghost" icon="refresh" label="Check again" onClick=${() => setNonce((n) => n + 1)} />
+    ${o.issues > 0 && html`<${Button} kind="ghost" icon="copy" label="Copy list" onClick=${copy} />`}
     <${Button} label="Cancel" onClick=${cancel} />
     <${Button} kind="primary" label=${can && wants ? 'Download and continue' : 'Continue'} onClick=${done} />`}>
     <div class="stack" style="gap:16px">
       <p class="muted small">${t('What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here.')}</p>
-      <${Part} title="Buses of the players" icon="bus" part=${o.buses} name=${busName} take=${wants} without="Shown as another bus" empty="Nobody drives a bus yet." />
-      <${Part} title="Map" icon="map" part=${o.map} name=${mapName} take=${wants} without="Install it before you join" />
+      <${Part} title="Buses of the players" icon="bus" part=${o.buses} name=${busName} late=${mods.late} take=${wants} without="Shown as another bus" empty="Nobody drives a bus yet." />
+      ${o.vehicles.all > 0 && html`<${Part} title="Server buses" icon="bus" part=${o.vehicles} name=${busName} late=${mods.late} take=${false} without="Install it before you join" />`}
+      <${Part} title="Map" icon="map" part=${o.map} name=${mapName} late=${mods.late} take=${wants} without="Install it before you join" />
       ${mods.ready ? html`
-        <${Part} title="Objects and splines of the map" icon="puzzle" part=${o.parts} name=${folderName} take=${wants} without="Not shown until you install it" />
-        <${Part} title="AI traffic" icon="traffic" part=${o.traffic} name=${folderName} take=${wants} without="Shown as a green box" />`
+        <${Part} title="Objects and splines of the map" icon="puzzle" part=${o.parts} name=${folderName} late=${mods.late} take=${wants} without="Not shown until you install it" />
+        ${o.sounds.all > 0 && html`<${Part} title="Sound folders" icon="folder" part=${o.sounds} name=${folderName} late=${mods.late} take=${false} without="Install it before you join" />`}
+        <${Part} title="AI traffic" icon="traffic" part=${o.traffic} name=${folderName} late=${mods.late} take=${wants} without="Shown as a green box" />`
       : mods.late ? html`<p class="muted small">${t('The host could not say what its map uses.')}</p>`
       : html`<div class="row muted small" role="status"><${Spinner} />${t('Looking up what the map uses...')}</div>`}
-      ${mods.sharing ? html`<${Toggle} checked=${wants} onChange=${(on) => { setTake(on); if (on && !agreed(s.settings)) setTerms(true); }}
-          label=${can ? t('Download what the authors allow ({n}, {size})', { n: o.offered.length, size: size(o.bytes) }) : t('Download what the authors allow')}
-          help=${can ? 'Kept apart from your own mods, for multiplayer only.' : "Nothing can be downloaded yet. A player's bus may come later, once an admin of the server approves it."} />`
-      : [o.buses, o.map, o.parts, o.traffic].some((p) => p.missing.length) && html`<p class="muted small">${t('This host passes no mods on.')}</p>`}
+      ${mods.ready && (mods.hashes_ready === false || o.checking) && (mods.late
+        ? html`<p class="muted small" role="status">${t('Some versions could not be compared.')}</p>`
+        : html`<div class="row muted small" role="status"><${Spinner} />${t('Checking installed versions...')}</div>`)}
+      ${!(session.manual && mods.sharing) && choice}
     </div>
     ${terms && html`<${ModTerms} onClose=${() => setTerms(false)} />`}
   </${Dialog}>`;
