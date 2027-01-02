@@ -326,6 +326,172 @@ fn a_way_back_does_not_lead_back_along_the_route() {
     assert!(!path.contains(&7), "{path:?}");
 }
 
+/// A line north (0 to 2) with a stop on lane 2, and a road round the block: off at the first
+/// corner (3), north (4), and back onto the line by 5 (into 2) or already by 6 (into 1).
+fn round_the_block() -> (Navigator, Vec<NavStop>) {
+    let mut net = Network {
+        lanes: vec![
+            straight((0.0, 0.0), (0.0, 100.0)),
+            straight((0.0, 100.0), (0.0, 300.0)),
+            straight((0.0, 300.0), (0.0, 500.0)),
+            straight((0.0, 100.0), (100.0, 100.0)),
+            straight((100.0, 100.0), (100.0, 300.0)),
+            straight((100.0, 300.0), (0.0, 300.0)),
+        ],
+        ..Default::default()
+    };
+    for (a, n) in [(0, &[1, 3][..]), (1, &[2]), (3, &[4]), (4, &[5]), (5, &[2])] {
+        net.lanes[a].next = n.to_vec();
+    }
+    net.build_grid();
+    let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
+    n.global = Some(std::sync::Arc::new(net));
+    n.set_route("trip", vec![0, 1, 2], true, 1);
+    let stop = NavStop {
+        object_id: 0,
+        position: DVec3::new(3.0, 400.0, 0.0),
+        name: String::new(),
+        arrival: 0.0,
+        closed: None,
+    };
+    (n, vec![stop])
+}
+
+fn drive(n: &mut Navigator, stops: &[NavStop], at: (f64, f64), heading: f64, dt: f32) {
+    let mut f = destination_tests::frame(DVec3::new(at.0, at.1, 0.0));
+    (f.heading, f.dt, f.stops) = (heading, dt, stops.to_vec());
+    n.follow(&f);
+}
+
+#[test]
+fn a_bus_back_on_its_line_by_another_way_is_on_its_route_at_once() {
+    let (mut n, stops) = round_the_block();
+    drive(&mut n, &stops, (0.0, 90.0), 0.0, 0.1);
+    drive(&mut n, &stops, (60.0, 100.0), 90.0, 3.0);
+    assert_eq!(n.route.lanes, [3, 4, 5, 2], "led round the block");
+    // (the driver turned round instead: on the line again where nobody led the bus)
+    drive(&mut n, &stops, (0.0, 200.0), 0.0, 0.1);
+    assert_eq!(n.route.lanes, [1, 2]);
+    assert!(n.route.on_route && n.route.off_for == 0.0);
+}
+
+#[test]
+fn a_second_wrong_turn_still_leads_back_to_the_line() {
+    let (mut n, stops) = round_the_block();
+    drive(&mut n, &stops, (0.0, 90.0), 0.0, 0.1);
+    drive(&mut n, &stops, (60.0, 100.0), 90.0, 3.0);
+    // (off the way back as well, then again at the foot of the line)
+    drive(&mut n, &stops, (40.0, 200.0), 180.0, 3.0);
+    drive(&mut n, &stops, (0.0, 40.0), 0.0, 3.0);
+    assert_eq!(n.route.lanes, [0, 1, 2]);
+}
+
+#[test]
+fn a_bus_in_a_dead_end_is_told_once_to_turn_round() {
+    let (mut n, stops) = round_the_block();
+    let mut net = Network {
+        lanes: n.map_net().unwrap().lanes.clone(),
+        ..Default::default()
+    };
+    net.lanes[3].next.clear();
+    net.lanes.push(straight((100.0, 104.0), (0.0, 104.0)));
+    net.lanes[6].next = vec![1];
+    net.build_grid();
+    n.global = Some(std::sync::Arc::new(net));
+    drive(&mut n, &stops, (0.0, 90.0), 0.0, 0.1);
+    drive(&mut n, &stops, (60.0, 100.0), 90.0, 3.0);
+    assert_eq!(n.route.lanes, [6, 1, 2]);
+    let was = n.route.path_version;
+    drive(&mut n, &stops, (95.0, 100.0), 90.0, 3.0);
+    drive(&mut n, &stops, (95.0, 100.0), 90.0, 3.0);
+    assert_eq!(n.route.path_version, was);
+    drive(&mut n, &stops, (80.0, 104.0), 270.0, 0.1);
+    assert!(n.route.on_route);
+}
+
+#[test]
+fn waiting_in_the_bay_of_a_stop_is_not_leaving_the_route() {
+    let (mut n, stops) = round_the_block();
+    drive(&mut n, &stops, (0.0, 380.0), 0.0, 0.1);
+    let was = n.route.path_version;
+    drive(&mut n, &stops, (20.0, 400.0), 0.0, 30.0);
+    drive(&mut n, &stops, (20.0, 400.0), 0.0, 30.0);
+    assert!(n.route.on_route && n.route.path_version == was);
+    drive(&mut n, &stops, (60.0, 400.0), 90.0, 0.1);
+    assert!(!n.route.on_route, "driven away from it");
+}
+
+#[test]
+fn a_trip_without_stops_for_long_is_followed_from_its_start() {
+    let (mut n, _) = round_the_block();
+    let mut lanes = vec![straight((0.0, -100.0), (0.0, 0.0))];
+    lanes.extend((0..60).map(|i| {
+        let y = i as f64 * 10.0;
+        straight((0.0, y), (0.0, y + 10.0))
+    }));
+    let mut net = Network {
+        lanes,
+        ..Default::default()
+    };
+    for i in 0..60 {
+        net.lanes[i].next = vec![i + 1];
+    }
+    net.build_grid();
+    n.global = Some(std::sync::Arc::new(net));
+    n.set_route("long", (0..61).collect(), true, 1);
+    let stops = [NavStop {
+        object_id: 0,
+        position: DVec3::new(3.0, 595.0, 0.0),
+        name: String::new(),
+        arrival: 0.0,
+        closed: None,
+    }];
+    drive(&mut n, &stops, (0.0, -50.0), 0.0, 0.1);
+    assert!(n.route.joined && n.route.on_route);
+    assert_eq!(n.route.progress, 0);
+}
+
+#[test]
+fn a_map_that_drives_on_the_left_has_its_stops_on_the_left() {
+    let map = |left_hand| omsi_scene::NavigationMap {
+        lanes: vec![straight((0.0, 0.0), (0.0, 100.0))],
+        road_surfaces: vec![],
+        places: HashMap::new(),
+        signs: vec![],
+        names: vec![],
+        left_hand,
+    };
+    let stop = DVec3::new(-6.0, 50.0, 0.0);
+    for left_hand in [false, true] {
+        let mut n = Navigator::new(true, 0.85, "bottom-left", &LAWS);
+        n.set_map(map(left_hand));
+        let net = n.map_net().unwrap();
+        assert_eq!(passes_on_its_side(net, 0, stop, 25.0), left_hand);
+    }
+}
+
+/// A short cut that saves little time does not take the bus off the rest of its line.
+#[test]
+fn a_way_back_keeps_to_the_line_rather_than_cut_its_corner() {
+    let mut net = Network {
+        lanes: vec![
+            straight((-100.0, 0.0), (0.0, 0.0)),    // 0 the bus, off the line
+            straight((0.0, 0.0), (400.0, 0.0)),     // 1 the line
+            straight((400.0, 0.0), (400.0, 400.0)), // 2
+            straight((400.0, 400.0), (400.0, 500.0)), // 3
+            straight((0.0, 0.0), (400.0, 400.0)),   // 4 the short cut
+        ],
+        ..Default::default()
+    };
+    for (a, n) in [(0, vec![1, 4]), (1, vec![2]), (2, vec![3]), (4, vec![3])] {
+        net.lanes[a].next = n;
+    }
+    net.build_grid();
+    let at = DVec3::new(-50.0, 0.0, 0.0);
+    let (path, join) = way_back(&net, at, 90.0, &[1, 2, 3], 6000.0).expect("a way");
+    assert_eq!((path, join), (vec![0], 0));
+}
+
 /// A turn off the left lane of a two-lane road: the bus in the right lane changes over rather
 /// than being sent round the block (lanes beside each other are joined by `left`/`right`).
 #[test]

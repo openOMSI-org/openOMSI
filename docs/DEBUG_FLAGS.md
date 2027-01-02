@@ -517,6 +517,7 @@ Read only by `cargo test` and the examples, never by the game.
 | `OMSI_TEST_AVATAR` | text | Test only: an avatar FBX for the avatar loading test (`cargo test -p omsi-sim a_rocketbox_avatar_loads -- --ignored`). |
 | `OMSI_SUN_GLOW_SHOT` | text | Test only: a folder the sun glow tests write their pictures to (`cargo test -p omsi-render sun_glow -- --ignored`, with `OMSI_ROOT` for the stock pictures). |
 | `OMSI_TEST_CLIPS` | text | Test only: a folder of Rocketbox motion clips (`f_walk_neutral_01.fbx`, ...) for the clip test (`cargo test -p omsi-sim rocketbox_clips -- --ignored`, with `OMSI_TEST_AVATAR`). |
+| `OMSI_TEST_MAPS` | text | Test only: the map folders (comma list) whose trips the navigator drives (`cargo test -p omsi-navigator the_route_of_every_trip -- --ignored --nocapture`, with `OMSI_ROOT`); every map without it. |
 | `OMSI_TEST_PACKAGE_MAP` | text | Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`). |
 | `OMSI_TEST_NEEDS_FRAME` | flag | Test only: the free content test fails where no graphics adapter can draw its picture, instead of leaving the picture out (set by the CI jobs). |
 | `OMSI_TEST_WINE_DIR` | text | Plugin demo test: folder holding omsi-plugin-host.exe for Wine. |

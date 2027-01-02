@@ -1101,6 +1101,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The navigator keeps to the line's own route**: where the map's timetable names a wrong piece of road, the route
+  no longer has holes and jumps, and stops are looked for on the left where the map drives on the left. Waiting in a
+  bay, or a long way to the first stop, no longer makes it recalculate. After a wrong turn it leads back to the line
+  rather than cut it short, says when to turn round in a dead end, and knows the line again wherever you come back to it.
 - **A dedicated server no longer fills its memory when a player asks for its mods**: a picture saved under an
   object's name could make the server list the same folder again and again until the system ended it.
 - **Fewer crashes on Windows when the memory runs out**: the game now also watches the memory Windows still grants

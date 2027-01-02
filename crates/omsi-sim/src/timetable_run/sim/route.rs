@@ -294,9 +294,11 @@ impl ScheduleSim {
             last = Some(best);
         }
         skip_detours(net, &mut out);
-        out.into_iter()
+        let lanes: Vec<usize> = out
+            .into_iter()
             .filter_map(|s| if let Slot::Lane(l) = s { Some(l) } else { None })
-            .collect()
+            .collect();
+        without_holes(net, &lanes)
     }
 
     /// `OMSI_CHECK_TRIPS=1`: build the route of every trip on the loaded lanes and say where

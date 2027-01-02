@@ -312,6 +312,55 @@ pub fn bridge_gaps(net: &Network, lanes: &[usize]) -> (Vec<usize>, Vec<usize>) {
     (out, index)
 }
 
+/// A route on the whole map with its holes closed through the network, for the navigator. Lanes
+/// named by mistake (the opposite side of the street, a piece of road far away) are passed over,
+/// each metre of them counted twice so that the route keeps what the map asks for.
+pub fn without_holes(net: &Network, lanes: &[usize]) -> Vec<usize> {
+    const REACH: usize = 40;
+    let length = |ls: &[usize]| {
+        ls.iter()
+            .map(|&l| net.lanes[l].length() as f64)
+            .sum::<f64>()
+    };
+    let mut out: Vec<usize> = Vec::with_capacity(lanes.len());
+    let mut i = 0;
+    while let Some(&b) = lanes.get(i) {
+        let Some(&a) = out.last().filter(|&&a| !joins(net, a, b)) else {
+            out.push(b);
+            i += 1;
+            continue;
+        };
+        let end = net.lanes[a].end();
+        let far = |p: glam::DVec3| (p - end).truncate().length();
+        let backwards = far(net.lanes[b].end()) < 3.0 && far(net.lanes[b].start()) > 6.0;
+        let mut on: Vec<(f64, usize)> = (i + backwards as usize..lanes.len().min(i + REACH))
+            .map(|m| (length(&lanes[i..m]) * 2.0, m))
+            .collect();
+        let least = |&(passed, m): &(f64, usize)| passed + far(net.lanes[lanes[m]].start());
+        on.sort_by(|x, y| least(x).total_cmp(&least(y)));
+        let mut best: Option<(f64, usize, Vec<usize>)> = None;
+        for c in &on {
+            if best.as_ref().is_some_and(|b| least(c) >= b.0) {
+                break;
+            }
+            let max = far(net.lanes[lanes[c.1]].start()) * 2.5 + 60.0;
+            if let Some(way) = way_between(net, a, lanes[c.1], max as f32) {
+                let cost = c.0 + length(&way);
+                if best.as_ref().is_none_or(|b| cost < b.0) {
+                    best = Some((cost, c.1, way));
+                }
+            }
+        }
+        if let Some((_, m, way)) = best {
+            out.extend(way);
+            i = m;
+        }
+        out.push(lanes[i]);
+        i += 1;
+    }
+    out
+}
+
 /// The lanes strictly between `a` and `b` on the shortest way from the end of `a` to the
 /// start of `b`, if that is at most `max` metres long.
 pub(crate) fn way_between(net: &Network, a: usize, b: usize, max: f32) -> Option<Vec<usize>> {
@@ -413,4 +462,97 @@ pub fn section_around(slots: &[Slot], at: usize) -> (usize, usize) {
         .map(|k| at + k)
         .unwrap_or(slots.len());
     (start, end)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::traffic::{Lane, LaneBuilder, LaneKind};
+
+    fn road(a: (f64, f64), b: (f64, f64)) -> Lane {
+        let at = |p: (f64, f64)| glam::DVec3::new(p.0, p.1, 0.0);
+        LaneBuilder::polyline(vec![at(a), at(b)], LaneKind::Street, 3.0)
+    }
+
+    fn net(lanes: Vec<Lane>, next: &[(usize, usize)]) -> Network {
+        let mut net = Network {
+            lanes,
+            ..Default::default()
+        };
+        for &(a, b) in next {
+            net.lanes[a].next.push(b);
+        }
+        net
+    }
+
+    #[test]
+    fn a_hole_in_a_route_is_closed_by_the_road_between() {
+        let n = net(
+            vec![
+                road((0.0, 0.0), (0.0, 100.0)),
+                road((0.0, 100.0), (0.0, 200.0)),
+                road((0.0, 200.0), (0.0, 300.0)),
+            ],
+            &[(0, 1), (1, 2)],
+        );
+        assert_eq!(without_holes(&n, &[0, 2]), [0, 1, 2]);
+    }
+
+    #[test]
+    fn a_lane_named_on_the_wrong_side_of_the_street_is_replaced_by_the_right_one() {
+        let n = net(
+            vec![
+                road((0.0, 0.0), (0.0, 100.0)),
+                road((0.0, 150.0), (0.0, 100.0)),
+                road((0.0, 150.0), (0.0, 250.0)),
+                road((0.0, 100.0), (0.0, 150.0)),
+            ],
+            &[(0, 3), (3, 2)],
+        );
+        assert_eq!(without_holes(&n, &[0, 1, 2]), [0, 3, 2]);
+    }
+
+    #[test]
+    fn a_piece_of_road_named_far_away_is_passed_over() {
+        let n = net(
+            vec![
+                road((0.0, 0.0), (0.0, 100.0)),
+                road((3000.0, 100.0), (3000.0, 150.0)),
+                road((0.0, 110.0), (0.0, 200.0)),
+                road((0.0, 100.0), (0.0, 110.0)),
+                road((0.0, 100.0), (3000.0, 100.0)),
+                road((3000.0, 150.0), (0.0, 110.0)),
+            ],
+            &[(0, 3), (3, 2), (0, 4), (4, 1), (1, 5), (5, 2)],
+        );
+        assert_eq!(without_holes(&n, &[0, 1, 2]), [0, 3, 2]);
+    }
+
+    #[test]
+    fn a_hole_before_a_loop_of_the_line_does_not_cut_the_loop() {
+        let n = net(
+            vec![
+                road((0.0, 0.0), (0.0, 100.0)),
+                road((0.0, 100.0), (50.0, 100.0)),
+                road((50.0, 100.0), (50.0, 180.0)),
+                road((50.0, 180.0), (0.0, 105.0)),
+                road((0.0, 105.0), (0.0, 200.0)),
+                road((0.0, 100.0), (0.0, 105.0)),
+            ],
+            &[(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 4)],
+        );
+        assert_eq!(without_holes(&n, &[0, 2, 3, 4]), [0, 1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn a_route_keeps_the_lanes_no_road_leads_to() {
+        let n = net(
+            vec![
+                road((0.0, 0.0), (0.0, 100.0)),
+                road((90.0, 100.0), (90.0, 200.0)),
+            ],
+            &[],
+        );
+        assert_eq!(without_holes(&n, &[0, 1]), [0, 1]);
+    }
 }

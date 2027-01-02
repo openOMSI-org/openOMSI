@@ -115,6 +115,7 @@ impl Host for AppHost {
             places,
             signs: _,
             names: _,
+            left_hand: _,
         } = crate::scene::navigation_map_of(root, tiles, chrono);
         let (roads, net) = crate::navigator::city_roads(lanes, &road_surfaces);
         CityMap {

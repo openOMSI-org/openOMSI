@@ -7,6 +7,9 @@ use crate::crowd::angle_diff;
 use glam::{DVec2, DVec3};
 use hashbrown::HashMap;
 
+/// How much dearer a second off the line is than one on it, for the way back to it.
+const OFF_LINE: f32 = 1.5;
+
 /// Seconds to drive a lane at about the speed its limit allows in a town (a bus never reaches
 /// more than 60 or so, and does not crawl either).
 pub fn lane_time(l: &super::Lane) -> f32 {
@@ -31,7 +34,8 @@ fn turn_cost(net: &Network, a: &super::Lane, b: &super::Lane) -> f32 {
 
 /// A way from where the bus is onto `ahead` (the route still to drive): the lanes to drive up
 /// to the route, and the index in `ahead` of the route lane it reaches (the route goes on from
-/// there). It is the quickest way to the end of `ahead`, not to the nearest bit of the route:
+/// there). It is the quickest way to the end of `ahead`, not to the nearest bit of the route,
+/// with the time off the route counted half as much again so that it keeps to the line:
 /// every route lane reached is weighed with the route still to drive from it, so the way back
 /// never leads to a place behind on the route only to drive it all again, and never skips
 /// ahead past part of it either. Times, not lengths: each lane at its speed, turns and turning
@@ -111,6 +115,10 @@ fn way_search(
     let mut lateral: hashbrown::HashSet<usize> = hashbrown::HashSet::new();
     let mut heap = BinaryHeap::new();
     let limit = max_cost / 8.0;
+    let drive = |lane: usize| {
+        let off_line = along && !targets.contains_key(&lane);
+        lane_time(&net.lanes[lane]) * if off_line { OFF_LINE } else { 1.0 }
+    };
     dist.insert(start, 0.0);
     heap.push(Node(0.0, start));
     let mut best: Option<(f32, usize, usize)> = None;
@@ -138,11 +146,11 @@ fn way_search(
             }
         }
         let through = if lane == start {
-            (l.length() - s0).max(0.0) / l.length().max(0.5) * lane_time(l)
+            (l.length() - s0).max(0.0) / l.length().max(0.5) * drive(lane)
         } else if lateral.contains(&lane) {
-            lane_time(l) * 0.5
+            drive(lane) * 0.5
         } else {
-            lane_time(l)
+            drive(lane)
         };
         for &n in &l.next {
             let Some(nl) = net.lanes.get(n) else { continue };

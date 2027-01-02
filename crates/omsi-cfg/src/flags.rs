@@ -555,6 +555,7 @@ flags! {
     OMSI_TEST_CLIPS: Text, Test, Test, "-", "Test only: a folder of Rocketbox motion clips (`f_walk_neutral_01.fbx`, ...) for the clip test (`cargo test -p omsi-sim rocketbox_clips -- --ignored`, with OMSI_TEST_AVATAR).";
     OMSI_TEST_CONTENT: Text, Test, Test, "-", "Content root for tests that need real OMSI content.";
     OMSI_TEST_LEGACY_TROLLEY_DRIVE: Bool, Test, Test, "off", "Test only: set by the trolley test on the child process it starts to run itself with the realistic physics on.";
+    OMSI_TEST_MAPS: Text, Test, Test, "-", "Test only: the map folders (comma list) whose trips the navigator drives (`cargo test -p omsi-navigator the_route_of_every_trip -- --ignored --nocapture`, with `OMSI_ROOT`); every map without it.";
     OMSI_TEST_NEEDS_FRAME: Bool, Test, Test, "off", "Test only: the free content test fails where no graphics adapter can draw its picture, instead of leaving the picture out (set by the CI jobs).";
     OMSI_TEST_PACKAGE_MAP: Text, Test, Test, "-", "Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`).";
     OMSI_TEST_REUSE_RICH_SCENE_VARIANTS: Bool, Test, Test, "off", "Test only: share full-feature scene pipelines in the DX12 WARP pixel test; production builds ignore this flag.";
