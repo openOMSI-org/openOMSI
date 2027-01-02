@@ -380,6 +380,22 @@ fn not_kept_back(
         .unzip()
 }
 
+/// One spelling for each place: a name `find_in_roots` leaves out (`x:`, `...`) would make the
+/// same folder a new one each time it is named.
+fn norm(p: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for c in omsi_cfg::windows_components(p) {
+        match c.trim() {
+            "" => {}
+            ".." => {
+                parts.pop();
+            }
+            c => parts.push(c),
+        }
+    }
+    parts.join("/")
+}
+
 /// The files a session on `map` (driving `bus`, in `weather`) uses - the map's folder, the
 /// objects, splines, vehicles and people its files name and the folders those name in turn,
 /// its ground pictures, the fonts its displays write with - as (relative path, where it is
@@ -398,19 +414,6 @@ pub fn session_files(
     let mut files: HashMap<String, (String, PathBuf)> = HashMap::new();
     let mut folders_done: HashSet<String> = HashSet::new();
     let mut text_todo: Vec<(String, PathBuf)> = Vec::new();
-    let norm = |p: &str| -> String {
-        let mut parts: Vec<String> = Vec::new();
-        for c in p.split(['/', '\\']) {
-            match c.trim() {
-                "" | "." => {}
-                ".." => {
-                    parts.pop();
-                }
-                c => parts.push(c.to_string()),
-            }
-        }
-        parts.join("/")
-    };
     // a folder (relative) and everything in it, from the content roots that are not the
     // original installation (a mod's copy of a stock folder brings only what it adds)
     fn add_folder(
