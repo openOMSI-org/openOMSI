@@ -16,7 +16,8 @@ A player is one device or several (`players.js`). Their id in a company is a num
 device that was removed is nobody and cannot become the player again. A second device is added in one of two ways:
 
 * **Steam.** The launcher shows its sign-in of `services/friends`, and this Worker asks that one whose it is. The same Steam
-  account is the same player on every device, also when all others are lost.
+  account is the same player on every device, also when all others are lost. A player has at most ten devices; with Steam
+  an eleventh gets in, the one unused the longest goes, and the other devices have to sign in to the friends service again.
 * **A code** from a device the player has: good once, for ten minutes. Whoever gets it becomes this player, so the
   launcher has to say that it is for nobody else.
 
@@ -86,8 +87,8 @@ Without the secret nobody can.
 * A company is deleted at once when its last member leaves, and when nobody opened it for a year. Cloudflare can restore
   a Durable Object's database for thirty days more.
 * Cloudflare's rate limiter counts requests per address for a minute. To limit new companies and
-  requests to join, the Worker counts them per address for a day: a hash of the address with a random key, both
-  deleted within two days. Request logs are off (`wrangler.toml`).
+  requests to join, the Worker counts them per address for a day, and for an IPv6 address also per /48, which has twenty times
+  as many: a hash of the address with a random key, both deleted within two days. Request logs are off (`wrangler.toml`).
 
 ## Before it opens
 

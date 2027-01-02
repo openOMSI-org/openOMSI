@@ -42,6 +42,8 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # (a build to upload may come from a version's tag, which `signing` does not admit)
+    environment: ${{ inputs.upload && 'play-store' || github.ref == 'refs/heads/main' && 'signing' || '' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7

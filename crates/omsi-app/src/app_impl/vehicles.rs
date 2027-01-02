@@ -261,13 +261,14 @@ impl App {
         ));
     }
 
-    pub(crate) fn take_depot_bus(&mut self, id: &str) {
+    /// Depot bus `id` into the world, in the driven one's place (`swap`) or beside it.
+    pub(crate) fn take_depot_bus(&mut self, id: &str, swap: bool) {
         let Some(b) = crate::depot_bus::listed().into_iter().find(|b| b.id == id) else {
             self.service_msg = Some(("That bus is no longer in the depot".into(), 3.0));
             return;
         };
         let idle = self.menus.pending_placement.is_none();
-        self.menus.swap_pending = self.player.is_some();
+        self.menus.swap_pending = swap && self.player.is_some();
         self.place_vehicle(
             &b.bus,
             Some(b.paint.clone()).filter(|p| !p.trim().is_empty()),
@@ -818,6 +819,7 @@ pub(crate) fn placement_args(
         situation_odometer_km: None,
         situation_others: Vec::new(),
         dirt: args.dirt.filter(|_| !args.same_bus),
+        road_dirt: None,
         line: None,
         tour: None,
         trip: None,
@@ -853,6 +855,7 @@ mod identity_tests {
         ];
         args.situation_vars = vec![("engine".into(), 1.0)];
         args.situation_odometer_km = Some(1234.0);
+        args.road_dirt = Some(Box::default());
         for bus in ["Vehicles/new.bus", "Vehicles/old.bus"] {
             let placed = placement_args(
                 &args,
@@ -877,6 +880,7 @@ mod identity_tests {
             assert!(placed.situation_strvars.is_empty());
             assert!(placed.situation_vars.is_empty());
             assert_eq!(placed.situation_odometer_km, None);
+            assert_eq!(placed.road_dirt, None);
             assert_eq!(placed.bus.as_deref(), Some(bus));
             assert_eq!(placed.spawn.as_deref(), Some("1,2,90"));
             assert_eq!(placed.paint.as_deref(), Some("new-paint"));

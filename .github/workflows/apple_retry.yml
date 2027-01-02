@@ -1,6 +1,6 @@
 # GitHub gives up on a job that finds no free Mac within about 15 minutes. This starts such jobs
-# of the Apple workflow again until a Mac takes them. It re-runs the same run, so the approval
-# stands; a build or an upload that really fails is left alone.
+# of the Apple workflow again until a Mac takes them. It re-runs the same run, and the
+# builds ask for their approval again; a build or an upload that really fails is left alone.
 name: Apple retry
 
 on:

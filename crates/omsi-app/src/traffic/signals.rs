@@ -44,7 +44,7 @@ impl Traffic {
                 None => v.ty.def.sound_ai.is_none() && v.ty.def.sound.is_none(),
             };
             if silent {
-                cars.push((id, (v.position + DVec3::Z * 1.5).as_vec3()));
+                cars.push((id, omsi_audio::place::near(v.position + DVec3::Z * 1.5)));
             }
         }
         if !cars.is_empty() || !self.signals.sirens.is_silent() {

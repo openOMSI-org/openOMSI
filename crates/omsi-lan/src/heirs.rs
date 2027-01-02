@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 
 const HEIRS_MAX: usize = 4;
 const BANS_MAX: usize = 32;
+/// A computer's score, the best there is: among equals the one who came first is first in line.
+const SCORE_MAX: u8 = 2;
 /// Each command is one datagram that may be lost: everything is said again this often.
 const SAY_EVERY: f32 = 5.0;
 /// How long the others look for one heir.
@@ -139,8 +141,9 @@ impl Heirs {
         match (word, lan.role) {
             ("heir-offer", Role::Host) => {
                 let score = words.next().and_then(|w| w.parse().ok());
-                let code = words.next().filter(|c| joinable(c));
+                let code = words.next().filter(|c| self.is_own_place(lan, from, c));
                 if let (Some(score), Some(code)) = (score, code) {
+                    let score = SCORE_MAX.min(score);
                     self.offers.insert(from, (score, code.to_string()));
                 }
             }
@@ -187,6 +190,15 @@ impl Heirs {
             _ => {}
         }
         true
+    }
+
+    /// Is `code` a place to join that is neither this room nor what another player offered?
+    fn is_own_place(&self, lan: &LanSession, from: u32, code: &str) -> bool {
+        let session = |c: &str| SessionCode::decode(c).ok().map(|c| c.session);
+        let mut others = self.offers.iter().filter(|(id, _)| **id != from);
+        joinable(code)
+            && session(code) != Some(lan.session)
+            && others.all(|(_, (_, other))| session(other) != session(code))
     }
 
     fn offer(&mut self, lan: &mut LanSession, score: u8) {
@@ -657,6 +669,32 @@ mod tests {
             "nobody is in line",
             |g| g[1..].iter().all(|g| g.heirs.order().is_empty()),
         );
+    }
+
+    #[test]
+    fn each_player_offers_one_place_of_its_own() {
+        let mut host = LanSession::host(0, "host", WorldInfo::default(), true).unwrap();
+        let room = host.code().unwrap();
+        let place = |session| SessionCode {
+            session,
+            ..room.clone()
+        };
+        let (one, other) = (place(0xa1), place(0xa2));
+        let mut heirs = Heirs::default();
+        let mut offer = |from, score: u8, code: &SessionCode| {
+            let line = format!("heir-offer {score} {}", code.encode());
+            heirs.on_command(&mut host, from, &line, None);
+            heirs.ranked().iter().map(|h| h.id).collect::<Vec<_>>()
+        };
+        assert_eq!(offer(5, 2, &one), [5]);
+        assert_eq!(offer(4, 1, &other), [5, 4], "a computer before a phone");
+        assert_eq!(offer(6, 255, &place(0xa3)), [5, 6, 4], "no better than one");
+        // the room itself, or a place somebody else keeps, is none of this player's
+        assert_eq!(offer(7, 2, &room), [5, 6, 4]);
+        assert_eq!(offer(7, 2, &one), [5, 6, 4]);
+        // said again, or another of its own
+        assert_eq!(offer(5, 2, &one), [5, 6, 4]);
+        assert_eq!(offer(5, 2, &place(0xa4)), [5, 6, 4]);
     }
 
     #[test]

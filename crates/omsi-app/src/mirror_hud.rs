@@ -117,8 +117,8 @@ pub(crate) struct MirrorHud {
     key: String,
     /// The panel being dragged and where it was grabbed (pixels from its corner).
     drag: Option<(usize, f32, f32)>,
-    /// A plain yellow pixel for the editor's frames.
-    frame: Option<TextureId>,
+    /// A plain yellow pixel for the editor's frames, and the scene it is in.
+    frame: Option<(u64, TextureId)>,
     /// With `mirror_hud_blinkers`, what the bus's indicators show (0 off, 1 left, 2 right,
     /// 3 hazard): only the panels of that side are shown (#3292). `None`: all of them.
     blink: Option<u8>,
@@ -657,14 +657,14 @@ impl MirrorHud {
 
     /// The editor's frame colour, made once.
     pub fn ensure_frame(&mut self, r: &Renderer, scene: &mut Scene) {
-        if self.frame.is_none() && self.editing() {
+        if self.editing() && self.frame.is_none_or(|f| f.0 != scene.serial) {
             let image = omsi_texture::Image {
                 width: 1,
                 height: 1,
                 rgba: vec![255, 200, 0, 255],
                 has_alpha: false,
             };
-            self.frame = Some(r.add_texture(scene, &image, false));
+            self.frame = Some((scene.serial, r.add_texture(scene, &image, false)));
         }
     }
 
@@ -690,7 +690,7 @@ impl MirrorHud {
             };
             let r = Self::rect(q, w, h);
             // in the editor each panel has a frame, the one under the cursor a thicker one
-            if let (true, Some(f)) = (self.editing(), self.frame) {
+            if let (true, Some((_, f))) = (self.editing(), self.frame) {
                 let t = if under == Some(i) || self.drag.is_some_and(|d| d.0 == i) {
                     5.0
                 } else {

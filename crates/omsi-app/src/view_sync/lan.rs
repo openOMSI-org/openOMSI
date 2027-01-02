@@ -373,7 +373,8 @@ fn sound_remote(
         }
         if let Some(ss) = view.inside_sounds.as_mut() {
             let v = rv.vehicle();
-            let xf = v.world_transform();
+            let origin = omsi_audio::place::origin();
+            let xf = v.transform_from(origin);
             ss.set_inside(true);
             ss.set_muffled(true);
             ss.set_listener_vehicle(true);
@@ -385,7 +386,7 @@ fn sound_remote(
             ss.update_parts(
                 audio,
                 &|n| v.var(n),
-                &|i| v.trailers.get(i).map(|t| t.world_transform()),
+                &|i| v.trailers.get(i).map(|t| t.transform_from(origin)),
                 &fired,
                 &at_fire,
             );
@@ -434,14 +435,15 @@ fn sound_remote(
         }
     }
     let v = rv.vehicle();
-    let xf = v.world_transform();
+    let origin = omsi_audio::place::origin();
+    let xf = v.transform_from(origin);
     for ss in view.sounds.iter_mut() {
         ss.set_muffled(muffled);
         ss.update_fired(audio, &|n| v.var(n), &xf, &fired, &at_fire);
         ss.update_parts(
             audio,
             &|n| v.var(n),
-            &|i| v.trailers.get(i).map(|t| t.world_transform()),
+            &|i| v.trailers.get(i).map(|t| t.transform_from(origin)),
             &fired,
             &at_fire,
         );

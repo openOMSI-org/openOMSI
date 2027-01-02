@@ -766,6 +766,103 @@ pub(crate) fn throw_spray(
     });
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn traffic_dirt_step(
+    wait: &mut f32,
+    dt: f32,
+    on: bool,
+    world: Option<&World>,
+    weather: Option<&omsi_content::weather::Weather>,
+    wetness: f32,
+    wind: Vec3,
+    eye: DVec3,
+    player: Option<&mut Player>,
+    placed: &mut [Player],
+    traffic: Option<&mut traffic::Traffic>,
+    remotes: &lan::LanGame,
+) {
+    let (Some(world), Some(wt)) = (world.filter(|_| on && dt > 0.0), weather) else {
+        // (once, `wait` stays below zero while it is off)
+        if !on && *wait >= 0.0 {
+            *wait = -1.0;
+            for p in player.into_iter().chain(placed) {
+                p.vehicle.traffic_front_dirt_rate = 0.0;
+            }
+            for c in traffic.into_iter().flat_map(|t| &mut t.sim.cars) {
+                c.vehicle.traffic_front_dirt_rate = 0.0;
+            }
+        }
+        return;
+    };
+    *wait = wait.max(0.0);
+    let dt = omsi_scene::traffic_dirt::due(wait, dt);
+    if dt <= 0.0 {
+        return;
+    }
+    let anchor = player.as_ref().map(|p| p.vehicle.position);
+    let max_r2 = omsi_scene::traffic_dirt::RANGE_SQ;
+    let near = |pos: DVec3| {
+        pos.distance_squared(eye) <= max_r2
+            || anchor.is_some_and(|a| pos.distance_squared(a) <= max_r2)
+    };
+    let mut vehicles: Vec<(u64, bool, &mut omsi_sim::VehicleInstance)> = Vec::new();
+    let mut extras: Vec<(u64, &omsi_sim::VehicleInstance)> = remotes
+        .remotes
+        .iter()
+        .filter(|(_, r)| near(r.vehicle().position))
+        .map(|(id, r)| (puddles::REMOTE_KEY | *id as u64, r.vehicle()))
+        .collect();
+    if let Some(p) = player {
+        vehicles.push((0, false, &mut p.vehicle));
+    }
+    for (i, q) in placed.iter_mut().enumerate() {
+        if near(q.vehicle.position) {
+            vehicles.push((
+                omsi_scene::traffic_dirt::PLACED_KEY | i as u64,
+                false,
+                &mut q.vehicle,
+            ));
+        } else {
+            q.vehicle.traffic_front_dirt_rate = 0.0;
+        }
+    }
+    if let Some(t) = traffic {
+        let lanes = &t.sim.net.lanes;
+        for c in &mut t.sim.cars {
+            if lanes
+                .get(c.state.lane)
+                .is_some_and(|l| l.kind == omsi_sim::traffic::LaneKind::Street)
+                && near(c.vehicle.position)
+            {
+                // (the buses alone gather it, as they do the snow: every dirty car near the
+                // camera is drawn with the road dirt's shading)
+                let key = c.id.wrapping_add(1);
+                let file = c.vehicle.ty.def.path.extension();
+                if file.is_some_and(|e| e.eq_ignore_ascii_case("bus")) {
+                    vehicles.push((key, true, &mut c.vehicle));
+                } else {
+                    extras.push((key, &c.vehicle));
+                }
+            } else {
+                c.vehicle.traffic_front_dirt_rate = 0.0;
+            }
+        }
+    }
+    let snow = wt.snow || wt.snow_on_road || precip_of(wt).0 == 2;
+    omsi_scene::traffic_dirt::step(
+        omsi_scene::traffic_dirt::TrafficEnv {
+            world,
+            wetness,
+            snow,
+            wind,
+            dt,
+            on,
+        },
+        &mut vehicles,
+        &extras,
+    );
+}
+
 /// The vehicles whose own lights shine (`lights::collect`): the player's, the AI's and the
 /// other LAN players'.
 pub(crate) fn light_vehicles<'a>(
