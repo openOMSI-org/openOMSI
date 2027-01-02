@@ -6,7 +6,7 @@ globalThis.window = globalThis.window || {};
 globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || (() => 0);
 const { S } = await import('../ui/js/store.js');
 const { CHOICE_DEFAULTS } = await import('../ui/js/data.js');
-const { shownLines, listsDiffer, findTours, lineChoice, mapLine, isChosen } = await import('../ui/js/pages/tour-lists.js');
+const { depotRun, shownLines, listsDiffer, findTours, lineChoice, mapLine, isChosen } = await import('../ui/js/pages/tour-lists.js');
 
 const trip = (index, line, hour, from, terminus, km) => ({ index, line, name: `${line} ${from}`, from, terminus, km, departure: hour * 3600, arrival: hour * 3600 + 1800 });
 const early = { id: 'a', number: '1', runs: true, trips: [trip(1, '', 5, 'Depot', 'Station', 3), trip(2, '10', 6, 'Station', 'Harbour', 8), trip(3, '2', 8, 'Harbour', 'Hill', 5)] };
@@ -53,4 +53,15 @@ test('the chosen line and tour, where two tours share an id', () => {
   assert.equal(mapLine(late, line), 'Holidays');
   assert.equal(isChosen(early, line), true);
   assert.equal(isChosen(late, line), false);
+});
+
+test('a trip without a line that calls at stops is no depot run', () => {
+  const trip = (calls, line = '', terminus = 'MASSY Gare') => ({ line, terminus, calls });
+  assert.equal(depotRun(trip(21)), false);
+  assert.equal(depotRun(trip(2)), true);
+  assert.equal(depotRun(trip(0)), true);
+  assert.equal(depotRun(trip(21, '', 'Leerfahrt')), true);
+  assert.equal(depotRun(trip(2, '5')), false);
+  const tour = { number: '1', trips: [trip(21)] };
+  assert.deepEqual(shownLines([{ name: 'WEEK', tours: [tour] }]), []);
 });

@@ -77,6 +77,11 @@ impl Vehicles {
         self.words.shown = None;
     }
 
+    /// Did an admin approve the bus `fp`?
+    pub(super) fn approved(&self, fp: &str) -> bool {
+        self.words.given.get(fp).is_some_and(|w| w.ok)
+    }
+
     fn give(&mut self, fp: &str, word: Word) -> Result<(), String> {
         let mut given = self.words.given.clone();
         given.insert(fp.to_string(), word);

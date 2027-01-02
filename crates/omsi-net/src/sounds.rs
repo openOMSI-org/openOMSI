@@ -6,6 +6,8 @@ const HEAD: usize = 36;
 const CHUNK: usize = 1024;
 const MAX_SIZE: usize = 64 * 1024;
 const WINDOW: u64 = 64;
+/// What waits for the game at most: the rest stays unacknowledged and comes again.
+const MAX_WAITING: (usize, usize) = (1024, 8 * 1024 * 1024);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Event {
@@ -211,7 +213,18 @@ pub(crate) struct Sync {
     epoch: u64,
     tx: HashMap<u32, Sender>,
     rx: HashMap<u32, Receiver>,
-    incoming: Vec<Incoming>,
+    incoming: Waiting,
+}
+/// Events the game has not taken yet, each with its size as it came, and the sum of these.
+#[derive(Default)]
+struct Waiting {
+    events: Vec<(usize, Incoming)>,
+    bytes: usize,
+}
+impl Waiting {
+    fn full(&self) -> bool {
+        self.events.len() >= MAX_WAITING.0 || self.bytes >= MAX_WAITING.1
+    }
 }
 impl Default for Sync {
     fn default() -> Self {
@@ -219,7 +232,7 @@ impl Default for Sync {
             epoch: (crate::random_session_id() << 16).max(1 << 16),
             tx: HashMap::new(),
             rx: HashMap::new(),
-            incoming: Vec::new(),
+            incoming: Waiting::default(),
         }
     }
 }
@@ -254,7 +267,14 @@ impl Sync {
     pub fn retain_peers(&mut self, peers: &[u32]) {
         self.tx.retain(|id, _| peers.contains(id));
         self.rx.retain(|id, _| peers.contains(id));
-        self.incoming.retain(|s| peers.contains(&s.owner));
+        let waiting = &mut self.incoming;
+        waiting.events.retain(|(size, s)| {
+            let here = peers.contains(&s.owner);
+            if !here {
+                waiting.bytes -= size;
+            }
+            here
+        });
     }
     pub fn tick(&mut self, proto: u8, me: u32, dt: f32) -> Vec<Vec<u8>> {
         let mut out = Vec::new();
@@ -332,7 +352,7 @@ impl Sync {
             return None;
         }
         if p.seq >= r.next {
-            if self.incoming.len() >= 1024 {
+            if self.incoming.full() {
                 return None;
             }
             let a = r.pending.entry(p.seq).or_insert_with(|| Assembly {
@@ -360,12 +380,13 @@ impl Sync {
         for (&owner, r) in &mut self.rx {
             drain_ready(owner, r, &mut self.incoming);
         }
-        std::mem::take(&mut self.incoming)
+        let taken = std::mem::take(&mut self.incoming);
+        taken.events.into_iter().map(|(_, s)| s).collect()
     }
 }
 
-fn drain_ready(owner: u32, r: &mut Receiver, out: &mut Vec<Incoming>) {
-    while out.len() < 1024 {
+fn drain_ready(owner: u32, r: &mut Receiver, out: &mut Waiting) {
+    while !out.full() {
         let Some(a) = r.pending.get(&r.next) else {
             break;
         };
@@ -380,7 +401,8 @@ fn drain_ready(owner: u32, r: &mut Receiver, out: &mut Vec<Incoming>) {
         let Some(event) = decode(&bytes) else {
             break;
         };
-        out.push(Incoming { owner, event });
+        out.bytes += bytes.len();
+        out.events.push((bytes.len(), Incoming { owner, event }));
         r.pending.remove(&r.next);
         r.next += 1;
     }
@@ -577,5 +599,37 @@ mod tests {
         a.publish(&[2], event("horn", None));
         exchange(&mut a, &mut b, 1.0);
         assert_eq!(b.take_incoming().len(), 1);
+    }
+
+    #[test]
+    fn events_waiting_for_the_game_are_limited_in_bytes_and_the_rest_comes_later() {
+        let mut a = Sync::default();
+        let mut b = Sync::default();
+        let long = "x".repeat(60_000);
+        let mut told = 0;
+        let round = |a: &mut Sync, b: &mut Sync| {
+            for v in a.tick(11, 1, 2.0) {
+                if let Some(ack) = b.receive(11, 2, &v) {
+                    a.receive(11, 1, &ack);
+                }
+            }
+        };
+        for _ in 0..300 {
+            a.publish(&[2], event("announce", Some(&long)));
+            told += 1;
+            round(&mut a, &mut b);
+        }
+        assert!(b.incoming.bytes < MAX_WAITING.1 + MAX_SIZE);
+        let mut heard = b.take_incoming().len();
+        assert!(heard < 150, "{heard}");
+        for _ in 0..200 {
+            round(&mut a, &mut b);
+            heard += b.take_incoming().len();
+        }
+        assert_eq!(heard, told);
+        a.publish(&[2], event("door", None));
+        round(&mut a, &mut b);
+        b.retain_peers(&[]);
+        assert_eq!((b.incoming.events.len(), b.incoming.bytes), (0, 0));
     }
 }

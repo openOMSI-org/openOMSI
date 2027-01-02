@@ -5,6 +5,9 @@ export const MAX_BODY = 12_000;
 export const MAX_PER_DAY = 3000;
 // (one crash everybody has, or somebody's flood of one, leaves room for the others)
 export const MAX_PER_GROUP_DAY = 300;
+// (the same for one sender; many players can share an address)
+export const MAX_PER_SOURCE_DAY = 300;
+export const MAX_FAULTS = 5000;
 
 const label = (max = 96) => (v) => typeof v === "string" && v.length <= max && /^[\p{L}\p{M}\p{N} _.,:;()+\-\[\]&'!#]+$/u.test(v);
 const oneOf = (...list) => (v) => list.includes(v);
@@ -64,18 +67,22 @@ export class Reports {
     this.day = null;
   }
 
-  add(report, now) {
+  /** Whether the day, or this fault in it, has all the reports it may have. */
+  full(report, now) {
     const day = dayOf(now);
     if (this.day !== day) {
       this.day = day;
       this.counts = new Map(this.sql.exec("SELECT title, COUNT(*) AS n FROM reports WHERE day = ? GROUP BY title", day).toArray().map((r) => [r.title, r.n]));
       this.total = [...this.counts.values()].reduce((a, b) => a + b, 0);
     }
-    const title = titleOf(report);
-    const count = this.counts.get(title) ?? 0;
-    if (this.total >= MAX_PER_DAY || count >= MAX_PER_GROUP_DAY) return false;
+    return this.total >= MAX_PER_DAY || (this.counts.get(titleOf(report)) ?? 0) >= MAX_PER_GROUP_DAY;
+  }
+
+  add(report, now) {
+    if (this.full(report, now)) return false;
+    const day = dayOf(now), title = titleOf(report);
     this.sql.exec("INSERT INTO reports (day, title, version, os, body) VALUES (?, ?, ?, ?, ?)", day, title, report.version, report.os, JSON.stringify(report));
-    this.counts.set(title, count + 1);
+    this.counts.set(title, (this.counts.get(title) ?? 0) + 1);
     this.total++;
     return true;
   }
@@ -84,17 +91,14 @@ export class Reports {
     this.sql.exec("DELETE FROM reports WHERE day <= ?", dayOf(now - (KEEP_DAYS - 1) * 86_400_000));
   }
 
-  /** The faults, and how often each came: [its place in `faults`, day, version, system, reports]. */
+  /** The MAX_FAULTS most frequent faults, and how often each came: [its place in `faults`, day, version, system, reports]. */
   groups() {
-    const faults = [], places = new Map();
-    for (const { title, body } of this.sql.exec("SELECT title, MAX(body) AS body FROM reports GROUP BY title").toArray()) {
-      const { end, message, file, exit, phase } = JSON.parse(body);
-      places.set(title, faults.length);
-      faults.push({ title, end, message, file, exit, phase });
-    }
+    const field = (name) => `json_extract(body, '$.${name}') AS "${name}"`;
+    const faults = this.sql.exec(`SELECT title, ${["end", "message", "file", "exit", "phase"].map(field).join(", ")} FROM (SELECT title, MAX(body) AS body, COUNT(*) AS n, MAX(day) AS day FROM reports GROUP BY title ORDER BY n DESC, day DESC LIMIT ${MAX_FAULTS})`).toArray();
+    const places = new Map(faults.map(({ title }, i) => [title, i]));
     // shortcut: the newest 20000 counts, enough for hundreds of faults a day; page them if that is reached
     const counts = this.sql.exec("SELECT title, day, version, os, COUNT(*) AS n FROM reports GROUP BY title, day, version, os ORDER BY day DESC LIMIT 20000").toArray();
-    return { faults, counts: counts.map((c) => [places.get(c.title), c.day, c.version, c.os, c.n]) };
+    return { faults, counts: counts.filter((c) => places.has(c.title)).map((c) => [places.get(c.title), c.day, c.version, c.os, c.n]) };
   }
 
   group(title) {

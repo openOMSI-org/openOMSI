@@ -56,7 +56,7 @@ See [Environment variables](DEBUG_FLAGS.md) for the `OMSI_*` switches.
 
 The launcher has the look and the pages of the desktop launcher ([Launcher and settings](LAUNCHER.md)). Its layout depends on the window's size, so Split View, Stage Manager and a folding phone change it as they change.
 
-**Mac, iPad and wide windows.** A sidebar with one entry per subject, the pages of an entry as tabs above the page; your driver at the foot, which opens Profile. Below 1040 points wide, the sidebar shows icons only.
+**Mac, iPad and wide windows.** A sidebar with one entry per subject, the pages of an entry as tabs above the page; your driver at the foot, which opens Profile. *Collapse the menu* keeps only its icons, and the launcher remembers it; until you choose, a window narrower than 1380 points starts that way. At 1040 points or less, the sidebar always shows icons only.
 
 | Entry | Pages |
 |---|---|
@@ -170,7 +170,7 @@ The Xcode project builds the Rust library itself before the Swift sources, throu
 
 1. **Apple Developer:** create the App ID `io.github.turbo-devv.openomsi` (one for iPhone, iPad and Mac). Give it the capabilities *Increased Memory Limit*, *Extended Virtual Addressing* and *Game Center*. For LAN sessions found by broadcast, also *Multicast Networking* (Apple grants it on request).
 2. **App Store Connect:** create the app record (iOS and macOS), and an API key for the CI (**Users and Access → Integrations**, role App Manager).
-3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`. They live in the environment `app-store`, which has no reviewers; the reviewers are on `app-store-approval`, asked once per run.
-4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). `platform` chooses `ios` (the .ipa, the default), `mac` (the Mac App Store package) or `all`, each platform in its own job. `upload` sends the result to App Store Connect. `notarized` also builds the notarised Mac app, kept as a file of the run. Promoting a beta starts it with `all`. When GitHub has no free Mac, `.github/workflows/apple_retry.yml` starts the refused jobs again, without a new approval.
+3. **GitHub:** add the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`. They live in the environment `app-store`. Its reviewer is asked for the builds, after a first approval in `app-store-approval`.
+4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). `platform` chooses `ios` (the .ipa, the default), `mac` (the Mac App Store package) or `all`, each platform in its own job. `upload` sends the result to App Store Connect. `notarized` also builds the notarised Mac app, kept as a file of the run. Promoting a beta starts it with `all`. When GitHub has no free Mac, `.github/workflows/apple_retry.yml` starts the refused jobs again; they ask for their approval again.
 
 App Store builds never install updates or look for them on GitHub (`updater::STORE_BUILD`); iOS builds always count as store builds. A copy installed from the App Store asks Apple's public lookup at its start whether the store has a newer version, and then offers to open its page (`AppStoreUpdate.swift`); Apple can keep the old answer for up to a day. TestFlight and sideloaded copies do not ask. The Mac App Store game program uses `openomsi-game-AppStore.entitlements`. It inherits the launcher's sandbox, and with it the access to the OMSI 2 folder, the network and the microphone. macOS kills it at its start if that file holds any other sandbox right.

@@ -185,7 +185,7 @@ fn status_numbers(line: &str) -> Vec<f64> {
 }
 
 /// The camera view and the stages a stutter's time went to: only names the game itself
-/// writes (the views, `ProfKey` names), each with its whole milliseconds.
+/// writes (the views, `ProfKey` names, how long the thread worked), each with its whole milliseconds.
 fn known_words(line: &str) -> String {
     const VIEWS: [&str; 5] = ["driver", "pax", "outside", "free", "foot"];
     let mut out = String::new();
@@ -199,9 +199,10 @@ fn known_words(line: &str) -> String {
     if let Some((_, stages)) = line.split_once(" ms (") {
         for part in stages.split([',', ';', ')']) {
             if let Some((name, ms)) = part.trim().rsplit_once(' ')
-                && omsi_cfg::profile_keys::ProfKey::ALL
-                    .iter()
-                    .any(|k| k.name() == name)
+                && (name == "busy"
+                    || omsi_cfg::profile_keys::ProfKey::ALL
+                        .iter()
+                        .any(|k| k.name() == name))
                 && let Ok(ms) = ms.parse::<u32>()
             {
                 out.push_str(&format!(" {name}={ms}"));
@@ -580,12 +581,12 @@ mod tests {
 
     #[test]
     fn log_projection_keeps_the_view_and_the_stages_of_slow_frames() {
-        let input = "stutter: frame 42 took 140 ms (render 80, mirrors 30, isaac 9; outside the stages 20 ms; view driver)\n\
+        let input = "stutter: frame 42 took 140 ms (render 80, mirrors 30, isaac 9; outside the stages 20 ms; busy 130; view driver)\n\
             status: 8 fps (worst frame 2 fps), bus at (1.0, 2.0, 3.0) heading 90, 40 km/h, view driver, game time 08:00\n\
             status: 52 fps (worst frame 20 fps), camera at (1, 2, 3), view outside, game time 08:01\n";
         let out = log_projection(input);
         assert!(
-            out.contains("stutter [42.0, 140.0] view=driver render=80 mirrors=30"),
+            out.contains("stutter [42.0, 140.0] view=driver render=80 mirrors=30 busy=130"),
             "{out}"
         );
         assert!(out.contains("status [8.0, 2.0] view=driver"), "{out}");

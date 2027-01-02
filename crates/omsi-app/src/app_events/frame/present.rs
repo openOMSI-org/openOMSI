@@ -386,6 +386,11 @@ impl App {
                 *reconfigure = true;
                 (None, None)
             }
+            omsi_render::Acquired::Validation => {
+                *reconfigure =
+                    (self.gfx.hidden_frames).is_multiple_of(omsi_render::SET_UP_AGAIN_EVERY);
+                (None, None)
+            }
             _ => (None, None),
         };
         self.perf.profile.add(

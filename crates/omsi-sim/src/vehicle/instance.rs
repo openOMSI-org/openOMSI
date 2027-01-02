@@ -336,6 +336,8 @@ impl VehicleInstance {
             road_dirt: RoadDirt::default(),
             road_dirt_drawn: Default::default(),
             wiper_sweeps: Vec::new(),
+            wiper_blades: None,
+            traffic_front_dirt_rate: 0.0,
             rigid: None,
             wheel_seats: None,
             ai_odometer: 0.0,
@@ -431,6 +433,7 @@ impl VehicleInstance {
                 textual += 1;
             }
         }
+        self.leave_ai_orders();
         // Text images are per instance. An unchanged string still needs an upload when
         // a snapshot is applied to a vehicle whose previous images were already synced.
         for t in &mut self.text_textures {

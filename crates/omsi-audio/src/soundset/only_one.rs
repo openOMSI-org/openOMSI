@@ -220,6 +220,7 @@ mod tests {
             announce: 1.0,
             dir: Default::default(),
             inside: false,
+            vehicle: None,
             amount: 0.0,
             ai: true,
             scenery: true,

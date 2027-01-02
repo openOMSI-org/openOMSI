@@ -823,6 +823,7 @@ impl App {
                         &start_centers(&self.args, &cam, Some(&w)),
                         distance,
                         self.settings.force_minimum_loading,
+                        tiles::start_neighbours(self.settings.start_tiles),
                         crate::release_free_memory,
                     ));
                     self.world = Some(w);
@@ -888,6 +889,9 @@ impl App {
         let centers = start_centers(&self.args, &cam, self.world.as_deref());
         let progress = match self.gfx.streamer.as_mut() {
             Some(streamer) => {
+                if let Some(w) = self.world.as_deref().filter(|_| self.settings.start_tiles > 0) {
+                    keep_start_within_memory(w, streamer, &renderer, &mut scene, &centers);
+                }
                 streamer.update(
                     &renderer,
                     &mut scene,
@@ -1012,6 +1016,17 @@ impl App {
         surface.set_vsync(renderer, vsync, (1..1000).contains(&self.settings.max_fps));
         self.gfx.surface = Some(surface);
         Ok(())
+    }
+
+    /// (a resize while a worker held the renderer was not taken)
+    pub(crate) fn fit_surface_to_window(&mut self) {
+        let (Some(window), Some(surface), Some(renderer)) = (
+            self.window.as_ref(), self.gfx.surface.as_mut(), self.renderer.as_ref(),
+        ) else { return };
+        let size = crate::platform::surface_size(window);
+        if (surface.config.width, surface.config.height) != (size.width, size.height) {
+            surface.resize(renderer, size.width, size.height);
+        }
     }
 
     pub(crate) fn present_loading(&mut self) {
@@ -1198,6 +1213,31 @@ impl CamCarry {
             || self.roll.abs() > 0.01
             || self.fov.abs() > 0.01
     }
+}
+
+/// What `streaming` does for the memory in a drive, while the loading screen waits for more tiles.
+fn keep_start_within_memory(
+    w: &World,
+    streamer: &mut tiles::Streamer,
+    renderer: &Renderer,
+    scene: &mut Scene,
+    centers: &[DVec3],
+) {
+    if crate::memory::short_of_memory() {
+        // (most of the drive is not on the card yet)
+        let held = renderer
+            .gpu_memory(scene)
+            .total()
+            .max(w.texture_budget_bytes());
+        omsi_scene::memory_recovery::hold_card_memory(w, held);
+        streamer.shorten_start(Some(1.0));
+        crate::release_free_memory();
+    }
+    w.update_texture_budget(renderer, scene, centers, false);
+    streamer.shorten_start(omsi_scene::card_strain(
+        w.video_memory_limit_bytes(),
+        renderer.gpu_memory(scene),
+    ));
 }
 
 #[rustfmt::skip]
