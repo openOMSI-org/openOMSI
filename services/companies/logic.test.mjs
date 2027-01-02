@@ -84,6 +84,8 @@ test("rules that broke down are started anew, a refusal keeps them", () => {
 
 test("an address is counted by the day, across a restart, and not kept", async () => {
   const db = new DatabaseSync(":memory:");
+  // (as an older version made it)
+  db.exec("CREATE TABLE counts (who TEXT PRIMARY KEY, n INTEGER NOT NULL)");
   const exec = (text, ...values) => {
     const s = db.prepare(text);
     if (/^SELECT/.test(text)) return { toArray: () => s.all(...values) };
