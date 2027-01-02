@@ -6,6 +6,7 @@ use omsi_net::LanSession;
 use omsi_sim::SimClock;
 use omsi_sim::ai_traffic::TrafficSim;
 use omsi_sim::ai_traffic::control::Removal;
+use omsi_sim::ai_traffic::signal_routes::SignalRoutes;
 use omsi_sim::people::PeopleSim;
 use omsi_sim::timetable_run::{Placed, ScheduleSim, TransitJob};
 use omsi_sim::world_data::{WorldCell, WorldData};
@@ -37,6 +38,8 @@ pub struct CpuTimetable {
     plates: Vec<String>,
     /// The tracks of the map's `transport` folder, while they are being found.
     transit: Option<TransitJob>,
+    /// The map's railway signals, until the traffic has them.
+    signal_routes: Option<SignalRoutes>,
 }
 
 impl CpuTimetable {
@@ -56,9 +59,14 @@ impl CpuTimetable {
             limit.min(MAX_CONFIGURED_SCHEDULED)
         );
         let transit = find_tracks(root, &sim, &snapshot);
+        let signals = omsi_cfg::resolve_path(&snapshot.map.map_dir, "signalroutes.cfg");
+        let signals = omsi_cfg::CfgFile::read(&signals)
+            .map(|f| omsi_map::ailists::parse_signalroutes(&f))
+            .unwrap_or_default();
         Self {
             sim,
             transit,
+            signal_routes: Some(SignalRoutes::new(&signals)),
             elapsed: 0.0,
             starting: true,
             max: limit.min(MAX_CONFIGURED_SCHEDULED),
@@ -121,6 +129,13 @@ impl CpuTimetable {
             traffic.set_blocks(blocks);
             self.transit = None;
         }
+        if let Some(routes) = self.signal_routes.take() {
+            traffic.signal_routes = routes;
+        }
+        let objects = snapshot.objects.iter().map(|(id, place)| (*id, place.0));
+        traffic
+            .signal_routes
+            .set_places(traffic.lanes_generation, objects);
         for id in self.sim.begin_tick(now) {
             traffic.take_off_id(id, Removal::TakenOver);
         }

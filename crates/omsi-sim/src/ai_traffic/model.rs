@@ -477,11 +477,13 @@ pub fn ai_search_range(def: &omsi_vehicle::Vehicle) -> f32 {
 }
 
 /// The player's rail vehicle on the track, set before each `tick`: the rail lane, the
-/// distance along it, whether it faces the lane's direction, and whether it is a train.
+/// distance along it, how far its body reaches ahead (m), whether it faces the lane's direction,
+/// and whether it is a train.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlayerRail {
     pub lane: usize,
     pub s: f32,
+    pub front: f32,
     pub along: bool,
     pub train: bool,
 }

@@ -6,6 +6,7 @@ use crate::ai_traffic::laws::TrafficLaws;
 use super::*;
 mod forks;
 mod laid_way;
+mod plan_far;
 mod power;
 mod reversing;
 mod trailing;

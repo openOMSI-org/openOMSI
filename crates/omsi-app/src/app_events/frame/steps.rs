@@ -87,6 +87,7 @@ pub(crate) fn traffic_tick(
             Some(omsi_sim::ai_traffic::model::PlayerRail {
                 lane: r.lane,
                 s: r.s,
+                front: omsi_sim::ai_traffic::model::extents(&p.vehicle.ty, 12.0).0,
                 along: r.along,
                 train: omsi_sim::ai_traffic::model::is_train(&p.vehicle.ty.def),
             })
@@ -97,6 +98,8 @@ pub(crate) fn traffic_tick(
         let aspects = t.signal_aspects(&world.signal_routes, player_rail);
         if !t.switch_board.configured {
             t.switch_board.configure(switch_rules(&world.transit));
+            t.signal_routes =
+                omsi_sim::ai_traffic::signal_routes::SignalRoutes::new(&world.signal_routes);
         }
         let requests = t.switch_requests();
         let requests = if world.transit.switches.list.is_empty() {
@@ -107,6 +110,8 @@ pub(crate) fn traffic_tick(
         };
         world.set_switches(scenery, &requests);
         world.set_signals(scenery, &aspects);
+        let (generation, places) = scenery.signal_places();
+        t.signal_routes.set_places(generation, places);
         return t0.elapsed().as_secs_f64();
     }
     0.0
