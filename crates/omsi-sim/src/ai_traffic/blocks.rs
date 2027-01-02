@@ -82,6 +82,11 @@ impl TrafficSim {
     /// The lanes a train occupies: where it is, and those before while its last car is still
     /// on them.
     pub(super) fn train_lanes(&self, c: &model::AiCar) -> Vec<usize> {
+        self.train_track(c).0
+    }
+
+    /// The lanes a train occupies, and whether these are all.
+    pub(super) fn train_track(&self, c: &model::AiCar) -> (Vec<usize>, bool) {
         let st = &c.state;
         let mut v = vec![st.lane];
         let mut left = st.rear.max(c.tail) - st.s;
@@ -92,14 +97,16 @@ impl TrafficSim {
             };
             v.extend(prev.iter().copied());
             // (which way it came over points further back is not known)
-            let &[one] = prev.as_slice() else { break };
+            let &[one] = prev.as_slice() else {
+                return (v, prev.is_empty());
+            };
             if v[..v.len() - 1].contains(&one) {
                 break;
             }
             left -= self.net.lanes[one].length();
             lane = one;
         }
-        v
+        (v, true)
     }
 
     /// The lanes the player's rail vehicle stands on, with those under its coupled cars.

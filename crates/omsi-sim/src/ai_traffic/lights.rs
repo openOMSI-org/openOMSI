@@ -298,15 +298,15 @@ impl TrafficSim {
         for (id, a) in self.block_aspects() {
             out.insert(id, a);
         }
-        // per train: the map ids it stands on with all its cars (its first one's first) and
+        // per train: the paths it stands on with all its cars (its first one's first) and
         // those of its next lanes
-        let ids = |lanes: Vec<usize>| -> Vec<i64> {
-            lanes
-                .into_iter()
-                .filter_map(|l| self.net.lanes.get(l).and_then(|l| l.key).map(|k| k.id))
-                .collect()
+        let path = |l: usize| {
+            let key = self.net.lanes.get(l).and_then(|l| l.key);
+            key.map(|k| (k.id, i64::from(k.path)))
         };
-        let mut trains: Vec<(Vec<i64>, Vec<i64>)> = self
+        let ids =
+            |lanes: Vec<usize>| -> Vec<(i64, i64)> { lanes.into_iter().filter_map(path).collect() };
+        let mut trains: Vec<(Vec<(i64, i64)>, Vec<(i64, i64)>)> = self
             .cars
             .iter()
             .filter(|c| {
@@ -326,7 +326,7 @@ impl TrafficSim {
                     .iter()
                     .skip(c.state.route_index + 1)
                     .take(40)
-                    .filter_map(|&l| self.net.lanes.get(l).and_then(|l| l.key).map(|k| k.id))
+                    .filter_map(|&l| path(l))
                     .collect();
                 (here, ahead)
             })
@@ -337,7 +337,7 @@ impl TrafficSim {
         if let Some((lane, along)) = player_rail.filter(|(l, _)| *l < self.net.lanes.len()) {
             let mut here = ids(vec![lane]);
             here.extend(ids(self.player_rail_lanes()));
-            let mut ahead: Vec<i64> = Vec::new();
+            let mut ahead: Vec<(i64, i64)> = Vec::new();
             let mut frontier = vec![lane];
             for _ in 0..6 {
                 let mut next = Vec::new();
@@ -348,10 +348,8 @@ impl TrafficSim {
                         self.net.prev.get(l).cloned().unwrap_or_default()
                     };
                     for n in nb {
-                        if let Some(k) = self.net.lanes.get(n).and_then(|x| x.key) {
-                            if !ahead.contains(&k.id) {
-                                ahead.push(k.id);
-                            }
+                        if let Some(p) = path(n).filter(|p| !ahead.contains(p)) {
+                            ahead.push(p);
                         }
                         next.push(n);
                     }
@@ -366,7 +364,7 @@ impl TrafficSim {
         if omsi_cfg::flags::OMSI_DEBUG_SIGNALS.is_set() {
             // where the player's train stands and which routes it is on or coming to
             if let Some((here, ahead)) = trains.last() {
-                let here = &here.first().copied().unwrap_or(-1);
+                let here = &here.first().map_or(-1, |p| p.0);
                 let on: Vec<i64> = routes
                     .iter()
                     .filter(|r| r.entries.iter().any(|e| e[0] == *here))
@@ -377,7 +375,7 @@ impl TrafficSim {
                     .filter(|r| {
                         r.entries
                             .iter()
-                            .any(|e| ahead.contains(&e[0]) && e[0] != *here)
+                            .any(|e| ahead.contains(&(e[0], e[1])) && e[0] != *here)
                     })
                     .map(|r| r.signal.0)
                     .collect();
@@ -390,14 +388,17 @@ impl TrafficSim {
                 });
             }
         }
+        let closed = self
+            .signal_routes
+            .closed(self.time, &self.player_onward().1);
         for r in routes {
-            let pieces: hashbrown::HashSet<i64> = r.entries.iter().map(|e| e[0]).collect();
-            let on = |here: &[i64]| here.iter().any(|id| pieces.contains(id));
+            let paths: hashbrown::HashSet<_> = r.entries.iter().map(|e| (e[0], e[1])).collect();
+            let on = |here: &[(i64, i64)]| here.iter().any(|p| paths.contains(p));
             let occupied = trains.iter().any(|(here, _)| on(here));
             let wanted = trains
                 .iter()
-                .any(|(here, ahead)| !on(here) && ahead.iter().any(|id| pieces.contains(id)));
-            let aspect = if wanted && !occupied {
+                .any(|(here, ahead)| !on(here) && ahead.iter().any(|p| paths.contains(p)));
+            let aspect = if wanted && !occupied && !closed.contains(&r.signal.0) {
                 if r.speed_limit.is_some() { 2.0 } else { 1.0 }
             } else {
                 0.0
