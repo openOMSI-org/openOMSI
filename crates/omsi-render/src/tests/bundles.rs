@@ -409,10 +409,9 @@ fn a_mirror_gone_keeps_nothing_of_its_scene() {
     };
     let kept = |r: &Renderer| r.history.mirror_bundles.borrow().len();
 
-    let mut old = wall(&r);
+    let (mut old, mut w) = (wall(&r), wall(&r));
     r.render_to_texture(&mut old.scene, old.mirror, &camera, &lighting, 1.0);
     assert_eq!(kept(&r), 1);
-    let mut w = wall(&r);
     picture(&mut r, &mut w, &camera, &lighting);
     assert_eq!(kept(&r), 0, "the next map's picture drops the last map's");
 
@@ -420,6 +419,12 @@ fn a_mirror_gone_keeps_nothing_of_its_scene() {
     assert_eq!(kept(&r), 1);
     r.free_texture(&mut w.scene, w.mirror);
     assert_eq!(kept(&r), 0, "a mirror given back drops its own");
+
+    r.render_to_texture(&mut old.scene, old.mirror, &camera, &lighting, 1.0);
+    picture(&mut r, &mut old, &camera, &lighting);
+    assert!(kept(&r) == 1 && r.history.main_bundles.borrow().is_some());
+    r.new_scene();
+    assert!(kept(&r) == 0 && r.history.main_bundles.borrow().is_none());
 }
 
 #[test]
