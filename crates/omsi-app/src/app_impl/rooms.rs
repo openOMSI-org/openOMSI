@@ -259,7 +259,7 @@ impl App {
         args.lan_join = Some(room.target().to_string());
         args.lan_ws_fallback = None;
         if let Some(p) = self.player.as_ref() {
-            args.bus = Some(p.vehicle.ty.def.path.to_string_lossy().replace('\\', "/"));
+            args.bus = room_bus(&p.vehicle.ty.def.path, &args.root).or(args.bus.take());
         }
         let reload = room
             .session
@@ -356,6 +356,11 @@ pub(super) fn forget_the_bus(args: &mut Args) {
     }
 }
 
+/// The bus driven now as `--bus` names it: a whole path would be looked for under the root again.
+fn room_bus(path: &std::path::Path, root: &std::path::Path) -> Option<String> {
+    Some(omsi_lan::game::content_relative(path, root)).filter(|rel| !rel.is_empty())
+}
+
 fn prepare_room(room: PreparedJoin, mut args: Args, reload: bool) -> Result<LoadedRoom, String> {
     let mut session = room.accept();
     let mut config = args.lan_config();
@@ -416,6 +421,18 @@ mod tests {
         ));
         assert!(!different_map("maps/A/global.cfg", ""));
         assert!(different_map("maps/A/global.cfg", "maps/B/global.cfg"));
+    }
+
+    #[test]
+    fn the_bus_is_taken_along_to_a_room_on_another_map() {
+        let root = std::env::temp_dir().join(format!("openomsi-room-bus-{}", std::process::id()));
+        let bus = root.join("Vehicles/Test/test.bus");
+        std::fs::create_dir_all(bus.parent().unwrap()).unwrap();
+        std::fs::write(&bus, "").unwrap();
+        let named = room_bus(&bus, &root).unwrap();
+        assert_eq!(named, "Vehicles/Test/test.bus");
+        assert_eq!(omsi_cfg::resolve_path(&root, &named), bus);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

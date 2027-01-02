@@ -1090,6 +1090,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Joining a room on another map while you drive works**: the game closed with an error because its notes still
+  used pictures of the map before, and the bus you drove could not be loaded on the new map.
 - **The picture on Android no longer stays frozen after a moment**: on some phones the system let the game's picture
   go and refused the next one once, and the game never asked again.
 - **Some Bluetooth gamepads answer again on Windows**: Windows lists them twice and the entry the game used stayed
