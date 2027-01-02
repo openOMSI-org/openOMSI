@@ -5841,3 +5841,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Графичка картица још није позната. Пустите игру да једном изабере подешавања и препорука ће је узети у обзир."
 "{} to answer in writing": "{} – одговорите писмено"
 "Hold {} to answer by voice": "Држите {} да одговорите гласом"
+"no speech recognition model is downloaded": "није преузет ниједан модел за препознавање говора"

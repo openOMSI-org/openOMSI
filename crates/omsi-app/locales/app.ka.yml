@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "ვიდეობარათი ჯერ უცნობია. ერთხელ მიეცით თამაშს პარამეტრების არჩევის საშუალება და რეკომენდაცია მას გაითვალისწინებს."
 "{} to answer in writing": "{} — წერილობით პასუხი"
 "Hold {} to answer by voice": "დააჭირეთ და გეჭიროთ {}, რომ ხმით უპასუხოთ"
+"no speech recognition model is downloaded": "მეტყველების ამოცნობის მოდელი არ არის ჩამოტვირთული"

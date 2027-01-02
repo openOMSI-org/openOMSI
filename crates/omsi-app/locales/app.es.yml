@@ -5841,3 +5841,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Aún no se conoce la tarjeta gráfica. Deja que el juego elija sus ajustes una vez y la recomendación la tendrá en cuenta."
 "{} to answer in writing": "{} para responder por escrito"
 "Hold {} to answer by voice": "Mantén {} para responder con la voz"
+"no speech recognition model is downloaded": "no hay ningún modelo de reconocimiento de voz descargado"

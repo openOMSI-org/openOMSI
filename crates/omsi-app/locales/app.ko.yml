@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "그래픽 카드를 아직 알 수 없습니다. 게임이 설정을 한 번 선택하게 하면 추천에 반영됩니다."
 "{} to answer in writing": "{}: 글로 대답하기"
 "Hold {} to answer by voice": "{}을(를) 누르고 있으면 음성으로 대답"
+"no speech recognition model is downloaded": "다운로드된 음성 인식 모델이 없습니다"

@@ -1,7 +1,7 @@
 //! Voices for the passengers and ears for the driver: an audio.cpp server of our own, which
 //! turns words into sound and sound into words on this computer.
 
-use crate::catalogue::{self, Engine};
+use crate::catalogue::{self, Engine, Model};
 use crate::child::{self, Guarded, Kept, Program};
 use crate::config::Config;
 use crate::http::Client;
@@ -188,6 +188,16 @@ impl Launch {
     }
 }
 
+/// The chosen model, or the first one that is there while none is chosen.
+fn pick(
+    models: &[Model],
+    chosen: &str,
+    here: impl Fn(&str) -> Option<PathBuf>,
+) -> Option<(Family, PathBuf)> {
+    let fits = |m: &&Model| chosen.is_empty() || m.id == chosen;
+    (models.iter().filter(fits)).find_map(|m| Family::named(&m.family).zip(here(&m.id)))
+}
+
 /// Something that speaks and understands speech.
 pub trait Speech: Send + Sync {
     /// `words` spoken by `who`.
@@ -222,20 +232,23 @@ impl SpeechServer {
     pub fn from_config(config: &Config) -> Result<SpeechServer, AiError> {
         let program = (Engine::Speech.program())
             .ok_or_else(|| AiError::Setup("the speech engine is not installed".into()))?;
-        let model = |id: &str| {
-            let known = catalogue::get().all().find(|m| m.id == id);
-            let family = known.and_then(|m| Family::named(&m.family));
-            let path = catalogue::model_path(id).filter(|p| p.is_file());
-            (family.zip(path))
-                .ok_or_else(|| AiError::Setup("the chosen voice model is not downloaded".into()))
-        };
+        let here = |id: &str| catalogue::model_path(id).filter(|p| p.is_file());
+        let models = catalogue::get();
         let voice = &config.voice;
         let build = Engine::Speech.build().map_or("", |b| &b.backend);
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get() as u32);
         Ok(SpeechServer::new(Launch {
             program,
-            voice: (config.speaks().then(|| model(&voice.model))).transpose()?,
-            ears: (config.listens().then(|| model(&voice.ears))).transpose()?,
+            voice: (config.speaks())
+                .then(|| {
+                    pick(&models.voices, &voice.model, here).ok_or_else(|| {
+                        AiError::Setup("the chosen voice model is not downloaded".into())
+                    })
+                })
+                .transpose()?,
+            ears: (config.listens())
+                .then(|| pick(&models.ears, &voice.ears, here))
+                .flatten(),
             threads: hardware::threads(config.local.threads, cores),
             backend: if voice.gpu { build } else { "cpu" }.to_string(),
             folder: catalogue::folder()
@@ -283,7 +296,7 @@ impl Speech for SpeechServer {
 
     fn hear(&self, wav: &[u8], language: &str, patience: Duration) -> Result<String, AiError> {
         let (family, _) = (self.launch.ears.as_ref())
-            .ok_or_else(|| AiError::Setup("no speech recognition is chosen".into()))?;
+            .ok_or_else(|| AiError::Setup("no speech recognition model is downloaded".into()))?;
         let client = self.kept.client(|| self.start())?;
         let fields = [("model", EARS), ("language", plain(language))];
         // (Parakeet hears by itself which language it is)
@@ -353,6 +366,18 @@ mod tests {
         assert_eq!(body["language"], "en");
         assert!(ask(&who(3, false, 9.0)).1 > pitch + 0.1);
         assert!(ask(&who(3, false, 80.0)).1 < pitch);
+    }
+
+    #[test]
+    fn a_downloaded_model_is_taken_while_none_is_chosen() {
+        let ears = &catalogue::get().ears;
+        let (first, last) = (&ears[0].id, &ears[1].id);
+        let only_last = |id: &str| (id == last).then(|| PathBuf::from(id));
+        let path = |chosen: &str| pick(ears, chosen, only_last).map(|m| m.1);
+        assert_eq!(path(""), Some(last.into()));
+        assert_eq!(path(last), Some(last.into()));
+        assert_eq!(path(first), None, "the player chose another one");
+        assert_eq!(pick(ears, "", |_| None), None);
     }
 
     #[test]

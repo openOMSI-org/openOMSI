@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "ग्राफ़िक्स कार्ड अभी ज्ञात नहीं है। खेल को एक बार अपनी सेटिंग चुनने दें, फिर सुझाव उसका ध्यान रखेगा।"
 "{} to answer in writing": "लिखकर जवाब देने के लिए {}"
 "Hold {} to answer by voice": "बोलकर जवाब देने के लिए {} दबाए रखें"
+"no speech recognition model is downloaded": "वाक् पहचान का कोई मॉडल डाउनलोड नहीं है"

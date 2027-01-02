@@ -5841,3 +5841,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "グラフィックカードがまだ分かりません。一度ゲームに設定を選ばせると、おすすめに反映されます。"
 "{} to answer in writing": "{} で文字で答える"
 "Hold {} to answer by voice": "{} を押している間、声で答える"
+"no speech recognition model is downloaded": "音声認識のモデルがダウンロードされていません"

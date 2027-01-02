@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Ekran kartı henüz bilinmiyor. Oyunun ayarlarını bir kez seçmesine izin verin; öneri bunu hesaba katar."
 "{} to answer in writing": "Yazıyla yanıtlamak için {}"
 "Hold {} to answer by voice": "Sesle yanıtlamak için {} tuşlarını basılı tutun"
+"no speech recognition model is downloaded": "indirilmiş bir konuşma tanıma modeli yok"

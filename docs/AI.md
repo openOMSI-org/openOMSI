@@ -90,6 +90,7 @@ with a local model as well as with an online service, and both run on your compu
 2. Download a voice, switch **Passengers speak aloud** on, choose the voice, and press **Test the voice**.
    The test makes one English sentence. It plays nothing: with speech recognition on, it shows what was heard.
 3. To talk to them, download Whisper or Parakeet and switch **Speak to the passengers through the microphone** on.
+   While no model is chosen in a list, the first downloaded one is used.
 
 | Model | For | File | Languages | Licence |
 | --- | --- | --- | --- | --- |

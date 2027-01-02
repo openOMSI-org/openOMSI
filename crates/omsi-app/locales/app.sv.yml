@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Grafikkortet är inte känt än. Låt spelet välja sina inställningar en gång, så tar rekommendationen hänsyn till det."
 "{} to answer in writing": "{} för att svara skriftligt"
 "Hold {} to answer by voice": "Håll ned {} för att svara med rösten"
+"no speech recognition model is downloaded": "ingen modell för taligenkänning är nedladdad"

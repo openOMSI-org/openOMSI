@@ -5841,3 +5841,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Графикалық карта әлі белгісіз. Ойынға баптауларын бір рет таңдатыңыз, сонда ұсыныс оны ескереді."
 "{} to answer in writing": "{} — жазбаша жауап беру"
 "Hold {} to answer by voice": "Дауыспен жауап беру үшін {} басып тұрыңыз"
+"no speech recognition model is downloaded": "сөйлеуді тану моделі жүктелмеген"

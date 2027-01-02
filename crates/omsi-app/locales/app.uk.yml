@@ -5841,3 +5841,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Відеокарта ще не відома. Дайте грі один раз підібрати налаштування, і рекомендація її врахує."
 "{} to answer in writing": "{} — відповісти письмово"
 "Hold {} to answer by voice": "Утримуйте {}, щоб відповісти голосом"
+"no speech recognition model is downloaded": "не завантажено жодної моделі розпізнавання мовлення"

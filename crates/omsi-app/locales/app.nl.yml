@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "De grafische kaart is nog niet bekend. Laat het spel één keer zijn instellingen kiezen, dan houdt de aanbeveling er rekening mee."
 "{} to answer in writing": "{} om schriftelijk te antwoorden"
 "Hold {} to answer by voice": "Houd {} ingedrukt om met je stem te antwoorden"
+"no speech recognition model is downloaded": "er is geen model voor spraakherkenning gedownload"

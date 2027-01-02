@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "ยังไม่ทราบการ์ดจอ ให้เกมเลือกการตั้งค่าเองหนึ่งครั้ง แล้วคำแนะนำจะนำมาพิจารณาด้วย"
 "{} to answer in writing": "{} เพื่อตอบด้วยข้อความ"
 "Hold {} to answer by voice": "กด {} ค้างไว้เพื่อตอบด้วยเสียง"
+"no speech recognition model is downloaded": "ยังไม่ได้ดาวน์โหลดโมเดลรู้จำเสียงพูด"

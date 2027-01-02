@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Kartu grafis belum diketahui. Biarkan gim memilih pengaturannya sekali, lalu rekomendasi akan memperhitungkannya."
 "{} to answer in writing": "{} untuk menjawab lewat tulisan"
 "Hold {} to answer by voice": "Tahan {} untuk menjawab dengan suara"
+"no speech recognition model is downloaded": "belum ada model pengenalan suara yang diunduh"

@@ -5840,3 +5840,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "尚不清楚显卡型号。让游戏自动选择一次设置，推荐就会将其考虑在内。"
 "{} to answer in writing": "按 {} 用文字回答"
 "Hold {} to answer by voice": "按住 {} 用语音回答"
+"no speech recognition model is downloaded": "尚未下载语音识别模型"

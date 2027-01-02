@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "A grafikus kártya még nem ismert. Hagyd, hogy a játék egyszer kiválassza a beállításait, és az ajánlás figyelembe veszi."
 "{} to answer in writing": "{}: válasz írásban"
 "Hold {} to answer by voice": "Tartsd lenyomva a válaszhoz hangban: {}"
+"no speech recognition model is downloaded": "nincs letöltve beszédfelismerő modell"

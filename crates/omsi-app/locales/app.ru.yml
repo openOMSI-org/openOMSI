@@ -5850,3 +5850,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Видеокарта ещё не известна. Дайте игре один раз подобрать настройки, и рекомендация её учтёт."
 "{} to answer in writing": "{} — ответить письменно"
 "Hold {} to answer by voice": "Удерживайте {}, чтобы ответить голосом"
+"no speech recognition model is downloaded": "не загружена ни одна модель распознавания речи"

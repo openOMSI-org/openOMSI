@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Hindi pa kilala ang graphics card. Hayaang piliin ng laro ang settings nito nang isang beses, at isasaalang-alang ito ng rekomendasyon."
 "{} to answer in writing": "{} para sumagot nang nakasulat"
 "Hold {} to answer by voice": "Pindutin nang matagal ang {} para sumagot gamit ang boses"
+"no speech recognition model is downloaded": "walang na-download na modelo ng pagkilala sa pagsasalita"

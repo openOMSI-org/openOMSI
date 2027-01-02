@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Encara no es coneix la targeta gràfica. Deixa que el joc triï la configuració una vegada i la recomanació la tindrà en compte."
 "{} to answer in writing": "{} per respondre per escrit"
 "Hold {} to answer by voice": "Mantén premut {} per respondre amb la veu"
+"no speech recognition model is downloaded": "no hi ha cap model de reconeixement de veu baixat"

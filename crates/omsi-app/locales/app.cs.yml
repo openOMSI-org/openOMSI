@@ -5842,3 +5842,4 @@
 "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.": "Grafická karta ještě není známa. Nech hru jednou zvolit nastavení a doporučení ji zohlední."
 "{} to answer in writing": "{} – odpovědět písemně"
 "Hold {} to answer by voice": "Podrž {} a odpověz hlasem"
+"no speech recognition model is downloaded": "není stažený žádný model pro rozpoznávání řeči"

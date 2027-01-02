@@ -11728,3 +11728,5 @@ _version: 2
   en: "{} to answer in writing"
 "Hold {} to answer by voice":
   en: "Hold {} to answer by voice"
+"no speech recognition model is downloaded":
+  en: "no speech recognition model is downloaded"
