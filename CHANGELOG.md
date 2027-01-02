@@ -1097,6 +1097,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   their body, or that carry something in front of the bumper (#5708, #5731).
 - **Map tiles with very many bends get their ground cut to the roads like the others**: it gave up there and left the
   ground as saved, over the road in places (#5812).
+- **Passengers changing to another line no longer walk through the bus they got off**: they take a stop they can reach
+  without it, or go on their way (#5895).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
