@@ -193,7 +193,7 @@ fn recovered(available: u64, physical: u64) -> bool {
     available > 2 * little(physical)
 }
 
-fn nearly_full(available: u64, physical: u64) -> bool {
+pub fn nearly_full(available: u64, physical: u64) -> bool {
     available < little(physical)
 }
 

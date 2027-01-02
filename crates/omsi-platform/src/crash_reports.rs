@@ -168,6 +168,16 @@ fn gigabytes(value: &Value, unit: f64) -> Option<u64> {
     (gb > 0).then_some(gb)
 }
 
+/// Not every failed allocation ends the game: a record that goes on after it ended otherwise.
+fn ended_on_a_failed_allocation(record: &Value) -> bool {
+    let time = |key: &str| record[key].as_u64();
+    time("failed_allocation")
+        .zip(time("recorded_unix_seconds"))
+        .is_some_and(|(failed, last)| {
+            last.saturating_sub(failed) <= crate::diagnostics::ENDS_WITHIN
+        })
+}
+
 /// What is sent of a record; None for a game that ended well or was only put in the background.
 /// Every field is named here: what a record gains later is not sent.
 fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Value> {
@@ -187,7 +197,7 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
         ("open", false) if record["background"] != true => "vanished",
         _ => return None,
     };
-    let no_memory = end == "vanished" && record["failed_allocation"] == true;
+    let no_memory = end == "vanished" && ended_on_a_failed_allocation(record);
     let stack = error["stack"].as_array().into_iter().flatten();
     let frames = &record["frame_times"];
     let driving = frames["frames"].as_u64().unwrap_or(0) > 0;
@@ -518,7 +528,7 @@ mod tests {
     #[test]
     fn a_failed_allocation_is_told_only_of_a_game_that_ended_with_it() {
         let mut r = record();
-        r["failed_allocation"] = json!(true);
+        r["failed_allocation"] = json!(1_798_000_897u64);
         r["error"]["message"] = json!("device lost: hung");
         assert_eq!(
             report(&r, None, &[]).unwrap()["message"],
@@ -527,6 +537,9 @@ mod tests {
         r["error"] = Value::Null;
         let sent = report(&r, Some("0xc0000409".into()), &[]).unwrap();
         assert_eq!(sent["message"], "out of memory");
+        r["failed_allocation"] = json!(1_797_997_300u64);
+        let sent = report(&r, Some("0xc0000409".into()), &[]).unwrap();
+        assert_eq!(sent["message"], Value::Null, "an hour before the end");
         r["end"] = json!("clean");
         assert!(report(&r, None, &[]).is_none(), "the game went on");
     }
@@ -643,7 +656,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut record = record();
         record["error"] = Value::Null;
-        record["failed_allocation"] = json!(true);
+        record["failed_allocation"] = record["recorded_unix_seconds"].clone();
         std::fs::write(dir.join("150-4000000000-0.json"), record.to_string()).unwrap();
         let waiting = waiting_in(&dir, &[], 48151);
         let _ = std::fs::remove_dir_all(&dir);

@@ -153,11 +153,37 @@ pub fn panicked(error: Value) {
     panicked_in(&CURRENT, &GAME, &dir(), error);
 }
 
+/// Unix seconds of the last failed allocation, 0 once the game outlived it.
+static FAILED_ALLOCATION: AtomicU64 = AtomicU64::new(0);
+
+/// A game whose record goes on for longer than this many seconds after a failed allocation did
+/// not end with it.
+pub(crate) const ENDS_WITHIN: u64 = 5;
+
 /// An allocation failed: the game may live on without it, or end at once.
 pub fn allocation_failed() {
-    noted_in(&CURRENT, &GAME, &dir(), |value| {
-        value["failed_allocation"] = json!(true);
-    });
+    let at = now();
+    // (once a second: noting it allocates too)
+    if FAILED_ALLOCATION.swap(at, Ordering::Relaxed) != at {
+        noted_in(&CURRENT, &GAME, &dir(), |value| {
+            value["failed_allocation"] = json!(at);
+        });
+    }
+}
+
+/// Once after a failed allocation the game lived on from: its record is then to be saved, as the
+/// next one may be a minute away.
+pub fn outlived_failed_allocation() -> bool {
+    outlived(&FAILED_ALLOCATION, now)
+}
+
+fn outlived(failed: &AtomicU64, now: impl Fn() -> u64) -> bool {
+    let at = failed.load(Ordering::Relaxed);
+    at != 0
+        && now() > at + ENDS_WITHIN
+        && failed
+            .compare_exchange(at, 0, Ordering::Relaxed, Ordering::Relaxed)
+            .is_ok()
 }
 
 fn save_in(
@@ -581,6 +607,16 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_allocation_is_outlived_once_and_after_a_few_seconds() {
+        let failed = AtomicU64::new(0);
+        assert!(!outlived(&failed, || 1000), "none failed");
+        failed.store(1000, Ordering::Relaxed);
+        assert!(!outlived(&failed, || 1000 + ENDS_WITHIN));
+        assert!(outlived(&failed, || 1001 + ENDS_WITHIN));
+        assert!(!outlived(&failed, || 2000), "told once");
+    }
+
+    #[test]
     fn a_game_keeps_one_record_to_its_end_and_the_next_game_gets_its_own() {
         static CELL: Mutex<Record> = Mutex::new(None);
         static IN_GAME: AtomicBool = AtomicBool::new(true);
@@ -589,7 +625,7 @@ mod tests {
         written(save_in(&CELL, dir.clone(), game(1), true));
         panicked_in(&CELL, &IN_GAME, &dir, json!({"message": "caught"}));
         noted_in(&CELL, &IN_GAME, &dir, |v| {
-            v["failed_allocation"] = json!(true);
+            v["failed_allocation"] = json!(1_798_000_000u64);
         });
         written(save_in(&CELL, dir.clone(), game(2), false));
         ended_in(&CELL, &IN_GAME, "clean", Some(game(3)));
@@ -608,7 +644,7 @@ mod tests {
         assert_eq!(first["frame_times"]["frames"], 3);
         assert_eq!(first["error"]["message"], "caught");
         assert_eq!(first["panics"], 1);
-        assert_eq!(first["failed_allocation"], true);
+        assert_eq!(first["failed_allocation"], 1_798_000_000u64);
         assert_eq!(first["record_version"], RECORD_VERSION);
         assert!(first["started_unix_seconds"].is_u64());
         written(save_in(&CELL, dir.clone(), game(5), true));

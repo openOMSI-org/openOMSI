@@ -206,6 +206,9 @@ impl App {
                 omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
             }
         }
+        if omsi_platform::diagnostics::outlived_failed_allocation() {
+            omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
+        }
         // (compared in place: the message was copied every frame it stood on the screen)
         if self.service_msg.as_ref().map(|m| &m.0) != self.perf.log_state.last_msg.as_ref() {
             let msg = self.service_msg.as_ref().map(|m| m.0.clone());

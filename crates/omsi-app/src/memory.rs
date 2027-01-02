@@ -34,10 +34,8 @@ unsafe extern "C" {
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub(crate) fn record_failed_allocations() {
     unsafe extern "C" fn failed(error: i32, _: *mut std::ffi::c_void) {
-        use std::sync::atomic::{AtomicBool, Ordering};
-        static TOLD: AtomicBool = AtomicBool::new(false);
         const ENOMEM: i32 = 12;
-        if error == ENOMEM && !TOLD.swap(true, Ordering::Relaxed) {
+        if error == ENOMEM {
             omsi_platform::diagnostics::allocation_failed();
         }
     }
@@ -47,12 +45,18 @@ pub(crate) fn record_failed_allocations() {
 
 /// The memory left and the machine's, when little is left.
 pub(crate) fn nearly_full() -> Option<(u64, u64)> {
-    [available_memory(), grantable_memory()]
-        .into_iter()
-        .flatten()
-        .min()
-        .zip(physical_memory())
-        .filter(|(f, t)| *f < (t / 20).max(512_000_000))
+    let total = physical_memory()?;
+    Some((
+        little_left(available_memory(), grantable_memory(), total)?,
+        total,
+    ))
+}
+
+/// What Windows still grants is held to the limit of [`short_of_memory`].
+fn little_left(free: Option<u64>, grantable: Option<u64>, total: u64) -> Option<u64> {
+    let free = free.filter(|f| *f < (total / 20).max(512_000_000));
+    let grantable = grantable.filter(|g| omsi_platform::memory::nearly_full(*g, total));
+    free.into_iter().chain(grantable).min()
 }
 
 /// Bytes the game holds: what it asked of the system on Windows (what is in RAM falls when
@@ -332,6 +336,26 @@ mod tests {
             });
         let _ = std::fs::remove_dir_all(&home);
         assert!(told);
+    }
+
+    #[test]
+    fn the_warning_and_the_shortage_agree_on_what_windows_still_grants() {
+        let gb = 1u64 << 30;
+        for total in [8 * gb, 16 * gb, 64 * gb] {
+            for grantable in (1..=16).map(|n| n * gb / 2) {
+                assert_eq!(
+                    super::little_left(Some(total / 2), Some(grantable), total).is_some(),
+                    omsi_platform::memory::nearly_full(grantable, total),
+                    "{grantable} of {total}"
+                );
+            }
+        }
+        assert_eq!(super::little_left(Some(gb / 4), None, 8 * gb), Some(gb / 4));
+        #[cfg(windows)]
+        assert_eq!(
+            super::little_left(Some(32 * gb), Some(3 * gb), 64 * gb),
+            None
+        );
     }
 
     #[test]
