@@ -23,6 +23,8 @@ const LOOP_LIMIT: u64 = 5_000_000;
 const RECURSION_LIMIT: usize = 400;
 const STACK_LIMIT: usize = 4096;
 const SWEEP_FROM: usize = 1000;
+/// Bytes of one `ArrayBuffer` or typed array.
+const MAX_BUFFER: u64 = 16 << 20;
 
 const PRELUDE: &str = include_str!("prelude.js");
 
@@ -687,6 +689,14 @@ fn host(st: &Rc<RefCell<PageState>>, args: &[JsValue], ctx: &mut Context) -> JsR
     })
 }
 
+struct PageHooks;
+
+impl boa_engine::context::HostHooks for PageHooks {
+    fn max_buffer_size(&self, _ctx: &mut Context) -> u64 {
+        MAX_BUFFER
+    }
+}
+
 /// A page's scripts and what they work on.
 pub(crate) struct PageCore {
     pub(crate) st: Rc<RefCell<PageState>>,
@@ -741,6 +751,7 @@ impl PageCore {
         });
         let mut ctx = Context::builder()
             .module_loader(loader)
+            .host_hooks(Rc::new(PageHooks))
             .build()
             .unwrap_or_default();
         {

@@ -82,9 +82,34 @@ fn same_bus(a: &str, b: &str) -> bool {
     a.replace('\\', "/")
         .eq_ignore_ascii_case(&b.replace('\\', "/"))
 }
+/// Does `file`, looked for from the folder of one of the bus's sound lists, stay among the files
+/// of the bus? Asked for a bus fetched from a player only: its mount holds all it has.
+fn stays_in_bus(v: &omsi_sim::VehicleInstance, file: &str) -> bool {
+    let def = &v.ty.def;
+    let Some((_, bus)) = crate::mods::vehicles::mounted(&def.path) else {
+        return true;
+    };
+    let lists = [&def.sound, &def.sound_ai];
+    let depth = |list: &String| climb(climb(Some(0), &bus, 1), list, 1);
+    let mut depths = lists.into_iter().flatten().map(depth);
+    // (a `/` is no separator in these names: `SoundSet::play_file_trigger`)
+    depths.all(|d| climb(d, &file.replace('/', "%"), 0).is_some())
+}
+
+/// How deep `path`, without its `last` names, leads from a folder `depth` deep: None once it is
+/// above the top.
+fn climb(depth: Option<usize>, path: &str, last: usize) -> Option<usize> {
+    let names = omsi_cfg::windows_components(path);
+    let names = &names[..names.len().saturating_sub(last)];
+    names.iter().try_fold(depth?, |d, name| match *name {
+        ".." => d.checked_sub(1),
+        _ => Some(d + 1),
+    })
+}
+
 fn apply(v: &mut omsi_sim::VehicleInstance, event: &Event) {
     if let Some(file) = &event.file {
-        if file.len() > 260 || !omsi_net::remote_text::freetex_ok(file) {
+        if file.len() > 260 || !omsi_net::remote_text::freetex_ok(file) || !stays_in_bus(v, file) {
             return;
         }
         v.host
@@ -150,6 +175,49 @@ impl LanGame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fetched_buss_announcements_are_its_own_files() {
+        let fired = |bus: &Path, file: &str| {
+            let ty = omsi_sim::VehicleType {
+                def: omsi_vehicle::Vehicle {
+                    path: bus.to_path_buf(),
+                    sound: Some(r"Sound\sound.cfg".into()),
+                    sound_ai: Some(r"Sound\AI\sound_ai.cfg".into()),
+                    ..Default::default()
+                },
+                ..super::super::tests::empty_type()
+            };
+            let host = omsi_sim::host::VehicleHost::new(Default::default());
+            let mut v = omsi_sim::VehicleInstance::new(Arc::new(ty), host);
+            let event = Event {
+                ai: 0,
+                bus: String::new(),
+                trigger: "announce".into(),
+                file: Some(file.into()),
+                values: Vec::new(),
+            };
+            apply(&mut v, &event);
+            v.host.fired_file_triggers.len() == 1
+        };
+        let base = omsi_cfg::folders::user_dir().unwrap().join("lan-vehicles");
+        let fetched = base.join(format!("v2-{}/Vehicles/B/b.bus", "a".repeat(64)));
+        // from `Vehicles/B/Sound`, and for the other buses from `Vehicles/B/Sound/AI`
+        for own in [
+            "stop.wav",
+            r"Stops\A.wav",
+            r"..\..\Shared\stop.wav",
+            r"..\..\..\Sounds\stop.wav",
+            "../../../../stop.wav",
+        ] {
+            assert!(fired(&fetched, own), "{own}");
+        }
+        for not in [r"..\..\..\..\stop.wav", r"a\..\..\..\..\..\b\stop.wav"] {
+            assert!(!fired(&fetched, not), "{not}");
+            assert!(fired(Path::new("/game/Vehicles/B/b.bus"), not), "{not}");
+        }
+    }
+
     #[test]
     fn bus_identity_ignores_omsi_case_and_slashes() {
         assert!(same_bus("Vehicles\\Bus\\A.bus", "vehicles/bus/a.bus"));

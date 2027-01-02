@@ -7,6 +7,7 @@ pub(super) struct Presenter {
     pipeline: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
     image: Option<Upload>,
+    refused: u32,
 }
 
 struct Upload {
@@ -54,7 +55,13 @@ impl Presenter {
             pipeline,
             sampler,
             image: None,
+            refused: 0,
         }
+    }
+
+    fn sets_up_again(&mut self) -> bool {
+        self.refused += 1;
+        self.refused % omsi_render::SET_UP_AGAIN_EVERY == 1
     }
 
     pub(super) fn present(
@@ -67,13 +74,15 @@ impl Presenter {
     ) -> bool {
         let frame = match surface.acquire() {
             Acquired::Success(frame) | Acquired::Suboptimal(frame) => frame,
-            Acquired::Outdated | Acquired::Lost => {
+            Acquired::Validation if !self.sets_up_again() => return false,
+            Acquired::Outdated | Acquired::Lost | Acquired::Validation => {
                 let size = super::surface_size(window);
                 surface.resize_on(device, size.width, size.height);
                 return false;
             }
             _ => return false,
         };
+        self.refused = 0;
         let size = wgpu::Extent3d {
             width: pixels.width(),
             height: pixels.height(),

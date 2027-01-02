@@ -13,6 +13,14 @@ const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_BLOB: usize = MAX_BYTES * 2 + 64;
 const MAX_TEXTURES: usize = 64;
 const MAX_RETAINED: usize = 64 * 1024 * 1024;
+/// What each owner may keep here when the others' images fill `MAX_RETAINED`.
+const OWNER_SHARE: usize = 4 * 1024 * 1024;
+/// Bytes decoded a second for one owner, and at once: a sender puts at most 192 KB a second on
+/// the wire, all its displays together.
+const DECODE_RATE: f32 = 64.0 * 1024.0 * 1024.0;
+const DECODE_BURST: f32 = MAX_RETAINED as f32;
+/// Copying an image costs about this much less than inflating it.
+const COPY_COST: usize = 8;
 const WINDOW: usize = 16;
 // Leave room for poses, voice and other applications sharing the uplink.
 const DEFAULT_PACKET_BUDGET: usize = 8;
@@ -133,20 +141,39 @@ fn encode_reference(image: &Image, key: [u8; 32]) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 fn decode_image(blob: &[u8], previous: Option<&Image>) -> Option<Image> {
-    decode_cached_image(blob, previous, &BTreeMap::new())
+    let (raw, whole) = inflate(blob, declared_len(blob)?);
+    decode_cached_image(whole.then_some(&raw)?, previous, &BTreeMap::new())
+}
+
+/// The RGBA bytes of the image a blob is of, read from its first bytes alone.
+fn declared_len(blob: &[u8]) -> Option<usize> {
+    let mut head = [0u8; 10];
+    flate2::read::ZlibDecoder::new(blob)
+        .read_exact(&mut head)
+        .ok()?;
+    image_len(
+        u32::from_le_bytes(head[1..5].try_into().ok()?),
+        u32::from_le_bytes(head[5..9].try_into().ok()?),
+    )
+}
+
+/// The inflated blob of an image of `len` bytes, and whether that is all of it.
+fn inflate(blob: &[u8], len: usize) -> (Vec<u8>, bool) {
+    let most = len * 2 + 64;
+    let mut raw = Vec::new();
+    let read = flate2::read::ZlibDecoder::new(blob)
+        .take((most + 1) as u64)
+        .read_to_end(&mut raw);
+    let whole = read.is_ok() && raw.len() <= most;
+    (raw, whole)
 }
 
 fn decode_cached_image(
-    blob: &[u8],
+    raw: &[u8],
     previous: Option<&Image>,
     cache: &BTreeMap<[u8; 32], Image>,
 ) -> Option<Image> {
-    let mut raw = Vec::new();
-    flate2::read::ZlibDecoder::new(blob)
-        .take((MAX_BLOB + 1) as u64)
-        .read_to_end(&mut raw)
-        .ok()?;
-    if raw.len() < 10 || raw.len() > MAX_BLOB || raw[0] > 2 || raw[9] > 1 {
+    if raw.len() < 10 || raw[0] > 2 || raw[9] > 1 {
         return None;
     }
     let width = u32::from_le_bytes(raw[1..5].try_into().ok()?);
@@ -168,6 +195,12 @@ fn decode_cached_image(
         let previous = previous?;
         if (width, height) != (previous.width, previous.height) {
             return None;
+        }
+        if raw.len() == 10 {
+            return Some(Image {
+                mipmaps: raw[9] != 0,
+                ..previous.clone()
+            });
         }
         rgba = previous.rgba.as_ref().clone();
         let mut at = 10;
@@ -264,7 +297,20 @@ struct Assembly {
     len: usize,
     chunks: Vec<Option<Vec<u8>>>,
 }
+/// The bytes that may still be decoded for an owner, and when that was worked out.
+struct Work {
+    left: f32,
+    at: f32,
+}
+impl Work {
+    fn ready(&mut self, now: f32) -> bool {
+        self.left = (self.left + (now - self.at) * DECODE_RATE).min(DECODE_BURST);
+        self.at = now;
+        self.left > 0.0
+    }
+}
 struct Receiver {
+    work: Work,
     reference_wait: Option<(u32, f32)>,
     epoch: Option<u64>,
     table: u32,
@@ -371,6 +417,10 @@ impl Sync {
         self.receivers.insert(
             owner,
             Receiver {
+                work: Work {
+                    left: DECODE_BURST,
+                    at: self.clock,
+                },
                 reference_wait: None,
                 epoch: None,
                 table,
@@ -708,7 +758,7 @@ impl Sync {
         if Some(a.seq) != rx.seq.checked_add(1) {
             return Vec::new();
         }
-        if rx.pending.is_none() && reserved + len > MAX_RETAINED {
+        if rx.pending.is_none() && reserved + len > MAX_RETAINED && len > OWNER_SHARE {
             return Vec::new();
         }
         let pending = rx.pending.get_or_insert_with(|| Assembly {
@@ -728,12 +778,32 @@ impl Sync {
             &(part as u16).to_le_bytes(),
         )];
         if pending.chunks.iter().all(Option::is_some) {
+            let declared = pending.chunks[0].as_deref().and_then(declared_len);
+            if let Some(size) = declared {
+                let previous = rx.images.get(&a.index).map_or(0, |i| i.rgba.len());
+                let own = rx.images.values().map(|i| i.rgba.len()).sum::<usize>();
+                if cached - previous + size > MAX_RETAINED && own - previous + size > OWNER_SHARE {
+                    return Vec::new();
+                }
+                // (unanswered, the last part comes again a moment later)
+                if !rx.work.ready(self.clock) {
+                    return Vec::new();
+                }
+            }
             let mut blob = Vec::with_capacity(len);
             for chunk in &pending.chunks {
                 blob.extend(chunk.as_ref().unwrap());
             }
-            let Some(image) = decode_cached_image(&blob, rx.images.get(&a.index), &self.reusable)
-            else {
+            let image = declared.and_then(|size| {
+                let (raw, whole) = inflate(&blob, size);
+                rx.work.left -= (raw.len() + size / COPY_COST) as f32;
+                decode_cached_image(
+                    whole.then_some(&raw)?,
+                    rx.images.get(&a.index),
+                    &self.reusable,
+                )
+            });
+            let Some(image) = image else {
                 rx.pending = None;
                 // Variable/name packets can arrive after the content reference.
                 // Allow the background local lookup to catch up before requesting
@@ -754,24 +824,24 @@ impl Sync {
                 }
                 return vec![packet(protocol, RETRY_ALL, reply, &[])];
             };
-            let previous_len = rx.images.get(&a.index).map_or(0, |i| i.rgba.len());
-            if cached - previous_len + image.rgba.len() > MAX_RETAINED {
-                return Vec::new();
-            }
-            rx.images.insert(a.index, image.clone());
+            let shown = rx.images.insert(a.index, image.clone());
             rx.seq = a.seq;
             rx.reference_wait = None;
             rx.pending = None;
-            self.incoming.insert(
-                (a.from, a.index),
-                Incoming {
-                    owner: a.from,
-                    table: a.table,
-                    cookie: a.cookie,
-                    index: a.index,
-                    image,
-                },
-            );
+            if shown
+                .is_none_or(|s| s.mipmaps != image.mipmaps || !Arc::ptr_eq(&s.rgba, &image.rgba))
+            {
+                self.incoming.insert(
+                    (a.from, a.index),
+                    Incoming {
+                        owner: a.from,
+                        table: a.table,
+                        cookie: a.cookie,
+                        index: a.index,
+                        image,
+                    },
+                );
+            }
             replies.push(packet(protocol, COMMIT, reply, &[]));
         }
         return replies;
@@ -1127,5 +1197,136 @@ mod tests {
         };
         assert!(encode_image(&invalid, None).is_none());
         assert!(decode_image(&[0; 32], None).is_none());
+    }
+
+    fn blank(side: u32) -> Image {
+        Image {
+            width: side,
+            height: side,
+            mipmaps: false,
+            rgba: Arc::new(vec![0; (side * side * 4) as usize]),
+        }
+    }
+
+    /// A reader subscribed to player `from`, and that player's datagrams to it.
+    fn hand_fed(reader: &mut Sync, from: u32) -> impl Fn(u16, u32, &[u8]) -> Vec<Vec<u8>> + use<> {
+        let cookie = reader.subscribe(from, 7);
+        move |index, seq, blob| {
+            let to = Address {
+                from,
+                to: 2,
+                table: 7,
+                cookie,
+                index,
+                seq,
+                epoch: 1,
+            };
+            let count = blob.len().div_ceil(CHUNK);
+            (0..count)
+                .map(|part| {
+                    let mut payload = (part as u16).to_le_bytes().to_vec();
+                    payload.extend((count as u16).to_le_bytes());
+                    payload.extend((blob.len() as u32).to_le_bytes());
+                    payload.extend(&blob[part * CHUNK..((part + 1) * CHUNK).min(blob.len())]);
+                    packet(5, DATA, to, &payload)
+                })
+                .collect()
+        }
+    }
+
+    fn feed(reader: &mut Sync, packets: Vec<Vec<u8>>) -> bool {
+        let replies: Vec<_> = packets
+            .iter()
+            .flat_map(|p| reader.receive(5, 2, p))
+            .collect();
+        replies.iter().any(|r| r[2] == COMMIT)
+    }
+
+    #[test]
+    fn an_update_without_a_change_keeps_the_image_and_is_not_drawn_again() {
+        let mut reader = Sync::default();
+        let datagrams = hand_fed(&mut reader, 1);
+        let shown = blank(64);
+        let full = encode_image(&shown, None).unwrap();
+        assert!(feed(&mut reader, datagrams(0, 1, &full)));
+        let first = reader.take_incoming().remove(0).image;
+        let mut raw = vec![0];
+        raw.extend(64u32.to_le_bytes());
+        raw.extend(64u32.to_le_bytes());
+        raw.push(0);
+        let same = compress_image_bytes(&raw).unwrap();
+        for seq in 2..12 {
+            assert!(feed(&mut reader, datagrams(0, seq, &same)));
+        }
+        assert!(Arc::ptr_eq(
+            &reader.receivers[&1].images[&0].rgba,
+            &first.rgba
+        ));
+        assert!(reader.take_incoming().is_empty());
+        raw[9] = 1;
+        let mipmaps = compress_image_bytes(&raw).unwrap();
+        assert!(feed(&mut reader, datagrams(0, 12, &mipmaps)));
+        assert!(reader.take_incoming()[0].image.mipmaps);
+    }
+
+    #[test]
+    fn one_owner_has_so_many_bytes_decoded_a_second_and_the_rest_a_moment_later() {
+        let mut reader = Sync::default();
+        let datagrams = hand_fed(&mut reader, 1);
+        let other = hand_fed(&mut reader, 3);
+        let full = encode_image(&blank(1024), None).unwrap();
+        let mut seq = 0;
+        while feed(&mut reader, datagrams(0, seq + 1, &full)) {
+            seq += 1;
+            assert!(seq < 100);
+        }
+        assert!(seq >= 14, "the burst holds a bus's first pictures: {seq}");
+        assert!(feed(&mut reader, other(0, 1, &full)), "each owner its own");
+        reader.tick(5, 2, 0.25);
+        let last = datagrams(0, seq + 1, &full).pop().unwrap();
+        assert!(feed(&mut reader, vec![last]), "its last part sent again");
+    }
+
+    #[test]
+    fn a_display_as_large_as_allowed_that_changes_at_every_send_is_never_held_back() {
+        let mut reader = Sync::default();
+        let datagrams = hand_fed(&mut reader, 1);
+        let mut shown = blank(2048);
+        let full = encode_image(&shown, None).unwrap();
+        assert!(feed(&mut reader, datagrams(0, 1, &full)));
+        for seq in 2..82 {
+            let mut next = shown.clone();
+            Arc::make_mut(&mut next.rgba)[..400].fill(seq as u8);
+            let delta = encode_image(&next, Some(&shown)).unwrap();
+            assert!(feed(&mut reader, datagrams(0, seq, &delta)), "{seq}");
+            shown = next;
+            reader.tick(5, 2, 0.05);
+        }
+        assert_eq!(reader.take_incoming()[0].image, shown);
+    }
+
+    #[test]
+    fn a_full_cache_still_takes_each_owners_share_and_decodes_nothing_it_refuses() {
+        let mut reader = Sync::default();
+        let first = hand_fed(&mut reader, 1);
+        let full = encode_image(&blank(2048), None).unwrap();
+        for index in 0..4 {
+            assert!(feed(&mut reader, first(index, index as u32 + 1, &full)));
+            reader.tick(5, 2, 0.5);
+        }
+        let left = reader.receivers[&1].work.left;
+        for _ in 0..3 {
+            assert!(!feed(&mut reader, first(4, 5, &full)));
+        }
+        assert_eq!(reader.receivers[&1].work.left, left);
+        let second = hand_fed(&mut reader, 3);
+        let display = encode_image(&blank(512), None).unwrap();
+        for index in 0..4 {
+            assert!(feed(&mut reader, second(index, index as u32 + 1, &display)));
+        }
+        assert!(!feed(&mut reader, second(4, 5, &display)), "past its share");
+        reader.unsubscribe(1);
+        let last = second(4, 5, &display).pop().unwrap();
+        assert!(feed(&mut reader, vec![last]), "room again");
     }
 }

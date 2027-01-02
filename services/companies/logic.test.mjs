@@ -84,6 +84,8 @@ test("rules that broke down are started anew, a refusal keeps them", () => {
 
 test("an address is counted by the day, across a restart, and not kept", async () => {
   const db = new DatabaseSync(":memory:");
+  // (as an older version made it)
+  db.exec("CREATE TABLE counts (who TEXT PRIMARY KEY, n INTEGER NOT NULL)");
   const exec = (text, ...values) => {
     const s = db.prepare(text);
     if (/^SELECT/.test(text)) return { toArray: () => s.all(...values) };
@@ -96,6 +98,7 @@ test("an address is counted by the day, across a restart, and not kept", async (
   const kept = () => JSON.stringify(["days", "counts"].map((t) => db.prepare(`SELECT * FROM ${t}`).all()));
   assert.ok(!kept().includes("192.0.2"));
   assert.ok(await may("found", "192.0.2.1", NOW + 24 * 3600 * 1000));
+  assert.throws(() => db.prepare("SELECT rowid FROM counts"), /no such column/, "the order they came in is not kept");
   const left = () => db.prepare("SELECT COUNT(*) AS n FROM counts").get().n;
   assert.equal(left(), 1, "yesterday is gone");
   assert.ok(new Counts({ exec }).sweep(NOW + 24 * 3600 * 1000));

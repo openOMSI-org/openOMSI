@@ -21,7 +21,12 @@ impl VehicleInstance {
     /// World transform of the vehicle body (f32; for local computations such as sound
     /// positions - use `body_rotation` + `position` for rendering).
     pub fn world_transform(&self) -> Mat4 {
-        Mat4::from_translation(self.position.as_vec3()) * self.body_rotation()
+        self.transform_from(DVec3::ZERO)
+    }
+
+    /// The body's transform told from `origin`, exact near it wherever the map lies.
+    pub fn transform_from(&self, origin: DVec3) -> Mat4 {
+        Mat4::from_translation((self.position - origin).as_vec3()) * self.body_rotation()
     }
 
     /// Transform for mesh `i` relative to the vehicle position (rotation + animation). A

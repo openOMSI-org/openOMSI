@@ -584,12 +584,15 @@ fn has_ext(name: &str, exts: &[&str]) -> bool {
 
 /// A path inside a source (`/` or `\` separated) as a relative `/`-separated path, or None
 /// when it could lead out of the folder it is unpacked into: absolute, with a drive or a
-/// `:` (a Windows drive-relative path or stream), with a `..`, or a NUL. `zip`'s own check
+/// `:` (a Windows drive-relative path or stream), with a `..`, a NUL, or a line end (the
+/// record of an install has one path a line). `zip`'s own check
 /// reads `\` as a plain character on macOS and Linux, so `..\..\x` passes it and only
 /// turns into a way out once the separators are unified - which is why this runs after.
 fn safe_rel(name: &str) -> Option<String> {
     let name = name.replace('\\', "/");
-    if name.starts_with('/') || name.contains('\0') || name.len() > MAX_REL_BYTES {
+    // (a Mac's `Icon\r` is a file, never a folder)
+    let two_lines = name.contains('\n') || name.contains("\r/");
+    if name.starts_with('/') || name.contains('\0') || two_lines || name.len() > MAX_REL_BYTES {
         return None;
     }
     let mut parts = Vec::new();
@@ -987,18 +990,21 @@ pub const RECORDS: &str = ".installed-records";
 /// back into the content folder, or the mod into `Mods`, it is there again).
 pub const UNINSTALLED: &str = "uninstalled";
 
+/// The paths of a record. An install notes what it made inside a content folder, never such a
+/// folder itself: a line that names one is left out.
+pub(crate) fn recorded(text: &str) -> impl Iterator<Item = String> {
+    text.lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| l.trim_matches('/').contains('/'))
+}
+
 /// Note the folders the install of `name` made (with those of an earlier install of it that
 /// are still there).
 fn note_installed(content: &Path, name: &str, created: &[String]) {
     let dir = content.join("Mods").join(RECORDS);
     let file = dir.join(format!("{name}.txt"));
     let mut all: Vec<String> = std::fs::read_to_string(&file)
-        .map(|t| {
-            t.lines()
-                .map(|l| l.trim().to_string())
-                .filter(|l| !l.is_empty() && content.join(l).exists())
-                .collect()
-        })
+        .map(|t| recorded(&t).filter(|l| content.join(l).exists()).collect())
         .unwrap_or_default();
     for c in created {
         if !all.contains(c) {
@@ -1044,12 +1050,8 @@ fn uninstall_removed_now(content: &Path) -> Vec<String> {
         if installed.exists() || installed.is_symlink() {
             continue;
         }
-        let list: Vec<String> = std::fs::read_to_string(&file)
-            .unwrap_or_default()
-            .lines()
-            .map(|l| l.trim().to_string())
-            .filter(|l| !l.is_empty())
-            .collect();
+        let list: Vec<String> =
+            recorded(&std::fs::read_to_string(&file).unwrap_or_default()).collect();
         let mut left = Vec::new();
         for rel in list {
             // (only plain paths inside the content folder, never Mods itself)
@@ -1535,3 +1537,6 @@ pub fn waiting_ready(content: &Path, root: Option<&Path>) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod record_tests;

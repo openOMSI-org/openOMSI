@@ -343,7 +343,10 @@ impl super::VehicleInstance {
         if self.wiper_sweeps.is_empty() && self.road_dirt.clean() {
             return;
         }
-        let blades = blades(&self.ty);
+        let blades = self
+            .wiper_blades
+            .get_or_insert_with(|| blades(&self.ty))
+            .clone();
         if self.wiper_sweeps.len() != blades.len() {
             self.wiper_sweeps = vec![WiperSweep::default(); blades.len()];
         }
@@ -351,7 +354,11 @@ impl super::VehicleInstance {
         let wet = (liquid && self.host.falling_precip() > 0.0)
             || self.road_dirt.wet > 0.3
             || self.var("wiper_wash").is_some_and(|w| w > 0.0);
-        let settle = super::RoadDirt::settle_rate(self.dirt_weather(), self.road_dirt_rate());
+        let settle = super::RoadDirt::settle_rate_with(
+            self.dirt_weather(),
+            self.road_dirt_rate(),
+            self.traffic_front_dirt_rate,
+        );
         for (b, s) in blades.iter().zip(self.wiper_sweeps.iter_mut()) {
             let Some(m) = self.mesh_transforms.get(b.mesh) else {
                 continue;

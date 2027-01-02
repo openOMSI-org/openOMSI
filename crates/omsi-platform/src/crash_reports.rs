@@ -37,6 +37,7 @@ const MESSAGES: &[&str] = &[
     "byte index # is not a char boundary",
     "byte index # is out of bounds",
     "memory allocation of # bytes failed",
+    "out of memory",
     "capacity overflow",
     "not implemented",
     "not yet implemented",
@@ -167,6 +168,16 @@ fn gigabytes(value: &Value, unit: f64) -> Option<u64> {
     (gb > 0).then_some(gb)
 }
 
+/// Not every failed allocation ends the game: a record that goes on after it ended otherwise.
+fn ended_on_a_failed_allocation(record: &Value) -> bool {
+    let time = |key: &str| record[key].as_u64();
+    time("failed_allocation")
+        .zip(time("recorded_unix_seconds"))
+        .is_some_and(|(failed, last)| {
+            last.saturating_sub(failed) <= crate::diagnostics::ENDS_WITHIN
+        })
+}
+
 /// What is sent of a record; None for a game that ended well or was only put in the background.
 /// Every field is named here: what a record gains later is not sent.
 fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Value> {
@@ -186,6 +197,7 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
         ("open", false) if record["background"] != true => "vanished",
         _ => return None,
     };
+    let no_memory = end == "vanished" && ended_on_a_failed_allocation(record);
     let stack = error["stack"].as_array().into_iter().flatten();
     let frames = &record["frame_times"];
     let driving = frames["frames"].as_u64().unwrap_or(0) > 0;
@@ -206,7 +218,7 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
         "exit": exit,
         "phase": if driving { "driving" } else { "loading" },
         "minutes": (frames["seconds"].as_f64().unwrap_or(0.0) / 60.0).round() as u64,
-        "message": error["message"].as_str().or(record["device_lost"].as_str()).and_then(known_message),
+        "message": error["message"].as_str().or(record["device_lost"].as_str()).or(no_memory.then_some("out of memory")).and_then(known_message),
         "file": source_file(&error["file"]),
         "line": error["line"].as_u64(),
         "stack": stack.filter_map(|s| filter.symbol(s)).take(24).collect::<Vec<_>>(),
@@ -305,8 +317,10 @@ fn waiting_in(
         .filter_map(|(name, record)| {
             let exit = seen_end(&name, &record, games, system_ends()).ok()?;
             let mut report = report(&record, exit, &names)?;
-            if report["end"] == "vanished" {
-                report["message"] = json!(system_end(&name, system_ends()).map(|e| e.why));
+            if report["end"] == "vanished"
+                && let Some(end) = system_end(&name, system_ends())
+            {
+                report["message"] = json!(end.why);
             }
             Some((name, report))
         })
@@ -512,6 +526,25 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_allocation_is_told_only_of_a_game_that_ended_with_it() {
+        let mut r = record();
+        r["failed_allocation"] = json!(1_798_000_897u64);
+        r["error"]["message"] = json!("device lost: hung");
+        assert_eq!(
+            report(&r, None, &[]).unwrap()["message"],
+            "device lost: hung"
+        );
+        r["error"] = Value::Null;
+        let sent = report(&r, Some("0xc0000409".into()), &[]).unwrap();
+        assert_eq!(sent["message"], "out of memory");
+        r["failed_allocation"] = json!(1_797_997_300u64);
+        let sent = report(&r, Some("0xc0000409".into()), &[]).unwrap();
+        assert_eq!(sent["message"], Value::Null, "an hour before the end");
+        r["end"] = json!("clean");
+        assert!(report(&r, None, &[]).is_none(), "the game went on");
+    }
+
+    #[test]
     fn a_lost_device_says_why() {
         let mut lost = record();
         lost["end"] = json!("device_lost");
@@ -614,6 +647,21 @@ mod tests {
         assert!(waiting_in(&dir, &[], 48151).is_empty());
         assert_eq!(crate::diagnostics::recent_in(&dir).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_game_that_ran_out_of_memory_says_so_in_what_is_sent() {
+        let dir = std::env::temp_dir().join(format!("omsi-crash-memory-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut record = record();
+        record["error"] = Value::Null;
+        record["failed_allocation"] = record["recorded_unix_seconds"].clone();
+        std::fs::write(dir.join("150-4000000000-0.json"), record.to_string()).unwrap();
+        let waiting = waiting_in(&dir, &[], 48151);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(waiting[0].1["end"], "vanished");
+        assert_eq!(waiting[0].1["message"], "out of memory");
     }
 
     #[test]

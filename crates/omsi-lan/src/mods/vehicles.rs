@@ -35,6 +35,8 @@ struct Vehicles {
     withheld_of: HashMap<String, Vec<Withheld>>,
     /// The admins' words on the buses (`approval`).
     words: approval::Words,
+    /// Files players sent of buses not kept yet (`waiting`).
+    loose: waiting::Loose,
 }
 
 /// A file a bus is kept and drawn without: its path in the bus's list, and why it was refused
@@ -92,6 +94,10 @@ pub(in crate::mods) struct Buses {
     unvetted: AtomicBool,
     /// The check is under way (one at a time).
     vetting: AtomicBool,
+    /// Files whose pieces, put together, were another file (`pieces_of`).
+    mixed: Mutex<HashSet<String>>,
+    /// When the files of buses never finished were last looked through (`tidy_unused`).
+    tidied: Mutex<Option<std::time::Instant>>,
     /// A bus goes to others only with an admin's word (`approval`): always, but in the tests of
     /// how files travel.
     approval: AtomicBool,
@@ -114,6 +120,8 @@ impl Default for Buses {
             leases: Mutex::default(),
             unvetted: AtomicBool::new(false),
             vetting: AtomicBool::new(false),
+            mixed: Mutex::default(),
+            tidied: Mutex::default(),
             approval: AtomicBool::new(!cfg!(test)),
         }
     }
@@ -156,6 +164,7 @@ mod recompress;
 mod room;
 mod staying;
 mod viewer;
+mod waiting;
 
 // (each part's items, as reachable as they were when this was one file)
 #[cfg(test)]
@@ -169,6 +178,7 @@ pub use room::*;
 pub(in crate::mods) use staying::{stays_away, stays_with_player};
 pub use viewer::SharedFonts;
 pub(crate) use viewer::*;
+pub(in crate::mods) use waiting::{place_for, tidy_unused};
 
 /// What the player's Retry bus sync started (#4386).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

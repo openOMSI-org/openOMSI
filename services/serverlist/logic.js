@@ -9,7 +9,9 @@ export const GIVEN_UP_TTL_MS = 15 * 60 * 1000; // such a server asks again after
 export const MIN_BEAT_MS = 10 * 1000; // a heartbeat faster than this is refused
 export const REVERIFY_MS = 30 * 60 * 1000; // the status page is read again this often
 export const MAX_LISTINGS = 2000;
+export const MAX_LISTED = 200; // a launcher reads no more (`MAX_ENTRIES` in crates/omsi-serverlist/src/client.rs)
 export const MAX_PER_SOURCE = 3; // listings one address may hold at once
+export const MAX_PER_NETWORK = 60; // the same for an IPv6 /48, which many customers of one provider may share
 export const REGISTERS_PER_HOUR = 8; // registrations one address may make
 export const MAX_ICON = 16 * 1024;
 export const MAX_BODY = 32 * 1024;
@@ -211,6 +213,24 @@ export function sourceKey(ip) {
   const b = ip.includes("::") && tail ? tail.split(":") : [];
   const groups = ip.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
   return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+// The /48 around an IPv6 source of `sourceKey`; an IPv4 address is a network of its own.
+export const networkOf = (source) => (source.endsWith("::/64") ? source.split(":").slice(0, 3).join(":") + "::/48" : source);
+
+// The listings the list shows, most players first. When there are more than a launcher reads, the
+// first of each network comes before the second of any.
+export function shown(listings) {
+  const all = [...listings].filter((l) => l.verified).sort((a, b) => b.players - a.players || a.name.localeCompare(b.name));
+  if (all.length <= MAX_LISTED) return all;
+  const held = new Map(), turn = new Map();
+  for (const l of all) {
+    const network = l.network ?? l.source; // (a listing stored before `network`)
+    turn.set(l, held.get(network) ?? 0);
+    held.set(network, turn.get(l) + 1);
+  }
+  const kept = new Set([...all].sort((a, b) => turn.get(a) - turn.get(b)).slice(0, MAX_LISTED));
+  return all.filter((l) => kept.has(l));
 }
 
 // The listings, in the Durable Object's storage as well as in memory. Cloudflare may evict an

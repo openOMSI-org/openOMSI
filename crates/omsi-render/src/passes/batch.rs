@@ -989,6 +989,8 @@ impl Renderer {
             );
             let chunks = bundle_chunks(scene, batches);
             let mut mirrors = self.history.mirror_bundles.borrow_mut();
+            // (another camera group's are never drawn again, yet hold their scene's models)
+            mirrors.retain(|m| m.1.camera == *camera || !kept && mirror.is_none());
             let last = if kept {
                 self.history.main_bundles.borrow_mut().take()
             } else {

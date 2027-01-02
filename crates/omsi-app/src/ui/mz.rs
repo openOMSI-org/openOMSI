@@ -28,7 +28,7 @@ pub struct MzState {
     /// The room it takes beside the navigator, with its gap, for the notices to keep clear.
     pub extent: f32,
     /// The cover on the GPU (its address and texture): one at a time, the one before is freed.
-    cover: Option<(String, TextureId)>,
+    pub(super) cover: Option<(String, TextureId)>,
 }
 
 pub struct MzView {

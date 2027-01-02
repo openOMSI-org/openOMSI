@@ -189,6 +189,7 @@ pub(crate) fn apply_situation(args: &mut Args) -> Result<()> {
 
 pub(crate) fn apply_situation_parsed(sit: &omsi_content::situation::Situation, args: &mut Args) {
     args.situation_odometer_km = None;
+    args.road_dirt = None;
     args.map = sit.map.replace('\\', "/");
     // A map from an archive was saved as its whole path (`\Users\…\Archives\x.zip\Maps\
     // Novi Sad\global.cfg`), which then went after the root and the game closed at once:
