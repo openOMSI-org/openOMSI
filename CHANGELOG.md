@@ -1090,6 +1090,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Nobody gets in through the windscreen**: when you stopped short of the people waiting, they walked straight to
+  the door through the front of the bus. They go round its corner now.
 - **Trips that carry passengers are no longer called *Depot run***: on maps that give their trips no line number,
   the launcher took every trip for a run without passengers and a random duty never chose one.
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one

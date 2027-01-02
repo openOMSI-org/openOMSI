@@ -134,3 +134,46 @@ fn who_runs_for_the_bus_does_not_wait_for_it_to_stand() {
     let p = h.pax(0).unwrap();
     assert!(p.target == gather && p.st == 1);
 }
+
+#[test]
+fn nobody_gets_in_through_the_front_or_the_back() {
+    for (k, from) in [(-0.8, 10.0), (0.9, 9.0), (-1.4, 7.0), (0.5, -9.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let (mut h, mut bus) = setup(&format!("round-the-corner-{k}"), None);
+        bus.entry_open = vec![true; bus.cabin.entries.len()];
+        let (world, buses) = (WorldData::default(), [bus]);
+        let ix: HashMap<BusId, usize> = [(buses[0].id, 0)].into_iter().collect();
+        let p = h.pax_mut(0).unwrap();
+        (p.pos, p.task) = (DVec3::new(from.0, from.1, 0.0), Task::Nothing);
+        h.set_task(0, Task::ToBus, &buses, &ix, &world);
+        let mut aboard = false;
+        for _ in 0..(60.0 / DT) as usize {
+            let at = h.register_buses(&buses, DT as f32);
+            h.pax_frame(
+                DT as f32,
+                &world,
+                &buses,
+                &ix,
+                &at,
+                None,
+                &mut false,
+                &mut Vec::new(),
+            );
+            h.time += DT;
+            let p = h.pax(0).unwrap();
+            if p.inside.is_some() {
+                aboard = true;
+                break;
+            }
+            let doorway = (p.pos.y.abs() - 4.0).abs() <= 1.0;
+            assert!(
+                doorway || p.pos.x.abs() > 1.25 || p.pos.y.abs() > 6.0,
+                "from {from:?}: through the body at {:?}",
+                p.pos
+            );
+        }
+        assert!(aboard, "from {from:?}: got in");
+    }
+}
