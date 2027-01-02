@@ -87,7 +87,9 @@ fn cab(r: &Renderer, before: Before) -> Scene {
         Before::Rails => {
             part(bus, 2.5, 0.8, false, [0.8, 0.7, 0.1, 1.0]);
             (0..3).for_each(|i| r.set_ordered(&mut scene, i, true));
-            scene.materials[2].uniform.params2[1] = 0.2;
+            let rails = &mut scene.materials[2];
+            rails.uniform.params2[1] = 0.2;
+            rails.plain = crate::frame_plan::plain_looks(&rails.uniform);
         }
     }
     scene
