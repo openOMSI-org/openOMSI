@@ -1,3 +1,11 @@
+const START_TILES: [(&str, &str); 5] = [
+    ("0", "Off"),
+    ("49", "49 tiles (1200 m)"),
+    ("81", "81 tiles (1500 m)"),
+    ("169", "169 tiles (2000 m)"),
+    ("225", "225 tiles (2500 m)"),
+];
+
 const PARKING_AID: [(&str, &str); 4] = [
     ("off", "Off"),
     ("sensors", "Sensors behind"),
@@ -201,13 +209,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("2000", "2000 m"),
             ("2500", "2500 m"),
         ],
-        "start_tiles" => vec![
-            ("0", "Off"),
-            ("49", "49 tiles (1200 m)"),
-            ("81", "81 tiles (1500 m)"),
-            ("169", "169 tiles (2000 m)"),
-            ("225", "225 tiles (2500 m)"),
-        ],
+        "start_tiles" => START_TILES.to_vec(),
         "max_obj_dist" => vec![
             ("auto", "Automatic"),
             ("300", "300 m"),

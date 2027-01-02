@@ -340,9 +340,7 @@ pub struct Settings {
     pub texture_vram_saver: bool,
     /// Force the minimum loading: one neighbouring tile (nine tiles) whatever the
     /// view distance says, never adapting up.
-    pub force_minimum_loading: bool,
-    /// Tiles the loading screen waits for; 0 = its usual 25.
-    pub start_tiles: u32,
+    pub force_minimum_loading: bool, /** Tiles the loading screen waits for; 0 = its usual 25. */ pub start_tiles: u32,
     /// OMSI's automatic clutch (`AutoClutch`, on unless `[no_automaticClutch]`): the
     /// manual-gearbox scripts work the clutch themselves while it is on.
     pub auto_clutch: bool,
@@ -1123,8 +1121,7 @@ impl Settings {
                 "mirror_quality" => s.mirror_quality = if v.trim().eq_ignore_ascii_case("enhanced") { "enhanced" } else { "standard" }.into(),
                 "video_memory" => s.video_memory = v.parse::<f32>().map(|x| x.max(0.0) as u32).unwrap_or(s.video_memory),
                 "texture_vram_saver" => s.texture_vram_saver = b(v),
-                "force_minimum_loading" => s.force_minimum_loading = b(v),
-                "start_tiles" => s.start_tiles = v.parse::<f32>().map(|x| x.clamp(0.0, 225.0) as u32).unwrap_or(s.start_tiles),
+                "force_minimum_loading" => s.force_minimum_loading = b(v), "start_tiles" => s.start_tiles = v.parse::<f32>().map(|x| x.clamp(0.0, 225.0) as u32).unwrap_or(s.start_tiles),
                 "maintenance" | "wear_lifespan" => s.maintenance = v.parse::<u8>().map(|x| x.min(4)).unwrap_or(s.maintenance),
                 "ai_unsched_factor" | "aiunschedfactor" => s.ai_unsched_factor = v.trim_end_matches('%').parse::<f32>().map(|x| (x / 100.0).clamp(0.0, 3.0)).unwrap_or(s.ai_unsched_factor),
                 "ai_reaction" => s.ai_reaction = v.trim_end_matches('%').parse::<f32>().map(|x| (x / 100.0).clamp(0.25, 2.0)).unwrap_or(s.ai_reaction),
