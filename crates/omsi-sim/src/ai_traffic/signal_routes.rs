@@ -194,14 +194,14 @@ impl Route {
 impl TrafficSim {
     /// What the trains on the signal routes still need of them, once a step.
     pub(super) fn step_signal_routes(&mut self) {
+        if self.signal_routes.routes.is_empty() {
+            return;
+        }
         let now = self.time;
         for r in 0..self.signal_routes.routes.len() {
             if let Some(grant) = self.signal_routes.routes[r].holder(now) {
                 self.signal_routes.routes[r].held = self.kept(r, grant);
             }
-        }
-        if self.signal_routes.routes.is_empty() {
-            return;
         }
         for i in 0..self.cars.len() {
             if let Some((r, grant)) = self.found_on_route(i) {
@@ -240,13 +240,13 @@ impl TrafficSim {
     /// The route train `i` stands on without a grant, as one put out or loaded there does.
     fn found_on_route(&self, i: usize) -> Option<(usize, Grant)> {
         let c = &self.cars[i];
-        let sys = &self.signal_routes;
-        let over = (sys.over).get(
-            &self
-                .path(c.state.lane)
-                .filter(|_| c.is_train() && !c.gone)?,
-        )?;
-        let holds = |r: &usize| sys.routes[*r].held.is_some_and(|g| g.train == c.id);
+        if !c.is_train() || c.gone {
+            return None;
+        }
+        let (sys, now) = (&self.signal_routes, self.time);
+        let over = sys.over.get(&self.path(c.state.lane)?)?;
+        let holder = |r: usize| sys.routes[r].holder(now);
+        let holds = |r: &usize| holder(*r).is_some_and(|g| g.train == c.id);
         if over.iter().any(holds) {
             return None;
         }
@@ -262,13 +262,13 @@ impl TrafficSim {
                     .unwrap_or(start)
             };
             let asks = at == 0 && place(start) - c.state.front >= -0.5;
-            (!asks && route.held.is_none()).then_some((same, r))
+            (!asks && holder(r).is_none()).then_some((same, r))
         };
         let (_, r) = over.iter().filter_map(matched).max()?;
         let under = sys.routes[r].first_under(&self.train_paths(c));
         let grant = Grant {
             train: c.id,
-            seen: self.time,
+            seen: now,
             past: true,
             entered: true,
             from: under.unwrap_or(0),
@@ -381,7 +381,8 @@ impl TrafficSim {
             .map(|x| x.0)
     }
 
-    /// The train but `i` that is on route `r` (`Some(None)`: the player's).
+    /// The train but `i` that is on route `r` (`Some(None)`: the player's). One that gave up
+    /// counts until it is taken off.
     fn on_route(&self, r: usize, i: usize) -> Option<Option<u64>> {
         let on = |paths: &[Path]| self.signal_routes.routes[r].first_under(paths).is_some();
         let player = self.player_rail.is_some_and(|p| p.train).then(|| {
@@ -392,7 +393,7 @@ impl TrafficSim {
             return Some(None);
         }
         let mut trains = (self.cars.iter().enumerate())
-            .filter(|(j, c)| *j != i && !c.gone && c.is_train() && on(&self.train_paths(c)));
+            .filter(|(j, c)| *j != i && c.is_train() && on(&self.train_paths(c)));
         trains.next().map(|(_, c)| Some(c.id))
     }
 }
