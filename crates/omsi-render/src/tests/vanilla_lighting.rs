@@ -151,3 +151,50 @@ fn vanilla_lighting_classic_specular_is_not_srgb_encoded_twice() {
         "encoded highlight: {pixel:?}"
     );
 }
+
+/// #5870: Omsi.exe gives a vehicle the light map at its place as ambient light, so the side
+/// turned away from a street lamp is as bright as the other.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn vanilla_lighting_a_vehicle_takes_the_light_map_at_its_place() {
+    let mut renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let white = renderer.add_material(&mut scene, None, AlphaMode::Opaque, [1.0; 4], false);
+    wall(&mut renderer, &mut scene, white);
+    renderer.set_roof(&mut scene, 0, Some(5.0));
+    scene.lights = vec![PointLight {
+        position: DVec3::new(0.0, 3.0, 0.0),
+        radius: 24.0,
+        intensity: 1.0,
+        ..Default::default()
+    }];
+    let lighting = Lighting {
+        classic: true,
+        sun_intensity: 0.0,
+        ambient: Vec3::ZERO,
+        secondary: Vec3::ZERO,
+        shadows: false,
+        fog_density: 0.0,
+        night: 1.0,
+        ..Default::default()
+    };
+    let dark = centre(&mut renderer, &mut scene, &lighting);
+    assert!(dark.iter().all(|&c| c < 3), "no light map here: {dark:?}");
+    let map = Arc::new(omsi_texture::Image {
+        width: 1,
+        height: 1,
+        rgba: vec![128, 100, 60, 255],
+        has_alpha: false,
+    });
+    for slot in 0..LM_ATLAS_TILES * LM_ATLAS_TILES {
+        renderer.set_light_map_tile((slot % LM_ATLAS_TILES, slot / LM_ATLAS_TILES), Some(&map));
+    }
+    renderer.set_light_map_place(-750.0, -750.0, 1500.0);
+    let lit = centre(&mut renderer, &mut scene, &lighting);
+    assert!(
+        lit.iter()
+            .zip([128u8, 100, 60])
+            .all(|(a, b)| a.abs_diff(b) <= 3),
+        "lit as the ground it stands on: {lit:?}"
+    );
+}
