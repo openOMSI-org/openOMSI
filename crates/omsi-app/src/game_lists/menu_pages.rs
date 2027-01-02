@@ -178,6 +178,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ]).chain(announce_rows(app)).chain([
         pick("boarding", "Boarding", "How passengers get their tickets"),
         switch_row(app, "rear_door_boarding", "Rear door boarding", "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)"),
+        switch_row(app, "pax_conductor", "Conductor mode", "Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab"),
         pick("standing_chance", "Standing passengers", "The chance a passenger stands although a seat is free"),
         pick("maintenance", "Maintenance", later),
         pick("autosave", "Autosave", "Saves the drive while you play, to continue it from the launcher. Leaving the game always saves it. Not in multiplayer"),
@@ -185,13 +186,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .flatten().collect();
     game.extend(traffic_rows(app, &file, later));
     let mut graphics: Vec<(String, String)> = vec![
-        pick("graphics", "Graphics", later),
-        preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
-        omsi_launcher_lib::auto_setup::computer().is_some().then(|| opens("Set up my game", "Every graphics setting chosen for this device: beautiful, smooth, or a bit of both", "autosetup")),
-        app.can_optimise().then(|| button("Optimise for my PC", "Start", "Measures while you drive and adjusts the graphics for a smooth frame rate; your settings are saved first", "optimise")),
-        omsi_launcher_lib::optimise::backup().is_some().then(|| button("Restore my previous settings", "Restore", "The graphics settings as they were before the last optimisation", "optimise_restore")),
-        pick("msaa", "Anti-aliasing", later).filter(|_| s.temporal_upscaling().is_none()), // (DLSS, FSR 3 and MetalFX take the place of both)
-        pick("render_scale", "Render scale", if s.upscaler == "fsr1" { "With FSR 1 it changes at once" } else { later }).filter(|_| s.temporal_upscaling().is_none()),
+        pick("msaa", "Anti-aliasing", "Smooths jagged edges. A higher value looks cleaner and costs frame rate").filter(|_| s.temporal_upscaling().is_none()), // (DLSS, FSR 3 and MetalFX take the place of both)
+        pick("render_scale", "Render scale", "How sharp the picture is. A lower value is blurrier and raises the frame rate").filter(|_| s.temporal_upscaling().is_none()),
         pick("anisotropy", "Anisotropic", later),
         switch_row(app, "ray_tracing", "Real-Time Ray Tracing", "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)").filter(|_| shown("ray_tracing")),
         switch_row(app, "rt_gi", "Ray-traced global illumination (experimental)", "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion").filter(|_| shown("rt_gi")),
@@ -223,11 +219,14 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "pigeons", "Pigeons", "Small flocks of pigeons walk about on the pavements and fly off when a bus or you come near"),
         switch_row(app, "street_pets", "Cats and dogs", "Some people walk a dog on a lead, and cats sit and stroll by the houses and run off when you come near"),
         pick("vehicle_smoke", "Vehicle smoke", "Controls the vehicles' smoke particles, not scenery effects or glowing particles."),
+        pick("fireworks", "Fireworks", "The rockets and bursts over a map on New Year's Eve and its other festive nights. With fewer sparks in the air the processor has less to do; Automatic shows all of them in Enhanced and fewer otherwise. The bangs are heard either way."),
         pick("puddles", if shown("ray_tracing") { "Real-Time Reflections" } else { "Puddles" }, "The wet roads' reflections in the rain: Low only near the bus and in fewer rays, much cheaper; Off none (the reflections on paint and glass stay)").filter(|_| app.settings.reflections > 0.0),
         switch_row(app, "rain_lights", "Lights on in a downpour", "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on"),
         switch_row(app, "window_frost", "Frosted windows", "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"),
+        switch_row(app, "window_mist", "Misted windows", "In cold, wet weather the bus's windows mist over on the inside; the heating and the defroster clear them again. Off: the glass always stays clear"),
         switch_row(app, "windshield_imperfections", "Windshield imperfections", "Adds cosmetic cracks, stone chips and fine scratches to the player bus windshield; wipes do not remove them"),
         switch_row(app, "windy_trees", "Windy trees", "The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm"), switch_row(app, "moving_tree_shadows", "Moving tree shadows", "With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus").filter(|_| s.shadows && s.windy_trees), switch_row(app, "stars_twinkle", "Twinkling stars", "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)"), switch_row(app, "detailed_trees", "Detailed trees", "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn"),
+        switch_row(app, "fallen_leaves", "Fallen leaves", "In autumn, leaves lie under the trees and along the kerbs. A change shows in the parts of the map loaded after it"),
         switch_row(app, "road_snow", "Built-up snow on roads and roofs", "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2").filter(|_| shown("road_snow")),
         switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
     ]
@@ -244,7 +243,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         )
         .filter(|_| !crate::platform::MOBILE),
         fullscreen_resolution_row(&file),
-        pick("resolution", "Window size", later).filter(|_| !crate::platform::MOBILE),
+        pick("resolution", "Window size", "The size of the window when the game is not fullscreen; from the next start of the game").filter(|_| !crate::platform::MOBILE),
         hud_safe_area_row(app),
         switch_row(
             app,
@@ -255,14 +254,15 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ];
     extend_display_controls(app, &file, shown("colour_grade"), &mut display);
     let display: Vec<(String, String)> = display.into_iter().chain([
-        switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
+        switch_row(app, "vsync", "V-sync", "Keeps the picture from tearing by waiting for the screen"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
         pick("min_fps", "Minimum frame rate", "Below it, the game lowers the costly graphics for the drive, then raises them again when there is room. Your saved settings stay as they are"),
         switch_row(app, "fps", "Frame rate", "Show the frames per second in the top right corner"),
         pick("perf_overlay", "Performance details", "Where each frame's time goes, how busy the processor is and what slows the game down, with live graphs"),
         switch_row(app, "bench_log", "Benchmark recording", "While you play, every ten seconds the frame rate, the slow frames and where the time went are saved to the benchmarks folder in the settings folder"),
         switch_row(app, "sim_thread", "Simulation on its own thread", "The AI traffic, the people and the scenery scripts run beside the drawing, on another processor core (the AI cars one frame later); from the next start"),
-        pick("view_distance", "View distance", later),
+        pick("view_distance", "View distance", "How far you can see. Farther costs memory and frame rate; from the next start of the game"),
+        pick("start_tiles", "Tiles loaded before the start", "How many map tiles are loaded before the drive starts: the loading screen takes longer, and the scenery is there from the first moment. Never more than the view distance covers. Off: 25 tiles, and the rest while you drive. From the next start"),
         pick("max_obj_dist", "Object distance", later),
         pick("min_obj_size", "Small objects", later),
         pick("object_complexity", "Object complexity", "Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start"),
@@ -284,6 +284,17 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ])
         .flatten()
         .collect();
+    let mut simple: Vec<(String, String)> = [
+        preset_row(&file, "Quality preset", "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"),
+        pick("graphics", "Graphics style", "Vanilla looks like OMSI 2 and runs fastest. Enhanced has new light, sky and reflections and asks more of the graphics card"),
+        omsi_launcher_lib::auto_setup::computer().is_some().then(|| opens("Set up my game", "Every graphics setting chosen for this device: beautiful, smooth, or a bit of both", "autosetup")),
+        app.can_optimise().then(|| button("Optimise for my PC", "Start", "Measures while you drive and adjusts the graphics for a smooth frame rate; your settings are saved first", "optimise")),
+        omsi_launcher_lib::optimise::backup().is_some().then(|| button("Restore my previous settings", "Restore", "The graphics settings as they were before the last optimisation", "optimise_restore")),
+    ]
+        .into_iter()
+        .flatten()
+        .collect();
+    simple.extend(graphics_level_rows(&file, &graphics, &display));
     let sound = sound_rows(app, &file);
     let mut camera: Vec<(String, String)> = vec![
         switch_row(app, "head", "Head movement", "The view moves with the vehicle's acceleration"),
@@ -428,7 +439,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .collect();
     let mut pages = vec![
         ("Gameplay", game),
-        ("Graphics", graphics),
+        ("Graphics", simple),
+        (ADVANCED_GRAPHICS, graphics),
         ("Display and memory", display),
         ("Sound", sound),
         ("Camera", camera),
@@ -561,6 +573,55 @@ fn add_graphics_action_rows(
     graphics.splice(at..at, motion_blur_rows(app));
 }
 
+/// The short Graphics page: the screen and one level for each thing seen. The single settings
+/// among them are the lines of the two pages that hold them all.
+fn graphics_level_rows(
+    file: &serde_json::Value,
+    graphics: &[(String, String)],
+    display: &[(String, String)],
+) -> Vec<(String, String)> {
+    let mode = value_text(&file["graphics"]);
+    let levels: Vec<_> = omsi_launcher_lib::graphics_levels(&mode)
+        .iter()
+        .map(|l| level_row(l, file))
+        .collect();
+    let mut rows: Vec<(String, String)> = [
+        "fullscreen",
+        "sel fullscreen_resolution",
+        "sel resolution",
+        "vsync",
+        "sel max_fps",
+        "brightness",
+        "sel msaa",
+        "sel upscaler",
+        "sel upscale_quality",
+        "sel fsr_quality",
+        "sel render_scale",
+        "level shadows",
+        "level lighting",
+        "sel puddles",
+        "level textures",
+        "level trees",
+        "level scenery",
+        "sel view_distance",
+        "level mirrors",
+    ]
+    .iter()
+    .filter_map(|id| {
+        let mut all = levels.iter().chain(graphics).chain(display);
+        all.find(|r| r.1.strip_suffix(ADJUST).unwrap_or(&r.1) == *id)
+    })
+    .cloned()
+    .collect();
+    rows.push(button(
+        ADVANCED_GRAPHICS,
+        "Open",
+        "Every single setting, for fine tuning",
+        "graphics_advanced",
+    ));
+    rows
+}
+
 /// The Sound page: the volumes, the voices and the bus radio.
 fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
     let pct = |v: f32| format!("{:.0} %", v * 100.0);
@@ -649,6 +710,8 @@ pub(super) fn note_rows(app: &App) -> Vec<(String, String)> {
     .flatten()
     .collect()
 }
+
+pub(super) const ADVANCED_GRAPHICS: &str = "Advanced graphics";
 
 /// The pages of the settings window `kind` (empty ones left out) and the one shown.
 pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)> {

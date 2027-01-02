@@ -165,6 +165,11 @@ impl TrafficSim {
         omsi_cfg::add_seconds(&mut self.time, &mut self.time_rest, dt);
         self.day_time += dt as f64 * self.time_scale;
         self.last_dt = dt;
+        self.since_player_at_stop = if self.player_at_stop {
+            0.0
+        } else {
+            self.since_player_at_stop + dt
+        };
         self.held_at_red = 0;
         self.player_turn = player_turn_of(self.player_turn, self.player, player, dt);
         self.player = player;
@@ -641,16 +646,28 @@ impl TrafficSim {
         // the indicator towards the traffic (left, or right on a left-hand-traffic map),
         // remembered across the dark half of the lamps' cycle
         let out_side = if self.net.left_hand { 2 } else { 1 };
-        self.player_signal_age = if self.player_blinker == out_side {
-            0.0
-        } else {
-            self.player_signal_age + dt
+        let signal = |(age, time): (f32, f32), on: bool| {
+            let age = if on { 0.0 } else { age + dt };
+            (age, if age < 1.0 { time + dt } else { 0.0 })
         };
-        self.player_signalling = if self.player_signal_age < 1.0 {
-            self.player_signalling + dt
-        } else {
-            0.0
+        // (a bus that indicates and stays for long is not waited for: it is passed)
+        let goes = |(age, time): (f32, f32), b: &PlayerBox| {
+            age <= 1.0 && b.4.abs() <= 3.0 && (time <= 20.0 || b.4.abs() >= 0.3)
         };
+        let own = (self.player_signal_age, self.player_signalling);
+        let own = signal(own, self.player_blinker == out_side);
+        (self.player_signal_age, self.player_signalling) = own;
+        self.pulling_out.clear();
+        self.pulling_out.extend(player.filter(|p| goes(own, p)));
+        let mut others_signal = HashMap::new();
+        for (id, b) in others.iter().filter(|(id, _)| *id < 0xFFF0_0000) {
+            let before = self.others_signal.get(id).copied();
+            let on = self.other_blinkers.get(id) == Some(&out_side);
+            let now = signal(before.unwrap_or((f32::MAX, 0.0)), on);
+            others_signal.insert(*id, now);
+            self.pulling_out.extend(Some(*b).filter(|b| goes(now, b)));
+        }
+        self.others_signal = others_signal;
         // the player's vehicle and the LAN players' on the lanes, for the right of way (the
         // rear sections and the vehicles placed by hand stand, they do not come)
         let mut users: Vec<WayUser> = Vec::new();
@@ -1111,7 +1128,7 @@ impl TrafficSim {
             })
         };
         let yield_at = match &junction {
-            Some(jn) => self.junction_stop(
+            Some(jn) => self.junctions_stop(
                 i,
                 jn,
                 &way,
@@ -1215,7 +1232,7 @@ impl TrafficSim {
         let people = for_people.map(|x| x.0);
         // a car that has just left its parking space waits a moment before pulling out
         let parked_wait = (self.cars[i].pull_out > 0.0).then(|| self.cars[i].state.front + 0.1);
-        // the player's bus indicating out of its stop. Once the lane change for it has begun
+        // a player's bus indicating out of its stop. Once the lane change for it has begun
         // (`OMSI_AI_YIELD_OUT_CHANGE` or recklessness, as in `lateral`), holding the car here
         // would brake it in the middle of the move; otherwise it keeps back until the bus is
         // clear.
@@ -1223,8 +1240,9 @@ impl TrafficSim {
         let let_out = if early_out && self.cars[i].state.change.is_some_and(|c| c.bypass) {
             None
         } else {
-            self.player
-                .and_then(|p| self.letting_out(i, &p))
+            (self.pulling_out.iter())
+                .filter_map(|p| self.letting_out(i, p))
+                .reduce(f32::min)
                 .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
         };
         // a trolleybus on the wire of the opposite direction has no current: it brakes gently to

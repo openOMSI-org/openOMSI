@@ -20,9 +20,10 @@ struct SharedPlayer: Decodable, Equatable, Sendable {
 }
 
 struct SharedTold: Decodable, Sendable {
-    struct Person: Decodable, Equatable, Identifiable, Sendable {
+    struct Person: Codable, Equatable, Identifiable, Sendable {
         var id, name, role: String
         var free: [Bool]?
+        var weeks: [CompanyWeek]?
     }
 
     struct Line: Codable, Sendable { var map: String }
@@ -37,6 +38,7 @@ struct SharedTold: Decodable, Sendable {
     struct BusRecord: Decodable, Sendable {
         var paint, plate, number: String
         var works: [String]
+        var notes: [CompanyNote]?
     }
 
     struct Company: Decodable, Sendable {
@@ -53,6 +55,10 @@ struct SharedTold: Decodable, Sendable {
         var open: Bool
         var notes: [CompanyNote]?
         var events: [CompanyEvent]?
+        var target: CompanyTarget?
+        var share: Int?
+        var about, color: String?
+        var logo_no: Int?
     }
 
     var id: String?
@@ -102,7 +108,7 @@ struct SharedCompanies: View {
                 SharedNotices { id in Task { await pick(id) } }
                 companies
                 if let told, let c = told.company, let id = told.id {
-                    SharedDetail(id: id, told: told, c: c, act: { await show("do", ["id": id, "act": $0]) }, onTold: { self.told = $0 }).id(id)
+                    SharedDetail(id: id, told: told, c: c, act: { await show("do", ["id": id, "act": $0]) }, ask: { await show("do", ["id": id, "act": $0]) ? self.told : nil }, onTold: { self.told = $0 }).id(id)
                 }
                 if let player { devices(player) }
             }
@@ -312,6 +318,7 @@ private struct SharedDetail: View {
     var told: SharedTold
     var c: SharedTold.Company
     var act: @MainActor ([String: Any]) async -> Bool
+    var ask: @MainActor ([String: Any]) async -> SharedTold?
     var onTold: (SharedTold) -> Void
     @Environment(LauncherStore.self) private var store
     @State private var m = CareerModel.shared
@@ -323,28 +330,23 @@ private struct SharedDetail: View {
         let role = c.members.first { $0.id == told.me }?.role ?? ""
         let today = told.today ?? ""
         let _ = Money.count(in: told.prices)
-        HStack(spacing: 8) {
-            Text(verbatim: c.name).font(.inter(20, .bold)).lineLimit(1).accessibilityAddTraits(.isHeader)
-            if c.members.count > 1 { ReportName(company: id, name: c.name) }
-            Spacer(minLength: 8)
-            Text("Money").font(.inter(13)).foregroundStyle(Theme.muted)
-            Text(verbatim: cash(c.money)).font(.inter(15, .bold).monospacedDigit())
-        }
+        SharedProfile(id: id, c: c, boss: role == "director", act: act)
         if sharedMay(role, "plan"), m.model("officeOpen", ["opened": c.opened], today).bool != true { opening }
         Scroll(.horizontal) {
-            Segmented(items: [("board", "Board"), ("news", "News"), ("members", "Members"), ("accounts", "Accounts"), ("buses", "Buses"), ("staff", "Drivers"), ("lines", "Lines"), ("depots", "Depots")], selection: tab) { tab = $0 }
+            Segmented(items: [("board", "Board"), ("news", "News"), ("results", "Results"), ("members", "Members"), ("accounts", "Accounts"), ("buses", "Buses"), ("staff", "Drivers"), ("lines", "Lines"), ("depots", "Depots")], selection: tab) { tab = $0 }
         }
         .scrollIndicators(.never)
         switch tab {
-        case "board": SharedBoard(id: id, told: told, c: c, role: role, act: { send($0) }, onTold: onTold)
+        case "board": SharedBoard(id: id, told: told, c: c, role: role, act: { send($0) }, ask: ask, onTold: onTold)
         case "news": SharedNews(id: id, told: told, c: c, role: role, act: act)
+        case "results": SharedResults(told: told, c: c, boss: role == "director") { send($0) }
         case "members": SharedMembers(id: id, told: told, c: c) { send($0) }
         default:
             if let prices = told.prices {
                 OfficeTab(tab: tab, desk: OfficeDesk(prices: prices, money: c.money, ledger: c.ledger, date: today, map: "", chapter: 6, shared: true, records: c.records ?? [:], out: { bus in
                     let duty = c.board.first { $0.state == "driving" && $0.bus == bus }
                     return duty.map { d in c.members.first { $0.id == d.member }?.name ?? "" }
-                }, may: { sharedMay(role, $0) }) { op, args in
+                }, may: { sharedMay(role, $0) }, log: { Logbook(id: id, told: told, c: c, bus: $0.id, name: $0.model.name, act: act) }) { op, args in
                     guard case .object(let order) = m.model("orderOf", op, args) else { return false }
                     return await act(order.mapValues(\.any))
                 }, f: c.firm)

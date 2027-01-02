@@ -96,6 +96,47 @@ fn they_all_leave_when_none_are_wanted() {
 }
 
 #[test]
+fn only_one_flock_leaves_when_one_fewer_is_wanted() {
+    let mut all = settled();
+    run(&mut all, 3.0, 1, &[]);
+    assert!(all.flocks[0].leaving);
+    assert!(!all.flocks[1].leaving);
+    assert!(all.flocks[1].birds.iter().all(|b| !b.flying()));
+    run(&mut all, 40.0, 1, &[]);
+    assert_eq!(all.flocks.len(), 1);
+    assert!(all.birds().all(|b| !b.flying()));
+}
+
+#[test]
+fn a_bird_too_long_in_the_air_flies_out_of_sight_first() {
+    let mut all = settled();
+    let many = all.flocks[0].birds.len();
+    let b = &mut all.flocks[0].birds[0];
+    b.at.z += 15.0;
+    b.doing = Doing::Fly(Flight {
+        age: TIRED,
+        ..Flight::new(b.at, &mut Rng::new(1), CRUISE)
+    });
+    run(&mut all, 1.0, 2, &[]);
+    assert_eq!(all.flocks[0].birds.len(), many);
+    run(&mut all, 25.0, 2, &[]);
+    assert_eq!(all.flocks[0].birds.len(), many - 1);
+}
+
+#[test]
+fn a_bus_on_a_bridge_leaves_the_birds_below_alone() {
+    let mut all = settled();
+    let up = all.flocks[0].home + DVec3::Z * 6.0;
+    let bus = Danger {
+        from: up - DVec3::X * 6.0,
+        to: up + DVec3::X * 6.0,
+        radius: 2.8,
+    };
+    run(&mut all, 1.0, 2, &[bus]);
+    assert!(all.flocks[0].birds.iter().all(|b| !b.flying()));
+}
+
+#[test]
 fn a_pause_and_a_jump_of_the_viewer_do_no_harm() {
     let mut all = settled();
     let before: Vec<DVec3> = all.birds().map(|b| b.at).collect();

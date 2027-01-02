@@ -197,3 +197,20 @@ fn offscreen_spray_follows_the_window_dust_policy() {
     assert_eq!(work(true, 0.0, true), Some(false), "snow, fading");
     assert_eq!(work(true, 0.0, false), None, "snow, nothing to do");
 }
+
+#[test]
+fn leaves_alone_do_not_bring_the_wet_roads_work() {
+    let job = |dust, only_leaves| {
+        Some(steps::SprayJob {
+            dust,
+            only_leaves,
+            snowy: false,
+        })
+    };
+    assert_eq!(steps::SprayJob::of(None, false, false), None);
+    assert_eq!(steps::SprayJob::of(None, true, false), job(false, true));
+    assert_eq!(
+        steps::SprayJob::of(Some(true), true, false),
+        job(true, false)
+    );
+}

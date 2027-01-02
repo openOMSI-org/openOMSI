@@ -673,6 +673,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "stars_twinkle" => s.stars_twinkle,
         "rain_lights" => s.rain_lights,
         "detailed_trees" => s.detailed_trees,
+        "fallen_leaves" => s.fallen_leaves,
         "sun_glow" => s.sun_glow,
         "enhanced_sky" => s.enhanced_sky,
         "road_snow" => s.road_snow,
@@ -990,11 +991,11 @@ fn toggle_set_environment_and_graphics(
             Some(("metar_sync", bit))
         }
         "snow_cover" => {
-            app.edit_weather(|w| w.snow = on);
+            app.edit_weather(|w| w.set_snow(on));
             None
         }
         "snow_road" => {
-            app.edit_weather(|w| w.snow_on_road = on);
+            app.edit_weather(|w| w.set_snow_on_road(on));
             None
         }
         "fps" => {
@@ -1174,12 +1175,14 @@ fn toggle_set_graphics_and_controls(
             app.settings.volumetric_fog = on;
             Some(("volumetric_fog", bit))
         }
-        "windy_trees" | "rain_lights" | "detailed_trees" | "sun_glow" | "enhanced_sky" => {
+        "windy_trees" | "rain_lights" | "detailed_trees" | "fallen_leaves" | "sun_glow"
+        | "enhanced_sky" => {
             let s = &mut app.settings;
             let (key, setting) = match id {
                 "windy_trees" => ("windy_trees", &mut s.windy_trees),
                 "rain_lights" => ("rain_lights", &mut s.rain_lights),
                 "detailed_trees" => ("detailed_trees", &mut s.detailed_trees),
+                "fallen_leaves" => ("fallen_leaves", &mut s.fallen_leaves),
                 "enhanced_sky" => ("enhanced_sky", &mut s.enhanced_sky),
                 _ => ("sun_glow", &mut s.sun_glow),
             };

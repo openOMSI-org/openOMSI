@@ -53,7 +53,7 @@ impl VehicleInstance {
     }
 
     /// What the body drives through this frame, for its road dirt (`RoadDirt`).
-    pub(super) fn dirt_weather(&self) -> DirtWeather {
+    pub fn dirt_weather(&self) -> DirtWeather {
         DirtWeather {
             kmh: self.physics.velocity_kmh(),
             street: self.host.street_cond,
@@ -74,17 +74,20 @@ impl VehicleInstance {
 
     /// How many times as fast as any this body gathers its road dirt (its
     /// `[procedural_dirt_rate]`, none with `[procedural_dirt_off]`, `OMSI_ROAD_DIRT_RATE`).
-    pub(super) fn road_dirt_rate(&self) -> f32 {
+    pub fn road_dirt_rate(&self) -> f32 {
         let own = if self.ty.def.procedural_dirt_off {
             0.0
         } else {
             self.ty.def.procedural_dirt_rate.unwrap_or(1.0)
         };
-        own * omsi_cfg::flags::OMSI_ROAD_DIRT_RATE
-            .var()
-            .and_then(|v| v.trim().parse::<f32>().ok())
-            .filter(|x| x.is_finite() && *x > 0.0)
-            .unwrap_or(1.0)
+        static FASTER: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+        own * *FASTER.get_or_init(|| {
+            omsi_cfg::flags::OMSI_ROAD_DIRT_RATE
+                .var()
+                .and_then(|v| v.trim().parse::<f32>().ok())
+                .filter(|x| x.is_finite() && *x > 0.0)
+                .unwrap_or(1.0)
+        })
     }
 
     /// Dirt and spray. OMSI writes three engine variables every frame and the bus scripts
@@ -107,7 +110,15 @@ impl VehicleInstance {
         self.road_dirt
             .step_at(dt, self.dirt_weather(), self.road_dirt_rate());
         // spray off a wet road, dust off a dry one
-        self.set_engine_ev(Ev::DirtRate, speed * (1.5e-4 + 6.0e-3 * rain));
+        let traffic_extra = if self.traffic_front_dirt_rate.is_finite() {
+            self.traffic_front_dirt_rate.max(0.0) * 3.0
+        } else {
+            0.0
+        };
+        self.set_engine_ev(
+            Ev::DirtRate,
+            speed * (1.5e-4 + 6.0e-3 * rain) + traffic_extra,
+        );
         // rain soaks the glass in a few seconds; without it the film dries in twenty seconds.
         // Snow builds the film up the same way: `rain.osc` only ever adds `PrecipRate *
         // Timegap` and clamps at 1 - it never asks what is falling - so in the original the

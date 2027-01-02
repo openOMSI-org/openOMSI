@@ -383,7 +383,7 @@ impl VoiceChat {
                         // (the speaker's own place: panning follows it; the loudness is ours)
                         VoiceParams {
                             gain,
-                            position: Some(p.at.as_vec3()),
+                            position: Some(omsi_audio::place::near(p.at)),
                             range: 1.0e9,
                             doppler: false,
                             lowpass_hz,

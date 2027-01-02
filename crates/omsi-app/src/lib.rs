@@ -677,6 +677,8 @@ fn build_app(mut args: Args) -> Result<Option<Box<App>>> {
     }
     if args.export_glb.is_none() {
         omsi_platform::diagnostics::game_started(args.offscreen.is_none());
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        memory::record_failed_allocations();
     }
     let settings = settings::Settings::load();
     omsi_plugin::ws::set_setting_hosts(&[settings.ws_host_1.clone(), settings.ws_host_2.clone(), settings.ws_host_3.clone()]);

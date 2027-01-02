@@ -3,6 +3,7 @@
 //   POST /v1/companies        {nonce, name, depot, player}  -> {id, company}
 //   POST /v1/companies        {nonce, player, file}        -> the same, from a file of {save}
 //   POST /v1/companies/<id>   {save: true}                 -> {file}, for a director (`sealed` in logic.js)
+//   POST /v1/companies/<id>   {logo: true}                 -> {logo}, the base64 of a PNG or ""
 //   POST /v1/companies/<id>   {}                            -> {company}
 //   POST /v1/companies/<id>   {order: {id, act}}            -> {company}, {closed: true} once the last member has left
 //   POST /v1/companies/<id>   {room: {do, map, ...}}        -> where its members drive together (rooms.js)
@@ -19,7 +20,7 @@
 // Every request is signed: X-Key, X-Time, X-Sign (`whoAsks` in logic.js).
 
 import { DurableObject } from "cloudflare:workers";
-import { sourceKey } from "../serverlist/logic.js";
+import { networkOf, sourceKey } from "../serverlist/logic.js";
 import { readCapped } from "../tunnels/logic.js";
 import { Counts, KEEP_MS, MAX_BODY, MAX_FILE, Refused, companyId, dayOf, newSeed, oneSpelling, rulesOf, sealed, unsealed, whoAsks } from "./logic.js";
 import { mayModerate, moderate } from "./moderate.js";
@@ -29,6 +30,7 @@ import module from "./rules.wasm";
 
 const DAY_MS = 24 * 3600 * 1000;
 const A_DAY = { found: 5, join: 20, code: 20, link: 20 }; // by one address
+const NETWORK = 20; // times that by one IPv6 /48, which many customers of one provider may share
 const closedForGood = () => new Refused(410, "This company does not exist any more");
 const ask = rulesOf(() => new WebAssembly.Instance(module, {}).exports);
 
@@ -124,6 +126,14 @@ export class Company extends DurableObject {
     return r;
   }
 
+  async logo(by) {
+    return told(() => {
+      const company = this.#read();
+      if (!membersOf(company).has(by)) throw new Refused(403, "You are not a member of this company", true);
+      return { logo: company.logo ?? "" };
+    });
+  }
+
   #self() { return this.ctx.storage.sql.exec("SELECT id, origin FROM self").one(); }
 
   async save(by) {
@@ -157,9 +167,9 @@ export class Company extends DurableObject {
         this.#keep(company);
       }
       const people = (list) => list.map(({ id, name, role }) => ({ id, name, role }));
-      const buses = company.firm.buses.map(({ id, model }) => ({ id, model: model.name, number: company.records?.[id]?.number, plate: company.records?.[id]?.plate }));
+      const buses = company.firm.buses.map(({ id, model }) => ({ id, model: model.name, number: company.records?.[id]?.number, plate: company.records?.[id]?.plate, maker: model.maker, link: model.link, notes: company.records?.[id]?.notes }));
       const duties = company.board.map(({ id, member, shift: { line, from, to } }) => ({ id, member, line, from, to }));
-      return { name: company.name, origin: this.#self().origin, depots: company.firm.depots.map((d) => d.name), notes: company.notes, buses, duties, members: people(company.members), waiting: people(company.waiting) };
+      return { name: company.name, about: company.about, logo: company.logo, origin: this.#self().origin, depots: company.firm.depots.map((d) => d.name), notes: company.notes, buses, duties, members: people(company.members), waiting: people(company.waiting) };
     });
     if (gone) await this.ctx.storage.put("closed", true);
     // (members are not in the file)
@@ -218,7 +228,9 @@ export class Door extends DurableObject {
 
   async may(what, source) {
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + DAY_MS);
-    return this.counts.allow(what, source, A_DAY[what], Date.now());
+    const now = Date.now(), network = networkOf(source);
+    if (!(await this.counts.allow(what, source, A_DAY[what], now))) return false;
+    return network === source || this.counts.allow(what, network, A_DAY[what] * NETWORK, now);
   }
 
   async alarm() {
@@ -240,22 +252,26 @@ export class Everybody extends DurableObject {
 
   enter(key) { return this.players.enter(key, Date.now()); }
 
+  drop(key) { this.players.drop(key); }
+
   closed(company) { this.players.closed(company); }
 
   note(...what) { return this.players.note(...what); }
 
   async act(key, what, body, account) {
     const now = Date.now(), p = this.players;
+    let linked;
     try {
       if (what === "code") return { status: 200, body: await p.code(key, body.name, now) };
       if (what === "device") await p.useCode(key, body.code, body.name, now);
-      if (what === "steam") p.steam(key, account, body.name, now);
+      if (what === "steam") linked = p.steam(key, account, body.name, now);
+      if (what === "removable") p.removable(key, body.device, account, now);
       if (what === "remove") p.remove(key, body.device, account, now);
       if (what === "forget") p.forget(key, now);
     } catch (e) {
       return told(() => { throw e; });
     }
-    return told(() => p.view(key, now, body.name));
+    return { ...told(() => p.view(key, now, body.name)), ...linked };
   }
 
   async alarm() {
@@ -275,9 +291,19 @@ async function player(key, what, body, source, env) {
   const friends = only(env.FRIENDS, "openomsi");
   if (["steam", "remove"].includes(what) && typeof body.token === "string") account = await friends.who(body.token);
   if (what === "steam" && !account) throw new Refused(401, "Sign in through Steam first.");
-  const r = await everybody.act(key, what, body, account);
   // (whoever has the removed device could sign it in again with what it still holds)
-  if (what === "remove" && account && r.status === 200) await friends.signOutOthers(body.token);
+  if (what === "remove" && account) {
+    const may = await everybody.act(key, "removable", body, account);
+    if (may.status !== 200) return may;
+    await friends.signOutOthers(body.token);
+  }
+  const r = await everybody.act(key, what, body, account);
+  // (its sign-in may have been ended while the device was being added)
+  if (r.added && !(await friends.who(body.token))) {
+    await everybody.drop(key);
+    throw new Refused(401, "Sign in through Steam first.");
+  }
+  if (r.replaced) await friends.signOutOthers(body.token);
   return r;
 }
 
@@ -299,6 +325,7 @@ async function company(key, id, body, source, env) {
   if (!by) return { status: 403, body: { error: "You are not a member of this company", gone: true } };
   if (id && body.room) return only(env.COMPANY, id).room(by, body.room);
   if (id && body.save) return only(env.COMPANY, id).save(by);
+  if (id && body.logo) return only(env.COMPANY, id).logo(by);
   let r;
   if (id) {
     if (what === "join") act.name = oneSpelling(act.name);

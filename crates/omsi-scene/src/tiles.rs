@@ -54,6 +54,15 @@ pub fn neighbours_for_distance(distance: f64) -> u8 {
     }
 }
 
+/// The rings the loading screen waits for when nobody chose more.
+const START_NEIGHBOURS: u8 = 2;
+
+/// The neighbouring tiles the loading screen waits for when `tiles` are asked for (0 = not set).
+pub fn start_neighbours(tiles: u32) -> u8 {
+    let rings = (tiles.isqrt().saturating_sub(1) / 2) as u8;
+    rings.clamp(START_NEIGHBOURS, neighbours_for_distance(MAX_VIEW_DISTANCE))
+}
+
 /// The most tiles kept at once, however many centres there are: the 49 of the farthest view,
 /// and the row and column more that a camera standing in the next tile adds. The count was
 /// a centre's alone, so a free camera far from the bus doubled it and a LAN host kept 49 tiles
@@ -380,6 +389,7 @@ impl Streamer {
         centers: &[DVec3],
         load_radius: f64,
         force_minimum: bool,
+        start: u8,
         relieve: fn(),
     ) -> Streamer {
         let load_radius = load_radius.min(MAX_VIEW_DISTANCE);
@@ -439,14 +449,7 @@ impl Streamer {
             looked: None,
         };
         s.look_around(centers);
-        // (two rings at most: the loading screen is not for what lies 700 m away)
-        let near: Vec<u8> = s.around.1.iter().map(|n| (*n).min(2)).collect();
-        let first: hashbrown::HashSet<(i32, i32)> = s
-            .tiles
-            .iter()
-            .filter(|t| in_neighbour_square(&s.around.0, t.0, t.1, &near))
-            .map(|t| (t.0, t.1))
-            .collect();
+        let first = s.first_area(start);
         log::info!(
             "tile streaming: {} tiles in the map, load radius {:.0} m around {} points ({} tiles now), first area {} tiles",
             s.tiles.len(),
@@ -500,6 +503,38 @@ impl Streamer {
             self.stale.insert(*k);
         }
         log::info!("tile streaming: {} tiles to be read again", keys.len());
+    }
+
+    /// The map's tiles round each centre, `rings` of them at most.
+    fn first_area(&self, rings: u8) -> hashbrown::HashSet<(i32, i32)> {
+        let near: Vec<u8> = self.around.1.iter().map(|n| (*n).min(rings)).collect();
+        self.tiles
+            .iter()
+            .filter(|t| in_neighbour_square(&self.around.0, t.0, t.1, &near))
+            .map(|t| (t.0, t.1))
+            .collect()
+    }
+
+    /// Stop waiting for the chosen tiles once the card is nearly full: nothing makes room before the drive.
+    pub fn shorten_start(&mut self, strain: Option<f32>) {
+        let usual = match &self.initial {
+            Some((set, _)) if card_paces(strain).0 => {
+                let usual = self.first_area(START_NEIGHBOURS);
+                (usual.len() < set.len()).then_some(usual)
+            }
+            _ => None,
+        };
+        let Some(usual) = usual else { return };
+        let here: hashbrown::HashSet<_> = self.world.loaded_tiles().into_iter().collect();
+        let done = usual
+            .iter()
+            .filter(|k| here.contains(*k) || self.failed.contains(*k))
+            .count();
+        log::info!(
+            "tile streaming: the card is nearly full, the drive starts with {} tiles",
+            usual.len()
+        );
+        self.initial = Some((usual, done));
     }
 
     /// (uploaded, total) of the first area while it is still loading.
@@ -1177,6 +1212,8 @@ mod tests {
             assert!(most_tiles(n) >= (2 * n as usize + 2).pow(2));
         }
         assert_eq!(neighbours_for_distance(1e9), 7);
+        let start = [0, 24, 25, 48, 49, 81, 169, 225, u32::MAX].map(start_neighbours);
+        assert_eq!(start, [2, 2, 2, 2, 3, 4, 6, 7, 7]);
         let c = [tile_of(&DVec3::new(150.0, 150.0, 0.0))];
         for (n, want) in [(1u8, 9usize), (2, 25), (3, 49)] {
             let got = (-4..=4)

@@ -1,3 +1,11 @@
+const START_TILES: [(&str, &str); 5] = [
+    ("0", "Off"),
+    ("49", "49 tiles (1200 m)"),
+    ("81", "81 tiles (1500 m)"),
+    ("169", "169 tiles (2000 m)"),
+    ("225", "225 tiles (2500 m)"),
+];
+
 const PARKING_AID: [(&str, &str); 4] = [
     ("off", "Off"),
     ("sensors", "Sensors behind"),
@@ -84,6 +92,13 @@ const VEHICLE_SMOKE: [(&str, &str); 3] = [
     ("off", "Off"),
 ];
 
+const FIREWORKS: [(&str, &str); 4] = [
+    ("auto", "Automatic"),
+    ("all", "All"),
+    ("fewer", "Fewer sparks"),
+    ("off", "Off"),
+];
+
 const AI_INCIDENTS: [(&str, &str); 4] = [
     ("off", "Off"),
     ("low", "Low"),
@@ -98,6 +113,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
         "triple_layout" => TRIPLE_LAYOUTS.to_vec(),
         "vehicle_smoke" => VEHICLE_SMOKE.to_vec(),
+        "fireworks" => FIREWORKS.to_vec(),
         "puddles" => vec![("high", "High"), ("low", "Low"), ("off", "Off")],
         "shadow_distance" => vec![
             ("normal", "Normal"),
@@ -193,6 +209,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("2000", "2000 m"),
             ("2500", "2500 m"),
         ],
+        "start_tiles" => START_TILES.to_vec(),
         "max_obj_dist" => vec![
             ("auto", "Automatic"),
             ("300", "300 m"),

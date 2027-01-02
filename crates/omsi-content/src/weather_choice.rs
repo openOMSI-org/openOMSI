@@ -117,6 +117,8 @@ pub struct CustomWeather {
     pub road_wetness: f32,
     pub snow_cover: bool,
     pub snow_on_road: bool,
+    /// See `Weather::snow_lying`.
+    pub snow_lying: Option<(f32, f32)>,
 }
 impl Default for CustomWeather {
     fn default() -> Self {
@@ -135,6 +137,7 @@ impl Default for CustomWeather {
             road_wetness: 0.0,
             snow_cover: false,
             snow_on_road: false,
+            snow_lying: None,
         }
     }
 }
@@ -152,6 +155,9 @@ impl CustomWeather {
         self.precip = self.precip.clamp(0, 2);
         self.precip_intensity = self.precip_intensity.clamp(0.0, 255.0);
         self.road_wetness = self.road_wetness.clamp(0.0, 1.0);
+        self.snow_lying = self
+            .snow_lying
+            .map(|(ground, roads)| (ground.clamp(0.0, 1.0), roads.clamp(0.0, 1.0)));
     }
     pub fn parse(text: &str) -> Option<Self> {
         let body = text
@@ -243,6 +249,12 @@ impl CustomWeather {
                         c.snow_on_road = v >= 0.5
                     }
                 }
+                "snowlies" => {
+                    c.snow_lying = value.split_once('/').and_then(|(ground, roads)| {
+                        let part = |s: &str| s.trim().parse().ok().filter(|v: &f32| v.is_finite());
+                        Some((part(ground)?, part(roads)?))
+                    })
+                }
                 _ => {}
             }
         }
@@ -252,7 +264,7 @@ impl CustomWeather {
     pub fn encode(&self) -> String {
         let mut c = self.clone();
         c.normalize();
-        format!(
+        let mut text = format!(
             "custom:vis={:.0};br={:.2};wd={:.0};ws={:.1};t={:.1};rh={:.0};p={:.0};c={:.3};cb={:.0};pt={};pi={:.0};wet={:.2};snow={};snowroad={}",
             c.visibility_m,
             c.brightness,
@@ -268,7 +280,11 @@ impl CustomWeather {
             c.road_wetness,
             c.snow_cover as u8,
             c.snow_on_road as u8
-        )
+        );
+        if let Some((ground, roads)) = c.snow_lying {
+            text += &format!(";snowlies={ground:.2}/{roads:.2}");
+        }
+        text
     }
     pub fn from_weather(w: &Weather, brightness: f32, wetness: f32) -> Self {
         let cloud_cover = cover_of(w);
@@ -287,6 +303,7 @@ impl CustomWeather {
             road_wetness: wetness,
             snow_cover: w.snow,
             snow_on_road: w.snow_on_road,
+            snow_lying: w.snow_lying,
         };
         c.normalize();
         c
@@ -315,6 +332,7 @@ impl CustomWeather {
             storm: None,
             own: false,
             snow_lies: None,
+            snow_lying: c.snow_lying,
         }
     }
 }
@@ -382,4 +400,30 @@ pub fn metar_airports(root: &std::path::Path) -> Vec<(String, String)> {
 /// Whether a weather choice means the physical model: `natural`, or none at all.
 pub fn is_natural(choice: Option<&str>) -> bool {
     choice.is_none_or(|w| w.trim().eq_ignore_ascii_case("natural"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snow_that_builds_up_survives_a_weather_set_by_hand() {
+        let w = Weather {
+            snow_lying: Some((0.8, 0.25)),
+            ..Default::default()
+        };
+        let text = CustomWeather::from_weather(&w, 1.0, 0.0).encode();
+        let back = CustomWeather::parse(&text).unwrap().to_weather();
+        assert_eq!((back.snow_cover(), back.road_snow_cover()), (0.8, 0.25));
+        // the previous release's text, and broken ones
+        for text in [
+            "custom:snow=0",
+            "custom:snowlies=1",
+            "custom:snowlies=NaN/0",
+        ] {
+            assert_eq!(CustomWeather::parse(text).unwrap().snow_lying, None);
+        }
+        let wild = CustomWeather::parse("custom:snowlies=9/-9").unwrap();
+        assert_eq!(wild.snow_lying, Some((1.0, 0.0)));
+    }
 }

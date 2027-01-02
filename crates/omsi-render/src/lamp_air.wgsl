@@ -166,7 +166,7 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                 if (li == 0xffffffffu) {
                     break;
                 }
-                let l = lights[li];
+                let l = lights[li & 0x7fffffffu];
                 let to_l = l.pos.xyz - c;
                 let t0 = dot(to_l, d);
                 // the ray's point nearest to the lamp: taken in this cell only
@@ -340,7 +340,7 @@ fn precip_light(x: vec3<f32>, to_eye: vec3<f32>, snow: bool) -> vec3<f32> {
                 if (li == 0xffffffffu) {
                     break;
                 }
-                let l = lights[li];
+                let l = lights[li & 0x7fffffffu];
                 if (l.color.w == 0.0) {
                     continue;
                 }

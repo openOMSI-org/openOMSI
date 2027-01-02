@@ -38,7 +38,8 @@ impl Danger {
         let t = (ap.dot(ab) / ab.length_squared().max(1e-9)).clamp(0.0, 1.0);
         let flat = (ap - ab * t).length();
         let above = (p.z - self.from.z.max(self.to.z) - 3.0).max(0.0);
-        flat.max(above) - self.radius
+        let below = (self.from.z.min(self.to.z) - p.z - 2.0).max(0.0);
+        flat.max(above).max(below) - self.radius
     }
 }
 

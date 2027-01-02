@@ -191,6 +191,15 @@ fn players_files_and_web_reach_the_host() {
         r.contains("GET /status HTTP/1.1") && r.contains("X-Forwarded-For: 203.0.113.9"),
         "{r}"
     );
+    let r = get(
+        http,
+        &format!("/s/{id}/status"),
+        "CF-Connecting-IP: 198.51.100.1\r\nX-Forwarded-For: 198.51.100.1, 203.0.113.9\r\n",
+    );
+    assert!(
+        r.contains("X-Forwarded-For: 203.0.113.9") && !r.contains("198.51.100.1"),
+        "the host learns the address our proxy saw: {r}"
+    );
     assert!(get(http, &format!("/s/{id}/admin"), "").contains("404"));
     assert!(get(http, "/s/0000000000000000/status", "").contains("404"));
     assert!(get(http, "/stats", "").contains("\"sessions\":1,\"players\":2"));
@@ -372,4 +381,34 @@ fn what_a_host_sent_steers_nothing_from_another_address() {
     assert!(echo(&a, &[0xEC; 60], 15), "the host itself may move");
     assert_eq!(opened(&agent), before);
     assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+// (only Linux has all of 127.0.0.0/8 without being told)
+#[cfg(target_os = "linux")]
+#[test]
+fn idle_connections_of_one_address_leave_the_stream_port_to_the_hosts() {
+    let cfg = config(41700);
+    let control = SocketAddr::from(([127, 0, 0, 1], cfg.control));
+    let _rt = start(cfg);
+    let (local, _) = game();
+    let agent = Agent::start(control, local, nobody()).unwrap();
+    let (port, _) = opened(&agent);
+
+    let _idle: Vec<_> = (0..520)
+        .map(|_| {
+            let s = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None);
+            let s = s.unwrap();
+            s.bind(&SocketAddr::from(([127, 0, 0, 2], 0)).into())
+                .unwrap();
+            s.connect(&control.into()).unwrap();
+            s
+        })
+        .collect();
+    std::thread::sleep(Duration::from_millis(200));
+    let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    c.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    c.write_all(b"OMSIMODS/3 list").unwrap();
+    let mut back = [0; 15];
+    c.read_exact(&mut back).unwrap();
+    assert_eq!(&back, b"OMSIMODS/3 list");
 }

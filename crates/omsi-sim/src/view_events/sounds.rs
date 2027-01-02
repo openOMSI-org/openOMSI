@@ -31,7 +31,7 @@ pub struct CarSound {
     pub part_types: Vec<Arc<VehicleType>>,
     /// Its fleet number (`VehicleInstance::number`).
     pub number: String,
-    /// The body's model-to-world transform.
+    /// The body's transform, told from the origin the sounds have.
     pub world: Mat4,
     /// Variable names to slots of its variables.
     pub var_index: Arc<HashMap<String, omsi_script::VarId>>,
@@ -55,7 +55,7 @@ impl SoundFrame {
         &self.vars[car.vars.range()]
     }
 
-    /// The model-to-world transforms of `car`'s coupled parts, in their order.
+    /// The transforms (as [`CarSound::world`]) of `car`'s coupled parts, in their order.
     pub fn parts(&self, car: &CarSound) -> &[Mat4] {
         &self.parts[car.parts.range()]
     }
@@ -78,6 +78,7 @@ impl crate::ai_traffic::TrafficSim {
         &mut self,
         out: &mut SoundFrame,
         listener: DVec3,
+        origin: DVec3,
         within: f64,
         street_cond: f32,
         riding: Option<u64>,
@@ -112,11 +113,11 @@ impl crate::ai_traffic::TrafficSim {
                 v.set_engine_var("StreetCond", street_cond);
                 car.part_types = v.trailers.iter().map(|t| t.ty.clone()).collect();
                 car.number = v.number();
-                car.world = v.world_transform();
+                car.world = v.transform_from(origin);
                 car.vars = Span::push(&mut out.vars, &v.state.vars);
                 let start = out.parts.len() as u32;
                 out.parts
-                    .extend(v.trailers.iter().map(|t| t.world_transform()));
+                    .extend(v.trailers.iter().map(|t| t.transform_from(origin)));
                 car.parts = Span {
                     start,
                     len: out.parts.len() as u32 - start,

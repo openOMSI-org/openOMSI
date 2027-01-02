@@ -148,15 +148,51 @@ pub(crate) fn to_str(v: &Val) -> String {
         Val::Bool(b) => b.to_string(),
         Val::Num(n) => fmt_num(*n),
         Val::Str(s) => s.clone(),
-        Val::Arr(a) => a
-            .lock()
-            .unwrap()
-            .iter()
-            .map(to_str)
-            .collect::<Vec<_>>()
-            .join(","),
+        Val::Arr(a) => {
+            let mut text = String::new();
+            join_list(a, ",", 0, &mut text);
+            text
+        }
         Val::Obj(_) | Val::Elem(_) | Val::Style(_) | Val::ClassList(_) => "[object Object]".into(),
         Val::Func(_) | Val::Nat(_) => "function".into(),
+    }
+}
+
+pub(crate) fn text_len(v: &Val) -> usize {
+    match v {
+        Val::Str(s) => s.len(),
+        _ => 0,
+    }
+}
+
+/// Length of the text in this place of an object or list.
+pub(crate) fn kept_len(o: &Val, key: &str) -> usize {
+    match o {
+        Val::Obj(m) => m.lock().unwrap().get(key).map_or(0, text_len),
+        Val::Arr(a) => key
+            .parse::<usize>()
+            .ok()
+            .and_then(|i| a.lock().unwrap().get(i).map(text_len))
+            .unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// The entries as one text, which ends soon after `MAX_TEXT`. A list may hold itself.
+pub(crate) fn join_list(a: &ArrRef, sep: &str, depth: u32, out: &mut String) {
+    let entry = |i: usize| a.lock().unwrap().get(i).cloned();
+    let mut i = 0;
+    while let Some(v) = entry(i).filter(|_| out.len() <= MAX_TEXT) {
+        if i > 0 {
+            out.push_str(sep);
+        }
+        match &v {
+            Val::Str(s) => out.push_str(s),
+            Val::Arr(b) if depth < DEPTH_LIMIT => join_list(b, ",", depth + 1, out),
+            Val::Arr(_) => {}
+            v => out.push_str(&to_str(v)),
+        }
+        i += 1;
     }
 }
 

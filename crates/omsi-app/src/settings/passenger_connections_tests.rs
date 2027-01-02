@@ -288,3 +288,23 @@ fn cold_breath_is_on_at_first_and_off_survives_a_save() {
     };
     assert!(!Settings::from_text(&off.to_text()).cold_breath);
 }
+
+#[test]
+fn fallen_leaves_are_on_at_first_and_off_survives_a_save() {
+    assert!(Settings::default().fallen_leaves);
+    let off = Settings {
+        fallen_leaves: false,
+        ..Default::default()
+    };
+    assert!(!Settings::from_text(&off.to_text()).fallen_leaves);
+}
+
+#[test]
+fn pigeons_are_on_at_first_and_off_survives_a_save() {
+    assert!(Settings::default().pigeons);
+    let off = Settings {
+        pigeons: false,
+        ..Default::default()
+    };
+    assert!(!Settings::from_text(&off.to_text()).pigeons);
+}

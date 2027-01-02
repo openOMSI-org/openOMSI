@@ -86,7 +86,8 @@ async function save(id, patch) {
   }
 }
 
-function Logo({ c }) {
+/** `onLogo` is given the base64 of a PNG, or null to take the picture away. */
+export function LogoPicker({ logo, color, onLogo }) {
   const input = useRef();
   const pick = async (e) => {
     const file = e.currentTarget.files?.[0];
@@ -95,24 +96,24 @@ function Logo({ c }) {
     try {
       const b64 = await logoOf(file);
       if (!b64) return toast(t('This picture is too detailed for a logo. Try a simpler one.'), 'error');
-      replace(await call('company_logo', { id: c.id, logo: b64 }));
+      await onLogo(b64);
     } catch (err) {
       toast(t(err?.message?.includes('PNG') || err?.message?.includes('big') ? err.message : 'This file is not a picture the launcher can read.'), 'error');
     }
   };
   const clear = async () => {
     try {
-      replace(await call('company_logo', { id: c.id, logo: null }));
+      await onLogo(null);
     } catch (e) {
       toast(t(e.message), 'error');
     }
   };
   return html`<div class="company-logo-row">
-    <${Picture} class="company-logo" src=${logoUrl(c.logo)} icon="building" style=${c.logo ? '' : `color:${c.color}`} />
+    <${Picture} class="company-logo" src=${logoUrl(logo)} icon="building" style=${logo || !color ? '' : `color:${color}`} />
     <div class="stack" style="gap:8px">
       <input ref=${input} type="file" accept="image/*" hidden onChange=${pick} />
       ${/* (the Android app has no file dialogs) */ !onPhone && html`<${Button} small icon="file" label="Choose a picture..." onClick=${() => input.current?.click()} />`}
-      ${c.logo && html`<${Button} small icon="trash" label="Remove the picture" onClick=${clear} />`}
+      ${logo && html`<${Button} small icon="trash" label="Remove the picture" onClick=${clear} />`}
     </div>
   </div>`;
 }
@@ -215,7 +216,7 @@ function Detail({ c }) {
   return html`<div class="company-detail stack">
     <${Card} title="Company">
       <div class="stack">
-        <${Logo} c=${c} />
+        <${LogoPicker} logo=${c.logo} color=${c.color} onLogo=${async (logo) => replace(await call('company_logo', { id: c.id, logo }))} />
         <div class="grid-2">
           <${Field} label="Name"><${Input} value=${name} maxlength="48" onInput=${setName} onBlur=${() => name.trim() && name.trim() !== c.name ? save(c.id, { name: name.trim() }) : setName(c.name)} /></${Field}>
           <${Field} label="Colour"><input class="input company-colour" type="color" value=${c.color} onChange=${(e) => save(c.id, { color: e.currentTarget.value })} /></${Field}>

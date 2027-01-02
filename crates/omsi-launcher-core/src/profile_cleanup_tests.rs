@@ -215,6 +215,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
         ("audio_headphones", json!("off")),
         ("ai_cyclists", json!(false)),
         ("cold_breath", json!(false)),
+        ("fallen_leaves", json!(false)),
         ("pigeons", json!(false)),
         ("street_pets", json!(false)),
     ] {
@@ -254,6 +255,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "audio_headphones",
             "ai_cyclists",
             "cold_breath",
+            "fallen_leaves",
             "pigeons",
             "street_pets",
         ]

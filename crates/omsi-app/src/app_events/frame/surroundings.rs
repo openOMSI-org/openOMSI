@@ -19,10 +19,10 @@ impl App {
             if let Some(t) = self.session.traffic.as_mut() {
                 t.time_scale = speed;
             }
-            self.tick_weather(dt * speed as f32);
+            self.tick_weather(dt * speed as f32, dt);
         } else if self.session.weather_blend.is_some() {
             // (a preset picked in the paused menu: the change goes over in real time)
-            self.tick_weather(dt);
+            self.tick_weather(dt, dt);
         }
         let daylight = omsi_sim::Daylight::compute_with_location(
             &self.clock,
@@ -181,10 +181,11 @@ fn tyre_spray(
         settings.tyre_dust,
         snowy,
         wetness,
-        !spray.is_empty(),
+        spray.has_spray(),
         || any_dusty_tyre(w, player, traffic, remotes, rain_quality),
     );
-    let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
+    let job = steps::SprayJob::of(work, !spray.is_empty() || (!snowy && w.has_leaves()), snowy);
+    let Some(job) = job.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
         return;
     };
     let started = Instant::now();
@@ -199,7 +200,7 @@ fn tyre_spray(
         w,
         wetness,
         rain_quality,
-        dust,
+        job,
     );
     spray.sprites(eye, smoke);
     profile.add(
@@ -556,7 +557,7 @@ fn play_voices(
                 clip,
                 omsi_audio::mixer::VoiceParams {
                     gain,
-                    position: Some(line.position.as_vec3()),
+                    position: Some(omsi_audio::place::near(line.position)),
                     range: 3.0,
                     ..Default::default()
                 }
@@ -593,6 +594,30 @@ fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
         cx.view.camera.as_ref(),
         cx.gfx.scene.as_mut(),
     ) {
+        let sim_dt = if *cx.clock.paused {
+            0.0
+        } else {
+            dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
+        };
+        let dirt_wind = cx
+            .weather
+            .weather
+            .as_ref()
+            .map_or(Vec3::ZERO, steps::spray_wind);
+        steps::traffic_dirt_step(
+            &mut cx.gfx.gfx.sim_view.dirt_wait,
+            if *cx.clock.paused { 0.0 } else { dt },
+            cx.common.settings.procedural_dirt,
+            cx.world.world.as_deref(),
+            cx.weather.weather.as_ref(),
+            *cx.weather.wetness,
+            dirt_wind,
+            cam.position,
+            cx.player.player.as_mut(),
+            &mut cx.player.placed,
+            cx.traffic.traffic.as_mut(),
+            &cx.net.remotes,
+        );
         let (v, p, view) = (
             omsi_scene::road_snow::vehicles(
                 cx.player.player.as_ref().map(|p| &p.vehicle),
@@ -603,11 +628,7 @@ fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
         );
         omsi_scene::road_snow::frame(
             r,
-            if *cx.clock.paused {
-                0.0
-            } else {
-                dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
-            },
+            sim_dt,
             cx.weather.weather.as_ref(),
             cam.position,
             cx.traffic.traffic.as_ref().map(|t| &t.net),
@@ -673,6 +694,7 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
         );
         w.show_help_arrows(r, scene, cx.common.settings.nav_map_arrows);
         let mut times = omsi_scene::ScriptedTimes::default();
+        w.set_fireworks(cx.common.settings.fireworks());
         // (OMSI_SIM_THREAD: what the scripts made during the last picture is shown now,
         // and their next step is made with this one's, see `sim_thread`)
         if cx.traffic.pipeline.take_scenery_stepped() {
@@ -799,7 +821,7 @@ fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::Audio
     for at in humans.map(|h| h.take_knocks()).unwrap_or_default() {
         let params = omsi_audio::VoiceParams {
             gain,
-            position: Some(at.as_vec3()),
+            position: Some(omsi_audio::place::near(at)),
             range: 3.0,
             ..Default::default()
         };
@@ -830,7 +852,7 @@ fn play_scrape(cx: &mut LightsCx) {
         gain: cx.common.settings.vol_own_bus * (0.4 + 0.6 * fast),
         pitch: 0.85 + 0.3 * fast,
         looping: true,
-        position: Some(at.as_vec3()),
+        position: Some(omsi_audio::place::near(at)),
         ..Default::default()
     }
     .in_the_cab(cx.view.cam.in_cab);
@@ -854,7 +876,7 @@ fn play_glass(cx: &mut LightsCx) {
         let hard = (energy / 150_000.0).min(1.0);
         let params = omsi_audio::VoiceParams {
             gain: cx.common.settings.vol_own_bus * (0.6 + 0.4 * hard),
-            position: Some(at.as_vec3()),
+            position: Some(omsi_audio::place::near(at)),
             ..Default::default()
         };
         a.play(clip, params.in_the_cab(cx.view.cam.in_cab));
@@ -872,7 +894,7 @@ fn play_cries(
     playing.retain(|(voice, speaker)| {
         let who = humans.people.iter().find(|x| x.id == *speaker);
         if let (Some((params, _)), Some(x)) = (a.voice_state(*voice), who) {
-            let position = Some((x.position + DVec3::Z * 1.4).as_vec3());
+            let position = Some(omsi_audio::place::near(x.position + DVec3::Z * 1.4));
             a.set_params(*voice, omsi_audio::VoiceParams { position, ..params });
         }
         a.is_playing(*voice)
@@ -885,7 +907,7 @@ fn play_cries(
             gain: 0.45 * volume,
             // (no two people sound alike)
             pitch: 0.96 + 0.02 * (cry.speaker % 5) as f32,
-            position: Some(cry.position.as_vec3()),
+            position: Some(omsi_audio::place::near(cry.position)),
             range: 3.0,
             ..Default::default()
         };

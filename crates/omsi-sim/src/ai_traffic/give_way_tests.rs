@@ -1,9 +1,10 @@
 //! Giving way after a halt and by length: a heavy vehicle at a side road, the order of
 //! arrival at an all-way stop (`TrafficLaws::all_way_stop`).
 
-use super::scenario_tests::{Fixture, add_car};
+use super::scenario_tests::{Fixture, add_car, street};
 use super::*;
 use crate::ai_traffic::setup::RandomTypes;
+use crate::traffic::{Lane, LaneBuilder, LaneKey};
 
 /// Traffic on `net` without lights.
 fn plain(f: &Fixture, mut net: Network) -> TrafficSim {
@@ -271,6 +272,111 @@ fn a_car_stuck_at_an_all_way_stop_is_not_waited_for_for_good() {
         went.is_some(),
         "the second waits for the stuck car for good"
     );
+}
+
+/// The player's bus comes along the main road from the west at `v` m/s, `secs` s from where a
+/// car standing in the side road to the south turns right into its lane: how many seconds the
+/// bus was off when the car came into its lane (None: it waited), and the slowest the car got
+/// in the junction. Once the car is in the junction the bus drives at `then`.
+fn turns_in_before_the_bus(v: f32, secs: f32, then: f32, seed: u64) -> (Option<f32>, f32) {
+    let f = Fixture::new();
+    let object = |mut lane: Lane, path: u16, priority: f32| {
+        (lane.source, lane.priority) = (2, priority);
+        lane.key = Some(LaneKey {
+            tile: (0, 0),
+            id: 7,
+            path,
+        });
+        lane
+    };
+    let quarter = 12.0 * std::f64::consts::FRAC_PI_2;
+    let turn = LaneBuilder::arc(
+        DVec3::new(0.0, -12.0, 0.0),
+        0.0,
+        quarter,
+        12.0,
+        0.0,
+        LaneKind::Street,
+        3.0,
+    );
+    let mut net = Network {
+        lanes: vec![
+            street(DVec3::new(0.0, -112.0, 0.0), 0.0, 100.0),
+            object(turn, 1, 64.0),
+            street(DVec3::new(12.0, 0.0, 0.0), 90.0, 400.0),
+            street(DVec3::new(-412.0, 0.0, 0.0), 90.0, 400.0),
+            object(street(DVec3::new(-12.0, 0.0, 0.0), 90.0, 24.0), 0, 192.0),
+        ],
+        ..Default::default()
+    };
+    net.lanes[1].turn = 2;
+    net.link(1.5);
+    let mut t = plain(&f, net);
+    let me = car(&mut t, &f, 0, 94.0, seed, 0.0);
+    let max = get(&t, me).state.max_speed_kmh;
+    let dt = super::fixed_step::SIM_DT;
+    // (the bus's front, and where the car's way comes into its lane)
+    let (mut front, meet) = (3.5 - (v * (secs + 3.0)) as f64, 3.5);
+    let mut slowest = f32::MAX;
+    for k in 0..(40.0 / dt) as usize {
+        if k < (3.0 / dt) as usize {
+            hold_still(&mut t, me);
+        } else if k == (3.0 / dt) as usize {
+            t.cars[0].state.max_speed_kmh = max;
+        }
+        let st = &get(&t, me).state;
+        let inside = st.lane != 0;
+        let v = if inside { then } else { v };
+        if inside {
+            slowest = slowest.min(st.speed);
+        }
+        let bus = (DVec3::new(front - 6.0, 0.0, 0.0), 90.0, 6.0, 1.25, v);
+        t.tick(dt, Some(bus));
+        front += (v * dt) as f64;
+        if front > meet {
+            break;
+        }
+        let c = get(&t, me);
+        if c.state.lane != 0 && c.vehicle.position.y.abs() < 1.8 + c.state.front as f64 * 0.7 {
+            return (Some(((meet - front) / v as f64) as f32), slowest);
+        }
+    }
+    (None, slowest)
+}
+
+/// A car that turns into the player's road goes in one go or waits: it braked in the junction
+/// for the bus it had just gone in ahead of, and then pulled out half a second before it.
+#[test]
+fn a_car_turning_into_the_players_road_does_not_stop_half_way_and_cut_in() {
+    for v in [8.3, 13.9, 19.4] {
+        for secs in 2..=11 {
+            let (off, slowest) = turns_in_before_the_bus(v, secs as f32, v, 7919);
+            assert!(
+                off.is_none_or(|off| off > 1.5 && slowest > 2.0),
+                "bus at {v} m/s, {secs} s off: went in {off:?} s before it, slowed to {slowest:.1} m/s"
+            );
+        }
+    }
+}
+
+/// The bus speeds up once the car is in the junction: a car that brakes for it there stays
+/// waiting. A metre and a half short of the bus's lane it took itself for one that could not
+/// stop any more.
+#[test]
+fn a_car_braking_in_the_junction_for_the_players_bus_lets_it_by() {
+    let mut waited = 0;
+    for secs in 14..=24 {
+        for then in [12.0, 14.0, 16.0] {
+            let (off, slowest) = turns_in_before_the_bus(8.3, secs as f32 * 0.5, then, 7919);
+            assert!(
+                off.is_none_or(|off| off > 1.0 && slowest > 2.0),
+                "{} s off, then {then} m/s: went in {off:?} s before it, slowed to {slowest:.1} m/s",
+                secs as f32 * 0.5
+            );
+            waited += (off.is_none() && slowest < 1.0) as usize;
+        }
+    }
+    assert!(waited > 0, "none had to brake in the junction");
 }
 
 /// Both directions share a one-lane passage of the map: the cars that meet there stop before

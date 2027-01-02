@@ -12,6 +12,6 @@ sha2.workspace = true
 ureq.workspace = true
 ring.workspace = true
 base64 = "0.23"
-getrandom = "0.3"
+getrandom = "0.4"
 omsi-launcher-core = { path = "../omsi-launcher-core" }
 omsi-cfg = { path = "../omsi-cfg" }

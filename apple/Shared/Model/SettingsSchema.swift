@@ -33,6 +33,13 @@ final class SettingsSchema {
         var placeholder: String?
         var check: String?
         var controls: Int?
+        var steps: [Step]?
+    }
+
+    /// A step of a level on the short Graphics page, with the settings it stands for.
+    struct Step: Decodable {
+        var name: String
+        var settings: [String: JSON]
     }
 
     struct Page: Decodable {
@@ -40,6 +47,7 @@ final class SettingsSchema {
         var groups: [Named] = []
         var tab = ""
         var group = ""
+        var simple: Bool? = false
         var favourites: [String]? = []
         var rows: [Row] = []
     }
@@ -56,8 +64,21 @@ final class SettingsSchema {
         }
     }
 
+    /// The levels of the short Graphics page in this graphics mode (`graphics_levels`).
+    func levels(_ mode: String) -> [Any] {
+        if levelsNow.mode != mode, let list = try? Bridge.api([JSON].self, "graphics_levels", ["mode": mode]) {
+            levelsNow = (mode, list.map(\.any))
+        }
+        return levelsNow.list
+    }
+
+    private var levelsNow: (mode: String?, list: [Any]) = (nil, [])
+
     func change(_ row: Row, _ settings: [String: JSON], _ value: Any) -> [String: Any] {
-        native?.invokeMethod("change", withArguments: [row.index, settings.mapValues(\.any), value])?.toDictionary() as? [String: Any] ?? [:]
+        if let steps = row.steps {
+            return steps.first { $0.name == value as? String }?.settings.mapValues(\.any) ?? [:]
+        }
+        return native?.invokeMethod("change", withArguments: [row.index, settings.mapValues(\.any), value])?.toDictionary() as? [String: Any] ?? [:]
     }
 
     func format(_ row: Row, _ value: Double) -> String {

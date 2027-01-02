@@ -869,9 +869,9 @@ impl Showroom {
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        let _ = device.poll(wgpu::PollType::wait_indefinitely());
+        omsi_render::wait_gpu(device, None).ok()?;
         rx.recv().ok()?.ok()?;
-        let data = slice.get_mapped_range();
+        let data = omsi_render::mapped(slice)?;
         let bgra = matches!(
             renderer.format(),
             wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
