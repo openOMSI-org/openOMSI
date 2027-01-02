@@ -170,6 +170,7 @@ impl Road {
                 people: None,
                 player,
                 language: "en",
+                aloud: false,
             });
             if k % 10 == 0 {
                 std::thread::sleep(Duration::from_millis(1));
@@ -186,7 +187,11 @@ impl Road {
 
 pub struct Ride {
     pub people: PeopleSim,
-    bus: BusNow,
+    pub bus: BusNow,
+    pub language: &'static str,
+    pub aloud: bool,
+    /// What 0.1 s of the game takes.
+    pub pace: Duration,
 }
 
 /// The player's bus on its way with `n` passengers close to each other.
@@ -205,7 +210,7 @@ pub fn ride(n: u32) -> Ride {
         ),
         (
             "cabin.cfg",
-            "[entry]\n0\n\n[exit]\n0\n\n[passpos]\n-0.5\n0\n0.9\n0.45\n0\n",
+            "[entry]\n0\n\n[exit]\n0\n\n[passpos]\n-0.5\n0\n0.9\n0.45\n0\n\n[drivpos]\n-0.6\n5\n0.9\n0.45\n0\n",
         ),
     ] {
         std::fs::write(dir.join(name), text).unwrap();
@@ -280,10 +285,55 @@ pub fn ride(n: u32) -> Ride {
         route: None,
         places_off: Vec::new(),
     };
-    Ride { people, bus }
+    Ride {
+        people,
+        bus,
+        language: "fr",
+        aloud: true,
+        pace: Duration::from_millis(1),
+    }
 }
 
 impl Ride {
+    /// Rider 0 has the one seat, at the back; the driver is at the front.
+    pub fn take_seats(&mut self) {
+        for id in 0..self.people.people.len() as u32 {
+            let pax = self.people.pax_mut(id as usize).unwrap();
+            (pax.seat, pax.ride_km) = ((id == 0).then_some(0), 50.0);
+            pax.pos = DVec3::new(-0.5, 0.0, 0.45);
+        }
+        self.people.seats.insert(BusId::Player, vec![true]);
+    }
+
+    /// Like `go`, with everybody on their feet.
+    pub fn walk(&mut self, director: &mut Director, secs: f32) -> Vec<(u32, String, bool)> {
+        let world = omsi_sim::world_data::WorldData::default();
+        let buses = std::slice::from_ref(&self.bus);
+        let ix = [(BusId::Player, 0)].into_iter().collect();
+        let mut heard = Vec::new();
+        for _ in 0..(secs / 0.05) as usize {
+            self.people.time += 0.05;
+            let (mut taken, mut gone) = (false, Vec::new());
+            let nobody = Default::default();
+            self.people.pax_frame(
+                0.05, &world, buses, &ix, &nobody, None, &mut taken, &mut gone,
+            );
+            director.step(Scene {
+                dt: 0.05,
+                traffic: None,
+                people: Some(&mut self.people),
+                player: Some(DVec3::ZERO),
+                language: self.language,
+                aloud: self.aloud,
+            });
+            while let Some(l) = self.people.talk.take_line() {
+                heard.push((l.who, l.text, l.to_driver));
+            }
+            std::thread::sleep(self.pace);
+        }
+        heard
+    }
+
     pub fn go(&mut self, director: &mut Director, secs: f32) -> Vec<(u32, String, bool)> {
         let mut heard = Vec::new();
         for _ in 0..(secs / 0.1) as usize {
@@ -294,12 +344,13 @@ impl Ride {
                 traffic: None,
                 people: Some(&mut self.people),
                 player: Some(DVec3::ZERO),
-                language: "fr",
+                language: self.language,
+                aloud: self.aloud,
             });
             while let Some(l) = self.people.talk.take_line() {
                 heard.push((l.who, l.text, l.to_driver));
             }
-            std::thread::sleep(Duration::from_millis(1));
+            std::thread::sleep(self.pace);
         }
         heard
     }

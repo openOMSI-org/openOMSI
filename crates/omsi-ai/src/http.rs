@@ -5,6 +5,9 @@ use std::time::{Duration, Instant};
 use url::{Host, Url};
 
 const MAX_BODY: u64 = 1024 * 1024;
+/// Half a minute of speech as a WAV file is far below this.
+const MAX_SOUND: u64 = 16 * 1024 * 1024;
+const BOUNDARY: &str = "openOMSI-5d41c0a77e9b4f2f8c3a";
 
 /// The address of a service, checked: HTTPS, or plain HTTP inside the own computer or network.
 pub fn address(text: &str) -> Result<Url, AiError> {
@@ -95,10 +98,57 @@ impl Client {
     }
 
     pub fn post(&self, path: &str, body: &Value, timeout: Duration) -> Result<Value, AiError> {
+        let sent = self.send(path, body, timeout);
+        self.read(sent, Instant::now() + timeout)
+    }
+
+    fn send(
+        &self,
+        path: &str,
+        body: &Value,
+        timeout: Duration,
+    ) -> Result<ureq::Response, ureq::Error> {
         let request = self.request("POST", path, timeout);
-        let sent = request
-            .set("content-type", "application/json")
-            .send_bytes(body.to_string().as_bytes());
+        (request.set("content-type", "application/json")).send_bytes(body.to_string().as_bytes())
+    }
+
+    /// Like [`Client::post`], for an answer that is a sound.
+    pub fn post_for_sound(
+        &self,
+        path: &str,
+        body: &Value,
+        timeout: Duration,
+    ) -> Result<Vec<u8>, AiError> {
+        let sent = self.send(path, body, timeout);
+        let until = Instant::now() + timeout;
+        bytes(self.accepted(sent, until)?, until, MAX_SOUND)
+    }
+
+    /// Sends a WAV file with some fields, as a form does.
+    pub fn upload(
+        &self,
+        path: &str,
+        fields: &[(&str, &str)],
+        wav: &[u8],
+        timeout: Duration,
+    ) -> Result<Value, AiError> {
+        let mut form = Vec::with_capacity(wav.len() + 1024);
+        for (name, value) in fields {
+            let part = format!(
+                "--{BOUNDARY}\r\ncontent-disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+            );
+            form.extend_from_slice(part.as_bytes());
+        }
+        let head = format!(
+            "--{BOUNDARY}\r\ncontent-disposition: form-data; name=\"file\"; \
+             filename=\"speech.wav\"\r\ncontent-type: audio/wav\r\n\r\n"
+        );
+        form.extend_from_slice(head.as_bytes());
+        form.extend_from_slice(wav);
+        form.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
+        let kind = format!("multipart/form-data; boundary={BOUNDARY}");
+        let request = self.request("POST", path, timeout);
+        let sent = request.set("content-type", &kind).send_bytes(&form);
         self.read(sent, Instant::now() + timeout)
     }
 
@@ -122,8 +172,16 @@ impl Client {
         sent: Result<ureq::Response, ureq::Error>,
         until: Instant,
     ) -> Result<Value, AiError> {
+        body(self.accepted(sent, until)?, until)
+    }
+
+    fn accepted(
+        &self,
+        sent: Result<ureq::Response, ureq::Error>,
+        until: Instant,
+    ) -> Result<ureq::Response, AiError> {
         match sent {
-            Ok(response) if response.status() < 300 => body(response, until),
+            Ok(response) if response.status() < 300 => Ok(response),
             Ok(response) => Err(AiError::Rejected(
                 response.status(),
                 "it points to another address".into(),
@@ -197,7 +255,12 @@ fn is_timeout(e: &std::io::Error) -> bool {
 }
 
 fn body(response: ureq::Response, until: Instant) -> Result<Value, AiError> {
-    let mut reader = response.into_reader().take(MAX_BODY + 1);
+    let bytes = bytes(response, until, MAX_BODY)?;
+    serde_json::from_slice(&bytes).map_err(|_| AiError::Invalid("the service sent no JSON".into()))
+}
+
+fn bytes(response: ureq::Response, until: Instant, most: u64) -> Result<Vec<u8>, AiError> {
+    let mut reader = response.into_reader().take(most + 1);
     let mut bytes = Vec::new();
     let mut piece = [0; 16 * 1024];
     loop {
@@ -211,8 +274,8 @@ fn body(response: ureq::Response, until: Instant) -> Result<Value, AiError> {
             return Err(AiError::Timeout);
         }
     }
-    if bytes.len() as u64 > MAX_BODY {
+    if bytes.len() as u64 > most {
         return Err(AiError::TooLarge);
     }
-    serde_json::from_slice(&bytes).map_err(|_| AiError::Invalid("the service sent no JSON".into()))
+    Ok(bytes)
 }

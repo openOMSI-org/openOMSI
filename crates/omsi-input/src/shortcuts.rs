@@ -55,6 +55,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "answer_1", label: "Answer a passenger: first answer", default: "Ctrl+1" },
     Shortcut { id: "answer_2", label: "Answer a passenger: second answer", default: "Ctrl+2" },
     Shortcut { id: "answer_3", label: "Answer a passenger: third answer", default: "Ctrl+3" },
+    Shortcut { id: "speak", label: "Speak to the passengers", default: "Alt+T" },
+    Shortcut { id: "speak_voice", label: "Speak to the passengers by voice (hold)", default: "Alt+V" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },

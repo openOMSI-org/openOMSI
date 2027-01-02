@@ -112,6 +112,7 @@ impl Drivers {
             }
             let request = Request {
                 system: SYSTEM.into(),
+                before: Vec::new(),
                 user: situation.clone(),
                 schema_name: "decision",
                 schema: schema(),

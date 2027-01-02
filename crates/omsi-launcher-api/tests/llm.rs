@@ -72,7 +72,21 @@ fn the_page_sets_up_a_service_and_tests_it() {
         assert!(local["models"].as_array().unwrap().len() >= 3);
         assert!(local["models"][0]["progress"]["state"] == "absent");
     }
+    if let Some(speech) = first["speech"].as_object() {
+        assert_eq!(speech["engine"]["progress"]["state"], "absent");
+        let all: Vec<&Value> = ["voices", "ears"]
+            .iter()
+            .flat_map(|kind| speech[*kind].as_array().unwrap())
+            .collect();
+        assert!(all.len() >= 3);
+        for model in all {
+            assert_eq!(model["progress"]["state"], "absent");
+            let free = model["licence"] == "MIT" || model["licence"] == "Apache-2.0";
+            assert!(free || model["terms"] != "");
+        }
+    }
     assert!(ask("llm_test", json!({"passengers": true})).is_err());
+    assert!(ask("llm_voice_test", json!({})).is_err());
 
     let mut config = first["config"].clone();
     config["source"] = json!("external");
@@ -95,4 +109,38 @@ fn the_page_sets_up_a_service_and_tests_it() {
         assert!(ask("llm_remove", json!({"id": id})).is_err(), "{id}");
     }
     assert!(ask("llm_key_save", json!({"key": "two\nlines"})).is_err());
+    if first["local"].is_object() {
+        leftovers_are_shown_and_deleted(&ask);
+    }
+}
+
+fn leftovers_are_shown_and_deleted(ask: &impl Fn(&str, Value) -> Result<Value, String>) {
+    let ai = std::path::PathBuf::from(std::env::var_os("OMSI_USER_DIR").unwrap()).join("ai");
+    let files = [
+        ("models/mine.gguf", "file:mine.gguf", 3000),
+        ("models/gone.gguf.part", "file:gone.gguf.part", 2000),
+        ("engine/b1/bin/llama-server", "engine:b1", 1000),
+    ];
+    for (path, _, size) in files {
+        std::fs::create_dir_all(ai.join(path).parent().unwrap()).unwrap();
+        std::fs::write(ai.join(path), vec![0; size]).unwrap();
+    }
+    std::fs::write(ai.join("models/notes.txt"), "mine").unwrap();
+    let state = ask("llm_state", json!({})).unwrap();
+    assert_eq!(state["storage"]["used"], 6004);
+    assert_eq!(state["local"]["own"][0]["id"], "file:mine.gguf");
+    for (path, id, size) in files {
+        let extras = ask("llm_state", json!({})).unwrap()["storage"]["extras"].clone();
+        let extra = extras.as_array().unwrap().iter().find(|e| e["id"] == id);
+        assert_eq!(extra.unwrap()["size"], size, "{id}");
+        ask("llm_remove", json!({"id": id})).unwrap();
+        assert!(!ai.join(path).exists());
+    }
+    for id in ["file:notes.txt", "file:mine.gguf", "engine:..", "engine:"] {
+        assert!(ask("llm_remove", json!({"id": id})).is_err(), "{id}");
+    }
+    assert!(ai.join("models/notes.txt").exists());
+    let progress = ask("llm_progress", json!({})).unwrap();
+    assert_eq!(progress["engine"]["state"], "absent");
+    assert_eq!(progress["qwen3.5-2b-q4"]["state"], "absent");
 }

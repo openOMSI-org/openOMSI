@@ -1,4 +1,4 @@
-use omsi_ai::catalogue;
+use omsi_ai::catalogue::{self, Engine};
 use omsi_ai::provider::{Provider, Request};
 use omsi_ai::server::{Launch, LocalServer};
 use serde_json::json;
@@ -9,14 +9,14 @@ use std::time::{Duration, Instant};
 #[test]
 #[ignore = "needs the llama.cpp engine archive or install and a .gguf file in the settings folder"]
 fn the_real_engine_answers_in_the_asked_form() {
-    let archive = catalogue::engine_item().unwrap().to;
+    let archive = Engine::Words.item().unwrap().to;
     if archive.is_file() {
-        catalogue::install_engine(&archive).unwrap();
+        Engine::Words.install(&archive).unwrap();
     }
     let (id, _) = catalogue::own_models().swap_remove(0);
     for gpu in [false, true] {
         let server = LocalServer::new(Launch {
-            program: catalogue::engine_program().unwrap(),
+            program: Engine::Words.program().unwrap(),
             model: catalogue::model_path(&id).unwrap(),
             threads: 2,
             gpu,
@@ -31,6 +31,7 @@ fn the_real_engine_answers_in_the_asked_form() {
         });
         let request = Request {
             system: "Answer.".into(),
+            before: Vec::new(),
             user: "Red light.".into(),
             schema_name: "decision",
             schema: Arc::new(schema.clone()),

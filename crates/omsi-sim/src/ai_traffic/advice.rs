@@ -16,6 +16,9 @@ const WAITED: f32 = 4.0;
 const NO_WAIT_AGAIN: f32 = 20.0;
 /// Below this speed (m/s) somebody may be told to stand.
 const ROLLING: f32 = 3.0;
+/// However often it is told, nobody slows down below this share of what they would drive here.
+const SLOWEST: f32 = 0.6;
+const SLOWEST_ON_A_FAST_ROAD: f32 = 0.8;
 const SIGHT: f64 = 70.0;
 /// The gap in time (s) that a brisker driver must have before them.
 const BRISK_HEADWAY: f32 = 2.5;
@@ -92,6 +95,8 @@ struct Given {
 #[derive(Clone, Debug, Default)]
 pub struct Advisor {
     given: HashMap<u64, Given>,
+    /// Until when those who were told to wait are not told so again.
+    waited: HashMap<u64, f32>,
     pub taken: u32,
     pub softened: u32,
     pub refused: u32,
@@ -125,6 +130,7 @@ impl Advisor {
 
     pub fn clear(&mut self) {
         self.given.clear();
+        self.waited.clear();
     }
 }
 
@@ -259,7 +265,8 @@ impl TrafficSim {
     /// Tells the driver of car `id` to do `what`, as far as that is safe and makes sense now.
     pub fn advise(&mut self, id: u64, what: Maneuver) -> Verdict {
         let time = self.time;
-        (self.advice.given).retain(|_, g| time < g.until + NO_WAIT_AGAIN);
+        self.advice.given.retain(|_, g| time < g.until);
+        self.advice.waited.retain(|_, until| time < *until);
         let verdict = self.judge(id, what);
         let a = &mut self.advice;
         let count = match verdict {
@@ -306,7 +313,7 @@ impl TrafficSim {
             Brake if !fast && (closing || someone || seen.red_light.is_some()) => Verdict::Taken,
             Brake => Verdict::Softened(SlowDown),
             Wait => {
-                let waited = self.advice.given.get(&id).is_some_and(|g| g.what == Wait);
+                let waited = self.advice.waited.contains_key(&id);
                 if fast || seen.speed > ROLLING || waited || !(someone || seen.yields) {
                     Verdict::Softened(SlowDown)
                 } else {
@@ -332,10 +339,15 @@ impl TrafficSim {
         );
         let st = &mut self.cars[i].state;
         let v = st.speed.max(0.0);
-        let least = if fast { v * 0.8 } else { ROLLING };
+        let share = if fast {
+            SLOWEST_ON_A_FAST_ROAD
+        } else {
+            SLOWEST
+        };
+        let least = st.lane_speed(&self.net.lanes[st.lane]) * share;
         let (cap, kept) = match what {
             Maneuver::SlowDown => (Some((v * 0.7).max(least)), SLOWED),
-            Maneuver::Brake => (Some((v * 0.35).max(least)), BRAKED),
+            Maneuver::Brake => (Some((v * 0.35).max(ROLLING)), BRAKED),
             Maneuver::Wait => (Some(0.0), WAITED),
             _ => (None, KEPT),
         };
@@ -343,6 +355,9 @@ impl TrafficSim {
             st.brisk_until = st.brisk_until.max(st.odometer + BRISK_FOR);
         }
         let until = self.time + kept;
+        if what == Maneuver::Wait {
+            self.advice.waited.insert(id, until + NO_WAIT_AGAIN);
+        }
         self.advice.given.insert(id, Given { what, cap, until });
     }
 

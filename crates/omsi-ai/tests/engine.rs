@@ -45,6 +45,7 @@ impl Provider for Fake {
 fn request(user: &str) -> Request {
     Request {
         system: String::new(),
+        before: Vec::new(),
         user: user.into(),
         schema_name: "n",
         schema: Arc::new(json!({

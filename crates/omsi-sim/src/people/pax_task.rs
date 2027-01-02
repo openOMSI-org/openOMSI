@@ -687,6 +687,9 @@ impl PeopleSim {
                 }
             }
             Task::WalkingToBus => self.task_to_bus(i, buses, bus_ix, world),
+            Task::InBusToPlace if self.visits_driver(i) => {
+                self.visit_driver(i, buses, bus_ix, world)
+            }
             Task::InBusToPlace => {
                 self.task_to_place(i, dt, buses, bus_ix, world, player_bus, taken_ticket)
             }

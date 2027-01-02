@@ -3639,6 +3639,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-ai-voice"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "log",
+ "omsi-ai",
+ "omsi-audio",
+ "omsi-sim",
+ "omsi-voice",
+]
+
+[[package]]
 name = "omsi-app"
 version = "0.1.0"
 dependencies = [
@@ -3662,6 +3674,7 @@ dependencies = [
  "omsi-admin",
  "omsi-ai",
  "omsi-ai-director",
+ "omsi-ai-voice",
  "omsi-audio",
  "omsi-bench",
  "omsi-career",

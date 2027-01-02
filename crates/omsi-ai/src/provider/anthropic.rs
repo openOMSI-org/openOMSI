@@ -36,7 +36,7 @@ impl Anthropic {
             "model": self.model,
             "max_tokens": request.max_tokens.max(MIN_TOKENS),
             "system": request.system,
-            "messages": [{"role": "user", "content": request.user}],
+            "messages": request.messages(),
             "output_config": output,
         })
     }

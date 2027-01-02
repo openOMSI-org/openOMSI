@@ -184,6 +184,8 @@ Unbound by default, for you to give a key on the Controls page: **Zoom while hel
 | `P` | pause |
 | `Ctrl+Q` | end the game |
 | `Ctrl+S` or `Alt+S` | quick save |
+| `Alt+T` | speak to the passengers in writing, when the [artificial intelligence](AI.md) is on |
+| `Alt+V` (hold) | speak to them through the microphone |
 | `F9` | write the run into the driver's personnel file |
 | `Ctrl+Shift+P` or `F12` | screenshot (`F12` only where the bus has no key of its own on it) |
 | `Ctrl+F12` | photo mode |

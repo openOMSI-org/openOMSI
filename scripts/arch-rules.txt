@@ -212,6 +212,12 @@ forbid omsi-ai-director omsi-audio
 forbid omsi-ai-director omsi-net
 forbid omsi-ai-director omsi-scene
 forbid omsi-ai-director omsi-launcher-*
+forbid omsi-ai-director omsi-ai-voice
+forbid omsi-ai-voice omsi-render
+forbid omsi-ai-voice omsi-ui
+forbid omsi-ai-voice omsi-net
+forbid omsi-ai-voice omsi-scene
+forbid omsi-ai-voice omsi-launcher-*
 
 # The start guard runs before anything that could break: no graphics, window, game state in it.
 forbid omsi-guard omsi-render

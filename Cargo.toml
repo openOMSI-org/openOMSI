@@ -23,6 +23,7 @@ members = [
     "crates/omsi-sim",
     "crates/omsi-ai",
     "crates/omsi-ai-director",
+    "crates/omsi-ai-voice",
     "crates/omsi-htmlengine",
     "crates/omsi-htmlpage",
     "crates/omsi-audio",

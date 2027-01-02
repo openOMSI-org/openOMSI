@@ -168,6 +168,7 @@ pub(crate) struct Integrations {
     pub(crate) remote: crate::remote::RemoteCockpit,
     pub(crate) overlay: omsi_remote::overlay::Overlay,
     pub(crate) ai: Option<omsi_ai_director::Director>,
+    pub(crate) voices: Option<omsi_ai_voice::Voices>,
 }
 
 impl Integrations {
@@ -199,6 +200,7 @@ impl Integrations {
             remote: Default::default(),
             overlay: Default::default(),
             ai: None,
+            voices: None,
         }
     }
 }

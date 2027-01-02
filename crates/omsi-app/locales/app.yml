@@ -11556,8 +11556,8 @@ _version: 2
   en: "Keeps the picture from tearing by waiting for the screen"
 "Artificial intelligence":
   en: "Artificial intelligence"
-"A language model advises AI drivers and writes what passengers say. It is optional: while it is off, or does not answer, the game plays as ever. Made by BecabDev with love.":
-  en: "A language model advises AI drivers and writes what passengers say. It is optional: while it is off, or does not answer, the game plays as ever. Made by BecabDev with love."
+"A language model advises AI drivers and writes what passengers say. It is optional: while it is off, or does not answer, the game plays as ever.":
+  en: "A language model advises AI drivers and writes what passengers say. It is optional: while it is off, or does not answer, the game plays as ever."
 "Use a language model":
   en: "Use a language model"
 "On this computer":
@@ -11648,3 +11648,83 @@ _version: 2
   en: "the AI service did not accept the API key"
 "the AI service does not know this address or model":
   en: "the AI service does not know this address or model"
+"Voices":
+  en: "Voices"
+"Passengers speak aloud, each with a voice that suits their sex and age, and you can answer through the microphone. Both stay on your computer.":
+  en: "Passengers speak aloud, each with a voice that suits their sex and age, and you can answer through the microphone. Both stay on your computer."
+"Speech engine":
+  en: "Speech engine"
+"Passengers speak aloud":
+  en: "Passengers speak aloud"
+"Speak to the passengers through the microphone":
+  en: "Speak to the passengers through the microphone"
+"Hold Alt+V to speak, or press Alt+T to write. The microphone is open only while you hold the key.":
+  en: "Hold Alt+V to speak, or press Alt+T to write. The microphone is open only while you hold the key."
+"Test the voice":
+  en: "Test the voice"
+"Not in your language":
+  en: "Not in your language"
+"Its licence allows private, non-commercial use only. Do not use it in videos or streams that earn money.":
+  en: "Its licence allows private, non-commercial use only. Do not use it in videos or streams that earn money."
+"You download it from its makers and agree to their licence: {licence}.":
+  en: "You download it from its makers and agree to their licence: {licence}."
+"Speak to the passengers by voice (hold)":
+  en: "Speak to the passengers by voice (hold)"
+"Nobody can answer: the AI is off":
+  en: "Nobody can answer: the AI is off"
+"Nothing was understood":
+  en: "Nothing was understood"
+"The passengers have no voice":
+  en: "The passengers have no voice"
+"Speaking by voice is off: switch it on in the launcher":
+  en: "Speaking by voice is off: switch it on in the launcher"
+"the speech engine is not installed":
+  en: "the speech engine is not installed"
+"the chosen voice model is not downloaded":
+  en: "the chosen voice model is not downloaded"
+"Listening ...":
+  en: "Listening ..."
+"One moment ...":
+  en: "One moment ..."
+"Disk space":
+  en: "Disk space"
+"{size} in {folder}":
+  en: "{size} in {folder}"
+"Your own models and what older versions have left can be deleted here.":
+  en: "Your own models and what older versions have left can be deleted here."
+"Vehicles ask the service often, and every request may cost money. They are off until you switch them on.":
+  en: "Vehicles ask the service often, and every request may cost money. They are off until you switch them on."
+"New on board: artificial intelligence":
+  en: "New on board: artificial intelligence"
+"Excuse me, will we be at the station soon?":
+  en: "Excuse me, will we be at the station soon?"
+"Yes, in two minutes!":
+  en: "Yes, in two minutes!"
+"They talk about their lives, worry when something goes wrong and walk up to you with a question. Answer in your own words.":
+  en: "They talk about their lives, worry when something goes wrong and walk up to you with a question. Answer in your own words."
+"Drivers around your bus can take advice from the model. The simulation always has the last word.":
+  en: "Drivers around your bus can take advice from the model. The simulation always has the last word."
+"It is off until you switch it on, and nothing is downloaded before you agree.":
+  en: "It is off until you switch it on, and nothing is downloaded before you agree."
+"A model on your own computer is free and private, but it costs some frames per second.":
+  en: "A model on your own computer is free and private, but it costs some frames per second."
+"Here it needs an online service, which may charge you for each request.":
+  en: "Here it needs an online service, which may charge you for each request."
+"Take a look":
+  en: "Take a look"
+"Recommended for this computer":
+  en: "Recommended for this computer"
+"Other models":
+  en: "Other models"
+"Recommended":
+  en: "Recommended"
+"Smartest, but slower":
+  en: "Smartest, but slower"
+"The most capable model that runs well beside the game.":
+  en: "The most capable model that runs well beside the game."
+"The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account.":
+  en: "The graphics card is not known yet. Let the game choose its settings once, and the recommendation takes it into account."
+"{} to answer in writing":
+  en: "{} to answer in writing"
+"Hold {} to answer by voice":
+  en: "Hold {} to answer by voice"

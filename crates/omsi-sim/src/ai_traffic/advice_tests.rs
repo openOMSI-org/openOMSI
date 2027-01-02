@@ -64,6 +64,46 @@ fn nobody_brakes_or_stands_on_a_free_road() {
 }
 
 #[test]
+fn slowing_down_again_and_again_brings_nobody_to_a_crawl() {
+    let f = Fixture::new();
+    for (limit, least) in [(50.0, 0.55), (100.0, 0.75)] {
+        let (mut t, id) = driving(&f, 2);
+        for lane in &mut t.net.lanes {
+            lane.speed_limit_kmh = Some(limit);
+        }
+        run(&mut t, 40.0);
+        let free = speed(&t, id) * 3.6;
+        for _ in 0..13 {
+            assert_eq!(t.advise(id, Maneuver::SlowDown), Verdict::Taken);
+            run(&mut t, 4.0);
+            let now = speed(&t, id) * 3.6;
+            assert!(
+                now > free * least && now < free * 0.9,
+                "{limit}: {free} -> {now}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_driver_told_to_wait_is_not_told_so_again_soon_whatever_is_said_between() {
+    let f = Fixture::new();
+    let (mut t, id) = driving(&f, 1);
+    let mut waits = Vec::new();
+    for _ in 0..12 {
+        let c = car_mut(&mut t, id);
+        c.state.speed = 0.0;
+        c.yielding = true;
+        if t.advise(id, Maneuver::Wait) == Verdict::Taken {
+            waits.push(t.time);
+        }
+        t.time += 4.0;
+    }
+    assert_eq!(waits.len(), 2, "{waits:?}");
+    assert!(waits[1] - waits[0] >= 20.0);
+}
+
+#[test]
 fn a_brisk_driver_keeps_the_limit_and_the_gap() {
     let f = Fixture::new();
     let (mut t, id) = driving(&f, 1);

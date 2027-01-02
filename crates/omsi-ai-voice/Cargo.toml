@@ -1,0 +1,14 @@
+[package]
+name = "omsi-ai-voice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lets the passengers speak aloud where they sit, and the driver speak to them through the microphone"
+
+[dependencies]
+omsi-ai = { path = "../omsi-ai" }
+omsi-audio = { path = "../omsi-audio" }
+omsi-sim = { path = "../omsi-sim" }
+omsi-voice = { path = "../omsi-voice" }
+glam.workspace = true
+log.workspace = true

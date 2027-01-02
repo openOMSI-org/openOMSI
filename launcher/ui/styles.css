@@ -379,6 +379,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .dialog-head h2 { font-size: 17px; flex: 1; }
 .dialog-body { padding: 18px 20px; overflow: auto; flex: 1; min-height: 0; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 18px; }
+.smart-talk { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px; border-radius: 12px; background: linear-gradient(135deg, var(--accent-soft), var(--surface-2)); }
+.smart-talk p { max-width: 80%; padding: 10px 14px; border-radius: 14px 14px 14px 4px; background: var(--surface); font-weight: 600; }
+.smart-talk .driver { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: var(--accent); color: var(--accent-text); }
 
 /* toasts */
 .toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: 420px; }

@@ -2,19 +2,25 @@
   "models": [
     {"id": "qwen3.5-0.8b-q4", "name": "Qwen 3.5 0.8B", "quantisation": "Q4_K_M", "licence": "Apache-2.0", "publisher": "Alibaba, GGUF by Unsloth",
      "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf",
-     "size": 532517120, "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517", "tier": "small"},
+     "size": 532517120, "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517", "tier": "small", "score": 44.3},
     {"id": "qwen3.5-2b-q4", "name": "Qwen 3.5 2B", "quantisation": "Q4_K_M", "licence": "Apache-2.0", "publisher": "Alibaba, GGUF by Unsloth",
      "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",
-     "size": 1280835840, "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", "tier": "medium"},
+     "size": 1280835840, "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", "tier": "medium", "score": 63.1},
     {"id": "qwen3.5-2b-q5", "name": "Qwen 3.5 2B", "quantisation": "Q5_K_M", "licence": "Apache-2.0", "publisher": "Alibaba, GGUF by Unsloth",
      "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q5_K_M.gguf",
-     "size": 1435238656, "sha256": "1885b3a9195f8cc09da9a7a7a75afdc1e8d5cbf9fc4a499c3961dddea37098ac", "tier": "medium"},
+     "size": 1435238656, "sha256": "1885b3a9195f8cc09da9a7a7a75afdc1e8d5cbf9fc4a499c3961dddea37098ac", "tier": "medium", "score": 63.1},
     {"id": "ministral-3-3b-q4", "name": "Ministral 3 3B", "quantisation": "Q4_K_M", "licence": "Apache-2.0", "publisher": "Mistral AI",
      "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
-     "size": 2147023008, "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8", "tier": "large"},
+     "size": 2147023008, "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8", "tier": "large", "score": 65.2},
     {"id": "qwen3.5-4b-q4", "name": "Qwen 3.5 4B", "quantisation": "Q4_K_M", "licence": "Apache-2.0", "publisher": "Alibaba, GGUF by Unsloth",
      "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
-     "size": 2740937888, "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "tier": "large"}
+     "size": 2740937888, "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "tier": "large", "score": 76.1},
+    {"id": "gemma-4-e2b-q4", "name": "Gemma 4 E2B", "quantisation": "Q4_0", "licence": "Apache-2.0", "publisher": "Google, GGUF by ggml-org",
+     "url": "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/gemma-4-E2B-it-Q4_0.gguf",
+     "size": 2841481184, "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52", "tier": "large", "score": 67.4, "aside": 1321205760},
+    {"id": "gemma-4-e4b-q4", "name": "Gemma 4 E4B", "quantisation": "Q4_0", "licence": "Apache-2.0", "publisher": "Google, GGUF by ggml-org",
+     "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/gemma-4-E4B-it-Q4_0.gguf",
+     "size": 4590807392, "sha256": "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2", "tier": "large", "score": 76.6, "aside": 1585446912}
   ],
   "engine": {
     "version": "b13865",
@@ -26,6 +32,43 @@
       {"os": "macos", "arch": "aarch64", "file": "llama-b13865-bin-macos-arm64.tar.gz", "size": 17997488, "sha256": "3c66f81d553a1727965b95798ad859924db0d38866ffb41ff2f146b4b2aee408"},
       {"os": "windows", "arch": "x86_64", "file": "llama-b13865-bin-win-vulkan-x64.zip", "size": 31264196, "sha256": "de6308c8e95f087e4cd9189b1e26eb731738677f6e312f9fbd008eed10121305"},
       {"os": "windows", "arch": "aarch64", "file": "llama-b13865-bin-win-vulkan-arm64.zip", "size": 20450491, "sha256": "68309c2e2f554da1bc5f2d2e72498c0f6dbd1bcd5f631ff13a8976e59c9eb5b3"}
+    ]
+  },
+  "voices": [
+    {"id": "supertonic-3-q8", "name": "Supertonic 3", "quantisation": "Q8_0", "licence": "OpenRAIL-M", "publisher": "Supertone, GGUF by audio.cpp",
+     "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Supertonic-3-GGUF/supertonic-3-q8_0.gguf",
+     "size": 193181124, "sha256": "9afe45ae82a5ffa0a4f0ec4d375ad280a7a2c126e8e1d0699d90514eabc7b918", "tier": "small", "family": "supertonic",
+     "languages": ["bg", "cs", "de", "en", "es", "fr", "hi", "hu", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "tr", "uk", "vi"],
+     "terms": "https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE"},
+    {"id": "omnivoice-q8", "name": "OmniVoice", "quantisation": "Q8_0", "licence": "CC-BY-NC", "publisher": "k2-fsa, GGUF by audio.cpp",
+     "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/OmniVoice-GGUF/omnivoice-q8_0.gguf",
+     "size": 1350296096, "sha256": "0e5a721edd1b08d9067ef66f40ded609a6b14f5a8445c703f9869736cabd350a", "tier": "large", "family": "omnivoice",
+     "terms": "https://huggingface.co/k2-fsa/OmniVoice#license"},
+    {"id": "qwen3-tts-voicedesign-q8", "name": "Qwen3-TTS 1.7B VoiceDesign", "quantisation": "Q8_0", "licence": "Apache-2.0", "publisher": "Qwen, GGUF by audio.cpp",
+     "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/qwen3-tts-12hz-1.7b-voicedesign-q8_0.gguf",
+     "size": 2817000064, "sha256": "b86e03d1d2077bbaed157ab7a7fc646c3e309e69afa52c5e1c86b622b4715057", "tier": "large", "family": "qwen3_tts",
+     "languages": ["de", "en", "es", "fr", "it", "ja", "ko", "pt", "ru", "zh"]}
+  ],
+  "ears": [
+    {"id": "whisper-large-v3-turbo-q8", "name": "Whisper large v3 turbo", "quantisation": "Q8_0", "licence": "MIT", "publisher": "OpenAI, GGUF by amx-community",
+     "url": "https://huggingface.co/amx-community/whisper-large-v3-turbo-GGUF/resolve/f9fa6fb36f38952b8d7fcce6e2272ae7429c78ea/whisper-large-v3-turbo-q8_0.gguf",
+     "size": 934337536, "sha256": "434011140e91986a1964ca43bbab8568db40f7d53ffe7928daca94fb651c82b3", "tier": "medium", "family": "crisperwhisper"},
+    {"id": "parakeet-tdt-0.6b-v3-q8", "name": "Parakeet TDT 0.6B v3", "quantisation": "Q8_0", "licence": "CC-BY-4.0", "publisher": "NVIDIA, GGUF by audio.cpp",
+     "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf",
+     "size": 915735472, "sha256": "50d4acd0c99b71cd16a8521c3ffc14aa95fc7363b85df8e7cb5dae0c6c5c1b06", "tier": "small", "family": "parakeet_tdt",
+     "languages": ["bg", "cs", "de", "en", "es", "fr", "hu", "it", "nl", "pl", "pt", "ru", "sv", "uk"],
+     "terms": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3#license-terms-of-use"}
+  ],
+  "speech_engine": {
+    "version": "v0.9.9",
+    "licence": "Apache-2.0",
+    "base": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/",
+    "builds": [
+      {"os": "linux", "arch": "x86_64", "backend": "vulkan", "file": "audio-v0.9.9-bin-ubuntu-x64-vulkan-portable.tar.gz", "size": 95517504, "sha256": "6c01ed5f6a6a6add1d15978ed91f4e229f0f10bbaa7f4a7eb1dd98f7ad8a4564"},
+      {"os": "linux", "arch": "aarch64", "backend": "cpu", "file": "audio-v0.9.9-b583f2ff-bin-ubuntu-arm64-cpu-portable.tar.gz", "size": 72176189, "sha256": "2cef85296b8cc5152357400adb50a09d502b7c413675816f798ee06f0da084de"},
+      {"os": "macos", "arch": "aarch64", "backend": "metal", "file": "audio-v0.9.9-bin-macos-arm64-metal.tar.gz", "size": 46786811, "sha256": "bf02f66333e74a22cf30423e9780e4a00f6de9c61ca3236073895c3ef4098e25"},
+      {"os": "macos", "arch": "x86_64", "backend": "cpu", "file": "audio-v0.9.9-bin-macos-x64-cpu.tar.gz", "size": 49718387, "sha256": "41bcd24b96cfc76e8e7fbe3622cbae846008826d15da76f737f89adffda185fc"},
+      {"os": "windows", "arch": "x86_64", "backend": "vulkan", "file": "audio-v0.9.9-bin-windows-x64-vulkan-portable.zip", "size": 59411087, "sha256": "99e8a05111441e504b9c3df7a4f8c4a3d79abc3fd2c4ea14e50d09e11718295f"}
     ]
   }
 }

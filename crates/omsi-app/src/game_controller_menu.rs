@@ -80,6 +80,7 @@ fn shortcut_actions() -> impl Iterator<Item = &'static omsi_input::shortcuts::Sh
                 | "answer_1"
                 | "answer_2"
                 | "answer_3"
+                | "speak"
         ) || omsi_input::shortcuts::change_value(s.id).is_some()
     })
 }
