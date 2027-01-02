@@ -7,16 +7,18 @@ struct SettingsPage: View {
     @AppStorage("settings-tab") private var tab = "graphics"
     @AppStorage("settings-group") private var group = ""
     @AppStorage("settings-favourites") private var favourites = ""
+    @AppStorage("settings-graphics-view") private var graphicsView = "simple"
     @State private var query = ""
     @State private var page = SettingsSchema.Page()
     @State private var facts = SettingsFacts()
 
     private struct Key: Equatable {
         var settings: [String: JSON]
-        var tab, group, favourites, query: String
+        var tab, group, favourites, query, graphicsView: String
         var facts: SettingsFacts
     }
 
+    private var simple: Bool { page.simple == true }
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
@@ -24,28 +26,35 @@ struct SettingsPage: View {
             SearchField(prompt: "Search all settings", text: $query)
             if !searching {
                 UnderlineTabs(items: [("favourites", "Favourite settings")] + page.tabs.map { ($0.id, plainKey($0.label)) }, selection: Binding(get: { page.tab }, set: { tab = $0; group = "" }))
-                if page.tab != "favourites", page.groups.count > 1 {
-                    SettingsGroups(groups: page.groups, selection: page.group) { group = $0 }
+                if page.tab != "favourites", !simple, page.groups.count > 1 {
+                    let short = page.tab == "graphics" ? [SettingsSchema.Named(id: "simple", label: String(localized: "Simple"))] : []
+                    SettingsGroups(groups: short + page.groups, selection: page.group) {
+                        if $0 == "simple" { graphicsView = $0 } else { group = $0 }
+                    }
                 }
-                if page.tab == "graphics", page.group == "quality" { Card { AutoSetupBlock() } }
+                if page.tab == "graphics", simple || page.group == "quality" { Card { AutoSetupBlock() } }
             }
             if page.tab == "ailists", !searching {
                 AiListsView()
             } else {
                 rows
+                if simple { advanced }
             }
         }
         .task { facts = await SettingsFacts.read() }
-        .onChange(of: Key(settings: store.snapshot.settings, tab: tab, group: group, favourites: favourites, query: query, facts: facts), initial: true) { _, k in
-            page = SettingsSchema.shared.page(k.settings, facts.env(store), ["tab": k.tab, "group": k.group, "query": k.query, "favourites": k.favourites])
+        .onChange(of: Key(settings: store.snapshot.settings, tab: tab, group: group, favourites: favourites, query: query, graphicsView: graphicsView, facts: facts), initial: true) { _, k in
+            var view: [String: Any] = ["tab": k.tab, "group": k.group, "query": k.query, "favourites": k.favourites]
+            if k.graphicsView != "advanced" { view["levels"] = SettingsSchema.shared.levels(k.settings["graphics"]?.string ?? "") }
+            page = SettingsSchema.shared.page(k.settings, facts.env(store), view)
         }
     }
 
     private var rows: some View {
         let named = searching || page.tab == "favourites"
-        let title: LocalizedStringKey = searching ? "Search results" : page.tab == "favourites" ? "Favourite settings" : plainKey(page.groups.first { $0.id == page.group }?.label ?? "")
+        let place = simple ? page.tabs.first { $0.id == page.tab } : page.groups.first { $0.id == page.group }
+        let title: LocalizedStringKey = searching ? "Search results" : page.tab == "favourites" ? "Favourite settings" : plainKey(place?.label ?? "")
         let count = page.rows.filter(\.control).count
-        return Card(title, actions: AnyView(Text(tr("{n} options", ["n": "\(count)"])).font(.inter(12.5)).foregroundStyle(Theme.muted))) {
+        return Card(title, actions: simple ? nil : AnyView(Text(tr("{n} options", ["n": "\(count)"])).font(.inter(12.5)).foregroundStyle(Theme.muted))) {
             if page.rows.isEmpty {
                 EmptyState(icon: searching ? "magnifyingglass" : "star", title: searching ? "No setting matches this search" : "No favourite settings yet", text: searching ? "Try a setting name or its English key." : "Use the star beside a setting to keep it here.")
             }
@@ -54,12 +63,20 @@ struct SettingsPage: View {
                     if named { Text(verbatim: row.path).font(.inter(11.5)).foregroundStyle(Theme.muted) }
                     HStack(spacing: 8) {
                         SettingRow(row: row)
-                        if row.control { star(row) }
+                        if row.control, !simple { star(row) }
                     }
                 }
             }
         }
-        .id("\(page.tab)/\(page.group)/\(searching)")
+        .id("\(page.tab)/\(page.group)/\(searching)/\(simple)")
+    }
+
+    private var advanced: some View {
+        HStack(spacing: 12) {
+            Text("Every single setting, for fine tuning").font(.inter(12.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button { graphicsView = "advanced" } label: { Label("Advanced graphics", systemImage: "slider.horizontal.3") }.buttonStyle(.secondary)
+        }
     }
 
     private func star(_ row: SettingsSchema.Row) -> some View {

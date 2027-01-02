@@ -1252,6 +1252,9 @@ pub(crate) fn streaming(cx: StreamingCx) {
         ((yaw.sin(), yaw.cos()), c.fov_deg)
     }));
     w.update_texture_budget(r, scene, &centers, false);
+    if let Some(c) = cx.view.camera.as_ref() {
+        w.leaves_near(r, scene, c.position, cx.weather.rain.snow_cover());
+    }
     if centers.is_empty() {
         return;
     }

@@ -3,7 +3,7 @@ const groups = {
     ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps min_fps graphics_api sim_thread auto_lighten software_cursor colour_grade colour_saturation colour_contrast tone_mapping'],
     ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures ground_bump led_glow led_mips'],
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
-    ['weather', 'Weather & effects', 'clouds enhanced_sky sun_glow cloud_quality cloud_shadows rain_quality tyre_dust cold_breath driving_motion_blur* vehicle_smoke window_frost window_mist windshield_imperfections windy_trees moving_tree_shadows stars_twinkle detailed_trees road_snow'],
+    ['weather', 'Weather & effects', 'clouds enhanced_sky sun_glow cloud_quality cloud_shadows rain_quality tyre_dust cold_breath driving_motion_blur* vehicle_smoke fireworks window_frost window_mist windshield_imperfections windy_trees moving_tree_shadows stars_twinkle detailed_trees fallen_leaves road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
     ['resources', 'World & memory', '#World_&_memory view_distance force_minimum_loading max_obj_dist min_obj_size object_complexity video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
     ['profiles', 'Profiles', '#Profiles @profiles'],
@@ -45,6 +45,27 @@ const groups = {
     ['support', 'Support & reset', '#Reset #Support @reset @support'],
   ],
 };
+
+/** The short Graphics page, as the game's: settings by their key and the levels (`graphics_levels`)
+ * by `level:<id>`, in three blocks. Everything else is under Advanced graphics. */
+export const SIMPLE_GRAPHICS = [
+  ['Quality and presets', '@preset graphics'],
+  ['Screen and output', 'fullscreen fullscreen_resolution resolution vsync max_fps brightness'],
+  ['Scene detail', 'msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality render_scale level:shadows level:lighting puddles level:textures level:trees level:scenery view_distance level:mirrors'],
+].map(([label, keys]) => ({ label, keys: keys.split(' ') }));
+
+/** The entries of the short page: the schema's own rows, and a row for each level. */
+export function simpleGraphics(tab, rows, levels) {
+  return SIMPLE_GRAPHICS.flatMap(({ label, keys }) => {
+    const group = { id: 'simple', label };
+    const found = keys.flatMap((key) => {
+      if (!key.startsWith('level:')) return rows.filter((entry) => entry.tab === tab && settingToken(entry.row) === key).map((entry) => ({ ...entry, key: 'simple:' + entry.key }));
+      const level = levels.find((l) => 'level:' + l.id === key);
+      return level ? [{ tab, group, row: { type: 'level', ...level }, id: tab.id + ':' + key, key: 'simple:' + key }] : [];
+    });
+    return found.length ? [{ tab, group, row: { type: 'section', title: label }, id: 'section:' + label, key: 'simple:' + label }, ...found] : [];
+  });
+}
 
 const defaults = { graphics: 'quality', driving: 'keyboard', camera: 'view', sound: 'volume', gameplay: 'passengers', general: 'appearance' };
 const customLabels = { profiles: 'Profiles', preset: 'Quality preset', optimise: 'Optimise for my PC', nvidia_dlss_install: 'NVIDIA DLSS runtime (optional)', theme: 'Launcher theme', launcher_layout: 'Launcher layout', launcher_size: 'Launcher size', corner: 'Corner', version: 'Updates', reset: 'Reset', support: 'Support', radio: 'Radio stations' };

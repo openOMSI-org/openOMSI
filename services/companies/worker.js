@@ -3,6 +3,7 @@
 //   POST /v1/companies        {nonce, name, depot, player}  -> {id, company}
 //   POST /v1/companies        {nonce, player, file}        -> the same, from a file of {save}
 //   POST /v1/companies/<id>   {save: true}                 -> {file}, for a director (`sealed` in logic.js)
+//   POST /v1/companies/<id>   {logo: true}                 -> {logo}, the base64 of a PNG or ""
 //   POST /v1/companies/<id>   {}                            -> {company}
 //   POST /v1/companies/<id>   {order: {id, act}}            -> {company}, {closed: true} once the last member has left
 //   POST /v1/companies/<id>   {room: {do, map, ...}}        -> where its members drive together (rooms.js)
@@ -124,6 +125,14 @@ export class Company extends DurableObject {
     return r;
   }
 
+  async logo(by) {
+    return told(() => {
+      const company = this.#read();
+      if (!membersOf(company).has(by)) throw new Refused(403, "You are not a member of this company", true);
+      return { logo: company.logo ?? "" };
+    });
+  }
+
   #self() { return this.ctx.storage.sql.exec("SELECT id, origin FROM self").one(); }
 
   async save(by) {
@@ -157,9 +166,9 @@ export class Company extends DurableObject {
         this.#keep(company);
       }
       const people = (list) => list.map(({ id, name, role }) => ({ id, name, role }));
-      const buses = company.firm.buses.map(({ id, model }) => ({ id, model: model.name, number: company.records?.[id]?.number, plate: company.records?.[id]?.plate }));
+      const buses = company.firm.buses.map(({ id, model }) => ({ id, model: model.name, number: company.records?.[id]?.number, plate: company.records?.[id]?.plate, maker: model.maker, link: model.link, notes: company.records?.[id]?.notes }));
       const duties = company.board.map(({ id, member, shift: { line, from, to } }) => ({ id, member, line, from, to }));
-      return { name: company.name, origin: this.#self().origin, depots: company.firm.depots.map((d) => d.name), notes: company.notes, buses, duties, members: people(company.members), waiting: people(company.waiting) };
+      return { name: company.name, about: company.about, logo: company.logo, origin: this.#self().origin, depots: company.firm.depots.map((d) => d.name), notes: company.notes, buses, duties, members: people(company.members), waiting: people(company.waiting) };
     });
     if (gone) await this.ctx.storage.put("closed", true);
     // (members are not in the file)
@@ -299,6 +308,7 @@ async function company(key, id, body, source, env) {
   if (!by) return { status: 403, body: { error: "You are not a member of this company", gone: true } };
   if (id && body.room) return only(env.COMPANY, id).room(by, body.room);
   if (id && body.save) return only(env.COMPANY, id).save(by);
+  if (id && body.logo) return only(env.COMPANY, id).logo(by);
   let r;
   if (id) {
     if (what === "join") act.name = oneSpelling(act.name);

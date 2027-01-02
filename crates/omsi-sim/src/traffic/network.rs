@@ -520,6 +520,7 @@ impl Network {
                 self.crossings[l][k].joins |= self.becomes_one(l, self.crossings[l][k].other);
             }
         }
+        self.narrows_from(first);
         let walks: usize = self.walks[first..].iter().map(|w| w.len()).sum();
         let mut rings = rings::find_rings(self, first);
         for lanes in by_object.values() {

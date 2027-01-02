@@ -13,7 +13,10 @@ fn metar_solar_sync_is_visible_in_graphics_settings_and_independent_of_weather_s
     for graphics in ["vanilla", "vanilla_plus", "enhanced"] {
         app.settings.graphics = graphics.into();
         let pages = crate::game_lists::menu_pages::options_pages(&app);
-        let graphics = pages.iter().find(|page| page.0 == "Graphics").unwrap();
+        let graphics = pages
+            .iter()
+            .find(|page| page.0 == "Advanced graphics")
+            .unwrap();
         assert!(
             graphics
                 .1
@@ -32,6 +35,34 @@ fn metar_solar_sync_is_visible_in_graphics_settings_and_independent_of_weather_s
         toggle_set(&mut app, "metar_sun_sync", false),
         Some(("metar_sun_sync", "0".into()))
     );
+}
+
+/// The Graphics page is short, in order, and ends with the way to all the single settings.
+#[test]
+fn the_graphics_page_is_short_and_leads_to_the_advanced_one() {
+    let app = crate::assemble_app(
+        <crate::cli::Args as Parser>::parse_from(["openomsi"]),
+        Default::default(),
+    );
+    let pages = crate::game_lists::menu_pages::options_pages(&app);
+    let titles: Vec<_> = pages.iter().map(|page| page.0).collect();
+    let at = titles.iter().position(|t| *t == "Graphics").unwrap();
+    assert_eq!(titles[at + 1], "Advanced graphics");
+    let ids: Vec<_> = pages[at].1.iter().map(|row| row.1.as_str()).collect();
+    let place = |id: &str| ids.iter().position(|i| *i == id).expect(id);
+    let order = [
+        "preset",
+        "sel max_fps",
+        "level shadows",
+        "level textures",
+        "level trees",
+        "level scenery",
+        "level mirrors",
+        "graphics_advanced",
+    ];
+    assert!(order.map(place).is_sorted(), "{ids:?}");
+    assert_eq!(place("graphics_advanced"), ids.len() - 1);
+    assert!(ids.len() <= 30, "{ids:?}");
 }
 
 /// `mouse_hold` changes the cursor's hold and is offered in the driving options (#2863).
@@ -70,6 +101,7 @@ fn the_launchers_traffic_and_touch_settings_are_in_the_game() {
         .collect();
     for action in [
         "rear_door_boarding",
+        "pax_conductor",
         "ai_reaction",
         "ai_honk_factor",
         "nav_size",

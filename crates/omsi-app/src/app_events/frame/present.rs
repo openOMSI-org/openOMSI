@@ -987,7 +987,7 @@ impl App {
         // window on Ahlheim grew by 100 MB a second (5.6 GB after 55 s).
         let __t = Instant::now();
         r.queue.submit(r.take_deferred_commands());
-        let _ = r.device.poll(wgpu::PollType::Poll);
+        let _ = omsi_render::poll_gpu(&r.device, wgpu::PollType::Poll);
         self.perf.profile.add(
             crate::profile_keys::ProfKey::Present,
             __t.elapsed().as_secs_f64(),
@@ -1321,7 +1321,10 @@ impl App {
 fn gpu_ready_by(device: &wgpu::Device, deadline: Instant) -> Option<Instant> {
     let step = std::time::Duration::from_micros(400);
     while Instant::now() < deadline {
-        if device.poll(wgpu::PollType::Poll).ok()?.is_queue_empty() {
+        if omsi_render::poll_gpu(device, wgpu::PollType::Poll)
+            .ok()?
+            .is_queue_empty()
+        {
             let now = Instant::now();
             return (now <= deadline).then_some(now);
         }

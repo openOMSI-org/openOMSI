@@ -13,6 +13,8 @@ const town = () => ({
 test("a name is replaced, a person is put out, and a director is left", () => {
   const named = moderate(town(), { do: "rename" }, "ab12");
   assert.deepEqual([named.name, ...named.firm.depots.map((d) => d.name)], ["Company ab12", "Depot 1", "Depot 2"]);
+  const shown = moderate({ ...town(), about: "Rude", logo: "iVBO", logo_no: 2 }, { do: "rename" }, "ab12");
+  assert.deepEqual([shown.about, shown.logo, shown.logo_no], ["", "", 3]);
   assert.equal(moderate(town(), { do: "rename", member: "dan" }, "ab12").waiting[0].name, "Driver ab12");
   const left = moderate(town(), { do: "remove", member: "ann" }, "ab12");
   assert.deepEqual(left.members.map((m) => [m.id, m.role]), [["bob", "driver"], ["cid", "director"]]);
@@ -36,10 +38,19 @@ test("only who has the secret moderates, and nobody without one", async () => {
   for (const [given, token] of [["Bearer other", "s3cret"], [null, "s3cret"], ["Bearer ", ""], ["Bearer undefined", undefined]]) assert.equal(await may(given, token), false);
 });
 
+test("the name, maker and page of a bus are taken from all of its kind, and stay away", () => {
+  const model = (bus) => ({ bus, name: "Rude", maker: "Rude", link: "https://a.b" });
+  const told = moderate({ ...town(), firm: { ...town().firm, buses: [{ id: "b1", model: model("Vehicles/A/a.bus") }], market: [{ model: model("vehicles/a/A.bus") }, { model: model("c.bus") }] } }, { do: "rename", bus: "b1" }, "ab12");
+  assert.deepEqual([...told.firm.buses, ...told.firm.market].map((x) => x.model.name + x.model.maker + x.model.link), ["Bus", "Bus", "RudeRudehttps://a.b"]);
+  assert.deepEqual(told.unnamed, ["vehicles/a/a.bus"]);
+});
+
 test("a message is taken down by its number alone", () => {
   const told = () => ({ ...town(), notes: [{ id: 3, by: "bob", text: "Rude" }, { id: 4, by: "ann", text: "Hello" }] });
   assert.deepEqual(moderate(told(), { do: "remove", note: 3 }).notes.map((n) => n.id), [4]);
   for (const wrong of [{ note: 5 }, { note: "3" }, { note: 3, member: "bob" }, { note: 3, duty: "d0" }]) assert.throws(() => moderate(told(), { do: "remove", ...wrong }));
   assert.throws(() => moderate(told(), { do: "close", note: 3 }));
+  const bus = { ...town(), records: { b1: { notes: [{ id: 7 }, { id: 8 }] } } };
+  assert.deepEqual(moderate(bus, { do: "remove", note: 7 }).records.b1.notes, [{ id: 8 }], "in a bus's logbook too");
   assert.throws(() => moderate(town(), { do: "remove", note: 3 }));
 });

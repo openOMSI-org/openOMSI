@@ -84,6 +84,13 @@ const VEHICLE_SMOKE: [(&str, &str); 3] = [
     ("off", "Off"),
 ];
 
+const FIREWORKS: [(&str, &str); 4] = [
+    ("auto", "Automatic"),
+    ("all", "All"),
+    ("fewer", "Fewer sparks"),
+    ("off", "Off"),
+];
+
 const AI_INCIDENTS: [(&str, &str); 4] = [
     ("off", "Off"),
     ("low", "Low"),
@@ -98,6 +105,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
         "triple_layout" => TRIPLE_LAYOUTS.to_vec(),
         "vehicle_smoke" => VEHICLE_SMOKE.to_vec(),
+        "fireworks" => FIREWORKS.to_vec(),
         "puddles" => vec![("high", "High"), ("low", "Low"), ("off", "Off")],
         "shadow_distance" => vec![
             ("normal", "Normal"),
