@@ -177,6 +177,7 @@ struct Sidebar: View {
                     MenuRow(title: icons ? "Expand the menu" : "Collapse the menu", icon: icons ? "expand" : "collapse", icons: icons)
                 }
                 .buttonStyle(.padPlain)
+                .accessibilityLabel(Text(icons ? "Expand the menu" : "Collapse the menu"))
                 .padding(.bottom, 6)
             }
             DriverChip(railOnly: icons)
@@ -224,11 +225,14 @@ struct SidebarItem: View {
 
     var body: some View {
         let on = entry.pages.contains(store.page)
+        let count = entry.pages.map(store.count).reduce(0, +)
         Button { store.page = entry.id } label: {
-            MenuRow(title: entry.title, icon: entry.icon, icons: icons, on: on, count: entry.pages.map(store.count).reduce(0, +),
+            MenuRow(title: entry.title, icon: entry.icon, icons: icons, on: on, count: count,
                     alert: entry.pages.contains(.setup) && !store.snapshot.root_ok)
         }
         .buttonStyle(.padPlain)
+        .accessibilityLabel(Text(entry.title))
+        .accessibilityValue(Text(verbatim: count > 0 ? "\(count)" : ""))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -264,8 +268,6 @@ private struct MenuRow: View {
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .help(Text(title))
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(count > 0 ? Text(verbatim: "\(count)") : Text(verbatim: ""))
     }
 
     @ViewBuilder private var waiting: some View {
