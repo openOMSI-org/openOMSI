@@ -272,7 +272,7 @@ impl ScheduleSim {
         let Some(trip) = self.data.trips.iter().find(|x| x.is_named(trip_name)) else {
             return Vec::new();
         };
-        let (steps, _) = self.steps_of(trip_name, &trip_stations(trip));
+        let (steps, track) = self.steps_of(trip_name, &trip_stations(trip));
         let cands: Vec<Option<&Vec<usize>>> = steps
             .iter()
             .map(|st| {
@@ -294,9 +294,28 @@ impl ScheduleSim {
             last = Some(best);
         }
         skip_detours(net, &mut out);
-        out.into_iter()
-            .filter_map(|s| if let Slot::Lane(l) = s { Some(l) } else { None })
-            .collect()
+        let mut served: Vec<bool> = (0..steps.len())
+            .map(|k| {
+                let other = |n: usize| steps.get(n).is_some_and(|s| s.leg != steps[k].leg);
+                other(k + 1) || (k > 0 && other(k - 1))
+            })
+            .collect();
+        for k in trip_station_steps(trip, track, steps.len())
+            .into_iter()
+            .flatten()
+        {
+            served[k] = true;
+        }
+        let (lanes, served): (Vec<usize>, Vec<bool>) = (out.into_iter().zip(served))
+            .filter_map(|(s, at)| {
+                if let Slot::Lane(l) = s {
+                    Some((l, at))
+                } else {
+                    None
+                }
+            })
+            .unzip();
+        without_holes(net, &lanes, &served)
     }
 
     /// `OMSI_CHECK_TRIPS=1`: build the route of every trip on the loaded lanes and say where

@@ -738,6 +738,7 @@ impl World {
             &self.chrono_dirs(),
         );
         self.data.peek().map.closures.mark(&mut map.lanes);
+        map.left_hand = self.global.left_hand_traffic;
         map
     }
 }
@@ -764,6 +765,7 @@ pub fn navigation_map_of(
                 places: HashMap::new(),
                 signs: Vec::new(),
                 names: Vec::new(),
+                left_hand: false,
             };
         }
     };
@@ -1003,6 +1005,7 @@ fn navigation_map_scoped(
         places: positions,
         signs,
         names,
+        left_hand: false,
     }
 }
 
@@ -1058,6 +1061,7 @@ pub struct NavigationMap {
     pub signs: Vec<(DVec3, f64, String)>,
     /// Weaker hints of a street's name: bus stops named after the street they stand in.
     pub names: Vec<(DVec3, String)>,
+    pub left_hand: bool,
 }
 
 /// A sign's text without the codes the sign's script reads off it: Berlin's plates write

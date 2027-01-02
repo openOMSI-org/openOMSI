@@ -4,6 +4,10 @@
 
 use super::*;
 
+/// How many lanes of the route `way_back` looks at.
+const WINDOW: usize = 400;
+const LOOK_EVERY: f32 = 0.3;
+
 /// The first of `stops`, from number `skip` on, that the route passes from lane `from` on: its
 /// number and the route lane.
 fn next_on_route(
@@ -17,6 +21,20 @@ fn next_on_route(
     stops.iter().enumerate().skip(skip).find_map(|(i, st)| {
         stop_on_route(net, lanes, from, st.position, |_, _| true).map(|(k, _)| (i, k))
     })
+}
+
+/// The heading of a bus turned round here, where the road has a lane the other way.
+fn turned_round(net: &Network, f: &NavFrame) -> Option<f64> {
+    let back = (f.heading + 180.0) % 360.0;
+    lanes_near(net, f.bus.truncate(), 14.0)
+        .into_iter()
+        .any(|l| {
+            net.lanes[l].kind == LaneKind::Street
+                && net.lanes[l].nearest_point(f.bus).is_some_and(|(s, d)| {
+                    d < 14.0 && angle_diff(back, net.lanes[l].at(s).1 as f64).abs() < 45.0
+                })
+        })
+        .then_some(back)
 }
 
 /// What a traffic vehicle's scripts tell of it by name, looked up once a vehicle: where its
@@ -61,6 +79,60 @@ impl DrawnCar {
     }
 }
 
+impl Route {
+    /// Still on the way from wherever the bus was to the trip's route, not yet on that.
+    fn led_there(&self) -> bool {
+        !self.joined || (self.left == 0 && self.progress < self.way)
+    }
+
+    /// Where in `original_lanes` the bus is, or where it left them.
+    fn trip_at(&self) -> usize {
+        match self.progress.checked_sub(self.way) {
+            Some(on) => self.join + on,
+            None => self.left,
+        }
+    }
+
+    /// Led back to the trip's route, the bus came onto it by itself somewhere else: on from there.
+    fn take_up_trip(&mut self, net: &Network, f: &NavFrame) -> bool {
+        let near: Vec<(usize, f32)> = lanes_near(net, f.bus.truncate(), 6.0)
+            .into_iter()
+            .filter_map(|l| {
+                let (s, d) = net.lanes[l].nearest_point(f.bus)?;
+                let h = net.lanes[l].at(s).1 as f64;
+                (d < 6.0 && angle_diff(f.heading, h).abs() < 45.0).then_some((l, s))
+            })
+            .collect();
+        let trip = &self.original_lanes;
+        let from = self.left.saturating_sub(3);
+        let here = |k: usize| Some((k, near.iter().find(|n| n.0 == trip[k])?.1));
+        if !(from..trip.len().min(from + 1500)).any(|k| here(k).is_some()) {
+            return false;
+        }
+        let stop = f.stops.first().and_then(|st| {
+            let ahead = &trip[..trip.len().min(from + 1500)];
+            stop_on_route(net, ahead, from, st.position, |_, _| true)
+        });
+        let to = stop.map_or(self.join, |(k, _)| k + 1).min(trip.len());
+        // (a duty may begin well along its trip: what lies before its first stop is not driven)
+        let found = if self.led_there() {
+            (from..to).rev().find_map(here)
+        } else {
+            (from..to).find_map(here)
+        };
+        let Some((k, s)) = found else { return false };
+        self.lanes = trip[k..].to_vec();
+        (self.way, self.join, self.left) = (0, k, k);
+        (self.progress, self.s) = (0, s);
+        self.version += 1;
+        self.path_version += 1;
+        self.on_route = true;
+        self.joined = true;
+        self.off_for = 0.0;
+        true
+    }
+}
+
 impl Navigator {
     /// Where the bus is along the route, and a way back when it left it.
     pub(super) fn follow(&mut self, f: &NavFrame) {
@@ -93,7 +165,9 @@ impl Navigator {
                     path.len(),
                     stop.name.trim()
                 );
+                r.original_lanes = path.clone();
                 r.lanes = path;
+                (r.way, r.join, r.left) = (0, 0, 0);
                 r.progress = 0;
                 r.s = 0.0;
                 r.version += 1;
@@ -103,6 +177,13 @@ impl Navigator {
             return;
         }
         r.note = (r.note - f.dt).max(0.0);
+        r.look_in -= f.dt;
+        if r.progress < r.way && r.look_in <= 0.0 {
+            r.look_in = LOOK_EVERY;
+            if r.take_up_trip(net, f) {
+                return;
+            }
+        }
         // where the next stop is on the route: the way to the route must not skip it
         let stop_at = f
             .stops
@@ -120,13 +201,7 @@ impl Navigator {
         // the nearest route lane near the bus that runs its way, a little back to a lot ahead
         // (before the bus first reached the route: only the stretch up to the next stop)
         let (from, to) = match (r.joined, stop_at) {
-            (false, Some(k)) if r.approach => {
-                (r.progress.saturating_sub(3), (k + 2).min(r.lanes.len()))
-            }
-            (false, Some(k)) => (
-                k.saturating_sub(40).max(r.progress),
-                (k + 2).min(r.lanes.len()),
-            ),
+            (false, Some(k)) => (r.progress.saturating_sub(3), (k + 2).min(r.lanes.len())),
             (true, Some(k)) => (
                 r.progress.saturating_sub(3),
                 (r.progress + 60)
@@ -138,6 +213,10 @@ impl Navigator {
                 (r.progress + 60).min(r.lanes.len()),
             ),
         };
+        // (a route that passes here twice before its first stop: the last time counts)
+        let likely = stop_at
+            .filter(|_| !r.joined && r.way == 0)
+            .unwrap_or(r.progress);
         let mut best: Option<(usize, f32, f64)> = None;
         for k in from..to {
             let Some(l) = net.lanes.get(r.lanes[k]) else {
@@ -157,9 +236,8 @@ impl Navigator {
                 continue;
             }
             // (ahead of where the bus was preferred: a route crossing itself)
-            let score = d
-                + if k < r.progress { 4.0 } else { 0.0 }
-                + (k.saturating_sub(r.progress) as f64) * 0.05;
+            let score =
+                d + if k < r.progress { 4.0 } else { 0.0 } + k.abs_diff(likely) as f64 * 0.05;
             if best.map(|b| score < b.2).unwrap_or(true) {
                 best = Some((k, s, score));
             }
@@ -173,6 +251,15 @@ impl Navigator {
                 r.s = s;
                 r.on_route = true;
                 r.joined = true;
+                r.off_for = 0.0;
+            }
+            // (in a bay, or a few metres past the stop the duty still waits at)
+            None if r.on_route
+                && r.joined
+                && f.stops.first().is_some_and(|st| {
+                    (st.position - f.bus).truncate().length() <= omsi_sim::timetable_run::LEFT_STOP
+                }) =>
+            {
                 r.off_for = 0.0;
             }
             None => {
@@ -190,15 +277,23 @@ impl Navigator {
             return;
         }
         r.retry_in = REROUTE_EVERY;
-        let base = r.progress.min(r.lanes.len() - 1);
+        let trip = &r.original_lanes;
+        if trip.is_empty() {
+            return;
+        }
+        let base = r.trip_at().min(trip.len() - 1);
+        let stop_at = f.stops.first().and_then(|st| {
+            let ahead = &trip[..trip.len().min(base + 1500)];
+            stop_on_route(net, ahead, base, st.position, |_, _| true).map(|(k, _)| k)
+        });
         // targets: the route from where the bus left it up to the next stop (joining it
         // later would skip that stop), or on for 120 lanes when no stop is ahead. The stop
         // after it counts where the next one is not ahead, or only comes later: it was missed,
         // and the route passes it again further on
-        let after = next_on_route(net, &r.lanes, r.progress, &f.stops, 1);
+        let after = next_on_route(net, trip, base, &f.stops, 1);
         let keep = match (stop_at, after) {
             (Some(k), Some((i, j)))
-                if j < k && passes_on_its_side(net, r.lanes[j], f.stops[i].position, 25.0) =>
+                if j < k && passes_on_its_side(net, trip[j], f.stops[i].position, 25.0) =>
             {
                 after
             }
@@ -206,19 +301,15 @@ impl Navigator {
             (None, _) => after,
         };
         let (lo, hi) = match keep {
-            Some((_, k)) => (k.saturating_sub(150).max(base), k + 1),
-            None => (base, (base + 120).min(r.lanes.len())),
+            Some((_, k)) if !r.led_there() => (base, (k + 1).min(base + WINDOW)),
+            Some((_, k)) => ((k + 1).saturating_sub(WINDOW).max(base), k + 1),
+            None => (base, (base + 120).min(trip.len())),
         };
         // (from the depot to the first stop may be a long way; back onto the route is not)
-        let way = way_back(
-            net,
-            f.bus,
-            f.heading,
-            &r.lanes[lo..hi],
-            if r.joined { 6000.0 } else { 30_000.0 },
-        );
+        let max = if r.led_there() { 30_000.0 } else { 6000.0 };
+        let way = way_back(net, f.bus, f.heading, &trip[lo..hi], max);
         if way.is_none() && omsi_cfg::flags::OMSI_DEBUG_NAV.is_set() {
-            let info: Vec<_> = r.lanes[lo..hi]
+            let info: Vec<_> = trip[lo..hi]
                 .iter()
                 .map(|&l| {
                     (
@@ -238,11 +329,10 @@ impl Navigator {
         // the route's own lanes before a stop may be cut off from the road network (the
         // map links nothing into the start of line 31's trip at Maulbeerallee): then a
         // road past the stop running the route's way, else the route just after the stop
-        let max = if r.joined { 6000.0 } else { 30_000.0 };
         let way = way.map(|(p, j)| (p, lo + j)).or_else(|| {
             let k = keep.filter(|k| k.0 == 0)?.1;
             let st = f.stops.first()?;
-            let (_, h) = net.lanes[r.lanes[k]].nearest_point(st.position).map(|(s, _)| net.lanes[r.lanes[k]].at(s))?;
+            let (_, h) = net.lanes[trip[k]].nearest_point(st.position).map(|(s, _)| net.lanes[trip[k]].at(s))?;
             let near: Vec<usize> = lanes_near(net, st.position.truncate(), 40.0)
                 .into_iter()
                 .filter(|&i| {
@@ -257,18 +347,32 @@ impl Navigator {
             Some((path, k + 1))
         })
             .or_else(|| {
+                let back = turned_round(net, f)?;
+                way_back(net, f.bus, back, &trip[lo..hi], max).map(|(p, j)| (p, lo + j))
+            })
+            .or_else(|| {
                 // (the road to a stop may only be missing from the map: the bus is soon on it again)
                 let (i, k) = keep.filter(|_| !r.joined || r.off_for >= SKIP_STOP_AFTER)?;
-                let far = (k + 120).min(r.lanes.len());
-                let next = next_on_route(net, &r.lanes, k + 1, &f.stops, i + 1)
+                let far = (k + 120).min(trip.len());
+                let next = next_on_route(net, trip, k + 1, &f.stops, i + 1)
                     .map_or(far, |n| n.1 + 1);
                 // (a skipped stop is better than no way at all)
                 [(k + 1, next), (base, far)].into_iter().filter(|(lo, hi)| lo < hi).find_map(|(lo, hi)| {
-                    way_back(net, f.bus, f.heading, &r.lanes[lo..hi], max).map(|(p, j)| (p, lo + j))
+                    way_back(net, f.bus, f.heading, &trip[lo..hi], max).map(|(p, j)| (p, lo + j))
                 })
             });
         if let Some((path, join)) = way {
-            let rest = r.lanes[join.min(r.lanes.len())..].to_vec();
+            let join = join.min(trip.len());
+            let rest = &trip[join..];
+            // (still to turn round: nothing new to say)
+            if r.joined
+                && r.progress == 0
+                && r.way == path.len()
+                && r.join == join
+                && r.lanes.starts_with(&path)
+            {
+                return;
+            }
             log::info!(
                 "navigator: {} of {} lanes joins the route {} lanes on{}",
                 if r.joined {
@@ -282,6 +386,7 @@ impl Navigator {
                     .map(|k| format!(" (the next stop is on route lane {k})"))
                     .unwrap_or_default()
             );
+            (r.way, r.join, r.left) = (path.len(), join, base);
             let mut lanes = path;
             lanes.extend(rest);
             // (drawn from where the bus is on its first lane, not from that lane's start)
@@ -299,8 +404,6 @@ impl Navigator {
                 r.note = 4.0;
                 r.on_route = true;
                 r.off_for = 0.0;
-            } else {
-                r.approach = true;
             }
         }
     }

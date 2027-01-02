@@ -312,8 +312,13 @@ struct Route {
     /// The bus has been on the route: before that, the way to it is simply the way to the
     /// next stop (found at once, and no "recalculating").
     joined: bool,
-    /// `lanes` begins with a way to the route (the bus is looked for on it too).
-    approach: bool,
+    /// How many of `lanes` lead (back) to the trip's route, where in `original_lanes` they
+    /// reach it, and up to where in `original_lanes` the bus had driven before them.
+    way: usize,
+    join: usize,
+    left: usize,
+    /// Until the next look whether the bus is on the trip's route again by itself (s).
+    look_in: f32,
 }
 
 /// Roads around a centre, built into vertex buffer 0.
@@ -791,6 +796,7 @@ impl Navigator {
                     .flatten();
                 let mut net = Network {
                     lanes: m.lanes,
+                    left_hand: m.left_hand,
                     ..Default::default()
                 };
                 net.link(1.5);
@@ -830,6 +836,7 @@ impl Navigator {
     pub fn set_map(&mut self, map: omsi_scene::NavigationMap) {
         let mut net = Network {
             lanes: map.lanes,
+            left_hand: map.left_hand,
             ..Default::default()
         };
         net.link(1.5);
@@ -961,10 +968,11 @@ impl Navigator {
             // a partial route grew while the driver was off it: keep the way back
             return;
         }
-        if r.provisional && lanes.is_empty() {
+        if same_trip && r.provisional && lanes.is_empty() {
             return;
         }
         r.provisional = false;
+        (r.way, r.join, r.left) = (0, 0, 0);
         r.lanes = lanes;
         if !same_trip {
             r.progress = 0;
@@ -1481,6 +1489,9 @@ mod tests;
 #[cfg(test)]
 #[path = "destination/tests.rs"]
 mod destination_tests;
+
+#[cfg(test)]
+mod route_audit_tests;
 
 mod stops;
 pub use stops::stop_on_route;

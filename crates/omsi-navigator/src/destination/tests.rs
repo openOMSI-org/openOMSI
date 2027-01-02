@@ -2,7 +2,7 @@ use super::*;
 use crate::destination::{DestinationStatus, EntryMarker, route_to_destination};
 use omsi_sim::traffic::{Lane, LaneBuilder};
 
-const LAWS: TrafficLaws = TrafficLaws {
+pub(super) const LAWS: TrafficLaws = TrafficLaws {
     let_bus_out: false,
     turn_on_red: false,
     all_way_stop: false,

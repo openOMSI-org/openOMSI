@@ -1109,6 +1109,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The navigator keeps to the line's own route**: where the map's timetable names a wrong piece of road, the route
+  no longer has holes and jumps, and stops are looked for on the left where the map drives on the left. Waiting in a
+  bay, or a long way to the first stop, no longer makes it recalculate. After a wrong turn it leads back to the line
+  rather than cut it short, says when to turn round in a dead end, and knows the line again wherever you come back to it.
 - **AI trains wait at the map's railway signals until the track ahead is free**, where the map has signal routes: two
   trains could enter a single track from both ends and stand face to face, with the crossing closed for good (#5839).
 - **AI buses that flash their headlights by day keep their cabin lights off** (#5705).
