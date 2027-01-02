@@ -389,7 +389,8 @@ the game reads them when it starts (many also change at once in a running game, 
 
 - **Simple**, the view you start with, shows the settings most players need, a page for each tab. **Advanced** shows
   all of them, by topic. The choice (`settings_view`) also holds for the game's own **Options**. At the end of
-  each simple page the launcher says how many of its advanced settings are not at their default.
+  each simple page the launcher says how many of its advanced settings are not at their default; not under
+  Graphics, where the presets change many of them.
 - The search box (`Ctrl+F`) searches all settings, their help and their file keys, in both views. In the simple
   view the results that it leaves out are marked *Advanced*, and can be changed right there.
 - Tabs: Graphics, Driving, Camera, Sound, Gameplay, General, AI Lists (not on phones). The

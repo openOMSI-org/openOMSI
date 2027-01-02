@@ -14,8 +14,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   full graphics card ends the wait.
 - **Simple and advanced settings**: the settings now open with the few that most players need, a page for each
   topic, in the launcher and in the game. *Advanced* shows every single one, as before. The search always looks through
-  all of them and marks the advanced ones, and the launcher tells you when you have changed some that the simple view
-  does not show. Your settings stay as they are.
+  all of them and marks the advanced ones, and outside *Graphics* the launcher tells you when you have changed some that the
+  simple view does not show. Your settings stay as they are.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
   screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
   the mirrors, and every option there says in plain words what it does.

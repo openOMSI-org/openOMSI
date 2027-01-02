@@ -161,7 +161,7 @@ export async function run(root) {
     assert(findButton('Load') && findButton('Delete'), 'Profile load/delete controls disappeared');
     findButton('Load').click();
     await sleep(120);
-    const patch = commands.find(([cmd]) => cmd === 'settings_patch')?.[1].patch;
+    const patch = commands.findLast(([cmd]) => cmd === 'settings_patch')?.[1].patch;
     assert(patch?.msaa === 2 && patch.shadows === false && !('fullscreen' in patch), 'Profiles must preserve their allowlist');
     const nameInput = root.querySelector('input[maxlength="40"]');
     nameInput.value = 'Rain drive';

@@ -141,5 +141,5 @@
 .settings-options.simple .settings-help { background: none; }
 .settings-options.simple .settings-entry { padding-block: 9px; }
 .settings-options.simple .settings-entry.structural { padding-top: 18px; }
-@media (max-width: 600px) { .settings-advanced { flex-direction: column; align-items: stretch; } }
+@media (max-width: 600px) { .settings-heading-tools { flex-wrap: wrap; } .settings-search { flex-basis: 100%; } .settings-advanced { flex-direction: column; align-items: stretch; } }
 .settings-entry:has(> .settings-entry-content:empty) { display: none; }

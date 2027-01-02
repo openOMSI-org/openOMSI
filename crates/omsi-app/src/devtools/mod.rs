@@ -32,6 +32,7 @@ use glam::Vec2;
 use winit::keyboard::KeyCode;
 
 use crate::App;
+use crate::game_panels::trip_summary::to_clipboard;
 use omsi_ui::kit::Key;
 
 pub(crate) use place::corner_text;
@@ -497,7 +498,7 @@ impl App {
             Request::CopyMirror(i) => {
                 let block = self.player.as_ref().and_then(|p| panel::mirror_block(p, i));
                 if let (Some(block), Some(d)) = (block, self.devtools.as_mut()) {
-                    let ok = copy_text(&block);
+                    let ok = to_clipboard(&block);
                     log::info!("developer tools: mirror {i}:\n{block}");
                     d.say(if ok {
                         format!("mirror {i}: its [add_camera_reflexion_2] block copied")
@@ -519,7 +520,7 @@ impl App {
     }
 
     fn devtools_copy(&mut self, text: &str) {
-        let said = if copy_text(text) {
+        let said = if to_clipboard(text) {
             "Copied to the clipboard"
         } else {
             log::info!("developer tools:\n{text}");
@@ -645,34 +646,6 @@ impl App {
 pub(crate) fn apply_holds(d: Option<&DevTools>, v: &mut omsi_sim::VehicleInstance) {
     if let Some(d) = d {
         d.apply_holds(v);
-    }
-}
-
-/// Text onto the system's clipboard; false where there is none.
-fn copy_text(text: &str) -> bool {
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    {
-        thread_local! {
-            // (kept alive: on X11 the text is gone when the clipboard is dropped)
-            static CLIPBOARD: std::cell::RefCell<Option<arboard::Clipboard>> = const { std::cell::RefCell::new(None) };
-        }
-        CLIPBOARD.with(|c| {
-            let mut c = c.borrow_mut();
-            if c.is_none() {
-                *c = arboard::Clipboard::new().ok();
-            }
-            c.as_mut()
-                .is_some_and(|cb| cb.set_text(text.to_string()).is_ok())
-        })
-    }
-    #[cfg(target_os = "ios")]
-    {
-        crate::apple::set_clipboard(text)
-    }
-    #[cfg(target_os = "android")]
-    {
-        let _ = text;
-        false
     }
 }
 

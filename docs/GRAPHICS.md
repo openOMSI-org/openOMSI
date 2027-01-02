@@ -548,4 +548,4 @@ Set `ssao_cheap=1` in `settings.cfg` (with `ssao=1`) to use raster AO at one qua
 
 ### Enhanced picture controls
 
-Options → Display and memory → Colour grading offers live colour grade strength (0% disables automatic white balance, colour tint and selective foliage/sky grading), saturation (0–200%), and contrast (50–150%). The tone mapping control selects Default (AgX unless overridden by `OMSI_TONEMAP`), Natural, AgX, or PBR Neutral. Defaults retain the Enhanced picture, and Vanilla and Vanilla+ are unaffected. `OMSI_GRADE=0` still forces the automatic grade off; manual saturation and contrast remain independent.
+In the **Advanced** view, Options → Display and memory → Colour grading offers live colour grade strength (0% disables automatic white balance, colour tint and selective foliage/sky grading), saturation (0–200%), and contrast (50–150%). The tone mapping control selects Default (AgX unless overridden by `OMSI_TONEMAP`), Natural, AgX, or PBR Neutral. Defaults retain the Enhanced picture, and Vanilla and Vanilla+ are unaffected. `OMSI_GRADE=0` still forces the automatic grade off; manual saturation and contrast remain independent.

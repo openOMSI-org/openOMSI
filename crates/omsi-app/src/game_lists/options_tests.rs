@@ -84,6 +84,8 @@ fn the_simple_view_is_short_and_leads_to_the_advanced_one() {
     assert!(order.map(place).is_sorted(), "{ids:?}");
     for (title, id) in [
         ("Camera", "sel driver_character"),
+        ("Display and memory", "triple_screen"),
+        ("Display and memory", "fps"),
         ("Interface", "notes_page"),
         ("Interface", "developer_mode"),
     ] {

@@ -432,7 +432,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "streamer_mode", "Streamer mode", "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host").filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
         switch_row(app, "developer_mode", "Developer mode", "For makers of buses, maps and mods: the game shows its version in the corner of the picture, and the developer tools are in its menu, under Interface"),
-        Some(button("Developer tools", "Open", "", "devtools")).filter(|_| s.hud_look.developer),
+        Some(button("Developer tools", "Open", "", "devtools")).filter(|_| s.hud_look.developer && !app.vr_active()),
     ]
         .into_iter()
         .flatten()

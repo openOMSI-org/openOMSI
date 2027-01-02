@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::settings::Settings;
-use omsi_settings_ui::report::{Section, content_path, shortened};
+use omsi_settings_ui::report::{Section, shortened};
 
 /// "Dev", the version and the commit it was built from.
 pub(crate) fn version_tag() -> String {
@@ -32,6 +32,13 @@ pub(crate) fn corner_text(
     }
 }
 
+/// A file as it is under its content folder, so that no personal path is copied.
+fn content_path(path: &std::path::Path) -> String {
+    let roots = omsi_cfg::content_roots();
+    let roots = roots.iter().map(|r| r.to_string_lossy());
+    omsi_settings_ui::report::content_path(&path.to_string_lossy(), roots)
+}
+
 impl App {
     /// The `--cam` value of the view.
     pub(super) fn cam_text(&self) -> Option<String> {
@@ -50,7 +57,7 @@ impl App {
             out.push(("Map", vec![map.to_string_lossy().into_owned()]));
         }
         if let Some(p) = self.player.as_ref() {
-            let bus = content_path(&p.vehicle.ty.def.path.to_string_lossy());
+            let bus = content_path(&p.vehicle.ty.def.path);
             out.push(("Bus", vec![bus]));
         }
         if let (Some(c), Some(cam)) = (self.camera.as_ref(), self.cam_text()) {
@@ -70,7 +77,7 @@ impl App {
                 out.push((
                     "Object in the middle of the view",
                     vec![
-                        content_path(&o.sco.to_string_lossy()),
+                        content_path(&o.sco),
                         format!("id {id}  {:.0} m", o.pos.distance(c.position)),
                     ],
                 ));
@@ -82,7 +89,7 @@ impl App {
             let textures = textures.iter().map(|t| (t, "texture"));
             let lines = files
                 .chain(textures)
-                .map(|(f, what)| format!("{}  ({what})", content_path(f)));
+                .map(|(f, what)| format!("{}  ({what})", content_path(f.as_ref())));
             out.push(("Missing files", shortened(lines.collect())));
         }
         if let Some(p) = self.player.as_ref() {
@@ -90,7 +97,7 @@ impl App {
             let programs =
                 std::iter::once(&v.ty.program).chain(v.trailers.iter().map(|t| &t.ty.program));
             let errors = programs.flat_map(|p| &p.errors).map(|e| {
-                let file = content_path(&e.file.to_string_lossy());
+                let file = content_path(&e.file);
                 // (the message of a file that cannot be read has its whole path)
                 let message = e.message.replace(&*e.file.to_string_lossy(), &file);
                 format!("{file}:{}  {message}", e.line)

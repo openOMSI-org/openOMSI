@@ -10,16 +10,25 @@ pub type Section = (&'static str, Vec<String>);
 
 const LISTED: usize = 200;
 
-/// A file from its content folder on, so that no personal path is copied.
-pub fn content_path(path: &str) -> String {
+/// A file as it is under the content root it lies in; of any other whole path only the file's
+/// name, as its folders can name a person.
+pub fn content_path(path: &str, roots: impl Iterator<Item = impl AsRef<str>>) -> String {
     let path = path.replace('\\', "/");
-    let parts: Vec<&str> = path.split('/').collect();
-    let folders = ["vehicles", "sceneryobjects", "splines", "maps", "texture"];
-    let from = parts
-        .iter()
-        .position(|p| folders.contains(&p.to_ascii_lowercase().as_str()))
-        .unwrap_or(parts.len() - 1);
-    parts[from..].join("/")
+    let under = |root: &str| {
+        let root = root.replace('\\', "/");
+        let root = root.trim_end_matches('/');
+        let start = path.get(..root.len())?;
+        let rest = path[root.len()..].strip_prefix('/')?;
+        (!root.is_empty() && start.eq_ignore_ascii_case(root)).then_some(rest)
+    };
+    let shortest = roots
+        .filter_map(|root| under(root.as_ref()))
+        .min_by_key(|rest| rest.len());
+    let whole = path.starts_with('/') || path.contains(':');
+    let name = || path.rsplit('/').next().unwrap_or_default();
+    shortest
+        .unwrap_or_else(|| if whole { name() } else { &path })
+        .to_string()
 }
 
 pub fn shortened(mut lines: Vec<String>) -> Vec<String> {
@@ -85,17 +94,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_copied_path_starts_at_the_content_folder() {
+    fn a_copied_path_names_nobody() {
+        let roots = [
+            r"D:\Maps\Anna Meier\OMSI 2",
+            "/home/anna",
+            "/home/anna/vehicles/omsi/",
+        ];
         for (path, shown) in [
             (
-                r"C:\Users\Anna\OMSI 2\Sceneryobjects\Trees\oak.sco",
-                "Sceneryobjects/Trees/oak.sco",
+                r"d:\maps\Anna Meier\OMSI 2\Vehicles\A\a.bus",
+                "Vehicles/A/a.bus",
             ),
-            ("/home/anna/omsi/vehicles/A/a.bus", "vehicles/A/a.bus"),
-            ("/home/anna/other/wall.bmp", "wall.bmp"),
+            (
+                "/home/anna/vehicles/omsi/maps/M/global.cfg",
+                "maps/M/global.cfg",
+            ),
+            (r"D:\Maps\Anna Meier\OMSI 2 old\Vehicles\b.bus", "b.bus"),
+            ("/home/annabel/vehicles/c.bus", "c.bus"),
+            (r"..\texture\wall.bmp", "../texture/wall.bmp"),
             ("wall.bmp", "wall.bmp"),
         ] {
-            assert_eq!(content_path(path), shown);
+            assert_eq!(content_path(path, roots.iter()), shown);
         }
     }
 

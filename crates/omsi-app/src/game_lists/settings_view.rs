@@ -3,7 +3,6 @@
 use super::*;
 use omsi_settings_ui::essential;
 
-const MEMORY: &str = "Display and memory";
 /// Pages that are short already, or only there for those who need them.
 const WHOLE: [&str; 2] = ["Graphics", "VR"];
 
@@ -14,10 +13,11 @@ pub(super) fn simple() -> bool {
 pub(super) fn pages(app: &App, simple: bool) -> Vec<Page> {
     let mut pages = options_pages(app);
     if simple {
-        pages.retain(|p| ![ADVANCED_GRAPHICS, MEMORY].contains(&p.0));
+        pages.retain(|p| p.0 != ADVANCED_GRAPHICS);
         for (_, rows) in pages.iter_mut().filter(|p| !WHOLE.contains(&p.0)) {
             *rows = essential::keep(std::mem::take(rows), HEADING, ADJUST);
         }
+        pages.retain(|p| !p.1.is_empty());
     }
     let (name, desc, id) = if simple {
         let desc = "Every single setting, for fine tuning";
@@ -58,7 +58,7 @@ pub(super) fn found(app: &App, kind: &ListKind) -> Option<Vec<(String, String)>>
 pub(super) fn choose(app: &mut App, kind: &ListKind, view: &str) -> ListKind {
     let title = pages_of(app, kind).and_then(|(pages, tab)| pages.get(tab).map(|p| p.0));
     let title = match title {
-        Some(ADVANCED_GRAPHICS | MEMORY) => "Graphics",
+        Some(ADVANCED_GRAPHICS) => "Graphics",
         title => title.unwrap_or_default(),
     };
     remember_setting("settings_view", view);
