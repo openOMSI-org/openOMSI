@@ -22,6 +22,8 @@ pub enum Step {
 #[derive(Default)]
 pub struct Growth {
     last: VecDeque<u64>,
+    /// It has grown as a leak does.
+    pub climbed: bool,
     traced: Option<u32>,
     reported: u32,
     reported_at: u64,
@@ -34,6 +36,7 @@ impl Growth {
         if self.last.len() > MINUTES + 1 {
             self.last.pop_front();
         }
+        self.climbed |= self.climbs();
         if let Some(n) = &mut self.traced {
             *n += 1;
             if *n < TRACED_FOR {

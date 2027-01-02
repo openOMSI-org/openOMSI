@@ -24,6 +24,17 @@ struct Counts {
 }
 
 impl MemoryWatch {
+    /// Whether to save the drive and to tell the player, each once. `over`: the game is above
+    /// its limit, and `sure`: not only because a big map takes as much.
+    fn alarm(&mut self, over: bool, full: bool, sure: bool) -> (bool, bool) {
+        let tell = over && (full || sure) && !self.told_too_much;
+        // (again with the message: another program may have used up the first time)
+        let save = tell || ((over || full) && !self.saved);
+        self.saved |= save;
+        self.told_too_much |= tell;
+        (save, tell)
+    }
+
     /// The warning when `now` is a step above what was last told.
     fn grown(&mut self, now: Counts) -> Option<String> {
         self.minutes += 1;
@@ -122,13 +133,14 @@ impl App {
         let forced = omsi_cfg::flags::OMSI_HEAP_WATCH.is_set();
         (watch.leaks).minute(game, forced, |text| log::warn!("memory: {text}"));
         let over = crate::memory::ram_limit().is_some_and(|l| game > l);
-        let short = over || crate::memory::nearly_full().is_some();
-        // (each once, and not before there is a drive to save)
+        let full = crate::memory::nearly_full().is_some();
+        let short = over || full;
+        let sure = watch.leaks.climbed() || omsi_cfg::flags::OMSI_RAM_LIMIT.is_set();
+        // (not before there is a drive to save)
         let driving = self.player.is_some();
-        let save = short && driving && !watch.saved;
-        let tell = over && driving && !watch.told_too_much;
-        watch.saved |= save;
-        watch.told_too_much |= tell;
+        let (save, tell) = driving
+            .then(|| watch.alarm(over, full, sure))
+            .unwrap_or_default();
         if save {
             log::warn!(
                 "memory: the game holds {} MB, all that can go is let go",
@@ -205,5 +217,22 @@ mod tests {
             )
         );
         assert_eq!(w.grown(at(1310, 460)), None, "told already");
+    }
+
+    #[test]
+    fn the_player_is_told_when_the_game_is_to_blame_and_the_drive_saved_with_it() {
+        let mut w = MemoryWatch::default();
+        assert_eq!(w.alarm(false, false, true), (false, false));
+        assert_eq!(
+            w.alarm(false, true, false),
+            (true, false),
+            "another program"
+        );
+        assert_eq!(w.alarm(true, false, false), (false, false), "a big map");
+        assert_eq!(w.alarm(true, false, true), (true, true), "and saved again");
+        assert_eq!(w.alarm(true, true, true), (false, false), "each once");
+        let mut w = MemoryWatch::default();
+        assert_eq!(w.alarm(true, false, false), (true, false), "a big map");
+        assert_eq!(w.alarm(true, true, false), (true, true), "no room left");
     }
 }
