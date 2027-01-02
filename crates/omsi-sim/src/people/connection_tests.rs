@@ -218,12 +218,16 @@ fn chance_zero_twenty_and_hundred_respect_draw_and_service() {
 }
 
 #[test]
-fn nobody_changes_to_a_stop_through_the_bus() {
-    let (mut h, mut bus) = super::super::pax_stops::brt_tests::setup("connections-through", None);
+fn people_change_to_a_stop_across_the_road_round_the_rear_of_the_bus() {
+    let (mut h, mut bus) = super::super::pax_stops::brt_tests::setup("connections-round", None);
     h.transfer_percent = 100.0;
+    bus.pos = DVec3::ZERO;
+    bus.heading = 0.0;
+    bus.speed = 0.0;
+    (bus.half, bus.centre) = (DVec2::new(1.25, 5.7), DVec2::ZERO);
     let mut other = bus.clone();
     other.id = BusId::Ai(4);
-    other.pos = DVec3::new(-40.0, 0.0, 0.0);
+    other.pos = DVec3::new(-60.0, 0.0, 0.0);
     other.entry_open.fill(true);
     bus.terminus = Some("Here".into());
     let stop = h.stops.get_mut(&42).unwrap();
@@ -233,27 +237,50 @@ fn nobody_changes_to_a_stop_through_the_bus() {
         ["Elsewhere".into()].into_iter().collect(),
     )];
     stop.buses = vec![(other.id, true)];
-    let mut buses = [bus, other];
-    let ix = buses.iter().enumerate().map(|(i, b)| (b.id, i)).collect();
+    stop.spots.clear();
+    stop.taken.clear();
     let world = FlatWorld::default();
-    let mut changes = |door: DVec3, gather: DVec3, buses: &[BusNow]| {
-        h.people[0].state = State::Pax(Box::new(Pax::new(1.1, 0.5)));
-        h.stops.get_mut(&42).unwrap().gather = gather;
-        h.try_connection(0, door, 0.0, Some(7), buses[0].id, buses, &ix, &world)
+    let trailer = PartFrame {
+        pos: DVec3::new(0.0, -11.5, 0.0),
+        rot: Mat4::IDENTITY,
+        heading: 0.0,
+        offset: Vec3::new(0.0, -11.5, 0.0),
+        joint_y: -5.7,
+        half: DVec2::new(1.25, 5.0),
+        centre: DVec2::ZERO,
     };
-    let front = DVec3::new(1.1, 4.0, 0.0);
-    let rear = DVec3::new(1.1, -4.0, 0.0);
-    let across = DVec3::new(-12.0, 4.0, 0.0);
-    assert!(!changes(front, across, &buses));
-    assert!(!changes(rear, across, &buses));
-    assert!(!changes(rear, DVec3::new(-3.0, 30.0, 0.0), &buses));
-    assert!(changes(front, DVec3::new(3.0, 1.0, 0.0), &buses));
-    assert!(changes(rear, DVec3::new(2.0, 30.0, 0.0), &buses));
-    assert!(changes(front, DVec3::new(-12.0, 60.0, 0.0), &buses));
-    buses[0].heading = 90.0;
-    let side = DVec3::new(4.0, -1.1, 0.0);
-    assert!(!changes(side, DVec3::new(4.0, 12.0, 0.0), &buses));
-    assert!(changes(side, DVec3::new(4.0, -12.0, 0.0), &buses));
+    for trailers in [vec![], vec![trailer]] {
+        let mut bus = bus.clone();
+        bus.trailers = trailers;
+        let buses = [bus, other.clone()];
+        let ix = buses.iter().enumerate().map(|(i, b)| (b.id, i)).collect();
+        for door in [4.0, -1.2, -4.0] {
+            let door = DVec3::new(1.16, door, 0.0);
+            for (x, y) in [(-12.0, -31.0), (-12.0, 2.0), (-8.0, 40.0), (3.0, 30.0)] {
+                let stop = h.stops.get_mut(&42).unwrap();
+                stop.pos = DVec3::new(x, y, 0.0);
+                stop.gather = stop.pos;
+                h.people[0].state = State::Pax(Box::new(Pax::new(1.1, 0.5)));
+                assert!(h.try_connection(0, door, 0.0, Some(7), buses[0].id, &buses, &ix, &world));
+                let mut walked = 0.0;
+                while h.pax(0).unwrap().st == 1 && walked < 120.0 {
+                    h.pax_move(0, 0.05, 50.0, &world, &buses, &ix);
+                    walked += 0.05;
+                    let at = h.pax(0).unwrap().pos;
+                    let inside = |b: &Block| {
+                        let d = at.truncate() - b.center;
+                        d.x.abs() < b.half.x - 0.1 && d.y.abs() < b.half.y
+                    };
+                    assert!(
+                        !buses[0].blocks().iter().any(inside),
+                        "{door} {x} {y}: {at}"
+                    );
+                }
+                assert_eq!(h.pax(0).unwrap().st, 3, "{door} {x} {y}");
+                assert!(x < 0.0 || walked < 60.0, "{door} {x} {y}: {walked}");
+            }
+        }
+    }
 }
 
 #[test]

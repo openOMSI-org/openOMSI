@@ -1,6 +1,7 @@
 //! Passengers, frame by frame (sub_6ffc7c, sub_62a6a0): the movement by state and what
 //! stops them.
 
+use super::pax_task::way_round;
 use super::*;
 
 /// A standing place's floor, lifted onto a pavement up to a step above it; never lowered: the road beside a kerb sank them.
@@ -403,7 +404,11 @@ impl PeopleSim {
         let corner = bn_t
             .filter(|_| p0.clamp && target_bus)
             .and_then(|bn| corner_before_door(&p0, bn));
-        if let Some(at) = corner {
+        let changing = p0.st == 1 && p0.inside.is_none() && p0.transfer_from.is_some();
+        let round = (changing && !target_bus && p0.task == Task::WalkingToBusstop)
+            .then(|| way_round(p0.pos.truncate(), target.truncate(), buses))
+            .flatten();
+        if let Some(at) = corner.or(round) {
             (target.x, target.y) = at.into();
         } else if p0.clamp && target_bus {
             if let Some(bn) = bn_t {
@@ -493,7 +498,7 @@ impl PeopleSim {
                     }
                 }
             }
-            1 if corner.is_none() => {
+            1 if corner.is_none() && round.is_none() => {
                 if dist <= row.map_or(0.7, |_| 0.15) && p0.short {
                     st = 2;
                 } else if dist <= 0.1 {

@@ -1,19 +1,51 @@
 use super::*;
 
-/// Whether the straight way goes through the saloon of a standing bus. A door's point lies
-/// just inside the bus's side, so only its core counts.
-fn through_a_bus(from: DVec3, to: DVec3, buses: &[BusNow]) -> bool {
-    let (from, to) = (from.truncate(), to.truncate());
-    (buses.iter().filter(|b| b.speed.abs() < 1.0))
-        .flat_map(BusNow::blocks)
-        .any(|b| {
-            let (s, c) = b.heading.sin_cos();
-            let right = DVec2::new(c, -s) * b.half.x * 0.5;
-            let fwd = DVec2::new(s, c) * (b.half.y - 0.5);
-            [right + fwd, right - fwd]
-                .iter()
-                .any(|d| segments_cross(from, to, b.center - *d, b.center + *d))
-        })
+/// Where somebody changing to a stop on the other side of a bus beside them goes first: round
+/// its rear.
+pub(in crate::people) fn way_round(from: DVec2, to: DVec2, buses: &[BusNow]) -> Option<DVec2> {
+    let local = |b: &Block, p: DVec2| {
+        let (s, c) = b.heading.sin_cos();
+        let d = p - b.center;
+        DVec2::new(d.x * c - d.y * s, d.x * s + d.y * c)
+    };
+    let blocks = |bus: &BusNow| {
+        let close = (bus.pos.truncate() - from).length_squared() < 30.0 * 30.0;
+        close.then(|| bus.blocks()).unwrap_or_default()
+    };
+    buses.iter().find_map(|bus| {
+        let blocks = blocks(bus);
+        let in_the_way = |b: &&Block| b.near(from, 3.0) && crosses(b, local(b, from), local(b, to));
+        let here = local(blocks.iter().find(in_the_way)?, from);
+        let last = blocks.last()?;
+        let rear = last.half.y + 0.8;
+        let behind = local(last, from).y < 0.3 - rear;
+        let side = if behind { local(last, to).x } else { here.x };
+        let (s, c) = last.heading.sin_cos();
+        let (right, fwd) = (DVec2::new(c, -s), DVec2::new(s, c));
+        Some(last.center + right * (last.half.x + 0.5).copysign(side) - fwd * rear)
+    })
+}
+
+/// Whether the straight way from `p` to `q`, in the frame of `b`, goes through it. (A door's
+/// point lies just inside the bus's side.)
+fn crosses(b: &Block, p: DVec2, q: DVec2) -> bool {
+    let wide = if p.y.abs() < b.half.y {
+        (p.x.abs() - 0.05).clamp(b.half.x * 0.5, b.half.x)
+    } else {
+        b.half.x
+    };
+    let (mut from, mut to) = (0.0f64, 1.0f64);
+    for (p, d, half) in [(p.x, q.x - p.x, wide), (p.y, q.y - p.y, b.half.y + 0.3)] {
+        if d.abs() < 1e-9 {
+            if p.abs() >= half {
+                return false;
+            }
+            continue;
+        }
+        let (a, b) = ((-half - p) / d, (half - p) / d);
+        (from, to) = (from.max(a.min(b)), to.min(a.max(b)));
+    }
+    from < to
 }
 
 impl PeopleSim {
@@ -110,7 +142,7 @@ impl PeopleSim {
                         }
                         choices.push((dest.clone(), line, f64::from(*weight), ready));
                     }
-                    if choices.is_empty() || through_a_bus(at, s.gather, buses) {
+                    if choices.is_empty() {
                         return None;
                     }
                     if !connection_walkable(at, s.gather, |x, y, z| world.walk_height_near(x, y, z))

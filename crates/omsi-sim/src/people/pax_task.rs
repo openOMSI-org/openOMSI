@@ -6,6 +6,7 @@ use super::pax_stops::{away_from_side, away_point, entry_on_platform, scan_roll}
 use super::*;
 
 mod connections;
+pub(super) use connections::way_round;
 
 const SHORT_RIDE_KM: f32 = 3.0;
 
