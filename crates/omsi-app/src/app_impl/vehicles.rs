@@ -819,6 +819,7 @@ pub(crate) fn placement_args(
         situation_odometer_km: None,
         situation_others: Vec::new(),
         dirt: args.dirt.filter(|_| !args.same_bus),
+        road_dirt: None,
         line: None,
         tour: None,
         trip: None,
@@ -854,6 +855,7 @@ mod identity_tests {
         ];
         args.situation_vars = vec![("engine".into(), 1.0)];
         args.situation_odometer_km = Some(1234.0);
+        args.road_dirt = Some(Box::default());
         for bus in ["Vehicles/new.bus", "Vehicles/old.bus"] {
             let placed = placement_args(
                 &args,
@@ -878,6 +880,7 @@ mod identity_tests {
             assert!(placed.situation_strvars.is_empty());
             assert!(placed.situation_vars.is_empty());
             assert_eq!(placed.situation_odometer_km, None);
+            assert_eq!(placed.road_dirt, None);
             assert_eq!(placed.bus.as_deref(), Some(bus));
             assert_eq!(placed.spawn.as_deref(), Some("1,2,90"));
             assert_eq!(placed.paint.as_deref(), Some("new-paint"));

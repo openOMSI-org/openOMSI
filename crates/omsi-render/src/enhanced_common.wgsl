@@ -93,6 +93,7 @@ struct Enhanced {
     // xy its corner, z the cell's side, w the cells a side; two 32-bit masks a cell
     dirt_grid: vec4<f32>,
     dirt_cells: array<vec4<u32>, 128>,
+    dirt_dir: array<vec4<f32>, 64>,
 };
 @group(0) @binding(11) var<uniform> enh: Enhanced;
 @group(0) @binding(13) var s_lin: sampler;
