@@ -3636,6 +3636,7 @@ dependencies = [
  "omsi-content",
  "omsi-geometry",
  "omsi-guard",
+ "omsi-heap",
  "omsi-hud",
  "omsi-input",
  "omsi-lan",
@@ -3845,6 +3846,10 @@ dependencies = [
  "serde_json",
  "windows",
 ]
+
+[[package]]
+name = "omsi-heap"
+version = "0.1.0"
 
 [[package]]
 name = "omsi-htmlengine"
@@ -4398,6 +4403,7 @@ dependencies = [
  "omsi-cfg",
  "omsi-content",
  "omsi-geometry",
+ "omsi-heap",
  "omsi-lan",
  "omsi-map",
  "omsi-model",

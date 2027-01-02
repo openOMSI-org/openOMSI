@@ -1,0 +1,8 @@
+[package]
+name = "omsi-heap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What openOMSI's heap holds, and which code asked for what never comes back"
+
+[dependencies]

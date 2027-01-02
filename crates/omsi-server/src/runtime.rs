@@ -1100,6 +1100,7 @@ fn run(
         omsi_weather::weather_cycle::is_cycle(cfg.weather.as_deref()),
     );
     let mut n = 0_u64;
+    let mut leaks = omsi_heap::Watch::default();
     let mut report = Instant::now();
     loop {
         if console::stop_requested() || max_ticks.is_some_and(|limit| n >= limit) {
@@ -1253,6 +1254,7 @@ fn run(
         n += 1;
         if n % 3600 == 0 {
             report_native_ground_load(&sim, active_keys.len(), &meter, &profiler);
+            crate::memory::minute(&mut leaks);
         }
         if report.elapsed() >= Duration::from_secs(1) {
             let counts = live_world_counts(&sim, simulated, live_cfg.passengers);

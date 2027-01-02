@@ -387,6 +387,7 @@ pub fn run() -> Result<()> {
             log::warn!("caught by the renderer: {info}");
             return;
         }
+        omsi_heap::pause();
         let backtrace = std::backtrace::Backtrace::force_capture();
         log::error!("the game stopped on an error (build {BUILD}): {info}\n{backtrace}");
         omsi_platform::diagnostics::panicked(omsi_platform::diagnostics::panic_report(info, &backtrace));

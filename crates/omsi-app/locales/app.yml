@@ -11478,6 +11478,8 @@ _version: 2
   en: "Minimise window"
 "Maximise or restore window":
   en: "Maximise or restore window"
+"The game is using too much memory. Save and start it again soon.":
+  en: "The game is using too much memory. Save and start it again soon."
 "Conductor mode":
   en: "Conductor mode"
 "Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab":

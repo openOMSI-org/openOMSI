@@ -165,6 +165,15 @@ impl App {
         }
     }
 
+    /// Before the system ends the game for want of memory. (Also what is queued: it may not be
+    /// on the disk yet when that happens.)
+    pub(crate) fn save_while_memory_lasts(&mut self) {
+        self.autosave_last_situation();
+        self.save_career();
+        self.save_session();
+        self.keep_lent_bus();
+    }
+
     pub(crate) fn keep_lent_bus(&mut self) {
         let lent = |id: &&str| omsi_shared_company::game::is_lent(id);
         let Some(id) = self.args.depot.as_deref().filter(lent) else {

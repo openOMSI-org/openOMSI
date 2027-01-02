@@ -5717,6 +5717,7 @@
 "Occasionally spawns a breakdown, accident, or temporary lane closure that blocks a lane until it clears": "สุ่มให้เกิดรถเสีย อุบัติเหตุ หรือการปิดช่องทางชั่วคราวซึ่งจะขวางช่องทางไว้จนกว่าจะเคลียร์เสร็จ"
 "Minimise window": "ย่อหน้าต่าง"
 "Maximise or restore window": "ขยายหรือคืนขนาดหน้าต่าง"
+"The game is using too much memory. Save and start it again soon.": "เกมใช้หน่วยความจำมากเกินไป บันทึกแล้วเริ่มเกมใหม่เร็ว ๆ นี้"
 "Conductor mode": "โหมดกระเป๋ารถเมล์"
 "Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab": "ผู้โดยสารขึ้นได้ทุกประตูที่เปิดอยู่ และกระเป๋ารถเมล์เก็บค่าโดยสารอัตโนมัติภายในห้องโดยสาร โดยไม่ต้องต่อคิวที่ห้องคนขับ"
 "Windshield imperfections": "ตำหนิบนกระจกหน้ารถ"

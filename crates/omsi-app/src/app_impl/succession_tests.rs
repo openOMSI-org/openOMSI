@@ -2,8 +2,12 @@ use super::*;
 use clap::Parser;
 
 /// A client in line for the room, and the code of the session it is in.
-fn heir() -> (App, omsi_net::SessionCode) {
-    let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
+/// Boxed: moved by value, the game nearly fills the 2 MB stack of a test.
+fn heir() -> (Box<App>, omsi_net::SessionCode) {
+    let mut app = Box::new(crate::assemble_app(
+        Args::parse_from(["openomsi"]),
+        Default::default(),
+    ));
     let host = omsi_net::LanSession::host(0, "host", Default::default(), true).unwrap();
     let code = host.code().unwrap();
     let at = std::net::SocketAddr::from(([127, 0, 0, 1], code.port));

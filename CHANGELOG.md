@@ -53,6 +53,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   than the three buttons and shows the gear the bus is really in.
 - **Gentler screen pedals**: a light press does a little less, and the green and red are fainter and follow the
   shape of the pedal.
+- **The game's memory is watched**: once it holds more than three fifths of the computer's RAM it lets go of what it
+  can and saves the drive, and says so when the memory runs out or only grows. When it grows minute after minute,
+  `game.log` names the code that keeps the memory; the dedicated server does the same in its log. The status line
+  shows how much is in use, how much is freed and kept, and how much belongs to the graphics driver and the system.
 - **One program less in the download**: `openomsi-launcher` is gone. Its terminal commands are in
   `openomsi-launcher-app --cli`; start the game with `openomsi` as before.
 - **Less left on the disk**: update downloads that were never installed are deleted once they are out of date, and
