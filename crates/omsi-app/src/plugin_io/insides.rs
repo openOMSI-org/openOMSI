@@ -162,6 +162,7 @@ pub(crate) fn bus_mesh_reset(app: &mut App, i: usize) -> bool {
     r.free_mesh(scene, *old);
     *old = new;
     *data = fresh;
+    p.render.bent.retain(|(m, _)| *m != i);
     true
 }
 

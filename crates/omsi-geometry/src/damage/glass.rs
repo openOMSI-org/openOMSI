@@ -221,8 +221,8 @@ pub(super) fn tempered(pane: &Pane, out: &mut Layers, seed: u32, strength: f32) 
 
 /// What stays in the frame of a tempered pane that fell out: a ragged rim of crumbs, deeper
 /// here and there, the rest open.
-pub fn glass_rim_mesh(pane: &MeshData, seed: u32, point: Vec3) -> MeshData {
-    lay_on_sides(pane, point, |side, out| rim(side, out, seed))
+pub fn glass_rim_mesh(pane: &MeshData, now: Option<&MeshData>, seed: u32, point: Vec3) -> MeshData {
+    lay_on_sides(pane, now, point, |side, out| rim(side, out, seed))
 }
 
 fn rim(pane: &Pane, out: &mut Layers, seed: u32) {

@@ -49,6 +49,8 @@ pub struct DynamicImpact {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VehicleDent {
     pub mesh: usize,
+    /// The mesh is glass all over.
+    pub glass: bool,
     pub dent: Dent,
 }
 
@@ -242,6 +244,13 @@ pub(super) fn impact_zone(point: Vec3, bb: [f32; 6]) -> ImpactZone {
     } else {
         ImpactZone::Centre
     }
+}
+
+/// How far glass that stays whole gives way with the body round it (m).
+const BEND_OF_WHOLE_GLASS: f32 = 0.04;
+
+fn breaks_glass(speed: f32, energy: f32) -> bool {
+    speed >= 4.0 && energy >= 12_000.0
 }
 
 /// The names a keyword may know a mesh by: its `[mesh_ident]`, its file as the model names
@@ -446,7 +455,7 @@ impl VehicleInstance {
             *z = (*z + energy / (400_000.0 * spec.stiffness)).min(1.0);
         }
         self.break_glass_for_impact(point, speed, energy);
-        self.dent_at(point, into, energy, seed);
+        self.dent_at(point, into, speed, energy, seed);
         self.break_lamps(point, energy, seed);
         self.bend_steering(point, energy, seed);
         if spec.scratches {
@@ -462,26 +471,34 @@ impl VehicleInstance {
                 let width = (0.02 + (energy / 50_000.0).sqrt() * 0.03).clamp(0.02, 0.12);
                 let to = point - tangent.normalize() * length;
                 self.scratch_at(point, to, -into, width, seed);
-            } else if energy < 40_000.0 {
-                // a knock with no slide rubs the paint round the spot, 20 to 40 cm, seldom level
-                let across = into.cross(Vec3::Z).normalize_or_zero();
-                let across = if across == Vec3::ZERO {
-                    Vec3::X
+            } else {
+                // a knock with no slide rubs the paint round the spot, 20 to 40 cm, seldom
+                // level; a hard one scrapes it all over the dent
+                let across = into.cross(Vec3::Z).normalize_or(Vec3::X);
+                let up = across.cross(into);
+                let hard = energy >= 40_000.0;
+                let count = if hard {
+                    4 + (energy / 150_000.0).min(5.0) as u32
                 } else {
-                    across
+                    1
                 };
-                let part =
-                    |shift: u32| (seed.wrapping_mul(0x9e37_79b9) >> shift & 0xff) as f32 / 255.0;
-                let tilt = (part(24) - 0.5) * 0.7;
-                let along = across * tilt.cos() + across.cross(into) * tilt.sin();
-                let half = 0.1 + part(16) * 0.1;
-                self.scratch_at(
-                    point - along * half,
-                    point + along * half,
-                    -into,
-                    0.035,
-                    seed,
-                );
+                let spread = self.dent_size(energy).map_or(0.0, |d| d.1 * 0.55);
+                for k in 0..count {
+                    let seed = seed.wrapping_add(k.wrapping_mul(0x6c07_8965));
+                    let bits = seed.wrapping_mul(0x9e37_79b9);
+                    let bits = (bits ^ bits >> 15).wrapping_mul(0x85eb_ca6b);
+                    let part = |shift: u32| (bits >> shift & 0xff) as f32 / 255.0;
+                    let tilt = (part(24) - 0.5) * if hard { 2.0 } else { 0.7 };
+                    let along = across * tilt.cos() + up * tilt.sin();
+                    let half = 0.1 + part(16) * if hard { 0.25 } else { 0.1 };
+                    let aside = across * (part(8) - 0.5) + up * (part(0) - 0.5);
+                    let at = if k == 0 {
+                        point
+                    } else {
+                        point + aside * 2.0 * spread
+                    };
+                    self.scratch_at(at - along * half, at + along * half, -into, 0.035, seed);
+                }
             }
         }
         if let Some(engine) = self.engine_place() {
@@ -491,20 +508,27 @@ impl VehicleInstance {
         }
     }
 
-    /// Dent every mesh the blow reaches, by one field round the blow (see
-    /// `omsi_geometry::damage::dent_offset`).
-    fn dent_at(&mut self, point: Vec3, into: Vec3, energy: f32, seed: u32) {
-        if energy < 3_000.0 {
-            return;
-        }
+    /// How deep a blow pushes the body in and how far round it (m).
+    fn dent_size(&self, energy: f32) -> Option<(f32, f32)> {
         let spec = &self.ty.def.damage;
         let max_depth = spec.max_depth.unwrap_or(0.35);
         let depth = ((energy / 100_000.0).sqrt() * 0.11 / spec.stiffness).min(max_depth);
-        if depth < 0.006 {
-            return;
-        }
         let radius =
             ((0.3 + (energy / 60_000.0).sqrt() * 0.3) / spec.stiffness.sqrt()).clamp(0.25, 1.6);
+        (energy >= 3_000.0 && depth >= 0.006).then_some((depth, radius))
+    }
+
+    /// Dent every mesh the blow reaches, the glass too, by one field round the blow (see
+    /// `omsi_geometry::damage::dent_offset`).
+    fn dent_at(&mut self, point: Vec3, into: Vec3, speed: f32, energy: f32, seed: u32) {
+        let Some((mut depth, radius)) = self.dent_size(energy) else {
+            return;
+        };
+        let mut max_depth = self.ty.def.damage.max_depth.unwrap_or(0.35);
+        if !breaks_glass(speed, energy) {
+            max_depth = max_depth.min(BEND_OF_WHOLE_GLASS);
+            depth = depth.min(max_depth);
+        }
         let cockpit = self.cockpit();
         for i in 0..self.ty.meshes.len() {
             // (an empty mesh has no box; not `mesh_bounds`, which an AI-loaded type - every
@@ -516,7 +540,7 @@ impl VehicleInstance {
                 continue;
             }
             let mesh = &self.ty.meshes[i];
-            if !mesh.skin.is_empty() || is_shadow_mesh(&self.ty, i) || self.is_glass(i) {
+            if !mesh.skin.is_empty() || is_shadow_mesh(&self.ty, i) {
                 continue;
             }
             let names = mesh_names(&self.ty, i);
@@ -529,6 +553,7 @@ impl VehicleInstance {
             let inverse = self.mesh_transforms[i].inverse();
             self.marks.push_back(BodyMark::Dent(VehicleDent {
                 mesh: i,
+                glass: self.is_glass(i),
                 dent: Dent {
                     point: inverse.transform_point3(point),
                     push: inverse.transform_vector3(into).normalize_or_zero(),

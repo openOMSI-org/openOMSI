@@ -381,8 +381,10 @@ With **Realistic damage** on (the default; Options, Simulation), a vehicle that 
 something takes damage where it was hit. Off, vehicles take none, as in OMSI 2. The collision
 scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
 
-- **Dents.** The body crumples round the blow: a rounded hollow, deepest in the middle, with
-  the ripples a buckled panel shows. Every mesh the blow reaches moves by the same amount, so
+- **Dents.** The body crumples round the blow: the middle is pressed in flat, a steep
+  shoulder runs out into a long shallow hollow, and the sheet breaks into flat facets between
+  sharp folds. Large faces are cut into small ones there, so a panel of two triangles
+  crumples too. Every mesh the blow reaches moves by the same amount, the glass included, so
   the seams between panels stay closed. Blows add up, but no panel is pushed in further than
   `[damage_max_depth]`. The player's bus and the AI vehicles are dented alike. The driver's
   place keeps its shape however often the bus crashes: a box round the steering wheel (the
@@ -398,6 +400,9 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   its frame. A side or rear window is tempered: it crumbles into small cubes over the whole
   pane, and most of the time it falls out a moment later: its crumbs lie on the road for about
   two minutes, and a ragged rim stays in the frame.
+  The cracks, the crumbs and the rim follow the bend of the body, and a tempered pane always
+  falls out once its frame is pushed in by more than 8 cm. A blow too light or too slow to
+  break glass bends the body by 4 cm at most.
   openOMSI takes a pane named like a windscreen, or one facing forward at the front, for a
   windscreen, and any other pane for tempered glass. Every window near the blow breaks; the
   partitions inside do not, unless `[damage_glass]` names them. In a

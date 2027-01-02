@@ -930,6 +930,7 @@ impl World {
             interior_lamps: std::cell::Cell::new(None),
             interior_blocks: std::cell::OnceCell::new(),
             own_set: None,
+            ..Default::default()
         }
     }
 

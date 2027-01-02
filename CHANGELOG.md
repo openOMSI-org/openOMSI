@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Bodywork that crumples like sheet metal**: a blow now leaves a pressed-in hollow with sharp folds, on large flat
+  panels too, which hardly bent before. The windows give way with the body: the cracks of a windscreen follow its
+  bend, and a side or rear window always falls out once its frame is badly bent.
 - **Choose how much of the map is loaded before you start**: *Tiles loaded before the start*, under *World & memory*,
   makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
   around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly

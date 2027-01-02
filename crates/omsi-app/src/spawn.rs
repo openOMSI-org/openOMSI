@@ -866,6 +866,7 @@ pub(crate) fn test_player(
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
         own_set: None,
+        ..Default::default()
     };
     new_player(vehicle, render, vec![], bindings, false, &ty)
 }
