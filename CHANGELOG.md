@@ -1110,6 +1110,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - **Passengers upstairs no longer wait for people on the deck below**: on a double-decker, somebody walking upstairs stopped whenever somebody walked underneath.
+- **AI trains wait at the map's railway signals until the track ahead is free**, where the map has signal routes: two
+  trains could enter a single track from both ends and stand face to face, with the crossing closed for good (#5839).
 - **AI buses that flash their headlights by day keep their cabin lights off** (#5705).
 - **Vanilla: buses and cars under street lamps are lit as in OMSI 2**, by the light on the ground where they stand.
   The side turned away from the lamp was nearly black, and tunnel lamps shone through the roof (#5870).
