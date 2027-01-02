@@ -571,3 +571,16 @@ fn the_look_at_the_elements_leaves_their_properties_alone() {
         .unwrap();
     assert_eq!(out(&r), "1abc1abc1abcbac");
 }
+
+#[test]
+fn a_built_in_that_builds_too_long_a_text_or_buffer_is_an_error() {
+    let r = page(
+        "const fails = (f) => { try { f(); return 0; } catch (e) { return e instanceof RangeError ? 1 : 2; } };\
+        document.getElementById('o').textContent = [\
+          fails(() => 'x'.padStart(67108864)), fails(() => 'x'.padEnd(67108864, 'ab')),\
+          fails(() => 'x'.repeat(67108864)), fails(() => new ArrayBuffer(67108864)),\
+          fails(() => new Float64Array(67108864)),\
+          '7'.padStart(3, '0'), '7'.padStart(3), 'ab'.padEnd(5, 'xy'), 'ab'.repeat(2), 'ab'.repeat(), new Uint8Array(1000).length].join('|');",
+    );
+    assert_eq!(out(&r), "1|1|1|1|1|007|  7|abxyx|abab||1000");
+}

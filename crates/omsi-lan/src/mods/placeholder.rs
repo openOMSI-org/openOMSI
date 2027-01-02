@@ -11,14 +11,23 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
+use std::time::Duration;
 
 /// The size of a bus that says none (an older game): a city bus.
 const LENGTH: f32 = 12.0;
 const WIDTH: f32 = 2.5;
 const HEIGHT: f32 = 3.0;
 
-static MADE: Mutex<Option<HashMap<String, Arc<omsi_sim::VehicleType>>>> = Mutex::new(None);
+type Boxes = HashMap<String, Arc<omsi_sim::VehicleType>>;
+
+static MADE: Mutex<Option<Boxes>> = Mutex::new(None);
+
+/// Boxes kept at once, here and on the disk: the buses and lorries there are come in a few
+/// dozen sizes.
+const MOST: usize = 256;
+/// A box of an earlier game goes from the disk after this long, once there are more.
+const KEEP: Duration = Duration::from_secs(86_400);
 
 /// The colours of the boxes (red, green, blue).
 const GREY: [u8; 3] = [118, 124, 132];
@@ -71,10 +80,10 @@ fn coloured(
     {
         return Some(t.clone());
     }
-    let dir = super::sandbox_base()?
-        .with_file_name("placeholders")
-        .join(&key);
-    let bus = match write(&dir, l, w, h, o, colour) {
+    let boxes = super::sandbox_base()?.with_file_name("placeholders");
+    static OLD: Once = Once::new();
+    OLD.call_once(|| remove_old(&boxes, MOST, KEEP));
+    let bus = match write(&boxes.join(&key), l, w, h, o, colour) {
         Ok(b) => b,
         Err(e) => {
             log::warn!("placeholder {key}: {e}");
@@ -88,11 +97,59 @@ fn coloured(
             return None;
         }
     };
-    MADE.lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_or_insert_with(HashMap::new)
-        .insert(key, ty.clone());
+    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    let made = made.get_or_insert_with(HashMap::new);
+    make_place(made, &boxes, MOST);
+    made.insert(key, ty.clone());
     Some(ty)
+}
+
+/// A place for one more box: one that stands for no bus now goes when there are `most`.
+fn make_place(made: &mut Boxes, boxes: &Path, most: usize) {
+    while made.len() >= most {
+        let unused = made.iter().find(|(_, t)| Arc::strong_count(t) == 1);
+        let Some(key) = unused.map(|(k, _)| k.clone()) else {
+            return;
+        };
+        made.remove(&key);
+        remove(&boxes.join(key));
+    }
+}
+
+/// The boxes earlier games left go but for the newest `most`: those older than `age`.
+fn remove_old(boxes: &Path, most: usize, age: Duration) {
+    let Ok(dirs) = std::fs::read_dir(boxes) else {
+        return;
+    };
+    let mut old: Vec<(Duration, PathBuf)> = dirs
+        .flatten()
+        .filter_map(|d| {
+            let bus = d.path().join(FILES[0]);
+            let at = std::fs::metadata(bus).ok()?.modified().ok()?;
+            Some((at.elapsed().unwrap_or_default(), d.path()))
+        })
+        .collect();
+    old.sort();
+    for (_, dir) in old.iter().skip(most).filter(|(unused, _)| *unused > age) {
+        remove(dir);
+    }
+}
+
+/// What `write` makes of a box.
+const FILES: [&str; 4] = [
+    "placeholder.bus",
+    "model/model.cfg",
+    "model/box.x",
+    "model/box.bmp",
+];
+
+/// The files of the box in `dir` removed, and its folders if nothing else is in them.
+fn remove(dir: &Path) {
+    for file in FILES {
+        let _ = std::fs::remove_file(dir.join(file));
+    }
+    let _ = std::fs::remove_dir(dir.join("model"));
+    let _ = std::fs::remove_dir(dir);
 }
 
 /// The placeholder's files in `dir`: its `.bus` (returned), `model/model.cfg`, the box mesh
@@ -209,6 +266,48 @@ mod tests {
             assert_eq!((img.width(), img.height()), (8, 8));
             assert_eq!(img.get_pixel(3, 3).0, colour);
         }
+    }
+
+    #[test]
+    fn so_many_boxes_are_kept_and_only_their_own_files_go() {
+        let boxes =
+            std::env::temp_dir().join(format!("openomsi-placeholders-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&boxes);
+        let mut made = Boxes::new();
+        let make = |made: &mut Boxes, key: &str| {
+            let bus = write(&boxes.join(key), 12.0, 2.5, 3.0, 0.0, GREY).unwrap();
+            let ty = Arc::new(omsi_sim::VehicleType::load(&boxes, &bus).unwrap());
+            make_place(made, &boxes, 2);
+            made.insert(key.into(), ty.clone());
+            ty
+        };
+        let driven = make(&mut made, "driven");
+        make(&mut made, "gone");
+        std::fs::write(boxes.join("gone/a player's own.txt"), "").unwrap();
+        let last = make(&mut made, "last");
+        assert!(made.contains_key("driven") && !made.contains_key("gone"));
+        assert!(boxes.join("driven/model/box.x").exists());
+        assert!(!boxes.join("gone/model").exists() && !boxes.join("gone/placeholder.bus").exists());
+        assert!(boxes.join("gone/a player's own.txt").exists());
+        // all in use: one more all the same
+        make(&mut made, "more");
+        assert_eq!(made.len(), 3);
+        drop((driven, last));
+
+        // those of an earlier game, by their age
+        for (key, hours) in [("driven", 90), ("last", 60), ("more", 30)] {
+            let bus = std::fs::File::options()
+                .write(true)
+                .open(boxes.join(key).join(FILES[0]))
+                .unwrap();
+            let at = std::time::SystemTime::now() - Duration::from_secs(hours * 3600);
+            bus.set_modified(at).unwrap();
+        }
+        remove_old(&boxes, 1, Duration::from_secs(80 * 3600));
+        assert!(!boxes.join("driven").exists() && boxes.join("last").exists());
+        remove_old(&boxes, 1, KEEP);
+        assert!(!boxes.join("last").exists() && boxes.join("more").exists());
+        let _ = std::fs::remove_dir_all(&boxes);
     }
 
     /// Loaded as every bus is (`OMSI_ROOT`, for the game's variable lists): a bus with no

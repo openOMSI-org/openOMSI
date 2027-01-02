@@ -206,6 +206,9 @@ impl App {
                 omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
             }
         }
+        if omsi_platform::diagnostics::outlived_failed_allocation() {
+            omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
+        }
         // (compared in place: the message was copied every frame it stood on the screen)
         if self.service_msg.as_ref().map(|m| &m.0) != self.perf.log_state.last_msg.as_ref() {
             let msg = self.service_msg.as_ref().map(|m| m.0.clone());
@@ -350,8 +353,13 @@ fn ram_status() -> String {
                 .unwrap_or_default()
         );
     }
+    let grantable = crate::memory::grantable_memory()
+        .map(|g| format!(" ({} MB with the page file)", mb(g)))
+        .unwrap_or_default();
     match (game, free) {
-        (Some(g), Some(f)) => format!(", RAM: game {} MB, {} MB free", mb(g), mb(f)),
+        (Some(g), Some(f)) => {
+            format!(", RAM: game {} MB, {} MB free{grantable}", mb(g), mb(f))
+        }
         (None, Some(f)) => format!(", RAM: {} MB free", mb(f)),
         (Some(g), None) => format!(", RAM: game {} MB", mb(g)),
         (None, None) => String::new(),

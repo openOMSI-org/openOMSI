@@ -64,7 +64,7 @@ fn a_change_of_season_leaves_no_hole_in_the_map() {
     let renderer = renderer();
     let mut scene = renderer.new_scene();
     let at = [DVec3::new(150.0, 150.0, 0.0)];
-    let mut streamer = tiles::Streamer::new(world.clone(), &at, 1200.0, false, || ());
+    let mut streamer = tiles::Streamer::new(world.clone(), &at, 1200.0, false, 2, || ());
     let mut run = |streamer: &mut tiles::Streamer, until: usize, whole: bool| {
         let began = Instant::now();
         while streamer.loaded_total < until {
@@ -96,7 +96,7 @@ fn a_tile_whose_loader_never_started_goes_once_out_of_view() {
     let renderer = renderer();
     let mut scene = renderer.new_scene();
     let near = [DVec3::new(150.0, 150.0, 0.0)];
-    let mut streamer = tiles::Streamer::new(world.clone(), &near, 1200.0, false, || ());
+    let mut streamer = tiles::Streamer::new(world.clone(), &near, 1200.0, false, 2, || ());
     let mut run = |at: &[DVec3], done: &dyn Fn(&tiles::Streamer) -> bool| {
         let began = Instant::now();
         while !done(&streamer) {

@@ -23,6 +23,8 @@ pub const STEPS_PER_FRAME: u32 = 4;
 const JUMP: f64 = 10.0;
 const OLDER_STEPS: usize = 5;
 pub const MOST_BEHIND: f32 = OLDER_STEPS as f32 * SIM_DT;
+/// At most this far (s) a car is drawn on past its last step, the way that step took it.
+pub const MOST_AHEAD: f32 = 3.0 * SIM_DT;
 
 /// Add a frame of `frame_dt` seconds to `accum` and take out the whole steps of `dt` it
 /// holds: how many to run now, at most `per_frame`. Steps beyond those wait in `accum` for
@@ -260,7 +262,7 @@ pub struct StepPoses {
 }
 
 fn shown_alpha(frame_alpha: f32, behind: f32) -> f32 {
-    frame_alpha - behind.clamp(0.0, MOST_BEHIND) / SIM_DT
+    frame_alpha - behind.clamp(-MOST_AHEAD, MOST_BEHIND) / SIM_DT
 }
 
 fn shown<'a>(

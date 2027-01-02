@@ -44,6 +44,11 @@ pub struct RoadDirt {
     pub film: f32,
     /// Dust: thin, all over, from dry roads and dry ground.
     pub dust: f32,
+    /// Directional contamination from nearby traffic spray: front (windshield, bumper,
+    /// headlights, mirrors) and each side (panels, windows, doors, mirror).
+    pub front: f32,
+    pub left: f32,
+    pub right: f32,
     /// What the dirt is made of, as shares of what was laid on: slush and road salt (grey,
     /// white where it dries) ...
     pub slush: f32,
@@ -53,6 +58,24 @@ pub struct RoadDirt {
     pub wet: f32,
     /// The snow that clings to the sides, the ends and the glass.
     pub snow: f32,
+}
+
+/// Contamination rates (per second) transferred from nearby traffic during a step.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TrafficDirt {
+    pub front: f32,
+    pub left: f32,
+    pub right: f32,
+    pub dust: f32,
+    pub slush: f32,
+    pub mud: f32,
+    pub wetting: f32,
+}
+
+impl TrafficDirt {
+    pub fn any(&self) -> bool {
+        self.front + self.left + self.right + self.dust > 1e-7
+    }
 }
 
 /// What the vehicle drives through this frame.
@@ -136,6 +159,15 @@ impl RoadDirt {
         s.spray / SPRAY_SECS + s.film / FILM_SECS + s.dust / DUST_SECS
     }
 
+    pub fn settle_rate_with(w: DirtWeather, rate: f32, traffic_front: f32) -> f32 {
+        let extra = if traffic_front.is_finite() {
+            traffic_front.max(0.0)
+        } else {
+            0.0
+        };
+        Self::settle_rate(w, rate) + extra
+    }
+
     /// The road dirt of a body that comes back with OMSI's `Dirt_Norm` of `dirt` (a saved
     /// situation, a depot bus): spread as driving leaves it, so a bus parked dirty comes back
     /// dirty. A new vehicle starts clean.
@@ -155,7 +187,77 @@ impl RoadDirt {
 
     /// Whether nothing is on the body.
     pub fn clean(&self) -> bool {
-        self.spray + self.film + self.dust + self.snow < 1e-3
+        self.spray + self.film + self.dust + self.front + self.left + self.right + self.snow < 1e-3
+    }
+
+    pub fn apply_traffic(&mut self, dt: f32, hit: TrafficDirt) {
+        if !(dt > 0.0) || !hit.any() {
+            return;
+        }
+        let pos = |x: f32| if x.is_finite() { x.max(0.0) } else { 0.0 };
+        let (front, left, right, dust) =
+            (pos(hit.front), pos(hit.left), pos(hit.right), pos(hit.dust));
+        let laid = (front + left + right + dust) * dt;
+        if laid <= 0.0 {
+            return;
+        }
+        let gain = |x: &mut f32, rate: f32| {
+            if rate > 0.0 {
+                *x = (*x + (1.0 - *x) * (1.0 - (-dt * rate).exp())).clamp(0.0, 1.0);
+            }
+        };
+        gain(&mut self.front, front);
+        gain(&mut self.left, left);
+        gain(&mut self.right, right);
+        gain(&mut self.dust, dust);
+        let amount = self.spray + self.film + self.dust + self.front + self.left + self.right;
+        let k = (laid / amount.max(0.05)).clamp(0.0, 1.0);
+        let slush = if hit.slush.is_finite() {
+            hit.slush.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let mud = if hit.mud.is_finite() {
+            hit.mud.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        self.slush = (self.slush + (slush - self.slush) * k).clamp(0.0, 1.0);
+        self.mud = (self.mud + (mud - self.mud) * k).clamp(0.0, 1.0);
+        let wetting = if hit.wetting.is_finite() {
+            hit.wetting.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        if wetting > self.wet {
+            self.wet += (wetting - self.wet) * (1.0 - (-dt / 15.0).exp());
+        }
+    }
+
+    pub fn step_weather_decay(&mut self, dt: f32, w: DirtWeather) {
+        if !(dt > 0.0) {
+            return;
+        }
+        let rain = if w.snow {
+            0.0
+        } else {
+            w.precip.clamp(0.0, 1.0)
+        };
+        if rain > 0.0 {
+            let wash_caked = (-dt * rain / WASH_SPRAY_SECS).exp();
+            self.dust *= (-dt * rain / WASH_DUST_SECS).exp();
+            self.spray *= wash_caked;
+            self.film *= wash_caked;
+            self.front *= wash_caked;
+            self.left *= wash_caked;
+            self.right *= wash_caked;
+        }
+        let wetting = rain;
+        if wetting > self.wet {
+            self.wet += (wetting - self.wet) * (1.0 - (-dt / 20.0).exp());
+        } else {
+            self.wet += (wetting - self.wet) * (1.0 - (-dt / DRY_SECS).exp());
+        }
     }
 
     /// `dt` seconds of driving through `w`.
@@ -205,7 +307,7 @@ impl RoadDirt {
         gain(&mut self.dust, dust, DUST_SECS);
         // what it is made of: the share of each in what is laid on now, mixed into what was
         if laid > 0.0 {
-            let amount = self.spray + self.film + self.dust;
+            let amount = self.spray + self.film + self.dust + self.front + self.left + self.right;
             let k = (laid * dt / amount.max(0.05)).clamp(0.0, 1.0);
             let now_slush = (1.5 * snowy) / (wet_road + 1.5 * snowy + 3.0 * off + dry).max(1e-3);
             let now_mud = (3.0 * off) / (wet_road + 1.5 * snowy + 3.0 * off + dry).max(1e-3);
@@ -220,9 +322,13 @@ impl RoadDirt {
             w.precip.clamp(0.0, 1.0)
         };
         if rain > 0.0 {
+            let wash_caked = (-dt * rain / WASH_SPRAY_SECS).exp();
             self.dust *= (-dt * rain / WASH_DUST_SECS).exp();
-            self.spray *= (-dt * rain / WASH_SPRAY_SECS).exp();
-            self.film *= (-dt * rain / WASH_SPRAY_SECS).exp();
+            self.spray *= wash_caked;
+            self.film *= wash_caked;
+            self.front *= wash_caked;
+            self.left *= wash_caked;
+            self.right *= wash_caked;
         }
         self.step_snow(dt, w);
         // wet while it rains or the wheels spray, drying otherwise
@@ -401,5 +507,54 @@ mod tests {
         );
         assert!(winter.slush > 0.5 && winter.mud < 0.1, "{winter:?}");
         assert!(field.mud > 0.4, "{field:?}");
+    }
+
+    #[test]
+    fn traffic_spray_accumulates_directionally_and_washes() {
+        let mut d = RoadDirt::default();
+        d.apply_traffic(
+            10.0,
+            TrafficDirt {
+                front: 0.02,
+                left: 0.01,
+                slush: 0.9,
+                wetting: 0.8,
+                ..Default::default()
+            },
+        );
+        assert!(!d.clean());
+        assert!(d.front > 0.15 && d.left > 0.08 && d.right == 0.0, "{d:?}");
+        assert!(d.slush > 0.5 && d.wet > 0.3, "{d:?}");
+        let before = (d.front, d.left, d.wet);
+        for _ in 0..120 {
+            d.step_weather_decay(
+                1.0,
+                DirtWeather {
+                    precip: 1.0,
+                    ..Default::default()
+                },
+            );
+        }
+        assert!(d.front < before.0 && d.left < before.1, "{d:?}");
+        assert!(d.wet > before.2, "{d:?}");
+        let dry_w = DirtWeather {
+            kmh: 50.0,
+            ..Default::default()
+        };
+        assert!(RoadDirt::settle_rate_with(dry_w, 1.0, 0.01) > RoadDirt::settle_rate(dry_w, 1.0));
+    }
+
+    #[test]
+    fn dry_traffic_dust_does_not_wet_body() {
+        let mut d = RoadDirt::default();
+        d.apply_traffic(
+            20.0,
+            TrafficDirt {
+                dust: 0.005,
+                wetting: 0.0,
+                ..Default::default()
+            },
+        );
+        assert!(d.dust > 0.05 && d.wet == 0.0 && d.front == 0.0, "{d:?}");
     }
 }

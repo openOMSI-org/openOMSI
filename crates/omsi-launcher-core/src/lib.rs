@@ -2056,6 +2056,8 @@ pub struct TripInfo {
     pub departure: f64,
     pub arrival: f64,
     pub stops: Vec<StopInfo>,
+    /// At how many of them its profile has the bus call (on a depot run it may pass them all).
+    pub calls: usize,
     pub km: f64,
 }
 
@@ -2106,17 +2108,18 @@ impl LineInfo {
 
 /// Which of a trip's `n` stations its profile has the bus pass without calling. None on a trip
 /// that calls at fewer than two (a depot run passes them all): its stations are all it has.
-fn passed_stations(profile: Option<&omsi_timetable::TripProfile>, n: usize) -> Vec<bool> {
+fn passed_stations(profile: Option<&omsi_timetable::TripProfile>, n: usize) -> (Vec<bool>, usize) {
     let mut passed = vec![false; n];
     for &(i, kind) in profile.iter().flat_map(|p| &p.other_stopping) {
         if let Some(p) = usize::try_from(i).ok().and_then(|i| passed.get_mut(i)) {
             *p = kind == 2;
         }
     }
-    if passed.iter().filter(|p| !**p).count() < 2 {
+    let calls = passed.iter().filter(|p| !**p).count();
+    if calls < 2 {
         passed.fill(false);
     }
-    passed
+    (passed, calls)
 }
 
 /// The date the game starts on without `--date` (its clock's default, day 150 of 1989), and
@@ -2332,7 +2335,7 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                 } else {
                     trip.stations.clone()
                 };
-                let passed = passed_stations(profile, stations.len());
+                let (passed, calls) = passed_stations(profile, stations.len());
                 let mut lens = Vec::new();
                 for w in stations.windows(2) {
                     lens.push(link_length.get(&(w[0], w[1])).copied().unwrap_or(500.0));
@@ -2390,6 +2393,7 @@ fn lines_on(map_dir: &Path, date: &str) -> Result<Vec<LineInfo>> {
                     departure,
                     arrival: departure + duration,
                     stops,
+                    calls,
                     km: total / 1000.0,
                 });
             }

@@ -77,6 +77,12 @@ test("nothing is kept of a room that is over or whose host has left", () => {
   assert.equal(go("", "sweep", {}, NOW + OPENING_MS), null);
 });
 
+test("a room's code is a session's, never an address", () => {
+  const go = rooms();
+  for (const code of ["203.0.113.7:27015", "example.org", "https://example.org/x", "[2001:db8::1]:27015"]) assert.throws(() => go("ann", "tell", told("s1", { code })), code);
+  for (const code of ["OPENOMSI-K7M4", "OPENOMSI-K7M4P2", "OMSI-ABCD-EFGH-2345-ABCD-EFGH-2345"]) assert.deepEqual(go("ann", "tell", told("s1", { code })), { known: true });
+});
+
 test("nonsense is refused", () => {
   const go = rooms();
   for (const more of [{ map: 7 }, { map: "" }, { map: "a\nb" }, { map: "x".repeat(201) }, told("s1", { code: "<b>\"" }), told("s;1"), { session: "s1" }]) assert.throws(() => go("ann", "tell", more));

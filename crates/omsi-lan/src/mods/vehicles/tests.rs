@@ -1031,12 +1031,12 @@ fn putting_a_file_together_waits_for_room_in_the_transfers_budget() {
     let all = transfers().hold(TRANSFER_MEMORY).unwrap();
     let t0 = std::time::Instant::now();
     assert_eq!(
-        kept.put_piece_sent(&e, 0, &data),
+        kept.put_piece_sent(&e, 0, &data, None),
         Err(crate::mods::failure::says::BUSY.to_string())
     );
     assert!(t0.elapsed() >= FINISH_WAIT, "{:?}", t0.elapsed());
     assert_eq!(
-        kept.missing_pieces(&e),
+        kept.missing_pieces(&e, None),
         vec![0],
         "the last piece asked for again"
     );
@@ -1047,13 +1047,13 @@ fn putting_a_file_together_waits_for_room_in_the_transfers_budget() {
             std::thread::sleep(std::time::Duration::from_millis(200));
             drop(all);
         });
-        assert_eq!(kept.put_piece_sent(&e, 0, &data), Ok(true));
+        assert_eq!(kept.put_piece_sent(&e, 0, &data, None), Ok(true));
     });
     // (not served before its bus is kept; once it is, the file put together is the one sent)
     assert!(kept.blob(&e.sha256).is_none());
     kept.serve_for_test(&e);
     assert_eq!(kept.blob(&e.sha256).as_deref(), Some(&data[..]));
-    assert!(kept.missing_pieces(&e).is_empty());
+    assert!(kept.missing_pieces(&e, None).is_empty());
     assert_eq!(transfers().held(), 0);
     let _ = std::fs::remove_dir_all(&store);
 }
@@ -1451,6 +1451,7 @@ fn a_local_files_hash_is_remembered_for_the_next_game() {
 }
 
 mod leave;
+mod limits;
 mod same_bus;
 mod served;
 

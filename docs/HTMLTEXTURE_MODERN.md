@@ -185,9 +185,12 @@ These limits protect the game from runaway pages:
 |---|---|
 | Iterations of one loop | About 5 million |
 | Nested function calls | 400 |
+| Text made by `padStart`, `padEnd` or `repeat` | 4 million characters |
+| One `ArrayBuffer` or typed array | 16 MB |
 
 A script that goes past a limit is stopped with an error in the log. The page and its other
-scripts go on, and a `catch` cannot swallow the stop.
+scripts go on, and a `catch` cannot swallow the stop. The last two limits are an ordinary
+`RangeError`, which a `catch` does get.
 
 ## Tips
 

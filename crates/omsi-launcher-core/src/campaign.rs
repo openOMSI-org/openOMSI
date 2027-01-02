@@ -432,6 +432,7 @@ mod tests {
                     passed: false,
                 })
                 .collect(),
+            calls: stops,
             km: 5.0,
         }
     }

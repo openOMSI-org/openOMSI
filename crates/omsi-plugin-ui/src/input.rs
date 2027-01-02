@@ -208,6 +208,21 @@ mod tests {
     }
 
     #[test]
+    fn a_card_is_drawn_anew_on_the_next_map() {
+        let (mut panels, mut ui) = (PluginPanels::default(), UiState::default());
+        panels.enter_scene(1);
+        shown(&mut panels, &mut ui, 1, "card", "{}", Vec2::ZERO);
+        for card in panels.cards.values_mut() {
+            card.tex = Some((1312, 200, 100));
+        }
+        let drawn = |p: &PluginPanels| p.cards.values().filter(|c| c.tex.is_some()).count();
+        panels.enter_scene(1);
+        assert_eq!(drawn(&panels), 1);
+        panels.enter_scene(2);
+        assert_eq!(drawn(&panels), 0);
+    }
+
+    #[test]
     fn a_grabbing_panel_takes_a_click_without_the_mouse() {
         let (mut panels, mut ui) = (
             PluginPanels {
