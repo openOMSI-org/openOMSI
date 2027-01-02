@@ -2,6 +2,7 @@
 //! plugins' panels, the menus and the rest of the HUD.
 
 use super::*;
+use crate::devtools::corner_text;
 
 impl App {
     pub(crate) fn graphics_popup_click(&mut self) {
@@ -935,13 +936,8 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: crate::devtools::corner_text(
-                    &self.settings,
-                    &self.perf,
-                    arrange,
-                    r.upscaler_in_use(s.config.width, s.config.height),
-                )
-                .filter(|_| !covered),
+                fps: corner_text(r, &s.config, &self.settings, &self.perf, arrange)
+                    .filter(|_| !covered),
                 developer: look.developer,
                 perf: (self.settings.perf_overlay_on() && !covered).then_some(&self.perf.overlay),
                 perf_detailed: self.settings.perf_overlay == "detailed",

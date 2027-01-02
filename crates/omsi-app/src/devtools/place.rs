@@ -16,16 +16,19 @@ fn version() -> String {
 
 /// The corner of the picture: the frame rate if it is shown, and the developer mode's label.
 pub(crate) fn corner_text(
+    renderer: &omsi_render::Renderer,
+    size: &wgpu::SurfaceConfiguration,
     settings: &Settings,
     perf: &crate::app::PerfState,
     arrange: bool,
-    upscaler: Option<&str>,
 ) -> Option<String> {
     let developer = settings.hud_look.developer;
     // (the thin glass panel has one line for both)
     let rate = settings.show_fps || arrange || (developer && settings.perf_overlay_on());
-    let rate =
-        rate.then(|| omsi_ui::performance::corner(perf.fps, Some(perf.generated.1), upscaler));
+    let rate = rate.then(|| {
+        let upscaler = renderer.upscaler_in_use(size.width, size.height);
+        omsi_ui::performance::corner(perf.fps, Some(perf.generated.1), upscaler)
+    });
     match (rate, developer.then(version_tag)) {
         (Some(rate), Some(tag)) => Some(format!("{rate} · {tag}")),
         (rate, tag) => rate.or(tag),
