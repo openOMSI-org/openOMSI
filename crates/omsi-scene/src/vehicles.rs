@@ -103,7 +103,7 @@ impl World {
                 .lock()
                 .textures
                 .values()
-                .map(|t| t.0.bytes() as usize)
+                .map(ReadyTexture::bytes)
                 .sum::<usize>()
     }
 
@@ -132,6 +132,7 @@ impl World {
         let mut r = self.vehicle_ready.lock();
         r.meshes.clear();
         r.textures.clear();
+        r.read_for.clear();
     }
 
     /// Whether the set of `vt` in `scheme` is on the GPU.
@@ -151,22 +152,13 @@ impl World {
         let key = (vt.made_of(), scheme);
         if self.vehicle_gpu.lock().contains_key(&key) {
             // uploaded meanwhile (a bus came first): what was read for it can go
-            let dirs_of = vehicle_texture_names(&self.root, vt, scheme);
-            for (name, dirs) in dirs_of {
-                let refs: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
-                if let Some(p) = omsi_texture::find_texture(&name, &refs) {
-                    if self.vehicle_textures.lock().contains_key(&p) {
-                        self.textures.release(&p);
-                        self.vehicle_ready.lock().textures.remove(&p);
-                    }
-                }
-            }
             let made_of = vt.made_of();
             let on_gpu: Vec<MeshKey> = (0..vt.meshes.len())
                 .map(|i| (made_of.clone(), i, vt.meshes[i].stamp))
                 .filter(|k| self.vehicle_meshes.lock().contains_key(k))
                 .collect();
             let mut r = self.vehicle_ready.lock();
+            r.uploaded(&key);
             for k in on_gpu {
                 r.meshes.remove(&k);
             }
@@ -440,7 +432,11 @@ impl World {
         }
         // made on a worker ahead of the set
         let prepared = self.vehicle_ready.lock().textures.remove(&path);
-        if let Some((t, format)) = prepared {
+        let mut read = None;
+        if let Some(ReadyTexture::Read(data)) = &prepared {
+            read = Some((data.clone(), false));
+        }
+        if let Some(ReadyTexture::OnGpu(t, format)) = prepared {
             let id = {
                 let mut gpu = self.gpu.lock();
                 let id = renderer.add_prepared_texture(scene, t);
@@ -462,7 +458,9 @@ impl World {
         // read ahead (compressed) on a worker, or now as quickly as it goes and compressed
         // afterwards (offscreen: compressed at once)
         let fast = self.gpu.lock().fast_loads;
-        let (img, worth) = if fast {
+        let (img, worth) = if let Some(read) = read {
+            read
+        } else if fast {
             self.textures.get_gpu_fast(&path)?
         } else {
             (self.textures.get_gpu_path(&path)?, false)
@@ -541,12 +539,12 @@ impl World {
         }
         let prepared = self.vehicle_ready.lock().textures.remove(&key);
         let id = match prepared {
-            Some((t, _)) => {
+            Some(ReadyTexture::OnGpu(t, _)) => {
                 let mut gpu = self.gpu.lock();
                 let id = renderer.add_prepared_texture(scene, t);
                 gpu.take_texture_slot(renderer, scene, id)
             }
-            None => {
+            _ => {
                 let fast = self.gpu.lock().fast_loads;
                 let data = load_texture_key(&key, !fast)?;
                 self.gpu.lock().add_data(renderer, scene, &data)
@@ -1049,6 +1047,7 @@ impl World {
                 missing_tex
             );
         }
+        self.vehicle_ready.lock().uploaded(&(vt.made_of(), scheme));
         materials.sort_unstable();
         materials.dedup();
         if omsi_cfg::flags::OMSI_PROFILE.is_set() {

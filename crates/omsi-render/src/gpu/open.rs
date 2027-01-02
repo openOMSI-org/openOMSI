@@ -1040,6 +1040,7 @@ impl Renderer {
         let snow = coronas::Precip::snow(&device, &scene.camera_layout, &precip.view, &flakes);
         let rain = coronas::Precip::rain(&device, &scene.camera_layout, &precip.view, &flakes);
         let sky = sky::SkyBase::new(&device, &queue, &scene.camera_layout, !leave_out_enhanced);
+        pipelines::parallel::begin();
         report(1);
         let sky_pipelines = sky.pipeline_base();
         let kit = passes::PassKit {

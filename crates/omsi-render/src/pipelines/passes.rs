@@ -135,6 +135,30 @@ pub(crate) fn take_scene(
         .collect()
 }
 
+/// The dry shading of a set: the one it asks for, else the scene's own, which the studio sets.
+fn dry_look(
+    scene: Option<super::dry::Look>,
+    set: Option<super::dry::Look>,
+    film: bool,
+) -> Option<super::dry::Look> {
+    set.or(scene).filter(|_| !film)
+}
+
+#[test]
+fn the_studio_keeps_its_dry_shading() {
+    use super::dry::Look;
+    assert_eq!(
+        dry_look(Some(Look::Classic), None, false),
+        Some(Look::Classic)
+    );
+    assert_eq!(
+        dry_look(None, Some(Look::Enhanced), false),
+        Some(Look::Enhanced)
+    );
+    assert_eq!(dry_look(None, None, false), None);
+    assert_eq!(dry_look(None, Some(Look::Enhanced), true), None);
+}
+
 /// The slots the studio compiles (`RenderOptions::studio`), as on GL one shader for all the
 /// variants of a slot. It has no terrain.
 fn studio_slot(i: usize) -> bool {
@@ -278,7 +302,7 @@ impl PassKit<'_> {
                 let samples = if film { 1 } else { msaa };
                 let film = film && plain_variants();
                 let mut scene = self.scene.clone();
-                scene.dry = fs.dry.filter(|_| !film);
+                scene.dry = dry_look(scene.dry, fs.dry, film);
                 scene.pipeline_at_for(device, f, fs.scene, samples, slot, surfaces, film)
             }
             Want::Corona => {

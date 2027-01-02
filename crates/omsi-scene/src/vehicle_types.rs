@@ -674,12 +674,68 @@ pub struct VehiclePrefetch {
     pub(super) mesh_pages: bool,
 }
 
+/// A vehicle texture made ready on a worker.
+pub(super) enum ReadyTexture {
+    OnGpu(omsi_render::PreparedTexture, omsi_texture::PixelFormat),
+    /// Only read: the upload puts it on the GPU.
+    Read(Arc<omsi_texture::gpu::TextureData>),
+}
+
+impl ReadyTexture {
+    pub(super) fn bytes(&self) -> usize {
+        match self {
+            ReadyTexture::OnGpu(t, _) => t.bytes() as usize,
+            ReadyTexture::Read(data) => data.cpu_bytes(),
+        }
+    }
+}
+
 /// Vehicle meshes and textures made on a worker, by (bus file, mesh) and by file.
 #[derive(Default)]
 pub(super) struct PreparedVehicles {
     pub(super) meshes: HashMap<MeshKey, omsi_render::PreparedMesh>,
-    pub(super) textures:
-        HashMap<PathBuf, (omsi_render::PreparedTexture, omsi_texture::PixelFormat)>,
+    pub(super) textures: HashMap<PathBuf, ReadyTexture>,
+    /// The textures each set had read.
+    pub(super) read_for: HashMap<VehicleKey, Vec<PathBuf>>,
+}
+
+impl PreparedVehicles {
+    fn put(&mut self, set: &VehicleKey, path: PathBuf, texture: ReadyTexture) {
+        let read = self.read_for.entry(set.clone()).or_default();
+        read.push(path.clone());
+        self.textures.entry(path).or_insert(texture);
+    }
+
+    /// `set` is uploaded: let go of what was read for it and not used (the placeholder of a
+    /// text or script texture).
+    pub(super) fn uploaded(&mut self, set: &VehicleKey) {
+        for path in self.read_for.remove(set).unwrap_or_default() {
+            self.textures.remove(&path);
+        }
+    }
+}
+
+#[test]
+fn an_uploaded_set_keeps_nothing_that_was_read_for_it() {
+    let picture = || {
+        ReadyTexture::Read(Arc::new(omsi_texture::gpu::TextureData {
+            width: 1,
+            height: 1,
+            format: omsi_texture::PixelFormat::Rgba8,
+            levels: vec![vec![0; 4]],
+            has_alpha: false,
+            gpu_mips: false,
+        }))
+    };
+    let sets: [VehicleKey; 2] = [("a.bus".into(), None), ("b.bus".into(), Some(1))];
+    let mut ready = PreparedVehicles::default();
+    ready.put(&sets[0], "display.bmp".into(), picture());
+    ready.put(&sets[1], "body.dds".into(), picture());
+    assert_eq!(ready.textures.values().map(|t| t.bytes()).sum::<usize>(), 8);
+    ready.uploaded(&sets[0]);
+    assert!(ready.textures.keys().eq([Path::new("body.dds")]));
+    ready.uploaded(&sets[1]);
+    assert!(ready.textures.is_empty() && ready.read_for.is_empty());
 }
 
 impl World {
@@ -696,13 +752,20 @@ impl World {
     /// What a placement's reader made, given to the world's for the upload; what the
     /// fleet made meanwhile wins, and the copies are dropped.
     pub fn accept_placement_prefetch(&self, staged: VehiclePrefetch) {
-        let PreparedVehicles { meshes, textures } = std::mem::take(&mut *staged.ready.lock());
+        let PreparedVehicles {
+            meshes,
+            textures,
+            read_for,
+        } = std::mem::take(&mut *staged.ready.lock());
         let mut ready = self.vehicle_ready.lock();
         for (key, value) in meshes {
             ready.meshes.entry(key).or_insert(value);
         }
         for (key, value) in textures {
             ready.textures.entry(key).or_insert(value);
+        }
+        for (set, paths) in read_for {
+            ready.read_for.entry(set).or_default().extend(paths);
         }
     }
 }
@@ -721,9 +784,9 @@ impl VehiclePrefetch {
 
     fn prefetch_on(&self, vt: &omsi_sim::VehicleType, scheme: Option<usize>, wide: bool) {
         // OpenGL has one adapter context; GPU uploads from this worker can time out while
-        // the render thread holds it: the pictures are only read here, the vehicle's upload
-        // takes them from the cache.
+        // the render thread holds it: the pictures are only read here.
         let read_only = omsi_render::gl_backend();
+        let set: VehicleKey = (vt.made_of(), scheme);
         // (a dedicated server draws nothing: its meshes only, see `World::vehicle_texture`)
         let pictures = !omsi_render::no_device(&self.gpu.0);
         let names = if pictures {
@@ -755,18 +818,16 @@ impl VehiclePrefetch {
             let Some(data) = self.textures.get_gpu_path(&path) else {
                 return;
             };
-            if read_only {
-                return;
-            }
+            self.textures.release(&path);
             // on the GPU now, unless the GPU has to make its chain (the upload does that)
-            if let Some(t) = omsi_render::prepare_texture(&self.gpu.0, &self.gpu.1, &data) {
-                self.textures.release(&path);
-                self.ready
-                    .lock()
-                    .textures
-                    .entry(path)
-                    .or_insert((t, data.format));
-            }
+            let made = (!read_only)
+                .then(|| omsi_render::prepare_texture(&self.gpu.0, &self.gpu.1, &data))
+                .flatten();
+            let texture = match made {
+                Some(t) => ReadyTexture::OnGpu(t, data.format),
+                None => ReadyTexture::Read(data),
+            };
+            self.ready.lock().put(&set, path, texture);
         };
         if wide {
             names.par_iter().for_each(texture);
@@ -797,11 +858,8 @@ impl VehiclePrefetch {
                 continue;
             };
             if let Some(t) = omsi_render::prepare_texture(&self.gpu.0, &self.gpu.1, &data) {
-                self.ready
-                    .lock()
-                    .textures
-                    .entry(key)
-                    .or_insert((t, data.format));
+                let texture = ReadyTexture::OnGpu(t, data.format);
+                self.ready.lock().put(&set, key, texture);
             }
         }
         let mut todo = Vec::new();
