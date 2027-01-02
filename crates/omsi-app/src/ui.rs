@@ -861,8 +861,8 @@ impl Ui {
     }
 
     fn draw_dev_tag(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32, tag: &str) {
-        let px = (10.0 * s).round() as u32;
-        let l = self.text.label_op(r, scene, tag, px, [255; 4], 0.55);
+        let px = (8.0 * s).round() as u32;
+        let l = self.text.label_op(r, scene, tag, px, [255; 4], 0.3);
         let (x1, y1) = ((f.width - 6.0 * s).round(), (f.height - 3.0 * s).round());
         scene
             .overlays
