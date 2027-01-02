@@ -1457,6 +1457,20 @@ fn the_chosen_view_distance_is_there_from_the_start() {
     assert_eq!(waits(&s), 49);
     s.shorten_start(Some(0.9));
     assert_eq!(waits(&s), 25, "a nearly full card ends the wait");
+
+    let load = |xs: std::ops::RangeInclusive<i32>| {
+        for key in xs.flat_map(|x| (-3..=3).map(move |y| (x, y))) {
+            world.tile_state.lock().entry(key).or_default();
+        }
+    };
+    load(-3..=0);
+    let mut s = streamer(1200.0, false, 49);
+    s.shorten_start(Some(0.9));
+    assert_eq!(s.initial_progress(), Some((15, 25)), "those loaded count");
+    load(1..=2);
+    let mut s = streamer(1200.0, false, 49);
+    s.shorten_start(Some(0.9));
+    assert_eq!(s.initial_progress(), None, "all there: the drive starts");
 }
 
 #[test]

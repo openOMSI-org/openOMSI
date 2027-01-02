@@ -888,10 +888,9 @@ impl App {
         let centers = start_centers(&self.args, &cam, self.world.as_deref());
         let progress = match self.gfx.streamer.as_mut() {
             Some(streamer) => {
-                streamer.shorten_start(omsi_scene::card_strain(
-                    video_memory_limit(&self.settings),
-                    renderer.gpu_memory(&scene),
-                ));
+                if let Some(w) = self.world.as_deref().filter(|_| self.settings.start_tiles > 0) {
+                    keep_start_within_memory(w, streamer, &renderer, &mut scene, &centers);
+                }
                 streamer.update(
                     &renderer,
                     &mut scene,
@@ -1188,6 +1187,25 @@ impl CamCarry {
             || self.roll.abs() > 0.01
             || self.fov.abs() > 0.01
     }
+}
+
+/// What `streaming` does for the memory in a drive, while the loading screen waits for more tiles.
+fn keep_start_within_memory(
+    w: &World,
+    streamer: &mut tiles::Streamer,
+    renderer: &Renderer,
+    scene: &mut Scene,
+    centers: &[DVec3],
+) {
+    if crate::memory::short_of_memory() {
+        omsi_scene::memory_recovery::hold_card_memory(w, renderer.gpu_memory(scene).total());
+        crate::release_free_memory();
+    }
+    w.update_texture_budget(renderer, scene, centers, false);
+    streamer.shorten_start(omsi_scene::card_strain(
+        w.video_memory_limit_bytes(),
+        renderer.gpu_memory(scene),
+    ));
 }
 
 #[rustfmt::skip]
