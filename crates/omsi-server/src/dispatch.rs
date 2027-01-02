@@ -322,7 +322,12 @@ pub fn clear_away(traffic: &mut TrafficSim, data: &WorldData) -> usize {
         let goes = if at_edge {
             (c.stopped > 8.0 && far > 180.0) || c.stopped > 150.0 || hidden()
         } else if jammed {
-            far > 40.0
+            // (a train out of a ring of waiting trains stands at its signal, in plain view)
+            if c.is_train() && c.light_at.is_some() {
+                hidden()
+            } else {
+                far > 40.0
+            }
         } else {
             (dead_end && c.stopped > 150.0) || (c.stopped > 240.0 && far > 40.0) || hidden()
         };

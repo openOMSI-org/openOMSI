@@ -544,3 +544,21 @@ fn the_server_knows_the_signals_of_the_map() {
     town.run(&mut timetable, &mut t, 0.0);
     assert_eq!(t.signal_routes.count(), 1);
 }
+
+#[test]
+fn a_train_that_gives_up_at_a_signal_goes_once_nobody_sees_it() {
+    let group = "[aigroup_2]\nCars\n\ntrain.zug\t1\n[end]\n";
+    let town = Town::new(LaneKind::Rail, group);
+    let mut timetable = town.timetable(ModeSet::of(TransportMode::Tram));
+    let mut t = town.traffic(4);
+    town.run(&mut timetable, &mut t, 90.0);
+    let c = &mut t.cars[0];
+    assert!(c.is_train() && !c.at_station() && !c.trip_done());
+    (c.stopped, c.light_at) = (300.0, Some(20.0));
+    let back = c.vehicle.position - DVec3::new(0.0, 150.0, 0.0);
+    let data = town.world.snapshot();
+    t.lan_eyes = vec![Viewer::lan_player(back, 0.0)];
+    assert_eq!(crate::dispatch::clear_away(&mut t, &data), 0, "in view");
+    t.lan_eyes = vec![Viewer::lan_player(back, 180.0)];
+    assert_eq!(crate::dispatch::clear_away(&mut t, &data), 1);
+}
