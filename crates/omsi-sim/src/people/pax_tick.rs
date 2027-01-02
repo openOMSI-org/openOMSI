@@ -1,6 +1,7 @@
 //! Passengers, frame by frame (sub_6ffc7c, sub_62a6a0): the movement by state and what
 //! stops them.
 
+use super::pax_task::way_round;
 use super::*;
 
 /// A standing place's floor, lifted onto a pavement up to a step above it; never lowered: the road beside a kerb sank them.
@@ -19,6 +20,13 @@ fn corner_before_door(p: &Pax, bn: &BusNow) -> Option<DVec2> {
     let in_line = (p.clamp_x - bn.centre.x - at.x) * side > 0.3;
     (p.inside.is_none() && past_end && in_line)
         .then(|| DVec2::new(p.clamp_x, bn.centre.y + at.y.signum() * (bn.half.y + 0.5)))
+}
+
+/// The first place on the way of somebody changing to a stop across the road.
+fn round_their_bus(p: &Pax, target: DVec3, buses: &[BusNow]) -> Option<DVec2> {
+    let changing = p.st == 1 && p.inside.is_none() && p.transfer_from.is_some();
+    (changing && p.task == Task::WalkingToBusstop)
+        .then(|| way_round(p.pos.truncate(), target.truncate(), buses))?
 }
 
 impl PeopleSim {
@@ -403,7 +411,8 @@ impl PeopleSim {
         let corner = bn_t
             .filter(|_| p0.clamp && target_bus)
             .and_then(|bn| corner_before_door(&p0, bn));
-        if let Some(at) = corner {
+        let round = round_their_bus(&p0, target, buses).filter(|_| !target_bus);
+        if let Some(at) = corner.or(round) {
             (target.x, target.y) = at.into();
         } else if p0.clamp && target_bus {
             if let Some(bn) = bn_t {
@@ -493,7 +502,7 @@ impl PeopleSim {
                     }
                 }
             }
-            1 if corner.is_none() => {
+            1 if corner.is_none() && round.is_none() => {
                 if dist <= row.map_or(0.7, |_| 0.15) && p0.short {
                     st = 2;
                 } else if dist <= 0.1 {

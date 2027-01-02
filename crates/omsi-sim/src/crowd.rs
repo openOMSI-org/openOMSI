@@ -71,6 +71,18 @@ impl Block {
         (DVec2::new(c, -s), DVec2::new(s, c))
     }
 
+    /// `p` in the box's frame, x to its right and y along its heading; `world` is the way back.
+    pub fn local(&self, p: DVec2) -> DVec2 {
+        let (r, f) = self.axes();
+        let d = p - self.center;
+        DVec2::new(d.dot(r), d.dot(f))
+    }
+
+    pub fn world(&self, p: DVec2) -> DVec2 {
+        let (r, f) = self.axes();
+        self.center + r * p.x + f * p.y
+    }
+
     /// Closest point of the box's outline to `p` and whether `p` lies inside it.
     pub fn closest(&self, p: DVec2) -> (DVec2, bool) {
         let (r, f) = self.axes();

@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The ground beside roads is ready sooner while a map loads and while you drive**: most tiles with many roads take
+  about a third of the time.
 - **Choose how much of the map is loaded before you start**: *Tiles loaded before the start*, under *World & memory*,
   makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
   around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly
@@ -1118,8 +1120,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   their body, or that carry something in front of the bumper (#5708, #5731).
 - **Map tiles with very many bends get their ground cut to the roads like the others**: it gave up there and left the
   ground as saved, over the road in places (#5812).
-- **Passengers changing to another line no longer walk through the bus they got off**: they take a stop they can reach
-  without it, or go on their way (#5895).
+- **Passengers changing to another line no longer walk through the bus they got off**: they go round it, and to a stop
+  across the road behind it (#5895).
 - **An accidental left click while the mouse steers no longer works a switch**: in a moving bus the click is ignored,
   as in OMSI 2. In a standing bus the switches can still be clicked (#5860).
 - **A dedicated server no longer fills its memory when a player asks for its mods**: a picture saved under an
