@@ -29,6 +29,7 @@ mod presets;
 mod shared_entry;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod silent_twin;
+mod xinput_pads;
 #[cfg(test)]
 pub(crate) use identity::find_device_cfg;
 pub(crate) use identity::find_device_cfg_for;
@@ -1012,43 +1013,6 @@ impl Devices {
     }
 
     #[cfg(windows)]
-    fn poll_xinput(
-        &mut self,
-        di_included: &[bool],
-        gilrs_edges: &[(String, usize, bool)],
-        out: &mut Vec<(String, usize, bool)>,
-    ) {
-        if !self.xinput_active() {
-            return;
-        }
-        let refreshed;
-        let di_included = match self.di.as_ref() {
-            Some(d) if d.devices.len() != di_included.len() => {
-                refreshed = self.di_included_flags(d);
-                refreshed.as_slice()
-            }
-            _ => di_included,
-        };
-        let di_ref = self.di.as_ref();
-        let wgi_pads: Vec<(String, [usize; 14])> = self
-            .gilrs
-            .as_ref()
-            .into_iter()
-            .flat_map(|g| g.gamepads())
-            .filter(|(_, pad)| {
-                gilrs_is_wgi_gamepad(pad)
-                    && !di_ref.is_some_and(|d| di_slice_matches_pad(&d.devices, di_included, pad))
-            })
-            .map(|(_, pad)| (pad.name().to_string(), wgi_button_indices(&pad)))
-            .collect();
-        let refs: Vec<(&str, [usize; 14])> =
-            wgi_pads.iter().map(|(n, idx)| (n.as_str(), *idx)).collect();
-        for (_, name, edges) in self.xinput.poll(&refs) {
-            push_xinput_edges(gilrs_edges, &name, edges, out, &mut self.pad_buttons);
-        }
-    }
-
-    #[cfg(windows)]
     fn has_system_gamepad(&self, included_di: &[&crate::dinput::Device]) -> bool {
         self.gilrs.as_ref().is_some_and(|g| {
             g.gamepads()
@@ -1107,26 +1071,6 @@ fn xinput_axes(pad: &gilrs::Gamepad<'_>, state: &crate::xinput::GamepadState) ->
     let mut slots = di_slots(&raw);
     gamepad_triggers(&mut slots, lt, rt);
     slots
-}
-
-#[cfg_attr(not(windows), allow(dead_code))]
-fn push_xinput_edges(
-    gilrs_edges: &[(String, usize, bool)],
-    name: &str,
-    edges: impl IntoIterator<Item = (gilrs::Button, usize, bool)>,
-    out: &mut Vec<(String, usize, bool)>,
-    pad_buttons: &mut Vec<(String, Option<String>, gilrs::Button, Option<usize>, bool)>,
-) {
-    for (btn, n, down) in edges {
-        if gilrs_edges
-            .iter()
-            .any(|(gn, bn, gd)| gn == name && *bn == n && *gd == down)
-        {
-            continue;
-        }
-        out.push((name.to_string(), n, down));
-        pad_buttons.push((name.to_string(), None, btn, Some(n), down));
-    }
 }
 
 #[cfg(windows)]

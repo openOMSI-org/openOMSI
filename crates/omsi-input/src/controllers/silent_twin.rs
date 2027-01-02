@@ -16,7 +16,7 @@ impl SilentTwins {
     }
 
     pub(super) fn is_used(&self, guid: impl Fn() -> String) -> bool {
-        !self.presses.is_empty() && {
+        !self.system_heard && !self.presses.is_empty() && {
             let guid = guid();
             (self.presses.iter()).any(|(g, n)| *n >= PRESSES && *g == guid)
         }
@@ -36,7 +36,8 @@ impl SilentTwins {
         if down && !self.system_heard && *n < PRESSES {
             *n += 1;
         }
-        *n >= PRESSES
+        // (a button held as the system's entry woke up is still let go)
+        *n >= PRESSES && (!down || !self.system_heard)
     }
 }
 
@@ -57,6 +58,17 @@ mod tests {
         assert!(!t.is_used(|| "pad".into()));
         assert!(press(&mut t, "pad"), "the third press counts");
         assert!(t.is_used(|| "pad".into()) && !t.is_used(|| "other".into()));
+    }
+
+    #[test]
+    fn a_pad_goes_back_to_the_system_entry_once_that_one_speaks() {
+        let mut t = SilentTwins::default();
+        press(&mut t, "pad");
+        press(&mut t, "pad");
+        assert!(t.button("pad", true));
+        t.hear_system();
+        assert!(t.button("pad", false), "the button held is let go");
+        assert!(!t.button("pad", true) && !t.is_used(|| "pad".into()));
     }
 
     #[test]
