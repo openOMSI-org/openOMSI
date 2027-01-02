@@ -98,7 +98,7 @@ pub(crate) const DEPTH_LIMIT: u32 = 48;
 /// the host.
 pub(crate) const MAX_TEXT: usize = 4 << 20;
 pub(crate) const BUILD_LIMIT: usize = 256 << 20;
-pub(crate) const COPY_LIMIT: u64 = 8 << 30;
+pub(crate) const COPY_LIMIT: u64 = 3 << 30;
 /// Bytes a text may take for each of its own once it is split into class names or styles.
 pub(crate) const PARTS_COST: usize = 32;
 

@@ -33,7 +33,7 @@ pub(crate) struct Interp {
     pub(crate) built: usize,
     /// Bytes of the texts they have copied meanwhile.
     pub(crate) copied: u64,
-    /// The page holds too much: its scripts rest until the game starts it again.
+    /// The page holds or copies too much: its scripts rest until the game starts it again.
     pub(crate) full: bool,
     /// Listeners by (element, event name): `onclick = f` and `addEventListener("click", f)`.
     pub(crate) handlers: HashMap<(usize, String), Vec<Val>>,
@@ -280,7 +280,8 @@ impl Interp {
         if s.len() > MAX_TEXT {
             Err("text too long".into())
         } else if self.copied > COPY_LIMIT {
-            Err("script copied too much".into())
+            self.full = true;
+            Err("script copied too much, the page rests".into())
         } else {
             Ok(())
         }
@@ -475,23 +476,27 @@ impl Interp {
             }
             Expr::Assign(op, target, rhs) => {
                 let mut v = self.eval(rhs, env)?;
-                let mut before = 0;
-                if op != "=" {
-                    let old = self.eval(target, env)?;
-                    before = text_len(&old);
-                    v = self.binary(&op[..1], old, v);
-                    self.charge_copy(&v)?;
-                }
                 match target.as_ref() {
                     Expr::Ident(n) => {
+                        if op != "=" {
+                            let old = self.eval(target, env)?;
+                            v = self.binary(&op[..1], old, v);
+                            self.charge_copy(&v)?;
+                        }
                         let old = self.assign_var(env, n, v.clone());
                         self.charge_growth(old.as_ref().map_or(0, text_len), &v)?;
                     }
                     Expr::Member(o, k) => {
-                        self.charge_growth(before, &v)?;
                         let ov = self.eval(o, env)?;
-                        let kv = self.eval(k, env)?;
-                        self.set_prop(&ov, &to_str(&kv), v.clone())?;
+                        let key = to_str(&self.eval(k, env)?);
+                        if op != "=" {
+                            let old = self.get_prop(&ov, &key);
+                            self.charge_copy(&old)?;
+                            v = self.binary(&op[..1], old, v);
+                            self.charge_copy(&v)?;
+                        }
+                        self.charge_growth(kept_len(&ov, &key), &v)?;
+                        self.set_prop(&ov, &key, v.clone())?;
                     }
                     _ => return Err("invalid assignment".into()),
                 }

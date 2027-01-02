@@ -165,6 +165,19 @@ pub(crate) fn text_len(v: &Val) -> usize {
     }
 }
 
+/// Length of the text in this place of an object or list.
+pub(crate) fn kept_len(o: &Val, key: &str) -> usize {
+    match o {
+        Val::Obj(m) => m.lock().unwrap().get(key).map_or(0, text_len),
+        Val::Arr(a) => key
+            .parse::<usize>()
+            .ok()
+            .and_then(|i| a.lock().unwrap().get(i).map(text_len))
+            .unwrap_or(0),
+        _ => 0,
+    }
+}
+
 /// The entries as one text, which ends soon after `MAX_TEXT`. A list may hold itself.
 pub(crate) fn join_list(a: &ArrRef, sep: &str, depth: u32, out: &mut String) {
     let entry = |i: usize| a.lock().unwrap().get(i).cloned();

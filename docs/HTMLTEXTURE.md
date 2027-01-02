@@ -490,9 +490,9 @@ Not available: `Date` (use `omsi.time`), `JSON`, `fetch` and any network access,
   active timers are ignored.
 - A single script run may execute about 400,000 steps, and nesting (function calls, elements) is
   capped at 48 levels. An endless loop is cut off.
-- One text may have 4 MB, and one call may store 256 MB of texts, lists and elements and copy 8 GB. A script that
-  goes past this is stopped with an error in the log. A page that holds more than 128 MB rests until
-  it is started again.
+- One text may have 4 MB, and one call may store 256 MB of texts, lists and elements. A script that
+  goes past this is stopped with an error in the log. A page that holds more than 128 MB, or copies
+  more than 3 GB in one call, rests until it is started again.
 
 ### Redrawing
 
