@@ -499,6 +499,9 @@ pub struct RenderOptions {
     pub light: bool,
     /// Drawn in a window: what it can start without is made on a thread. Set by `open_on`.
     pub in_window: bool,
+    /// Enhanced in a window: the drive begins in dry weather, whose shading is made first
+    /// (`Renderer::ready_for_weather`).
+    pub starts_dry: bool,
     pub max_scene: Option<(u32, u32)>,
     pub detailed_trees: bool,
     /// Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, options.cfg `[sunglow]`;
@@ -548,6 +551,7 @@ impl Default for RenderOptions {
             rt_gi: false,
             street_light: None,
             in_window: false,
+            starts_dry: false,
             light_shadows: 1,
             cloud_shadows: false,
             light_glow: false,
@@ -729,6 +733,16 @@ impl Renderer {
         self.reflection_pass.as_ref()?.get(&self.device)
     }
 
+    /// False while the first picture would lack the rain or the snow (`RenderOptions::starts_dry`).
+    pub fn ready_for_weather(&self, dry: bool) -> bool {
+        match (&self.dry_shading, &self.hdr_pass) {
+            (Some(d), Some(p)) if !dry && p.weather == pipelines::dry::Weather::Dry => {
+                d.ask_every_weather(&self.device, p)
+            }
+            _ => true,
+        }
+    }
+
     fn main_pass(&self, f: &passes::FrameCtx) -> &PassPipelines {
         if f.enhanced && f.eye_color {
             return self
@@ -740,7 +754,9 @@ impl Renderer {
         let full = if f.reflection_frame {
             self.reflections().unwrap()
         } else if f.enhanced {
-            self.hdr_pass.as_ref().unwrap()
+            let made = self.hdr_pass.as_ref().unwrap();
+            let every = self.dry_shading.as_ref().and_then(|d| d.every_weather());
+            every.unwrap_or(made)
         } else {
             &self.pass
         };
@@ -755,6 +771,9 @@ impl Renderer {
         let snowy = pipelines::dry::snowy_frame(f.lighting, f.enhanced);
         if let Some((d, look)) = self.dry_shading.as_ref().zip(snowy) {
             return d.get_snowy(&self.device, full, look).unwrap_or(full);
+        }
+        if f.enhanced && f.dry.is_none() {
+            self.ready_for_weather(false);
         }
         self.dry_shading
             .as_ref()

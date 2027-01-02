@@ -214,6 +214,27 @@ pub(crate) fn load_weather_run(
     (load_chosen_weather(args), None)
 }
 
+/// Nothing falls, no road is wet and no snow lies.
+pub(crate) fn is_dry(w: &omsi_content::weather::Weather, wetness: f32) -> bool {
+    precip_of(w).1 <= 0.0 && wetness <= 0.0 && initial_wetness(w) <= 0.0 && w.snow_cover() <= 0.0
+}
+
+/// Whether the drive is known to begin in dry weather, before it is loaded.
+pub(crate) fn starts_dry(args: &Args) -> bool {
+    let chosen = args.weather.as_deref();
+    let unknown = crate::weather_tomorrow::selected(chosen)
+        || crate::weather_cycle::is_cycle(chosen)
+        || chosen.is_some_and(|w| w.to_ascii_lowercase().starts_with("metar:"));
+    if unknown {
+        return false;
+    }
+    // (the model's weather depends on the map's place, which `World::open` sets too late for it)
+    if let Some(dir) = omsi_cfg::resolve_path(&args.root, &args.map).parent() {
+        omsi_sim::daylight::set_place(omsi_scene::sun_place(dir));
+    }
+    is_dry(&load_weather_run(args).0, 0.0)
+}
+
 /// A chosen weather: a hand-set one, a METAR report, an `.owt` file.
 fn load_chosen_weather(args: &Args) -> omsi_content::weather::Weather {
     let rel = args
