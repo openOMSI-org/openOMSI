@@ -184,6 +184,7 @@ impl TrafficSim {
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
         self.stats_before();
         self.cars.iter_mut().for_each(|c| c.tail = body_tail(c));
+        self.step_signal_routes();
         self.find_joiners();
         self.step_incidents();
         self.update_lane_closures();
@@ -1093,12 +1094,13 @@ impl TrafficSim {
         };
         // (an emergency vehicle crosses against it on the movement kept for it)
         let light = self.emergency_light(i, &way, light);
-        // a train also stops before a block another train is in
-        let light = match (light, self.block_stop(i)) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        };
-        self.cars[i].light_hold = light.is_some();
+        // a train also stops before a block another train is in, and at the map's signals
+        let light = [light, self.block_stop(i), self.signal_stop(i)]
+            .into_iter()
+            .flatten()
+            .reduce(f32::min);
+        let jammed = self.signal_routes.jammed(self.cars[i].id, self.time);
+        self.cars[i].light_hold = light.is_some() && !jammed;
         let player_at_light = light.zip(lead).is_some_and(|(at, (l, who))| {
             who == Some(usize::MAX) && at - self.cars[i].state.front - l.gap < PLAYER_AT_LIGHT
         });
@@ -1525,11 +1527,13 @@ impl TrafficSim {
         // inst+0x870 > 200); taken off after a minute, the cars waiting at a side road's
         // line for a gap in a busy main road were taken away one after the other (their
         // giving way flickers off for a step as the gap is weighed again), Grundorf.
-        // (a train waits at a loop or a signal as long as it must: never taken off)
+        // (a train waits at a loop or a signal as long as it must: taken off only when it
+        // waits there for good)
         let bus = car.is_bus();
+        let waits = car.is_rail() && !self.signal_routes.jammed(car.id, self.time);
         if !car.gone
             && !kept
-            && !car.is_rail()
+            && !waits
             && gives_up(stood, bus, car.trip_done(), in_line, car.light_hold)
         {
             car.gone = true;
