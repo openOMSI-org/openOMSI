@@ -572,10 +572,12 @@ struct DestinationSign: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Group {
-                if let icon { Image(systemName: icon).font(.system(size: 17, weight: .bold)) } else { Text(number ?? "").font(.inter(20, .heavy).monospacedDigit()) }
+            if icon != nil || number?.isEmpty == false {
+                Group {
+                    if let icon { Image(systemName: icon).font(.system(size: 17, weight: .bold)) } else { Text(number ?? "").font(.inter(20, .heavy).monospacedDigit()) }
+                }
+                .frame(minWidth: 34, alignment: .leading)
             }
-            .frame(minWidth: 34, alignment: .leading)
             Text(to.uppercased()).font(.inter(13, .semibold)).tracking(0.3).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(Theme.signText)

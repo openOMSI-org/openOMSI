@@ -203,6 +203,32 @@ fn configure_surface(
     Ok(())
 }
 
+/// How many frames that cannot be shown (`Acquired::Validation`) lie between two tries to set the
+/// window's picture up again.
+pub const SET_UP_AGAIN_EVERY: u32 = 15;
+
+/// For a window that is showing already. Android refuses the first try when it let the old swap
+/// chain go itself; the refusal drops that one (#5890). Other errors go to the device's handler.
+fn configure_again(
+    surface: &wgpu::Surface<'_>,
+    device: &wgpu::Device,
+    config: &wgpu::SurfaceConfiguration,
+) {
+    let configure = || {
+        let refusal = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        surface.configure(device, config);
+        pollster::block_on(refusal.pop()).map_or(Ok(()), Err)
+    };
+    if let Err(e) = tried_twice(configure) {
+        let e = crate::gpu::gpu_error_text(&e);
+        log::warn!("the window's picture could not be set up again: {e}");
+    }
+}
+
+fn tried_twice<E>(mut f: impl FnMut() -> Result<(), E>) -> Result<(), E> {
+    f().or_else(|_| f())
+}
+
 impl<'w> SurfaceState<'w> {
     pub fn new(
         instance: &wgpu::Instance,
@@ -356,7 +382,7 @@ impl<'w> SurfaceState<'w> {
         };
         if self.config.usage != usage {
             self.config.usage = usage;
-            self.surface.configure(&renderer.device, &self.config);
+            configure_again(&self.surface, &renderer.device, &self.config);
         }
     }
 
@@ -524,7 +550,7 @@ impl<'w> SurfaceState<'w> {
         }
         match self.own.as_mut() {
             Some(own) => own.resize(&renderer.device, (self.config.width, self.config.height)),
-            None => self.surface.configure(&renderer.device, &self.config),
+            None => configure_again(&self.surface, &renderer.device, &self.config),
         }
     }
 
@@ -534,7 +560,7 @@ impl<'w> SurfaceState<'w> {
         self.config.height = height.max(1);
         match self.own.as_mut() {
             Some(own) => own.resize(device, (self.config.width, self.config.height)),
-            None => self.surface.configure(device, &self.config),
+            None => configure_again(&self.surface, device, &self.config),
         }
     }
 
@@ -551,7 +577,7 @@ impl<'w> SurfaceState<'w> {
         }
         // (two frames in flight: see `new_with`)
         self.config.desired_maximum_frame_latency = 2;
-        self.surface.configure(&renderer.device, &self.config);
+        configure_again(&self.surface, &renderer.device, &self.config);
     }
 }
 
@@ -624,5 +650,30 @@ pub fn switch_frame_generation(
             log::error!("the window's surface could not be made again: {e:#}");
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_refused_once_is_set_up_by_the_second_try() {
+        let mut tries = 0;
+        let mut refused = |times: usize| {
+            tries = 0;
+            let result = tried_twice(|| {
+                tries += 1;
+                if tries <= times {
+                    Err("Native window is in use")
+                } else {
+                    Ok(())
+                }
+            });
+            (result.is_ok(), tries)
+        };
+        assert_eq!(refused(0), (true, 1));
+        assert_eq!(refused(1), (true, 2));
+        assert_eq!(refused(2), (false, 2));
     }
 }

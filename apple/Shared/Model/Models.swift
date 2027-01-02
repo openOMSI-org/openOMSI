@@ -225,6 +225,8 @@ struct TripInfo: Decodable, Identifiable, Hashable {
     var departure: Double
     var arrival: Double
     var stops: [StopInfo]
+    /// At how many of them the bus calls.
+    var calls: Int?
     var km: Double
     var id: Int { index }
     var served: [StopInfo] { stops.filter { $0.passed != true } }

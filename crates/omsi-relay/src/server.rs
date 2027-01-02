@@ -21,6 +21,12 @@ const STREAM_IDLE: Duration = Duration::from_secs(300);
 const CHALLENGE: &[u8] = b"RELAY|";
 const CHALLENGE_LEN: usize = 38;
 const IP_UDP: usize = 28;
+/// A session is taken back at most this often; its host asks again every second.
+const RESUME_EVERY: Duration = Duration::from_millis(500);
+/// Connections to the stream port that one source may have open before they say whose they are.
+const UNKNOWN_PER_SOURCE: usize = 64;
+/// How many times what one source may hold all sources of an IPv6 /56 may hold together.
+const SOURCES_PER_HOME: usize = 2;
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -117,6 +123,7 @@ struct Peers {
 struct Control {
     checker: Checker,
     turn: u32,
+    asked: Instant,
     /// The answer to its HELLO, for when it was lost.
     opened: Vec<u8>,
 }
@@ -131,7 +138,7 @@ struct Session {
     peers: Mutex<Peers>,
     waiting: Mutex<HashMap<u64, oneshot::Sender<TcpStream>>>,
     streams: Arc<Semaphore>,
-    sources: Mutex<HashMap<IpAddr, usize>>,
+    sources: Held,
     game: Mutex<Bucket>,
     files: Mutex<Bucket>,
     bytes: AtomicU64,
@@ -161,6 +168,24 @@ fn source(a: SocketAddr) -> IpAddr {
         IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() & (!0u128 << 64)).into(),
         v4 => v4,
     }
+}
+
+/// What an IPv6 customer often has, 256 sources; an IPv4 address is itself.
+fn home(source: IpAddr) -> IpAddr {
+    match source {
+        IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() & (!0u128 << 72)).into(),
+        v4 => v4,
+    }
+}
+
+/// Whether `from` may hold no more beside what the sources `held` hold.
+fn holds_enough(held: impl Iterator<Item = IpAddr>, from: IpAddr, most: usize) -> bool {
+    let (mut own, mut near) = (0, 0);
+    for a in held {
+        own += usize::from(a == from);
+        near += usize::from(home(a) == home(from));
+    }
+    own >= most || near >= most * SOURCES_PER_HOME
 }
 
 fn unix() -> u64 {
@@ -208,6 +233,7 @@ fn control(h: &Hello, g: &Grant) -> Option<Control> {
     Some(Control {
         checker: Checker::new(auth::control_key(&g.key, &h.nonce, &h.public, &public)),
         turn: h.resume.map_or(0, |r| r.turn),
+        asked: Instant::now(),
         opened: opened.write(),
     })
 }
@@ -436,6 +462,10 @@ impl Relay {
             let mut c = lock(&s.control);
             if let Some(r) = resume {
                 if r.turn > c.turn {
+                    if c.asked.elapsed() < RESUME_EVERY {
+                        return;
+                    }
+                    c.asked = Instant::now();
                     let Some(new) = control(&h, &s.grant) else {
                         return;
                     };
@@ -449,11 +479,12 @@ impl Relay {
             return;
         }
         let owner = source(from);
-        let held = lock(&self.sessions)
-            .values()
-            .filter(|s| s.owner == owner)
-            .count();
-        if held >= self.cfg.sessions_per_source {
+        let enough = holds_enough(
+            lock(&self.sessions).values().map(|s| s.owner),
+            owner,
+            self.cfg.sessions_per_source,
+        );
+        if enough {
             return refuse(2);
         }
         if resume.is_none() && self.used.load(Relaxed) > self.cfg.monthly / 10 * 9 {
@@ -559,9 +590,9 @@ impl Relay {
                         (id, false)
                     }
                     None => {
-                        let from_there =
-                            p.ids.keys().filter(|a| source(**a) == source(from)).count();
-                        if p.list.len() >= self.cfg.peers || from_there >= self.cfg.peers_per_source
+                        let here = p.ids.keys().map(|a| source(*a));
+                        if p.list.len() >= self.cfg.peers
+                            || holds_enough(here, source(from), self.cfg.peers_per_source)
                         {
                             continue;
                         }
@@ -666,9 +697,13 @@ impl Relay {
 
     async fn stream_loop(self: Arc<Self>, tcp: TcpListener) -> io::Result<()> {
         let places = Arc::new(Semaphore::new(512));
+        let sources = Held::default();
         loop {
-            let Ok((mut c, _)) = tcp.accept().await else {
+            let Ok((mut c, from)) = tcp.accept().await else {
                 sleep(Duration::from_millis(100)).await;
+                continue;
+            };
+            let Some(from) = SourcePlace::take(&sources, source(from), UNKNOWN_PER_SOURCE) else {
                 continue;
             };
             let Ok(place) = places.clone().try_acquire_owned() else {
@@ -676,7 +711,7 @@ impl Relay {
             };
             let me = self.clone();
             tokio::spawn(async move {
-                let _place = place;
+                let _places = (place, from);
                 let mut b = [0u8; 36];
                 if !matches!(
                     timeout(Duration::from_secs(5), c.read_exact(&mut b)).await,
@@ -811,9 +846,10 @@ impl Relay {
         let Some(_place) = StreamPlace::take(&s, from, self.cfg.streams_per_source) else {
             return answer(c, "503 Service Unavailable", "text/plain", "busy\n").await;
         };
+        let rest = passed_on(&head[end..], forwarded);
         tokio::select! {
             _ = s.alive.acquire() => {}
-            () = self.web(&s, c, page, &head[end..]) => {}
+            () = self.web(&s, c, page, &rest) => {}
         }
     }
 
@@ -873,40 +909,79 @@ impl Relay {
     }
 }
 
-/// One of a session's places for a stream, and one of its source's.
-struct StreamPlace {
-    s: Arc<Session>,
-    from: IpAddr,
-    _place: OwnedSemaphorePermit,
+/// A web request's `rest` after its first line, as the host gets it: who asks is what our proxy
+/// said, not what the client wrote.
+fn passed_on(rest: &[u8], from: Option<IpAddr>) -> Vec<u8> {
+    const SAYS_WHO: [&str; 4] = [
+        "x-forwarded-for",
+        "x-real-ip",
+        "forwarded",
+        "cf-connecting-ip",
+    ];
+    let end = rest.windows(4).position(|w| w == b"\r\n\r\n").unwrap_or(0);
+    let from = from.map_or("unknown".into(), |ip| ip.to_string());
+    let mut out = format!("\r\nX-Forwarded-For: {from}\r\n").into_bytes();
+    for line in rest[..end].split(|b| *b == b'\n').skip(1) {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        let name = line.split(|b| *b == b':').next().unwrap_or_default();
+        let name = String::from_utf8_lossy(name).trim().to_ascii_lowercase();
+        if !SAYS_WHO.contains(&name.as_str()) {
+            out.extend_from_slice(line);
+            out.extend_from_slice(b"\r\n");
+        }
+    }
+    out.extend_from_slice(&rest[(end + 2).min(rest.len())..]);
+    out
 }
 
-impl StreamPlace {
-    fn take(s: &Arc<Session>, from: IpAddr, most: usize) -> Option<StreamPlace> {
-        let place = s.streams.clone().try_acquire_owned().ok()?;
-        let mut all = lock(&s.sources);
-        let n = all.entry(from).or_default();
-        if *n >= most {
+type Held = Arc<Mutex<HashMap<IpAddr, usize>>>;
+
+/// One of the places a source may hold.
+struct SourcePlace {
+    all: Held,
+    from: IpAddr,
+}
+
+impl SourcePlace {
+    fn take(all: &Held, from: IpAddr, most: usize) -> Option<SourcePlace> {
+        let mut held = lock(all);
+        let each = held.iter().flat_map(|(a, n)| std::iter::repeat_n(*a, *n));
+        if holds_enough(each, from, most) {
             return None;
         }
-        *n += 1;
-        drop(all);
-        Some(StreamPlace {
-            s: s.clone(),
+        *held.entry(from).or_default() += 1;
+        Some(SourcePlace {
+            all: all.clone(),
             from,
-            _place: place,
         })
     }
 }
 
-impl Drop for StreamPlace {
+impl Drop for SourcePlace {
     fn drop(&mut self) {
-        let mut all = lock(&self.s.sources);
+        let mut all = lock(&self.all);
         if let Some(n) = all.get_mut(&self.from) {
             *n -= 1;
             if *n == 0 {
                 all.remove(&self.from);
             }
         }
+    }
+}
+
+/// One of a session's places for a stream, and one of its source's.
+struct StreamPlace {
+    _source: SourcePlace,
+    _place: OwnedSemaphorePermit,
+}
+
+impl StreamPlace {
+    fn take(s: &Session, from: IpAddr, most: usize) -> Option<StreamPlace> {
+        let place = s.streams.clone().try_acquire_owned().ok()?;
+        Some(StreamPlace {
+            _source: SourcePlace::take(&s.sources, from, most)?,
+            _place: place,
+        })
     }
 }
 
@@ -961,5 +1036,85 @@ mod tests {
         assert_eq!(s("[2001:db8::1]:1"), s("[2001:db8::ffff]:2"));
         assert_ne!(s("[2001:db8::1]:1"), s("[2001:db8:0:1::1]:1"));
         assert_eq!(s("[::ffff:1.2.3.4]:1"), s("1.2.3.4:9"));
+    }
+
+    #[test]
+    fn a_home_of_many_ipv6_networks_holds_twice_what_one_does() {
+        let net = |n: u16| IpAddr::from([0x2001, 0xdb8, 0, n, 0, 0, 0, 0]);
+        let held = Held::default();
+        let take = |from| SourcePlace::take(&held, from, 2);
+        let mut all: Vec<_> = [1, 1, 2, 3].map(|n| take(net(n)).unwrap()).into();
+        assert!(take(net(1)).is_none() && take(net(4)).is_none());
+        let next_home = take(net(0x100)).expect("another /56");
+        drop((all.pop(), next_home));
+        assert!(take(net(1)).is_none() && take(net(4)).is_some());
+        drop(all);
+        assert!(lock(&held).is_empty());
+        let v4 = |n: u8| IpAddr::from([203, 0, 113, n]);
+        let all: Vec<_> = (0..9).map(|n| take(v4(n)).unwrap()).collect();
+        assert_eq!(all.len(), 9);
+    }
+
+    #[test]
+    fn a_web_request_says_who_asks_once() {
+        let rest = b"\r\nHost: x\r\nCF-Connecting-IP: 198.51.100.1\r\nforwarded : for=1\r\nX-Real-IP: 2\r\nX-Forwarded-For: 198.51.100.1, 203.0.113.9\r\nUpgrade: websocket\r\n\r\nmore";
+        let got = passed_on(rest, Some([203, 0, 113, 9].into()));
+        assert_eq!(
+            String::from_utf8(got).unwrap(),
+            "\r\nX-Forwarded-For: 203.0.113.9\r\nHost: x\r\nUpgrade: websocket\r\n\r\nmore"
+        );
+        assert_eq!(
+            passed_on(b"\r\n\r\n", None),
+            b"\r\nX-Forwarded-For: unknown\r\n\r\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_session_is_taken_back_at_most_every_half_second() {
+        let any = SocketAddr::from(([127, 0, 0, 1], 0));
+        let relay = Relay::bind(Config {
+            listen: any.ip(),
+            control: 0,
+            ports: 41600..=41609,
+            ..Config::default()
+        })
+        .unwrap();
+        let host = UdpSocket::bind(any).await.unwrap();
+        let from = host.local_addr().unwrap();
+        let nonce = [7; 8];
+        let ask = |turn: Option<(Grant, u32)>| {
+            let mut h = Hello {
+                nonce,
+                cookie: relay.cookie(from, &nonce, unix() / 30),
+                public: Pair::new().unwrap().public,
+                resume: None,
+            };
+            if let Some((g, turn)) = turn {
+                let proof = h.proof(&g.key, &g.id, g.port, turn);
+                h.resume = Some(Resume {
+                    id: g.id,
+                    port: g.port,
+                    turn,
+                    proof,
+                });
+            }
+            h.write()
+        };
+        relay.hello(HELLO_LEN, &ask(None)[3..], from).await;
+        let s = lock(&relay.sessions).values().next().unwrap().clone();
+        let turn = || lock(&s.control).turn;
+        relay
+            .hello(HELLO_LEN, &ask(Some((s.grant, 1)))[3..], from)
+            .await;
+        assert_eq!(turn(), 0, "too soon");
+        sleep(RESUME_EVERY).await;
+        relay
+            .hello(HELLO_LEN, &ask(Some((s.grant, 1)))[3..], from)
+            .await;
+        assert_eq!(turn(), 1);
+        relay
+            .hello(HELLO_LEN, &ask(Some((s.grant, 2)))[3..], from)
+            .await;
+        assert_eq!(turn(), 1, "too soon again");
     }
 }

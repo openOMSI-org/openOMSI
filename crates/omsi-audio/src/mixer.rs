@@ -65,6 +65,9 @@ pub struct VoiceParams {
     pub indoors: bool,
     /// How far the listener is inside the vehicle it belongs to (0..1).
     pub aboard: f32,
+    /// Where the vehicle it moves with stood when `position` was told: it is heard moved on to
+    /// [`Listener::vehicle`].
+    pub vehicle: Option<Vec3>,
 }
 
 impl VoiceParams {
@@ -91,6 +94,7 @@ impl Default for VoiceParams {
             important: false,
             indoors: false,
             aboard: 0.0,
+            vehicle: None,
         }
     }
 }
@@ -118,6 +122,8 @@ pub struct Listener {
     pub open: f32,
     /// How far the walls are that throw sounds back, clockwise from north (m; 0: none there).
     pub walls: [f32; WALLS],
+    /// Where the player's vehicle is drawn in the picture `position` belongs to.
+    pub vehicle: Option<Vec3>,
 }
 
 impl Default for Listener {
@@ -135,6 +141,7 @@ impl Default for Listener {
             echo: [0.0; 2],
             open: 1.0,
             walls: [0.0; WALLS],
+            vehicle: None,
         }
     }
 }
@@ -806,6 +813,15 @@ impl AudioEngine {
 
     pub fn listener_position(&self) -> Vec3 {
         self.game.lock().listener.position
+    }
+
+    /// The ear beside a vehicle told to stand at `vehicle` (see [`VoiceParams::vehicle`]).
+    pub fn listener_beside(&self, vehicle: Option<Vec3>) -> Vec3 {
+        let l = self.game.lock().listener;
+        match (vehicle, l.vehicle) {
+            (Some(told), Some(drawn)) => l.position + (told - drawn),
+            _ => l.position,
+        }
     }
 
     /// The sound comes out of headphones, as far as the system says.

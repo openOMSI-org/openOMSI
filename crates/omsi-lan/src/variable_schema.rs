@@ -2,6 +2,22 @@ use omsi_net::var_schema::Schema;
 use omsi_script::Program;
 use omsi_sim::VehicleInstance;
 
+/// What a player last said of its variables: the same again is not read again.
+#[derive(Default)]
+pub(crate) struct Said(Option<(u32, String)>);
+
+impl Said {
+    /// The schema in `text`, if it is new and the one of `table`.
+    pub(crate) fn read(&mut self, table: u32, text: &str) -> Option<Schema> {
+        let said = self.0.as_ref();
+        if said.is_some_and(|(t, s)| *t == table && s == text) {
+            return None;
+        }
+        self.0 = Some((table, text.to_string()));
+        Schema::decode(text).filter(|s| s.table_hash() == table)
+    }
+}
+
 fn reference(out: &mut Vec<String>, program: &Program, name: &str, string: bool) {
     let name = name.trim().to_ascii_lowercase();
     if name.is_empty() || (!string && name.parse::<f32>().is_ok()) {
@@ -200,6 +216,26 @@ pub fn mapping(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_schema_again_is_not_read_again() {
+        let schema = |name: &str| Schema {
+            floats: vec![name.into()],
+            strings: Vec::new(),
+            model: Vec::new(),
+            sound: Vec::new(),
+        };
+        let (one, other) = (schema("door"), schema("ramp"));
+        let text = |s: &Schema| s.encode().unwrap();
+        let mut said = Said::default();
+        assert_eq!(said.read(one.table_hash(), &text(&one)), Some(one.clone()));
+        assert_eq!(said.read(one.table_hash(), &text(&one)), None);
+        // another bus, and back
+        assert!(said.read(other.table_hash(), &text(&other)).is_some());
+        assert!(said.read(one.table_hash(), &text(&one)).is_some());
+        // not the one of its table
+        assert_eq!(said.read(7, &text(&other)), None);
+    }
 
     #[test]
     fn variants_map_all_common_variables_and_strings_by_name() {

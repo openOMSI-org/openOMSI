@@ -63,7 +63,8 @@ The stream reuses the acknowledged script-texture protocol on packet type `0xBD`
 | Send rate | 8 data packets per 50 ms per publisher, shared round-robin by subscribers: about 195 KiB/s at most, plus small subscription and acknowledgement packets |
 | Slots | 64 |
 | One image | 16 MiB of RGBA |
-| Local decoded images or received baselines | 64 MiB |
+| Local decoded images or received baselines | 64 MiB; when it is full, each owner can still keep 4 MiB |
+| Decoding | 64 MiB of pixels a second for each owner, as much again at once; the rest follows a moment later |
 | Source snapshots | 64 MiB |
 | Remote GPU surfaces | 64 MiB |
 | Local lookup cache | 64 MiB, at most 64 candidates |

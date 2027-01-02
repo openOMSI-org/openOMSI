@@ -218,7 +218,7 @@ impl App {
             }
             Help::Replacement => {
                 match self.spare_depot_bus() {
-                    Some(id) => self.take_depot_bus(&id),
+                    Some(id) => self.take_depot_bus(&id, true),
                     None => self.replace_with_fresh_bus(),
                 }
                 if let Some(p) = self.menus.pending_placement.as_mut() {

@@ -125,10 +125,13 @@ impl Inside {
             d.pipe = cab_pipe(d);
         }
         cab.retain_mut(|d| {
-            let u = &scene.materials[d.material as usize].uniform;
+            let material = &scene.materials[d.material as usize];
+            let u = &material.uniform;
             let large = self.entries.get(&d.entry).is_none_or(|e| e.1 > WINDOW);
             let film = u.emissive[3] > 1.5 || u.wipe_bounds[2] != 0.0;
-            if film || large && (u.is_glass_pane() || u.params2[1] > 0.0) {
+            // (a handrail may shine like a window: what hides the parts behind it is no pane)
+            let pane = material.no_z_write && (u.is_glass_pane() || u.params2[1] > 0.0);
+            if film || large && pane {
                 if dry_glass_slot(d.pipe) && !f.reflection_frame {
                     d.pipe = cab_pipe(d);
                 }

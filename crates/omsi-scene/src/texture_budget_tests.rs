@@ -1427,20 +1427,50 @@ fn the_chosen_view_distance_is_there_from_the_start() {
         });
     }
     let world = Arc::new(world);
-    let start = |distance, least| {
+    let streamer = |distance, least, tiles| {
         let at = [DVec3::new(150.0, 150.0, 0.0)];
-        let s = tiles::Streamer::new(world.clone(), &at, distance, least, || ());
-        (s.neighbours(), s.initial_progress().unwrap().1)
+        let start = tiles::start_neighbours(tiles);
+        tiles::Streamer::new(world.clone(), &at, distance, least, start, || ())
+    };
+    let waits = |s: &tiles::Streamer| s.initial_progress().unwrap().1;
+    let start = |distance, least, tiles| {
+        let s = streamer(distance, least, tiles);
+        (s.neighbours(), waits(&s))
     };
     assert_eq!(
-        start(1200.0, false),
+        start(1200.0, false, 0),
         (3, 25),
         "the third ring comes in the drive"
     );
-    assert_eq!(start(2500.0, false), (7, 25));
-    assert_eq!(start(600.0, false), (2, 25));
-    assert_eq!(start(300.0, false), (1, 9));
-    assert_eq!(start(1200.0, true), (1, 9));
+    assert_eq!(start(2500.0, false, 0), (7, 25));
+    assert_eq!(start(600.0, false, 0), (2, 25));
+    assert_eq!(start(300.0, false, 0), (1, 9));
+    assert_eq!(start(1200.0, true, 0), (1, 9));
+
+    assert_eq!(start(1200.0, false, 49), (3, 49));
+    assert_eq!(start(2500.0, false, 81), (7, 81));
+    assert_eq!(start(1200.0, false, 225), (3, 49), "no more than the view");
+    assert_eq!(start(1200.0, true, 225), (1, 9));
+
+    let mut s = streamer(1200.0, false, 49);
+    s.shorten_start(Some(0.1));
+    assert_eq!(waits(&s), 49);
+    s.shorten_start(Some(0.9));
+    assert_eq!(waits(&s), 25, "a nearly full card ends the wait");
+
+    let load = |xs: std::ops::RangeInclusive<i32>| {
+        for key in xs.flat_map(|x| (-3..=3).map(move |y| (x, y))) {
+            world.tile_state.lock().entry(key).or_default();
+        }
+    };
+    load(-3..=0);
+    let mut s = streamer(1200.0, false, 49);
+    s.shorten_start(Some(0.9));
+    assert_eq!(s.initial_progress(), Some((15, 25)), "those loaded count");
+    load(1..=2);
+    let mut s = streamer(1200.0, false, 49);
+    s.shorten_start(Some(0.9));
+    assert_eq!(s.initial_progress(), None, "all there: the drive starts");
 }
 
 #[test]
@@ -1454,7 +1484,7 @@ fn the_tiles_kept_beyond_the_square_give_way_at_the_limit() {
     }
     let world = Arc::new(world);
     let at = [DVec3::new(150.0, 150.0, 0.0)];
-    let mut s = tiles::Streamer::new(world.clone(), &at, 1200.0, false, || ());
+    let mut s = tiles::Streamer::new(world.clone(), &at, 1200.0, false, 2, || ());
     let budget = std::time::Duration::from_secs(60);
     s.update(&renderer, &mut scene, &at, budget, None);
     let left = world.loaded_tiles();

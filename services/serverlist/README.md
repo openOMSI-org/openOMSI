@@ -31,12 +31,21 @@ GET  /v1/servers/<id>/icon.png
   SHA-256 only). A server whose page could not be read nine times in a row (3 minutes) gets a
   400, after which the game asks every 10 minutes instead of every 20 s; its listing, never
   shown, is then kept 15 minutes.
-* **Abuse.** At most 8 registrations an hour and 3 listings per source address, 2000 in all,
+* **One place an address.** A server that starts again registers again; its old listing stays in
+  the list until the new one has shown its challenge. A registration that never shows it takes
+  nothing away.
+* **At most 200 in an answer**, which is all a launcher reads (`MAX_ENTRIES` in
+  `crates/omsi-serverlist/src/client.rs`). Should more be listed, the first server of each
+  network comes before the second of any.
+* **Abuse.** At most 8 registrations an hour and 3 listings per source address (IPv6: per /64), 60
+  listings per IPv6 /48, 2000 in all. Where one of these is reached, a listing that did not prove itself
+  within 3 minutes gives its place to the new one. A `POST` with an `Origin` header, which only a
+  browser sends, is refused. Limits:
   bodies of 32 KB, an icon of 16 KB and 64x64 at most, names of 48 characters and messages of
   120 without hidden characters, addresses or invitations; `BLOCKED_TERMS` (a Worker variable,
   comma separated) adds the operator's own words.
 * **Privacy.** Nothing about players is sent or kept: only the server's name, message, map,
-  player count, version and address. The sender's address is kept as a hash for the rate limit
+  player count, version and address. The sender's address and its /48 are kept as hashes for the limits
   and in the listing only as the server's address when it has no tunnel. The listings are
   kept in the Durable Object's storage (Cloudflare may evict the object from memory between
   requests, and its memory goes with it) and deleted with the listing: on unlist, or 3 minutes after
@@ -52,7 +61,7 @@ GET  /v1/servers/<id>/icon.png
 As `../presence`: `.github/workflows/services.yml` deploys it from `main`, or `npx wrangler deploy`
 in this folder (at `https://servers.openomsi.org`). That address is `DEFAULT_SERVICE` in
 `crates/omsi-serverlist/src/lib.rs`; a server can name another with `public_list_url`.
-`node --test logic.test.mjs` tries the rules.
+`node --test` tries the rules (Node 22.15 or later; `runtime.mjs` stands in for Cloudflare's runtime).
 
 Open point: the free plan's 100 000 requests a day (a server's heartbeat is one request a
 minute, so about 60 servers around the clock leave room for the launchers' reads, which the

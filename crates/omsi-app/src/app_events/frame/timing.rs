@@ -152,10 +152,13 @@ impl App {
         self.perf.governor_wait_prev = waited;
         self.optimiser_frame(raw_dt, wait_this_frame);
         self.min_fps_frame(raw_dt, wait_this_frame);
+        let cpu = crate::startup::thread_cpu_seconds();
+        let worked = (cpu.zip(self.perf.frame_cpu)).map(|(now, before)| now - before);
+        self.perf.frame_cpu = cpu;
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
                 self.perf.spikes += 1;
-                self.log_stutter(raw_dt, profiling);
+                self.log_stutter(raw_dt, worked, profiling);
             }
             self.perf.worst_ms = self.perf.worst_ms.max(raw_dt * 1000.0);
             // Reduce resolution only when slow frames spend substantial time waiting
@@ -183,7 +186,7 @@ impl App {
         Some(FrameTime { now, raw_dt, dt })
     }
 
-    fn log_stutter(&mut self, raw_dt: f32, profiling: bool) {
+    fn log_stutter(&mut self, raw_dt: f32, worked: Option<f64>, profiling: bool) {
         // a player's log says where a slow frame went too, at most every 10 s
         let due = self
             .perf
@@ -212,11 +215,12 @@ impl App {
                 .map(|(k, v)| format!("{k} {:.0}", v * 1000.0))
                 .collect();
             log::info!(
-                "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms; view {})",
+                "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms; busy {}; view {})",
                 self.perf.total_frames,
                 raw_dt * 1000.0,
                 list.join(", "),
                 (raw_dt as f64 - staged).max(0.0) * 1000.0,
+                worked.map_or("?".into(), |s| format!("{:.0}", s * 1000.0)),
                 self.view
             );
         }

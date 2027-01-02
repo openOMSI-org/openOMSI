@@ -132,18 +132,9 @@ fn the_maps_show_a_player_where_they_are() {
     assert!(nav_player(&pose, "Anna", bus, 2, false, third).is_none());
 }
 
-/// A real, asset-free RemoteVehicle for testing the already-drawn player path.
-pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
-    let ty = Arc::new(omsi_sim::VehicleType {
-        def: omsi_vehicle::Vehicle {
-            axles: [-3.0, 3.0]
-                .map(|long| omsi_vehicle::Axle {
-                    long,
-                    ..Default::default()
-                })
-                .to_vec(),
-            ..Default::default()
-        },
+pub(super) fn empty_type() -> omsi_sim::VehicleType {
+    omsi_sim::VehicleType {
+        def: Default::default(),
         model: Default::default(),
         model_dir: Default::default(),
         program: Arc::new(omsi_script::compile(&Default::default())),
@@ -156,6 +147,22 @@ pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
         missing_packs: Vec::new(),
         mesh_bounds: Vec::new(),
         mesh_boxes: Vec::new(),
+    }
+}
+
+/// A real, asset-free RemoteVehicle for testing the already-drawn player path.
+pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
+    let ty = Arc::new(omsi_sim::VehicleType {
+        def: omsi_vehicle::Vehicle {
+            axles: [-3.0, 3.0]
+                .map(|long| omsi_vehicle::Axle {
+                    long,
+                    ..Default::default()
+                })
+                .to_vec(),
+            ..Default::default()
+        },
+        ..empty_type()
     });
     let vehicle =
         omsi_sim::VehicleInstance::new(ty, omsi_sim::host::VehicleHost::new(Default::default()));
@@ -187,6 +194,7 @@ pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
         vars: None,
         local_schema: None,
         remote_schema: None,
+        said_schema: Default::default(),
         synced: Default::default(),
         synced_strings: Default::default(),
         cars: Default::default(),

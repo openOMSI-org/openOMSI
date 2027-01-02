@@ -18,6 +18,11 @@ pub fn human_path(hum: &str) -> Option<String> {
     relative_path(hum, &["hum"])
 }
 
+/// A scenery object's file (`.sco`) as the hosting game names it, by the same rules.
+pub fn object_path(sco: &str) -> Option<String> {
+    relative_path(sco, &["sco"])
+}
+
 fn relative_path(path: &str, exts: &[&str]) -> Option<String> {
     let p = path.trim().replace('\\', "/");
     if p.is_empty()

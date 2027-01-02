@@ -904,8 +904,9 @@ impl Offscreen<'_> {
                 player.as_ref().map(|p| p.vehicle.position)
             };
             if let (Some(a), Some(at)) = (lan_audio.as_ref(), listener) {
+                omsi_audio::place::hear_from(at);
                 a.set_listener(omsi_audio::Listener {
-                    position: at.as_vec3(),
+                    position: omsi_audio::place::near(at),
                     ..Default::default()
                 });
             }
