@@ -50,6 +50,25 @@ pub fn pipelines_made() -> usize {
     pipelines::parallel::FINISHED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// How far the shaders are, in thousandths, with `groups` of `PIPELINE_BUILD_STEPS` done.
+pub fn shaders_made(groups: usize) -> usize {
+    let queued = pipelines::parallel::QUEUED.load(std::sync::atomic::Ordering::Relaxed);
+    thousandths(groups, pipelines_made(), queued)
+}
+
+fn thousandths(groups: usize, made: usize, queued: usize) -> usize {
+    let within = made.min(queued) * 1000 / queued.max(1);
+    ((groups * 1000 + within) / PIPELINE_BUILD_STEPS).min(1000)
+}
+
+#[test]
+fn a_long_group_of_shaders_moves_the_bar() {
+    assert_eq!(thousandths(0, 0, 0), 0);
+    assert_eq!(thousandths(1, 0, 50), 200);
+    assert!(thousandths(1, 25, 50) > 200 && thousandths(1, 25, 50) < 400);
+    assert_eq!(thousandths(PIPELINE_BUILD_STEPS, 50, 50), 1000);
+}
+
 mod pipelines;
 mod precip;
 mod precip_field;
