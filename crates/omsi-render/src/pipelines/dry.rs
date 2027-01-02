@@ -203,11 +203,10 @@ impl DryShading {
             });
             return Some(simple.unwrap_or(dry));
         }
-        let unlit = &self.sets[Look::Unlit as usize];
-        if full.weather == Weather::Dry && unlit.finished.load(Ordering::Acquire) {
-            self.ask_every_weather(device, full);
+        if self.lacks_weather(device, full) {
+            return Some(dry);
         }
-        Some(self.unlit(unlit, device, dry))
+        Some(self.unlit(&self.sets[Look::Unlit as usize], device, dry))
     }
 
     /// `lit` with the unlit shading beside it, once that is made.
@@ -233,13 +232,14 @@ impl DryShading {
         look: Look,
         reflections: bool,
     ) -> Option<&PassPipelines> {
+        if self.lacks_weather(device, full) {
+            return None;
+        }
         let (msaa, format) = (self.msaa, self.format);
-        let set = &self.rain_sets[rain_set(look, reflections)];
-        let rainy = set.get(|| {
+        let rainy = self.rain_sets[rain_set(look, reflections)].get(|| {
             let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
             move || make_rainy(scene, &device, &full, msaa, format, look, reflections)
-        });
-        let rainy = self.or_every_weather(set, rainy, device, full)?;
+        })?;
         if look != Look::Enhanced {
             return Some(rainy);
         }
@@ -247,18 +247,10 @@ impl DryShading {
         Some(self.unlit(set, device, rainy))
     }
 
-    /// `made`, or the full set asked for where the driver refused it and the start made none.
-    fn or_every_weather<'s>(
-        &self,
-        set: &Set,
-        made: Option<&'s PassPipelines>,
-        device: &wgpu::Device,
-        full: &PassPipelines,
-    ) -> Option<&'s PassPipelines> {
-        if made.is_none() && full.weather == Weather::Dry && set.finished.load(Ordering::Acquire) {
-            self.ask_every_weather(device, full);
-        }
-        made
+    /// The start made the dry set in the place of the full one, which comes before any other:
+    /// rain or snow may begin at any moment.
+    fn lacks_weather(&self, device: &wgpu::Device, full: &PassPipelines) -> bool {
+        full.weather == Weather::Dry && !self.ask_every_weather(device, full)
     }
 
     /// The set for a `snowy_frame` standing in for `full`, once it is made.
@@ -268,14 +260,16 @@ impl DryShading {
         full: &PassPipelines,
         look: Look,
     ) -> Option<&PassPipelines> {
+        if self.lacks_weather(device, full) {
+            return None;
+        }
         let (msaa, format) = (self.msaa, self.format);
         let [lit, unlit, plain] = &self.snow_sets;
         let set = if look == Look::Enhanced { lit } else { plain };
         let snowy = set.get(|| {
             let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
             move || make(scene, &device, &full, msaa, format, look, Weather::Snow)
-        });
-        let snowy = self.or_every_weather(set, snowy, device, full)?;
+        })?;
         if look != Look::Enhanced {
             return Some(snowy);
         }
