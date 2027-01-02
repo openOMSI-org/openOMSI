@@ -3038,7 +3038,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 [[package]]
 name = "naga"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -7319,7 +7319,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 [[package]]
 name = "wgpu"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "arrayvec",
  "bitflags 2.13.2",
@@ -7347,7 +7347,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -7379,7 +7379,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-apple"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "wgpu-hal",
 ]
@@ -7387,7 +7387,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-emscripten"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "wgpu-hal",
 ]
@@ -7395,7 +7395,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-windows-linux-android"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "wgpu-hal",
 ]
@@ -7403,7 +7403,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -7456,7 +7456,7 @@ dependencies = [
 [[package]]
 name = "wgpu-naga-bridge"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "naga",
  "wgpu-types",
@@ -7465,7 +7465,7 @@ dependencies = [
 [[package]]
 name = "wgpu-types"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=63a1ca53cb974014a02f05586c27f647c087ddf7#63a1ca53cb974014a02f05586c27f647c087ddf7"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=b07dfe70821b843192be8100ee49cfe39733db78#b07dfe70821b843192be8100ee49cfe39733db78"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
