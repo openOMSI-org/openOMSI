@@ -187,6 +187,7 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
         ("open", false) if record["background"] != true => "vanished",
         _ => return None,
     };
+    let no_memory = end == "vanished" && record["failed_allocation"] == true;
     let stack = error["stack"].as_array().into_iter().flatten();
     let frames = &record["frame_times"];
     let driving = frames["frames"].as_u64().unwrap_or(0) > 0;
@@ -207,7 +208,7 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
         "exit": exit,
         "phase": if driving { "driving" } else { "loading" },
         "minutes": (frames["seconds"].as_f64().unwrap_or(0.0) / 60.0).round() as u64,
-        "message": error["message"].as_str().or(record["device_lost"].as_str()).and_then(known_message),
+        "message": error["message"].as_str().or(record["device_lost"].as_str()).or(no_memory.then_some("out of memory")).and_then(known_message),
         "file": source_file(&error["file"]),
         "line": error["line"].as_u64(),
         "stack": stack.filter_map(|s| filter.symbol(s)).take(24).collect::<Vec<_>>(),
@@ -510,6 +511,22 @@ mod tests {
             assert_eq!(report(&vanished, Some(exit.into()), &[]).is_some(), sent);
             assert!(report(&record(), Some(exit.into()), &[]).is_some());
         }
+    }
+
+    #[test]
+    fn a_failed_allocation_is_told_only_of_a_game_that_ended_with_it() {
+        let mut r = record();
+        r["failed_allocation"] = json!(true);
+        r["error"]["message"] = json!("device lost: hung");
+        assert_eq!(
+            report(&r, None, &[]).unwrap()["message"],
+            "device lost: hung"
+        );
+        r["error"] = Value::Null;
+        let sent = report(&r, Some("0xc0000409".into()), &[]).unwrap();
+        assert_eq!(sent["message"], "out of memory");
+        r["end"] = json!("clean");
+        assert!(report(&r, None, &[]).is_none(), "the game went on");
     }
 
     #[test]

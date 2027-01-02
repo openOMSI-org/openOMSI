@@ -95,7 +95,13 @@ fn is_open(record: &Value) -> bool {
 }
 
 fn carried(mut fresh: Value, old: &Value) -> Value {
-    for key in ["started_unix_seconds", "consent_epoch", "error", "panics"] {
+    for key in [
+        "started_unix_seconds",
+        "consent_epoch",
+        "error",
+        "panics",
+        "failed_allocation",
+    ] {
         if !old[key].is_null() {
             fresh[key] = old[key].clone();
         }
@@ -145,6 +151,13 @@ pub fn ended(end: &str, fresh: Option<Value>) {
 
 pub fn panicked(error: Value) {
     panicked_in(&CURRENT, &GAME, &dir(), error);
+}
+
+/// An allocation failed: the game may live on without it, or end at once.
+pub fn allocation_failed() {
+    noted_in(&CURRENT, &GAME, &dir(), |value| {
+        value["failed_allocation"] = json!(true);
+    });
 }
 
 fn save_in(
@@ -208,6 +221,19 @@ fn ended_in(cell: &'static Mutex<Record>, game: &AtomicBool, end: &str, fresh: O
 }
 
 fn panicked_in(cell: &'static Mutex<Record>, game: &AtomicBool, dir: &Path, mut error: Value) {
+    error["recorded_unix_seconds"] = json!(now());
+    noted_in(cell, game, dir, |value| {
+        value["panics"] = json!(value["panics"].as_u64().unwrap_or(0) + 1);
+        value["error"] = error;
+    });
+}
+
+fn noted_in(
+    cell: &'static Mutex<Record>,
+    game: &AtomicBool,
+    dir: &Path,
+    note: impl FnOnce(&mut Value),
+) {
     let Some(mut current) = lock_briefly(cell) else {
         return;
     };
@@ -219,10 +245,8 @@ fn panicked_in(cell: &'static Mutex<Record>, game: &AtomicBool, dir: &Path, mut 
             return;
         }
     };
-    error["recorded_unix_seconds"] = json!(now());
     value["recorded_unix_seconds"] = json!(now());
-    value["panics"] = json!(value["panics"].as_u64().unwrap_or(0) + 1);
-    value["error"] = error;
+    note(&mut value);
     crate::support_bundle::clean_json(&mut value);
     write(&path, &value);
     *current = Some((path, value));
@@ -564,6 +588,9 @@ mod tests {
         let game = |frames: u32| json!({"session": {"map": "maps/A/global.cfg"}, "frame_times": {"frames": frames}});
         written(save_in(&CELL, dir.clone(), game(1), true));
         panicked_in(&CELL, &IN_GAME, &dir, json!({"message": "caught"}));
+        noted_in(&CELL, &IN_GAME, &dir, |v| {
+            v["failed_allocation"] = json!(true);
+        });
         written(save_in(&CELL, dir.clone(), game(2), false));
         ended_in(&CELL, &IN_GAME, "clean", Some(game(3)));
         assert!(save_in(&CELL, dir.clone(), game(4), false).is_none());
@@ -581,6 +608,7 @@ mod tests {
         assert_eq!(first["frame_times"]["frames"], 3);
         assert_eq!(first["error"]["message"], "caught");
         assert_eq!(first["panics"], 1);
+        assert_eq!(first["failed_allocation"], true);
         assert_eq!(first["record_version"], RECORD_VERSION);
         assert!(first["started_unix_seconds"].is_u64());
         written(save_in(&CELL, dir.clone(), game(5), true));

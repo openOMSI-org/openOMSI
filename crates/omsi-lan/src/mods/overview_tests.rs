@@ -115,7 +115,7 @@ fn a_folder_under_an_odd_spelling_is_listed_once() {
     // (a picture saved as an object: some of its bytes read as paths)
     write(
         "Sceneryobjects/OvOdd/a.sco",
-        "q:/x.dds\n.../x.dds\n..\\OvOdd\\w:\\x.dds\nr:\\v:\\x.dds\n",
+        "q:/x.dds\n.../x.dds\n..\\OvOdd\\w:\\x.dds\nr:\\v:\\x.dds\n..\\OvOdd..\\x.dds\n",
     );
     write("Sceneryobjects/OvOdd/x.dds", "x");
     omsi_cfg::add_content_root(content.clone());

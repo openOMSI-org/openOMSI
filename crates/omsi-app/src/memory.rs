@@ -30,7 +30,7 @@ unsafe extern "C" {
     );
 }
 
-/// Rust ends the game at once when an allocation fails: its record then says so.
+/// Most failed allocations end the game at once, without a word: its record then says so.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub(crate) fn record_failed_allocations() {
     unsafe extern "C" fn failed(error: i32, _: *mut std::ffi::c_void) {
@@ -38,9 +38,7 @@ pub(crate) fn record_failed_allocations() {
         static TOLD: AtomicBool = AtomicBool::new(false);
         const ENOMEM: i32 = 12;
         if error == ENOMEM && !TOLD.swap(true, Ordering::Relaxed) {
-            omsi_platform::diagnostics::panicked(
-                serde_json::json!({"message": "out of memory", "build": omsi_platform::BUILD}),
-            );
+            omsi_platform::diagnostics::allocation_failed();
         }
     }
     // SAFETY: a function that lives as long as the program, and takes no argument of ours
@@ -310,7 +308,7 @@ mod tests {
             omsi_platform::diagnostics::game_started(true);
             super::record_failed_allocations();
             // SAFETY: more than a process can address, so nothing is given out
-            assert!(unsafe { mi_malloc(1 << 47) }.is_null());
+            assert!(unsafe { mi_malloc(1 << 62) }.is_null());
             return;
         }
         let home = std::env::temp_dir().join(format!("omsi-no-memory-{}", std::process::id()));
@@ -329,7 +327,9 @@ mod tests {
         let told = std::fs::read_dir(home.join("diagnostics"))
             .unwrap()
             .flatten()
-            .any(|f| std::fs::read_to_string(f.path()).is_ok_and(|t| t.contains("out of memory")));
+            .any(|f| {
+                std::fs::read_to_string(f.path()).is_ok_and(|t| t.contains("failed_allocation"))
+            });
         let _ = std::fs::remove_dir_all(&home);
         assert!(told);
     }

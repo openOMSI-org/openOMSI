@@ -174,11 +174,20 @@ fn give_up_more(last: Option<(u64, u64)>, free: u64, physical: u64) -> bool {
 
 /// Well clear of [`nearly_full`]: the next shortage is a new one.
 fn recovered(available: u64, physical: u64) -> bool {
-    available > physical / 6
+    available > 2 * little(physical)
 }
 
 fn nearly_full(available: u64, physical: u64) -> bool {
-    available < physical / 12
+    available < little(physical)
+}
+
+fn little(physical: u64) -> u64 {
+    let most = if cfg!(windows) {
+        1_500_000_000
+    } else {
+        u64::MAX / 2
+    };
+    (physical / 12).min(most)
 }
 
 /// Bytes of memory this process holds in RAM (its resident set, `VmRSS`). Linux and Android
@@ -279,6 +288,15 @@ mod tests {
             assert_eq!(s.over(at(from + 330)), back);
             assert!(!s.over(at(from + 335)), "once");
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_big_windows_pc_with_two_gigabytes_left_is_not_short() {
+        let gb = 1 << 30;
+        assert!(!super::nearly_full(2 * gb, 64 * gb));
+        assert!(super::nearly_full(gb, 64 * gb));
+        assert!(super::recovered(3 * gb, 64 * gb));
     }
 
     #[cfg(windows)]

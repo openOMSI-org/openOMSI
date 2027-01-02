@@ -385,12 +385,13 @@ fn not_kept_back(
 fn norm(p: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
     for c in omsi_cfg::windows_components(p) {
-        match c.trim() {
-            "" => {}
-            ".." => {
-                parts.pop();
-            }
-            c => parts.push(c),
+        if c.trim() == ".." {
+            parts.pop();
+            continue;
+        }
+        let c = c.trim_start().trim_end_matches(['.', ' ']);
+        if !c.is_empty() {
+            parts.push(c);
         }
     }
     parts.join("/")
