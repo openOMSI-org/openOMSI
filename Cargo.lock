@@ -3608,6 +3608,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-animals"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "omsi-geometry",
+]
+
+[[package]]
 name = "omsi-app"
 version = "0.1.0"
 dependencies = [
@@ -3629,6 +3637,7 @@ dependencies = [
  "ndk-context",
  "objc2 0.6.5",
  "omsi-admin",
+ "omsi-animals",
  "omsi-audio",
  "omsi-bench",
  "omsi-career",
@@ -4336,6 +4345,7 @@ dependencies = [
  "hashbrown 0.17.2",
  "image",
  "log",
+ "omsi-animals",
  "omsi-audio",
  "omsi-cfg",
  "omsi-content",

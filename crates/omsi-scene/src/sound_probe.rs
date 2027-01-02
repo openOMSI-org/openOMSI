@@ -2,6 +2,23 @@
 
 use super::*;
 
+/// The houses around the listener.
+pub fn houses(
+    ground: &omsi_sim::world_data::GroundTiles,
+    ear: DVec3,
+) -> omsi_geometry::HousesAround<'_> {
+    let size = tile_size();
+    let [x, y] = [ear.x, ear.y].map(|v| (v / size).floor() as i32);
+    let tiles = (-1..=1).flat_map(|j| (-1..=1).map(move |i| (x + i, y + j)));
+    omsi_geometry::HousesAround::new(tiles.filter_map(|k| {
+        let t = ground.surfaces.get(&k)?;
+        Some((
+            glam::DVec2::new(k.0 as f64, k.1 as f64) * size,
+            &t.sound.houses,
+        ))
+    }))
+}
+
 impl World {
     /// OMSI's surface byte under a tyre whose contact is at `at` (see
     /// `TileSurface::surface_under`): the `[surface]` id in the low five bits, the texture's

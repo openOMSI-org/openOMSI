@@ -449,6 +449,8 @@ each mode and option looks like is explained in [Graphics](GRAPHICS.md).
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Tyre dust (`tyre_dust`) | wheels on dirt, grass or gravel throw dust on a dry road; needs a rain quality above Low | off |
 | Breath in the cold (`cold_breath`) | below about 7 °C the breath of people outside shows within 25 m, thicker the colder it is | on, off on a phone |
+| Pigeons (`pigeons`) | small flocks on the pavements near you by day, more of them in a warm town, that fly off when a bus or you come near | on, off on a phone |
+| Cats and dogs (`street_pets`) | some people walk a dog on a lead, and cats sit and stroll by the houses and run off when somebody comes near | on, off on a phone |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Fireworks (`fireworks`) | the rockets and bursts of a map's festive nights: Automatic, All, Fewer sparks, Off; the bangs stay | Automatic (All in Enhanced on a computer, Fewer sparks otherwise) |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |

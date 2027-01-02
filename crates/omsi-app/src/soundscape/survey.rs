@@ -10,16 +10,7 @@ const DETOUR: f64 = 40.0;
 /// How far beside the straight way corners are looked for (m).
 const BESIDE: [f64; 7] = [4.0, 6.5, 9.0, 12.5, 16.0, 21.0, 26.0];
 
-/// The houses around the listener.
-pub fn houses(ground: &omsi_sim::world_data::GroundTiles, ear: DVec3) -> HousesAround<'_> {
-    let size = omsi_map::tile_size();
-    let [x, y] = [ear.x, ear.y].map(|v| (v / size).floor() as i32);
-    let tiles = (-1..=1).flat_map(|j| (-1..=1).map(move |i| (x + i, y + j)));
-    HousesAround::new(tiles.filter_map(|k| {
-        let t = ground.surfaces.get(&k)?;
-        Some((DVec2::new(k.0 as f64, k.1 as f64) * size, &t.sound.houses))
-    }))
-}
+pub use crate::scene::sound_probe::houses;
 
 /// How far the nearest wall is that way (m; 0: none in reach).
 pub fn wall(c: &HousesAround, ear: DVec3, side: usize) -> f32 {
