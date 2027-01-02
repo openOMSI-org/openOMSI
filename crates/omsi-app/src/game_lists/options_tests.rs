@@ -2,7 +2,7 @@
 
 use clap::Parser;
 
-use super::{ListKind, Move, option_do, toggle_now, toggle_set};
+use super::{HEADING, ListKind, Move, option_do, toggle_now, toggle_set};
 
 #[test]
 fn metar_solar_sync_is_visible_in_graphics_settings_and_independent_of_weather_sync() {
@@ -37,32 +37,84 @@ fn metar_solar_sync_is_visible_in_graphics_settings_and_independent_of_weather_s
     );
 }
 
-/// The Graphics page is short, in order, and ends with the way to all the single settings.
+/// The simple view: a short Graphics page in order, the essentials of the others, and the way to
+/// every setting and back at the end of each page.
 #[test]
-fn the_graphics_page_is_short_and_leads_to_the_advanced_one() {
+fn the_simple_view_is_short_and_leads_to_the_advanced_one() {
+    use crate::game_lists::settings_view::pages;
     let app = crate::assemble_app(
         <crate::cli::Args as Parser>::parse_from(["openomsi"]),
         Default::default(),
     );
-    let pages = crate::game_lists::menu_pages::options_pages(&app);
-    let titles: Vec<_> = pages.iter().map(|page| page.0).collect();
-    let at = titles.iter().position(|t| *t == "Graphics").unwrap();
-    assert_eq!(titles[at + 1], "Advanced graphics");
-    let ids: Vec<_> = pages[at].1.iter().map(|row| row.1.as_str()).collect();
+    let simple = pages(&app, true);
+    let all = pages(&app, false);
+    let titles = |pages: &[super::rows::Page]| pages.iter().map(|p| p.0).collect::<Vec<_>>();
+    assert!(!titles(&simple).contains(&"Advanced graphics"));
+    let at = titles(&all).iter().position(|t| *t == "Graphics").unwrap();
+    assert_eq!(titles(&all)[at + 1], "Advanced graphics");
+    for page in &simple {
+        let last = page.1.last().map(|row| row.1.as_str());
+        assert!(
+            last.is_none_or(|id| id == "settings_view advanced"),
+            "{}",
+            page.0
+        );
+        assert!(page.1.len() <= 32, "{} has {} rows", page.0, page.1.len());
+        let whole = &all.iter().find(|p| p.0 == page.0).unwrap().1;
+        assert_eq!(whole.last().is_some(), last.is_some());
+        assert!(
+            whole
+                .last()
+                .is_none_or(|row| row.1 == "settings_view simple")
+        );
+        assert!(whole.len() >= page.1.len());
+    }
+    let page = |title: &str| &simple.iter().find(|p| p.0 == title).unwrap().1;
+    let ids: Vec<_> = page("Graphics").iter().map(|row| row.1.as_str()).collect();
     let place = |id: &str| ids.iter().position(|i| *i == id).expect(id);
     let order = [
         "preset",
         "sel max_fps",
         "level shadows",
-        "level textures",
-        "level trees",
-        "level scenery",
-        "level mirrors",
-        "graphics_advanced",
+        "sel view_distance",
     ];
     assert!(order.map(place).is_sorted(), "{ids:?}");
-    assert_eq!(place("graphics_advanced"), ids.len() - 1);
-    assert!(ids.len() <= 30, "{ids:?}");
+    assert!(!ids.contains(&"level trees") && !ids.contains(&"sel msaa"));
+    let whole = &all.iter().find(|p| p.0 == "Graphics").unwrap().1;
+    assert!(whole.iter().any(|row| row.1 == "level trees"));
+    let screen = page("Display and memory");
+    let twice = |id: &&String| *id != HEADING && *id != "settings_view advanced";
+    let mut rows = screen.iter().map(|row| &row.1).filter(twice);
+    assert!(rows.all(|id| !ids.contains(&id.as_str())), "{ids:?}");
+    for (title, id) in [
+        ("Camera", "sel driver_character"),
+        ("Display and memory", "triple_screen"),
+        ("Display and memory", "fps"),
+        ("Interface", "notes_page"),
+        ("Interface", "developer_mode"),
+    ] {
+        assert!(page(title).iter().any(|row| row.1 == id), "{title}: {id}");
+    }
+}
+
+/// A search looks through every page, and marks what the simple view leaves out.
+#[test]
+fn a_search_finds_the_settings_of_every_page() {
+    let mut app = crate::assemble_app(
+        <crate::cli::Args as Parser>::parse_from(["openomsi"]),
+        Default::default(),
+    );
+    let kind = ListKind::Options(0);
+    assert!(super::settings_view::found(&app, &kind).is_none());
+    app.shell.settings_search.page = kind.key();
+    app.shell.settings_search.query = "mirror".into();
+    let rows = super::settings_view::found(&app, &kind).unwrap();
+    for id in ["sel mirror_hud", "sel mirror_size", "volume"] {
+        let found = rows
+            .iter()
+            .filter(|row| row.1.trim_end_matches(super::ADJUST) == id);
+        assert_eq!(found.count(), 1, "{id}");
+    }
 }
 
 /// `mouse_hold` changes the cursor's hold and is offered in the driving options (#2863).

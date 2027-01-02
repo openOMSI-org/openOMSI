@@ -140,6 +140,7 @@ impl RigidBody {
                 (w.compression, w.touch) = (c, t);
                 w.compression_rate = 0.0;
                 w.spin = 0.0;
+                w.step = Default::default();
             }
             self.wheel_impacts.clear();
             self.kerb_touches.clear();

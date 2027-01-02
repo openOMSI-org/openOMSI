@@ -92,6 +92,7 @@ impl VehicleInstance {
             // grip until the next frame's weather, and dropped the player's tag-axle
             // steering for good.
             rb.realistic = old.realistic;
+            rb.wheels_due = old.wheels_due;
             rb.friction = old.friction;
             rb.wetness = old.wetness;
             rb.air_density = old.air_density;
@@ -103,6 +104,7 @@ impl VehicleInstance {
                 n.spin = o.spin;
                 n.slipping = o.slipping;
                 n.locked = o.locked;
+                n.step = o.step;
                 n.steer = o.steer;
                 n.compression = o.compression;
                 n.compression_rate = o.compression_rate;

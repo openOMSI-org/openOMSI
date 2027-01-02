@@ -328,10 +328,8 @@ impl CasterSearch<'_> {
                     {
                         continue;
                     }
-                    // (the parts of the vehicle whose headlamps these are cast nothing: the
-                    // lamps stand in them)
-                    if light.hosts && inst.roof.is_some() && (c - light.position).length() < r + 0.4
-                    {
+                    let place = (inst.origin - scene.render_origin).as_vec3();
+                    if inst.roof.is_some() && light.stands_in(place, c, r) {
                         continue;
                     }
                     // (a saloon lamp's tile holds what stands still in the vehicle, see `CabinMotion`)

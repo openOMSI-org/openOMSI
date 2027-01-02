@@ -410,8 +410,7 @@ pub(crate) struct LampShadow {
     /// door: its map looks along this direction (unit) over `fov`, not down.
     pub(crate) aim: Option<Vec3>,
     pub(crate) own: Option<passes::VehicleBox>,
-    /// The lamps of another vehicle: the parts of a vehicle the lamps stand in cast
-    /// nothing into the map.
+    /// A vehicle's headlamps: its parts that they stand in cast nothing into the map.
     pub(crate) hosts: bool,
     /// How near its map's depth begins (m): a street lamp's head and a saloon lamp's fixture,
     /// which the light sits in, are no shade for it.
@@ -466,6 +465,14 @@ impl LampShadow {
             cabin: None,
             index: 0,
         }
+    }
+
+    /// Whether these are headlamps that stand in the part (a sphere) of the vehicle at `place`:
+    /// the player's know their own vehicle, a bus beside it shades them.
+    pub(crate) fn stands_in(&self, place: Vec3, centre: Vec3, radius: f32) -> bool {
+        self.hosts
+            && self.own.is_none_or(|v| v.is_at(place))
+            && (centre - self.position).length() < radius + 0.4
     }
 
     /// A sphere (centre, radius) that holds the reach of all of `lamps`; `None` for none.
@@ -674,7 +681,7 @@ impl Renderer {
         let own = eye
             .vehicle
             .filter(|_| lamp_shadows && enhanced && eye.level > 0)
-            .map(|(b, _)| passes::VehicleBox::new(b, ro));
+            .map(|(b, _)| passes::VehicleBox::new(&(b.0, b.1, eye.glass.unwrap_or(b.2)), ro));
         self.lights.cookies.begin_frame();
         // The grid is made in a room kept all unused but for the cells the last one filled,
         // which are cleared first: half a megabyte set and compared twice a frame (the
@@ -1366,6 +1373,8 @@ pub(crate) struct LightRes {
     pub(crate) lm_place: std::cell::Cell<(f64, f64, f64)>,
     /// The picture each slot of the atlas holds (none: an empty slot), once it was written.
     pub(crate) lm_held: std::cell::RefCell<LightMapSlots>,
+    /// Counts the changes of the light maps held and of their place.
+    pub(crate) lm_revision: std::cell::Cell<u32>,
     /// The snow track field around the camera (road_snow.wgsl) and its place and state: a
     /// token until the roads' snow first sends it rows, the field from then on, and how many
     /// times it was made (a scene's camera bind group is made again when it changes).

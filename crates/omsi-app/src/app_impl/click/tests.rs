@@ -113,3 +113,22 @@ fn a_click_beside_the_open_city_map_never_reaches_the_bus() {
     click_at(&mut app, 5.0, 5.0);
     assert_eq!(message(&app), None);
 }
+
+/// The cursor is the steering wheel then, and lies over some switch or other.
+#[test]
+fn a_click_while_the_mouse_steers_a_moving_bus_works_no_switch() {
+    let mut app = app();
+    let v = crate::schedule::tests::script_test_vehicle("", "", "");
+    app.player = Some(crate::spawn::test_player(v, vec![]));
+    app.view = "driver".into();
+    app.input.mouse_drive = true;
+    for (kmh, kept) in [(0.0, false), (30.0, true), (-10.0, true)] {
+        app.input.mouse_kmh = kmh;
+        assert_eq!(app.click_belongs_to_steering(), kept, "{kmh} km/h");
+    }
+    app.input.mouse_look = true;
+    assert!(!app.click_belongs_to_steering(), "looking round");
+    app.input.mouse_look = false;
+    app.input.mouse_drive = false;
+    assert!(!app.click_belongs_to_steering(), "steering with the keys");
+}

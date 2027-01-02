@@ -238,8 +238,18 @@ impl App {
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
         self.shell.begin_on(area, window, scale, dt);
         let search_focused = crate::shell::pause::search::focused(&self.shell);
+        let searching =
+            |shell: &crate::shell::Shell| !shell.settings_search.query.trim().is_empty();
+        let searched = searching(&self.shell);
         crate::shell::pause::draw(&mut self.shell, &view);
         self.shell.finish();
+        if searched != searching(&self.shell)
+            && matches!(self.menus.list_kind, Some(ListKind::Options(_)))
+        {
+            // (they point into the list that is replaced)
+            self.shell.actions.clear();
+            self.refresh_list();
+        }
         let focused_now = crate::shell::pause::search::focused(&self.shell);
         if search_focused != focused_now {
             crate::platform::phone_keyboard(self.window.as_deref(), focused_now);
