@@ -225,6 +225,8 @@ mod fall_tests;
 #[cfg(test)]
 mod mirror_tests;
 #[cfg(test)]
+mod other_deck_tests;
+#[cfg(test)]
 mod restored_riders_tests;
 #[cfg(test)]
 mod roll_in_tests;
