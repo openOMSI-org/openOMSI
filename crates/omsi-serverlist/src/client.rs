@@ -3,7 +3,7 @@
 //! here (`moderation::show_listing`), an icon is shown only if this client cleared it, and
 //! an entry that is no joinable address is dropped.
 
-use crate::moderation::{IconVerdict, MAX_ICON_BYTES, Moderator, Shown, show_listing};
+use crate::moderation::{IconVerdict, MAX_ICON_BYTES, Moderator, Shown, show_listing, show_text};
 use serde_json::Value;
 
 /// The most servers one list shows.
@@ -21,7 +21,7 @@ pub struct Entry {
     pub players: u32,
     pub max_players: u32,
     pub version: String,
-    /// A name or message was covered.
+    /// A text was covered.
     pub covered: bool,
     /// The icon (a PNG) this client cleared; None: show the default one.
     pub icon: Option<Vec<u8>>,
@@ -96,16 +96,18 @@ pub fn entries_of(
             icon_ok,
             covered,
         } = show_listing(m, &text(s, "name"), &text(s, "motd"), png.as_deref());
+        let (map, map_covered) = show_text(m, &text(s, "map"), 120);
+        let (version, version_covered) = show_text(m, &text(s, "version"), 40);
         out.push(Entry {
             id,
             address,
             name,
             motd,
-            map: crate::moderation::clean(&text(s, "map"), 120),
+            map,
             players: count(s, "players"),
             max_players: count(s, "max_players"),
-            version: crate::moderation::clean(&text(s, "version"), 40),
-            covered,
+            version,
+            covered: covered || map_covered || version_covered,
             icon: if icon_ok { png } else { None },
         });
     }
@@ -170,7 +172,7 @@ pub fn icon_state(m: &dyn Moderator, png: &[u8]) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::moderation::{BuiltinModerator, Verdict};
+    use crate::moderation::{BuiltinModerator, COVERED, Verdict};
     use serde_json::json;
 
     struct Double;
@@ -267,5 +269,48 @@ mod tests {
         });
         assert_eq!(list.len(), 1);
         assert!(!has_icon(&list[0]));
+    }
+
+    #[test]
+    fn the_map_and_the_version_are_moderated_like_the_name() {
+        let entry = |map: &str, version: &str, m: &dyn Moderator| {
+            let s = json!({"id": "a", "address": "https://x.example", "name": "N", "map": map, "version": version});
+            entries_of(&json!({ "servers": [s] }), m, &mut |_| None).remove(0)
+        };
+        let e = entry("maps/FLAGGED/global.cfg", "1.0 FLAGGED", &Double);
+        assert_eq!((e.map.as_str(), e.version.as_str()), (COVERED, COVERED));
+        assert!(e.covered);
+        for map in [
+            "Grundorf",
+            "Berlin-Spandau",
+            "X10 Berlin",
+            "Ahlheim_Laurenzbach",
+            "Ahlheim & Laurenzbach V4",
+            "Hamburg Linie 109",
+            "Hafencity - Hamburg modern",
+            "Essen-Assen",
+            "Wien 24A",
+            "Düsseldorf",
+            "Rheinhausen",
+            "Cotterell 2018",
+            "Studio Polygon Bad Hügelsdorf",
+            "Winsenburg",
+            "Szczecin",
+            "São Paulo",
+            "Yorkshire Counties",
+            "Bowdenham",
+            "Lemmental",
+            "Kreuzberg Wittenberg",
+            "Fikcyjne Miasto",
+            "Москва",
+            "香港",
+        ] {
+            let path = format!("maps/{map}/global.cfg");
+            let e = entry(&path, "0.5.12-rc1", &BuiltinModerator);
+            assert_eq!(
+                (e.map, e.version, e.covered),
+                (path, "0.5.12-rc1".into(), false)
+            );
+        }
     }
 }

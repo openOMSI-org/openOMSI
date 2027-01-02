@@ -43,6 +43,10 @@ const STRINGS_KEY_EVERY: u32 = 10;
 /// Long strings are fragmented without cutting UTF-8 or their contents.
 const MAX_INLINE: usize = ROOM - HEADER - 2 - 12;
 const MAX_STRING: usize = 1024 * 1024;
+/// What the strings of all players take at most, and what each may always have of it: a
+/// bus's name manifest is some 24 kB.
+const MAX_STRINGS: usize = 16 * MAX_STRING;
+const PLAYER_STRINGS: usize = 256 * 1024;
 const CHUNK: usize = ROOM - HEADER - 18;
 
 #[derive(Debug)]
@@ -63,6 +67,39 @@ pub struct VarsIn {
     pub sent_ms: u32,
     pub floats: Vec<(u16, f32)>,
     pub strings: Vec<(u16, String)>,
+}
+
+/// Messages waiting for the game to take them: at most `MAX_STRINGS` bytes, as the strings
+/// they are put together from.
+#[derive(Debug, Default)]
+pub(crate) struct VarQueue {
+    waiting: Vec<VarsIn>,
+    bytes: usize,
+}
+
+impl VarQueue {
+    fn bytes_of(v: &VarsIn) -> usize {
+        v.floats.len() * 8 + v.strings.iter().map(|(_, s)| s.len()).sum::<usize>()
+    }
+
+    /// Dropped when `most` messages or too many bytes wait: its owner sends it again in turn.
+    pub fn push(&mut self, v: VarsIn, most: usize) {
+        let bytes = self.bytes + Self::bytes_of(&v);
+        if self.waiting.len() < most && bytes <= MAX_STRINGS {
+            self.bytes = bytes;
+            self.waiting.push(v);
+        }
+    }
+
+    pub fn take(&mut self) -> Vec<VarsIn> {
+        self.bytes = 0;
+        std::mem::take(&mut self.waiting)
+    }
+
+    pub fn forget(&mut self, id: u32) {
+        self.waiting.retain(|v| v.id != id);
+        self.bytes = self.waiting.iter().map(Self::bytes_of).sum();
+    }
 }
 
 /// Our side: what was sent last, and where the key frame has got to.
@@ -534,7 +571,8 @@ impl VarReceiver {
             }
             if strings.get(&index).is_none_or(|s| s.version != version) {
                 let old = strings.get(&index).map_or(0, |s| s.bytes.len());
-                if reserved - old + len > 16 * MAX_STRING {
+                let own: usize = strings.values().map(|s| s.bytes.len()).sum();
+                if reserved - old + len > MAX_STRINGS && own - old + len > PLAYER_STRINGS {
                     return None;
                 }
                 strings.insert(
@@ -930,5 +968,51 @@ mod tests {
         assert!(decode(&m[0], 4).is_none(), "another protocol");
         assert!(decode(&m[0][..m[0].len() - 1], 5).is_none(), "cut short");
         assert!(decode(b"STATE|1", 5).is_none());
+    }
+
+    fn piece(id: u32, index: u16, version: u64, len: usize, offset: usize) -> Vec<u8> {
+        let mut d = header(5, id, 99, 3);
+        d.extend_from_slice(&index.to_le_bytes());
+        d.extend_from_slice(&version.to_le_bytes());
+        d.extend_from_slice(&(len as u32).to_le_bytes());
+        d.extend_from_slice(&(offset as u32).to_le_bytes());
+        d.extend(vec![b'x'; CHUNK.min(len - offset)]);
+        d
+    }
+
+    #[test]
+    fn every_player_has_room_for_long_strings_whatever_the_others_began() {
+        let mut rx = VarReceiver::default();
+        for index in 0..17 {
+            rx.receive(&piece(7, index, 1, MAX_STRING, 0), 5);
+        }
+        assert_eq!(rx.peers[&7].1.len(), 16, "the room for all is taken");
+        let len = 100_000;
+        let mut whole = Vec::new();
+        for offset in (0..len).step_by(CHUNK) {
+            let got = rx.receive(&piece(8, 0, 1, len, offset), 5).unwrap();
+            whole.extend(got.strings);
+        }
+        assert_eq!(whole, [(0, "x".repeat(len))]);
+    }
+
+    #[test]
+    fn what_waits_for_the_game_is_limited_in_bytes_and_goes_with_its_player() {
+        let mut queue = VarQueue::default();
+        let long = |id| VarsIn {
+            id,
+            strings: vec![(0, "x".repeat(MAX_STRING))],
+            ..Default::default()
+        };
+        for _ in 0..40 {
+            queue.push(long(7), 1024);
+        }
+        queue.push(long(8), 1024);
+        assert_eq!(queue.waiting.len(), 16);
+        queue.forget(7);
+        assert_eq!((queue.waiting.len(), queue.bytes), (0, 0));
+        queue.push(long(8), 1024);
+        assert_eq!(queue.take().len(), 1);
+        assert_eq!(queue.bytes, 0);
     }
 }

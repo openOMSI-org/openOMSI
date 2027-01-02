@@ -169,8 +169,8 @@ impl Command {
                 let n: Vec<f64> = (0..6)
                     .filter_map(|_| it.next().and_then(|x| x.parse().ok()))
                     .collect();
-                let file = it.next().unwrap_or("").trim().to_string();
-                if n.len() != 6 || !in_range(&n[1..5]) || file.is_empty() {
+                let file = omsi_net::object_path(it.next().unwrap_or(""))?;
+                if n.len() != 6 || !in_range(&n[1..5]) {
                     return None;
                 }
                 Command::ObjectAdd {
@@ -275,6 +275,10 @@ mod tests {
             Command::parse(1, "objadd 8 1 inf 3 90 0 Sceneryobjects/A/a.sco"),
             None
         );
+        for file in ["", "../A/a.sco", "//A/B/a.sco", "Sceneryobjects/A/a.txt"] {
+            let line = format!("objadd 8 1 2 3 90 0 {file}");
+            assert_eq!(Command::parse(1, &line), None, "{file}");
+        }
         assert_eq!(
             Command::parse(1, "objedit 7 1 2 3 45 1"),
             Some(Command::ObjectEdit {

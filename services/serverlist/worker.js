@@ -14,12 +14,12 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { connect } from "cloudflare:sockets";
-import { TTL_MS, MIN_BEAT_MS, givenUp, expired, REVERIFY_MS, MAX_LISTINGS, MAX_PER_SOURCE, REGISTERS_PER_HOUR, MAX_BODY, Limiter, ListingStore, checkRegistration, checkIcon, statusProves, sourceKey, hex, readStatus, STATUS_TIMEOUT_MS } from "./logic.js";
+import { TTL_MS, MIN_BEAT_MS, givenUp, expired, REVERIFY_MS, MAX_LISTINGS, MAX_PER_SOURCE, MAX_PER_NETWORK, REGISTERS_PER_HOUR, MAX_BODY, Limiter, ListingStore, checkRegistration, checkIcon, statusProves, sourceKey, networkOf, shown, hex, readStatus, STATUS_TIMEOUT_MS } from "./logic.js";
 import { MAX_PAGE, readCapped } from "../tunnels/logic.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
@@ -34,6 +34,8 @@ async function tunnelStatus(address) {
   if (text === null) throw new Error("the status page is too big");
   return text;
 }
+
+const SETTLE_MS = 60 * 1000;
 
 const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 
@@ -58,10 +60,19 @@ export class List extends DurableObject {
     if (now - this.swept > 60000) { this.registers.sweep(now); this.swept = now; }
   }
 
+  // Whether one more fits beside those `counts` picks: one not proved in TTL_MS gives its place up.
+  async room(counts, max, now) {
+    const held = [...this.listings.values()].filter(counts);
+    if (held.length < max) return true;
+    const idle = held.filter((o) => !o.verifiedAt && o.registered < now - TTL_MS).sort((a, b) => a.registered - b.registered)[0];
+    if (idle) await this.listings.delete(idle.id);
+    return !!idle;
+  }
+
   async register(body, ip) {
     const now = Date.now();
     this.forget(now);
-    const source = await sha256("src" + sourceKey(ip));
+    const source = await sha256("src" + sourceKey(ip)), network = await sha256("net" + networkOf(sourceKey(ip)));
     if (!this.registers.allow(source, now)) return { status: 429, body: { error: "too many registrations from this address: try again later" } };
     const checked = checkRegistration(body, ip, this.env);
     if (checked.error) return { status: 400, body: { error: checked.error } };
@@ -71,20 +82,19 @@ export class List extends DurableObject {
       icon = checkIcon(body.icon);
       if (!icon) return { status: 400, body: { error: "the icon is not a PNG of 64x64 or less and 16 KB" } };
     }
-    // the same address again (a restart): the old listing goes, the new one takes its place -
-    // when it comes from the same sender, or the old one never proved itself; an address
-    // somebody else's listing holds is not taken over by a registration (it would be unlisted
-    // by anyone who knew the address)
+    // the same address again (a restart): the old listing stays until the new one has proved
+    // itself (`heartbeat`); an address somebody else's listing holds is not taken over by a
+    // registration (it would be unlisted by anyone who knew the address)
     for (const [id, o] of this.listings) {
       if (o.address !== l.address) continue;
       if (o.source !== source && o.verified) return { status: 409, body: { error: "this address is listed already" } };
-      await this.listings.delete(id);
+      if (o.source === source && !o.verifiedAt && o.registered < now - SETTLE_MS) await this.listings.delete(id);
     }
-    const mine = [...this.listings.values()].filter((o) => o.source === source).length;
-    if (mine >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} servers per address` } };
-    if (this.listings.size >= MAX_LISTINGS) return { status: 503, body: { error: "the list is full" } };
+    if (!(await this.room((o) => o.source === source && o.address !== l.address, MAX_PER_SOURCE, now))) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} servers per address` } };
+    if (!(await this.room((o) => o.network === network, MAX_PER_NETWORK, now))) return { status: 429, body: { error: "too many servers from this network: try again later" } };
+    if (!(await this.room(() => true, MAX_LISTINGS, now))) return { status: 503, body: { error: "the list is full" } };
     const id = randomHex(8), token = randomHex(24), challenge = randomHex(16);
-    await this.listings.save({ id, tokenHash: await sha256(token), challenge, ...l, icon, source, players: 0, registered: now, beat: now, verified: false, verifiedAt: 0, lastTry: 0, tries: 0, error: "not checked yet" });
+    await this.listings.save({ id, tokenHash: await sha256(token), challenge, ...l, icon, source, network, players: 0, registered: now, beat: now, verified: false, verifiedAt: 0, lastTry: 0, tries: 0, error: "not checked yet" });
     return { status: 200, body: { id, token, challenge, ttl: TTL_MS / 1000, interval: 60 } };
   }
 
@@ -122,6 +132,7 @@ export class List extends DurableObject {
     // back from this stale copy)
     if (this.listings.get(l.id) !== l) return { status: 404, body: { error: "unknown listing" } };
     await this.listings.save(l);
+    if (l.verifiedAt === now) for (const o of [...this.listings.values()]) if (o !== l && o.address === l.address) await this.listings.delete(o.id);
     if (givenUp(l)) return { status: 400, body: { verified: false, error: "tried again in 10 minutes: " + l.error } };
     return { status: 200, body: l.verified ? { verified: true } : { verified: false, error: l.error } };
   }
@@ -135,9 +146,7 @@ export class List extends DurableObject {
   list() {
     const now = Date.now();
     this.forget(now);
-    const out = [...this.listings.values()]
-      .filter((l) => l.verified)
-      .sort((a, b) => b.players - a.players || a.name.localeCompare(b.name))
+    const out = shown(this.listings.values())
       .map((l) => ({ id: l.id, address: l.address, name: l.name, motd: l.motd, map: l.map, players: l.players, max_players: l.max_players, version: l.version, protocol: l.protocol, has_icon: !!l.icon, age: Math.round((now - l.beat) / 1000) }));
     return { servers: out };
   }
@@ -176,6 +185,8 @@ async function handle(request, env, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const ip = request.headers.get("CF-Connecting-IP") || "";
   if (request.method === "POST" && ["/v1/register", "/v1/heartbeat", "/v1/unlist"].includes(url.pathname)) {
+    // (the game sends no Origin, a browser always does: a web page would register its visitor's address)
+    if (request.headers.has("Origin")) return json({ error: "not from a web page" }, 403);
     const b = await bodyOf(request);
     if (!b) return json({ error: "not a JSON object (or too big)" }, 400);
     const r = url.pathname === "/v1/register" ? await list.register(b, ip) : url.pathname === "/v1/heartbeat" ? await list.heartbeat(b) : await list.unlist(b);

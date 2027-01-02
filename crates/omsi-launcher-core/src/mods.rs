@@ -512,11 +512,9 @@ fn import_records(content: &Path, r: &mut Registry) {
         if r.mods.iter().any(|m| m.name.eq_ignore_ascii_case(&name)) {
             continue;
         }
-        let paths: Vec<String> = std::fs::read_to_string(e.path())
-            .unwrap_or_default()
-            .lines()
-            .map(|l| l.trim().to_string())
-            .filter(|l| !l.is_empty() && content.join(l).exists() && !owned(r, l))
+        let text = std::fs::read_to_string(e.path()).unwrap_or_default();
+        let paths: Vec<String> = install::recorded(&text)
+            .filter(|l| content.join(l).exists() && !owned(r, l))
             .collect();
         if paths.is_empty() {
             continue;

@@ -107,7 +107,12 @@ export class Counts {
   constructor(sql) {
     this.sql = sql;
     sql.exec("CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, key TEXT NOT NULL)");
-    sql.exec("CREATE TABLE IF NOT EXISTS counts (who TEXT PRIMARY KEY, n INTEGER NOT NULL)");
+    this.#counts();
+  }
+
+  // (without a rowid, which would keep the order the addresses came in)
+  #counts() {
+    this.sql.exec("CREATE TABLE IF NOT EXISTS counts (who TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID");
   }
 
   #key(day) {
@@ -137,6 +142,8 @@ export class Counts {
 
   clear() {
     this.sql.exec("DELETE FROM days");
-    this.sql.exec("DELETE FROM counts");
+    // (made again: one of an older version had a rowid)
+    this.sql.exec("DROP TABLE counts");
+    this.#counts();
   }
 }

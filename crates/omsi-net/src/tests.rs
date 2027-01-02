@@ -4,6 +4,7 @@ use super::*;
 mod bus_info;
 mod freetex;
 mod join_queue;
+mod limits;
 mod parked;
 mod passenger_returns;
 
