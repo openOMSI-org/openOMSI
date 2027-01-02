@@ -314,19 +314,19 @@ pub fn bridge_gaps(net: &Network, lanes: &[usize]) -> (Vec<usize>, Vec<usize>) {
 
 /// A route on the whole map with its holes closed through the network, for the navigator. Lanes
 /// named by mistake (the opposite side of the street, a piece of road far away) are passed over,
-/// each metre of them counted twice so that the route keeps what the map asks for. A lane no
-/// road leads to stays where the jump to it is short.
-pub fn without_holes(net: &Network, lanes: &[usize]) -> Vec<usize> {
+/// each metre of them counted twice so that the route keeps what the map asks for, and never one
+/// at a stop (`at_stop`, by lane of the route). A lane no road leads to stays where the jump to it
+/// is short.
+pub fn without_holes(net: &Network, lanes: &[usize], at_stop: &[bool]) -> Vec<usize> {
     const REACH: usize = 40;
-    let length = |ls: &[usize]| {
-        ls.iter()
-            .map(|&l| net.lanes[l].length() as f64)
-            .sum::<f64>()
-    };
+    const FAR: f64 = 10_000.0;
     let mut out: Vec<usize> = Vec::with_capacity(lanes.len());
     let mut i = 0;
     while let Some(&b) = lanes.get(i) {
-        let Some(&a) = out.last().filter(|&&a| !joins(net, a, b)) else {
+        let last = out.last().copied();
+        let Some(a) = last.filter(|&a| {
+            !joins(net, a, b) && !net.lanes[a].next.iter().any(|&n| net.parallel(n, b))
+        }) else {
             out.push(b);
             i += 1;
             continue;
@@ -334,30 +334,27 @@ pub fn without_holes(net: &Network, lanes: &[usize]) -> Vec<usize> {
         let end = net.lanes[a].end();
         let far = |p: glam::DVec3| (p - end).truncate().length();
         let backwards = far(net.lanes[b].end()) < 3.0 && far(net.lanes[b].start()) > 6.0;
-        let mut on: Vec<(f64, usize)> = (i + backwards as usize..lanes.len().min(i + REACH))
-            .map(|m| (length(&lanes[i..m]) * 2.0, m))
-            .collect();
-        let least = |&(passed, m): &(f64, usize)| passed + far(net.lanes[lanes[m]].start());
-        on.sort_by(|x, y| least(x).total_cmp(&least(y)));
-        let beside = net.lanes[a].next.iter().find(|&&n| net.parallel(n, b));
-        let mut best = match beside {
-            Some(&n) => (0.0, i, vec![n]),
-            None => (far(net.lanes[b].start()) * 4.0 + 20.0, i, Vec::new()),
-        };
-        for c in &on {
-            if least(c) >= best.0 {
+        let mut onto: HashMap<usize, (f64, usize)> = HashMap::new();
+        let mut passed = 0.0;
+        let mut reach = 0.0f64;
+        for m in i..lanes.len().min(i + REACH) {
+            let to = &net.lanes[lanes[m]];
+            if m > i || !backwards {
+                onto.entry(lanes[m]).or_insert((passed, m));
+                reach = reach.max(far(to.start()) * 2.5 + 60.0);
+            }
+            if at_stop.get(m).copied().unwrap_or(false) {
                 break;
             }
-            let max = (far(net.lanes[lanes[c.1]].start()) * 2.5 + 60.0).min(best.0 - c.0);
-            if let Some(way) = way_between(net, a, lanes[c.1], max as f32) {
-                let cost = c.0 + length(&way);
-                if cost < best.0 {
-                    best = (cost, c.1, way);
-                }
-            }
+            passed += to.length() as f64 * 2.0;
         }
-        out.extend(best.2);
-        i = best.1;
+        let jump = far(net.lanes[b].start()) * 4.0 + 60.0;
+        let max = reach.min(jump).min(FAR) as f32;
+        let way = cheapest_way(net, a, max, |l| onto.get(&l).map(|o| o.0 as f32));
+        if let Some((to, way)) = way {
+            out.extend(way);
+            i = onto[&to].1;
+        }
         out.push(lanes[i]);
         i += 1;
     }
@@ -367,27 +364,41 @@ pub fn without_holes(net: &Network, lanes: &[usize]) -> Vec<usize> {
 /// The lanes strictly between `a` and `b` on the shortest way from the end of `a` to the
 /// start of `b`, if that is at most `max` metres long.
 pub(crate) fn way_between(net: &Network, a: usize, b: usize, max: f32) -> Option<Vec<usize>> {
+    cheapest_way(net, a, max, |l| (l == b).then_some(0.0)).map(|w| w.1)
+}
+
+/// From the end of `a` to the lane that is cheapest to reach, `onto` giving what a lane costs
+/// (m) besides the way to it: that lane, and the lanes strictly between.
+fn cheapest_way(
+    net: &Network,
+    a: usize,
+    max: f32,
+    onto: impl Fn(usize) -> Option<f32>,
+) -> Option<(usize, Vec<usize>)> {
     use std::cmp::Reverse;
     let mut best: HashMap<usize, (f32, usize)> = HashMap::new();
     let mut heap = std::collections::BinaryHeap::new();
     for &n in &net.lanes[a].next {
         heap.push((Reverse(ordered(0.0)), n, a));
     }
+    let mut found: Option<(f32, usize)> = None;
     while let Some((Reverse(c), l, from)) = heap.pop() {
         let c = c as f32 / 1000.0;
+        if found.is_some_and(|f| c >= f.0) {
+            break;
+        }
         if best.contains_key(&l) {
             continue;
         }
         best.insert(l, (c, from));
-        if l == b {
-            let mut way = Vec::new();
-            let mut at = from;
-            while at != a {
-                way.push(at);
-                at = best.get(&at)?.1;
+        if let Some(more) = onto(l)
+            && c + more <= max.max(c)
+            && found.is_none_or(|f| c + more < f.0)
+        {
+            found = Some((c + more, l));
+            if more == 0.0 {
+                break;
             }
-            way.reverse();
-            return Some(way);
         }
         let c2 = c + net.lanes[l].length();
         if c2 > max {
@@ -399,7 +410,15 @@ pub(crate) fn way_between(net: &Network, a: usize, b: usize, max: f32) -> Option
             }
         }
     }
-    None
+    let (_, to) = found?;
+    let mut way = Vec::new();
+    let mut at = best.get(&to)?.1;
+    while at != a {
+        way.push(at);
+        at = best.get(&at)?.1;
+    }
+    way.reverse();
+    Some((to, way))
 }
 
 /// A distance in millimetres, for ordering.
@@ -470,7 +489,7 @@ pub fn section_around(slots: &[Slot], at: usize) -> (usize, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::traffic::{Lane, LaneBuilder, LaneKind};
+    use crate::traffic::{Lane, LaneBuilder, LaneKey, LaneKind};
 
     fn road(a: (f64, f64), b: (f64, f64)) -> Lane {
         let at = |p: (f64, f64)| glam::DVec3::new(p.0, p.1, 0.0);
@@ -498,7 +517,7 @@ mod tests {
             ],
             &[(0, 1), (1, 2)],
         );
-        assert_eq!(without_holes(&n, &[0, 2]), [0, 1, 2]);
+        assert_eq!(without_holes(&n, &[0, 2], &[]), [0, 1, 2]);
     }
 
     #[test]
@@ -512,7 +531,7 @@ mod tests {
             ],
             &[(0, 3), (3, 2)],
         );
-        assert_eq!(without_holes(&n, &[0, 1, 2]), [0, 3, 2]);
+        assert_eq!(without_holes(&n, &[0, 1, 2], &[]), [0, 3, 2]);
     }
 
     #[test]
@@ -528,7 +547,7 @@ mod tests {
             ],
             &[(0, 3), (3, 2), (0, 4), (4, 1), (1, 5), (5, 2)],
         );
-        assert_eq!(without_holes(&n, &[0, 1, 2]), [0, 3, 2]);
+        assert_eq!(without_holes(&n, &[0, 1, 2], &[]), [0, 3, 2]);
     }
 
     #[test]
@@ -543,7 +562,44 @@ mod tests {
             ],
             &[(0, 4), (4, 3), (1, 2)],
         );
-        assert_eq!(without_holes(&n, &[0, 1, 2, 3]), [0, 1, 2, 3]);
+        assert_eq!(without_holes(&n, &[0, 1, 2, 3], &[]), [0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn a_stop_on_a_piece_cheaper_to_pass_over_is_still_served() {
+        let n = net(
+            vec![
+                road((0.0, 0.0), (0.0, 100.0)),
+                road((40.0, 100.0), (40.0, 130.0)),
+                road((0.0, 110.0), (0.0, 300.0)),
+                road((0.0, 100.0), (0.0, 110.0)),
+            ],
+            &[(0, 3), (3, 2)],
+        );
+        assert_eq!(without_holes(&n, &[0, 1, 2], &[]), [0, 3, 2]);
+        let served = [false, true, false];
+        assert_eq!(without_holes(&n, &[0, 1, 2], &served), [0, 1, 2]);
+    }
+
+    #[test]
+    fn a_change_to_the_lane_beside_is_no_hole() {
+        let mut n = net(
+            vec![
+                road((0.0, 0.0), (0.0, 100.0)),
+                road((0.0, 100.0), (0.0, 200.0)),
+                road((3.5, 100.0), (3.5, 200.0)),
+            ],
+            &[(0, 1)],
+        );
+        for (l, path) in [(1, 0), (2, 1)] {
+            n.lanes[l].key = Some(LaneKey {
+                tile: (0, 0),
+                id: 7,
+                path,
+            });
+        }
+        assert!(n.parallel(1, 2));
+        assert_eq!(without_holes(&n, &[0, 2], &[]), [0, 2]);
     }
 
     #[test]
@@ -559,7 +615,7 @@ mod tests {
             ],
             &[(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 4)],
         );
-        assert_eq!(without_holes(&n, &[0, 2, 3, 4]), [0, 1, 2, 3, 4]);
+        assert_eq!(without_holes(&n, &[0, 2, 3, 4], &[]), [0, 1, 2, 3, 4]);
     }
 
     #[test]
@@ -571,6 +627,6 @@ mod tests {
             ],
             &[],
         );
-        assert_eq!(without_holes(&n, &[0, 1]), [0, 1]);
+        assert_eq!(without_holes(&n, &[0, 1], &[]), [0, 1]);
     }
 }

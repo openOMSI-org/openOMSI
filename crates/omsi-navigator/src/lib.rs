@@ -317,6 +317,8 @@ struct Route {
     way: usize,
     join: usize,
     left: usize,
+    /// Until the next look whether the bus is on the trip's route again by itself (s).
+    look_in: f32,
 }
 
 /// Roads around a centre, built into vertex buffer 0.

@@ -432,6 +432,27 @@ fn a_duty_that_begins_along_its_trip_is_taken_up_near_its_first_stop() {
 }
 
 #[test]
+fn the_next_trip_from_across_the_road_is_led_to_at_once() {
+    let (mut n, stops) = round_the_block();
+    drive(&mut n, &stops, (0.0, 380.0), 0.0, 0.1);
+    let mut net = Network {
+        lanes: n.map_net().unwrap().lanes.clone(),
+        ..Default::default()
+    };
+    net.lanes.push(straight((-20.0, 500.0), (-20.0, 0.0)));
+    net.lanes[2].next = vec![6];
+    net.build_grid();
+    n.global = Some(std::sync::Arc::new(net));
+    n.set_route("back", vec![6], true, 1);
+    let mut first = stops.clone();
+    first[0].position = DVec3::new(-23.0, 400.0, 0.0);
+    for _ in 0..4 {
+        drive(&mut n, &first, (0.0, 400.0), 0.0, 1.0);
+    }
+    assert_eq!(n.route.lanes, [2, 6]);
+}
+
+#[test]
 fn a_new_trip_without_lanes_does_not_keep_the_old_way() {
     let (mut n, stops) = round_the_block();
     n.set_route("a", vec![], true, 1);

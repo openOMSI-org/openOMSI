@@ -6,6 +6,7 @@ use super::*;
 
 /// How many lanes of the route `way_back` looks at.
 const WINDOW: usize = 400;
+const LOOK_EVERY: f32 = 0.3;
 
 /// The first of `stops`, from number `skip` on, that the route passes from lane `from` on: its
 /// number and the route lane.
@@ -176,8 +177,12 @@ impl Navigator {
             return;
         }
         r.note = (r.note - f.dt).max(0.0);
-        if r.progress < r.way && r.take_up_trip(net, f) {
-            return;
+        r.look_in -= f.dt;
+        if r.progress < r.way && r.look_in <= 0.0 {
+            r.look_in = LOOK_EVERY;
+            if r.take_up_trip(net, f) {
+                return;
+            }
         }
         // where the next stop is on the route: the way to the route must not skip it
         let stop_at = f
@@ -249,7 +254,8 @@ impl Navigator {
                 r.off_for = 0.0;
             }
             // (in a bay, or a few metres past the stop the duty still waits at)
-            None if r.joined
+            None if r.on_route
+                && r.joined
                 && f.stops.first().is_some_and(|st| {
                     (st.position - f.bus).truncate().length() <= omsi_sim::timetable_run::LEFT_STOP
                 }) =>
@@ -359,7 +365,12 @@ impl Navigator {
             let join = join.min(trip.len());
             let rest = &trip[join..];
             // (still to turn round: nothing new to say)
-            if r.joined && r.way == path.len() && r.join == join && r.lanes.starts_with(&path) {
+            if r.joined
+                && r.progress == 0
+                && r.way == path.len()
+                && r.join == join
+                && r.lanes.starts_with(&path)
+            {
                 return;
             }
             log::info!(
