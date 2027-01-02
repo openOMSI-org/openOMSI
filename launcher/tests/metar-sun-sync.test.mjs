@@ -7,7 +7,7 @@ test('METAR sun sync is an independent Simulation setting on every platform', as
   const context = vm.createContext({});
   const load = async (path) => {
     const module = new vm.SourceTextModule(await readFile(new URL(path, import.meta.url), 'utf8'), { context });
-    await module.link(() => new vm.SourceTextModule('export const t = (text) => text;', { context }));
+    await module.link(() => new vm.SourceTextModule('export const t = (text) => text; export const same = Object.is;', { context }));
     await module.evaluate();
     return module.namespace;
   };

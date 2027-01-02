@@ -635,6 +635,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "timetable_win" => app.menus.timetable,
         "info_bar" => app.menus.info_bar,
         "hud_delay_box" => s.hud_look.delay_box,
+        "developer_mode" => s.hud_look.developer,
         "nav_dynamic_arrows" => s.nav_dynamic_arrows,
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
@@ -1069,6 +1070,10 @@ fn toggle_set_environment_and_graphics(
             None
         }
         "info_bar" | "hud_delay_box" => super::menu_pages::set_info_bar_switch(app, id, on, bit),
+        "developer_mode" => {
+            app.settings.hud_look.developer = on;
+            Some(("developer_mode", bit))
+        }
         "nav_dynamic_arrows" => {
             app.settings.nav_dynamic_arrows = on;
             Some(("nav_dynamic_arrows", bit))

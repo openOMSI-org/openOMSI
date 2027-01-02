@@ -697,6 +697,7 @@ const general = {
         { type: 'custom', id: 'reset' },
         { type: 'section', title: 'Support' },
         { type: 'custom', id: 'support' },
+        { type: 'toggle', key: 'developer_mode', label: 'Developer mode', help: 'For makers of buses, maps and mods: the game shows its version in the corner of the picture, and the developer tools are in its menu, under Interface' },
       ],
     },
   ],

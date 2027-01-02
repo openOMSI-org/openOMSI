@@ -12,10 +12,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
   around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly
   full graphics card ends the wait.
+- **Simple and advanced settings**: the settings now open with the few that most players need, a page for each
+  topic, in the launcher and in the game. *Advanced* shows every single one, as before. The search always looks through
+  all of them and marks the advanced ones, and outside *Graphics* the launcher tells you when you have changed some that the
+  simple view does not show. Your settings stay as they are.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
-  screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
-  the mirrors, and every option there says in plain words what it does. Every single setting is still there under
-  *Advanced graphics*, and your settings stay as they are.
+  screen, the sun's shadows and the view distance. The *Advanced* view has one level (Off to Very high) for the shadows,
+  the lighting, the textures, the trees, the scenery and the mirrors, and every single option.
+- **Developer mode**, for makers of buses, maps and mods: *Settings → General → Support & reset* turns it on. The game
+  then shows *Dev* and its version, small, in the corner of the picture, and the developer tools are in its menu, under
+  *Interface*. They have a new page, *Map*: where you are, the object in front of you, missing files and script
+  errors, with a button that copies it all for a report. It is off by default.
 - **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
   settings turns them off; on phones they are off at first.
 - **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,
