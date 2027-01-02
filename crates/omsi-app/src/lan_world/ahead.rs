@@ -25,6 +25,15 @@ impl Ahead {
         }
     }
 
+    /// Whether `key` is to be read now: not read already, and no more than `AT_ONCE`.
+    fn take_on(&mut self, key: &VehicleKey, ty: &Arc<VehicleType>, scheme: Option<usize>) -> bool {
+        if self.reading.len() >= AT_ONCE || self.reading.contains_key(key) {
+            return false;
+        }
+        self.reading.insert(key.clone(), (ty.clone(), scheme));
+        true
+    }
+
     /// Whether all of `pictures` are on the graphics card; those that are not are asked for.
     pub(super) fn ready(
         &mut self,
@@ -39,10 +48,9 @@ impl Ahead {
                 continue;
             }
             ready = false;
-            if self.reading.len() >= AT_ONCE || self.reading.contains_key(&key) {
+            if !self.take_on(&key, &ty, scheme) {
                 continue;
             }
-            self.reading.insert(key.clone(), (ty.clone(), scheme));
             let (prefetch, read) = (world.vehicle_prefetch(renderer), self.read.clone());
             crate::threads::background_pool().spawn(move || {
                 prefetch.prefetch(&ty, scheme);
@@ -50,5 +58,24 @@ impl Ahead {
             });
         }
         ready
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_pictures_are_read_at_once_and_none_twice() {
+        let (root, size) = (std::env::temp_dir(), [4.5, 1.8, 1.5]);
+        let ty = omsi_lan::mods::placeholder::green(&root, size).expect("a box");
+        let key = |scheme| (ty.made_of(), scheme);
+        let mut ahead = Ahead::default();
+        assert!(ahead.take_on(&key(None), &ty, None));
+        assert!(!ahead.take_on(&key(None), &ty, None));
+        assert!(ahead.take_on(&key(Some(0)), &ty, Some(0)));
+        assert!(!ahead.take_on(&key(Some(1)), &ty, Some(1)));
+        ahead.reading.remove(&key(None));
+        assert!(ahead.take_on(&key(Some(1)), &ty, Some(1)));
     }
 }

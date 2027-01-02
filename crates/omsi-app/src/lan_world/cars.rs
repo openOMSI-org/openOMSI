@@ -126,7 +126,8 @@ impl Mirror {
         let started = Instant::now();
         for tid in new {
             if started.elapsed() >= NEWCOMERS {
-                break;
+                m.waiting.1 += 1;
+                continue;
             }
             let id = tid.raw();
             let Some(row) = table.get(tid) else { continue };
