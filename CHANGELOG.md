@@ -1093,6 +1093,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - AI cars and buses no longer tremble ahead of the bus when the frame rate is low or uneven (#5863).
 - **Sounds no longer flutter while you drive**: on Berlin-Spandau and other maps in world coordinates the horn, the stop
   bell and everything else near you jumped to and fro, most of all with 3D sound on headphones (#5811).
+- Phones and small render scales: handrails and other shining parts are no longer hidden behind the door panels from the
+  driver's seat (#5834).
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after

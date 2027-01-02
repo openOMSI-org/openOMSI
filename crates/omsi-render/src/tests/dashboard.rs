@@ -28,6 +28,8 @@ enum Before {
     Wall,
     /// Somebody behind the wall, in a bus drawn in model order.
     Aboard,
+    /// A shining part of a bus drawn in model order, as large as a window.
+    Rails,
 }
 
 /// From the seat of a bus: a wall of the body, an instrument with a fine pattern 1 m ahead
@@ -81,6 +83,11 @@ fn cab(r: &Renderer, before: Before) -> Scene {
             part(DVec3::X * 0.2, 0.5, 1.6, false, [0.7, 0.4, 0.5, 1.0]);
             r.set_ordered(&mut scene, 0, true);
             r.set_ordered(&mut scene, 1, true);
+        }
+        Before::Rails => {
+            part(bus, 2.5, 0.8, false, [0.8, 0.7, 0.1, 1.0]);
+            (0..3).for_each(|i| r.set_ordered(&mut scene, i, true));
+            scene.materials[2].uniform.params2[1] = 0.2;
         }
     }
     scene
@@ -145,6 +152,14 @@ fn the_instruments_stay_sharp_in_a_scaled_picture() {
         hidden < shown / 20.0,
         "seen through a wall: {hidden}, {shown}"
     );
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn shining_rails_stay_before_the_wall_behind_them() {
+    let [whole, sharp] = [false, true].map(|driver| picture(0.35, Before::Rails, driver));
+    let shade = difference(&sharp, &whole);
+    assert!(shade < 1.0, "the wall is drawn over them: {shade}");
 }
 
 #[test]
