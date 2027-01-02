@@ -29,9 +29,11 @@ pub(crate) fn step(
     scene: &mut Scene,
 ) {
     let Some(renderer) = renderer else { return };
+    let Some(dt) = animals.due(dt) else { return };
     let near = |p: DVec3| (p - s.eye).length_squared() < REACH * REACH;
-    let mut dangers: Vec<Danger> = Vec::new();
-    if settings.pigeons {
+    if settings.pigeons
+        && let Some(dangers) = animals.look(dt)
+    {
         dangers.extend(
             vehicles
                 .iter()
@@ -54,7 +56,6 @@ pub(crate) fn step(
         world: s.world,
         net: s.net,
         eye: s.eye,
-        dangers: &dangers,
         air: Air {
             temp: s.weather.temp.0,
             sun: s.sun,

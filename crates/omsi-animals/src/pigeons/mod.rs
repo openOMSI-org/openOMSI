@@ -26,6 +26,8 @@ const CRUISE: f64 = 9.5;
 /// The house in the way is looked for this far ahead (m) and this often (s).
 const LOOK: f64 = 16.0;
 const LOOK_EVERY: f32 = 0.2;
+/// Seconds between two looks for somebody who comes near.
+const WATCH_EVERY: f32 = 0.1;
 /// A bird in the air longer than this (s) flies away for good.
 const TIRED: f32 = 25.0;
 /// One that leaves and still has the viewer beside it is taken away after this long (s).
@@ -193,6 +195,7 @@ pub struct Pigeons {
     flocks: Vec<Flock>,
     rng: Rng,
     wait: f32,
+    watch: f32,
     eye: Option<DVec3>,
     speed: f64,
 }
@@ -203,6 +206,7 @@ impl Default for Pigeons {
             flocks: Vec::new(),
             rng: Rng::new(2080),
             wait: 0.0,
+            watch: 0.0,
             eye: None,
             speed: 0.0,
         }
@@ -274,8 +278,15 @@ impl Pigeons {
                 self.send_off(m, s);
             }
         }
+        self.watch -= dt;
+        if self.watch <= 0.0 {
+            self.watch = WATCH_EVERY;
+            for flock in &mut self.flocks {
+                flock.watch(m, s, &mut self.rng);
+            }
+        }
         for flock in &mut self.flocks {
-            flock.step(m, dt, s, &mut self.rng);
+            flock.step(dt, s, &mut self.rng);
         }
         self.flocks.retain(|f| !f.birds.is_empty());
     }
@@ -411,7 +422,7 @@ impl Flock {
         }
     }
 
-    fn step(&mut self, m: &Moment, dt: f32, s: &impl Surroundings, rng: &mut Rng) {
+    fn watch(&mut self, m: &Moment, s: &impl Surroundings, rng: &mut Rng) {
         let close = |d: &&Danger| d.clear(self.home) < 12.0 + wide(self.birds.len());
         let scared = m.dangers.iter().filter(close).find(|d| {
             let on_ground = |b: &&Bird| !b.flying() && !matches!(b.doing, Doing::Startled(_));
@@ -425,9 +436,18 @@ impl Flock {
             let t = (self.home - a).dot(b - a) / (b - a).length_squared().max(1e-9);
             self.flee(m, s, rng, a + (b - a) * t.clamp(0.0, 1.0), false);
         }
+    }
+
+    fn step(&mut self, dt: f32, s: &impl Surroundings, rng: &mut Rng) {
         let (home, wide) = (self.home, wide(self.birds.len()));
         let leaving = self.leaving;
-        let places: Vec<DVec2> = self.birds.iter().map(|b| b.at.truncate()).collect();
+        let idle =
+            |b: &Bird| matches!(b.doing, Doing::Stand(left) | Doing::Peck(left) if left <= 0.0);
+        let places: Vec<DVec2> = if self.birds.iter().any(idle) {
+            self.birds.iter().map(|b| b.at.truncate()).collect()
+        } else {
+            Vec::new()
+        };
         for (i, b) in self.birds.iter_mut().enumerate() {
             b.doing = match b.doing {
                 Doing::Startled(left) if left > 0.0 => Doing::Startled(left - dt),
