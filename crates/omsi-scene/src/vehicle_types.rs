@@ -721,10 +721,9 @@ impl VehiclePrefetch {
 
     fn prefetch_on(&self, vt: &omsi_sim::VehicleType, scheme: Option<usize>, wide: bool) {
         // OpenGL has one adapter context; GPU uploads from this worker can time out while
-        // the render thread holds it, so let the normal vehicle upload handle them.
-        if omsi_render::gl_backend() {
-            return;
-        }
+        // the render thread holds it: the pictures are only read here, the vehicle's upload
+        // takes them from the cache.
+        let read_only = omsi_render::gl_backend();
         // (a dedicated server draws nothing: its meshes only, see `World::vehicle_texture`)
         let pictures = !omsi_render::no_device(&self.gpu.0);
         let names = if pictures {
@@ -756,6 +755,9 @@ impl VehiclePrefetch {
             let Some(data) = self.textures.get_gpu_path(&path) else {
                 return;
             };
+            if read_only {
+                return;
+            }
             // on the GPU now, unless the GPU has to make its chain (the upload does that)
             if let Some(t) = omsi_render::prepare_texture(&self.gpu.0, &self.gpu.1, &data) {
                 self.textures.release(&path);
@@ -770,6 +772,9 @@ impl VehiclePrefetch {
             names.par_iter().for_each(texture);
         } else {
             names.iter().for_each(texture);
+        }
+        if read_only {
+            return;
         }
         // [matl_bumpmap] height maps, kept under their own key
         let bumps = if pictures {
