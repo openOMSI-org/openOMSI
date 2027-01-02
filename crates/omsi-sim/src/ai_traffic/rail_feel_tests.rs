@@ -456,16 +456,16 @@ fn a_long_train_over_points_keeps_the_track_under_its_last_cars() {
     t.signal_routes.set_places(1, places.into_iter());
     let east = put_on(&mut t, &ty, EAST, 50.0);
     let west = put_on(&mut t, &ty, WEST, 50.0);
-    let st = &mut t.cars[west].state;
-    (st.lane, st.route_index) = (5, 1);
+    // (fast enough to ask from the piece before)
+    t.cars[west].state.speed = 20.0;
     assert_eq!(stop_of(&mut t, east), None);
     move_to(&mut t, east, 1, 50.0);
-    assert_eq!(stop_of(&mut t, west), Some(30.0));
+    assert_eq!(stop_of(&mut t, west), Some(110.0));
     // (two tracks join before the last piece, and it still stands on the second one)
     t.net.prev[3] = vec![2, 4];
     t.cars[east].tail = 150.0;
     move_to(&mut t, east, 3, 10.0);
-    assert_eq!(stop_of(&mut t, west), Some(30.0));
+    assert_eq!(stop_of(&mut t, west), Some(110.0));
     t.cars[east].tail = 0.0;
     move_to(&mut t, east, 3, 70.0);
     assert_eq!(stop_of(&mut t, west), None);
