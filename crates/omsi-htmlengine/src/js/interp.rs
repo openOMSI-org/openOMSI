@@ -716,12 +716,12 @@ impl Interp {
                 _ => None,
             },
             Val::Str(s) => {
-                let chars: Vec<char> = s.chars().collect();
-                let idx = |v: Option<f64>, def: usize| -> usize {
+                let count = || s.chars().count();
+                let idx = |v: Option<f64>, def: usize, len: usize| -> usize {
                     match v {
                         None => def,
-                        Some(x) if x < 0.0 => chars.len().saturating_sub((-x) as usize),
-                        Some(x) => (x as usize).min(chars.len()),
+                        Some(x) if x < 0.0 => len.saturating_sub((-x) as usize),
+                        Some(x) => (x as usize).min(len),
                     }
                 };
                 match name {
@@ -737,8 +737,8 @@ impl Interp {
                             .map_or(-1.0, |b| s[..b].chars().count() as f64),
                     )),
                     "charAt" => Some(Val::Str(
-                        chars
-                            .get(arg_n(0).unwrap_or(0.0) as usize)
+                        s.chars()
+                            .nth(arg_n(0).unwrap_or(0.0) as usize)
                             .map(|c| c.to_string())
                             .unwrap_or_default(),
                     )),
@@ -753,20 +753,19 @@ impl Interp {
                         let parts: Vec<Val> = if args.is_empty() {
                             vec![Val::Str(s.clone())]
                         } else if sep.is_empty() {
-                            chars.iter().map(|c| Val::Str(c.to_string())).collect()
+                            s.chars().map(|c| Val::Str(c.to_string())).collect()
                         } else {
                             s.split(&sep).map(|p| Val::Str(p.to_string())).collect()
                         };
                         Some(Val::Arr(Arc::new(Mutex::new(parts))))
                     }
                     "slice" | "substring" => {
-                        let a = idx(arg_n(0), 0);
-                        let b = idx(arg_n(1), chars.len());
-                        Some(Val::Str(if a < b {
-                            chars[a..b].iter().collect()
-                        } else {
-                            String::new()
-                        }))
+                        let len = count();
+                        let a = idx(arg_n(0), 0, len);
+                        let b = idx(arg_n(1), len, len);
+                        Some(Val::Str(
+                            s.chars().skip(a).take(b.saturating_sub(a)).collect(),
+                        ))
                     }
                     "padStart" | "padEnd" => {
                         let want = (arg_n(0).unwrap_or(0.0).max(0.0) as usize).min(MAX_TEXT + 1);
@@ -774,7 +773,7 @@ impl Interp {
                         let mut fill = String::new();
                         if !pad.is_empty() {
                             let mut it = pad.chars().cycle();
-                            for _ in chars.len()..want {
+                            for _ in count()..want {
                                 fill.push(it.next().unwrap());
                             }
                         }

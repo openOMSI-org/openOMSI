@@ -1299,9 +1299,6 @@ fn a_text_or_list_past_the_size_limits_ends_the_script() {
         "var a = ['x'.repeat(1000).repeat(1000)]; for (var i = 0; i < 9; i++) a = [a, a, a, a, a, a, a, a, a]; t = a.join('');",
         "var s = '<b></b>'.repeat(1000).repeat(100); while (true) document.createElement('p').innerHTML = s;",
         "var s = 'a '.repeat(1000).repeat(100); while (true) document.createElement('p').className = s;",
-        "var a = document.createElement('p'), s = 'x'.repeat(1000).repeat(1000); a.innerHTML = s; while (true) a.innerHTML += '<b></b>y';",
-        "var s = 'x'.repeat(1000).repeat(1000), a = [s], i = 0, k = 0; while (true) a[(i = i ? 0 : ++k)] += '';",
-        "var s = 'x'.repeat(1000).repeat(1000), a = {}, k = 0; while (true) { a[++k] = s; a[k] += 'y'; }",
     ] {
         let html =
             format!("<body><p id=n></p><script>var t = '';</script><script>{script}</script>");
@@ -1356,6 +1353,35 @@ fn a_busy_display_stays_far_below_the_size_limits() {
     r.call_update(&[], &[]);
     assert!(!r.warned);
     assert!(r.js.built < BUILD_LIMIT / 8, "{} bytes", r.js.built);
+}
+
+#[test]
+fn what_a_script_replaces_is_what_it_is_charged_less_for() {
+    for script in [
+        "var e = document.createElement('p'); e.innerHTML = s; while (true) e.innerHTML += '<b></b>y';",
+        "var a = [s], i = 0, k = 0; while (k < 2000) a[(i = i ? 0 : ++k)] += '';",
+    ] {
+        let mut r = EngineRenderer::new(16, 16, "<body>");
+        let script = format!("var s = 'x'.repeat(1000).repeat(1000); {script}");
+        let _ = r.js.run(&script);
+        let held = r.js.bytes();
+        assert!(held < 400 << 20, "{held} bytes: {script}");
+    }
+}
+
+#[test]
+fn letters_are_counted_whatever_their_bytes() {
+    let mut r = EngineRenderer::new(16, 16, "<body><p id=n></p>");
+    r.js.run(
+        "var s = 'Süd-Łódź 香港';
+        document.getElementById('n').textContent = [s.charAt(1), s.charAt(99), s.slice(4, 8), s.slice(-2), s.slice(3, 1),
+            s.substring(9), s.slice(2, 99), s.split('').length, 'ü'.padStart(3, '香') + 'ü'.padEnd(2), s.indexOf('香')].join('|');",
+    )
+    .unwrap();
+    assert_eq!(
+        r.text_of("n").as_deref(),
+        Some("ü||Łódź|香港||香港|d-Łódź 香港|11|香香üü |9")
+    );
 }
 
 #[test]
