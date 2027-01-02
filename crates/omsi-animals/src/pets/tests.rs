@@ -81,6 +81,54 @@ fn a_cat_sits_by_a_house_and_runs_from_somebody_who_comes_near() {
     assert!(walker.clear(pets.cats[0].body.at) > 2.0);
 }
 
+/// A yard with a wall all round whoever is in it.
+struct Yard(std::cell::Cell<usize>);
+
+impl Surroundings for Yard {
+    fn floor(&self, _: DVec2, _: f64) -> Option<f64> {
+        self.0.set(self.0.get() + 1);
+        Some(30.0)
+    }
+    fn covered(&self, _: DVec3) -> bool {
+        true
+    }
+    fn pavement(&self, _: DVec3) -> bool {
+        false
+    }
+    fn off_road(&self, _: DVec3) -> bool {
+        true
+    }
+}
+
+#[test]
+fn a_cat_without_a_way_out_looks_for_one_only_now_and_then() {
+    let (yard, mut rng) = (Yard(Default::default()), Rng::new(5));
+    let at = DVec3::new(0.0, 8.0, 30.0);
+    let mut cat = Cat {
+        look: DOGS,
+        body: Body::new(at, 0.0, &mut rng),
+        sitting: 1.0,
+        doing: Doing::Sit(99.0),
+        trapped: 0.0,
+    };
+    let walker = Danger {
+        from: at,
+        to: at,
+        radius: 0.9,
+    };
+    let m = Moment {
+        dt: DT,
+        eye: eye(),
+        dangers: &[walker],
+    };
+    for _ in 0..60 {
+        cat.step(&m, DT, 0.2, &yard, &mut rng);
+    }
+    let asked = yard.0.get();
+    assert!((1..=3 * 18).contains(&asked), "{asked}");
+    assert!(matches!(cat.doing, Doing::Sit(_)));
+}
+
 #[test]
 fn no_cats_in_the_rain_or_hard_frost() {
     let air = |temp, falling| Air {

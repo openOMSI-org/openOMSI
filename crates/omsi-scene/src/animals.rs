@@ -11,6 +11,10 @@ use omsi_sim::traffic::{LaneKind, Network};
 
 /// Seconds between two looks at how built-up the place is.
 const PLACE_EVERY: f32 = 5.0;
+/// Seconds from one step of the animals to the next, however many pictures are drawn.
+const STEP: f32 = 1.0 / 250.0;
+/// Seconds between two looks at what is near them.
+const LOOK_EVERY: f32 = 0.1;
 
 struct Map<'a> {
     world: &'a World,
@@ -52,7 +56,6 @@ pub struct Around<'a> {
     pub world: &'a World,
     pub net: Option<&'a Network>,
     pub eye: DVec3,
-    pub dangers: &'a [Danger],
     /// The weather and the sun; how built-up it is is looked up here.
     pub air: Air,
     pub pigeons: bool,
@@ -68,16 +71,41 @@ pub struct Animals {
     pets: Pets,
     urban: Option<f32>,
     looked: f32,
+    waited: f32,
+    /// Until the next look at the dangers.
+    look: f32,
+    dangers: Vec<Danger>,
     birds: Troupe<{ pigeons::PARTS }>,
     four_legged: Troupe<{ pets::PARTS }>,
 }
 
 impl Animals {
+    /// The time the animals are behind, once it is worth a step; a pause is answered at once.
+    pub fn due(&mut self, dt: f32) -> Option<f32> {
+        if dt <= 0.0 {
+            return Some(0.0);
+        }
+        self.waited += dt;
+        (self.waited >= STEP).then(|| std::mem::take(&mut self.waited))
+    }
+
+    /// The list of dangers, emptied to be filled again, when it is time for that.
+    pub fn look(&mut self, dt: f32) -> Option<&mut Vec<Danger>> {
+        self.look -= dt;
+        if self.look > 0.0 {
+            return None;
+        }
+        self.look = LOOK_EVERY;
+        self.dangers.clear();
+        Some(&mut self.dangers)
+    }
+
     /// The animals `dt` seconds on, and their places in the scene.
     pub fn step(&mut self, dt: f32, a: &Around, renderer: &Renderer, scene: &mut Scene) {
         if self.scene != scene.serial {
             *self = Animals {
                 scene: scene.serial,
+                dangers: std::mem::take(&mut self.dangers),
                 ..Default::default()
             };
         }
@@ -117,28 +145,25 @@ impl Animals {
             net: a.net,
             houses: crate::sound_probe::houses(&data.ground, a.eye),
         };
-        let moment = |dangers| Moment {
-            dt,
-            eye: a.eye,
-            dangers,
-        };
         if let Some(strollers) = a.strollers {
+            let moment = Moment {
+                dt,
+                eye: a.eye,
+                dangers: &self.dangers,
+            };
             let cats = pets::cats_wanted(air);
-            self.pets.step(&moment(a.dangers), &map, strollers, cats);
+            self.pets.step(&moment, &map, strollers, cats);
         }
         if a.pigeons {
-            let wanted = pigeons::wanted(air);
-            if self.pets.is_empty() {
-                self.pigeons.step(&moment(a.dangers), &map, wanted);
-            } else {
-                let all: Vec<Danger> = a
-                    .dangers
-                    .iter()
-                    .copied()
-                    .chain(self.pets.dangers())
-                    .collect();
-                self.pigeons.step(&moment(&all), &map, wanted);
-            }
+            let without_pets = self.dangers.len();
+            self.dangers.extend(self.pets.dangers());
+            let moment = Moment {
+                dt,
+                eye: a.eye,
+                dangers: &self.dangers,
+            };
+            self.pigeons.step(&moment, &map, pigeons::wanted(air));
+            self.dangers.truncate(without_pets);
         }
         if omsi_cfg::flags::OMSI_DEBUG_ANIMALS.is_set()
             && (self.looked + dt).floor() > self.looked.floor()
@@ -283,5 +308,36 @@ impl<const PARTS: usize> Kit<PARTS> {
             }
         }
         self.spare[look].push(drawn);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn steps(fps: u16) -> Vec<f32> {
+        let mut animals = Animals::default();
+        let frame = 1.0 / f32::from(fps);
+        (0..fps).filter_map(|_| animals.due(frame)).collect()
+    }
+
+    #[test]
+    fn more_pictures_a_second_make_no_more_steps_and_lose_no_time() {
+        for fps in [30, 60, 144, 240] {
+            assert_eq!(steps(fps).len(), usize::from(fps));
+        }
+        for fps in [500, 1300, 3000] {
+            let all = steps(fps);
+            assert!((150..=251).contains(&all.len()), "{fps}: {}", all.len());
+            assert!((all.iter().sum::<f32>() - 1.0).abs() < 0.01, "{fps}");
+        }
+        assert_eq!(Animals::default().due(0.0), Some(0.0), "a pause");
+    }
+
+    #[test]
+    fn what_is_near_is_gathered_ten_times_a_second() {
+        let mut animals = Animals::default();
+        let looks = (0..600).filter(|_| animals.look(0.005).is_some()).count();
+        assert!((27..=31).contains(&looks), "{looks}");
     }
 }

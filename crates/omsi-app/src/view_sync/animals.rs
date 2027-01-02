@@ -30,10 +30,12 @@ pub(crate) fn step(
     scene: &mut Scene,
 ) {
     let Some(renderer) = renderer else { return };
+    let Some(dt) = animals.due(dt) else { return };
     let near = |p: DVec3| (p - s.eye).length_squared() < REACH * REACH;
-    let mut dangers: Vec<Danger> = Vec::new();
-    let mut strollers: Vec<Stroller> = Vec::new();
-    if settings.pigeons || settings.street_pets {
+    let people = || s.people.iter().flat_map(|h| &h.people);
+    if (settings.pigeons || settings.street_pets)
+        && let Some(dangers) = animals.look(dt)
+    {
         dangers.extend(
             vehicles
                 .iter()
@@ -45,28 +47,28 @@ pub(crate) fn step(
             to: at,
             radius,
         };
-        let people = s.people.iter().flat_map(|h| &h.people);
-        let people = people.filter(|p| near(p.position));
-        for p in people {
-            dangers.push(spot(p.position, 0.9));
-            if matches!(p.state, omsi_sim::people::model::State::Strolling(_)) {
-                strollers.push(Stroller {
-                    id: p.id,
-                    at: p.position,
-                    heading: p.heading.to_radians(),
-                    vel: p.vel,
-                });
-            }
-        }
+        let close = people().filter(|p| near(p.position));
+        dangers.extend(close.map(|p| spot(p.position, 0.9)));
         if s.on_foot {
             dangers.push(spot(s.eye, 2.8));
         }
+    }
+    let mut strollers: Vec<Stroller> = Vec::new();
+    if settings.street_pets {
+        let walking = |p: &&omsi_sim::people::model::Person| {
+            near(p.position) && matches!(p.state, omsi_sim::people::model::State::Strolling(_))
+        };
+        strollers.extend(people().filter(walking).map(|p| Stroller {
+            id: p.id,
+            at: p.position,
+            heading: p.heading.to_radians(),
+            vel: p.vel,
+        }));
     }
     let around = Around {
         world: s.world,
         net: s.net,
         eye: s.eye,
-        dangers: &dangers,
         air: Air {
             temp: s.weather.temp.0,
             sun: s.sun,
