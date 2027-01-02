@@ -350,6 +350,8 @@ pub struct Scene {
     /// on the GPU, and one per changed vehicle or person was a hundred of them a frame.
     pub(crate) cpu_models: Vec<[[f32; 4]; 4]>,
     pub(crate) cpu_params: Vec<[f32; 4]>,
+    /// The light maps (`lm_revision`) the vehicles' entries were written with.
+    pub(crate) lit_revision: u32,
     /// The light grid and lights as last uploaded, so that unchanged ones are not sent again.
     pub(crate) last_grid: Vec<u32>,
     /// The room the next grid is made in: half a megabyte, made and let go twice a frame

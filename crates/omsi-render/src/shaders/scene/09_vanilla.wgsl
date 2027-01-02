@@ -82,6 +82,12 @@ fn fs_vanilla_reflections(packed: SceneInput) -> EnhancedOut {
     return out;
 }
 
+// A vehicle's light from the tile light map at its place (`VehicleLight::code`).
+fn vehicle_map_light(code: f32) -> vec3<f32> {
+    let c = u32(code) - 2u;
+    return vec3<f32>(f32(c & 255u), f32((c >> 8u) & 255u), f32(c >> 16u)) / 255.0;
+}
+
 fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) -> vec4<f32> {
     // (the pane's water, read once for the uses below)
     var film_water = 1.0;
@@ -263,10 +269,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // a street lamp, where the lamp's 40 m core lit the crown up yellow-green)
     let tree_unlamped = classic_picture() && material.params.y > 0.1 && material.params.y < 0.2;
     // (Omsi.exe lights a vehicle with the light map at its place, as its ambient light: 0x7e628d)
-    let map_lit = !SIMPLE && lmap.w > 0.5 && classic_picture() && in.params2.w < -500.0;
+    let map_lit = !SIMPLE && in.params.y > 1.5 && camera.sun_color.w > 0.0 && classic_picture();
     var map_ambient = vec3<f32>(0.0);
-    if (map_lit && camera.sun_color.w > 0.0) {
-        map_ambient = srgb_encode(light_map_at(in.world)) * camera.sun_color.w;
+    if (map_lit) {
+        map_ambient = vehicle_map_light(in.params.y) * camera.sun_color.w;
     }
     let map_lamps = select(1.0, 0.0, (material.params.y > 0.2 && material.params.y < 0.3) || lm_only || tree_unlamped || map_lit);
     let lamp_light = point_lights(in.world, n, map_lamps);

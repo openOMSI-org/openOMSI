@@ -1366,6 +1366,8 @@ pub(crate) struct LightRes {
     pub(crate) lm_place: std::cell::Cell<(f64, f64, f64)>,
     /// The picture each slot of the atlas holds (none: an empty slot), once it was written.
     pub(crate) lm_held: std::cell::RefCell<LightMapSlots>,
+    /// Counts the changes of the light maps held and of their place.
+    pub(crate) lm_revision: std::cell::Cell<u32>,
     /// The snow track field around the camera (road_snow.wgsl) and its place and state: a
     /// token until the roads' snow first sends it rows, the field from then on, and how many
     /// times it was made (a scene's camera bind group is made again when it changes).
