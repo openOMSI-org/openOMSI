@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Choose how much of the map is loaded before you start**: *Tiles loaded before the start*, under *World & memory*,
+  makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
+  around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly
+  full graphics card ends the wait.
 - **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
   screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
   the mirrors, and every option there says in plain words what it does. Every single setting is still there under

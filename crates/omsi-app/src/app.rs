@@ -822,6 +822,7 @@ impl App {
                         &start_centers(&self.args, &cam, Some(&w)),
                         distance,
                         self.settings.force_minimum_loading,
+                        tiles::start_neighbours(self.settings.start_tiles),
                         crate::release_free_memory,
                     ));
                     self.world = Some(w);
@@ -887,6 +888,10 @@ impl App {
         let centers = start_centers(&self.args, &cam, self.world.as_deref());
         let progress = match self.gfx.streamer.as_mut() {
             Some(streamer) => {
+                streamer.shorten_start(omsi_scene::card_strain(
+                    video_memory_limit(&self.settings),
+                    renderer.gpu_memory(&scene),
+                ));
                 streamer.update(
                     &renderer,
                     &mut scene,
