@@ -1,6 +1,8 @@
 //! What the machine has and gives back: its physical memory, and freed heap pages returned to
 //! the system.
 
+use std::time::{Duration, Instant};
+
 /// Bytes of memory the machine has.
 pub fn physical_memory() -> Option<u64> {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -96,29 +98,72 @@ pub fn grantable_memory() -> Option<u64> {
     }
 }
 
+static SHORTAGE: std::sync::Mutex<Shortage> = std::sync::Mutex::new(Shortage {
+    since: None,
+    told: None,
+    clear_since: None,
+    given_back: false,
+});
+
 /// Android is about to end apps for want of memory (since Android 14 it no longer says so), or
 /// Windows to refuse the game's next allocation.
 /// At most once a minute, the time what was given up needs to show, and no more once giving up
 /// did not help.
 pub fn short_of_memory() -> bool {
-    static TOLD: std::sync::Mutex<Option<(std::time::Instant, u64)>> = std::sync::Mutex::new(None);
-    let free = match cfg!(target_os = "android") {
-        true => available_memory(),
-        false => grantable_memory(),
+    let (free, lasts) = match cfg!(target_os = "android") {
+        true => (available_memory(), Duration::ZERO),
+        // (a page file that grows by itself ends a shortage within seconds)
+        false => (grantable_memory(), Duration::from_secs(4)),
     };
     let (Some(free), Some(all)) = (free, physical_memory()) else {
         return false;
     };
-    let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
-    if recovered(free, all) {
-        *told = None;
+    let mut shortage = SHORTAGE.lock().unwrap_or_else(|e| e.into_inner());
+    shortage.reading(Instant::now(), free, all, lasts)
+}
+
+/// Whether what was given up in a shortage may come back: on Windows, where another program can
+/// cause one. Once only: a second shortage is the game's own.
+pub fn memory_is_back() -> bool {
+    let mut shortage = SHORTAGE.lock().unwrap_or_else(|e| e.into_inner());
+    cfg!(windows) && shortage.over(Instant::now())
+}
+
+struct Shortage {
+    since: Option<Instant>,
+    /// When memory was given up last, and what was free then.
+    told: Option<(Instant, u64)>,
+    clear_since: Option<Instant>,
+    given_back: bool,
+}
+
+impl Shortage {
+    const CLEAR: Duration = Duration::from_secs(120);
+
+    fn reading(&mut self, now: Instant, free: u64, all: u64, lasts: Duration) -> bool {
+        if !recovered(free, all) {
+            self.clear_since = None;
+        } else if self.told.take().is_some() {
+            self.clear_since = Some(now);
+        }
+        if !nearly_full(free, all) {
+            self.since = None;
+            return false;
+        }
+        let since = *self.since.get_or_insert(now);
+        let last = self.told.map(|(at, free)| ((now - at).as_secs(), free));
+        let tell = now - since >= lasts && give_up_more(last, free, all);
+        if tell {
+            self.told = Some((now, free));
+        }
+        tell
     }
-    let last = told.map(|(at, free)| (at.elapsed().as_secs(), free));
-    let tell = give_up_more(last, free, all);
-    if tell {
-        *told = Some((std::time::Instant::now(), free));
+
+    fn over(&mut self, now: Instant) -> bool {
+        let over = !self.given_back && self.clear_since.is_some_and(|t| now - t >= Self::CLEAR);
+        self.given_back |= over;
+        over
     }
-    tell
 }
 
 /// `last`: the seconds since memory was given up, and what was free then.
@@ -206,6 +251,34 @@ mod tests {
         assert!(super::nearly_full(gb / 3, 6 * gb));
         assert!(super::recovered(gb * 3 / 2, 6 * gb));
         assert!(!super::recovered(gb * 3 / 4, 6 * gb), "barely better");
+    }
+
+    #[test]
+    fn a_shortage_counts_when_it_lasts_and_what_it_took_comes_back_once() {
+        use super::{Duration, Instant, Shortage};
+        let gb = 1 << 30;
+        let (low, high, lasts) = (gb, 6 * gb, Duration::from_secs(4));
+        let mut s = Shortage {
+            since: None,
+            told: None,
+            clear_since: None,
+            given_back: false,
+        };
+        let start = Instant::now();
+        let at = |secs| start + Duration::from_secs(secs);
+        assert!(!s.reading(at(0), low, 16 * gb, lasts), "one reading");
+        assert!(!s.reading(at(5), high, 16 * gb, lasts), "over by itself");
+        assert!(!s.over(at(500)), "nothing was given up");
+        for (from, back) in [(500, true), (1000, false)] {
+            assert!(!s.reading(at(from), low, 16 * gb, lasts));
+            assert!(s.reading(at(from + 5), low, 16 * gb, lasts), "it lasts");
+            assert!(!s.over(at(from + 200)), "still short");
+            s.reading(at(from + 210), high, 16 * gb, lasts);
+            assert!(!s.over(at(from + 215)), "clear for a moment");
+            s.reading(at(from + 220), high, 16 * gb, lasts);
+            assert_eq!(s.over(at(from + 330)), back);
+            assert!(!s.over(at(from + 335)), "once");
+        }
     }
 
     #[cfg(windows)]

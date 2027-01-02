@@ -254,6 +254,11 @@ impl App {
         self.perf.governor = (0.0, 0, 0.0, 0.0);
         if crate::memory::short_of_memory() {
             crate::memory::system_short_of_memory(Some(self));
+        } else if crate::memory::memory_is_back()
+            && let Some(w) = &self.world
+        {
+            log::info!("the system has memory again: the graphics card's limit is the set one");
+            w.set_video_memory_limit(crate::memory::video_memory_limit(&self.settings));
         }
         // (once two readings fall short of the limit, they stay so for the drive)
         if self.perf.under_limit < 2 {
