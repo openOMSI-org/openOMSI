@@ -1111,6 +1111,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **AI trains wait at the map's railway signals until the track ahead is free**, where the map has signal routes: two
   trains could enter a single track from both ends and stand face to face, with the crossing closed for good (#5839).
+- **With ray tracing, a low sun no longer shines through houses into the haze**: streets in the shade stood in a bright
+  orange mist (#5913).
+- **Clear winter days are clearer in Enhanced**: the haze of sunrise and sunset stayed all day when the sun stands low
+  (#5913).
+- **Buses in puddles are drawn right in Enhanced**: some of their parts were missing or showed wrong in the reflection, and
+  some buses closed the game.
+- **Printed windows of a livery hide those on the far side of the bus**: the two pictures showed over each other (#5910).
 - **AI buses that flash their headlights by day keep their cabin lights off** (#5705).
 - **Vanilla: buses and cars under street lamps are lit as in OMSI 2**, by the light on the ground where they stand.
   The side turned away from the lamp was nearly black, and tunnel lamps shone through the roof (#5870).

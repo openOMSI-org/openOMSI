@@ -1337,6 +1337,74 @@ fn cutout_cards_between_camera_and_mirror_do_not_cause_self_reflection() {
     );
 }
 
+/// The haze between the camera and a house that hides a low sun lies in the house's shadow,
+/// with traced shadows as with the shadow maps alone (#5913).
+#[test]
+#[ignore = "needs a GPU adapter (rt_check.yml)"]
+fn a_low_sun_does_not_light_the_haze_through_a_house() {
+    let before_the_house = |ray_tracing: bool| {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let mut renderer = pollster::block_on(Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            RenderOptions {
+                msaa: 1,
+                shadow_size: 1024,
+                render_scale: 1.0,
+                ray_tracing,
+                volumetric_fog: true,
+                ..Default::default()
+            },
+        ))
+        .expect("renderer");
+        let traces = wgpu::Features::EXPERIMENTAL_RAY_QUERY;
+        if ray_tracing && !renderer.device.features().contains(traces) {
+            return None;
+        }
+        let mut scene = renderer.new_scene();
+        let house = renderer.add_mesh(
+            &mut scene,
+            &box_mesh(Vec3::new(0.0, 50.0, 10.0), Vec3::new(60.0, 5.0, 20.0)),
+        );
+        let dark = [0.05, 0.05, 0.05, 1.0];
+        let dark = renderer.add_material(&mut scene, None, AlphaMode::Opaque, dark, false);
+        renderer.add_instance(&mut scene, house, DVec3::ZERO, Mat4::IDENTITY, vec![dark]);
+        let camera = Camera {
+            position: DVec3::new(0.0, 0.0, 2.0),
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 50.0,
+            near: 0.1,
+            far: 1000.0,
+        };
+        let lighting = Lighting {
+            enhanced: true,
+            fog_density: 0.00005,
+            sun_dir: Vec3::new(0.0, 0.995, 0.1),
+            ..Default::default()
+        };
+        let mut picture = Vec::new();
+        for _ in 0..8 {
+            picture = renderer
+                .render_to_image(&mut scene, 64, 64, &camera, &lighting)
+                .unwrap();
+        }
+        let at = (32 * 64 + 32) * 4;
+        Some([picture[at], picture[at + 1], picture[at + 2]])
+    };
+    let Some(traced) = before_the_house(true) else {
+        println!("skipping: adapter lacks EXPERIMENTAL_RAY_QUERY");
+        return;
+    };
+    let mapped = before_the_house(false).unwrap();
+    println!("traced {traced:?}, mapped {mapped:?}");
+    let off = (0..3).map(|k| traced[k].abs_diff(mapped[k])).max().unwrap();
+    assert!(off < 12, "{traced:?} traced, {mapped:?} with the maps");
+}
+
 /// RENDER_SMOKE_PNG=<folder>: the last frame written there as PNG (CI keeps it, to compare
 /// the backends and the two renderers by eye)
 fn save_picture(name: &str, w: u32, h: u32, rgba: &[u8]) {

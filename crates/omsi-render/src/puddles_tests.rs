@@ -741,3 +741,13 @@ fn a_see_through_part_of_a_painted_body_is_glass() {
         "the window lets the dark behind it through: {window}, the body {body}"
     );
 }
+
+#[test]
+fn every_draw_of_a_vehicle_has_its_own_kind_of_pipeline_in_a_puddle() {
+    for code in (0..PIPE_KINDS * 16).chain(PIPE_UNLIT..PIPE_UNLIT + PIPE_KINDS * 16) {
+        let slot = capture_slot(code);
+        assert!(slot < PIPE_KINDS as usize * 2, "{code}");
+        assert_eq!(slot / 2, pipe_kind(code) as usize);
+        assert_eq!(slot % 2 == 1, code & 2 != 0);
+    }
+}

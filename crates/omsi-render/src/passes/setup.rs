@@ -1008,7 +1008,9 @@ impl Renderer {
         }
         // (the enhanced uniform is written whole for the lead view, and the first frame)
         let whole = f.enhanced_sky && (lead_view || self.sky.sky_state.is_none());
-        let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        let solids_traced = self.solids_traced(f, sh);
+        let probe_redraw =
+            whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt, solids_traced);
         self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
     }

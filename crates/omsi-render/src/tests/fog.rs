@@ -166,6 +166,9 @@ fn there_is_ground_haze_round_a_low_sun_only() {
     };
     assert!(haze(3.0) > 0.003, "{}", haze(3.0));
     assert_eq!(haze(50.0), 0.0);
+    // (the sun of a whole December day stands below 14 degrees in Berlin)
+    assert_eq!(haze(12.5), 0.0);
+    assert!(haze(9.4) < 0.0008, "{}", haze(9.4));
     assert_eq!(haze(-12.0), 0.0);
 }
 

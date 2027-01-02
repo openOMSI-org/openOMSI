@@ -121,8 +121,20 @@ fn sun_reaches(x: vec3<f32>) -> f32 {
     let lp = camera.light_view_proj * vec4<f32>(x, 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
     if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) < 0.48 && lp.z >= 0.0 && lp.z <= 1.0) {
-        return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(uv.x / (1.0 + shadow_close_share()), uv.y), lp.z - 0.15 / SHAFT_DEPTH_RANGE);
+        return past_solids(x, textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(uv.x / (1.0 + shadow_close_share()), uv.y), lp.z - 0.15 / SHAFT_DEPTH_RANGE));
     }
+    return sun_reaches_far(x);
+}
+
+// `lit` of the near map; with traced shadows only the far map holds the houses.
+fn past_solids(x: vec3<f32>, lit: f32) -> f32 {
+    if (enh.eye.x < 0.5 || lit <= 0.0) {
+        return lit;
+    }
+    return min(lit, sun_reaches_far(x));
+}
+
+fn sun_reaches_far(x: vec3<f32>) -> f32 {
     let fp2 = camera.light_view_proj_far * vec4<f32>(x, 1.0);
     let fuv = vec2<f32>(fp2.x * 0.5 + 0.5, 0.5 - fp2.y * 0.5);
     if (fuv.x < 0.0 || fuv.x > 1.0 || fuv.y < 0.0 || fuv.y > 1.0 || fp2.z < 0.0 || fp2.z > 1.0) {

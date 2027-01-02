@@ -426,14 +426,7 @@ impl Pipelines {
         jobs.push(Box::new(chassis));
         let mut made = compile_all(device, jobs).into_iter();
         let mut next = || made.next().expect("a puddle pipeline");
-        let mut vehicle = Vec::new();
-        for _ in 0..PIPE_KINDS {
-            let (open, culled) = (next(), next());
-            // (the slots without the PBR code, and those without the dirt, take the same shading)
-            for _ in 0..3 {
-                vehicle.extend([open.clone(), open.clone(), culled.clone(), culled.clone()]);
-            }
-        }
+        let vehicle = (0..PIPE_KINDS * 2).map(|_| next()).collect();
         Self {
             no_probe: no_probe(device),
             water: Default::default(),
@@ -905,7 +898,7 @@ impl Renderer {
                     pass.draw(0..6, 0..origins.len() as u32);
                 }
                 encode_batches(&mut pass, scene, &vehicle_batches, |pipe| {
-                    &pipelines.vehicle[(pipe & !PIPE_UNLIT) as usize]
+                    &pipelines.vehicle[capture_slot(pipe)]
                 });
             }
         }
@@ -1026,6 +1019,11 @@ fn vehicle_origins(lighting: &Lighting, camera: &Camera) -> Vec<DVec3> {
         .take(4)
         .map(|(o, _, _)| *o)
         .collect()
+}
+
+/// The place in `vehicle` of the pipeline for a main-pass draw: its kind, then its culling.
+fn capture_slot(pipe: u8) -> usize {
+    (pipe_kind(pipe) * 2 + pipe / 2 % 2) as usize
 }
 
 fn player_vehicle_batches(
