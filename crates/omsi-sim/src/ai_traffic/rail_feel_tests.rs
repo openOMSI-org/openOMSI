@@ -216,6 +216,13 @@ fn move_to(t: &mut TrafficSim, i: usize, lane: usize, s: f32) {
 const EAST: [usize; 4] = [0, 1, 2, 3];
 const WEST: [usize; 4] = [4, 5, 6, 7];
 
+/// Where train `i` has to stop, after a step of the signal routes as they are now.
+fn stop_of(t: &mut TrafficSim, i: usize) -> Option<f32> {
+    t.index_of = t.cars.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+    t.step_signal_routes();
+    t.signal_stop(i)
+}
+
 #[test]
 fn of_two_trains_that_face_each_other_one_waits_at_its_signal() {
     let f = Fixture::new();
@@ -223,16 +230,20 @@ fn of_two_trains_that_face_each_other_one_waits_at_its_signal() {
     let (mut t, routes) = single_track(&f, &[2, 3], &[3, 2]);
     let east = put_on(&mut t, &ty, EAST, 50.0);
     let west = put_on(&mut t, &ty, WEST, 50.0);
-    assert_eq!(t.signal_stop(east), None, "the first to ask gets the track");
-    assert_eq!(t.signal_stop(west), Some(30.0), "before the single track");
+    assert_eq!(
+        stop_of(&mut t, east),
+        None,
+        "the first to ask gets the track"
+    );
+    assert_eq!(stop_of(&mut t, west), Some(30.0), "before the single track");
     let shown = t.signal_aspects(&routes, None);
     assert_eq!((shown[&900], shown[&901]), (1.0, 0.0));
     // it is on the track, and then gone
     move_to(&mut t, east, 1, 50.0);
     t.time += 60.0;
-    assert_eq!(t.signal_stop(west), Some(30.0), "a train is on it");
+    assert_eq!(stop_of(&mut t, west), Some(30.0), "a train is on it");
     t.cars[east].gone = true;
-    assert_eq!(t.signal_stop(west), None);
+    assert_eq!(stop_of(&mut t, west), None);
 }
 
 #[test]
@@ -246,10 +257,19 @@ fn a_train_stops_where_the_signal_stands_for_as_long_as_the_track_is_occupied() 
     let east = put_on(&mut t, &ty, EAST, 50.0);
     move_to(&mut t, east, 1, 50.0);
     let west = put_on(&mut t, &ty, WEST, 20.0);
-    let stop = t.signal_stop(west).unwrap();
+    let stop = stop_of(&mut t, west).unwrap();
     assert!((stop - 40.0).abs() < 0.1, "{stop}");
-    t.time += 1000.0;
-    assert_eq!(t.signal_stop(west), Some(stop), "the other is still there");
+    let id = t.cars[west].id;
+    t.time += 800.0;
+    assert_eq!(
+        stop_of(&mut t, west),
+        Some(stop),
+        "the other is still there"
+    );
+    assert!(!t.signal_routes.jammed(id, t.time));
+    t.time += 200.0;
+    assert_eq!(stop_of(&mut t, west), Some(stop));
+    assert!(t.signal_routes.jammed(id, t.time), "for good");
 }
 
 #[test]
@@ -260,12 +280,12 @@ fn a_train_waits_five_minutes_for_one_that_has_the_track_and_does_not_come() {
     let east = put_on(&mut t, &ty, EAST, 50.0);
     let west = put_on(&mut t, &ty, WEST, 50.0);
     for _ in 0..=30 {
-        assert_eq!(t.signal_stop(east), None);
-        assert_eq!(t.signal_stop(west), Some(30.0));
+        assert_eq!(stop_of(&mut t, east), None);
+        assert_eq!(stop_of(&mut t, west), Some(30.0));
         t.time += 10.0;
     }
-    assert_eq!(t.signal_stop(west), None);
-    assert_eq!(t.signal_stop(east), Some(30.0), "now it is the other's");
+    assert_eq!(stop_of(&mut t, west), None);
+    assert_eq!(stop_of(&mut t, east), Some(30.0), "now it is the other's");
 }
 
 #[test]
@@ -277,17 +297,17 @@ fn a_train_keeps_its_track_until_its_last_car_has_left_it() {
     t.signal_routes.set_places(1, places.into_iter());
     let east = put_on(&mut t, &ty, EAST, 50.0);
     let west = put_on(&mut t, &ty, WEST, 50.0);
-    assert_eq!(t.signal_stop(east), None);
+    assert_eq!(stop_of(&mut t, east), None);
     // (past its signal, on the route's first piece: not yet on what the other asks for)
     move_to(&mut t, east, 0, 78.0);
     for _ in 0..4 {
-        assert_eq!(t.signal_stop(east), None);
-        assert_eq!(t.signal_stop(west), Some(30.0));
+        assert_eq!(stop_of(&mut t, east), None);
+        assert_eq!(stop_of(&mut t, west), Some(30.0));
         t.time += 15.0;
     }
     move_to(&mut t, east, 3, 70.0);
-    t.signal_stop(east);
-    assert_eq!(t.signal_stop(west), None);
+    stop_of(&mut t, east);
+    assert_eq!(stop_of(&mut t, west), None);
 }
 
 #[test]
@@ -330,21 +350,86 @@ fn a_train_that_waits_for_its_departure_does_not_ask_for_the_track() {
     let phase = |t: &mut TrafficSim, p| t.cars[early].bus.as_mut().unwrap().phase = p;
     phase(&mut t, Phase::Waiting);
     let west = put_on(&mut t, &ty, WEST, 50.0);
-    assert_eq!(t.signal_stop(early), None);
-    assert_eq!(t.signal_stop(west), None, "the track is free");
+    assert_eq!(stop_of(&mut t, early), None);
+    assert_eq!(stop_of(&mut t, west), None, "the track is free");
     phase(&mut t, Phase::Running);
-    assert_eq!(t.signal_stop(early), Some(30.0));
+    assert_eq!(stop_of(&mut t, early), Some(30.0));
 }
 
 #[test]
 fn a_train_on_the_second_track_of_a_piece_is_not_in_the_way() {
     let f = Fixture::new();
     let ty = rail_vehicle(&f);
-    let (mut t, _) = single_track(&f, &[2, 3], &[3, 2]);
+    let (mut t, routes) = single_track(&f, &[2, 3], &[3, 2]);
     t.net.lanes[6].key.as_mut().unwrap().path = 1;
     let east = put_on(&mut t, &ty, EAST, 50.0);
     let beside = put_on(&mut t, &ty, WEST, 50.0);
     let st = &mut t.cars[beside].state;
     (st.lane, st.route_index) = (6, 2);
-    assert_eq!(t.signal_stop(east), None);
+    assert_eq!(stop_of(&mut t, east), None);
+    assert_eq!(
+        t.signal_aspects(&routes, None)[&900],
+        1.0,
+        "and it shows so"
+    );
+}
+
+#[test]
+fn a_halt_on_the_way_does_not_cost_a_train_its_track() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, _) = single_track(&f, &[1, 2, 3], &[3, 2]);
+    let places = [(900, DVec3::new(3.0, 40.0, 0.0))];
+    t.signal_routes.set_places(1, places.into_iter());
+    let east = put_on(&mut t, &ty, EAST, 20.0);
+    let west = put_on(&mut t, &ty, WEST, 50.0);
+    assert_eq!(stop_of(&mut t, east), None);
+    move_to(&mut t, east, 0, 60.0);
+    for _ in 0..70 {
+        assert_eq!(stop_of(&mut t, west), Some(30.0));
+        t.time += 10.0;
+    }
+}
+
+#[test]
+fn a_train_in_the_station_behind_the_single_track_holds_nobody() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, _) = single_track(&f, &[2, 3, 4], &[3, 2]);
+    // (the trains going west leave from the other track of the station)
+    t.net.lanes[4].key.as_mut().unwrap().path = 1;
+    let east = put_on(&mut t, &ty, EAST, 50.0);
+    let west = put_on(&mut t, &ty, WEST, 50.0);
+    assert_eq!(stop_of(&mut t, east), None);
+    move_to(&mut t, east, 2, 70.0);
+    assert_eq!(stop_of(&mut t, west), Some(30.0));
+    move_to(&mut t, east, 3, 40.0);
+    assert_eq!(stop_of(&mut t, west), None);
+}
+
+#[test]
+fn a_train_put_out_on_a_route_has_its_track() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, _) = single_track(&f, &[1, 2, 3], &[3, 2]);
+    put_on(&mut t, &ty, EAST, 50.0);
+    let west = put_on(&mut t, &ty, WEST, 50.0);
+    assert_eq!(stop_of(&mut t, west), Some(30.0));
+}
+
+#[test]
+fn of_two_trains_that_wait_for_each_other_one_may_be_taken_off() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, _) = single_track(&f, &[2, 3, 4], &[3, 2, 1]);
+    let trains = [EAST, WEST].map(|way| put_on(&mut t, &ty, way, 50.0));
+    let jammed = |t: &mut TrafficSim| {
+        for i in trains {
+            assert_eq!(stop_of(t, i), Some(30.0));
+        }
+        trains.map(|i| t.signal_routes.jammed(t.cars[i].id, t.time))
+    };
+    assert_eq!(jammed(&mut t), [false, false]);
+    t.time += 61.0;
+    assert_eq!(jammed(&mut t).iter().filter(|j| **j).count(), 1);
 }

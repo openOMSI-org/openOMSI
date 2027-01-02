@@ -252,15 +252,16 @@ impl TrafficSim {
         }
         let way = self.train_way(&c.state, c.state.front + LOOK);
         let ids = self.piece_ids(&way);
+        let &(here, start) = ids.first()?;
         let matched = |&r: &usize| {
             let route = &sys.routes[r];
-            let at = route.pieces.iter().position(|&p| p == ids[0].0)?;
+            let at = route.pieces.iter().position(|&p| p == here)?;
             let same = route.matches(at, &ids)?;
             let place = |start| {
                 self.signal_place(route.signal, &way, start)
                     .unwrap_or(start)
             };
-            let asks = at == 0 && place(ids[0].1) - c.state.front >= -0.5;
+            let asks = at == 0 && place(start) - c.state.front >= -0.5;
             (!asks && route.held.is_none()).then_some((same, r))
         };
         let (_, r) = over.iter().filter_map(matched).max()?;
