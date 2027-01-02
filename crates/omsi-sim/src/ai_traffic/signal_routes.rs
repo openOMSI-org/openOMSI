@@ -128,13 +128,15 @@ impl SignalRoutes {
         }
     }
 
-    /// The signals that show stop because another train was granted their track.
-    pub(super) fn closed(&self, now: f32) -> hashbrown::HashSet<i64> {
+    /// The signals that show stop because another train was granted their track. The player's
+    /// own grant does not close the routes `onward` it is coming to.
+    pub(super) fn closed(&self, now: f32, onward: &[usize]) -> hashbrown::HashSet<i64> {
         if self.routes.iter().all(|r| r.holder(now).is_none()) {
             return Default::default();
         }
         let free = (0..self.routes.len()).filter(|&r| {
             let own = self.routes[r].holder(now).map(|g| g.train);
+            let own = own.or(onward.contains(&r).then_some(PLAYER));
             self.others(r, own, now).next().is_none()
         });
         let open: hashbrown::HashSet<i64> = free.map(|r| self.routes[r].signal).collect();
@@ -251,22 +253,23 @@ impl TrafficSim {
         }
     }
 
-    /// The routes past whose signal the nose of the player's train is: all that it can still
-    /// take, as nobody knows how it sets the points.
-    fn player_routes(&self) -> Vec<(usize, Grant)> {
-        let (sys, lanes) = (&self.signal_routes, &self.net.lanes);
-        let player = self.player_rail.filter(|p| p.train && p.lane < lanes.len());
-        let Some(p) = player else {
-            return Vec::new();
-        };
-        let ahead = |l: usize| match p.along {
-            true => &lanes[l].next[..],
-            false => self.net.prev.get(l).map_or(&[][..], |v| &v[..]),
-        };
-        let way_in = |l: usize, s: f32| if p.along { s } else { lanes[l].length() - s };
-        let (mut lane, mut nose) = (p.lane, way_in(p.lane, p.s) + p.front);
+    /// The lanes behind lane `l` the way the player's train goes.
+    fn player_ahead(&self, p: &PlayerRail, l: usize) -> &[usize] {
+        match p.along {
+            true => &self.net.lanes[l].next,
+            false => self.net.prev.get(l).map_or(&[], |v| v),
+        }
+    }
+
+    /// The player's train, the lane its nose is on and how far along it (m), the way it goes.
+    fn player_nose(&self) -> Option<(PlayerRail, usize, f32)> {
+        let lanes = &self.net.lanes;
+        let p = (self.player_rail).filter(|p| p.train && p.lane < lanes.len())?;
+        let length = lanes[p.lane].length();
+        let s = if p.along { p.s } else { length - p.s };
+        let (mut lane, mut nose) = (p.lane, s + p.front);
         for _ in 0..4 {
-            match ahead(lane) {
+            match self.player_ahead(&p, lane) {
                 &[next] if nose > lanes[lane].length() => {
                     nose -= lanes[lane].length();
                     lane = next;
@@ -274,6 +277,62 @@ impl TrafficSim {
                 _ => break,
             }
         }
+        Some((p, lane, nose))
+    }
+
+    /// The lanes from the nose of the player's train along the track it holds, and the routes
+    /// that begin there and go on the same way.
+    pub(super) fn player_onward(&self) -> (Vec<usize>, Vec<usize>) {
+        let (mut way, mut onward) = (Vec::new(), Vec::new());
+        let Some((p, lane, _)) = self.player_nose() else {
+            return (way, onward);
+        };
+        way.push(lane);
+        let sys = &self.signal_routes;
+        let mut k = 0;
+        while let Some(&lane) = way.get(k) {
+            k += 1;
+            let ahead = self.player_ahead(&p, lane);
+            let here = self.path(lane).and_then(|h| Some((h, sys.over.get(&h)?)));
+            let Some((here, over)) = here else {
+                continue;
+            };
+            let begins = |&&r: &&usize| {
+                let paths = &sys.routes[r].paths;
+                let mut next = ahead.iter().filter_map(|&l| self.path(l));
+                paths.contains(&(here, 0)) && next.any(|n| paths.contains(&(n, 1)))
+            };
+            onward.extend(over.iter().filter(begins));
+            let holder = |r: usize| sys.routes[r].holder(self.time);
+            if over
+                .iter()
+                .any(|&r| holder(r).is_some_and(|g| g.train == PLAYER))
+            {
+                let new: Vec<usize> = ahead.iter().filter(|l| !way.contains(l)).copied().collect();
+                way.extend(new);
+            }
+        }
+        (way, onward)
+    }
+
+    /// Whether a train that comes to route `r` is before the player's, which follows it.
+    fn before_the_player(&self, st: &AiState, r: usize) -> bool {
+        let Some((p, lane, nose)) = self.player_nose() else {
+            return false;
+        };
+        let (way, onward) = self.player_onward();
+        let length = self.net.lanes[st.lane].length();
+        let s = if p.along { st.s } else { length - st.s };
+        onward.contains(&r) && way.contains(&st.lane) && (st.lane != lane || s > nose)
+    }
+
+    /// The routes past whose signal the nose of the player's train is: all that it can still
+    /// take, as nobody knows how it sets the points.
+    fn player_routes(&self) -> Vec<(usize, Grant)> {
+        let (sys, lanes) = (&self.signal_routes, &self.net.lanes);
+        let Some((p, lane, nose)) = self.player_nose() else {
+            return Vec::new();
+        };
         let under = self.player_rail_lanes().into_iter();
         let under: Vec<Path> = under.filter_map(|l| self.path(l)).collect();
         let Some(here) = self.path(lane) else {
@@ -282,13 +341,15 @@ impl TrafficSim {
         let grant = |&r: &usize| {
             let route = &sys.routes[r];
             let at = route.paths.iter().find(|q| q.0 == here)?.1;
-            let onward = ahead(lane).iter().filter_map(|&l| self.path(l));
+            let onward = self.player_ahead(&p, lane).iter();
+            let onward = onward.filter_map(|&l| self.path(l));
             let goes = onward
                 .into_iter()
                 .any(|n| route.paths.contains(&(n, at + 1)));
             let signal = sys.places.1.get(&route.signal);
             let signal = signal.and_then(|&q| lanes[lane].nearest_point(q));
-            let signal = signal.filter(|x| x.1 < BESIDE).map(|x| way_in(lane, x.0));
+            let way_in = |s: f32| if p.along { s } else { lanes[lane].length() - s };
+            let signal = signal.filter(|x| x.1 < BESIDE).map(|x| way_in(x.0));
             let passed = at > 0 || signal.is_none_or(|s| s < nose);
             let free = route.holder(self.time).is_none_or(|g| !g.past)
                 && sys.others(r, Some(PLAYER), self.time).all(|g| !g.past);
@@ -408,8 +469,10 @@ impl TrafficSim {
             let other = self.index_of.get(&g.train).map(|&j| &self.cars[j]);
             other.is_none_or(|o| o.state.speed < 0.5)
         };
+        let led = self.before_the_player(st, r);
         let granted = self.signal_routes.others(r, Some(id), now);
-        let behind = self.on_route(r, i).or_else(|| {
+        let granted = granted.filter(|g| !led || g.train != PLAYER);
+        let behind = self.on_route(r, i, !led).or_else(|| {
             let mut kept = granted.filter(|g| patient || g.past || !stands(g));
             kept.next().map(|g| Some(g.train))
         });
@@ -497,11 +560,12 @@ impl TrafficSim {
             .map(|x| x.0)
     }
 
-    /// The train but `i` that is on route `r` (`Some(None)`: the player's). One that gave up
-    /// counts until it is taken off.
-    fn on_route(&self, r: usize, i: usize) -> Option<Option<u64>> {
+    /// The train but `i` that is on route `r` (`Some(None)`: the player's, if that counts). One
+    /// that gave up counts until it is taken off.
+    fn on_route(&self, r: usize, i: usize, player: bool) -> Option<Option<u64>> {
         let on = |paths: &[Path]| self.signal_routes.routes[r].first_under(paths).is_some();
-        let player = self.player_rail.is_some_and(|p| p.train).then(|| {
+        let player = player && self.player_rail.is_some_and(|p| p.train);
+        let player = player.then(|| {
             let lanes = self.player_rail_lanes().into_iter();
             lanes.filter_map(|l| self.path(l)).collect::<Vec<_>>()
         });

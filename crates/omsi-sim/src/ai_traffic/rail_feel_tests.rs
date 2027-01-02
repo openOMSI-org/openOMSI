@@ -454,6 +454,52 @@ fn the_players_train_past_its_signal_has_its_track() {
     assert_eq!(player(&mut t, 3, 20.0, true), None, "it is through");
 }
 
+/// Two signals one behind the other for the trains going east, the player's train past the first.
+fn player_before_the_second_signal(f: &Fixture) -> (TrafficSim, [SignalRoute; 3]) {
+    let (mut t, [first, west]) = single_track(f, &[1, 2], &[3, 2]);
+    let mut second = first.clone();
+    second.signal.0 = 902;
+    second.entries = vec![[2, 0, 0, 0], [3, 0, 0, 0]];
+    let routes = [first, west, second];
+    t.signal_routes = signal_routes::SignalRoutes::new(&routes);
+    let places = [(900, 40.0), (902, 150.0)].map(|(id, y)| (id, DVec3::new(3.0, y, 0.0)));
+    t.signal_routes.set_places(1, places.into_iter());
+    t.player_rail = Some(PlayerRail {
+        lane: 0,
+        s: 45.0,
+        front: 10.0,
+        along: true,
+        train: true,
+    });
+    t.step_signal_routes();
+    (t, routes)
+}
+
+#[test]
+fn the_players_train_does_not_close_its_own_next_signal() {
+    let (mut t, routes) = player_before_the_second_signal(&Fixture::new());
+    let shown = t.signal_aspects(&routes, Some((0, true)));
+    assert_eq!(shown[&902], 1.0);
+    assert_eq!(shown[&901], 0.0, "the way towards the player");
+}
+
+#[test]
+fn a_train_before_the_players_does_not_wait_for_it() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, _) = player_before_the_second_signal(&f);
+    let east = put(&mut t, &ty, 1, 30.0, 0.0);
+    t.cars[east].state.route = vec![1, 2, 3];
+    t.cars[east].state.route_index = 0;
+    assert_eq!(stop_of(&mut t, east), None);
+    // (the player's train close behind it, on the same piece)
+    let rail = t.player_rail.as_mut().unwrap();
+    (rail.lane, rail.s) = (1, 5.0);
+    assert_eq!(stop_of(&mut t, east), None);
+    (t.cars[east].state.s, t.player_rail.as_mut().unwrap().s) = (5.0, 40.0);
+    assert_eq!(stop_of(&mut t, east), Some(65.0), "behind the player's");
+}
+
 #[test]
 fn of_two_trains_that_wait_for_each_other_one_is_taken_off() {
     let f = Fixture::new();

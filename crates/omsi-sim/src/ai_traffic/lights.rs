@@ -388,7 +388,9 @@ impl TrafficSim {
                 });
             }
         }
-        let closed = self.signal_routes.closed(self.time);
+        let closed = self
+            .signal_routes
+            .closed(self.time, &self.player_onward().1);
         for r in routes {
             let paths: hashbrown::HashSet<_> = r.entries.iter().map(|e| (e[0], e[1])).collect();
             let on = |here: &[(i64, i64)]| here.iter().any(|p| paths.contains(p));
