@@ -10,19 +10,27 @@ const ASK_BEFORE: f32 = 60.0;
 const LOOK: f32 = 1000.0;
 /// A signal stands at most this far from its track (m), else the route's start is the place.
 const BESIDE: f64 = 12.0;
-/// A grant its train has not asked for again lasts this long (s).
+/// A grant its train has not asked for again lasts this long (s), until it is past the signal.
 const KEPT: f32 = 20.0;
-/// After this long (s) at a signal a train goes on though another was granted the track, if
-/// nobody is on it.
+/// After this long (s) at a signal a train goes on though another one, which stands as well,
+/// was granted the track.
 const PATIENCE: f32 = 300.0;
+/// After this long (s) behind a train on the track, or this long in a ring of trains that wait
+/// for each other, it may be taken off once nobody sees it.
+const GIVES_UP: f32 = 900.0;
+const RING: f32 = 60.0;
+
+/// A track piece's map id and the index of one of its paths: a piece can carry a second track
+/// that is not the route's.
+type Path = (i64, u16);
 
 #[derive(Debug, Clone)]
 struct Route {
     signal: i64,
     /// Its track pieces' map ids, in the direction of travel.
     pieces: Vec<i64>,
-    /// The paths of those pieces: a piece can carry a second track that is not the route's.
-    paths: Vec<(i64, i64)>,
+    /// Their paths, each with the place of its piece in `pieces`.
+    paths: Vec<(Path, usize)>,
     /// The routes that use a path of it, itself included.
     shares: Vec<usize>,
     held: Option<Grant>,
@@ -32,16 +40,29 @@ struct Route {
 struct Grant {
     train: u64,
     seen: f32,
-    /// The train has been on the route: it ends when the last car has left.
+    /// The train is past the signal: nobody takes the track from it any more.
+    past: bool,
+    /// It has been on the track: the grant ends when its last car has left.
     entered: bool,
+    /// The first piece it still needs: those behind its last car are free for others.
+    from: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Wait {
+    since: f32,
+    /// The train it waits for (`None`: the player's).
+    behind: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct SignalRoutes {
     routes: Vec<Route>,
+    /// The routes over each path.
+    over: HashMap<Path, Vec<usize>>,
     /// Where the signals stand, and the scenery's generation that was read at.
     places: (Option<u64>, HashMap<i64, DVec3>),
-    waiting: HashMap<u64, f32>,
+    waiting: HashMap<u64, Wait>,
 }
 
 impl SignalRoutes {
@@ -49,12 +70,19 @@ impl SignalRoutes {
         let mut routes: Vec<Route> = routes
             .iter()
             .map(|r| {
-                let mut pieces: Vec<i64> = r.entries.iter().map(|e| e[0]).collect();
-                pieces.dedup();
+                let (mut pieces, mut paths) = (Vec::new(), Vec::new());
+                for e in &r.entries {
+                    if pieces.last() != Some(&e[0]) {
+                        pieces.push(e[0]);
+                    }
+                    if let Ok(path) = u16::try_from(e[1]) {
+                        paths.push(((e[0], path), pieces.len() - 1));
+                    }
+                }
                 Route {
                     signal: r.signal.0,
                     pieces,
-                    paths: r.entries.iter().map(|e| (e[0], e[1])).collect(),
+                    paths,
                     shares: Vec::new(),
                     held: None,
                 }
@@ -62,14 +90,25 @@ impl SignalRoutes {
             // (the direction is read off two pieces at least)
             .filter(|r| r.pieces.len() > 1)
             .collect();
-        for k in 0..routes.len() {
-            let paths: hashbrown::HashSet<_> = routes[k].paths.iter().copied().collect();
-            routes[k].shares = (0..routes.len())
-                .filter(|&o| routes[o].paths.iter().any(|p| paths.contains(p)))
+        let mut over: HashMap<Path, Vec<usize>> = HashMap::new();
+        for (k, r) in routes.iter().enumerate() {
+            for &(path, _) in &r.paths {
+                let on = over.entry(path).or_default();
+                if on.last() != Some(&k) {
+                    on.push(k);
+                }
+            }
+        }
+        for r in &mut routes {
+            r.shares = (r.paths.iter())
+                .flat_map(|(path, _)| over[path].iter().copied())
                 .collect();
+            r.shares.sort_unstable();
+            r.shares.dedup();
         }
         Self {
             routes,
+            over,
             ..Default::default()
         }
     }
@@ -90,127 +129,233 @@ impl SignalRoutes {
         if self.routes.iter().all(|r| r.holder(now).is_none()) {
             return Default::default();
         }
-        let taken = |r: &Route| {
-            let own = r.holder(now);
-            let mut others = r.shares.iter().filter_map(|&k| self.routes[k].holder(now));
-            others.any(|t| Some(t) != own)
-        };
-        let free = self.routes.iter().filter(|r| !taken(r));
-        let open: hashbrown::HashSet<i64> = free.map(|r| r.signal).collect();
+        let free = (0..self.routes.len()).filter(|&r| {
+            let own = self.routes[r].holder(now).map(|g| g.train);
+            self.others(r, own, now).next().is_none()
+        });
+        let open: hashbrown::HashSet<i64> = free.map(|r| self.routes[r].signal).collect();
         let signals = self.routes.iter().map(|r| r.signal);
         signals.filter(|s| !open.contains(s)).collect()
+    }
+
+    /// The grants of trains but `own` that still need a path of route `r`.
+    fn others(&self, r: usize, own: Option<u64>, now: f32) -> impl Iterator<Item = Grant> + '_ {
+        let route = &self.routes[r];
+        (route.shares.iter()).filter_map(move |&k| {
+            let grant = (self.routes[k].holder(now)).filter(|g| Some(g.train) != own)?;
+            let mut needed = (self.routes[k].paths.iter()).filter(|p| p.1 >= grant.from);
+            needed
+                .any(|p| route.paths.iter().any(|q| q.0 == p.0))
+                .then_some(grant)
+        })
+    }
+
+    /// Whether train `id` waits in a way that does not end by itself: for ages, or in a ring of
+    /// trains that wait for each other, of which the one with the lowest id goes.
+    pub(super) fn jammed(&self, id: u64, now: f32) -> bool {
+        let Some(wait) = self.waiting.get(&id) else {
+            return false;
+        };
+        if now - wait.since > GIVES_UP {
+            return true;
+        }
+        let mut next = wait.behind;
+        for _ in 0..self.waiting.len() {
+            match next {
+                Some(n) if n == id => return now - wait.since > RING,
+                Some(n) if n > id => next = self.waiting.get(&n).and_then(|w| w.behind),
+                _ => return false,
+            }
+        }
+        false
     }
 }
 
 impl Route {
-    fn holder(&self, now: f32) -> Option<u64> {
-        let fresh = self.held.filter(|g| now - g.seen < KEPT);
-        fresh.map(|g| g.train)
+    fn holder(&self, now: f32) -> Option<Grant> {
+        self.held.filter(|g| g.past || now - g.seen < KEPT)
+    }
+
+    /// How many pieces a way of `ids` shares with the route from its piece `at` on, if it goes
+    /// along it as far as both reach: two at least, which tell the direction.
+    fn matches(&self, at: usize, ids: &[(i64, f32)]) -> Option<usize> {
+        let rest = &self.pieces[at..];
+        let same = ids.iter().zip(rest).take_while(|(a, b)| a.0 == **b).count();
+        (same >= 2 && same == rest.len().min(ids.len())).then_some(same)
+    }
+
+    /// The first of the route's pieces that one of `paths` lies on.
+    fn first_under(&self, paths: &[Path]) -> Option<usize> {
+        let under = self.paths.iter().filter(|p| paths.contains(&p.0));
+        under.map(|p| p.1).min()
     }
 }
 
 impl TrafficSim {
+    /// What the trains on the signal routes still need of them, once a step.
+    pub(super) fn step_signal_routes(&mut self) {
+        let now = self.time;
+        for r in 0..self.signal_routes.routes.len() {
+            if let Some(grant) = self.signal_routes.routes[r].holder(now) {
+                self.signal_routes.routes[r].held = self.kept(r, grant);
+            }
+        }
+        if self.signal_routes.routes.is_empty() {
+            return;
+        }
+        for i in 0..self.cars.len() {
+            if let Some((r, grant)) = self.found_on_route(i) {
+                self.signal_routes.routes[r].held = Some(grant);
+            }
+        }
+        let (cars, index) = (&self.cars, &self.index_of);
+        let here = |id: &u64| index.get(id).is_some_and(|&i| !cars[i].gone);
+        self.signal_routes.waiting.retain(|id, _| here(id));
+    }
+
+    /// The grant of route `r` as its train stands now, `None` once it is through or gone.
+    fn kept(&self, r: usize, mut grant: Grant) -> Option<Grant> {
+        let route = &self.signal_routes.routes[r];
+        let c = &self.cars[*self.index_of.get(&grant.train)?];
+        if c.gone {
+            return None;
+        }
+        let under = route.first_under(&self.train_paths(c));
+        let way = self.train_way(&c.state, c.state.front + LOOK);
+        let first = (way.iter()).find(|w| self.path(w.0).is_some_and(|p| p.0 == route.pieces[0]));
+        // (the signal can stand on the route's first piece)
+        let signal = first.map(|w| self.signal_place(route.signal, &way, w.1).unwrap_or(w.1));
+        let passed = signal.map_or(under.is_some(), |at| at - c.state.front < -0.5);
+        grant.past |= passed;
+        match under {
+            Some(piece) if grant.past => {
+                (grant.entered, grant.from) = (true, piece);
+                Some(grant)
+            }
+            None if grant.entered || (grant.past && first.is_none()) => None,
+            _ => Some(grant),
+        }
+    }
+
+    /// The route train `i` stands on without a grant, as one put out or loaded there does.
+    fn found_on_route(&self, i: usize) -> Option<(usize, Grant)> {
+        let c = &self.cars[i];
+        let sys = &self.signal_routes;
+        let over = (sys.over).get(
+            &self
+                .path(c.state.lane)
+                .filter(|_| c.is_train() && !c.gone)?,
+        )?;
+        let holds = |r: &usize| sys.routes[*r].held.is_some_and(|g| g.train == c.id);
+        if over.iter().any(holds) {
+            return None;
+        }
+        let way = self.train_way(&c.state, c.state.front + LOOK);
+        let ids = self.piece_ids(&way);
+        let matched = |&r: &usize| {
+            let route = &sys.routes[r];
+            let at = route.pieces.iter().position(|&p| p == ids[0].0)?;
+            let same = route.matches(at, &ids)?;
+            let place = |start| {
+                self.signal_place(route.signal, &way, start)
+                    .unwrap_or(start)
+            };
+            let asks = at == 0 && place(ids[0].1) - c.state.front >= -0.5;
+            (!asks && route.held.is_none()).then_some((same, r))
+        };
+        let (_, r) = over.iter().filter_map(matched).max()?;
+        let under = sys.routes[r].first_under(&self.train_paths(c));
+        let grant = Grant {
+            train: c.id,
+            seen: self.time,
+            past: true,
+            entered: true,
+            from: under.unwrap_or(0),
+        };
+        Some((r, grant))
+    }
+
     /// Where train `i` has to stop (distance from its origin) at a signal whose track is not
-    /// free, or `None`. A train that gets the track keeps it until its last car has left it.
+    /// free, or `None`. A train that gets the track keeps what it still needs of it.
     pub(super) fn signal_stop(&mut self, i: usize) -> Option<f32> {
         let c = &self.cars[i];
         if self.signal_routes.routes.is_empty() || !c.is_train() {
             return None;
         }
+        let (st, id, now) = (&c.state, c.id, self.time);
         // (nobody waits for a train that boards or has time left before it departs)
         let resting = c.at_station() || c.bus.as_ref().is_some_and(|b| b.rests());
-        let (st, id, now) = (&c.state, c.id, self.time);
-        let holds = |r: &Route| r.held.is_some_and(|g| g.train == id);
-        if resting && !self.signal_routes.routes.iter().any(holds) {
-            self.signal_routes.waiting.remove(&id);
-            return None;
-        }
         let ask = st.front + st.speed * st.speed / (2.0 * st.decel.max(0.3)) + ASK_BEFORE;
-        let (nose, standing) = (st.front, st.speed < 0.5);
-        let way = self.train_way(st, ask + LOOK);
-        self.keep_grants(i, &way, resting);
-        let next = self.signal_ahead(&way, nose);
-        let Some((r, at)) = next.filter(|n| !resting && n.1 <= ask) else {
+        let standing = st.speed < 0.5;
+        let next = (!resting)
+            .then(|| self.signal_ahead(&self.train_way(st, ask + LOOK), st.front))
+            .flatten();
+        let Some((r, at)) = next.filter(|n| n.1 <= ask) else {
             self.signal_routes.waiting.remove(&id);
             return None;
         };
-        let empty = !self.route_occupied(r, i);
-        let granted = self.granted_to_another(r, id, now);
-        if !self.signal_routes.waiting.contains_key(&id) {
-            let cars = &self.cars;
-            let waiting = &mut self.signal_routes.waiting;
-            waiting.retain(|w, _| cars.iter().any(|c| c.id == *w));
-            waiting.insert(id, now);
-        }
-        let waited = now - self.signal_routes.waiting[&id];
+        let since = (self.signal_routes.waiting.get(&id)).map_or(now, |w| w.since);
+        let patient = !(standing && now - since > PATIENCE);
+        let stands = |g: &Grant| {
+            let other = self.index_of.get(&g.train).map(|&j| &self.cars[j]);
+            other.is_none_or(|o| o.state.speed < 0.5)
+        };
+        let granted = self.signal_routes.others(r, Some(id), now);
+        let behind = self.on_route(r, i).or_else(|| {
+            let mut kept = granted.filter(|g| patient || g.past || !stands(g));
+            kept.next().map(|g| Some(g.train))
+        });
         let sys = &mut self.signal_routes;
-        if empty && (!granted || (standing && waited > PATIENCE)) {
-            sys.waiting.remove(&id);
-            // (the points were set for another way out of the signal before)
-            let signal = sys.routes[r].signal;
-            for o in sys.routes.iter_mut().filter(|o| o.signal == signal) {
-                o.held = o.held.filter(|g| g.train != id || g.entered);
-            }
-            sys.routes[r].held = Some(Grant {
-                train: id,
-                seen: now,
-                entered: false,
-            });
-            return None;
+        // (the points were set for another way out of the signal before)
+        let signal = sys.routes[r].signal;
+        for o in sys.routes.iter_mut().filter(|o| o.signal == signal) {
+            o.held = o.held.filter(|g| g.train != id || g.past);
         }
-        if holds(&sys.routes[r]) {
-            sys.routes[r].held = None;
+        if let Some(behind) = behind {
+            sys.waiting.insert(id, Wait { since, behind });
+            return Some(at);
         }
-        Some(at)
+        sys.waiting.remove(&id);
+        sys.routes[r].held = Some(Grant {
+            train: id,
+            seen: now,
+            past: false,
+            entered: false,
+            from: 0,
+        });
+        None
     }
 
-    /// Renew what train `i` was granted while it is on the track, or past the signal and on its
-    /// way there; give it back once the last car has left.
-    fn keep_grants(&mut self, i: usize, way: &[(usize, f32)], resting: bool) {
-        let (id, nose, now) = (self.cars[i].id, self.cars[i].state.front, self.time);
-        for k in 0..self.signal_routes.routes.len() {
-            let r = &self.signal_routes.routes[k];
-            let Some(mut grant) = r.held.filter(|g| g.train == id) else {
-                continue;
-            };
-            let first = way.iter().find(|&&(l, _)| {
-                let key = self.net.lanes[l].key;
-                key.is_some_and(|k| k.id == r.pieces[0])
-            });
-            let signal = first.map(|&(_, d)| self.signal_place(r.signal, way, d).unwrap_or(d));
-            let passed = signal.is_none_or(|at| at - nose < -0.5);
-            let on = self.on_route(k, &self.train_lanes(&self.cars[i]));
-            // (the signal can stand on the route's first piece)
-            if on && (passed || grant.entered) {
-                (grant.seen, grant.entered) = (now, true);
-            } else if first.is_some() && !grant.entered && (passed || !resting) {
-                grant.seen = now;
-            }
-            let left = grant.entered && !on;
-            self.signal_routes.routes[k].held = (!left).then_some(grant);
-        }
+    fn path(&self, lane: usize) -> Option<Path> {
+        let key = self.net.lanes.get(lane)?.key?;
+        Some((key.id, key.path))
+    }
+
+    fn train_paths(&self, c: &AiCar) -> Vec<Path> {
+        let lanes = self.train_lanes(c);
+        lanes.into_iter().filter_map(|l| self.path(l)).collect()
+    }
+
+    /// The map pieces on a train's `way` and where each begins.
+    fn piece_ids(&self, way: &[(usize, f32)]) -> Vec<(i64, f32)> {
+        let piece = |&(l, d): &(usize, f32)| self.path(l).map(|p| (p.0, d));
+        let mut ids: Vec<(i64, f32)> = way.iter().filter_map(piece).collect();
+        ids.dedup_by_key(|x| x.0);
+        ids
     }
 
     /// The next signal on a train's `way` that its nose is not past: the route of it the train
     /// takes, and its place.
     fn signal_ahead(&self, way: &[(usize, f32)], nose: f32) -> Option<(usize, f32)> {
-        let key = |l: usize| self.net.lanes[l].key.map(|k| k.id);
-        let mut ids: Vec<(i64, f32)> = way
-            .iter()
-            .filter_map(|&(l, d)| key(l).map(|id| (id, d)))
-            .collect();
-        ids.dedup_by_key(|x| x.0);
+        let ids = self.piece_ids(way);
         let mut best: Option<(usize, f32, usize)> = None;
         for (k, r) in self.signal_routes.routes.iter().enumerate() {
             let Some(first) = ids.iter().position(|x| x.0 == r.pieces[0]) else {
                 continue;
             };
-            let ahead = &ids[first..];
-            let same = ahead.iter().zip(&r.pieces).take_while(|(a, b)| a.0 == **b);
-            let same = same.count();
-            if same < 2 || same < r.pieces.len().min(ahead.len()) {
+            let Some(same) = r.matches(0, &ids[first..]) else {
                 continue;
-            }
+            };
             let start = ids[first].1;
             let at = self.signal_place(r.signal, way, start).unwrap_or(start);
             if at - nose < -0.5 {
@@ -235,30 +380,18 @@ impl TrafficSim {
             .map(|x| x.0)
     }
 
-    fn granted_to_another(&self, r: usize, id: u64, now: f32) -> bool {
-        let routes = &self.signal_routes.routes;
-        let mut holders = routes[r]
-            .shares
-            .iter()
-            .filter_map(|&k| routes[k].holder(now));
-        holders.any(|t| t != id)
-    }
-
-    fn on_route(&self, r: usize, lanes: &[usize]) -> bool {
-        let paths = &self.signal_routes.routes[r].paths;
-        lanes.iter().any(|&l| {
-            let key = self.net.lanes.get(l).and_then(|l| l.key);
-            key.is_some_and(|k| paths.contains(&(k.id, i64::from(k.path))))
-        })
-    }
-
-    /// Whether a train other than `i` is on route `r`.
-    fn route_occupied(&self, r: usize, i: usize) -> bool {
-        let train = |(j, c): (usize, &AiCar)| {
-            j != i && !c.gone && c.is_train() && self.on_route(r, &self.train_lanes(c))
-        };
-        let player = self.player_rail.is_some_and(|p| p.train)
-            && self.on_route(r, &self.player_rail_lanes());
-        player || self.cars.iter().enumerate().any(train)
+    /// The train but `i` that is on route `r` (`Some(None)`: the player's).
+    fn on_route(&self, r: usize, i: usize) -> Option<Option<u64>> {
+        let on = |paths: &[Path]| self.signal_routes.routes[r].first_under(paths).is_some();
+        let player = self.player_rail.is_some_and(|p| p.train).then(|| {
+            let lanes = self.player_rail_lanes().into_iter();
+            lanes.filter_map(|l| self.path(l)).collect::<Vec<_>>()
+        });
+        if player.is_some_and(|paths| on(&paths)) {
+            return Some(None);
+        }
+        let mut trains = (self.cars.iter().enumerate())
+            .filter(|(j, c)| *j != i && !c.gone && c.is_train() && on(&self.train_paths(c)));
+        trains.next().map(|(_, c)| Some(c.id))
     }
 }
