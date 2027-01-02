@@ -20,7 +20,7 @@ const words = (x) => (x || '').replace(/_/g, ' ').split(/\s+/).filter(Boolean);
 export function families(list, favourites = []) {
   const by = new Map();
   for (const v of list) {
-    const key = v.group ? `group|${v.group.toLowerCase()}` : `${(v.manufacturer || '').toLowerCase()}|${favKey(v.file).replace(/[^/]*$/, '')}`;
+    const key = v.group ? `group|${v.folder}|${v.group.toLowerCase()}` : `${(v.manufacturer || '').toLowerCase()}|${favKey(v.file).replace(/[^/]*$/, '')}`;
     if (!by.has(key)) by.set(key, []);
     by.get(key).push(v);
   }
@@ -178,7 +178,7 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
             return [html`<div key=${f.key} class=${'list-item' + (has && !shown ? ' on' : '')} onClick=${() => toggle(f.key)}>
                 <div class="grow" style="min-width:0">
                   <div class="title" style="overflow-wrap:anywhere" title=${f.name}>${f.name}</div>
-                  <div class="sub ellipsis">${[f.maker, t(f.versions[0].v.group ? '{n} buses' : '{n} versions', { n: f.versions.length })].filter(Boolean).join(' - ')}</div>
+                  <div class="sub ellipsis">${[f.maker, f.versions.length > 1 && t(f.versions[0].v.group ? '{n} buses' : '{n} versions', { n: f.versions.length })].filter(Boolean).join(' - ')}</div>
                 </div>
                 <${Icon} name=${shown ? 'down' : 'right'} size=${18} />
               </div>`, ...(shown ? f.versions.map((x) => row(x.v, x.label, true)) : [])];

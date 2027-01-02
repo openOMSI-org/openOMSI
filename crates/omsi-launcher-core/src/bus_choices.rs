@@ -207,7 +207,8 @@ fn parse(name: &str, cfg: &CfgFile, warn: &mut dyn FnMut(String)) -> Option<Pars
                 let values: Vec<String> = (0..row.keys.len())
                     .map(|_| r.param_line().trim().to_string())
                     .collect();
-                if file.is_empty() || values.iter().any(String::is_empty) {
+                let extra = !r.param_line().trim().is_empty();
+                if file.is_empty() || extra || values.iter().any(String::is_empty) {
                     warn(format!(
                         "{name}, line {line}: [bus] needs a file and {} values",
                         row.keys.len()
@@ -289,12 +290,12 @@ mod tests {
     #[test]
     fn bad_entries_are_skipped_and_the_rest_stays() {
         let text = "[format]\n1\n[bus]\na.bus\n[row]\nModel\n[choice]\ndoors\n[future]\nx\n\
-[bus]\nmissing.bus\n2\n[bus]\n../a.bus\n2\n[bus]\nc.bus\n[bus]\na.bus\n2\n[bus]\nb.bus\n2\n[bus]\na.bus\n3\n\
+[bus]\nmissing.bus\n2\n[bus]\n../a.bus\n2\n[bus]\nc.bus\n[bus]\na.bus\n2\n[bus]\nb.bus\n2\n[bus]\na.bus\n3\n[bus]\nsub/d.bus\n4\nZF\n\
 [row]\nOther\n[bus]\na.bus\n";
         let (out, log) = run(&[text], "ENG");
         assert_eq!(out.keys().collect::<Vec<_>>(), ["a.bus"]);
         assert_eq!(out["a.bus"].row, "Model");
-        assert_eq!(log.len(), 7, "{log:?}");
+        assert_eq!(log.len(), 8, "{log:?}");
     }
 
     #[test]

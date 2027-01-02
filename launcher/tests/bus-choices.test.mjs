@@ -69,3 +69,10 @@ test('a line with a group is listed under it by its name; other buses stay as th
   assert.deepEqual(plain(out.map((f) => [f.name, f.versions.map((x) => x.label)])), [['City old', ['City old']], ['Town bus', ['Model 1']]].map(([n, l]) => [n === 'City old' ? old.name : n, l]));
   assert.deepEqual(plain(families(foldRows(all), ['vehicles/city/c.bus']).map((f) => f.name)), ['Town bus', old.name]);
 });
+
+test('two folders with a group of the same name stay two lists', async () => {
+  const { foldRows } = await load('bus-choices.js');
+  const { families } = await load('bus-picker.js');
+  const other = { ...bus('z', 0, '2', 'ZF'), file: 'Vehicles/Town/z.bus', folder: 'Town' };
+  assert.deepEqual(plain(families(foldRows([a, other])).map((f) => f.name)), ['Town bus', 'Town bus']);
+});

@@ -781,7 +781,7 @@ Voith
 | Keyword | Parameters | What it is |
 |---|---|---|
 | `[format]` | `1` | Needed. A file with another number, or none, is ignored whole |
-| `[group]` | name | The list the rows after it are shown under, whatever the buses' maker lines say. Without it they stay where today's rule puts them |
+| `[group]` | name | The list the rows after it are shown under, whatever the buses' maker lines say. The list belongs to this vehicle folder. Without it the rows stay where today's rule puts them |
 | `[row]` | name | One line of the list |
 | `[choice]` | key | A drop-down of the row, before its first `[bus]`. `type`, `length`, `doors`, `engine`, `power`, `engine_sound`, `euro` and `gearbox` are named and translated by the launcher; any other text is its own label |
 | `[bus]` | file, then one value per `[choice]` | A bus of the row. The file is named from this folder and may be in a folder of it |
@@ -789,7 +789,7 @@ Voith
 
 - The first `[bus]` of a row is its default, and the drop-downs list values in file order.
 - A drop-down offers only what exists with the choices above it; with one value it is greyed out.
-- Skipped, with a line in `launcher.log`: a bus that is not listed in the folder, a missing value,
+- Skipped, with a line in `launcher.log`: a bus that is not listed in the folder, a missing value or a line right after the last one,
   a bus named twice, a second bus with the same values. Whatever no row takes is listed as usual.
 - Several files are read in name order. The same group and row in two of them are one row when
   their choices are the same.
