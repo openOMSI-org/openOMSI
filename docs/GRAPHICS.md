@@ -24,7 +24,7 @@ OMSI 2 (white in the sun, pink at sunset, frayed edges) and add stars on clear n
 Vanilla and Vanilla+ draw the sun's glow as OMSI 2 does with *Sun glow* on: a glow and a star
 round the sun, over the whole picture, while the sun is in sight. A building, a tree, a vehicle
 or an overcast sky hides it, and a cloud in front of the sun weakens it. It is on by default;
-**Settings → Graphics → Advanced graphics → Sun glow** (`sun_glow`) turns it off.
+**Settings → Advanced → Graphics → Sun glow** (`sun_glow`) turns it off.
 
 **Enhanced sky** (`enhanced_sky`, Vanilla+ only, off by default, from the next start) draws the
 sky, the moving clouds and the sunlight of Enhanced over the Vanilla+ picture. The world keeps its
@@ -149,7 +149,7 @@ The *Graphics* page of the launcher and the game is short. Below the preset and 
 level for each thing you see. A level sets several of the single options at once, and shows *Custom*
 when those options fit none of its steps. A step with a costly option in it is marked **Heavy** in the
 launcher. Part of *Scenery detail* (`object_complexity`) changes at the next start of the game. All
-the single options are under **Advanced graphics**.
+the single options are in the **Advanced** view of the settings.
 
 | Level | Steps | Sets |
 |---|---|---|
@@ -451,7 +451,7 @@ It is switched in the game's menu without a restart.
 
 ## Graphics API
 
-**Settings → Graphics → Advanced graphics → Graphics API** (`graphics_api`, not on a Mac) names the
+**Settings → Advanced → Graphics → Graphics API** (`graphics_api`, not on a Mac) names the
 interface the game asks for first. The others follow, so a machine without it still starts.
 
 | Platform | Automatic tries |
@@ -548,4 +548,4 @@ Set `ssao_cheap=1` in `settings.cfg` (with `ssao=1`) to use raster AO at one qua
 
 ### Enhanced picture controls
 
-Options → Display and memory → Colour grading offers live colour grade strength (0% disables automatic white balance, colour tint and selective foliage/sky grading), saturation (0–200%), and contrast (50–150%). The tone mapping control selects Default (AgX unless overridden by `OMSI_TONEMAP`), Natural, AgX, or PBR Neutral. Defaults retain the Enhanced picture, and Vanilla and Vanilla+ are unaffected. `OMSI_GRADE=0` still forces the automatic grade off; manual saturation and contrast remain independent.
+In the **Advanced** view, Options → Display and memory → Colour grading offers live colour grade strength (0% disables automatic white balance, colour tint and selective foliage/sky grading), saturation (0–200%), and contrast (50–150%). The tone mapping control selects Default (AgX unless overridden by `OMSI_TONEMAP`), Natural, AgX, or PBR Neutral. Defaults retain the Enhanced picture, and Vanilla and Vanilla+ are unaffected. `OMSI_GRADE=0` still forces the automatic grade off; manual saturation and contrast remain independent.

@@ -11566,3 +11566,25 @@ _version: 2
   en: "169 tiles (2000 m)"
 "225 tiles (2500 m)":
   en: "225 tiles (2500 m)"
+"Advanced":
+  en: "Advanced"
+"Advanced settings":
+  en: "Advanced settings"
+"Advanced settings changed: {n}":
+  en: "Advanced settings changed: {n}"
+"Only the settings most players need":
+  en: "Only the settings most players need"
+"Developer mode":
+  en: "Developer mode"
+"For makers of buses, maps and mods: the game shows its version in the corner of the picture, and the developer tools are in its menu, under Interface":
+  en: "For makers of buses, maps and mods: the game shows its version in the corner of the picture, and the developer tools are in its menu, under Interface"
+"Object in the middle of the view":
+  en: "Object in the middle of the view"
+"Missing files":
+  en: "Missing files"
+"Script errors":
+  en: "Script errors"
+"Copy everything":
+  en: "Copy everything"
+"Copy the position":
+  en: "Copy the position"
