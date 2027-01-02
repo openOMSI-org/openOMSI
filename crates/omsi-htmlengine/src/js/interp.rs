@@ -280,8 +280,11 @@ impl Interp {
         if s.len() > MAX_TEXT {
             Err("text too long".into())
         } else if self.copied > COPY_LIMIT {
-            self.full = true;
-            Err("script copied too much, the page rests".into())
+            if !self.full {
+                self.full = true;
+                log::warn!("htmltexture: the page copies too much, its scripts are stopped");
+            }
+            Err("script copied too much".into())
         } else {
             Ok(())
         }
@@ -479,7 +482,7 @@ impl Interp {
                 match target.as_ref() {
                     Expr::Ident(n) => {
                         if op != "=" {
-                            let old = self.eval(target, env)?;
+                            let old = self.lookup(env, n).unwrap_or(Val::Undef);
                             v = self.binary(&op[..1], old, v);
                             self.charge_copy(&v)?;
                         }
@@ -491,7 +494,6 @@ impl Interp {
                         let key = to_str(&self.eval(k, env)?);
                         if op != "=" {
                             let old = self.get_prop(&ov, &key);
-                            self.charge_copy(&old)?;
                             v = self.binary(&op[..1], old, v);
                             self.charge_copy(&v)?;
                         }
@@ -500,7 +502,8 @@ impl Interp {
                     }
                     _ => return Err("invalid assignment".into()),
                 }
-                v
+                // (counted above, or as the right side)
+                return Ok(v);
             }
             Expr::Call(callee, args) => {
                 let mut argv = Vec::with_capacity(args.len());

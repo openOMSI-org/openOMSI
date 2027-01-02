@@ -1322,21 +1322,30 @@ fn a_list_that_holds_itself_still_has_a_text() {
 
 #[test]
 fn a_page_that_holds_too_much_rests_until_it_is_started_again() {
-    let html = "<body><p id=n>0</p><script>var kept = [], n = 0;
-        window.omsi.update = function (d) {
-            n += 1;
-            document.getElementById('n').textContent = n;
-            var s = 'x'.repeat(1000).repeat(1000);
-            for (var i = 0; i < 20; i++) kept.push(s + i);
-        };</script></body>";
-    let mut r = EngineRenderer::new(16, 16, html);
-    for i in 0..100 {
-        r.set_vars(&[("a".into(), i as f32)], &[]);
+    for (script, most) in [
+        (
+            "var s = 'x'.repeat(1000).repeat(1000); for (var i = 0; i < 20; i++) kept.push(s + i);",
+            20,
+        ),
+        ("while (true) kept.push({a: 1});", 60),
+    ] {
+        let html = format!(
+            "<body><p id=n>0</p><script>var kept = [], n = 0;
+            window.omsi.update = function (d) {{
+                n += 1;
+                document.getElementById('n').textContent = n;
+                {script}
+            }};</script></body>"
+        );
+        let mut r = EngineRenderer::new(16, 16, &html);
+        for i in 0..100 {
+            r.set_vars(&[("a".into(), i as f32)], &[]);
+        }
+        assert!(r.js.full, "{script}");
+        assert!(r.memory().page < 400 << 20, "{}", r.memory().page);
+        let calls: u32 = r.text_of("n").unwrap().parse().unwrap();
+        assert!((3..most).contains(&calls), "{calls} calls: {script}");
     }
-    assert!(r.js.full);
-    assert!(r.memory().page < 400 << 20, "{}", r.memory().page);
-    let calls: u32 = r.text_of("n").unwrap().parse().unwrap();
-    assert!((5..20).contains(&calls), "{calls} calls");
 }
 
 #[test]
@@ -1382,6 +1391,32 @@ fn letters_are_counted_whatever_their_bytes() {
         r.text_of("n").as_deref(),
         Some("ü||Łódź|香港||香港|d-Łódź 香港|11|香香üü |9")
     );
+}
+
+#[test]
+fn a_large_display_is_built_at_load_and_in_an_update() {
+    for add in ["h += dot", "h = h + dot", "o.h += dot", "o.h = o.h + dot"] {
+        let html = format!(
+            "<body><div id=box></div><p id=n></p><script>
+            function build() {{
+                var h = '', o = {{h: ''}}, dot = '<i class=\"on\">1</i>   ';
+                for (var i = 0; i < 160 * 64; i++) {add};
+                document.getElementById('box').innerHTML = h + o.h;
+                document.getElementById('n').textContent = (h + o.h).length;
+            }}
+            build();
+            window.omsi.update = function (d) {{ document.getElementById('n').textContent = 0; build(); }};
+            </script></body>"
+        );
+        let mut r = EngineRenderer::new(16, 16, &html);
+        let size = (160 * 64 * 22).to_string();
+        assert!(!r.warned && !r.js.full, "{add}");
+        assert_eq!(r.text_of("n"), Some(size.clone()), "{add}");
+        r.call_update(&[], &[]);
+        assert!(!r.warned && !r.js.full, "{add}: {} copied", r.js.copied);
+        assert!(r.js.copied < COPY_LIMIT * 9 / 10, "{} copied", r.js.copied);
+        assert_eq!(r.text_of("n"), Some(size), "{add}");
+    }
 }
 
 #[test]

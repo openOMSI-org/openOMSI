@@ -156,10 +156,10 @@ impl Interp {
             let held = self.collect();
             if look {
                 self.heap.grown = 0;
-                if held > HELD_LIMIT {
-                    self.full = true;
-                    log::warn!("htmltexture: the page holds too much, its scripts are stopped");
-                }
+            }
+            if held > HELD_LIMIT && !self.full {
+                self.full = true;
+                log::warn!("htmltexture: the page holds too much, its scripts are stopped");
             }
         }
     }
