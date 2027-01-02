@@ -21,6 +21,9 @@ const PATIENCE: f32 = 300.0;
 /// After this long (s) in a ring of trains that wait for each other one may be taken off.
 const RING: f32 = 60.0;
 
+/// The player's train among the grants.
+const PLAYER: u64 = u64::MAX;
+
 /// A track piece's map id and the index of one of its paths: a piece can carry a second track
 /// that is not the route's.
 type Path = (i64, u16);
@@ -209,6 +212,9 @@ impl TrafficSim {
                 self.signal_routes.routes[r].held = self.still_needed(r, grant);
             }
         }
+        for (r, grant) in self.player_routes() {
+            self.signal_routes.routes[r].held = Some(grant);
+        }
         for i in 0..self.cars.len() {
             if let Some((r, grant)) = self.found_on_route(i) {
                 self.signal_routes.routes[r].held = Some(grant);
@@ -243,6 +249,63 @@ impl TrafficSim {
         } else {
             self.train_way(st, reach)
         }
+    }
+
+    /// The routes past whose signal the nose of the player's train is: all that it can still
+    /// take, as nobody knows how it sets the points.
+    fn player_routes(&self) -> Vec<(usize, Grant)> {
+        let (sys, lanes) = (&self.signal_routes, &self.net.lanes);
+        let player = self.player_rail.filter(|p| p.train && p.lane < lanes.len());
+        let Some(p) = player else {
+            return Vec::new();
+        };
+        let ahead = |l: usize| match p.along {
+            true => &lanes[l].next[..],
+            false => self.net.prev.get(l).map_or(&[][..], |v| &v[..]),
+        };
+        let way_in = |l: usize, s: f32| if p.along { s } else { lanes[l].length() - s };
+        let (mut lane, mut nose) = (p.lane, way_in(p.lane, p.s) + p.front);
+        for _ in 0..4 {
+            match ahead(lane) {
+                &[next] if nose > lanes[lane].length() => {
+                    nose -= lanes[lane].length();
+                    lane = next;
+                }
+                _ => break,
+            }
+        }
+        let under = self.player_rail_lanes().into_iter();
+        let under: Vec<Path> = under.filter_map(|l| self.path(l)).collect();
+        let Some(here) = self.path(lane) else {
+            return Vec::new();
+        };
+        let grant = |&r: &usize| {
+            let route = &sys.routes[r];
+            let at = route.paths.iter().find(|q| q.0 == here)?.1;
+            let onward = ahead(lane).iter().filter_map(|&l| self.path(l));
+            let goes = onward
+                .into_iter()
+                .any(|n| route.paths.contains(&(n, at + 1)));
+            let signal = sys.places.1.get(&route.signal);
+            let signal = signal.and_then(|&q| lanes[lane].nearest_point(q));
+            let signal = signal.filter(|x| x.1 < BESIDE).map(|x| way_in(lane, x.0));
+            let passed = at > 0 || signal.is_none_or(|s| s < nose);
+            let free = route.holder(self.time).is_none_or(|g| !g.past)
+                && sys.others(r, Some(PLAYER), self.time).all(|g| !g.past);
+            let from = route.first_under(&under).unwrap_or(at).min(at);
+            (goes && passed && free).then_some((
+                r,
+                Grant {
+                    train: PLAYER,
+                    seen: self.time,
+                    past: true,
+                    entered: true,
+                    from,
+                },
+            ))
+        };
+        let over = sys.over.get(&here).into_iter().flatten();
+        over.filter_map(grant).collect()
     }
 
     /// The grant of route `r` as its train stands now, `None` once it is through or gone.

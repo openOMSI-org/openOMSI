@@ -87,6 +87,7 @@ pub(crate) fn traffic_tick(
             Some(omsi_sim::ai_traffic::model::PlayerRail {
                 lane: r.lane,
                 s: r.s,
+                front: omsi_sim::ai_traffic::model::extents(&p.vehicle.ty, 12.0).0,
                 along: r.along,
                 train: omsi_sim::ai_traffic::model::is_train(&p.vehicle.ty.def),
             })

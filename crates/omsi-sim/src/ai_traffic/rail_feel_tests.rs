@@ -427,6 +427,34 @@ fn a_train_put_out_on_a_route_has_its_track() {
 }
 
 #[test]
+fn the_players_train_past_its_signal_has_its_track() {
+    let f = Fixture::new();
+    let ty = rail_vehicle(&f);
+    let (mut t, routes) = single_track(&f, &[1, 2, 3], &[3, 2]);
+    let places = [(900, DVec3::new(3.0, 40.0, 0.0))];
+    t.signal_routes.set_places(1, places.into_iter());
+    let west = put_on(&mut t, &ty, WEST, 50.0);
+    let player = |t: &mut TrafficSim, lane, s, along| {
+        t.player_rail = Some(PlayerRail {
+            lane,
+            s,
+            front: 10.0,
+            along,
+            train: true,
+        });
+        stop_of(t, west)
+    };
+    assert_eq!(player(&mut t, 0, 25.0, true), None, "before its signal");
+    // (on a piece that the other one does not ask for)
+    assert_eq!(player(&mut t, 0, 35.0, true), Some(30.0));
+    assert_eq!(t.signal_aspects(&routes, Some((0, true)))[&901], 0.0);
+    assert_eq!(player(&mut t, 0, 35.0, false), None, "it turned round");
+    // (against the direction of its lane, which is the other way's)
+    assert_eq!(player(&mut t, 7, 45.0, false), Some(30.0));
+    assert_eq!(player(&mut t, 3, 20.0, true), None, "it is through");
+}
+
+#[test]
 fn of_two_trains_that_wait_for_each_other_one_is_taken_off() {
     let f = Fixture::new();
     let ty = rail_vehicle(&f);

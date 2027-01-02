@@ -326,6 +326,7 @@ fn the_players_train_asks_the_lights_on_every_branch_ahead() {
         t.player_rail = Some(PlayerRail {
             lane: 0,
             s,
+            front: 0.0,
             along,
             train,
         });
@@ -405,6 +406,7 @@ fn the_players_rear_sections_keep_the_light_asked() {
             t.player_rail = Some(PlayerRail {
                 lane: 2,
                 s: 30.0,
+                front: 0.0,
                 along: true,
                 train: true,
             });
