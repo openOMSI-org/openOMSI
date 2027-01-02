@@ -295,7 +295,10 @@ impl ScheduleSim {
         }
         skip_detours(net, &mut out);
         let mut served: Vec<bool> = (0..steps.len())
-            .map(|k| k > 0 && steps[k].leg != steps[k - 1].leg)
+            .map(|k| {
+                let other = |n: usize| steps.get(n).is_some_and(|s| s.leg != steps[k].leg);
+                other(k + 1) || (k > 0 && other(k - 1))
+            })
             .collect();
         for k in trip_station_steps(trip, track, steps.len())
             .into_iter()

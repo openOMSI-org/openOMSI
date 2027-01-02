@@ -340,11 +340,13 @@ pub fn without_holes(net: &Network, lanes: &[usize], at_stop: &[bool]) -> Vec<us
         let mut reach = 0.0f64;
         for m in i..lanes.len().min(i + REACH) {
             let to = &net.lanes[lanes[m]];
-            if m > i || !backwards {
+            let wrong_side = m == i && backwards;
+            if !wrong_side {
                 onto.entry(lanes[m]).or_insert((passed, m));
                 reach = reach.max(far(to.start()) * 2.5 + 60.0);
             }
-            if at_stop.get(m).copied().unwrap_or(false) && far(to.start()) < ASTRAY {
+            let served = at_stop.get(m).copied().unwrap_or(false);
+            if served && !wrong_side && far(to.start()) < ASTRAY {
                 break;
             }
             passed += to.length() as f64 * 2.0;
@@ -533,6 +535,8 @@ mod tests {
             &[(0, 3), (3, 2)],
         );
         assert_eq!(without_holes(&n, &[0, 1, 2], &[]), [0, 3, 2]);
+        let served = [false, true, false];
+        assert_eq!(without_holes(&n, &[0, 1, 2], &served), [0, 3, 2]);
     }
 
     #[test]
