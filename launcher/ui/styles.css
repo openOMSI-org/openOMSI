@@ -266,6 +266,13 @@ img { -webkit-user-drag: none; }
 .dropdown-item { padding: 7px 10px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .dropdown-item.hi { background: var(--surface-3); }
 .dropdown-item.on { color: var(--accent); font-weight: 500; }
+/* a drop-down that wraps long choices instead of cutting them off */
+.dropdown.wrap .select { height: auto; min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+.dropdown.wrap .select span { display: inline-grid; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.dropdown.wrap .select span::after { content: attr(data-widest); height: 0; overflow: hidden; visibility: hidden; }
+.dropdown-list.wrap .dropdown-item { white-space: normal; overflow-wrap: anywhere; }
+.choices { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
+.choices .field { flex: 0 1 auto; min-width: 150px; max-width: min(420px, 100%); }
 .dropdown-search { position: sticky; top: -4px; padding: 7px 10px; margin: -4px -4px 4px; background: var(--surface-2); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; z-index: 1; }
 textarea.input { height: auto; padding: 9px 11px; resize: vertical; }
 .search { position: relative; }
