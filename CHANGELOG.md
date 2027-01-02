@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The ground beside roads is ready sooner while a map loads and while you drive**: a tile with many roads takes about a
+  third of the time.
 - **Choose how much of the map is loaded before you start**: *Tiles loaded before the start*, under *World & memory*,
   makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
   around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly
