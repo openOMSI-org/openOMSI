@@ -802,6 +802,61 @@ pub fn read_text(path: &Path) -> io::Result<String> {
     read(path).map(|b| crate::decode_text(&b))
 }
 
+thread_local! {
+    static NO_LINKS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Scope link checks to synchronous content lookups on this thread. The resolver
+/// probes intermediate directories before the caller can inspect the final path.
+pub fn without_links<T>(lookup: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            NO_LINKS.set(self.0);
+        }
+    }
+    let _restore = Restore(NO_LINKS.replace(true));
+    lookup()
+}
+
+/// Configured roots are trusted. Inspect each component below the owning root
+/// without following it, including junctions on Windows.
+pub fn link_free(path: &Path) -> bool {
+    if is_virtual(path) {
+        return true;
+    }
+    let roots = crate::content_roots();
+    let Some(root) = crate::owner_root(path, &roots) else {
+        return false;
+    };
+    let mut current = root.clone();
+    for component in path.strip_prefix(root).unwrap().components() {
+        let Component::Normal(name) = component else {
+            return false;
+        };
+        current.push(name);
+        let Ok(meta) = std::fs::symlink_metadata(&current) else {
+            return false;
+        };
+        if meta.file_type().is_symlink() {
+            return false;
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+            if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+pub(crate) fn lookup_allowed(path: &Path) -> bool {
+    !NO_LINKS.get() || link_free(path)
+}
+
 pub fn exists(path: &Path) -> bool {
     if memory_file(path).is_some() {
         return true;
@@ -811,7 +866,7 @@ pub fn exists(path: &Path) -> bool {
     }
     match locate(path) {
         Some((m, key)) => key.is_empty() || m.is_file(&key) || m.is_dir(&key),
-        None => path.exists(),
+        None => lookup_allowed(path) && path.exists(),
     }
 }
 
@@ -824,7 +879,7 @@ pub fn is_file(path: &Path) -> bool {
     }
     match locate(path) {
         Some((m, key)) => m.is_file(&key),
-        None => path.is_file(),
+        None => lookup_allowed(path) && path.is_file(),
     }
 }
 
@@ -834,7 +889,7 @@ pub fn is_dir(path: &Path) -> bool {
     }
     match locate(path) {
         Some((m, key)) => key.is_empty() || m.is_dir(&key),
-        None => path.is_dir(),
+        None => lookup_allowed(path) && path.is_dir(),
     }
 }
 
@@ -849,13 +904,16 @@ pub fn list_dir(path: &Path) -> Option<Vec<(OsString, bool)>> {
             .get(&key)
             .map(|l| l.iter().map(|(n, d)| (OsString::from(n), *d)).collect()),
         None => {
+            if !lookup_allowed(path) {
+                return None;
+            }
             let rd = std::fs::read_dir(path).ok()?;
             // the entry's own type costs nothing; only a symbolic link needs a stat
             Some(
                 rd.flatten()
                     .map(|e| {
                         let dir = match e.file_type() {
-                            Ok(t) if t.is_symlink() => e.path().is_dir(),
+                            Ok(t) if t.is_symlink() => !NO_LINKS.get() && e.path().is_dir(),
                             Ok(t) => t.is_dir(),
                             Err(_) => false,
                         };

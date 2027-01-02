@@ -1,0 +1,249 @@
+{
+  "vehicles": {
+    "CW_IVECOBUS_LOWENTRY_FAMILY": {
+      "engine_sv_req": {
+        "label": "Engine configuration",
+        "description": "Choose an engine for this vehicle.",
+        "category": "engine"
+      },
+      "gearbox_achse_req": {
+        "label": "Final drive ratio",
+        "description": "Select the drive axle ratio.",
+        "category": "gearbox"
+      },
+      "gearbox_sv_req": {
+        "label": "Transmission configuration",
+        "description": "Choose the gearbox fitted to this vehicle.",
+        "category": "gearbox"
+      },
+      "sv_ac_service": {
+        "label": "Roof air conditioner",
+        "description": "Configure the air conditioning unit on the roof.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_ads_driver_req": {
+        "label": "Partition advert frame",
+        "description": "Fit an advert frame behind the driver.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_ads_frontDoor_req": {
+        "label": "Front door advert frame",
+        "description": "Fit an advert frame on the front entrance partition.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_bus_phase": {
+        "label": "Interior generation",
+        "description": "Choose air ducts and roof panels for the production series.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_carpets": {
+        "label": "Cab carpet",
+        "description": "Fit carpet around the driver’s seat and front entrance.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_curtains_req": {
+        "label": "Cabin curtains",
+        "description": "Show or hide passenger window curtains.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_additional_rollo": {
+        "label": "Driver’s side blind",
+        "description": "Fit a sun blind on the driver’s left window.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_alarm": {
+        "label": "Alarm button",
+        "description": "Choose the emergency alarm switch on the dashboard.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_brakevalve_sw": {
+        "label": "Parking brake switch",
+        "description": "Choose the brake switch on the dashboard.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_contact_type": {
+        "label": "Ignition switch",
+        "description": "Choose the ignition switch design.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_doors_sw_pos": {
+        "label": "Door button layout",
+        "description": "Set the positions of the door buttons on the dashboard.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_back": {
+        "label": "Rear display",
+        "description": "Select the rear route number display.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_color": {
+        "label": "Display colour",
+        "description": "Set the colour of the destination display.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front": {
+        "label": "Front display",
+        "description": "Choose the size of the front destination display.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front_extCover": {
+        "label": "Outer display trim",
+        "description": "Choose the exterior trim around the front display.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front_intCover": {
+        "label": "Inner display panel",
+        "description": "Choose the interior panel behind the front display.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_i_front_req": {
+        "label": "Front passenger display",
+        "description": "Choose the information screen at the front of the cabin.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_i_middle_req": {
+        "label": "Middle passenger display",
+        "description": "Select the information screen in the middle of the cabin.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_side_L": {
+        "label": "Left display",
+        "description": "Configure the destination display on the left side.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_side_R": {
+        "label": "Right display",
+        "description": "Configure the destination display on the right side.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_door_lights_exterior": {
+        "label": "Exterior door lights",
+        "description": "Configure exterior entrance lighting.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_door_plastic_req": {
+        "label": "Inner door covers",
+        "description": "Fit plastic covers inside the doors.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_doors_cover": {
+        "label": "Lower door panels",
+        "description": "Choose the trim along the bottom of the doors.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_doors_toplights_c": {
+        "label": "Entrance lighting",
+        "description": "Choose the lights above the inside of each entrance.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_front_lights_req": {
+        "label": "Front lights",
+        "description": "Configure the headlight clusters and fog lamps.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_heater_callback": {
+        "label": "Cabin heaters",
+        "description": "Choose the floor-level heater panels.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_kamera": {
+        "label": "Reversing camera",
+        "description": "Fit a camera above the rear window.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_logos_cway_req": {
+        "label": "Crossway lettering",
+        "description": "Show Crossway lettering on the sides and roof.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_logos_ivecorear_req": {
+        "label": "Rear IVECO badge",
+        "description": "Show the IVECO badge on the rear panel.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_mirrors_cover": {
+        "label": "Mirror housings",
+        "description": "Choose covers for the exterior mirrors.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_phasesys_dashassets": {
+        "label": "Dashboard indicators",
+        "description": "Choose switches and indicator lights for the production series.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_radio": {
+        "label": "Radio position",
+        "description": "Select the mounting position for the cab radio.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_school_sign": {
+        "label": "School bus signs",
+        "description": "Fit folding signs at the front and rear windows.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_side_lights_req": {
+        "label": "Side and rear markers",
+        "description": "Select the body marker lights.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_side_speaker": {
+        "label": "Exterior speaker",
+        "description": "Fit an announcement speaker on the right side.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_usb_req": {
+        "label": "USB charging ports",
+        "description": "Fit charging sockets along the passenger cabin walls.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_wheels": {
+        "label": "Wheel design",
+        "description": "Choose the rims and wheel covers.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_windows": {
+        "label": "Side windows",
+        "description": "Choose the opening mechanism for the side windows.",
+        "category": "parts",
+        "side": "exterior"
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "vehicles": {
+    "TH_Ueberlandbus": {
+      "vis_klimaanlage": {
+        "options": {
+          "0": "Ohne Dachaufbau",
+          "1": "Dachheizung",
+          "2": "Dachklimaanlage"
+        }
+      }
+    }
+  }
+}

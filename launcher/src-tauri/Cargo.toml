@@ -17,9 +17,18 @@ name = "openomsi-launcher-app"
 path = "src/main.rs"
 
 [build-dependencies]
+serde_json = "1"
 tauri-build = { version = "2.6", features = [] }
 
 [dependencies]
+rfd = "0.18"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+encoding_rs = "0.8"
+regex = "1"
+rayon = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tga", "dds"] }
+dds = "0.2"
+bytemuck = "1"
 tauri = { version = "2.12", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -28,6 +37,10 @@ omsi-launcher-core = { path = "../../crates/omsi-launcher-core" }
 omsi-launcher-api = { path = "../../crates/omsi-launcher-api" }
 omsi-cfg = { path = "../../crates/omsi-cfg" }
 omsi-platform = { path = "../../crates/omsi-platform" }
+
+[dev-dependencies]
+tempfile = "3"
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 # (the versions Tauri's own web view uses, see `src/webview2.rs`)

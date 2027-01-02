@@ -20,10 +20,18 @@ async fn work<F: FnOnce() -> Answer + Send + 'static>(f: F) -> Answer {
     tauri::async_runtime::spawn_blocking(f).await.map_err(err)?
 }
 
+#[tauri::command]
+async fn studio_preview(action: String, data: Value) -> Answer {
+    work(move || crate::studio::run(&action, &data)).await
+}
+
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         call,
         call_bytes,
+        studio_preview,
+        crate::dictionary::setvar_dictionary,
+        crate::dictionary::export_dictionary,
         graphics_profile_import,
         graphics_profile_export,
         pick_folder,

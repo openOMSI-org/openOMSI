@@ -904,6 +904,17 @@ table.table { width: 100%; border-collapse: collapse; }
 .routemap .credit { position: absolute; right: 10px; bottom: 8px; max-width: 55%; font-size: 10.5px; color: #6e6e73; background: rgba(255, 255, 255, 0.85); padding: 2px 8px; border-radius: 8px; pointer-events: none; text-align: right; }
 
 .viewer canvas { width: 100%; height: 100%; display: block; cursor: grab; object-fit: cover; }
+.sv-open { white-space: nowrap; }
+.bus-options .sv-open { width: 100%; justify-content: center; min-height: 40px; }
+.sv-layer { position: absolute; inset: 0; pointer-events: none; }
+.sv-pin, .sv-toggle { position: absolute; pointer-events: auto; }
+.sv-toggle { bottom: 12px; right: 12px; padding: 8px 12px; background: #141414e6; color: white; border-radius: var(--radius-sm); cursor: pointer; }
+.sv-pin { display: grid; place-items: center; width: 27px; height: 27px; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid currentColor; color: #fff; background: #101010ba; box-shadow: 0 2px 6px #0009; cursor: pointer; font-size: 12px; font-weight: 700; }
+.sv-pin:empty::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.sv-pin.changed { color: var(--accent); }
+.sv-pin:hover, .sv-pin:focus-visible, .sv-pin[aria-pressed=true] { background: var(--accent); border-color: white; color: var(--accent-text); }
+.bt-view:has(.bt-tools) .sv-layer { display: none; }
+@container (max-width: 390px) { .sv-layer { display: none; } }
 .viewer .state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center; color: var(--muted); pointer-events: none; }
 .viewer .state svg { flex: none; }
 .viewer .hint { position: absolute; left: 14px; bottom: 10px; font-size: 12px; color: rgba(255, 255, 255, 0.8); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); pointer-events: none; }

@@ -1,0 +1,654 @@
+{
+  "version": 1,
+  "description": "车辆词典 · 简体中文",
+  "global": {
+    "abbiegeassistent": {
+      "label": "右转盲区提示灯",
+      "description": "A 柱内侧转弯盲区辅助警示器",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "atron_afr4_normal_gross": {
+      "label": "售票机屏幕规格",
+      "description": "切换 Atron AFR4 售票机标准/大屏版本",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "aussenspiegel": {
+      "label": "外后视镜",
+      "description": "选择标准或折叠式外后视镜",
+      "category": "配件",
+      "side": "外观"
+    },
+    "enjoliveurs": {
+      "label": "轮毂盖",
+      "description": "开启或隐藏车轮轮毂盖",
+      "category": "配件",
+      "side": "外观"
+    },
+    "front_stadt_ue": {
+      "label": "前脸版本",
+      "description": "切换城市版与城郊版前脸及挡风造型",
+      "category": "配件",
+      "side": "外观",
+      "options": {
+        "0": "城市版",
+        "1": "城郊版"
+      }
+    },
+    "klima_variante": {
+      "label": "空调版本",
+      "description": "选择车顶空调外观样式",
+      "category": "配件",
+      "side": "外观"
+    },
+    "matrix_variante": {
+      "label": "电显品牌样式",
+      "description": "切换 LAWO / Gorba / Aesys 等电显样式",
+      "category": "配件",
+      "side": "外观"
+    },
+    "neue_decke": {
+      "label": "新版内饰顶棚",
+      "description": "切换车内顶棚与门灯装饰样式",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "tuer2_ist_sst": {
+      "label": "中门开合方式",
+      "description": "切换内摆门 (IST) 与塞拉门 (SST)",
+      "category": "配件",
+      "side": "外观",
+      "options": {
+        "0": "内摆门 · IST",
+        "1": "塞拉门 · SST"
+      }
+    },
+    "tuer3_ist_sst": {
+      "label": "后门开合方式",
+      "description": "切换内摆门 (IST) 与塞拉门 (SST)",
+      "category": "配件",
+      "side": "外观",
+      "options": {
+        "0": "内摆门 · IST",
+        "1": "塞拉门 · SST"
+      }
+    },
+    "vis_100kmh": {
+      "label": "100 km/h 限速标",
+      "description": "车尾 100 公里限速标识牌",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_ac_type": {
+      "label": "车顶空调样式",
+      "description": "切换车顶空调外壳型号或无空调",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_ac_type_driver": {
+      "label": "驾驶位空调"
+    },
+    "vis_anhaengerkupplung": {
+      "label": "车尾拖车钩",
+      "description": "后保险杠拖车挂钩接口",
+      "category": "配件",
+      "side": "外观",
+      "options": {
+        "0": "关闭",
+        "1": "开启"
+      }
+    },
+    "vis_begleitersitz": {
+      "label": "导游座 / 前门隔断",
+      "description": "切换前门右侧导游座或护栏形式",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_cab_mirror": {
+      "label": "车内后视镜",
+      "description": "切换驾驶室内观察镜大小",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_cab_type": {
+      "label": "驾驶室门样式",
+      "description": "切换驾驶室门与收银台样式",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_dachluk_1": {
+      "label": "车顶天窗 1",
+      "options": {
+        "0": "无",
+        "1": "手动",
+        "2": "电动"
+      }
+    },
+    "vis_dachluk_2": {
+      "label": "车顶天窗 2",
+      "options": {
+        "0": "无",
+        "1": "手动",
+        "2": "电动"
+      }
+    },
+    "vis_dachluken": {
+      "label": "车顶天窗",
+      "description": "切换车顶通风天窗数量与样式",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_door_railing_type_1": {
+      "label": "第 1 门扶杆",
+      "options": {
+        "0": "标准",
+        "1": "经典 NL 扶杆"
+      }
+    },
+    "vis_door_railing_type_2": {
+      "label": "第 2 门扶杆",
+      "options": {
+        "0": "标准",
+        "1": "经典 NL 扶杆"
+      }
+    },
+    "vis_door_railing_type_3": {
+      "label": "第 3 门扶杆",
+      "options": {
+        "0": "标准",
+        "1": "经典 NL 扶杆"
+      }
+    },
+    "vis_door_railing_type_4": {
+      "label": "第 4 门扶杆",
+      "options": {
+        "0": "标准",
+        "1": "经典 NL 扶杆"
+      }
+    },
+    "vis_doortype_1": {
+      "label": "前门类型",
+      "description": "切换第 1 客门结构（内摆门/外摆门/塞拉门等）",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_doortype_2": {
+      "label": "中门类型",
+      "description": "切换第 2 客门结构与开关机构",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_doortype_3": {
+      "label": "后门类型",
+      "description": "切换第 3 客门结构与开关机构",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_doortype_4": {
+      "label": "尾门类型",
+      "description": "切换第 4 客门结构与开关机构",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_engine_hp_output": {
+      "label": "发动机马力",
+      "description": "设置发动机额定功率（马力）",
+      "category": "引擎"
+    },
+    "vis_engine_type": {
+      "label": "发动机型号",
+      "description": "选择车辆发动机型号与排放标准",
+      "category": "引擎"
+    },
+    "vis_fahrerkabine": {
+      "label": "驾驶室隔断",
+      "description": "切换驾驶位防护隔断门样式",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_fahrgastpendel_off": {
+      "label": "前门乘客摆门",
+      "description": "控制前门通道防误入单向摆杆",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_fog_lights": {
+      "label": "前雾灯",
+      "description": "开启或关闭前保险杠雾灯",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_front_window_splitted": {
+      "label": "前挡风玻璃样式",
+      "description": "切换整体式或分体式前挡风玻璃与雨刷",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_gardinen": {
+      "label": "车窗窗帘",
+      "description": "开关车内乘客区窗帘",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_gepaeckablagen": {
+      "label": "车内行李架",
+      "description": "切换车厢上方行李架样式",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_hide_interior_man": {
+      "label": "隐藏车内车标",
+      "options": {
+        "0": "关闭",
+        "1": "开启"
+      }
+    },
+    "vis_hide_left_man": {
+      "label": "隐藏左侧车标",
+      "options": {
+        "0": "关闭",
+        "1": "开启"
+      }
+    },
+    "vis_hide_logo_front": {
+      "label": "隐藏前车标",
+      "options": {
+        "0": "关闭",
+        "1": "开启"
+      }
+    },
+    "vis_hide_right_man": {
+      "label": "隐藏右侧车标",
+      "options": {
+        "0": "关闭",
+        "1": "开启"
+      }
+    },
+    "vis_klappfenster_all": {
+      "label": "全部翻窗"
+    },
+    "vis_klappfenster_left_1": {
+      "label": "左侧翻窗 1",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_10": {
+      "label": "左侧翻窗 10",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_11": {
+      "label": "左侧翻窗 11",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_12": {
+      "label": "左侧翻窗 12",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_2": {
+      "label": "左侧翻窗 2",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_3": {
+      "label": "左侧翻窗 3",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_4": {
+      "label": "左侧翻窗 4",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_5": {
+      "label": "左侧翻窗 5",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_6": {
+      "label": "左侧翻窗 6",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_7": {
+      "label": "左侧翻窗 7",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_8": {
+      "label": "左侧翻窗 8",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_left_9": {
+      "label": "左侧翻窗 9",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_1": {
+      "label": "右侧翻窗 1",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_10": {
+      "label": "右侧翻窗 10",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_11": {
+      "label": "右侧翻窗 11",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_12": {
+      "label": "右侧翻窗 12",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_2": {
+      "label": "右侧翻窗 2",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_3": {
+      "label": "右侧翻窗 3",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_4": {
+      "label": "右侧翻窗 4",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_5": {
+      "label": "右侧翻窗 5",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_6": {
+      "label": "右侧翻窗 6",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_7": {
+      "label": "右侧翻窗 7",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_8": {
+      "label": "右侧翻窗 8",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klappfenster_right_9": {
+      "label": "右侧翻窗 9",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_klimaanlage": {
+      "label": "空调系统",
+      "description": "切换车顶空调机组与车内风道样式",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_lights_fog": {
+      "label": "前雾灯",
+      "description": "开启或关闭前保险杠雾灯",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_matrix_font_set": {
+      "label": "电显字体"
+    },
+    "vis_matrix_pos_left": {
+      "label": "左侧电显",
+      "options": {
+        "0": "无",
+        "1": "线路号"
+      }
+    },
+    "vis_matrix_pos_rear": {
+      "label": "车尾电显",
+      "options": {
+        "0": "标准",
+        "1": "加宽"
+      }
+    },
+    "vis_matrix_pos_right": {
+      "label": "右侧电显",
+      "options": {
+        "0": "短款",
+        "1": "分体式（黑色线路屏）",
+        "2": "分体式"
+      }
+    },
+    "vis_matrix_type": {
+      "label": "电显类型",
+      "description": "切换外部线路目的地显示屏类型",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_mirror_type": {
+      "label": "外后视镜类型",
+      "description": "选择不同长度/款式的车外后视镜",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_new_cab": {
+      "label": "新版驾驶室"
+    },
+    "vis_piktogramm_kinderwagen": {
+      "label": "婴儿车标识贴纸",
+      "description": "中门外侧无障碍/婴儿车图标贴纸",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_positionsleuchten": {
+      "label": "示廓灯 / 边灯",
+      "description": "控制车身尾部或侧面示廓灯",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_preseries_front": {
+      "label": "试制版前脸",
+      "options": {
+        "0": "关闭",
+        "1": "开启"
+      }
+    },
+    "vis_radkappe": {
+      "label": "轮毂与轮罩",
+      "description": "切换车轮轮毂盖及轮辋样式",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_ramp_1": {
+      "label": "无障碍坡板 1"
+    },
+    "vis_ramp_2": {
+      "label": "无障碍坡板 2"
+    },
+    "vis_reg_plate_size": {
+      "label": "车牌样式",
+      "description": "切换前后车牌尺寸与格式",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_roof_fans": {
+      "label": "车顶排气扇",
+      "options": {
+        "0": "无",
+        "1": "仅排气",
+        "2": "双向通风"
+      }
+    },
+    "vis_roof_style": {
+      "label": "车内顶棚灯光",
+      "description": "切换客舱顶部灯带样式",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_schulbus": {
+      "label": "校车折叠警示牌",
+      "description": "车内风挡处折叠式校车标志帘",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_seat_type": {
+      "label": "乘客座椅型号",
+      "description": "切换车内乘客座椅与扶手布局",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_sitze": {
+      "label": "乘客座椅样式",
+      "description": "切换车内乘客座椅型号",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_skikofferhalter": {
+      "label": "车尾行李箱支架",
+      "description": "车尾外挂滑雪箱/行李箱支架",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_spiegel": {
+      "label": "外后视镜样式",
+      "description": "切换车外左右后视镜造型与喷漆",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_tacho": {
+      "label": "仪表盘款式",
+      "description": "切换驾驶台速度表与仪表款式",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_teppich": {
+      "label": "车厢地毯",
+      "description": "开关过道与驾驶区地毯",
+      "category": "配件",
+      "side": "内饰"
+    },
+    "vis_tueren": {
+      "label": "客门样式",
+      "description": "切换车门外饰与门扇类型",
+      "category": "配件",
+      "side": "外观"
+    },
+    "vis_venturka_rurka_2": {
+      "label": "车门扶杆 2"
+    },
+    "vis_voith_or_zf": {
+      "label": "变速箱类型",
+      "description": "切换 Voith / ZF 等自动变速箱方案",
+      "category": "变速箱"
+    },
+    "vis_wheel_caps": {
+      "label": "轮盖",
+      "description": "更换前后轮的轮盖样式。",
+      "options": {
+        "0": "无",
+        "1": "旧款",
+        "2": "新款"
+      }
+    },
+    "vis_wheelchair_pillow_type": {
+      "label": "轮椅靠垫",
+      "options": {
+        "0": "无",
+        "1": "小靠垫",
+        "2": "德国标准",
+        "3": "立柱式",
+        "4": "德国标准（奥斯陆）"
+      }
+    },
+    "wagennummer_vis": {
+      "label": "车身自编号",
+      "description": "切换车身外部自编号贴纸显示",
+      "category": "配件",
+      "side": "外观"
+    }
+  },
+  "vehicleFolders": [
+    "CW_IVECOBUS_LOWENTRY_FAMILY",
+    "N_MAN_NL_Enhanced_V4",
+    "TH_Ueberlandbus",
+    "[Public]SWB6128V8"
+  ]
+}

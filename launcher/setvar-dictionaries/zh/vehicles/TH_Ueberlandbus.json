@@ -1,0 +1,13 @@
+{
+  "vehicles": {
+    "TH_Ueberlandbus": {
+      "vis_klimaanlage": {
+        "options": {
+          "0": "无车顶机组",
+          "1": "车顶暖风机",
+          "2": "车顶空调"
+        }
+      }
+    }
+  }
+}

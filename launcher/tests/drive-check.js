@@ -1,5 +1,6 @@
 import { html, render } from '../ui/vendor/preact-htm.js';
 import { hostLaunchStaysOnDrive } from './drive-mode-check.js';
+import { checkSetvarPresets } from './setvar-presets-check.js';
 import { Tours } from '../ui/js/pages/drive-duty.js';
 import { BusPicker, favKey } from '../ui/js/pages/bus-picker.js';
 import { MapPicker } from '../ui/js/pages/map-picker.js';
@@ -18,7 +19,8 @@ const OPTIONS = {
   'Custom fleet number': () => one('.page-drive input[placeholder="Custom"]'),
   'Number plate': () => field(/^Number plate$/),
   'Depot file': () => field(/^Depot file$/),
-  Setvars: () => field(/^vis_wimpel_invisible$/),
+  Dictionaries: () => one('.sv-expanded .ss-dict .ss-install'),
+  Setvars: () => field(/^vis_wimpel_invisible$/) || one('.sv-expanded .ss-list button[title="vis_wimpel_invisible"]'),
   'Free drive': () => labelled(/^Free drive$/),
   Line: () => one('.page-drive .line-row'),
   Tour: () => one('.page-drive .tour-row'),
@@ -299,6 +301,17 @@ async function options(where) {
     step?.click();
     await settle(500);
     look();
+    const setvars = one('.drive-bar .sv-open:not(:disabled)');
+    if (setvars && !found.has('Setvars')) {
+      setvars.click();
+      await settle();
+      look();
+      one('.sv-expanded header .ss-dictionaries')?.click();
+      await settle();
+      look();
+      one('.sv-expanded .ss-primary')?.click();
+      await settle();
+    }
     const nt = document.querySelector('.page-drive .next-tours');
     if (nt) {
       nt.open = true;
@@ -709,6 +722,8 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
   // (the launcher's window is at least 960 wide, and phones have a picker of their own)
   if (innerWidth >= 960) report['server-only bus picker'] = await serverOnlyBusPicker();
   report['map picker favourites'] = await mapPickerFavourites();
+  try { await checkSetvarPresets(); report['Setvar presets by livery'] = []; }
+  catch (e) { report['Setvar presets by livery'] = [e.message]; }
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }
   return report;

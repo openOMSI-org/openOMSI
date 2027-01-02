@@ -1,6 +1,7 @@
-import { html, useState, useMemo, useEffect, useRef } from '../../vendor/preact-htm.js';
+import { html, useContext, useState, useMemo, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { S, useStore, remembered, remember } from '../store.js';
 import { t } from '../i18n.js';
+import { SetvarDialog } from '../preview.js';
 import { Icon } from '../icons.js';
 import { Search, Segmented, Empty, Spinner, Notice, Field, Select, Input, Button, Tag } from '../ui.js';
 import { choose, curBus, busFile, serverBuses, selectableVehicles, noServerBus, curMap, transportRefusal } from '../data.js';
@@ -165,7 +166,7 @@ export function BusList() {
 }
 
 /** A `[setvar]` of the bus's repaints: one of the values they give it, or a typed one. */
-export function SetvarField({ variable }) {
+export function SetvarField({ variable, labels }) {
   const setvars = useStore().choice.setvars || {};
   const value = setvars[variable.name] ?? '';
   const values = variable.values.some((x) => x.value === '0') ? variable.values : [{ value: '0', paints: [] }, ...variable.values];
@@ -183,8 +184,12 @@ export function SetvarField({ variable }) {
     else setDraft(typed);
   };
   const paints = (x) => x.paints.slice(0, 3).join(', ') + (x.paints.length > 3 ? ` +${x.paints.length - 3}` : '');
+  const options = values.map((x) => {
+    const text = labels?.[x.value] || paints(x);
+    return [x.value, text ? `${x.value} - ${text}` : x.value];
+  });
   return html`<${Field} label=${variable.name}>
-    <${Select} raw value=${value} options=${[['', t('Automatic')], ...values.map((x) => [x.value, x.paints.length ? `${x.value} - ${paints(x)}` : x.value])]} onChange=${pick} />
+    <${Select} raw value=${value} options=${[['', t('Automatic')], ...options]} onChange=${pick} />
     <${Input} value=${draft} placeholder="Custom" onInput=${setDraft} onChange=${commit} />
   </${Field}>`;
 }
@@ -194,7 +199,19 @@ export function Setvars({ variables }) {
   return html`<div class="grid-2">${variables.map((x) => html`<${SetvarField} key=${x.name} variable=${x} />`)}</div>`;
 }
 
+const setvarLabel = 'Setvars';
+
+export function SetvarButton() {
+  const dialog = useContext(SetvarDialog);
+  if (!dialog) return null;
+  return html`<button type="button" class="btn sv-open" aria-haspopup="dialog"
+    disabled=${!dialog.bus} onClick=${dialog.show}>
+    <span aria-hidden="true">◉</span> ${setvarLabel}
+  </button>`;
+}
+
 export function BusOptions() {
+  const dialog = useContext(SetvarDialog);
   const s = useStore();
   const c = s.choice;
   const v = curBus();
@@ -251,7 +268,8 @@ export function BusOptions() {
       <${Field} label="Depot file">
         <${Select} raw value=${c.hof_manual ? c.hof : ''} options=${hofs} onChange=${(h) => choose({ hof: h, hof_manual: !!h })} />
       </${Field}>
-      ${others.length > 0 && html`<div class="stack" style="gap:8px"><b>${t('Setvars')}</b><${Setvars} variables=${others} /></div>`}
+      ${dialog ? html`<${SetvarButton} />` : others.length > 0 && html`
+        <div class="stack" style="gap:8px"><b>${setvarLabel}</b><${Setvars} variables=${others} /></div>`}
       ${v.description && html`<p class="dim selectable bus-about">${v.description}</p>`}
       <div class="muted small selectable ellipsis" title=${v.file}>${v.file}</div>
     </div>`}

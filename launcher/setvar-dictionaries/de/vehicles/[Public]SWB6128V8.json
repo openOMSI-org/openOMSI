@@ -1,0 +1,15 @@
+{
+  "vehicles": {
+    "Vehicles/[Public]SWB6128V8/SWB6128V8_SC9DF260Q5_QJ6MT_2018.bus": {
+      "stickers_shjtk": {
+        "label": "Fahrkartenaufkleber",
+        "category": "accessories",
+        "side": "exterior",
+        "options": {
+          "0": "Ausgeblendet",
+          "1": "Sichtbar"
+        }
+      }
+    }
+  }
+}

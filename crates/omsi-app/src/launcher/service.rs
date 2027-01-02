@@ -11,7 +11,7 @@
 //! A phone runs the launcher's page inside the game program itself: there the same service
 //! runs on a thread of its own (`in_process`), asked through a channel instead of a pipe.
 
-use super::showroom::{Look, PreviewView, Quality, Showroom};
+use super::showroom::{Look, Quality, Showroom};
 use super::studio::Studio;
 use omsi_render::Renderer;
 use serde_json::{Value, json};
@@ -72,6 +72,16 @@ pub fn run() -> anyhow::Result<()> {
             }
         }
     });
+    // The Windows main stack can overflow while warming the preview renderer.
+    // Use the same stack budget as the game's pipeline builder.
+    #[cfg(windows)]
+    std::thread::Builder::new()
+        .name("preview service".into())
+        .stack_size(crate::startup::BUILD_STACK)
+        .spawn(move || serve(rx, reply))?
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+    #[cfg(not(windows))]
     serve(rx, reply);
     Ok(())
 }
@@ -373,12 +383,13 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 if zoom != 1.0 {
                     showroom.zoom_by(zoom);
                 }
-                if let Some(view) = req
-                    .get("view")
-                    .and_then(Value::as_str)
-                    .and_then(PreviewView::from_name)
-                {
-                    showroom.set_view(view);
+                if let Some(view) = req.get("view").and_then(Value::as_str) {
+                    showroom.studio_view(view);
+                }
+                let night = req.get("night").and_then(Value::as_bool).unwrap_or(false);
+                if showroom.studio_night != night {
+                    showroom.studio_night = night;
+                    showroom.relight();
                 }
                 showroom.follow(&mut quality, false);
                 studio.advance(quality.options, &mut showroom);
@@ -411,6 +422,13 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     || req.get("force").and_then(Value::as_bool).unwrap_or(false);
                 match (new, showroom.picture()) {
                     (true, Some(tex)) => {
+                        let mut head = head;
+                        if let Some(names) = req.get("pins").and_then(Value::as_array)
+                            && !showroom.busy
+                        {
+                            head["pins"] =
+                                json!(showroom.setvar_pins(names.iter().filter_map(Value::as_str)));
+                        }
                         // (lighter while it turns: the still picture after it is the sharp one)
                         let quality = f("quality", 90.0).clamp(40.0, 95.0) as u8;
                         // The card's pixels are read here; the JPEG is made on its own thread

@@ -58,6 +58,9 @@ pub(super) fn dir_listing(dir: &Path) -> Listing {
     // (read before the listing: an entry made while it is read changes it, and the listing
     // is not trusted; one read within the file system's time resolution of a change never is)
     let read_at = std::time::SystemTime::now();
+    if !vfs::lookup_allowed(dir) {
+        return Default::default();
+    }
     let stamp = std::fs::metadata(dir)
         .and_then(|m| m.modified())
         .ok()

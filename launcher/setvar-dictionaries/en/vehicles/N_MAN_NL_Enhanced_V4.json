@@ -1,0 +1,72 @@
+{
+  "vehicles": {
+    "N_MAN_NL_Enhanced_V4": {
+      "vis_doortype_1": {
+        "options": {
+          "0": "Bode classic",
+          "1": "Bode classic (late mechanism)",
+          "2": "Webasto-Kiekert electric",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST electric (high)",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_2": {
+        "options": {
+          "0": "Bode classic",
+          "1": "Bode classic (late mechanism)",
+          "2": "Webasto-Kiekert electric",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST electric (high)",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_3": {
+        "options": {
+          "0": "Bode classic",
+          "1": "Bode classic (late mechanism)",
+          "2": "Webasto-Kiekert electric",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST electric (high)",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_4": {
+        "options": {
+          "0": "Bode classic",
+          "1": "Bode classic (late mechanism)",
+          "2": "Webasto-Kiekert electric",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST electric (high)",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_mirror_type": {
+        "options": {
+          "0": "Long",
+          "1": "Short"
+        }
+      },
+      "vis_reg_plate_size": {
+        "options": {
+          "0": "Standard",
+          "1": "Italy",
+          "2": "Switzerland",
+          "3": "Finland"
+        }
+      }
+    }
+  }
+}

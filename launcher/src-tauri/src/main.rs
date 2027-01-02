@@ -13,10 +13,12 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod commands;
+mod dictionary;
 mod discord;
 mod nvidia_dlss;
 mod protocol;
 mod service;
+mod studio;
 mod webkit;
 mod webview2;
 mod window_size;

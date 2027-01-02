@@ -198,7 +198,7 @@ export function Tag({ kind = '', title, children }) {
 }
 
 /** A dialog over the page; Escape and a click beside it close it. */
-export function Dialog({ title, onClose, children, footer, wide, modal = false, class: cls = '' }) {
+export function Dialog({ title, rawTitle = false, onClose, children, footer, wide, modal = false, class: cls = '' }) {
   const box = useRef();
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && [...document.querySelectorAll('.overlay')].pop() === box.current && onClose?.();
@@ -234,8 +234,8 @@ export function Dialog({ title, onClose, children, footer, wide, modal = false, 
     };
   }, [modal]);
   return html`<div class="overlay" ref=${box} onMouseDown=${(e) => e.target === e.currentTarget && onClose?.()}>
-    <div class=${'dialog' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '')} role="dialog" aria-label=${t(title)} aria-modal=${modal || undefined}>
-      <div class="dialog-head"><h2>${t(title)}</h2>${onClose && html`<${Button} kind="ghost" icon="x" title="Close" onClick=${onClose} />`}</div>
+    <div class=${'dialog' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '')} role="dialog" aria-label=${rawTitle ? title : t(title)} aria-modal=${modal || undefined}>
+      <div class="dialog-head"><h2>${rawTitle ? title : t(title)}</h2>${onClose && html`<${Button} kind="ghost" icon="x" title="Close" onClick=${onClose} />`}</div>
       <div class="dialog-body">${children}</div>
       ${footer && html`<div class="dialog-foot">${footer}</div>`}
     </div>

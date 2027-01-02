@@ -75,6 +75,80 @@ the page is laid out:
   turn it, scroll to zoom.
 - **Add a note**: your own note on a bus, kept on this computer.
 
+### Part names and Setvars
+
+In any desktop Drive layout, choose a bus and click **Setvars** in the bottom
+bar or below **Depot file** in **Vehicle settings & details**. The full-size editor opens
+with pins for editable parts. **Done** returns to the same layout with your
+choices. Use the header to change vehicle or livery and the preview controls
+to change the view. **Auto focus** moves the camera to the selected part.
+Switch it off to keep your current angle. **Back** restores the previous overview.
+For parts with a known location, the editor renders option thumbnails from the
+same angle using your current livery. You can still edit settings without a picture.
+
+The desktop editor loads the local vehicle into a WebGL preview on demand and
+reuses meshes when changing settings. Its script and material support is
+approximate, so some details may differ in the game. If the vehicle cannot be
+read locally or WebGL is unavailable, the native showroom provides the preview
+without automatic focus or thumbnails. Other launcher previews use the native
+renderer throughout.
+
+Click a numbered pin repeatedly to cycle through nearby parts. A pin selects its category automatically.
+Use **Engine**, **Transmission**, **Fuel** or **Accessories** to narrow the list.
+Accessories can be filtered by **Exterior** or **Interior**. Dictionary entries
+override name-based guesses. **All** lists every editable setting,
+even when a name-based category guess is wrong. Use the list for
+settings without a pin. **Automatic** restores the livery's value. If there are no matching settings, choose a bus with editable Setvars.
+
+Open **Setvars → Dictionaries**. **Automatic** follows the launcher language
+(Chinese, German or English, using English for other languages). You can also
+pin one language. Each has a separate community copy and personal dictionary.
+
+- **Use bundled dictionary** installs the [included labels](../launcher/setvar-dictionaries/) offline.
+- **Check now** fetches the selected language from the openOMSI repository on GitHub
+  for comparison without installing it. **Install** accepts the proposed
+  version. **Download** replaces the community copy directly. These explicit
+  requests send the selected language in a fixed public URL and no vehicle data.
+- **Export JSON** saves a copy of either layer. **Remove** clears the community
+  layer. **Reset JSON** clears only the personal layer. Both keep vehicle settings.
+
+Under **Personal dictionary**, **Import JSON** reads a local UTF-8 file up to
+2 MiB. Start with this example:
+
+```json
+{
+  "global": {
+    "vis_grill_invisible": {
+      "label": "Grille frame",
+      "category": "accessories",
+      "side": "exterior",
+      "description": "Show or hide the trim around the grille.",
+      "options": { "0": "Visible", "1": "Hidden" }
+    }
+  },
+  "vehicles": {
+    "MAN_SD200": { "vis_grill_invisible": { "label": "Front grille frame" } }
+  }
+}
+```
+
+Optional `category` values are `engine`, `transmission`, `fuel` and `accessories`.
+Optional `side` values are `exterior` and `interior`. Studio aliases such as
+`gearbox`, `parts` and the Chinese category names are also accepted.
+Supply at least one of the objects `global` and `vehicles`. The folder containing the .bus file determines the family, regardless of the
+manufacturer or repaint shown in Drive. Community sources use one file per
+family in each language. The launcher combines them for installation and export.
+The vehicle folder overrides global fields, then a full relative path such as `Vehicles/Test/Example.bus`
+overrides the folder. Keys ignore case and accept either path separator. Labels and
+option names are limited to 80 characters, descriptions to 240. The dictionary only
+names existing variables and values.
+
+Personal entries override community fields. The launcher keeps both across
+buses and restarts. The previous single import belongs to the first active
+language. Replacing a personal file affects only that language. Invalid JSON or
+a failed download leaves the previous copy intact. If local storage is
+unavailable, changes last only until the launcher closes.
+
 ### Day and weather
 
 - **Start time** and **Date**. The clock button sets the current time, the calendar button

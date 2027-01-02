@@ -670,6 +670,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
   map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
   anything but *Greetings and tickets* (#4986).
+- **Pick parts on the bus preview.** Open *Setvars* from Drive on desktop and select
+  a pin to focus on a part and compare option thumbnails. Import an optional [local dictionary](docs/LAUNCHER.md#part-names-and-setvars)
+  to see readable names and descriptions across buses and launcher restarts.
+
 - **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
   behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
   the stop across the road.
