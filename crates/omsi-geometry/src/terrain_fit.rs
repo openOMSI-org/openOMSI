@@ -11,7 +11,10 @@ const NORMAL_STEP: f64 = 0.01;
 const MAX_PROBES: usize = 160_000;
 /// What a tile may ask for before its probes are thinned to `MAX_PROBES`.
 const MAX_ASKED_PROBES: usize = 1_000_000;
-const THINNED_SPACINGS: [f64; 3] = [0.06, 0.1, 0.15];
+const THINNED_SPACING: f64 = 0.15;
+/// How far the ground may miss its height between the probes (m), and in a thinned tile.
+const HEIGHT_ERROR: f64 = 0.001;
+const THINNED_HEIGHT_ERROR: f64 = 0.005;
 const MAX_SEGMENTS: usize = 80_000;
 
 #[derive(Debug)]
@@ -736,10 +739,9 @@ fn fit(
             probes.extend((0..=n).map(|i| a.lerp(b, i as f64 / n as f64)));
         }
     }
-    for spacing in THINNED_SPACINGS {
-        if probes.len() > MAX_PROBES {
-            sampling::thin(&mut probes, spacing);
-        }
+    let thinned = probes.len() > MAX_PROBES;
+    if thinned {
+        sampling::thin(&mut probes, THINNED_SPACING);
     }
     if probes.len() > MAX_PROBES {
         return Err(TerrainFitError::Complexity);
@@ -755,8 +757,10 @@ fn fit(
         |p, h| {
             if (h - terrain_at(p)).abs() <= 1e-10 {
                 1e-9
+            } else if thinned {
+                THINNED_HEIGHT_ERROR
             } else {
-                0.001
+                HEIGHT_ERROR
             }
         },
     )?;

@@ -85,7 +85,7 @@ fn fs_vanilla_reflections(packed: SceneInput) -> EnhancedOut {
 // A vehicle's light from the tile light map at its place (`VehicleLight::code`).
 fn vehicle_map_light(code: f32) -> vec3<f32> {
     let c = u32(code) - 2u;
-    return vec3<f32>(f32(c & 255u), f32((c >> 8u) & 255u), f32(c >> 16u)) / 255.0;
+    return vec3<f32>(f32(c & 255u), f32((c >> 8u) & 255u), f32(c >> 16u)) / 255.0 * camera.sun_color.w;
 }
 
 fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) -> vec4<f32> {
@@ -270,10 +270,6 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     let tree_unlamped = classic_picture() && material.params.y > 0.1 && material.params.y < 0.2;
     // (Omsi.exe lights a vehicle with the light map at its place, as its ambient light: 0x7e628d)
     let map_lit = !SIMPLE && in.params.y > 1.5 && camera.sun_color.w > 0.0 && classic_picture();
-    var map_ambient = vec3<f32>(0.0);
-    if (map_lit) {
-        map_ambient = vehicle_map_light(in.params.y) * camera.sun_color.w;
-    }
     let map_lamps = select(1.0, 0.0, (material.params.y > 0.2 && material.params.y < 0.3) || lm_only || tree_unlamped || map_lit);
     let lamp_light = point_lights(in.world, n, map_lamps);
     // (never on our own body or cabin)
@@ -281,12 +277,15 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (!SIMPLE && camera.spot[0].w > 0.0 && !(in.params2.w < -500.0 && near_player_vehicle(in.world) > 0.5)) {
         spot = classic_spot(in.world, n);
     }
-    var light = diffuse + lamp_light + spot[0] + spot[1] + map_ambient;
+    if (map_lit) {
+        spot[1] += vehicle_map_light(in.params.y);
+    }
+    var light = diffuse + lamp_light + spot[0] + spot[1];
     // D3D lights the material's diffuse colour with the sun, the light from above and the
     // lamps, and its ambient colour with the ambient light (C) and the headlight's ambient
     // light. Omsi.exe makes every o3d slot's ambient white (0x7c62f8), so a white sign
     // texture on a green material shows white in the shade, not green.
-    let ambient_light = camera.ambient.xyz * ao + spot[1] + map_ambient;
+    let ambient_light = camera.ambient.xyz * ao + spot[1];
     let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
     let light_mapped = !PANE && !SIMPLE && material.params2.x > 0.5 && material.extra.x < 0.5;
     // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the
@@ -475,7 +474,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // `g` (0x861ca0, set per vehicle at 0x7d8735): the mean of the light the tile's
         // light map throws on it plus the day's light A (weather +0xac = the mean of
         // lightcolor A, 0x75333f - by it the stars fade), at most 1
-        let g = clamp(dot(lamp_light + map_ambient, vec3<f32>(1.0 / 3.0)) + dot(camera.sun_color.rgb, vec3<f32>(1.0 / 3.0)), 0.0, 1.0);
+        var thrown = lamp_light;
+        if (map_lit) {
+            thrown += vehicle_map_light(in.params.y);
+        }
+        let g = clamp(dot(thrown, vec3<f32>(1.0 / 3.0)) + dot(camera.sun_color.rgb, vec3<f32>(1.0 / 3.0)), 0.0, 1.0);
         var kk = vec3<f32>(0.0);
         if (has_transmap_declared() || has_env_mask()) {
             let a = select(diffuse_a, textureSampleBias(t_envmask, s_diffuse, duv, camera.lod.x).a, has_env_mask());

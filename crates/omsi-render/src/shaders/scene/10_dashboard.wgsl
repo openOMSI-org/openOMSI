@@ -36,7 +36,7 @@ fn vs_dashboard(in: VsIn) -> DashboardVary {
     let map_lit = pr.y > 1.5 && camera.sun_color.w > 0.0 && classic_picture();
     var map_ambient = vec3<f32>(0.0);
     if (map_lit) {
-        map_ambient = vehicle_map_light(pr.y) * camera.sun_color.w;
+        map_ambient = vehicle_map_light(pr.y);
     }
     let no_lamps = map_lit || (material.params.y > 0.2 && material.params.y < 0.3);
     let lamps = point_lights(wp, n, select(1.0, 0.0, no_lamps));
