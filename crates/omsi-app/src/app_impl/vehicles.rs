@@ -261,13 +261,14 @@ impl App {
         ));
     }
 
-    pub(crate) fn take_depot_bus(&mut self, id: &str) {
+    /// Depot bus `id` into the world, in the driven one's place (`swap`) or beside it.
+    pub(crate) fn take_depot_bus(&mut self, id: &str, swap: bool) {
         let Some(b) = crate::depot_bus::listed().into_iter().find(|b| b.id == id) else {
             self.service_msg = Some(("That bus is no longer in the depot".into(), 3.0));
             return;
         };
         let idle = self.menus.pending_placement.is_none();
-        self.menus.swap_pending = self.player.is_some();
+        self.menus.swap_pending = swap && self.player.is_some();
         self.place_vehicle(
             &b.bus,
             Some(b.paint.clone()).filter(|p| !p.trim().is_empty()),

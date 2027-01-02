@@ -150,8 +150,15 @@ impl Traffic {
         let near = 250.0;
         // what the sounds read of the cars, taken from the traffic (`SoundFrame`)
         let mut frame = std::mem::take(&mut self.sound_frame);
-        self.sim
-            .snapshot_sounds(&mut frame, listener, near * 1.2, street_cond, riding);
+        let origin = omsi_audio::place::origin();
+        self.sim.snapshot_sounds(
+            &mut frame,
+            listener,
+            origin,
+            near * 1.2,
+            street_cond,
+            riding,
+        );
         let mut triggers = Vec::new();
         for c in frame.cars() {
             // (the bus ridden in is heard from inside, by `update_riding_audio`)
@@ -276,13 +283,14 @@ impl Traffic {
                     gain: volume,
                     pitch: 1.0,
                     looping: false,
-                    position: Some(at.as_vec3()),
+                    position: Some(omsi_audio::place::near(at)),
                     doppler: true,
                     range: 15.0,
                     lowpass_hz: if muffled { 1500.0 } else { 0.0 },
                     important: false,
                     indoors: false,
                     aboard: 0.0,
+                    vehicle: None,
                 },
             );
         }
@@ -362,7 +370,8 @@ impl Traffic {
             ss.set_listener_vehicle(true);
             // (how open this bus is to the street, for its own outside sounds and the traffic's)
             omsi_audio::soundset::set_outside_open(Some(v.var("Snd_OutsideVol").unwrap_or(0.0)));
-            let xf = v.world_transform();
+            let origin = omsi_audio::place::origin();
+            let xf = v.transform_from(origin);
             let at_fire = |t: &str, n: &str| -> Option<f32> {
                 let vals = &fired_vars
                     .iter()
@@ -375,7 +384,7 @@ impl Traffic {
             ss.update_parts(
                 audio,
                 &|n| v.var(n),
-                &|i| v.trailers.get(i).map(|t| t.world_transform()),
+                &|i| v.trailers.get(i).map(|t| t.transform_from(origin)),
                 &fired,
                 &at_fire,
             );

@@ -1090,6 +1090,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- AI cars and buses no longer tremble ahead of the bus when the frame rate is low or uneven (#5863).
+- **Sounds no longer flutter while you drive**: on Berlin-Spandau and other maps in world coordinates the horn, the stop
+  bell and everything else near you jumped to and fro, most of all with 3D sound on headphones (#5811).
+- Phones and small render scales: handrails and other shining parts are no longer hidden behind the door panels from the
+  driver's seat (#5834).
+- After you take over an AI bus its indicators, lights, wipers and doors follow your switches (#5830).
+- A bus of your depot chosen in *Place a vehicle* stands beside the one you drive instead of taking its place (#5822).
 - **Another player's bus is read once for all its paints**: many players in the same bus with different paints take
   less memory and load sooner.
 - **Online play shares its places more fairly**: a slow upload no longer keeps other players' bus transfers waiting,

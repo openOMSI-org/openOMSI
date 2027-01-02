@@ -6,6 +6,7 @@
 //! overhead line's own (frog, switch) off or give a file for them (see `docs/TROLLEYBUS.md`,
 //! Sounds).
 
+use crate::place::near;
 use crate::recorded::{self, Sound};
 use crate::soundset::{cab_lowpass_hz, outside_vol};
 use crate::{AudioEngine, Clip, SoundSet, VoiceId, VoiceParams};
@@ -93,13 +94,14 @@ impl SwitchSound {
                     gain: 0.6 * through,
                     pitch: 1.0,
                     looping: false,
-                    position: Some(position.as_vec3()),
+                    position: Some(near(position)),
                     doppler: false,
                     range: 15.0,
                     lowpass_hz,
                     important: true,
                     indoors: false,
                     aboard: 0.0,
+                    vehicle: None,
                 },
             );
         }
@@ -126,6 +128,7 @@ fn hiss_params(level: f32, inside: bool, contact: Vec3, listener: Vec3) -> Voice
         important: false,
         indoors: false,
         aboard: 0.0,
+        vehicle: None,
     }
 }
 
@@ -206,8 +209,8 @@ impl TrolleySound {
             )
         });
         let sounds = rig.take_sounds();
-        let tip = rig.hiss_pos.as_vec3();
-        let hinge = |k: usize| rig.hinge_at(k).map(|h| h.as_vec3());
+        let tip = near(rig.hiss_pos);
+        let hinge = |k: usize| rig.hinge_at(k).map(near);
         let (sum, n) = (0..rig.poles.len())
             .filter_map(hinge)
             .fold((Vec3::ZERO, 0), |(s, n), h| (s + h, n + 1));
@@ -216,7 +219,7 @@ impl TrolleySound {
         } else {
             sum / n as f32
         };
-        let shoe = |k: usize| rig.poles.get(k).map_or(tip, |p| p.tip.as_vec3());
+        let shoe = |k: usize| rig.poles.get(k).map_or(tip, |p| near(p.tip));
         if paused {
             return;
         }
@@ -235,7 +238,7 @@ impl TrolleySound {
             } else {
                 0.0
             };
-            let params = hiss_params(level, inside, pole.tip.as_vec3(), listener);
+            let params = hiss_params(level, inside, near(pole.tip), listener);
             if level <= 0.01 || params.gain <= 0.0 {
                 if let Some(id) = voice.take() {
                     audio.stop(id);
@@ -268,6 +271,7 @@ impl TrolleySound {
                     important: true,
                     indoors: false,
                     aboard: 0.0,
+                    vehicle: None,
                 },
             );
         };

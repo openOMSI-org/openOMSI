@@ -121,6 +121,7 @@ fn voice(clip: Arc<Clip>, gain: f32) -> Voice {
             important: false,
             indoors: false,
             aboard: 0.0,
+            vehicle: None,
         },
         0.0,
     );
