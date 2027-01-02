@@ -55,8 +55,11 @@ fn stations_driven_by_are_marked_as_passed() {
         ..Default::default()
     };
     let p = profile(vec![(1, 2), (2, 1), (9, 2), (-1, 2)]);
-    assert_eq!(passed_stations(Some(&p), 4), [false, true, false, false]);
+    assert_eq!(
+        passed_stations(Some(&p), 4),
+        (vec![false, true, false, false], 3)
+    );
     let depot_run = profile(vec![(0, 2), (1, 2), (2, 2)]);
-    assert_eq!(passed_stations(Some(&depot_run), 3), [false; 3]);
-    assert_eq!(passed_stations(None, 2), [false; 2]);
+    assert_eq!(passed_stations(Some(&depot_run), 3), (vec![false; 3], 0));
+    assert_eq!(passed_stations(None, 2), (vec![false; 2], 2));
 }

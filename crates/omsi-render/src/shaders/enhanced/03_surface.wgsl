@@ -542,6 +542,7 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
     let outside = max(on_side, on_end);
     let am = enh.dirt[b + 6];
     let kind = enh.dirt[b + 7];
+    let dir = enh.dirt_dir[b / 8];
     let h = max(p.z - lo.z, 0.0);
     let radius = r.w;
     // the back: what the last wheels throw and the wake lay on it, reaching high
@@ -563,7 +564,7 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
             snow = snow_dust(vec2<f32>(along, p.z), h, min(snow * (1.0 + 0.4 * back), 1.0), distance(world, camera.cam_pos.xyz));
         }
         // (no dirt under it: none of its patterns to work out)
-        if (am.x + am.y + am.z < 1e-3) {
+        if (am.x + am.y + am.z + dir.x + dir.y + dir.z < 1e-3) {
             if (kind.w > 0.5) {
                 snow = snow * (1.0 - wiped_off(i32(kind.z + 0.5), i32(kind.w + 0.5), p));
             }
@@ -594,9 +595,18 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
     let w_spray = am.x * spray * 1.2;
     let w_film = am.y * film;
     let w_dust = am.z * dust * 0.6;
-    var c = clamp(w_spray + w_film + w_dust, 0.0, 1.0);
+    let front_face = on_end * select(0.0, 1.0, p.y >= mid.y);
+    var w_dir = 0.0;
+    if (dir.x + dir.y + dir.z > 0.0) {
+        let low = exp(-h / 1.4);
+        let front_corner = on_side * (1.0 - smoothstep(0.0, 2.0, hi.y - p.y)) * (0.3 + 0.7 * low) * 0.45;
+        let front_mask = front_face * (0.45 + 0.55 * exp(-h / 2.2)) + front_corner;
+        let side = select(dir.z, dir.y, p.x < mid.x) * on_side * (0.28 + 0.72 * low);
+        w_dir = dir.x * front_mask * 1.25 + side * 1.15;
+    }
+    var c = clamp(w_spray + w_film + w_dust + w_dir, 0.0, 1.0);
     // (how much of what lies here is dust, 0 all road grime .. 1 all dust)
-    let dusty = w_dust / max(w_spray + w_film + w_dust, 1e-3);
+    let dusty = w_dust / max(w_spray + w_film + w_dust + w_dir, 1e-3);
     let slush = clamp(kind.x, 0.0, 1.0);
     let mud = clamp(kind.y, 0.0, 1.0);
     let wet = clamp(am.w, 0.0, 1.0);
@@ -608,9 +618,16 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
     // splashes and, where it is wet, streaks running down
     // (on the sides and the ends along the body and up it; on the roof, which faces up, in plan)
     let q = select(vec2<f32>(p.y + p.x * 0.7, p.z), vec2<f32>(p.y, p.x + 31.0), ln.z > 0.7);
-    let splash = vnoise_f(q, 6.0, vec2<f32>(3.7, 1.3)) * 0.45 + vnoise_f(q, 19.0, vec2<f32>(9.1, 4.4)) * 0.3 + mix(0.5, vnoise_f(q, 57.0, vec2<f32>(2.2, 7.9)), near) * 0.25;
-    let streak = vnoise_f(vec2<f32>(q.x * 9.0, q.y * 0.6), 1.0, vec2<f32>(5.3, 2.9));
-    let grain = mix(splash, streak, wet * 0.6);
+    let salt = slush * smoothstep(0.65, 0.15, wet) * (1.0 - mud);
+    let cracking = mud * near * smoothstep(0.4, 0.05, wet);
+    // (a pane drops the splashes below: worked out there only where they still colour it)
+    let patterned = !pane || salt + cracking > 0.0;
+    var grain = 1.0;
+    if (patterned) {
+        let splash = vnoise_f(q, 6.0, vec2<f32>(3.7, 1.3)) * 0.45 + vnoise_f(q, 19.0, vec2<f32>(9.1, 4.4)) * 0.3 + mix(0.5, vnoise_f(q, 57.0, vec2<f32>(2.2, 7.9)), near) * 0.25;
+        let streak = vnoise_f(vec2<f32>(q.x * 9.0, q.y * 0.6), 1.0, vec2<f32>(5.3, 2.9));
+        grain = mix(splash, streak, wet * 0.6);
+    }
     // a thin film where any lies, and crisp-edged splashes over it where it is thick:
     // dust lies as a soft, even veil, mud in thick sharp-edged blobs
     let t = grain * 0.85;
@@ -618,21 +635,28 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
     let spots = smoothstep(t - edge, t + edge, c) * (0.5 + 0.35 * c + 0.15 * mud);
     var cover = max(c * mix(0.5, 0.65, dusty), spots);
     // the slush the tyres pack into the arches and behind them: thick, lumpy
-    let lumps = smoothstep(0.35, 0.65, vnoise_f(q, 4.5, vec2<f32>(6.1, 0.7)) * 0.6 + vnoise_f(q, 13.0, vec2<f32>(1.4, 8.2)) * 0.4);
-    let clump = slush * arch_k * am.x * lumps;
+    var clump = slush * arch_k * am.x;
+    if (clump > 0.0) {
+        clump = clump * smoothstep(0.35, 0.65, vnoise_f(q, 4.5, vec2<f32>(6.1, 0.7)) * 0.6 + vnoise_f(q, 13.0, vec2<f32>(1.4, 8.2)) * 0.4);
+    }
     cover = max(cover, clamp(clump * 1.6, 0.0, 0.95));
     // the rain running down the sides from the windows: channels washed through the
     // film, wavering as they go
-    let run = vnoise_f(vec2<f32>(q.x * 7.0 + 0.35 * sin(q.y * 3.1), q.y * 0.4), 1.0, vec2<f32>(7.7, 3.1));
-    let channel = smoothstep(0.6, 0.74, run) * raining * max(on_side, back) * smoothstep(0.15, 0.7, h);
+    var channel = raining * max(max(on_side, back), front_face) * smoothstep(0.15, 0.7, h);
+    if (channel > 0.0) {
+        let run = vnoise_f(vec2<f32>(q.x * 7.0 + 0.35 * sin(q.y * 3.1), q.y * 0.4), 1.0, vec2<f32>(7.7, 3.1));
+        channel = channel * smoothstep(0.6, 0.74, run);
+    }
     cover = cover * (1.0 - 0.8 * channel);
     // a shower on dust: the drops leave round clean marks with the dust pushed into a
     // rim round each, which stay when it dries
-    let drop_cell = vnoise_f(q, 24.0, vec2<f32>(4.6, 9.9));
     let drop_k = dusty * clamp(smoothstep(0.03, 0.2, wet) + rain_now, 0.0, 1.0) * (1.0 - mud) * near;
-    let drop_in = smoothstep(0.69, 0.73, drop_cell);
-    let drop_rim = smoothstep(0.62, 0.68, drop_cell) - drop_in;
-    cover = mix(cover, cover * (1.0 - 0.65 * drop_in) + 0.25 * drop_rim * c, drop_k);
+    if (patterned && drop_k > 0.0) {
+        let drop_cell = vnoise_f(q, 24.0, vec2<f32>(4.6, 9.9));
+        let drop_in = smoothstep(0.69, 0.73, drop_cell);
+        let drop_rim = smoothstep(0.62, 0.68, drop_cell) - drop_in;
+        cover = mix(cover, cover * (1.0 - 0.65 * drop_in) + 0.25 * drop_rim * c, drop_k);
+    }
     // the colours: road grime grey-brown, dust a pale earth, a shade paler up high
     let tone = 0.9 + 0.2 * vnoise_f(q, 2.3, vec2<f32>(0.9, 5.5));
     let grime = vec3<f32>(0.20, 0.17, 0.13);
@@ -641,30 +665,35 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
     // slush and salt pale grey; once dry, the salt leaves white tide marks where each
     // splash ended and a faint white bloom over the rest
     col = mix(col, vec3<f32>(0.32, 0.31, 0.29), slush);
-    let salt = slush * smoothstep(0.65, 0.15, wet) * (1.0 - mud);
     let tide = clamp(smoothstep(t - 3.0 * edge, t - edge, c) - smoothstep(t - edge, t + edge, c), 0.0, 1.0);
     col = mix(col, vec3<f32>(0.62, 0.62, 0.60), salt * clamp(0.08 + 0.9 * tide * near, 0.0, 1.0));
     cover = max(cover, salt * tide * 0.45 * near * step(0.05, c));
     // mud: dark brown wet, drying to a pale crust that cracks
     let mud_c = mix(vec3<f32>(0.12, 0.085, 0.05), vec3<f32>(0.32, 0.26, 0.19), dry);
     col = mix(col, mud_c, mud);
-    let crack = 1.0 - smoothstep(0.0, 0.045, abs(vnoise_f(q, 11.0, vec2<f32>(3.3, 6.6)) - 0.5));
-    col = col * (1.0 - 0.5 * crack * mud * near * smoothstep(0.4, 0.05, wet) * smoothstep(0.3, 0.6, cover));
+    if (cracking > 0.0) {
+        let crack = 1.0 - smoothstep(0.0, 0.045, abs(vnoise_f(q, 11.0, vec2<f32>(3.3, 6.6)) - 0.5));
+        col = col * (1.0 - 0.5 * crack * cracking * smoothstep(0.3, 0.6, cover));
+    }
     col = col * tone;
     // wet, the water fills its pores: darker (dust most of all - it goes to mud)
     col = col * mix(1.0, mix(0.6, 0.5, dusty), wet);
     // in a frost the slush in the arches freezes white-grey, and while it snows the
     // flakes stick to the wet spray low down, in clumps
     let frozen = frost * clump;
-    let flakes = smoothstep(0.7, 0.8, vnoise_f(q, 9.0, vec2<f32>(8.8, 2.4)) * 0.7 + vnoise_f(q, 23.0, vec2<f32>(2.1, 6.3)) * 0.3) * snow_now * frost * clamp(spray * 1.5 - 0.2, 0.0, 1.0);
+    var flakes = snow_now * frost * clamp(spray * 1.5 - 0.2, 0.0, 1.0);
+    if (flakes > 0.0) {
+        flakes = flakes * smoothstep(0.7, 0.8, vnoise_f(q, 9.0, vec2<f32>(8.8, 2.4)) * 0.7 + vnoise_f(q, 23.0, vec2<f32>(2.1, 6.3)) * 0.3);
+    }
     let white = clamp(frozen * 0.6 + flakes * 0.8, 0.0, 1.0);
     col = mix(col, vec3<f32>(0.78, 0.80, 0.84), white);
     cover = max(cover, flakes * 0.8);
     // a pane takes it as a haze, thin and even (the wipers and the rain keep the
     // splashes off the glass, and through it they showed as a mottle over the seats)
     if (pane) {
-        cover = min(c * 0.55 + clump * 0.4, 0.7) * (1.0 - 0.6 * channel);
-        col = mix(col, vec3<f32>(0.30, 0.28, 0.25), 0.3 * (1.0 - wet));
+        cover = min(c * 0.55 + clump * 0.4 + dir.x * front_face * 0.25, 0.82) * (1.0 - 0.6 * channel);
+        let pane_col = mix(vec3<f32>(0.30, 0.28, 0.25), vec3<f32>(0.68, 0.68, 0.65), salt * 0.75);
+        col = mix(col, pane_col, mix(0.3, 0.6, salt) * (1.0 - wet));
     }
     // the snow over all of it
     let both = snow + cover * (1.0 - snow);

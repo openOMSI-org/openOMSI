@@ -803,7 +803,7 @@ pub(super) fn fetch_pieces(
         }
         // (a file whose every piece came before is put together now)
         if left.is_empty() {
-            buses().finish(e, IN_USE)?;
+            buses().finish(e, IN_USE, &e.sha256.to_ascii_lowercase())?;
         }
         // (a file the bus has twice - the same texture in two folders - is fetched once: its
         // pieces are kept by their content, so the other is whole with it)

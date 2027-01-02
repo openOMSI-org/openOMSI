@@ -542,10 +542,14 @@ fn get(hub: &Hub, req: &Request, s: &SessionInfo, path: &str) -> Response {
             "403 Forbidden",
             format!("a {} may not see the bans", s.role.name()),
         ),
-        "/api/admin/bans" => json_answer(
-            "200 OK",
-            json!({ "bans": snap.bans, "age_ms": age_ms(snap.at) }),
-        ),
+        "/api/admin/bans" => {
+            let mut bans = snap.bans.clone();
+            // (the admins' addresses for the admins only, as in the events)
+            if s.role != Role::Admin {
+                bans.iter_mut().for_each(|b| b.by = without_address(&b.by));
+            }
+            json_answer("200 OK", json!({ "bans": bans, "age_ms": age_ms(snap.at) }))
+        }
         "/api/admin/mods" if !s.role.allows(Perm::World) => error(
             "403 Forbidden",
             format!("a {} may not see the mods", s.role.name()),

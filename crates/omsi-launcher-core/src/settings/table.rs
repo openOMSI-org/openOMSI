@@ -667,6 +667,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_stand_near_stop", false),
     switch("texture_vram_saver", false).unset(),
     switch("force_minimum_loading", false),
+    whole("start_tiles", 0, 0, 225, |x| cut(x).clamp(0, 225)),
     switch("mirror_hud_every_frame", false),
     switch("mirror_hud_blinkers", false),
     one_of("parking_aid", "off", &["sensors", "camera", "both"]),

@@ -1313,7 +1313,7 @@ impl World {
             // scenery (a fountain, machinery, a level crossing bell): heard through the
             // player's own bodywork and glass just like any other sound from outside the cabin
             ss.set_muffled(muffled);
-            let xf = Mat4::from_translation(pos.as_vec3()) * xf;
+            let xf = Mat4::from_translation(omsi_audio::place::near(pos)) * xf;
             ss.update(a, var, &xf, fired);
         }
     }

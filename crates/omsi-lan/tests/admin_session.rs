@@ -5,6 +5,9 @@
 mod common;
 use common::*;
 use omsi_admin::{Actor, Op, Origin, Role, Status, Target};
+use omsi_net::LanSession;
+use std::net::{SocketAddr, UdpSocket};
+use std::time::Duration;
 
 /// The order's case: search `pichau`, pick the right connection, send it away - nobody else,
 /// and the admin hears what became of it.
@@ -362,4 +365,92 @@ fn a_dispatchers_duty_reaches_the_player_picked() {
         "{audit:?}"
     );
     assert!(audit.iter().all(|e| !e.detail.contains("not mine")));
+}
+
+/// A player who moves their own bus over and over is noted once, and still moved each time; an
+/// admin's moves are all noted.
+#[test]
+fn a_players_moves_are_noted_once_and_an_admins_each() {
+    let port = 28768;
+    omsi_lan::admin::allow_player_teleport(true);
+    let mut s = Server::new(port);
+    let mut player = Player::join(&mut s, port, "Ann");
+    let move_on = |s: &mut Server, player: &mut Player| {
+        player.heard.clear();
+        for n in 0..5 {
+            player.lan.command(1, &format!("tp-request {n} 2 3 90"));
+        }
+        assert!(until(s, &mut [player], |_, ps| {
+            let moved = ps[0].heard.iter().filter(|h| h.starts_with("teleport "));
+            moved.count() == 5
+        }));
+        let all = s.hub.audit_since(0, 100);
+        all.iter().filter(|e| e.action == "self-teleport").count()
+    };
+    assert_eq!(move_on(&mut s, &mut player), 1);
+    assert_eq!(move_on(&mut s, &mut player), 1);
+    login(&mut s, &mut player, &mut [], "admin secret");
+    assert_eq!(move_on(&mut s, &mut player), 6);
+    omsi_lan::admin::allow_player_teleport(false);
+}
+
+/// What comes to `front` from any game goes on to the server from `back`, and its answers to
+/// the game heard last: two games one after the other, seen by the server at one address.
+fn carry(front: &UdpSocket, back: &UdpSocket, server: SocketAddr, game: &mut Option<SocketAddr>) {
+    let mut buf = [0u8; 2048];
+    while let Ok((n, from)) = front.recv_from(&mut buf) {
+        *game = Some(from);
+        back.send_to(&buf[..n], server).unwrap();
+    }
+    while let Ok((n, _)) = back.recv_from(&mut buf) {
+        front.send_to(&buf[..n], game.unwrap()).unwrap();
+    }
+}
+
+/// The rights end with the connection that gave the password: another game at the same address
+/// has the number, not the role.
+#[test]
+fn another_game_at_an_admins_address_is_no_admin() {
+    let mut s = Server::new(28795);
+    let server = SocketAddr::from(([127, 0, 0, 1], 28795));
+    let [front, back] = [(); 2].map(|_| UdpSocket::bind("127.0.0.1:0").unwrap());
+    front.set_nonblocking(true).unwrap();
+    back.set_nonblocking(true).unwrap();
+    let at = front.local_addr().unwrap().to_string();
+    let mut game = None;
+    let mut steps = |s: &mut Server, p: &mut Player, done: &dyn Fn(&Player) -> bool| {
+        for _ in 0..500 {
+            p.step();
+            carry(&front, &back, server, &mut game);
+            s.step();
+            std::thread::sleep(Duration::from_millis(5));
+            carry(&front, &back, server, &mut game);
+            if done(p) {
+                return;
+            }
+        }
+        panic!("{:?}", p.heard);
+    };
+    let join = |name: &str| Player {
+        lan: LanSession::join(&at, name, world(), Duration::from_secs(5)).unwrap(),
+        heard: Vec::new(),
+    };
+    let heard = |what: &'static str| move |p: &Player| p.heard.iter().any(|h| h.starts_with(what));
+    let mut admin = join("Admin");
+    steps(&mut s, &mut admin, &|p| p.lan.connected);
+    admin.lan.command(1, "auth?");
+    steps(&mut s, &mut admin, &heard("admin-challenge "));
+    let challenge = admin.heard.pop().unwrap();
+    let challenge = challenge.strip_prefix("admin-challenge ").unwrap();
+    let proof = omsi_lan::admin::answer(challenge, "admin secret").unwrap();
+    admin.lan.command(1, &format!("auth {proof}"));
+    steps(&mut s, &mut admin, &heard("admin-ok"));
+    let id = admin.lan.my_id;
+    assert!(s.adm.admins.contains_key(&id));
+    // (the first one is not ticked again: its line was cut, without a goodbye)
+    let mut other = join("Other");
+    steps(&mut s, &mut other, &|p| p.lan.connected);
+    steps(&mut s, &mut other, &|_| true);
+    assert_eq!(other.lan.my_id, id);
+    assert!(!s.adm.admins.contains_key(&id));
 }

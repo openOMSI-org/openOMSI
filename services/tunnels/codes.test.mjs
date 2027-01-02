@@ -1,7 +1,7 @@
 // node --test services/tunnels
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Codes, draw, valid, LIVE_MS, MAX_PER_SOURCE, MISSES, MISS_WINDOW_MS, NEW_PER_HOUR } from "./codes.js";
+import { Codes, draw, valid, LIVE_MS, MAX_PER_SOURCE, MISSES, MISS_WINDOW_MS, NETWORK_MISSES, NEW_PER_HOUR } from "./codes.js";
 
 const tick = () => new Promise(setImmediate);
 
@@ -85,6 +85,28 @@ test("one address holds only so many codes, at once and an hour", async () => {
     own.push(r.body);
   }
   assert.equal(opened, NEW_PER_HOUR);
+});
+
+test("an IPv6 /48 shares one number of wrong codes, and another network is still answered", async () => {
+  const { c } = setup();
+  const { code } = (await c.hold("a", session, NOW)).body;
+  const wrong = code === "K7M4" ? "K7M5" : "K7M4";
+  const from = (n) => `2001:db8:1:${n.toString(16)}::/64`;
+  for (let i = 0; i < NETWORK_MISSES; i++) assert.equal((await c.find(from(i), { code: wrong }, NOW)).status, 404);
+  assert.equal((await c.find(from(999), { code }, NOW)).status, 429);
+  assert.equal((await c.find("2001:db8:2:0::/64", { code }, NOW)).status, 200);
+  assert.equal((await c.find(from(999), { code }, NOW + MISS_WINDOW_MS + 1)).status, 200);
+});
+
+test("a host that was silent gets its code back while its address holds fewer than it may", async () => {
+  const { c } = setup();
+  const own = (await c.hold("a", session, NOW)).body;
+  const later = NOW + LIVE_MS + 1;
+  assert.deepEqual((await c.hold("a", { ...session, ...own }, later)).body, own);
+  const lapsed = later + LIVE_MS + 1;
+  for (let i = 0; i < MAX_PER_SOURCE; i++) assert.equal((await c.hold("a", session, lapsed)).status, 200);
+  assert.equal((await c.hold("a", { ...session, ...own }, lapsed)).status, 429);
+  assert.equal((await c.find("b", { code: own.code }, lapsed)).status, 404);
 });
 
 test("only a session's number and protocol are taken", async () => {

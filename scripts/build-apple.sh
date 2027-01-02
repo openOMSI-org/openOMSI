@@ -255,6 +255,7 @@ shots() {
         -framework ApplicationServices -framework CoreGraphics -framework CoreVideo -framework Carbon -framework AppKit \
         -framework GameController -framework IOKit -o "$bin"
     cp "$root/assets/steam_redist/libsteam_api.dylib" "$root"/launcher/ui/js/pages/{settings-*,device-match,dead-zones,action-names,controller-model,wheel-to-test,tour-lists,random-duty,roster,mod-sets}.js "$root"/launcher/ui/js/{network,career-text,career-model,company-model,shared-company-model}.js "$target_dir/"
+    xcrun actool --compile "$target_dir" --platform macosx --minimum-deployment-target 15.0 "$apple/Resources/Assets.xcassets" >/dev/null
     OPENOMSI_FONTS="$apple/Resources/Fonts" OMSI_BACKGROUND=1 OMSI_NO_UPDATE=1 "$bin" "$out" "$size" 12 "$@"
 }
 

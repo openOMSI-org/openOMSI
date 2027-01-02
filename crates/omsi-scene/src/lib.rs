@@ -57,6 +57,7 @@ pub mod road_snow;
 pub mod route_arrows;
 pub mod sun_glow;
 pub mod threads;
+pub mod traffic_dirt;
 pub mod trolley_derive;
 pub mod trolley_view;
 pub mod wheel_surface;
@@ -157,3 +158,6 @@ mod crossing_deformation_tests;
 
 #[cfg(test)]
 mod terrain_benchmark;
+
+#[cfg(test)]
+mod traffic_dirt_tests;

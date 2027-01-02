@@ -416,6 +416,7 @@ impl VehicleInstance {
     pub fn wash(&mut self) -> Option<f32> {
         self.dirt = 0.0;
         self.road_dirt = RoadDirt::default();
+        self.traffic_front_dirt_rate = 0.0;
         for w in &mut self.wiper_sweeps {
             w.clear = 0.0;
         }
