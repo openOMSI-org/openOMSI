@@ -98,12 +98,7 @@ pub fn grantable_memory() -> Option<u64> {
     }
 }
 
-static SHORTAGE: std::sync::Mutex<Shortage> = std::sync::Mutex::new(Shortage {
-    since: None,
-    told: None,
-    clear_since: None,
-    given_back: false,
-});
+static SHORTAGE: std::sync::Mutex<Shortage> = std::sync::Mutex::new(Shortage::NONE);
 
 /// Android is about to end apps for want of memory (since Android 14 it no longer says so), or
 /// Windows to refuse the game's next allocation.
@@ -131,20 +126,39 @@ pub fn memory_is_back() -> bool {
 
 struct Shortage {
     since: Option<Instant>,
+    read: Option<Instant>,
     /// When memory was given up last, and what was free then.
     told: Option<(Instant, u64)>,
+    /// What was given up has not come back.
+    held: bool,
     clear_since: Option<Instant>,
     given_back: bool,
 }
 
 impl Shortage {
+    const NONE: Shortage = Shortage {
+        since: None,
+        read: None,
+        told: None,
+        held: false,
+        clear_since: None,
+        given_back: false,
+    };
     const CLEAR: Duration = Duration::from_secs(120);
+    /// Nobody read for longer (the game was in the background): what was before is old.
+    const OLD: Duration = Duration::from_secs(15);
 
     fn reading(&mut self, now: Instant, free: u64, all: u64, lasts: Duration) -> bool {
+        if self.read.replace(now).is_some_and(|t| now - t > Self::OLD) {
+            (self.since, self.clear_since) = (None, None);
+        }
         if !recovered(free, all) {
             self.clear_since = None;
-        } else if self.told.take().is_some() {
-            self.clear_since = Some(now);
+        } else {
+            self.told = None;
+            if self.held {
+                self.clear_since.get_or_insert(now);
+            }
         }
         if !nearly_full(free, all) {
             self.since = None;
@@ -155,6 +169,7 @@ impl Shortage {
         let tell = now - since >= lasts && give_up_more(last, free, all);
         if tell {
             self.told = Some((now, free));
+            self.held = true;
         }
         tell
     }
@@ -162,6 +177,7 @@ impl Shortage {
     fn over(&mut self, now: Instant) -> bool {
         let over = !self.given_back && self.clear_since.is_some_and(|t| now - t >= Self::CLEAR);
         self.given_back |= over;
+        self.held &= !over;
         over
     }
 }
@@ -267,27 +283,42 @@ mod tests {
         use super::{Duration, Instant, Shortage};
         let gb = 1 << 30;
         let (low, high, lasts) = (gb, 6 * gb, Duration::from_secs(4));
-        let mut s = Shortage {
-            since: None,
-            told: None,
-            clear_since: None,
-            given_back: false,
-        };
+        let mut s = Shortage::NONE;
         let start = Instant::now();
-        let at = |secs| start + Duration::from_secs(secs);
-        assert!(!s.reading(at(0), low, 16 * gb, lasts), "one reading");
-        assert!(!s.reading(at(5), high, 16 * gb, lasts), "over by itself");
-        assert!(!s.over(at(500)), "nothing was given up");
-        for (from, back) in [(500, true), (1000, false)] {
-            assert!(!s.reading(at(from), low, 16 * gb, lasts));
-            assert!(s.reading(at(from + 5), low, 16 * gb, lasts), "it lasts");
-            assert!(!s.over(at(from + 200)), "still short");
-            s.reading(at(from + 210), high, 16 * gb, lasts);
-            assert!(!s.over(at(from + 215)), "clear for a moment");
-            s.reading(at(from + 220), high, 16 * gb, lasts);
-            assert_eq!(s.over(at(from + 330)), back);
-            assert!(!s.over(at(from + 335)), "once");
-        }
+        let mut time = 0;
+        let mut read = |s: &mut Shortage, free, secs: u64| {
+            let mut told = false;
+            for _ in 0..secs / 5 {
+                time += 5;
+                told |= s.reading(start + Duration::from_secs(time), free, 16 * gb, lasts);
+            }
+            (told, s.over(start + Duration::from_secs(time)))
+        };
+        assert_eq!(read(&mut s, low, 5), (false, false), "one reading");
+        assert_eq!(read(&mut s, high, 300), (false, false), "over by itself");
+        assert_eq!(read(&mut s, low, 10), (true, false), "it lasts");
+        assert_eq!(read(&mut s, high, 60), (false, false));
+        assert_eq!(read(&mut s, 2 * gb, 5), (false, false), "a dip");
+        assert_eq!(read(&mut s, high, 60), (false, false));
+        assert_eq!(read(&mut s, high, 70), (false, true), "clear long enough");
+        assert_eq!(read(&mut s, high, 5), (false, false), "once");
+        assert_eq!(read(&mut s, low, 10), (true, false));
+        assert_eq!(read(&mut s, high, 300), (false, false), "not again");
+    }
+
+    #[test]
+    fn a_reading_from_before_the_background_does_not_count() {
+        use super::{Duration, Instant, Shortage};
+        let gb = 1 << 30;
+        let mut s = Shortage::NONE;
+        let start = Instant::now();
+        let mut low = |secs| {
+            let now = start + Duration::from_secs(secs);
+            s.reading(now, gb, 16 * gb, Duration::from_secs(4))
+        };
+        assert!(!low(0));
+        assert!(!low(600));
+        assert!(low(605));
     }
 
     #[cfg(windows)]

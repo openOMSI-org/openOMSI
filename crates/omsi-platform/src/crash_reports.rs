@@ -307,8 +307,10 @@ fn waiting_in(
         .filter_map(|(name, record)| {
             let exit = seen_end(&name, &record, games, system_ends()).ok()?;
             let mut report = report(&record, exit, &names)?;
-            if report["end"] == "vanished" {
-                report["message"] = json!(system_end(&name, system_ends()).map(|e| e.why));
+            if report["end"] == "vanished"
+                && let Some(end) = system_end(&name, system_ends())
+            {
+                report["message"] = json!(end.why);
             }
             Some((name, report))
         })
@@ -632,6 +634,21 @@ mod tests {
         assert!(waiting_in(&dir, &[], 48151).is_empty());
         assert_eq!(crate::diagnostics::recent_in(&dir).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_game_that_ran_out_of_memory_says_so_in_what_is_sent() {
+        let dir = std::env::temp_dir().join(format!("omsi-crash-memory-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut record = record();
+        record["error"] = Value::Null;
+        record["failed_allocation"] = json!(true);
+        std::fs::write(dir.join("150-4000000000-0.json"), record.to_string()).unwrap();
+        let waiting = waiting_in(&dir, &[], 48151);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(waiting[0].1["end"], "vanished");
+        assert_eq!(waiting[0].1["message"], "out of memory");
     }
 
     #[test]
